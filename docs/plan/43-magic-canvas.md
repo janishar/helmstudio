@@ -36,8 +36,11 @@ alpha.8 row 6 (owner, 2026-11-28: "add to next relase item changing frame and fp
 4. Fit is greyed with "same shape" when the new size keeps the canvas's shape (an fps-only change).
 5. No per-shot fit override (backlog).
 6. The run-limit text on boards is "10 min" (the alpha.7 default).
+7. Width and height snap to steps of 8, not 16 (contract 1.112): 1080 is not a multiple of 16, so steps of 16 would
+   turn the 1920 × 1080 and 1080 × 1920 presets into 1088. New board's own multiple-of-16 check has the same problem
+   (its 1920 × 1080 preset cannot be made today) and moves to 8 in the build.
 
 ## Next
 
-The board (the Canvas dialog, the fit choices on a 16:9 shot in a 9:16 canvas, the badge and its menu), then the
-contract (the `canvas` op, fit, a take's own size and fps on a block), then the build in Magic, play, Send and Export.
+Board drawn (docs/mock/MagicCanvas.dc.html); contract 1.112 written (contracts/README.md, Magic: canvas). Next the
+build in Magic, Play, Send and Export, the Assistant and helm mcp.

@@ -4497,6 +4497,70 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
   Take.audio.sections): the page draws a music block's sections as markers (a click seeks), else, for lyrics with
   `[tags]` and no take that has sections, the tags spread over the block by their lines.
 
+### Magic: canvas (API 1.112; alpha.8 row 6, plan 43, board docs/mock/MagicCanvas.dc.html; normative)
+
+A board's size and fps change after it is made (before 1.112 they were set by New board and locked). Times stay in
+seconds; old takes are fitted, never re-run by the change.
+
+- **The fit** (`MagicTarget.fit`: `crop`, `fit_width`, `fit_height`; absent = crop; `POST …/boards` `target` and `doc`
+  may set it): how a picture take of another shape fills the canvas. `crop` scales it to cover the canvas and cuts the
+  edges, centred; `fit_width` scales it to the canvas's width, `fit_height` to its height, keeping its aspect ratio,
+  centred (black where it does not reach, cut where it passes). A take of the canvas's shape is only scaled (up or
+  down). One setting per board; no per-shot override (backlog).
+- **The `canvas` op** `{op: canvas, width?, height?, fps?, fit?}` (absent fields kept): `width` and `height` snapped to
+  the nearest multiple of **8** (halves up: ⌊(v + 4) / 8⌋ × 8), then held to 16-8192 (8, not 16, so the 1920 × 1080
+  and 1080 × 1920 presets are kept as they are; a model's own steps are the resolver's, as before); `fps` a whole
+  number 1-120. It is an edit like any other: with the call's other ops one revision, so History shows it and one undo
+  puts back the size, fps, fit and every frame together. Its revision's summary (`ops_summary` for an assistant edit,
+  the History row): `Canvas 848 × 480 · 24 fps → 1080 × 1920 · 30 fps, crop` (the fit's words: crop, fit width,
+  fit height); the fit alone: `Canvas fit: fit width`.
+- **A new fps rescales every frame** with r = new / old, so every time in seconds stays: a block's `at'` = R(at) and
+  its end R(at + length), `length'` = end' − at' (blocks that met still meet; gaps scale); a transition's `length'` =
+  R(length), at least 1 when it was more than 0 (dissolves, fades, wipes, morphs and crossfades follow). R(x) =
+  ⌊(2 · x · new + old) / (2 · old)⌋ (half up, in whole numbers, so studio and the web agree). A block whose length
+  would round to 0 refuses the op: 422 `MagicEditError` `Shot 3 is too short for 12 fps.` (its name). The board rules
+  then run on the result as after any op. Fields in seconds (`fade_in`, `fade_out`) and dB (`gain_db`, `ducking`)
+  are unchanged; links, picks and requests are unchanged (a request's own `width` and `height` stay; absent ones are
+  the board's at run time). A size change moves no frame. Storyboard frames take the new shape the next time they are
+  made; assets do not depend on the canvas. `fixtures/magic/edits.canvas.json` holds the cases (studio's api/magic
+  and the web's lib/magic.ts replay it; `make contracts-check` validates its documents).
+- **Memory** (studio only, the dry run too): when the new size makes a block that is not done, planned at the board's
+  canvas, peak above what its host has, the edit's `warnings` carry `Big for <host>: shots may run out of memory.`
+  (the plan's `peak_gb` against the host's memory, as POST /runs/plan). Never a refusal. The Canvas dialog shows it
+  from a dry run.
+- **Status: the canvas is not an input.** The canvas op leaves every block's status as it was (a done shot stays done).
+  `magic_runs` keeps the canvas each run was made for (`width`, `height`, `fps`; rows from before 1.112 take the
+  board's target, which could not change then). The inputs hash counts the block's length in frames at that run's
+  fps: when the board's fps differs, the length is first converted, R(length) from the board's fps to the run's, and a
+  length within one frame of the kept one counts as the same (rounding).
+- **made_at** (`MagicStatus.made_at`, the agent view's block `made_at`: {width, height, fps}): present when the block's
+  shown take came from a board run made for another canvas (any of the three differs); absent for the board's
+  canvas, an upload (`take_add`) or no run. It is not a status: the board shows a grey badge `made at 848 × 480 · 24
+  fps`; the fix list lists such blocks as neutral rows (grey, not counted in the amber warning count) with Run and
+  `Run again at the new size` (an ordinary `…/run` of those blocks, under the ask rule above the run limit); a new run
+  made for the board's canvas clears it, and an undo of the canvas op clears it too.
+- **A take's own size and fps** (`MagicTake.width`, `height`: Take.width and height, null for audio; `fps`:
+  Take.video.fps for a video, null otherwise).
+- **Play** fits each picture take (image or video, a morph's too) to the canvas by the board's fit, and plays a video
+  at its own fps retimed to the board's: the frame at a time t is the take's frame at t (its length in seconds kept).
+- **Send to Timeline** (and so Export, which sends then exports): the sequence's target is the board's (fps not on the
+  Timeline's table: 24, a warning, as before; times go over in seconds). The Timeline's export conform letterboxes (scale
+  then pad: the whole picture, black bars), which is `fit_width` for a take wider than the canvas and `fit_height` for
+  a taller one. A V1 shot whose take's shape differs from the canvas and whose fit gives another picture (`crop`
+  always; `fit_width` on a taller take; `fit_height` on a wider take) is **baked** as an effect is: its clip is a
+  bake with the fit's `scale` and `crop` steps (the bake job's graph, `BuildBake`), and the joins baked from it read
+  the fitted picture. A take at another fps needs no bake: the conform's `fps` filter retimes it keeping its seconds.
+  Nothing is baked when every take has the canvas's shape.
+- **New board** offers 9:16 · 1080 × 1920 beside 16:9 · 1280 × 720, 16:9 · 1920 × 1080, 9:16 · 720 × 1280 and 1:1 ·
+  1024 × 1024 (the web's presets, not the contract's); the Canvas dialog offers the same presets and Custom, any fps
+  (24, 25, 30 as quick picks) and the fit, greyed with `same shape` while the new size keeps the canvas's shape (an
+  fps-only change).
+- **The Assistant and helm mcp**: `try_board_edit` and `edit_board` take the `canvas` op (both surfaces, from
+  tools/catalog.json); `create_board`'s `target` takes `fit`; `show_board`'s agent view carries the target's `fit` and
+  each block's `made_at`. The `board_edit` card's estimate is empty for a canvas op (it starts no run); re-running the
+  shots made at another canvas is `run_blocks` with their ids, under the ask rule. The Magic director skill says when
+  to change the canvas (a brief asks for vertical or a frame rate) and that old shots stay, fitted.
+
 ### Magic: the Assistant (API 1.87; plan 39 phase F, board MagicBoard frame 8; normative)
 
 - **Tools** (`tools/catalog.json`, surface assistant, served by studio as the thread's owner, its writes labelled

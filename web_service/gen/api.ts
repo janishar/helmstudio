@@ -9296,6 +9296,19 @@ export interface components {
             height: number;
             fps: number;
             sample_rate: number;
+            /** @description from 1.112: how a take of another shape fills the canvas when played and sent; absent: crop */
+            fit?: components["schemas"]["MagicFit"];
+        };
+        /**
+         * @description from 1.112 (contracts/README.md, Magic: canvas): crop scales the take to cover the canvas and cuts the edges, centred; fit_width scales it to the canvas's width and fit_height to its height, keeping its aspect ratio, centred (black where it does not reach, cut where it passes)
+         * @enum {string}
+         */
+        MagicFit: "crop" | "fit_width" | "fit_height";
+        /** @description from 1.112: the canvas a block's shown take was made for, when that differs from the board's now (contracts/README.md, Magic: canvas) */
+        MagicMadeAt: {
+            width: number;
+            height: number;
+            fps: number;
         };
         MagicLane: {
             id: components["schemas"]["MagicId"];
@@ -9697,6 +9710,13 @@ export interface components {
             op: "ducking";
             on?: boolean;
             db?: number;
+        } | {
+            /** @constant */
+            op: "canvas";
+            width?: number;
+            height?: number;
+            fps?: number;
+            fit?: components["schemas"]["MagicFit"];
         };
         MagicIds: components["schemas"]["MagicId"][];
         MagicEdits: {
@@ -9887,6 +9907,8 @@ export interface components {
             progress?: number;
             /** @description failed: why */
             error?: string;
+            /** @description from 1.112: its shown take came from a run made for another canvas (absent: the board's, or no run); a neutral badge, not a status: the take plays fitted and retimed */
+            made_at?: components["schemas"]["MagicMadeAt"];
             /** @description from 1.89, a dialogue only: each turn's own status, in the turns' order (the block's is running when one is, failed when one failed with no take, draft when none has a take, out of date when one is out of date or has no take, else done) */
             turns?: {
                 status: components["schemas"]["MagicStatusName"];
@@ -9922,6 +9944,11 @@ export interface components {
             duration_s?: number | null;
             /** @description from 1.89, a song with tagged lyrics (Take.audio.sections): its parts, the markers on its music block */
             sections?: components["schemas"]["AudioSection"][];
+            /** @description from 1.112: the take's own size (Take.width), null for audio; Play and Send fit it to the canvas by the board's fit */
+            width?: number | null;
+            height?: number | null;
+            /** @description from 1.112, a video: its own frame rate (Take.video.fps); Play and Send retime it to the board's fps, keeping its seconds; null otherwise */
+            fps?: number | null;
         };
         /** @description one run of a block (its run history) */
         MagicBlockRun: {
@@ -10183,6 +10210,8 @@ export interface components {
             fade_in?: number;
             /** @description from 1.106, an audio block with a fade out only: seconds */
             fade_out?: number;
+            /** @description from 1.112: as MagicStatus.made_at (its take was made for another canvas: "made at 848 × 480 · 24 fps"; run it again to make it at the board's) */
+            made_at?: components["schemas"]["MagicMadeAt"];
         };
         /** @description GET …/{board_id}?view=agent: what an agent reads to plan edits; no signed links */
         MagicAgentView: {

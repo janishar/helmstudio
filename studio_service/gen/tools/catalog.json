@@ -3749,7 +3749,7 @@
               "fps",
               "sample_rate"
             ],
-            "description": "size and rates; absent: 1280 x 720, 24 fps, 48000 Hz",
+            "description": "size, rates and fit; absent: 1280 x 720, 24 fps, 48000 Hz, crop",
             "properties": {
               "width": {
                 "type": "integer",
@@ -3770,6 +3770,15 @@
                 "type": "integer",
                 "minimum": 8000,
                 "maximum": 192000
+              },
+              "fit": {
+                "type": "string",
+                "enum": [
+                  "crop",
+                  "fit_width",
+                  "fit_height"
+                ],
+                "description": "how a take of another shape fills the canvas; absent: crop"
               }
             }
           }
@@ -4877,6 +4886,42 @@
                       "maximum": -3
                     }
                   }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "op"
+                  ],
+                  "additionalProperties": false,
+                  "description": "canvas: the board's size, fps and fit after it is made (absent fields kept): width and height snap to steps of 8; a new fps rescales every block's and transition's frames so times in seconds stay; old takes are not re-run, they play fitted (fit: crop fills and cuts the edges, fit_width or fit_height keeps the take's aspect ratio) and show made_at in show_board",
+                  "properties": {
+                    "op": {
+                      "const": "canvas"
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 8192
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 8192
+                    },
+                    "fps": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 120
+                    },
+                    "fit": {
+                      "type": "string",
+                      "enum": [
+                        "crop",
+                        "fit_width",
+                        "fit_height"
+                      ]
+                    }
+                  }
                 }
               ]
             }
@@ -5919,6 +5964,42 @@
                       "type": "number",
                       "minimum": -24,
                       "maximum": -3
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "op"
+                  ],
+                  "additionalProperties": false,
+                  "description": "canvas: the board's size, fps and fit after it is made (absent fields kept): width and height snap to steps of 8; a new fps rescales every block's and transition's frames so times in seconds stay; old takes are not re-run, they play fitted (fit: crop fills and cuts the edges, fit_width or fit_height keeps the take's aspect ratio) and show made_at in show_board",
+                  "properties": {
+                    "op": {
+                      "const": "canvas"
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 8192
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 8192
+                    },
+                    "fps": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 120
+                    },
+                    "fit": {
+                      "type": "string",
+                      "enum": [
+                        "crop",
+                        "fit_width",
+                        "fit_height"
+                      ]
                     }
                   }
                 }
