@@ -601,6 +601,16 @@
       "x": 3040,
       "y": 7440,
       "page": "timeline"
+    },
+    "MagicCanvas.dc.html": {
+      "expand": "fill",
+      "h": 2960,
+      "is_interactive": true,
+      "title": "Magic \u00b7 the canvas after a board is made: the size chip and Canvas dialog, the fit choices, shots made at another size, History (plan 43)",
+      "w": 1440,
+      "x": 4560,
+      "y": 7440,
+      "page": "timeline"
     }
   },
   "createdOnFiles": {
@@ -724,6 +734,7 @@
     "Magic.dc.html",
     "ContextMenus.dc.html",
     "AudioFades.dc.html",
+    "MagicCanvas.dc.html",
     "Pipelines.dc.html",
     "Pipeline.dc.html",
     "PipelineGraph.dc.html",
