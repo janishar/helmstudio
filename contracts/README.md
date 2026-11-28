@@ -4535,7 +4535,7 @@ seconds; old takes are fitted, never re-run by the change.
   length within one frame of the kept one counts as the same (rounding).
 - **made_at** (`MagicStatus.made_at`, the agent view's block `made_at`: {width, height, fps}): present when the block's
   shown take came from a board run made for another canvas (any of the three differs); absent for the board's
-  canvas, an upload (`take_add`) or no run. It is not a status: the board shows a grey badge `made at 848 × 480 · 24
+  canvas, an upload (`take_add`), no run, or a voice, music or sound block (a sound does not depend on the canvas). It is not a status: the board shows a grey badge `made at 848 × 480 · 24
   fps`; the fix list lists such blocks as neutral rows (grey, not counted in the amber warning count) with Run and
   `Run again at the new size` (an ordinary `…/run` of those blocks, under the ask rule above the run limit); a new run
   made for the board's canvas clears it, and an undo of the canvas op clears it too.

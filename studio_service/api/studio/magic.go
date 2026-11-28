@@ -321,11 +321,12 @@ func (s *Service) GetMagicAgent(ctx context.Context, caller common.Caller, id st
 		for i := range out.Transitions {
 			out.Transitions[i].Mode = modes[out.Transitions[i].ID]
 		}
-		runs, err := boardRuns(ctx, tx, row.ID) // API 1.81: the derived status
+		runs, err := boardRuns(ctx, tx, row.ID, d) // API 1.81: the derived status
 		status := blockStatuses(d, runs)
 		for i := range out.Blocks {
 			st := status[out.Blocks[i].ID]
 			out.Blocks[i].Status, out.Blocks[i].Error, out.Blocks[i].Turns = st.Status, st.Error, st.Turns // API 1.93
+			out.Blocks[i].MadeAt = st.MadeAt                                                               // API 1.112
 		}
 		return err
 	})
@@ -435,6 +436,7 @@ func (s *Service) EditMagicBoard(ctx context.Context, caller common.Caller, id s
 		}
 		out = dto.MagicEditResult{Revision: row.Revision, DryRun: body.DryRun, Diff: magic.DiffDocs(before, doc),
 			Warnings: append(magic.Warnings(doc), magic.DipWarnings(doc, secs)...)}
+		out.Warnings = append(out.Warnings, s.bigWarnings(ctx, tx, caller, row.ID, before, doc)...) // API 1.112
 		if body.DryRun {
 			out.Board, err = s.boardDTO(ctx, tx, row)
 			out.Board.Doc = doc // what it would be: nothing is written
@@ -447,7 +449,7 @@ func (s *Service) EditMagicBoard(ctx context.Context, caller common.Caller, id s
 			}
 		}
 		summary := strings.Join(names, ", ")
-		if common.ViaOf(caller.Via) == "assistant" { // API 1.87: History says what the Assistant changed
+		if common.ViaOf(caller.Via) == "assistant" || slices.Contains(names, "canvas") { // API 1.87: History says what the Assistant changed; 1.112: a canvas change in its words
 			summary = magic.Describe(before, doc)
 		}
 		undo := row.Revision

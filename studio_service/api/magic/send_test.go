@@ -285,3 +285,42 @@ func TestSendSoundJoins(t *testing.T) {
 		t.Fatalf("dip: %v", w)
 	}
 }
+
+// TestSendFit (API 1.112): a take of another shape is baked fitted when its fit cuts it (crop always; fit_width on a
+// taller take; fit_height on a wider one); the conform's letterbox covers the rest, and a take of the canvas's shape
+// is only scaled.
+func TestSendFit(t *testing.T) {
+	for _, c := range []struct {
+		fit       string
+		w, h      int
+		baked     bool
+		wantSteps string
+	}{
+		{"crop", 1280, 720, true, "crop=1080:1920"},
+		{"fit_width", 1280, 720, false, ""},
+		{"fit_height", 1280, 720, true, "scale=-2:1920"},
+		{"fit_width", 720, 1600, true, "scale=1080:-2"},
+		{"crop", 540, 960, false, ""}, // the canvas's shape: only scaled
+	} {
+		d := Doc{Target: Target{Width: 1080, Height: 1920, FPS: 30, SampleRate: 48000, Fit: new(c.fit)},
+			Lanes:  []*Lane{{ID: "shots", Name: "Shots", Role: "shots"}},
+			Blocks: []*Block{{ID: "s1", Lane: "shots", At: 0, Length: 60, Kind: "video", Name: "Shot 1", Takes: []string{tA}}}}.filled()
+		takes := map[string]timeline.Take{tA: {Kind: "video", DurationS: 4, Width: c.w, Height: c.h}}
+		out := BuildSend(d, takes, nil, nil, true)
+		if got := len(out.Bakes) == 1; got != c.baked {
+			t.Fatalf("%s %dx%d: baked %v, want %v", c.fit, c.w, c.h, got, c.baked)
+		}
+		if c.baked {
+			bk := out.Bakes[0]
+			if bk.Title != "Shot 1 · fit" || !strings.Contains(strings.Join(bk.Sides[0].Filters, ","), c.wantSteps) {
+				t.Errorf("%s: %+v", c.fit, bk)
+			}
+			if _, err := timeline.BuildBake(out.Doc.Target, bk.Kind, []timeline.BakeSide{{Kind: "video", End: 2, Filters: bk.Sides[0].Filters}}, bk.Frames); err != nil {
+				t.Error(err)
+			}
+		}
+		if out.Doc.Target.FPS != 30 || out.Doc.Target.Width != 1080 {
+			t.Errorf("target %+v", out.Doc.Target)
+		}
+	}
+}

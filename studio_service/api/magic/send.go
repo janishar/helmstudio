@@ -86,6 +86,7 @@ type sendShot struct {
 	srcOff     int     // board frames into its take its clip starts (a kept dissolve's handle)
 	rate       float64 // Slow
 	filters    []string
+	fitted     bool     // API 1.112: its take is fitted to the canvas in a bake (filters start with the fit's)
 	head, tail int      // board frames a bake or a morph takes from its start and its end
 	headClip   *v1Piece // what fills its head (a fade in's bake)
 	after      *v1Piece // what follows it (its join's bake or morph)
@@ -232,6 +233,10 @@ func (sb *sendBuild) collectShots(status map[string]string) {
 				default:
 					sh.take, sh.kind = id, tk.Kind
 					sh.avail = b.Length
+					// API 1.112: a take of another shape whose fit is not the conform's letterbox is baked fitted
+					if t := d.Target; timeline.NeedsFit(t.FitOf(), tk.Width, tk.Height, t.Width, t.Height) {
+						sh.filters, sh.fitted = timeline.FitSteps(t.FitOf(), t.Width, t.Height), true
+					}
 					if tk.Kind == "video" {
 						sh.avail = int(math.Floor(tk.DurationS*fps + 1e-6))
 					}
@@ -450,7 +455,11 @@ func (sb *sendBuild) effectBakes() {
 			hi = min(hi, sh.avail-sh.srcOff)
 		}
 		if hi > lo {
-			addBake(sh.b.ID, "effects", short(sh.b)+" · effects", hi-lo, side(sh, lo, hi))
+			title := short(sh.b) + " · effects"
+			if sh.fitted && len(sh.filters) == 2 && sh.rate == 1 { // only the fit (API 1.112)
+				title = short(sh.b) + " · fit"
+			}
+			addBake(sh.b.ID, "effects", title, hi-lo, side(sh, lo, hi))
 		}
 	}
 }

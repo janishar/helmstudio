@@ -194,6 +194,9 @@ func loadTakes(ctx context.Context, tx pgx.Tx, ownerID string, ids []string) (ma
 // ruleTake is what the rules know of a take.
 func ruleTake(row gallerymodel.Take) timeline.Take {
 	out := timeline.Take{Kind: row.Kind, Bytes: row.Bytes}
+	if row.Width != nil && row.Height != nil { // API 1.112: a Magic send fits it
+		out.Width, out.Height = *row.Width, *row.Height
+	}
 	var video *gallerydto.Video
 	if json.Unmarshal(row.Video, &video) == nil && video != nil {
 		out.DurationS, out.HasAudio = video.DurationS, video.HasAudio

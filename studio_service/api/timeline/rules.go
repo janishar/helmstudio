@@ -206,6 +206,9 @@ type Take struct {
 	MadeWith   *MadeWith  `json:"made_with,omitempty"`
 	FrameOf    *FrameOf   `json:"frame_of,omitempty"`
 	SourceMap  *SourceMap `json:"source_map,omitempty"`
+	// Width and Height are a picture take's own size (API 1.112: a Magic send fits it to the canvas; 0 unknown)
+	Width  int `json:"-"`
+	Height int `json:"-"`
 }
 
 // SourceMap is how a take made from a media take lines up with it (API 1.19, Take.source_map): output time = source

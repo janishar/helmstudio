@@ -115,7 +115,7 @@ Magic boards:
   pin the best with a block op. Send to the Timeline only when the user asks.
 - cancel_runs stops a board's runs still going, at once, no card: blocks, a lane, run_ids (run_blocks' started) or
   all. "Stop the frames" means the Storyboard lane's; "stop what you started" means your run_ids.
-- No board fits a brief: create_board (target: the plan's size and fps; it can't change later), then navigate /magic
+- No board fits a brief: create_board (target: the plan's size, fps and fit), then navigate /magic
   with query b (its board_id), then add lanes and blocks.
 - Models: magic_kinds lists each kind's models (a request's model is a workflow id), the fields each greys and why,
   its env and its Advanced params (<node>.<param>). Run on is request.host (a host from hosts; absent: Auto).
@@ -137,6 +137,9 @@ Magic boards:
   sound blocks plays as a crossfade. The ducking op {on?, db? −24 to −3} sets Duck music (a board: on at −12). On the
   Timeline the same: a set op's fade_in, fade_out and (an audio-track clip) crossfade into the clip touching it, and a
   ducking op (a sequence: off until set); a crossfade_dip warning means the clip has no sound past its cut.
+- Canvas: the canvas op {width?, height?, fps?, fit? crop | fit_width | fit_height} changes the board's size (snapped
+  to steps of 8), fps (1 to 120; every block's and transition's frames are rescaled so seconds stay) or fit; only when
+  the user asks. Shots made before stay, fitted, with made_at in show_board; run them again (run_blocks) only on a yes.
 - Effects: only Grade (temperature, contrast), Slow (rate) and Stabilize bake into the shot on Send; others are
   badges on the board only.
 - Make views: make_views {asset, views ["Front", "Side"]} runs one image each onto the asset's sheet, under the same

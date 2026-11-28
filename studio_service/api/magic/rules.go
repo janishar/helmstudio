@@ -50,6 +50,8 @@ func CheckTarget(t Target) string {
 		return "target: fps must be 1 to 120"
 	case t.SampleRate < 8000 || t.SampleRate > 192000:
 		return "target: sample_rate must be 8000 to 192000"
+	case t.Fit != nil && !slices.Contains(Fits, *t.Fit):
+		return "target: fit must be one of " + strings.Join(Fits, ", ")
 	}
 	return ""
 }
@@ -391,6 +393,13 @@ func Warnings(d Doc) []string {
 // ------------------------------------------------------------------ the agent view
 
 // AgentBlock is MagicAgentBlock.
+// MadeAt is the canvas a block's shown take was made for, when that is not the board's (API 1.112).
+type MadeAt struct {
+	Width  int `json:"width"`
+	Height int `json:"height"`
+	FPS    int `json:"fps"`
+}
+
 type AgentBlock struct {
 	ID     string  `json:"id"`
 	Lane   string  `json:"lane"`
@@ -420,6 +429,7 @@ type AgentBlock struct {
 	// Request is its standard request as stored (API 1.88): a block op's request replaces it whole, so an agent sends
 	// it back with its changes
 	Request map[string]any `json:"request"`
+	MadeAt  *MadeAt        `json:"made_at,omitempty"` // API 1.112
 }
 
 // TurnStatus is one dialogue turn's status (API 1.89, MagicStatus.turns).
@@ -635,9 +645,23 @@ func blockWords(bs []*Block) string {
 	return andList(parts)
 }
 
+// AtFPS is d with its frames rescaled to fps as the canvas op does (API 1.112), so a diff against a board at fps shows
+// only what else changed; d when the fps is the same or a block would be too short.
+func AtFPS(d Doc, fps int) Doc {
+	if d.Target.FPS == fps {
+		return d
+	}
+	if r := Apply(d, Op{Name: "canvas", Raw: json.RawMessage(fmt.Sprintf(`{"op":"canvas","fps":%d}`, fps))}); r.Error == "" {
+		return r.Doc
+	}
+	return d
+}
+
 // Describe is an edit from a to b in the board's words (contracts/README.md "Magic: the Assistant"): "Added Shot 2
 // and Shot 3; moved Line 2; removed Shot 5; changed Shot 1", then lanes, assets, transitions and ties; "No change".
 func Describe(a, b Doc) string {
+	canvas := CanvasSummary(a.Target, b.Target) // API 1.112: first, and a's frames at b's fps so a rescale is no change
+	a = AtFPS(a, b.Target.FPS)
 	diff := DiffDocs(a, b)
 	pick := func(d Doc, ids []string, keep func(was, is *Block) bool) []*Block {
 		var out []*Block
@@ -718,6 +742,9 @@ func Describe(a, b Doc) string {
 	say("changed", count(len(diff.Transitions.Changed), "a transition", "transitions"))
 	say("tied", count(len(diff.Links.Added)+len(diff.Links.Changed), "a block", "blocks"))
 	say("untied", count(len(diff.Links.Removed), "a block", "blocks"))
+	if canvas != "" {
+		parts = append([]string{canvas}, parts...)
+	}
 	if len(parts) == 0 {
 		return "No change"
 	}

@@ -38,3 +38,15 @@ func TestDescribe(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// TestDescribeCanvas: a canvas change leads, and an fps change's rescale is no change of its own (API 1.112).
+func TestDescribeCanvas(t *testing.T) {
+	a := Empty(Target{Width: 848, Height: 480, FPS: 24, SampleRate: 48000})
+	a.Blocks = []*Block{{ID: "s1", Lane: "shots", At: 0, Length: 48, Kind: "video", Name: "Shot 1", Request: map[string]any{"kind": "video"}, Takes: []string{}, Effects: []Effect{}}}
+	b := a.Clone()
+	b.Target = Target{Width: 1080, Height: 1920, FPS: 30, SampleRate: 48000}
+	b.Blocks[0].Length = 60
+	if got := Describe(a, b); got != "Canvas 848 × 480 · 24 fps → 1080 × 1920 · 30 fps, crop" {
+		t.Errorf("got %q", got)
+	}
+}

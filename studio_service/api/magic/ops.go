@@ -22,6 +22,19 @@ type Target struct {
 	Height     int `json:"height"`
 	FPS        int `json:"fps"`
 	SampleRate int `json:"sample_rate"`
+	// Fit is how a take of another shape fills the canvas (API 1.112: crop, fit_width, fit_height; absent = crop)
+	Fit *string `json:"fit,omitempty"`
+}
+
+// Fits are MagicFit's values (API 1.112).
+var Fits = []string{"crop", "fit_width", "fit_height"}
+
+// FitOf is t's fit: crop when absent.
+func (t Target) FitOf() string {
+	if t.Fit == nil {
+		return "crop"
+	}
+	return *t.Fit
 }
 
 // Lane is one lane; its place in Doc.Lanes is its order.
@@ -548,6 +561,10 @@ type fields struct {
 	Take    string          `json:"take"`
 	On      *bool           `json:"on"` // API 1.106: ducking's
 	DB      *float64        `json:"db"`
+	Width   *int            `json:"width"` // API 1.112: canvas's
+	Height  *int            `json:"height"`
+	FPS     *int            `json:"fps"`
+	Fit     *string         `json:"fit"`
 }
 
 // opFields is each op's fields (MagicOp): the ones it takes, then the required ones.
@@ -572,7 +589,8 @@ var opFields = map[string][2][]string{
 	"asset_add":    {{"asset"}, {"asset"}}, // API 1.83: assets, a block's own picture
 	"asset":        {{"id", "set"}, {"id", "set"}},
 	"take_add":     {{"id", "take"}, {"id", "take"}},
-	"ducking":      {{"on", "db"}, {}}, // API 1.106: the board's Duck music
+	"ducking":      {{"on", "db"}, {}},                      // API 1.106: the board's Duck music
+	"canvas":       {{"width", "height", "fps", "fit"}, {}}, // API 1.112: the board's size, fps and fit
 }
 
 // AssetNew is an asset as asset_add gives it (its id optional).
@@ -737,6 +755,16 @@ func Shape(op Op) string {
 	if f.Op == "transition" && !slices.Contains(TransitionKinds, f.Kind) {
 		return "kind must be one of " + strings.Join(TransitionKinds, ", ")
 	}
+	if f.Op == "canvas" {
+		switch {
+		case f.Width != nil && (*f.Width < 1 || *f.Width > 8192), f.Height != nil && (*f.Height < 1 || *f.Height > 8192):
+			return "width and height must be 1 to 8192"
+		case f.FPS != nil && (*f.FPS < 1 || *f.FPS > 120):
+			return "fps must be 1 to 120"
+		case f.Fit != nil && !slices.Contains(Fits, *f.Fit):
+			return "fit must be one of " + strings.Join(Fits, ", ")
+		}
+	}
 	if f.Length != nil && *f.Length < 0 || f.At != nil && *f.At < 0 || f.Index != nil && *f.Index < 0 {
 		return "times and lengths are frames from 0"
 	}
@@ -836,6 +864,7 @@ var opApply = map[string]func(d *Doc, f fields, before map[string]Block) Applied
 	"asset":        opAsset,
 	"take_add":     opTakeAdd,
 	"ducking":      opDucking, // API 1.106
+	"canvas":       opCanvas,  // API 1.112
 }
 
 // picked is the blocks of ids still on d.
@@ -1431,4 +1460,62 @@ func opTakeAdd(d *Doc, f fields, before map[string]Block) Applied {
 	}
 	b.Pinned = &f.Take
 	return Applied{Doc: *d}
+}
+
+// Snap8 is a canvas side snapped to the nearest multiple of 8 (halves up), held to 16-8192 (API 1.112).
+func Snap8(v int) int { return min(max((v+4)/8*8, 16), 8192) }
+
+// Rescale is frame x at fps old in fps new, half up in whole numbers (API 1.112: R(x) = ⌊(2·x·new + old)/(2·old)⌋).
+func Rescale(x, old, new int) int {
+	if old == new || old <= 0 {
+		return x
+	}
+	return (2*x*new + old) / (2 * old)
+}
+
+// opCanvas applies the canvas op (API 1.112): the size snapped to 8, the fit, and a new fps rescaling every block's
+// and transition's frames so times in seconds stay.
+func opCanvas(d *Doc, f fields, before map[string]Block) Applied {
+	if f.Width != nil {
+		d.Target.Width = Snap8(*f.Width)
+	}
+	if f.Height != nil {
+		d.Target.Height = Snap8(*f.Height)
+	}
+	if f.Fit != nil {
+		d.Target.Fit = new(*f.Fit)
+	}
+	if old := d.Target.FPS; f.FPS != nil && *f.FPS != old {
+		nw := *f.FPS
+		for _, b := range d.Blocks {
+			at, end := Rescale(b.At, old, nw), Rescale(b.end(), old, nw)
+			if end <= at {
+				return refused(fmt.Sprintf("%s is too short for %d fps.", b.Name, nw))
+			}
+			b.At, b.Length = at, end-at
+		}
+		for _, t := range d.Transitions {
+			if t.Length > 0 {
+				t.Length = max(Rescale(t.Length, old, nw), 1)
+			}
+		}
+		d.Target.FPS = nw
+	}
+	return done(d)
+}
+
+// fitWords are the fit's words in a summary.
+var fitWords = map[string]string{"crop": "crop", "fit_width": "fit width", "fit_height": "fit height"}
+
+// CanvasSummary is a canvas change's History text (API 1.112): "Canvas 848 × 480 · 24 fps → 1080 × 1920 · 30 fps,
+// crop", or "Canvas fit: fit width" when only the fit changed; "" when nothing changed.
+func CanvasSummary(was, now Target) string {
+	if was.Width == now.Width && was.Height == now.Height && was.FPS == now.FPS {
+		if was.FitOf() == now.FitOf() {
+			return ""
+		}
+		return "Canvas fit: " + fitWords[now.FitOf()]
+	}
+	return fmt.Sprintf("Canvas %d × %d · %d fps → %d × %d · %d fps, %s", was.Width, was.Height, was.FPS,
+		now.Width, now.Height, now.FPS, fitWords[now.FitOf()])
 }
