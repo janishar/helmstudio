@@ -11,3 +11,4 @@ What to fix on a board (Magic, MagicBoard frames 11 and 5b): one warning icon at
 - The block itself keeps its status badge ("Failed", "Out of date", "Doesn't fit").
 
 - A crossfade that dips (API 1.106, AudioFades frame 2): its row reads "made before the crossfade: it dips instead" in amber with Run again and Keep dip; the count includes it ("1 dip").
+- A shot made at another size or fps (MagicCanvas frame 3b, plan 43): a neutral row, "made at 848 × 480 · 24 fps" in `t2`, with Run; the foot reads "Run again at the new size". These rows are not counted in the amber warning count: with only them, the icon is grey (`t2`, a `ln` ring, its count a `s3` pill with `t1b` text) and its label reads "Blocks to fix: 4 at another size". Above the run limit Run asks first.

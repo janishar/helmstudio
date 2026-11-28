@@ -6,7 +6,7 @@ alpha.8 row 6 (owner, 2026-11-28: "add to next relase item changing frame and fp
 ## The feature
 
 - The header's locked "848 × 480 · 24 fps" chip opens a Canvas dialog: New board's size presets (16:9 720p and
-  1080p, 9:16, 1:1, Custom) and fps. The change is one board edit: History shows it, Undo puts it back.
+  1080p, 9:16 720 × 1280 and 1080 × 1920, 1:1, Custom) and fps. The change is one board edit: History shows it, Undo puts it back.
 - Times stay in seconds: a new fps rescales every block's place and length, so shots, voice, music, fades and
   crossfades stay in step.
 - Storyboard frames follow the new shape the next time they are made; asset views do not depend on the canvas.
@@ -25,6 +25,17 @@ alpha.8 row 6 (owner, 2026-11-28: "add to next relase item changing frame and fp
 3. **Any fps** ("allow any fps and model generated fps will be adjusted when placed in the view"): the board takes
    any fps; a take made at the model's own fps is retimed to the board's fps when it is placed (play and export),
    keeping its length in seconds.
+
+## Decided by the orchestrator for the owner (2026-11-29, review in the morning)
+
+1. The three fit choices stay (Center crop, Fit width, Fit height), though for one shape pair one fit gives the same
+   picture as crop.
+2. A 9:16 · 1080 × 1920 preset in both the Canvas dialog and New board.
+3. Shots fitted from another size or fps are neutral rows in the fix list (grey, not counted in the amber warning
+   count; the icon stays grey while nothing else needs fixing), with Run on each and "Run again at the new size".
+4. Fit is greyed with "same shape" when the new size keeps the canvas's shape (an fps-only change).
+5. No per-shot fit override (backlog).
+6. The run-limit text on boards is "10 min" (the alpha.7 default).
 
 ## Next
 
