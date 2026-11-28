@@ -48,3 +48,12 @@ build in Magic, Play, Send and Export, the Assistant and helm mcp.
 ## Later (owner, 2026-11-29)
 
 "also allow existing image, audio, video to match the frame and fps with modification like fit fill slow, fast": alpha.8 row 13, a per-block / per-clip fit (Fit, Fill, fit width, fit height) and time (Slow, Fast to fill the length) in Magic and on the Timeline; it replaces the overnight call "no per-shot fit override".
+
+## How it is built (owner, 2026-11-29: "make these features accessible to assitant and mcp, write tools or use srandard libraries for the scaling and other things")
+
+- Every canvas, fit and speed choice is an edit op the Assistant (try_board_edit / edit_board, try_timeline_edit /
+  edit_timeline) and helm mcp can set, with its args in the tools catalog and studio's allow-lists.
+- No hand-written image or audio maths: Export, bakes and conforms use ffmpeg's own filters (`scale` with
+  `force_original_aspect_ratio` decrease or increase, `crop`, `pad`, `setsar`, `fps`, `setpts` for slow and fast,
+  `atempo` for audio speed with pitch kept, chained past its 0.5 to 2 range); the player uses the browser's own
+  `object-fit` (contain / cover) and `playbackRate` with `preservesPitch`.
