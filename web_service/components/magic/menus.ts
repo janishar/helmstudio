@@ -75,6 +75,9 @@ import {
   inLane,
   secs,
   shown,
+  rateOf,
+  FIT_KINDS,
+  SPEED_KINDS,
   usedIn,
   type Asset,
   type Block,
@@ -94,6 +97,7 @@ import {
 } from "@/lib/magic";
 import { missingViews, viewName } from "@/lib/magic-assets";
 import { FADE_MAX, FADE_PICKS } from "@/lib/timeline";
+import { fitRow, speedRow } from "@/components/fit";
 
 const RUNS_OFF = "Runs come with the standard request";
 
@@ -284,8 +288,31 @@ const laneItems = (a: Act, ids: string[], from?: string): Item[] =>
       onPick: () => a.edit({ op: "move", ids, dt: 0, lane: l.id, mode: a.mode }),
     }));
 
+// API 1.113: Add effect no longer offers Slow (Time › does it); an old board's Slow badge keeps working
 const effectItems = (a: Act, ids: string[]): Item[] =>
-  EFFECTS.map((e) => ({ label: e.name, onPick: () => a.edit({ op: "effect", ids, effect: e }) }));
+  EFFECTS.filter((e) => !e.name.startsWith("Slow")).map((e) => ({
+    label: e.name,
+    onPick: () => a.edit({ op: "effect", ids, effect: e }),
+  }));
+
+/** API 1.113 (ClipFit frame 4): Fit › on frame, image and video blocks, Time › on video and sound blocks; on several
+ * selected, the rows set all of them in one edit. */
+export function fitTimeItems(a: Act, bs: Block[]): Item[] {
+  const pics = bs.filter((b) => FIT_KINDS.includes(b.kind));
+  const timed = bs.filter((b) => SPEED_KINDS.includes(b.kind));
+  const one = bs.length === 1 ? bs[0] : undefined;
+  const rate = one ? rateOf(one, shown(one, a.takes), a.doc.target.fps) : null;
+  return [
+    !!pics.length &&
+      fitRow(one?.fit, "Board default", (fit) =>
+        a.edit(pics.map((b) => ({ op: "block", id: b.id, set: { fit } }))),
+      ),
+    !!timed.length &&
+      speedRow("Time", !!one && one.speed === "fill", rate, (fill) =>
+        a.edit(timed.map((b) => ({ op: "block", id: b.id, set: { speed: fill ? "fill" : null } }))),
+      ),
+  ];
+}
 
 /** Fits a tied block to what it is tied to: a line to its shot's end, music to the run. */
 function fit(a: Act, b: Block) {
@@ -375,6 +402,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
       onPick: gain(Math.max(-60, db - 3)),
     },
     { label: "Reset level", icon: RotateCcw, off: db ? undefined : "At 0 dB", onPick: gain(0) },
+    ...fitTimeItems(a, [b]),
     ...fadeItems(a, b),
   ];
   if (b.kind === "voice")
@@ -554,6 +582,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
               onPick: ([t]) => t && a.edit({ op: "take_add", id: b.id, take: t.id }),
             }),
         },
+        ...fitTimeItems(a, [b]),
         "-",
         gate(a, {
           label: "Generate from board",
@@ -623,6 +652,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         onPick: () => a.edit({ op: "split", id: b.id, at: a.playhead }),
       },
       dup,
+      ...fitTimeItems(a, [b]),
       { label: "Add effect", icon: Blend, items: effectItems(a, [b.id]) },
       {
         // a shot ties a line, a cue or a sound to itself
@@ -732,6 +762,7 @@ export function multiMenu(a: Act, ids: string[]): { title: string; items: Item[]
         off: lanes.size > 1 ? "Pick blocks from one lane" : undefined,
         items: laneItems(a, ids, [...lanes][0]),
       },
+      ...fitTimeItems(a, bs),
       { label: "Add effect", icon: Blend, items: effectItems(a, ids) },
       {
         label: "Duplicate",

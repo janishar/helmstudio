@@ -59,6 +59,14 @@ export function voiceSpans(d: Doc, takes: Takes): [number, number][] {
     });
 }
 
+/** API 1.113: a fill block's take over its block, in frames: what it plays (`out`) and its length (`hold`), the rate
+ * held to 0.25-4 (above 4× the take is cut, below 0.25× it stops short and the rest is empty), as Send does. */
+export function fillSpan(b: Block, take: { duration?: number }, fps: number) {
+  const len = b.length;
+  const span = take.duration ? Math.max(1, Math.round(take.duration * fps)) : len;
+  return { out: Math.min(span, 4 * len) / fps, hold: Math.min(len, 4 * span) / fps };
+}
+
 /** A sound block's clips: its take over the block; a dialogue's turns one after another, a Loop's take again and
  * again, each its own length, the last cut at the block's end (API 1.89, as studio's Send). */
 export function soundClips(b: Block, takes: Takes, fps: number, d?: Doc) {
@@ -75,11 +83,28 @@ export function soundClips(b: Block, takes: Takes, fps: number, d?: Doc) {
     fade_in?: number;
     fade_out?: number;
     crossfade?: number;
+    hold?: number;
+    speed?: "fill";
   }[] = [];
   // the block's level is each clip's gain, as studio's Send (API 1.101)
   const gain = b.gain_db ? { gain_db: b.gain_db } : {};
   let at = b.at;
   const stop = end(b);
+  // API 1.113: Slow or fast to fill: the one take retimed over the block (pitch kept)
+  if (b.speed === "fill" && !b.request.turns && !loop && pieces[0]) {
+    const f = fillSpan(b, pieces[0], fps);
+    out.push({
+      id: b.id,
+      take_id: pieces[0].id,
+      in: 0,
+      out: f.out,
+      hold: f.hold,
+      speed: "fill",
+      at: at / fps,
+      ...gain,
+    });
+    at = stop;
+  }
   for (let i = 0; i < pieces.length && at < stop; i++) {
     const t = pieces[i];
     if (!t) continue;
@@ -133,13 +158,22 @@ export function toSequence(d: Doc, takes: Takes, dissolves = true) {
     const take = shown(b, takes);
     const tr =
       dissolves && d.transitions.find((x) => x.between?.[1] === b.id && x.kind === "dissolve");
+    const fill = take && b.kind === "video" && b.speed === "fill" ? fillSpan(b, take, fps) : null;
     v1.push({
       id: b.id,
       take_id: take?.id ?? null,
-      // a still (a frame, an image) holds; a video plays in to out
-      ...(take && b.kind === "video" ? { in: 0, out: s(b.length) } : { hold: s(b.length) }),
+      // a still (a frame, an image) holds; a video plays in to out; API 1.113 a fill video over its block
+      ...(fill
+        ? { in: 0, out: fill.out, hold: fill.hold, speed: "fill" }
+        : take && b.kind === "video"
+          ? { in: 0, out: s(b.length) }
+          : { hold: s(b.length) }),
       ...(tr ? { transition_in: { type: "dissolve", frames: tr.length } } : {}),
+      ...(take && b.fit ? { fit: b.fit } : {}),
     });
+    // below 0.25× the take stops short: the rest of the block is empty
+    if (fill && fill.hold < s(b.length))
+      v1.push({ id: `${b.id}.rest`, take_id: null, hold: s(b.length) - fill.hold });
     t = end(b);
   }
   const audio = d.lanes

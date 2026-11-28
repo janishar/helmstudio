@@ -8,7 +8,10 @@ export type Role = "storyboard" | "shots" | "voice" | "music" | "sound" | "free"
 export type TransitionKind = "cut" | "dissolve" | "fade" | "wipe" | "morph" | "crossfade";
 
 /** API 1.112: how a take of another shape fills the canvas (absent: crop). */
-export type Fit = "crop" | "fit_width" | "fit_height";
+export type Fit = "contain" | "crop" | "fit_width" | "fit_height";
+/** API 1.113: the kinds a block's own fit and speed are for */
+export const FIT_KINDS: readonly Kind[] = ["frame", "image", "video"];
+export const SPEED_KINDS: readonly Kind[] = ["video", "voice", "music", "sound"];
 export type Target = { width: number; height: number; fps: number; sample_rate: number; fit?: Fit };
 /** API 1.112: the canvas a block's shown take was made for, when it is not the board's now. */
 export type MadeAt = { width: number; height: number; fps: number };
@@ -84,6 +87,10 @@ export type Block = {
   /** API 1.106, a voice, music or sound block: seconds its sound rises from / falls to silence (absent = 0) */
   fade_in?: number;
   fade_out?: number;
+  /** API 1.113, a frame, image or video block: its own fit over the board's */
+  fit?: Fit;
+  /** API 1.113, a video or sound block: its take retimed to fill the block (slow or fast to fill) */
+  speed?: "fill";
 };
 /** API 1.106: Duck music under voice (a board without it: on at −12 dB). */
 export type Ducking = { on: boolean; db?: number };
@@ -162,6 +169,9 @@ export type Op =
         /** API 1.106: 0 or null removes */
         fade_in?: number | null;
         fade_out?: number | null;
+        /** API 1.113: null removes */
+        fit?: Fit | null;
+        speed?: "fill" | null;
       };
     }
   /** API 1.106: Duck music (absent fields kept) */
@@ -516,7 +526,14 @@ export function apply(doc: Doc, op: Op): Applied {
     case "block": {
       const b = get(op.id);
       if (!b) return { error: "That block is gone." };
+      // API 1.113: the board rules' 422s, by the block's index
+      const bi = d.blocks.indexOf(b);
+      if (op.set.fit && !FIT_KINDS.includes(b.kind))
+        return { error: `blocks[${bi}]: fit is for picture blocks` };
+      if (op.set.speed && !SPEED_KINDS.includes(b.kind))
+        return { error: `blocks[${bi}]: speed is for video and sound blocks` };
       Object.assign(b, structuredClone(op.set));
+      for (const k of ["fit", "speed"] as const) if (k in op.set && !op.set[k]) delete b[k];
       if ("pinned" in op.set && !op.set.pinned) delete b.pinned;
       if ("gain_db" in op.set && !op.set.gain_db) delete b.gain_db; // 0 or null: no level
       for (const k of ["fade_in", "fade_out"] as const) {
@@ -632,6 +649,7 @@ export const snap8 = (v: number) => Math.min(8192, Math.max(16, Math.floor((v + 
 export const rescale = (x: number, from: number, to: number) =>
   Math.floor((2 * x * to + from) / (2 * from));
 export const FIT_WORDS: Record<Fit, string> = {
+  contain: "fit",
   crop: "crop",
   fit_width: "fit width",
   fit_height: "fit height",
@@ -662,10 +680,30 @@ export function madeAtText(m: MadeAt, t: Target): string {
 export function objectFit(t: Target, w?: number | null, h?: number | null): "cover" | "contain" {
   const fit = t.fit ?? "crop";
   if (fit === "crop") return "cover";
+  if (fit === "contain") return "contain";
   if (!w || !h) return "contain";
   const wider = w * t.height > t.width * h;
   return (fit === "fit_width") === wider ? "contain" : "cover";
 }
+
+/** Whether a canvas edit made on revision `rev` is still the board's latest at `now` (on its way: rev; stored: rev
+ * + 1): the toast's Undo takes back only the canvas change itself (row 6's review). */
+export const canvasLatest = (rev: number, now: number) => now === rev || now === rev + 1;
+
+/** API 1.113: a fill block's rate, its shown take's seconds ÷ the block's (before the 0.25-4 hold); null without. */
+export function rateOf(b: Block, take: TakeInfo | undefined, fps: number): number | null {
+  if (b.speed !== "fill" || !take?.duration || b.length < 1) return null;
+  return take.duration / (b.length / fps);
+}
+/** The rate it plays at: held to 0.25-4. */
+export const playRate = (r: number) => Math.min(4, Math.max(0.25, r));
+/** "×0.8", "×1.33": a rate as the mark says it. */
+export const rateText = (r: number) => `${+r.toFixed(2)}×`;
+/** The warning of a fill block outside 0.25-4: "Shot 2 needs 4.4× to fill; it plays at 4× and stops." */
+export const speedWarning = (b: Block, r: number) =>
+  r > 4 || r < 0.25
+    ? `${b.name} needs ${+r.toFixed(1)}× to fill; it plays at ${r > 4 ? 4 : 0.25}× and stops.`
+    : null;
 
 function canvas(d: Doc, op: Extract<Op, { op: "canvas" }>): Applied {
   const t = d.target;

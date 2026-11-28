@@ -144,6 +144,8 @@ describe("Timeline", () => {
       "Redo this shot",
       "Use in",
       "Re-render…",
+      "Fit",
+      "Speed",
       "Split at playhead",
       "Mark clip as range",
       "Leave a gap",

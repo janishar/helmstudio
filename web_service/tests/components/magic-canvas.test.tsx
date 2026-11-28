@@ -175,4 +175,42 @@ describe("the canvas", () => {
     expect(icon.className).toContain("neu");
     expect(icon.textContent).toBe("1");
   });
+
+  it("row 6's review: the toast's Undo takes back only the canvas edit; after another edit the toast goes", async () => {
+    await board();
+    fireEvent.click(screen.getByRole("button", { name: "1280 × 720 · 24 fps" }));
+    fireEvent.click(within(dialog()).getByRole("button", { name: "30" }));
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Apply" }));
+    await act(async () => {});
+    expect(screen.getByText("Canvas · 1280 × 720 · 30 fps")).toBeTruthy();
+    // another edit lands after it: Duplicate a shot
+    const shot = screen.getByRole("button", { name: /Video block Shot 1/ });
+    fireEvent.contextMenu(shot, { button: 2, clientX: 10, clientY: 10 });
+    fireEvent.click(screen.getByRole("menuitem", { name: /Duplicate/ }));
+    await act(async () => {});
+    expect(screen.queryByText("Canvas · 1280 × 720 · 30 fps")).toBeNull();
+    expect(studio.calls.some((c) => c.path.endsWith("/undo"))).toBe(false);
+  });
+
+  it("row 13: a shot's Time › Slow or fast to fill and Fit › are one block edit each (ClipFit frames 4, 5)", async () => {
+    await board();
+    const shot = screen.getByRole("button", { name: /Video block Shot 1/ });
+    fireEvent.contextMenu(shot, { button: 2, clientX: 10, clientY: 10 });
+    expect(screen.queryByRole("menuitem", { name: /Slow · 0.5×/ })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Time/ }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Slow or fast to fill/ }));
+    await act(async () => {});
+    const ops = studio.calls
+      .filter((c) => c.path.endsWith("/edits") && !(c.body as { dry_run?: boolean }).dry_run)
+      .map((c) => (c.body as { ops: unknown[] }).ops);
+    expect(ops).toContainEqual([{ op: "block", id: "s1", set: { speed: "fill" } }]);
+  });
+
+  it("row 6's review: the fake still under the playhead takes the canvas's shape", async () => {
+    await board();
+    const vid = screen.getByRole("img", { name: "Board preview" });
+    expect(vid.style.backgroundImage).toBe("");
+    const stage = vid.firstElementChild as HTMLElement;
+    expect(stage.style.width).toContain("100cqw");
+  });
 });

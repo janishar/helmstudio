@@ -13,6 +13,8 @@ import {
   type Norm,
   type Op,
   type Takes,
+  FIT_LABEL,
+  canvasSummary,
 } from "@/lib/timeline";
 
 export type Tool = "select" | "trim" | "blade" | "range" | "overwrite";
@@ -343,6 +345,16 @@ export function describe(op: Op, doc: Norm, takes: Takes, name: (id: string) => 
       return `Marker at ${timecode(op.at)}`;
     case "remove_marker":
       return "Removed the marker";
+    case "canvas": {
+      // 1.113: History's words
+      const r = apply(doc, op, takes);
+      return "document" in r ? canvasSummary(doc.target, r.document.target) : "Sequence settings";
+    }
+    case "set":
+      if ("speed" in op)
+        return op.speed ? `${name(op.clip)} slow or fast to fill` : `${name(op.clip)} trimmed`;
+      if ("fit" in op) return `${name(op.clip)} fit: ${op.fit ? FIT_LABEL[op.fit] : "sequence"}`;
+      return "";
     default:
       return "";
   }

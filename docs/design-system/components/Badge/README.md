@@ -10,3 +10,5 @@ Short pills that label or report state.
 - Made at (Magic, `mbg`, API 1.112, MagicCanvas frame 3a): a block's take made at another canvas, first in its foot row: 10px/500 `t1b` on `s5`, 5px corners, 0 5px, ellipsis. It says only what differs: "made at 848 × 480 · 24 fps", "made at 848 × 480", "made at 24 fps"; its tooltip "Made at 848 × 480 · 24 fps; fitted to this canvas". Grey, not a warning: the take plays fitted and retimed.
 
 Every status carries its word; colour alone never says it. The consumer provides one or two words.
+- Made at on a Timeline clip (API 1.113, ClipFit frame 2): the same grey words under a V1 clip's title (`cmark` look: 10px mono, white on 45% black, 5px corners) for a take a workflow made at another size or fps ("made at 1280 × 720 · 24 fps"); an upload or import never has it. Its tooltip "Made at 1280 × 720; fitted to the sequence".
+- Marks (`cmarks`, `cmark`, API 1.113, ClipFit frames 3 and 5): at a Timeline clip's or a Magic block's bottom right, the clip's own fit (a 10px `Scan` glyph and "Fill", "Fit width"…) and a fill's rate (a 10px `Gauge` glyph and "0.8×"); their tooltips "Fit: Fill (its own)", "Speed: 0.8× to fill".

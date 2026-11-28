@@ -4,7 +4,16 @@
 // owner). Pure: no React, no fetch.
 import type { S } from "@/lib/api";
 
-export type Target = { width: number; height: number; fps: number; sample_rate: number };
+/** 1.113: how a picture of another shape fills the frame (contain, crop, fit width, fit height). */
+export type Fit = S<"MagicFit">;
+export type Target = {
+  width: number;
+  height: number;
+  fps: number;
+  sample_rate: number;
+  /** 1.113: absent = contain (what every export did before) */
+  fit?: Fit;
+};
 export type Dissolve = { type: "dissolve"; frames: number };
 export type ShotRef = {
   run_id?: string;
@@ -35,6 +44,10 @@ export type Clip = {
   fade_out?: number;
   /** 1.106, an audio-track clip: seconds of Crossfade into next */
   crossfade?: number;
+  /** 1.113, a video or audio take's clip: in..out retimed to fill `hold` (slow or fast to fill) */
+  speed?: "fill";
+  /** 1.113, a V1 video or image clip: its own fit over the sequence's */
+  fit?: Fit;
 };
 /** 1.106: Duck music under voice (a sequence without it: off). */
 export type Ducking = { on: boolean; db?: number };
@@ -97,6 +110,9 @@ export const DUCK_EASE = 0.3;
 export const FADE_PICKS = [0.5, 1, 2, 4];
 export const FADE_MAX = 10;
 export const XFADE_S = 2;
+/** 1.113: a fill clip's rate, what it plays ÷ its length */
+export const SPEED_MIN = 0.25;
+export const SPEED_MAX = 4;
 const MAX_CLIPS = 1000;
 const MAX_BYTES = 262144;
 const MAX_ALTERNATIVES = 32;
@@ -111,7 +127,8 @@ export class Grid {
   den: number;
   sr: number;
   constructor(t: Pick<Target, "fps" | "sample_rate">) {
-    const r = RATES.find(([fps]) => Math.abs(fps - t.fps) < 1e-6) ?? [24, 24, 1];
+    // 1.113: any whole fps 1-120 is n/1
+    const r = RATES.find(([fps]) => Math.abs(fps - t.fps) < 1e-6) ?? [t.fps, Math.round(t.fps), 1];
     this.num = r[1];
     this.den = r[2];
     this.sr = t.sample_rate;
@@ -139,7 +156,7 @@ export function kindOf(c: Clip, takes: Takes): Kind {
 /** A clip's length in frames on the sequence (an audio-track clip: its end's frame minus its start's). */
 export function lenOf(c: Clip, kind: Kind, g: Grid, audio = false): number {
   if (audio) return g.f(c.at! + ("hold" in c ? c.hold! : c.out! - c.in!)) - g.f(c.at!);
-  return kind === "video" ? g.f(c.out!) - g.f(c.in!) : g.f(c.hold!);
+  return kind === "video" && !("hold" in c) ? g.f(c.out!) - g.f(c.in!) : g.f(c.hold!);
 }
 
 /** An audio-track clip's length in target samples: out − in, or (1.32) a line placeholder's hold. */
@@ -212,15 +229,22 @@ export function normalize(
       if (c.shot && shots[cid] !== shotKey(c.shot)) add("shot_invalid", name, cid);
       const n: Clip = { id: cid, take_id: tid };
       if (kind === "video" || kind === "audio") {
-        if ("hold" in c) add("hold_on_video", name, cid);
+        const fill = c.speed === "fill"; // 1.113: its own length in hold, what it plays in in / out
+        if ("hold" in c && !fill) add("hold_on_video", name, cid);
+        if (fill && !("hold" in c)) {
+          add("hold_required", name, cid);
+          continue;
+        }
         const end = "out" in c ? c.out : take ? take.duration_s : undefined;
         if (end === undefined) {
           add("out_required", name, cid);
           continue;
         }
+        let span: number;
         if (video) {
           const i_ = g.f(c.in ?? 0);
           const o_ = g.f(end);
+          span = o_ - i_;
           if (take && !(0 <= i_ && o_ - i_ >= 1 && o_ <= g.f(take.duration_s!)))
             add("trim", name, cid);
           n.in = g.s(i_);
@@ -228,6 +252,7 @@ export function normalize(
         } else {
           const i_ = g.smp(c.in ?? 0);
           const o_ = g.smp(end);
+          span = o_ - i_;
           if (take && !(0 <= i_ && i_ < o_ && o_ <= g.smp(take.duration_s!)))
             add("trim", name, cid);
           if (take && kind === "video" && !take.has_audio) add("no_audio", name, cid);
@@ -238,6 +263,14 @@ export function normalize(
           n.in = i_ / g.sr;
           n.out = o_ / g.sr;
           n.at = g.snap(c.at!);
+        }
+        if (fill) {
+          // 1.113: the rate, what it plays ÷ its length, within 0.25× to 4× (frames on V1, else samples)
+          if (g.f(c.hold!) < 1) add("hold", name, cid);
+          n.hold = g.snap(c.hold!);
+          n.speed = "fill";
+          const ln = video ? g.f(c.hold!) : g.smp(g.snap(c.hold!));
+          if (span > SPEED_MAX * ln || span < SPEED_MIN * ln) add("speed_range", name, cid);
         }
       } else if (!video && !(kind === "slot" && c.shot)) {
         add("wrong_track", name, cid); // 1.32: a New line placeholder is the exception
@@ -259,6 +292,13 @@ export function normalize(
         }
         if (g.f(c.hold!) < 1) add("hold", name, cid);
         n.hold = g.snap(c.hold!);
+      }
+      // 1.113: an image or an empty slot has no time; a fit is a V1 picture's
+      if (c.speed !== undefined && kind !== "video" && kind !== "audio")
+        add("speed_clip", name, cid);
+      if (c.fit !== undefined) {
+        if (video && (kind === "video" || kind === "image")) n.fit = c.fit;
+        else add("fit_clip", name, cid);
       }
       n.gain_db = c.gain_db ?? 0;
       n.mute = c.mute ?? false;
@@ -309,8 +349,12 @@ export function normalize(
           const [p, pk] = clips[k - 1];
           const ptk = tk(takes, p.take_id);
           if (
-            (pk === "video" && ptk && g.f(p.out!) + d / 2 > g.f(ptk.duration_s!)) ||
-            (kind === "video" && g.f(n.in!) - d / 2 < 0)
+            // 1.113: a fill clip holds its ends
+            (pk === "video" &&
+              ptk &&
+              !("hold" in p) &&
+              g.f(p.out!) + d / 2 > g.f(ptk.duration_s!)) ||
+            (kind === "video" && !("hold" in n) && g.f(n.in!) - d / 2 < 0)
           )
             add("dissolve_handles", name, n.id);
         }
@@ -412,8 +456,13 @@ export type Op =
       fade_in?: number | null;
       fade_out?: number | null;
       crossfade?: number | null;
+      /** 1.113 */
+      speed?: "fill" | null;
+      fit?: Fit | null;
     }
   | { op: "ducking"; on?: boolean; db?: number }
+  /** 1.113: the sequence's size, fps and fit (absent kept; fit null = contain) */
+  | { op: "canvas"; width?: number; height?: number; fps?: number; fit?: Fit | null }
   | { op: "add"; take_ids: string[]; track?: string; ids: string[] }
   | { op: "insert"; at: number; hold: number; id: string }
   | { op: "place"; at: number; hold: number; id: string; gap_id: string }
@@ -453,8 +502,9 @@ function follow(before: Doc, raw: Doc, op: Op, takes: Takes): Doc | string {
     for (const c of d.tracks[0].clips) {
       const kind = kindOf(c, takes);
       const i_ = g.f(c.in ?? 0);
-      out.set(c.id, [kind, pos, kind === "video" ? pos - i_ : pos]);
-      pos += kind === "video" ? g.f(c.out ?? 0) - i_ : g.f(c.hold ?? 0);
+      const vid = kind === "video" && !("hold" in c); // 1.113: a fill clip is timed by its hold
+      out.set(c.id, [kind, pos, vid ? pos - i_ : pos]);
+      pos += vid ? g.f(c.out ?? 0) - i_ : g.f(c.hold ?? 0);
     }
     return out;
   };
@@ -493,13 +543,13 @@ function v1Starts(clips: Clip[], takes: Takes, g: Grid): [number[], number] {
 
 /** A V1 clip's end moves by df frames: a video's out, else its hold. */
 function grow(c: Clip, kind: Kind, df: number, g: Grid) {
-  if (kind === "video") c.out = g.s(g.f(c.out!) + df);
+  if (kind === "video" && !("hold" in c)) c.out = g.s(g.f(c.out!) + df);
   else c.hold = g.s(g.f(c.hold!) + df);
 }
 
 /** A V1 clip's start moves by df frames into it: a video's in, else its hold shrinks. */
 function front(c: Clip, kind: Kind, df: number, g: Grid) {
-  if (kind === "video") c.in = g.s(g.f(c.in!) + df);
+  if (kind === "video" && !("hold" in c)) c.in = g.s(g.f(c.in!) + df);
   else c.hold = g.s(g.f(c.hold!) - df);
 }
 
@@ -538,7 +588,17 @@ function cutClip(
   const c2: Clip = { ...structuredClone(c), id };
   delete c2.transition_in;
   delete c2.shot;
-  if (!onV1) {
+  if ("hold" in c && c.speed === "fill") {
+    // 1.113: the length and what it plays are cut in the same ratio
+    const src = onV1 ? g.f : g.smp;
+    const p = onV1 ? f - a : g.smp(g.s(f)) - g.smp(c.at!);
+    const n = onV1 ? ln : src(c.hold!);
+    const m = src(c.in!) + rnd(((src(c.out!) - src(c.in!)) * p) / n);
+    c.out = c2.in = onV1 ? g.s(m) : m / g.sr;
+    c.hold = g.s(f - a);
+    c2.hold = g.s(ln - f + a);
+    if (!onV1) c2.at = g.s(f);
+  } else if (!onV1) {
     const cut = g.smp(g.s(f)) - g.smp(c.at!) + g.smp(c.in!); // the left part ends on the right part's start sample
     c.out = c2.in = cut / g.sr;
     c2.at = g.s(f);
@@ -733,6 +793,7 @@ function editOp(doc: Doc, op: Op, takes: Takes): Doc | string {
     d.markers = d.markers!.filter((x) => x.id !== op.id);
     return d;
   }
+  if (op.op === "canvas") return canvas(d, op, takes)[0]; // 1.113
   if (op.op === "ducking") {
     // 1.106: absent fields kept
     const was = d.ducking ?? { on: false, db: DUCK_DB };
@@ -766,7 +827,7 @@ function editOp(doc: Doc, op: Op, takes: Takes): Doc | string {
       const dIn = din(i);
       const dOut = din(i + 1);
       const least = Math.max(1, Math.floor(dIn / 2) + Math.floor(dOut / 2));
-      if (kind === "video") {
+      if (kind === "video" && !("hold" in c)) {
         let i_ = g.f(c.in!);
         let o_ = g.f(c.out!);
         if (op.edge === "in") i_ = Math.min(Math.max(i_ + df, Math.floor(dIn / 2)), o_ - least);
@@ -779,6 +840,14 @@ function editOp(doc: Doc, op: Op, takes: Takes): Doc | string {
       } else c.hold = g.s(Math.max(g.f(c.hold!) + (op.edge === "out" ? df : -df), least));
     } else if (kind === "slot") {
       c.hold = g.s(Math.max(g.f(c.hold!) + (op.edge === "out" ? df : -df), 1)); // 1.32: a line placeholder
+    } else if ("hold" in c) {
+      // 1.113: a fill clip's length; its in edge moves its start (what it plays is kept)
+      const h = g.f(c.hold!);
+      if (op.edge === "in") {
+        const dd = Math.min(Math.max(df, -g.f(c.at!)), h - 1);
+        c.at = g.s(g.f(c.at!) + dd);
+        c.hold = g.s(h - dd);
+      } else c.hold = g.s(Math.max(h + df, 1));
     } else {
       const i_ = g.smp(c.in!);
       const o_ = g.smp(c.out!);
@@ -848,11 +917,20 @@ function editOp(doc: Doc, op: Op, takes: Takes): Doc | string {
     if (!take) return "take_not_found";
     const ln = lenOf(c, kind, g, !onV1);
     const oldIn = kind === "video" || kind === "audio" ? g.f(c.in!) : 0;
+    // 1.113: a fill clip stays one, its length and span kept (an image ends it)
+    const fill = c.speed === "fill" && take.kind !== "image";
+    delete c.speed;
+    const span = fill ? g.f(c.out!) - g.f(c.in!) : 0;
+    const hold = c.hold;
     delete c.in;
     delete c.out;
     delete c.hold;
     if (take.kind === "image" && onV1) c.hold = g.s(ln);
-    else {
+    else if (fill) {
+      const src = g.f(take.duration_s!);
+      const i_ = Math.min(oldIn, src - 1);
+      Object.assign(c, { in: g.s(i_), out: g.s(Math.min(i_ + span, src)), hold, speed: "fill" });
+    } else {
       const src = g.f(take.duration_s!);
       const i_ = Math.min(oldIn, src - 1);
       c.in = g.s(i_);
@@ -860,6 +938,13 @@ function editOp(doc: Doc, op: Op, takes: Takes): Doc | string {
     }
     c.take_id = op.take_id;
   } else if (op.op === "set") {
+    if ("speed" in op && (kind === "video" || kind === "audio")) {
+      // 1.113: fill keeps its length (now's, or the op's hold); null back to trim
+      if (op.speed === null) {
+        delete c.speed;
+        delete c.hold;
+      } else if (!("hold" in c)) c.hold = onV1 ? g.s(lenOf(c, kind, g)) : g.snap(c.out! - c.in!);
+    }
     for (const k of [
       "gain_db",
       "mute",
@@ -869,8 +954,10 @@ function editOp(doc: Doc, op: Op, takes: Takes): Doc | string {
       "fade_in",
       "fade_out",
       "crossfade",
+      "speed",
+      "fit",
     ] as const)
-      // link: 1.50; fades and crossfade: 1.106 (0 removes too)
+      // link: 1.50; fades and crossfade: 1.106 (0 removes too); speed and fit: 1.113
       if (k in op) {
         if (op[k] === null || (op[k] === 0 && k.includes("fade"))) delete c[k];
         else (c as Record<string, unknown>)[k] = op[k];
@@ -885,6 +972,7 @@ function editOp(doc: Doc, op: Op, takes: Takes): Doc | string {
     delete c.out;
     delete c.hold;
     delete c.shot;
+    delete c.speed; // 1.113: a new take plays as it is (Trim)
     if (!onV1) {
       // 1.32, an audio track (New line, a line's re-render): the whole take at the slot's start
       c.in = 0;
@@ -916,6 +1004,117 @@ function editOp(doc: Doc, op: Op, takes: Takes): Doc | string {
     c.alternatives = [...(c.alternatives ?? []), op.take_id];
   } else return "unknown_op";
   return d;
+}
+
+const clipName = (c: Clip) => (c.number ? `Shot ${c.number}` : `clip ${c.id}`);
+const dz = (c?: Clip) => c?.transition_in?.frames ?? 0;
+
+/** 1.113, the `canvas` op on a copy d (check.py t_canvas): width and height snapped to steps of 8 (16-4096), any fps,
+ * the fit (null: contain); absent fields kept. A new frame grid keeps every cut in seconds; a dissolve keeps its
+ * seconds in even frames, 2 shorter while its handles or a clip's length do not hold it, else it goes; audio clips
+ * start on the nearest frame and one running into the next clip or past V1's end is cut there; markers snap. A clip
+ * rounding to no frames: `canvas_short`. Answers [the document or the code, warnings]. */
+function canvas(d: Doc, op: Extract<Op, { op: "canvas" }>, takes: Takes): [Doc | string, string[]] {
+  const tg = d.target;
+  const warns: string[] = [];
+  const go = new Grid(tg);
+  const nt: Target = { ...tg };
+  for (const k of ["width", "height"] as const)
+    if (op[k] !== undefined) nt[k] = Math.min(Math.max(Math.floor((op[k]! + 4) / 8) * 8, 16), 4096);
+  if (op.fps !== undefined) nt.fps = op.fps;
+  if (op.fit) nt.fit = op.fit;
+  else if ("fit" in op) delete nt.fit;
+  d.target = nt;
+  const ng = new Grid(nt);
+  if (ng.num === go.num && ng.den === go.den) return [d, warns];
+  const v1 = d.tracks[0].clips;
+  const [starts] = v1Starts(v1, takes, go);
+  const lens: number[] = [];
+  for (const [k, c] of v1.entries()) {
+    const kind = kindOf(c, takes);
+    const a = starts[k];
+    const e = a + lenOf(c, kind, go);
+    const ln = ng.f(go.s(e)) - ng.f(go.s(a));
+    if (ln < 1) return ["canvas_short", []];
+    lens.push(ln);
+    if (kind === "video" && !("hold" in c)) {
+      const take = tk(takes, c.take_id);
+      let i_ = ng.f(c.in!);
+      if (take && i_ + ln > ng.f(take.duration_s!)) i_ = Math.max(0, ng.f(take.duration_s!) - ln);
+      c.in = ng.s(i_);
+      c.out = ng.s(i_ + ln);
+    } else {
+      if ("in" in c) {
+        c.in = ng.snap(c.in!);
+        c.out = ng.snap(c.out!);
+      }
+      c.hold = ng.s(ln);
+    }
+    const x = dz(c);
+    if (x)
+      c.transition_in = {
+        type: "dissolve",
+        frames: 2 * Math.max(1, rnd(((x / 2) * ng.num * go.den) / (ng.den * go.num))),
+      };
+  }
+  for (const [k, c] of v1.entries()) {
+    const x0 = dz(c);
+    if (!k || !x0) continue;
+    const p = v1[k - 1];
+    const nxt = k + 1 < v1.length ? dz(v1[k + 1]) : 0;
+    const pin = k > 1 ? dz(p) : 0;
+    const [ptk, ctk] = [tk(takes, p.take_id), tk(takes, c.take_id)];
+    const holds = (x: number) => {
+      const h = Math.floor(x / 2);
+      if (
+        !("hold" in p) &&
+        ptk &&
+        kindOf(p, takes) === "video" &&
+        ng.f(p.out!) + h > ng.f(ptk.duration_s!)
+      )
+        return false;
+      if (!("hold" in c) && ctk && kindOf(c, takes) === "video" && ng.f(c.in!) - h < 0)
+        return false;
+      return Math.floor(pin / 2) + h <= lens[k - 1] && h + Math.floor(nxt / 2) <= lens[k];
+    };
+    let x = x0;
+    while (x >= 2 && !holds(x)) x -= 2;
+    if (x >= 2) {
+      c.transition_in!.frames = x;
+      if (x !== x0) warns.push(`canvas_dissolve: ${clipName(c)}'s dissolve is now ${x} frames`);
+    } else {
+      delete c.transition_in;
+      warns.push(`canvas_dissolve: ${clipName(c)}'s dissolve is gone`);
+    }
+  }
+  const end = lens.reduce((a, b) => a + b, 0);
+  for (const t of d.tracks.slice(1)) {
+    t.clips.sort((a, b) => a.at! - b.at!);
+    for (const c of t.clips) {
+      c.at = ng.snap(c.at!);
+      if ("hold" in c) {
+        if (ng.f(c.hold!) < 1) return ["canvas_short", []];
+        c.hold = ng.snap(c.hold!);
+      }
+    }
+    for (const [k, c] of t.clips.entries()) {
+      const stop = [
+        ...(k + 1 < t.clips.length ? [ng.smp(t.clips[k + 1].at!)] : []),
+        ...(v1.length ? [ng.smp(ng.s(end))] : []),
+      ];
+      if (!stop.length) continue;
+      const [a, room] = [ng.smp(c.at!), Math.min(...stop)];
+      if (a + aLen(c, ng) <= room || room <= a) continue;
+      if ("hold" in c) c.hold = (room - a) / ng.sr;
+      else c.out = (ng.smp(c.in!) + room - a) / ng.sr;
+      warns.push(
+        `canvas_cut: clip ${c.id} now ends where the next clip or the sequence starts or ends`,
+      );
+    }
+  }
+  for (const m of d.markers ?? [])
+    m.at = v1.length ? Math.min(ng.snap(m.at), ng.s(end)) : ng.snap(m.at);
+  return [d, warns];
 }
 
 /** Split at the playhead `at` the clip of `t` under it; the right part gets `id`, keeps the take and alternatives,
@@ -1064,7 +1263,8 @@ function overwrite(
   return d;
 }
 
-export type Applied = { document: Norm } | { problems: Problem[] } | { error: string };
+export type Applied =
+  { document: Norm; warnings?: string[] } | { problems: Problem[] } | { error: string };
 
 /** An edit, then normalize against the edited document as the previous revision (t_apply). `fill` then drops a
  * dissolve the new take cannot carry and cuts an audio-track clip a shorter V1 now ends inside (removed when it
@@ -1072,7 +1272,12 @@ export type Applied = { document: Norm } | { problems: Problem[] } | { error: st
 export function apply(doc: Doc, op: Op, takes: Takes): Applied {
   const raw = edit(doc, op, takes);
   if (typeof raw === "string") return { error: raw };
-  let r = normalize(raw, takes, doc);
+  let r: Applied = normalize(raw, takes, doc);
+  if (op.op === "canvas" && "document" in r) {
+    // 1.113: what the new grid changed beyond the op, as the edit's warnings
+    const warnings = canvas(structuredClone(doc), op, takes)[1];
+    if (warnings.length) return { document: r.document, warnings };
+  }
   if (op.op === "fill" && "problems" in r) {
     const bad = new Set(
       r.problems
@@ -1150,8 +1355,27 @@ export function dropIndex(doc: Doc, clip: string, mid: number, takes: Takes): nu
   ).length;
 }
 
-export type Picture = { clip: string; t: number | null; opacity: number; offline?: true };
-export type Sound = { clip: string; t: number; gain_db: number; fade: number };
+export type Picture = {
+  clip: string;
+  t: number | null;
+  opacity: number;
+  offline?: true;
+  /** 1.113: a fill clip's rate; the clip's own fit */
+  rate?: number;
+  fit?: Fit;
+};
+export type Sound = { clip: string; t: number; gain_db: number; fade: number; rate?: number };
+
+/** 1.113: a fill clip's rate, what it plays ÷ its length (null for any other clip). */
+export const rateOf = (c: Clip) => (c.speed === "fill" ? (c.out! - c.in!) / c.hold! : null);
+
+/** The source seconds a V1 video clip starting at frame a plays at frame f: in + (f − a) frames; a fill clip's in +
+ * seconds(f − a) × its rate, held at in and out past its ends (a dissolve's handles). */
+export function srcAt(c: Clip, f: number, a: number, g: Grid): number {
+  const r = rateOf(c);
+  if (r === null) return g.s(g.f(c.in!) + f - a);
+  return Math.min(Math.max(c.in! + g.s(f - a) * r, c.in!), c.out!);
+}
 
 /** What the preview shows and plays at sequence frame f (frame_at): pictures bottom first and sounds. */
 export function frameAt(
@@ -1175,8 +1399,10 @@ export function frameAt(
     const mixIn = dins[k] && f < a + Math.floor(dins[k] / 2) ? (f - start) / dins[k] : 1;
     const outFrom = a + ln - Math.floor(dins[k + 1] / 2);
     const mixOut = dins[k + 1] && f >= outFrom ? (f - outFrom) / dins[k + 1] : 0;
-    const src = kind === "video" ? g.s(g.f(c.in!) + f - a) : null;
+    const src = kind === "video" ? srcAt(c, f, a, g) : null;
     const pic: Picture = { clip: c.id, t: src, opacity: mixIn };
+    if (c.speed) pic.rate = rateOf(c)!;
+    if (c.fit) pic.fit = c.fit;
     if (c.offline) {
       pics.push({ ...pic, offline: true });
       return;
@@ -1188,6 +1414,7 @@ export function frameAt(
         t: src!,
         gain_db: (v1t.gain_db ?? 0) + (c.gain_db ?? 0),
         fade: (mixIn < 1 ? mixIn : 1 - mixOut) * ramp(f, a, a + ln, c, g),
+        ...(c.speed ? { rate: rateOf(c)! } : {}),
       });
   });
   const duck = duckOf(doc, takes);
@@ -1212,11 +1439,13 @@ export function frameAt(
       } else fade *= ramp(f, a, end, { fade_out: c.fade_out }, g);
       if (duck && takes[c.take_id]?.sound === "music")
         fade *= duckGain(g.s(f), duck.spans, duck.db);
+      const r = rateOf(c) || 1; // 1.113: a fill clip plays at its rate
       sounds.push({
         clip: c.id,
-        t: f < end ? c.in! + g.s(f - a) : c.out! + g.s(f - end),
+        t: f < end ? c.in! + g.s(f - a) * r : c.out! + g.s(f - end) * r,
         gain_db: (t.gain_db ?? 0) + (c.gain_db ?? 0),
         fade,
+        ...(c.speed ? { rate: r } : {}),
       });
     }
   return { pictures: pics, sounds };
@@ -1309,6 +1538,68 @@ export function factsOf(takes: Record<string, S<"TimelineTake">>): Takes {
       },
     ]),
   );
+}
+
+/** 1.113 (check.py t_made_at): {width, height, fps} of a V1 video or image clip's take a workflow made for another
+ * size or (a video) fps than the sequence's; null for an upload, import, export or bake (never made for a size). */
+export function madeAt(
+  take: Pick<S<"TimelineTake">, "kind" | "workflow_id" | "width" | "height" | "video"> | undefined,
+  t: Target,
+): { width: number; height: number; fps: number | null } | null {
+  if (!take?.workflow_id || !take.width || !take.height) return null;
+  if (take.kind !== "video" && take.kind !== "image") return null;
+  const fps = take.kind === "video" ? (take.video?.fps ?? null) : null;
+  if (
+    take.width === t.width &&
+    take.height === t.height &&
+    (fps === null || Math.abs(fps - t.fps) < 1e-6)
+  )
+    return null;
+  return { width: take.width, height: take.height, fps };
+}
+
+/** The grey badge's words, only the part that differs: "made at 1280 × 720 · 24 fps". */
+export function madeAtText(m: { width: number; height: number; fps: number | null }, t: Target) {
+  const size = m.width !== t.width || m.height !== t.height ? `${m.width} × ${m.height}` : "";
+  const fps = m.fps !== null && Math.abs(m.fps - t.fps) > 1e-6 ? `${m.fps} fps` : "";
+  return `made at ${[size, fps].filter(Boolean).join(" · ")}`;
+}
+
+/** "1280 × 720 · 24 fps" */
+export const sizeText = (t: Pick<Target, "width" | "height" | "fps">) =>
+  `${t.width} × ${t.height} · ${t.fps} fps`;
+/** The fit's name in the tiles and menus (the Canvas dialog says Center crop). */
+export const FIT_LABEL: Record<Fit, string> = {
+  contain: "Fit",
+  crop: "Fill",
+  fit_width: "Fit width",
+  fit_height: "Fit height",
+};
+const FIT_WORDS: Record<Fit, string> = {
+  contain: "fit",
+  crop: "crop",
+  fit_width: "fit width",
+  fit_height: "fit height",
+};
+/** History's words for a canvas op (README): "Sequence 1280 × 720 · 24 fps → 1080 × 1920 · 30 fps, crop", the fit
+ * alone "Sequence fit: crop". */
+export function canvasSummary(was: Target, now: Target): string {
+  const fit = FIT_WORDS[now.fit ?? "contain"];
+  if (sizeText(was) === sizeText(now)) return `Sequence fit: ${fit}`;
+  return `Sequence ${sizeText(was)} → ${sizeText(now)}, ${fit}`;
+}
+
+/** The V1 clip a new fps would round to no frames (`canvas_short`'s): "Shot 3", else null. */
+export function shortClip(doc: Doc, fps: number, takes: Takes): string | null {
+  const go = new Grid(doc.target);
+  const ng = new Grid({ ...doc.target, fps });
+  const [starts] = v1Starts(doc.tracks[0].clips, takes, go);
+  for (const [k, c] of doc.tracks[0].clips.entries()) {
+    const a = starts[k];
+    const e = a + lenOf(c, kindOf(c, takes), go);
+    if (ng.f(go.s(e)) - ng.f(go.s(a)) < 1) return c.number ? `Shot ${c.number}` : "A clip";
+  }
+  return null;
 }
 
 /** A new clip id, unique in the document. */
@@ -1407,6 +1698,11 @@ const WORDS: Record<string, string> = {
   range_empty: "The range is empty.",
   range_shot: "A clip being generated is inside the range.",
   link_start: "A linked sound clip would start before 0.",
+  // 1.113
+  canvas_short: "A clip is too short for that frame rate.",
+  speed_range: "Slow or fast to fill plays 0.25× to 4×: change the length.",
+  speed_clip: "A still or an empty slot has no time to fill.",
+  fit_clip: "Fit is for a picture on V1.",
   marker_past_end: "A marker would be past the end of the picture.",
   too_many_markers: "A sequence has at most 200 markers.",
 };

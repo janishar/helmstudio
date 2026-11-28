@@ -1,9 +1,11 @@
 "use client";
-// The Canvas dialog (docs/mock/MagicCanvas.dc.html frame 1, plan 43, API 1.112): the header's size chip opens it. New
-// board's size presets and Custom (steps of 8, a typed side snaps on leaving it), any fps with 24, 25 and 30 as quick
-// picks, and the Fit for takes of another shape (greyed "same shape" when the shape stays). Apply is one board edit,
-// the `canvas` op; studio's dry run says when the new size is big for a host.
+// The Canvas dialog (docs/mock/MagicCanvas.dc.html frame 1, plan 43, API 1.112) and, from 1.113, the Timeline's
+// Sequence settings (docs/mock/ClipFit.dc.html frame 1): the header's size chip opens it. New board's size presets
+// and Custom (steps of 8, a typed side snaps on leaving it), any fps with 24, 25 and 30 as quick picks (the Timeline
+// keeps 23.976, 29.97 and 59.94 typed), and the Fit for pictures of another shape (greyed "same shape" when only the
+// fps changes). Apply is one edit, the `canvas` op; studio's dry run says when the new size is big for a host.
 import { useEffect, useRef, useState } from "react";
+import { FIT_LABEL, FitTiles } from "@/components/fit";
 import { Modal } from "@/components/kit";
 import {
   apply,
@@ -17,7 +19,7 @@ import {
   type Takes,
 } from "@/lib/magic";
 
-/** The size presets of New board and Canvas (the web's, not the contract's). */
+/** The size presets of New board, Canvas and Sequence settings (the web's, not the contract's). */
 export const SIZES = [
   { label: "16:9 · 1280 × 720", w: 1280, h: 720 },
   { label: "16:9 · 1920 × 1080", w: 1920, h: 1080 },
@@ -26,77 +28,68 @@ export const SIZES = [
   { label: "1:1 · 1024 × 1024", w: 1024, h: 1024 },
 ];
 const QUICK = [24, 25, 30];
+/** The Timeline's typed rates, kept exact (any whole fps 1-120 besides). */
+const NTSC = [23.976, 29.97, 59.94];
 const field = "in h-[38px]";
+/** The dialogs say Center crop for crop. */
+const NAMES = { ...FIT_LABEL, crop: "Center crop" };
 
-const FITS: { fit: Fit; label: string; art: React.ReactNode }[] = [
-  {
-    fit: "crop",
-    label: "Center crop",
-    art: (
-      <>
-        <rect
-          x="1"
-          y="6"
-          width="46"
-          height="24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1"
-          strokeDasharray="2 2"
-          opacity=".6"
-        />
-        <rect x="6" y="6" width="36" height="24" fill="currentColor" opacity=".35" />
-      </>
-    ),
-  },
-  {
-    fit: "fit_width",
-    label: "Fit width",
-    art: (
-      <>
-        <rect x="6" y="11" width="36" height="14" fill="currentColor" opacity=".35" />
-        <path
-          d="M9 18h30M9 18l3-2.5M9 18l3 2.5M39 18l-3-2.5M39 18l-3 2.5"
-          stroke="currentColor"
-          strokeWidth="1.2"
-          fill="none"
-          strokeLinecap="round"
-        />
-      </>
-    ),
-  },
-  {
-    fit: "fit_height",
-    label: "Fit height",
-    art: (
-      <>
-        <rect x="17" y="6" width="14" height="24" fill="currentColor" opacity=".35" />
-        <path
-          d="M24 9v18M24 9l-2.5 3M24 9l2.5 3M24 27l-2.5-3M24 27l2.5-3"
-          stroke="currentColor"
-          strokeWidth="1.2"
-          fill="none"
-          strokeLinecap="round"
-        />
-      </>
-    ),
-  },
-];
+/** What a canvas dialog edits: a board's target or a sequence's. */
+export type Canvas = { width: number; height: number; fps: number; fit?: Fit };
+export type CanvasOp = {
+  op: "canvas";
+  width?: number;
+  height?: number;
+  fps?: number;
+  fit?: Fit | null;
+};
 
-/** The canvas op for these choices against `doc`'s target: only what changed (null: nothing did). */
-export function canvasOp(doc: Doc, w: number, h: number, fps: number, fit: Fit): Op | null {
-  const t = doc.target;
-  const op: Extract<Op, { op: "canvas" }> = { op: "canvas" };
+/** The canvas op for these choices against `t`: only what changed (null: nothing did). `def` is the fit an absent one
+ * means (Magic crop, the Timeline contain); `nullDefault` sends the default as null (the Timeline's). */
+export function canvasOp(
+  t: Canvas,
+  w: number,
+  h: number,
+  fps: number,
+  fit: Fit,
+  def: Fit = "crop",
+  nullDefault = false,
+): CanvasOp | null {
+  const op: CanvasOp = { op: "canvas" };
   if (w !== t.width) op.width = w;
   if (h !== t.height) op.height = h;
   if (fps !== t.fps) op.fps = fps;
-  // the fit counts only when the shape changes, or alone
+  // the fit counts when the shape changes, or alone
   const shape = !sameShape(t, { width: w, height: h });
-  if (fit !== (t.fit ?? "crop") && (shape || Object.keys(op).length === 1)) op.fit = fit;
+  if (fit !== (t.fit ?? def) && (shape || Object.keys(op).length === 1))
+    op.fit = nullDefault && fit === def ? null : fit;
   return Object.keys(op).length > 1 ? op : null;
 }
 
-export function CanvasDialog({
+type DialogProps = {
+  open: boolean;
+  /** "Canvas" (Magic), "Sequence settings" (the Timeline) */
+  title: string;
+  target: Canvas;
+  /** the fit an absent one means */
+  def: Fit;
+  /** the Timeline's: the default goes as null; 23.976, 29.97 and 59.94 typed are kept */
+  timeline?: boolean;
+  onClose: () => void;
+  /** applies the op (one edit); false when it was refused */
+  onApply: (op: CanvasOp) => boolean;
+  /** studio's dry run: its warnings (absent: none) */
+  onTry?: (op: CanvasOp) => Promise<string[]>;
+  /** why the op is refused ("" when it applies) */
+  check: (op: CanvasOp) => string;
+  /** what it changes beyond the op, in amber (the Timeline's dissolves) */
+  warnings?: (op: CanvasOp) => string[];
+  /** the note on what was made already, for the size and fps chosen */
+  note: (w: number, h: number, fps: number) => string;
+};
+
+/** Magic's Canvas dialog (MagicCanvas frame 1). */
+export function MagicCanvasDialog({
   open,
   doc,
   takes,
@@ -108,55 +101,114 @@ export function CanvasDialog({
   doc: Doc;
   takes: Takes;
   onClose: () => void;
-  /** applies the op (one board edit); false when it was refused */
-  onApply: (op: Op) => boolean;
-  /** studio's dry run: its warnings (absent: none) */
-  onTry?: (op: Op) => Promise<string[]>;
-}) {
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Canvas"
-      aside={<span className="mono text-[11px] text-t2">now {canvasText(doc.target)}</span>}
-      width="w-[min(92vw,440px)]"
-    >
-      {open && (
-        <CanvasForm doc={doc} takes={takes} onClose={onClose} onApply={onApply} onTry={onTry} />
-      )}
-    </Modal>
-  );
-}
-
-function CanvasForm({
-  doc,
-  takes,
-  onClose,
-  onApply,
-  onTry,
-}: {
-  doc: Doc;
-  takes: Takes;
-  onClose: () => void;
   onApply: (op: Op) => boolean;
   onTry?: (op: Op) => Promise<string[]>;
 }) {
   const t = doc.target;
+  return (
+    <CanvasDialog
+      open={open}
+      title="Canvas"
+      target={t}
+      def="crop"
+      onClose={onClose}
+      onApply={(op) => onApply(op as Op)}
+      onTry={onTry && ((op) => onTry(op as Op))}
+      check={(op) => {
+        const r = apply(doc, op as Op);
+        return "error" in r ? r.error : "";
+      }}
+      note={(W, H, F) => {
+        // what the change does to the takes already made: fitted (a new size) or retimed (an fps only)
+        const resized = W !== t.width || H !== t.height;
+        const made = doc.blocks.filter(
+          (b) =>
+            (b.kind === "video" || (resized && b.kind === "image")) &&
+            shown(b, takes)?.status === "done",
+        ).length;
+        const n = `${made} shot${made > 1 ? "s were" : " was"}`;
+        return made && resized
+          ? `${n} made at ${t.width} × ${t.height}: they're fitted, not re-run.`
+          : made && F !== t.fps
+            ? `${n} made at ${t.fps} fps: they're retimed, not re-run.`
+            : "";
+      }}
+    />
+  );
+}
+
+/** The Canvas dialog (Magic) and Sequence settings (the Timeline): one form on either document's target. */
+export function CanvasDialog(p: DialogProps) {
+  return (
+    <Modal
+      open={p.open}
+      onClose={p.onClose}
+      title={p.title}
+      aside={
+        <span className="mono text-[11px] text-t2">
+          now {canvasText(p.target)}
+          {p.timeline && ` · ${FIT_LABEL[p.target.fit ?? p.def]}`}
+        </span>
+      }
+      width="w-[min(92vw,460px)]"
+    >
+      {p.open && <CanvasForm {...p} />}
+    </Modal>
+  );
+}
+
+const Warn = ({ text }: { text: string }) => (
+  <div className="cvwarn" role="status">
+    <svg
+      aria-hidden
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#e8c468"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+      <path d="M12 9v4M12 17h.01" />
+    </svg>
+    <span>{text}</span>
+  </div>
+);
+
+function CanvasForm({
+  target: t,
+  def,
+  timeline,
+  onClose,
+  onApply,
+  onTry,
+  check,
+  warnings,
+  note: noteOf,
+}: DialogProps) {
   const [w, setW] = useState(String(t.width));
   const [h, setH] = useState(String(t.height));
   const [fps, setFps] = useState(String(t.fps));
-  const [fit, setFit] = useState<Fit>(t.fit ?? "crop");
+  const [fit, setFit] = useState<Fit>(t.fit ?? def);
   const [hint, setHint] = useState("");
   const [big, setBig] = useState<string[]>([]);
   const preset = SIZES.findIndex((s) => String(s.w) === w && String(s.h) === h);
   const side = (v: string) => (/^\d+$/.test(v) && +v >= 1 && +v <= 8192 ? snap8(+v) : null);
   const W = side(w);
   const H = side(h);
-  const F = /^\d+$/.test(fps) && +fps >= 1 && +fps <= 120 ? +fps : null;
-  const op = W && H && F ? canvasOp(doc, W, H, F, fit) : null;
-  const tried = op ? apply(doc, op) : null;
-  const refused = tried && "error" in tried ? tried.error : "";
-  const same = !!W && !!H && sameShape(t, { width: W, height: H });
+  const F =
+    /^\d+$/.test(fps) && +fps >= 1 && +fps <= 120
+      ? +fps
+      : timeline && NTSC.includes(+fps)
+        ? +fps
+        : null;
+  const op = W && H && F ? canvasOp(t, W, H, F, fit, def, timeline) : null;
+  const refused = op ? check(op) : "";
+  const amber = op && !refused && warnings ? warnings(op) : [];
+  // greyed for a new fps on the same shape (nothing to fit); with nothing else changed the fit changes alone
+  const same = !!W && !!H && sameShape(t, { width: W, height: H }) && F !== null && F !== t.fps;
   // a typed side snaps on leaving it
   const snapField = (v: string, set: (s: string) => void) => {
     const s = side(v);
@@ -174,7 +226,10 @@ function CanvasForm({
     let gone = false;
     const id = setTimeout(
       () =>
-        (key && tryRef.current ? tryRef.current(JSON.parse(key) as Op) : Promise.resolve([])).then(
+        (key && tryRef.current
+          ? tryRef.current(JSON.parse(key) as CanvasOp)
+          : Promise.resolve([])
+        ).then(
           (ws) => !gone && setBig(ws.filter((x) => x.startsWith("Big for "))),
           () => !gone && setBig([]),
         ),
@@ -185,18 +240,7 @@ function CanvasForm({
       clearTimeout(id);
     };
   }, [key]);
-  // what the change does to the takes already made: fitted (a new size) or retimed (an fps only)
-  const resized = !!W && !!H && (W !== t.width || H !== t.height);
-  const made = doc.blocks.filter(
-    (b) =>
-      (b.kind === "video" || (resized && b.kind === "image")) && shown(b, takes)?.status === "done",
-  ).length;
-  const note =
-    made && resized
-      ? `${made} shot${made > 1 ? "s were" : " was"} made at ${t.width} × ${t.height}: they're fitted, not re-run.`
-      : made && F && F !== t.fps
-        ? `${made} shot${made > 1 ? "s were" : " was"} made at ${t.fps} fps: they're retimed, not re-run.`
-        : "";
+  const note = W && H && F ? noteOf(W, H, F) : "";
   return (
     <form
       className="flex flex-col gap-3.5"
@@ -268,7 +312,7 @@ function CanvasForm({
           <input
             id="cv-fps"
             className={`${field} w-[110px]`}
-            inputMode="numeric"
+            inputMode="decimal"
             value={fps}
             onChange={(e) => setFps(e.target.value)}
           />
@@ -291,58 +335,16 @@ function CanvasForm({
         <span className="label" id="cv-fit">
           Fit {same && <span className="fitoff">same shape</span>}
         </span>
-        <div
-          className="fits"
-          role="radiogroup"
-          aria-labelledby="cv-fit"
-          aria-disabled={same || undefined}
-        >
-          {FITS.map((f) => (
-            <button
-              key={f.fit}
-              type="button"
-              className="fit"
-              role="radio"
-              aria-checked={fit === f.fit}
-              disabled={same}
-              onClick={() => setFit(f.fit)}
-            >
-              <svg aria-hidden width="48" height="36" viewBox="0 0 48 36">
-                {f.art}
-                <rect
-                  x="6"
-                  y="6"
-                  width="36"
-                  height="24"
-                  rx="2"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-              </svg>
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <FitTiles
+          value={fit}
+          onChange={(f) => f && setFit(f)}
+          label="cv-fit"
+          names={NAMES}
+          disabled={same}
+        />
       </div>
-      {big.map((x) => (
-        <div key={x} className="warn" role="status">
-          <svg
-            aria-hidden
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="#e8c468"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
-            <path d="M12 9v4M12 17h.01" />
-          </svg>
-          <span>{x}</span>
-        </div>
+      {[...amber, ...big].map((x) => (
+        <Warn key={x} text={x} />
       ))}
       {refused && <p className="m-0 text-[12px] text-bad">{refused}</p>}
       {note && (

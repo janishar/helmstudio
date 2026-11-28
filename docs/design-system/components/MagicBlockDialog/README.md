@@ -29,3 +29,4 @@ The Magic board's block dialog and the small parts the gaps work added (built, a
 The consumer provides every label, the hints and the greying reasons.
 
 - **Fades** (alpha.6, API 1.106, AudioFades): on a voice, music or sound block, under Level: "Fades" with Fade in and Fade out, each a 56px `in mono` number (0 to 10 s, 0.1 s steps) with "s" after it, saved on blur or Enter (0 removes).
+- Picture and Time (API 1.113, ClipFit frame 5), under Notes: a frame, image or video block's Picture, five `fitb` tiles (Board default dashed, Fit, Fill, Fit width, Fit height); a video, voice, music or sound block's Time, a `seg` "Trim / hold" / "Slow or fast to fill", then "the block's length, 5.0 s: resize the block to change it" (12px `t2`) and the rate line (`rline`: a `Gauge` glyph, "**0.8×** to fill 5 s · take 2 is 4.0 s"; amber past 0.25-4× with "it plays at 4× and stops"); a sound's "Audio keeps its pitch." (11px mono `t2`).

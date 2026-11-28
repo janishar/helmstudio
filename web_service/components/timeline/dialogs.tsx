@@ -360,6 +360,7 @@ export function Rerender({
   onClose,
   tl,
   clips,
+  size = false,
   workflows,
   onDone,
 }: {
@@ -368,6 +369,8 @@ export function Rerender({
   tl: Timeline;
   /** V1 clip ids; empty = every clip with a take */
   clips: string[];
+  /** 1.113, Re-render at W × H: the sequence's width and height on each workflow's size fields */
+  size?: boolean;
   workflows: S<"Workflow">[];
   onDone: (r: S<"TimelineRerenderAnswer">) => void;
 }) {
@@ -388,7 +391,11 @@ export function Rerender({
       open={open}
       onClose={onClose}
       title={
-        clips.length ? `Re-render ${n === 1 ? "1 clip" : `${n} clips`}` : "Re-render the sequence"
+        size
+          ? `Re-render ${n === 1 ? "" : `${n} `}at ${tl.target.width} × ${tl.target.height}`
+          : clips.length
+            ? `Re-render ${n === 1 ? "1 clip" : `${n} clips`}`
+            : "Re-render the sequence"
       }
       width="w-[min(92vw,460px)]"
     >
@@ -397,6 +404,8 @@ export function Rerender({
           One pipeline, a step per clip with its own template, seed and inputs; a clip that starts
           from another&apos;s last frame waits for it. Runs as a batch; each result becomes the
           slot&apos;s current take.
+          {size &&
+            ` At the sequence's size, ${tl.target.width} × ${tl.target.height}: a workflow without size fields keeps its own.`}
         </p>
         <span className="text-[13px]" id="rr-preset">
           Preset
@@ -434,6 +443,7 @@ export function Rerender({
                     revision: tl.revision,
                     ...(clips.length && { clips: chosen.map((c) => c.id) }),
                     ...(preset && { preset }),
+                    ...(size && { size: true }),
                   },
                 }),
               )

@@ -74,11 +74,14 @@ import {
   type MadeAt,
   type Takes,
   estText,
+  canvasLatest,
+  rateOf,
+  speedWarning,
   canvasSummary,
   canvasText,
   madeAtText,
 } from "@/lib/magic";
-import { CanvasDialog } from "@/components/magic/canvas";
+import { MagicCanvasDialog } from "@/components/magic/canvas";
 import { FORM_KINDS, type Estimate } from "@/lib/magic-standard";
 import { LoadingBoard } from "@/components/magic/loading";
 import { OUTAGE_TEXT, retryNow } from "@/lib/health";
@@ -168,7 +171,11 @@ function Editor({ board }: { board: Board }) {
   // API 1.112 (MagicCanvas): the Canvas dialog, the toast after Apply (its new canvas; Undo puts it back), and the ask
   // before running shots made at another canvas again above the limit
   const [canvasOpen, setCanvasOpen] = useState(false);
-  const [canvasToast, setCanvasToast] = useState<{ now: string; was: string } | null>(null);
+  // rev: the board's revision before the canvas edit; the toast's Undo is the canvas edit's only while that edit is
+  // still the latest (rev + 1, or rev while it is on its way), else the toast goes
+  const [canvasToast, setCanvasToast] = useState<{ now: string; was: string; rev: number } | null>(
+    null,
+  );
   useEffect(() => {
     if (!canvasToast) return;
     const t = setTimeout(() => setCanvasToast(null), 10_000);
@@ -502,7 +509,11 @@ function Editor({ board }: { board: Board }) {
   const applyCanvas = (op: Op) => {
     const r = apply(doc, op);
     if ("error" in r || !edit(op)) return false;
-    setCanvasToast({ now: canvasText(r.doc.target), was: canvasText(doc.target) });
+    setCanvasToast({
+      now: canvasText(r.doc.target),
+      was: canvasText(doc.target),
+      rev: board.revision,
+    });
     return true;
   };
   const hiddenLanes = doc.lanes.filter((l) => l.hidden);
@@ -1041,7 +1052,7 @@ function Editor({ board }: { board: Board }) {
           onClose={() => setMorph(null)}
         />
         <SendToast send={toast} onClose={() => setSent(null)} />
-        <CanvasDialog
+        <MagicCanvasDialog
           open={canvasOpen}
           doc={doc}
           takes={takes}
@@ -1049,7 +1060,7 @@ function Editor({ board }: { board: Board }) {
           onApply={applyCanvas}
           onTry={(op) => board.tryEdit([op])}
         />
-        {canvasToast && !toast && (
+        {canvasToast && !toast && canvasLatest(canvasToast.rev, board.revision) && (
           <div
             role="status"
             className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
@@ -1059,8 +1070,10 @@ function Editor({ board }: { board: Board }) {
               type="button"
               className="chip bevel h-7 text-[12px]"
               onClick={() => {
-                board.undo();
-                setSaid(`Back to ${canvasToast.was}`);
+                if (canvasLatest(canvasToast.rev, board.revision)) {
+                  board.undo();
+                  setSaid(`Back to ${canvasToast.was}`);
+                }
                 setCanvasToast(null);
               }}
             >
@@ -1420,7 +1433,13 @@ function FixButton({
     .filter((x) => x.st.s === "failed" || x.st.s === "old")
     .sort((x, y) => Number(y.st.s === "failed") - Number(x.st.s === "failed"));
   const failed = rows.filter((x) => x.st.s === "failed").length;
-  const n = rows.length + over.length + dips.length;
+  // API 1.113: a fill block whose take needs more than 4× or less than 0.25×: it plays at the bound and stops
+  const speeds = doc.blocks.flatMap((b) => {
+    const r = rateOf(b, shown(b, takes), fps);
+    const w = r === null ? null : speedWarning(b, r);
+    return w ? [{ b, w }] : [];
+  });
+  const n = rows.length + over.length + dips.length + speeds.length;
   // made at another canvas: shown fitted, so not a warning (a block already listed, or running, is left out)
   const listed = new Set(rows.map((x) => x.b.id));
   const elsewhere = doc.blocks.filter(
@@ -1432,6 +1451,7 @@ function FixButton({
     rows.length - failed && `${rows.length - failed} out of date`,
     over.length && `${over.length} doesn't fit`,
     dips.length && `${dips.length} dip${dips.length > 1 ? "s" : ""}`,
+    speeds.length && `${speeds.length} outside 0.25-4×`,
     elsewhere.length && `${elsewhere.length} at another size`,
   ]
     .filter(Boolean)
@@ -1592,6 +1612,19 @@ function FixButton({
                   </>,
                 );
               })}
+              {speeds.map(({ b, w }) =>
+                row(
+                  b,
+                  w.split(`${b.name} `)[1] ?? w,
+                  false,
+                  <>
+                    {chip("Trim / hold", () =>
+                      act.edit({ op: "block", id: b.id, set: { speed: null } }),
+                    )}
+                    {chip("Open", () => (hide(), act.open(b.id)))}
+                  </>,
+                ),
+              )}
               {dips.map((b) =>
                 row(
                   b,

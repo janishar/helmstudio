@@ -4,7 +4,7 @@
 // LOOKAHEAD_S, parked on their first frame so a cut does not wait for a read. Ported from the old helmstudio's
 // preview.js (MIT, same owner); gain goes through Web Audio (a GainNode) so +dB plays louder, as the export does; from
 // 1.106 its level follows frameAt's fade each frame (clip fades, crossfades, ducking), as Export's afade and volume do.
-import { Grid, frameAt, kindOf, type Norm, type Takes } from "@/lib/timeline";
+import { Grid, frameAt, kindOf, type Fit, type Norm, type Takes } from "@/lib/timeline";
 
 /** How far ahead (seconds) a clip is loaded and parked. */
 const LOOKAHEAD_S = 2;
@@ -12,6 +12,14 @@ const LOOKAHEAD_S = 2;
 const DRIFT_S = 0.12;
 
 type Media = HTMLVideoElement | HTMLImageElement | HTMLAudioElement;
+type Want = {
+  t: number | null;
+  opacity: number;
+  z: number;
+  gain: number;
+  rate?: number;
+  fit?: Fit;
+};
 type Entry = { el: Media; kind: "video" | "image" | "audio"; gain?: GainNode; take: string };
 
 export type PreviewState = { playing: boolean; unplayable: string[] };
@@ -30,8 +38,9 @@ export class Preview {
   playing = false;
   /** the shuttle's speed (J / K / L, plan 23 §27.3): 1, 2, 4, 8 forward, negative backward */
   rate = 1;
-  /** API 1.112 (Magic): how a picture take fills the stage (CSS object-fit); absent: contain, the whole picture */
-  fitOf: ((take: string) => "cover" | "contain") | null = null;
+  /** API 1.112: how a picture take fills the stage (CSS object-fit), from 1.113 with the clip's own fit; absent:
+   * contain, the whole picture */
+  fitOf: ((take: string, own?: Fit) => "cover" | "contain") | null = null;
 
   constructor(
     private stage: HTMLElement,
@@ -130,15 +139,16 @@ export class Preview {
     if (!doc) return;
     const { pictures, sounds } = frameAt(doc, this.frame, this.takes);
     const byId = new Map(doc.tracks.flatMap((t, ti) => t.clips.map((c) => [c.id, { c, ti }])));
-    const want = new Map<string, { t: number | null; opacity: number; z: number; gain: number }>();
+    const want = new Map<string, Want>();
     pictures.forEach((p, z) => {
-      if (!p.offline) want.set(p.clip, { t: p.t, opacity: p.opacity, z, gain: 0 });
+      if (!p.offline)
+        want.set(p.clip, { t: p.t, opacity: p.opacity, z, gain: 0, rate: p.rate, fit: p.fit });
     });
     for (const s of sounds) {
       const gain = 10 ** (s.gain_db / 20) * s.fade;
       const w = want.get(s.clip);
       if (w) w.gain = gain;
-      else want.set(s.clip, { t: s.t, opacity: 0, z: 0, gain });
+      else want.set(s.clip, { t: s.t, opacity: 0, z: 0, gain, rate: s.rate });
     }
     const keys = new Set<string>();
     for (const [id, w] of want) {
@@ -163,13 +173,9 @@ export class Preview {
     for (const [k, e] of this.els) if (!keys.has(k)) this.drop(k, e);
   }
 
-  private show(
-    e: Entry,
-    w: { t: number | null; opacity: number; z: number; gain: number },
-    parked: boolean,
-  ) {
+  private show(e: Entry, w: Want, parked: boolean) {
     if (e.kind !== "audio") {
-      e.el.style.objectFit = this.fitOf?.(e.take) ?? "";
+      e.el.style.objectFit = this.fitOf?.(e.take, w.fit) ?? "";
       e.el.style.opacity = String(w.opacity);
       e.el.style.zIndex = String(w.z);
       e.el.hidden = w.opacity <= 0;
@@ -183,8 +189,11 @@ export class Preview {
       if (Math.abs(m.currentTime - at) > 1e-3) m.currentTime = at;
       return;
     }
-    if (m.playbackRate !== this.rate) m.playbackRate = this.rate;
-    if (Math.abs(m.currentTime - at) > DRIFT_S * this.rate) m.currentTime = at;
+    // 1.113: a fill clip plays at its rate with its pitch kept, as Export's setpts and atempo
+    const rate = this.rate * (w.rate ?? 1);
+    m.preservesPitch = true;
+    if (m.playbackRate !== rate) m.playbackRate = rate;
+    if (Math.abs(m.currentTime - at) > DRIFT_S * rate) m.currentTime = at;
     if (m.paused) void m.play().catch(() => undefined);
   }
 

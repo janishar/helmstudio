@@ -5,6 +5,7 @@
 // the board draws the op's result while dragging, with dashed outlines where things were.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Square, Pin } from "lucide-react";
+import { Marks } from "@/components/fit";
 import { openMenu } from "@/components/context-menu";
 import { sectionColor } from "@/components/create/audio";
 import { JOIN_ICON, KIND_NAME, Wave } from "@/components/magic/icons";
@@ -32,6 +33,7 @@ import {
   dbText,
   canvasText,
   madeAtText,
+  rateOf,
   sectionsOf,
   shown,
   snap,
@@ -960,6 +962,8 @@ function BlockView({
             </span>
           )}
           <span className="grow" />
+          {/* API 1.113 (ClipFit frame 5): its own fit and a fill's rate */}
+          <Marks fit={b.fit} rate={rateOf(b, shown(b, takes), fps)} />
           {mark && (
             <span
               className={`rounded-[5px] px-1.5 text-[10px] leading-[15px] font-semibold ${MARK[mark][1]}`}
