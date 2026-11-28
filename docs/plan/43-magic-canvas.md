@@ -57,3 +57,30 @@ build in Magic, Play, Send and Export, the Assistant and helm mcp.
   `force_original_aspect_ratio` decrease or increase, `crop`, `pad`, `setsar`, `fps`, `setpts` for slow and fast,
   `atempo` for audio speed with pitch kept, chained past its 0.5 to 2 range); the player uses the browser's own
   `object-fit` (contain / cover) and `playbackRate` with `preservesPitch`.
+
+## Rows 12 and 13 (owner, 2026-11-29: "do similar on timeline as well"; "also allow existing image, audio, video to match the frame and fps with modification like fit fill slow, fast")
+
+Board: docs/mock/ClipFit.dc.html (drawn without a board OK, "you take necessary calls"; the owner reviews in the
+morning). Calls made for the owner:
+
+1. **One fit list everywhere**, Magic's plus `contain`: `contain` (Fit: the whole picture, black bars), `crop` (Fill,
+   center crop), `fit_width`, `fit_height`. The sequence's Fit has four choices, not three: `contain` is what Export
+   has always done, so it stays every sequence's default and old sequences look the same. A board's default stays
+   `crop`; Send gives the sequence the board's fit, so a shot is no longer baked for its fit alone.
+2. **Sequence settings** is Magic's Canvas dialog for a sequence, opened from the same size chip; one `canvas` edit
+   op on both documents. The Timeline takes any whole fps 1-120 besides its NTSC rates (23.976, 29.97, 59.94 typed),
+   so a board's fps now goes to the Timeline as it is (no more 24 and a warning).
+3. **A new fps on a sequence** keeps each cut in seconds, rounded to the new grid; a dissolve keeps its seconds in
+   even frames and shrinks by 2 where its handles no longer reach (gone at 0, a warning); a clip that rounds to no
+   frames refuses the change.
+4. **Made at** on the Timeline only for a take a workflow made (an upload or import never had a size); Re-render at
+   W × H is Re-render with the sequence's size laid on the workflow's size fields.
+5. **Per-clip fit** (`fit`, absent = the board's or sequence's): images and video only.
+6. **Time is one field, `speed: "fill"`** (absent = today's trim / hold). In Magic the take fills the block, rate = take
+   ÷ block, kept on a resize; outside 0.25-4× it plays at the bound with a warning. On the Timeline a fill clip keeps
+   in and out (what it plays) and gets its own length in `hold`, rate = (out − in) ÷ hold; it is timed like an image
+   (trim and roll change its length, slip what it plays); outside 0.25-4× the edit is refused, as Timeline bounds
+   are. No free rate field: "slow or fast to fill" is the owner's ask, and a rate falls out of the two lengths.
+7. **Magic's Slow effect** stays for old boards (Send still bakes it); Add effect stops offering it. A block with both
+   uses its speed and skips the badge with a warning.
+8. **Audio** stretched with its pitch kept (ffmpeg `atempo`, chained past 0.5-2; the player's `preservesPitch`).
