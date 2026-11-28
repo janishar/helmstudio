@@ -49,7 +49,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .log{margin:0;padding:10px 12px;border-radius:10px;background:var(--in);font:11px/16px 'JetBrains Mono',monospace;color:var(--t2);white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:100px}
 .start{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 40px 18px}
 .start h2{font-size:22px}
-.steps.mini{width:100%;gap:4px}.steps.mini .st{padding:6px 10px;font-size:13px}.steps.mini .dot{width:18px;height:18px}
+.steps.mini{width:100%;max-width:440px;margin-inline:auto;gap:4px}.steps.mini .st{padding:6px 10px;font-size:13px}.steps.mini .dot{width:18px;height:18px}
 .st.run .dot:empty::after{content:"";width:8px;height:8px;border-radius:50%;border:2px solid var(--on1);border-right-color:transparent;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* the update window (board frame 9) */
