@@ -165,6 +165,8 @@ export function Lanes({
   takes,
   act,
   pps,
+  startLeft,
+  onLeft,
   frame,
   sel,
   snapOn,
@@ -190,6 +192,9 @@ export function Lanes({
   act: Act;
   /** px per second */
   pps: number;
+  /** the scroll this board was left at (this browser), restored once the view has a width */
+  startLeft?: number;
+  onLeft: (left: number) => void;
   frame: number;
   sel: string[];
   snapOn: boolean;
@@ -235,6 +240,15 @@ export function Lanes({
     ro.observe(el);
     return () => ro.disconnect();
   }, [head, onView]);
+
+  // back to the scroll the board was left at (the browser clamps it to the board's length)
+  const restored = useRef(false);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (restored.current || !el || !view) return;
+    restored.current = true;
+    if (startLeft) el.scrollLeft = startLeft;
+  }, [view, startLeft]);
 
   // ⌘ / Ctrl + wheel and a trackpad pinch zoom at the pointer (React's wheel listener is passive)
   const z = useRef({ pps, onZoom, anchor: null as number | null });
@@ -402,7 +416,10 @@ export function Lanes({
       ref={scroller}
       className={`scroller ${used ? "dimb" : ""}`}
       // the scroll as --sl: the playhead clips itself under the lane names (no re-render)
-      onScroll={(e) => e.currentTarget.style.setProperty("--sl", `${e.currentTarget.scrollLeft}px`)}
+      onScroll={(e) => {
+        e.currentTarget.style.setProperty("--sl", `${e.currentTarget.scrollLeft}px`);
+        if (restored.current) onLeft(Math.round(e.currentTarget.scrollLeft));
+      }}
       style={{ "--lh": `${head}px` } as React.CSSProperties}
     >
       <div className="relative" style={{ width: head + trackW }}>

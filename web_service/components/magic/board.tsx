@@ -3,6 +3,7 @@
 // row, the lanes, the floating player and the side panel. Boards live in studio (phase C, components/magic/use-board.ts).
 // Every edit is a named op (lib/magic.ts).
 import { useStoredFlag } from "@/lib/hydrated";
+import { readView, saveView } from "@/lib/magic-view";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Camera,
@@ -143,7 +144,11 @@ function Editor({ board }: { board: Board }) {
   const [sel, setSel] = useState<string[]>([]);
   const [mode, setMode] = useState<Mode>("insert");
   const [snapOn, setSnapOn] = useState(true);
-  const [pps, setPps] = useState(26);
+  const [saved] = useState(() => readView(board.id, 240));
+  const [pps, setPps] = useState(saved.pps ?? 26);
+  useEffect(() => {
+    saveView(board.id, { pps });
+  }, [board.id, pps]);
   const [viewW, setViewW] = useState(0);
   const [frame, setFrame] = useState(0);
   const [adding, setAdding] = useState<AddAt | null>(null);
@@ -821,6 +826,8 @@ function Editor({ board }: { board: Board }) {
               takes={takes}
               act={act}
               pps={pps}
+              startLeft={saved.left}
+              onLeft={(left) => saveView(board.id, { left })}
               frame={frame}
               sel={sel}
               snapOn={snapOn}
