@@ -8325,13 +8325,12 @@ export interface components {
         TimelineTarget: {
             width: number;
             height: number;
-            /**
-             * @description one of the rate table (exact rates 24000/1001, 30000/1001, 60000/1001 for the NTSC ones)
-             * @enum {number}
-             */
-            fps: 23.976 | 24 | 25 | 29.97 | 30 | 48 | 50 | 59.94 | 60;
+            /** @description the rate table (exact rates 24000/1001, 30000/1001, 60000/1001 for the NTSC ones); from 1.113 any whole number 1-120 too (n/1) */
+            fps: number | (23.976 | 29.97 | 59.94);
             /** @enum {integer} */
             sample_rate: 44100 | 48000;
+            /** @description from 1.113: how a picture of another shape fills the frame when played and exported (a clip's own `fit` wins); absent: contain, the whole picture with black bars, as every export before 1.113 */
+            fit?: components["schemas"]["MagicFit"];
         };
         /** @description seconds, snapped by studio onto the frame grid (an audio track's in/out: the sample grid); contracts/README.md, Timeline rules: time */
         TimelineSeconds: number;
@@ -8368,8 +8367,12 @@ export interface components {
             in?: components["schemas"]["TimelineSeconds"];
             /** @description a video take: the source time it ends at (default its length) */
             out?: components["schemas"]["TimelineSeconds"];
-            /** @description an image take or an empty slot: its length in seconds; from 1.32 also a New line's placeholder on an audio track (`take_id` null, `at`, `shot`) */
+            /** @description an image take or an empty slot: its length in seconds; from 1.32 also a New line's placeholder on an audio track (`take_id` null, `at`, `shot`); from 1.113 a fill clip's (`speed: fill`) length, which in and out are played over */
             hold?: number;
+            /** @description from 1.113, a video or audio take's clip (else `speed_clip`): fill = in..out retimed to fill `hold` (required then), rate (out − in) ÷ hold within 0.25-4 (else `speed_range`); timed like an image (trim, roll and slide change hold; slip moves in and out); its dissolve handles hold its first and last frames */
+            speed?: components["schemas"]["ClipSpeed"];
+            /** @description from 1.113, a V1 video or image clip (else `fit_clip`): its own fit over the sequence's */
+            fit?: components["schemas"]["MagicFit"];
             /** @description an audio track: where it starts on the sequence (required there); V1: computed, ignored in a write */
             at?: components["schemas"]["TimelineSeconds"];
             /** @default 0 */
@@ -8637,6 +8640,10 @@ export interface components {
             fade_out?: number | null;
             /** @description from 1.106, an audio-track clip: Crossfade into next, seconds (the menu's is 2; 0 or null removes it) */
             crossfade?: number | null;
+            /** @description from 1.113: fill (the clip keeps its length: hold = now's, or this op's `hold`); null back to trim (hold removed: as long as what it plays; V1 ripples) */
+            speed?: components["schemas"]["ClipSpeed"] | null;
+            /** @description from 1.113, a V1 video or image clip: its own fit; null: the sequence's */
+            fit?: components["schemas"]["MagicFit"] | null;
         } | {
             /** @constant */
             op: "add";
@@ -8731,6 +8738,14 @@ export interface components {
             op: "ducking";
             on?: boolean;
             db?: number;
+        } | {
+            /** @constant */
+            op: "canvas";
+            width?: number;
+            height?: number;
+            fps?: components["schemas"]["TimelineTarget"]["fps"];
+            /** @description null: the default, contain */
+            fit?: components["schemas"]["MagicFit"] | null;
         };
         TimelineEdits: {
             /** @description the revision the ops were planned on (409 when it is not the current one) */
@@ -8749,7 +8764,7 @@ export interface components {
             removed: components["schemas"]["TimelineClipId"][];
             changed: {
                 clip: components["schemas"]["TimelineClipId"];
-                /** @description field → [before, after], among take_id, in, out, hold, at, gain_db, mute, transition_in, alternatives, shot, offline, track, (1.50) link and (1.106) fade_in, fade_out, crossfade (a V1 ripple shows as `at` changes) */
+                /** @description field → [before, after], among take_id, in, out, hold, at, gain_db, mute, transition_in, alternatives, shot, offline, track, (1.50) link and (1.106) fade_in, fade_out, crossfade, (1.113) speed, fit (a V1 ripple shows as `at` changes) */
                 fields: {
                     [key: string]: unknown[];
                 };
@@ -8768,6 +8783,8 @@ export interface components {
             duration: number[];
             /** @description from 1.106, only when it changed: [before, after] (null: absent) */
             ducking?: (components["schemas"]["Ducking"] | null)[];
+            /** @description from 1.113, only when it changed (the canvas op): [before, after] */
+            target?: components["schemas"]["TimelineTarget"][];
             /** @description from 1.50: markers by id */
             markers: {
                 added: components["schemas"]["TimelineClipId"][];
@@ -8788,14 +8805,14 @@ export interface components {
             /** @description as GET …/{timeline_id} answers it (a dry run: what it would be) */
             timeline: components["schemas"]["Timeline"];
             diff: components["schemas"]["TimelineDiff"];
-            /** @description what studio changed beyond the ops (a time snapped to the frame grid); never a refusal. From 1.106 a crossfade that dips reads `crossfade_dip: <clip> has no sound past its cut: it dips` (code first) */
+            /** @description what studio changed beyond the ops (a time snapped to the frame grid); never a refusal. From 1.106 a crossfade that dips reads `crossfade_dip: <clip> has no sound past its cut: it dips` (code first); from 1.113 the canvas op's `canvas_dissolve: Shot 2's dissolve is now 14 frames` (or `… is gone`) and `canvas_cut: clip m now ends where the next clip or the sequence starts or ends` */
             warnings: string[];
         };
         /** @description TimelineError plus the failing op: `ops[3]: split_edge`, or `ops[3]: timeline has 2 problems: …`; `{detail}` only when the body does not fit */
         TimelineEditError: {
             detail: string;
             op_index?: number;
-            /** @description the edit's error code (unknown_op, unknown_clip, unknown_track, take_not_found, split_edge, split_none, split_shot, lift_track, video_track, too_many_tracks, not_alternative; from 1.50 roll_track, roll_first, least, slip_still, slide_track, slide_end, overwrite_track, overwrite_shot, range_empty, range_shot, ids_short, unknown_marker, link_start) or the first problem's code (from 1.106 fade_clip, crossfade_track) */
+            /** @description the edit's error code (unknown_op, unknown_clip, unknown_track, take_not_found, split_edge, split_none, split_shot, lift_track, video_track, too_many_tracks, not_alternative; from 1.50 roll_track, roll_first, least, slip_still, slide_track, slide_end, overwrite_track, overwrite_shot, range_empty, range_shot, ids_short, unknown_marker, link_start; from 1.113 canvas_short) or the first problem's code (from 1.106 fade_clip, crossfade_track; from 1.113 speed_clip, speed_range, fit_clip) */
             code?: string;
             problems?: components["schemas"]["TimelineProblem"][];
         };
@@ -8876,6 +8893,18 @@ export interface components {
             crossfade_mode?: "blend" | "dip";
             /** @description from 1.106, an audio take's clip only: music, sound or voice (what ducking reads) */
             sound?: components["schemas"]["SoundClass"];
+            /** @description from 1.113, a fill clip only */
+            speed?: components["schemas"]["ClipSpeed"];
+            /** @description from 1.113, a fill clip only: (out − in) ÷ hold, the speed it plays at (0.8 = slower) */
+            rate?: number;
+            /** @description from 1.113, a clip with its own fit only */
+            fit?: components["schemas"]["MagicFit"];
+            /** @description from 1.113, a V1 clip whose take a workflow made (`made_with`) at another size or fps than the target's: its size and (a video) fps; null fps for an image. Re-render with `size` makes it at the sequence's */
+            made_at?: {
+                width: number;
+                height: number;
+                fps: number | null;
+            };
         };
         /** @description GET …/{timeline_id}?view=agent (check.py t_agent_view, plus id, name, revision and take titles): plain data, no signed links */
         TimelineAgentView: {
@@ -8992,6 +9021,11 @@ export interface components {
             clips?: components["schemas"]["TimelineClipId"][];
             /** @description a preset every selected clip's workflow has in `studio.presets` (for example final); applied over the clip's own settings; absent = the clip's own settings and seed */
             preset?: string;
+            /**
+             * @description from 1.113, Re-render at W × H: the sequence's width and height laid over each step's inputs through its workflow's standard `width` and `height` fields (registry `standard`); a workflow without them keeps its own size
+             * @default false
+             */
+            size?: boolean;
         };
         TimelineRerenderAnswer: {
             timeline: components["schemas"]["Timeline"];
@@ -9300,10 +9334,15 @@ export interface components {
             fit?: components["schemas"]["MagicFit"];
         };
         /**
-         * @description from 1.112 (contracts/README.md, Magic: canvas): crop scales the take to cover the canvas and cuts the edges, centred; fit_width scales it to the canvas's width and fit_height to its height, keeping its aspect ratio, centred (black where it does not reach, cut where it passes)
+         * @description from 1.112 (contracts/README.md, Magic: canvas); from 1.113 contain (Fit: the whole picture, black bars, the Timeline's default) and on sequences, clips and blocks too (contracts/README.md, Timeline: canvas, clip fit and speed): contain scales the take to fit inside, centred, black bars; crop scales the take to cover the canvas and cuts the edges, centred; fit_width scales it to the canvas's width and fit_height to its height, keeping its aspect ratio, centred (black where it does not reach, cut where it passes)
          * @enum {string}
          */
-        MagicFit: "crop" | "fit_width" | "fit_height";
+        MagicFit: "contain" | "crop" | "fit_width" | "fit_height";
+        /**
+         * @description from 1.113 (contracts/README.md, Timeline: canvas, clip fit and speed): fill = slow or fast to fill: the take is retimed to fill the length (a Magic block's; a Timeline clip's `hold`), rate = what it plays ÷ the length, 0.25-4; audio stretched with its pitch kept. Absent: trim / hold, as before
+         * @enum {string}
+         */
+        ClipSpeed: "fill";
         /** @description from 1.112: the canvas a block's shown take was made for, when that differs from the board's now (contracts/README.md, Magic: canvas) */
         MagicMadeAt: {
             width: number;
@@ -9424,6 +9463,10 @@ export interface components {
             fade_in?: number;
             /** @description from 1.106, as fade_in, at its end (not played while a crossfade follows it) */
             fade_out?: number;
+            /** @description from 1.113, a frame, image or video block only (another kind: 422 `blocks[<i>]: fit is for picture blocks`): its own fit over the board's; absent: the board's */
+            fit?: components["schemas"]["MagicFit"];
+            /** @description from 1.113, a video, voice, music or sound block only (another kind: 422 `blocks[<i>]: speed is for video and sound blocks`): fill = its take retimed to fill the block (rate take ÷ block, held to 0.25-4 with the warning `Shot 2 needs 4.4× to fill; it plays at 4× and stops.`); absent: trim / hold. It wins over an old Slow badge (skipped on Send, a warning) */
+            speed?: components["schemas"]["ClipSpeed"];
         };
         /** @description a block on a lane (MagicBlockNew with its id) */
         MagicBlock: WithRequired<components["schemas"]["MagicBlockNew"], "id">;
@@ -9643,6 +9686,10 @@ export interface components {
                 fade_in?: number | null;
                 /** @description from 1.106, an audio block only: seconds; 0 or null takes it off */
                 fade_out?: number | null;
+                /** @description from 1.113, a frame, image or video block: its own fit; null: the board's */
+                fit?: components["schemas"]["MagicFit"] | null;
+                /** @description from 1.113, a video, voice, music or sound block: fill (its take retimed to fill the block); null: trim / hold */
+                speed?: components["schemas"]["ClipSpeed"] | null;
             };
         } | {
             /** @constant */
@@ -10212,6 +10259,12 @@ export interface components {
             fade_out?: number;
             /** @description from 1.112: as MagicStatus.made_at (its take was made for another canvas: "made at 848 × 480 · 24 fps"; run it again to make it at the board's) */
             made_at?: components["schemas"]["MagicMadeAt"];
+            /** @description from 1.113, a block with its own fit only (a block op's `fit` sets it) */
+            fit?: components["schemas"]["MagicFit"];
+            /** @description from 1.113, a block with `speed` only */
+            speed?: components["schemas"]["ClipSpeed"];
+            /** @description from 1.113, with speed fill and a shown take: take ÷ block seconds, before the 0.25-4 hold */
+            rate?: number;
         };
         /** @description GET …/{board_id}?view=agent: what an agent reads to plan edits; no signed links */
         MagicAgentView: {

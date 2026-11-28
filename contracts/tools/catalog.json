@@ -2215,6 +2215,31 @@
                       "minimum": 0,
                       "maximum": 10,
                       "description": "an audio-track clip: Crossfade into next, seconds into the clip touching its end (2 is the menu's; a blend when its take has sound past its cut, else a dip; 0 or null removes it)"
+                    },
+                    "speed": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "fill",
+                        null
+                      ],
+                      "description": "from 1.113, a video or audio clip: fill = slow or fast to fill: what it plays (in..out) retimed over its own length `hold` (this op's, else its length now), rate (out − in) ÷ hold within 0.25-4; audio keeps its pitch. null: back to trim (as long as what it plays; V1 ripples)"
+                    },
+                    "fit": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "contain",
+                        "crop",
+                        "fit_width",
+                        "fit_height",
+                        null
+                      ],
+                      "description": "from 1.113, a V1 video or image clip: its own fit over the sequence's: contain (Fit: the whole picture, black bars), crop (Fill: center crop), fit_width or fit_height (keep the aspect ratio, fill the width or the height); null: the sequence's"
                     }
                   }
                 },
@@ -2680,6 +2705,49 @@
                       "minimum": -24,
                       "maximum": -3,
                       "description": "how far music dips under voice clips, dB (-12 by default)"
+                    }
+                  }
+                },
+                {
+                  "title": "canvas",
+                  "type": "object",
+                  "required": [
+                    "op"
+                  ],
+                  "additionalProperties": false,
+                  "description": "the sequence's size, fps and fit (absent fields kept): width and height snap to steps of 8 (16-4096); fps any whole number 1-120 or 23.976, 29.97, 59.94; a new fps keeps every cut in seconds on the new grid (dissolves in even frames, shortened where their handles no longer reach; warnings say so); clips made at another size are fitted, not re-rendered, and show made_at in show_timeline; fit: contain (Fit: the whole picture, black bars), crop (Fill: center crop), fit_width or fit_height (keep the aspect ratio, fill the width or the height); null: the default, contain",
+                  "properties": {
+                    "op": {
+                      "const": "canvas"
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4096
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4096
+                    },
+                    "fps": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 120,
+                      "description": "any whole number 1-120, or 23.976, 29.97, 59.94"
+                    },
+                    "fit": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "contain",
+                        "crop",
+                        "fit_width",
+                        "fit_height",
+                        null
+                      ]
                     }
                   }
                 }
@@ -3011,6 +3079,31 @@
                       "minimum": 0,
                       "maximum": 10,
                       "description": "an audio-track clip: Crossfade into next, seconds into the clip touching its end (2 is the menu's; a blend when its take has sound past its cut, else a dip; 0 or null removes it)"
+                    },
+                    "speed": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "fill",
+                        null
+                      ],
+                      "description": "from 1.113, a video or audio clip: fill = slow or fast to fill: what it plays (in..out) retimed over its own length `hold` (this op's, else its length now), rate (out − in) ÷ hold within 0.25-4; audio keeps its pitch. null: back to trim (as long as what it plays; V1 ripples)"
+                    },
+                    "fit": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "contain",
+                        "crop",
+                        "fit_width",
+                        "fit_height",
+                        null
+                      ],
+                      "description": "from 1.113, a V1 video or image clip: its own fit over the sequence's: contain (Fit: the whole picture, black bars), crop (Fill: center crop), fit_width or fit_height (keep the aspect ratio, fill the width or the height); null: the sequence's"
                     }
                   }
                 },
@@ -3478,6 +3571,49 @@
                       "description": "how far music dips under voice clips, dB (-12 by default)"
                     }
                   }
+                },
+                {
+                  "title": "canvas",
+                  "type": "object",
+                  "required": [
+                    "op"
+                  ],
+                  "additionalProperties": false,
+                  "description": "the sequence's size, fps and fit (absent fields kept): width and height snap to steps of 8 (16-4096); fps any whole number 1-120 or 23.976, 29.97, 59.94; a new fps keeps every cut in seconds on the new grid (dissolves in even frames, shortened where their handles no longer reach; warnings say so); clips made at another size are fitted, not re-rendered, and show made_at in show_timeline; fit: contain (Fit: the whole picture, black bars), crop (Fill: center crop), fit_width or fit_height (keep the aspect ratio, fill the width or the height); null: the default, contain",
+                  "properties": {
+                    "op": {
+                      "const": "canvas"
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4096
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4096
+                    },
+                    "fps": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 120,
+                      "description": "any whole number 1-120, or 23.976, 29.97, 59.94"
+                    },
+                    "fit": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "contain",
+                        "crop",
+                        "fit_width",
+                        "fit_height",
+                        null
+                      ]
+                    }
+                  }
                 }
               ]
             },
@@ -3774,6 +3910,7 @@
               "fit": {
                 "type": "string",
                 "enum": [
+                  "contain",
                   "crop",
                   "fit_width",
                   "fit_height"
@@ -4513,6 +4650,31 @@
                             }
                           ],
                           "description": "a voice, music or sound block only: seconds its sound falls to silence at its end (0 or null: none)"
+                        },
+                        "fit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "contain",
+                            "crop",
+                            "fit_width",
+                            "fit_height",
+                            null
+                          ],
+                          "description": "from 1.113, a frame, image or video block: its own fit over the board's: contain (Fit: the whole picture, black bars), crop (Fill: center crop), fit_width or fit_height (keep the aspect ratio, fill the width or the height); null: the board's"
+                        },
+                        "speed": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "fill",
+                            null
+                          ],
+                          "description": "from 1.113, a video, voice, music or sound block: fill = slow or fast to fill: its take retimed to the block's length (rate take ÷ block, held to 0.25-4 with a warning; audio keeps its pitch); null: trim / hold"
                         }
                       }
                     }
@@ -4893,7 +5055,7 @@
                     "op"
                   ],
                   "additionalProperties": false,
-                  "description": "canvas: the board's size, fps and fit after it is made (absent fields kept): width and height snap to steps of 8; a new fps rescales every block's and transition's frames so times in seconds stay; old takes are not re-run, they play fitted (fit: crop fills and cuts the edges, fit_width or fit_height keeps the take's aspect ratio) and show made_at in show_board",
+                  "description": "canvas: the board's size, fps and fit after it is made (absent fields kept): width and height snap to steps of 8; a new fps rescales every block's and transition's frames so times in seconds stay; old takes are not re-run, they play fitted (fit: crop fills and cuts the edges, fit_width or fit_height keeps the take's aspect ratio, from 1.113 contain shows the whole picture with black bars); a block's own fit and speed are block op fields and show made_at in show_board",
                   "properties": {
                     "op": {
                       "const": "canvas"
@@ -4916,6 +5078,7 @@
                     "fit": {
                       "type": "string",
                       "enum": [
+                        "contain",
                         "crop",
                         "fit_width",
                         "fit_height"
@@ -5593,6 +5756,31 @@
                             }
                           ],
                           "description": "a voice, music or sound block only: seconds its sound falls to silence at its end (0 or null: none)"
+                        },
+                        "fit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "contain",
+                            "crop",
+                            "fit_width",
+                            "fit_height",
+                            null
+                          ],
+                          "description": "from 1.113, a frame, image or video block: its own fit over the board's: contain (Fit: the whole picture, black bars), crop (Fill: center crop), fit_width or fit_height (keep the aspect ratio, fill the width or the height); null: the board's"
+                        },
+                        "speed": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "fill",
+                            null
+                          ],
+                          "description": "from 1.113, a video, voice, music or sound block: fill = slow or fast to fill: its take retimed to the block's length (rate take ÷ block, held to 0.25-4 with a warning; audio keeps its pitch); null: trim / hold"
                         }
                       }
                     }
@@ -5973,7 +6161,7 @@
                     "op"
                   ],
                   "additionalProperties": false,
-                  "description": "canvas: the board's size, fps and fit after it is made (absent fields kept): width and height snap to steps of 8; a new fps rescales every block's and transition's frames so times in seconds stay; old takes are not re-run, they play fitted (fit: crop fills and cuts the edges, fit_width or fit_height keeps the take's aspect ratio) and show made_at in show_board",
+                  "description": "canvas: the board's size, fps and fit after it is made (absent fields kept): width and height snap to steps of 8; a new fps rescales every block's and transition's frames so times in seconds stay; old takes are not re-run, they play fitted (fit: crop fills and cuts the edges, fit_width or fit_height keeps the take's aspect ratio, from 1.113 contain shows the whole picture with black bars); a block's own fit and speed are block op fields and show made_at in show_board",
                   "properties": {
                     "op": {
                       "const": "canvas"
@@ -5996,6 +6184,7 @@
                     "fit": {
                       "type": "string",
                       "enum": [
+                        "contain",
                         "crop",
                         "fit_width",
                         "fit_height"
