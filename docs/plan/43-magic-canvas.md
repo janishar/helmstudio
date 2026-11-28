@@ -1,0 +1,32 @@
+# 43 · Change a Magic board's canvas after it is made
+
+alpha.8 row 6 (owner, 2026-11-28: "add to next relase item changing frame and fps later as well"; decided
+2026-11-29). Today New board sets the size and fps and locks them (plan 39).
+
+## The feature
+
+- The header's locked "848 × 480 · 24 fps" chip opens a Canvas dialog: New board's size presets (16:9 720p and
+  1080p, 9:16, 1:1, Custom) and fps. The change is one board edit: History shows it, Undo puts it back.
+- Times stay in seconds: a new fps rescales every block's place and length, so shots, voice, music, fades and
+  crossfades stay in step.
+- Storyboard frames follow the new shape the next time they are made; asset views do not depend on the canvas.
+- The Assistant and helm mcp get a `canvas` edit op (width, height, fps, fit); the memory check warns when the new
+  size makes shots too big for the host.
+
+## Decided by the owner (2026-11-29)
+
+1. **Fit for a shape change** ("center crop or option to fit either width or height keeping spect ratio same"): a
+   board setting with three choices: center crop (fills the canvas, cuts the edges), fit width or fit height (the
+   footage keeps its aspect ratio, scaled to the canvas's width or height).
+2. **Old shots stay, fitted** ("keep them fitted, if canvas size increate scale the footage"): shots made at another
+   size play and export fitted to the canvas by that rule; when the canvas is larger, the footage is scaled up. No
+   re-run is forced; a shot made at another size or fps shows a small badge ("made at 848 × 480") and one action runs
+   them again at the new canvas, asking first above the run limit.
+3. **Any fps** ("allow any fps and model generated fps will be adjusted when placed in the view"): the board takes
+   any fps; a take made at the model's own fps is retimed to the board's fps when it is placed (play and export),
+   keeping its length in seconds.
+
+## Next
+
+The board (the Canvas dialog, the fit choices on a 16:9 shot in a 9:16 canvas, the badge and its menu), then the
+contract (the `canvas` op, fit, a take's own size and fps on a block), then the build in Magic, play, Send and Export.
