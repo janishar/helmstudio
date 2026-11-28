@@ -98,6 +98,7 @@ type v1Piece struct {
 	take   string // a morph's take; "" for a bake
 	frames int
 	avail  int // a morph take's board frames
+	rest   int // API 1.112: a fitted morph's bake: the gap after it
 }
 
 // sendBuild is BuildSend's work in progress: the board, its takes, the Send so far and its V1 shots.
@@ -428,6 +429,18 @@ func (sb *sendBuild) joins(v1Transitions []*Transition, keep bool) {
 			if a.after.avail < L {
 				warn("%s's take is shorter than the morph: the rest is a gap", title)
 			}
+			// API 1.112: a morph take of another shape is fitted as Play fits it, baked like a shot's fit (the rest
+			// still a gap)
+			if dt := sb.d.Target; a.after.avail > 0 && timeline.NeedsFit(dt.FitOf(), tk.Width, tk.Height, dt.Width, dt.Height) {
+				n := min(L, a.after.avail)
+				addBake(a.after.id, "effects", title+" · fit", n, SendBakeSide{TakeID: m, Start: 0, End: sb.s(n), Rate: 1,
+					Filters: timeline.FitSteps(dt.FitOf(), dt.Width, dt.Height)})
+				a.after.take = ""
+				a.after.frames = n
+				if L > n {
+					a.after.rest = L - n
+				}
+			}
 		case keep && t.Kind == "dissolve" && a.kind == "video" && b.kind == "video" && len(a.filters) == 0 && len(b.filters) == 0 &&
 			a.rate == 1 && b.rate == 1 && a.tail == 0 && b.head == 0 && a.srcOff+a.b.Length+h1 <= a.avail &&
 			h1+b.b.Length <= b.avail && h1 <= a.b.Length-a.head && h1+h2 <= b.b.Length:
@@ -482,6 +495,7 @@ func (sb *sendBuild) layV1() (v1 []timeline.Clip, cursor int) {
 		}
 		if p.take == "" { // a bake: an empty slot until its take is made
 			slot(p.id, p.frames)
+			slot(p.id+"-rest", p.rest)
 			return
 		}
 		n := min(p.frames, p.avail)

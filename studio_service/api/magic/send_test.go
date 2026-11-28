@@ -2,6 +2,7 @@ package magic
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -322,5 +323,31 @@ func TestSendFit(t *testing.T) {
 		if out.Doc.Target.FPS != 30 || out.Doc.Target.Width != 1080 {
 			t.Errorf("target %+v", out.Doc.Target)
 		}
+	}
+}
+
+// A morph take of another shape is fitted as Play fits it (API 1.112): baked like a shot's fit, its clip a slot.
+func TestSendMorphFit(t *testing.T) {
+	d := sendBoard()
+	d.Target.Fit = new("crop")
+	takes := sendTakes()
+	takes[tA] = timeline.Take{Kind: "video", DurationS: 4, HasAudio: true, Width: 1280, Height: 720}
+	takes[tB] = timeline.Take{Kind: "video", DurationS: 4, Width: 1280, Height: 720}
+	takes[tM] = timeline.Take{Kind: "video", DurationS: 1, Width: 720, Height: 1280}
+	out := BuildSend(d, takes, nil, nil, true)
+	morph := func(b SendBake) bool { return strings.HasSuffix(b.Title, "Morph · fit") }
+	i := slices.IndexFunc(out.Bakes, morph)
+	if i < 0 || out.Bakes[i].Frames != 24 || !strings.Contains(strings.Join(out.Bakes[i].Sides[0].Filters, ","), "crop=1280:720") {
+		t.Fatalf("bakes %+v", out.Bakes)
+	}
+	for _, c := range out.Doc.Tracks[0].Clips {
+		if c.ID == out.Bakes[i].Clip && c.TakeID != nil {
+			t.Errorf("morph clip %+v is not the bake's slot", c)
+		}
+	}
+	// the canvas's shape: the take as it is
+	takes[tM] = timeline.Take{Kind: "video", DurationS: 1, Width: 1280, Height: 720}
+	if out := BuildSend(d, takes, nil, nil, true); slices.ContainsFunc(out.Bakes, morph) {
+		t.Error("a same-shape morph is baked")
 	}
 }

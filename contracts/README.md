@@ -4549,7 +4549,7 @@ seconds; old takes are fitted, never re-run by the change.
   a taller one. A V1 shot whose take's shape differs from the canvas and whose fit gives another picture (`crop`
   always; `fit_width` on a taller take; `fit_height` on a wider take) is **baked** as an effect is: its clip is a
   bake with the fit's `scale` and `crop` steps (the bake job's graph, `BuildBake`), and the joins baked from it read
-  the fitted picture. A take at another fps needs no bake: the conform's `fps` filter retimes it keeping its seconds.
+  the fitted picture; a morph's take of another shape is baked the same way (its clip the bake). A take at another fps needs no bake: the conform's `fps` filter retimes it keeping its seconds.
   Nothing is baked when every take has the canvas's shape.
 - **New board** offers 9:16 · 1080 × 1920 beside 16:9 · 1280 × 720, 16:9 · 1920 × 1080, 9:16 · 720 × 1280 and 1:1 ·
   1024 × 1024 (the web's presets, not the contract's); the Canvas dialog offers the same presets and Custom, any fps
