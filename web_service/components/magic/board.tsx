@@ -9,7 +9,6 @@ import {
   Camera,
   Square,
   Clock3,
-  Lock,
   X,
   Plus,
   RefreshCw,
@@ -72,9 +71,14 @@ import {
   type Doc,
   type Mode,
   type Op,
+  type MadeAt,
   type Takes,
   estText,
+  canvasSummary,
+  canvasText,
+  madeAtText,
 } from "@/lib/magic";
+import { CanvasDialog } from "@/components/magic/canvas";
 import { FORM_KINDS, type Estimate } from "@/lib/magic-standard";
 import { LoadingBoard } from "@/components/magic/loading";
 import { OUTAGE_TEXT, retryNow } from "@/lib/health";
@@ -161,6 +165,16 @@ function Editor({ board }: { board: Board }) {
   const [asking, setAsking] = useState<string | null>(null);
   /** Stop runs (N) asks first */
   const [stopAsk, setStopAsk] = useState(false);
+  // API 1.112 (MagicCanvas): the Canvas dialog, the toast after Apply (its new canvas; Undo puts it back), and the ask
+  // before running shots made at another canvas again above the limit
+  const [canvasOpen, setCanvasOpen] = useState(false);
+  const [canvasToast, setCanvasToast] = useState<{ now: string; was: string } | null>(null);
+  useEffect(() => {
+    if (!canvasToast) return;
+    const t = setTimeout(() => setCanvasToast(null), 10_000);
+    return () => clearTimeout(t);
+  }, [canvasToast]);
+  const [againAsk, setAgainAsk] = useState<{ ids: string[]; text: string } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [usedAsset, setUsedAsset] = useState<string | null>(null);
   // phase E: an asset opened ("new" makes one), Import (into an asset, or a new one), the rough cut (from a frame;
@@ -308,6 +322,7 @@ function Editor({ board }: { board: Board }) {
       edit,
       run,
       stop,
+      madeAt: (id) => board.madeAt[id],
       runWhenAdded: (id) => (toRun.current = id),
       // API 1.85: studio's models per kind (Music's Model ›, a sound from a shot's video) and their names
       models: (k) =>
@@ -472,6 +487,24 @@ function Editor({ board }: { board: Board }) {
       run("stale");
     }
   };
+  /** API 1.112: shots made at another canvas run again at the board's; in studio, asking first above the limit */
+  const runAgain = async (ids: string[]) => {
+    try {
+      const p = await board.plan({ blocks: ids });
+      if (p.ask)
+        setAgainAsk({ ids, text: `${p.ask_text}, over your ${p.limit_minutes} min limit.` });
+      else run(ids);
+    } catch {
+      run(ids);
+    }
+  };
+  /** the Canvas dialog's Apply: one edit; the toast says the new canvas, with Undo */
+  const applyCanvas = (op: Op) => {
+    const r = apply(doc, op);
+    if ("error" in r || !edit(op)) return false;
+    setCanvasToast({ now: canvasText(r.doc.target), was: canvasText(doc.target) });
+    return true;
+  };
   const hiddenLanes = doc.lanes.filter((l) => l.hidden);
   const over = overruns(doc).filter((o) => !kept.includes(o.block));
   // API 1.106 (AudioFades frame 2): a crossfade whose outgoing take was made before it dips (Keep dip hides it)
@@ -509,10 +542,19 @@ function Editor({ board }: { board: Board }) {
               named by {board.namedBy}
             </span>
           )}
-          <span className="pill max-md:hidden" title="Set when the board was made">
-            <Lock size={11} className="mr-1 inline align-[-1px] text-t2" aria-hidden />
-            {doc.target.width} × {doc.target.height} · {fps} fps · {clock(total, fps, true)}
-          </span>
+          {/* API 1.112 (MagicCanvas frame 1a): the size chip opens Canvas */}
+          <button
+            type="button"
+            className="cvchip max-md:hidden"
+            title="Canvas: change size or fps"
+            aria-haspopup="dialog"
+            aria-expanded={canvasOpen}
+            onClick={() => setCanvasOpen(true)}
+          >
+            <CanvasGlyph />
+            {canvasText(doc.target)}
+          </button>
+          <span className="mono text-[11px] text-t2 max-md:hidden">{clock(total, fps, true)}</span>
           <span className="grow" />
           <button
             type="button"
@@ -892,6 +934,13 @@ function Editor({ board }: { board: Board }) {
                   over={over}
                   dips={dips}
                   onKeep={(id) => setKept((k) => [...k, id])}
+                  madeAt={board.madeAt}
+                  onRunAgain={(ids) => void runAgain(ids)}
+                  ask={againAsk}
+                  onAsk={(yes) => {
+                    if (yes && againAsk) run(againAsk.ids);
+                    setAgainAsk(null);
+                  }}
                 />
               </span>
               <button type="button" className="chip bevel" onClick={addLane}>
@@ -992,6 +1041,33 @@ function Editor({ board }: { board: Board }) {
           onClose={() => setMorph(null)}
         />
         <SendToast send={toast} onClose={() => setSent(null)} />
+        <CanvasDialog
+          open={canvasOpen}
+          doc={doc}
+          takes={takes}
+          onClose={() => setCanvasOpen(false)}
+          onApply={applyCanvas}
+          onTry={(op) => board.tryEdit([op])}
+        />
+        {canvasToast && !toast && (
+          <div
+            role="status"
+            className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
+          >
+            <span className="min-w-0 grow truncate">Canvas · {canvasToast.now}</span>
+            <button
+              type="button"
+              className="chip bevel h-7 text-[12px]"
+              onClick={() => {
+                board.undo();
+                setSaid(`Back to ${canvasToast.was}`);
+                setCanvasToast(null);
+              }}
+            >
+              Undo
+            </button>
+          </div>
+        )}
         <GalleryPicker
           open={!!picking}
           onClose={() => setPicking(null)}
@@ -1144,11 +1220,31 @@ function describe(op: Op, d: Doc): string {
       return `Unlinked ${name(op.block)}`;
     case "transition":
       return op.kind === "cut" ? "Made a cut" : `Set a ${op.kind}`;
+    case "canvas": {
+      const r = apply(d, op);
+      return "doc" in r ? canvasSummary(d.target, r.doc.target) : "Changed the canvas";
+    }
     default:
       return "Changed the board";
   }
 }
 
+const CanvasGlyph = () => (
+  <svg
+    width="13"
+    height="13"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    <rect width="12" height="20" x="6" y="2" rx="2" />
+    <rect width="20" height="12" x="2" y="6" rx="2" />
+  </svg>
+);
 const MagnetGlyph = () => (
   <svg
     width="13"
@@ -1210,11 +1306,14 @@ function EmptyBoard({ onLane, onAsset }: { onLane: () => void; onAsset: () => vo
  * pushes the board. Escape or a press outside is Cancel. */
 function AskPop({
   anchor,
+  area = "bottom span-left",
   label,
   onClose,
   children,
 }: {
   anchor: string;
+  /** where it opens from the anchor (CSS position-area) */
+  area?: string;
   label: string;
   onClose: () => void;
   children: React.ReactNode;
@@ -1246,7 +1345,7 @@ function AskPop({
       style={
         {
           positionAnchor: anchor,
-          positionArea: "bottom span-left",
+          positionArea: area,
           marginTop: 6,
         } as React.CSSProperties
       }
@@ -1287,6 +1386,10 @@ function FixButton({
   over,
   dips = [],
   onKeep,
+  madeAt = {},
+  onRunAgain,
+  ask,
+  onAsk,
 }: {
   doc: Doc;
   takes: Takes;
@@ -1295,6 +1398,13 @@ function FixButton({
   /** API 1.106: blocks whose crossfade dips (an older take) */
   dips?: Block[];
   onKeep: (id: string) => void;
+  /** API 1.112: blocks whose take was made at another canvas: neutral rows, not counted in the warning */
+  madeAt?: Record<string, MadeAt>;
+  /** runs them again at the board's canvas (asking first above the limit) */
+  onRunAgain?: (ids: string[]) => void;
+  /** the ask before that run, and its answer */
+  ask?: { ids: string[]; text: string } | null;
+  onAsk?: (yes: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const pop = useRef<HTMLDivElement>(null);
@@ -1311,11 +1421,18 @@ function FixButton({
     .sort((x, y) => Number(y.st.s === "failed") - Number(x.st.s === "failed"));
   const failed = rows.filter((x) => x.st.s === "failed").length;
   const n = rows.length + over.length + dips.length;
+  // made at another canvas: shown fitted, so not a warning (a block already listed, or running, is left out)
+  const listed = new Set(rows.map((x) => x.b.id));
+  const elsewhere = doc.blocks.filter(
+    (b) => madeAt[b.id] && !listed.has(b.id) && statusOf(doc, b, takes).s !== "running",
+  );
+  const visible = n || elsewhere.length;
   const why = [
     failed && `${failed} failed`,
     rows.length - failed && `${rows.length - failed} out of date`,
     over.length && `${over.length} doesn't fit`,
     dips.length && `${dips.length} dip${dips.length > 1 ? "s" : ""}`,
+    elsewhere.length && `${elsewhere.length} at another size`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -1336,7 +1453,7 @@ function FixButton({
       {label}
     </button>
   );
-  const row = (b: Block, text: string, bad: boolean, acts: React.ReactNode) => {
+  const row = (b: Block, text: string, bad: boolean, acts: React.ReactNode, tone?: "neutral") => {
     const take = shown(b, takes);
     return (
       <div
@@ -1359,7 +1476,7 @@ function FixButton({
           onClick={() => go(b.id)}
         >
           <b>{b.name.split(" · ")[0]}</b>
-          <span className={bad ? "text-bad" : "fixo"}>{text}</span>
+          <span className={bad ? "text-bad" : tone ? "text-t2" : "fixo"}>{text}</span>
         </button>
         <span className="flex flex-wrap justify-end gap-1">{acts}</span>
       </div>
@@ -1367,11 +1484,11 @@ function FixButton({
   };
   return (
     <>
-      {n > 0 && (
+      {visible > 0 && (
         <button
           type="button"
-          className={`fixb ${failed ? "bad" : ""}`}
-          aria-label={`${n} block${n > 1 ? "s" : ""} to fix: ${why}`}
+          className={`fixb ${failed ? "bad" : n ? "" : "neu"}`}
+          aria-label={n ? `${n} block${n > 1 ? "s" : ""} to fix: ${why}` : `Blocks to fix: ${why}`}
           aria-haspopup="dialog"
           aria-expanded={open}
           title={why}
@@ -1379,7 +1496,7 @@ function FixButton({
           style={{ anchorName: "--magic-fix" } as React.CSSProperties}
         >
           <TriangleAlert size={16} strokeWidth={2} aria-hidden />
-          <span className="fixc">{n}</span>
+          <span className="fixc">{n || elsewhere.length}</span>
         </button>
       )}
       <div
@@ -1397,7 +1514,7 @@ function FixButton({
           } as React.CSSProperties
         }
       >
-        {n > 0 && (
+        {visible > 0 && (
           <>
             <div className="flex items-center gap-2 px-1.5 pt-0.5 pb-1.5">
               <b className="text-[13px]">Blocks to fix</b>
@@ -1486,19 +1603,67 @@ function FixButton({
                   </>,
                 ),
               )}
+              {elsewhere.map((b) =>
+                row(
+                  b,
+                  madeAtText(madeAt[b.id], doc.target),
+                  false,
+                  chip("Run", () => onRunAgain?.([b.id]), {
+                    disabled: !!act.runOff,
+                    title: act.runOff,
+                  }),
+                  "neutral",
+                ),
+              )}
             </div>
-            {rows.length > 0 && (
-              <div className="mt-1 flex items-center justify-end border-t border-s4 px-1.5 pt-1.5">
-                <button
-                  type="button"
-                  className="chip on"
-                  disabled={!!act.runOff}
-                  title={act.runOff}
-                  onClick={() => act.run(rows.map((x) => x.b.id))}
-                >
-                  Run all ({rows.length})
-                </button>
+            {(rows.length > 0 || elsewhere.length > 0) && (
+              <div className="mt-1 flex items-center justify-end gap-1 border-t border-s4 px-1.5 pt-1.5">
+                {rows.length > 0 && (
+                  <button
+                    type="button"
+                    className="chip on"
+                    disabled={!!act.runOff}
+                    title={act.runOff}
+                    onClick={() => act.run(rows.map((x) => x.b.id))}
+                  >
+                    Run all ({rows.length})
+                  </button>
+                )}
+                {elsewhere.length > 0 && (
+                  <button
+                    type="button"
+                    className={rows.length ? "chip" : "chip on"}
+                    disabled={!!act.runOff}
+                    title={act.runOff}
+                    aria-expanded={!!ask}
+                    style={{ anchorName: "--magic-fixagain" } as React.CSSProperties}
+                    onClick={() => onRunAgain?.(elsewhere.map((b) => b.id))}
+                  >
+                    Run again at the new size
+                  </button>
+                )}
               </div>
+            )}
+            {ask && (
+              <AskPop
+                anchor="--magic-fixagain"
+                area="top span-left"
+                label="Run again?"
+                onClose={() => onAsk?.(false)}
+              >
+                <b>
+                  Run {ask.ids.length} shot{ask.ids.length > 1 ? "s" : ""} again?
+                </b>
+                <span>{ask.text}</span>
+                <span className="flex justify-end gap-2">
+                  <button type="button" className="chip" onClick={() => onAsk?.(false)}>
+                    Cancel
+                  </button>
+                  <button type="button" className="chip on" onClick={() => onAsk?.(true)}>
+                    Run {ask.ids.length}
+                  </button>
+                </span>
+              </AskPop>
             )}
           </>
         )}

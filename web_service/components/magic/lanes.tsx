@@ -30,6 +30,8 @@ import {
   joins,
   secs,
   dbText,
+  canvasText,
+  madeAtText,
   sectionsOf,
   shown,
   snap,
@@ -819,6 +821,7 @@ function BlockView({
       </span>,
     );
   const status = <StatusChip d={d} b={b} takes={takes} />;
+  const made = act.madeAt?.(b.id);
   // API 1.106 (AudioFades frame 1): a voice, music or sound block's fades: the curve, the handles, the ducked stretches
   const sound = b.kind === "voice" || b.kind === "music" || b.kind === "sound";
   const [fd, setFd] = useState<{ fade_in: number; fade_out: number } | null>(null);
@@ -936,6 +939,12 @@ function BlockView({
           </div>
         )}
         <div className="bf">
+          {/* API 1.112 (MagicCanvas frame 3a): made at another canvas, played fitted; not a warning */}
+          {made && (
+            <span className="mbg" title={`Made at ${canvasText(made)}; fitted to this canvas`}>
+              {madeAtText(made, d.target)}
+            </span>
+          )}
           {b.kind === "voice" || b.kind === "music" ? null : chips}
           {fx}
           {(b.kind === "voice" || b.kind === "music" || b.kind === "sound") && tieMark}

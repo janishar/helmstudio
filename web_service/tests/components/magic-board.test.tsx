@@ -364,8 +364,10 @@ describe("the board", () => {
     await board();
     fireEvent.click(screen.getByRole("button", { name: "The Last Tide" }));
     fireEvent.click(screen.getByRole("button", { name: "New board", hidden: true }));
-    // frame 12: its size and fps first, set once
-    fireEvent.change(screen.getByRole("combobox", { name: "Size", hidden: true }), {
+    // frame 12: its size and fps first (the chip changes them later, API 1.112); 9:16 · 1080 × 1920 is a preset
+    const size = screen.getByRole("combobox", { name: "Size", hidden: true }) as HTMLSelectElement;
+    expect([...size.options].map((o) => o.textContent)).toContain("9:16 · 1080 × 1920");
+    fireEvent.change(size, {
       target: { value: "2" }, // 9:16 · 720 × 1280
     });
     fireEvent.change(screen.getByRole("combobox", { name: "Frame rate", hidden: true }), {
@@ -378,9 +380,7 @@ describe("the board", () => {
     ).toEqual({
       target: { width: 720, height: 1280, fps: 30, sample_rate: 48000 },
     });
-    expect(screen.getByTitle("Set when the board was made").textContent).toMatch(
-      /^720 × 1280 · 30 fps/,
-    );
+    expect(screen.getByTitle("Canvas: change size or fps").textContent).toBe("720 × 1280 · 30 fps");
     expect(
       (screen.getByRole("button", { name: "Build from a brief" }) as HTMLButtonElement).disabled,
     ).toBe(true);

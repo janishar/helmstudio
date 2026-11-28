@@ -207,6 +207,9 @@ export function takesOf(doc: Doc, runs: BlockRun[], takes: Record<string, S<"Mag
       seed: t.seed ?? out[id]?.seed,
       duration: t.duration_s ?? undefined,
       sections: t.sections,
+      width: t.width ?? undefined,
+      height: t.height ?? undefined,
+      fps: t.fps ?? undefined,
     };
   }
   // made from the inputs studio has now: they are the block's inputs as studio's document has them (a dialogue

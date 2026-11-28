@@ -18,7 +18,7 @@ import {
   type Kinds,
   type Plan,
 } from "@/lib/magic-standard";
-import type { Doc, Op, Takes } from "@/lib/magic";
+import type { Doc, MadeAt, Op, Takes } from "@/lib/magic";
 import { sampleBoard } from "@/lib/magic-fixture";
 import { studioSends, type SendApi } from "@/components/magic/send";
 
@@ -53,6 +53,10 @@ export type Board = {
   error: string;
   /** an edit already applied here (`next`): kept and sent */
   edit: (ops: Op[], next: Doc) => void;
+  /** studio's dry run of an edit: its warnings (API 1.112: the canvas op's memory check) */
+  tryEdit: (ops: Op[]) => Promise<string[]>;
+  /** API 1.112: the canvas each block's shown take was made for, when it is not the board's (studio's status) */
+  madeAt: Record<string, MadeAt>;
   undo: () => void;
   redo: () => void;
   /** runs blocks (or `stale`: every block not done): how many asked for (-1: stale) */
@@ -88,7 +92,7 @@ export type Board = {
   renameSnapshot: (s: Snapshot, name: string) => void;
   deleteSnapshot: (s: Snapshot) => void;
   switchTo: (id: string) => void;
-  /** a new board at `target` (absent: 1280 × 720 · 24 fps); its target can't change later */
+  /** a new board at `target` (absent: 1280 × 720 · 24 fps); the Canvas dialog changes it later (API 1.112) */
   newBoard: (target?: S<"MagicTarget">, name?: string) => void;
   sampleBoard: () => void;
   /** renames a board (absent: the open one) */
@@ -385,6 +389,21 @@ export function useApiBoard():
         if (current.current === id) show(r.board);
       });
     },
+    tryEdit: (ops) =>
+      ok(
+        api.POST("/v1/studio/magic/boards/{board_id}/edits", {
+          ...board(id),
+          headers: web,
+          body: {
+            base_revision: rev.current,
+            ops: ops as unknown as S<"MagicOp">[],
+            dry_run: true,
+          },
+        }),
+      ).then((r) => r.warnings),
+    madeAt: Object.fromEntries(
+      Object.entries(wire.status ?? {}).flatMap(([b, st]) => (st.made_at ? [[b, st.made_at]] : [])),
+    ),
     // nothing to go to is nothing to do (a key press)
     undo: () =>
       (wire.can_undo || pending.current > 0) &&

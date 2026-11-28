@@ -1,13 +1,17 @@
 // Magic's board (plan 39 §45.6; contracts/README.md "Magic"): the document one board is (openapi.yaml MagicDoc), and
 // the named ops that edit it (MagicOp). Pure: no React, no storage, no runtime imports (contracts/replay_magic.mjs runs
 // it under node). Studio applies the same ops (studio_service/api/magic/ops.go); contracts/fixtures/magic/edits.json
-// keeps the two the same. Times are frames at the board's fps.
+// keeps the two the same. Times are frames at the board's fps (API 1.112: the canvas op rescales them on a new fps).
 
 export type Kind = "frame" | "image" | "video" | "voice" | "music" | "sound";
 export type Role = "storyboard" | "shots" | "voice" | "music" | "sound" | "free";
 export type TransitionKind = "cut" | "dissolve" | "fade" | "wipe" | "morph" | "crossfade";
 
-export type Target = { width: number; height: number; fps: number; sample_rate: number };
+/** API 1.112: how a take of another shape fills the canvas (absent: crop). */
+export type Fit = "crop" | "fit_width" | "fit_height";
+export type Target = { width: number; height: number; fps: number; sample_rate: number; fit?: Fit };
+/** API 1.112: the canvas a block's shown take was made for, when it is not the board's now. */
+export type MadeAt = { width: number; height: number; fps: number };
 /** A lane; its place in `lanes` is its order. `kind`: the kind Add picks first (any kind goes on any lane). */
 export type Lane = { id: string; name: string; role: Role; hidden?: boolean; kind?: Kind };
 /** An @ pick inside a request: an asset, or another block's first frame, last frame or take. */
@@ -177,7 +181,9 @@ export type Op =
       };
     }
   /** a block's own picture (an upload, a Gallery take): added to its takes and pinned */
-  | { op: "take_add"; id: string; take: string };
+  | { op: "take_add"; id: string; take: string }
+  /** API 1.112: the canvas (absent fields kept); a new fps rescales every frame so times in seconds stay */
+  | { op: "canvas"; width?: number; height?: number; fps?: number; fit?: Fit };
 
 export type Applied = { doc: Doc } | { error: string };
 
@@ -613,7 +619,81 @@ export function apply(doc: Doc, op: Op): Applied {
       b.pinned = op.take;
       return { doc: d };
     }
+    case "canvas":
+      return canvas(d, op);
   }
+}
+
+// ------------------------------------------------------------------------------------------------ the canvas (API 1.112)
+
+/** A side snapped to the nearest multiple of 8 (halves up), then held to 16-8192. */
+export const snap8 = (v: number) => Math.min(8192, Math.max(16, Math.floor((v + 4) / 8) * 8));
+/** Frames `x` at fps `from` as frames at fps `to`, half up in whole numbers (studio's R). */
+export const rescale = (x: number, from: number, to: number) =>
+  Math.floor((2 * x * to + from) / (2 * from));
+export const FIT_WORDS: Record<Fit, string> = {
+  crop: "crop",
+  fit_width: "fit width",
+  fit_height: "fit height",
+};
+/** "848 × 480 · 24 fps" */
+export const canvasText = (t: { width: number; height: number; fps: number }) =>
+  `${t.width} × ${t.height} · ${t.fps} fps`;
+/** Whether two sizes have the same shape (nothing to fit). */
+export const sameShape = (
+  a: { width: number; height: number },
+  b: { width: number; height: number },
+) => a.width * b.height === b.width * a.height;
+/** History's words for a canvas op on `was`: "Canvas 848 × 480 · 24 fps → 1080 × 1920 · 30 fps, crop", the fit
+ * alone "Canvas fit: fit width". */
+export function canvasSummary(was: Target, now: Target): string {
+  const fit = FIT_WORDS[now.fit ?? "crop"];
+  if (canvasText(was) === canvasText(now)) return `Canvas fit: ${fit}`;
+  return `Canvas ${canvasText(was)} → ${canvasText(now)}, ${fit}`;
+}
+/** The grey badge's words: only the parts that differ from the board's ("made at 848 × 480 · 24 fps"). */
+export function madeAtText(m: MadeAt, t: Target): string {
+  const size = m.width !== t.width || m.height !== t.height ? `${m.width} × ${m.height}` : "";
+  const fps = m.fps !== t.fps ? `${m.fps} fps` : "";
+  return `made at ${[size, fps].filter(Boolean).join(" · ") || canvasText(m)}`;
+}
+/** How a picture of this size fills the canvas by the fit, as CSS object-fit (a take of unknown size: contain, cover
+ * for crop). fit_width on a wider take and fit_height on a taller one show it whole; the others cover. */
+export function objectFit(t: Target, w?: number | null, h?: number | null): "cover" | "contain" {
+  const fit = t.fit ?? "crop";
+  if (fit === "crop") return "cover";
+  if (!w || !h) return "contain";
+  const wider = w * t.height > t.width * h;
+  return (fit === "fit_width") === wider ? "contain" : "cover";
+}
+
+function canvas(d: Doc, op: Extract<Op, { op: "canvas" }>): Applied {
+  const t = d.target;
+  const fps = op.fps ?? t.fps;
+  if (!Number.isInteger(fps) || fps < 1 || fps > 120)
+    return { error: "fps is a whole number from 1 to 120." };
+  for (const v of [op.width, op.height])
+    if (v !== undefined && (!Number.isFinite(v) || v < 1 || v > 8192))
+      return { error: "width and height are 1 to 8192." };
+  if (fps !== t.fps) {
+    const r = (x: number) => rescale(x, t.fps, fps);
+    for (const b of d.blocks) {
+      const at = r(b.at);
+      const length = r(b.at + b.length) - at;
+      if (length < 1) return { error: `${b.name} is too short for ${fps} fps.` };
+      b.at = at;
+      b.length = length;
+    }
+    for (const x of d.transitions) if (x.length > 0) x.length = Math.max(1, r(x.length));
+  }
+  d.target = {
+    ...t,
+    width: op.width !== undefined ? snap8(op.width) : t.width,
+    height: op.height !== undefined ? snap8(op.height) : t.height,
+    fps,
+    ...(op.fit ? { fit: op.fit } : {}),
+  };
+  return { doc: tidy(d) };
 }
 
 export const ASSET_KINDS: AssetKind[] = ["character", "prop", "place"];
@@ -818,6 +898,10 @@ export type TakeInfo = {
   variant?: string;
   /** API 1.106: seconds its run went past its block for a crossfade */
   tail?: number;
+  /** API 1.112: its own size (a picture's) and fps (a video's); Play fits and retimes it to the canvas */
+  width?: number;
+  height?: number;
+  fps?: number;
 };
 export type Takes = Record<string, TakeInfo>;
 

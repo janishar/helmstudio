@@ -847,6 +847,8 @@
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
+  /* the stage inside takes the canvas's shape from this box (cqw, cqh) */
+  container-type: size;
   background: #000 center / cover no-repeat;
 }
 :is(.mg, .mg-side) .fp:fullscreen {
@@ -1294,4 +1296,99 @@
   background: #ffe07a;
   color: #2a2000;
   font: 600 11px/15px var(--font-mono);
+}
+
+/* API 1.112 (MagicCanvas): the Canvas dialog's fit choices and its note, the made-at badge, the neutral fix rows */
+:is(.mg, .mg-side) .fits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+:is(.mg, .mg-side) .fit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px 8px;
+  border-radius: 12px;
+  background: var(--s3);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--t1);
+}
+:is(.mg, .mg-side) .fit[aria-checked="true"] {
+  background: var(--s4);
+  box-shadow: inset 0 0 0 2px var(--a1);
+}
+:is(.mg, .mg-side) .fit svg {
+  color: var(--t2);
+}
+:is(.mg, .mg-side) .fit[aria-checked="true"] svg {
+  color: var(--t1);
+}
+:is(.mg, .mg-side) .fits[aria-disabled="true"] .fit {
+  opacity: 0.45;
+  cursor: default;
+}
+:is(.mg, .mg-side) .fitoff {
+  margin-left: 6px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  color: var(--t2);
+}
+:is(.mg, .mg-side) .cvn {
+  margin: 0;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: 12px;
+  color: var(--t1b);
+}
+:is(.mg, .mg-side) .cvn svg {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  color: var(--t2);
+}
+:is(.mg, .mg-side) .mbg {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--s5);
+  color: var(--t1b);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(.mg, .mg-side) .fixb.neu {
+  background: var(--s5);
+  color: var(--t2);
+  box-shadow: inset 0 0 0 1px var(--ln);
+}
+:is(.mg, .mg-side) .fixb.neu .fixc {
+  background: var(--s3);
+  color: var(--t1b);
+}
+:is(.mg, .mg-side) .cvchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--s2);
+  color: var(--t1b);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+:is(.mg, .mg-side) .cvchip:hover,
+:is(.mg, .mg-side) .cvchip[aria-expanded="true"] {
+  background: var(--s4);
+  color: var(--t1);
 }

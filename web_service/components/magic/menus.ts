@@ -84,6 +84,7 @@ import {
   type Kind,
   type Lane,
   type Link,
+  type MadeAt,
   type Mode,
   type Op,
   type Takes,
@@ -125,6 +126,8 @@ export type Act = {
   run: (ids: string[]) => void;
   /** stops these blocks' runs still going (absent: nothing can stop them) */
   stop?: (ids: string[]) => void;
+  /** API 1.112: the canvas a block's shown take was made for, when it is not the board's */
+  madeAt?: (id: string) => MadeAt | undefined;
   /** a morph opened (its dialog, API 1.82) */
   openMorph?: (id: string) => void;
   /** why runs can't go yet; estimates hide with it */
@@ -294,6 +297,16 @@ function fit(a: Act, b: Block) {
   if (stop > at) a.edit({ op: "trim", id: b.id, at, length: stop - at });
 }
 
+/** Run, or (API 1.112, MagicCanvas frame 3a) "Run again at 1080 × 1920" for a take made at another canvas. */
+function runLabel(a: Act, b: Block): { label: string; icon: LucideIcon } {
+  const m = a.madeAt?.(b.id);
+  if (!m) return { label: "Run", icon: WandSparkles };
+  const t = a.doc.target;
+  const at =
+    m.width !== t.width || m.height !== t.height ? `${t.width} × ${t.height}` : `${t.fps} fps`;
+  return { label: `Run again at ${at}`, icon: RefreshCw };
+}
+
 /** A block's menu, by its kind; several selected blocks get the several menu. */
 export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
   if (a.sel.length > 1 && a.sel.includes(b.id)) return multiMenu(a, a.sel);
@@ -313,8 +326,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
           onPick: () => a.stop!([b.id]),
         }
       : gate(a, {
-          label: "Run",
-          icon: WandSparkles,
+          ...runLabel(a, b),
           keys: a.estimate ? a.estimate(b.id) : est(b.kind),
           onPick: () => a.run([b.id]),
         });

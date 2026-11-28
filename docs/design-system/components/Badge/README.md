@@ -7,5 +7,6 @@ Short pills that label or report state.
 - Kind badge: Music, Sound, Voice on a take card, 600 10/16, `radius-badge`, in `kind-music`, `kind-sound`, `kind-voice` with their `on-kind-*` text.
 
 - Kind badge in a dialog's title (Magic, `kb k-<kind>`): 10px/600 on the kind's fill, black text; "Dialogue" for a dialogue block. See MagicBlockDialog.
+- Made at (Magic, `mbg`, API 1.112, MagicCanvas frame 3a): a block's take made at another canvas, first in its foot row: 10px/500 `t1b` on `s5`, 5px corners, 0 5px, ellipsis. It says only what differs: "made at 848 × 480 · 24 fps", "made at 848 × 480", "made at 24 fps"; its tooltip "Made at 848 × 480 · 24 fps; fitted to this canvas". Grey, not a warning: the take plays fitted and retimed.
 
 Every status carries its word; colour alone never says it. The consumer provides one or two words.

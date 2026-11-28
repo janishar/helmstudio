@@ -30,6 +30,8 @@ export class Preview {
   playing = false;
   /** the shuttle's speed (J / K / L, plan 23 §27.3): 1, 2, 4, 8 forward, negative backward */
   rate = 1;
+  /** API 1.112 (Magic): how a picture take fills the stage (CSS object-fit); absent: contain, the whole picture */
+  fitOf: ((take: string) => "cover" | "contain") | null = null;
 
   constructor(
     private stage: HTMLElement,
@@ -167,6 +169,7 @@ export class Preview {
     parked: boolean,
   ) {
     if (e.kind !== "audio") {
+      e.el.style.objectFit = this.fitOf?.(e.take) ?? "";
       e.el.style.opacity = String(w.opacity);
       e.el.style.zIndex = String(w.z);
       e.el.hidden = w.opacity <= 0;
