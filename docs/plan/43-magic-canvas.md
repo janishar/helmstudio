@@ -44,3 +44,7 @@ alpha.8 row 6 (owner, 2026-11-28: "add to next relase item changing frame and fp
 
 Board drawn (docs/mock/MagicCanvas.dc.html); contract 1.112 written (contracts/README.md, Magic: canvas). Next the
 build in Magic, Play, Send and Export, the Assistant and helm mcp.
+
+## Later (owner, 2026-11-29)
+
+"also allow existing image, audio, video to match the frame and fps with modification like fit fill slow, fast": alpha.8 row 13, a per-block / per-clip fit (Fit, Fill, fit width, fit height) and time (Slow, Fast to fill the length) in Magic and on the Timeline; it replaces the overnight call "no per-shot fit override".
