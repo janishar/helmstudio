@@ -24,7 +24,7 @@ import {
   type ScreenError,
 } from "@/lib/assistant";
 import { clock, sleep } from "@/lib/format";
-import { findItem, itemList, pressItem, refusal } from "@/lib/menu-press";
+import { findItem, itemList, pick, pressItem, refusal } from "@/lib/menu-press";
 import type { Item } from "@/components/context-menu";
 
 /** What a screen registers: its actions (names from tools/actions.json), the "Sees" chips, the open ids, the
@@ -138,9 +138,19 @@ export class Registry {
     return this.stack().find((x) => x.spec.menu)?.spec;
   }
 
+  /** The screen whose menu holds `on`, newest first: a picker open over Create (its elements, LoRAs, voices) answers
+   * its own things, Create the rest. */
+  private menuFor(on: string) {
+    for (const x of this.stack()) {
+      const m = x.spec.menu?.(on);
+      if (m) return { s: x.spec, m };
+    }
+    return null;
+  }
+
   /** The shell's `menu` (plan 46): a thing's menu by its items' ids, as the user would see it now. */
   async menu(on: string): Promise<Outcome> {
-    const m = this.menus()?.menu?.(on);
+    const m = this.menuFor(on)?.m;
     if (!m) return failed(`Menu · nothing called ${on} on this screen`);
     const items = m.load ? await m.load() : m.items;
     return done(`Menu · ${m.title}`, { result: { on, title: m.title, items: itemList(items) } });
@@ -148,9 +158,9 @@ export class Registry {
 
   /** The shell's `press`: the item found again in the menu built now, refused with its own greyed reason. */
   async press(on: string, id: string, value?: unknown): Promise<Outcome | Asked> {
-    const s = this.menus();
-    if (s?.press) return s.press(on, id, value);
-    const m = s?.menu?.(on);
+    const found = this.menuFor(on);
+    if (found?.s.press) return found.s.press(on, id, value);
+    const m = found?.m;
     if (!m) return failed(`Press · nothing called ${on} on this screen`);
     const items = m.load ? await m.load() : m.items;
     // what a right-click selects first (the take it acts on), as the user's own would
@@ -302,6 +312,37 @@ export function useScreenTools(spec: ScreenSpec) {
     const off = reg.register(() => ref.current);
     return () => off();
   }, [reg]);
+}
+
+/** A picker's menus as actions while it is open over its screen (plan 46: Create's elements, LoRAs and voices): its
+ * own things answer menu and press, the screen's own the rest. `rename(on, id, name)` saves a rename pressed with a
+ * value (owner pick 5: fill and save), returning null for an item it does not save; anything else is the user's own
+ * pick (a Delete opens the picker's inline confirm). */
+export function useMenuTools(
+  sees: string,
+  menu: (on: string) => { title: string; items: Item[] } | null,
+  rename?: (on: string, id: string, name: string) => Promise<string | null>,
+) {
+  useScreenTools({
+    screen: "create",
+    sees: [sees],
+    summary: () => ({}),
+    actions: {},
+    menu,
+    press: async (on, id, value) => {
+      const m = menu(on);
+      if (!m) return failed(`Press · nothing called ${on} here`);
+      const f = findItem(m.items, id, [m.title]);
+      const no = refusal(f, id, value);
+      if (no) return no;
+      const line = f!.path.join(" › ");
+      const name = typeof value === "string" ? value.trim() : "";
+      const saved = name && rename ? await rename(on, id, name) : null;
+      if (saved) return done(`${line} · ${saved}`);
+      pick(f!.item, value);
+      return done(line);
+    },
+  });
 }
 
 /** The assistant's edits of a document (Graph, the pipeline editor; plan 18 §22.5): each is an edit of the screen's

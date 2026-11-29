@@ -732,6 +732,36 @@
     }
    },
    "items": {
+    "element.delete": {
+     "on": [
+      "element"
+     ]
+    },
+    "element.edit": {
+     "on": [
+      "element"
+     ]
+    },
+    "element.insert": {
+     "on": [
+      "element"
+     ]
+    },
+    "lora.add": {
+     "on": [
+      "lora"
+     ]
+    },
+    "lora.delete": {
+     "on": [
+      "lora"
+     ]
+    },
+    "lora.rename": {
+     "on": [
+      "lora"
+     ]
+    },
     "run.copy_error": {
      "on": [
       "run"
@@ -841,6 +871,26 @@
     "take.vary": {
      "on": [
       "take"
+     ]
+    },
+    "voice.delete": {
+     "on": [
+      "voice"
+     ]
+    },
+    "voice.play": {
+     "on": [
+      "voice"
+     ]
+    },
+    "voice.rename": {
+     "on": [
+      "voice"
+     ]
+    },
+    "voice.use": {
+     "on": [
+      "voice"
      ]
     }
    }

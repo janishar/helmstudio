@@ -4,7 +4,8 @@
 // images from the gallery picker). Saved through /v1/studio/library.
 import { useEffect, useRef, useState } from "react";
 import { AtSign, Mic, Pencil, Trash2, UsersRound, X } from "lucide-react";
-import { openMenu } from "@/components/context-menu";
+import { openMenu, type Item as Entry } from "@/components/context-menu";
+import { useMenuTools } from "@/components/assistant/tools";
 import { ErrorNote, Info, Modal } from "@/components/kit";
 import { Mark, VisualPicker, pickerWords } from "@/components/create/visual-picker";
 import { matches } from "@/components/search";
@@ -121,6 +122,35 @@ function Picker({
   const shown = (lib ?? []).filter(
     (e) => (!group || e.group === group) && matches(pickerWords(q), [e.name, e.handle, e.text]),
   );
+  /** An element's menu (ContextMenus frame 11; plan 46: the Assistant's too): the click, Edit (its dialog), Delete
+   * (its inline confirm). */
+  const elementMenu = (e: Item): { title: string; items: Entry[] } => ({
+    title: `@${e.handle} · ${e.name}`,
+    items: [
+      {
+        id: "element.insert",
+        label: `Put @${e.handle} in the prompt`,
+        icon: AtSign,
+        onPick: () => {
+          if (e.handle) onInsert(e.handle);
+          onClose();
+        },
+      },
+      { id: "element.edit", label: "Edit", icon: Pencil, onPick: () => setEditing(e) },
+      "-",
+      {
+        id: "element.delete",
+        label: "Delete",
+        icon: Trash2,
+        danger: true,
+        onPick: () => setDeleting(e.id),
+      },
+    ],
+  });
+  useMenuTools("Create · Elements", (on) => {
+    const e = shown.find((x) => x.id === on);
+    return e ? elementMenu(e) : null;
+  });
   async function remove(e: Item) {
     try {
       await ok(api.DELETE("/v1/studio/library/{item_id}", { params: { path: { item_id: e.id } } }));
@@ -213,24 +243,7 @@ function Picker({
           <li
             key={e.id}
             // docs/mock/ContextMenus.dc.html frame 11: the click, Edit, Delete (its inline confirm)
-            onContextMenu={(ev) =>
-              openMenu(ev, {
-                title: `@${e.handle} · ${e.name}`,
-                items: [
-                  {
-                    label: `Put @${e.handle} in the prompt`,
-                    icon: AtSign,
-                    onPick: () => {
-                      if (e.handle) onInsert(e.handle);
-                      onClose();
-                    },
-                  },
-                  { label: "Edit", icon: Pencil, onPick: () => setEditing(e) },
-                  "-",
-                  { label: "Delete", icon: Trash2, danger: true, onPick: () => setDeleting(e.id) },
-                ],
-              })
-            }
+            onContextMenu={(ev) => openMenu(ev, elementMenu(e))}
             className={`flex items-center gap-3 rounded-[18px_18px_18px_8px] border p-2.5 ${on ? "border-a1 bg-s2" : "border-s5 bg-s1"}`}
           >
             <button
