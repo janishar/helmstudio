@@ -1499,6 +1499,13 @@
               "null"
              ]
             },
+            "off": {
+             "type": [
+              "boolean",
+              "null"
+             ],
+             "description": "from 1.115: turn the clip off (true) or on (false or null)"
+            },
             "hold": {
              "type": [
               "number",
@@ -2105,6 +2112,35 @@
              "minimum": -24,
              "maximum": -3,
              "description": "how far music dips under voice clips, dB (-12 by default)"
+            }
+           }
+          },
+          {
+           "title": "detach",
+           "description": "from 1.115: Detach sound: a V1 video clip's own sound becomes an audio-track clip `id` (the same take; in, out, hold and speed as the clip's; `at` the clip's start; its gain_db, mute, fade_in and fade_out move over; `link` the V1 clip, so it follows ripples), on `track` (absent: the first audio track free over its span, else a new track); the V1 clip gets `mute` true and loses gain_db and fades. Refused: not a V1 clip `detach_track`, no take with sound `no_audio`, the track not free there `overlap`, nine tracks already `too_many_tracks` (contracts/README.md, Sound of a video and Turn off)",
+           "type": "object",
+           "required": [
+            "op",
+            "clip"
+           ],
+           "additionalProperties": false,
+           "properties": {
+            "op": {
+             "const": "detach"
+            },
+            "clip": {
+             "type": "string",
+             "pattern": "^[a-z0-9]{1,16}$",
+             "description": "a slot's id, stable across edits and revisions; the editor makes new ones (unique in the document)"
+            },
+            "track": {
+             "type": "string",
+             "pattern": "^A[2-9]$"
+            },
+            "id": {
+             "type": "string",
+             "pattern": "^[a-z0-9]{1,16}$",
+             "description": "the new clip's id (absent: studio makes one)"
             }
            }
           },

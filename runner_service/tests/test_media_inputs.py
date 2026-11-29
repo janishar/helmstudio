@@ -89,6 +89,9 @@ def audio_value(data: bytes, **facts) -> dict:
             {"in": 0.5, "out": 2},
             ": the part lasts 1.5 s; this input takes at least 2.0 s",
         ),
+        # API 1.117 pad: a take or part under min_s is read padded (the pack's cut), not refused
+        (AUDIO | {"min_s": 3, "pad": True}, {"in": 0, "out": 1}, None),
+        (AUDIO | {"min_s": 2, "pad": True}, {"in": 0.5, "out": 2}, None),
     ],
 )
 def test_media_params_recheck_the_caps(spec, facts, why):

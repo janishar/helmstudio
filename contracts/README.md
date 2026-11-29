@@ -1475,6 +1475,17 @@ unchanged; a video never fills them.
   defs `media` (with `in` / `out` on `trim`); the claim-check rules hold. **Lineage**: `parents` add each item's
   take (node, then item, then field order; from 1.47 an item's `optional` media fields after its others: a
   soundtrack after its video); `made_with.inputs` keep the rows as studio checked them.
+- **Padded short audio** (API 1.117; alpha.9, owner 2026-11-29: short voice lines are normal references). A media
+  param or item field with `min_s` may carry `pad: true` (registry `param.pad`, accepts `[audio]`): a take or a trim
+  part shorter than `min_s` is no longer refused (neither `take <id> lasts …` nor `the part lasts …; this input takes
+  at least …`); the pack reads it padded with silence at its end to `min_s` (ffmpeg `apad=whole_dur`), and
+  `max_total_s` counts it as `min_s` (13.5 s + a 0.9 s part = 15.5 s). Offers fill it too (a 1.5 s audio take offers
+  MiniMax H3 References). Create shows a neutral note on the row, `0.9 s · padded to 2.0 s`. MiniMax H3's
+  `generate.audios[].audio` has `min_s: 2, pad: true` (h3's audio encoder needs 2 s); its sound total (`the sound
+  references last …`) counts the padded length too. `max_s` is unchanged. **Take names**: from 1.117 a 422 that
+  names a take with a title at hand (studio's take rows, the web's) names it by the title in quotes, cut to 30
+  characters with `…` (`take “Good morning, everyone, and we…” lasts 1.5 s; …`), else by its id as before
+  (`take_name`; the runner's re-checks have no titles and keep the id).
 - **`only`** (`GraphNode.only`, registry and user workflows): enum param → the values this workflow allows (a subset of
   its `enum`, holding its value). The form offers only those; another value is 422 / `param_invalid`
   (`model.variant: must be one of dev`). Studio drops it from `cmd.run.execute`. Why: `ltx/model.variant` gains `dev`,

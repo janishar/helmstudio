@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.116.0
+  version: 1.117.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -852,7 +852,7 @@ paths:
         with its wires first; a rows value while a `not_with` input is wired is 422 `generate.refs: must stay empty
         while generate.first is wired`; a media field of a rows item is resolved like a media param, items from 1:
         `generate.videos[2].video: take <id> not found`, `… take <id> is not a video`, `generate.audios[1].audio: take
-        <id> has no sound`, `… take <id> lasts 1.5 s; this input takes at least 2.0 s`, `… the part lasts 16.0 s; this
+        <id> has no sound`, `… the part lasts 16.0 s; this
         input takes at most 15.0 s`, `… in must be before out`, `… out <x> is past the take's end <d>`; a missing media
         field `generate.videos[1].video: a take is required`; then the items together: `generate.videos: the takes
         last 16.5 s in all; at most 15.0 s`. The counts are the rows `max` (`generate.videos: at most 3 items`).
@@ -4306,6 +4306,7 @@ components:
         max_s: {type: number, description: 'media only: the longest it reads in seconds (the take, or out - in with trim)'}
         max_frames: {type: integer, minimum: 1, description: 'media only: the most frames of a video take it reads (its frames at any fps; LTX 321)'}
         min_s: {type: number, description: 'from 1.22, media only: the shortest it reads in seconds (`take <id> lasts <d> s; this input takes at least <min_s> s`; with trim also `the part lasts <d> s; …`)'}
+        pad: {type: boolean, const: true, description: 'from 1.117, media with min_s only: a take or part under min_s is not refused; it is read padded with silence to min_s and max_total_s counts it so (contracts/README.md, Padded short audio)'}
         max_total_s: {type: number, description: 'from 1.22, rows with one media field only: the most seconds the items read together (`<node>.<param>: the takes last <d> s in all; at most <max_total_s> s`)'}
         not_with: {type: array, items: {type: string}, description: 'from 1.22, rows only: optional inputs of the same node; while one is wired the rows must stay empty (`<node>.<param>: must stay empty while <node>.<input> is wired`)'}
         addons: {type: object, additionalProperties: {type: array, items: {type: string}}, description: 'from 1.41, enum only: value → the optional add-ons (Model.addons[].component of the node''s family) a run needs while the param holds that value (MiniMax H3''s `lora`: `turbo` → [turbo]); the run check counts them as the node''s `addons` on its resolved value (never while the node is bypassed) and the form greys that option, and every preset that sets it, with `<title> not downloaded` (contracts/README.md, Optional add-ons). Absent = none'}

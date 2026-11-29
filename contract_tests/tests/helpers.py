@@ -14,7 +14,7 @@ from PIL import Image
 
 CONTRACTS = Path(__file__).parents[2] / "contracts"
 sys.path.insert(0, str(CONTRACTS))
-import check  # noqa: F401  re-exported: the contracts' reference rules (not server code)
+import check  # re-exported: the contracts' reference rules (not server code)
 
 JOB_TIMEOUT = float(os.environ.get("JOB_TIMEOUT", "60"))
 STUDIO = "/v1/studio"
@@ -200,6 +200,12 @@ def upload(
     r = anon.put(up["upload_url"], content=data, headers={"Content-Type": content_type})
     assert r.status_code == 204, f"PUT upload: {r.status_code} {r.text}"
     return ok(client.post(f"{STUDIO}/uploads/{up['take_id']}/complete"))
+
+
+def named(client: httpx.Client, take_id: str) -> str:
+    """How studio's media 422s name the caller's take (API 1.117, check.py take_name): its title in quotes."""
+    take = ok(client.get(f"{STUDIO}/takes/{take_id}"))
+    return check.take_name({"id": take_id, "title": take["title"]})
 
 
 def ref(take_id: str) -> dict:

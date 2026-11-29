@@ -31,6 +31,7 @@ from helpers import (
     CONTRACTS,
     STUDIO,
     TERMINAL,
+    named,
     new_session,
     ok,
     png_bytes,
@@ -223,7 +224,9 @@ def test_studio_refuses_media_rows(hapi, sid, media, case):
     detail = refused(
         hapi, sid, case["workflow"], {"prompt.text": "a dance"} | swap(case["inputs"], ids)
     )
-    assert detail == swap(case["expect"]["error"], ids)
+    # API 1.117: a live take is named by its title ("take “…” has no sound"); an unknown one by its id
+    names = {f"take {f}": f"take {named(hapi, t)}" for f, t in media.items()}
+    assert detail == swap(swap(case["expect"]["error"], names), ids)
 
 
 def test_studio_refuses_more_rows_than_the_caps(hapi, sid, media):

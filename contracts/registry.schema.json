@@ -362,7 +362,11 @@
         "min_s": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "media only (API 1.22): the shortest it reads, in seconds: a take shorter is refused (`take <id> lasts <d> s; this input takes at least <min_s> s`), and with trim so is a shorter part (`the part lasts <d> s; …`)"
+          "description": "media only (API 1.22): the shortest it reads, in seconds: a take shorter is refused (`take <id> lasts <d> s; this input takes at least <min_s> s`), and with trim so is a shorter part (`the part lasts <d> s; …`); with `pad` neither is refused"
+        },
+        "pad": {
+          "const": true,
+          "description": "media only (API 1.117), with min_s and accepts [audio]: a take or part shorter than min_s is not refused; the pack reads it padded with silence at its end to min_s (ffmpeg apad), and max_total_s counts it as min_s (MiniMax H3's audio references; Create shows `0.9 s · padded to 2.0 s`). Absent = refused"
         },
         "script": {
           "type": "boolean",
@@ -1127,7 +1131,11 @@
         "min_s": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "media only (API 1.22): the shortest it reads, in seconds: a take shorter is refused (`take <id> lasts <d> s; this input takes at least <min_s> s`), and with trim so is a shorter part (`the part lasts <d> s; …`)"
+          "description": "media only (API 1.22): the shortest it reads, in seconds: a take shorter is refused (`take <id> lasts <d> s; this input takes at least <min_s> s`), and with trim so is a shorter part (`the part lasts <d> s; …`); with `pad` neither is refused"
+        },
+        "pad": {
+          "const": true,
+          "description": "media only (API 1.117), with min_s and accepts [audio]: a take or part shorter than min_s is not refused; the pack reads it padded with silence at its end to min_s (ffmpeg apad), and max_total_s counts it as min_s (MiniMax H3's audio references; Create shows `0.9 s · padded to 2.0 s`). Absent = refused"
         },
         "optional": {
           "const": true,

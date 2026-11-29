@@ -109,6 +109,14 @@
       "frames": 49,
       "duration_s": 2.0416666666666665,
       "has_audio": true
+    },
+    "11111111-0000-4000-8000-000000000031": {
+      "kind": "audio",
+      "width": null,
+      "height": null,
+      "duration_s": 1.5,
+      "has_audio": true,
+      "title": "Good morning, everyone, and welcome back"
     }
   },
   "cases": [
@@ -935,7 +943,46 @@
       }
     },
     {
-      "description": "1.32: a 1.5 s audio take: Audio to video only (MiniMax H3's audio references read at least 2 s)",
+      "description": "1.117: a take with a title is named by it, in quotes, cut to 30 characters with …; with pad the same take fits",
+      "take": "11111111-0000-4000-8000-000000000031",
+      "param": {
+        "name": "audio",
+        "type": "media",
+        "label": "Audio",
+        "default": null,
+        "accepts": [
+          "audio"
+        ],
+        "trim": true,
+        "min_s": 2,
+        "max_s": 15
+      },
+      "expect": {
+        "error": "take “Good morning, everyone, and we…” lasts 1.5 s; this input takes at least 2.0 s"
+      }
+    },
+    {
+      "description": "1.117: with pad a take under min_s fits (read padded with silence to min_s)",
+      "take": "11111111-0000-4000-8000-000000000031",
+      "param": {
+        "name": "audio",
+        "type": "media",
+        "label": "Audio",
+        "default": null,
+        "accepts": [
+          "audio"
+        ],
+        "trim": true,
+        "min_s": 2,
+        "max_s": 15,
+        "pad": true
+      },
+      "expect": {
+        "error": null
+      }
+    },
+    {
+      "description": "1.117: a 1.5 s audio take: Audio to video and MiniMax H3's audio references (a part under 2 s is padded with silence to 2 s)",
       "take": "11111111-0000-4000-8000-000000000010",
       "expect": {
         "uses": [
@@ -952,6 +999,24 @@
                 "in": 0,
                 "out": 1.5
               }
+            }
+          },
+          {
+            "workflow_id": "minimax-h3-references",
+            "title": "MiniMax H3 References",
+            "family": "minimax-h3",
+            "media": "video",
+            "param": "generate.audios",
+            "inputs": {
+              "generate.audios": [
+                {
+                  "audio": {
+                    "take_id": "11111111-0000-4000-8000-000000000010",
+                    "in": 0,
+                    "out": 1.5
+                  }
+                }
+              ]
             }
           }
         ]

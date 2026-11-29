@@ -46,6 +46,9 @@ type Param struct {
 	MinS      float64  `json:"min_s,omitempty"`
 	MaxTotalS float64  `json:"max_total_s,omitempty"`
 	NotWith   []string `json:"not_with,omitempty"`
+	// API 1.117, media with min_s: a take or part under min_s is read padded with silence to it, not refused, and
+	// max_total_s counts it as min_s (MiniMax H3's audio references)
+	Pad bool `json:"pad,omitempty"`
 	// API 1.37: a rows item's media field that may be left empty (MiniMax H3's soundtrack); not the item's media field
 	Optional bool `json:"optional,omitempty"`
 	// text only (API 1.32, contracts/README.md "Dialogue and Timeline audio"): a dialogue script, expanded into the

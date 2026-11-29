@@ -671,7 +671,7 @@ export interface paths {
          *     with its wires first; a rows value while a `not_with` input is wired is 422 `generate.refs: must stay empty
          *     while generate.first is wired`; a media field of a rows item is resolved like a media param, items from 1:
          *     `generate.videos[2].video: take <id> not found`, `… take <id> is not a video`, `generate.audios[1].audio: take
-         *     <id> has no sound`, `… take <id> lasts 1.5 s; this input takes at least 2.0 s`, `… the part lasts 16.0 s; this
+         *     <id> has no sound`, `… the part lasts 16.0 s; this
          *     input takes at most 15.0 s`, `… in must be before out`, `… out <x> is past the take's end <d>`; a missing media
          *     field `generate.videos[1].video: a take is required`; then the items together: `generate.videos: the takes
          *     last 16.5 s in all; at most 15.0 s`. The counts are the rows `max` (`generate.videos: at most 3 items`).
@@ -4082,6 +4082,11 @@ export interface components {
             max_frames?: number;
             /** @description from 1.22, media only: the shortest it reads in seconds (`take <id> lasts <d> s; this input takes at least <min_s> s`; with trim also `the part lasts <d> s; …`) */
             min_s?: number;
+            /**
+             * @description from 1.117, media with min_s only: a take or part under min_s is not refused; it is read padded with silence to min_s and max_total_s counts it so (contracts/README.md, Padded short audio)
+             * @constant
+             */
+            pad?: true;
             /** @description from 1.22, rows with one media field only: the most seconds the items read together (`<node>.<param>: the takes last <d> s in all; at most <max_total_s> s`) */
             max_total_s?: number;
             /** @description from 1.22, rows only: optional inputs of the same node; while one is wired the rows must stay empty (`<node>.<param>: must stay empty while <node>.<input> is wired`) */
@@ -8382,6 +8387,11 @@ export interface components {
              * @default false
              */
             mute?: boolean;
+            /**
+             * @description from 1.115, any clip: turned off: kept in place and length, skipped in play and export (V1: black and silence for its length, no ripple, its dissolves and the next clip's into it play as cuts; an audio-track clip: silence), in Re-render and in Make shot (contracts/README.md, Sound of a video and Turn off)
+             * @default false
+             */
+            off?: boolean;
             transition_in?: components["schemas"]["TimelineDissolve"];
             /** @description the takes made for this slot, oldest first; the current `take_id` is among them (studio adds it). Replace picks one */
             alternatives?: string[];
@@ -8630,6 +8640,8 @@ export interface components {
             clip: components["schemas"]["TimelineClipId"];
             gain_db?: number | null;
             mute?: boolean | null;
+            /** @description from 1.115: turn the clip off (true) or on (false or null) */
+            off?: boolean | null;
             hold?: number | null;
             transition_in?: components["schemas"]["TimelineDissolve"] | null;
             /** @description from 1.50, an audio-track clip: the V1 clip it is linked to (null unlinks) */
@@ -8740,6 +8752,13 @@ export interface components {
             db?: number;
         } | {
             /** @constant */
+            op: "detach";
+            clip: components["schemas"]["TimelineClipId"];
+            track?: string;
+            /** @description the new clip's id (absent: studio makes one) */
+            id?: components["schemas"]["TimelineClipId"];
+        } | {
+            /** @constant */
             op: "canvas";
             width?: number;
             height?: number;
@@ -8764,7 +8783,7 @@ export interface components {
             removed: components["schemas"]["TimelineClipId"][];
             changed: {
                 clip: components["schemas"]["TimelineClipId"];
-                /** @description field → [before, after], among take_id, in, out, hold, at, gain_db, mute, transition_in, alternatives, shot, offline, track, (1.50) link and (1.106) fade_in, fade_out, crossfade, (1.113) speed, fit (a V1 ripple shows as `at` changes) */
+                /** @description field → [before, after], among take_id, in, out, hold, at, gain_db, mute, transition_in, alternatives, shot, offline, track, (1.50) link and (1.106) fade_in, fade_out, crossfade, (1.113) speed, fit, (1.115) off (a V1 ripple shows as `at` changes) */
                 fields: {
                     [key: string]: unknown[];
                 };
@@ -8812,7 +8831,7 @@ export interface components {
         TimelineEditError: {
             detail: string;
             op_index?: number;
-            /** @description the edit's error code (unknown_op, unknown_clip, unknown_track, take_not_found, split_edge, split_none, split_shot, lift_track, video_track, too_many_tracks, not_alternative; from 1.50 roll_track, roll_first, least, slip_still, slide_track, slide_end, overwrite_track, overwrite_shot, range_empty, range_shot, ids_short, unknown_marker, link_start; from 1.113 canvas_short) or the first problem's code (from 1.106 fade_clip, crossfade_track; from 1.113 speed_clip, speed_range, fit_clip) */
+            /** @description the edit's error code (unknown_op, unknown_clip, unknown_track, take_not_found, split_edge, split_none, split_shot, lift_track, video_track, too_many_tracks, not_alternative; from 1.50 roll_track, roll_first, least, slip_still, slide_track, slide_end, overwrite_track, overwrite_shot, range_empty, range_shot, ids_short, unknown_marker, link_start; from 1.113 canvas_short; from 1.115 detach_track) or the first problem's code (from 1.106 fade_clip, crossfade_track; from 1.113 speed_clip, speed_range, fit_clip) */
             code?: string;
             problems?: components["schemas"]["TimelineProblem"][];
         };
@@ -8880,6 +8899,10 @@ export interface components {
             offline: boolean;
             /** @description from 1.50, an audio-track clip: the V1 clip it is linked to */
             link: components["schemas"]["TimelineClipId"] | null;
+            /** @description from 1.115, a turned-off clip only: true */
+            off?: boolean;
+            /** @description from 1.115, a V1 video clip only: its take has sound (Detach sound offers it) */
+            has_audio?: boolean;
             /** @description from 1.106, a clip with a fade in only: seconds */
             fade_in?: number;
             /** @description from 1.106, a clip with a fade out only: seconds */
@@ -9354,6 +9377,8 @@ export interface components {
             name: string;
             role: components["schemas"]["MagicRole"];
             hidden?: boolean;
+            /** @description from 1.115: the lane is turned off: every block on it is skipped as a turned-off block is (its blocks keep their own `off`); `hidden` only folds the row away */
+            off?: boolean;
             /** @description the kind Add picks first */
             kind?: components["schemas"]["MagicKind"];
         };
@@ -9387,6 +9412,7 @@ export interface components {
             style?: "film" | "sketch" | "rough" | "full";
             /** @description a sound made from this shot's video (from 1.85: its shown take runs the model's `video` workflow, MMAudio's video to sound) */
             from?: components["schemas"]["MagicId"];
+            /** @description the @ picks: an image model's references (an asset's picture, a block's first or last frame or take); from 1.116 also a video block's, on a model that takes references (`MagicModel.refs`): each is sent by its take's kind, a picture to the `refs` field, a video take to `ref_videos` (its first 15 s, sound kept), an audio take to `ref_audios`; in order, numbered per kind (<Picture 1>, <Video 1>, <Audio 1>). Kept but not sent on a model without them (greyed). A request with refs on a model whose refs are `not_with` first and last sends no first or last (contracts/README.md, Magic: references on video) */
             refs?: components["schemas"]["MagicRef"][];
             /** @description from 1.81: the shot's first frame (a block's last frame, an image block's take, an asset's picture) */
             first?: components["schemas"]["MagicRef"];
@@ -9455,10 +9481,14 @@ export interface components {
             /** @description a shot made from this storyboard frame */
             from_frame?: components["schemas"]["MagicId"];
             /**
-             * @description from 1.101, a voice, music or sound block only (another kind is 422 by the board rules): its level in dB, the Timeline clip gain's range; Play applies it and Send puts it on its clips' `gain_db`; 0 is stored as absent
+             * @description from 1.101, a voice, music or sound block only (another kind is 422 by the board rules): its level in dB, the Timeline clip gain's range; Play applies it and Send puts it on its clips' `gain_db`; 0 is stored as absent. From 1.115 a video block too: the level of its take's own sound (sent onto its V1 clip's `gain_db`)
              * @default 0
              */
             gain_db?: number;
+            /** @description from 1.115, a video block only (another kind: 422 `blocks[<i>]: mute is for video blocks`): its take's own sound is off in Play and on Send (its V1 clip's `mute`); absent: on. Detach sets it */
+            mute?: boolean;
+            /** @description from 1.115, any block: turned off: kept in place, drawn greyed, skipped in Play (a shot: black and silence for its length, no ripple; its joins play as cuts), Send and Export (a shot: an empty slot of its length; another block: left out), Run board, Run lane, Run up to here, the estimate and the fix list; its own Run is refused (409 `<name> is turned off`); its takes stay pickable as refs (contracts/README.md, Sound of a video and Turn off) */
+            off?: boolean;
             /** @description from 1.106, a voice, music or sound block only (another kind: 422 `blocks[<i>]: fade_in is for voice, music and sound blocks`): seconds its sound rises from silence; Play applies it, Send puts it on its clip's `fade_in`; 0 is stored as absent */
             fade_in?: number;
             /** @description from 1.106, as fade_in, at its end (not played while a crossfade follows it) */
@@ -9680,8 +9710,12 @@ export interface components {
                 request?: components["schemas"]["MagicRequest"];
                 /** @description null unpins */
                 pinned?: string | null;
-                /** @description from 1.101, an audio block only: its level in dB; 0 or null takes it off */
+                /** @description from 1.101, an audio block only: its level in dB; 0 or null takes it off; from 1.115 a video block too (its own sound's level) */
                 gain_db?: number | null;
+                /** @description from 1.115, a video block: its own sound off (true) or on (false or null) */
+                mute?: boolean | null;
+                /** @description from 1.115, any block: turn it off (true) or on (false or null) */
+                off?: boolean | null;
                 /** @description from 1.106, an audio block only: seconds; 0 or null takes it off */
                 fade_in?: number | null;
                 /** @description from 1.106, an audio block only: seconds; 0 or null takes it off */
@@ -9693,12 +9727,20 @@ export interface components {
             };
         } | {
             /** @constant */
+            op: "detach";
+            id: components["schemas"]["MagicId"];
+            lane?: components["schemas"]["MagicId"];
+            new_id?: components["schemas"]["MagicId"];
+        } | {
+            /** @constant */
             op: "lane_add";
             lane: {
                 id?: components["schemas"]["MagicId"];
                 name: string;
                 role: components["schemas"]["MagicRole"];
                 hidden?: boolean;
+                /** @description from 1.115 */
+                off?: boolean;
                 kind?: components["schemas"]["MagicKind"];
             };
             /** @description absent: last */
@@ -9711,6 +9753,8 @@ export interface components {
                 name?: string;
                 role?: components["schemas"]["MagicRole"];
                 hidden?: boolean;
+                /** @description from 1.115 */
+                off?: boolean;
                 kind?: components["schemas"]["MagicKind"];
             };
         } | {
@@ -9989,6 +10033,8 @@ export interface components {
             sound?: components["schemas"]["SoundClass"];
             /** @description from 1.89: a video's or an audio take's seconds (a dialogue's turns play one after another, a Loop repeats) */
             duration_s?: number | null;
+            /** @description from 1.115, a video: it has sound (Take.video.has_audio): the board draws the shot's sound strip, Play plays it */
+            has_audio?: boolean;
             /** @description from 1.89, a song with tagged lyrics (Take.audio.sections): its parts, the markers on its music block */
             sections?: components["schemas"]["AudioSection"][];
             /** @description from 1.112: the take's own size (Take.width), null for audio; Play and Send fit it to the canvas by the board's fit */
@@ -10137,6 +10183,29 @@ export interface components {
             /** @description the pack's declared GPU seconds per unit (`standard.seconds`) */
             seconds?: number | null;
             advanced: components["schemas"]["MagicParam"][];
+            /** @description from 1.116, a model that fills `refs` (and maybe ref_videos, ref_audios): its limits and prompt tags, from the params' own schema (rows max, rules, mention); absent: no references */
+            refs?: {
+                /** @description at most this many pictures (MiniMax H3: 9) */
+                images: number;
+                /** @description video takes (3; 0: none) */
+                videos: number;
+                /** @description audio takes (3; 0: none) */
+                audios: number;
+                /** @description all together (12) */
+                total: number;
+                /** @description seconds one video or audio reference reads (15), and all of them of one kind together */
+                max_s?: number | null;
+                /** @description the tag the prompt names each by, `{n}` its number: <Picture {n}>, <Video {n}>, <Audio {n}> */
+                mentions: {
+                    image?: string;
+                    video?: string;
+                    audio?: string;
+                };
+                /** @description an audio reference needs a picture or video reference too */
+                audio_needs_picture: boolean;
+                /** @description fields it cannot go with (H3: first and last) */
+                not_with?: ("first" | "last")[];
+            };
             /** @description from 1.85: the same model's workflow for a sound made from a shot's video (a request with `from`; MMAudio Sound from a video), with its own Advanced; absent: the model takes no video */
             video?: {
                 workflow_id: string;
@@ -10251,8 +10320,14 @@ export interface components {
             from_frame?: components["schemas"]["MagicId"];
             /** @description from 1.88: its standard request as stored (a block op's `request` replaces it whole: send this one back with your changes) */
             request?: components["schemas"]["MagicRequest"];
-            /** @description from 1.101, an audio block with a level only: its dB (a block op's `gain_db` sets it) */
+            /** @description from 1.101, an audio block with a level only: its dB (a block op's `gain_db` sets it); from 1.115 a video block's own sound too */
             gain_db?: number;
+            /** @description from 1.115, a video block with a shown take only: the take has sound (detach offers it) */
+            has_audio?: boolean;
+            /** @description from 1.115, a video block whose own sound is off only: true */
+            mute?: boolean;
+            /** @description from 1.115, a turned-off block (or one on a turned-off lane) only: true */
+            off?: boolean;
             /** @description from 1.106, an audio block with a fade in only: seconds (a block op's `fade_in` sets it) */
             fade_in?: number;
             /** @description from 1.106, an audio block with a fade out only: seconds */
@@ -10280,6 +10355,8 @@ export interface components {
                 name: string;
                 role: components["schemas"]["MagicRole"];
                 hidden: boolean;
+                /** @description from 1.115, a turned-off lane only: true */
+                off?: boolean;
                 blocks: number;
             }[];
             blocks: components["schemas"]["MagicAgentBlock"][];

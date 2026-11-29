@@ -532,6 +532,18 @@ def test_minimax_h3_generate_runs_the_binary_and_returns_a_video(tmp_path, monke
            for f, m in run["media"]]  # fmt: skip
     assert got == [("--ref-audio", ["audio"], 2.0), ("--ref-video", ["video", "audio"], 2.5),
                    ("--ref-silent-video", ["video"], 2.5), ("--ref-silent-video", ["video"], 2.5)]  # fmt: skip
+    # API 1.117: a 0.9 s audio part is padded with silence at its end to 2.0 s (apad), and counts 2.0 s in the total
+    short = params | {"refs": refs["refs"], "audios": [{"audio": take("audio", w, **{"in": 0.5, "out": 1.4})}]}
+    native.generate(ctx, short, {k: x for k, x in frames.items() if x is not None})
+    m = json.loads(log.read_text())["media"]
+    assert [(f, round(float(x["format"]["duration"]), 2)) for f, x in m] == [("--ref-audio", 2.0)]
+    long = sound.with_name("long.wav")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=sample_rate=32000:d=14", str(long)],
+                   check=True)  # fmt: skip
+    over = short | {"audios": [{"audio": take("audio", long.read_bytes(), duration_s=14.0, **{"in": 0, "out": 13.5})},
+                               *short["audios"]]}  # fmt: skip
+    with pytest.raises(RunError, match=r"^generate: the sound references last 15\.5 s in all; at most 15\.0 s$"):
+        native.generate(ctx, over, {k: x for k, x in frames.items() if x is not None})
     # refused before the child starts, with the contract's texts
     log.unlink()
     for change, why in [

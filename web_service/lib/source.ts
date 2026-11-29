@@ -94,9 +94,11 @@ export type Facts = {
   frames?: number;
   duration_s?: number;
   has_audio?: boolean;
+  title?: string; // API 1.117: how a 422 names it (takeName)
 };
 export const factsOf = (t: Take): Facts => ({
   id: t.id,
+  title: t.title,
   kind: t.kind,
   width: t.width,
   height: t.height,
@@ -108,6 +110,25 @@ export const factsOf = (t: Take): Facts => ({
 
 const s1 = (x: number) => x.toFixed(1);
 
+/** How a 422 names a take (API 1.117, check.py take_name): its title in quotes, cut to 30 characters with …, else
+ * its id. */
+export function takeName(t: Pick<Facts, "id" | "title">): string {
+  const title = [...(t.title ?? "").trim()];
+  if (!title.length) return t.id;
+  return title.length > 30 ? `“${title.slice(0, 30).join("").trimEnd()}…”` : `“${title.join("")}”`;
+}
+
+/** The seconds a part reads as the model gets it (API 1.117: with pad, under min_s it is padded to min_s). */
+export const readS = (p: Param, n: number) => (p.pad && p.min_s ? Math.max(n, p.min_s) : n);
+
+/** A rows item's Part line: its length and the field's limits; with pad (API 1.117) a short part says it is padded
+ * (`0.9 s · padded to 2.0 s`), a longer one only its most (`3.0 s · up to 15 s`). */
+export function partNote(p: Param, n: number): string {
+  if (p.pad && p.min_s && n < p.min_s - 1e-9) return `${s1(n)} s · padded to ${s1(p.min_s)} s`;
+  if (p.pad) return `${s1(n)} s${p.max_s ? ` · up to ${p.max_s} s` : ""}`;
+  return `${s1(n)} s${p.min_s || p.max_s ? ` · ${p.min_s ?? 0} to ${p.max_s ?? "∞"} s` : ""}`;
+}
+
 /** media_fit: why a take does not fit a media param (studio's 422 after `<node>.<param>: `), else null. */
 export function mediaFit(p: Param, t: Facts): string | null {
   const kinds = p.accepts ?? [];
@@ -116,17 +137,17 @@ export function mediaFit(p: Param, t: Facts): string | null {
     kinds.includes("audio") && (t.kind === "audio" || t.kind === "video") && (t.has_audio ?? true);
   if (!picture && !sound)
     return kinds.length === 1 && kinds[0] === "audio"
-      ? `take ${t.id} has no sound`
-      : `take ${t.id} is not a video`;
+      ? `take ${takeName(t)} has no sound`
+      : `take ${takeName(t)} is not a video`;
   if (picture && p.grid && ((t.width ?? 0) % p.grid || (t.height ?? 0) % p.grid))
-    return `take ${t.id} is ${t.width} × ${t.height}; this input needs sides on a ${p.grid} px grid`;
+    return `take ${takeName(t)} is ${t.width} × ${t.height}; this input needs sides on a ${p.grid} px grid`;
   if (picture && p.max_frames && (t.frames ?? 0) > p.max_frames)
-    return `take ${t.id} has ${t.frames} frames; this input takes at most ${p.max_frames}`;
-  // API 1.22: a trim cannot make a take longer
-  if (p.min_s && (t.duration_s ?? 0) < p.min_s)
-    return `take ${t.id} lasts ${s1(t.duration_s!)} s; this input takes at least ${s1(p.min_s)} s`;
+    return `take ${takeName(t)} has ${t.frames} frames; this input takes at most ${p.max_frames}`;
+  // API 1.22: a trim cannot make a take longer (1.117: with pad it is read padded)
+  if (p.min_s && !p.pad && (t.duration_s ?? 0) < p.min_s)
+    return `take ${takeName(t)} lasts ${s1(t.duration_s!)} s; this input takes at least ${s1(p.min_s)} s`;
   if (p.max_s && (t.duration_s ?? 0) > p.max_s && !p.trim)
-    return `take ${t.id} lasts ${s1(t.duration_s!)} s; this input takes at most ${s1(p.max_s)} s`;
+    return `take ${takeName(t)} lasts ${s1(t.duration_s!)} s; this input takes at most ${s1(p.max_s)} s`;
   return null;
 }
 
@@ -175,7 +196,7 @@ export function mediaValueError(p: Param, v: S<"MediaRef">, t: Facts | null): st
   // within 1e-9 s of a limit is at it (studio's snapMedia: 4.1 − 1.1 is 2.9999999999999996)
   if (p.max_s && b - a > p.max_s + 1e-9)
     return `the part lasts ${s1(b - a)} s; this input takes at most ${s1(p.max_s)} s`;
-  if (p.min_s && b - a < p.min_s - 1e-9)
+  if (p.min_s && !p.pad && b - a < p.min_s - 1e-9)
     return `the part lasts ${s1(b - a)} s; this input takes at least ${s1(p.min_s)} s`;
   return null;
 }
@@ -200,7 +221,7 @@ export function mediaRowsError(
     const err = mediaValueError(spec, v, t);
     if (err) return `${path}[${i + 1}].${k}: ${err}`;
     const [a, b] = partOf(v, t!.duration_s ?? 0, spec);
-    total += b - a;
+    total += readS(spec, b - a);
   }
   if (p.max_total_s && total > p.max_total_s + 1e-9)
     return `${path}: the takes last ${s1(total)} s in all; at most ${s1(p.max_total_s)} s`;

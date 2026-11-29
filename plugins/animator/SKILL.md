@@ -168,7 +168,7 @@ Never Generate a long or final run the user has not seen planned. Generate alway
   but a talking shot looks better made from its line. Turn No keyframes off (change keyframes.bypass to false),
   then add the keyframe in Frames at 0 s. The line sets the shot's length (there is no Duration): voice it with
   silence before and after to reach the planned length, or make a very short line's shot with Image to video and
-  lay the line on an audio track. An H3 `<Audio n>` needs 2 to 15 s. MiniMax H3 References can also take the line as `<Audio n>`
+  lay the line on an audio track. An H3 `<Audio n>` takes up to 15 s (a line under 2 s is padded with silence to 2 s). MiniMax H3 References can also take the line as `<Audio n>`
   (with an image or video reference).
 - On the Timeline, newLine voices a new dialogue line in place.
 - Clips from LTX and H3 come with sound (effects, ambience). Keep it for effects; turn LTX Audio off for a shot
