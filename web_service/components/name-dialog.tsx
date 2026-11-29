@@ -53,8 +53,19 @@ function NameDialog({
   );
 }
 
+let given: string | null = null;
+/** The Assistant's press of a rename item with its `value` (plan 46): the next askName answers it at once, no dialog. */
+export function giveName(v: string | null) {
+  given = v;
+}
+
 /** Asks for a name; resolves to the trimmed new name, or null (cancelled, empty or unchanged). */
 export function askName(title: string, value: string, { max = 120 } = {}): Promise<string | null> {
+  if (given !== null) {
+    const v = given.trim().slice(0, max);
+    given = null;
+    return Promise.resolve(v && v !== value ? v : null);
+  }
   return new Promise((resolve) => {
     const el = document.createElement("div");
     document.body.appendChild(el);

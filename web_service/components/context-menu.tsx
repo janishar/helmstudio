@@ -12,6 +12,11 @@ import type { LucideIcon } from "lucide-react";
 import { desktop } from "@/lib/desktop";
 
 export type MenuItem = {
+  /** a stable dotted name written in the builder ("block.turn_off", "clip.split"), never taken from the label: the
+   * Assistant presses it (plan 46, API 1.118) */
+  id?: string;
+  /** yours only (plan 18 decision 6: uploads, Export file, keys…): the Assistant may point at it, never press it */
+  yours?: boolean;
   label: string;
   icon?: LucideIcon;
   /** the shortcut shown on the right ("S", "⌘X") */

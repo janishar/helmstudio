@@ -2076,3 +2076,90 @@ async def test_replay_a_big_board_comes_short_then_the_shots_lane_whole_then_the
     yes = [r for r in c.tools.asked if r["tool"] == "edit_board"][-1]
     assert yes["confirmed"] is True and yes["args"]["ops"][0]["set"]["request"]["prompt"] == prompt
     assert step["done"] and step["text"] == "Shot 9 now has the fox looking back."
+
+
+# --- it checks its own work (plan 46 phase 3, API 1.118; board AssistantControl frames 1-3)
+
+
+async def test_a_done_after_a_change_goes_back_once_to_read_it_back_then_the_check_line(pool, fake):
+    c = Chat(pool, fake)
+    c.tool_names = TOOLS + ["check"]
+    take = "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
+    c.script(calls(("change", {"key": "prompt", "value": "@mara at dusk"})),
+             {"content": "Done."},  # no check since the change: sent back
+             calls(("check", {"state": "matched", "text": "the prompt reads @mara at dusk",
+                              "frame": {"take_id": take}})),
+             {"content": "Done: the prompt is set."})  # fmt: skip
+    step = await c.say("make it dusk")
+    undo = {"id": c.cid(1, 0), "status": "done", "line": {"text": "Set prompt", "undo": True}}
+    step = await c.results(undo)
+    asked = c.asked()
+    assert "You changed something: compare it with what was asked" in asked[1]["messages"][1]["content"]
+    assert assistant.CHECK_BACK in asked[2]["messages"][1]["content"]
+    assert step["done"] and step["text"] == "Done: the prompt is set."
+    (line,) = [x for x in step["lines"] if x.get("check")]
+    # the frame only on a mismatch (owner, 2026-11-29)
+    assert line["text"] == "Checked · the prompt reads @mara at dusk"
+    assert line["check"] == {"state": "matched", "text": "the prompt reads @mara at dusk"}
+    assert len(asked) == 4 and assistant.CHECK_BACK not in asked[3]["messages"][1]["content"]
+
+
+async def test_a_mismatch_keeps_its_frame_and_the_second_one_says_stop(pool, fake):
+    c = Chat(pool, fake)
+    c.tool_names = TOOLS + ["check"]
+    frame = {"take_id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"}
+    miss = ("check", {"state": "differs", "text": "a wide shot; the fox is small", "frame": frame})
+    c.script(calls(miss), calls(miss), {"content": "It came out wide twice; run it again with a close-up prompt?"})
+    step = await c.say("is frame 3 a close-up?")
+    lines = [x for x in step["lines"] if x.get("check")]
+    assert [x["check"] for x in lines] == [
+        {"state": "differs", "text": "a wide shot; the fox is small", "frame": frame}
+    ] * 2
+    assert lines[0]["text"] == "Doesn't match · a wide shot; the fox is small"
+    content = c.asked()[2]["messages"][1]["content"]
+    assert "That is the second miss: stop now" in content and "Try one fix within the same rules" in content
+    # nothing changed this message: a done needs no check
+    assert step["done"] and assistant.CHECK_BACK not in content
+
+
+def test_the_guide_says_use_the_menu_read_more_and_check_before_done():
+    """plan 46 phase 5: the guide (and the Magic director's) names menu then press, readScreen for `more`, check."""
+    for words in ("readScreen {part} reads it whole", "menu {on} lists", "press {on, id, value?} picks one",
+                  "Then call check", "Never say done over a mismatch"):  # fmt: skip
+        assert words in assistant.SYSTEM, words
+    skill = (assistant.Path(__file__).resolve().parents[2] / "plugins" / "magic-director" / "SKILL.md").read_text()
+    assert "press {on, id} picks it" in skill and "call check before you say done" in skill
+
+
+# --- the menu as actions (plan 46 phase 2, API 1.118)
+
+
+def test_every_menu_item_in_actions_json_is_offered_on_its_screen():
+    """Each screen's actions.json `items` are pressable there: menu and press are offered on its routes, and every
+    listed id (a `*` part filled) passes the press check; an id from another screen does not."""
+    screens = assistant._files()[1]
+    with_items = {n: sc for n, sc in screens.items() if sc.get("items")}
+    assert {"magic", "timeline", "create", "gallery"} <= set(with_items)
+    for name, sc in with_items.items():
+        for route in sc["routes"]:
+            assert assistant.action_spec("press", route, {"user", "admin"})["effect"] == "line"
+            assert assistant.action_spec("menu", route, {"user", "admin"})
+            for k, v in sc["items"].items():
+                assert v["on"], (name, k)
+                assert assistant.press_unknown(route, k.replace("*", "x1")) is None, (name, k)
+    assert assistant.press_unknown("/magic", "clip.split").startswith("press: clip.split is not a menu item")
+    assert assistant.press_unknown("/pipelines", "anything") is None  # no items yet: the tab answers
+
+
+async def test_a_press_of_an_unknown_item_is_asked_again_and_a_known_one_reaches_the_tab(pool, fake):
+    c = magic_chat(pool, fake)
+    c.script(calls(("press", {"on": "s2", "id": "clip.split"})),
+             calls(("press", {"on": "s2", "id": "block.split"})))  # fmt: skip
+    global ACTIONS
+    keep, ACTIONS = ACTIONS, [*ACTIONS, "menu", "press"]
+    try:
+        step = await c.say("split shot 2")
+    finally:
+        ACTIONS = keep
+    assert "press: clip.split is not a menu item on this screen" in c.asked()[1]["messages"][1]["content"]
+    assert [(a["name"], a["args"]) for a in step["actions"]] == [("press", {"on": "s2", "id": "block.split"})]

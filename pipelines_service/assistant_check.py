@@ -4,6 +4,7 @@
 import functools
 import json
 import re
+from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
 
@@ -13,6 +14,24 @@ import agents
 @functools.lru_cache(maxsize=256)
 def _validator(schema: str) -> Draft202012Validator:
     return Draft202012Validator(json.loads(schema), format_checker=FormatChecker())
+
+
+@functools.cache
+def _items() -> list[tuple[list[str], list[re.Pattern]]]:
+    """Each screen's routes and its menu item ids (actions.json `items`; `*` a part a thing names), plan 46."""
+    screens = json.loads((Path(__file__).resolve().parent / "gen" / "tools" / "actions.json").read_text())["screens"]
+    return [(sc["routes"], [re.compile("^" + re.escape(k).replace(r"\*", ".+") + "$") for k in sc["items"]])
+            for sc in screens.values() if sc.get("items")]  # fmt: skip
+
+
+def press_unknown(route: str, item: str) -> str | None:
+    """Why a press names an item its screen has no menu item for (actions.json `items`), else None. A screen
+    without items (not built yet) leaves it to the tab."""
+    path = route.split("?")[0].rstrip("/") or "/"
+    for routes, ids in _items():
+        if path in routes and not any(x.match(item) for x in ids):
+            return f"press: {item} is not a menu item on this screen; call menu {{on}} for its items"
+    return None
 
 
 def _handles(v) -> set[str]:
@@ -61,6 +80,8 @@ def check(got: dict, off: dict, s: dict) -> tuple[list | None, str | None]:
             if bad := [h for h in agents.mentions(json.dumps(args)) if h not in allowed]:
                 return None, (f"{c['name']}: @{bad[0]} is not a handle you were given; use only handles the "
                               "user wrote, the form holds or a library read returned")  # fmt: skip
+        if c["name"] == "press" and (why := press_unknown((s.get("screen") or {}).get("route") or "/", args["id"])):
+            return None, why
         if c["name"] == "remember" and (why := not_plain(args["text"])):
             return None, f"remember: {why}; write it again as one plain sentence"
         if c["name"] == "save_shots" and (why := next(filter(None, map(not_plain, [args["film"]] + [

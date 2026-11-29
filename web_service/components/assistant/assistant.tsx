@@ -35,6 +35,8 @@ import {
   Ellipsis,
   Eye,
   EyeOff,
+  BookText,
+  TriangleAlert,
   Globe,
   ImagePlus,
   LoaderCircle,
@@ -189,12 +191,18 @@ export function useAssistant(me: S<"User"> | null) {
   const [runsLeft, setRunsLeft] = useState<{ going: number; stop: () => void } | null>(null);
   const [error, setError] = useState("");
   const undoFns = useRef<Record<string, NonNullable<Outcome["undo"]>>>({});
-  const answerRef = useRef<((a: "yes" | "no" | "gone") => void) | null>(null);
+  const answerRef = useRef<((a: "yes" | "no" | "gone" | "always") => void) | null>(null);
+  // plan 46: the kinds of Undo-able change "Always allow" was said for, per chat ("<thread>:<card kind>")
+  const allowed = useRef(new Set<string>());
+  const threadRef = useRef<string | undefined>(undefined);
   const handled = useRef(new Set<string>());
   const stop = useRef(false);
   // Stop pressed while the turn works: its next park, if it parks before ending, runs nothing
   const stopNext = useRef(false);
   const threadId = view?.thread.id;
+  useEffect(() => {
+    threadRef.current = threadId;
+  });
 
   useEffect(() => {
     reg.configure(me?.roles ?? [], {
@@ -202,6 +210,8 @@ export function useAssistant(me: S<"User"> | null) {
         navigateTo(reg, a as Parameters<typeof navigateTo>[1], (url) => router.push(url)),
       await: (a, { progress }) => awaitIt(a as { what: string; id: string }, progress),
       readScreen: (a) => reg.read(String(a.part), a.from as number | undefined),
+      menu: (a) => reg.menu(String(a.on)),
+      press: (a) => reg.press(String(a.on), String(a.id), a.value),
     });
   }, [reg, me, router]);
 
@@ -327,16 +337,25 @@ export function useAssistant(me: S<"User"> | null) {
   const ask = useCallback(
     (id: string, a: Asked, key: number | null, asks?: string) =>
       new Promise<Outcome>((resolve) => {
+        // "Always allow" said in this chat for this kind of Undo-able change (plan 46): its Yes without the card
+        const allowKey = `${threadRef.current}:${a.card.kind}`;
+        if (a.card.always && allowed.current.has(allowKey)) {
+          a.yes()
+            .catch((e: unknown) => ({ status: "failed" as const, text: message(e) }))
+            .then(resolve);
+          return;
+        }
         setOpenState(true);
         setShrunk(false);
         setAsking({ id, card: a.card });
         // Auto on but this one still asks (API 1.68): its line says why, above the card
         setLocal(id, { status: "waiting", text: asks ?? waitingText(a.card) });
         const off = reg.subscribe(() => key !== null && !reg.alive(key) && answer("gone"));
-        function answer(how: "yes" | "no" | "gone") {
+        function answer(how: "yes" | "no" | "gone" | "always") {
           off();
           answerRef.current = null;
-          if (how !== "yes") {
+          if (how === "always") allowed.current.add(allowKey);
+          if (how === "no" || how === "gone") {
             setAsking(null);
             return resolve({
               status: "cancelled",
@@ -721,7 +740,8 @@ export function useAssistant(me: S<"User"> | null) {
       !!l.take_ids ||
       (!!undoFns.current[l.id] && (!undone[l.id] || !!undoFns.current[l.id].redo)),
     asking,
-    answerAsk: (yes: boolean) => answerRef.current?.(yes ? "yes" : "no"),
+    answerAsk: (yes: boolean | "always") =>
+      answerRef.current?.(yes === "always" ? "always" : yes ? "yes" : "no"),
     running,
     error,
     setError,
@@ -790,6 +810,7 @@ function LineIcon({ status, text }: { status: Line["status"]; text: string }) {
     return <CircleMinus {...p} strokeWidth={2} />;
   if (/^(Opened|Went to)/.test(text)) return <ArrowRight {...p} strokeWidth={2} />;
   if (/^Remembered/.test(text)) return <Brain {...p} strokeWidth={2} />;
+  if (/^Read more · /.test(text)) return <BookText {...p} strokeWidth={2} className="skip" />; // plan 46: readScreen
   if (/^Auto · /.test(text)) return <Zap {...p} strokeWidth={2} />; // ran by itself (board frame 13)
   return <Check {...p} />;
 }
@@ -1016,8 +1037,49 @@ function Answer({ text, seek, refs }: { text: string; seek?: Seek; refs?: RefsHo
   );
 }
 
+const CHECKED = { matched: "Checked", differs: "Doesn't match", not_checked: "Not checked by eye" };
+
+/** The frame a check looked at, 56 × 32; a tap opens it full screen. */
+function CheckFrame({ id }: { id: string }) {
+  const take = useTakes([id])(id);
+  const [open, setOpen] = useState(false);
+  const src = safeUrl(take?.thumb_url);
+  if (!take || !src) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="fr"
+        aria-label={`Open ${take.title}`}
+        style={{ backgroundImage: `url("${src}")` }}
+        onClick={() => setOpen(true)}
+      />
+      {open && <FullScreen take={take} onClose={() => setOpen(false)} onStep={() => undefined} />}
+    </>
+  );
+}
+
+/** The check line (plan 46 §3, docs/mock/AssistantControl.dc.html): green "Checked", amber "Doesn't match" with
+ * the frame it looked at (owner, 2026-11-29: the frame only on a mismatch), grey "Not checked by eye" and why. */
+function CheckRow({ c }: { c: NonNullable<Line["check"]> }) {
+  const Icon = c.state === "matched" ? Check : c.state === "differs" ? TriangleAlert : EyeOff;
+  const tone = c.state === "matched" ? "ok" : c.state === "differs" ? "wait" : "skip";
+  return (
+    <li className={`chk${c.state === "differs" ? " dif" : c.state === "not_checked" ? " nc" : ""}`}>
+      <Icon size={14} strokeWidth={2} aria-hidden className={tone} />
+      <span className={c.state === "not_checked" ? "text-t2" : ""}>
+        {c.state === "not_checked" ? CHECKED[c.state] : <b>{CHECKED[c.state]}</b>} · {c.text}
+      </span>
+      {c.state === "differs" && c.frame && "take_id" in c.frame && (
+        <CheckFrame id={c.frame.take_id} />
+      )}
+    </li>
+  );
+}
+
 function LineRow({ l, a }: { l: Line; a: AssistantApi }) {
   const [wide, setWide] = useState(false);
+  if (l.check) return <CheckRow c={l.check} />;
   const off = !!a.undone[l.id];
   const status = off ? "undone" : l.status;
   // a failed line in plain words, its raw text under Details (item 23, board frame 6)
@@ -1193,6 +1255,7 @@ function Card({
   busy,
   onYes,
   onNo,
+  onAlways,
   after,
   takeIds,
 }: {
@@ -1201,6 +1264,8 @@ function Card({
   busy?: boolean;
   onYes: () => void;
   onNo: () => void;
+  /** a screen card's "Always allow" for this chat (an Undo-able change, plan 46) */
+  onAlways?: () => void;
   after?: string;
   takeIds?: string[];
 }) {
@@ -1258,6 +1323,11 @@ function Card({
           <button type="button" className="no" disabled={busy} onClick={onNo}>
             Not now
           </button>
+          {card.always && onAlways && (
+            <button type="button" className="no" disabled={busy || !!card.off} onClick={onAlways}>
+              Always allow
+            </button>
+          )}
         </div>
       ) : (
         after && <p className="fine">{after}</p>
@@ -1718,6 +1788,7 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
         busy={a.asking.busy}
         onYes={() => a.answerAsk(true)}
         onNo={() => a.answerAsk(false)}
+        onAlways={() => a.answerAsk("always")}
       />,
     );
   return (

@@ -5239,6 +5239,66 @@ silently, and every red line in it:
   `greyed_options` names the values a missing add-on greys. `preset` and `change` refuse those values with why and
   what to do.
 
+### Assistant: the menu as actions (API 1.118; plan 46 phase 2, owner 2026-11-29: "yes build it"; normative)
+
+A screen's right-click menus are the Assistant's action list. Phase 2: Magic and the Timeline.
+
+- **Ids.** Every menu item (`MenuItem.id` in the web's shared menu) has a stable dotted id written in its builder,
+  never taken from its label (`block.turn_off` stays one id while the label reads Turn off or Turn on); a part a
+  thing names is the thing's id (`block.move_to_lane.<lane>`, `clip.replace.<take>`). actions.json lists each
+  screen's ids under `items` (`*` the named part) with the kinds of thing whose menus hold them (`on`). A web test
+  builds every Magic and Timeline menu over fixtures and fails on an item with no id, an id not listed, or a listed
+  id no menu reaches.
+- **`menu` {on}** (shell action, effect `line`): the thing's menu as the user would see it, built now:
+  `{on, title, items: [{id, label, keys?, off?, checked?, danger?, yours?, value?, items?}]}` (`AssistantMenuItem`;
+  `off` is the greyed reason, `value` a length's popover {title, value, min, max, unit}). `on` on Magic: a block id,
+  `selection`, a lane id, `<lane>@<seconds>` (the empty lane there), an asset id, `<asset>/<take>` (a view),
+  `<block>#<n>` (its nth effect), a join's key, `tie:<block>`; on the Timeline: a clip id, `selection`,
+  `sound:<clip>` (a V1 clip's own sound), a marker id, an audio track's name, `ruler`, `gap:<track>` (both at the
+  playhead). A Timeline clip's offers are read first, as its right-click reads them.
+- **`press` {on, id, value?}** (shell action, effect `line`): the menu is built again at press time and the item
+  found by id; a greyed one is refused with its own reason (`Shot 9 › Split at playhead · greyed: Put the playhead
+  on it`), a `yours` one with `this one is yours: <label>`, a submenu with "press one of its items". `value` is a
+  length's number (within its range) or the name a rename asks for. The line is the item's path in the menu's
+  words (`Shot 2 › Fit › Fill`). Pipelines refuses (asks the model again) an id its screen's `items` does not list.
+- **The wrap, not the item, decides what asks.** On Magic the item is picked with an Act that records instead of
+  doing: an edit is the `board_edit` card (Apply makes it; ⌘Z on the board takes it back), a run or anything that
+  spends (Make views, Generate from board) the `magic_run` card (Run), nothing before the Yes; a pick that records
+  nothing (select, play, open a dialog) is done at once, and a dialog it opened is the user's from then on. On the
+  Timeline a press is the user's own pick: its edits save as the screen's own, and the line has Undo (the
+  sequence's undo, as many steps as it saved).
+- **`AssistantScreen.items`**: `{on, title, items}`: the selection's menu, its top level (a submenu says `more`,
+  its count), at most 64, so the model rarely calls `menu` first.
+- The named actions stay (Magic's select, openBlock, play, scrub; the Timeline's edit, …); `press` is for the rest.
+- **Phase 4** (owner, 2026-11-29: Create and the Gallery next): Create's take menus (a take id, `selection` the take
+  shown; a failed run's id) and the Gallery's (a take id, `selection` the picked ones with Select several on) are
+  actions too, `on` take, run or selection; a press picks it as the user's own (a delete opens the screen's own
+  confirm, an offer goes to Create as its menu does), and selects the take first as the right-click does. A file
+  saved to your machine (Download, Export file) is `yours`. The Timeline's tool row is `on` `toolbar`
+  (`tool.<tool>`, `tool.snapping`, `tool.hover_scrub`, `zoom.*`, `tool.panel`, `tool.shortcuts`), with the same keys
+  as its buttons; a web test fails on a tool row button with no toolbar item.
+
+### Assistant: it checks its own work (API 1.118; plan 46 phase 3, board docs/mock/AssistantControl.dc.html; normative)
+
+- **A change** this message is a call done with Undo, a write served after its card (`edit_board`, `restore_board`,
+  `run_blocks`, `make_views`, `design_voice`, `save_voice`, `send_to_timeline`, `create_board`), or an action whose
+  line starts `You clicked`, `Applied` or `Auto · `. After one, the next prompt says "You changed something: compare
+  it with what was asked (read it back), then call check before you reply."
+- **`check`** (tools/catalog.json, served by pipelines, read only, no card) {state: matched | differs | not_checked,
+  text ≤ 200, frame?: {take_id} | {board_id, at_s} | {timeline_id, at_s}}: its line is `Checked · <text>`, `Doesn't
+  match · <text>` or `Not checked by eye · <text>` with `AssistantLine.check` {state, text, frame?}; the frame is
+  kept only on differs (owner, 2026-11-29: the checked frame shows only on Doesn't match). A differs answers "Try one
+  fix within the same rules (an Undo-able edit; a card for anything that runs), then check again"; the second of a
+  message answers "That is the second miss: stop now and say what you saw and what is left …".
+- **The check step**: a reply with no calls after a change with no `check` since is sent back once (the model is
+  asked again, with "You changed something and have not checked it: read it back first …"); the second reply goes
+  out as it is. Only while `check` is offered. Look at a picture or shot (look_at) only when the ask was about how it
+  looks (owner, 2026-11-29); with no vision workflow runnable the state is not_checked and the text says why. Checks
+  count in the message's caps.
+- **Always allow** (owner, 2026-11-29: "yes"): the web's card of an Undo-able change (a Magic edit pressed from a
+  menu) offers Always allow: the Yes now, and that card kind's next one in the same chat runs without asking (this
+  tab, until it reloads). Never for a run, a spend or a delete.
+
 ## Plugins (API 1.61; board docs/mock/Plugins.dc.html, release 0.1.0-alpha.2 items 33-34; normative)
 
 Owner, 2026-11-25: plugins are "a design of publishing additional features that plug into the system later". v1

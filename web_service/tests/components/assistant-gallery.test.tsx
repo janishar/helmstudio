@@ -8,6 +8,7 @@ import { Registry, ToolsContext } from "@/components/assistant/tools";
 import { asked, type Asked, type Outcome } from "@/lib/assistant";
 import { api, type S } from "@/lib/api";
 import { answer, take } from "./helpers";
+import { coverage } from "./coverage";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -178,5 +179,55 @@ describe("the Gallery's actions", () => {
     expect(await act(() => o.yes())).toMatchObject({ status: "done", text: "Deleted 2 takes" });
     expect(deletes).toEqual([a.id, b.id]);
     await waitFor(() => expect(screen.queryByText("Rain street")).toBeNull());
+  });
+});
+
+// plan 46 phase 4 (owner, 2026-11-29: Create and the Gallery first): a take's menu is the Gallery's action list
+describe("menu and press in the Gallery", () => {
+  it("every take menu item has an id listed under gallery in actions.json", async () => {
+    const { a, b, reg } = start();
+    await screen.findAllByText("Rain street");
+    const spec = reg.current()!.spec;
+    const menus = await Promise.all(
+      [a.id, b.id].map(async (id) => {
+        const m = spec.menu!(id)!;
+        return [...m.items, ...(m.load ? await m.load() : [])];
+      }),
+    );
+    const c = coverage("gallery", menus);
+    if (process.env.DUMP_IDS) console.log(JSON.stringify({ noId: c.noId, ids: c.ids.sort() }));
+    expect(c.noId).toEqual([]);
+    expect(c.unlisted).toEqual([]);
+    // the selection bar's (Select several on), a made take's and its edits and offers are not in this fixture
+    expect(
+      c.stale.filter(
+        (k) =>
+          !k.startsWith("takes.") &&
+          !/\*/.test(k) &&
+          ![
+            "take.edit",
+            "take.sound_only",
+            "take.reuse_settings",
+            "take.save_as_look",
+            "take.save_as_pipeline",
+          ].includes(k),
+      ),
+    ).toEqual([]);
+  });
+
+  it("press stars a take as its menu does; Export file is yours", async () => {
+    const { a, reg, patches } = start();
+    await screen.findAllByText("Rain street");
+    reg.configure(["user"], {
+      press: (x) => reg.press(String(x.on), String(x.id), x.value),
+    });
+    const r = await act(() => reg.press(a.id, "take.star"));
+    expect(out(r)).toMatchObject({ status: "done", text: "Rain street › Star" });
+    await waitFor(() => expect(patches).toEqual([{ starred: true }]));
+    const mine = out(await act(() => reg.press(a.id, "take.export_file")));
+    expect(mine).toMatchObject({
+      status: "failed",
+      text: "Rain street › Export file · this one is yours: Export file",
+    });
   });
 });

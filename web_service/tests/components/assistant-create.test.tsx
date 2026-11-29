@@ -18,6 +18,7 @@ import { leftForm } from "@/lib/workflow";
 import { asked, type Asked, type Outcome } from "@/lib/assistant";
 import { api, type S } from "@/lib/api";
 import { answer, take } from "./helpers";
+import { coverage } from "./coverage";
 
 vi.mock("@/lib/runs", async (orig) => ({
   ...(await orig<typeof import("@/lib/runs")>()),
@@ -544,5 +545,37 @@ describe("Create's actions", () => {
       status: "failed",
       text: "Colour: not on this form",
     });
+  });
+});
+
+// plan 46 phase 4 (owner, 2026-11-29: Create and the Gallery first): a take's menu is Create's action list
+describe("menu and press in Create", () => {
+  it("every take and failed run menu item has an id listed under create in actions.json", async () => {
+    const t = take({ session_id: "s1", title: "Shot 2" });
+    const v = take({ session_id: "s1", title: "Clip", kind: "video" });
+    const failedRun = {
+      id: RUN,
+      session_id: "s1",
+      workflow_id: workflow.id,
+      inputs: {},
+      status: "failed",
+      progress: null,
+      error: "out of memory",
+      outputs: [],
+      host: "mac",
+    } as unknown as S<"Run">;
+    const { reg } = start({ takes: [t, v], runs: [failedRun] });
+    await screen.findByRole("button", { name: "Take, Shot 2" });
+    const spec = reg.current()!.spec;
+    const menus = await Promise.all(
+      [t.id, v.id, RUN, "selection"].map(async (on) => {
+        const m = spec.menu!(on);
+        return m ? [...m.items, ...(m.load ? await m.load() : [])] : [];
+      }),
+    );
+    const c = coverage("create", menus);
+    if (process.env.DUMP_IDS) console.log(JSON.stringify({ noId: c.noId, ids: c.ids.sort() }));
+    expect(c.noId).toEqual([]);
+    expect(c.unlisted).toEqual([]);
   });
 });

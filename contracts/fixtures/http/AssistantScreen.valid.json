@@ -50,5 +50,44 @@
       "what": "42 items",
       "chars": 4810
     }
-  ]
+  ],
+  "items": {
+    "on": "selection",
+    "title": "Shot 2 · umbrella",
+    "items": [
+      {
+        "id": "block.open",
+        "label": "Open",
+        "keys": "↵"
+      },
+      {
+        "id": "block.split",
+        "label": "Split at playhead",
+        "keys": "S",
+        "off": "Put the playhead on it"
+      },
+      {
+        "id": "fit",
+        "label": "Fit",
+        "more": 5
+      },
+      {
+        "id": "block.fade_in",
+        "label": "Fade in…",
+        "value": {
+          "title": "Fade in",
+          "value": 1,
+          "min": 0,
+          "max": 10,
+          "unit": "s"
+        }
+      },
+      {
+        "id": "block.delete",
+        "label": "Delete",
+        "keys": "⌫",
+        "danger": true
+      }
+    ]
+  }
 }

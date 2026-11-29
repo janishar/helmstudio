@@ -229,6 +229,7 @@ const why = (it: MenuItem, reason: string): MenuItem => ({
 export function offItem(a: Act, ids: string[]): MenuItem {
   const bs = a.doc.blocks.filter((b) => ids.includes(b.id));
   return {
+    id: "block.turn_off",
     label: bs.length && bs.every(blockOff) ? "Turn on" : "Turn off",
     icon: Power,
     keys: "⇧E",
@@ -243,8 +244,15 @@ const detach = (a: Act, bs: Block[]) =>
 export function soundItems(a: Act, b: Block): Item[] {
   const db = b.gain_db ?? 0;
   return [
-    { label: "Mute sound", icon: VolumeX, checked: isMuted(b), onPick: () => a.edit(muteOp(b)) },
     {
+      id: "sound.mute",
+      label: "Mute sound",
+      icon: VolumeX,
+      checked: isMuted(b),
+      onPick: () => a.edit(muteOp(b)),
+    },
+    {
+      id: "sound.louder",
       label: "Louder (+3 dB)",
       icon: Volume2,
       keys: db ? dbText(db) : undefined,
@@ -252,19 +260,21 @@ export function soundItems(a: Act, b: Block): Item[] {
       onPick: () => a.edit(levelOp(b, 3)),
     },
     {
+      id: "sound.quieter",
       label: "Quieter (−3 dB)",
       icon: Volume1,
       off: db <= -60 ? "At −60 dB" : undefined,
       onPick: () => a.edit(levelOp(b, -3)),
     },
     {
+      id: "sound.reset_level",
       label: "Reset level",
       icon: RotateCcw,
       off: db ? undefined : "At 0 dB",
       onPick: () => a.edit(levelOp(b, null)),
     },
     "-",
-    { label: "Detach sound", icon: AudioLines, onPick: () => detach(a, [b]) },
+    { id: "sound.detach", label: "Detach sound", icon: AudioLines, onPick: () => detach(a, [b]) },
   ];
 }
 
@@ -279,6 +289,7 @@ export function fadeItems(a: Act, b: Block): Item[] {
   const d = a.doc;
   const fps = d.target.fps;
   const fade = (k: "fade_in" | "fade_out", label: string, icon: LucideIcon): MenuItem => ({
+    id: `block.${k}`,
     label,
     icon,
     keys: b[k] ? `${+b[k].toFixed(2)} s` : undefined,
@@ -296,6 +307,7 @@ export function fadeItems(a: Act, b: Block): Item[] {
   const xf = join?.kind === "crossfade" ? join : undefined;
   const sound = (x?: Block) => !!x && (x.kind === "music" || x.kind === "sound");
   const cross: Item = sound(b) && {
+    id: "block.crossfade",
     label: xf ? `Crossfade ${secs(xf.length, fps)}…` : "Crossfade into next",
     icon: icon(CrossfadeIcon),
     off: !next ? "No block after" : !sound(next) ? "Not into a voice block" : undefined,
@@ -328,6 +340,7 @@ export function fadeItems(a: Act, b: Block): Item[] {
     fade("fade_out", "Fade out…", icon(FadeOutIcon)),
     cross,
     {
+      id: "block.remove_fades",
       label: "Remove fades",
       icon: icon(NoFadeIcon),
       off: any ? undefined : "No fades",
@@ -347,12 +360,14 @@ function tieItems(a: Act, b: Block): Item[] {
   const tied = linkOf(a.doc, b.id)?.to.join();
   return [
     ...shots.map((s) => ({
+      id: `block.tie_to.${s.id}`,
       label: s.name,
       checked: tied === s.id,
       onPick: () => a.edit({ op: "link", block: b.id, to: [s.id] }),
     })),
     b.kind === "music" &&
       shots.length > 1 && {
+        id: "block.tie_to.all_shots",
         label: `Shots 1–${shots.length}`,
         checked: tied === shots.map((s) => s.id).join(),
         onPick: () => a.edit({ op: "link", block: b.id, to: shots.map((s) => s.id) }),
@@ -365,6 +380,7 @@ const laneItems = (a: Act, ids: string[], from?: string): Item[] =>
   a.doc.lanes
     .filter((l) => l.id !== from)
     .map((l) => ({
+      id: `block.move_to_lane.${l.id}`,
       label: l.name,
       onPick: () => a.edit({ op: "move", ids, dt: 0, lane: l.id, mode: a.mode }),
     }));
@@ -372,6 +388,7 @@ const laneItems = (a: Act, ids: string[], from?: string): Item[] =>
 // API 1.113: Add effect no longer offers Slow (Time › does it); an old board's Slow badge keeps working
 const effectItems = (a: Act, ids: string[]): Item[] =>
   EFFECTS.filter((e) => !e.name.startsWith("Slow")).map((e) => ({
+    id: `block.add_effect.${e.name.split(" ")[0].toLowerCase()}`,
     label: e.name,
     onPick: () => a.edit({ op: "effect", ids, effect: e }),
   }));
@@ -406,13 +423,13 @@ function fit(a: Act, b: Block) {
 }
 
 /** Run, or (API 1.112, MagicCanvas frame 3a) "Run again at 1080 × 1920" for a take made at another canvas. */
-function runLabel(a: Act, b: Block): { label: string; icon: LucideIcon } {
+function runLabel(a: Act, b: Block): { id: string; label: string; icon: LucideIcon } {
   const m = a.madeAt?.(b.id);
-  if (!m) return { label: "Run", icon: WandSparkles };
+  if (!m) return { id: "block.run", label: "Run", icon: WandSparkles };
   const t = a.doc.target;
   const at =
     m.width !== t.width || m.height !== t.height ? `${t.width} × ${t.height}` : `${t.fps} fps`;
-  return { label: `Run again at ${at}`, icon: RefreshCw };
+  return { id: "block.run", label: `Run again at ${at}`, icon: RefreshCw };
 }
 
 /** A block's menu, by its kind; several selected blocks get the several menu. */
@@ -422,12 +439,19 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
   const link = linkOf(d, b.id);
   const tiedTo = link && blockById(d, link.to[0]);
   const lane = laneOf(d, b.lane);
-  const open: MenuItem = { label: "Open", icon: Maximize2, keys: "↵", onPick: () => a.open(b.id) };
+  const open: MenuItem = {
+    id: "block.open",
+    label: "Open",
+    icon: Maximize2,
+    keys: "↵",
+    onPick: () => a.open(b.id),
+  };
   // a block running has Stop where Run was, its progress on the right
   const going = Object.values(a.takes).find((t) => t.block === b.id && t.status === "running");
   const run: MenuItem =
     going && a.stop
       ? {
+          id: "block.stop",
           label: "Stop",
           icon: Square,
           keys: `${Math.round(going.progress ?? 0)}%`,
@@ -438,28 +462,38 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
           keys: a.estimate ? a.estimate(b.id) : est(b.kind),
           onPick: () => a.run([b.id]),
         });
-  const play: MenuItem = { label: "Play", icon: Play, keys: "Space", onPick: () => a.play(b.at) };
+  const play: MenuItem = {
+    id: "block.play",
+    label: "Play",
+    icon: Play,
+    keys: "Space",
+    onPick: () => a.play(b.at),
+  };
   const off = isOff(d, b);
   const dup: MenuItem = {
+    id: "block.duplicate",
     label: "Duplicate",
     icon: Copy,
     keys: mod("D"),
     onPick: () => a.edit({ op: "duplicate", ids: [b.id] }),
   };
   const move: MenuItem = {
+    id: "block.move_to_lane",
     label: "Move to lane",
     icon: ArrowDownUp,
     items: laneItems(a, [b.id], b.lane),
   };
   const del: MenuItem = {
+    id: "block.delete",
     label: "Delete",
     icon: Trash2,
     keys: "⌫",
     danger: true,
     onPick: () => a.edit({ op: "delete", ids: [b.id], mode: a.mode }),
   };
-  const tie: MenuItem = { label: "Tie to", icon: Link2, items: tieItems(a, b) };
+  const tie: MenuItem = { id: "block.tie_to", label: "Tie to", icon: Link2, items: tieItems(a, b) };
   const unlink: MenuItem | false = !!link && {
+    id: "block.unlink",
     label: "Unlink",
     icon: Unlink,
     onPick: () => a.edit({ op: "unlink", block: b.id }),
@@ -475,7 +509,12 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         play,
         blockOff(b) || !lane
           ? offItem(a, [b.id])
-          : { label: "Turn on lane", icon: Power, onPick: () => a.edit(laneOffOp(lane)) },
+          : {
+              id: "block.turn_on_lane",
+              label: "Turn on lane",
+              icon: Power,
+              onPick: () => a.edit(laneOffOp(lane)),
+            },
         "-",
         del,
       ],
@@ -483,6 +522,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
   // a detached sound goes back onto its shot, one edit
   const back = backTo(d, b, a.takes);
   const putBack: MenuItem | false = !!back && {
+    id: "block.put_sound_back",
     label: "Put sound back",
     icon: Undo2,
     onPick: () => a.edit(putBackOps(b, back)),
@@ -494,6 +534,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
     asReferenceItem(a, b.id), // API 1.116: a voice, music or sound take as a shot's reference
     "-",
     {
+      id: "block.louder",
       label: "Louder (+3 dB)",
       icon: Volume2,
       keys: db ? dbText(db) : undefined,
@@ -501,12 +542,19 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
       onPick: gain(Math.min(12, db + 3)),
     },
     {
+      id: "block.quieter",
       label: "Quieter (−3 dB)",
       icon: Volume1,
       off: db <= -60 ? "At −60 dB" : undefined,
       onPick: gain(Math.max(-60, db - 3)),
     },
-    { label: "Reset level", icon: RotateCcw, off: db ? undefined : "At 0 dB", onPick: gain(0) },
+    {
+      id: "block.reset_level",
+      label: "Reset level",
+      icon: RotateCcw,
+      off: db ? undefined : "At 0 dB",
+      onPick: gain(0),
+    },
     ...fitTimeItems(a, [b]),
     ...fadeItems(a, b),
   ];
@@ -518,13 +566,15 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         run,
         play,
         b.request.turns
-          ? { label: "Voice", icon: Mic, off: "Each line has its speaker: Open" }
+          ? { id: "block.voice", label: "Voice", icon: Mic, off: "Each line has its speaker: Open" }
           : {
+              id: "block.voice",
               label: "Voice",
               icon: Mic,
               items: d.assets
                 .filter((x) => x.voice_id)
                 .map((x) => ({
+                  id: `block.voice.${x.handle}`,
                   label: `@${x.handle}`,
                   checked: b.request.voice === x.id,
                   onPick: () =>
@@ -540,12 +590,18 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         "-",
         tiedTo
           ? {
+              id: "block.go_to_tied",
               label: `Go to ${tiedTo.name.split(" · ")[0]}`,
               icon: LocateFixed,
               onPick: () => a.select([tiedTo.id]),
             }
           : tie,
-        !!tiedTo && { label: "Fit to shot", icon: MoveHorizontal, onPick: () => fit(a, b) },
+        !!tiedTo && {
+          id: "block.fit_to_shot",
+          label: "Fit to shot",
+          icon: MoveHorizontal,
+          onPick: () => fit(a, b),
+        },
         unlink,
         "-",
         dup,
@@ -563,9 +619,11 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         run,
         play,
         {
+          id: "block.model",
           label: "Model",
           icon: Cpu,
           items: (a.models?.("music") ?? []).map((m, i) => ({
+            id: `block.model.${m.id}`,
             label: m.name,
             checked: b.request.model ? b.request.model === m.id : i === 0,
             onPick: () =>
@@ -580,7 +638,12 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         ...level,
         "-",
         tie,
-        !!link && { label: "Fit to shots", icon: MoveHorizontal, onPick: () => fit(a, b) },
+        !!link && {
+          id: "block.fit_to_shots",
+          label: "Fit to shots",
+          icon: MoveHorizontal,
+          onPick: () => fit(a, b),
+        },
         unlink,
         "-",
         dup,
@@ -601,6 +664,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         play,
         putBack,
         gate(a, {
+          id: "block.make_from_video",
           label: shot ? `Make from ${shot.name.split(" · ")[0]} video` : "Make from a shot's video",
           icon: Film,
           off: !shot
@@ -630,6 +694,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         }),
         {
           // API 1.89: the take repeats to fill the block (MagicBoard 2g)
+          id: "block.loop",
           label: "Loop",
           icon: Repeat,
           checked: !!b.request.loop,
@@ -664,15 +729,18 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         going && a.stop
           ? run
           : gate(a, {
+              id: "block.redraw",
               label: "Redraw",
               icon: RefreshCw,
               keys: est("frame"),
               onPick: () => a.run([b.id]),
             }),
         {
+          id: "block.style",
           label: "Style",
           icon: Brush,
           items: STYLES.map((s) => ({
+            id: `block.style.${s}`,
             label: s[0].toUpperCase() + s.slice(1),
             checked: (b.request.style ?? "film") === s,
             onPick: () =>
@@ -680,6 +748,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
           })),
         },
         {
+          id: "block.replace_with_image",
           label: "Replace with an image",
           icon: ImageUp,
           off: a.gallery ? undefined : SOON.gallery,
@@ -695,6 +764,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         ...fitTimeItems(a, [b]),
         "-",
         gate(a, {
+          id: "block.generate_from_board",
           label: "Generate from board",
           icon: Clapperboard,
           keys: a.runOff ? undefined : est("video"),
@@ -708,6 +778,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
           onPick: () => a.fromBoard?.(b.id),
         }),
         {
+          id: "block.rough_cut",
           label: "Rough cut from here",
           icon: Film,
           off: a.rough ? undefined : "Comes with the board",
@@ -732,6 +803,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
       open,
       run,
       gate(a, {
+        id: "block.run_up_to_here",
         label: "Run up to here",
         icon: FastForward,
         onPick: () =>
@@ -744,20 +816,28 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
       compareItem(a, b),
       pinned
         ? {
+            id: "block.unpin",
             label: "Unpin take",
             icon: PinOff,
             onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: null } }),
           }
         : {
+            id: "block.pin",
             label: "Pin take",
             icon: Pin,
             off: take ? undefined : "No take yet",
             onPick: () => take && a.edit({ op: "block", id: b.id, set: { pinned: take.id } }),
           },
       referencesItem(a, b),
-      hasSound(b, a.takes) && { label: "Sound", icon: AudioLines, items: soundItems(a, b) },
+      hasSound(b, a.takes) && {
+        id: "block.sound",
+        label: "Sound",
+        icon: AudioLines,
+        items: soundItems(a, b),
+      },
       "-",
       {
+        id: "block.split",
         label: "Split at playhead",
         icon: Scissors,
         keys: "S",
@@ -766,14 +846,16 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
       },
       dup,
       ...fitTimeItems(a, [b]),
-      { label: "Add effect", icon: Blend, items: effectItems(a, [b.id]) },
+      { id: "block.add_effect", label: "Add effect", icon: Blend, items: effectItems(a, [b.id]) },
       {
         // a shot ties a line, a cue or a sound to itself
+        id: "block.tie_to",
         label: "Tie to",
         icon: Link2,
         items: d.blocks
           .filter((x) => x.kind === "voice" || x.kind === "music" || x.kind === "sound")
           .map((x) => ({
+            id: `block.tie_to.${x.id}`,
             label: x.name,
             checked: linkOf(d, x.id)?.to.join() === b.id,
             onPick: () => a.edit({ op: "link", block: x.id, to: [b.id] }),
@@ -785,6 +867,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
       lane?.role !== "shots" && lane && move,
       b.kind === "video" &&
         gate(a, {
+          id: "block.make_sound",
           label: "Make sound from video",
           icon: AudioLines,
           off: !sounds
@@ -825,6 +908,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         }),
       asReferenceItem(a, b.id),
       b.kind === "video" && {
+        id: "block.use_last_frame",
         label: "Use last frame in a new shot",
         icon: ImagePlus,
         onPick: () =>
@@ -863,6 +947,7 @@ export function multiMenu(a: Act, ids: string[]): { title: string; items: Item[]
     title: `${bs.length} blocks`,
     items: [
       gate(a, {
+        id: "multi.run",
         label: `Run ${runnable.length}`,
         icon: WandSparkles,
         keys: estText(
@@ -872,20 +957,23 @@ export function multiMenu(a: Act, ids: string[]): { title: string; items: Item[]
         onPick: () => a.run(runnable.map((b) => b.id)),
       }),
       {
+        id: "multi.move_to_lane",
         label: "Move to lane",
         icon: ArrowDownUp,
         off: lanes.size > 1 ? "Pick blocks from one lane" : undefined,
         items: laneItems(a, ids, [...lanes][0]),
       },
       ...fitTimeItems(a, bs),
-      { label: "Add effect", icon: Blend, items: effectItems(a, ids) },
+      { id: "multi.add_effect", label: "Add effect", icon: Blend, items: effectItems(a, ids) },
       {
+        id: "multi.duplicate",
         label: "Duplicate",
         icon: Copy,
         keys: mod("D"),
         onPick: () => a.edit({ op: "duplicate", ids }),
       },
       bs.every((b) => hasSound(b, a.takes)) && {
+        id: "multi.detach_sound",
         label: "Detach sound",
         icon: AudioLines,
         onPick: () => detach(a, bs),
@@ -893,6 +981,7 @@ export function multiMenu(a: Act, ids: string[]): { title: string; items: Item[]
       offItem(a, ids),
       "-",
       {
+        id: "multi.delete",
         label: `Delete ${bs.length}`,
         icon: Trash2,
         keys: "⌫",
@@ -922,17 +1011,20 @@ export function laneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
   return {
     title: `Lane · ${lane.name}`,
     items: [
-      { label: "Rename", icon: PencilLine, onPick: () => a.rename(lane.id) },
+      { id: "lane.rename", label: "Rename", icon: PencilLine, onPick: () => a.rename(lane.id) },
       {
+        id: "lane.add_here",
         label: "Add here",
         icon: Plus,
         items: KINDS.map((k) => ({
+          id: `lane.add_here.${k}`,
           label: KIND_LABEL[k],
           icon: kindIcon(k),
           onPick: () => a.add(lane.id, a.playhead, k),
         })),
       },
       gate(a, {
+        id: "lane.run",
         label: "Run lane",
         icon: WandSparkles,
         keys: runnable.length
@@ -945,9 +1037,11 @@ export function laneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
         onPick: () => a.run(runnable.map((b) => b.id)),
       }),
       {
+        id: "lane.default_kind",
         label: "Default kind",
         icon: Shapes,
         items: KINDS.map((k) => ({
+          id: `lane.default_kind.${k}`,
           label: KIND_LABEL[k],
           checked: (lane.kind ?? defaultKind(lane)) === k,
           onPick: () => a.edit({ op: "lane", id: lane.id, set: { kind: k } }),
@@ -955,28 +1049,33 @@ export function laneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
       },
       "-",
       {
+        id: "lane.move_up",
         label: "Move up",
         icon: ArrowUp,
         off: i > 0 ? undefined : "It's the first lane",
         onPick: () => a.edit({ op: "lane_move", id: lane.id, by: -1 }),
       },
       {
+        id: "lane.move_down",
         label: "Move down",
         icon: ArrowDown,
         off: i < d.lanes.length - 1 ? undefined : "It's the last lane",
         onPick: () => a.edit({ op: "lane_move", id: lane.id, by: 1 }),
       },
       {
+        id: "lane.hide",
         label: "Hide",
         icon: EyeOff,
         onPick: () => a.edit({ op: "lane", id: lane.id, set: { hidden: true } }),
       },
       {
+        id: "lane.turn_off",
         label: laneOff(lane) ? "Turn on lane" : "Turn off lane",
         icon: Power,
         onPick: () => a.edit(laneOffOp(lane)),
       },
       {
+        id: "lane.new_below",
         label: "New lane below",
         icon: ListPlus,
         onPick: () =>
@@ -984,6 +1083,7 @@ export function laneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
       },
       "-",
       {
+        id: "lane.delete",
         label: "Delete lane",
         icon: Trash2,
         keys: bs.length ? `${bs.length} block${bs.length === 1 ? "" : "s"}` : undefined,
@@ -1057,12 +1157,14 @@ export function emptyMenu(a: Act, lane: Lane, at: number): { title: string; item
     title: `${lane.name} · at ${clock(at, a.doc.target.fps, true)}`,
     items: [
       ...KINDS.map((k) => ({
+        id: `empty.add.${k}`,
         label: `Add ${KIND_LABEL[k]}`,
         icon: kindIcon(k),
         onPick: () => a.add(lane.id, at, k),
       })),
       "-",
       {
+        id: "empty.paste",
         label: "Paste",
         icon: ClipboardPaste,
         keys: mod("V"),
@@ -1070,12 +1172,18 @@ export function emptyMenu(a: Act, lane: Lane, at: number): { title: string; item
         onPick: () => a.paste?.(lane.id, at),
       },
       {
+        id: "empty.from_gallery",
         label: "From Gallery",
         icon: Images,
         off: a.gallery ? undefined : SOON.gallery,
         onPick: () => fromGallery(a, lane, at),
       },
-      { label: "Playhead here", icon: LocateFixed, onPick: () => a.seek(at) },
+      {
+        id: "empty.playhead_here",
+        label: "Playhead here",
+        icon: LocateFixed,
+        onPick: () => a.seek(at),
+      },
     ],
   };
 }
@@ -1087,6 +1195,7 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
     title: `@${x.handle}`,
     items: [
       {
+        id: "asset.open",
         label: "Open",
         icon: Maximize2,
         keys: "↵",
@@ -1095,20 +1204,28 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
       },
       asReferenceItem(a, x.id, true),
       {
+        id: "asset.show_used",
         label: "Show where used",
         icon: Eye,
         keys: String(n),
         off: n ? undefined : "Not used yet",
         onPick: () => a.used(x.id),
       },
-      { label: `Copy @${x.handle}`, icon: AtSign, onPick: () => a.copyText(`@${x.handle}`) },
       {
+        id: "asset.copy_handle",
+        label: `Copy @${x.handle}`,
+        icon: AtSign,
+        onPick: () => a.copyText(`@${x.handle}`),
+      },
+      {
+        id: "asset.make_views",
         label: "Make views",
         icon: Images,
         off: a.views ? undefined : (a.runOff ?? RUNS_OFF),
         onPick: () => a.views?.(x.id, missingViews(x)),
       },
       {
+        id: "asset.voice",
         label: "Voice",
         icon: Mic,
         keys: x.voice_id ? undefined : "none",
@@ -1116,12 +1233,14 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
         onPick: () => a.openAsset?.(x.id),
       },
       {
+        id: "asset.import_view",
         label: "Import a view",
         icon: ImageUp,
         off: a.importTo ? undefined : SOON.gallery,
         onPick: () => a.importTo?.(x.id),
       },
       {
+        id: "asset.rename",
         label: "Rename",
         icon: PencilLine,
         onPick: () => {
@@ -1132,6 +1251,7 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
       },
       "-",
       {
+        id: "asset.delete",
         label: "Delete",
         icon: Trash2,
         keys: n ? `used in ${n}` : undefined,
@@ -1155,9 +1275,19 @@ export function viewMenu(
     title: `@${x.handle} · ${viewName(x, take)}`,
     items: [
       ...(onOpen
-        ? [{ label: "Open full screen", icon: Maximize2, keys: "F", onPick: onOpen }, "-" as const]
+        ? [
+            {
+              id: "view.full_screen",
+              label: "Open full screen",
+              icon: Maximize2,
+              keys: "F",
+              onPick: onOpen,
+            },
+            "-" as const,
+          ]
         : []),
       {
+        id: "view.rename",
         label: "Rename view",
         icon: PencilLine,
         onPick: () => {
@@ -1169,6 +1299,7 @@ export function viewMenu(
         },
       },
       {
+        id: "view.make_first",
         label: "Make it the first",
         icon: ArrowUp,
         keys: i === 0 ? undefined : "@ picks send it",
@@ -1182,6 +1313,7 @@ export function viewMenu(
       },
       "-",
       {
+        id: "view.take_off",
         label: "Take off the sheet",
         icon: Trash2,
         danger: true,
@@ -1218,6 +1350,7 @@ function morphItems(a: Act, j: Join): Item[] {
   return [
     "-",
     {
+      id: "join.open_morph",
       label: "Open",
       icon: Maximize2,
       keys: "↵",
@@ -1225,6 +1358,7 @@ function morphItems(a: Act, j: Join): Item[] {
       onPick: () => a.openMorph?.(t.id),
     },
     gate(a, {
+      id: "join.generate_morph",
       label: t.takes?.length ? "Generate again" : "Generate",
       icon: WandSparkles,
       keys: a.estimate?.(t.id) ?? "generated",
@@ -1246,6 +1380,7 @@ export function sendMenu(
     title: s.name,
     items: [
       {
+        id: "send.open_in_timeline",
         label: "Open in Timeline",
         icon: Film,
         off:
@@ -1258,9 +1393,15 @@ export function sendMenu(
                 : undefined,
         onPick: () => on.open(s),
       },
-      { label: `Restore board to rev ${s.revision}`, icon: RotateCcw, onPick: () => on.restore(s) },
+      {
+        id: "send.restore_board",
+        label: `Restore board to rev ${s.revision}`,
+        icon: RotateCcw,
+        onPick: () => on.restore(s),
+      },
       "-",
       {
+        id: "send.remove",
         label: "Remove from list",
         icon: Trash2,
         keys: s.status === "baking" ? "stops it" : undefined,
@@ -1288,6 +1429,7 @@ export function joinMenu(a: Act, j: Join): { title: string; items: Item[] } {
     title: joinTitle(a.doc, j),
     items: [
       ...kinds.map((k) => ({
+        id: `join.${k.kind}`,
         label: k.label,
         icon: k.icon,
         checked: j.kind === k.kind,
@@ -1300,16 +1442,19 @@ export function joinMenu(a: Act, j: Join): { title: string; items: Item[] } {
       ...(j.kind === "morph" && j.between ? morphItems(a, j) : []),
       "-",
       {
+        id: "join.length",
         label: "Length",
         icon: Timer,
         off: j.kind === "cut" ? "A cut has no length" : undefined,
         items: LENGTHS.map((s) => ({
+          id: `join.length.${s}`,
           label: `${s} s`,
           checked: j.length === Math.round(s * fps),
           onPick: () => set(j.kind, Math.round(s * fps)),
         })),
       },
       {
+        id: "join.remove",
         label: "Remove",
         icon: Trash2,
         keys: j.between ? "makes a Cut" : undefined,
@@ -1330,15 +1475,26 @@ export function tieMenu(a: Act, link: Link): { title: string; items: Item[] } {
   return {
     title: `Tie · ${short(b)} → ${target}`,
     items: [
-      { label: `Go to ${short(to[0])}`, icon: LocateFixed, onPick: () => a.select([to[0].id]) },
-      { label: "Tie to", icon: Link2, items: tieItems(a, b) },
       {
+        id: "tie.go_to",
+        label: `Go to ${short(to[0])}`,
+        icon: LocateFixed,
+        onPick: () => a.select([to[0].id]),
+      },
+      { id: "tie.tie_to", label: "Tie to", icon: Link2, items: tieItems(a, b) },
+      {
+        id: "tie.fit",
         label: to.length > 1 ? "Fit to shots" : "Fit to shot",
         icon: MoveHorizontal,
         onPick: () => fit(a, b),
       },
       "-",
-      { label: "Unlink", icon: Unlink, onPick: () => a.edit({ op: "unlink", block: b.id }) },
+      {
+        id: "tie.unlink",
+        label: "Unlink",
+        icon: Unlink,
+        onPick: () => a.edit({ op: "unlink", block: b.id }),
+      },
     ],
   };
 }
@@ -1350,13 +1506,15 @@ export function effectMenu(a: Act, b: Block, index: number): { title: string; it
   return {
     title: e.name,
     items: [
-      { label: "Edit", icon: PencilLine, onPick: () => a.open(b.id) },
+      { id: "effect.edit", label: "Edit", icon: PencilLine, onPick: () => a.open(b.id) },
       {
+        id: "effect.turn_off",
         label: e.off ? "Turn on" : "Turn off",
         icon: Power,
         onPick: () => a.edit({ op: "effect_set", id: b.id, index, effect: { ...e, off: !e.off } }),
       },
       {
+        id: "effect.copy_to_selected",
         label: "Copy to selected",
         icon: Copy,
         off: others.length ? undefined : "Select other blocks first",
@@ -1364,6 +1522,7 @@ export function effectMenu(a: Act, b: Block, index: number): { title: string; it
       },
       "-",
       {
+        id: "effect.remove",
         label: "Remove",
         icon: Trash2,
         danger: true,
@@ -1381,11 +1540,11 @@ export function snapshotMenu(
   return {
     title: name,
     items: [
-      { label: "Restore", icon: RotateCcw, onPick: on.restore },
-      { label: "Compare with now", icon: GitCompare, off: SOON.compare },
-      { label: "Rename", icon: PencilLine, onPick: on.rename },
+      { id: "snapshot.restore", label: "Restore", icon: RotateCcw, onPick: on.restore },
+      { id: "snapshot.compare", label: "Compare with now", icon: GitCompare, off: SOON.compare },
+      { id: "snapshot.rename", label: "Rename", icon: PencilLine, onPick: on.rename },
       "-",
-      { label: "Delete", icon: Trash2, danger: true, onPick: on.remove },
+      { id: "snapshot.delete", label: "Delete", icon: Trash2, danger: true, onPick: on.remove },
     ],
   };
 }
@@ -1402,20 +1561,22 @@ export function takeMenu(
   return {
     title: `Take ${n}`,
     items: [
-      { label: "Show", icon: Eye, onPick: show },
+      { id: "take.show", label: "Show", icon: Eye, onPick: show },
       pinned
         ? {
+            id: "take.unpin",
             label: "Unpin",
             icon: Pin,
             onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: null } }),
           }
         : {
+            id: "take.pin",
             label: `Pin take ${n}`,
             icon: Pin,
             onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: take } }),
           },
       "-",
-      { label: "Copy take id", icon: Copy, onPick: () => a.copyText(take) },
+      { id: "take.copy_id", label: "Copy take id", icon: Copy, onPick: () => a.copyText(take) },
     ],
   };
 }
@@ -1424,6 +1585,7 @@ export function takeMenu(
 export function compareItem(a: Act, b: Block): MenuItem {
   const n = b.takes.filter((id) => a.takes[id]?.status === "done").length;
   return {
+    id: "block.compare_takes",
     label: "Compare takes",
     icon: Columns2,
     off: n > 1 ? (a.compare ? undefined : SOON.dialog) : n ? "Only one take yet" : "No takes yet",
@@ -1441,19 +1603,21 @@ export function turnMenu(
     title: `Line ${i + 1}`,
     items: [
       {
+        id: "turn.move_up",
         label: "Move up",
         icon: ArrowUp,
         off: i > 0 ? undefined : "It's the first line",
         onPick: on.up,
       },
       {
+        id: "turn.move_down",
         label: "Move down",
         icon: ArrowDown,
         off: i < n - 1 ? undefined : "It's the last line",
         onPick: on.down,
       },
       "-",
-      { label: "Remove line", icon: Trash2, danger: true, onPick: on.remove },
+      { id: "turn.remove", label: "Remove line", icon: Trash2, danger: true, onPick: on.remove },
     ],
   };
 }
@@ -1468,8 +1632,19 @@ export function sectionMenu(
   return {
     title: `${b.name.split(" · ")[0]} · ${label}`,
     items: [
-      { label: "Play from here", icon: Play, keys: "Space", onPick: () => a.play(at) },
-      { label: "Playhead here", icon: LocateFixed, onPick: () => a.seek(at) },
+      {
+        id: "section.play_from_here",
+        label: "Play from here",
+        icon: Play,
+        keys: "Space",
+        onPick: () => a.play(at),
+      },
+      {
+        id: "section.playhead_here",
+        label: "Playhead here",
+        icon: LocateFixed,
+        onPick: () => a.seek(at),
+      },
     ],
   };
 }
@@ -1486,6 +1661,7 @@ export function runMenu(
     title: `Run ${n}`,
     items: [
       gate(a, {
+        id: "run.run_again",
         label: seed != null ? `Run again · seed ${seed}` : "Run again",
         icon: WandSparkles,
         onPick: () => {
@@ -1495,7 +1671,7 @@ export function runMenu(
         },
       }),
       "-",
-      { label: "Copy run id", icon: Copy, onPick: () => a.copyText(run.run_id) },
+      { id: "run.copy_id", label: "Copy run id", icon: Copy, onPick: () => a.copyText(run.run_id) },
     ],
   };
 }
@@ -1510,8 +1686,8 @@ export function proposalMenu(
   return {
     title,
     items: [
-      { label: "Apply", icon: Check, onPick: on.apply },
-      { label: "Discard", icon: X, onPick: on.discard },
+      { id: "proposal.apply", label: "Apply", icon: Check, onPick: on.apply },
+      { id: "proposal.discard", label: "Discard", icon: X, onPick: on.discard },
     ],
   };
 }
@@ -1526,6 +1702,7 @@ export function historyMenu(
     title: `rev ${r.revision}`,
     items: [
       {
+        id: "history.restore",
         label: `Restore rev ${r.revision}`,
         icon: RotateCcw,
         off: r.revision === now ? "It's the board now" : undefined,

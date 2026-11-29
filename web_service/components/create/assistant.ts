@@ -14,6 +14,7 @@ import {
   type Outcome,
 } from "@/lib/assistant";
 import type { ScreenSpec } from "@/components/assistant/tools";
+import type { Item as MenuEntry } from "@/components/context-menu";
 import { hasSound, takeById, type LibraryAsk } from "@/components/assistant/library";
 import type { VoiceCtx } from "@/components/create/voices";
 import { canvasOf } from "@/components/create/form";
@@ -81,6 +82,10 @@ export type CreateCtx = {
   modelList: S<"ModelList"> | null;
   hosts: S<"Host">[] | null;
   view: "studio" | "graph";
+  /** plan 46: a take's or a failed run's right-click menu by its id (create.tsx takeMenuOf, failMenuOf) */
+  menu?: (
+    on: string,
+  ) => { title: string; items: MenuEntry[]; load?: () => Promise<MenuEntry[]> } | null;
   setView: (v: "studio" | "graph") => void;
   newSession: () => Promise<string>;
   session?: S<"StudioSession">;
@@ -378,6 +383,9 @@ export function createTools(c: CreateCtx): ScreenSpec {
     ],
     // the screen's `errors` (API 1.118): the model fixes these first; never cut, never left out
     errors: () => formErrors(c),
+    // plan 46 phase 4 (owner: Create and the Gallery first): a take's menu by its id (the shown one: `selection`)
+    menu: (on) => c.menu?.(on === "selection" ? (c.shownTake?.id ?? "") : on) ?? null,
+    selected: () => (c.shownTake ? "selection" : null),
     summary: () => ({
       view: c.view,
       session: c.session ? { id: c.session.id, title: c.session.title } : null,

@@ -24,6 +24,8 @@ import {
   type ScreenError,
 } from "@/lib/assistant";
 import { clock, sleep } from "@/lib/format";
+import { findItem, itemList, pressItem, refusal } from "@/lib/menu-press";
+import type { Item } from "@/components/context-menu";
 
 /** What a screen registers: its actions (names from tools/actions.json), the "Sees" chips, the open ids, the
  * summary's fields (§22.4, built from values the screen already works out) and the empty drawer's examples. */
@@ -34,6 +36,16 @@ export type ScreenSpec = {
   summary: () => Record<string, unknown>;
   /** the screen's own red lines (Create's per field and row, with `key`), before the ones read from the page */
   errors?: () => Omit<ScreenError, "where">[];
+  /** plan 46 (API 1.118): the menu of a thing (its id, `selection`, …) as the user would see it, built now; `load`
+   * gives the items again with what it reads first (a Timeline clip's offers) */
+  menu?: (
+    on: string,
+  ) => { title: string; items: Item[]; load?: () => Promise<Item[]>; then?: () => void } | null;
+  /** press an item of that menu under the screen's wrap (Magic: a card for edits and runs; Timeline: Undo); absent:
+   * picked as is */
+  press?: (on: string, id: string, value?: unknown) => Outcome | Asked | Promise<Outcome | Asked>;
+  /** the thing whose menu the summary lists as `items` (the selection), null when nothing is selected */
+  selected?: () => string | null;
   actions: Record<string, Handler>;
   examples?: { text: string; sub: string }[];
   /** the Assistant's runs still going on this screen (Magic: its runs on the board) and how to stop them: its Stop
@@ -121,6 +133,31 @@ export class Registry {
     return readPart(this.whole().fields as Record<string, unknown>, part, from);
   }
 
+  /** The screen that has menus (the newest on the path). */
+  private menus() {
+    return this.stack().find((x) => x.spec.menu)?.spec;
+  }
+
+  /** The shell's `menu` (plan 46): a thing's menu by its items' ids, as the user would see it now. */
+  async menu(on: string): Promise<Outcome> {
+    const m = this.menus()?.menu?.(on);
+    if (!m) return failed(`Menu · nothing called ${on} on this screen`);
+    const items = m.load ? await m.load() : m.items;
+    return done(`Menu · ${m.title}`, { result: { on, title: m.title, items: itemList(items) } });
+  }
+
+  /** The shell's `press`: the item found again in the menu built now, refused with its own greyed reason. */
+  async press(on: string, id: string, value?: unknown): Promise<Outcome | Asked> {
+    const s = this.menus();
+    if (s?.press) return s.press(on, id, value);
+    const m = s?.menu?.(on);
+    if (!m) return failed(`Press · nothing called ${on} on this screen`);
+    const items = m.load ? await m.load() : m.items;
+    // what a right-click selects first (the take it acts on), as the user's own would
+    if (findItem(items, id) && !refusal(findItem(items, id), id, value)) m.then?.();
+    return pressItem(m.title, items, id, value);
+  }
+
   /** The whole summary: route, open ids, roles, as of now, hidden or not, the actions, every red line, the fields. */
   private whole(): Screen {
     const all = this.stack();
@@ -147,6 +184,21 @@ export class Registry {
     const errors = [...own, ...shown]
       .slice(0, 100)
       .map((e) => ({ ...e, where: e.where.slice(0, 80), text: e.text.slice(0, 500) }));
+    // what the selection can do (plan 46 §1): its menu's items, one level, so the model rarely calls menu first
+    let items: Screen["items"];
+    try {
+      const ms = this.menus();
+      const on = ms?.selected?.();
+      const m = on ? ms?.menu?.(on) : null;
+      if (on && m)
+        items = {
+          on: on.slice(0, 200),
+          title: m.title.slice(0, 200),
+          items: itemList(m.items, 0).slice(0, 64),
+        };
+    } catch {
+      /* a menu that can't be built now: none */
+    }
     const route = typeof location === "undefined" ? this.path : location.pathname + location.search;
     return {
       route: route.slice(0, 200) || "/",
@@ -166,6 +218,7 @@ export class Registry {
         ]),
       ],
       ...(errors.length && { errors }),
+      ...(items && { items }),
       fields: fields as Screen["fields"],
     };
   }

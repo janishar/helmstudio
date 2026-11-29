@@ -1082,6 +1082,35 @@ button { font: inherit; color: inherit; }
 .ast .al li svg {
   flex: 0 0 auto;
 }
+/* the check line (plan 46 §3, docs/mock/AssistantControl.dc.html): Checked on an ok tint, Doesn't match amber with
+   the frame it looked at, Not checked by eye grey */
+.ast .al li.chk {
+  min-height: 44px;
+  padding: 4px 4px 4px 6px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--a1) 9%, transparent);
+}
+.ast .al li.chk.dif {
+  background: color-mix(in srgb, #f2c14e 11%, transparent);
+}
+.ast .al li.chk.nc {
+  background: transparent;
+}
+.ast .al li.chk b {
+  font-weight: 600;
+  color: var(--t1);
+}
+.ast .al li .fr {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background-size: cover;
+  background-position: center;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
 /* a failed line in plain words (board frame 6): Details under it, the raw text small, grey, mono */
 .ast .al li:has(.det) {
   align-items: flex-start;

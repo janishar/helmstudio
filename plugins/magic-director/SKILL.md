@@ -194,6 +194,11 @@ Once the user says yes:
 - Before Send: read the board's statuses. List any block out of date (its frame, asset or request changed after its
   take) or with no take (it becomes a gap) and ask: run them, or send as is. Send only when the user asks.
 
+- The board's menus are actions: menu {on: a block, lane or asset id, or selection} lists what its right-click
+  holds, press {on, id} picks it (an edit waits on its Apply card, a run on its Run card; a greyed item says why).
+  After a change, read the board back (show_board, board_frame) and call check before you say done; look_at a frame
+  only when the ask was about how it looks; two fix rounds at most.
+
 ## 10. A worked plan
 
 Brief: "a 30 s ad for a lemonade stand run by @mara, a girl of ten".

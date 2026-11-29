@@ -201,3 +201,33 @@ Owner, 2026-11-29: "yes build it", with these picks for the open questions:
   ErrorNote alone: the app has no shared field-error component (about 48 red lines are drawn by hand), so reading what
   is shown covers them all with no code per form. A screen's own `errors` (Create's per field and row, with `key`)
   come first; a shown line with the same text is not repeated.
+- **Phase 2** (API 1.118, same version: alpha.9 not released): `menu` and `press` are shell actions answered by the
+  screen that has menus. `AssistantScreen.items` is an object `{on, title, items}` (the selection's top-level items,
+  ≤ 64), not a bare list, so the model knows what `on` they belong to. Item ids were written into the builders once
+  by a script from each item's place (`block.split`, `clip.mute_sound`, `lane.rename`) and are plain literals from
+  then on; a part a thing names is its id (`block.move_to_lane.<lane>`). actions.json `items` lists them with the
+  kinds of thing that hold them, and no `effect` per item: the wrapped Act decides what asks (an item that forgets
+  to say it spends still cannot). Magic's press records the edit or run and shows the `board_edit` / `magic_run`
+  card in the drawer (Apply / Run); it is not drawn on the board as the server's board_edit proposal is. The
+  Timeline's menus moved out of the right-click handler into `menuFor(on)` (the same items), and a press there is the
+  user's own pick with Undo counted in saved revisions. Pipelines asks the model again for a press id its screen
+  does not list. A dialog item opens its dialog (pick 5, fill and save, comes with Create and the Gallery in phase 4).
+- **Phase 3** (API 1.118): the model says what it checked through one new tool, `check` {state, text, frame?}
+  (served by pipelines, read only, no card), because a line's state has to come from the model and a tool call is
+  the one structured way it answers; catalog.json gains it (the plan's "catalog unchanged" was for readScreen). The
+  `check` step is in the model node: a reply after a change with no check since is asked again once. Pipelines keeps
+  the frame only on differs (owner pick 2). Look-only-when-asked (pick 1) is the tool's and the tail's wording, not a
+  rule pipelines can test. "Always allow" (pick 3) is on the web's card of an Undo-able change (`ScreenCard.always`:
+  Magic's pressed edits), per chat in this tab; Timeline presses never ask, so it is moot there.
+- **Phase 4, first part** (owner pick 4: Create and the Gallery first): Create's take and failed-run menus and the
+  Gallery's take menus moved out of their right-click handlers into builders (`takeMenuOf`, `failMenuOf`) with ids,
+  and are `menu` / `press` actions (a generic press: the screen's own confirm dialogs stand for a delete, nothing in
+  them spends); Download and Export file are `yours`. The Timeline's tool row is `on: toolbar`, built as items with
+  the same callbacks and keys, and a test fails on a tool row button with no toolbar item. **Not built yet** (the rest
+  of phase 4, each its own piece): toolbars *rendered* from items (`<ItemButton>`), `useItemKeys` and the `?` sheet
+  listed from items; Magic's header as a toolbar; Models, Pipelines and the libraries; a dialog item filling and
+  saving its dialog (owner pick 5). Phase 4 as planned refactors every toolbar; it goes screen by screen after this.
+- **Phase 5**: assistant_knowledge.md has "The screen, its menus and checking your work" (errors first, readScreen for
+  `more`, menu then press with what a greyed or yours item means, read back then check, look only when asked about
+  looks, two fix rounds, never a GPU run to fix without a card); the Magic director's guide (§9) says the same for
+  boards. A pipelines test holds both to it.

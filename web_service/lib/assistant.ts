@@ -41,6 +41,9 @@ export type ScreenCard = {
   danger?: boolean;
   /** Yes is off, with why (a licence not ticked yet) */
   off?: string;
+  /** an Undo-able change (plan 46, owner 2026-11-29): the card offers "Always allow" for this chat; never on a run or
+   * a delete */
+  always?: boolean;
 };
 /** `yes(true)`: Auto mode ran it without the card (API 1.68); its line says what it made, not "You clicked". */
 export type Asked = { card: ScreenCard; yes: (auto?: boolean) => Promise<Outcome> };

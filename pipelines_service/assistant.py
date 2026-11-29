@@ -53,7 +53,7 @@ import assistant_memory as mem
 import consumer
 import providers
 import remote
-from assistant_check import allowed_handles, check, not_plain, unplanned  # noqa: F401 - not_plain, unplanned: tests
+from assistant_check import allowed_handles, check, not_plain, press_unknown, unplanned  # noqa: F401 - tests
 from assistant_magic import MAGIC_CARDS, MAGIC_RUNS, magic_card, magic_done
 from messaging import schemas
 from messaging.publisher import envelope, send
@@ -186,6 +186,7 @@ class State(TypedDict, total=False):
     plan: list  # API 1.69: [[n, has a take], ...] per saved shot list, read before each model call (item 29)
     digest: str  # the running summary of the folded oldest part of the chat
     handles: list  # @handles of the folded part, still usable
+    checkback: bool  # API 1.118 (plan 46 §3): this message's done was sent back once to read it back first
 
 
 # --- the tool catalog and the screen actions (gen/tools, copied from contracts/tools by make gen)
@@ -357,6 +358,10 @@ def prompt(s: State, room: int = WINDOW * 4) -> str:
             f"{MODEL_CALLS - caps['model_calls']}.")  # fmt: skip
     if s.get("reask"):
         tail += f"\n\nYour last answer was invalid: {s['reask']}. Answer again."
+    elif s.get("checkback") and unchecked(s):
+        tail += f"\n\n{CHECK_BACK}"
+    elif unchecked(s) and any(t == "check" for t in (s.get("data") or {}).get("tools") or []):
+        tail += "\n\nYou changed something: compare it with what was asked (read it back), then call check before you reply."
     return ("".join(parts) + tail)[-room:]
 
 
@@ -386,6 +391,56 @@ def _entry(c: dict, status: str, result=None, error=None, line=None, undo=False)
             "status": status,
             "result": agents.cut_result(result, RESULT_MAX, CUT_HINTS.get(c["name"], "ask for less")), "error": (error or None) and error[:500],
             "line": line, "undo": undo}  # fmt: skip
+
+
+# API 1.118 (plan 46 §3): what counts as a change this message (a line with Undo, an Apply, a card's Yes on a write,
+# a generation clicked), and the check that must follow it before a done
+CHANGES = {"edit_board", "restore_board", "run_blocks", "make_views", "design_voice", "save_voice", "send_to_timeline",
+           "create_board"}  # fmt: skip
+CHANGED_LINES = ("You clicked", "Applied", "Auto · ")
+CHECK_BACK = ("You changed something and have not checked it: read it back first (the screen now, show_board or "
+              "show_timeline; board_frame or timeline_frame for what plays at a time; look_at only when the ask "
+              "was about how it looks), call check with what you compared, then reply.")  # fmt: skip
+CHECK_ROUNDS = 2
+CHECK_WORDS = {"matched": "Checked", "differs": "Doesn't match", "not_checked": "Not checked by eye"}
+
+
+def _this(s: State) -> list[dict]:
+    """This message's calls, in order."""
+    pre = f"{s['thread_id']}:{s['msg']}:"
+    return [e for e in s.get("chat") or [] if e.get("role") == "call" and e["id"].startswith(pre)]
+
+
+def _changed(e: dict) -> bool:
+    return e["status"] == "done" and (
+        bool(e.get("undo")) or e["name"] in CHANGES or (e.get("line") or "").startswith(CHANGED_LINES)
+    )
+
+
+def unchecked(s: State) -> bool:
+    """A change this message with no check after it."""
+    calls = _this(s)
+    last = max((i for i, e in enumerate(calls) if _changed(e)), default=-1)
+    return last >= 0 and not any(e["name"] == "check" for e in calls[last + 1 :])
+
+
+def check_line(s: State, c: dict) -> tuple[dict, None, dict]:
+    """check (plan 46 §3): its line in the action list, the frame only on a mismatch (owner, 2026-11-29); after the
+    second mismatch of a message the model is told to stop and say what is left."""
+    a = c["args"]
+    state = a["state"]
+    misses = sum(e["name"] == "check" and e["args"].get("state") == "differs" for e in _this(s))
+    line = {"id": c["id"], "status": "done", "undo": False, "text": f"{CHECK_WORDS[state]} · {a['text']}"[:300],
+            "check": {"state": state, "text": a["text"][:200]}
+            | ({"frame": a["frame"]} if state == "differs" and a.get("frame") else {})}  # fmt: skip
+    if state != "differs":
+        return {"noted": True}, None, line
+    if misses + 1 >= CHECK_ROUNDS:
+        note = ("That is the second miss: stop now and say what you saw and what is left. Never run GPU work "
+                "again to fix it without a card.")  # fmt: skip
+    else:
+        note = "Try one fix within the same rules (an Undo-able edit; a card for anything that runs), then check again."
+    return {"noted": True, "note": note}, None, line
 
 
 # actions with Undo that add something each time (a second node or clip is a real ask), never answered "Already done"
@@ -515,7 +570,7 @@ class Assistant:
         inp = s["data"]["input"]
         fresh = {"msg": s["turn"], "caps": dict(ZERO), "text": "", "lines": [], "reask": None, "error": None,
                  "queue": [], "pending": None, "resumed": None, "summary_id": None, "steered": [], "seen": [],
-                 "looked": []}  # fmt: skip
+                 "looked": [], "checkback": False}  # fmt: skip
         if inp["kind"] == "summarize":
             return fresh | {"to": "summarize"}
         chat = s.get("chat") or []
@@ -693,6 +748,9 @@ class Assistant:
             if s.get("reask"):
                 return _end("answer", f"The answer was invalid twice: {err}", caps=caps, reask=None)
             return {"caps": caps, "reask": err, "to": "model"}
+        if not calls and not s.get("checkback") and "check" in off and unchecked(s):
+            # API 1.118 (plan 46 §3): a done after a change with no check since goes back once: read it back first
+            return {"caps": caps, "checkback": True, "to": "model"}
         if caps["tool_calls"] + len(calls) > TOOL_CALLS:
             return _end("cap_message", f"Stopped at {TOOL_CALLS} tool calls for one message.", caps=caps)
         # options checked, refs to ids it never read flagged (alpha.2 items 17, 19)
@@ -955,6 +1013,8 @@ class Assistant:
             line = {"id": c["id"], "status": "done", "text": f"Remembered: {a['text']}"[:300], "undo": True,
                     "memory_id": iid}  # fmt: skip
             return {"id": iid}, None, line
+        if name == "check":
+            return check_line(s, c)
         if name == "save_shots":
             if caps["memory_writes"] >= MEMORY_WRITES:
                 return None, f"at most {MEMORY_WRITES} memory writes per message", None
