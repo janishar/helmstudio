@@ -106,15 +106,20 @@ The owner's question: "how will it fit in h3 workflow". The answer: one Run, two
 
 1. ComfyUI is GPL-3.0: it runs in its own process from a pinned download and is never vendored into this Apache-2.0
    repo nor imported by the runner or any helmstudio service.
-2. ComfyUI's requirements stay in a child venv of their own; the torch env is untouched.
+2. No venv of its own (owner, 2026-11-30: "we should try to minimise the duplicate libraries for model code",
+   "downloading comfyui in runner only"): ComfyUI's few extra libraries are a `seedvr2` extra of the runner's
+   pyproject (synced as `--extra torch --extra seedvr2`; a sync without it removes them), on the runner's one torch
+   2.15 and Python 3.14. The child runs on the runner's own interpreter; the only download is ComfyUI's pinned source.
 3. Nothing stays resident after a run (the child exits: about 37 GB freed), and the run's memory is the child's.
 4. The pack gets the Models page, downloads, presence, the memory plan, placement on GPU hosts, progress and Stop.
 
 - **Layout**: `runner_service/packs/seedvr2/`: `model.yaml` (variants 3b and 7b, components, the stage, the peak
   formula), `native.py` (write the input, call the child, build the Video value as revoice does), `child/upscale.py`
-  (our driver, from the POC's comfy_seedvr2.py), `envs/seedvr2/` (its uv project and lockfile: Python 3.12, torch
-  2.15, ComfyUI's requirements that the nodes import), `workflows/1-upscale.json`, `assistant.md`, `GOTCHAS.md`,
-  `licences/`. `make seedvr2` builds the venv and fetches ComfyUI.
+  (our driver, from the POC's comfy_seedvr2.py), `workflows/1-upscale.json`, `assistant.md`, `GOTCHAS.md`,
+  `licences/`. The `seedvr2` extra in runner_service/pyproject.toml: `av>=17.0.0`, `comfy-aimdo==0.6.0`,
+  `comfy-kitchen==0.2.41`, `scipy>=1.18.1`, `torchsde>=0.2.6` (the test of 2026-11-30: no runner pin moved, nothing
+  failed on 3.14, all 124 frames bit-identical to the POC's 3.12 venv, 282 s, peak 44.2 GB). `make seedvr2` only
+  fetches ComfyUI.
 - **ComfyUI cloned at install, core only**: the archive of commit `4fcb6625…` (v0.46.4; the full 40-hex id and the
   archive's SHA-256 are pinned in `native.py`), fetched on first use into the runner's cache
   (`<cache>/seedvr2/comfyui-4fcb6625/`), unpacked read-only, never into git. No custom nodes: the SeedVR2 nodes
@@ -159,7 +164,7 @@ The owner's question: "how will it fit in h3 workflow". The answer: one Run, two
   Shot 1 upscale, Shot 2 draft, … in the order they were asked.
 - **Times** for the estimate: 3B `20 + 2.4 × MP × frames` s, 7B `25 + 2.8 × MP × frames` s, tiles × 1.3 (the POC: 284,
   327 and 373 s), until owners have their own rate.
-- **NVIDIA**: `devices: [mps, cuda]`; the same pack, the same pinned ComfyUI, CUDA wheels in the child venv, as a host
+- **NVIDIA**: `devices: [mps, cuda]`; the same pack, the same pinned ComfyUI, CUDA torch in the runner's env, as a host
   process (the NVIDIA native runners rule). Untested until the owner says yes to a paid GPU session; until then the
   Models page marks it "not tested on NVIDIA".
 - **Moving the pin** (GOTCHAS.md): a new ComfyUI commit is taken only after the **parity test** passes on it: the
@@ -205,7 +210,7 @@ The owner's question: "how will it fit in h3 workflow". The answer: one Run, two
 
 ## Phases (smallest useful first)
 
-0. **Spike** (≈ 5 h): the child venv (Python 3.12, torch 2.15, ComfyUI's needed requirements) with the pinned archive
+0. **Spike** (≈ 3 h; the shared env is already proven): the `seedvr2` extra with the pinned archive
    checked by SHA-256 and the mirror fallback; the driver from the POC with its three workarounds asserted; peaks and
    times at 1080p and 2×, tiled and untiled, and a 10 s take in two chunks (joins); the parity golden.
 1. **Gallery Upscale, 3B and 7B** (≈ 14 h): contract 1.123; the pack (stage, variants, peak and time formulas,
@@ -217,16 +222,16 @@ The owner's question: "how will it fit in h3 workflow". The answer: one Run, two
    setting, the draft in Compare takes, the made-at badge rule; `edit_board`'s `draft`; the director's and guides' line.
 3. **Timeline and Export** (≈ 8 h): `clip.upscale`, Use on clip; the export plan's `below_canvas` and Upscale them
    first.
-4. **NVIDIA** (≈ 3 h, when the owner says yes to a paid GPU session): the child venv on CUDA, the same parity golden.
+4. **NVIDIA** (≈ 3 h, when the owner says yes to a paid GPU session): the runner's CUDA env, the same parity golden.
 
-About 44 h in all.
+About 42 h in all.
 
 ## Calls made for the owner (2026-11-30, review on the board)
 
 1. SeedVR2 3B is the default and 7B the choice (owner); 7B is shown with its time and peak, never picked by itself.
 2. Core ComfyUI, cloned at install (owner): pinned to one commit, SHA-256 checked, in the runner's cache, no custom
    nodes; we do not port ByteDance's code.
-3. A runner pack in the native env with a child process, as Revoice: the GPL boundary, its own venv, nothing resident.
+3. A runner pack in the native env with a child process, as Revoice: the GPL boundary (its own process, on the runner's env), nothing resident.
 4. Our own mirror of the exact archive as a release asset, the same checksum, tried when upstream fails or differs.
 5. Default loading, not `--gpu-only` (it raised the peak by 7 GB).
 6. Untiled by default; Tiles: Auto turns them on only when the untiled peak does not fit.
