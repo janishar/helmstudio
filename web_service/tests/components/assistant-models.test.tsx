@@ -11,6 +11,7 @@ import { Registry, ToolsContext } from "@/components/assistant/tools";
 import { asked, type Asked, type Outcome } from "@/lib/assistant";
 import { api, type S } from "@/lib/api";
 import { answer } from "./helpers";
+import { coverage } from "./coverage";
 
 const who = vi.hoisted(() => ({ roles: ["admin"] }));
 vi.mock("@/components/shell", () => ({ useUser: () => who }));
@@ -174,5 +175,30 @@ describe("the Models screen's actions", () => {
     expect(s.actions).not.toContain("openRow");
     expect((s.fields as unknown as { admin: boolean }).admin).toBe(false);
     expect(out(await call("download"))).toMatchObject({ status: "failed" });
+  });
+});
+
+// plan 46 phase 4: a variant card's menu is the Models screen's action list; a cancel asks on its card
+describe("menu and press on Models", () => {
+  it("every card menu item has a listed id; Cancel download is the stop card and cancels nothing first", async () => {
+    const { run, posts, reg } = start();
+    await screen.findByRole("region", { name: "Qwen Image 2.1" });
+    out(await run("openRow", { model: "qwen-image-2.1", variant: "Turbo", host: "mac" }));
+    const spec = reg.current()!.spec;
+    const menus = ["qwen-image-2.1/base", "qwen-image-2.1/turbo", "ltx-2.5/distilled"].map(
+      (on) => spec.menu!(on)!.items,
+    );
+    const c = coverage("models", menus);
+    expect(c.noId).toEqual([]);
+    expect(c.unlisted).toEqual([]);
+    const stop = card(
+      await act(async () => spec.press!("qwen-image-2.1/turbo", "variant.cancel_download")),
+    );
+    expect(stop.card).toMatchObject({ kind: "stop", go: "STOP" });
+    expect(posts.filter((p) => p.path.includes("cancel"))).toEqual([]);
+    const mine = out(
+      await act(async () => spec.press!("qwen-image-2.1/turbo", "variant.show_in_finder")),
+    );
+    expect(mine.text).toMatch(/ · (greyed: .*|this one is yours: Show in Finder)$/);
   });
 });

@@ -231,3 +231,14 @@ Owner, 2026-11-29: "yes build it", with these picks for the open questions:
   `more`, menu then press with what a greyed or yours item means, read back then check, look only when asked about
   looks, two fix rounds, never a GPU run to fix without a card); the Magic director's guide (§9) says the same for
   boards. A pipelines test holds both to it.
+- **Phase 4, second part**: `ItemButton` and `useItemKeys` (components/item-button.tsx); Magic's header and board
+  tools as `toolbar` items with Undo, Redo and Lane rendered from them (Run board and Stop runs ask on their cards);
+  the Timeline's `?` sheet's Tools group listed from the tool row's items; Models' variant cards as actions (Cancel
+  download on the stop card); owner pick 5 on the Gallery's Rename (fill and save with Undo). Each has a test, and
+  a test fails on a Magic header or board-tools button with no toolbar item. **Still not built:** `useItemKeys` is
+  not yet wired where a screen binds its own keys (moving Magic's and the Timeline's key handlers onto it is the next
+  step: two handlers would fire twice); the Timeline's tool row and Magic's Snap, Insert / Overwrite, Play and Run
+  board still render by hand (their items exist and the twin tests hold them); Pipelines (its list menu is not the
+  shared menu yet; the canvas node menu has no ids) and the libraries' menus in Create (elements, LoRAs, voices);
+  fill-and-save for dialogs other than the Gallery's Rename.
+

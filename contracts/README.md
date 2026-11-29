@@ -5280,6 +5280,14 @@ A screen's right-click menus are the Assistant's action list. Phase 2: Magic and
   saved to your machine (Download, Export file) is `yours`. The Timeline's tool row is `on` `toolbar`
   (`tool.<tool>`, `tool.snapping`, `tool.hover_scrub`, `zoom.*`, `tool.panel`, `tool.shortcuts`), with the same keys
   as its buttons; a web test fails on a tool row button with no toolbar item.
+- **Phase 4, second part**: Magic's header and board tools are `on` `toolbar` (`board.undo`, `board.redo`,
+  `board.snap`, `board.mode.*`, `board.add_lane`, `board.side_panel`, `board.play`, `board.run`, `board.stop_runs`);
+  Run board asks on the `magic_run` card and Stop runs on the `stop` card before the board's own. Undo, Redo and
+  Lane render from those items (the web's `ItemButton`: icon, name or tooltip, keys as aria-keyshortcuts, greyed
+  with its reason), and the Timeline's `?` sheet lists its Tools group from the tool row's items. The Models
+  screen's variant cards are `on` `<model>/<variant>` (`variant.*`): Cancel download asks on the `stop` card,
+  Download… and Delete… open the panel's own confirm, Show in Finder is `yours`. A dialog item may be filled and
+  saved (owner, 2026-11-29): the Gallery's `take.rename` with `value` saves the name, with Undo.
 
 ### Assistant: it checks its own work (API 1.118; plan 46 phase 3, board docs/mock/AssistantControl.dc.html; normative)
 

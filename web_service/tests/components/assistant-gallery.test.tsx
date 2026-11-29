@@ -215,6 +215,21 @@ describe("menu and press in the Gallery", () => {
     ).toEqual([]);
   });
 
+  it("Rename with a value fills and saves the name with Undo (owner pick 5); without one it opens the dialog", async () => {
+    const { a, reg, patches } = start();
+    await screen.findAllByText("Rain street");
+    const r = out(await act(() => reg.press(a.id, "take.rename", "Wet street")));
+    expect(r.text).toBe("Rain street › Rename · Wet street");
+    expect(patches).toEqual([{ title: "Wet street" }]);
+    await act(async () => void (await r.undo!.undo()));
+    expect(patches).toEqual([{ title: "Wet street" }, { title: "Rain street" }]);
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    out(await act(() => reg.press(a.id, "take.rename")));
+    expect(document.querySelector("dialog[open]")).toBeTruthy();
+  });
+
   it("press stars a take as its menu does; Export file is yours", async () => {
     const { a, reg, patches } = start();
     await screen.findAllByText("Rain street");

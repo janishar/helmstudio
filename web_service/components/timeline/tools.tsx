@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Modal } from "@/components/kit";
+import type { Item } from "@/components/context-menu";
 import { TOOLS, type Tool } from "@/lib/timeline-tools";
 import { timecode } from "@/lib/timeline";
 
@@ -276,22 +277,46 @@ export const SHEET: [string, [string, string][]][] = [
 ];
 
 /** The shortcut sheet (? or the ? button): a modal dialog, focus on Close, Esc closes, Tab stays inside. */
-export function ShortcutSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function ShortcutSheet({
+  open,
+  onClose,
+  tools,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** plan 46 phase 4: the tool row's items (the Assistant's `toolbar`): the Tools group is listed from them */
+  tools?: Item[];
+}) {
   return (
     <Modal open={open} onClose={onClose} title="Keyboard shortcuts" width="w-[min(94vw,940px)]">
-      <Sheet />
+      <Sheet groups={tools ? sheetOf(tools) : SHEET} />
     </Modal>
   );
 }
 
-function Sheet() {
+/** The sheet with its Tools group listed from the tool row's items (their keys, the board's words for a key it
+ * names), the other groups as they are; an item key no group names joins Tools. */
+export function sheetOf(tools: Item[]): [string, [string, string][]][] {
+  const words = new Map(SHEET.flatMap(([, rows]) => rows));
+  const listed = new Set(SHEET.slice(1).flatMap(([, rows]) => rows.map(([k]) => k)));
+  const rows: [string, string][] = tools.flatMap((i) =>
+    i && i !== "-" && i.keys && !listed.has(i.keys)
+      ? [[i.keys, words.get(i.keys) ?? i.label] as [string, string]]
+      : [],
+  );
+  const own = new Set(rows.map(([k]) => k));
+  const rest = SHEET[0][1].filter(([k]) => !own.has(k)); // Esc: back to Select, no button
+  return [["Tools", [...rows, ...rest]], ...SHEET.slice(1)];
+}
+
+function Sheet({ groups }: { groups: [string, [string, string][]][] }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.closest("dialog")?.querySelector<HTMLElement>("[data-close]")?.focus();
   }, []);
   return (
     <div ref={ref} className="tl-ks">
-      {SHEET.map(([h, rows]) => (
+      {groups.map(([h, rows]) => (
         <div key={h}>
           <h3 className="heading">{h}</h3>
           <dl>

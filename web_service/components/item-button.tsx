@@ -1,0 +1,87 @@
+"use client";
+// A toolbar button drawn from a menu item (plan 46 §1): its icon, its label (or as the tooltip when the button shows
+// the icon only), its keys, greyed with its reason, ticked when it is a toggle. So a toolbar button, a menu item and
+// a shortcut are one object with one id, and the Assistant presses the id whichever the user would have used.
+import { useEffect, useRef } from "react";
+import type { Item, MenuItem } from "@/components/context-menu";
+
+/** `"⌘Z"`, `"⇧⌘Z"`, `"⇧E"`, `"S"`, `"Space"`, `"Delete"` → aria-keyshortcuts ("Meta+Z Control+Z", "Shift+E"). */
+export function ariaKeys(keys?: string): string | undefined {
+  const k = parse(keys);
+  if (!k) return undefined;
+  const base = [k.shift && "Shift", k.key].filter(Boolean).join("+");
+  return k.mod ? `Meta+${base} Control+${base}` : base;
+}
+
+type Keys = { mod: boolean; shift: boolean; key: string };
+/** A shortcut as the menu shows it, else null (a value on the right such as "≈ 1:50" or "62%" is not a key). */
+function parse(keys?: string): Keys | null {
+  if (!keys) return null;
+  const m = /^(⇧)?(⌘|Ctrl\+)?(⇧)?([A-Z0-9=−\-?]|Space|Delete|Esc|↵)$/.exec(keys.trim());
+  if (!m) return null;
+  const key = { "−": "-", Space: " ", "↵": "Enter", Esc: "Escape" }[m[4]] ?? m[4];
+  return { mod: !!m[2], shift: !!(m[1] || m[3]), key };
+}
+
+export function ItemButton({
+  item,
+  className,
+  iconOnly = false,
+  size = 16,
+}: {
+  item: MenuItem;
+  className?: string;
+  /** the icon alone, the label as its name and tooltip */
+  iconOnly?: boolean;
+  size?: number;
+}) {
+  const Icon = item.icon;
+  const tip =
+    item.off ?? (item.keys && parse(item.keys) ? `${item.label} (${item.keys})` : item.label);
+  return (
+    <button
+      type="button"
+      className={className}
+      data-item={item.id}
+      disabled={!!item.off || !item.onPick}
+      aria-label={iconOnly ? item.label : undefined}
+      aria-pressed={item.checked}
+      aria-keyshortcuts={ariaKeys(item.keys)}
+      title={tip}
+      onClick={item.onPick}
+    >
+      {Icon && <Icon size={size} aria-hidden />}
+      {!iconOnly && item.label}
+    </button>
+  );
+}
+
+/** Binds each item's keys on the window while `on` (not while typing in a field): the same pick as its click. */
+export function useItemKeys(items: Item[], on = true) {
+  const ref = useRef(items);
+  useEffect(() => {
+    ref.current = items;
+  });
+  useEffect(() => {
+    if (!on) return;
+    const f = (e: KeyboardEvent) => {
+      const t = e.target;
+      if (t instanceof Element && t.closest("input, textarea, select, [contenteditable=true]"))
+        return;
+      for (const i of ref.current) {
+        if (!i || i === "-" || i.off || !i.onPick) continue;
+        const k = parse(i.keys);
+        if (!k) continue;
+        const same =
+          e.key.length === 1 ? e.key.toUpperCase() === k.key.toUpperCase() : e.key === k.key;
+        if (same && k.mod === (e.metaKey || e.ctrlKey) && k.shift === e.shiftKey) {
+          e.preventDefault();
+          i.onPick();
+          return;
+        }
+      }
+    };
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  }, [on]);
+}
