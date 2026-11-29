@@ -5,7 +5,7 @@ this driver is ours, Apache-2.0), and only in this process.
 JOB: {input (a video file), width, height (the size, the take's aspect), dit, vae (safetensors paths), comfyui (the
 source folder), tiles (VAE tile in px, 0 = untiled), color (lab), chunk (pixel frames a DiT pass, 4n+1; default 125),
 overlap (latent frames shared by two chunks; default 2), out (the MP4), report (JSON), log, frames? (an .npy of the
-frames, for the parity test)}.
+frames, for the parity test), max_frames? (only the first ones: a short check)}.
 
 The graph (core ComfyUI's own nodes, headless, no server): ImageScale (lanczos) → SeedVR2Preprocess → VAEEncode →
 SeedVR2TemporalChunk → per chunk SeedVR2Conditioning + KSampler (1 step, euler, simple, cfg 1) → SeedVR2TemporalMerge →
@@ -159,8 +159,9 @@ def upscale(job: dict) -> None:
     peaks["load"] = peak.take()
     say("load 1/1")
 
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", job["input"], "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
-                         capture_output=True, check=True).stdout  # fmt: skip
+    first = ["-frames:v", str(job["max_frames"])] if job.get("max_frames") else []  # a short check run
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", job["input"], *first, "-f", "rawvideo", "-pix_fmt", "rgb24",
+                          "-"], capture_output=True, check=True).stdout  # fmt: skip
     src = np.frombuffer(raw, np.uint8).reshape(-1, src_info["height"], src_info["width"], 3)
     img = torch.from_numpy(src.copy()).float() / 255.0  # IMAGE: T,H,W,C
     del raw, src

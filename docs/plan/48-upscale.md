@@ -2,8 +2,8 @@
 
 alpha.9 row 28 (owner, 2026-11-30, after the proof of concept in `~/GenAI/upscale-poc`: "plan to use 3b as default and 7b
 when choosen. but how will it fit in h3 workflow"; "use the comfyui then clone when installed"). Board:
-docs/mock/Upscale.dc.html; menus: docs/mock/ContextMenus.dc.html frame 17. Contract 1.123 (or the next free one when it
-is built: Revoice phase 2 may take 1.123 first). Plan written; nothing is built until the owner says.
+docs/mock/Upscale.dc.html; menus: docs/mock/ContextMenus.dc.html frame 17. Contract 1.124 (alpha.9 is at 1.123). Owner,
+2026-11-30: "yes build it" (phases 0 to 3; NVIDIA, phase 4, in the backlog). Phase 0 built (below).
 
 ## The feature
 
@@ -120,20 +120,22 @@ The owner's question: "how will it fit in h3 workflow". The answer: one Run, two
   `comfy-kitchen==0.2.41`, `scipy>=1.18.1`, `torchsde>=0.2.6` (the test of 2026-11-30: no runner pin moved, nothing
   failed on 3.14, all 124 frames bit-identical to the POC's 3.12 venv, 282 s, peak 44.2 GB). `make seedvr2` only
   fetches ComfyUI.
-- **ComfyUI cloned at install, core only**: the archive of commit `4fcb6625…` (v0.46.4; the full 40-hex id and the
-  archive's SHA-256 are pinned in `native.py`), fetched on first use into the runner's cache
-  (`<cache>/seedvr2/comfyui-4fcb6625/`), unpacked read-only, never into git. No custom nodes: the SeedVR2 nodes
-  (`comfy_extras/nodes_seedvr.py`, `comfy/ldm/seedvr/`) are in core.
-- **The mirror**: the same archive, byte for byte, is kept as a release asset on janishar/helmstudio
-  (`comfyui-4fcb6625.tar.gz`, in a `deps` release not tied to a version). The fetch tries upstream, then the mirror; both
-  are checked by the same SHA-256, so a mirror cannot hand over different code. It also covers GitHub regenerating an
-  archive with other bytes (a hash mismatch upstream falls back to the mirror). The asset is the unmodified source
-  with its LICENSE, which is what GPL-3.0 asks of a copy passed on.
+- **ComfyUI fetched at install, core only**: commit `4fcb66254e833ef1f22a81f8bcdd033b57579618` (v0.46.4, pinned in
+  `native.py`), fetched by git on first use (or `make seedvr2`) into the runner's cache
+  (`<cache>/seedvr2/comfyui-4fcb6625/`, `.commit-ok` marks it whole, about 51 MB, no `.git`, writable: Python
+  keeps its bytecode there), never into git. No custom
+  nodes: the SeedVR2 nodes (`comfy_extras/nodes_seedvr.py`, `comfy/ldm/seedvr/`) are in core.
+- **The fork, then upstream** (replaces the planned mirror release asset; decided 2026-11-30): `git fetch --depth 1` of
+  the commit from the owner's fork `github.com/janishar/Comfy-UI` (tag v0.46.4) first, upstream
+  `github.com/comfyanonymous/ComfyUI` when the fork fails; kept only when HEAD is exactly the pinned commit (git checks
+  every object by its hash, so a fork cannot hand over different code; GitHub's generated archives are not byte-stable,
+  so no archive SHA-256). The same rule and code as Revoice's Seed-VC (`core.child.fetch_commit`). The fork is the
+  unmodified source with its LICENSE, which is what GPL-3.0 asks of a copy passed on.
 - **The GPL boundary, plainly**: ComfyUI is a separate program under GPL-3.0. helmstudio never ships it inside the
   app or the repo, never edits it, and its own code (runner, studio, web) never imports it. Our driver script,
   `child/upscale.py`, is ours under Apache-2.0; it is the only file that imports ComfyUI, and only inside the child
   process the runner starts. Apache-2.0 is compatible with GPL-3.0, so the two may run together; the runner talks to the
-  child only through files and a JSON line on stdout, as with any other program. The Models page shows ComfyUI's
+  child only through files (the job and its report, JSON) and progress lines on stderr, as with any other program. The Models page shows ComfyUI's
   licence before the first fetch, as it does for Seed-VC's.
 - **The three MPS workarounds** live in the driver, at run time: the VAE cache offload off, SDPA attention, every
   node in `torch.inference_mode()`. On CUDA the offload stays on (it is what it is for) and ComfyUI picks its own
@@ -144,8 +146,9 @@ The owner's question: "how will it fit in h3 workflow". The answer: one Run, two
   (`-map 1:a -c:a copy`; a source with no sound: none). One temporal pass up to 125 frames; longer takes in chunks of
   125 with 2 latent frames shared (SeedVR2TemporalChunk and Merge), so the peak stays that of 5 s; phase 0 checks the
   joins on a 10 s take.
-- **Progress per stage**: the child prints a JSON line per stage (load, encode, dit, decode, post, mux) and per DiT
-  chunk; the runner reports them as the run's phases (as revoice's). **Stop**: the runner's cancel kills the child at
+- **Progress per stage**: the child prints `<stage> <n>/<total>` on stderr (core/child.py's protocol, as revoice's) per
+  stage (load, encode, dit, decode, post, mux) and per DiT chunk, and one `seedvr2: <words>` line on a failure; the
+  runner reports them as the run's phases. Its report (JSON) has each stage's time and peak. **Stop**: the runner's cancel kills the child at
   once (it holds no state worth keeping); the partial output is deleted.
 - **Weights** (Comfy-Org/SeedVR2 on the Hub, a pinned revision): `seedvr2_3b_fp16.safetensors` 6.78 GB,
   `seedvr2_7b_fp16.safetensors` 16.48 GB, `seedvr2_ema_vae_fp16.safetensors` 0.5 GB (shared by both). Each variant a
@@ -167,11 +170,11 @@ The owner's question: "how will it fit in h3 workflow". The answer: one Run, two
 - **NVIDIA**: `devices: [mps, cuda]`; the same pack, the same pinned ComfyUI, CUDA torch in the runner's env, as a host
   process (the NVIDIA native runners rule). Untested until the owner says yes to a paid GPU session; until then the
   Models page marks it "not tested on NVIDIA".
-- **Moving the pin** (GOTCHAS.md): a new ComfyUI commit is taken only after the **parity test** passes on it: the
-  Lost Lamb shot 1 draft through both pins, frame by frame against the kept POC result
-  (`tests/goldens/seedvr2-3b-1280.json`: per-frame mean absolute difference under 1.0 of 255, the sharpness and flicker
-  within 5 %, the peak within 10 %); then the new SHA-256 is pinned, the mirror asset added (the old one kept), and the
-  three workarounds checked (each one is asserted in the driver: if ComfyUI renames what it patches, the child fails
+- **Moving the pin** (GOTCHAS.md): a new ComfyUI commit is taken only after the **parity test** passes on it
+  (`SEEDVR2_REAL=1 pytest tests/test_seedvr2.py`): the Lost Lamb shot 1 draft against the kept POC result
+  (`tests/golden/seedvr2/lost-lamb-shot1-3b-1280.json`: each frame's SHA-256, else per-frame mean absolute difference
+  under 1.0 of 255 against the POC's frames; the sharpness and flicker within 5 %, the peak within 10 %); then the new
+  commit is pinned, the fork gets its tag, and the three workarounds checked (each one is asserted in the driver: if ComfyUI renames what it patches, the child fails
   with "ComfyUI changed: <name>" instead of running wrong).
 
 ## The take it makes
@@ -181,7 +184,7 @@ The owner's question: "how will it fit in h3 workflow". The answer: one Run, two
 - Gallery: titled "<original> · 1280×736", the **Upscaled** mark (from `made_with.workflow_id`). Magic: a board run of
   the block (`MagicBlockRun.upscale_of`). Timeline: a take in the sequence's session, Use on clip.
 
-## The contract (API 1.123)
+## The contract (API 1.124)
 
 - **The pack**: no new param type; `contracts/fixtures/registry/seedvr2.{nodes,workflows}.valid.json` canonical,
   test_packs checks them. The upscale workflow is internal (never listed in GET /workflows, as the revoice workflows:
@@ -210,10 +213,10 @@ The owner's question: "how will it fit in h3 workflow". The answer: one Run, two
 
 ## Phases (smallest useful first)
 
-0. **Spike** (≈ 3 h; the shared env is already proven): the `seedvr2` extra with the pinned archive
-   checked by SHA-256 and the mirror fallback; the driver from the POC with its three workarounds asserted; peaks and
+0. **Spike** (≈ 3 h; the shared env is already proven; built 2026-11-30, results below): the `seedvr2` extra with
+   ComfyUI's commit fetched from the fork, then upstream; the driver from the POC with its three workarounds asserted; peaks and
    times at 1080p and 2×, tiled and untiled, and a 10 s take in two chunks (joins); the parity golden.
-1. **Gallery Upscale, 3B and 7B** (≈ 14 h): contract 1.123; the pack (stage, variants, peak and time formulas,
+1. **Gallery Upscale, 3B and 7B** (≈ 14 h): contract 1.124; the pack (stage, variants, peak and time formulas,
    progress, Stop, the echo fake `echo-upscale`); studio's route with `plan`; the web dialog, running state and result,
    `take.upscale`, the Upscaled mark; `upscale` for the Assistant and helm mcp; the guide; the Models page entries; the
    design system and the menus board. The full `make test` once at the end.
@@ -226,13 +229,39 @@ The owner's question: "how will it fit in h3 workflow". The answer: one Run, two
 
 About 42 h in all.
 
+## Phase 0 results (2026-11-30, overnight)
+
+Built: the `seedvr2` extra (relocked with uv 0.13.8: av 19.0.2, comfy-aimdo 0.6.0, comfy-kitchen 0.2.41, torchsde 0.2.6,
+trampoline 0.1.2 added; scipy 1.18.1 was already there; no runner pin moved), synced everywhere `--extra revoice` is
+(root Makefile, runner Makefile `test-torch`, desktop/stack.json, deploy/gpu-host/README.md, .env.example,
+packs/README.md); `make seedvr2` fetched ComfyUI from the fork (51 MB, the same files as the POC's clone);
+`packs/seedvr2/native.py` (the fetch and setup only; the stage is phase 1), `child/upscale.py` (the POC driver, the
+three workarounds asserted), `tests/test_seedvr2.py` and the golden. The runner on Python 3.14, the Lost Lamb shot 1
+draft (864×480, 124 frames) to 1280×736, 3B fp16, one pass, MPS:
+
+| Run | Load | Encode | DiT | Decode | Total | Peak (phys footprint) | Frames against the POC |
+|---|---|---|---|---|---|---|---|
+| 3B, 512-px VAE tiles | 0.5 s (warm) | 85 s | 44 s | 227 s | 362 s | 27.5 GB | max per-frame MAD 0.19 of 255 against the POC's tiled frames; sharpness 927, flicker 0.304 |
+| 3B untiled (the golden) | | | | | not run | | the free memory never reached the 45 GB the rule asks (41 to 44 GB all night beside the dev stack) |
+
+- **The untiled parity run is still to do**: `SEEDVR2_REAL=1 uv run pytest -s tests/test_seedvr2.py` when about 45 GB is
+  free (the golden is the POC's frames, which the Python 3.14 runner-env run of 2026-11-30 already matched bit for
+  bit: sharpness 950.1, flicker 0.295 with the test's own numpy metrics, peak 37.4 GB with default loading).
+- **The peak does not shrink with fewer frames**: a 9-frame untiled check passed 30 GB in the encode (the POC's 9-frame
+  runs: 29 to 36 GB). The VAE encode's working set at 1280×736 is about 30 GB whatever the length, so the formula
+  `7 + 0.26 × MP × frames` is wrong for short takes: phase 1 uses `max(30, 7 + 0.26 × MP × frames)` at 1280×736 untiled
+  until more sizes are measured (decided overnight, 2026-11-30).
+- **Not measured** (memory did not allow: 1080p untiled would need well over 60 GB by either formula): 1080p and 2×,
+  tiled and untiled, and the 10 s take in two chunks. Phase 1 refuses untiled above the measured 1280×736 until these
+  are measured, and Tiles: Auto turns tiles on there.
+
 ## Calls made for the owner (2026-11-30, review on the board)
 
 1. SeedVR2 3B is the default and 7B the choice (owner); 7B is shown with its time and peak, never picked by itself.
-2. Core ComfyUI, cloned at install (owner): pinned to one commit, SHA-256 checked, in the runner's cache, no custom
+2. Core ComfyUI, fetched at install (owner): pinned to one commit, checked by git, in the runner's cache, no custom
    nodes; we do not port ByteDance's code.
 3. A runner pack in the native env with a child process, as Revoice: the GPL boundary (its own process, on the runner's env), nothing resident.
-4. Our own mirror of the exact archive as a release asset, the same checksum, tried when upstream fails or differs.
+4. The owner's fork first, upstream as the fallback, both by the pinned commit (replaces the mirror release asset).
 5. Default loading, not `--gpu-only` (it raised the peak by 7 GB).
 6. Untiled by default; Tiles: Auto turns them on only when the untiled peak does not fit.
 7. The sound is always copied back as it is; no sound choices in the dialog.
@@ -244,6 +273,13 @@ About 42 h in all.
 13. Limits: 20 s a take, 2048 a side; longer takes in 125-frame chunks.
 14. The pin moves only after the parity test passes.
 15. A new take beside the original, never a replace; the Timeline's Use on clip is Undo-able.
+16. ComfyUI by git from the owner's fork, then upstream, by the commit (no mirror release asset, no archive SHA-256);
+    the fetch is shared with Revoice (`core.child.fetch_commit`) (decided overnight, 2026-11-30).
+17. The child's protocol is Revoice's: progress `<stage> <n>/<total>` and one `seedvr2: <words>` line on stderr, a JSON
+    report file; not JSON lines on stdout (decided overnight, 2026-11-30).
+18. The cache copy of ComfyUI is not made read-only (Python writes its bytecode there) (decided overnight, 2026-11-30).
+19. The parity golden keeps each frame's SHA-256 and the metrics in the repo; the POC's frames (350 MB) stay in
+    ~/GenAI/upscale-poc for the per-frame MAD fallback (decided overnight, 2026-11-30).
 
 ## Open questions
 
