@@ -132,10 +132,13 @@ func Check(d Doc) string {
 		if b.Pinned != nil && !slices.Contains(b.Takes, *b.Pinned) {
 			return where + ": pinned is one of its takes"
 		}
+		if b.Mute && b.Kind != "video" { // API 1.115
+			return where + ": mute is for video blocks"
+		}
 		if b.GainDB != nil {
 			switch {
-			case !slices.Contains(AudioKinds, b.Kind):
-				return where + ": gain_db is for voice, music and sound blocks"
+			case !slices.Contains(AudioKinds, b.Kind) && b.Kind != "video": // API 1.115: a video's own sound too
+				return where + ": gain_db is for video, voice, music and sound blocks"
 			case *b.GainDB < -60 || *b.GainDB > 12:
 				return where + ": gain_db is -60 to 12"
 			}
@@ -445,6 +448,11 @@ type AgentBlock struct {
 	Fit   *string `json:"fit,omitempty"`
 	Speed *string `json:"speed,omitempty"`
 	Rate  float64 `json:"rate,omitempty"`
+	// API 1.115: a video's take has sound (the caller fills it: it needs the take), its own sound off, turned off
+	// (itself or its lane)
+	HasAudio *bool `json:"has_audio,omitempty"`
+	Mute     bool  `json:"mute,omitempty"`
+	Off      bool  `json:"off,omitempty"`
 }
 
 // TurnStatus is one dialogue turn's status (API 1.89, MagicStatus.turns).
@@ -461,6 +469,7 @@ type AgentLane struct {
 	Name   string `json:"name"`
 	Role   string `json:"role"`
 	Hidden bool   `json:"hidden"`
+	Off    bool   `json:"off,omitempty"` // API 1.115
 	Blocks int    `json:"blocks"`
 }
 
@@ -518,7 +527,8 @@ func AgentView(d Doc) Agent {
 				n++
 			}
 		}
-		out.Lanes = append(out.Lanes, AgentLane{ID: l.ID, Name: l.Name, Role: l.Role, Hidden: l.Hidden != nil && *l.Hidden, Blocks: n})
+		out.Lanes = append(out.Lanes, AgentLane{ID: l.ID, Name: l.Name, Role: l.Role, Hidden: l.Hidden != nil && *l.Hidden, Off: l.Off,
+			Blocks: n})
 	}
 	for _, b := range d.Blocks {
 		ab := AgentBlock{ID: b.ID, Lane: b.Lane, Kind: b.Kind, Name: b.Name, At: b.At, Length: b.Length, AtS: s(b.At),
@@ -551,6 +561,7 @@ func AgentView(d Doc) Agent {
 		if b.FadeOut != nil {
 			ab.FadeOut = *b.FadeOut
 		}
+		ab.Mute, ab.Off = b.Mute, d.IsOff(b) // API 1.115
 		ab.Fit, ab.Speed = b.Fit, b.Speed // API 1.113 (the caller fills Rate: it needs the take's seconds)
 		for _, l := range d.Links {
 			if l.Block == b.ID {

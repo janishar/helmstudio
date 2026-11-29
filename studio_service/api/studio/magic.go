@@ -329,9 +329,47 @@ func (s *Service) GetMagicAgent(ctx context.Context, caller common.Caller, id st
 			out.Blocks[i].MadeAt = st.MadeAt                                                               // API 1.112
 			out.Blocks[i].Rate = magic.FillRate(d, d.Blocks[i], secs)                                      // API 1.113
 		}
+		if err != nil {
+			return err
+		}
+		facts, _, err := loadTakes(ctx, tx, row.OwnerID, magic.TakeIDs(d)) // API 1.115: a video's has_audio
+		for i, b := range out.Blocks {
+			if t, ok := facts[ptrOr(b.TakeID)]; ok && b.Kind == "video" && t.Kind == "video" {
+				out.Blocks[i].HasAudio = &t.HasAudio
+			}
+		}
 		return err
 	})
 	return out, err
+}
+
+// detachable is nil unless op is a detach of a video block whose shown take has no sound (API 1.115: the ops know no
+// take facts): then the op's 422.
+func detachable(ctx context.Context, tx pgx.Tx, ownerID string, doc magic.Doc, op magic.Op, i int) error {
+	if op.Name != "detach" {
+		return nil
+	}
+	var f struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(op.Raw, &f)
+	k := slices.IndexFunc(doc.Blocks, func(b *magic.Block) bool { return b.ID == f.ID })
+	if k < 0 || doc.Blocks[k].Kind != "video" || doc.Blocks[k].Shown() == "" {
+		return nil // the op's own refusal
+	}
+	b := doc.Blocks[k]
+	facts, _, err := loadTakes(ctx, tx, ownerID, []string{b.Shown()})
+	if t, ok := facts[b.Shown()]; err == nil && !(ok && t.Kind == "video" && t.HasAudio) {
+		return &MagicEditError{Detail: b.Name + " has no sound to detach", OpIndex: i}
+	}
+	return err
+}
+
+func ptrOr(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }
 
 // takeSeconds is a lookup of the seconds of d's takes (API 1.106: whether a sound join blends).
@@ -416,6 +454,9 @@ func (s *Service) EditMagicBoard(ctx context.Context, caller common.Caller, id s
 		before := row.doc()
 		doc := before
 		for i, op := range body.Ops {
+			if err := detachable(ctx, tx, row.OwnerID, doc, op, i); err != nil {
+				return err
+			}
 			r := magic.Apply(doc, op)
 			if r.Error != "" {
 				return &MagicEditError{Detail: r.Error, OpIndex: i}

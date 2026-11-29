@@ -1,0 +1,2853 @@
+{
+ "description": "API 1.115 (plan 44): a video block's mute and level, Turn off on blocks and lanes, Detach sound and Put sound back; replayed through api/magic (Apply, then the board rules: a refusal is its words) and lib/magic.ts (contracts/README.md, Sound of a video and Turn off)",
+ "documents": {
+  "sound_board": {
+   "target": {
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "sample_rate": 48000
+   },
+   "lanes": [
+    {
+     "id": "story",
+     "name": "Storyboard",
+     "role": "storyboard"
+    },
+    {
+     "id": "shots",
+     "name": "Shots",
+     "role": "shots"
+    },
+    {
+     "id": "lines",
+     "name": "Lines",
+     "role": "voice"
+    },
+    {
+     "id": "music",
+     "name": "Music",
+     "role": "music"
+    },
+    {
+     "id": "l5",
+     "name": "Lane 5",
+     "role": "free",
+     "hidden": false
+    },
+    {
+     "id": "sfx",
+     "name": "Sound FX",
+     "role": "sound"
+    }
+   ],
+   "blocks": [
+    {
+     "id": "f1",
+     "lane": "story",
+     "at": 0,
+     "length": 96,
+     "kind": "frame",
+     "name": "Frame 1",
+     "request": {
+      "kind": "frame",
+      "prompt": "a pier at dawn",
+      "style": "sketch"
+     },
+     "takes": [],
+     "effects": []
+    },
+    {
+     "id": "s1",
+     "lane": "shots",
+     "at": 0,
+     "length": 96,
+     "kind": "video",
+     "name": "Shot 1 · pier",
+     "request": {
+      "kind": "video",
+      "prompt": "the pier"
+     },
+     "takes": [
+      "11111111-1111-4111-8111-111111111111",
+      "22222222-2222-4222-8222-222222222222"
+     ],
+     "effects": [],
+     "pinned": "11111111-1111-4111-8111-111111111111"
+    },
+    {
+     "id": "s2",
+     "lane": "shots",
+     "at": 96,
+     "length": 96,
+     "kind": "video",
+     "name": "Shot 2 · rain",
+     "request": {
+      "kind": "video",
+      "prompt": "rain",
+      "refs": [
+       {
+        "asset": "mara"
+       },
+       {
+        "block": "f1",
+        "part": "last"
+       }
+      ]
+     },
+     "takes": [],
+     "effects": [],
+     "note": "slow",
+     "from_frame": "f1"
+    },
+    {
+     "id": "s3",
+     "lane": "shots",
+     "at": 192,
+     "length": 96,
+     "kind": "video",
+     "name": "Shot 3 · puddle",
+     "request": {
+      "kind": "video"
+     },
+     "takes": [],
+     "effects": [
+      {
+       "name": "Grade",
+       "params": {
+        "look": "teal"
+       }
+      }
+     ]
+    },
+    {
+     "id": "v1",
+     "lane": "lines",
+     "at": 10,
+     "length": 60,
+     "kind": "voice",
+     "name": "Line 1",
+     "request": {
+      "kind": "voice",
+      "line": "Not again.",
+      "voice": "mara"
+     },
+     "takes": [],
+     "effects": []
+    },
+    {
+     "id": "m1",
+     "lane": "music",
+     "at": 0,
+     "length": 144,
+     "kind": "music",
+     "name": "Theme",
+     "request": {
+      "kind": "music"
+     },
+     "takes": [],
+     "effects": []
+    },
+    {
+     "id": "m2",
+     "lane": "music",
+     "at": 144,
+     "length": 144,
+     "kind": "music",
+     "name": "Rain theme",
+     "request": {
+      "kind": "music"
+     },
+     "takes": [],
+     "effects": []
+    },
+    {
+     "id": "x1",
+     "lane": "sfx",
+     "at": 0,
+     "length": 48,
+     "kind": "sound",
+     "name": "Birdsong",
+     "request": {
+      "kind": "sound"
+     },
+     "takes": [],
+     "effects": []
+    }
+   ],
+   "links": [
+    {
+     "block": "v1",
+     "to": [
+      "s1"
+     ]
+    },
+    {
+     "block": "m1",
+     "to": [
+      "s1",
+      "s2",
+      "s3"
+     ]
+    }
+   ],
+   "transitions": [
+    {
+     "id": "t1",
+     "between": [
+      "s1",
+      "s2"
+     ],
+     "kind": "dissolve",
+     "length": 12
+    },
+    {
+     "id": "t2",
+     "start": "shots",
+     "kind": "fade",
+     "length": 24
+    },
+    {
+     "id": "t3",
+     "between": [
+      "s2",
+      "s3"
+     ],
+     "kind": "wipe",
+     "length": 12
+    }
+   ],
+   "assets": [
+    {
+     "id": "mara",
+     "kind": "character",
+     "handle": "mara",
+     "name": "Mara",
+     "sheet": [],
+     "voice_id": "warm"
+    }
+   ],
+   "notes": [
+    "keep it grey"
+   ]
+  },
+  "row": {
+   "target": {
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "sample_rate": 48000
+   },
+   "lanes": [
+    {
+     "id": "shots",
+     "name": "Shots",
+     "role": "shots"
+    },
+    {
+     "id": "snd",
+     "name": "Sound",
+     "role": "sound"
+    }
+   ],
+   "blocks": [
+    {
+     "id": "s1",
+     "lane": "shots",
+     "at": 0,
+     "length": 48,
+     "kind": "video",
+     "name": "Shot 1 · take",
+     "request": {
+      "kind": "video"
+     },
+     "takes": [
+      "11111111-1111-4111-8111-111111111111"
+     ],
+     "effects": []
+    },
+    {
+     "id": "s2",
+     "lane": "shots",
+     "at": 48,
+     "length": 48,
+     "kind": "video",
+     "name": "Shot 2 · take",
+     "request": {
+      "kind": "video"
+     },
+     "takes": [
+      "22222222-2222-4222-8222-222222222222"
+     ],
+     "effects": []
+    },
+    {
+     "id": "s3",
+     "lane": "shots",
+     "at": 96,
+     "length": 48,
+     "kind": "video",
+     "name": "Shot 3 · take",
+     "request": {
+      "kind": "video"
+     },
+     "takes": [
+      "33333333-3333-4333-8333-333333333333"
+     ],
+     "effects": []
+    },
+    {
+     "id": "s4",
+     "lane": "shots",
+     "at": 144,
+     "length": 48,
+     "kind": "video",
+     "name": "Shot 4 · take",
+     "request": {
+      "kind": "video"
+     },
+     "takes": [
+      "44444444-4444-4444-8444-444444444444"
+     ],
+     "effects": []
+    },
+    {
+     "id": "s5",
+     "lane": "shots",
+     "at": 192,
+     "length": 48,
+     "kind": "video",
+     "name": "Shot 5 · take",
+     "request": {
+      "kind": "video"
+     },
+     "takes": [
+      "55555555-5555-4555-8555-555555555555"
+     ],
+     "effects": []
+    }
+   ],
+   "links": [],
+   "transitions": [],
+   "assets": [],
+   "notes": []
+  },
+  "busy": {
+   "target": {
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "sample_rate": 48000
+   },
+   "lanes": [
+    {
+     "id": "shots",
+     "name": "Shots",
+     "role": "shots"
+    },
+    {
+     "id": "snd",
+     "name": "Sound",
+     "role": "sound"
+    }
+   ],
+   "blocks": [
+    {
+     "id": "s1",
+     "lane": "shots",
+     "at": 0,
+     "length": 48,
+     "kind": "video",
+     "name": "Shot 1 · take",
+     "request": {
+      "kind": "video"
+     },
+     "takes": [
+      "11111111-1111-4111-8111-111111111111"
+     ],
+     "effects": []
+    },
+    {
+     "id": "s2",
+     "lane": "shots",
+     "at": 48,
+     "length": 48,
+     "kind": "video",
+     "name": "Shot 2 · take",
+     "request": {
+      "kind": "video"
+     },
+     "takes": [
+      "22222222-2222-4222-8222-222222222222"
+     ],
+     "effects": []
+    },
+    {
+     "id": "s3",
+     "lane": "shots",
+     "at": 96,
+     "length": 48,
+     "kind": "video",
+     "name": "Shot 3 · take",
+     "request": {
+      "kind": "video"
+     },
+     "takes": [
+      "33333333-3333-4333-8333-333333333333"
+     ],
+     "effects": []
+    },
+    {
+     "id": "s4",
+     "lane": "shots",
+     "at": 144,
+     "length": 48,
+     "kind": "video",
+     "name": "Shot 4 · take",
+     "request": {
+      "kind": "video"
+     },
+     "takes": [
+      "44444444-4444-4444-8444-444444444444"
+     ],
+     "effects": []
+    },
+    {
+     "id": "s5",
+     "lane": "shots",
+     "at": 192,
+     "length": 48,
+     "kind": "video",
+     "name": "Shot 5 · take",
+     "request": {
+      "kind": "video"
+     },
+     "takes": [
+      "55555555-5555-4555-8555-555555555555"
+     ],
+     "effects": []
+    },
+    {
+     "id": "bird",
+     "lane": "snd",
+     "at": 40,
+     "length": 20,
+     "kind": "sound",
+     "name": "Birdsong",
+     "request": {
+      "kind": "sound"
+     },
+     "takes": [],
+     "effects": []
+    }
+   ],
+   "links": [],
+   "transitions": [],
+   "assets": [],
+   "notes": []
+  }
+ },
+ "cases": [
+  {
+   "description": "1.115 a shot's own sound muted and its level",
+   "document": "sound_board",
+   "ops": [
+    {
+     "op": "block",
+     "id": "s1",
+     "set": {
+      "mute": true,
+      "gain_db": -6
+     }
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 1280,
+     "height": 720,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "lines",
+      "name": "Lines",
+      "role": "voice"
+     },
+     {
+      "id": "music",
+      "name": "Music",
+      "role": "music"
+     },
+     {
+      "id": "l5",
+      "name": "Lane 5",
+      "role": "free",
+      "hidden": false
+     },
+     {
+      "id": "sfx",
+      "name": "Sound FX",
+      "role": "sound"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "f1",
+      "lane": "story",
+      "at": 0,
+      "length": 96,
+      "kind": "frame",
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "prompt": "a pier at dawn",
+       "style": "sketch"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 1 · pier",
+      "request": {
+       "kind": "video",
+       "prompt": "the pier"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "pinned": "11111111-1111-4111-8111-111111111111",
+      "effects": [],
+      "gain_db": -6,
+      "mute": true
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 96,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 2 · rain",
+      "request": {
+       "kind": "video",
+       "prompt": "rain",
+       "refs": [
+        {
+         "asset": "mara"
+        },
+        {
+         "block": "f1",
+         "part": "last"
+        }
+       ]
+      },
+      "takes": [],
+      "note": "slow",
+      "effects": [],
+      "from_frame": "f1"
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 192,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 3 · puddle",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [],
+      "effects": [
+       {
+        "name": "Grade",
+        "params": {
+         "look": "teal"
+        }
+       }
+      ]
+     },
+     {
+      "id": "v1",
+      "lane": "lines",
+      "at": 10,
+      "length": 60,
+      "kind": "voice",
+      "name": "Line 1",
+      "request": {
+       "kind": "voice",
+       "line": "Not again.",
+       "voice": "mara"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m1",
+      "lane": "music",
+      "at": 0,
+      "length": 144,
+      "kind": "music",
+      "name": "Theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m2",
+      "lane": "music",
+      "at": 144,
+      "length": 144,
+      "kind": "music",
+      "name": "Rain theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "x1",
+      "lane": "sfx",
+      "at": 0,
+      "length": 48,
+      "kind": "sound",
+      "name": "Birdsong",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [],
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "v1",
+      "to": [
+       "s1"
+      ]
+     },
+     {
+      "block": "m1",
+      "to": [
+       "s1",
+       "s2",
+       "s3"
+      ]
+     }
+    ],
+    "transitions": [
+     {
+      "id": "t1",
+      "between": [
+       "s1",
+       "s2"
+      ],
+      "kind": "dissolve",
+      "length": 12
+     },
+     {
+      "id": "t2",
+      "start": "shots",
+      "kind": "fade",
+      "length": 24
+     },
+     {
+      "id": "t3",
+      "between": [
+       "s2",
+       "s3"
+      ],
+      "kind": "wipe",
+      "length": 12
+     }
+    ],
+    "assets": [
+     {
+      "id": "mara",
+      "kind": "character",
+      "handle": "mara",
+      "name": "Mara",
+      "sheet": [],
+      "voice_id": "warm"
+     }
+    ],
+    "notes": [
+     "keep it grey"
+    ]
+   }
+  },
+  {
+   "description": "1.115 mute null turns it on",
+   "document": "sound_board",
+   "ops": [
+    {
+     "op": "block",
+     "id": "s1",
+     "set": {
+      "mute": true
+     }
+    },
+    {
+     "op": "block",
+     "id": "s1",
+     "set": {
+      "mute": null
+     }
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 1280,
+     "height": 720,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "lines",
+      "name": "Lines",
+      "role": "voice"
+     },
+     {
+      "id": "music",
+      "name": "Music",
+      "role": "music"
+     },
+     {
+      "id": "l5",
+      "name": "Lane 5",
+      "role": "free",
+      "hidden": false
+     },
+     {
+      "id": "sfx",
+      "name": "Sound FX",
+      "role": "sound"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "f1",
+      "lane": "story",
+      "at": 0,
+      "length": 96,
+      "kind": "frame",
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "prompt": "a pier at dawn",
+       "style": "sketch"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 1 · pier",
+      "request": {
+       "kind": "video",
+       "prompt": "the pier"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "pinned": "11111111-1111-4111-8111-111111111111",
+      "effects": []
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 96,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 2 · rain",
+      "request": {
+       "kind": "video",
+       "prompt": "rain",
+       "refs": [
+        {
+         "asset": "mara"
+        },
+        {
+         "block": "f1",
+         "part": "last"
+        }
+       ]
+      },
+      "takes": [],
+      "note": "slow",
+      "effects": [],
+      "from_frame": "f1"
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 192,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 3 · puddle",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [],
+      "effects": [
+       {
+        "name": "Grade",
+        "params": {
+         "look": "teal"
+        }
+       }
+      ]
+     },
+     {
+      "id": "v1",
+      "lane": "lines",
+      "at": 10,
+      "length": 60,
+      "kind": "voice",
+      "name": "Line 1",
+      "request": {
+       "kind": "voice",
+       "line": "Not again.",
+       "voice": "mara"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m1",
+      "lane": "music",
+      "at": 0,
+      "length": 144,
+      "kind": "music",
+      "name": "Theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m2",
+      "lane": "music",
+      "at": 144,
+      "length": 144,
+      "kind": "music",
+      "name": "Rain theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "x1",
+      "lane": "sfx",
+      "at": 0,
+      "length": 48,
+      "kind": "sound",
+      "name": "Birdsong",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [],
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "v1",
+      "to": [
+       "s1"
+      ]
+     },
+     {
+      "block": "m1",
+      "to": [
+       "s1",
+       "s2",
+       "s3"
+      ]
+     }
+    ],
+    "transitions": [
+     {
+      "id": "t1",
+      "between": [
+       "s1",
+       "s2"
+      ],
+      "kind": "dissolve",
+      "length": 12
+     },
+     {
+      "id": "t2",
+      "start": "shots",
+      "kind": "fade",
+      "length": 24
+     },
+     {
+      "id": "t3",
+      "between": [
+       "s2",
+       "s3"
+      ],
+      "kind": "wipe",
+      "length": 12
+     }
+    ],
+    "assets": [
+     {
+      "id": "mara",
+      "kind": "character",
+      "handle": "mara",
+      "name": "Mara",
+      "sheet": [],
+      "voice_id": "warm"
+     }
+    ],
+    "notes": [
+     "keep it grey"
+    ]
+   }
+  },
+  {
+   "description": "1.115 mute is for video blocks (the board rules)",
+   "document": "sound_board",
+   "ops": [
+    {
+     "op": "block",
+     "id": "v1",
+     "set": {
+      "mute": true
+     }
+    }
+   ],
+   "expect": {
+    "error": "blocks[4]: mute is for video blocks"
+   }
+  },
+  {
+   "description": "1.115 a block turned off, then on (false)",
+   "document": "sound_board",
+   "ops": [
+    {
+     "op": "block",
+     "id": "m2",
+     "set": {
+      "off": true
+     }
+    },
+    {
+     "op": "block",
+     "id": "v1",
+     "set": {
+      "off": true
+     }
+    },
+    {
+     "op": "block",
+     "id": "v1",
+     "set": {
+      "off": false
+     }
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 1280,
+     "height": 720,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "lines",
+      "name": "Lines",
+      "role": "voice"
+     },
+     {
+      "id": "music",
+      "name": "Music",
+      "role": "music"
+     },
+     {
+      "id": "l5",
+      "name": "Lane 5",
+      "role": "free",
+      "hidden": false
+     },
+     {
+      "id": "sfx",
+      "name": "Sound FX",
+      "role": "sound"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "f1",
+      "lane": "story",
+      "at": 0,
+      "length": 96,
+      "kind": "frame",
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "prompt": "a pier at dawn",
+       "style": "sketch"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 1 · pier",
+      "request": {
+       "kind": "video",
+       "prompt": "the pier"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "pinned": "11111111-1111-4111-8111-111111111111",
+      "effects": []
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 96,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 2 · rain",
+      "request": {
+       "kind": "video",
+       "prompt": "rain",
+       "refs": [
+        {
+         "asset": "mara"
+        },
+        {
+         "block": "f1",
+         "part": "last"
+        }
+       ]
+      },
+      "takes": [],
+      "note": "slow",
+      "effects": [],
+      "from_frame": "f1"
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 192,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 3 · puddle",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [],
+      "effects": [
+       {
+        "name": "Grade",
+        "params": {
+         "look": "teal"
+        }
+       }
+      ]
+     },
+     {
+      "id": "v1",
+      "lane": "lines",
+      "at": 10,
+      "length": 60,
+      "kind": "voice",
+      "name": "Line 1",
+      "request": {
+       "kind": "voice",
+       "line": "Not again.",
+       "voice": "mara"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m1",
+      "lane": "music",
+      "at": 0,
+      "length": 144,
+      "kind": "music",
+      "name": "Theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m2",
+      "lane": "music",
+      "at": 144,
+      "length": 144,
+      "kind": "music",
+      "name": "Rain theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": [],
+      "off": true
+     },
+     {
+      "id": "x1",
+      "lane": "sfx",
+      "at": 0,
+      "length": 48,
+      "kind": "sound",
+      "name": "Birdsong",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [],
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "v1",
+      "to": [
+       "s1"
+      ]
+     },
+     {
+      "block": "m1",
+      "to": [
+       "s1",
+       "s2",
+       "s3"
+      ]
+     }
+    ],
+    "transitions": [
+     {
+      "id": "t1",
+      "between": [
+       "s1",
+       "s2"
+      ],
+      "kind": "dissolve",
+      "length": 12
+     },
+     {
+      "id": "t2",
+      "start": "shots",
+      "kind": "fade",
+      "length": 24
+     },
+     {
+      "id": "t3",
+      "between": [
+       "s2",
+       "s3"
+      ],
+      "kind": "wipe",
+      "length": 12
+     }
+    ],
+    "assets": [
+     {
+      "id": "mara",
+      "kind": "character",
+      "handle": "mara",
+      "name": "Mara",
+      "sheet": [],
+      "voice_id": "warm"
+     }
+    ],
+    "notes": [
+     "keep it grey"
+    ]
+   }
+  },
+  {
+   "description": "1.115 a lane turned off; a new lane made off; hidden stays its own",
+   "document": "sound_board",
+   "ops": [
+    {
+     "op": "lane",
+     "id": "music",
+     "set": {
+      "off": true
+     }
+    },
+    {
+     "op": "lane_add",
+     "lane": {
+      "id": "l9",
+      "name": "Extra",
+      "role": "free",
+      "off": true
+     }
+    },
+    {
+     "op": "lane",
+     "id": "l9",
+     "set": {
+      "off": null,
+      "hidden": true
+     }
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 1280,
+     "height": 720,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "lines",
+      "name": "Lines",
+      "role": "voice"
+     },
+     {
+      "id": "music",
+      "name": "Music",
+      "role": "music",
+      "off": true
+     },
+     {
+      "id": "l5",
+      "name": "Lane 5",
+      "role": "free",
+      "hidden": false
+     },
+     {
+      "id": "sfx",
+      "name": "Sound FX",
+      "role": "sound"
+     },
+     {
+      "id": "l9",
+      "name": "Extra",
+      "role": "free",
+      "hidden": true
+     }
+    ],
+    "blocks": [
+     {
+      "id": "f1",
+      "lane": "story",
+      "at": 0,
+      "length": 96,
+      "kind": "frame",
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "prompt": "a pier at dawn",
+       "style": "sketch"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 1 · pier",
+      "request": {
+       "kind": "video",
+       "prompt": "the pier"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "pinned": "11111111-1111-4111-8111-111111111111",
+      "effects": []
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 96,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 2 · rain",
+      "request": {
+       "kind": "video",
+       "prompt": "rain",
+       "refs": [
+        {
+         "asset": "mara"
+        },
+        {
+         "block": "f1",
+         "part": "last"
+        }
+       ]
+      },
+      "takes": [],
+      "note": "slow",
+      "effects": [],
+      "from_frame": "f1"
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 192,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 3 · puddle",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [],
+      "effects": [
+       {
+        "name": "Grade",
+        "params": {
+         "look": "teal"
+        }
+       }
+      ]
+     },
+     {
+      "id": "v1",
+      "lane": "lines",
+      "at": 10,
+      "length": 60,
+      "kind": "voice",
+      "name": "Line 1",
+      "request": {
+       "kind": "voice",
+       "line": "Not again.",
+       "voice": "mara"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m1",
+      "lane": "music",
+      "at": 0,
+      "length": 144,
+      "kind": "music",
+      "name": "Theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m2",
+      "lane": "music",
+      "at": 144,
+      "length": 144,
+      "kind": "music",
+      "name": "Rain theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "x1",
+      "lane": "sfx",
+      "at": 0,
+      "length": 48,
+      "kind": "sound",
+      "name": "Birdsong",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [],
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "v1",
+      "to": [
+       "s1"
+      ]
+     },
+     {
+      "block": "m1",
+      "to": [
+       "s1",
+       "s2",
+       "s3"
+      ]
+     }
+    ],
+    "transitions": [
+     {
+      "id": "t1",
+      "between": [
+       "s1",
+       "s2"
+      ],
+      "kind": "dissolve",
+      "length": 12
+     },
+     {
+      "id": "t2",
+      "start": "shots",
+      "kind": "fade",
+      "length": 24
+     },
+     {
+      "id": "t3",
+      "between": [
+       "s2",
+       "s3"
+      ],
+      "kind": "wipe",
+      "length": 12
+     }
+    ],
+    "assets": [
+     {
+      "id": "mara",
+      "kind": "character",
+      "handle": "mara",
+      "name": "Mara",
+      "sheet": [],
+      "voice_id": "warm"
+     }
+    ],
+    "notes": [
+     "keep it grey"
+    ]
+   }
+  },
+  {
+   "description": "1.115 detach: the first Sound lane is busy under the shot, so a new Sound lane at the end; the shot muted, its level moved, tied",
+   "document": "sound_board",
+   "ops": [
+    {
+     "op": "block",
+     "id": "s1",
+     "set": {
+      "gain_db": -6
+     }
+    },
+    {
+     "op": "detach",
+     "id": "s1",
+     "new_id": "snd1"
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 1280,
+     "height": 720,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "lines",
+      "name": "Lines",
+      "role": "voice"
+     },
+     {
+      "id": "music",
+      "name": "Music",
+      "role": "music"
+     },
+     {
+      "id": "l5",
+      "name": "Lane 5",
+      "role": "free",
+      "hidden": false
+     },
+     {
+      "id": "sfx",
+      "name": "Sound FX",
+      "role": "sound"
+     },
+     {
+      "id": "l1",
+      "name": "Sound",
+      "role": "sound"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "f1",
+      "lane": "story",
+      "at": 0,
+      "length": 96,
+      "kind": "frame",
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "prompt": "a pier at dawn",
+       "style": "sketch"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 1 · pier",
+      "request": {
+       "kind": "video",
+       "prompt": "the pier"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "pinned": "11111111-1111-4111-8111-111111111111",
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 96,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 2 · rain",
+      "request": {
+       "kind": "video",
+       "prompt": "rain",
+       "refs": [
+        {
+         "asset": "mara"
+        },
+        {
+         "block": "f1",
+         "part": "last"
+        }
+       ]
+      },
+      "takes": [],
+      "note": "slow",
+      "effects": [],
+      "from_frame": "f1"
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 192,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 3 · puddle",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [],
+      "effects": [
+       {
+        "name": "Grade",
+        "params": {
+         "look": "teal"
+        }
+       }
+      ]
+     },
+     {
+      "id": "v1",
+      "lane": "lines",
+      "at": 10,
+      "length": 60,
+      "kind": "voice",
+      "name": "Line 1",
+      "request": {
+       "kind": "voice",
+       "line": "Not again.",
+       "voice": "mara"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m1",
+      "lane": "music",
+      "at": 0,
+      "length": 144,
+      "kind": "music",
+      "name": "Theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m2",
+      "lane": "music",
+      "at": 144,
+      "length": 144,
+      "kind": "music",
+      "name": "Rain theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "x1",
+      "lane": "sfx",
+      "at": 0,
+      "length": 48,
+      "kind": "sound",
+      "name": "Birdsong",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "snd1",
+      "lane": "l1",
+      "at": 0,
+      "length": 96,
+      "kind": "sound",
+      "name": "Sound of Shot 1",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ],
+      "pinned": "11111111-1111-4111-8111-111111111111",
+      "effects": [],
+      "gain_db": -6
+     }
+    ],
+    "links": [
+     {
+      "block": "v1",
+      "to": [
+       "s1"
+      ]
+     },
+     {
+      "block": "m1",
+      "to": [
+       "s1",
+       "s2",
+       "s3"
+      ]
+     },
+     {
+      "block": "snd1",
+      "to": [
+       "s1"
+      ]
+     }
+    ],
+    "transitions": [
+     {
+      "id": "t1",
+      "between": [
+       "s1",
+       "s2"
+      ],
+      "kind": "dissolve",
+      "length": 12
+     },
+     {
+      "id": "t2",
+      "start": "shots",
+      "kind": "fade",
+      "length": 24
+     },
+     {
+      "id": "t3",
+      "between": [
+       "s2",
+       "s3"
+      ],
+      "kind": "wipe",
+      "length": 12
+     }
+    ],
+    "assets": [
+     {
+      "id": "mara",
+      "kind": "character",
+      "handle": "mara",
+      "name": "Mara",
+      "sheet": [],
+      "voice_id": "warm"
+     }
+    ],
+    "notes": [
+     "keep it grey"
+    ]
+   }
+  },
+  {
+   "description": "1.115 detach onto a given lane that is taken there",
+   "document": "sound_board",
+   "ops": [
+    {
+     "op": "detach",
+     "id": "s1",
+     "lane": "sfx"
+    }
+   ],
+   "expect": {
+    "error": "Sound FX is taken there"
+   }
+  },
+  {
+   "description": "1.115 detach a shot with no take",
+   "document": "sound_board",
+   "ops": [
+    {
+     "op": "detach",
+     "id": "s2"
+    }
+   ],
+   "expect": {
+    "error": "Shot 2 · rain has no sound to detach"
+   }
+  },
+  {
+   "description": "1.115 detach a voice block",
+   "document": "sound_board",
+   "ops": [
+    {
+     "op": "detach",
+     "id": "v1"
+    }
+   ],
+   "expect": {
+    "error": "Line 1 has no sound to detach"
+   }
+  },
+  {
+   "description": "1.115 five shots detached in a row go side by side on the one free Sound lane",
+   "document": "row",
+   "ops": [
+    {
+     "op": "detach",
+     "id": "s1"
+    },
+    {
+     "op": "detach",
+     "id": "s2"
+    },
+    {
+     "op": "detach",
+     "id": "s3"
+    },
+    {
+     "op": "detach",
+     "id": "s4"
+    },
+    {
+     "op": "detach",
+     "id": "s5"
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 1280,
+     "height": 720,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "lanes": [
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "snd",
+      "name": "Sound",
+      "role": "sound"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 1 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 48,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 2 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 96,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 3 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "33333333-3333-4333-8333-333333333333"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "s4",
+      "lane": "shots",
+      "at": 144,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 4 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "44444444-4444-4444-8444-444444444444"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "s5",
+      "lane": "shots",
+      "at": 192,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 5 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "55555555-5555-4555-8555-555555555555"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "b1",
+      "lane": "snd",
+      "at": 0,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 1",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ],
+      "pinned": "11111111-1111-4111-8111-111111111111",
+      "effects": []
+     },
+     {
+      "id": "b2",
+      "lane": "snd",
+      "at": 48,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 2",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "pinned": "22222222-2222-4222-8222-222222222222",
+      "effects": []
+     },
+     {
+      "id": "b3",
+      "lane": "snd",
+      "at": 96,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 3",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "33333333-3333-4333-8333-333333333333"
+      ],
+      "pinned": "33333333-3333-4333-8333-333333333333",
+      "effects": []
+     },
+     {
+      "id": "b4",
+      "lane": "snd",
+      "at": 144,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 4",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "44444444-4444-4444-8444-444444444444"
+      ],
+      "pinned": "44444444-4444-4444-8444-444444444444",
+      "effects": []
+     },
+     {
+      "id": "b5",
+      "lane": "snd",
+      "at": 192,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 5",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "55555555-5555-4555-8555-555555555555"
+      ],
+      "pinned": "55555555-5555-4555-8555-555555555555",
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "b1",
+      "to": [
+       "s1"
+      ]
+     },
+     {
+      "block": "b2",
+      "to": [
+       "s2"
+      ]
+     },
+     {
+      "block": "b3",
+      "to": [
+       "s3"
+      ]
+     },
+     {
+      "block": "b4",
+      "to": [
+       "s4"
+      ]
+     },
+     {
+      "block": "b5",
+      "to": [
+       "s5"
+      ]
+     }
+    ],
+    "transitions": [],
+    "assets": [],
+    "notes": []
+   }
+  },
+  {
+   "description": "1.115 the Sound lane is busy under two shots: those two go on one new lane, the rest on the Sound lane",
+   "document": "busy",
+   "ops": [
+    {
+     "op": "detach",
+     "id": "s1"
+    },
+    {
+     "op": "detach",
+     "id": "s2"
+    },
+    {
+     "op": "detach",
+     "id": "s3"
+    },
+    {
+     "op": "detach",
+     "id": "s4"
+    },
+    {
+     "op": "detach",
+     "id": "s5"
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 1280,
+     "height": 720,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "lanes": [
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "snd",
+      "name": "Sound",
+      "role": "sound"
+     },
+     {
+      "id": "l1",
+      "name": "Sound",
+      "role": "sound"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 1 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 48,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 2 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 96,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 3 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "33333333-3333-4333-8333-333333333333"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "s4",
+      "lane": "shots",
+      "at": 144,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 4 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "44444444-4444-4444-8444-444444444444"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "s5",
+      "lane": "shots",
+      "at": 192,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 5 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "55555555-5555-4555-8555-555555555555"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "bird",
+      "lane": "snd",
+      "at": 40,
+      "length": 20,
+      "kind": "sound",
+      "name": "Birdsong",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "b3",
+      "lane": "snd",
+      "at": 96,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 3",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "33333333-3333-4333-8333-333333333333"
+      ],
+      "pinned": "33333333-3333-4333-8333-333333333333",
+      "effects": []
+     },
+     {
+      "id": "b4",
+      "lane": "snd",
+      "at": 144,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 4",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "44444444-4444-4444-8444-444444444444"
+      ],
+      "pinned": "44444444-4444-4444-8444-444444444444",
+      "effects": []
+     },
+     {
+      "id": "b5",
+      "lane": "snd",
+      "at": 192,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 5",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "55555555-5555-4555-8555-555555555555"
+      ],
+      "pinned": "55555555-5555-4555-8555-555555555555",
+      "effects": []
+     },
+     {
+      "id": "b1",
+      "lane": "l1",
+      "at": 0,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 1",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ],
+      "pinned": "11111111-1111-4111-8111-111111111111",
+      "effects": []
+     },
+     {
+      "id": "b2",
+      "lane": "l1",
+      "at": 48,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 2",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "pinned": "22222222-2222-4222-8222-222222222222",
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "b1",
+      "to": [
+       "s1"
+      ]
+     },
+     {
+      "block": "b2",
+      "to": [
+       "s2"
+      ]
+     },
+     {
+      "block": "b3",
+      "to": [
+       "s3"
+      ]
+     },
+     {
+      "block": "b4",
+      "to": [
+       "s4"
+      ]
+     },
+     {
+      "block": "b5",
+      "to": [
+       "s5"
+      ]
+     }
+    ],
+    "transitions": [],
+    "assets": [],
+    "notes": []
+   }
+  },
+  {
+   "description": "1.115 a multi-select Detach: one new Sound lane for all (lane_add, then each detach on it)",
+   "document": "busy",
+   "ops": [
+    {
+     "op": "lane_add",
+     "lane": {
+      "id": "snd2",
+      "name": "Sound",
+      "role": "sound"
+     }
+    },
+    {
+     "op": "detach",
+     "id": "s1",
+     "lane": "snd2"
+    },
+    {
+     "op": "detach",
+     "id": "s2",
+     "lane": "snd2"
+    },
+    {
+     "op": "detach",
+     "id": "s3",
+     "lane": "snd2"
+    },
+    {
+     "op": "detach",
+     "id": "s4",
+     "lane": "snd2"
+    },
+    {
+     "op": "detach",
+     "id": "s5",
+     "lane": "snd2"
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 1280,
+     "height": 720,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "lanes": [
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "snd",
+      "name": "Sound",
+      "role": "sound"
+     },
+     {
+      "id": "snd2",
+      "name": "Sound",
+      "role": "sound"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 1 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 48,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 2 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 96,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 3 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "33333333-3333-4333-8333-333333333333"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "s4",
+      "lane": "shots",
+      "at": 144,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 4 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "44444444-4444-4444-8444-444444444444"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "s5",
+      "lane": "shots",
+      "at": 192,
+      "length": 48,
+      "kind": "video",
+      "name": "Shot 5 · take",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [
+       "55555555-5555-4555-8555-555555555555"
+      ],
+      "effects": [],
+      "mute": true
+     },
+     {
+      "id": "bird",
+      "lane": "snd",
+      "at": 40,
+      "length": 20,
+      "kind": "sound",
+      "name": "Birdsong",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "b1",
+      "lane": "snd2",
+      "at": 0,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 1",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ],
+      "pinned": "11111111-1111-4111-8111-111111111111",
+      "effects": []
+     },
+     {
+      "id": "b2",
+      "lane": "snd2",
+      "at": 48,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 2",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "pinned": "22222222-2222-4222-8222-222222222222",
+      "effects": []
+     },
+     {
+      "id": "b3",
+      "lane": "snd2",
+      "at": 96,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 3",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "33333333-3333-4333-8333-333333333333"
+      ],
+      "pinned": "33333333-3333-4333-8333-333333333333",
+      "effects": []
+     },
+     {
+      "id": "b4",
+      "lane": "snd2",
+      "at": 144,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 4",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "44444444-4444-4444-8444-444444444444"
+      ],
+      "pinned": "44444444-4444-4444-8444-444444444444",
+      "effects": []
+     },
+     {
+      "id": "b5",
+      "lane": "snd2",
+      "at": 192,
+      "length": 48,
+      "kind": "sound",
+      "name": "Sound of Shot 5",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [
+       "55555555-5555-4555-8555-555555555555"
+      ],
+      "pinned": "55555555-5555-4555-8555-555555555555",
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "b1",
+      "to": [
+       "s1"
+      ]
+     },
+     {
+      "block": "b2",
+      "to": [
+       "s2"
+      ]
+     },
+     {
+      "block": "b3",
+      "to": [
+       "s3"
+      ]
+     },
+     {
+      "block": "b4",
+      "to": [
+       "s4"
+      ]
+     },
+     {
+      "block": "b5",
+      "to": [
+       "s5"
+      ]
+     }
+    ],
+    "transitions": [],
+    "assets": [],
+    "notes": []
+   }
+  },
+  {
+   "description": "1.115 Put sound back: delete the sound block and turn the shot's sound on with its level",
+   "document": "sound_board",
+   "ops": [
+    {
+     "op": "block",
+     "id": "s1",
+     "set": {
+      "gain_db": -6
+     }
+    },
+    {
+     "op": "detach",
+     "id": "s1",
+     "new_id": "snd1"
+    },
+    {
+     "op": "delete",
+     "ids": [
+      "snd1"
+     ],
+     "mode": "overwrite"
+    },
+    {
+     "op": "block",
+     "id": "s1",
+     "set": {
+      "mute": null,
+      "gain_db": -6
+     }
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 1280,
+     "height": 720,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "lines",
+      "name": "Lines",
+      "role": "voice"
+     },
+     {
+      "id": "music",
+      "name": "Music",
+      "role": "music"
+     },
+     {
+      "id": "l5",
+      "name": "Lane 5",
+      "role": "free",
+      "hidden": false
+     },
+     {
+      "id": "sfx",
+      "name": "Sound FX",
+      "role": "sound"
+     },
+     {
+      "id": "l1",
+      "name": "Sound",
+      "role": "sound"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "f1",
+      "lane": "story",
+      "at": 0,
+      "length": 96,
+      "kind": "frame",
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "prompt": "a pier at dawn",
+       "style": "sketch"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 1 · pier",
+      "request": {
+       "kind": "video",
+       "prompt": "the pier"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "pinned": "11111111-1111-4111-8111-111111111111",
+      "effects": [],
+      "gain_db": -6
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 96,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 2 · rain",
+      "request": {
+       "kind": "video",
+       "prompt": "rain",
+       "refs": [
+        {
+         "asset": "mara"
+        },
+        {
+         "block": "f1",
+         "part": "last"
+        }
+       ]
+      },
+      "takes": [],
+      "note": "slow",
+      "effects": [],
+      "from_frame": "f1"
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 192,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 3 · puddle",
+      "request": {
+       "kind": "video"
+      },
+      "takes": [],
+      "effects": [
+       {
+        "name": "Grade",
+        "params": {
+         "look": "teal"
+        }
+       }
+      ]
+     },
+     {
+      "id": "v1",
+      "lane": "lines",
+      "at": 10,
+      "length": 60,
+      "kind": "voice",
+      "name": "Line 1",
+      "request": {
+       "kind": "voice",
+       "line": "Not again.",
+       "voice": "mara"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m1",
+      "lane": "music",
+      "at": 0,
+      "length": 144,
+      "kind": "music",
+      "name": "Theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m2",
+      "lane": "music",
+      "at": 144,
+      "length": 144,
+      "kind": "music",
+      "name": "Rain theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "x1",
+      "lane": "sfx",
+      "at": 0,
+      "length": 48,
+      "kind": "sound",
+      "name": "Birdsong",
+      "request": {
+       "kind": "sound"
+      },
+      "takes": [],
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "v1",
+      "to": [
+       "s1"
+      ]
+     },
+     {
+      "block": "m1",
+      "to": [
+       "s1",
+       "s2",
+       "s3"
+      ]
+     }
+    ],
+    "transitions": [
+     {
+      "id": "t1",
+      "between": [
+       "s1",
+       "s2"
+      ],
+      "kind": "dissolve",
+      "length": 12
+     },
+     {
+      "id": "t2",
+      "start": "shots",
+      "kind": "fade",
+      "length": 24
+     },
+     {
+      "id": "t3",
+      "between": [
+       "s2",
+       "s3"
+      ],
+      "kind": "wipe",
+      "length": 12
+     }
+    ],
+    "assets": [
+     {
+      "id": "mara",
+      "kind": "character",
+      "handle": "mara",
+      "name": "Mara",
+      "sheet": [],
+      "voice_id": "warm"
+     }
+    ],
+    "notes": [
+     "keep it grey"
+    ]
+   }
+  }
+ ]
+}

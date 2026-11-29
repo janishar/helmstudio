@@ -133,8 +133,16 @@ func TestAssetBounds(t *testing.T) {
 
 // TestMagicClipFitReplay checks fixtures/magic/edits.clipfit.json (API 1.113: a block's own fit and speed, contain on
 // the canvas op); a document the board rules refuse is their 422's detail.
-func TestMagicClipFitReplay(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "fixtures", "magic", "edits.clipfit.json"))
+func TestMagicClipFitReplay(t *testing.T) { checkedReplay(t, "edits.clipfit.json") }
+
+// TestMagicOffReplay checks fixtures/magic/edits.off.json (API 1.115: a video's mute and level, Turn off on blocks and
+// lanes, Detach sound and Put sound back) as edits.clipfit.json is checked.
+func TestMagicOffReplay(t *testing.T) { checkedReplay(t, "edits.off.json") }
+
+// checkedReplay replays a fixture's cases op after op, then the board rules (a refusal is their 422's detail).
+func checkedReplay(t *testing.T, name string) {
+	path := filepath.Join("..", "..", "..", "contracts", "fixtures", "magic", name)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

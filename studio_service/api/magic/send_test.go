@@ -233,7 +233,7 @@ func TestBlockLevel(t *testing.T) {
 		t.Fatalf("agent view: %v", av.Blocks[5])
 	}
 	for raw, want := range map[string]string{
-		`{"op":"block","id":"s1","set":{"gain_db":-6}}`: "gain_db is for voice, music and sound blocks",
+		`{"op":"block","id":"v1","set":{"mute":true}}`: "mute is for video blocks", // API 1.115: a video carries a level too
 		`{"op":"block","id":"v1","set":{"gain_db":20}}`: "gain_db is -60 to 12",
 	} {
 		r := Apply(d, Op{Name: "block", Raw: []byte(raw)})
