@@ -169,6 +169,15 @@ from the registry's layer sizes, the runner code re-synced, old images removed a
 with a local fake release and the faked stack: check, menu, Install, bad SHA256 (h), Cancel, download, Restart, the
 swap and relaunch, the update steps, the version recorded. Not yet run with the real stack (pull and image removal).
 
+**VM size in Settings (owner, 2026-11-29: "can i customize from the app", "Yes, add it"; board frame 12; alpha.9
+row 20):** a Settings window (menu-bar Settings…, ⌘,) with CPUs, Memory (GB) and Disk (GB). stack.json's `vm` is the
+default; `settings.vm` (beside `ports`) goes over it (`rules.vmOf`, as `applyPorts` for ports). Limits from the Mac:
+CPUs 2 to its cores, memory 2 to its memory less 4 GB, disk from stack.json's or the disk now (`colima.yaml`) to the
+free space. Save asks Restart now (runners, `compose down`, `colima stop`, `colima start` with the new size: the
+`resize` steps) or Later (the VM's next start). Colima 0.10.3 applies `--cpu` and `--memory` to a stopped profile on
+start and grows the disk to `--disk` (`resizing disk to …`); a smaller `--disk` is ignored ("disk size cannot be
+reduced"), and the field never allows one. Nothing deletes the profile or its data.
+
 ### Decided by the owner, 2026-11-25 (asked one by one)
 
 1. **Shell: Electron** (Chromium, the engine the e2e suite uses).

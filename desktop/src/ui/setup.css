@@ -73,3 +73,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .st.fail .sd{color:#ff8a80}
 .pick .in{flex:1}
 .pri:disabled{opacity:.6;cursor:default}
+/* the settings window (board frame 12): the VM's size */
+.set{flex:1;display:flex;flex-direction:column;gap:14px;padding:6px 26px 20px}
+.set h2{font-size:20px;line-height:24px}
+.sec{display:flex;flex-direction:column;gap:12px;padding:16px 18px;border-radius:24px 24px 24px 10px;background:var(--s2)}
+.pgh{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.pgh h3{font-size:16px;line-height:20px}
+.fine{margin:0;font-size:11px;line-height:15px;color:var(--t2)}
+.set .act{align-items:center}.set .act>.mut{margin-right:auto}
+.set .note{font-size:12px;line-height:17px;margin:0}
+.set .bad{margin:0}
+.set p:empty{display:none}
