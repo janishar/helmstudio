@@ -245,7 +245,11 @@ func (s *Service) magicConfirmed(ctx context.Context, caller common.Caller, req 
 			out = asked
 			return nil
 		}
-		out = s.magicTool(ctx, caller, req, &asked)
+		if req.Tool == "revoice" { // API 1.122: the same card, the take's routes
+			out = s.revoiceTool(ctx, caller, req)
+		} else {
+			out = s.magicTool(ctx, caller, req, &asked)
+		}
 		if out.Code == "internal" {
 			return nil
 		}

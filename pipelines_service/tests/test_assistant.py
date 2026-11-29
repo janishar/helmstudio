@@ -1682,6 +1682,7 @@ MAGIC_TOOLS = TOOLS + [
     "make_views",
     "design_voice",
     "save_voice",
+    "revoice",
 ]
 ADD = [{"op": "add", "mode": "insert", "block": {"lane": "shots", "at": 96, "length": 48, "kind": "video",
                                                  "name": "Shot 3", "request": {"kind": "video"}, "takes": [],
@@ -1732,6 +1733,13 @@ class MagicTools(Tools):
                 "revision": 2, "plan": {"ask": True, "limit_minutes": 5, "ask_text": "1 line, no estimate yet"},
                 "frames": [], "rest": {"blocks": [], "names": ["Mara's voice"], "seconds": None, "host": None,
                                        "ask_text": "1 line, no estimate yet"}}}  # fmt: skip
+        if req["tool"] == "revoice":  # API 1.122: design_voice's preview shape
+            if req.get("confirmed"):
+                return {"tool": "revoice", "result": {"started": [{"run_id": str(uuid.uuid4())}], "seconds": 23}}
+            return {"tool": "revoice", "preview": {
+                "plan": {"ask": True, "limit_minutes": 5, "ask_text": "“Shot 1”, about 23 s", "seconds": 23},
+                "frames": [], "rest": {"blocks": [], "names": ["S1 → a voice from a take"], "seconds": 23, "host": None,
+                                       "ask_text": "“Shot 1”, about 23 s"}}}  # fmt: skip
         if req["tool"] == "save_voice":
             if not req.get("confirmed"):
                 return {"tool": "save_voice", "preview": {"revision": 2, "diff": {}, "warnings": [], "summary": "Changed Mara",
@@ -1897,6 +1905,19 @@ async def test_a_characters_voice_asks_to_hear_it_then_to_save_it(pool, fake):
     assert card["board"] == {"board_id": BOARD, "base_revision": 2, "ops": VOICE_OPS}
     step = await c.answer(card["id"])
     assert step["lines"][0]["text"] == "Saved the voice · Changed Mara"
+
+
+async def test_revoice_asks_on_its_card_and_the_yes_is_the_voice_ok(pool, fake):
+    # API 1.122 (plan 47, owner 2026-11-29: "Yes, build it"): revoice's magic_run card, its Yes the clone tick
+    c = magic_chat(pool, fake)
+    args = {"take_id": str(uuid.uuid4()), "speakers": [{"id": "S1", "take": {"take_id": str(uuid.uuid4())}}]}
+    c.script(calls(("revoice", args)), {"content": "Revoicing."})
+    (card,) = (await c.say("give speaker 1 that voice"))["cards"]
+    assert card["kind"] == "magic_run" and card["title"] == "Revoice “Shot 1”, about 23 s?"
+    assert card["note"] == "Yes means you have the right to use these voices."
+    step = await c.answer(card["id"])
+    assert step["lines"][0]["text"] == "Started 1 run"
+    assert c.tools.asked[-1]["confirmed"]
 
 
 async def test_auto_counts_magic_runs_and_asks_once_past_the_caps(pool, fake):

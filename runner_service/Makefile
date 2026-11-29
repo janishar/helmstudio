@@ -1,4 +1,4 @@
-.PHONY: dev test test-torch lint gen image image-cuda h3 zonos3 zonos3-cuda zonos3-get
+.PHONY: dev test test-torch lint gen image image-cuda h3 zonos3 zonos3-cuda zonos3-get revoice
 # uv 0.13.8 is required (pyproject [tool.uv] required-version); `uvx --from uv==0.13.8 uv` stands in for an older uv
 UV ?= $(shell uv --version 2>/dev/null | grep -q '^uv 0.13.8' && echo uv || echo 'uvx --from uv==0.13.8 uv')
 
@@ -73,6 +73,14 @@ zonos3-get:
 	  { echo "$(ZONOS3_TAR) does not match the release's SHA256SUMS: refused"; rm -f $$d/$(ZONOS3_TAR); exit 1; }; \
 	tar -xzf $$d/$(ZONOS3_TAR) -C $(ZONOS3_BUILD) && rm -f $$d/$(ZONOS3_TAR) $$d/SHA256SUMS && \
 	echo "zonos3-server $(ZONOS3_RELEASE) in $(ZONOS3_BUILD)"
+
+# the revoice pack's child venv (packs/revoice, plan 47): envs/revoice synced from its lockfile into the runner's cache
+# (never git), and Seed-VC's pinned source beside it, checked by SHA-256 (GPL-3.0: only the child puts it on sys.path;
+# never in the repo, never imported by the runner). About 1.1 GB + 54 MB; the weights are the pack's components. The
+# runner runs the same steps on the first Revoice when they are missing (packs/revoice/native.py: built on first use).
+# REVOICE_HOME (default RUNNER_CACHE/revoice) moves both; packs/revoice/native.py setup() does the work.
+revoice:
+	$(UV) run python -m packs.revoice.native
 
 image:
 	docker build -t helmstudio/runner:dev .

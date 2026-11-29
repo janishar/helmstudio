@@ -222,6 +222,9 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 		}),
 		"get_take": s.getTake,
 		"listen":   s.listen,
+		// API 1.122 (contracts/README.md, Revoice)
+		"find_speakers": plain(s.findSpeakers),
+		"revoice":       plain(s.revoice),
 		"list_library": plain(func(ctx context.Context, in args) (any, error) {
 			switch k := in.str("kind"); {
 			case in.str("pipeline_id") != "":
@@ -384,6 +387,70 @@ func (s *mcpServer) getWorkflow(ctx context.Context, in args) (any, error) {
 		}
 	}
 	return map[string]any{"workflow": wf, "nodes": nodes}, nil
+}
+
+// scanPoll is how often find_speakers asks again while the scan runs; scanWait at most how long.
+var scanPoll, scanWait = time.Second, 10 * time.Minute
+
+// findSpeakers (API 1.122) posts the take's scan and waits for it (a kept scan answers at once).
+func (s *mcpServer) findSpeakers(ctx context.Context, in args) (any, error) {
+	path := "/takes/" + in.esc("take_id") + "/speakers"
+	raw, err := s.send(ctx, http.MethodPost, path, in.pick("separator", "max_speakers"), http.StatusAccepted)
+	until := time.Now().Add(scanWait)
+	for err == nil {
+		var scan struct {
+			State     string `json:"state"`
+			Separator string `json:"separator"`
+		}
+		if err := json.Unmarshal(raw, &scan); err != nil {
+			return nil, err
+		}
+		if scan.State != "scanning" || time.Now().After(until) {
+			return raw, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(scanPoll):
+		}
+		raw, err = s.get(ctx, path+"?separator="+url.QueryEscape(scan.Separator))
+	}
+	return nil, err
+}
+
+// revoice (API 1.122) posts the take's revoice run: each speaker's voice_id, take or keep as the route's target;
+// consent is the clone tick (the MCP client's own ask). It answers at once (wait_run for the take).
+func (s *mcpServer) revoice(ctx context.Context, in args) (any, error) {
+	body := in.pick("others", "background_db", "separator", "converter", "consent")
+	speakers := []map[string]any{}
+	list, _ := in["speakers"].([]any)
+	for _, x := range list {
+		sp, _ := x.(map[string]any)
+		target := map[string]any{"keep": true}
+		switch {
+		case sp["voice_id"] != nil:
+			target = map[string]any{"voice_id": sp["voice_id"]}
+		case sp["take"] != nil:
+			target = sp["take"].(map[string]any)
+		}
+		row := map[string]any{"id": sp["id"], "target": target}
+		if sp["spans"] != nil {
+			row["spans"] = sp["spans"]
+		}
+		speakers = append(speakers, row)
+	}
+	body["speakers"] = speakers
+	raw, err := s.send(ctx, http.MethodPost, "/takes/"+in.esc("take_id")+"/revoice", body, http.StatusAccepted)
+	if err != nil {
+		return nil, err
+	}
+	var run struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(raw, &run); err != nil {
+		return nil, err
+	}
+	return map[string]any{"started": []map[string]any{{"run_id": run.ID}}, "seconds": nil}, nil
 }
 
 // listen (API 1.107) posts the take's listen run, waits for it as wait_run does, and adds its answer and transcript

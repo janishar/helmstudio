@@ -1,8 +1,8 @@
 # 47 · Revoice a video take
 
 alpha.9 row 26 (owner, 2026-11-29: "plan revoice as a feature in helmstudio", after the proof of concept: "yess the
-revoice works"). Board: docs/mock/Revoice.dc.html; menus: docs/mock/ContextMenus.dc.html frame 16. Contract 1.121 is
-written with the build, after the owner's OK on the board. A plan only: nothing is built.
+revoice works"). Board: docs/mock/Revoice.dc.html; menus: docs/mock/ContextMenus.dc.html frame 16. Contract 1.122 (1.121 went to
+model guide files on another branch). Owner, 2026-11-29: "Yes, build it"; built phase by phase (below).
 
 ## The feature
 
@@ -140,7 +140,7 @@ The cost is the model load on every run (a few seconds, already inside the POC's
 - **Errors in words**: "No speech found in this take" (the scan found no speaker); "Pip's voice has no clip: pick one of
   Pip's lines, or save a take as Pip's voice" (as 1.120); a target take that is gone; a source over 120 s.
 
-## The contract (API 1.121)
+## The contract (API 1.122)
 
 - **The pack**: no new param type: rows, media and text answers as they are; `contracts/fixtures/registry/revoice.
   {nodes,workflows}.valid.json` canonical, test_packs checks them.
@@ -168,7 +168,7 @@ The cost is the model load on every run (a few seconds, already inside the POC's
 
 0. **Spike** (≈ 4 h): the child venv on torch 2.15 with htdemucs, DiariZen and Seed-VC v2 (one venv if it holds); the
    peak memory; the MPS chunking and the CPU retry on the POC's 3.9 s crash; pinned sources with SHA-256.
-1. **Gallery Revoice, automatic speakers, Seed-VC** (≈ 16 h): contract 1.121; the pack (scan and revoice, htdemucs,
+1. **Gallery Revoice, automatic speakers, Seed-VC** (≈ 16 h): contract 1.122; the pack (scan and revoice, htdemucs,
    DiariZen, Seed-VC, other sounds and overlaps kept, the Lost Lamb golden); studio's scan store, expansion and
    refusals; the web dialog, running state and result, `take.revoice`; `find_speakers` and `revoice` for the Assistant
    and helm mcp; the guides; the design system and the menus board. The full `make test` once at the end.
@@ -196,7 +196,53 @@ The cost is the model load on every run (a few seconds, already inside the POC's
 12. Limits: 8 speakers, 64 spans, a source of 120 s at most.
 13. The scan runs at once without a card (seconds of GPU); the revoice run follows the ask rule like any run.
 
-## Open questions
+## Decided by the owner (2026-11-29)
+
+1. The child venv is built on first use, not shipped in the Mac app.
+2. No per-speaker Try; the full run is the preview.
+3. The separated stems are not kept as Gallery takes (playable in the dialog only).
+4. The result shows a small sync line (e.g. "timing exact · voice match 0.77").
+5. The overlapping-speech model is picked in phase 3 after a test.
+6. Phase 1's tests include a Hindi or Hinglish line.
+
+## Phase 0: what the spike found (2026-11-29; packs/revoice/GOTCHAS.md)
+
+- **One venv holds**: htdemucs, DiariZen and Seed-VC v2 on torch 2.15, torchaudio 2.11, transformers 5, numpy 2,
+  Python 3.11 (`envs/revoice`, `make revoice`); every fix is at run time in the child, nothing fetched is edited.
+  Seed-VC's source is a GitHub tarball at 51383efd checked by SHA-256; DiariZen 844f5555 a pinned tarball dependency.
+- **Diarize runs on the GPU, batch 2** (a departure: the plan said CPU): its own batch of 32 peaked at 28 GB on a
+  120 s take; batch 2 holds 3.6 GB at the same speed, CPU is 4× slower; the speakers are the same.
+- **Peaks**: scan 2.6-4.3 GB (120 s: 4.1 GB), run 5.2-5.4 GB, 6.9 GB when a piece reruns on CPU: `peak_gb` 4.5 and 7.
+- **The MPS crash** is fixed as planned: the POC's 3.9 s segment ran in 2 pieces, 1 on CPU, timing exact.
+- **Hindi and Hinglish** (`say -v Lekha`, `say -v Rishi`): 2 speakers found, timing exact.
+- Lost Lamb: 9.5 s scan, 13 s run, the video packets identical. Pip's "Baa!" is too quiet in this take's dialogue
+  stem to be reported as another sound; it still plays, as everything not converted keeps the original dialogue.
+
+## Phase 1: as built (2026-11-30)
+
+Built as planned, with these departures:
+
+- **API 1.122**, not 1.121 (another branch took it). The registry's `sources` allow 8 repos (Revoice's helpers).
+- **Two run workflows**, `revoice` (Video) and `revoice-audio` (Audio), on one stage with both outputs: a stage's
+  output type is fixed, so studio picks the workflow by the take's kind. The fakes: `echo-revoice-scan`,
+  `echo-revoice`, `echo-revoice-audio`.
+- **Speakers are `S1`, `S2`, …** in the scan and in the spans rows, labelled "Speaker 1", …; a tied dialogue's names
+  come with Magic (phase 2). The route already takes a speaker's own `spans` (for phase 2's drawn spans).
+- **The stems** are uploaded as AAC under `u/<owner>/revoice/<hash>/<separator>/` for the dialog to play (never
+  takes); the runner keeps its work folder (the sound and the stems) for the revoice run and sweeps it after 7 days.
+- **The sync line's voice match** is the CAM++ cosine (Seed-VC's own speaker encoder, no extra model), not the POC's
+  ECAPA: 0.71 and 0.66 on Lost Lamb.
+- **htdemucs is not on the Hub**: the Models page downloads the other eight repos; htdemucs is placed by hand
+  (GOTCHAS.md). Its licence block shows all of them (`revoice-weights`, must accept: DiariZen is CC BY-NC).
+- **The Assistant's card** is the existing `magic_run` card ("Revoice “<take>”, about 23 s?"); a voice from a take
+  always asks, and its Yes is the clone tick. helm mcp sends `consent`.
+- **A revoice workflow is never a "Use in…" offer** (it has its own dialog); it still lists in Create and the Graph
+  palette like any workflow (hiding it there is a follow-up).
+- **The revoiced take** is titled "<original> · revoiced".
+- **The web** (web agent): the Voice pick and Give to › use the shared menu instead of the drawn list with orbs; no
+  host in the estimate; Close while running just closes.
+
+## Open questions (answered above)
 
 1. The child venv is about 2 to 4 GB: build it in the Mac app on the first Revoice (with progress) or ship it inside?
    The plan says on first use.

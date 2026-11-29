@@ -1096,6 +1096,91 @@ The Assistant and helm mcp ask a local model that hears one question about a vid
 - **The fake** `echo/listen` (workflow `echo-listen`, `Listen (fake)`): answers `ECHO-LISTEN: <question>` and the
   transcript `ECHO-TRANSCRIPT` when `transcript` is true; the take is read, not heard.
 
+## Revoice (API 1.122; plan 47, owner 2026-11-29 "Yes, build it"; normative)
+
+Revoice a video or audio take: its speakers found, then each given another voice, the timing kept to the sample so
+the lips still match, the picture copied (its stream is never re-encoded), the background kept under the new voices.
+
+- **The revoice family** (`fixtures/registry/revoice.{nodes,workflows,models}.valid.json`, the native runner's
+  `packs/revoice`): `revoice/model` (variant `v1`, Seed-VC v2; precision `fp16`, as stored), `revoice/scan`
+  (`source` media `[video, audio]` up to 120 s, `separator` enum `htdemucs`, `max_speakers` 0-8 → `answer`: Text)
+  and `revoice/revoice` (`source`, `spans` rows of `{speaker, start, end, target}` up to 64, `target` a media
+  `[audio]` with `trim`, 1-30 s; `separator`, `converter` enum `seedvc`, `steps` 10-60 (30), `background_db` -24..6
+  → `video`: Video, `audio`: Audio, `report`: Text with `reports [report]`). Workflows `revoice-scan` (text),
+  `revoice` (video) and `revoice-audio` (audio). The runner loads no component (`uses: []`): the models run in a
+  child Python process of the pack's own venv (`envs/revoice`, built on first use; Seed-VC's GPL-3.0 code fetched
+  pinned into the runner's cache, never in the repo). Its components (DiariZen, htdemucs, wespeaker, Seed-VC,
+  ASTRAL, CAM++, BigVGAN, HuBERT, the Whisper tokenizer) are declared for presence, bytes and the download: the
+  variant's `source` is DiariZen's, `sources` the other Hub repos (the registry allows 8 from 1.122); htdemucs is not
+  on the Hub and is placed by hand. Licence `revoice-weights` (`must_accept`: DiariZen's weights are CC BY-NC 4.0).
+  The fakes: `echo/revoice_scan` and `echo/revoice` (workflows `echo-revoice-scan`, `echo-revoice`,
+  `echo-revoice-audio`): the fake scan answers S1 over the first 40 % of the take and S2 from 50 % to its end (S1
+  alone with `max_speakers` 1); the fake revoice a still clip of `revoiced <n> spans` at the source's size, frames
+  and fps with a tone (an audio source: the tone). A video with no sound fails `<node>: No sound in this take`.
+- **The scan's answer** (JSON): `{duration_s, speakers: [{id S1.., spans: [{start, end}], seconds}], others: [{start,
+  end}], overlaps: [{start, end}], background_db, dialogue_db, separator, stems: {dialogue, background}}`: speakers
+  in the order they first speak, a speaker's spans merged when under 0.25 s apart; `others` is dialogue-stem sound
+  outside every speaker's spans, at least 0.15 s and louder than the dialogue level less 20 dB; `overlaps` where two
+  speak at once; levels RMS dBFS over the active parts (-90 = none); `stems` the object keys of the two stems (AAC,
+  `u/<owner_id>/revoice/<hash>/<separator>/{dialogue,background}.m4a`; never takes). The runner keeps the stems for
+  the revoice run on that host and sweeps them after 7 days unused.
+- **The revoice run**: every span with a target is converted (Seed-VC v2 timbre only), cut or padded to its exact
+  sample count, matched to the original span's loudness with 10 ms fades; everything else keeps the original
+  dialogue stem, so a sound not found as speech never drops out; the background at `background_db`; a video's
+  picture is copied with the new sound (AAC 48 kHz stereo). Spans longer than 3 s are converted in pieces cut at
+  quiet points; a piece the GPU refuses runs on CPU. `report` (openapi RevoiceReport): `{notes (plain words: "1
+  piece ran on CPU"), timing: exact, speakers: [{speaker, match}], spans}`; `match` is the CAM++ cosine between the
+  new voice and its target. The runner refuses a span outside the take or overlapping another
+  (`<node>.spans: the span <a>-<b> s of <speaker> is outside the take`, `… the spans of <a> and <b> overlap`).
+- **The scan route** `POST /v1/studio/takes/{take_id}/speakers` `{separator = htdemucs, max_speakers = 0}` → 202
+  SpeakerScan: one interactive run of the scan workflow that can run now (`revoice-scan` first, else
+  `echo-revoice-scan`) in the take's session, else the caller's newest, its node given `source` `{take_id}`,
+  `separator` and `max_speakers`; no card (seconds of GPU). The scan is kept on the take per separator
+  (`takes.speakers`), as take facts are: a scan of the same separator and hint that is ready or still scanning is
+  answered as it is, nothing sent; another hint (Speakers under More) scans again. `GET …/speakers?separator=` →
+  SpeakerScan: `none` (never scanned), `scanning` (its run open), `ready` (the answer read from the run once it
+  succeeded, then kept on the take: a deleted run keeps it), `failed` (`error`: the run's error after its node id,
+  `No speech found in this take`); `stems` signed for 15 minutes, only keys under `u/<owner_id>/`. Refusals: 404
+  (the take unknown, another user's, deleted or not ready); 409 `Can't find speakers: no runner that can revoice is
+  on; start the Mac's runner and ask again.`, `Can't find speakers: Revoice is not on this Mac; download it in
+  Models and ask again.` (no host has the family's model), else `Can't find speakers now: <reason>.`, `open Create
+  once first: Revoice needs a session`; 422 `take <id> is image; Revoice changes the voices of video and audio
+  takes`, `No sound in this take` (a video whose `has_audio` is false), `take <id> is longer than 120 s`,
+  `max_speakers must be 0-8`.
+- **The revoice route** `POST /v1/studio/takes/{take_id}/revoice` RevoiceRequest `{speakers: [{id, target: {voice_id}
+  | {take_id, in?, out?} | {keep: true}, spans?}], others?: [{start, end, to}], background_db = 0, separator,
+  converter, consent}` → 202 Run. Needs the separator's scan ready (409 `find the speakers first`). Studio expands
+  it into `spans` rows in time order: each span of a speaker whose target is not keep (`spans` when given, else the
+  scan's), and each other sound given `to` a speaker that has a target, with that speaker's target as `{take_id,
+  in, out}`; the row's `speaker` is the speaker's id. A `voice_id` resolves to the voice's clip take and its in..out
+  (a voice with no clip: `<name>'s voice has no clip: pick one of <name>'s lines, or save a take as <name>'s
+  voice`; unknown: `voice <id> not found`); a `take_id` is the caller's ready audio take or a video with sound
+  (`take <id> not found`), its part at most 30 s (`out` defaults to `min(in + 30, the take's end)`), and needs
+  `consent: true` (`a voice from a take needs your OK that you have the right to use it`). Refusals (422): `Nothing
+  to change` (no row and `background_db` 0), `unknown speaker <id>`, `<id> is given twice`, `the spans of <a> and
+  <b> overlap`, `a span must be inside the take`, `at most 64 spans`. The run is `revoice` for a video take,
+  `revoice-audio` for an audio take (the fakes when no real one can run; 409 in the scan's words otherwise), in the
+  take's session, `background_db`, `separator` and `converter` as given. Its take is a run's take: `made_with` the
+  workflow with the rows as resolved, `parents` the source take then each target take; never a "Use in…" offer (a
+  workflow with a node whose kind ends in `/revoice` is never a use and, like a text workflow, never listed in `GET
+  /v1/studio/workflows`: it runs only through these routes and its dialog; `GET /v1/studio/workflows/{id}` still
+  answers it).
+- **The Gallery** (board docs/mock/Revoice.dc.html): a video or audio take's menu `take.revoice` (Revoice…, after
+  Edit…; greyed `No sound in this take`, `No Revoice model: Models`) opens the dialog: Find speakers runs at once
+  (a kept scan opens at once), a row per speaker (its spans on a strip, play, seconds, a Voice pick: a library voice
+  with a clip, Any take… with a trim, or Keep as is, the default), Other sounds and Both speak rows kept as they are
+  (Give to › a speaker), the Background level (-24..+6 dB), Run with its estimate (greyed `Nothing to change`), the
+  clone tick for a take target; then the running steps and the result next to the original (A / B, both players in
+  step, the sync line `Timing exact · voice match 0.71`, each speaker's `S1 → <voice>`). The new take carries the
+  Revoiced mark (`made_with.workflow_id` a revoice workflow).
+- **Tools** (tools/catalog.json; surfaces assistant and mcp, served by studio): `find_speakers {take_id, separator?,
+  max_speakers?}` (no card) posts the scan, waits up to 20 s for it (helm mcp up to 10 minutes) and answers the
+  SpeakerScan with `run_id`; `revoice {take_id, speakers, others?, background_db?, separator?, converter?, consent?}`
+  → `{run_id, seconds}` (helm mcp: the Run, `consent` is its clone tick), card `magic_run` under the ask rule: the
+  Assistant's call answers its preview first unless the estimate (`10 + 2.5 × the take's seconds`, or the owner's
+  own rate) is within the ask rule's limit and Ask is off; the Yes asks again with `confirmed`, and the Yes is the
+  clone tick. Menu id `take.revoice` (tools/actions.json, on take).
+
 ## Video (API 1.11, M4 stage A; 1.12, M4 stage B)
 
 Takes are `image` or `video`; `audio` takes come from uploads (1.19) and, from 1.30, from runs (Voices). A video take is one MP4 (H.264, may carry an AAC

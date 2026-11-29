@@ -127,6 +127,7 @@ plan's formula; measured 10.6 GB at 448x256x49 and 23.4 at 704x448x97). At 1344 
 NVIDIA (distilled-fp8, dev-int8): times and peaks not known yet. [pack]
 
 ## Pitfalls
+- A finished shot whose picture is right but a voice is wrong: revoice the take (find_speakers, then revoice), do not run the shot again. [Revoice]
 
 - Never change stage steps (8 and 3): fewer leave noise in the clip. [pack]
 - Keep 24 fps: other rates change the motion and drift. Audio to video takes 24 only. [pack]

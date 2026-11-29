@@ -2066,8 +2066,8 @@
                         "sources": {
                           "type": "array",
                           "minItems": 1,
-                          "maxItems": 4,
-                          "description": "from API 1.33: more repos a download fetches after `source`, into the same folder (`dir`), in order (a community pre-quantized variant: configs from the official repo, weights from the community one). Each is planned as `source` is; a path two of them list fails the plan. The licence, must_accept and gated of the whole download are `source`'s. Absent: `source` alone",
+                          "maxItems": 8,
+                          "description": "from API 1.33 (at most 8 from API 1.122: Revoice's helpers): more repos a download fetches after `source`, into the same folder (`dir`), in order (a community pre-quantized variant: configs from the official repo, weights from the community one). Each is planned as `source` is; a path two of them list fails the plan. The licence, must_accept and gated of the whole download are `source`'s. Absent: `source` alone",
                           "items": {
                             "type": "object",
                             "required": [

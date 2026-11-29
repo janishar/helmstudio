@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"path"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -62,11 +63,20 @@ func Record(ctx context.Context, tx pgx.Tx, output Output) (string, error) {
 	if err != nil || len(output.Parents) == 0 {
 		return id, err
 	}
+	if slices.Contains(RevoiceWorkflows, output.MadeWith.WorkflowID) { // API 1.122: "<original> · revoiced"
+		if _, err := tx.Exec(ctx, `UPDATE takes SET title = left(p.title, 189) || ' · revoiced' FROM takes p
+			WHERE takes.id = $1 AND p.id = $2 AND p.title <> ''`, id, output.Parents[0]); err != nil {
+			return id, err
+		}
+	}
 	_, err = tx.Exec(ctx, `INSERT INTO take_parents (take_id, parent_id, owner_id, idx)
 		SELECT $1, parent, $2, idx - 1 FROM unnest($3::uuid[]) WITH ORDINALITY AS u(parent, idx)
 		ON CONFLICT DO NOTHING`, id, output.OwnerID, output.Parents)
 	return id, err
 }
+
+// RevoiceWorkflows make a revoiced take (API 1.122, contracts/README.md Revoice): titled after the take it changed.
+var RevoiceWorkflows = []string{"revoice", "revoice-audio", "echo-revoice", "echo-revoice-audio"}
 
 // Title is a run output's first title: the prompt's first line (at most 80 characters), else the workflow's title. A
 // longer line is cut at a word with "…" (alpha.2 item 21); when that would keep under 40 characters (a long word),

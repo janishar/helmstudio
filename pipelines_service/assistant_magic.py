@@ -13,10 +13,11 @@ MAGIC_CARDS = (
     "send_to_timeline",
     "design_voice",
     "save_voice",
+    "revoice",  # API 1.122: a take's revoice run (the same card as a board's run)
 )
 # API 1.93: Magic runs that start without a card count under Auto mode's hourly caps; past them they ask once
 # alpha.6: design_voice too (one voice design run)
-MAGIC_RUNS = ("run_blocks", "make_views", "design_voice")
+MAGIC_RUNS = ("run_blocks", "make_views", "design_voice", "revoice")
 
 
 def secs_text(seconds: float | None) -> str:
@@ -80,6 +81,8 @@ def magic_card(c: dict, p: dict) -> dict:
         plan, rest, frames, ran = p["plan"], p["rest"], p.get("frames") or [], None
         why = (f"Above your {plan['limit_minutes']:g} min limit." if rest.get("seconds") is not None
                else "It has no estimate yet.")  # fmt: skip
+        if c["name"] == "revoice":  # API 1.122: the Yes is the clone tick for a voice from a take
+            why = "Yes means you have the right to use these voices."
         if frames:
             names = and_list([f["name"] for f in frames])
             known = [f["seconds"] for f in frames if f.get("seconds") is not None]
@@ -96,7 +99,7 @@ def magic_card(c: dict, p: dict) -> dict:
             ran = f"{names} started without asking (storyboard frames never ask)"
         run = and_list(rest["names"]) + " · " + secs_text(rest.get("seconds")) + (
             f" · {rest['host']}" if rest.get("host") else "")  # fmt: skip
-        verb = {"make_views": "Make", "design_voice": "Hear"}.get(c["name"], "Run")
+        verb = {"make_views": "Make", "design_voice": "Hear", "revoice": "Revoice"}.get(c["name"], "Run")
         return {"card": base | {"kind": "magic_run", "title": _short(f"{verb} {rest['ask_text']}?", 120),
                                 "rows": [{"label": "Runs", "value": _short(run)}], "note": _short(why),
                                 "tags": ["uses the GPU"]}, "lines": lines, "ran": ran}  # fmt: skip
@@ -130,7 +133,7 @@ def magic_done(c: dict, reply: dict) -> dict:
     labels = {"edit_board": "Could not change the board", "restore_board": "Could not restore the board",
               "run_blocks": "Could not run", "make_views": "Could not make views",
               "send_to_timeline": "Could not send", "design_voice": "Could not design the voice",
-              "save_voice": "Could not save the voice"}  # fmt: skip
+              "save_voice": "Could not save the voice", "revoice": "Could not revoice"}  # fmt: skip
     if "error" in reply:
         return {"status": "failed", "error": reply["error"],
                 "line": line | {"status": "failed", "text": _short(f"{labels[c['name']]} · {reply['error']}")}}  # fmt: skip

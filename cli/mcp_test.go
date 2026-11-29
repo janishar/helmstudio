@@ -766,6 +766,38 @@ func TestMCPCancelRuns(t *testing.T) {
 	}
 }
 
+func TestMCPRevoice(t *testing.T) { // API 1.122: find_speakers waits for the scan; revoice sends the targets
+	f, cs, _ := mcpSession(t, "succeeded")
+	scanPoll = time.Millisecond
+	gets := 0
+	f.extra["POST /v1/studio/takes/t7/speakers"] = func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"state":"scanning","take_id":"t7","separator":"htdemucs","max_speakers":0,"run_id":"r1","speakers":[],"others":[],"overlaps":[]}`)
+	}
+	f.extra["GET /v1/studio/takes/t7/speakers"] = func(w http.ResponseWriter, _ *http.Request) {
+		gets++
+		fmt.Fprint(w, `{"state":"ready","take_id":"t7","separator":"htdemucs","max_speakers":0,"run_id":"r1","others":[],"overlaps":[],
+			"speakers":[{"id":"S1","label":"Speaker 1","spans":[{"start":0,"end":2}],"seconds":2}]}`)
+	}
+	res, out := call(t, cs, "find_speakers", map[string]any{"take_id": "t7"})
+	if res.IsError || out["state"] != "ready" || gets != 1 {
+		t.Fatalf("find_speakers %v %s", out, text(res))
+	}
+	var body map[string]any
+	f.extra["POST /v1/studio/takes/t7/revoice"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"id":"r2","session_id":"s1","workflow_id":"echo-revoice","status":"queued"}`)
+	}
+	res, out = call(t, cs, "revoice", map[string]any{"take_id": "t7", "consent": true, "speakers": []any{
+		map[string]any{"id": "S1", "take": map[string]any{"take_id": "3f1e2d3c-4b5a-4678-9abc-def012345678", "in": 1}},
+		map[string]any{"id": "S2", "keep": true}}})
+	if res.IsError || fmt.Sprint(out["started"]) != "[map[run_id:r2]]" ||
+		fmt.Sprint(body) != "map[consent:true speakers:[map[id:S1 target:map[in:1 take_id:3f1e2d3c-4b5a-4678-9abc-def012345678]] map[id:S2 target:map[keep:true]]]]" {
+		t.Fatalf("revoice %v %s (sent %v)", out, text(res), body)
+	}
+}
+
 func TestMCPListenWaitsForTheAnswerAndTranscript(t *testing.T) { // API 1.107; 1.109: the smaller model's note
 	f, cs, _ := mcpSession(t, "succeeded")
 	var body map[string]any
