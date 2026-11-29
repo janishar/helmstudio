@@ -3,7 +3,7 @@
 // through the list it was opened from, video plays with the native controls.
 
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, ImageOff, Mic, Play, X } from "lucide-react";
+import { AudioLines, ImageOff, Mic, Pause, Play, X } from "lucide-react";
 import { clock, safeUrl } from "@/lib/format";
 import { thumbOf } from "@/lib/media";
 import { coverOf, soundOf } from "@/lib/takes";
@@ -92,6 +92,77 @@ const DISC: React.CSSProperties = {
   boxShadow: "-6px 0 14px rgba(0,0,0,.45)",
 };
 
+// one card sound at a time: the card's play mark plays its take in place (owner 2026-11-29: "play button on hover is
+// misleading as cliking on it doe snot play")
+let cardAudio: HTMLAudioElement | null = null;
+let cardPlaying: string | null = null;
+const cardListeners = new Set<() => void>();
+const cardChanged = (id: string | null) => {
+  cardPlaying = id;
+  cardListeners.forEach((f) => f());
+};
+
+function useCardPlaying(id: string) {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const f = () => redraw((n) => n + 1);
+    cardListeners.add(f);
+    return () => void cardListeners.delete(f);
+  }, []);
+  return cardPlaying === id;
+}
+
+/** The play mark on an audio or video card: shown on hover, and kept while it plays; a click plays or pauses its
+ * take in place (a sound through one shared player, a video over its poster: `CardVideo`). */
+function CardPlay({ take: t }: { take: Take }) {
+  const on = useCardPlaying(t.id);
+  const url = safeUrl(t.url);
+  const toggle = (e: React.SyntheticEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!url) return;
+    cardAudio?.pause();
+    if (on) return cardChanged(null);
+    if (t.kind === "audio") {
+      cardAudio = new Audio(url);
+      cardAudio.onended = () => cardPlaying === t.id && cardChanged(null);
+      void cardAudio.play().catch(() => cardChanged(null));
+    }
+    cardChanged(t.id);
+  };
+  // a span, not a button: cards are buttons themselves
+  return (
+    <span
+      role="button"
+      tabIndex={url ? 0 : -1}
+      aria-label={on ? `Pause ${t.title}` : `Play ${t.title}`}
+      aria-pressed={on}
+      className={`absolute top-1/2 left-1/2 z-[3] size-9 -translate-1/2 cursor-pointer place-items-center rounded-full bg-t1 text-ground shadow-[0_6px_14px_-4px_rgba(0,0,0,.6)] group-hover:grid ${on ? "grid" : "hidden"}`}
+      onClick={toggle}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && toggle(e)}
+    >
+      {on ? <Pause size={16} className="fill-current" /> : <Play size={16} className="fill-current" />}
+    </span>
+  );
+}
+
+/** A video card's clip, over its poster only while its play mark plays it. */
+function CardVideo({ take: t }: { take: Take }) {
+  const on = useCardPlaying(t.id);
+  if (!on) return null;
+  return (
+    <video
+      src={safeUrl(t.url)}
+      autoPlay
+      playsInline
+      className="absolute inset-0 z-[2] size-full object-cover"
+      onEnded={() => cardPlaying === t.id && cardChanged(null)}
+      onError={() => cardPlaying === t.id && cardChanged(null)}
+    />
+  );
+}
+
 /** An audio take's look (docs/mock/CreateMusicSound.dc.html frame 7, owner 2026-11-27): music an album cover (its
  * gradient from the prompt, a vinyl disc, the title), sound and voice one glowing orb (sky, amber); with `badge` the
  * kind badge, the length and the play mark on the card's hover (`group`). */
@@ -170,12 +241,7 @@ function SoundLook({
               {length}
             </span>
           )}
-          <span
-            aria-hidden
-            className="absolute top-1/2 left-1/2 z-[3] hidden size-9 -translate-1/2 place-items-center rounded-full bg-t1 text-ground shadow-[0_6px_14px_-4px_rgba(0,0,0,.6)] group-hover:grid"
-          >
-            <Play size={16} className="fill-current" />
-          </span>
+          <CardPlay take={t} />
         </>
       )}
     </span>
@@ -233,10 +299,16 @@ export function Thumb({
     <span className={`relative block ${className ?? ""}`}>
       <img src={safeUrl(src)} alt="" loading="lazy" decoding="async" className={imgClassName} />
       {badge && length && (
-        <span className="mono absolute top-1 left-1 flex items-center gap-0.5 rounded bg-s2/90 px-1 text-[10px] leading-4 text-t1">
+        <span className="mono absolute top-1 left-1 z-[3] flex items-center gap-0.5 rounded bg-s2/90 px-1 text-[10px] leading-4 text-t1">
           <Play size={9} aria-hidden className="fill-current" />
           {length}
         </span>
+      )}
+      {badge && t.kind === "video" && "url" in t && "title" in t && (
+        <>
+          <CardVideo take={t as Take} />
+          <CardPlay take={t as Take} />
+        </>
       )}
     </span>
   );
