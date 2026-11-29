@@ -133,8 +133,11 @@ describe("InPipelines", () => {
     expect(
       await within(dm).findByLabelText("Run my pipeline steps with my Claude subscription"),
     ).toBeTruthy();
-    fireEvent.click(radio(/Provider model/, "Default model"));
+    // picking a provider in the dropdown picks Provider model (owner 2026-11-29: "deepseek drop down is not working?")
     const prov = within(dm).getByLabelText("Provider") as HTMLSelectElement;
+    expect(prov.disabled).toBe(false);
+    fireEvent.change(prov, { target: { value: "fakeai" } });
+    expect((radio(/Provider model/, "Default model") as HTMLInputElement).checked).toBe(true);
     expect([...prov.options].map((o) => o.value)).toEqual(["fakeai", "ollama"]);
     expect(
       within(dm).getByText("Sends the step's prompt and text to fakeai. Never images."),

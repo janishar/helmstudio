@@ -516,9 +516,10 @@ function DefaultPanel({
           providers={providers}
           p={p}
           model={chosen}
-          disabled={mode !== "remote"}
-          setName={setName}
-          setModel={setModel}
+          // a pick here is a pick of Provider model (owner 2026-11-29: "deepseek drop down is not working?")
+          disabled={!providers.length}
+          setName={(n) => (setMode("remote"), setName(n))}
+          setModel={(m) => (setMode("remote"), setModel(m))}
         />
         {goes?.kind === "remote" ? (
           <span className={WARN}>
