@@ -115,6 +115,7 @@ type sendBuild struct {
 	// API 1.106: each sound join's outgoing block → its length; each sound lane's fade in and out (board frames)
 	xfades    map[string]int
 	laneFades map[string][2]int
+	off       map[string]bool // API 1.115: the shots turned off (sent as empty slots)
 }
 
 func (sb *sendBuild) warn(f string, a ...any) {
@@ -141,7 +142,8 @@ func shown(takes []string, pinned *string) string {
 // keep: a dissolve whose takes have the media past each cut goes as the Timeline's own (false: every dissolve is baked,
 // for when the Timeline's rules refuse one).
 func BuildSend(d Doc, takes map[string]timeline.Take, status map[string]string, turns map[string][]string, keep bool) Send {
-	sb := &sendBuild{d: d, takes: takes, fps: float64(d.Target.FPS), out: Send{Goes: []SendGoes{}, Joins: []SendJoin{}, Effects: []SendEffect{}, Warnings: []string{}},
+	d, off := withoutOff(d)
+	sb := &sendBuild{d: d, off: off, takes: takes, fps: float64(d.Target.FPS), out: Send{Goes: []SendGoes{}, Joins: []SendJoin{}, Effects: []SendEffect{}, Warnings: []string{}},
 		xfades: map[string]int{}, laneFades: map[string][2]int{}}
 	out, warn, fps := &sb.out, sb.warn, sb.fps
 	// API 1.113: the board's fps as it is (the Timeline takes any whole fps) and its fit (crop when it has none)
@@ -229,6 +231,12 @@ func (sb *sendBuild) collectShots(status map[string]string) {
 				continue
 			}
 			sh := &sendShot{b: b, rate: 1}
+			if sb.off[b.ID] { // API 1.115: an empty slot of its length
+				warn("%s is turned off: an empty slot", short(b))
+				shots = append(shots, sh)
+				byID[b.ID] = sh
+				continue
+			}
 			if id := shown(b.Takes, b.Pinned); id != "" {
 				tk, ok := takes[id]
 				switch {
@@ -535,6 +543,12 @@ func (sb *sendBuild) layV1() (v1 []timeline.Clip, cursor int) {
 				if sh.dissolve > 0 {
 					c.TransitionIn = &timeline.Dissolve{Type: "dissolve", Frames: sh.dissolve}
 				}
+				if sh.b.GainDB != nil { // API 1.115: the shot's own sound: its level and Mute
+					c.GainDB = new(*sh.b.GainDB)
+				}
+				if sh.b.Mute {
+					c.Mute = new(true)
+				}
 				v1 = append(v1, c)
 			}
 			slot(sh.b.ID+map[bool]string{true: "-rest", false: ""}[n > 0], own-n)
@@ -596,7 +610,7 @@ func (sb *sendBuild) sound(tracks []timeline.Track, turns map[string][]string, e
 						warn("%s has no take: not sent", short(b))
 					}
 					continue
-				case tk.Kind != "audio":
+				case tk.Kind != "audio" && !(b.Kind == "sound" && tk.Kind == "video" && tk.HasAudio): // API 1.115: a detached sound
 					pictures++
 					continue
 				}

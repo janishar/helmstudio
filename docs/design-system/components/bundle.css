@@ -3509,9 +3509,14 @@ mark {
   white-space: nowrap;
 }
 
-/* API 1.115 (plan 44, SoundAndDisable): a shot's own sound strip, the off look and its badge */
-.snd {
+/* API 1.115 (plan 44, SoundAndDisable): a shot's own sound strip (scoped to the block: the Assistant's send is
+   .ast .snd), the off look and its badge, an off lane's head and lane */
+.blk .snd {
   flex: 0 0 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 0;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -3526,13 +3531,31 @@ mark {
   white-space: nowrap;
   overflow: hidden;
 }
-.snd.mu {
+.blk .snd .wvf {
+  height: 12px;
+  color: #86cdea;
+}
+.blk .snd.mu {
   background: var(--s1);
   box-shadow: inset 0 0 0 1px var(--s5);
   color: var(--t2);
 }
-.snd.on {
+.blk .snd.mu .wvf {
+  color: var(--s5);
+}
+.blk .snd.on {
   box-shadow: inset 0 0 0 2px var(--t1);
+}
+.lh.off b {
+  color: var(--t2);
+  text-decoration: line-through;
+}
+.lt.off {
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--s4) 60%, transparent) 0 2px,
+    transparent 2px 9px
+  );
 }
 .is-off {
   opacity: 0.42;
@@ -3541,6 +3564,7 @@ mark {
 }
 .offb {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 3px;
   height: 16px;

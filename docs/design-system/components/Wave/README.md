@@ -7,4 +7,4 @@ The sound mark (`wave`): one speech-like bar shape for every sound, not the real
 
 The consumer provides only the box size. No waveform data is drawn.
 
-- **Sound strip** (API 1.115, plan 44, SoundAndDisable frame 1): a video block's own sound, an 18px `snd` band along the block's foot: the waveform in sky `#86cdea` and the level in mono ("0 dB", "−6 dB"); muted `snd mu` (grey wave, "muted"); the shot selected from it `snd on`. The waveform is the take's, drawn by the consumer.
+- **Sound strip** (API 1.115, plan 44, SoundAndDisable frame 1): a video block's own sound, an 18px `blk .snd` button along the block's foot (the Shots lane 10px taller when a block has one): the 12px waveform in sky `#86cdea` (Wave with `currentColor`) and the level in mono ("0 dB", "−6 dB"); muted `snd mu` (grey `s5` wave, "muted", "muted · detached" when a tied Sound block holds its take); ringed `snd on` while the shot is selected. A click selects the shot, a right-click opens the Sound rows. The waveform is the take's, drawn by the consumer.

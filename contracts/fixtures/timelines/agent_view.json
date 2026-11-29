@@ -1,5 +1,5 @@
 {
- "description": "t_agent_view(document, takes) (README, Timeline: edits by ops; API 1.49): GET \u2026/{timeline_id}?view=agent without id, name, revision and take_title (studio adds them). Takes: edits.json's.",
+ "description": "t_agent_view(document, takes) (README, Timeline: edits by ops; API 1.49): GET …/{timeline_id}?view=agent without id, name, revision and take_title (studio adds them). Takes: edits.json's.",
  "takes": {
   "aaaaaaaa-0000-4000-8000-000000000001": {
    "kind": "video",
@@ -287,7 +287,8 @@
       "shot": null,
       "number": null,
       "offline": false,
-      "link": null
+      "link": null,
+      "has_audio": true
      },
      {
       "id": "b",
@@ -340,7 +341,8 @@
       "shot": null,
       "number": null,
       "offline": false,
-      "link": null
+      "link": null,
+      "has_audio": true
      },
      {
       "id": "m",
@@ -510,7 +512,8 @@
       "shot": null,
       "number": null,
       "offline": false,
-      "link": null
+      "link": null,
+      "has_audio": true
      },
      {
       "id": "s1",
@@ -587,7 +590,8 @@
       "shot": null,
       "number": null,
       "offline": false,
-      "link": null
+      "link": null,
+      "has_audio": true
      },
      {
       "id": "m",
@@ -816,7 +820,8 @@
       "shot": null,
       "number": null,
       "offline": false,
-      "link": null
+      "link": null,
+      "has_audio": true
      },
      {
       "id": "b",
@@ -842,7 +847,8 @@
       "shot": null,
       "number": null,
       "offline": false,
-      "link": null
+      "link": null,
+      "has_audio": true
      },
      {
       "id": "c",
@@ -894,7 +900,8 @@
       "shot": null,
       "number": null,
       "offline": false,
-      "link": null
+      "link": null,
+      "has_audio": true
      },
      {
       "id": "m",

@@ -4669,9 +4669,9 @@ Owner, 2026-11-29: "ability to see the video in its seperate vioice channel", "a
 board - these 2 also in timeline". A video's own sound is seen, set and detached in Magic as on the Timeline; any block,
 lane or clip can be turned off and on. Nothing here is new maths: Play, Send and Export read the new fields where they
 already read `mute`, `gain_db` and empty slots. check.py holds the Timeline reference (`t_detach`, the `off` branches
-of normalize, `t_frame_at` and the export plan); `fixtures/timelines/edits.detach.json`, `frame-at.off.json` and
-`fixtures/magic/edits.off.json` hold the cases (check.py only, until studio's edit.go, ops.go, the web's
-lib/timeline.ts and lib/magic.ts read them, then edits.json takes them).
+of normalize, `t_frame_at` and the export plan); `fixtures/timelines/edits.detach.json`, `frame-at.off.json`,
+`agent_view.off.json` and `fixtures/magic/edits.off.json` hold the cases, replayed by check.py (Timeline), studio's own
+tests (edit.go, ops.go) and the web's (lib/timeline.ts, lib/magic.ts).
 
 - **A video's own sound in Magic.** A board take says whether a video has sound (`MagicTake.has_audio`, from
   Take.video.has_audio; the agent view's block `has_audio`). A video block whose shown take has sound draws its
@@ -4682,7 +4682,11 @@ lib/timeline.ts and lib/magic.ts read them, then edits.json takes them).
   board's sequence said `has_audio: false`), with its gain, mute and, for a fill block, its rate with pitch kept;
   **Send** puts `gain_db` and `mute` on its V1 clip (A1 on the Timeline). Fades stay for sound blocks (detach to fade).
 - **Detach sound in Magic** (`{op: detach, id, lane?, new_id?}`): a sound block at the shot's `at` and `length` on
-  `lane` (absent: the first Sound-role lane, else a new lane `Sound`, role sound, at the end), Overwrite on that lane,
+  `lane` (absent: the first Sound-role lane free over the shot's span, else a new lane `Sound`, role sound, at the
+  end: the Timeline's track rule; never over another block, so detaching shots in a row puts their sounds side by side
+  on one lane; a given `lane` not free there: 422 `<lane> is taken there`; owner, 2026-11-29: Overwrite would wipe the
+  sounds already under a shot). A multi-select Detach is one edit: when no Sound lane is free for every shot, the web
+  adds one new Sound lane (`lane_add`) and detaches them all onto it (`lane` given),
   named `Sound of <shot name before " · ">`, `takes` [the shot's shown take] and `pinned` to it, the shot's `gain_db`
   and `speed`, tied to the shot (`links`: `{block: new, to: [shot]}`); the shot gets `mute: true` and loses `gain_db`.
   A sound block may hold a video take with sound (before 1.115 only audio takes): it plays and sends that take's sound

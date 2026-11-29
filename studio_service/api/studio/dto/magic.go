@@ -124,6 +124,8 @@ type MagicTake struct {
 	Width  *int     `json:"width"`
 	Height *int     `json:"height"`
 	FPS    *float64 `json:"fps"`
+	// API 1.115: a video has sound (the shot's sound strip; Play plays it)
+	HasAudio bool `json:"has_audio,omitempty"`
 }
 
 // MagicBlockRun is one run of a block (its run history).

@@ -46,8 +46,10 @@ import {
   Timer,
   Trash2,
   Unlink,
+  Undo2,
   Volume1,
   Volume2,
+  VolumeX,
   WandSparkles,
   X,
   type LucideIcon,
@@ -101,6 +103,21 @@ import type { Kinds } from "@/lib/magic-standard";
 import { referencesItem, asReferenceItem } from "@/components/magic/references";
 import { FADE_MAX, FADE_PICKS } from "@/lib/timeline";
 import { fitRow, speedRow } from "@/components/fit";
+import {
+  backTo,
+  blockOff,
+  detachOps,
+  hasSound,
+  isMuted,
+  isOff,
+  laneOff,
+  laneOffOp,
+  levelOp,
+  muteOp,
+  offOps,
+  onOnly,
+  putBackOps,
+} from "@/lib/magic-off";
 
 const RUNS_OFF = "Runs come with the standard request";
 
@@ -182,6 +199,8 @@ export type Act = {
   compare?: (id: string) => void;
   /** API 1.116: studio's kinds (which models take references, their limits) */
   kinds?: Kinds | null;
+  /** API 1.115: Detach sound on these shots, its toast after (absent: the edit alone) */
+  detach?: (ids: string[]) => void;
 };
 
 const icon = (C: (p: { className?: string }) => React.ReactNode) => C as unknown as LucideIcon;
@@ -197,6 +216,63 @@ const gate = (a: Act, it: MenuItem): MenuItem =>
 const shotsOf = (d: Doc) =>
   d.lanes.filter((l) => l.role === "shots").flatMap((l) => inLane(d, l.id));
 const linkOf = (d: Doc, id: string) => d.links.find((l) => l.block === id);
+
+/** A greyed row with its reason on the right (never on hover only). */
+const why = (it: MenuItem, reason: string): MenuItem => ({
+  ...it,
+  onPick: undefined,
+  off: reason,
+  keys: reason,
+});
+
+/** API 1.115: Turn off / Turn on (⇧E) these blocks: Turn on when every one is off. */
+export function offItem(a: Act, ids: string[]): MenuItem {
+  const bs = a.doc.blocks.filter((b) => ids.includes(b.id));
+  return {
+    label: bs.length && bs.every(blockOff) ? "Turn on" : "Turn off",
+    icon: Power,
+    keys: "⇧E",
+    onPick: () => a.edit(offOps(a.doc, ids)),
+  };
+}
+
+const detach = (a: Act, bs: Block[]) =>
+  a.detach ? a.detach(bs.map((b) => b.id)) : a.edit(detachOps(a.doc, bs));
+
+/** API 1.115 (SoundAndDisable frame 6): a shot's own sound: Mute, the level, Detach sound. */
+export function soundItems(a: Act, b: Block): Item[] {
+  const db = b.gain_db ?? 0;
+  return [
+    { label: "Mute sound", icon: VolumeX, checked: isMuted(b), onPick: () => a.edit(muteOp(b)) },
+    {
+      label: "Louder (+3 dB)",
+      icon: Volume2,
+      keys: db ? dbText(db) : undefined,
+      off: db >= 12 ? "At +12 dB" : undefined,
+      onPick: () => a.edit(levelOp(b, 3)),
+    },
+    {
+      label: "Quieter (−3 dB)",
+      icon: Volume1,
+      off: db <= -60 ? "At −60 dB" : undefined,
+      onPick: () => a.edit(levelOp(b, -3)),
+    },
+    {
+      label: "Reset level",
+      icon: RotateCcw,
+      off: db ? undefined : "At 0 dB",
+      onPick: () => a.edit(levelOp(b, null)),
+    },
+    "-",
+    { label: "Detach sound", icon: AudioLines, onPick: () => detach(a, [b]) },
+  ];
+}
+
+/** The sound strip's own menu: the Sound rows. */
+export const soundMenu = (a: Act, b: Block) => ({
+  title: `${b.name.split(" · ")[0]}'s sound`,
+  items: soundItems(a, b),
+});
 
 /** API 1.106 (AudioFades frame 4): a sound block's fades, Crossfade into next (music and sound) and Remove fades. */
 export function fadeItems(a: Act, b: Block): Item[] {
@@ -363,6 +439,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
           onPick: () => a.run([b.id]),
         });
   const play: MenuItem = { label: "Play", icon: Play, keys: "Space", onPick: () => a.play(b.at) };
+  const off = isOff(d, b);
   const dup: MenuItem = {
     label: "Duplicate",
     icon: Copy,
@@ -388,6 +465,28 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
     onPick: () => a.edit({ op: "unlink", block: b.id }),
   };
   const title = b.name;
+  // API 1.115 (SoundAndDisable frame 6): an off block: Run greyed, Turn on (or its lane's)
+  if (off)
+    return {
+      title,
+      items: [
+        open,
+        why(runLabel(a, b), "Turned off"),
+        play,
+        blockOff(b) || !lane
+          ? offItem(a, [b.id])
+          : { label: "Turn on lane", icon: Power, onPick: () => a.edit(laneOffOp(lane)) },
+        "-",
+        del,
+      ],
+    };
+  // a detached sound goes back onto its shot, one edit
+  const back = backTo(d, b, a.takes);
+  const putBack: MenuItem | false = !!back && {
+    label: "Put sound back",
+    icon: Undo2,
+    onPick: () => a.edit(putBackOps(b, back)),
+  };
   // API 1.101: an audio block's level, 3 dB a step, -60 to 12 as a Timeline clip's gain
   const db = b.gain_db ?? 0;
   const gain = (v: number) => () => a.edit({ op: "block", id: b.id, set: { gain_db: v } });
@@ -451,6 +550,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         "-",
         dup,
         move,
+        offItem(a, [b.id]),
         "-",
         del,
       ],
@@ -485,6 +585,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         "-",
         dup,
         move,
+        offItem(a, [b.id]),
         "-",
         del,
       ],
@@ -498,6 +599,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         open,
         run,
         play,
+        putBack,
         gate(a, {
           label: shot ? `Make from ${shot.name.split(" · ")[0]} video` : "Make from a shot's video",
           icon: Film,
@@ -546,6 +648,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         "-",
         dup,
         move,
+        offItem(a, [b.id]),
         "-",
         del,
       ],
@@ -612,6 +715,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         },
         "-",
         dup,
+        offItem(a, [b.id]),
         "-",
         del,
       ],
@@ -632,7 +736,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         icon: FastForward,
         onPick: () =>
           a.run(
-            inLane(d, b.lane)
+            onOnly(d, inLane(d, b.lane))
               .filter((x) => x.at <= b.at)
               .map((x) => x.id),
           ),
@@ -651,6 +755,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
             onPick: () => take && a.edit({ op: "block", id: b.id, set: { pinned: take.id } }),
           },
       referencesItem(a, b),
+      hasSound(b, a.takes) && { label: "Sound", icon: AudioLines, items: soundItems(a, b) },
       "-",
       {
         label: "Split at playhead",
@@ -742,6 +847,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
             },
           }),
       },
+      offItem(a, [b.id]),
       "-",
       del,
     ],
@@ -751,7 +857,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
 /** Several blocks: run them, move, effects, duplicate, delete. */
 export function multiMenu(a: Act, ids: string[]): { title: string; items: Item[] } {
   const bs = ids.map((id) => blockById(a.doc, id)).filter((b): b is Block => !!b);
-  const runnable = bs;
+  const runnable = onOnly(a.doc, bs);
   const lanes = new Set(bs.map((b) => b.lane));
   return {
     title: `${bs.length} blocks`,
@@ -779,6 +885,12 @@ export function multiMenu(a: Act, ids: string[]): { title: string; items: Item[]
         keys: mod("D"),
         onPick: () => a.edit({ op: "duplicate", ids }),
       },
+      bs.every((b) => hasSound(b, a.takes)) && {
+        label: "Detach sound",
+        icon: AudioLines,
+        onPick: () => detach(a, bs),
+      },
+      offItem(a, ids),
       "-",
       {
         label: `Delete ${bs.length}`,
@@ -806,7 +918,7 @@ export function laneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
   const d = a.doc;
   const bs = inLane(d, lane.id);
   const i = d.lanes.indexOf(lane);
-  const runnable = bs;
+  const runnable = laneOff(lane) ? [] : onOnly(d, bs);
   return {
     title: `Lane · ${lane.name}`,
     items: [
@@ -829,7 +941,7 @@ export function laneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
               true,
             )
           : undefined,
-        off: bs.length ? undefined : "Nothing on it",
+        off: !bs.length ? "Nothing on it" : runnable.length ? undefined : "Turned off",
         onPick: () => a.run(runnable.map((b) => b.id)),
       }),
       {
@@ -858,6 +970,11 @@ export function laneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
         label: "Hide",
         icon: EyeOff,
         onPick: () => a.edit({ op: "lane", id: lane.id, set: { hidden: true } }),
+      },
+      {
+        label: laneOff(lane) ? "Turn on lane" : "Turn off lane",
+        icon: Power,
+        onPick: () => a.edit(laneOffOp(lane)),
       },
       {
         label: "New lane below",

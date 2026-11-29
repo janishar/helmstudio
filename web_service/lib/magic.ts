@@ -16,7 +16,15 @@ export type Target = { width: number; height: number; fps: number; sample_rate: 
 /** API 1.112: the canvas a block's shown take was made for, when it is not the board's now. */
 export type MadeAt = { width: number; height: number; fps: number };
 /** A lane; its place in `lanes` is its order. `kind`: the kind Add picks first (any kind goes on any lane). */
-export type Lane = { id: string; name: string; role: Role; hidden?: boolean; kind?: Kind };
+export type Lane = {
+  id: string;
+  name: string;
+  role: Role;
+  hidden?: boolean;
+  /** API 1.115: the whole lane turned off (every block on it skipped as an off block is) */
+  off?: boolean;
+  kind?: Kind;
+};
 /** An @ pick inside a request: an asset, or another block's first frame, last frame or take. */
 export type Ref = { asset: string } | { block: string; part: "first" | "last" | "take" };
 /** The standard generation request (API 1.81, contracts/README.md "Magic: the standard request"): the same shared
@@ -91,6 +99,9 @@ export type Block = {
   fit?: Fit;
   /** API 1.113, a video or sound block: its take retimed to fill the block (slow or fast to fill) */
   speed?: "fill";
+  /** API 1.115: a video block's own sound off; any block turned off (kept in place, skipped) */
+  mute?: boolean;
+  off?: boolean;
 };
 /** API 1.106: Duck music under voice (a board without it: on at −12 dB). */
 export type Ducking = { on: boolean; db?: number };
@@ -172,12 +183,17 @@ export type Op =
         /** API 1.113: null removes */
         fit?: Fit | null;
         speed?: "fill" | null;
+        /** API 1.115: false or null turns them on */
+        mute?: boolean | null;
+        off?: boolean | null;
       };
     }
+  /** API 1.115: Detach sound (the shot's own sound as a sound block tied to it) */
+  | { op: "detach"; id: string; lane?: string; new_id?: string }
   /** API 1.106: Duck music (absent fields kept) */
   | { op: "ducking"; on?: boolean; db?: number }
   | { op: "lane_add"; lane: Omit<Lane, "id"> & { id?: string }; after?: string }
-  | { op: "lane"; id: string; set: Partial<Omit<Lane, "id">> }
+  | { op: "lane"; id: string; set: Partial<Omit<Lane, "id" | "off">> & { off?: boolean | null } }
   | { op: "lane_move"; id: string; by: -1 | 1 }
   | { op: "lane_delete"; id: string }
   | { op: "asset_delete"; id: string }
@@ -385,6 +401,7 @@ export function apply(doc: Doc, op: Op): Applied {
       if (op.block.length < 1) return { error: "A block needs a length." };
       if (op.block.id && ids(d).includes(op.block.id)) return { error: "That id is taken." };
       const b = { ...structuredClone(op.block), id: op.block.id ?? freshId(d, "b") } as Block;
+      for (const k of ["mute", "off"] as const) if (k in b && !b[k]) delete b[k]; // API 1.115: absent = on
       place(d, [b], b.lane, b.at, op.mode);
       follow(d, before, new Set([b.id]));
       return { doc: tidy(d) };
@@ -532,8 +549,9 @@ export function apply(doc: Doc, op: Op): Applied {
         return { error: `blocks[${bi}]: fit is for picture blocks` };
       if (op.set.speed && !SPEED_KINDS.includes(b.kind))
         return { error: `blocks[${bi}]: speed is for video and sound blocks` };
+      if (op.set.mute && b.kind !== "video") return { error: `blocks[${bi}]: mute is for video blocks` };
       Object.assign(b, structuredClone(op.set));
-      for (const k of ["fit", "speed"] as const) if (k in op.set && !op.set[k]) delete b[k];
+      for (const k of ["fit", "speed", "mute", "off"] as const) if (k in op.set && !op.set[k]) delete b[k];
       if ("pinned" in op.set && !op.set.pinned) delete b.pinned;
       if ("gain_db" in op.set && !op.set.gain_db) delete b.gain_db; // 0 or null: no level
       for (const k of ["fade_in", "fade_out"] as const) {
@@ -552,6 +570,7 @@ export function apply(doc: Doc, op: Op): Applied {
     case "lane_add": {
       if (op.lane.id && ids(d).includes(op.lane.id)) return { error: "That id is taken." };
       const l = { ...op.lane, id: op.lane.id ?? freshId(d, "l") } as Lane;
+      if ("off" in l && !l.off) delete l.off; // API 1.115
       const i = op.after ? d.lanes.findIndex((x) => x.id === op.after) + 1 : d.lanes.length;
       d.lanes.splice(i || d.lanes.length, 0, l);
       return { doc: d };
@@ -562,6 +581,7 @@ export function apply(doc: Doc, op: Op): Applied {
       if (op.set.name !== undefined && !op.set.name.trim())
         return { error: "Give the lane a name." };
       Object.assign(l, op.set);
+      if ("off" in op.set && !op.set.off) delete l.off; // API 1.115: false or null turns it on
       return { doc: d };
     }
     case "lane_move": {
@@ -638,7 +658,42 @@ export function apply(doc: Doc, op: Op): Applied {
     }
     case "canvas":
       return canvas(d, op);
+    case "detach":
+      return detach(d, op);
   }
+}
+
+/** API 1.115, Detach sound: the shot's own sound as a sound block at its place and length, on `lane` (free there) or
+ * the first Sound lane free over it, else a new Sound lane at the end (never over another block), its shown take
+ * pinned, its gain_db and speed, tied to it; the shot is muted and loses gain_db. Whether the take has sound is the
+ * caller's to know (studio checks it). studio's api/magic opDetach, op for op. */
+function detach(d: Doc, op: { id: string; lane?: string; new_id?: string }): Applied {
+  const s = d.blocks.find((b) => b.id === op.id);
+  if (!s) return { error: "That block is gone." };
+  const take = s.pinned ?? s.takes[s.takes.length - 1];
+  if (s.kind !== "video" || !take) return { error: `${s.name} has no sound to detach` };
+  if (op.new_id && ids(d).includes(op.new_id)) return { error: "That id is taken." };
+  const id = op.new_id ?? freshId(d, "b");
+  const free = (l: Lane) => !d.blocks.some((b) => b.lane === l.id && b.at < end(s) && end(b) > s.at);
+  let lane: Lane | undefined;
+  if (op.lane !== undefined) {
+    lane = d.lanes.find((l) => l.id === op.lane);
+    if (!lane) return { error: "That lane is gone." };
+    if (!free(lane)) return { error: `${lane.name} is taken there` };
+  } else lane = d.lanes.find((l) => l.role === "sound" && free(l));
+  if (!lane) {
+    lane = { id: freshId(d, "l", [id]), name: "Sound", role: "sound" };
+    d.lanes.push(lane);
+  }
+  const b: Block = { id, lane: lane.id, at: s.at, length: s.length, kind: "sound",
+    name: `Sound of ${s.name.split(" · ")[0]}`, request: { kind: "sound" }, takes: [take], pinned: take, effects: [] };
+  if (s.gain_db !== undefined) b.gain_db = s.gain_db;
+  if (s.speed) b.speed = s.speed;
+  d.blocks.push(b);
+  d.links.push({ block: id, to: [s.id] });
+  s.mute = true;
+  delete s.gain_db;
+  return { doc: tidy(d) };
 }
 
 // ------------------------------------------------------------------------------------------------ the canvas (API 1.112)
@@ -957,6 +1012,8 @@ export type TakeInfo = {
   width?: number;
   height?: number;
   fps?: number;
+  /** API 1.115: a video has sound (the shot's sound strip; Play plays it) */
+  has_audio?: boolean;
 };
 export type Takes = Record<string, TakeInfo>;
 

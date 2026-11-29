@@ -57,11 +57,13 @@ func (t Target) FitOf() string {
 
 // Lane is one lane; its place in Doc.Lanes is its order.
 type Lane struct {
-	ID     string  `json:"id"`
-	Name   string  `json:"name"`
-	Role   string  `json:"role"`
-	Hidden *bool   `json:"hidden,omitempty"`
-	Kind   *string `json:"kind,omitempty"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Role   string `json:"role"`
+	Hidden *bool  `json:"hidden,omitempty"`
+	// Off turns the whole lane off (API 1.115): every block on it is skipped as an off block is
+	Off  bool    `json:"off,omitempty"`
+	Kind *string `json:"kind,omitempty"`
 }
 
 // Effect is an effect badge.
@@ -93,6 +95,9 @@ type Block struct {
 	// Fit (a picture block's own, over the board's) and Speed (fill: its take retimed to the block) are API 1.113's
 	Fit   *string `json:"fit,omitempty"`
 	Speed *string `json:"speed,omitempty"`
+	// API 1.115: a video block's own sound off (Mute), and any block turned off (Off: kept, skipped)
+	Mute bool `json:"mute,omitempty"`
+	Off  bool `json:"off,omitempty"`
 }
 
 func (b *Block) end() int { return b.At + b.Length }
@@ -546,6 +551,8 @@ type BlockNew struct {
 	FadeOut   *float64       `json:"fade_out"` // API 1.106
 	Fit       *string        `json:"fit"`      // API 1.113
 	Speed     *string        `json:"speed"`    // API 1.113
+	Mute      *bool          `json:"mute"`     // API 1.115
+	Off       *bool          `json:"off"`      // API 1.115
 }
 
 // LaneNew is a lane as lane_add gives it.
@@ -554,6 +561,7 @@ type LaneNew struct {
 	Name   string  `json:"name"`
 	Role   string  `json:"role"`
 	Hidden *bool   `json:"hidden"`
+	Off    *bool   `json:"off"` // API 1.115
 	Kind   *string `json:"kind"`
 }
 
@@ -588,6 +596,7 @@ type fields struct {
 	Height  *int            `json:"height"`
 	FPS     *int            `json:"fps"`
 	Fit     *string         `json:"fit"`
+	NewID   *string         `json:"new_id"` // API 1.115: detach's
 }
 
 // opFields is each op's fields (MagicOp): the ones it takes, then the required ones.
@@ -614,6 +623,7 @@ var opFields = map[string][2][]string{
 	"take_add":     {{"id", "take"}, {"id", "take"}},
 	"ducking":      {{"on", "db"}, {}},                      // API 1.106: the board's Duck music
 	"canvas":       {{"width", "height", "fps", "fit"}, {}}, // API 1.112: the board's size, fps and fit
+	"detach":       {{"id", "lane", "new_id"}, {"id"}},      // API 1.115: Detach sound
 }
 
 // AssetNew is an asset as asset_add gives it (its id optional).
@@ -888,6 +898,7 @@ var opApply = map[string]func(d *Doc, f fields, before map[string]Block) Applied
 	"take_add":     opTakeAdd,
 	"ducking":      opDucking, // API 1.106
 	"canvas":       opCanvas,  // API 1.112
+	"detach":       opDetach,  // API 1.115
 }
 
 // picked is the blocks of ids still on d.
@@ -921,7 +932,8 @@ func opAdd(d *Doc, f fields, before map[string]Block) Applied {
 	}
 	b := Block{Lane: nb.Lane, At: nb.At, Length: nb.Length, Kind: nb.Kind, Name: nb.Name, Request: nb.Request,
 		Takes: nb.Takes, Pinned: nb.Pinned, Note: nb.Note, Effects: nb.Effects, FromFrame: nb.FromFrame, GainDB: nb.GainDB,
-		FadeIn: nonZero(nb.FadeIn), FadeOut: nonZero(nb.FadeOut), Fit: nb.Fit, Speed: nb.Speed}
+		FadeIn: nonZero(nb.FadeIn), FadeOut: nonZero(nb.FadeOut), Fit: nb.Fit, Speed: nb.Speed, Mute: val2(nb.Mute),
+		Off: val2(nb.Off)}
 	if nb.ID != nil {
 		b.ID = *nb.ID
 	} else {
@@ -1207,6 +1219,8 @@ func opBlock(d *Doc, f fields, before map[string]Block) Applied {
 		FadeOut *float64        `json:"fade_out"` // API 1.106
 		Fit     *string         `json:"fit"`      // API 1.113: null removes; the board rules check kind and value
 		Speed   *string         `json:"speed"`    // API 1.113
+		Mute    *bool           `json:"mute"`     // API 1.115: false or null turns it on; the board rules check kind
+		Off     *bool           `json:"off"`      // API 1.115: false or null turns it on
 	}
 	if err := strict(f.Set, &set); err != nil {
 		return refused("set: " + err.Error())
@@ -1246,6 +1260,12 @@ func opBlock(d *Doc, f fields, before map[string]Block) Applied {
 	}
 	if _, ok := keys["speed"]; ok {
 		b.Speed = set.Speed
+	}
+	if _, ok := keys["mute"]; ok {
+		b.Mute = val2(set.Mute)
+	}
+	if _, ok := keys["off"]; ok {
+		b.Off = val2(set.Off)
 	}
 	if _, ok := keys["pinned"]; ok { // null or "" unpins
 		b.Pinned = set.Pinned
@@ -1300,7 +1320,7 @@ func opLaneAdd(d *Doc, f fields, before map[string]Block) Applied {
 	if nl.ID != nil && slices.Contains(d.ids(), *nl.ID) {
 		return refused("That id is taken.")
 	}
-	l := &Lane{Name: nl.Name, Role: nl.Role, Hidden: nl.Hidden, Kind: nl.Kind}
+	l := &Lane{Name: nl.Name, Role: nl.Role, Hidden: nl.Hidden, Kind: nl.Kind, Off: val2(nl.Off)}
 	if nl.ID != nil {
 		l.ID = *nl.ID
 	} else {
@@ -1326,10 +1346,16 @@ func opLane(d *Doc, f fields, before map[string]Block) Applied {
 		Name   *string `json:"name"`
 		Role   *string `json:"role"`
 		Hidden *bool   `json:"hidden"`
+		Off    *bool   `json:"off"` // API 1.115: false or null turns it on
 		Kind   *string `json:"kind"`
 	}
 	if err := strict(f.Set, &set); err != nil {
 		return refused("set: " + err.Error())
+	}
+	var keys map[string]json.RawMessage
+	_ = json.Unmarshal(f.Set, &keys)
+	if _, ok := keys["off"]; ok {
+		l.Off = val2(set.Off)
 	}
 	if set.Name != nil && strings.TrimSpace(*set.Name) == "" {
 		return refused("Give the lane a name.")

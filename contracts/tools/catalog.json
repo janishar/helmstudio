@@ -5033,7 +5033,7 @@
                     "id"
                   ],
                   "additionalProperties": false,
-                  "description": "detach: from 1.115, Detach sound: a video block's own sound becomes a sound block `new_id` (absent: studio makes `b<n>`) at the shot's place and length on `lane` (absent: the first Sound lane, else a new Sound lane at the end), named `Sound of <shot>`, its take the shot's shown take (a video take with sound: a sound block may hold one, played as its sound), tied to the shot (a link), carrying the shot's gain_db and speed; the shot gets `mute` true and loses its gain_db. Overwrite mode on that lane. Refused: not a video block, or its shown take has no sound (422 `<name> has no sound to detach`) (contracts/README.md, Sound of a video and Turn off)",
+                  "description": "detach: from 1.115, Detach sound: a video block's own sound becomes a sound block `new_id` (absent: studio makes `b<n>`) at the shot's place and length on `lane` (absent: the first Sound lane free over the shot's span, else a new Sound lane at the end; never over another block), named `Sound of <shot>`, its take the shot's shown take (a video take with sound: a sound block may hold one, played as its sound), tied to the shot (a link), carrying the shot's gain_db and speed; the shot gets `mute` true and loses its gain_db. Refused: not a video block, or its shown take has no sound (422 `<name> has no sound to detach`); a `lane` not free there (422 `<lane> is taken there`) (contracts/README.md, Sound of a video and Turn off)",
                   "properties": {
                     "op": {
                       "const": "detach"
@@ -6190,7 +6190,7 @@
                     "id"
                   ],
                   "additionalProperties": false,
-                  "description": "detach: from 1.115, Detach sound: a video block's own sound becomes a sound block `new_id` (absent: studio makes `b<n>`) at the shot's place and length on `lane` (absent: the first Sound lane, else a new Sound lane at the end), named `Sound of <shot>`, its take the shot's shown take (a video take with sound: a sound block may hold one, played as its sound), tied to the shot (a link), carrying the shot's gain_db and speed; the shot gets `mute` true and loses its gain_db. Overwrite mode on that lane. Refused: not a video block, or its shown take has no sound (422 `<name> has no sound to detach`) (contracts/README.md, Sound of a video and Turn off)",
+                  "description": "detach: from 1.115, Detach sound: a video block's own sound becomes a sound block `new_id` (absent: studio makes `b<n>`) at the shot's place and length on `lane` (absent: the first Sound lane free over the shot's span, else a new Sound lane at the end; never over another block), named `Sound of <shot>`, its take the shot's shown take (a video take with sound: a sound block may hold one, played as its sound), tied to the shot (a link), carrying the shot's gain_db and speed; the shot gets `mute` true and loses its gain_db. Refused: not a video block, or its shown take has no sound (422 `<name> has no sound to detach`); a `lane` not free there (422 `<lane> is taken there`) (contracts/README.md, Sound of a video and Turn off)",
                   "properties": {
                     "op": {
                       "const": "detach"

@@ -54,6 +54,7 @@ type ExportJob struct {
 // names). The plan decides the mode; a copy plan also carries the conform arguments to fall back to.
 func BuildExport(doc Doc, takes map[string]Take, keys map[string]string, plan Plan) (ExportJob, error) {
 	g := NewGrid(doc.Target)
+	doc = withoutOff(doc, takes, g)
 	job := ExportJob{Mode: "conform", Frames: doc.Frames, VideoBitrate: plan.Bitrate, Inputs: []MediaInput{}, // [] not null: a sequence of empty slots reads nothing
 		Target: ExportTarget{doc.Target.Width, doc.Target.Height, doc.Target.FPS, g.RateString(), doc.Target.SampleRate}}
 	if doc.Frames < 1 || len(doc.Tracks[0].Clips) == 0 {
@@ -93,6 +94,27 @@ func BuildExport(doc Doc, takes map[string]Take, keys map[string]string, plan Pl
 		}
 	}
 	return job, nil
+}
+
+// withoutOff is doc as the export lays it (1.115, Turn off): an off V1 clip an empty slot of its length (black and
+// silence; its dissolve and the next clip's into it go: cuts), an off audio-track clip left out.
+func withoutOff(doc Doc, takes map[string]Take, g Grid) Doc {
+	d := doc.Clone()
+	v1 := d.Tracks[0].Clips
+	for i, c := range v1 {
+		if !c.Off {
+			continue
+		}
+		v1[i] = Clip{ID: c.ID, Hold: new(g.S(Len(c, Kind(c, takes), g, false))), At: c.At, GainDB: new(0.0),
+			Mute: new(false), Alternatives: []string{}}
+		if i+1 < len(v1) {
+			v1[i+1].TransitionIn = nil
+		}
+	}
+	for ti := 1; ti < len(d.Tracks); ti++ {
+		d.Tracks[ti].Clips = slices.DeleteFunc(d.Tracks[ti].Clips, func(c Clip) bool { return c.Off })
+	}
+	return d
 }
 
 func hasExpect(list []Expect, n int) bool {

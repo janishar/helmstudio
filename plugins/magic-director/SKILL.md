@@ -170,6 +170,12 @@ Once the user says yes:
   "s2", "set": {"speed": "fill"}}`; null: trim as before): show_board's `rate` is take ÷ block (0.8 = slower). Keep it
   within 0.75-1.33 for faces and voices, so it reads natural; past 0.25-4 it plays at the bound and stops (a warning),
   so retake or resize the block instead. Prefer it to the old Slow effect, which Add effect no longer offers.
+- Turn off and a shot's own sound (API 1.115): to try a cut without a shot, or a scene without its music, turn it off
+  (`{"op": "block", "id": "s2", "set": {"off": true}}`, a lane: `{"op": "lane", "id": "music", "set": {"off": true}}`;
+  null turns it on) instead of deleting it: it stays in place, Play shows black and silence there, Send and runs skip
+  it. A shot whose take has sound (show_board's `has_audio`) plays it: set its level with `gain_db` or `mute: true`.
+  To fade, move or duck that sound, detach it (`{"op": "detach", "id": "s2"}`): a Sound block tied to the shot, the
+  shot muted.
 
 ## 9. Review like a director
 

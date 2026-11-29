@@ -175,6 +175,8 @@ def t_normalize(doc: dict, takes: dict, previous: dict | None = None) -> tuple[d
                 else:
                     add("fit_clip", name, cid)
             n |= {"gain_db": c.get("gain_db", 0), "mute": c.get("mute", False)}
+            if c.get("off"):  # 1.115: turned off, kept in place (README, Sound of a video and Turn off)
+                n["off"] = True
             if "link" in c:  # 1.50: an audio-track clip linked to a V1 clip (README, Timeline rules: linked clips)
                 if video:
                     add("link_track", name, cid)
@@ -556,6 +558,8 @@ def t_edit_op(doc: dict, op: dict, takes: dict) -> dict | str:
             return "unknown_marker"
         d["markers"] = [m for m in d["markers"] if m["id"] != op["id"]]
         return d
+    if o == "detach":  # 1.115: Detach sound (README, Sound of a video and Turn off)
+        return t_detach(d, op, takes, g)
     if o == "canvas":  # 1.113: the sequence's size, fps and fit (README, Timeline: canvas, clip fit and speed)
         return t_canvas(d, op, takes)[0]
     if o == "ducking":  # 1.106: the sequence's Duck music (absent fields kept; a sequence without it is off)
@@ -687,9 +691,10 @@ def t_edit_op(doc: dict, op: dict, takes: dict) -> dict | str:
                 c.pop("hold", None)
             elif "hold" not in c:
                 c["hold"] = g.s(t_len(c, kind, g)) if on_v1 else g.snap(c["out"] - c["in"])
-        for k in ("gain_db", "mute", "hold", "transition_in", "link", "fade_in", "fade_out", "crossfade", "speed", "fit"):
-            if k in op:  # link: 1.50; the fades and crossfade: 1.106 (0 removes them too); speed and fit: 1.113
-                if op[k] is None or (op[k] == 0 and "fade" in k):
+        for k in ("gain_db", "mute", "hold", "transition_in", "link", "fade_in", "fade_out", "crossfade", "speed", "fit",
+                  "off"):  # link: 1.50; the fades and crossfade: 1.106 (0 removes them too); speed and fit: 1.113
+            if k in op:  # off: 1.115 (false or null turns it on: absent)
+                if op[k] is None or (op[k] == 0 and "fade" in k) or (k == "off" and not op[k]):
                     c.pop(k, None)
                 else:
                     c[k] = op[k]
@@ -718,6 +723,41 @@ def t_edit_op(doc: dict, op: dict, takes: dict) -> dict | str:
         c["alternatives"] = c.get("alternatives", []) + [op["take_id"]]
     else:
         return "unknown_op"
+    return d
+
+
+def t_detach(d: dict, op: dict, takes: dict, g: Grid) -> dict | str:
+    """1.115, Detach sound on a copy d: a V1 video clip's own sound as an audio-track clip `id` (its take, in, out, hold
+    and speed, at its start, its gain_db, mute and fades, linked to it) on `track` (absent: the first audio track with
+    no clip over its span in samples, else a new track); the V1 clip is muted and loses gain_db and fades."""
+    v1 = d["tracks"][0]["clips"]
+    i = next((k for k, c in enumerate(v1) if c["id"] == op["clip"]), None)
+    if i is None:
+        return "detach_track" if any(c["id"] == op["clip"] for t in d["tracks"] for c in t["clips"]) else "unknown_clip"
+    c = v1[i]
+    tk = takes.get(c.get("take_id"))
+    if not tk or c.get("offline") or tk["kind"] != "video" or not tk.get("has_audio"):
+        return "no_audio"
+    new = {"id": op["id"], "take_id": c["take_id"], "in": c["in"], "out": c["out"],
+           "at": g.s(v1_starts(v1, takes, g)[0][i])} | {k: c[k] for k in ("hold", "speed") if k in c} \
+        | {"gain_db": c["gain_db"], "mute": c["mute"]} | {k: c[k] for k in ("fade_in", "fade_out") if k in c} \
+        | {"link": c["id"]}
+    lo = g.smp(new["at"])
+    hi = lo + a_len(new, g)
+    free = lambda t: all(g.smp(x["at"]) >= hi or g.smp(x["at"]) + a_len(x, g) <= lo for x in t["clips"])
+    if "track" in op:
+        t = next((t for t in d["tracks"][1:] if t.get("name") == op["track"]), None)
+        if t is None:
+            return "unknown_track"
+    elif (t := next((t for t in d["tracks"][1:] if free(t)), None)) is None:
+        if len(d["tracks"]) > T_MAX_AUDIO_TRACKS:
+            return "too_many_tracks"
+        t = {"kind": "audio", "gain_db": 0, "mute": False, "clips": []}
+        d["tracks"].append(t)
+    t["clips"].append(new)
+    c["mute"] = True
+    for k in ("gain_db", "fade_in", "fade_out"):
+        c.pop(k, None)
     return d
 
 
@@ -1016,12 +1056,13 @@ def frame_at(doc: dict, f: int, takes: dict) -> dict:
     g, pics, sounds = Grid(doc["target"]), [], []
     v1t = doc["tracks"][0]
     v1 = v1t["clips"]
-    dins = [c.get("transition_in", {}).get("frames", 0) for c in v1] + [0]
+    dins = [0 if c.get("off") or (k and v1[k - 1].get("off")) else c.get("transition_in", {}).get("frames", 0)
+            for k, c in enumerate(v1)] + [0]  # 1.115: a dissolve next to an off clip plays as a cut
     for k, c in enumerate(v1):
         kind, a = t_kind(c, takes), g.f(c["at"])
         ln = t_len(c, kind, g)
         start, end = a - dins[k] // 2, a + ln + dins[k + 1] // 2
-        if kind == "slot" or not start <= f < end:
+        if kind == "slot" or c.get("off") or not start <= f < end:  # 1.115: off is black and silence
             continue
         mix_in = (f - start) / dins[k] if dins[k] and f < a + dins[k] // 2 else 1
         mix_out = (f - (a + ln - dins[k + 1] // 2)) / dins[k + 1] if dins[k + 1] and f >= a + ln - dins[k + 1] // 2 else 0
@@ -1039,7 +1080,7 @@ def frame_at(doc: dict, f: int, takes: dict) -> dict:
     duck = t_duck(doc, takes)
     for t in doc["tracks"][1:]:
         for c in t["clips"]:
-            if not c.get("take_id") or c.get("offline") or c["mute"] or t["mute"]:
+            if not c.get("take_id") or c.get("offline") or c["mute"] or t["mute"] or c.get("off"):
                 continue
             a = g.f(c["at"])
             end = a + t_len(c, "video", g, audio=True)
@@ -1096,7 +1137,7 @@ def t_ramp(f: int, a: int, end: int, c: dict, g: Grid) -> float:
 def t_xfade(doc: dict, c: dict, takes: dict) -> tuple | None:
     """1.106: an audio-track clip's Crossfade into next as (frames, blend | dip): a blend when its take has that much
     sound past `out`, in samples (an offline take dips); None without one."""
-    if not c.get("crossfade") or not c.get("take_id") or "hold" in c:
+    if not c.get("crossfade") or not c.get("take_id") or "hold" in c or c.get("off"):  # 1.115: off is silence
         return None
     g, tk = Grid(doc["target"]), None if c.get("offline") else takes.get(c["take_id"])
     blend = bool(tk and tk.get("duration_s")) and g.smp(c["out"]) + g.smp(c["crossfade"]) <= g.smp(tk["duration_s"])
@@ -1127,7 +1168,7 @@ def t_duck(doc: dict, takes: dict) -> tuple | None:
     g, spans = Grid(doc["target"]), []
     for t in doc["tracks"][1:]:
         for c in t["clips"]:
-            if t["mute"] or c["mute"] or c.get("offline") or not c.get("take_id") \
+            if t["mute"] or c["mute"] or c.get("offline") or c.get("off") or not c.get("take_id") \
                     or takes.get(c["take_id"], {}).get("sound") != "voice":
                 continue
             x, a = t_xfade(doc, c, takes), g.f(c["at"])
@@ -1136,8 +1177,8 @@ def t_duck(doc: dict, takes: dict) -> tuple | None:
 
 
 DIFF_FIELDS = ("take_id", "in", "out", "hold", "at", "gain_db", "mute", "transition_in", "alternatives", "shot",
-               "offline", "track", "link", "fade_in", "fade_out", "crossfade", "speed", "fit")  # link: 1.50; fades: 1.106;
-# speed and fit: 1.113
+               "offline", "track", "link", "fade_in", "fade_out", "crossfade", "speed", "fit", "off")  # link: 1.50;
+# fades: 1.106; speed and fit: 1.113; off: 1.115
 
 
 def t_diff(before: dict, after: dict) -> dict:
@@ -1207,6 +1248,10 @@ def t_agent_view(doc: dict, takes: dict) -> dict:
                 clips[-1]["fit"] = c["fit"]
             if not ti and (m := t_made_at(takes.get(c.get("take_id")), kind, doc["target"])):
                 clips[-1]["made_at"] = m
+            if c.get("off"):  # 1.115: only when off; a V1 video clip's has_audio (Detach sound offers it)
+                clips[-1]["off"] = True
+            if not ti and kind == "video" and c.get("take_id") in takes:
+                clips[-1]["has_audio"] = bool(takes[c["take_id"]].get("has_audio"))
     links = {}  # 1.50: each V1 clip's linked sound clips, in track order
     for c in clips:
         if c["link"]:
@@ -1245,7 +1290,7 @@ def frame_at_time(doc: dict, t: float, takes: dict) -> dict:
         if not a <= f < a + t_len(c, kind, g):
             continue
         out["clip"] = c["id"]
-        if kind == "slot":
+        if kind == "slot" or c.get("off"):  # 1.115: an off clip shows nothing, as an empty slot
             return out
         out |= {"empty": False, "take_id": c["take_id"], "kind": kind}
         if c.get("offline"):
@@ -1262,14 +1307,14 @@ def export_plan(doc: dict, takes: dict) -> dict:
     """The export plan of a normalized document (README, Timeline: export): stream copy only when every V1 clip is a
     whole, probed H.264 take in MP4/MOV matching the target and the first clip; sound is always re-encoded."""
     g, tg = Grid(doc["target"]), doc["target"]
-    blocked = [["offline", c["id"]] for t in doc["tracks"] for c in t["clips"] if c.get("offline")]
+    blocked = [["offline", c["id"]] for t in doc["tracks"] for c in t["clips"] if c.get("offline") and not c.get("off")]
     if not doc["tracks"][0]["clips"]:  # sound alone has no picture to export
         blocked.append(["empty", None])
     reasons, first = [], None
     why = lambda code, cid: reasons.append([code, cid])
     for c in doc["tracks"][0]["clips"]:
         cid, tk = c["id"], takes.get(c.get("take_id"))
-        if not c.get("take_id"):
+        if not c.get("take_id") or c.get("off"):  # 1.115: an off clip is laid as an empty slot
             why("gap", cid)
             continue
         if not tk:
@@ -1306,14 +1351,15 @@ def export_plan(doc: dict, takes: dict) -> dict:
     audio = rnd(192000 * dur / 8)
     est = (sum(takes[c["take_id"]]["bytes"] for c in doc["tracks"][0]["clips"]) + audio if copy_ok
            else rnd((bitrate + 192000) * dur / 8))
-    inputs = sum(takes[x]["bytes"] for x in {c.get("take_id") for t in doc["tracks"] for c in t["clips"]} if x in takes)
+    inputs = sum(takes[x]["bytes"] for x in {c.get("take_id") for t in doc["tracks"] for c in t["clips"] if not c.get("off")}
+                 if x in takes)
     if dur > T_MAX_EXPORT_S or est > T_MAX_EXPORT_BYTES or inputs > T_MAX_EXPORT_INPUTS:
         blocked.append(["too_large", None])
     sounds = []  # 1.32: every sound the mix reads, with the facts it is resampled from (to target, stereo)
     for ti, t in enumerate(doc["tracks"]):
         for c in t["clips"]:
             tk = takes.get(c.get("take_id"))
-            if not tk or c.get("offline") or c["mute"] or t["mute"] or (ti == 0 and not (
+            if not tk or c.get("offline") or c.get("off") or c["mute"] or t["mute"] or (ti == 0 and not (
                     tk["kind"] == "video" and tk["has_audio"])):
                 continue
             sounds.append({"clip": c["id"], "track": t["name"], "sample_rate": tk.get("sample_rate"),
@@ -1358,7 +1404,7 @@ def rerender_steps(doc: dict, takes: dict, clips: list[str] | None, keyframes: d
     audio-track clips (a line made by a voice workflow): a V1 clip whose media input holds such a clip's take (Make
     shot) binds `clip_<line>.takes` and runs after it."""
     v1 = [c for ti, t in enumerate(doc["tracks"]) for c in t["clips"]  # 1.32: named audio-track clips too
-          if (c["id"] in clips if clips is not None else ti == 0 and c.get("take_id"))]
+          if (c["id"] in clips if clips is not None else ti == 0 and c.get("take_id")) and not c.get("off")]  # 1.115
     if len(v1) > T_MAX_RERENDER:
         return {"error": "too_many", "clip": None}
     for c in v1:
@@ -1406,7 +1452,7 @@ def make_shot(doc: dict, clip: str, takes: dict, workflows: list[dict], palette:
     rng: a selection inside the clip in the take's own seconds (else the clip's in..out). A V1 clip has none here."""
     t, c = next((t, c) for t in doc["tracks"] for c in t["clips"] if c["id"] == clip)
     tk = takes.get(c.get("take_id"))
-    if t is doc["tracks"][0] or not tk or c.get("offline"):
+    if t is doc["tracks"][0] or not tk or c.get("offline") or c.get("off"):  # 1.115: an off clip makes no shot
         return {"actions": []}
     snap = (lambda x: rnd(x * 1000) / 1000) if tk["kind"] == "audio" else (lambda x: rnd(x * tk["fps"]) / tk["fps"])
     acts, by_id = [], {w["id"]: w for w in workflows}

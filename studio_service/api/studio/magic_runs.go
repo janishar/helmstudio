@@ -1388,7 +1388,7 @@ func (s *Service) boardExtras(ctx context.Context, tx pgx.Tx, row boardRow, out 
 			mt.Width, mt.Height = td.Width, td.Height
 		}
 		if td.Video != nil {
-			mt.PosterURL = &td.Video.PosterURL
+			mt.PosterURL, mt.HasAudio = &td.Video.PosterURL, td.Video.HasAudio // API 1.115: has_audio
 			if td.Video.FPS > 0 {
 				mt.FPS = &td.Video.FPS
 			}
@@ -1444,6 +1444,9 @@ func pickBlocks(d magic.Doc, pick dto.MagicPick, status map[string]dto.MagicStat
 			if b == nil {
 				return nil, network.NewUnprocessableError("unknown block "+id, nil)
 			}
+			if d.IsOff(b) { // API 1.115
+				return nil, network.NewConflictError(b.Name+" is turned off: turn it on to run", nil)
+			}
 			out = append(out, b)
 		}
 	case pick.Lane != nil:
@@ -1451,13 +1454,13 @@ func pickBlocks(d magic.Doc, pick dto.MagicPick, status map[string]dto.MagicStat
 			return nil, network.NewUnprocessableError("unknown lane "+*pick.Lane, nil)
 		}
 		for _, b := range withMorphs(d) {
-			if b.Lane == *pick.Lane {
+			if b.Lane == *pick.Lane && !d.IsOff(b) { // API 1.115: off blocks run nothing
 				out = append(out, b)
 			}
 		}
 	default:
 		for _, b := range withMorphs(d) {
-			if st := status[b.ID].Status; st != "done" && st != "running" {
+			if st := status[b.ID].Status; st != "done" && st != "running" && !d.IsOff(b) {
 				out = append(out, b)
 			}
 		}

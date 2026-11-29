@@ -5,14 +5,16 @@
 // the board draws the op's result while dragging, with dashed outlines where things were.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Square, Pin } from "lucide-react";
-import { Marks } from "@/components/fit";
+import { Marks, OffBadge } from "@/components/fit";
 import { openMenu } from "@/components/context-menu";
 import { sectionColor } from "@/components/create/audio";
 import { JOIN_ICON, KIND_NAME, Wave } from "@/components/magic/icons";
+import { blockOff, hasSound, isMuted, isOff, laneOff, soundText } from "@/lib/magic-off";
 import { MorphBlocks } from "@/components/magic/send";
 import {
   assetMenu,
   blockMenu,
+  soundMenu,
   effectMenu,
   emptyMenu,
   joinMenu,
@@ -458,8 +460,11 @@ export function Lanes({
         <div className="relative flex flex-col gap-1.5">
           {visible.map((lane) => {
             const bs = inLane(shownDoc, lane.id);
-            const h = bs.length || lane.role !== "free" ? HEIGHT[lane.role] : 46;
-            const count = countText(lane, bs, fps);
+            // API 1.115: a shot's sound strip takes 10 px more (SoundAndDisable frame 1)
+            const strip = bs.some((b) => hasSound(b, takes)) ? 10 : 0;
+            const h = bs.length || lane.role !== "free" ? HEIGHT[lane.role] + strip : 46;
+            const count = countText(shownDoc, lane, bs, fps);
+            const off = laneOff(lane);
             return (
               <div key={lane.id} className="ln" role="group" aria-label={`Lane ${lane.name}`}>
                 {renaming === lane.id ? (
@@ -478,8 +483,8 @@ export function Lanes({
                 ) : (
                   <button
                     type="button"
-                    className="lh"
-                    aria-label={`${lane.name}, lane menu`}
+                    className={`lh ${off ? "off" : ""}`}
+                    aria-label={`${lane.name}${off ? ", off" : ""}, lane menu`}
                     onClick={(e) => openMenu(e, laneMenu(act, lane))}
                     onContextMenu={(e) => openMenu(e, laneMenu(act, lane))}
                     onDoubleClick={() => act.rename(lane.id)}
@@ -489,7 +494,7 @@ export function Lanes({
                   </button>
                 )}
                 <div
-                  className={`lt ${bs.length ? "" : "empty"} ${pv?.op.op === "move" && pv.op.lane === lane.id ? "drop" : ""}`}
+                  className={`lt ${bs.length ? "" : "empty"} ${off ? "off" : ""} ${pv?.op.op === "move" && pv.op.lane === lane.id ? "drop" : ""}`}
                   data-lane={lane.id}
                   style={
                     {
@@ -673,8 +678,10 @@ export function Lanes({
   );
 }
 
-/** "3 frames", "3 shots · 0:24", "2 lines", "1 cue", "2 sounds", "empty". */
-function countText(lane: Lane, bs: Block[], fps: number): string {
+/** "3 frames", "3 shots · 0:24", "2 lines", "1 cue", "2 sounds", "empty"; API 1.115: "lane off", "4 shots · 1 off",
+ * "1 line · off". */
+function countText(d: Doc, lane: Lane, bs: Block[], fps: number): string {
+  if (laneOff(lane)) return "lane off";
   if (!bs.length) return "empty";
   const n = bs.length;
   const word = {
@@ -686,6 +693,8 @@ function countText(lane: Lane, bs: Block[], fps: number): string {
     free: "block",
   }[lane.role];
   const s = `${n} ${word}${n === 1 ? "" : "s"}`;
+  const offs = bs.filter((b) => isOff(d, b)).length;
+  if (offs) return `${s} · ${offs === n ? "off" : `${offs} off`}`;
   return lane.role === "shots" ? `${s} · ${clock(Math.max(...bs.map(end)), fps, true)}` : s;
 }
 
@@ -852,6 +861,9 @@ function BlockView({
   const pps = pf * fps;
   const art = take?.art;
   const look = soundLook(b, take);
+  // API 1.115 (SoundAndDisable frames 1 and 3): the shot's own sound strip; off in place
+  const strip = hasSound(b, takes);
+  const off = isOff(d, b);
   const audioRow = (orb: React.ReactNode, color: string) => (
     <div className="arow">
       {orb}
@@ -871,6 +883,7 @@ function BlockView({
           sound && "fhost",
           st.s === "old" && "old",
           st.s === "failed" && "fl",
+          off && "is-off",
           ...cls,
         ]
           .filter(Boolean)
@@ -903,6 +916,28 @@ function BlockView({
         )}
         {(b.kind === "video" || b.kind === "image") && (
           <div className={`art fs ${art ? "" : "none"}`} style={{ backgroundImage: art }} />
+        )}
+        {strip && (
+          <button
+            type="button"
+            className={`snd ${isMuted(b) ? "mu" : ""} ${cls.includes("sel") ? "on" : ""}`}
+            title="Its sound"
+            aria-label={`${b.name}'s sound, ${soundText(d, b, takes)}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              act.select([b.id]);
+            }}
+            onContextMenu={(e) => {
+              e.stopPropagation();
+              act.select([b.id]);
+              openMenu(e, soundMenu({ ...act, sel: [b.id] }, b));
+            }}
+          >
+            <Wave color="currentColor" width={width - 60} height={12} />
+            <span>{soundText(d, b, takes)}</span>
+          </button>
         )}
         {b.kind === "voice" && (
           <span className="scr">
@@ -986,6 +1021,7 @@ function BlockView({
               <Pin size={10} aria-hidden />
             </span>
           )}
+          {blockOff(b) && <OffBadge />}
           {status}
         </div>
         {sound && (

@@ -11,6 +11,12 @@ import { useStoredFlag } from "@/lib/hydrated";
 import {
   ArrowRight,
   ArrowUpDown,
+  AudioLines,
+  Power,
+  Undo2,
+  Unlink,
+  Volume1,
+  Volume2,
   Brackets,
   ChevronLeft,
   ChevronRight,
@@ -44,6 +50,7 @@ import {
 import { mod, openMenu, type Item } from "@/components/context-menu";
 import { DipWarn, DuckRow, clipFadeItems, sText } from "@/components/fades";
 import { ErrorNote, Info, Modal } from "@/components/kit";
+import { OffBadge } from "@/components/fit";
 import { ActionsNote, ClipActions } from "@/components/timeline/actions";
 import { timelineTools } from "@/components/timeline/assistant";
 import { useTimelineEdits } from "@/components/timeline/use-timeline-edits";
@@ -88,9 +95,11 @@ import {
   apply,
   clipAt,
   cuts,
+  detachedOf,
   factsOf,
   frameAt,
   kindOf,
+  lenOf,
   madeAt,
   newId,
   sizeText,
@@ -461,6 +470,33 @@ export function TimelineEditor({ id }: { id?: string }) {
       if (index !== i) commit({ op: "move", clip: one.c.id, index });
     } else commit({ op: "move", clip: one.c.id, at: Math.max(0, g.s(g.f(one.c.at!) + dir)) });
   }
+  /** Several ops as one edit (one revision, one ⌘Z): Close gap, a move onto a new track. */
+  const edits = (ops: Op[]) => server((t) => editTimeline(t, ops));
+  /** 1.115 Turn off / on (⇧E): every clip in the list off when any is on, else all on; one edit. */
+  function toggleOff(list = selected) {
+    if (!list.length) return;
+    const on = list.some((x) => !x.c.off);
+    edits(list.map((x) => ({ op: "set", clip: x.c.id, off: on ? true : null })));
+  }
+  /** 1.115: the muted V1 clip a detached sound clip can go back to (linked, the same take), else undefined. */
+  const backTo = (c: Clip) => {
+    const v = c.link ? v1.find((x) => x.id === c.link) : undefined;
+    return v && v.mute && detachedOf(doc!, v) === c ? v : undefined;
+  };
+  /** Put sound back: remove the detached clip, then the V1 clip's sound on with its level and fades; one edit. */
+  function putBack(c: Clip, v: Clip) {
+    edits([
+      { op: "remove", clip: c.id },
+      {
+        op: "set",
+        clip: v.id,
+        mute: null,
+        gain_db: c.gain_db || null,
+        fade_in: c.fade_in ?? null,
+        fade_out: c.fade_out ?? null,
+      },
+    ]);
+  }
   /** Delete: ripple delete (V1 closes the gap; an audio track's later clips move left); `lift`: ⇧Delete, V1 leaves
    * an empty slot, an audio clip a gap. A linked sound clip goes with its V1 clip. */
   function remove(lift = false, list = selected) {
@@ -710,6 +746,8 @@ export function TimelineEditor({ id }: { id?: string }) {
       }
       case "sheet":
         return setSheet(true);
+      case "off":
+        return toggleOff();
     }
   };
   const onKeyUp = (e: KeyboardEvent) => {
@@ -736,8 +774,6 @@ export function TimelineEditor({ id }: { id?: string }) {
   }, []);
 
   // ------------------------------------------------------------------ right-click menus (alpha.5 item 17, ContextMenus frames 1-3)
-  /** Several ops as one edit (one revision, one ⌘Z): Close gap, a move onto a new track. */
-  const edits = (ops: Op[]) => server((t) => editTimeline(t, ops));
   function laneMenu(e: React.MouseEvent, on: LaneAt) {
     if (!doc || !g || !tl) return;
     const busyWhy = "The shot is still running";
@@ -875,6 +911,51 @@ export function TimelineEditor({ id }: { id?: string }) {
         ],
       });
     }
+    if (on.kind === "a1") {
+      // 1.115 (SoundAndDisable frame 6): a V1 clip's own sound: its level, fades and Detach sound
+      const c = v1.find((x) => x.id === on.id);
+      if (!c) return;
+      const db = c.gain_db ?? 0;
+      const off = shotBusy(c) ? busyWhy : undefined;
+      const level = (by: number) =>
+        commit({ op: "set", clip: c.id, gain_db: Math.max(-60, Math.min(12, db + by)) || null });
+      const items: Item[] = [
+        {
+          label: "Mute",
+          icon: VolumeX,
+          checked: !!c.mute,
+          onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
+        },
+        {
+          label: "Louder (+3 dB)",
+          icon: Volume2,
+          off: off ?? (db >= 12 ? "At +12 dB" : undefined),
+          onPick: () => level(3),
+        },
+        {
+          label: "Quieter (−3 dB)",
+          icon: Volume1,
+          off: off ?? (db <= -60 ? "At −60 dB" : undefined),
+          onPick: () => level(-3),
+        },
+        // Fade in… and Fade out… only (A1 has no crossfade)
+        ...clipFadeItems(doc, 0, c, commit, off).slice(0, 3),
+        "-",
+        {
+          label: "Detach sound",
+          icon: AudioLines,
+          off,
+          onPick: () => commit({ op: "detach", clip: c.id, id: "" }),
+        },
+      ];
+      const title = `${shotName(c, c.take_id ? tl.takes[c.take_id]?.title : undefined)} sound`;
+      if (openMenu(e, { title, items })) {
+        setTrack(null);
+        setMarker(null);
+        setSel([c.id]);
+      }
+      return;
+    }
     // a clip: on the selection it acts on all of it, else it selects that clip (and its linked one; ⌥ the one) first
     const hit = all.find((x) => x.c.id === on.id);
     if (!hit) return;
@@ -921,6 +1002,12 @@ export function TimelineEditor({ id }: { id?: string }) {
             onPick: () => remove(true, selected),
           },
           { label: "Deselect", icon: X, keys: "Esc", onPick: () => setSel([]) },
+          {
+            label: selected.every((x) => x.c.off) ? "Turn on" : "Turn off",
+            icon: Power,
+            keys: "⇧E",
+            onPick: () => toggleOff(selected),
+          },
           "-",
           {
             label: `Remove ${selected.length} clips`,
@@ -954,6 +1041,15 @@ export function TimelineEditor({ id }: { id?: string }) {
       }),
     };
     const inspect = (o: Opened) => () => (choose(), setOpened(o));
+    // 1.115: Turn off / on the clip with its linked ones (⌥: this one), as the menu's selection
+    const offItem: Item = {
+      label: c.off ? "Turn on" : "Turn off",
+      icon: Power,
+      keys: "⇧E",
+      onPick: () => toggleOff(group),
+    };
+    const sounded = ti === 0 && kind === "video" && !c.offline && !!take?.video?.has_audio;
+    const back = ti > 0 ? backTo(c) : undefined;
     const edit: Item[] = [
       {
         label: "Split at playhead",
@@ -987,7 +1083,10 @@ export function TimelineEditor({ id }: { id?: string }) {
       },
     ];
     let items: Item[];
-    if (ti > 0) {
+    if (c.off) {
+      // SoundAndDisable frame 6: an off clip's menu
+      items = [offItem, "-", edit[0], "-", edit[edit.length - 1]];
+    } else if (ti > 0) {
       const others = audioTracks.filter((t) => t.name !== doc.tracks[ti].name);
       const newName = `A${doc.tracks.length + 1}`;
       items = [
@@ -1023,6 +1122,14 @@ export function TimelineEditor({ id }: { id?: string }) {
           checked: !!c.mute,
           onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
         },
+        back && { label: "Put sound back", icon: Undo2, off, onPick: () => putBack(c, back) },
+        c.link !== undefined && {
+          label: "Unlink",
+          icon: Unlink,
+          off,
+          onPick: () => commit({ op: "set", clip: c.id, link: null }),
+        },
+        offItem,
         ...(take && !c.offline ? fitSpeedRows(doc, c, ti, facts, commit, inspect(null), off) : []),
         ...(take && !c.offline ? clipFadeItems(doc, ti, c, commit, off) : []),
         "-",
@@ -1090,6 +1197,20 @@ export function TimelineEditor({ id }: { id?: string }) {
           off,
           onPick: () => (choose(), setDialog("rerender")),
         },
+        "-",
+        sounded && {
+          label: "Mute sound",
+          icon: VolumeX,
+          checked: !!c.mute,
+          onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
+        },
+        sounded && {
+          label: "Detach sound",
+          icon: AudioLines,
+          off,
+          onPick: () => commit({ op: "detach", clip: c.id, id: "" }),
+        },
+        offItem,
         "-",
         ...(c.offline ? [] : fitSpeedRows(doc, c, ti, facts, commit, inspect(null), off)),
         "-",
@@ -1649,6 +1770,10 @@ export function TimelineEditor({ id }: { id?: string }) {
               opened={opened}
               onOpened={setOpened}
               onSaveVoice={setVoiceTake}
+              onPutBack={(() => {
+                const v = one.ti > 0 ? backTo(one.c) : undefined;
+                return v && (() => putBack(one.c, v));
+              })()}
             />
           ) : selected.length > 1 ? (
             <div className="flex flex-col gap-2">
@@ -1927,7 +2052,10 @@ function ClipPanel({
   onSaveVoice,
   ask,
   onForm,
+  onPutBack,
 }: {
+  /** 1.115: a detached sound clip's Put sound back (absent: it cannot go back) */
+  onPutBack?: () => void;
   ask?: Want;
   onForm?: (f: FormSlot) => void;
   tl: Timeline;
@@ -1992,6 +2120,23 @@ function ClipPanel({
         <h2 className="m-0 font-display text-base font-bold tracking-[0.03em]">{title}</h2>
         <span className="text-[12px] text-t2">{sub}</span>
       </div>
+
+      {c.off && (
+        // 1.115 (SoundAndDisable frame 5b): off, with Turn on
+        <div className="flex items-center gap-2 rounded-xl bg-s2 px-3 py-2.5">
+          <OffBadge />
+          <span className="grow text-[12px] text-t2">
+            plays black and silence for {g.s(lenOf(c, kind, g, ti > 0)).toFixed(1)} s
+          </span>
+          <button
+            type="button"
+            className="chip h-7 rounded-lg px-2 text-[12px]"
+            onClick={() => onCommit({ op: "set", clip: c.id, off: null })}
+          >
+            Turn on
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-2">
         {kind === "audio" ? (
@@ -2171,6 +2316,29 @@ function ClipPanel({
           </Cell>
         )}
       </div>
+
+      {ti > 0 && c.link !== undefined && (
+        // 1.115 (SoundAndDisable frame 4b): a detached sound goes back, or is unlinked
+        <div className="flex gap-2">
+          {onPutBack && (
+            <button
+              type="button"
+              className="chip h-8 rounded-lg px-3 text-[12px]"
+              onClick={onPutBack}
+            >
+              Put sound back
+            </button>
+          )}
+          <button
+            type="button"
+            className="chip h-8 rounded-lg px-3 text-[12px]"
+            disabled={busy}
+            onClick={() => onCommit({ op: "set", clip: c.id, link: null })}
+          >
+            Unlink
+          </button>
+        </div>
+      )}
 
       {(() => {
         // 1.106 (AudioFades frame 2): a crossfade with no sound past the cut dips
