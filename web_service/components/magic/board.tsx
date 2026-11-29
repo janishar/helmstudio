@@ -2,6 +2,7 @@
 // The Magic page (plan 39 phase B, MagicBoard frames 1, 2, 4, 5, 10, 11): the board name and its tools, the Assets
 // row, the lanes, the floating player and the side panel. Boards live in studio (phase C, components/magic/use-board.ts).
 // Every edit is a named op (lib/magic.ts).
+import { askName } from "@/components/name-dialog";
 import { useStoredFlag } from "@/lib/hydrated";
 import { readView, saveView } from "@/lib/magic-view";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -1197,8 +1198,9 @@ function Editor({ board }: { board: Board }) {
                 setSaid(`Restored ${s.name}`);
               }}
               onRename={(s) => {
-                const name = prompt("Snapshot name", s.name)?.trim();
-                if (name) board.renameSnapshot(s, name);
+                void askName("Snapshot name", s.name).then(
+                  (name) => name && board.renameSnapshot(s, name),
+                );
               }}
               onDelete={board.deleteSnapshot}
               askAbove={board.askAbove}

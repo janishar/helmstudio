@@ -3,6 +3,7 @@
 // popover with the SearchField (past 8 boards), New board and the boards; each row has its right-click menu (Open,
 // Rename, Delete). A right-click on the name keeps the board's own menu (New board, Sample board, Rename, Delete).
 // New board asks its size and fps first (MagicBoard frame 12); the header's chip changes them later (API 1.112, Canvas).
+import { askName } from "@/components/name-dialog";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
@@ -45,10 +46,8 @@ export function BoardSwitcher({ board }: { board: Board }) {
     }
   });
 
-  const rename = (b: BoardRow) => {
-    const name = prompt("Board name", b.name)?.trim();
-    if (name && name !== b.name) board.rename(name, b.id);
-  };
+  const rename = (b: BoardRow) =>
+    void askName("Board name", b.name).then((name) => name && board.rename(name, b.id));
   const only = board.boards.length > 1 ? undefined : "It's the only board";
   // the name's own menu: the board rows moved to the popover
   const boardMenu = (e: React.MouseEvent) =>
