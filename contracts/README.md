@@ -4682,7 +4682,11 @@ lib/timeline.ts and lib/magic.ts read them, then edits.json takes them).
   board's sequence said `has_audio: false`), with its gain, mute and, for a fill block, its rate with pitch kept;
   **Send** puts `gain_db` and `mute` on its V1 clip (A1 on the Timeline). Fades stay for sound blocks (detach to fade).
 - **Detach sound in Magic** (`{op: detach, id, lane?, new_id?}`): a sound block at the shot's `at` and `length` on
-  `lane` (absent: the first Sound-role lane, else a new lane `Sound`, role sound, at the end), Overwrite on that lane,
+  `lane` (absent: the first Sound-role lane free over the shot's span, else a new lane `Sound`, role sound, at the
+  end: the Timeline's track rule; never over another block, so detaching shots in a row puts their sounds side by side
+  on one lane; a given `lane` not free there: 422 `<lane> is taken there`; owner, 2026-11-29: Overwrite would wipe the
+  sounds already under a shot). A multi-select Detach is one edit: when no Sound lane is free for every shot, the web
+  adds one new Sound lane (`lane_add`) and detaches them all onto it (`lane` given),
   named `Sound of <shot name before " · ">`, `takes` [the shot's shown take] and `pinned` to it, the shot's `gain_db`
   and `speed`, tied to the shot (`links`: `{block: new, to: [shot]}`); the shot gets `mute: true` and loses `gain_db`.
   A sound block may hold a video take with sound (before 1.115 only audio takes): it plays and sends that take's sound

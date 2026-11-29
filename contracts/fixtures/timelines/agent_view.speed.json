@@ -195,7 +195,8 @@
       "link": null,
       "speed": "fill",
       "rate": 0.8,
-      "fit": "crop"
+      "fit": "crop",
+      "has_audio": true
      },
      {
       "id": "b",
@@ -226,7 +227,8 @@
        "width": 704,
        "height": 448,
        "fps": 24
-      }
+      },
+      "has_audio": true
      },
      {
       "id": "c",
@@ -257,7 +259,8 @@
        "width": 704,
        "height": 448,
        "fps": 25
-      }
+      },
+      "has_audio": false
      },
      {
       "id": "d",

@@ -40,8 +40,10 @@ contract 1.115 (contracts/README.md, Sound of a video and Turn off). Building wa
    leaves it on the old one; Put sound back, then Detach again), is tied (Magic `links`) or linked (Timeline `link`)
    to the shot so it follows moves, and can be Unlinked to move freely. The shot's level and fades move onto it; the
    shot is muted.
-3. **Where it lands.** Magic: the first Sound lane, else a new "Sound" lane at the end, Overwrite there. Timeline: the
-   first audio track free over the clip, else a new track.
+3. **Where it lands.** Magic: the first Sound lane free over the shot's span, else a new "Sound" lane at the end; never
+   over another block (owner, 2026-11-29, after the board: Overwrite would wipe the birdsong already under each shot).
+   Detaching shots in a row puts their sounds side by side on one lane; a multi-select Detach uses one new lane for all
+   when no lane is free for every one. Timeline: the first audio track free over the clip, else a new track.
 4. **A sound block may hold a video take** (with sound), played and sent as its sound, drawn as the sound orb. No new
    kind.
 5. **No fades on the strip.** The strip has Mute and level only; fades, crossfades and ducking come with Detach (the

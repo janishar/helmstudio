@@ -224,7 +224,8 @@
       "number": null,
       "offline": false,
       "link": null,
-      "fade_out": 1.0
+      "fade_out": 1.0,
+      "has_audio": true
      },
      {
       "id": "m1",
@@ -438,7 +439,8 @@
       "shot": null,
       "number": null,
       "offline": false,
-      "link": null
+      "link": null,
+      "has_audio": true
      },
      {
       "id": "m1",
