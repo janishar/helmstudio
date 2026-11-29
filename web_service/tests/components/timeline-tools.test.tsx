@@ -47,6 +47,9 @@ it("the tool row: five radios, one tab stop, arrows move; toggles and zoom", () 
   fireEvent.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
   expect(fns.onFit).toHaveBeenCalled();
   expect(fns.onSheet).toHaveBeenCalled();
+  // plan 46: every button renders from its item (toolItems, the Assistant's toolbar too)
+  for (const b of document.querySelectorAll(".tl-bar button"))
+    expect(b.getAttribute("data-item")).toMatch(/^(tool|zoom)\./);
 });
 
 it("the tool row's side panel button comes right after the two toggles (alpha.5 item 11)", () => {

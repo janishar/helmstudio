@@ -732,6 +732,36 @@
     }
    },
    "items": {
+    "element.delete": {
+     "on": [
+      "element"
+     ]
+    },
+    "element.edit": {
+     "on": [
+      "element"
+     ]
+    },
+    "element.insert": {
+     "on": [
+      "element"
+     ]
+    },
+    "lora.add": {
+     "on": [
+      "lora"
+     ]
+    },
+    "lora.delete": {
+     "on": [
+      "lora"
+     ]
+    },
+    "lora.rename": {
+     "on": [
+      "lora"
+     ]
+    },
     "run.copy_error": {
      "on": [
       "run"
@@ -841,6 +871,26 @@
     "take.vary": {
      "on": [
       "take"
+     ]
+    },
+    "voice.delete": {
+     "on": [
+      "voice"
+     ]
+    },
+    "voice.play": {
+     "on": [
+      "voice"
+     ]
+    },
+    "voice.rename": {
+     "on": [
+      "voice"
+     ]
+    },
+    "voice.use": {
+     "on": [
+      "voice"
      ]
     }
    }
@@ -1283,6 +1333,43 @@
       ]
      }
     }
+   },
+   "items": {
+    "node.rename": {
+     "on": [
+      "node"
+     ]
+    },
+    "node.open_memory": {
+     "on": [
+      "node"
+     ]
+    },
+    "node.duplicate": {
+     "on": [
+      "node"
+     ]
+    },
+    "node.delete": {
+     "on": [
+      "node"
+     ]
+    },
+    "canvas.add_node": {
+     "on": [
+      "canvas"
+     ]
+    },
+    "canvas.undo": {
+     "on": [
+      "canvas"
+     ]
+    },
+    "canvas.redo": {
+     "on": [
+      "canvas"
+     ]
+    }
    }
   },
   "batches": {
@@ -1445,6 +1532,28 @@
        }
       }
      }
+    }
+   },
+   "items": {
+    "pipeline.open": {
+     "on": [
+      "pipeline"
+     ]
+    },
+    "pipeline.run": {
+     "on": [
+      "pipeline"
+     ]
+    },
+    "pipeline.rename": {
+     "on": [
+      "pipeline"
+     ]
+    },
+    "pipeline.delete": {
+     "on": [
+      "pipeline"
+     ]
     }
    }
   },
@@ -3953,6 +4062,31 @@
     "board.undo": {
      "on": [
       "toolbar"
+     ]
+    },
+    "boards.delete": {
+     "on": [
+      "board"
+     ]
+    },
+    "boards.new": {
+     "on": [
+      "board"
+     ]
+    },
+    "boards.open": {
+     "on": [
+      "board"
+     ]
+    },
+    "boards.rename": {
+     "on": [
+      "board"
+     ]
+    },
+    "boards.sample": {
+     "on": [
+      "board"
      ]
     },
     "effect.copy_to_selected": {

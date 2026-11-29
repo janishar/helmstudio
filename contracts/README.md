@@ -5288,6 +5288,15 @@ A screen's right-click menus are the Assistant's action list. Phase 2: Magic and
   screen's variant cards are `on` `<model>/<variant>` (`variant.*`): Cancel download asks on the `stop` card,
   Download… and Delete… open the panel's own confirm, Show in Finder is `yours`. A dialog item may be filled and
   saved (owner, 2026-11-29): the Gallery's `take.rename` with `value` saves the name, with Undo.
+- **Phase 4, the rest**: Magic's keys are its items, bound once (`useItemKeys`); the Timeline's tool row and Magic's
+  Snap, Insert / Overwrite, Play, Run board and Stop runs render from items. The Pipelines list's menu (⋯ and a
+  card's right-click: `pipeline.*`, `on` a pipeline id) and the canvas's (`node.*` on a node id, `canvas.*` on
+  `canvas`) are actions: Delete step asks on the delete card, a pipeline's Delete opens its confirm. While a
+  Create picker is open its elements, LoRAs and voices answer `menu` and `press` (`element.*`, `lora.*`,
+  `voice.*`; a Delete opens the picker's inline confirm, any other danger item asks on the delete card). Magic's
+  board name menu is `on` `board` (`boards.*`; Delete board asks on the delete card). Fill and save with `value`:
+  the Gallery's take, a pipeline, a pipeline step, a LoRA, a voice, a Magic board, lane, asset and view, a Timeline
+  marker; the sequence's own name goes through the named actions `newSequence` and `renameSequence` {title}.
 
 ### Assistant: it checks its own work (API 1.118; plan 46 phase 3, board docs/mock/AssistantControl.dc.html; normative)
 

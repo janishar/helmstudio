@@ -14,7 +14,9 @@ import { addOnWire, duplicateNode } from "@/lib/graph-edit";
 import { duplicatePipelineNode, type PDoc } from "@/lib/pipeline";
 import { closeMenu } from "@/components/context-menu";
 import { GraphView } from "@/components/graph/graph";
-import { PipelineCanvas } from "@/components/pipelines/canvas";
+import { PipelineCanvas, type CanvasMenus } from "@/components/pipelines/canvas";
+import { editorTools, type EditorCtx } from "@/components/pipelines/assistant";
+import { coverage } from "./coverage";
 import { answer } from "./helpers";
 
 vi.mock("@xyflow/react/dist/base.css", () => ({}));
@@ -225,5 +227,50 @@ describe("a pipeline (frame 8)", () => {
       position: null,
     });
     expect(d.doc.edges.some((e) => e[0] === "judge_2")).toBe(false);
+  });
+});
+
+// plan 46: the canvas's menus with ids are the pipeline editor's action list; Delete step asks on the delete card
+describe("a pipeline's menus as actions", () => {
+  it("every node and canvas item has a listed id; Delete step is the delete card, nothing removed first", async () => {
+    let now = placed;
+    const edit = vi.fn((f: (d: PDoc) => PDoc) => (now = f(now)));
+    const menus: { current: CanvasMenus | null } = { current: null };
+    render(
+      <PipelineCanvas
+        doc={placed}
+        titles={{}}
+        selected={null}
+        onSelect={() => {}}
+        edit={edit}
+        history={{ undo: () => undefined }}
+        menus={menus}
+      />,
+    );
+    await card("judge");
+    await waitFor(() => expect(menus.current).not.toBeNull());
+    const all = [
+      ...Object.keys(placed.nodes).map((id) => menus.current!.node(id)?.items ?? []),
+      menus.current!.pane()!.items,
+    ];
+    const c = coverage("pipeline_editor", all);
+    expect(c.noId).toEqual([]);
+    expect(c.unlisted).toEqual([]);
+    const spec = editorTools({
+      menus: () => menus.current,
+      selected: null,
+      doc: () => placed,
+      pipeline: { id: "p", version: 1 },
+      view: "graph",
+      titles: {},
+      problems: [],
+    } as unknown as EditorCtx);
+    const r = await spec.press!("judge", "node.delete");
+    expect("card" in r && r.card).toMatchObject({ kind: "delete", danger: true });
+    expect(edit).not.toHaveBeenCalled();
+    // owner pick 5: Rename with a value saves the card's title as its in-place edit does
+    const named = await act(async () => spec.press!("judge", "node.rename", "Pick the sharpest"));
+    expect("card" in named ? null : named.text).toMatch(/ › Rename · Pick the sharpest$/);
+    expect(edit).toHaveBeenCalledTimes(1);
   });
 });

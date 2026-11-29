@@ -241,4 +241,16 @@ Owner, 2026-11-29: "yes build it", with these picks for the open questions:
   board still render by hand (their items exist and the twin tests hold them); Pipelines (its list menu is not the
   shared menu yet; the canvas node menu has no ids) and the libraries' menus in Create (elements, LoRAs, voices);
   fill-and-save for dialogs other than the Gallery's Rename.
+- **Phase 4, the rest** (owner, 2026-11-29: "complete all the assistant work then i will test"): Magic's own key
+  handler is gone, its shortcuts are items bound by `useItemKeys`; the Timeline's tool row (`toolItems`, one builder
+  for the buttons and the Assistant's toolbar) and Magic's board tools render from items; Pipelines' list menu on
+  the shared menu and the canvas menus with ids as actions; Create's pickers' menus as actions (`useMenuTools`;
+  the registry asks every screen on the path, newest first); Magic's board name menu; fill and save for every
+  one-field name (above). **Left, and why:** the Timeline's keys stay on its own KEYMAP: it matches keys by their
+  physical `code` (any keyboard layout), holds a tool while its key is down and merges key repeats into one edit,
+  which `useItemKeys` (by `key`) does not do; its tool row's items take their keys from the same TOOLS list, so a
+  key and its button still agree. Magic's snapshot menu (Restore, Rename, Delete) and Create's session list menu are
+  not actions yet (no `on` reaches them). Multi-field dialogs open prefilled where they did and wait for you: an
+  element's Edit, New batch, Re-render, Export, Make views' settings, the block and asset dialogs, Save as look,
+  Clone and Design a voice, the Canvas and Sequence settings.
 

@@ -8,6 +8,9 @@ import { plural, sleep } from "@/lib/format";
 import { api, ok, okOr, type S } from "@/lib/api";
 import { deleteCard, done, failed, type Asked, type Outcome } from "@/lib/assistant";
 import { AWAIT_CAP_MS, until, type ScreenSpec } from "@/components/assistant/tools";
+import type { Item as MenuEntry } from "@/components/context-menu";
+import type { CanvasMenus } from "@/components/pipelines/canvas";
+import { findItem, pick, refusal } from "@/lib/menu-press";
 import { testSummary } from "@/components/pipelines/judge-test";
 import { egressLines } from "@/lib/egress";
 import { boundsLine } from "@/lib/pipeline-run";
@@ -112,12 +115,21 @@ export type EditorCtx = {
   reloadMemory: () => Promise<void>;
   /** opens Add note prefilled; resolves on close with the new item's id, or null */
   addNote: (text: string) => Promise<string | null>;
+  /** plan 46: the canvas's menus (a node's by id, the empty canvas's) */
+  menus?: () => CanvasMenus | null;
 };
 
 const VIAS = new Set(["next", "fail", "then", "examples"]);
 
 export function editorTools(c: EditorCtx): ScreenSpec {
   const label = (d: PDoc, id: string) => nodeLabel(d, id, c.titles);
+  // plan 46: a node's menu by its id (`selection` the selected one), `canvas` the empty canvas's
+  const menuOf = (on: string) => {
+    const m = c.menus?.();
+    if (!m) return null;
+    if (on === "canvas") return m.pane();
+    return m.node(on === "selection" ? (c.selected ?? "") : on);
+  };
   const problemsOf = (d: PDoc) =>
     pipelineProblems(d, c.wfDocs, c.palette, undefined, {}, undefined, c.env);
   const after = (d: PDoc, text: string, more: Record<string, unknown> = {}): Outcome => {
@@ -147,6 +159,36 @@ export function editorTools(c: EditorCtx): ScreenSpec {
   const sel = c.selected && doc.nodes[c.selected] ? c.selected : null;
   return {
     screen: "pipeline_editor",
+    menu: menuOf,
+    selected: () => (c.selected ? "selection" : null),
+    // a step's Delete removes it (and what hangs on it): the delete card first; the rest as the user's own pick
+    press: async (on, id, value) => {
+      const m = menuOf(on);
+      if (!m) return failed(`Press · nothing called ${on} on the pipeline`);
+      const f = findItem(m.items, id, [m.title]);
+      const no = refusal(f, id, value);
+      if (no) return no;
+      const line = f!.path.join(" › ");
+      m.then();
+      // owner pick 5: Rename with a value saves the card's title as its in-place edit does (⌘Z takes it back)
+      const name = typeof value === "string" ? value.trim() : "";
+      if (
+        id === "node.rename" &&
+        name &&
+        c.menus?.()?.rename(on === "selection" ? c.selected! : on, name)
+      )
+        return done(`${line} · ${name}`);
+      if (id === "node.delete")
+        return deleteCard(
+          `Delete · ${line}`,
+          m.title,
+          "The pipeline's other steps; ⌘Z takes it back before you save",
+          "The same as Delete step on the canvas.",
+          async () => (pick(f!.item), done(`Deleted · ${line}`)),
+        );
+      pick(f!.item, value);
+      return done(line);
+    },
     sees: [
       `Pipeline · ${c.view === "studio" ? "Studio" : "Graph"}`,
       `${doc.title} · v${c.pipeline.version}`,
@@ -775,10 +817,36 @@ export type ListCtx = {
   draft: () => Draft | null;
   /** opens New batch (for the selected pipeline, else a workflow) */
   openDraft: () => void;
+  /** plan 46: a pipeline's menu (its More button and right-click); `then` selects it */
+  menu?: (id: string) => { title: string; items: MenuEntry[]; then: () => void } | null;
+  /** Rename's Save with this title (the Assistant's fill and save) */
+  rename?: (id: string, title: string) => Promise<unknown>;
 };
 
 export function listTools(c: ListCtx): ScreenSpec {
+  const menuOf = (on: string) => c.menu?.(on === "selection" ? (c.selected?.id ?? "") : on) ?? null;
   return {
+    // plan 46: a pipeline's menu is the list's action list. Delete opens the screen's confirm, Run… New batch (its
+    // card asks before anything runs); Rename with a value saves the name as its dialog would, with Undo
+    menu: menuOf,
+    selected: () => (c.selected ? "selection" : null),
+    press: async (on, id, value) => {
+      const m = menuOf(on);
+      if (!m) return failed(`Press · no pipeline ${on} here`);
+      const f = findItem(m.items, id, [m.title]);
+      const no = refusal(f, id, value);
+      if (no) return no;
+      const line = f!.path.join(" › ");
+      const pid = on === "selection" ? c.selected!.id : on;
+      if (id === "pipeline.rename" && typeof value === "string" && value.trim() && c.rename) {
+        const was = m.title;
+        await c.rename(pid, value.trim());
+        return done(`${line} · ${value.trim()}`, { undo: { undo: () => c.rename!(pid, was) } });
+      }
+      m.then();
+      pick(f!.item, value);
+      return done(line);
+    },
     screen: "batches",
     sees: [
       "Pipelines",

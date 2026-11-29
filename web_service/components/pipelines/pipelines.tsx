@@ -8,14 +8,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, MoreHorizontal } from "lucide-react";
+import { ArrowRight, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
+import { openMenu, type Item } from "@/components/context-menu";
 import { ErrorNote, Info, Modal } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { MemoryDialog, useMemory } from "@/components/pipelines/memory";
 import { NewBatch } from "@/components/pipelines/new-batch";
 import { useScreenTools } from "@/components/assistant/tools";
 import { listTools, type Draft } from "@/components/pipelines/assistant";
-import { MENU_ITEM } from "@/components/pipelines/title-menu";
 import { useUser } from "@/components/shell";
 import { api, message, ok, type S } from "@/lib/api";
 import {
@@ -291,24 +291,59 @@ export function Pipelines({
     }
   }
 
-  async function rename() {
-    if (!renaming) return;
+  async function rename(given?: { p: Pipeline; title: string }) {
+    const r = given ?? renaming;
+    if (!r) return;
     setBusy("rename");
     try {
       const p = await ok(
         api.PATCH("/v1/studio/pipelines/{pipeline_id}", {
-          params: { path: { pipeline_id: renaming.p.id } },
-          body: { title: renaming.title.trim() },
+          params: { path: { pipeline_id: r.p.id } },
+          body: { title: r.title.trim() },
         }),
       );
       setPipelines((l) => l?.map((x) => (x.id === p.id ? (p as Pipeline) : x)) ?? l);
       setRenaming(null);
     } catch (e) {
       setError(message(e));
+      if (given) throw e;
     } finally {
       setBusy("");
     }
   }
+  /** A pipeline's menu (the More button and a right-click on its card; plan 46: the Assistant's too): Open, Run,
+   * Rename (its dialog), Delete (its confirm). */
+  const pipelineMenu = (p: Pipeline): { title: string; items: Item[]; then: () => void } => ({
+    title: p.title,
+    then: () => setSelectedId(p.id),
+    items: [
+      {
+        id: "pipeline.open",
+        label: "Open",
+        icon: ArrowRight,
+        onPick: () => router.push(`/pipelines/${p.id}`),
+      },
+      { id: "pipeline.run", label: "Run…", icon: Play, onPick: () => setRunning(p) },
+      {
+        id: "pipeline.rename",
+        label: "Rename",
+        icon: Pencil,
+        onPick: () => setRenaming({ p, title: p.title }),
+      },
+      "-",
+      {
+        id: "pipeline.delete",
+        label: "Delete",
+        icon: Trash2,
+        danger: true,
+        onPick: () => setDeleting(p),
+      },
+    ],
+  });
+  const openPipelineMenu = (e: React.MouseEvent, p: Pipeline) => {
+    const m = pipelineMenu(p);
+    if (openMenu(e, { title: m.title, items: m.items })) m.then();
+  };
 
   async function remove() {
     if (!deleting) return;
@@ -385,6 +420,14 @@ export function Pipelines({
       drafting: creating || !!running,
       draft: () => draft.current,
       openDraft: () => (selected ? setRunning(selected) : setCreating(true)),
+      menu: (id) => {
+        const p = pipelines?.find((x) => x.id === id);
+        return p ? pipelineMenu(p) : null;
+      },
+      rename: (id, title) => {
+        const p = pipelines?.find((x) => x.id === id);
+        return p ? rename({ p, title }) : Promise.reject(new Error("no such pipeline"));
+      },
     }),
   );
 
@@ -473,6 +516,7 @@ export function Pipelines({
                 aria-label={`${p.title}, version ${p.version}`}
                 className={`panel flex min-w-0 cursor-pointer flex-col gap-2.5 px-4 py-3.5 ${sel ? "bg-s2 outline-2 outline-offset-3 outline-a1" : ""} ${plSearch.rows[plSearch.active] === p ? "sf-on" : ""}`}
                 onClick={() => setSelectedId(p.id)}
+                onContextMenu={(e) => openPipelineMenu(e, p)}
                 onDoubleClick={() => router.push(`/pipelines/${p.id}`)}
                 onKeyDown={(e) => {
                   if (e.key === " ") {
@@ -710,51 +754,13 @@ export function Pipelines({
             </h2>
             <button
               type="button"
-              popoverTarget="pipeline-more"
               aria-label={`More for ${selected.title}`}
               title="More"
               className="absolute top-0 right-0 grid size-8 place-items-center rounded-[10px] text-t2 hover:bg-s2"
-              style={{ anchorName: "--pipeline-more" } as React.CSSProperties}
+              onClick={(e) => openPipelineMenu(e, selected)}
             >
               <MoreHorizontal size={18} aria-hidden />
             </button>
-            <div
-              id="pipeline-more"
-              popover="auto"
-              role="menu"
-              aria-label={`More for ${selected.title}`}
-              className="pop w-44 flex-col p-1.5 open:flex"
-              style={
-                {
-                  positionAnchor: "--pipeline-more",
-                  positionArea: "bottom span-left",
-                  marginTop: 6,
-                } as React.CSSProperties
-              }
-            >
-              <button
-                type="button"
-                role="menuitem"
-                className={MENU_ITEM}
-                onClick={() => {
-                  document.getElementById("pipeline-more")?.hidePopover?.();
-                  setRenaming({ p: selected, title: selected.title });
-                }}
-              >
-                Rename
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className={`${MENU_ITEM} text-bad`}
-                onClick={() => {
-                  document.getElementById("pipeline-more")?.hidePopover?.();
-                  setDeleting(selected);
-                }}
-              >
-                Delete
-              </button>
-            </div>
             <span className="mono text-[11px] text-t2">
               {[
                 collectionOf(selected),

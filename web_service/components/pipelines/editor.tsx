@@ -30,7 +30,7 @@ import { PipelineStudio, ViewSwitch } from "@/components/pipelines/studio";
 import { Memory, useHosts } from "@/components/create/memory-chip";
 import { hostMemory } from "@/lib/hosts";
 import { MEDIA_WORDS, stepProgress } from "@/lib/pipeline-run";
-import type { CanvasProps } from "@/components/pipelines/canvas";
+import type { CanvasMenus, CanvasProps } from "@/components/pipelines/canvas";
 import { api, ApiError, errorText, message, ok, type S } from "@/lib/api";
 import { applyBatchEvent, type BatchView } from "@/lib/batches";
 import { docOf, mergeProblems, paletteOf, type Doc, type Palette, type Problem } from "@/lib/graph";
@@ -443,11 +443,14 @@ export function PipelineEditor({
   const host = hostMemory(hosts, firstEnv);
   const sel = selected && doc.nodes[selected] ? selected : null;
   const blocked = problems.length > 0;
+  // plan 46: the canvas's menus (a node's, the empty canvas's) for the Assistant's menu and press
+  const canvasMenus = useRef<CanvasMenus | null>(null);
 
   // the assistant's editor actions (plan 18 §22.5): lib/pipeline edits on the freshest document, checked after each
   useScreenTools(
     // eslint-disable-next-line react-hooks/refs -- the refs are read when an action runs, after render
     editorTools({
+      menus: () => canvasMenus.current,
       pipeline: cur,
       doc: () => latest.current,
       edit: ai.edit,
@@ -565,6 +568,7 @@ export function PipelineEditor({
           style={{ background: "var(--in)" }}
         >
           <PipelineCanvas
+            menus={canvasMenus}
             doc={doc}
             titles={titles}
             problems={problems}

@@ -19,11 +19,11 @@ import {
   Redo2,
 } from "lucide-react";
 import { mod, openMenu, type MenuItem } from "@/components/context-menu";
-import { ItemButton } from "@/components/item-button";
+import { ItemButton, useItemKeys } from "@/components/item-button";
 import { ErrorNote } from "@/components/kit";
 import { AddDialog, type AddAt } from "@/components/magic/add";
 import { AssetDialog } from "@/components/magic/asset-dialog";
-import { BoardSwitcher } from "@/components/magic/boards";
+import { BoardSwitcher, type BoardsMenu } from "@/components/magic/boards";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { BlockDialog, CompareDialog } from "@/components/magic/block-dialog";
 import { FrameDialog } from "@/components/magic/frame-dialog";
@@ -297,6 +297,7 @@ function Editor({ board }: { board: Board }) {
   // the Assistant's screen actions and summary (tools/actions.json `magic`); its menu and press act through `act`
   const actRef = useRef<Act | null>(null);
   const toolbarRef = useRef<MenuItem[]>([]);
+  const boardsMenu = useRef<BoardsMenu | null>(null);
   useScreenTools({
     // eslint-disable-next-line react-hooks/refs -- the player is read when an action runs, after render
     ...magicTools({
@@ -395,6 +396,7 @@ function Editor({ board }: { board: Board }) {
       },
       gallery: setPicking,
       toolbar: () => toolbarRef.current,
+      boards: () => boardsMenu.current,
       views: board.makeViews,
       board: board.id,
       fromBoard: (fid, before = []) => {
@@ -464,44 +466,6 @@ function Editor({ board }: { board: Board }) {
   const zoomIn = (p: number) => clampZ(p * 1.25);
   const zoomOut = (p: number) => clampZ(p * 0.8);
   const fit = () => setPps(clampZ(fitPps));
-  // the keys (frame 1; the Timeline's where they mean the same)
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      const t = e.target instanceof Element ? e.target : null;
-      if (t?.closest("input, textarea, select, [contenteditable], dialog[open], [popover]")) return;
-      const cmd = e.metaKey || e.ctrlKey;
-      const k = e.key.toLowerCase();
-      if (k === "escape" && openPopover()) return; // Esc closes the boards popover, not the selection
-      let done = true;
-      if (cmd && k === "z") (e.shiftKey ? board.redo : board.undo)();
-      else if (cmd && k === "y") board.redo();
-      else if (cmd && k === "d" && sel.length) edit({ op: "duplicate", ids: sel });
-      else if (cmd && (k === "=" || k === "+")) setPps((p) => zoomIn(p));
-      else if (cmd && k === "-") setPps((p) => zoomOut(p));
-      else if (cmd && k === "c" && sel.length && !getSelection()?.toString())
-        setClip(doc.blocks.filter((b) => sel.includes(b.id)));
-      else if (cmd && k === "v" && clip) {
-        const lane = doc.blocks.find((b) => b.id === sel[0])?.lane ?? clip[0].lane;
-        act.paste?.(lane, frame);
-      } else if (cmd) done = false;
-      else if (e.shiftKey && k === "z") fit();
-      // API 1.115: Turn off / on the selection (Premiere's Enable key)
-      else if (e.shiftKey && k === "e" && sel.length) edit(offOps(doc, sel));
-      else if ((k === "delete" || k === "backspace") && sel.length)
-        edit({ op: "delete", ids: sel, mode });
-      else if (k === "s" && sel.length === 1) edit({ op: "split", id: sel[0], at: frame });
-      else if (k === " " && !t?.closest("button, [role=button]")) {
-        if (playing) player.current?.pause();
-        else player.current?.play();
-      } else if (k === "escape") {
-        setSel([]);
-        setUsedAsset(null);
-      } else done = false;
-      if (done) e.preventDefault();
-    };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  });
 
   const zPct = Math.round((Math.log(pps / lo) / Math.log(MAX_PPS / lo)) * 100) || 0;
 
@@ -626,7 +590,90 @@ function Editor({ board }: { board: Board }) {
     ] as (MenuItem | false)[]
   ).filter((x): x is MenuItem => !!x);
   /* eslint-enable react-hooks/refs */
+  // the keys (frame 1; the Timeline's where they mean the same), as items (plan 46): the toolbar's Undo, Redo and
+  // Play with their keys, and the board's shortcuts, bound once by useItemKeys
+  const one1 = sel.length === 1 ? sel[0] : null;
+  const keyItems: MenuItem[] = [
+    toolbar[0],
+    toolbar[1],
+    { id: "key.redo", label: "Redo", keys: mod("Y"), onPick: board.redo },
+    {
+      id: "key.duplicate",
+      label: "Duplicate",
+      keys: mod("D"),
+      off: sel.length ? undefined : "Nothing selected",
+      onPick: () => edit({ op: "duplicate", ids: sel }),
+    },
+    { id: "key.zoom_in", label: "Zoom in", keys: mod("="), onPick: () => setPps((x) => zoomIn(x)) },
+    {
+      id: "key.zoom_in_plus",
+      label: "Zoom in",
+      keys: `⇧${mod("=")}`,
+      onPick: () => setPps((x) => zoomIn(x)),
+    },
+    {
+      id: "key.zoom_out",
+      label: "Zoom out",
+      keys: mod("−"),
+      onPick: () => setPps((x) => zoomOut(x)),
+    },
+    {
+      id: "key.copy",
+      label: "Copy",
+      keys: mod("C"),
+      off: sel.length ? undefined : "Nothing selected",
+      // text selected on the page: the browser's own copy
+      onPick: () =>
+        getSelection()?.toString()
+          ? false
+          : void setClip(doc.blocks.filter((b) => sel.includes(b.id))),
+    },
+    {
+      id: "key.paste",
+      label: "Paste",
+      keys: mod("V"),
+      off: clip ? undefined : "Nothing copied",
+      onPick: () =>
+        act.paste?.(doc.blocks.find((b) => b.id === sel[0])?.lane ?? clip![0].lane, frame),
+    },
+    { id: "key.fit", label: "Fit", keys: "⇧Z", onPick: fit },
+    {
+      id: "key.turn_off",
+      label: "Turn off",
+      keys: "⇧E",
+      off: sel.length ? undefined : "Nothing selected",
+      onPick: () => edit(offOps(doc, sel)),
+    },
+    {
+      id: "key.delete",
+      label: "Delete",
+      keys: "⌫",
+      off: sel.length ? undefined : "Nothing selected",
+      onPick: () => edit({ op: "delete", ids: sel, mode }),
+    },
+    {
+      id: "key.split",
+      label: "Split at playhead",
+      keys: "S",
+      off: one1 ? undefined : "Select one block",
+      onPick: () => edit({ op: "split", id: one1!, at: frame }),
+    },
+    toolbar.find((x) => x.id === "board.play")!,
+    {
+      id: "key.escape",
+      label: "Clear the selection",
+      keys: "Esc",
+      // Esc closes the boards popover, not the selection
+      onPick: () => (openPopover() ? false : void (setSel([]), setUsedAsset(null))),
+    },
+  ];
+  useItemKeys(
+    keyItems,
+    true,
+    "input, textarea, select, [contenteditable], dialog[open], [popover]",
+  );
   const [undoItem, redoItem, , , , laneItem] = toolbar;
+  const tool = (id: string) => toolbar.find((x) => x.id === id)!;
   useEffect(() => {
     toolbarRef.current = toolbar;
   });
@@ -640,7 +687,7 @@ function Editor({ board }: { board: Board }) {
         <h1 className="sr-only">Magic: {board.name}</h1>
         {/* a long name (a board named from its prompt is up to 5 words) cuts short before the bar wraps (walk) */}
         <div className="flex flex-wrap items-center gap-3 md:flex-nowrap md:[&>*:not(:first-child)]:shrink-0">
-          <BoardSwitcher board={board} />
+          <BoardSwitcher board={board} menus={boardsMenu} />
           {board.namedBy && (
             <span
               role="status"
@@ -714,31 +761,23 @@ function Editor({ board }: { board: Board }) {
         ) : (
           <div className="mb">
             <div className="btools" role="toolbar" aria-label="Board tools">
-              <button
-                type="button"
+              <ItemButton
+                item={tool("board.snap")}
                 className={`chip bevel ${snapOn ? "on" : ""}`}
-                aria-pressed={snapOn}
                 title="Snap to edges, the playhead and the ruler"
-                onClick={() => setSnapOn((x) => !x)}
-              >
-                <MagnetGlyph />
-                Snap
-              </button>
+                glyph={<MagnetGlyph />}
+              />
               <div className="seg" role="group" aria-label="Place">
                 {(["insert", "overwrite"] as const).map((m) => (
-                  <button
+                  <ItemButton
                     key={m}
-                    type="button"
-                    aria-pressed={mode === m}
+                    item={tool(`board.mode.${m}`)}
                     title={
                       m === "insert"
                         ? "Insert pushes what's after along"
                         : "Overwrite covers what's there (or hold Alt while dragging)"
                     }
-                    onClick={() => setMode(m)}
-                  >
-                    {m === "insert" ? "Insert" : "Overwrite"}
-                  </button>
+                  />
                 ))}
               </div>
               <ItemButton item={laneItem} size={13} className="chip bevel" />
@@ -772,36 +811,33 @@ function Editor({ board }: { board: Board }) {
               </button>
               <span className="bsep" />
               {/* Play the board from the playhead (MagicBoard frame 1; owner, 2026-11-27: "keep it run add play button") */}
-              <button
-                type="button"
+              <ItemButton
+                item={tool("board.play")}
                 className="chip bevel max-md:hidden"
-                aria-label={playing ? "Pause the board" : "Play the board"}
-                aria-keyshortcuts="Space"
+                name={playing ? "Pause the board" : "Play the board"}
                 title={playing ? "Pause (Space)" : "Play the board from the playhead (Space)"}
-                onClick={() => (playing ? player.current?.pause() : player.current?.play())}
-              >
-                {playing ? <Pause10 /> : <Play10 />}
-                {playing ? "Pause" : "Play"}
-              </button>
+                glyph={playing ? <Pause10 /> : <Play10 />}
+                after={playing ? "Pause" : "Play"}
+                iconOnly
+              />
               {/* the board's estimate is the key's short suffix, its words in the tooltip (owner, 2026-11-28) */}
-              <button
-                type="button"
+              <ItemButton
+                item={tool("board.run")}
                 className="chip bevel"
-                disabled={!runnable.length}
-                onClick={() => void runBoard()}
                 style={{ anchorName: "--magic-runboard" } as React.CSSProperties}
                 title={
                   boardEst != null && runnable.length
                     ? `About ${estText(boardEst)}${boardHost ? ` on ${boardHost}` : ""}, from your own recent runs of these models`
                     : "Runs every block that isn't done"
                 }
-              >
-                <Play10 />
-                Run board
-                {boardEst != null && runnable.length > 0 && (
-                  <span className="mono text-t2">· ≈ {clockEst(boardEst)}</span>
-                )}
-              </button>
+                glyph={<Play10 />}
+                after={
+                  boardEst != null &&
+                  runnable.length > 0 && (
+                    <span className="mono text-t2">· ≈ {clockEst(boardEst)}</span>
+                  )
+                }
+              />
               {asking && (
                 <AskPop
                   anchor="--magic-runboard"
@@ -828,16 +864,13 @@ function Editor({ board }: { board: Board }) {
                 </AskPop>
               )}
               {board.going.length > 0 && (
-                <button
-                  type="button"
+                <ItemButton
+                  item={tool("board.stop_runs")}
                   className="chip bevel"
                   title="Stops the board's queued and running runs (asks first)"
                   style={{ anchorName: "--magic-stopruns" } as React.CSSProperties}
-                  onClick={() => setStopAsk(true)}
-                >
-                  <Square size={13} aria-hidden />
-                  Stop runs ({board.going.length})
-                </button>
+                  glyph={<Square size={13} aria-hidden />}
+                />
               )}
               {stopAsk && board.going.length > 0 && (
                 <AskPop

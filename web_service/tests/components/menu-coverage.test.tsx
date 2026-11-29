@@ -161,10 +161,8 @@ describe("every Magic menu item has an Assistant twin", () => {
       "ref.remove",
       "ref.show",
     ];
-    // the toolbar (board.*) is built by the board itself: magic-assistant.test checks it against its buttons
-    expect(c.stale.filter((k) => !NOT_IN_SAMPLE.includes(k) && !k.startsWith("board."))).toEqual(
-      [],
-    );
+    // the toolbar (board.*) and the name menu (boards.*) are built by the board itself: magic-assistant.test checks it against its buttons
+    expect(c.stale.filter((k) => !NOT_IN_SAMPLE.includes(k) && !k.startsWith("board"))).toEqual([]);
   });
 });
 
@@ -262,6 +260,32 @@ describe("press on Magic", () => {
     expect(a.edit).toHaveBeenCalledWith([{ op: "asset", id: x.id, set: { name: "Mara Two" } }]);
     const v = (await magicPress(actOn(), `${x.id}/${x.sheet[0]}`, "view.rename", "Front")) as Asked;
     expect(v.card.kind).toBe("board_edit");
+  });
+
+  it("the board name's Delete board is the delete card; Rename with a value saves the name", async () => {
+    const remove = vi.fn();
+    const rename = vi.fn();
+    const a = actOn({
+      boards: () => ({
+        menu: () => ({
+          title: "Fox",
+          items: [
+            { id: "boards.rename", label: "Rename", onPick: vi.fn() },
+            { id: "boards.delete", label: "Delete board", danger: true, onPick: remove },
+          ],
+        }),
+        rename,
+      }),
+    });
+    const r = (await magicPress(a, "board", "boards.delete")) as Asked;
+    expect(r.card).toMatchObject({ kind: "delete", danger: true });
+    expect(remove).not.toHaveBeenCalled();
+    await r.yes();
+    expect(remove).toHaveBeenCalled();
+    expect(outcome(await magicPress(a, "board", "boards.rename", "Rain")).text).toBe(
+      "Fox › Rename · Rain",
+    );
+    expect(rename).toHaveBeenCalledWith("Rain");
   });
 
   it("Stop asks on its card: a stop loses the work in flight", async () => {
