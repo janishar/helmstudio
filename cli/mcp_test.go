@@ -689,6 +689,11 @@ func TestMCPMagicBoards(t *testing.T) {
 		!strings.Contains(text(res), "no block zz") {
 		t.Errorf("show_board unknown: %s", text(res))
 	}
+	// review of alpha.9: an empty blocks list is refused, as studio's show_board refuses it
+	if res, _ := call(t, cs, "show_board", map[string]any{"board_id": id, "blocks": []any{}}); !res.IsError ||
+		!strings.Contains(text(res), "minItems") && !strings.Contains(text(res), "blocks must name a block") {
+		t.Errorf("show_board empty: %s", text(res))
+	}
 	if o := outs["run_blocks"]; o["revision"] != float64(6) || o["plan"].(map[string]any)["ask"] != true || len(o["started"].([]any)) != 1 || o["seconds"] != float64(12) {
 		t.Errorf("run: %v", o)
 	}

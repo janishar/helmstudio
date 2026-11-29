@@ -314,6 +314,10 @@ func modelRefs(w registry.Workflow) *dto.MagicRefs {
 	}
 	if aok {
 		out.Mentions.Audio = auds.Mention
+		// API 1.117: a short audio reference is read padded with silence to min_s; the web counts it so too
+		if f := mediaItem(auds, "audio"); f != nil && f.Pad && f.MinS > 0 {
+			out.AudioPadS = &f.MinS
+		}
 		_, picName, _ := strings.Cut(w.Standard.Fields["refs"], ".")
 		for _, r := range auds.Rules {
 			out.AudioNeedsPicture = out.AudioNeedsPicture || strings.Contains(r.When, "len("+picName+") == 0")

@@ -171,11 +171,11 @@ const outcome = (o: Outcome | Asked) => {
 };
 
 describe("press on Magic", () => {
-  it("lists a thing's menu by id and refuses a greyed item with its own reason", () => {
+  it("lists a thing's menu by id and refuses a greyed item with its own reason", async () => {
     const a = actOn({ playhead: 0 });
     const m = magicMenu(a, "s2")!;
     expect(m.kind).toBe("block");
-    expect(outcome(magicPress(a, "s2", "block.split"))).toEqual({
+    expect(outcome(await magicPress(a, "s2", "block.split"))).toEqual({
       status: "failed",
       text: "Shot 2 › Split at playhead · greyed: Put the playhead on it",
       error: "Shot 2 › Split at playhead · greyed: Put the playhead on it",
@@ -185,7 +185,7 @@ describe("press on Magic", () => {
 
   it("an edit is the board_edit card; Apply makes it, nothing before", async () => {
     const a = actOn();
-    const r = magicPress(a, "s2", "block.duplicate") as Asked;
+    const r = (await magicPress(a, "s2", "block.duplicate")) as Asked;
     expect(r.card).toMatchObject({
       kind: "board_edit",
       rows: [["Change", "Shot 2 › Duplicate"]],
@@ -198,7 +198,7 @@ describe("press on Magic", () => {
 
   it("a run ends at the magic_run card and runs only on its Yes", async () => {
     const a = actOn();
-    const r = magicPress(a, "s1", "block.run") as Asked;
+    const r = (await magicPress(a, "s1", "block.run")) as Asked;
     expect(r.card).toMatchObject({ kind: "magic_run", tags: ["uses the GPU"], go: "RUN" });
     expect(a.run).not.toHaveBeenCalled();
     await r.yes();
@@ -208,17 +208,17 @@ describe("press on Magic", () => {
   it("a length is set with value; a submenu item by its own id; a select is done at once", async () => {
     const a = actOn();
     const v = a.doc.blocks.find((b) => b.kind === "voice")!;
-    const fade = magicPress(a, v.id, "block.fade_in", 2) as Asked;
+    const fade = (await magicPress(a, v.id, "block.fade_in", 2)) as Asked;
     await fade.yes();
     expect(a.edit).toHaveBeenCalledWith([{ op: "block", id: v.id, set: { fade_in: 2 } }]);
-    expect(outcome(magicPress(a, v.id, "block.fade_in", 99)).text).toMatch(
+    expect(outcome(await magicPress(a, v.id, "block.fade_in", 99)).text).toMatch(
       /value: a number from 0 to 10/,
     );
     const lane = a.doc.lanes.find((l) => l.id !== "shots")!;
-    const move = magicPress(actOn(), "s2", `block.add_effect.grade`) as Asked;
+    const move = (await magicPress(actOn(), "s2", `block.add_effect.grade`)) as Asked;
     expect(move.card.kind).toBe("board_edit");
-    expect(outcome(magicPress(a, lane.id, "lane.move_up")).status).toBeDefined();
-    expect(outcome(magicPress(a, "s2", "block.open"))).toMatchObject({
+    expect(outcome(await magicPress(a, lane.id, "lane.move_up")).status).toBeDefined();
+    expect(outcome(await magicPress(a, "s2", "block.open"))).toMatchObject({
       status: "done",
       text: "Shot 2 › Open",
     });
@@ -227,9 +227,46 @@ describe("press on Magic", () => {
 
   it("a rename with value is the lane's own op on its card", async () => {
     const a = actOn();
-    const r = magicPress(a, "shots", "lane.rename", "Takes") as Asked;
+    const r = (await magicPress(a, "shots", "lane.rename", "Takes")) as Asked;
     await r.yes();
     expect(a.edit).toHaveBeenCalledWith([{ op: "lane", id: "shots", set: { name: "Takes" } }]);
     expect(a.rename).not.toHaveBeenCalled();
+  });
+
+  it("a delete is the delete card, never Always allow; a block, a lane, an asset or several", async () => {
+    // review of alpha.9: a delete under board_edit's Always allow applied with no card
+    const a = actOn({ sel: ["s1", "s3"] });
+    for (const [on, id] of [
+      ["s1", "block.delete"],
+      ["shots", "lane.delete"],
+      [a.doc.assets[0].id, "asset.delete"],
+      ["selection", "multi.delete"],
+    ]) {
+      const r = (await magicPress(a, on, id)) as Asked;
+      expect(r.card).toMatchObject({ kind: "delete", danger: true });
+      expect(r.card.always).toBeUndefined();
+    }
+    expect(a.edit).not.toHaveBeenCalled();
+  });
+
+  it("an asset's or a view's rename with value is recorded on its card, not made at once", async () => {
+    const a = actOn();
+    const x = a.doc.assets[0];
+    const r = (await magicPress(a, x.id, "asset.rename", "Mara Two")) as Asked;
+    expect(a.edit).not.toHaveBeenCalled();
+    expect(r.card.kind).toBe("board_edit");
+    await r.yes();
+    expect(a.edit).toHaveBeenCalledWith([{ op: "asset", id: x.id, set: { name: "Mara Two" } }]);
+    const v = (await magicPress(actOn(), `${x.id}/${x.sheet[0]}`, "view.rename", "Front")) as Asked;
+    expect(v.card.kind).toBe("board_edit");
+  });
+
+  it("Stop asks on its card: a stop loses the work in flight", async () => {
+    const a = actOn();
+    const r = (await magicPress(a, "s2", "block.stop")) as Asked;
+    expect(r.card).toMatchObject({ kind: "stop", go: "STOP" });
+    expect(a.stop).not.toHaveBeenCalled();
+    await r.yes();
+    expect(a.stop).toHaveBeenCalledWith(["s2"]);
   });
 });

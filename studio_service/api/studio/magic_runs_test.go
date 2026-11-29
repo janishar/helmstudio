@@ -140,7 +140,7 @@ func TestMagicH3References(t *testing.T) {
 	r := refs.Refs
 	if r == nil || r.Images != 9 || r.Videos != 3 || r.Audios != 3 || r.Total != 12 || r.MaxS == nil || *r.MaxS != 15 ||
 		r.Mentions != (dto.MagicMentions{Image: "<Picture {n}>", Video: "<Video {n}>", Audio: "<Audio {n}>"}) ||
-		!r.AudioNeedsPicture || fmt.Sprint(r.NotWith) != "[first last]" {
+		!r.AudioNeedsPicture || fmt.Sprint(r.NotWith) != "[first last]" || r.AudioPadS == nil || *r.AudioPadS != 2 {
 		t.Fatalf("%+v", r)
 	}
 

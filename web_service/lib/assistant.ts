@@ -381,14 +381,21 @@ export function fitScreen(s: Screen, aim = SCREEN_AIM): Screen {
 /** readScreen {part, from?}: that part of the whole summary's fields as JSON text, a page of 24 000 characters from
  * `from`, with `next` while there is more. */
 export function readPart(fields: Record<string, unknown>, part: string, from = 0): Outcome {
-  if (!(part in fields))
+  if (!Object.hasOwn(fields, part))
     return failed(`Read more · no part ${part}: the parts are ${Object.keys(fields).join(", ")}`);
   const text = JSON.stringify(fields[part]);
-  const next = from + PAGE < text.length ? from + PAGE : undefined;
+  // the page as the transcript keeps it (JSON again: every " and \ escaped) stays within PAGE, so the result never
+  // reaches pipelines' cut and `next` always arrives
+  let end = Math.min(text.length, from + PAGE);
+  for (let over = JSON.stringify(text.slice(from, end)).length - PAGE; over > 0;) {
+    end -= Math.ceil(over / 2);
+    over = JSON.stringify(text.slice(from, end)).length - PAGE;
+  }
+  const next = end < text.length ? end : undefined;
   return done(`Read more · ${part}`, {
     result: {
       part,
-      text: text.slice(from, from + PAGE),
+      text: text.slice(from, end),
       chars: text.length,
       ...(next && { next }),
     },

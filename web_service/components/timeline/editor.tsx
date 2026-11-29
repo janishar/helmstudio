@@ -314,13 +314,19 @@ export function TimelineEditor({ id }: { id?: string }) {
   }, []);
 
   // ------------------------------------------------------------------ edits
+  // the last notice an edit set (a refusal: "The clip would overlap…"), read by the Assistant's press (plan 46)
+  const noticeRef = useRef("");
+  const editNotice = useCallback((n: React.SetStateAction<React.ReactNode>) => {
+    noticeRef.current = typeof n === "string" ? n : "";
+    setNotice(n);
+  }, []);
   const { queueRef, reload, commit, server } = useTimelineEdits({
     tlRef,
     setTl,
     draft,
     setDraft,
     facts,
-    setNotice,
+    setNotice: editNotice,
     setError,
     setSaid,
   });
@@ -1504,6 +1510,7 @@ export function TimelineEditor({ id }: { id?: string }) {
       dialog: lib.ask,
       voiceCtx: ANY,
       menu: (on) => menuOf(on) ?? null,
+      notices: noticeRef,
     }),
   );
 

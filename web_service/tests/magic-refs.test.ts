@@ -83,6 +83,23 @@ describe("references (MagicReferences 1 and 2)", () => {
     );
   });
 
+  it("counts a short sound padded to audio_pad_s, as studio reads it (review of alpha.9)", () => {
+    const { doc, takes } = board();
+    for (const id of doc.blocks.find((b) => b.id === "x1")!.takes) takes[id].duration = 0.9;
+    const lim = { ...LIM, audio_pad_s: 2 };
+    expect(countLine(doc, takes, refs, lim)).toMatch(/ · 2\.0 s of 15 s sound$/);
+    expect(countLine(doc, takes, refs, LIM)).toMatch(/ · 0\.9 s of 15 s sound$/); // a model with no pad
+    // 14 s and a 0.9 s line read 16 s padded: over the 15 s
+    const two = [...refs, { block: "s3", part: "take" } as Ref];
+    for (const id of doc.blocks.find((b) => b.id === "s3")!.takes) {
+      takes[id].kind = "audio";
+      takes[id].duration = 14;
+    }
+    expect(refLimit(doc, takes, two.slice(3), { ...lim, audio_needs_picture: false })).toMatch(
+      /^Sound references read 16\.0 s: at most 15 s in all\./,
+    );
+  });
+
   it("says the first limit broken in the pack's words", () => {
     const { doc, takes } = board();
     expect(refLimit(doc, takes, refs, LIM)).toBeUndefined();

@@ -284,21 +284,27 @@ describe("the screen summary and the actions", () => {
       workflows: Array.from({ length: 2000 }, (_, i) => ({ id: `w${i}` })),
     };
     const text = JSON.stringify(fields.workflows);
-    const one = readPart(fields, "workflows");
-    expect(one).toMatchObject({ status: "done", text: "Read more · workflows" });
-    expect(one.result).toEqual({
-      part: "workflows",
-      text: text.slice(0, 24000),
-      chars: text.length,
-      next: 24000,
-    });
-    const two = readPart(fields, "workflows", 24000).result as { text: string; next?: number };
-    expect(two.text).toBe(text.slice(24000)); // the rest, no next
-    expect(two.next).toBeUndefined();
+    const pages: string[] = [];
+    let from: number | undefined = 0;
+    while (from !== undefined) {
+      const r = readPart(fields, "workflows", from);
+      expect(r).toMatchObject({ status: "done", text: "Read more · workflows" });
+      const p = r.result as { text: string; chars: number; next?: number };
+      expect(p.chars).toBe(text.length);
+      // review of alpha.9: escaped again (every quote) a page stays within 24 000, so `next` is never cut off
+      expect(JSON.stringify(p.text).length).toBeLessThanOrEqual(24000);
+      pages.push(p.text);
+      from = p.next;
+    }
+    expect(pages.length).toBeGreaterThan(1);
+    expect(pages.join("")).toBe(text);
     expect(readPart(fields, "lanes")).toMatchObject({
       status: "failed",
       text: "Read more · no part lanes: the parts are screen, workflows",
     });
+    // an inherited name is not a part
+    expect(readPart(fields, "toString").status).toBe("failed");
+    expect(readPart(fields, "__proto__").status).toBe("failed");
   });
   it("checks an action's arguments against tools/actions.json", () => {
     expect(argsError("create", "seeds", { n: 2 })).toBeNull();

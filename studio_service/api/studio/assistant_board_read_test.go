@@ -29,6 +29,21 @@ func bigBoard(lanes, per int) map[string]any {
 	return out
 }
 
+// review of alpha.9: the short form keeps a block's off, mute and has_audio and a lane's off (API 1.115), as small
+func TestShowBoardShortKeepsOff(t *testing.T) {
+	view := bigBoard(5, 5)
+	jsonRows(view["blocks"])[0]["off"], jsonRows(view["blocks"])[1]["mute"] = true, true
+	jsonRows(view["blocks"])[1]["has_audio"] = true
+	jsonRows(view["lanes"])[2]["off"] = true
+	got := shortBoard(view, map[string]any{"seconds": 1.0})
+	board := got["board"].(map[string]any)
+	blocks, lanes := board["blocks"].([]map[string]any), board["lanes"].([]map[string]any)
+	if got["short"] == nil || blocks[0]["off"] != true || blocks[1]["mute"] != true || blocks[1]["has_audio"] != true ||
+		lanes[2]["off"] != true || blocks[2]["off"] != nil {
+		t.Fatal(blocks[:3], lanes[2])
+	}
+}
+
 // API 1.114: a big board comes short but keeps every block id; the last lane's block reads back whole.
 func TestShowBoardShortAndPick(t *testing.T) {
 	plan := map[string]any{"seconds": 9.0, "ask": false, "ask_text": "1 shot", "limit_minutes": 10.0, "blocks": []any{}}

@@ -10271,6 +10271,8 @@ export interface components {
                 };
                 /** @description an audio reference needs a picture or video reference too */
                 audio_needs_picture: boolean;
+                /** @description from 1.118: an audio reference shorter is read padded with silence to this (MiniMax H3: 2), and counted so against max_s; absent: as it is */
+                audio_pad_s?: number;
                 /** @description fields it cannot go with (H3: first and last) */
                 not_with?: ("first" | "last")[];
             };

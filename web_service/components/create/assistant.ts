@@ -16,6 +16,7 @@ import {
 import type { ScreenSpec } from "@/components/assistant/tools";
 import type { Item as MenuEntry } from "@/components/context-menu";
 import { hasSound, takeById, type LibraryAsk } from "@/components/assistant/library";
+import { findItem, pick, refusal } from "@/lib/menu-press";
 import type { VoiceCtx } from "@/components/create/voices";
 import { canvasOf } from "@/components/create/form";
 import { frameTake } from "@/components/create/frame-in";
@@ -386,6 +387,38 @@ export function createTools(c: CreateCtx): ScreenSpec {
     // plan 46 phase 4 (owner: Create and the Gallery first): a take's menu by its id (the shown one: `selection`)
     menu: (on) => c.menu?.(on === "selection" ? (c.shownTake?.id ?? "") : on) ?? null,
     selected: () => (c.shownTake ? "selection" : null),
+    // plan 46: nothing that spends or deletes without a card. A failed run's Retry posts a new GPU run: the Generate
+    // card; its Delete removes the run at once: the delete card. A take's Delete opens the screen's own confirm.
+    press: async (on, id, value) => {
+      const m = c.menu?.(on === "selection" ? (c.shownTake?.id ?? "") : on);
+      if (!m) return failed(`Press · nothing called ${on} on Create`);
+      const f = findItem(m.load ? await m.load() : m.items, id, [m.title]);
+      const no = refusal(f, id, value);
+      if (no) return no;
+      const line = f!.path.join(" › ");
+      if (id === "run.retry")
+        return {
+          card: {
+            kind: "generate",
+            title: "Run it again?",
+            rows: [["Run", line]],
+            tags: ["uses the GPU"],
+            go: "GENERATE",
+            fine: "The same as Retry on the failed run: a new run, and the failed one goes.",
+          },
+          yes: async () => (pick(f!.item), done(`You clicked GENERATE · ${line}`)),
+        };
+      if (id === "run.delete")
+        return deleteCard(
+          `Delete · ${line}`,
+          "The failed run",
+          "The session and its other runs and takes",
+          "This can't be undone. The same as Delete on the failed run.",
+          async () => (pick(f!.item), done(`Deleted · ${line}`)),
+        );
+      pick(f!.item, value);
+      return done(line);
+    },
     summary: () => ({
       view: c.view,
       session: c.session ? { id: c.session.id, title: c.session.title } : null,

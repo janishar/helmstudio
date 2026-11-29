@@ -1479,7 +1479,8 @@ unchanged; a video never fills them.
   param or item field with `min_s` may carry `pad: true` (registry `param.pad`, accepts `[audio]`): a take or a trim
   part shorter than `min_s` is no longer refused (neither `take <id> lasts …` nor `the part lasts …; this input takes
   at least …`); the pack reads it padded with silence at its end to `min_s` (ffmpeg `apad=whole_dur`), and
-  `max_total_s` counts it as `min_s` (13.5 s + a 0.9 s part = 15.5 s). Offers fill it too (a 1.5 s audio take offers
+  `max_total_s` counts it as `min_s` (13.5 s + a 0.9 s part = 15.5 s); from 1.118 `MagicModel.refs.audio_pad_s`
+  says it to Magic's references (their count line and limits count a short sound padded). Offers fill it too (a 1.5 s audio take offers
   MiniMax H3 References). Create shows a neutral note on the row, `0.9 s · padded to 2.0 s`. MiniMax H3's
   `generate.audios[].audio` has `min_s: 2, pad: true` (h3's audio encoder needs 2 s); its sound total (`the sound
   references last …`) counts the padded length too. `max_s` is unchanged. **Take names**: from 1.117 a 422 that
@@ -5262,7 +5263,9 @@ A screen's right-click menus are the Assistant's action list. Phase 2: Magic and
   length's number (within its range) or the name a rename asks for. The line is the item's path in the menu's
   words (`Shot 2 › Fit › Fill`). Pipelines refuses (asks the model again) an id its screen's `items` does not list.
 - **The wrap, not the item, decides what asks.** On Magic the item is picked with an Act that records instead of
-  doing: an edit is the `board_edit` card (Apply makes it; ⌘Z on the board takes it back), a run or anything that
+  doing: an edit is the `board_edit` card (Apply makes it; ⌘Z on the board takes it back), a delete (a block or
+  several, a lane, an asset) the `delete` card, a Stop the `stop` card (it loses the work in flight), a rename
+  asked with askName recorded the same way, a run or anything that
   spends (Make views, Generate from board) the `magic_run` card (Run), nothing before the Yes; a pick that records
   nothing (select, play, open a dialog) is done at once, and a dialog it opened is the user's from then on. On the
   Timeline a press is the user's own pick: its edits save as the screen's own, and the line has Undo (the
@@ -5297,7 +5300,9 @@ A screen's right-click menus are the Assistant's action list. Phase 2: Magic and
   count in the message's caps.
 - **Always allow** (owner, 2026-11-29: "yes"): the web's card of an Undo-able change (a Magic edit pressed from a
   menu) offers Always allow: the Yes now, and that card kind's next one in the same chat runs without asking (this
-  tab, until it reloads). Never for a run, a spend or a delete.
+  tab, until it reloads). Never for a run, a spend, a stop or a delete (a danger card never offers it, and a kept
+  allow never skips one). Create's press asks too: a failed run's Retry on the Generate card, its Delete on the
+  delete card. A Timeline press whose edit the sequence refuses at once fails with the refusal's words.
 
 ## Plugins (API 1.61; board docs/mock/Plugins.dc.html, release 0.1.0-alpha.2 items 33-34; normative)
 
