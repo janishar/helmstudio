@@ -78,5 +78,7 @@ other sections point to it rather than restate it.
 | [NVIDIA on Linux](guides/nvidia-linux.md) | Linux or Windows (WSL2) with an NVIDIA card: the driver, uv, SGLang, make runners-nvidia |
 | [Release checklist](release/checklist.md) | The steps for every release, first for 0.1.0-alpha.1: gates, clean-room install, hygiene, versions, artifacts, README and docs site |
 
+Proofs of concept in the repo: [Revoice and Upscale, 2026-11](research/revoice-upscale-poc-2026-11.md) (the models tried for plans 47 and 48, their results on the Mac, licences, the owner's decisions).
+
 Research notes (`docs/reference-notes/`) stay on the owner's machine and are not published; links to them from the plan
 work only in a local checkout.
