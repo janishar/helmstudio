@@ -345,6 +345,18 @@ stages:
               help: "The spans to convert, each with its target voice."}
       background_db: {type: float, label: Background, default: 0, min: -24, max: 6, step: 0.5}
       delay_ms: {type: int, label: Delay per step (ms), default: 300, min: 0, max: 10000}
+  # Upscale (API 1.124, contracts/README.md Upscale; workflow echo-upscale): the fake upscale (fake.py upscale)
+  upscale:
+    title: Upscale (fake)
+    help: "Fake upscale: a still clip of `upscaled to <w>x<h>` at the size asked, the source's frames and fps; the report as the real one's."
+    outputs: {video: Video, report: Text}
+    reports: [report]
+    params:
+      source: {type: media, label: Take, default: null, accepts: [video], max_s: 20, help: "The video take."}
+      width: {type: int, label: Width, default: 1280, min: 16, max: 2048, step: 8}
+      height: {type: int, label: Height, default: 736, min: 16, max: 2048, step: 8}
+      tiles: {type: enum, label: Tiles, default: "off", enum: ["off", "on"]}
+      delay_ms: {type: int, label: Delay per step (ms), default: 300, min: 0, max: 10000}
 # The fake family takes LoRAs (registry models[].lora): exactly the modules the contract LoRA fixtures
 # (contracts/fixtures/loras) name, so they fit echo on a stack without a GPU. Family detection prefers a family a
 # non-fake env publishes, so a real Qwen LoRA is qwen-image wherever both are published. Model-free: no component is

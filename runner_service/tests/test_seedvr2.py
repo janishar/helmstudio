@@ -1,4 +1,6 @@
-"""The seedvr2 pack, phase 0 (plan 48): setup's refusal and the child's ComfyUI checks without the models; with
+"""The seedvr2 pack (plan 48): its registry values equal the canonical fixtures; the upscale stage end to end with a fake
+child (the job it writes, the phases, the Video value and report); setup's refusal and the child's ComfyUI checks
+without the models; with
 SEEDVR2_REAL=1 (the seedvr2 extra, ComfyUI fetched: make seedvr2; the 3B weights on disk, about 37 GB free) the parity
 test: Lost Lamb shot 1's H3 draft (864x480, 124 frames) to 1280x736 against tests/golden/seedvr2/lost-lamb-shot1-3b-1280.json
 (the frames bit-identical, else each frame's mean absolute difference from the POC's frames under 1.0 of 255; sharpness
@@ -15,9 +17,13 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from conftest import CONTRACTS
 
+from core import media
 from core.graph import RunError
 from packs.seedvr2 import native
+
+FIXTURES = CONTRACTS / "fixtures/registry"
 
 GOLDEN = Path(__file__).parent / "golden/seedvr2/lost-lamb-shot1-3b-1280.json"
 REAL = os.environ.get("SEEDVR2_REAL") == "1"
@@ -38,6 +44,91 @@ def metrics(frames: np.ndarray) -> dict:
     return {"sharpness": round(float(lap.var(axis=(1, 2)).mean()), 1),
             "flicker": round(float(np.abs(np.diff(block, axis=0)).mean()), 3),
             "frames_sha256": [hashlib.sha256(f.tobytes()).hexdigest() for f in frames]}  # fmt: skip
+
+
+def fixture(key: str) -> dict:
+    return json.loads((FIXTURES / f"seedvr2.{key}.valid.json").read_text())
+
+
+def test_nodes_workflows_and_models_match_the_fixtures():
+    from core import registry
+
+    values = registry.build("native")[0]
+    kinds = {n["kind"] for n in fixture("nodes")["nodes"]}
+    assert [n for n in values["nodes"]["nodes"] if n["kind"] in kinds] == fixture("nodes")["nodes"]
+    assert [w for w in values["workflows"]["workflows"] if w["family"] == "seedvr2"] == fixture("workflows")[
+        "workflows"
+    ]
+    (got,) = [m for m in values["models"]["models"] if m["family"] == "seedvr2"]
+    (want,) = fixture("models")["models"]
+    assert {k: got[k] for k in ("id", "family", "title", "media", "runtimes")} == {
+        k: want[k] for k in ("id", "family", "title", "media", "runtimes")}  # fmt: skip
+    keys = ("id", "title", "dir", "source", "precisions")
+    assert [{k: v[k] for k in keys} for v in got["variants"]] == [{k: v[k] for k in keys} for v in want["variants"]]
+
+
+FAKE_CHILD = """
+import json, subprocess, sys
+job = json.load(open(sys.argv[1]))
+json.dump(job, open(job["out"] + ".job.json", "w"))
+for s in ("load", "encode", "dit", "decode", "post", "mux"):
+    print(f"{s} 1/1", file=sys.stderr, flush=True)
+subprocess.run(["ffmpeg", "-v", "error", "-i", job["input"], "-vf", f"scale={job['width']}:{job['height']}",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "copy", job["out"]], check=True)
+json.dump({"frames": 24, "size": [job["width"], job["height"]], "tiles": job["tiles"], "chunks": 1, "sound": True,
+           "seconds": {"dit": 1.0}, "total_s": 1.0, "peak_gb": 30.1}, open(job["report"], "w"))
+"""
+
+
+class Ctx:
+    node = "upscale"
+
+    def __init__(self) -> None:
+        self.seen = []
+
+    def check(self) -> None:
+        pass
+
+    def progress(self, step, of, phase=None, phase_id=None) -> None:
+        self.seen.append((phase, phase_id))
+
+
+class Model:
+    def __init__(self, files: bool = True) -> None:
+        self.has = files
+
+    def files(self, component):
+        return [Path(f"/models/{component}.safetensors")] if self.has else []
+
+
+def test_upscale_runs_the_child_and_keeps_the_sound(tmp_path, monkeypatch):
+    script = tmp_path / "fake_child.py"
+    script.write_text(FAKE_CHILD)
+    monkeypatch.setattr(native, "CHILD", script)
+    monkeypatch.setattr(native, "ready", lambda: True)
+    clip = tmp_path / "in.mp4"
+    media.ffmpeg(["-f", "lavfi", "-i", "color=c=gray:s=64x48:r=24:d=1", "-f", "lavfi", "-i", "sine=f=330:d=1",
+                  "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(clip)])  # fmt: skip
+    ctx = Ctx()
+    out = native.upscale(ctx, {"source": {"data": clip.read_bytes()}, "width": 128, "height": 96, "tiles": "on",
+                               "color": "lab"}, {"model": Model()})  # fmt: skip
+    v = out["video"]
+    assert v["poster"].size == (128, 96) and v["has_audio"] and v["frames"] == 24
+    assert json.loads(out["report"])["tiles"] == native.TILE_PX
+    assert ctx.seen[-1] == ("copying the sound", "mux")  # progress is polled: a quick child shows its last line
+    with pytest.raises(RunError, match="No Upscale model: Models"):
+        native.upscale(ctx, {"source": {"data": b""}, "width": 128, "height": 96, "tiles": "off", "color": "lab"},
+                       {"model": Model(files=False)})  # fmt: skip
+
+
+def test_the_peak_formula_is_the_measured_one():
+    from core.pack import compile_formula, evaluate
+
+    (node,) = [n for n in fixture("nodes")["nodes"] if n["kind"] == "seedvr2/upscale"]
+    code = compile_formula(node["peak_gb"], {"width", "height", "tiles", "frames"})
+    at = lambda w, h, t: evaluate(code, {"width": w, "height": h, "tiles": t, "frames": 124})
+    assert 37 < at(1280, 736, "off") < 38.5 and 27 < at(1280, 736, "on") < 29  # measured 37.4 and 27.5
+    assert at(640, 368, "off") == 30  # the encode's floor
 
 
 def test_metrics_see_sharpness_and_flicker():

@@ -128,6 +128,7 @@ NVIDIA (distilled-fp8, dev-int8): times and peaks not known yet. [pack]
 
 ## Pitfalls
 - A finished shot whose picture is right but a voice is wrong: revoice the take (find_speakers, then revoice), do not run the shot again. [Revoice]
+- A take that looks right but is small: upscale it (upscale, 3B; plan: true first), never run the shot again at full size. [Upscale]
 
 - Never change stage steps (8 and 3): fewer leave noise in the clip. [pack]
 - Keep 24 fps: other rates change the motion and drift. Audio to video takes 24 only. [pack]

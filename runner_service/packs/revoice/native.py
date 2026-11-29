@@ -23,8 +23,6 @@ import tempfile
 import time
 from pathlib import Path
 
-from PIL import Image
-
 import config
 from core import ask as asks
 from core import child, media
@@ -212,19 +210,6 @@ def target_wav(ctx, t: dict, tmp: Path, k: int) -> Path:
     return out
 
 
-def video_value(mp4: Path, tmp: Path) -> dict:
-    info = media.probe(mp4)
-    media.frame_png(mp4, 0, tmp / "poster.png")
-    media.frame_png(mp4, info["frames"] - 1, tmp / "last.png")
-    with Image.open(tmp / "poster.png") as im:
-        poster = im.copy()
-    with Image.open(tmp / "last.png") as im:
-        last = im.copy()
-    num, den = (int(x) for x in info["stream"]["frame_rate"].split("/"))
-    return {"mp4": mp4.read_bytes(), "poster": poster, "last": last, "frames": info["frames"], "fps": num / den,
-            "has_audio": True, "stream": info["stream"]}  # fmt: skip
-
-
 def revoice(ctx, params: dict, inputs: dict) -> dict:
     src, sep, spans = params["source"], params["separator"], params["spans"]
     if why := spans_problem(spans, src["duration_s"]):
@@ -254,7 +239,7 @@ def revoice(ctx, params: dict, inputs: dict) -> dict:
         if src["kind"] == "video":
             mp4 = tmp / "out.mp4"
             mp4.write_bytes(media.mux(src["data"], media.wav(pcm, SR, 2)))
-            out["video"] = video_value(mp4, tmp)
+            out["video"] = media.video_value(mp4, tmp) | {"has_audio": True}
     return out
 
 

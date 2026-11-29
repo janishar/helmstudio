@@ -151,6 +151,23 @@ def frame_png(video: Path, index: int, dest: Path) -> None:
         raise MediaError("input", f"the video has no frame {index}")
 
 
+def video_value(mp4: Path, tmp: Path) -> dict:
+    """The Video value of an MP4 a native child wrote: frame 0 as the poster, the last frame, the stream facts
+    (MediaError when it cannot be read back)."""
+    from PIL import Image
+
+    info = probe(mp4)
+    frame_png(mp4, 0, tmp / "poster.png")
+    frame_png(mp4, info["frames"] - 1, tmp / "last.png")
+    with Image.open(tmp / "poster.png") as im:
+        poster = im.copy()
+    with Image.open(tmp / "last.png") as im:
+        last = im.copy()
+    num, den = (int(x) for x in info["stream"]["frame_rate"].split("/"))
+    return {"mp4": mp4.read_bytes(), "poster": poster, "last": last, "frames": info["frames"], "fps": num / den,
+            "has_audio": info["audio"] is not None, "stream": info["stream"]}  # fmt: skip
+
+
 def last_line(stderr: str) -> str:
     """ffmpeg's last error line without local paths (never a path in a failure)."""
     lines = [ln.strip() for ln in stderr.splitlines() if ln.strip()]

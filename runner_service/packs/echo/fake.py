@@ -496,3 +496,18 @@ def revoice(ctx, params: dict, inputs: dict) -> dict:
         out["video"] = {"mp4": mp4.mp4(poster, src["frames"], fps), "poster": poster, "last": poster,
                         "frames": src["frames"], "fps": fps, "has_audio": True, "stream": mp4.stream(*poster.size, fps)}  # fmt: skip
     return out
+
+
+def upscale(ctx, params: dict, inputs: dict) -> dict:
+    """The fake upscale (contracts/README.md, Upscale): a still clip of `upscaled to <w>x<h>` at the size asked, the
+    source's frames and fps, its sound kept as the source had it; the report as the real one's."""
+    src, w, h = params["source"], int(params["width"]), int(params["height"])
+    _steps(ctx, params)
+    fps = round(src["fps"])
+    report = {"frames": src["frames"], "size": [w, h], "tiles": 512 if params["tiles"] == "on" else 0, "chunks": 1,
+              "sound": bool(src["has_audio"]), "seconds": {}, "total_s": 0, "peak_gb": 0.01}  # fmt: skip
+    poster = draw(f"upscaled to {w}x{h}", w, h)
+    return {"report": json.dumps(report),
+            "video": {"mp4": mp4.mp4(poster, src["frames"], fps), "poster": poster, "last": poster,
+                      "frames": src["frames"], "fps": fps, "has_audio": bool(src["has_audio"]),
+                      "stream": mp4.stream(w, h, fps)}}  # fmt: skip

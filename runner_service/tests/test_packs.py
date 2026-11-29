@@ -317,7 +317,12 @@ def test_a_file_two_components_read_counts_once(tmp_path, monkeypatch):
 
 def test_minimax_h3_pack_publishes_the_canonical_fixtures():
     values, _, packs = registry.build("native")
-    assert [p.name for p in packs] == ["minimax_h3", "revoice", "zonos3"]  # zonos3, revoice: their own tests
+    assert [p.name for p in packs] == [
+        "minimax_h3",
+        "revoice",
+        "seedvr2",
+        "zonos3",
+    ]  # zonos3, revoice, seedvr2: their own tests
     want_nodes = fixture("minimax-h3.nodes.valid.json")["nodes"]
     kinds = {n["kind"] for n in want_nodes}
     assert [n for n in values["nodes"]["nodes"] if n["kind"] in kinds] == want_nodes

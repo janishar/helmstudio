@@ -446,6 +446,31 @@
       }
     },
     {
+      "id": "echo-upscale",
+      "title": "Upscale (fake)",
+      "family": "echo",
+      "env": "fake",
+      "media": "video",
+      "nodes": {
+        "upscale": {
+          "kind": "echo/upscale",
+          "params": {
+            "source": null,
+            "width": 1280,
+            "height": 736,
+            "tiles": "off",
+            "delay_ms": 300
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "upscale.video"
+          }
+        }
+      }
+    },
+    {
       "id": "echo-vary",
       "title": "Echo vary",
       "action": "Vary",
