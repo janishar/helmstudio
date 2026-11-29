@@ -19,7 +19,7 @@ import {
   Redo2,
 } from "lucide-react";
 import { mod, openMenu, type MenuItem } from "@/components/context-menu";
-import { ItemButton } from "@/components/item-button";
+import { ItemButton, useItemKeys } from "@/components/item-button";
 import { ErrorNote } from "@/components/kit";
 import { AddDialog, type AddAt } from "@/components/magic/add";
 import { AssetDialog } from "@/components/magic/asset-dialog";
@@ -464,44 +464,6 @@ function Editor({ board }: { board: Board }) {
   const zoomIn = (p: number) => clampZ(p * 1.25);
   const zoomOut = (p: number) => clampZ(p * 0.8);
   const fit = () => setPps(clampZ(fitPps));
-  // the keys (frame 1; the Timeline's where they mean the same)
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      const t = e.target instanceof Element ? e.target : null;
-      if (t?.closest("input, textarea, select, [contenteditable], dialog[open], [popover]")) return;
-      const cmd = e.metaKey || e.ctrlKey;
-      const k = e.key.toLowerCase();
-      if (k === "escape" && openPopover()) return; // Esc closes the boards popover, not the selection
-      let done = true;
-      if (cmd && k === "z") (e.shiftKey ? board.redo : board.undo)();
-      else if (cmd && k === "y") board.redo();
-      else if (cmd && k === "d" && sel.length) edit({ op: "duplicate", ids: sel });
-      else if (cmd && (k === "=" || k === "+")) setPps((p) => zoomIn(p));
-      else if (cmd && k === "-") setPps((p) => zoomOut(p));
-      else if (cmd && k === "c" && sel.length && !getSelection()?.toString())
-        setClip(doc.blocks.filter((b) => sel.includes(b.id)));
-      else if (cmd && k === "v" && clip) {
-        const lane = doc.blocks.find((b) => b.id === sel[0])?.lane ?? clip[0].lane;
-        act.paste?.(lane, frame);
-      } else if (cmd) done = false;
-      else if (e.shiftKey && k === "z") fit();
-      // API 1.115: Turn off / on the selection (Premiere's Enable key)
-      else if (e.shiftKey && k === "e" && sel.length) edit(offOps(doc, sel));
-      else if ((k === "delete" || k === "backspace") && sel.length)
-        edit({ op: "delete", ids: sel, mode });
-      else if (k === "s" && sel.length === 1) edit({ op: "split", id: sel[0], at: frame });
-      else if (k === " " && !t?.closest("button, [role=button]")) {
-        if (playing) player.current?.pause();
-        else player.current?.play();
-      } else if (k === "escape") {
-        setSel([]);
-        setUsedAsset(null);
-      } else done = false;
-      if (done) e.preventDefault();
-    };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  });
 
   const zPct = Math.round((Math.log(pps / lo) / Math.log(MAX_PPS / lo)) * 100) || 0;
 
@@ -626,6 +588,88 @@ function Editor({ board }: { board: Board }) {
     ] as (MenuItem | false)[]
   ).filter((x): x is MenuItem => !!x);
   /* eslint-enable react-hooks/refs */
+  // the keys (frame 1; the Timeline's where they mean the same), as items (plan 46): the toolbar's Undo, Redo and
+  // Play with their keys, and the board's shortcuts, bound once by useItemKeys
+  const one1 = sel.length === 1 ? sel[0] : null;
+  const keyItems: MenuItem[] = [
+    toolbar[0],
+    toolbar[1],
+    { id: "key.redo", label: "Redo", keys: mod("Y"), onPick: board.redo },
+    {
+      id: "key.duplicate",
+      label: "Duplicate",
+      keys: mod("D"),
+      off: sel.length ? undefined : "Nothing selected",
+      onPick: () => edit({ op: "duplicate", ids: sel }),
+    },
+    { id: "key.zoom_in", label: "Zoom in", keys: mod("="), onPick: () => setPps((x) => zoomIn(x)) },
+    {
+      id: "key.zoom_in_plus",
+      label: "Zoom in",
+      keys: `⇧${mod("=")}`,
+      onPick: () => setPps((x) => zoomIn(x)),
+    },
+    {
+      id: "key.zoom_out",
+      label: "Zoom out",
+      keys: mod("−"),
+      onPick: () => setPps((x) => zoomOut(x)),
+    },
+    {
+      id: "key.copy",
+      label: "Copy",
+      keys: mod("C"),
+      off: sel.length ? undefined : "Nothing selected",
+      // text selected on the page: the browser's own copy
+      onPick: () =>
+        getSelection()?.toString()
+          ? false
+          : void setClip(doc.blocks.filter((b) => sel.includes(b.id))),
+    },
+    {
+      id: "key.paste",
+      label: "Paste",
+      keys: mod("V"),
+      off: clip ? undefined : "Nothing copied",
+      onPick: () =>
+        act.paste?.(doc.blocks.find((b) => b.id === sel[0])?.lane ?? clip![0].lane, frame),
+    },
+    { id: "key.fit", label: "Fit", keys: "⇧Z", onPick: fit },
+    {
+      id: "key.turn_off",
+      label: "Turn off",
+      keys: "⇧E",
+      off: sel.length ? undefined : "Nothing selected",
+      onPick: () => edit(offOps(doc, sel)),
+    },
+    {
+      id: "key.delete",
+      label: "Delete",
+      keys: "⌫",
+      off: sel.length ? undefined : "Nothing selected",
+      onPick: () => edit({ op: "delete", ids: sel, mode }),
+    },
+    {
+      id: "key.split",
+      label: "Split at playhead",
+      keys: "S",
+      off: one1 ? undefined : "Select one block",
+      onPick: () => edit({ op: "split", id: one1!, at: frame }),
+    },
+    toolbar.find((x) => x.id === "board.play")!,
+    {
+      id: "key.escape",
+      label: "Clear the selection",
+      keys: "Esc",
+      // Esc closes the boards popover, not the selection
+      onPick: () => (openPopover() ? false : void (setSel([]), setUsedAsset(null))),
+    },
+  ];
+  useItemKeys(
+    keyItems,
+    true,
+    "input, textarea, select, [contenteditable], dialog[open], [popover]",
+  );
   const [undoItem, redoItem, , , , laneItem] = toolbar;
   useEffect(() => {
     toolbarRef.current = toolbar;
