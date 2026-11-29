@@ -2,6 +2,7 @@
 // kind, several blocks, a lane header, the empty lane at a time, an asset, a join, a tie mark, an effect badge, a
 // snapshot. Pure builders over the board's actions, so tests can read the items. What phase B can't do yet is greyed
 // with the reason (plan 39 §45.11: the block and asset dialogs and Import come later, Music and Sound with plan 38).
+import { askName } from "@/components/name-dialog";
 import {
   ArrowDown,
   ArrowDownUp,
@@ -998,8 +999,9 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
         label: "Rename",
         icon: PencilLine,
         onPick: () => {
-          const name = prompt("Asset name", x.name)?.trim();
-          if (name && name !== x.name) a.edit({ op: "asset", id: x.id, set: { name } });
+          void askName("Asset name", x.name).then(
+            (name) => name && a.edit({ op: "asset", id: x.id, set: { name } }),
+          );
         },
       },
       "-",
@@ -1033,8 +1035,11 @@ export function viewMenu(
         label: "Rename view",
         icon: PencilLine,
         onPick: () => {
-          const name = prompt("View name", viewName(x, take))?.trim().slice(0, 40);
-          if (name) a.edit({ op: "asset", id: x.id, set: { views: { ...x.views, [take]: name } } });
+          void askName("View name", viewName(x, take), { max: 40 }).then(
+            (name) =>
+              name &&
+              a.edit({ op: "asset", id: x.id, set: { views: { ...x.views, [take]: name } } }),
+          );
         },
       },
       {

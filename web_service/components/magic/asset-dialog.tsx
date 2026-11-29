@@ -2,6 +2,7 @@
 // An asset opened (MagicBoard frame 6; plan 39 phase E): left, its sheet (views and expressions: made here with Make
 // views, imported from the Gallery as a copy, or a file), its voice as an orb to play or change, a note; right, where
 // it is used, lit on a small board. "new" makes one first (kind, name, handle). Each view has its right-click menu.
+import { askName } from "@/components/name-dialog";
 import { stored } from "@/lib/hydrated";
 import { useRef, useState } from "react";
 import { ChevronDown, Images, Mic, Play, SlidersHorizontal, Upload } from "lucide-react";
@@ -308,8 +309,7 @@ function Body({
           type="button"
           className="chip bevel rounded-[10px] bg-s4"
           onClick={() => {
-            const name = prompt("Asset name", x.name)?.trim();
-            if (name && name !== x.name) set({ name });
+            void askName("Asset name", x.name).then((name) => name && set({ name }));
           }}
         >
           Rename
