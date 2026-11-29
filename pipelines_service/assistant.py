@@ -1167,7 +1167,7 @@ class Assistant:
         got = magic_card(c, reply["preview"]) if "preview" in reply else magic_done(c, reply)
         if not auto:
             return got
-        if "result" in reply:
+        if "started" in reply.get("result", {}):  # upscale's plan: true started nothing
             r = reply["result"]
             await self.auto_spend(s, c["id"], len(r["started"]), r.get("seconds"))
         # board frames started without asking: they count too

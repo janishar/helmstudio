@@ -1683,6 +1683,7 @@ MAGIC_TOOLS = TOOLS + [
     "design_voice",
     "save_voice",
     "revoice",
+    "upscale",
 ]
 ADD = [{"op": "add", "mode": "insert", "block": {"lane": "shots", "at": 96, "length": 48, "kind": "video",
                                                  "name": "Shot 3", "request": {"kind": "video"}, "takes": [],
@@ -1740,6 +1741,15 @@ class MagicTools(Tools):
                 "plan": {"ask": True, "limit_minutes": 5, "ask_text": "“Shot 1”, about 23 s", "seconds": 23},
                 "frames": [], "rest": {"blocks": [], "names": ["S1 → a voice from a take"], "seconds": 23, "host": None,
                                        "ask_text": "“Shot 1”, about 23 s"}}}  # fmt: skip
+        if req["tool"] == "upscale":  # API 1.124: plan: true answers; otherwise revoice's preview shape
+            if req["args"].get("plan"):
+                return {"tool": "upscale", "result": {"model": "3b", "seconds": 282, "width": 1280, "height": 736}}
+            if req.get("confirmed"):
+                return {"tool": "upscale", "result": {"started": [{"run_id": str(uuid.uuid4())}], "seconds": 282}}
+            return {"tool": "upscale", "preview": {
+                "plan": {"ask": True, "limit_minutes": 2, "ask_text": "“Shot 1” to 1280×736", "seconds": 282},
+                "frames": [], "rest": {"blocks": [], "names": ["3B"], "seconds": 282, "host": "mac",
+                                       "ask_text": "“Shot 1” to 1280×736"}}}  # fmt: skip
         if req["tool"] == "save_voice":
             if not req.get("confirmed"):
                 return {"tool": "save_voice", "preview": {"revision": 2, "diff": {}, "warnings": [], "summary": "Changed Mara",
@@ -1905,6 +1915,21 @@ async def test_a_characters_voice_asks_to_hear_it_then_to_save_it(pool, fake):
     assert card["board"] == {"board_id": BOARD, "base_revision": 2, "ops": VOICE_OPS}
     step = await c.answer(card["id"])
     assert step["lines"][0]["text"] == "Saved the voice · Changed Mara"
+
+
+async def test_upscale_plans_without_a_card_then_asks_on_its_card(pool, fake):
+    # API 1.124 (plan 48, owner 2026-11-30: "yes build it"): plan: true answers at once; the run asks past the limit
+    c = magic_chat(pool, fake)
+    take = str(uuid.uuid4())
+    c.script(calls(("upscale", {"take_id": take, "size": "2x", "plan": True})),
+             calls(("upscale", {"take_id": take, "size": "2x"})), {"content": "Upscaling."})  # fmt: skip
+    (card,) = (await c.say("make shot 1 full size"))["cards"]
+    assert card["kind"] == "magic_run" and card["title"] == "Upscale “Shot 1” to 1280×736?"
+    assert card["rows"] == [{"label": "Runs", "value": "3B · about 5 min · mac"}]
+    step = await c.answer(card["id"])
+    assert step["lines"][0]["text"] == "Started 1 run"
+    assert c.tools.asked[-1]["confirmed"]
+    assert any(a["args"].get("plan") and not a.get("confirmed") for a in c.tools.asked)
 
 
 async def test_revoice_asks_on_its_card_and_the_yes_is_the_voice_ok(pool, fake):

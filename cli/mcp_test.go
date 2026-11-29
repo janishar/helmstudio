@@ -798,6 +798,29 @@ func TestMCPRevoice(t *testing.T) { // API 1.122: find_speakers waits for the sc
 	}
 }
 
+func TestMCPUpscale(t *testing.T) { // API 1.124: plan: true answers the plan; otherwise the run
+	f, cs, _ := mcpSession(t, "succeeded")
+	var body map[string]any
+	f.extra["POST /v1/studio/takes/t7/upscale"] = func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if body["plan"] == true {
+			fmt.Fprint(w, `{"width":1280,"height":736,"model":"3b","tiles":"off","seconds":282}`)
+			return
+		}
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"id":"r2","session_id":"s1","workflow_id":"echo-upscale","status":"queued"}`)
+	}
+	res, out := call(t, cs, "upscale", map[string]any{"take_id": "t7", "size": "2x", "plan": true})
+	if res.IsError || out["width"] != 1280.0 {
+		t.Fatalf("plan %v %s", out, text(res))
+	}
+	res, out = call(t, cs, "upscale", map[string]any{"take_id": "t7", "size": map[string]any{"width": 1280, "height": 736}, "model": "7b"})
+	if res.IsError || fmt.Sprint(out["started"]) != "[map[run_id:r2]]" || fmt.Sprint(body) != "map[model:7b size:map[height:736 width:1280]]" {
+		t.Fatalf("upscale %v %s (sent %v)", out, text(res), body)
+	}
+}
+
 func TestMCPListenWaitsForTheAnswerAndTranscript(t *testing.T) { // API 1.107; 1.109: the smaller model's note
 	f, cs, _ := mcpSession(t, "succeeded")
 	var body map[string]any

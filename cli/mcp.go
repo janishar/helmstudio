@@ -225,6 +225,7 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 		// API 1.122 (contracts/README.md, Revoice)
 		"find_speakers": plain(s.findSpeakers),
 		"revoice":       plain(s.revoice),
+		"upscale":       plain(s.upscale), // API 1.124 (contracts/README.md, Upscale)
 		"list_library": plain(func(ctx context.Context, in args) (any, error) {
 			switch k := in.str("kind"); {
 			case in.str("pipeline_id") != "":
@@ -461,6 +462,26 @@ func (s *mcpServer) revoice(ctx context.Context, in args) (any, error) {
 		return map[string]any{"started": []map[string]any{{"run_id": started.Started[0].RunID}}, "seconds": nil}, nil
 	}
 	raw, err := s.send(ctx, http.MethodPost, "/takes/"+in.esc("take_id")+"/revoice", body, http.StatusAccepted)
+	if err != nil {
+		return nil, err
+	}
+	var run struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(raw, &run); err != nil {
+		return nil, err
+	}
+	return map[string]any{"started": []map[string]any{{"run_id": run.ID}}, "seconds": nil}, nil
+}
+
+// upscale (API 1.124) posts the take's upscale: with plan: true its UpscalePlan, else the run at once (wait_run for
+// its take).
+func (s *mcpServer) upscale(ctx context.Context, in args) (any, error) {
+	path, body := "/takes/"+in.esc("take_id")+"/upscale", in.pick("size", "model", "tiles", "plan")
+	if plan, _ := in["plan"].(bool); plan {
+		return s.send(ctx, http.MethodPost, path, body, http.StatusOK)
+	}
+	raw, err := s.send(ctx, http.MethodPost, path, body, http.StatusAccepted)
 	if err != nil {
 		return nil, err
 	}

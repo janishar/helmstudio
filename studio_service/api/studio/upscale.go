@@ -1,0 +1,371 @@
+package studio
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"math"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/helmstudio/helmgo/network"
+	"github.com/helmstudio/helmgo/utility"
+	"github.com/helmstudio/studio_service/api/gallery"
+	"github.com/helmstudio/studio_service/api/studio/dto"
+	"github.com/helmstudio/studio_service/api/studio/message"
+	"github.com/helmstudio/studio_service/api/studio/model"
+	"github.com/helmstudio/studio_service/common"
+	"github.com/helmstudio/studio_service/registry"
+)
+
+// Upscale (API 1.124, contracts/README.md "Upscale"; plan 48): a video take made bigger with SeedVR2, its sound copied
+// back. The plan's numbers (the memory plan, the estimate, Tiles: Auto) are studio's, per model and from the take's
+// own frames; the run itself is planned at the host's whole budget (larger than the pack's plan_media), so it never
+// runs beside another.
+
+const (
+	upscaleMaxS      = 20.0
+	upscaleMaxSide   = 2048
+	upscaleChunk     = 125
+	untiledMaxMP     = 0.95 // the measured 1280×736: untiled above it is refused, Auto turns tiles on
+	upscaleFloorGB   = 30.0 // the VAE encode's working set at 1280×736, whatever the length
+	upscale7bGB      = 9.0  // 7B's weights over 3B's
+	upscaleTiledSlow = 1.3
+)
+
+var upscaleModels = []string{"3b", "7b"}
+
+// upscaleTake is what the route reads of the take.
+type upscaleTake struct {
+	Kind          string
+	SessionID     *string
+	Title         string
+	Width, Height int
+	Frames        int
+	Seconds       float64
+}
+
+func readUpscaleTake(ctx context.Context, tx pgx.Tx, ownerID, takeID string) (upscaleTake, error) {
+	var t upscaleTake
+	var w, h *int
+	err := tx.QueryRow(ctx, `SELECT kind, session_id::text, title, width, height, coalesce((video->>'frames')::int, 0),
+		coalesce((video->>'duration_s')::float8, 0)
+		FROM takes WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL AND ready`, takeID, ownerID).
+		Scan(&t.Kind, &t.SessionID, &t.Title, &w, &h, &t.Frames, &t.Seconds)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return t, errNotFound
+	}
+	t.Width, t.Height = deref(w), deref(h)
+	return t, err
+}
+
+func upscaleCheck(t upscaleTake) string {
+	switch {
+	case t.Kind != "video" || t.Width == 0 || t.Height == 0:
+		return "Not a video"
+	case t.Seconds > upscaleMaxS:
+		return "Over 20 s"
+	}
+	return ""
+}
+
+// snap8 rounds to the nearest multiple of 8.
+func snap8(v float64) int { return max(16, int(math.Round(v/8))*8) }
+
+// upscaleSize is a named size from the take's own: 720p and 1080p the short side, 2x both sides.
+func upscaleSize(named string, w, h int) (int, int) {
+	short := float64(min(w, h))
+	scale := 2.0
+	switch named {
+	case "720p":
+		scale = 720 / short
+	case "1080p":
+		scale = 1080 / short
+	}
+	return snap8(float64(w) * scale), snap8(float64(h) * scale)
+}
+
+// sizeReason greys a size: not bigger than the take, or past 2048.
+func sizeReason(w, h int, t upscaleTake) *string {
+	var why string
+	switch {
+	case w <= t.Width && h <= t.Height:
+		why = fmt.Sprintf("Already %d×%d or bigger", t.Width, t.Height)
+	case w > upscaleMaxSide || h > upscaleMaxSide:
+		why = "Over 2048 a side"
+	default:
+		return nil
+	}
+	return &why
+}
+
+// upscaleCost is a model's planned peak (GB) and time (s) at w×h over frames, tiled or not (README Upscale).
+func upscaleCost(variant string, tiled bool, w, h, frames int) (float64, float64) {
+	mp, f := float64(w*h)/1e6, float64(min(frames, upscaleChunk))
+	peak := max(upscaleFloorGB, 7+0.26*mp*f)
+	if tiled {
+		peak = 7 + 0.18*mp*f
+	}
+	seconds := 20 + 2.4*mp*float64(frames)
+	if variant == "7b" {
+		peak, seconds = peak+upscale7bGB, 25+2.8*mp*float64(frames)
+	}
+	if tiled {
+		seconds *= upscaleTiledSlow
+	}
+	return math.Round(peak*10) / 10, math.Round(seconds)
+}
+
+// upscaleTiles resolves Auto: on above the measured size or when the untiled peak is over the budget (hundredths, -1:
+// none reported).
+func upscaleTiles(asked, variant string, w, h, frames, budget int) bool {
+	if asked != "auto" {
+		return asked == "on"
+	}
+	peak, _ := upscaleCost(variant, false, w, h, frames)
+	return float64(w*h)/1e6 > untiledMaxMP || budget >= 0 && hundredths(peak) > budget
+}
+
+// upscaleProbe is the run of workflow at the size and variant, for eligibility (its node id too).
+func upscaleProbe(w registry.Workflow, variant string, width, height int, tiles string) (model.Run, string) {
+	graph, node := map[string]registry.Node{}, ""
+	for nid, n := range w.Nodes {
+		n.Params = maps.Clone(merged(w.NodeSchemas[n.Kind], n.Params))
+		switch {
+		case strings.HasSuffix(n.Kind, "/model"):
+			n.Params["variant"] = variant
+		case n.Kind == "seedvr2/upscale" || n.Kind == "echo/upscale":
+			n.Params["width"], n.Params["height"], n.Params["tiles"], node = float64(width), float64(height), tiles, nid
+		}
+		graph[nid] = n
+	}
+	nodes, _ := json.Marshal(graph)
+	return model.Run{WorkflowID: w.ID, Env: w.Env, Nodes: nodes}, node
+}
+
+// upscalePick is the first upscale workflow that can run now with variant (its node and host), else why in words.
+func (s *Service) upscalePick(variant string, width, height int, tiles string) (registry.Workflow, string, string, string) {
+	templates, now := s.registry.Workflows(), time.Now()
+	reasons := []string{}
+	for _, id := range gallery.UpscaleWorkflows {
+		i := slices.IndexFunc(templates, func(w registry.Workflow) bool { return w.ID == id })
+		if i < 0 {
+			continue
+		}
+		probe, node := upscaleProbe(templates[i], variant, width, height, tiles)
+		if node == "" {
+			continue
+		}
+		slots, _, reason := eligible(s.registry, s.registry.Hosts(), probe, now)
+		if reason == "" {
+			return templates[i], node, slices.Sorted(maps.Keys(slots))[0], ""
+		}
+		reasons = append(reasons, reason)
+	}
+	switch {
+	case len(reasons) == 0 || strings.HasPrefix(reasons[0], "no live host for env") && !strings.Contains(reasons[0], " has "):
+		return registry.Workflow{}, "", "", "Can't upscale: no runner that can upscale is on; start the Mac's runner and ask again."
+	case strings.Contains(reasons[0], " has model "):
+		return registry.Workflow{}, "", "", "No Upscale model: Models"
+	}
+	return registry.Workflow{}, "", "", "Can't upscale now: " + reasons[0] + "."
+}
+
+// upscalePlan answers the plan for take t (its reason the words a run would be refused with).
+func (s *Service) upscalePlan(ctx context.Context, tx pgx.Tx, t upscaleTake, body *dto.UpscaleRequest) (dto.UpscalePlan, registry.Workflow, string, error) {
+	variant, asked := cmp.Or(deref(body.Model), "3b"), cmp.Or(deref(body.Tiles), "auto")
+	out := dto.UpscalePlan{Model: variant, Frames: max(t.Frames, 1), Chunks: max(1, int(math.Ceil(float64(t.Frames)/upscaleChunk)))}
+	for _, named := range []string{"720p", "1080p", "2x"} {
+		w, h := upscaleSize(named, t.Width, t.Height)
+		out.Sizes = append(out.Sizes, dto.UpscaleNamed{Size: named, Width: w, Height: h, Reason: sizeReason(w, h, t)})
+	}
+	if body.Size.Named != "" {
+		out.Width, out.Height = upscaleSize(body.Size.Named, t.Width, t.Height)
+	} else {
+		out.Width, out.Height = body.Size.Width, body.Size.Height
+	}
+	workflow, node, host, why := s.upscalePick(variant, out.Width, out.Height, "off")
+	budget := -1
+	if host != "" {
+		out.Host = &host
+		if budget, _ = budgets(s.registry.Hosts(), host); budget >= 0 {
+			gb := float64(budget) / 100
+			out.BudgetGB = &gb
+		}
+	}
+	for _, v := range upscaleModels {
+		tiled := upscaleTiles(asked, v, out.Width, out.Height, out.Frames, budget)
+		peak, seconds := upscaleCost(v, tiled, out.Width, out.Height, out.Frames)
+		_, _, _, missing := s.upscalePick(v, out.Width, out.Height, "off")
+		out.Models = append(out.Models, dto.UpscaleCost{Model: v, Seconds: seconds, PeakGB: peak,
+			Tiles: map[bool]string{true: "on", false: "off"}[tiled], Present: missing == ""})
+		if v == variant {
+			out.PeakGB, out.Seconds, out.Tiles = peak, seconds, map[bool]string{true: "on", false: "off"}[tiled]
+		}
+	}
+	limit, err := askAbove(ctx, tx)
+	if err != nil {
+		return out, workflow, node, err
+	}
+	out.Ask = limit == 0 || out.Seconds > limit*60
+	if host != "" {
+		var after dto.UpscaleAfter
+		var wid string
+		var title *string
+		err := tx.QueryRow(ctx, `SELECT id::text, workflow_id, workflow_title FROM runs WHERE deleted_at IS NULL
+			AND status IN ('queued', 'running') AND (host = $1 OR host IS NULL AND env = $2)
+			ORDER BY status = 'running' DESC, created_at LIMIT 1`, host, workflow.Env).Scan(&after.RunID, &wid, &title)
+		if err == nil {
+			after.Title = cmp.Or(deref(title), s.workflowTitle(wid), wid)
+			out.After = &after
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return out, workflow, node, err
+		}
+	}
+	reason := why
+	if reason == "" {
+		if r := sizeReason(out.Width, out.Height, t); r != nil {
+			reason = *r
+		} else if out.Tiles == "off" && float64(out.Width*out.Height)/1e6 > untiledMaxMP {
+			reason = "Untiled is measured up to 1280×736: tiles on"
+		} else if budget >= 0 && hundredths(out.PeakGB) > budget {
+			reason = fmt.Sprintf("Needs %.0f GB · has %.0f: a smaller size or another host", math.Ceil(out.PeakGB), float64(budget)/100)
+		}
+	}
+	out.Fits = reason == ""
+	if reason != "" {
+		out.Reason = &reason
+	}
+	return out, workflow, node, nil
+}
+
+// workflowTitle is a template's title ("" when unknown).
+func (s *Service) workflowTitle(id string) string {
+	templates := s.registry.Workflows()
+	if i := slices.IndexFunc(templates, func(w registry.Workflow) bool { return w.ID == id }); i >= 0 {
+		return templates[i].Title
+	}
+	return ""
+}
+
+// Upscale is POST /takes/{id}/upscale: the plan (plan: true), else one run of the upscale workflow.
+func (s *Service) Upscale(ctx context.Context, caller common.Caller, takeID string, body *dto.UpscaleRequest) (*dto.UpscalePlan, *dto.Run, error) {
+	if !utility.IsUUID(takeID) {
+		return nil, nil, errNotFound
+	}
+	if !s.registry.Ready() {
+		return nil, nil, network.NewServiceUnavailableError("studio is starting; try again", nil)
+	}
+	var plan dto.UpscalePlan
+	var run *dto.Run
+	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
+		t, err := readUpscaleTake(ctx, tx, caller.ID, takeID)
+		if err != nil {
+			return err
+		}
+		if why := upscaleCheck(t); why != "" {
+			return network.NewUnprocessableError(why, nil)
+		}
+		var workflow registry.Workflow
+		var node string
+		if plan, workflow, node, err = s.upscalePlan(ctx, tx, t, body); err != nil || body.Plan {
+			return err
+		}
+		if plan.Reason != nil {
+			if plan.Host == nil { // no runner or no model: the state, not the request
+				return network.NewConflictError(*plan.Reason, nil)
+			}
+			return network.NewUnprocessableError(*plan.Reason, nil)
+		}
+		sid, err := upscaleSession(ctx, tx, caller.ID, t.SessionID)
+		if err != nil {
+			return err
+		}
+		inputs := map[string]any{node + ".source": map[string]any{"take_id": takeID}, node + ".width": plan.Width,
+			node + ".height": plan.Height, node + ".tiles": plan.Tiles}
+		if _, ok := workflow.Nodes["model"]; ok {
+			inputs["model.variant"] = plan.Model
+		}
+		out, err := s.createRun(ctx, tx, caller, sid, &dto.RunRequest{WorkflowID: workflow.ID, Inputs: jsonInputs(inputs)})
+		run = &out
+		return err
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	if run != nil {
+		return nil, run, s.placeQueued(ctx, run)
+	}
+	return &plan, nil, nil
+}
+
+// upscaleSession is the take's session, else the caller's newest.
+func upscaleSession(ctx context.Context, tx pgx.Tx, ownerID string, sessionID *string) (string, error) {
+	if sessionID != nil {
+		return *sessionID, nil
+	}
+	var id string
+	err := tx.QueryRow(ctx, `SELECT id::text FROM sessions WHERE owner_id = $1 ORDER BY updated_at DESC LIMIT 1`, ownerID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", network.NewConflictError("open Create once first: Upscale needs a session", nil)
+	}
+	return id, err
+}
+
+// upscaleTool is the Assistant's upscale (API 1.124): plan: true answers the plan (no card); otherwise the magic_run
+// card's preview first unless the estimate is within the ask rule's limit and Ask is off, then the run.
+func (s *Service) upscaleTool(ctx context.Context, caller common.Caller, req *message.ToolsRequest) message.ToolsReply {
+	var a struct {
+		TakeID string           `json:"take_id"`
+		Size   *dto.UpscaleSize `json:"size"`
+		Model  *string          `json:"model"`
+		Tiles  *string          `json:"tiles"`
+		Plan   bool             `json:"plan"`
+	}
+	if err := strictArgs(req.Args, &a); err != nil {
+		return toolErr("invalid", "args: %v", err)
+	}
+	if !utility.IsUUID(a.TakeID) {
+		return toolErr("invalid", "args: take_id must be a uuid")
+	}
+	body := &dto.UpscaleRequest{Size: a.Size, Model: a.Model, Tiles: a.Tiles, Plan: true}
+	if detail := body.Validate(); detail != "" {
+		return toolErr("invalid", "args: %s", detail)
+	}
+	plan, _, err := s.Upscale(ctx, caller, a.TakeID, body)
+	if err != nil {
+		return apiRefused(err, "upscale")
+	}
+	if a.Plan {
+		return message.ToolsReply{Result: plan}
+	}
+	if plan.Reason == nil && !req.Confirmed && (req.Ask || plan.Ask) { // a refused one is refused by the run below
+		var title string
+		var limit float64
+		if err := s.tx(ctx, caller, func(tx pgx.Tx) (err error) {
+			if limit, err = askAbove(ctx, tx); err != nil {
+				return err
+			}
+			return tx.QueryRow(ctx, `SELECT title FROM takes WHERE id = $1`, a.TakeID).Scan(&title)
+		}); err != nil {
+			return apiRefused(err, "upscale")
+		}
+		text := fmt.Sprintf("“%s” to %d×%d", strings.TrimSpace(title), plan.Width, plan.Height) // the card: Upscale <text>?
+		return message.ToolsReply{Preview: map[string]any{
+			"plan":   map[string]any{"limit_minutes": limit, "seconds": plan.Seconds, "ask": true, "ask_text": text},
+			"frames": []any{}, "rest": map[string]any{"blocks": []string{}, "names": []string{strings.ToUpper(plan.Model)},
+				"seconds": plan.Seconds, "host": plan.Host, "ask_text": text}}}
+	}
+	body.Plan = false
+	_, run, err := s.Upscale(ctx, caller, a.TakeID, body)
+	if err != nil {
+		return apiRefused(err, "upscale")
+	}
+	return message.ToolsReply{Result: map[string]any{"started": []map[string]any{{"run_id": run.ID}}, "seconds": plan.Seconds}}
+}
