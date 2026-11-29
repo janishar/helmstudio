@@ -10,6 +10,7 @@ import {
   chatTime,
   elsewhere,
   fitScreen,
+  readPart,
   inlineParts,
   limitOf,
   mentionParts,
@@ -252,15 +253,52 @@ describe("the screen summary and the actions", () => {
     actions: ["navigate"],
     fields: fields as Screen["fields"],
   });
-  it("cuts long texts, then lists, then the fields, under the cap", () => {
+  it("leaves the biggest parts out whole past 6000 characters, named in more; never cuts inside one", () => {
+    // API 1.118 (plan 46): the old "…" cuts and "the screen summary was too long" are gone
     const small = s({ a: "x" });
     expect(fitScreen(small)).toBe(small);
-    const long = fitScreen(s({ prompt: "p".repeat(20000) }));
-    expect(JSON.stringify(long).length).toBeLessThan(15000);
-    expect((long.fields as unknown as { prompt: string }).prompt.endsWith("…")).toBe(true);
-    const many = fitScreen(s({ takes: Array.from({ length: 5000 }, (_, i) => ({ id: `t${i}` })) }));
-    expect(JSON.stringify(many).length).toBeLessThan(15000);
-    expect(many.route).toBe("/");
+    const prompt = "p".repeat(20000);
+    const takes = Array.from({ length: 600 }, (_, i) => ({ id: `t${i}` }));
+    const lanes = [{ id: "shots", blocks: 14 }];
+    const out = fitScreen(s({ screen: "magic", prompt, takes, lanes }));
+    expect(JSON.stringify(out).length).toBeLessThanOrEqual(6000);
+    expect(out.fields).toEqual({ screen: "magic", lanes }); // what fits stays whole
+    expect(out.more).toEqual([
+      { part: "prompt", what: "20000 characters of text", chars: 20002 },
+      { part: "takes", what: "600 items", chars: JSON.stringify(takes).length },
+    ]);
+    // screen is never left out, nor the errors (still over: only the errors that fit stay, each whole)
+    const errors = Array.from({ length: 100 }, (_, i) => ({
+      where: "Create",
+      text: `${i} ${"x".repeat(400)}`,
+    }));
+    const big = fitScreen({ ...s({ screen: "x".repeat(7000) }), errors });
+    expect((big.fields as unknown as { screen: string }).screen).toHaveLength(7000);
+    expect(big.errors!.length).toBeLessThan(100);
+    expect(big.errors![0]).toEqual(errors[0]);
+    expect(JSON.stringify(big).length).toBeLessThanOrEqual(15000);
+  });
+  it("readScreen reads a part whole, in pages of 24 000 characters", () => {
+    const fields = {
+      screen: "create",
+      workflows: Array.from({ length: 2000 }, (_, i) => ({ id: `w${i}` })),
+    };
+    const text = JSON.stringify(fields.workflows);
+    const one = readPart(fields, "workflows");
+    expect(one).toMatchObject({ status: "done", text: "Read more · workflows" });
+    expect(one.result).toEqual({
+      part: "workflows",
+      text: text.slice(0, 24000),
+      chars: text.length,
+      next: 24000,
+    });
+    const two = readPart(fields, "workflows", 24000).result as { text: string; next?: number };
+    expect(two.text).toBe(text.slice(24000)); // the rest, no next
+    expect(two.next).toBeUndefined();
+    expect(readPart(fields, "lanes")).toMatchObject({
+      status: "failed",
+      text: "Read more · no part lanes: the parts are screen, workflows",
+    });
   });
   it("checks an action's arguments against tools/actions.json", () => {
     expect(argsError("create", "seeds", { n: 2 })).toBeNull();

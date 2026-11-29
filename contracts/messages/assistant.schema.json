@@ -83,6 +83,80 @@
         "fields": {
           "type": "object",
           "description": "the screen's own summary fields (22.4 table)"
+        },
+        "errors": {
+          "type": "array",
+          "maxItems": 100,
+          "description": "from 1.118 (plan 46): every red line the screen shows, as the user sees it, never cut and never moved to more; the screen's own first (Create's per field and row, with key), then the lines shown on the page",
+          "items": {
+            "type": "object",
+            "required": [
+              "where",
+              "text"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "where": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "the screen or the open dialog's title"
+              },
+              "field": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "description": "the field's key for the screen's change action (Create: generate.audios)"
+              },
+              "row": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "a row's mention (<Audio 1>)"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            }
+          }
+        },
+        "more": {
+          "type": "array",
+          "maxItems": 32,
+          "description": "from 1.118 (plan 46): the parts of fields left out whole to keep the summary short (about 6000 characters); the shell action readScreen {part} reads one",
+          "items": {
+            "type": "object",
+            "required": [
+              "part",
+              "what",
+              "chars"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "part": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]{1,64}$",
+                "description": "a key of fields"
+              },
+              "what": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "description": "what it holds (14 items)"
+              },
+              "chars": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
         }
       }
     },

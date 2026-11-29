@@ -72,7 +72,7 @@ This plan makes those three one rule for every screen.
   - notices shown in the last minute (toasts, the fix list's rows), runs and jobs going.
 - **Short first, "read more" for the rest, never cut silently.** The summary aims at 6000 characters. A part that
   does not fit is left out whole and named in `more: [{part, what, chars}]` ("lanes.shots: 14 blocks, 9 400
-  characters"). The shell action `read_screen(part, from?)` returns that part whole, in pages of 24 000 characters
+  characters"). The shell action `readScreen(part, from?)` returns that part whole, in pages of 24 000 characters
   with `next`. `fitScreen`'s "…" cuts and its "the screen summary was too long" go; errors are never moved to
   `more`. The server side keeps the in-flight rule (a cut tool result says how to read less).
 
@@ -127,18 +127,18 @@ Live-model evals (a real provider on the same fixtures) are a manual `make eval`
 ## Contract changes (the next free API version after 1.118; the build picks the number)
 
 - `contracts/tools/actions.json`: shell actions `menu` {on}, `press` {on, id, value?} (effect from the item) and
-  `read_screen` {part, from?} (effect `read`: a quiet line "Read <part>"); per screen `items`: {id: {on: [thing
+  `readScreen` {part, from?} (effect `read`: a quiet line "Read <part>"); per screen `items`: {id: {on: [thing
   kinds], effect: line | undo | card | dialog, card?, value?: schema, yours?}}.
 - `AssistantScreen` (openapi.yaml and its twin in messages/assistant.schema.json): `errors` (≤ 100, never cut),
   `more` (≤ 32), `items` (≤ 64), `dialog`, `player`, `notices`; still at most 16 000 characters in all.
 - `AssistantLine`: `check` {state: matched | differs | not_checked, text ≤ 200, frame?: {take_id} | {board_id,
   at_s} | {timeline_id, at_s}}; `evt.assistant.step` carries it.
 - contracts/README.md, Assistant: the menu as actions, the summary's parts and read more, the check step.
-- No new server tool; catalog.json unchanged (read_screen is answered by the tab, which built the summary).
+- No new server tool; catalog.json unchanged (readScreen is answered by the tab, which built the summary).
 
 ## Phases (smallest useful first)
 
-1. **Read more and errors everywhere** (≈ 6 h): `more` and `read_screen`, `fitScreen` without silent cuts, the
+1. **Read more and errors everywhere** (≈ 6 h): `more` and `readScreen`, `fitScreen` without silent cuts, the
    ErrorNote registration, `default: true` beyond Create; replay tests 1 and 2.
 2. **Magic and Timeline menus as actions** (≈ 12 h): `MenuItem.id` in menus.ts and the Timeline's menus, `menu` /
    `press`, the wrapped `Act`, actions.json `items`, `items` in the summary; the coverage test for these two screens.
@@ -182,12 +182,22 @@ Full `make test` once at the end of the build.
 11. Release row 14 (13 is the show_board fix). The H3 pad's branch also says row 13 and needs a new number when it
     merges.
 
-## Open questions
+## Decided by the owner (2026-11-29)
 
-1. Should the check look at every new picture and shot by default, or only when the ask was about how it looks?
-   (Proposed: by default, one look per change.)
-2. The checked frame: always shown on the line, or only on "Doesn't match"?
-3. "Always allow" for Undo-able presses in a chat (plan 18 §22.12, still open).
-4. After Magic and the Timeline, which screens first: Create and the Gallery (proposed), or Pipelines?
-5. Should `press` on a dialog item let the Assistant fill and save the dialog, or keep today's rule (it opens it
-   prefilled, you close it)?
+Owner, 2026-11-29: "yes build it", with these picks for the open questions:
+
+1. The check looks at a new or changed picture or shot only when the ask was about how it looks (not by default).
+2. The checked frame shows on the line only on "Doesn't match".
+3. "Always allow" for Undo-able presses in a chat: yes.
+4. After Magic and the Timeline, Create and the Gallery come first.
+5. `press` on a dialog item may fill and save the dialog.
+
+## Build notes
+
+- **Phase 1** (API 1.118): `AssistantScreen.errors` and `more` are top-level parts of the summary, and the shell
+  action `readScreen` {part, from?} reads a part left out (camelCase: action names are `^[a-z][A-Za-z0-9]*$`). It is effect `line` (its line reads
+  `Read more · <part>`), not a new `read` effect: the drawer shows it like any other line. The red lines are read from
+  the page as shown (every `role="alert"` and `text-bad` line outside buttons and the drawer), not registered by
+  ErrorNote alone: the app has no shared field-error component (about 48 red lines are drawn by hand), so reading what
+  is shown covers them all with no code per form. A screen's own `errors` (Create's per field and row, with `key`)
+  come first; a shown line with the same text is not repeated.

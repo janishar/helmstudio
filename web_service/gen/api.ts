@@ -7495,6 +7495,25 @@ export interface components {
             /** @description the screen actions registered now (tools/actions.json) */
             actions: string[];
             fields: Record<string, never>;
+            /** @description from 1.118 (plan 46): every red line the screen shows, as the user sees it, never cut and never moved to more; the screen's own first (Create's per field and row, with key), then the lines shown on the page */
+            errors?: {
+                /** @description the screen or the open dialog's title */
+                where: string;
+                field?: string;
+                /** @description the field's key for the screen's change action (Create: generate.audios) */
+                key?: string;
+                /** @description a row's mention (<Audio 1>) */
+                row?: string;
+                text: string;
+            }[];
+            /** @description from 1.118 (plan 46): the parts of fields left out whole to keep the summary short (about 6000 characters); the shell action readScreen {part} reads one */
+            more?: {
+                /** @description a key of fields */
+                part: string;
+                /** @description what it holds (14 items) */
+                what: string;
+                chars: number;
+            }[];
         };
         /** @description twin of assistant.schema.json action: one screen action for the tab to run */
         AssistantAction: {

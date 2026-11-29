@@ -79,21 +79,21 @@ describe("the form's errors in Create's summary", () => {
       {
         key: "generate.audios",
         field: "Audio",
-        error: "row 1: take 6a31… lasts 1.8 s; this input takes at least 2.0 s",
+        text: "row 1: take 6a31… lasts 1.8 s; this input takes at least 2.0 s",
       },
       {
         key: "generate.audios",
         field: "Audio",
         row: "<Audio 1>",
-        error: "take “Take 1” lasts 1.8 s; this input takes at least 2.0 s",
+        text: "take “Take 1” lasts 1.8 s; this input takes at least 2.0 s",
       },
       {
         key: "generate.audios",
         field: "Audio",
         row: "<Audio 2>",
-        error: "take “Take 2” lasts 0.9 s; this input takes at least 2.0 s",
+        text: "take “Take 2” lasts 0.9 s; this input takes at least 2.0 s",
       },
-      { error: "Some settings are not valid: see the Inspector." },
+      { text: "Some settings are not valid: see the Inspector." },
     ]);
   });
 
@@ -105,13 +105,15 @@ describe("the form's errors in Create's summary", () => {
       rules: [{ key: "generate.audios", text: "generate.audios[2].audio: needs a picture" }],
     });
     expect(formErrors(c)).toEqual([
-      { key: "generate.audios", field: "Audio", row: "<Audio 2>", error: "needs a picture" },
+      { key: "generate.audios", field: "Audio", row: "<Audio 2>", text: "needs a picture" },
     ]);
   });
 
-  it("is first in the summary, with each field's value even at its default", () => {
-    const s = createTools(ctx()).summary() as Record<string, unknown>;
-    expect(Object.keys(s)[0]).toBe("errors");
+  it("are the screen's own errors (API 1.118), with each field's value even at its default", () => {
+    const spec = createTools(ctx());
+    expect(spec.errors?.()).toEqual(formErrors(ctx()));
+    const s = spec.summary() as Record<string, unknown>;
+    expect(s.errors).toBeUndefined(); // a part of their own, not in fields
     const f = s.fields as Record<string, unknown>[];
     expect(f.find((x) => x.key === "generate.steps")).toMatchObject({ value: 20, default: true });
     expect(f.find((x) => x.key === "generate.lora")).toMatchObject({
@@ -125,8 +127,9 @@ describe("the form's errors in Create's summary", () => {
     ]);
   });
 
-  it("fitScreen keeps the errors whole when it cuts a long summary", () => {
-    const errors = formErrors(ctx());
+  it("fitScreen keeps the errors whole and leaves a long part out whole, named in more", () => {
+    const errors = formErrors(ctx()).map((e) => ({ where: "Create", ...e }));
+    const takes = Array.from({ length: 400 }, (_, i) => ({ title: `take ${i}`.repeat(9) }));
     const s = fitScreen({
       route: "/",
       ids: {},
@@ -134,14 +137,14 @@ describe("the form's errors in Create's summary", () => {
       as_of: "2026-11-29T00:00:00Z",
       hidden: false,
       actions: [],
-      fields: {
-        errors,
-        takes: Array.from({ length: 400 }, (_, i) => ({ title: `take ${i}`.repeat(9) })),
-      },
+      errors,
+      fields: { view: "studio", takes },
     } as never);
-    const out = s.fields as unknown as { errors: unknown; takes: unknown[] };
-    expect(out.errors).toEqual(errors);
-    expect(out.takes.length).toBeLessThan(400);
+    expect(s.errors).toEqual(errors);
+    expect(s.fields).toEqual({ view: "studio" });
+    expect(s.more).toEqual([
+      { part: "takes", what: "400 items", chars: JSON.stringify(takes).length },
+    ]);
   });
 });
 

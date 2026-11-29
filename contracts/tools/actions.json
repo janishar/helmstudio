@@ -192,6 +192,27 @@
        "id"
       ]
      }
+    },
+    "readScreen": {
+     "description": "Read a part of the screen summary that `more` names, whole (pages of 24000 characters: pass the answer's `next` as from for the rest).",
+     "effect": "line",
+     "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "part": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_]{1,64}$"
+       },
+       "from": {
+        "type": "integer",
+        "minimum": 0
+       }
+      },
+      "required": [
+       "part"
+      ]
+     }
     }
    }
   },

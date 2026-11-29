@@ -132,10 +132,13 @@ class Chat:
         assert not schemas.message_errors(c), schemas.message_errors(c)
         return c
 
-    async def say(self, text: str, results: list | None = None, more: dict | None = None, **kw) -> dict:
+    async def say(
+        self, text: str, results: list | None = None, more: dict | None = None, top: dict | None = None, **kw
+    ) -> dict:
+        """`more`: fields of the screen; `top`: its own parts (API 1.118: errors, more)."""
         screen = {"route": self.route, "ids": {}, "roles": self.roles,
                   "as_of": now(), "hidden": False, "actions": ACTIONS,
-                  "fields": {"prompt": "@mara under a transparent umbrella"} | (more or {})}  # fmt: skip
+                  "fields": {"prompt": "@mara under a transparent umbrella"} | (more or {})} | (top or {})  # fmt: skip
         inp = {
             "kind": "message",
             "message_id": str(uuid.uuid4()),
@@ -270,17 +273,17 @@ async def test_the_create_forms_errors_reach_the_model_first_and_a_default_reads
     c = Chat(pool, fake)
     c.script({"content": "Both audio references are too short."}, {"content": "Fine now."})
     errors = [
-        {"key": "generate.audios", "field": "Audio", "row": "<Audio 1>",
-         "error": "take 6a31aaaa-0000-4000-8000-000000000001 lasts 1.8 s; this input takes at least 2.0 s"},
-        {"key": "generate.audios", "field": "Audio", "row": "<Audio 2>",
-         "error": "take 6a31aaaa-0000-4000-8000-000000000002 lasts 0.9 s; this input takes at least 2.0 s"},
-        {"error": "Some settings are not valid: see the Inspector."},
+        {"where": "Create", "key": "generate.audios", "field": "Audio", "row": "<Audio 1>",
+         "text": "take 6a31aaaa-0000-4000-8000-000000000001 lasts 1.8 s; this input takes at least 2.0 s"},
+        {"where": "Create", "key": "generate.audios", "field": "Audio", "row": "<Audio 2>",
+         "text": "take 6a31aaaa-0000-4000-8000-000000000002 lasts 0.9 s; this input takes at least 2.0 s"},
+        {"where": "Create", "text": "Some settings are not valid: see the Inspector."},
     ]  # fmt: skip
-    fields = {"errors": errors, "fields": [
+    fields = {"fields": [
         {"key": "duration.frames", "label": "Length", "type": "frames", "value": 125, "default": True, "seconds": 5.2},
         {"key": "generate.steps", "label": "Steps", "type": "int", "value": 20, "default": True},
     ]}  # fmt: skip
-    step = await c.say("check the error", more=fields)
+    step = await c.say("check the error", more=fields, top={"errors": errors})
     assert step["done"] and step["text"] == "Both audio references are too short."
     content = c.asked()[0]["messages"][1]["content"]
     tail = content.split("The form's errors now: fix these first, and only these")[1]
@@ -291,7 +294,7 @@ async def test_the_create_forms_errors_reach_the_model_first_and_a_default_reads
     assert "read them first and fix what each one names" in assistant.SYSTEM
     assert "Never set other fields" in assistant.SYSTEM and "it is set, not empty" in assistant.SYSTEM
     # a screen with no errors says nothing more
-    await c.say("and now?", more={"errors": []})
+    await c.say("and now?", top={"errors": []})
     assert "The form's errors now" not in c.asked()[1]["messages"][1]["content"].split("User: and now?")[1]
 
 
@@ -1976,3 +1979,100 @@ async def test_a_call_that_runs_at_once_shows_its_line_running_then_done(pool, f
     assert [(x["status"], x["text"]) for x in steps[0]["lines"]] == [("running", "Checking the machines…")]
     assert [(x["status"], x["text"]) for x in steps[1]["lines"]] == [("done", "Checking the machines")]
     assert steps[2]["done"] and not steps[2]["lines"]
+
+
+# --- replays of the 2026-11-29 failures (plan 46 §5): a failed chat becomes a fixture before its fix is built
+
+H3_ROW = {"where": "Create", "key": "generate.audios", "field": "Audio", "row": "<Audio 1>",
+          "text": "take “Good morning, everyone” lasts 0.9 s; this input takes at least 2.0 s"}  # fmt: skip
+H3_FIELDS = {
+    "workflow": {"id": "minimax-h3-references", "title": "MiniMax H3 References", "family": "minimax-h3"},
+    "fields": [{"key": "generate.audios", "label": "Audio", "type": "rows",
+                "value": [{"audio": {"take_id": "6a31aaaa-0000-4000-8000-000000000002"}}]},
+               {"key": "generate.steps", "label": "Steps", "type": "int", "value": 20, "default": True}],
+}  # fmt: skip
+
+
+async def test_replay_check_the_error_in_create_gets_the_short_audio_line_first_and_whole(pool, fake):
+    """2026-11-29: "check the error" on Create's H3 References form missed the red line on an audio reference under
+    2 s (the summary had no errors). The screen as the tab builds it now: the line in `errors`, whole, and the big
+    workflow list left out whole in `more` (never the errors). The model gets the line uncut after the screen and
+    names it. With the H3 pad (1.117) the same form has no red line: no errors block, the answer says it is fine."""
+    c = Chat(pool, fake)
+    c.script({"content": "<Audio 1> lasts 0.9 s; this input takes at least 2.0 s. Pick a longer take."},
+             {"content": "No errors: <Audio 1> is padded to 2.0 s."})  # fmt: skip
+    form = [H3_ROW, {"where": "Create", "text": "Some settings are not valid: see the Inspector."}]
+    more = [{"part": "workflows", "what": "42 items", "chars": 4810}]
+    step = await c.say("check the error", more=H3_FIELDS, top={"errors": form, "more": more})
+    content = c.asked()[0]["messages"][1]["content"]
+    tail = content.split("The screen now")[1].split("The form's errors now: fix these first, and only these")[1]
+    assert H3_ROW["text"] in tail and tail.index("<Audio 1>") < tail.index("Some settings are not valid")
+    assert "readScreen {part} reads one whole" in tail and '"part":"workflows"' in tail
+    assert "<Audio 1>" in step["text"] and "0.9 s" in step["text"]
+    # padded: the same form, no red line
+    step = await c.say("check the error", more=H3_FIELDS, top={"errors": []})
+    assert "The form's errors now" not in c.asked()[1]["messages"][1]["content"].split("User: check the error")[-1]
+    assert step["text"].startswith("No errors")
+
+
+def _shot(i: int) -> dict:
+    prompt = f"Shot {i}: the fox crosses the field " + "at dusk, low sun, long shadows, " * 40
+    return {"id": f"s{i}", "lane": "shots", "kind": "video", "name": f"Shot {i}", "at_s": 5.0 * (i - 1),
+            "end_s": 5.0 * i, "status": "ready", "request": {"kind": "video", "model": "ltx-2.5", "prompt": prompt}}  # fmt: skip
+
+
+class BigBoard(MagicTools):
+    """studio's show_board on a board over 24 000 characters (API 1.114): short with neither blocks nor lane, the
+    lane whole when asked."""
+
+    def __init__(self, short: dict, lane: dict) -> None:
+        super().__init__()
+        self.short, self.lane = short, lane
+
+    async def __call__(self, req: dict) -> dict:
+        if req["tool"] != "show_board":
+            return await super().__call__(req)
+        assert not schemas.tools_errors("request", req), schemas.tools_errors("request", req)
+        self.asked.append(req)
+        return {"tool": "show_board", "result": self.lane if req["args"].get("lane") == "shots" else self.short}
+
+
+async def test_replay_a_big_board_comes_short_then_the_shots_lane_whole_then_the_edit_applies(pool, fake):
+    """2026-11-29: a board read was cut at 8000 characters before its Shots lane, so the Assistant could not edit a
+    shot's request. The board's whole answer is over 24 000 characters: show_board answers it short with every block
+    id and why (studio, API 1.114); the scripted show_board lane=shots gets the lane whole; the edit of Shot 9's
+    request goes through its board_edit card and applies on Yes."""
+    shots = [_shot(i) for i in range(1, 15)]
+    frames = [{"id": f"f{i}", "lane": "frames", "kind": "image", "name": f"Frame {i}", "at_s": 5.0 * (i - 1),
+               "end_s": 5.0 * i, "status": "ready", "request": {"kind": "image", "prompt": "a still " * 60}}
+              for i in range(1, 15)]  # fmt: skip
+    assert len(json.dumps({"board": {"blocks": frames + shots}})) > 24000
+    lanes = [{"id": "frames", "name": "Frames", "role": "story", "hidden": False, "block_ids": [b["id"] for b in frames]},
+             {"id": "shots", "name": "Shots", "role": "video", "hidden": False, "block_ids": [b["id"] for b in shots]}]  # fmt: skip
+    short = {"board": {"id": BOARD, "name": "Long film", "revision": 7, "duration_s": 70.0, "lanes": lanes,
+                       "blocks": [{k: b[k] for k in ("id", "lane", "kind", "name", "at_s", "end_s", "status")}
+                                  for b in frames + shots]},
+             "plan": {"seconds": 0, "ask": False, "ask_text": "nothing to run", "limit_minutes": 5},
+             "short": "the board is over 24000 characters: read blocks or a lane for their requests"}  # fmt: skip
+    lane = {"board": {"id": BOARD, "name": "Long film", "revision": 7, "blocks": shots, "transitions": []}}
+    assert 8000 < len(json.dumps(lane)) < assistant.RESULT_MAX
+    c = magic_chat(pool, fake)
+    c.tools = BigBoard(short, lane)
+    c.restart()
+    prompt = "Shot 9: the fox stops and looks back at the camera, golden light"
+    ops = [{"op": "block", "id": "s9", "set": {"request": {"kind": "video", "model": "ltx-2.5", "prompt": prompt}}}]
+    c.script(calls(("show_board", {"board_id": BOARD})),
+             calls(("show_board", {"board_id": BOARD, "lane": "shots"})),
+             calls(("edit_board", {"board_id": BOARD, "base_revision": 7, "ops": ops})),
+             {"content": "Shot 9 now has the fox looking back."})  # fmt: skip
+    step = await c.say("make shot 9 the fox looking back at the camera")
+    first = c.asked()[1]["messages"][1]["content"]
+    assert all(f'"s{i}"' in first for i in range(1, 15)) and "read blocks or a lane" in first
+    second = c.asked()[2]["messages"][1]["content"]
+    assert "cut at" not in second and second.count("long shadows, ") >= 14 * 40  # the lane whole, past the old 8000
+    (card,) = step["cards"]
+    assert card["kind"] == "board_edit" and card["board"]["ops"] == ops
+    step = await c.answer(card["id"])
+    yes = [r for r in c.tools.asked if r["tool"] == "edit_board"][-1]
+    assert yes["confirmed"] is True and yes["args"]["ops"][0]["set"]["request"]["prompt"] == prompt
+    assert step["done"] and step["text"] == "Shot 9 now has the fox looking back."

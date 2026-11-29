@@ -342,9 +342,14 @@ def prompt(s: State, room: int = WINDOW * 4) -> str:
     parts = transcript(s)
     if s.get("screen"):
         parts.append(_block("The screen now", agents.compact(s["screen"])))
-        # alpha.9: the form's errors as the user sees them (Create: per field and row), said again where they show
-        if errs := (s["screen"].get("fields") or {}).get("errors"):
+        # API 1.118: every red line the screen shows (Create's per field and row first), said again where they show
+        if errs := s["screen"].get("errors"):
             parts.append(_block("The form's errors now: fix these first, and only these", agents.compact(errs)))
+        # the parts the tab left out whole to keep the summary short: named, never cut silently
+        if more := s["screen"].get("more"):
+            parts.append(
+                _block("Left out of the screen summary (readScreen {part} reads one whole)", agents.compact(more))
+            )
     while len(parts) > 2 and sum(map(len, parts)) > room:
         parts.pop(0)
     caps = s["caps"]

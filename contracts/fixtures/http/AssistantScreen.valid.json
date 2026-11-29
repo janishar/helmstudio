@@ -30,5 +30,25 @@
         }
       }
     }
-  }
+  },
+  "errors": [
+    {
+      "where": "Create",
+      "field": "Audio",
+      "key": "generate.audios",
+      "row": "<Audio 1>",
+      "text": "take “Voice line” lasts 1.8 s; this input takes at least 2.0 s"
+    },
+    {
+      "where": "Create",
+      "text": "Some settings are not valid: see the Inspector."
+    }
+  ],
+  "more": [
+    {
+      "part": "workflows",
+      "what": "42 items",
+      "chars": 4810
+    }
+  ]
 }
