@@ -587,6 +587,21 @@
           "Default",
           "Reference"
         ]
+      },
+      "standard": {
+        "kind": "video",
+        "model": "MiniMax H3 References",
+        "fields": {
+          "prompt": "prompt.text",
+          "refs": "generate.refs",
+          "ref_videos": "generate.videos",
+          "ref_audios": "generate.audios",
+          "length": "duration.frames",
+          "width": "canvas.width",
+          "height": "canvas.height",
+          "seed": "seed.seed"
+        },
+        "seconds": 30
       }
     }
   ]

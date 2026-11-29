@@ -59,6 +59,10 @@ def test_standard_blocks_fit_their_workflows():
         "standard.fields.from: foley.seed is a seed param",
         "standard.fields.lyrics: foley.delay_ms is a int param",
     ]
+    # 1.116: ref_videos / ref_audios need rows with a media field taking video / audio (MiniMax H3 References')
+    w = json.loads(json.dumps(workflows["echo-image-to-video"]))
+    w["standard"]["fields"] = {"ref_videos": "keyframes.images"}
+    assert registry.standard_errors(w, schemas_) == ["standard.fields.ref_videos: keyframes.images is a rows param"]
 
 
 SOUND = {
