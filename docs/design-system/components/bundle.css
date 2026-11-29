@@ -202,6 +202,9 @@ button { font: inherit; color: inherit; }
 .cm .mi[aria-disabled="true"] { color: var(--t2); opacity: 0.55; }
 .cm .mi[aria-disabled="true"]:hover { background: transparent; }
 .cm .mi[aria-disabled="true"] > span { opacity: 1; }
+/* a menu with find (Revoice's Voice for): the SearchField on top, its rows about 8 high, scrolling */
+.cm .cm-sf { margin: 2px 0 4px; }
+.cm .cm-list { display: flex; flex-direction: column; gap: 1px; max-height: 256px; overflow-y: auto; }
 
 /* the modal dialog (kit.tsx Modal) */
 .hs-modal { box-sizing: border-box; width: min(92vw, 380px); padding: 20px; }

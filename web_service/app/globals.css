@@ -554,6 +554,17 @@
   .cm .mi[aria-disabled="true"] > span {
     opacity: 1;
   }
+  /* a menu with find (Revoice's Voice for): the SearchField on top, its rows about 8 high, scrolling */
+  .cm .cm-sf {
+    margin: 2px 0 4px;
+  }
+  .cm .cm-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    max-height: 256px;
+    overflow-y: auto;
+  }
   /* a length typed beside the menu (AudioFades frame 4: Fade in…): the seconds, the quick picks, the limits */
   .cm.sub.secs {
     gap: 8px;

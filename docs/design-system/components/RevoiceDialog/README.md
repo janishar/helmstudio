@@ -18,9 +18,11 @@ row's seconds follow, and that speaker's `spans` are sent. **More** (a plain chi
 `max_speakers` and the picks start over. A guessed voice with no clip rings the pick `bad`, says why under the row
 (`rvbad`, coral 12px) and greys Run "Pip needs a voice with a clip".
 
-As built in phase 1: the Voice pick and Give to open the shared right-click menu (ContextMenu: a "Library voices" head,
-the clip's kind and length on the right, a voice with no clip greyed with its reason on hover, then Any take… and Keep as
-is, the current one ticked) in place of the drawn `rvlist` with orbs; Any take… opens the Gallery picker (audio takes and
+As built in phase 1: the Voice pick and Give to open the shared right-click menu (ContextMenu; the Voice pick with find
+since alpha.9 row 32: "Search voices" on top, the voices in a list about 8 rows high that scrolls; Characters first, a
+character's voice with no clip kept greyed with its reason on hover, then Library voices with a clip only (others left
+out); each row the name and its clip's length ("5.4 s", "no clip"); then Any take… and Keep as is, the current one
+ticked) in place of the drawn `rvlist` with orbs; Any take… opens the Gallery picker (audio takes and
 videos with sound), then a trim under the row (RangeBar, at most 30 s); the clone tick is a checkbox in `rvcon`; the
 scrub is the one slider (Range); Other sound is a row per span with a line over them ("1 sound not found as speech · kept
 as it is"); the result's sync line is the report's ("Timing exact · voice match 0.71", the mean, then its notes).
@@ -37,8 +39,9 @@ as it is"); the result's sync line is the report's ("Timing exact · voice match
   colours in order: amber `#f2b84b`, sky `#7cc7f2`, pink `#ff9ad0`, violet `#d59bf6`, then the kind colours again.
 - **Other sound** (`rvrow oth`): grey `#8b958f`, a dashed `dash` ring, "kept as it is" in italic `t2` and a Give to pick.
   **Both speak** (`rvrow ovl`): its span hatched in amber `#e8c468`, kept, with the amber `warn` line under it.
-- **The voice list** (`rvlist`, 290px, the menu look): heads Characters, Library voices; each voice with its orb (`mo`)
-  and "designed · 6.6 s clip"; a starter voice greyed "starter · no clip"; then Any take… and Keep as is.
+- **The voice list** (`rvlist`, 290px, the menu look): "Search voices" (SearchField) on top; heads Characters, Library
+  voices in a list about 8 rows high (`rvsc`, scrolls); each voice with its orb (`mo`) and its clip's length "6.6 s";
+  voices with no clip left out (a character's own kept, greyed); then Any take… and Keep as is.
 - **The clone tick** (`rvcon`, a `tog` and its line "I have the right to use this voice") shows when a target is a take.
 - **Background** (`rvbg`): the measured level in mono `t2` ("−62 dB · almost none") and a slider −24 to +6 dB in `a1`.
 - **Foot**: More (ghost), the reason in amber `why` when Run is greyed ("Nothing to change", "Tick the voice right

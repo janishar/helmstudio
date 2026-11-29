@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The Gallery's Revoice dialog (components/gallery/revoice.tsx; docs/mock/Revoice.dc.html): Find speakers as it
-// opens, a row per speaker, Other sound and Both speak; the Voice pick (a voice with no clip greyed with its reason);
+// opens, a row per speaker, Other sound and Both speak; the Voice pick (searchable; a library voice with no clip left
+// out, a character's greyed with its reason);
 // Run greyed Nothing to change; Give to ›; Run posts the RevoiceRequest, the steps follow the run, the result shows
 // the sync line and each speaker's line; no speech found.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -219,17 +220,24 @@ describe("the Revoice dialog", () => {
       expect(screen.getByRole("button", { name })).toBeTruthy();
   });
 
-  it("the Voice pick: library voices with a clip, one without greyed with its reason; Run posts the request; the result", async () => {
+  it("the Voice pick: library voices with a clip only, searchable; Run posts the request; the result", async () => {
     const posts = serve(ready());
     const onMade = open();
     await screen.findByLabelText("Speaker 1");
     fireEvent.click(screen.getByRole("button", { name: "Voice for Speaker 1" }));
-    const ryan = await menu().findByRole("menuitemcheckbox", { name: /Ryan/ });
-    expect(ryan.getAttribute("aria-disabled")).toBe("true");
-    expect(ryan.getAttribute("title")).toBe(
-      "Ryan's voice has no clip: pick one of Ryan's lines, or save a take as Ryan's voice",
-    );
-    fireEvent.click(menu().getByRole("menuitemcheckbox", { name: /Narrator/ }));
+    // owner, 2026-11-30: "this list should be small and searchable": no-clip voices left out, the name and its length
+    const narr = await menu().findByRole("menuitemcheckbox", { name: /Narrator/ });
+    expect(narr.textContent).toBe("Narrator6.6 s");
+    expect(menu().queryByRole("menuitemcheckbox", { name: /Ryan/ })).toBeNull();
+    const find = menu().getByRole("searchbox", { name: "Search voices" });
+    await waitFor(() => expect(document.activeElement).toBe(find));
+    fireEvent.change(find, { target: { value: "zzz" } });
+    expect(menu().getByText("No voices match.")).toBeTruthy();
+    expect(menu().queryByRole("menuitemcheckbox", { name: /Narrator/ })).toBeNull();
+    expect(menu().getByRole("menuitemcheckbox", { name: /Keep as is/ })).toBeTruthy();
+    fireEvent.change(find, { target: { value: "narr" } });
+    expect(menu().getByRole("menuitemcheckbox", { name: /Narrator/ })).toBeTruthy();
+    fireEvent.keyDown(find, { key: "Enter" });
     expect(screen.getByRole("button", { name: "Voice for Speaker 1" }).textContent).toContain(
       "Narrator",
     );
@@ -326,7 +334,7 @@ describe("the dialog in Magic and by hand (API 1.123)", () => {
         at={{
           board: { board_id: "b1", block: "s1" },
           place: "The Lost Lamb · Shot 1",
-          characters: ["v1"],
+          characters: ["v1", "v2"],
           start,
         }}
         onClose={vi.fn()}
@@ -355,6 +363,12 @@ describe("the dialog in Magic and by hand (API 1.123)", () => {
     const text = screen.getByRole("menu").textContent!;
     expect(text.indexOf("Characters")).toBeLessThan(text.indexOf("Narrator"));
     expect(text.indexOf("Narrator")).toBeLessThan(text.indexOf("Library voices"));
+    // a character's own voice with no clip keeps its row, greyed with its reason
+    const ryan = menu().getByRole("menuitemcheckbox", { name: /Ryan/ });
+    expect(ryan.getAttribute("aria-disabled")).toBe("true");
+    expect(ryan.getAttribute("title")).toBe(
+      "Ryan's voice has no clip: pick one of Ryan's lines, or save a take as Ryan's voice",
+    );
     fireEvent.click(menu().getByRole("menuitemcheckbox", { name: /Keep as is/ }));
     expect(runBtn().disabled).toBe(false);
     fireEvent.click(runBtn());

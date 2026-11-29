@@ -32,6 +32,44 @@ const rightClick = (el: Element, init: MouseEventInit = {}) =>
   fireEvent.contextMenu(el, { button: 2, clientX: 100, clientY: 80, ...init });
 
 describe("the menu", () => {
+  it("find: the field on top filters the rows before the first separator (a head while a row under it matches); ↓ leaves it, a letter comes back, Esc clears then closes", async () => {
+    const pick = vi.fn();
+    render(
+      <Box
+        menu={{
+          title: "Voice for Pip",
+          find: { label: "Search voices", what: "voices" },
+          items: [
+            { label: "Characters", heading: true },
+            { label: "Tom", keys: "5.4 s" },
+            { label: "Library voices", heading: true },
+            { label: "Narrator", keys: "6.6 s", onPick: pick },
+            "-",
+            { label: "Keep as is" },
+          ],
+        }}
+      />,
+    );
+    rightClick(screen.getByText("target"));
+    const find = screen.getByRole("searchbox", { name: "Search voices" });
+    expect(document.activeElement).toBe(find);
+    fireEvent.change(find, { target: { value: "narr" } });
+    expect(screen.queryByText("Characters")).toBeNull();
+    expect(screen.queryByText("Tom")).toBeNull();
+    expect(screen.getByText("Library voices")).toBeTruthy();
+    expect(screen.getByText("Keep as is")).toBeTruthy();
+    fireEvent.keyDown(find, { key: "ArrowDown" });
+    const narr = screen.getByRole("menuitem", { name: /Narrator/ });
+    expect(document.activeElement).toBe(narr);
+    fireEvent.keyDown(narr, { key: "x" });
+    expect(document.activeElement).toBe(find);
+    fireEvent.keyDown(find, { key: "Escape" });
+    expect((find as HTMLInputElement).value).toBe("");
+    fireEvent.keyDown(find, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(pick).not.toHaveBeenCalled();
+  });
+
   it("opens at the pointer with its header, items, keys and a red danger item; a pick closes it", () => {
     const split = vi.fn();
     const remove = vi.fn();

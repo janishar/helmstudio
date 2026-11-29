@@ -827,19 +827,21 @@ function Speakers({
       return {
         id: "revoice.voice",
         label: v.name,
-        keys: c
-          ? `${v.voice?.source} · ${secs(c.out - c.in)} clip`
-          : `${v.group === "preset" ? "starter" : (v.voice?.source ?? "")} · no clip`,
+        keys: c ? secs(c.out - c.in) : "no clip",
         off: c ? undefined : noClip(v.name),
         checked: "voice_id" in cur && cur.voice_id === v.id,
         onPick: () => onPick(s.id, { voice_id: v.id, name: v.name, character }),
       };
     };
-    // API 1.123 (frame 1b): the board's characters' voices first, under Characters
+    // API 1.123 (frame 1b): the board's characters' voices first, under Characters (one with no clip kept, greyed
+    // with its reason); then only the library voices with a clip (owner, 2026-11-30: "small and searchable")
     const chars = (voices ?? []).filter((v) => characters.includes(v.id));
-    const lib = (voices ?? []).filter((v) => !characters.includes(v.id)).map((v) => row(v, false));
+    const lib = (voices ?? [])
+      .filter((v) => !characters.includes(v.id) && v.voice?.clip)
+      .map((v) => row(v, false));
     openMenu(e, {
       title: `Voice for ${name(s)}`,
+      find: { label: "Search voices", what: "voices" },
       items: [
         ...(chars.length
           ? [{ label: "Characters", heading: true }, ...chars.map((v) => row(v, true))]
@@ -849,7 +851,7 @@ function Speakers({
           ? [{ label: "Reading your voices", off: "Reading your voices" }]
           : lib.length
             ? lib
-            : [{ label: "No voices yet", off: "Save or design a voice in Create" }]),
+            : [{ label: "No voices with a clip", off: "Save or design a voice in Create" }]),
         "-",
         {
           id: "revoice.any_take",
