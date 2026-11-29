@@ -1137,7 +1137,7 @@ the lips still match, the picture copied (its stream is never re-encoded), the b
   `echo-revoice-scan`) in the take's session, else the caller's newest, its node given `source` `{take_id}`,
   `separator` and `max_speakers`; no card (seconds of GPU). The scan is kept on the take per separator
   (`takes.speakers`), as take facts are: a scan of the same separator and hint that is ready or still scanning is
-  answered as it is, nothing sent; another hint (Speakers under More) scans again. `GET …/speakers?separator=` →
+  answered as it is, nothing sent; another hint (Speakers under More) scans again and its scan replaces the kept one (one per take and separator: the revoice route reads that one, so a speaker only the older scan had is `unknown speaker <id>`). `GET …/speakers?separator=` →
   SpeakerScan: `none` (never scanned), `scanning` (its run open), `ready` (the answer read from the run once it
   succeeded, then kept on the take: a deleted run keeps it), `failed` (`error`: the run's error after its node id,
   `No speech found in this take`); `stems` signed for 15 minutes, only keys under `u/<owner_id>/`. Refusals: 404

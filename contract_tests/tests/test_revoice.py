@@ -48,11 +48,21 @@ def test_scan_then_revoice_a_video_take(api, anon):
     )  # a hint scans again
     assert one["run_id"] != scan["run_id"]
     wait_run(api, one["run_id"])
+    # the newest scan is the take's (one per separator: the hint's replaces it), so its speakers are the ones to pick
+    assert [s["id"] for s in ok(api.get(f"{STUDIO}/takes/{video}/speakers"))["speakers"]] == ["S1"]
 
     voice = upload(api, anon, wav(), "voice.wav", content_type="audio/wav", duration_s=4.0)
-    body = {"consent": True, "background_db": -3, "speakers": [
-        {"id": "S1", "target": {"take_id": voice["id"], "in": 0.5, "out": 3.5}},
-        {"id": "S2", "target": {"keep": True}}]}  # fmt: skip
+    s1 = {"id": "S1", "target": {"take_id": voice["id"], "in": 0.5, "out": 3.5}}
+    body = {
+        "consent": True,
+        "background_db": -3,
+        "speakers": [s1, {"id": "S2", "target": {"keep": True}}],
+    }
+    r = api.post(f"{STUDIO}/takes/{video}/revoice", json=body)
+    assert (
+        r.status_code == 422 and r.json()["detail"] == "unknown speaker S2"
+    )  # S2 was the older scan's
+    body["speakers"] = [s1]
     run = ok(api.post(f"{STUDIO}/takes/{video}/revoice", json=body), 202)
     assert run["workflow_id"] == "echo-revoice" and run["session_id"] == session["id"]
     rows = run["inputs"]["revoice.spans"]
