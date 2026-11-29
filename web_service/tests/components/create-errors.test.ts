@@ -85,13 +85,13 @@ describe("the form's errors in Create's summary", () => {
         key: "generate.audios",
         field: "Audio",
         row: "<Audio 1>",
-        error: `take ${short.id} lasts 1.8 s; this input takes at least 2.0 s`,
+        error: "take “Take 1” lasts 1.8 s; this input takes at least 2.0 s",
       },
       {
         key: "generate.audios",
         field: "Audio",
         row: "<Audio 2>",
-        error: `take ${shorter.id} lasts 0.9 s; this input takes at least 2.0 s`,
+        error: "take “Take 2” lasts 0.9 s; this input takes at least 2.0 s",
       },
       { error: "Some settings are not valid: see the Inspector." },
     ]);
