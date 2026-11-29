@@ -333,6 +333,7 @@ function Editor({ board }: { board: Board }) {
       stop,
       madeAt: (id) => board.madeAt[id],
       runWhenAdded: (id) => (toRun.current = id),
+      kinds: board.kinds, // API 1.116: which models take references
       // API 1.85: studio's models per kind (Music's Model ›, a sound from a shot's video) and their names
       models: (k) =>
         (board.kinds?.kinds.find((x) => x.kind === k)?.models ?? []).map((m) => ({

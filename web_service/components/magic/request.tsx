@@ -23,7 +23,9 @@ import {
   type MagicRequest,
   type Ref,
   type Status,
+  type Takes,
 } from "@/lib/magic";
+import { ReferencesField } from "@/components/magic/references";
 import {
   FIELD_LABEL,
   KEYS,
@@ -68,7 +70,10 @@ export function EstimateLine({
   block,
   doc,
   variant,
+  addon,
 }: {
+  /** API 1.116: the add-on the run picks by itself ("Turbo Ref LoRA") */
+  addon?: string;
   est?: Estimate;
   model?: Model;
   block: Pick<Block, "kind" | "length" | "request">;
@@ -91,6 +96,7 @@ export function EstimateLine({
       <Clock3 size={13} aria-hidden />
       <b>{seconds == null ? "Time unknown" : estText(seconds)}</b>
       {est?.host ? ` · ${est.host}` : ""}
+      {addon ? ` · ${addon}` : ""}
       {variant ? ` · ${variant}` : ""}
     </span>
   );
@@ -340,7 +346,12 @@ export function RequestForm({
   tie,
   runOn = false,
   turnStatuses,
+  takes,
+  onShowRef,
 }: {
+  /** API 1.116: the board's takes (a reference's kind, picture and seconds) and Show it on a reference */
+  takes?: Takes;
+  onShowRef?: (r: Ref) => void;
   doc: Doc;
   /** the block it is for (its id, kind and length; a draft in Add) */
   block: Pick<Block, "id" | "kind" | "length">;
@@ -367,7 +378,13 @@ export function RequestForm({
   // music's prompt is its style (MagicBoard 2f)
   const label = (f: Field) => (f === "prompt" && block.kind === "music" ? "Style" : FIELD_LABEL[f]);
   const field = (f: Field, body: React.ReactNode) => {
-    const why = greyed(f);
+    // API 1.116 (MagicReferences 1): a references model's First and Last frame say why in the board's words
+    const notWith = !!model?.refs?.not_with?.includes(f as "first" | "last");
+    const why = notWith
+      ? f === "first"
+        ? `Not with references: ${model!.name} makes the shot from them`
+        : "Not with references"
+      : greyed(f);
     return (
       <div
         key={f}
@@ -424,36 +441,51 @@ export function RequestForm({
           onChange={(e) => set({ line: e.target.value })}
         />,
       ),
+    // API 1.116: a video block's References (thumbnails, tags, +, the count), greyed and kept on a model without
     refs: () =>
-      field(
-        "refs",
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Refs">
-          {choices
-            .filter((r) => "asset" in r || r.part !== "first")
-            .map((r) => {
-              const on = (req.refs ?? []).some((x) => keyOf(x) === keyOf(r));
-              return (
-                <button
-                  key={keyOf(r)}
-                  type="button"
-                  className={`rc big ${on ? "lk" : ""}`}
-                  aria-pressed={on}
-                  onClick={() =>
-                    set({
-                      refs: on
-                        ? (req.refs ?? []).filter((x) => keyOf(x) !== keyOf(r))
-                        : [...(req.refs ?? []), r],
-                    })
-                  }
-                >
-                  {refText(doc, r)}
-                </button>
-              );
-            })}
-          {!choices.length && (
-            <span className="text-[12px] text-t2">Nothing on the board to pick yet</span>
-          )}
-        </div>,
+      block.kind === "video" ? (
+        <ReferencesField
+          key="refs"
+          doc={doc}
+          self={block.id}
+          takes={takes ?? {}}
+          kinds={kinds}
+          req={req}
+          model={model}
+          set={onChange}
+          onShow={onShowRef}
+        />
+      ) : (
+        field(
+          "refs",
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Refs">
+            {choices
+              .filter((r) => "asset" in r || r.part !== "first")
+              .map((r) => {
+                const on = (req.refs ?? []).some((x) => keyOf(x) === keyOf(r));
+                return (
+                  <button
+                    key={keyOf(r)}
+                    type="button"
+                    className={`rc big ${on ? "lk" : ""}`}
+                    aria-pressed={on}
+                    onClick={() =>
+                      set({
+                        refs: on
+                          ? (req.refs ?? []).filter((x) => keyOf(x) !== keyOf(r))
+                          : [...(req.refs ?? []), r],
+                      })
+                    }
+                  >
+                    {refText(doc, r)}
+                  </button>
+                );
+              })}
+            {!choices.length && (
+              <span className="text-[12px] text-t2">Nothing on the board to pick yet</span>
+            )}
+          </div>,
+        )
       ),
     first: () => framePick("first"),
     last: () => framePick("last"),

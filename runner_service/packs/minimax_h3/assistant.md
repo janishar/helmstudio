@@ -44,6 +44,10 @@ Workflows (id, title):
   `last.image` (FL2VA). First only: start from it; both: land on the last. [pack] [card]
 - `minimax-h3-references`, "MiniMax H3 References": `generate.refs`, `generate.videos`, `generate.audios` (Ref2VA
   weights). [pack]
+- In Magic both are video models: "MiniMax H3" (first and last frame) and "MiniMax H3 References" (a block's
+  request.refs: pictures, other shots' video takes, voice, music or sound takes, each sent by its take's kind and
+  read from its first 15 s). Tags are numbered per kind in the refs' order; an @asset among them reads
+  "Mara <Picture 1>". [pack]
 
 How to choose:
 - The mode follows the inputs: any reference row switches to Ref2VA; references never go with a first or last

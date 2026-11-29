@@ -168,6 +168,26 @@ type MagicModel struct {
 	Seconds    *float64          `json:"seconds"`
 	Advanced   []MagicParam      `json:"advanced"`
 	Video      *MagicVideo       `json:"video,omitempty"` // API 1.85: its workflow for a sound from a shot's video
+	Refs       *MagicRefs        `json:"refs,omitempty"`  // API 1.116: its reference limits and tags
+}
+
+// MagicRefs are a model's reference limits and prompt tags (API 1.116), from its rows params' schema.
+type MagicRefs struct {
+	Images            int           `json:"images"`
+	Videos            int           `json:"videos"`
+	Audios            int           `json:"audios"`
+	Total             int           `json:"total"`
+	MaxS              *float64      `json:"max_s"`
+	Mentions          MagicMentions `json:"mentions"`
+	AudioNeedsPicture bool          `json:"audio_needs_picture"`
+	NotWith           []string      `json:"not_with"`
+}
+
+// MagicMentions are the tags a prompt names each kind of reference by, `{n}` its number.
+type MagicMentions struct {
+	Image string `json:"image,omitempty"`
+	Video string `json:"video,omitempty"`
+	Audio string `json:"audio,omitempty"`
 }
 
 // MagicVideo is a model's workflow for a sound made from a shot's video (MMAudio Sound from a video).

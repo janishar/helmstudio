@@ -68,6 +68,9 @@ export function variantOf(m: Model | undefined, req: MagicRequest): string | und
   return typeof v === "string" && p.enum?.includes(v) ? v : String(p.default ?? "");
 }
 
+export const REFS_FP8 =
+  "References needs the Turbo Ref LoRA, which is Base only for now: it runs on the Mac.";
+
 /** One value of the Variant choice: its title (GET /models's, the id without) and why it cannot run. */
 export type VariantChoice = { id: string; title: string; why?: string };
 
@@ -93,6 +96,8 @@ export function variantChoices(
     if (!fm || !v) return [{ id, title: id }];
     // only a variant that names its own devices (fp8: cuda) is left out: a CPU host (the fake one) has every other
     if (id !== cur && mcs.length && v.devices && !v.devices.some((d) => devices.has(d))) return [];
+    // API 1.116 (MagicReferences 2): Turbo Ref LoRA is Base only for now (alpha.9 row 2), so References greys fp8
+    if (m?.refs?.videos && id.endsWith("fp8")) return [{ id, title: v.title, why: REFS_FP8 }];
     const drives = drivesOf(list!, v);
     const miss = (mc: Machine) => misfit(mc, fm, v, drives);
     const off = pinned

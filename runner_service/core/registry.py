@@ -140,6 +140,12 @@ def standard_errors(workflow: dict, node_schemas: dict) -> list[str]:
             ok = p["type"] in STANDARD_TYPES[field]
         elif field == "refs":
             ok = image_rows
+        elif field in ("ref_videos", "ref_audios"):  # API 1.116: rows with a media field taking video / audio
+            want = "video" if field == "ref_videos" else "audio"
+            ok = p["type"] == "rows" and any(
+                isinstance(v, dict) and v.get("type") == "media" and want in (v.get("accepts") or [])
+                for v in item.values()
+            )
         elif field == "from":  # a shot's video (MMAudio's video to sound)
             ok = p["type"] == "media" and "video" in (p.get("accepts") or [])
         else:  # first, last
