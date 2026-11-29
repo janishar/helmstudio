@@ -157,6 +157,15 @@ Magic boards:
   A clip with made_at was made at another size: the rerender action with size true makes it again at the sequence's.
 - Effects: only Grade (temperature, contrast), Slow (rate, old boards: use speed fill now) and Stabilize bake into the
   shot on Send; others are badges on the board only. A block with speed skips its Slow on Send.
+- Turn off (API 1.115): a block op's set {off: true} on any block, a lane op's set {off: true} on a whole lane, the
+  timeline set {clip, off: true}: kept in place with its length, skipped in Play, Send, Export and every run plan (a
+  shot or V1 clip plays black and silence; nothing ripples); null turns it on. To try a cut without a shot, turn it off
+  rather than delete it. show_board and show_timeline say off: true.
+- A video's own sound (API 1.115): show_board's has_audio on a shot; its block set {mute: true} or {gain_db} (-60..12)
+  is that sound's level, sent onto its V1 clip. To fade, move or duck a shot's sound, detach it: Magic {op: detach, id}
+  makes a Sound block tied to the shot (on the first Sound lane free there, else a new one) and mutes the shot; the
+  timeline {op: detach, clip} makes a linked audio-track clip (the first free track, else a new one). Put it back by
+  deleting that block or clip and setting the shot's mute null with its level.
 - Make views: make_views {asset, views ["Front", "Side"]} runs one image each onto the asset's sheet, under the same
   ask rule as run_blocks. Views may be any names ("3/4 view", "smiling"), up to 6 a call. With no model it runs a real
   image model, never Echo (the test model) while another is on a host.

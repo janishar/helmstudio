@@ -4669,9 +4669,9 @@ Owner, 2026-11-29: "ability to see the video in its seperate vioice channel", "a
 board - these 2 also in timeline". A video's own sound is seen, set and detached in Magic as on the Timeline; any block,
 lane or clip can be turned off and on. Nothing here is new maths: Play, Send and Export read the new fields where they
 already read `mute`, `gain_db` and empty slots. check.py holds the Timeline reference (`t_detach`, the `off` branches
-of normalize, `t_frame_at` and the export plan); `fixtures/timelines/edits.detach.json`, `frame-at.off.json` and
-`fixtures/magic/edits.off.json` hold the cases (check.py only, until studio's edit.go, ops.go, the web's
-lib/timeline.ts and lib/magic.ts read them, then edits.json takes them).
+of normalize, `t_frame_at` and the export plan); `fixtures/timelines/edits.detach.json`, `frame-at.off.json`,
+`agent_view.off.json` and `fixtures/magic/edits.off.json` hold the cases, replayed by check.py (Timeline), studio's own
+tests (edit.go, ops.go) and the web's (lib/timeline.ts, lib/magic.ts).
 
 - **A video's own sound in Magic.** A board take says whether a video has sound (`MagicTake.has_audio`, from
   Take.video.has_audio; the agent view's block `has_audio`). A video block whose shown take has sound draws its
