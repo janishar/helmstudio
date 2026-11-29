@@ -4012,6 +4012,7 @@ Numbers in fixtures compare by value (1 = 1.0).
 | `speed_clip` | (1.113) a `speed` on an image or an empty slot |
 | `speed_range` | (1.113) a fill clip's rate outside 0.25-4 (V1 frames, audio samples) |
 | `fit_clip` | (1.113) a `fit` on an audio-track clip or an empty slot |
+| `detach_track` | (1.115) a `detach` op on a clip not on V1 (an edit error, as `lift_track`) |
 
 - **Shot numbers** (from 1.29): a V1 clip's `number` (the board's "Shot 4 · birches"). Normalize keeps it as
   written on V1 and drops it on an audio track; studio alone gives numbers, when it stores a revision (every write,
@@ -4650,6 +4651,71 @@ lib/timeline.ts read them, then edits.json takes them); `fixtures/magic/edits.ca
   canvas op; `create_board` takes `contain`. The Magic director skill and the Timeline tools' knowledge say when to
   use them (a brief asks for vertical, a shot too short or long for its slot: fill; an odd shape: fit). Every new
   actionable thing has its right-click rows (ClipFit frame 4: Fit ›, Speed › / Time ›; Re-render at W × H).
+
+### Sound of a video and Turn off (API 1.115; alpha.9 rows 9 and 10, plan 44, board docs/mock/SoundAndDisable.dc.html; normative)
+
+Owner, 2026-11-29: "ability to see the video in its seperate vioice channel", "able to disable any element in the
+board - these 2 also in timeline". A video's own sound is seen, set and detached in Magic as on the Timeline; any block,
+lane or clip can be turned off and on. Nothing here is new maths: Play, Send and Export read the new fields where they
+already read `mute`, `gain_db` and empty slots. check.py holds the Timeline reference (`t_detach`, the `off` branches
+of normalize, `t_frame_at` and the export plan); `fixtures/timelines/edits.detach.json`, `frame-at.off.json` and
+`fixtures/magic/edits.off.json` hold the cases (check.py only, until studio's edit.go, ops.go, the web's
+lib/timeline.ts and lib/magic.ts read them, then edits.json takes them).
+
+- **A video's own sound in Magic.** A board take says whether a video has sound (`MagicTake.has_audio`, from
+  Take.video.has_audio; the agent view's block `has_audio`). A video block whose shown take has sound draws its
+  **sound strip**: a band along the block's foot inside its lane (it is the shot's, so it moves, trims and splits with
+  it), with the take's waveform and its level (`0 dB`, `−6 dB`, `muted`). Its fields are the Timeline V1 clip's:
+  `gain_db` (now on a video block too, -60..12, 0 = absent) and `mute` (a video block only; else 422 `blocks[<i>]: mute
+  is for video blocks`), set by the `block` op. **Play** plays it (until 1.115 Play left a video's sound out: the
+  board's sequence said `has_audio: false`), with its gain, mute and, for a fill block, its rate with pitch kept;
+  **Send** puts `gain_db` and `mute` on its V1 clip (A1 on the Timeline). Fades stay for sound blocks (detach to fade).
+- **Detach sound in Magic** (`{op: detach, id, lane?, new_id?}`): a sound block at the shot's `at` and `length` on
+  `lane` (absent: the first Sound-role lane, else a new lane `Sound`, role sound, at the end), Overwrite on that lane,
+  named `Sound of <shot name before " · ">`, `takes` [the shot's shown take] and `pinned` to it, the shot's `gain_db`
+  and `speed`, tied to the shot (`links`: `{block: new, to: [shot]}`); the shot gets `mute: true` and loses `gain_db`.
+  A sound block may hold a video take with sound (before 1.115 only audio takes): it plays and sends that take's sound
+  (its clip on the audio track is the video take's sound, which the Timeline allows), its look is the sound orb. Not a
+  video block, or no shown take with sound: 422 `<name> has no sound to detach`. **Put sound back** is the web's two
+  existing ops in one edit (`delete` the sound block, `block {id: shot, set: {mute: null, gain_db: <the sound's>}}`),
+  offered on a sound block tied to a shot that shows the same take. A new take on the shot leaves the detached sound
+  on the old take (it is a copy: Put sound back, then Detach again).
+- **Detach sound on the Timeline** (`{op: detach, clip, track?, id?}`, `t_detach`): A1 already shows each V1 clip's own
+  sound (its `gain_db`, `mute`, fades). Detach makes an audio-track clip `id` with the V1 clip's take, `in`, `out`
+  (`hold` and `speed` for a fill clip), `at` = the clip's start, its `gain_db`, `mute`, `fade_in`, `fade_out`, and
+  `link` = the V1 clip, so it follows ripples and moves as any linked clip (1.50); the V1 clip gets `mute: true` and
+  loses `gain_db` and its fades. `track` absent: the first audio track with no clip over [start, end) in samples, else
+  `add_track` first (nine tracks: `too_many_tracks`). Refused: a clip not on V1 `detach_track`, a take without sound
+  `no_audio` (an image, a slot, a video with `has_audio` false), `track` taken there `overlap`. The agent view's V1
+  clip carries `has_audio`. **Put sound back** is two existing ops (`remove` the audio clip, `set {clip: V1, mute:
+  null, gain_db, fade_in, fade_out}` from it), offered on a linked clip whose V1 clip has the same take and is muted.
+  Unlink is `set {clip, link: null}` (1.50), now also a menu row.
+- **Turn off** (`off: true`; absent = on; the same word as an effect badge's `off`, "kept but not applied"). On a
+  **Magic block** (any kind) and a **Magic lane** (`MagicLane.off`: every block on it counts as off; its blocks keep
+  their own flag; `hidden` only folds the row away), set by `block {set: {off}}` and `lane {set: {off}}` (null or false
+  turns it on); on a **Timeline clip** (`TimelineClip.off`, any track), set by `set {clip, off}`. An off thing stays in
+  place with its length, is drawn greyed (40 % with a hatch and a power badge `Off`), and is skipped:
+  - Play and Export: a V1 clip or a shot plays as **black and silence for its length** (nothing ripples); a dissolve into
+    or out of it, and a Magic join next to it, plays as a cut; an audio clip or a sound block is silence. `frame_at`
+    gives no picture and no sound for it; the export plan lays it as an empty slot (it never stops a stream copy).
+  - Send: an off shot is an empty slot of its length (its joins left out), another off block is left out; an off lane
+    sends nothing (a Sound lane off: no track for it). Old sends are unchanged.
+  - Runs: Run board, Run lane, Run up to here, the plan and its estimate and the fix list leave off blocks out (not
+    counted, no rows); a block's own Run and Magic's `run_blocks` naming it are 409 `<name> is turned off: turn it on
+    to run`. Its takes stay usable as refs (a first or last frame, an @ take). On the Timeline, Re-render and Make shot
+    leave off clips out.
+  - Links and ties: turning off a shot leaves its tied voice on; the selection rule picks a linked pair together, so
+    the menu turns both off; ⌥-click picks one.
+  - Agent views carry `off: true` (block, lane, clip) only when off.
+- **The Assistant and helm mcp**: `try_board_edit` and `edit_board` take the `detach` op and the block op's `mute`,
+  `off` and video `gain_db`, the lane ops' `off`; `try_timeline_edit`, `edit_timeline` and the timeline `edit` screen
+  action take `detach` and `set`'s `off` (all written out from openapi, check.py checks the names); `show_board` and
+  `show_timeline` answer `has_audio`, `mute` and `off`. The Magic director skill and the Timeline tools' knowledge say
+  when (a user asks to try a cut without a shot: turn it off; to fade or move a shot's sound: detach).
+- **Menus** (the shared menu; SoundAndDisable frame 6, ContextMenus frame 14): Turn off / Turn on (⇧E, `power`) on
+  every block, lane head, Timeline clip and on a selection; on a shot with sound and its strip: Mute sound, Louder (+3
+  dB), Quieter (−3 dB), Reset level, Detach sound (`audio-lines`); on a detached sound: Put sound back; on a linked
+  Timeline clip: Unlink.
 
 ### Magic: the Assistant (API 1.87; plan 39 phase F, board MagicBoard frame 8; normative)
 

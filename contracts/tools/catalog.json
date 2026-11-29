@@ -2140,6 +2140,13 @@
                         "null"
                       ]
                     },
+                    "off": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ],
+                      "description": "from 1.115: turn the clip off (true) or on (false or null)"
+                    },
                     "hold": {
                       "type": [
                         "number",
@@ -2705,6 +2712,34 @@
                       "minimum": -24,
                       "maximum": -3,
                       "description": "how far music dips under voice clips, dB (-12 by default)"
+                    }
+                  }
+                },
+                {
+                  "description": "detach: from 1.115: Detach sound: a V1 video clip's own sound becomes an audio-track clip `id` (the same take; in, out, hold and speed as the clip's; `at` the clip's start; its gain_db, mute, fade_in and fade_out move over; `link` the V1 clip, so it follows ripples), on `track` (absent: the first audio track free over its span, else a new track); the V1 clip gets `mute` true and loses gain_db and fades. Refused: not a V1 clip `detach_track`, no take with sound `no_audio`, the track not free there `overlap`, nine tracks already `too_many_tracks` (contracts/README.md, Sound of a video and Turn off)",
+                  "type": "object",
+                  "required": [
+                    "op",
+                    "clip"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "op": {
+                      "const": "detach"
+                    },
+                    "clip": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]{1,16}$",
+                      "description": "a slot's id, stable across edits and revisions; the editor makes new ones (unique in the document)"
+                    },
+                    "track": {
+                      "type": "string",
+                      "pattern": "^A[2-9]$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]{1,16}$",
+                      "description": "the new clip's id (absent: studio makes one)"
                     }
                   }
                 },
@@ -3004,6 +3039,13 @@
                         "null"
                       ]
                     },
+                    "off": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ],
+                      "description": "from 1.115: turn the clip off (true) or on (false or null)"
+                    },
                     "hold": {
                       "type": [
                         "number",
@@ -3569,6 +3611,34 @@
                       "minimum": -24,
                       "maximum": -3,
                       "description": "how far music dips under voice clips, dB (-12 by default)"
+                    }
+                  }
+                },
+                {
+                  "description": "detach: from 1.115: Detach sound: a V1 video clip's own sound becomes an audio-track clip `id` (the same take; in, out, hold and speed as the clip's; `at` the clip's start; its gain_db, mute, fade_in and fade_out move over; `link` the V1 clip, so it follows ripples), on `track` (absent: the first audio track free over its span, else a new track); the V1 clip gets `mute` true and loses gain_db and fades. Refused: not a V1 clip `detach_track`, no take with sound `no_audio`, the track not free there `overlap`, nine tracks already `too_many_tracks` (contracts/README.md, Sound of a video and Turn off)",
+                  "type": "object",
+                  "required": [
+                    "op",
+                    "clip"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "op": {
+                      "const": "detach"
+                    },
+                    "clip": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]{1,16}$",
+                      "description": "a slot's id, stable across edits and revisions; the editor makes new ones (unique in the document)"
+                    },
+                    "track": {
+                      "type": "string",
+                      "pattern": "^A[2-9]$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]{1,16}$",
+                      "description": "the new clip's id (absent: studio makes one)"
                     }
                   }
                 },
@@ -4623,7 +4693,7 @@
                               "type": "null"
                             }
                           ],
-                          "description": "a voice, music or sound block only: its level in dB, -60 to 12 (0 or null: none); keep music and ambience under the voices (music -8, ambience -12)"
+                          "description": "from 1.101, an audio block only: its level in dB; 0 or null takes it off; from 1.115 a video block too (its own sound's level)"
                         },
                         "fade_in": {
                           "oneOf": [
@@ -4675,11 +4745,54 @@
                             null
                           ],
                           "description": "from 1.113, a video, voice, music or sound block: fill = slow or fast to fill: its take retimed to the block's length (rate take ÷ block, held to 0.25-4 with a warning; audio keeps its pitch); null: trim / hold"
+                        },
+                        "mute": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ],
+                          "description": "from 1.115, a video block: its own sound off (true) or on (false or null)"
+                        },
+                        "off": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ],
+                          "description": "from 1.115, any block: turn it off (true) or on (false or null)"
                         }
                       }
                     }
                   },
                   "description": "block: set a block's name, note, request (the standard request), pinned take (null unpins) an audio block's level (gain_db) or its fades (fade_in, fade_out)"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "op",
+                    "id"
+                  ],
+                  "additionalProperties": false,
+                  "description": "detach: from 1.115, Detach sound: a video block's own sound becomes a sound block `new_id` (absent: studio makes `b<n>`) at the shot's place and length on `lane` (absent: the first Sound lane, else a new Sound lane at the end), named `Sound of <shot>`, its take the shot's shown take (a video take with sound: a sound block may hold one, played as its sound), tied to the shot (a link), carrying the shot's gain_db and speed; the shot gets `mute` true and loses its gain_db. Overwrite mode on that lane. Refused: not a video block, or its shown take has no sound (422 `<name> has no sound to detach`) (contracts/README.md, Sound of a video and Turn off)",
+                  "properties": {
+                    "op": {
+                      "const": "detach"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                      "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
+                    },
+                    "lane": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                      "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
+                    },
+                    "new_id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                      "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
+                    }
+                  }
                 },
                 {
                   "type": "object",
@@ -4733,6 +4846,10 @@
                             "music",
                             "sound"
                           ]
+                        },
+                        "off": {
+                          "type": "boolean",
+                          "description": "from 1.115: the lane is turned off (its blocks are skipped)"
                         }
                       }
                     },
@@ -4792,6 +4909,10 @@
                             "music",
                             "sound"
                           ]
+                        },
+                        "off": {
+                          "type": "boolean",
+                          "description": "from 1.115: the lane is turned off (its blocks are skipped)"
                         }
                       }
                     }
@@ -5729,7 +5850,7 @@
                               "type": "null"
                             }
                           ],
-                          "description": "a voice, music or sound block only: its level in dB, -60 to 12 (0 or null: none); keep music and ambience under the voices (music -8, ambience -12)"
+                          "description": "from 1.101, an audio block only: its level in dB; 0 or null takes it off; from 1.115 a video block too (its own sound's level)"
                         },
                         "fade_in": {
                           "oneOf": [
@@ -5781,11 +5902,54 @@
                             null
                           ],
                           "description": "from 1.113, a video, voice, music or sound block: fill = slow or fast to fill: its take retimed to the block's length (rate take ÷ block, held to 0.25-4 with a warning; audio keeps its pitch); null: trim / hold"
+                        },
+                        "mute": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ],
+                          "description": "from 1.115, a video block: its own sound off (true) or on (false or null)"
+                        },
+                        "off": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ],
+                          "description": "from 1.115, any block: turn it off (true) or on (false or null)"
                         }
                       }
                     }
                   },
                   "description": "block: set a block's name, note, request (the standard request), pinned take (null unpins) an audio block's level (gain_db) or its fades (fade_in, fade_out)"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "op",
+                    "id"
+                  ],
+                  "additionalProperties": false,
+                  "description": "detach: from 1.115, Detach sound: a video block's own sound becomes a sound block `new_id` (absent: studio makes `b<n>`) at the shot's place and length on `lane` (absent: the first Sound lane, else a new Sound lane at the end), named `Sound of <shot>`, its take the shot's shown take (a video take with sound: a sound block may hold one, played as its sound), tied to the shot (a link), carrying the shot's gain_db and speed; the shot gets `mute` true and loses its gain_db. Overwrite mode on that lane. Refused: not a video block, or its shown take has no sound (422 `<name> has no sound to detach`) (contracts/README.md, Sound of a video and Turn off)",
+                  "properties": {
+                    "op": {
+                      "const": "detach"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                      "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
+                    },
+                    "lane": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                      "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
+                    },
+                    "new_id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                      "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
+                    }
+                  }
                 },
                 {
                   "type": "object",
@@ -5839,6 +6003,10 @@
                             "music",
                             "sound"
                           ]
+                        },
+                        "off": {
+                          "type": "boolean",
+                          "description": "from 1.115: the lane is turned off (its blocks are skipped)"
                         }
                       }
                     },
@@ -5898,6 +6066,10 @@
                             "music",
                             "sound"
                           ]
+                        },
+                        "off": {
+                          "type": "boolean",
+                          "description": "from 1.115: the lane is turned off (its blocks are skipped)"
                         }
                       }
                     }
