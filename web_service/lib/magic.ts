@@ -25,8 +25,12 @@ export type Lane = {
   off?: boolean;
   kind?: Kind;
 };
-/** An @ pick inside a request: an asset, or another block's first frame, last frame or take. */
-export type Ref = { asset: string } | { block: string; part: "first" | "last" | "take" };
+/** An @ pick inside a request: an asset (its picture, or from API 1.120 its voice), or another block's first frame,
+ * last frame or take, or a dialogue's line `turn` (0-based) as its take (API 1.120). */
+export type Ref =
+  | { asset: string; part?: "voice" }
+  | { block: string; part: "first" | "last" | "take" }
+  | { block: string; part: "turn"; turn: number };
 /** The standard generation request (API 1.81, contracts/README.md "Magic: the standard request"): the same shared
  * fields for every model of a kind; `model` is a workflow id from GET /magic/kinds; Advanced is the model's own params. */
 export type MagicRequest = {
@@ -549,9 +553,11 @@ export function apply(doc: Doc, op: Op): Applied {
         return { error: `blocks[${bi}]: fit is for picture blocks` };
       if (op.set.speed && !SPEED_KINDS.includes(b.kind))
         return { error: `blocks[${bi}]: speed is for video and sound blocks` };
-      if (op.set.mute && b.kind !== "video") return { error: `blocks[${bi}]: mute is for video blocks` };
+      if (op.set.mute && b.kind !== "video")
+        return { error: `blocks[${bi}]: mute is for video blocks` };
       Object.assign(b, structuredClone(op.set));
-      for (const k of ["fit", "speed", "mute", "off"] as const) if (k in op.set && !op.set[k]) delete b[k];
+      for (const k of ["fit", "speed", "mute", "off"] as const)
+        if (k in op.set && !op.set[k]) delete b[k];
       if ("pinned" in op.set && !op.set.pinned) delete b.pinned;
       if ("gain_db" in op.set && !op.set.gain_db) delete b.gain_db; // 0 or null: no level
       for (const k of ["fade_in", "fade_out"] as const) {
@@ -674,7 +680,8 @@ function detach(d: Doc, op: { id: string; lane?: string; new_id?: string }): App
   if (s.kind !== "video" || !take) return { error: `${s.name} has no sound to detach` };
   if (op.new_id && ids(d).includes(op.new_id)) return { error: "That id is taken." };
   const id = op.new_id ?? freshId(d, "b");
-  const free = (l: Lane) => !d.blocks.some((b) => b.lane === l.id && b.at < end(s) && end(b) > s.at);
+  const free = (l: Lane) =>
+    !d.blocks.some((b) => b.lane === l.id && b.at < end(s) && end(b) > s.at);
   let lane: Lane | undefined;
   if (op.lane !== undefined) {
     lane = d.lanes.find((l) => l.id === op.lane);
@@ -685,8 +692,18 @@ function detach(d: Doc, op: { id: string; lane?: string; new_id?: string }): App
     lane = { id: freshId(d, "l", [id]), name: "Sound", role: "sound" };
     d.lanes.push(lane);
   }
-  const b: Block = { id, lane: lane.id, at: s.at, length: s.length, kind: "sound",
-    name: `Sound of ${s.name.split(" · ")[0]}`, request: { kind: "sound" }, takes: [take], pinned: take, effects: [] };
+  const b: Block = {
+    id,
+    lane: lane.id,
+    at: s.at,
+    length: s.length,
+    kind: "sound",
+    name: `Sound of ${s.name.split(" · ")[0]}`,
+    request: { kind: "sound" },
+    takes: [take],
+    pinned: take,
+    effects: [],
+  };
   if (s.gain_db !== undefined) b.gain_db = s.gain_db;
   if (s.speed) b.speed = s.speed;
   d.blocks.push(b);
@@ -1042,7 +1059,14 @@ export function inputsOf(d: Doc, b: Block, takes: Takes): string {
     const a = d.assets.find((x) => x.id === id);
     return a ? [a.sheet, a.voice_id ?? null] : null;
   };
-  const pick = (r?: Ref) => (!r ? null : "block" in r ? take(r.block) : asset(r.asset));
+  const pick = (r?: Ref) =>
+    !r
+      ? null
+      : "asset" in r
+        ? asset(r.asset)
+        : r.part === "turn" // a dialogue's line: that line's take (API 1.120)
+          ? (byId.has(r.block) && turnTakes(byId.get(r.block)!, takes)[r.turn]?.id) || null
+          : take(r.block);
   const picks = (b.request.refs ?? []).map(pick);
   // a shot made from a frame follows the frame's request too (its words make the shot's prompt)
   const frame = b.from_frame ? byId.get(b.from_frame) : undefined;

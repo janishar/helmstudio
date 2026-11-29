@@ -119,9 +119,11 @@ export type Preview = {
 
 /** "@mara", "@Shot 2 · last frame". */
 export function refText(d: Doc, r: Ref): string {
-  if ("asset" in r) return `@${d.assets.find((a) => a.id === r.asset)?.handle ?? "gone"}`;
+  if ("asset" in r)
+    return `@${d.assets.find((a) => a.id === r.asset)?.handle ?? "gone"}${r.part ? " · voice" : ""}`;
   const b = d.blocks.find((x) => x.id === r.block);
   const name = b?.name.split(" · ")[0] ?? "gone";
+  if (r.part === "turn") return `@${name} · line ${r.turn + 1}`;
   return `@${name} · ${{ first: "first frame", last: "last frame", take: "take" }[r.part]}`;
 }
 
