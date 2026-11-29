@@ -56,7 +56,8 @@ def test_nodes_workflows_and_models_match_the_fixtures(values):
     ("spans", "why"),
     [
         ([{"speaker": "S1", "start": 1, "end": 0.5}], "the span 1-0.5 s of S1 is outside the take"),
-        ([{"speaker": "S1", "start": 4, "end": 6}], "the span 4-6 s of S1 is outside the take"),
+        ([{"speaker": "S1", "start": 5, "end": 6}], "the span 5-6 s of S1 is outside the take"),
+        ([{"speaker": "S1", "start": 4, "end": 5.232}], None),  # an end past the take is held to it
         (
             [{"speaker": "S1", "start": 0, "end": 2}, {"speaker": "S2", "start": 1.5, "end": 3}],
             "the spans of S1 and S2 overlap",

@@ -223,7 +223,7 @@ def spans_problem(spans: list[dict], seconds: float) -> str | None:
     """Why the spans cannot run (studio refuses the same first): each inside the take, start < end, none overlapping."""
     last = None
     for s in sorted(spans, key=lambda s: s["start"]):
-        if not 0 <= s["start"] < s["end"] <= seconds + 0.001:
+        if not 0 <= s["start"] < min(s["end"], seconds):  # an end past the take is held to it, as studio does
             return f"the span {s['start']:g}-{s['end']:g} s of {s['speaker'] or 'a speaker'} is outside the take"
         if last and s["start"] < last["end"]:
             return f"the spans of {last['speaker'] or 'a speaker'} and {s['speaker'] or 'a speaker'} overlap"

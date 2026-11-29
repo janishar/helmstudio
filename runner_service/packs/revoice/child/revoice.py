@@ -134,8 +134,9 @@ def run(job: dict, work: Path) -> None:
     n = len(m)
     todo = []
     for s in job["spans"]:
-        a, b = round(float(s["start"]) * SR), round(float(s["end"]) * SR)
-        if not 0 <= a < b <= n:
+        # an end past the sound is held to it (the sound can be a few ms shorter than the picture studio measures)
+        a, b = round(float(s["start"]) * SR), min(round(float(s["end"]) * SR), n)
+        if not 0 <= a < b:
             raise Refusal(f"The span {s['start']}–{s['end']} s of {s.get('speaker', '?')} is outside the take")
         if s.get("target"):
             if not Path(s["target"]).is_file():
