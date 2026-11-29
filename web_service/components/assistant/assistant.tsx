@@ -339,7 +339,7 @@ export function useAssistant(me: S<"User"> | null) {
       new Promise<Outcome>((resolve) => {
         // "Always allow" said in this chat for this kind of Undo-able change (plan 46): its Yes without the card
         const allowKey = `${threadRef.current}:${a.card.kind}`;
-        if (a.card.always && allowed.current.has(allowKey)) {
+        if (a.card.always && !a.card.danger && allowed.current.has(allowKey)) {
           a.yes()
             .catch((e: unknown) => ({ status: "failed" as const, text: message(e) }))
             .then(resolve);
@@ -1323,7 +1323,7 @@ function Card({
           <button type="button" className="no" disabled={busy} onClick={onNo}>
             Not now
           </button>
-          {card.always && onAlways && (
+          {card.always && !card.danger && onAlways && (
             <button type="button" className="no" disabled={busy || !!card.off} onClick={onAlways}>
               Always allow
             </button>

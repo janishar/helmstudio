@@ -15,7 +15,7 @@ import {
   type Act,
 } from "@/components/magic/menus";
 import type { Item } from "@/components/context-menu";
-import { done, failed, type Asked, type Outcome } from "@/lib/assistant";
+import { deleteCard, done, failed, type Asked, type Outcome } from "@/lib/assistant";
 import { findItem, pick, refusal } from "@/lib/menu-press";
 import { joins, type Op } from "@/lib/magic";
 
@@ -69,8 +69,17 @@ export function magicMenu(
 /** `press` on Magic: the item picked with an Act that records edits and runs instead of doing them, then a card for
  * them (nothing recorded: a select, a seek, a dialog opened, done at once). A dialog the pick opened is the user's
  * from then on: what it does later goes to the board as the user's own. */
-export function magicPress(real: Act, on: string, id: string, value?: unknown): Outcome | Asked {
+/** The ops that delete something (a block or several, a lane, an asset): always their own delete card. */
+const DELETES = new Set<string>(["delete", "lane_delete", "asset_delete"]);
+
+export async function magicPress(
+  real: Act,
+  on: string,
+  id: string,
+  value?: unknown,
+): Promise<Outcome | Asked> {
   const ops: Op[] = [];
+  const stops: string[] = [];
   const runs: string[] = [];
   const spends: (() => void)[] = [];
   const edits: (() => void)[] = [];
@@ -79,6 +88,8 @@ export function magicPress(real: Act, on: string, id: string, value?: unknown): 
     ...real,
     edit: (op) => (live ? real.edit(op) : void ops.push(...(Array.isArray(op) ? op : [op]))),
     run: (ids) => (live ? real.run(ids) : void runs.push(...ids)),
+    // a stop loses the GPU work in flight: it asks on its card too
+    stop: real.stop && ((ids) => (live ? real.stop!(ids) : void stops.push(...ids))),
     runWhenAdded: undefined,
     detach: undefined, // its edit (detachOps) is recorded as one
     views:
@@ -103,12 +114,16 @@ export function magicPress(real: Act, on: string, id: string, value?: unknown): 
   if (no) return no;
   try {
     pick(f!.item, value);
+    // a name askName asks (an asset's, a view's) is answered with `value` in a microtask: its edit is recorded
+    // too, not made after the press as the user's own
+    await new Promise((r) => setTimeout(r, 0));
   } finally {
     live = true;
   }
   const line = f!.path.join(" › ");
   const added = new Set(ops.flatMap((o) => (o.op === "add" && o.block.id ? [o.block.id] : [])));
   const apply = () => {
+    if (stops.length) real.stop?.(stops);
     if (ops.length) real.edit(ops);
     edits.forEach((g) => g());
     const now = runs.filter((r) => !added.has(r) || !real.runWhenAdded);
@@ -118,6 +133,27 @@ export function magicPress(real: Act, on: string, id: string, value?: unknown): 
   };
   const name = (b: string) =>
     real.doc.blocks.find((x) => x.id === b)?.name.split(" · ")[0] ?? "the new block";
+  if (stops.length)
+    return {
+      card: {
+        kind: "stop",
+        title: `Stop · ${line}`,
+        rows: [["Stops", stops.map(name).join(", ")]],
+        tags: ["can't be undone"],
+        go: "STOP",
+        fine: "What it made so far stays; the rest of the run is lost.",
+      },
+      yes: async () => (apply(), done(`You clicked STOP · ${line}`)),
+    };
+  // plan 46: nothing that deletes goes without its card, and Always allow never covers one
+  if (ops.some((o) => DELETES.has(o.op)))
+    return deleteCard(
+      `Delete · ${line}`,
+      line,
+      "Everything else on the board",
+      "The same as the menu item on the board. ⌘Z on the board takes it back.",
+      async () => (apply(), done(`Deleted · ${line}`)),
+    );
   if (runs.length || spends.length)
     return {
       card: {

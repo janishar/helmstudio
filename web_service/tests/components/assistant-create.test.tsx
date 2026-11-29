@@ -564,7 +564,7 @@ describe("menu and press in Create", () => {
       outputs: [],
       host: "mac",
     } as unknown as S<"Run">;
-    const { reg } = start({ takes: [t, v], runs: [failedRun] });
+    const { reg, posts } = start({ takes: [t, v], runs: [failedRun] });
     await screen.findByRole("button", { name: "Take, Shot 2" });
     const spec = reg.current()!.spec;
     const menus = await Promise.all(
@@ -573,6 +573,12 @@ describe("menu and press in Create", () => {
         return m ? [...m.items, ...(m.load ? await m.load() : [])] : [];
       }),
     );
+    // review of alpha.9: a failed run's Retry (a GPU run) and Delete ask on their cards, nothing sent before Yes
+    const retry = await spec.press!(RUN, "run.retry");
+    expect(asked(retry) && retry.card).toMatchObject({ kind: "generate", tags: ["uses the GPU"] });
+    const del = await spec.press!(RUN, "run.delete");
+    expect(asked(del) && del.card).toMatchObject({ kind: "delete", danger: true });
+    expect(posts).toEqual([]);
     const c = coverage("create", menus);
     if (process.env.DUMP_IDS) console.log(JSON.stringify({ noId: c.noId, ids: c.ids.sort() }));
     expect(c.noId).toEqual([]);
