@@ -3977,3 +3977,18 @@ mark {
     animation: none;
   }
 }
+
+/* API 1.123 (plan 48, Upscale; planned; docs/mock/Upscale.dc.html, UpscaleDialog): the size and model picks, the memory line, the compare wipe, the Upscaled mark */
+.upi { width: 30px; height: 30px; border-radius: 10px 10px 10px 4px; display: grid; place-items: center; color: var(--on1); background: linear-gradient(155deg, #7af5d6, var(--a1)); }
+.upms { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.upm { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 14px 14px 14px 6px; border: 0; background: var(--s3); text-align: left; color: var(--t1); }
+.upm[aria-checked="true"] { background: var(--s4); box-shadow: inset 0 0 0 2px var(--a1); }
+.upmem { display: flex; flex-direction: column; gap: 6px; padding: 9px 12px; border-radius: 12px; background: var(--s3); }
+.upmem.tight { background: color-mix(in srgb, #e8c468 14%, var(--s3)); box-shadow: inset 0 0 0 1px #e8c468; }
+.upmem.bad { background: color-mix(in srgb, #ff8a80 12%, var(--s3)); box-shadow: inset 0 0 0 1px #ff8a80; }
+.upbar { position: relative; height: 8px; border-radius: 4px; background: var(--s1); overflow: hidden; }
+.upbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--a1); }
+.upbar.over i { background: #ff8a80; }
+.upcmp { position: relative; height: 300px; border-radius: 14px 14px 14px 6px; overflow: hidden; background: #000; }
+.upcmp .wl { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: var(--t1); }
+.uptag { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, #7af5d6 26%, var(--s5)); font-size: 10px; font-weight: 600; line-height: 18px; white-space: nowrap; }

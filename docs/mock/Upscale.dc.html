@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upscale: a take made bigger, sound kept</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Bricolage+Grotesque:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* themes */
+[data-theme="forest"]{--g:#0e1512;--in:#090e0c;--p0:#131c17;--s1:#16201b;--s2:#1e2a24;--s3:#26342d;--s4:#2c3b33;--s5:#32433a;--ln:#3d5146;--dash:#5a7265;--t2:#a9b8ab;--t1:#f0f2e8;--t1b:#dfe5d8;--ib:#354a3f;--it:#cfdacb;--a1:#b9e37a;--on1:#17200a;--a2:#ff8552;--on2:#2b0c02;--shd:#000000}
+[data-theme="ocean"]{--g:#0c1320;--in:#080d17;--p0:#101a2a;--s1:#131d2e;--s2:#1c2940;--s3:#24344f;--s4:#2b3d5c;--s5:#33486b;--ln:#40587f;--dash:#5e779e;--t2:#9fb0c6;--t1:#eaf0f7;--t1b:#d6dfeb;--ib:#33486b;--it:#cdd8e6;--a1:#ff8a6b;--on1:#2b0d05;--a2:#7cc7f2;--on2:#06202e;--shd:#000000}
+[data-theme="aubergine"]{--g:#15101a;--in:#0f0b13;--p0:#1a1421;--s1:#1f1826;--s2:#2b2135;--s3:#352a41;--s4:#3f324d;--s5:#4a3b5a;--ln:#5c4a6e;--dash:#7a678c;--t2:#b3a6b8;--t1:#f3ecf2;--t1b:#e2d8e3;--ib:#4a3b5a;--it:#d9cedc;--a1:#ffb36b;--on1:#2b1500;--a2:#d59bf6;--on2:#230a33;--shd:#000000}
+[data-theme="espresso"]{--g:#17110d;--in:#0f0b08;--p0:#1c1510;--s1:#211914;--s2:#2e231c;--s3:#3a2d24;--s4:#45362b;--s5:#514033;--ln:#655141;--dash:#84705e;--t2:#b8a896;--t1:#f5ece0;--t1b:#e5d9c9;--ib:#514033;--it:#dccfbd;--a1:#f2b84b;--on1:#2a1c00;--a2:#ff8552;--on2:#2b0c02;--shd:#000000}
+[data-theme="oxblood"]{--g:#170e10;--in:#0f0809;--p0:#1c1113;--s1:#221517;--s2:#301d20;--s3:#3c2529;--s4:#472d31;--s5:#54363a;--ln:#694549;--dash:#896266;--t2:#bfa8a6;--t1:#f6ecea;--t1b:#e6d8d6;--ib:#54363a;--it:#dccccb;--a1:#f6c177;--on1:#2b1a00;--a2:#ff7d96;--on2:#33060f;--shd:#000000}
+[data-theme="indigo"]{--g:#0e0f22;--in:#090a18;--p0:#12142b;--s1:#161832;--s2:#20234a;--s3:#292d5c;--s4:#32376c;--s5:#3c417d;--ln:#4b5194;--dash:#6a70b0;--t2:#a5a9cf;--t1:#eceefc;--t1b:#d9dcf3;--ib:#3c417d;--it:#d0d3ee;--a1:#ffc145;--on1:#2b1d00;--a2:#ff7fa8;--on2:#33061a;--shd:#000000}
+[data-theme="parchment"]{--g:#f3ede2;--in:#e9e1d3;--p0:#f8f3ea;--s1:#fbf7ef;--s2:#ffffff;--s3:#efe7d9;--s4:#e6ddcd;--s5:#dcd1be;--ln:#cdbfa8;--dash:#a8987f;--t2:#6e6455;--t1:#1f1a14;--t1b:#3a3228;--ib:#dcd1be;--it:#3a3228;--a1:#c8553d;--on1:#ffffff;--a2:#2f5d8a;--on2:#ffffff;--shd:#b8a688}
+body{margin:0}
+nav button{flex-direction:column!important;width:58px!important;height:54px!important;gap:3px;font-size:10px;font-weight:500}
+nav button::after{content:attr(aria-label)}
+*{text-transform:none!important}
+nav button{height:64px!important;gap:5px!important;background:transparent!important}
+nav button svg{width:36px;height:36px;padding:8px;box-sizing:border-box;border-radius:12px;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -4px 6px color-mix(in srgb, var(--shd) 35%, transparent),0 8px 14px -4px color-mix(in srgb, var(--shd) 70%, transparent)}
+nav button[aria-label="Create"] svg{background:linear-gradient(155deg,#a393ff,#4a2fe0)}
+nav button[aria-label="Pipelines"] svg{background:linear-gradient(155deg,#6cc4ff,#1f5fe0)}
+nav button[aria-label="Gallery"] svg{background:linear-gradient(155deg,#ffb07a,#e0457a)}
+nav button[aria-label="Timeline"] svg{background:linear-gradient(155deg,#ffe07a,#f08a1c)}
+nav button[aria-label="Models"] svg{background:linear-gradient(155deg,#7af5d6,#12967f)}
+/* the shipped alpha.4 rail (shell.tsx): Hub and System grouped for admins, then a divider, Assistant (the drawer) and Settings */
+nav button[aria-label="Hub"] svg{background:linear-gradient(155deg,#d8f58c,#3c9a2e)}
+nav button[aria-label="System"] svg{background:linear-gradient(155deg,#c9ced9,#5b6478)}
+nav button[aria-label="Assistant"] svg{background:linear-gradient(155deg,#b9f0d0,#2f8f6a)}
+nav button[aria-label="Assistant"][aria-expanded="true"]{color:var(--t1)!important}
+nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
+.rsep{width:32px;height:1px;background:var(--s4);display:block}
+.rgrp{display:flex;flex-direction:column;align-items:center;gap:8px;width:56px;padding:6px 0;box-sizing:border-box;border-radius:16px;background:color-mix(in srgb,var(--s3) 55%,transparent)}
+nav button:not([aria-current]) svg{filter:saturate(.55) brightness(.8)}
+nav button[aria-current]{color:var(--t1)!important}
+nav button[aria-current] svg{outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
+main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 -2px 0 color-mix(in srgb, var(--shd) 30%, transparent),0 2px 5px color-mix(in srgb, var(--shd) 45%, transparent)}
+[style*="border-radius: 16px"],[style*="border-radius: 18px"],[style*="border-radius: 14px"]{box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 28px 48px -18px color-mix(in srgb, var(--shd) 85%, transparent),0 10px 18px -10px color-mix(in srgb, var(--shd) 60%, transparent)}
+aside{box-shadow:-28px 0 48px -28px color-mix(in srgb, var(--shd) 80%, transparent)}
+.n{background:linear-gradient(180deg,var(--s3),var(--s1))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 20px 34px -12px color-mix(in srgb, var(--shd) 85%, transparent)!important}
+.pi,.po{box-shadow:0 0 8px currentColor}
+input[type=range]{filter:drop-shadow(0 2px 3px color-mix(in srgb, var(--shd) 60%, transparent))}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--t2)}a:hover{color:var(--t1)}
+nav{gap:14px!important}
+.i{width:18px;height:18px;margin-left:6px;border-radius:50%;border:0;background:var(--ib);color:var(--it);font:600 11px/18px Inter,sans-serif;padding:0;vertical-align:middle;flex:0 0 auto}
+[style*="border-radius: 16px"],[style*="border-radius: 18px"],.set,.crit,.tile{background-image:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 46%)}
+.chip{height:36px;padding:0 12px;border-radius:10px;border:0;background:var(--s4);font-size:13px;font-weight:500}
+.lane{display:flex;align-items:stretch;height:56px}
+.lane>span:first-child{flex:0 0 72px;display:flex;align-items:center;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2)}
+.clip{outline:3px solid var(--s1);outline-offset:-1px;flex:0 0 auto;box-sizing:border-box;height:56px;border-radius:8px;padding:6px 8px;text-align:left;font-size:11px;line-height:14px;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
+.clip b{font-weight:600;font-size:12px;white-space:nowrap}
+.clip small{font-family:'JetBrains Mono',monospace;font-size:10px;white-space:nowrap}
+.act{height:40px;border-radius:10px;border:0;background:var(--s3);font-size:13px;font-weight:500;text-align:left;padding:0 12px}
+/* organic layer */
+[style*="min-height: 960px"]{background-image:radial-gradient(1100px 620px at 14% -12%,rgba(255,196,120,.11),transparent 62%),radial-gradient(900px 640px at 108% 112%,color-mix(in srgb, var(--a1) 7%, transparent),transparent 60%),repeating-linear-gradient(118deg,rgba(255,255,255,.014) 0 1px,transparent 1px 4px)}
+nav{margin:14px 0 14px 14px;border:0!important;border-radius:30px;background:var(--s1);align-self:flex-start;padding:14px 4px!important;flex:0 0 68px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 40px -18px color-mix(in srgb, var(--shd) 80%, transparent)}
+aside{margin:14px 14px 14px 0;border:0!important;border-radius:34px 34px 34px 14px;background:var(--p0)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 28px 48px -20px color-mix(in srgb, var(--shd) 85%, transparent)!important}
+main [style*="border-radius: 16px"]{border-radius:28px 28px 28px 12px!important;border-color:transparent!important}
+main [style*="border-radius: 18px"]{border-radius:32px!important;border-color:transparent!important}
+aside [style*="border-radius: 14px"],aside [style*="border-radius: 12px"],.set,.crit{border-radius:18px 18px 18px 8px!important;border-color:transparent!important}
+.n{border-radius:20px 20px 20px 8px!important;border-color:rgba(255,255,255,.08)}
+button[style*="border-radius: 14px"]{border-radius:20px 20px 20px 8px!important}
+main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 color-mix(in srgb, var(--shd) 28%, transparent),0 3px 6px color-mix(in srgb, var(--shd) 35%, transparent)}
+.pic{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.9)}.pic.pnb{border-color:transparent!important}
+.sbt{width:36px;padding:0}
+.sbt[aria-expanded="true"]{background:var(--s5);box-shadow:inset 0 0 0 1px var(--a2)!important}
+.note{font-size:12px;color:var(--t2);margin:0}</style>
+<style>
+/* Logo A in its own panel above the rail: same form as the rail (width, background, radius, shadow), 14 px apart */
+.rail{flex:0 0 68px;align-self:flex-start;display:flex;flex-direction:column;gap:14px;margin:14px 0 14px 14px}
+.rail>nav,.rail-logo{margin:0!important;flex:none!important;box-sizing:border-box;width:68px;border-radius:30px;background:var(--s1);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 40px -18px color-mix(in srgb, var(--shd) 80%, transparent)}
+.rail-logo{display:flex;justify-content:center;padding:14px 4px}
+.brand{width:36px;height:36px;border-radius:12px 12px 12px 5px;display:flex;align-items:center;justify-content:center;color:var(--on1);background:linear-gradient(155deg,var(--a1),var(--a2));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -4px 6px color-mix(in srgb, var(--shd) 35%, transparent),0 8px 14px -4px color-mix(in srgb, var(--shd) 70%, transparent)}
+</style>
+<style>
+nav button[aria-label="Magic"] svg{background:linear-gradient(155deg,#f2a8ff,#8a3fd6)}
+/* Magic board: lanes in time, blocks, joins, the floating player, frames */
+.frames{display:flex;flex-direction:column;gap:64px;padding:40px 32px 72px;border-top:1px dashed var(--ln)}
+.frame{display:flex;flex-direction:column;gap:12px;min-width:0}
+.frame .note{max-width:1180px;font-size:13px;line-height:19px}
+.fh{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:20px;font-weight:700}
+.q{color:var(--t1)}
+.mono{font-family:'JetBrains Mono',monospace}
+.chip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.chip.on{background:var(--s5);box-shadow:inset 0 0 0 1px var(--a1)!important}
+.chip.sm{height:30px;padding:0 10px;font-size:12px}
+.key{height:48px;padding:0 20px;border-radius:12px;border:0;background:var(--a1);color:var(--on1);background-image:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -5px 0 color-mix(in srgb,var(--shd) 25%,transparent),0 14px 26px -8px color-mix(in srgb,var(--shd) 75%,transparent)!important;font-family:'Bricolage Grotesque',Inter,sans-serif;font-weight:700;font-size:14px;letter-spacing:.04em;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap}
+.key small{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;letter-spacing:0}
+.key.sm{height:36px;padding:0 14px;font-size:13px}
+.ghost{height:36px;padding:0 14px;border-radius:10px;border:0;background:transparent;font-size:13px;font-weight:500;color:var(--t2)}
+.seg{display:inline-flex;height:34px;padding:3px;box-sizing:border-box;border-radius:11px;background:var(--s2)}
+.seg button{height:28px;padding:0 12px;border-radius:8px;border:0;background:transparent;font-size:12px;font-weight:500;color:var(--t2);box-shadow:none!important}
+.seg button[aria-pressed="true"]{background:var(--s5);color:var(--t1);font-weight:600}
+/* board */
+.mb{position:relative;box-sizing:border-box;border-radius:28px 28px 28px 12px;background:var(--in);padding:10px 14px 14px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.btools{display:flex;align-items:center;gap:6px;min-height:36px;flex-wrap:wrap}.btools>*{flex:none}
+.btools .chip{height:30px;padding:0 10px;font-size:12px}
+.btools .sep{width:1px;height:20px;background:var(--s5)}
+.rul{position:relative;height:26px;margin-left:var(--lh);font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t2)}
+.rul>span{position:absolute;top:0;transform:translateX(-1px);padding-left:4px;border-left:1px solid var(--ln);height:14px;line-height:12px}
+.rul::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:6px;background:repeating-linear-gradient(90deg,var(--ln) 0 1px,transparent 1px var(--px))}
+.ln{display:flex;align-items:stretch;gap:0}
+.lh{flex:0 0 var(--lh);box-sizing:border-box;padding:6px 10px 6px 2px;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
+.lh b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lh small{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t2);white-space:nowrap}
+.lt{position:relative;flex:0 0 auto;border-radius:12px 12px 12px 5px;background-color:var(--s1);background-image:repeating-linear-gradient(90deg,color-mix(in srgb,var(--s4) 70%,transparent) 0 1px,transparent 1px var(--px4))}
+.lt.empty{background-color:transparent;box-shadow:inset 0 0 0 1.5px var(--s4);background-image:none;display:flex;align-items:center;padding-left:14px;font-size:12px;color:var(--t2)}
+.ph{position:absolute;top:0;bottom:0;width:2px;background:var(--t1);z-index:6;pointer-events:none}
+.ph>span{position:absolute;top:0;left:-26px;width:54px;height:18px;border-radius:6px;background:var(--t1);color:var(--g);font:500 10px/18px 'JetBrains Mono',monospace;text-align:center}
+/* blocks */
+.blk{position:absolute;top:5px;bottom:5px;box-sizing:border-box;padding:5px 7px 6px;border-radius:11px 11px 11px 4px;background:linear-gradient(180deg,var(--s4),var(--s3));box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 10px 18px -10px color-mix(in srgb,var(--shd) 90%,transparent);display:flex;flex-direction:column;gap:4px;font-size:11px;line-height:14px;overflow:hidden;z-index:2;min-width:0}
+.blk.sel{outline:2px solid var(--t1);outline-offset:1px}
+.blk.old{box-shadow:inset 0 0 0 1.5px #e8c468,0 10px 18px -10px color-mix(in srgb,var(--shd) 90%,transparent)}
+.blk.prop{background:color-mix(in srgb,var(--a1) 10%,var(--s2));outline:2px dashed var(--a1);outline-offset:1px}
+.blk.chg{outline:2px dashed #86cdea;outline-offset:1px}
+.blk.ghostb{background:transparent;box-shadow:inset 0 0 0 1.5px var(--dash);opacity:.8}
+.blk.lift{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 26px 34px -10px #000;transform:rotate(-.6deg);z-index:7}
+.bh{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap}
+.bh b{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bh .len{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t2);flex:0 0 auto}
+.kb{flex:0 0 auto;padding:0 5px;border-radius:5px;font-size:10px;font-weight:600;line-height:15px;color:#111}
+.k-video{background:#ff9a6e}.k-image{background:#b8abff}.k-board{background:#e8d88a}.k-voice{background:#7af5d6}.k-dialogue{background:#ffc48a}.k-music{background:#86cdea}.k-sound{background:#c9ced9}
+.bf{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap;overflow:hidden}
+.rc{display:inline-flex;align-items:center;flex:0 1 auto;min-width:0;box-sizing:border-box;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--a2) 22%,var(--s5));font-size:10px;line-height:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--t1)}
+.rc.ch{background:color-mix(in srgb,var(--a1) 22%,var(--s5))}
+.rc.lk{background:color-mix(in srgb,#86cdea 24%,var(--s5))}
+.rc.big{font-size:12px;line-height:22px;padding:0 9px}
+.st{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;white-space:nowrap;flex:0 0 auto}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;display:block}
+.st.done{color:var(--a1)}.st.run{color:var(--a2)}.st.old{color:#e8c468}.st.dr{color:var(--t2)}
+.st.old::before,.st.dr::before{background:transparent;box-shadow:inset 0 0 0 2px currentColor}
+.pg{flex:1 1 auto;min-width:20px;height:4px;border-radius:2px;background:var(--s5);display:block}.pg>span{display:block;height:4px;border-radius:2px;background:var(--a2)}
+.fx{flex:0 0 auto;padding:0 6px;border-radius:999px;background:color-mix(in srgb,#d59bf6 32%,var(--s5));font-size:10px;line-height:16px;font-weight:600;white-space:nowrap}
+.pin{flex:0 0 auto;width:16px;height:16px;border-radius:5px;background:var(--a1);color:var(--on1);display:inline-flex;align-items:center;justify-content:center}
+.lkm{flex:0 0 auto;width:16px;height:16px;border-radius:5px;background:#86cdea;color:#10222b;display:inline-flex;align-items:center;justify-content:center}
+.fs{flex:1 1 auto;min-height:0;border-radius:6px;background-repeat:repeat-x;background-size:auto 100%;background-position:left center;position:relative;box-shadow:inset 0 4px 0 #000,inset 0 -4px 0 #000}
+.fs::after{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:repeating-linear-gradient(90deg,transparent 0 3px,#555 3px 6px)}
+.sk{flex:1 1 auto;min-height:0;border-radius:6px;background-size:cover;background-position:center;filter:grayscale(1) contrast(1.9) brightness(1.25);opacity:.9;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.wvf{flex:1 1 auto;min-height:0;display:block;width:100%}
+.scr{flex:0 0 auto;font-size:11px;line-height:14px;font-style:italic;color:var(--t1b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* joins and transitions */
+.jn{position:absolute;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:7px;background:var(--s2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 3 14 13V3L2 13Z' fill='%23d59bf655' stroke='%23d59bf6' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat;border:1.5px solid #d59bf6;box-shadow:0 0 0 3px var(--s1),0 4px 10px rgba(0,0,0,.6);z-index:4;cursor:pointer}.jn:hover{background-color:var(--s3)}
+.jn.cut{border-color:var(--t2);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 2v12' stroke='%23e8ede3' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");background-size:14px}.jl.fi{display:inline-flex;align-items:center;gap:4px}.jl.fi::before{content:"";width:11px;height:11px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 11 11 1v10z' fill='%23d59bf655' stroke='%23d59bf6' stroke-width='1.1' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}.jl{position:absolute;bottom:-1px;transform:translate(-50%,50%);padding:0 7px;border-radius:999px;background:var(--s5);font-size:10px;line-height:17px;font-weight:600;white-space:nowrap;z-index:5;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+.jcut{position:absolute;top:8px;bottom:8px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--t2);z-index:4}
+.jplus{position:absolute;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:0;padding:0;background:var(--t1);color:var(--g);font:700 16px/24px Inter,sans-serif;z-index:6;box-shadow:0 0 0 3px var(--s1),0 4px 10px rgba(0,0,0,.6)!important}
+.edge{position:absolute;top:0;bottom:0;width:22px;z-index:3;border-radius:11px 0 0 4px;background:linear-gradient(90deg,rgba(0,0,0,.65),transparent)}
+.edge.r{border-radius:0 11px 11px 0;background:linear-gradient(270deg,rgba(0,0,0,.65),transparent)}
+.tie{position:absolute;width:0;border-left:1.5px dashed #86cdea;z-index:3}
+.snap{position:absolute;top:0;bottom:0;width:0;border-left:2px solid #ffe07a;z-index:8}
+.snap>span{position:absolute;top:-2px;left:6px;padding:0 7px;border-radius:6px;background:#ffe07a;color:#2a2000;font-size:10px;line-height:17px;font-weight:600;white-space:nowrap}
+.tip{position:absolute;z-index:9;padding:5px 9px;border-radius:9px;background:var(--t1);color:var(--g);font-size:11px;line-height:15px;font-weight:500;white-space:nowrap;box-shadow:0 8px 16px rgba(0,0,0,.5)}
+.warn{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;background:color-mix(in srgb,#e8c468 18%,var(--s2));box-shadow:inset 0 0 0 1px #e8c468;font-size:12px}
+/* floating player */
+.fp{position:absolute;box-sizing:border-box;border-radius:16px 16px 16px 7px;background:var(--s2);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 26px 44px -14px #000,0 0 0 1px var(--s5);overflow:hidden;display:flex;flex-direction:column;z-index:10}
+.fp .bar{display:flex;align-items:center;gap:5px;height:24px;padding:0 5px 0 9px;font-size:11px;color:var(--t2);cursor:grab}
+.fp .bar button,.fp .ctl button.sq{height:20px;min-width:20px;padding:0 5px;border-radius:6px;border:0;background:var(--s4);font-size:10px;line-height:20px;box-shadow:none!important}
+.fp .vid{flex:1 1 auto;min-height:0}
+.fp .ctl{display:flex;align-items:center;gap:7px;height:32px;padding:0 9px;font-size:10px}
+.fp .scrub{flex-grow:1;height:4px;border-radius:2px;background:var(--s5);position:relative}
+.fp .scrub>span{position:absolute;left:0;top:0;height:4px;border-radius:2px;background:var(--t1)}
+.fp .pb{width:22px;height:22px;border-radius:999px;border:0;padding:0;background:var(--t1);color:var(--g);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.fp .rz{position:absolute;right:2px;bottom:2px;width:11px;height:11px;background:linear-gradient(135deg,transparent 45%,var(--t2) 45% 55%,transparent 55% 70%,var(--t2) 70% 80%,transparent 80%)}
+/* side panel */
+.side{flex:0 0 320px;box-sizing:border-box;margin:14px 14px 14px 0;padding:16px 18px 20px;border-radius:34px 34px 34px 14px;background:var(--p0);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 28px 48px -20px color-mix(in srgb,var(--shd) 85%,transparent);display:flex;flex-direction:column;gap:14px;min-width:0}
+.side h2,.pane h2,.dlg h2{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:16px;font-weight:700;letter-spacing:.02em}
+.side h3,.pane h3,.dlg h3{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--t2);display:flex;align-items:center;gap:6px}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kv>div{padding:7px 10px;border-radius:12px;background:var(--s2);min-width:0}
+.kv span{display:block;font-size:11px;color:var(--t2)}
+.kv b{font-weight:600;font-size:13px}
+.nr{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;background:var(--s2);font-size:12px;min-width:0}
+.nr .mono{margin-left:auto;font-size:10px;color:var(--t2);white-space:nowrap}
+.act{height:38px;border-radius:10px;border:0;background:var(--s3);font-size:13px;font-weight:500;text-align:left;padding:0 12px}
+.wrap{display:flex;flex-wrap:wrap;gap:6px}
+/* dialogs, sheet, panes */
+.stage{position:relative;border-radius:24px 24px 24px 10px;background:var(--g);box-shadow:inset 0 0 0 1px var(--s3);padding:16px;overflow:hidden}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:11}
+.dlg{position:relative;box-sizing:border-box;padding:16px 18px 18px;border-radius:22px 22px 22px 9px;background:var(--s2);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 30px 60px -16px #000,0 0 0 1px var(--s5);display:flex;flex-direction:column;gap:12px;z-index:12;min-width:0}
+.dh{display:flex;align-items:center;gap:10px}
+.dh .x{margin-left:auto;width:30px;height:30px;border-radius:9px;border:0;background:var(--s4);padding:0}
+.stp{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2)}
+.kg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.kt{box-sizing:border-box;height:84px;padding:10px;border-radius:14px 14px 14px 6px;border:0;background:var(--s3);display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;font-size:13px;font-weight:600}
+.sp{height:34px;width:36px;display:grid;place-items:center;border-radius:10px;border:0;background:var(--s4);color:var(--t1);padding:0}.sp[aria-expanded="true"]{background:var(--s5);box-shadow:inset 0 0 0 1px var(--a2)}.zf{display:flex;align-items:center;height:34px;border-radius:10px;background:var(--s4)}.zf button{height:34px;min-width:32px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 8px;border:0;background:transparent;color:var(--t1);font:500 13px Inter,sans-serif;box-shadow:none}.zf .fit{border-left:1px solid var(--s5)}.zr{position:relative;width:96px;height:4px;border-radius:2px;background:var(--s5)}.zr i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--t2)}.zr b{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--t1);box-shadow:0 1px 3px rgba(0,0,0,.5)}.zv{min-width:84px;text-align:center;font-size:11px;color:var(--t2)}.kt .kn{display:flex;align-items:center;gap:8px}.kt .ki{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;background:radial-gradient(circle at 34% 30%,color-mix(in srgb,var(--k) 30%,#fff) 0,var(--k) 42%,color-mix(in srgb,var(--k) 45%,#000) 100%);box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 16%,transparent),0 0 14px 2px color-mix(in srgb,var(--k) 40%,transparent)}.kt .ki svg{width:14px;height:14px}.kt .ki.k-video{--k:#ff9a6e}.kt .ki.k-image{--k:#b8abff}.kt .ki.k-board{--k:#e8d88a}.kt .ki.k-voice,.kt .ki.k-dialogue{--k:#f2b84b}.kt .ki.k-sound{--k:#7cc7f2}.kt .ki.k-gallery{--k:#f59a8c}.kt .ki.k-music{--k:#d59bf6;border-radius:50%;background:radial-gradient(circle,#e9e2f0 0 3px,#0d0b10 3px 4px,transparent 4px),repeating-radial-gradient(circle,#141018 0 1.5px,#2a2236 1.5px 2.5px);box-shadow:0 0 0 3px #d59bf633,0 0 14px 2px #d59bf666}.kt .ki.k-music svg{display:none}.kt small{font-size:11px;font-weight:400;color:var(--t2);line-height:14px}
+.kt[aria-pressed="true"]{background:var(--s5);box-shadow:inset 0 0 0 2px var(--a1)!important}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld>.lb{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:6px}
+.box{height:36px;box-sizing:border-box;padding:0 10px;border-radius:10px;background:var(--s4);display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;overflow:hidden}
+.box .mono{font-size:12px}
+.pr{position:relative;box-sizing:border-box;height:66px;overflow-y:auto;scrollbar-gutter:stable;padding:8px 38px 8px 10px;border-radius:10px;background:var(--s4);font-size:13px;line-height:22px}
+/* a fixed 66px that scrolls, with the shared Expand (top right) that opens it big, as Create's prompt (owner, 2026-11-27) */
+.pr::after{content:"";position:absolute;top:0;right:0;width:28px;height:28px;border-radius:8px;background:var(--s3) no-repeat center/16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'/%3E%3C/svg%3E")}
+.pr .rc{vertical-align:middle}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fld.off{opacity:.55}
+.fld.off .box{background:var(--s3);cursor:not-allowed;color:var(--t2)}
+.why{font-size:11px;color:#e8c468;line-height:14px}
+.adv{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:var(--s3);font-size:13px;font-weight:500}
+.adv small{color:var(--t2);font-weight:400;font-size:12px}
+.foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sheet{display:grid;grid-template-columns:300px minmax(0,1fr) 400px;gap:14px;padding:14px;border-radius:32px 32px 32px 12px;background:var(--s1);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 28px 48px -18px #000}
+.shd{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:4px 6px 2px}
+.shd h2{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:18px;font-weight:700}
+.pane{box-sizing:border-box;padding:14px 16px 16px;border-radius:22px 22px 22px 8px;background:var(--p0);display:flex;flex-direction:column;gap:12px;min-width:0}
+.pane.mid{background:var(--s2)}
+.inp{display:flex;gap:10px;align-items:center;padding:7px;border-radius:12px;background:var(--s2)}
+.inp .pic{width:64px;height:40px;border-radius:7px;flex:0 0 auto}
+.inp>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.inp small{font-size:11px;color:var(--t2)}
+.take{position:relative;border-radius:12px;padding:6px;background:var(--s2);display:flex;flex-direction:column;gap:6px}
+.take.pk{box-shadow:inset 0 0 0 2px var(--a1)}
+.take .pic{aspect-ratio:16/9;border-radius:8px}
+.take .row{display:flex;align-items:center;gap:6px;font-size:12px;min-width:0}
+.tks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.menu{box-sizing:border-box;width:250px;padding:6px;border-radius:16px 16px 16px 7px;background:var(--s2);box-shadow:0 24px 40px -12px #000,0 0 0 1px var(--s5);display:flex;flex-direction:column;gap:2px;z-index:12}
+.menu .hd{padding:6px 10px 2px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+.mi{text-align:left;padding:7px 10px;border-radius:10px;border:0;background:transparent;box-shadow:none!important;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mi small{font-size:11px;color:var(--t2)}
+.mi[aria-selected="true"]{background:var(--s4);font-weight:600}
+/* assistant drawer */
+.drw{box-sizing:border-box;width:380px;flex:0 0 380px;padding:16px;border-radius:30px 30px 30px 12px;background:var(--p0);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 28px 48px -20px #000;display:flex;flex-direction:column;gap:12px}
+.msg{padding:10px 12px;border-radius:16px 16px 6px 16px;background:var(--s4);font-size:13px;line-height:19px;align-self:flex-end;max-width:300px}
+.msg.a{border-radius:16px 16px 16px 6px;background:var(--s2);align-self:flex-start;max-width:none}
+.pbar{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:18px 18px 18px 8px;background:var(--s2);box-shadow:0 0 0 1.5px var(--a1),0 24px 40px -12px #000;z-index:12;white-space:nowrap;font-size:13px}
+.toast{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:16px 16px 16px 7px;background:var(--t1);color:var(--g);font-size:13px;font-weight:500;box-shadow:0 20px 36px -10px #000}
+.toast button{height:30px;padding:0 12px;border-radius:9px;border:0;background:var(--g);color:var(--t1);font-size:12px;font-weight:600}
+.sheet7{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;padding:14px;border-radius:32px 32px 32px 12px;background:var(--s1);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 28px 48px -18px #000}
+.skl{aspect-ratio:16/9;border-radius:12px;background-size:cover;background-position:center;filter:grayscale(1) contrast(1.9) brightness(1.25);opacity:.9;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.tk7{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.drop{display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--dash);font-size:12px;color:var(--t2)}
+.fld>.seg{align-self:flex-start}
+.tied{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,#86cdea 14%,var(--s2));box-shadow:inset 0 0 0 1px #86cdea;font-size:12px}
+/* assets shelf: off the ruler */
+.shelf{display:flex;align-items:stretch;gap:0;margin-bottom:4px}
+.shb{flex:1 1 auto;display:flex;align-items:center;gap:8px;padding:7px;border-radius:14px 14px 14px 6px;background:color-mix(in srgb,var(--s2) 60%,transparent);box-shadow:inset 0 0 0 1.5px var(--dash);min-width:0}
+.ast{box-sizing:border-box;width:206px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:6px;border-radius:12px 12px 12px 5px;background:var(--s3);min-width:0}
+.ast.hov{background:var(--s5);box-shadow:inset 0 0 0 2px var(--a1),0 12px 22px -10px #000;transform:translateY(-1px)}
+.ast>span{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ast .nm{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;white-space:nowrap}
+.ast small{font-size:10px;line-height:13px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ast small.u{color:var(--t1b)}
+.ast.hov small.u{color:var(--a1);font-weight:600}
+.ath{width:48px;height:48px;flex:0 0 auto;border-radius:8px;background-size:cover;background-position:center}
+.ath.sh{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;overflow:hidden;background:var(--s5)}
+.ath.sh>i{background-size:cover;background-position:center}
+.astb{box-sizing:border-box;height:60px;flex:0 0 auto;padding:0 12px;border-radius:12px 12px 12px 5px;border:0;background:transparent;box-shadow:inset 0 0 0 1.5px var(--dash)!important;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;color:var(--t1)}
+.k-char{background:#f2a8ff}.k-prop{background:#ffd27a}.k-place{background:#9fe0a8}
+.blk.use{box-shadow:inset 0 0 0 2px var(--a1),0 10px 18px -10px color-mix(in srgb,var(--shd) 90%,transparent)}
+.blk.use .bh b{color:var(--a1)}
+.dimb .blk:not(.use){opacity:.5}
+.sheet8{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;padding:14px;border-radius:32px 32px 32px 12px;background:var(--s1);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 28px 48px -18px #000}
+.cs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cs figure{margin:0;display:flex;flex-direction:column;gap:4px}
+.cs i{display:block;border-radius:10px;background-size:cover;background-color:var(--s4)}
+.cs figcaption{font-size:11px;color:var(--t2)}
+.imp{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:16px 16px 16px 7px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--s5)}
+.ig{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.ig i{display:block;aspect-ratio:16/9;border-radius:7px;background-size:cover;background-position:center}
+.ig i.on{box-shadow:0 0 0 2px var(--s2),0 0 0 4px var(--a1)}
+</style>
+
+<style>
+/* MagicBoard: kind colours match CreateMusicSound (music violet cover, sound sky orb, voice amber orb) */
+.k-voice{background:#f2b84b}.k-music{background:#d59bf6}.k-sound{background:#7cc7f2}.k-morph{background:#ff9ad0}
+.fx{background:color-mix(in srgb,#ff9ad0 30%,var(--s5))}
+.k8s{--k:#7cc7f2;--kd:#06202e}.k8v{--k:#f2b84b;--kd:#2a1c00}
+.mo{width:24px;height:24px;flex:0 0 auto;border-radius:50%;background:radial-gradient(circle at 34% 30%,color-mix(in srgb,var(--k) 30%,#fff) 0,var(--k) 42%,color-mix(in srgb,var(--k) 45%,#000) 100%);box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 16%,transparent),0 0 14px 2px color-mix(in srgb,var(--k) 45%,transparent);display:flex;align-items:center;justify-content:center;color:var(--kd)}
+.mo svg{width:12px;height:12px}
+.mo.big{width:64px;height:64px;box-shadow:0 0 0 8px color-mix(in srgb,var(--k) 16%,transparent),0 0 34px 6px color-mix(in srgb,var(--k) 45%,transparent)}.mo.big svg{width:26px;height:26px}
+.mcv{position:relative;overflow:hidden;flex:0 0 auto;width:38px;height:38px;border-radius:7px;box-shadow:0 4px 10px -4px #000}
+.mcv .disc,.bcv .disc{position:absolute;top:50%;border-radius:50%;background:radial-gradient(circle,var(--dl,#e9e2f0) 0 18%,#0d0b10 18% 21%,transparent 21%),repeating-radial-gradient(circle,#141018 0 2px,#262030 2px 3px);box-shadow:-4px 0 10px rgba(0,0,0,.45)}
+.mcv .disc{right:-14px;width:32px;height:32px;margin-top:-16px}
+.bcv{position:relative;overflow:hidden;border-radius:12px;aspect-ratio:16/9}
+.bcv .disc{right:-40px;width:150px;height:150px;margin-top:-75px}
+.bcv .ct{position:absolute;left:16px;top:14px;right:100px;font:700 22px/24px 'Bricolage Grotesque',Inter,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.o8b{position:relative;border-radius:12px;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;background:radial-gradient(55% 75% at 50% 45%,color-mix(in srgb,var(--k) 22%,transparent),transparent 72%),var(--s1)}
+.arow{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto}
+.arow .wvf{flex:1 1 auto;min-width:0}
+.ipic{flex:1 1 auto;min-height:0;border-radius:6px;background-size:cover;background-position:center}
+.st.fail{color:#ff8a80}.st.fail::before{background:#ff8a80}
+.blk.fl{box-shadow:inset 0 0 0 1.5px #ff8a80,0 10px 18px -10px #000}
+/* transition chips at joins: one look, an icon per kind */
+.tj{position:absolute;top:50%;height:26px;min-width:26px;margin-top:-13px;transform:translateX(-50%);box-sizing:border-box;padding:0 6px;border-radius:999px;background:var(--s2);border:1.5px solid var(--k,#d59bf6);box-shadow:0 0 0 3px var(--s1),0 4px 10px rgba(0,0,0,.6);display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:10px;font-weight:600;white-space:nowrap;z-index:5;color:var(--t1)}
+.tj svg{width:14px;height:14px;flex:0 0 auto}
+.tj.cut{--k:var(--t2);padding:0;width:26px}
+.tj.dis{--k:#d59bf6}.tj.fade{--k:#ffe07a}.tj.wipe{--k:#7cc7f2}.tj.mor{--k:#ff9ad0}
+.tj.hov{box-shadow:0 0 0 3px var(--s1),0 0 0 5px var(--t1),0 4px 10px rgba(0,0,0,.6)}
+.tj.end{z-index:6}
+.lkl{position:absolute;z-index:3;height:0;border-top:1.5px dashed #86cdea}
+/* shared right-click menu (ContextMenus) */
+.cm{position:absolute;z-index:20;width:250px;box-sizing:border-box;padding:6px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px color-mix(in srgb,var(--shd) 85%,transparent),0 6px 14px -6px color-mix(in srgb,var(--shd) 70%,transparent);display:flex;flex-direction:column;gap:1px;text-align:left}
+.cm .hd{padding:5px 10px 4px;font-size:12px;font-weight:600;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm .sep{display:block;width:auto;height:1px;margin:4px 6px;background:var(--s5)}
+.cm .mi{display:flex;align-items:center;justify-content:flex-start;gap:9px;height:30px;padding:0 8px 0 9px;border:0;border-radius:9px;background:transparent;box-shadow:none!important;font-size:13px;line-height:16px;color:var(--t1);text-align:left;white-space:nowrap;cursor:default}
+.cm .mi .ic{width:16px;height:16px;flex:0 0 16px;color:var(--t2)}
+.cm .mi .lb{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis}
+.cm .mi kbd,.cm .mi .mw{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2);flex:0 0 auto}
+.cm .mi .chev{font-size:15px;color:var(--t2);margin-left:2px;flex:0 0 auto}
+.cm .mi.on{background:var(--s4)}.cm .mi.on .ic{color:var(--t1)}
+.cm .mi.danger,.cm .mi.danger .ic{color:#ff8a80}
+.cm .mi[aria-disabled="true"]{color:var(--t2);opacity:.55}
+.cm .mi .tick{width:14px;flex:0 0 14px;font-size:13px;font-weight:700;color:var(--a1);text-align:center}
+.cur{position:absolute;z-index:40;width:20px;height:20px;pointer-events:none}
+.mstage{position:relative;border-radius:24px 24px 24px 10px;background:var(--g);box-shadow:inset 0 0 0 1px var(--s3);overflow:hidden}
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.mgrid figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.mgrid figcaption{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--t2)}
+/* misc */
+.pill{padding:4px 10px;border-radius:999px;background:var(--s2);color:var(--t2);font-family:'JetBrains Mono',monospace;font-size:12px;white-space:nowrap}
+.est{display:inline-flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t2);white-space:nowrap}
+.est b{color:var(--t1);font-weight:500}
+.hist{display:flex;flex-direction:column;gap:6px}
+.hist .nr .by{font-size:10px;font-weight:600;padding:0 6px;border-radius:999px;line-height:16px;background:var(--s5);color:var(--t1b)}
+.hist .nr .by.ai{background:color-mix(in srgb,#2f8f6a 50%,var(--s5));color:#d6f5e4}
+.ask{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:18px 18px 18px 8px;background:var(--s2);box-shadow:inset 0 0 0 1.5px var(--a1)}
+.ask .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cols{display:grid;gap:16px;align-items:start}
+.c2{grid-template-columns:repeat(2,minmax(0,1fr))}.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dlg.w{width:auto}
+.sk.rough{filter:grayscale(.5) contrast(1.2);opacity:1}
+.skl.rough{filter:grayscale(.5) contrast(1.2);opacity:1}.skl.full{filter:none;opacity:1}
+.phone{width:390px;flex:0 0 390px;height:780px;box-sizing:border-box;border-radius:44px;padding:14px 12px;background:var(--g);box-shadow:0 0 0 10px #111,0 0 0 11px #333,0 40px 60px -20px #000;overflow:hidden;display:flex;flex-direction:column;gap:10px}
+.sk-ln{height:var(--h,56px);border-radius:12px 12px 12px 5px;background:linear-gradient(90deg,var(--s2) 0,var(--s3) 40%,var(--s2) 80%);background-size:300% 100%}
+.rev{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;background:var(--s2);font-size:12px}
+.rev .mono{font-size:10px;color:var(--t2)}
+.rev.now{box-shadow:inset 0 0 0 1.5px var(--a1)}
+.tag{font-size:10px;font-weight:600;padding:0 6px;border-radius:5px;line-height:16px;background:var(--a1);color:var(--on1);flex:0 0 auto}
+.tag.c{background:#86cdea;color:#10222b}
+</style>
+<style>
+/* RAIL-BUILT: the built rail (web_service/components/shell.tsx, globals.css; Rail.dc.html frames 2, 2e, 4), one copy per board:
+   the logo in its own 76 px panel, one menu panel down to the window's foot (tools, a rule, Assistant; a rule at the foot,
+   then Hub, System, Settings, or the Setup wrench under about 805 px), items 58 x 56 with 10 px gaps, tiles 32 px, glyphs 18 px */
+.rail.hr{flex:0 0 76px!important;width:76px;box-sizing:border-box;align-self:stretch!important;display:flex;flex-direction:column;gap:14px;margin:14px 0 14px 14px!important}
+.rail.hr>.rail-logo{width:76px!important;box-sizing:border-box;margin:0!important;flex:none!important;display:flex;justify-content:center;padding:14px 4px!important;border-radius:30px;background:var(--s1);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 40px -18px color-mix(in srgb,var(--shd) 80%,transparent)}
+.rail.hr .brand{position:relative;width:32px!important;height:32px!important;border-radius:12px 12px 12px 5px!important}
+.rail.hr>nav.hr-m{flex:1 1 auto!important;width:76px!important;box-sizing:border-box;margin:0!important;padding:14px 4px!important;gap:10px!important;display:flex!important;flex-direction:column!important;align-items:center!important;align-self:auto!important;border:0!important;border-radius:30px!important;background:var(--s1)!important;background-image:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 46%)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 40px -18px color-mix(in srgb,var(--shd) 80%,transparent)!important}
+.hr-i{position:relative;box-sizing:border-box;width:58px;height:56px;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border-radius:16px;font:500 10px/14px Inter,system-ui,sans-serif;color:var(--t2)!important;text-decoration:none;list-style:none;cursor:pointer}
+.hr-i::-webkit-details-marker{display:none}
+.hr-i[aria-current],.hr-i[aria-expanded="true"],details[open]>.hr-i{color:var(--t1)!important}
+.hr-t{width:32px;height:32px;flex:0 0 32px;box-sizing:border-box;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#fff;background:var(--tile);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -4px 6px color-mix(in srgb,var(--shd) 35%,transparent),0 8px 14px -4px color-mix(in srgb,var(--shd) 70%,transparent);filter:saturate(.55) brightness(.8)}
+.hr-t svg{width:18px;height:18px;padding:0;box-shadow:none;background:none}
+.hr-i[aria-current] .hr-t,.hr-i[aria-expanded="true"] .hr-t,details[open]>.hr-i .hr-t{filter:none;outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
+.hr-i .dot{position:absolute;right:8px;top:4px;width:10px;height:10px;border-radius:50%;background:#f2c14e;box-shadow:0 0 0 2px var(--s1)}
+.hr-r{display:block;width:32px;height:1px;flex:0 0 auto;background:var(--s4)}
+.hr-foot{margin-top:auto}
+.hr-d{position:relative;flex:0 0 auto}
+.rail.hr .logo-dot{position:absolute;right:-3px;top:-3px;width:11px;height:11px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--s1);pointer-events:none}
+</style>
+<style>
+/* AudioFades board (plan 41): Timeline piece, as ContextMenus draws it (t-prefixed so Magic's .ln/.lt stay) */
+.top{display:flex;align-items:center;gap:16px}
+.top h1{margin:0;white-space:nowrap;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:26px;font-weight:700}
+.top select{height:32px;padding:0 8px;border-radius:9px;border:0;background:var(--s4);color:var(--t1);font:inherit;font-size:12px}
+.fn{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9px 9px 9px 4px;background:var(--s4);font-size:14px}
+.fh{display:flex;align-items:center;gap:10px}
+.nl{margin:0;padding-left:20px;max-width:1180px;font-size:13px;line-height:19px;color:var(--t2);display:flex;flex-direction:column;gap:4px}
+.nl b{color:var(--t1);font-weight:600}
+.nw{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:14px;padding:0 5px;border-radius:5px;border:1px dashed var(--a2);color:var(--a2);flex:0 0 auto}
+.row2{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.sc{margin:0;display:flex;flex-direction:column;gap:8px}
+.sc figcaption{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+.tlp{position:absolute;left:16px;top:16px;display:flex;flex-direction:column;gap:5px}
+.tru{display:flex;height:20px}
+.tru .tth{height:20px}
+.trt{position:relative;flex:0 0 auto;border-radius:7px;background:var(--s1);font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t2)}
+.trt span{position:absolute;top:3px;padding-left:4px;border-left:1px solid var(--ln);line-height:14px}
+.tln{display:flex;height:54px;gap:0}
+.tln.sm{height:30px}
+.tth{flex:0 0 62px;box-sizing:border-box;margin-right:6px;padding:0 8px;border:0;border-radius:9px 9px 9px 4px;background:var(--s2);box-shadow:none!important;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;font-family:'JetBrains Mono',monospace;font-size:11px;line-height:13px}
+.tth small{font-size:10px;color:var(--t2)}
+.tlt{position:relative;flex:0 0 auto;display:flex;border-radius:9px 9px 9px 4px;background:var(--s1)}
+.tclp{position:relative;flex:0 0 auto;box-sizing:border-box;height:100%;margin:0;padding:5px 7px;border:1px solid var(--a2);border-radius:8px;outline:2px solid var(--s1);outline-offset:-1px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font-size:11px;line-height:13px;overflow:hidden;background:var(--s2);box-shadow:none!important}
+.tclp b{font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:4;align-self:flex-start;max-width:100%;box-sizing:border-box;padding:0 4px;margin-left:-4px;border-radius:4px;background:color-mix(in srgb,var(--s1) 72%,transparent)}
+.tclp small{font-family:'JetBrains Mono',monospace;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:4;align-self:flex-start;max-width:100%;box-sizing:border-box;padding:0 4px;margin-left:-4px;border-radius:4px;background:color-mix(in srgb,var(--s1) 72%,transparent)}
+.tclp b:empty,.tclp small:empty{display:none}
+.tclp.v{border-color:transparent;background-color:var(--s3)}
+.tclp[aria-pressed="true"]{border:2px solid var(--t1)!important}
+.tclp.a1{border-color:var(--ln)}
+.tclp.mu{border-color:#86cdea;background:rgba(62,224,255,.12)}
+.tclp.vo{border-color:#7af5d6;background:rgba(122,245,214,.12)}
+.tclp .wv{position:absolute;left:0;right:0;top:16px;bottom:14px;width:100%;height:auto}
+.tgp{flex:0 0 auto;height:100%}
+.tph{position:absolute;top:0;bottom:0;width:2px;background:var(--t1);z-index:5;margin-left:68px}
+/* fades (plan 41): the curve over the waveform, the handles at the top corners */
+.fov{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}
+.fh-h{position:absolute;top:1px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border-radius:4px;background:var(--t1);box-shadow:0 0 0 2px var(--g),0 3px 6px rgba(0,0,0,.6);z-index:6}
+.fh-h.idle{background:var(--s1);box-shadow:inset 0 0 0 2px var(--t1),0 0 0 2px var(--g)}
+.fh-h.drag{background:#ffe07a;box-shadow:0 0 0 2px var(--g),0 0 0 5px color-mix(in srgb,#ffe07a 35%,transparent)}
+.fl{position:absolute;z-index:9;padding:3px 8px;border-radius:7px;background:#ffe07a;color:#2a2000;font:600 11px/15px Inter,sans-serif;white-space:nowrap;box-shadow:0 6px 12px rgba(0,0,0,.5)}
+.fl .mono{color:#2a2000;font-size:11px}
+.tj.xf{--k:#86cdea}
+.tj.dip{--k:#f2c14e;color:#f2c14e}
+.tl-ext{position:absolute;top:5px;bottom:5px;box-sizing:border-box;border-radius:0 11px 11px 0;background:repeating-linear-gradient(135deg,color-mix(in srgb,#d59bf6 26%,transparent) 0 5px,transparent 5px 10px);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,#d59bf6 70%,transparent);z-index:4;pointer-events:none}
+.duck{position:absolute;top:0;bottom:0;z-index:3;pointer-events:none;background:linear-gradient(180deg,color-mix(in srgb,#7cc7f2 20%,transparent),transparent 70%);border-left:1px dashed #7cc7f2;border-right:1px dashed #7cc7f2}
+.duck>span{position:absolute;top:2px;left:50%;transform:translateX(-50%);padding:0 5px;border-radius:5px;background:#7cc7f2;color:#06202e;font:600 9px/14px 'JetBrains Mono',monospace;white-space:nowrap}
+.tog{position:relative;width:34px;height:20px;flex:0 0 34px;border-radius:999px;background:var(--s5);box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.tog::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--t2)}
+.tog.on{background:var(--a1)}.tog.on::after{left:17px;background:var(--on1)}
+.srow{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:var(--s2);font-size:13px;min-width:0}
+.srow small{font-size:11px;color:var(--t2)}
+.srow.off{opacity:.55}
+.dbc{height:28px;padding:0 9px;border-radius:9px;border:0;background:var(--s4);font:500 12px/28px 'JetBrains Mono',monospace;color:var(--t1);box-shadow:none!important}
+.pop{position:absolute;z-index:22;box-sizing:border-box;width:220px;padding:10px 12px 12px;border-radius:18px 18px 18px 8px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px #000;display:flex;flex-direction:column;gap:8px;font-size:12px}
+.pop h3{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+.pop .num{display:flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:10px;background:var(--s4);font:500 13px 'JetBrains Mono',monospace}
+.pop .num span{color:var(--t2)}
+.cell{padding:7px 10px;border-radius:12px;background:var(--s2);min-width:0}
+.cell span{display:block;font-size:11px;color:var(--t2)}
+.cell b{font-weight:600;font-size:13px}
+.insp{box-sizing:border-box;width:320px;padding:16px 18px 18px;border-radius:34px 34px 34px 14px;background:var(--p0);display:flex;flex-direction:column;gap:12px}
+.insp h2{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:16px;font-weight:700;letter-spacing:.03em}
+.insp .g2{gap:8px}
+.blk>.bh,.blk>.bf,.blk>.scr{position:relative;z-index:4}
+.tl-ext .fov{position:absolute}
+/* board answers (owner 2026-11-28, "Move them down"): the handles sit on the waveform, under the title row */
+.tclp .fh-h{top:17px}
+.blk .fh-h{top:27px}
+/* the playhead dragged by its line (owner 2026-11-28) */
+.ph.grab,.tph.grab{box-shadow:0 0 0 2px color-mix(in srgb,var(--t1) 30%,transparent),0 0 12px color-mix(in srgb,var(--t1) 45%,transparent)}
+.phz{position:absolute;top:0;bottom:0;width:10px;margin-left:-4px;z-index:5;pointer-events:none;background:color-mix(in srgb,var(--t1) 9%,transparent);border-left:1px dashed color-mix(in srgb,var(--t1) 35%,transparent);border-right:1px dashed color-mix(in srgb,var(--t1) 35%,transparent)}
+.phk{position:absolute;bottom:0;width:10px;height:10px;margin-left:-4px;border-radius:2px 2px 5px 5px;background:var(--t1);z-index:6}
+</style>
+<style>
+/* MagicCanvas additions, copied (plan 43) */
+.cvchip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:999px;border:0;background:var(--s2);color:var(--t1b);font-family:'JetBrains Mono',monospace;font-size:12px;white-space:nowrap}
+.cvchip:hover,.cvchip[aria-expanded="true"]{background:var(--s4);color:var(--t1)}
+.tip{position:absolute;padding:5px 9px;border-radius:9px;background:var(--t1);color:var(--g);font-size:12px;white-space:nowrap;box-shadow:0 10px 20px -8px #000}
+.cfld{width:100%;box-sizing:border-box;height:38px;padding:0 12px;border-radius:10px;border:0;background:var(--s4);color:var(--t1);font:inherit;font-size:13px}
+.lbl{display:block;font-size:12px;color:var(--t2);margin-bottom:4px}
+.hint{font-size:11px;color:var(--t2);margin:4px 0 0}
+.fits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fit{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px 8px;border-radius:12px;border:0;background:var(--s3);font-size:12px;font-weight:500;color:var(--t1)}
+.fit[aria-checked="true"]{background:var(--s4);box-shadow:inset 0 0 0 2px var(--a1)!important}
+.fit svg{color:var(--t2)}
+.fit[aria-checked="true"] svg{color:var(--t1)}
+.fits[aria-disabled="true"] .fit{opacity:.45;cursor:default}
+.fitoff{margin-left:6px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2)}
+.cvn{font-size:12px;color:var(--t1b);margin:0;display:flex;gap:6px;align-items:flex-start}
+.ft{display:flex;flex-direction:column;gap:8px;align-items:center}
+.ft figcaption{font-size:12px;color:var(--t2);text-align:center;max-width:420px}
+.ft b{color:var(--t1);font-size:13px}
+.fstage{position:relative;height:260px;border-radius:24px 24px 24px 10px;background:var(--in);overflow:hidden}
+.ghost-f{position:absolute;background:center/cover no-repeat;opacity:.22;outline:1px dashed var(--dash)}
+.cv{position:absolute;overflow:hidden;background:#000;box-shadow:0 0 0 2px var(--a1)}
+.cv i{position:absolute;background:center/cover no-repeat}
+.cvlab{position:absolute;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2)}
+.mbg{display:inline-flex;align-items:center;gap:4px;padding:0 5px;border-radius:5px;background:var(--s5);color:var(--t1b);font-size:10px;font-weight:500;line-height:15px;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ask{position:absolute;padding:10px 12px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px #000;display:flex;flex-direction:column;gap:8px;font-size:12px;z-index:30}
+.ticks{display:flex;gap:0;height:16px;align-items:flex-end}
+.ticks span{flex:1 1 0;border-left:1px solid var(--t2);height:100%}
+</style>
+<style>
+/* ClipFit additions (plan 43, alpha.8 rows 12 and 13) */
+.fits5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.fits4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fits5 .fit{padding:8px 2px 6px;font-size:11px}
+.mk{display:inline-flex;align-items:center;gap:3px;height:15px;padding:0 4px;border-radius:5px;background:color-mix(in srgb,var(--s1) 78%,transparent);color:var(--t1b);font-family:'JetBrains Mono',monospace;font-size:10px;line-height:15px;flex:0 0 auto;position:relative;z-index:4}
+.mks{position:absolute;right:6px;bottom:5px;display:flex;gap:3px;z-index:4}
+.rd{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;background:var(--s3);font-size:12px}
+.rd b{font-family:'JetBrains Mono',monospace;font-size:13px}
+.rd.bad{background:color-mix(in srgb,#e8c468 18%,var(--s2));box-shadow:inset 0 0 0 1px #e8c468}
+.sub{position:absolute;z-index:21;width:200px;box-sizing:border-box;padding:6px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px #000;display:flex;flex-direction:column;gap:1px}
+.sub .mi{display:flex;align-items:center;justify-content:flex-start;gap:9px;height:30px;padding:0 8px;border:0;border-radius:9px;background:transparent;box-shadow:none!important;font-size:13px;color:var(--t1);white-space:nowrap;text-align:left}
+.sub .mi.on{background:var(--s4)}
+.sub .mi .ck{width:16px;flex:0 0 16px;color:var(--a1)}
+.mi .chev{margin-left:auto;color:var(--t2)}
+.mi .mw{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2)}
+.sec{display:flex;flex-direction:column;gap:8px}
+.sec h3{margin:0;font-size:12px;font-weight:600;color:var(--t2)}
+.dlg{box-sizing:border-box;padding:18px 20px;border-radius:18px 18px 18px 8px;background:var(--s2);border:1px solid var(--s5);display:flex;flex-direction:column;gap:14px}
+.dlg h2{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:16px;font-weight:700}
+.hdr{display:flex;align-items:center;gap:12px;height:56px;padding:0 14px;border-radius:18px 18px 18px 8px;background:var(--p0)}
+.hist{display:flex;flex-direction:column;gap:2px;width:420px;padding:8px;border-radius:18px 18px 18px 8px;background:var(--s2)}
+.hist .r{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;font-size:12px}
+.hist .r.on{background:var(--s4)}
+.toast{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:14px 14px 14px 6px;background:var(--t1);color:var(--g);font-size:12px;width:max-content}
+.toast button{height:26px;padding:0 10px;border-radius:8px;border:0;background:var(--g);color:var(--t1);font-size:12px;font-weight:600}
+</style>
+<style>
+/* Revoice (plan 47): the dialog's speaker rows, strips, picks, steps and result */
+.cm.static{position:relative}
+.dlg.rvd{width:640px}
+.rvi{width:30px;height:30px;border-radius:10px 10px 10px 4px;display:grid;place-items:center;color:var(--on1);background:linear-gradient(155deg,var(--a1),var(--a2))}
+.dh .stp{margin-left:2px}
+.rvv{position:relative;border-radius:14px 14px 14px 6px;overflow:hidden}
+.rvt{position:absolute;left:12px;bottom:10px;font-size:12px;font-weight:600}
+.rvmark{position:absolute;left:10px;top:10px;padding:0 8px;border-radius:7px;background:rgba(0,0,0,.6);font:600 11px/20px Inter,sans-serif}
+.rvctl{display:flex;align-items:center;gap:10px}
+.rvctl .pb{width:28px;height:28px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:var(--t1);color:var(--g)}
+.rvctl .scrub{flex:1;height:4px;border-radius:2px;background:var(--s5);position:relative}
+.rvctl .scrub>span{position:absolute;left:0;top:0;height:4px;border-radius:2px;background:var(--t1)}
+.rvrul,.rvrow{display:grid;grid-template-columns:28px 104px minmax(0,1fr) 168px;align-items:center;gap:10px}
+.rvrul{height:14px}.rvrt{position:relative;height:14px;font:10px/14px 'JetBrains Mono',monospace;color:var(--t2)}
+.rvrt span{position:absolute;top:0;transform:translateX(-1px);border-left:1px solid var(--ln);padding-left:3px}
+.rvrow{padding:6px 8px 6px 6px;border-radius:12px;background:var(--s3)}
+.rvplay{width:28px;height:28px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:var(--c,var(--s5));color:#111}
+.rvn{display:flex;flex-direction:column;min-width:0}.rvn b{font-size:13px;font-weight:600;white-space:nowrap}.rvn small{font:10px/13px 'JetBrains Mono',monospace;color:var(--t2)}
+.rvs{position:relative;height:22px;border-radius:7px;background:var(--s1);overflow:hidden}
+.rvs .sp{position:absolute;top:3px;bottom:3px;border-radius:5px;background:var(--c,#8b958f);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.rvrow.oth{--c:#8b958f;background:color-mix(in srgb,var(--s3) 70%,transparent);box-shadow:inset 0 0 0 1.5px var(--dash)}
+.rvrow.oth .rvplay{background:#8b958f}
+.rvrow.ovl{--c:#e8c468;background:color-mix(in srgb,var(--s3) 70%,transparent)}
+.rvrow.ovl .sp{background:repeating-linear-gradient(135deg,#e8c468 0 3px,transparent 3px 6px)}
+.rvkeep{font-size:11px;color:var(--t2);font-style:italic;white-space:nowrap}
+.rvrow.oth{grid-template-columns:28px 104px minmax(0,1fr) auto 96px}
+.rvp{height:34px;box-sizing:border-box;padding:0 10px;border-radius:10px;border:0;background:var(--s4);display:flex;align-items:center;gap:6px;font-size:13px;text-align:left;min-width:0}
+.rvp span{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.rvp small{font-size:10px;color:var(--t2);white-space:nowrap}
+.rvp[aria-expanded="true"]{background:var(--s5);box-shadow:inset 0 0 0 1px var(--a2)!important}
+.rvp.bad{box-shadow:inset 0 0 0 1.5px #ff8a80!important}
+.rvp.sm{height:30px;font-size:12px}
+.rvlist{box-sizing:border-box;width:290px;padding:6px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px #000;display:flex;flex-direction:column;gap:1px}
+.rvlist .hd{padding:6px 10px 3px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+.rvlist .mi{display:flex;align-items:center;gap:9px;height:34px;padding:0 8px;border:0;border-radius:9px;background:transparent;box-shadow:none!important;font-size:13px;text-align:left}
+.rvlist .mi .lb{flex:1}.rvlist .mi small{font-size:10px;color:var(--t2)}
+.rvlist .mi[aria-selected="true"]{background:var(--s4);font-weight:600}
+.rvlist .sep{height:1px;margin:4px 6px;background:var(--s5)}
+.rvlist .ic{width:16px;height:16px;color:var(--t2)}
+.rvsw{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);flex:0 0 auto}
+.rvbg{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;background:var(--s3)}
+.lbx{font-size:13px;font-weight:600}
+.rvsl{position:relative;flex:1;height:4px;border-radius:2px;background:var(--s5)}
+.rvsl i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--a1)}
+.rvsl b{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--t1);box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.rvcon{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--s3);font-size:13px;font-weight:500}
+.rvcon small{display:block;font-size:11px;color:var(--t2);font-weight:400}
+.rvcon .tog{flex:0 0 auto;margin-top:2px}
+.rvwait{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--s3)}
+.rvwait span{display:flex;flex-direction:column}.rvwait small{font-size:11px;color:var(--t2)}
+.rvspin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--s5);border-top-color:var(--a2);flex:0 0 auto}
+.rvspin.sm{width:12px;height:12px;border-width:2px}
+.rvsteps{display:flex;flex-direction:column;gap:4px}
+.rvstep{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:10px;padding:6px 10px;border-radius:10px;background:var(--s3);font-size:13px}
+.rvstep .mono{font-size:11px;color:var(--t2)}
+.rvstep.wait{color:var(--t2);background:transparent;box-shadow:inset 0 0 0 1px var(--s4)}
+.rvstep.run{box-shadow:inset 0 0 0 1.5px var(--a2)}
+.rvok{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:var(--a1);color:var(--on1)}
+.rvok.big{width:28px;height:28px}
+.rvdot{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--s5);margin-left:3px}
+.rvhalf{min-width:0}
+.rvsum{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--a1) 12%,var(--s3))}
+.rvsum span{display:flex;flex-direction:column}.rvsum small{font-size:11px;color:var(--t2)}
+.rvtag{display:inline-flex;align-items:center;gap:4px;padding:0 7px;border-radius:999px;background:color-mix(in srgb,var(--a2) 26%,var(--s5));font-size:10px;font-weight:600;line-height:18px}
+.rvnone{display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px 12px;border-radius:14px;background:var(--s3);color:var(--t2);text-align:center}
+.rvnone b{color:var(--t1);font-size:14px}.rvnone small{font-size:12px}
+.rvdrw{box-sizing:border-box;width:420px;padding:16px;border-radius:30px 30px 30px 12px;background:var(--p0);display:flex;flex-direction:column;gap:12px}
+.rvcode{margin:0;padding:14px 16px;border-radius:16px 16px 16px 6px;background:var(--in);font:12px/18px 'JetBrains Mono',monospace;color:var(--t1b);box-shadow:inset 0 0 0 1px var(--s4)}
+.cvn{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:12px;line-height:17px;color:var(--t1b)}
+.cvn svg{flex:0 0 auto;color:var(--t2);margin-top:1px}
+.tog{width:34px;height:20px;border-radius:999px;background:var(--s5);position:relative;display:inline-block}
+.tog::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--t1)}
+.cm .why,.rvrow .why{font-size:11px;color:#e8c468;white-space:nowrap}
+.rvrow .why{white-space:normal;color:#ff8a80}
+</style>
+<style>
+/* Upscale (plan 48): the dialog's size and model picks, the memory line, the compare wipe, the draft → final chain, the Upscaled mark */
+.dlg.upd{width:600px}
+.upi{width:30px;height:30px;border-radius:10px 10px 10px 4px;display:grid;place-items:center;color:var(--on1);background:linear-gradient(155deg,#7af5d6,var(--a1))}
+.upv{position:relative;height:190px;border-radius:14px 14px 14px 6px;overflow:hidden}
+.upv .rvt{position:absolute;left:12px;bottom:10px;font-size:12px;font-weight:600}
+.upv .sz{position:absolute;right:10px;top:10px;padding:0 8px;border-radius:7px;background:rgba(0,0,0,.6);font:500 11px/20px 'JetBrains Mono',monospace}
+.uprow{display:flex;align-items:center;gap:12px}
+.uprow>.lbx{flex:0 0 64px}
+.upms{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.upm{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:14px 14px 14px 6px;border:0;background:var(--s3);text-align:left;color:var(--t1)}
+.upm b{font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}
+.upm .stp{font-size:11px}
+.upm small{font-size:11px;color:var(--t2);line-height:15px}
+.upm[aria-checked="true"]{background:var(--s4);box-shadow:inset 0 0 0 2px var(--a1)!important}
+.upm[aria-disabled="true"]{opacity:.5}
+.upm .df{font:600 9px/14px Inter,sans-serif;letter-spacing:.06em;padding:0 5px;border-radius:5px;background:var(--a1);color:var(--on1)}
+.upmem{display:flex;flex-direction:column;gap:6px;padding:9px 12px;border-radius:12px;background:var(--s3)}
+.upmem .top2{display:flex;align-items:center;gap:8px;font-size:12px}
+.upmem .top2 .mono{margin-left:auto;font-size:11px;color:var(--t2)}
+.upbar{position:relative;height:8px;border-radius:4px;background:var(--s1);overflow:hidden}
+.upbar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--a1)}
+.upbar i.h3{background:#ff9a6e}
+.upbar.over i{background:#ff8a80}
+.upbar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--t1)}
+.upmem.tight{background:color-mix(in srgb,#e8c468 14%,var(--s3));box-shadow:inset 0 0 0 1px #e8c468}
+.upmem.bad{background:color-mix(in srgb,#ff8a80 12%,var(--s3));box-shadow:inset 0 0 0 1px #ff8a80}
+.upsnd{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)}
+.upcmp{position:relative;height:300px;border-radius:14px 14px 14px 6px;overflow:hidden;background:#000}
+.upcmp .a,.upcmp .b{position:absolute;inset:0;background:url(img/clearing.jpg) center/cover no-repeat}
+.upcmp .a{filter:blur(1.6px) saturate(.9);clip-path:inset(0 50% 0 0)}
+.upcmp .b{clip-path:inset(0 0 0 50%);filter:contrast(1.06) saturate(1.05)}
+.upcmp .wl{position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:var(--t1)}
+.upcmp .wl::after{content:"⇆";position:absolute;top:50%;left:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:var(--t1);color:var(--g);font:700 14px/30px Inter,sans-serif;text-align:center}
+.upcmp .la{position:absolute;top:10px;padding:0 8px;border-radius:7px;background:rgba(0,0,0,.6);font:500 11px/20px 'JetBrains Mono',monospace}
+.upcrops{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.upcrop{height:96px;border-radius:10px;background:url(img/clearing.jpg) no-repeat;background-size:420%;position:relative}
+.upcrop.dr{filter:blur(2px)}
+.upcrop span{position:absolute;left:6px;bottom:5px;padding:0 5px;border-radius:5px;background:rgba(0,0,0,.65);font:500 10px/16px 'JetBrains Mono',monospace;filter:none}
+.uptag{display:inline-flex;align-items:center;gap:4px;padding:0 7px;border-radius:999px;background:color-mix(in srgb,#7af5d6 26%,var(--s5));font-size:10px;font-weight:600;line-height:18px;white-space:nowrap}
+.upchain{display:flex;align-items:center;gap:10px}
+.upchain .take{width:210px}
+.upchain .arr{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--t2);text-align:center}
+.uppop{box-sizing:border-box;width:340px;padding:14px;border-radius:18px 18px 18px 8px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px #000;display:flex;flex-direction:column;gap:10px}
+.uppop h3{margin:0;font-size:12px;font-weight:600;color:var(--t2)}
+.upsw{display:flex;align-items:flex-start;gap:10px;font-size:13px;font-weight:500}
+.upsw small{display:block;font-size:11px;font-weight:400;color:var(--t2);line-height:15px}
+.upsw .tog{flex:0 0 auto;margin-top:2px}
+.upsave{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--a1) 12%,var(--s3));font-size:12px}
+.upsave b{font-family:'JetBrains Mono',monospace;font-weight:500}
+.st2{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;color:var(--a2);white-space:nowrap}
+.blk .uptag{font-size:9px;line-height:15px;padding:0 5px}
+.uptl{display:flex;flex-direction:column;gap:4px}
+.upexp{width:520px}
+.upexp .rd{justify-content:flex-start}
+</style>
+</helmet>
+<div data-theme="{{theme}}" style="background: var(--g); color: var(--t1); font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; width: 1440px; min-height: 960px"><div class="frames" style="border-top:0;padding-top:28px">
+<div class="top"><h1>Upscale</h1><span class="note">plan 48 · alpha.9 row 28 · owner 2026-11-30: <span class="q">"plan to use 3b as default and 7b when choosen. but how will it fit in h3 workflow"</span>; <span class="q">"use the comfyui then clone when installed"</span>. A take made bigger with SeedVR2 (core ComfyUI, run in a child process), the sound copied back. Drawn for the owner's OK; nothing is built.</span><select aria-label="Theme" onchange="{{setTheme}}"><option>forest</option><option>ocean</option><option>aubergine</option><option>espresso</option><option>oxblood</option><option>indigo</option><option>parchment</option></select></div>
+
+<section class="frame" aria-label="The Upscale dialog: size, model, memory, estimate">
+<h2 class="fh"><span class="fn">1</span>The Upscale dialog: size, model, memory, estimate</h2>
+<p class="note">Opened from Upscale… on a Gallery take, a Magic shot or a Timeline clip. Size is a segmented pick; from Magic or the Timeline it starts on the canvas, from the Gallery on 1080p; the aspect is always the take's own. Model: two cards with this take's own time and peak, SeedVR2 3B ticked by default. The memory line shows the peak against the host's budget. The sound is copied back as it is. Upscale shows the estimate and the run it waits for.</p>
+<div class="row2">
+<figure class="sc"><figcaption>1A · MAGIC · THE LOST LAMB SHOT 1, TO THE CANVAS</figcaption>
+<section class="dlg upd" role="dialog" aria-label="Upscale">
+<div class="dh"><span class="upi"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span><h2>Upscale</h2><span class="stp">The Lost Lamb · shot 1 · 5.2 s · 864×480</span><button class="x" aria-label="Close"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="upv pic" style="background-image:url(img/clearing.jpg)"><span class="sz">864×480 → 1280×736</span><span class="rvt">The Lost Lamb · shot 1 · draft</span></div>
+<div class="uprow"><span class="lbx">Size</span><div class="seg" role="radiogroup" aria-label="Size"><button aria-pressed="true">Canvas 1280×736</button><button aria-pressed="false">1080p</button><button aria-pressed="false">2×</button></div><span class="stp">1.5× · aspect kept</span></div>
+<div class="uprow" style="align-items:flex-start"><span class="lbx" style="padding-top:10px">Model</span><div class="upms" style="flex:1" role="radiogroup" aria-label="Model">
+<button class="upm" role="radio" aria-checked="true"><b>SeedVR2 3B <span class="df">DEFAULT</span></b><span class="stp">about 4.7 min · 37 GB peak</span><small>Sharpest on drawn art.</small></button>
+<button class="upm" role="radio" aria-checked="false"><b>SeedVR2 7B</b><span class="stp">about 5.5 min · 47 GB peak</span><small>Softer lines; more detail on real footage.</small></button></div></div>
+<div class="upmem"><div class="top2"><b>Memory</b><span>37 GB of 60 GB on mac-studio</span><span class="mono">tiles off</span></div><div class="upbar"><i style="width:62%"></i></div></div>
+<div class="upsnd"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></svg>The sound is copied back as it is.</div>
+<div class="foot"><button class="ghost">More</button><span style="flex:1"></span><span class="est">about <b>4.7 min</b> on mac-studio</span><button class="chip">Cancel</button><button class="key sm">Upscale</button></div></section></figure>
+<div style="display:flex;flex-direction:column;gap:24px">
+<figure class="sc"><figcaption>1B · GALLERY · 7B PICKED, QUEUED BEHIND H3</figcaption>
+<section class="dlg upd" role="dialog" aria-label="Upscale" style="width:560px">
+<div class="dh"><span class="upi"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span><h2>Upscale</h2><span class="stp">Gallery · Fox at dusk · 8.0 s · 1280×720</span><button class="x" aria-label="Close"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="uprow"><span class="lbx">Size</span><div class="seg"><button aria-pressed="false" aria-disabled="true" style="opacity:.45" title="Already 1280×720 or bigger">720p</button><button aria-pressed="true">1080p</button><button aria-pressed="false">2×</button></div><span class="stp">1920×1080</span></div>
+<div class="uprow" style="align-items:flex-start"><span class="lbx" style="padding-top:10px">Model</span><div class="upms" style="flex:1">
+<button class="upm" role="radio" aria-checked="false"><b>SeedVR2 3B <span class="df">DEFAULT</span></b><span class="stp">about 12 min · 33 GB · tiles</span><small>Sharpest on drawn art.</small></button>
+<button class="upm" role="radio" aria-checked="true"><b>SeedVR2 7B</b><span class="stp">about 14 min · 42 GB · tiles</span><small>Softer lines; more detail on real footage.</small></button></div></div>
+<div class="upmem tight"><div class="top2"><b>Memory</b><span>Tiles on: 42 GB of 60 GB</span><span class="mono">untiled ~78 GB</span></div><div class="upbar"><i style="width:70%"></i></div><span class="stp" style="color:var(--t1b)">About 30 % slower, seams possible. More › Tiles: Auto | On | Off</span></div>
+<div class="foot"><button class="ghost">More</button><span style="flex:1"></span><span class="est">about <b>14 min</b> · after Shot 2 (H3)</span><button class="chip">Cancel</button><button class="key sm">Upscale</button></div></section></figure>
+<figure class="sc"><figcaption>1C · ABOVE THE ASK LINE (10 GPU MIN): IT ASKS, AS ANY RUN</figcaption>
+<div class="ask" style="position:static;width:360px"><b>Upscale “Fox at dusk” to 1920×1080?</b><span class="stp">SeedVR2 7B · tiles · about 14 min on mac-studio</span><div class="foot"><button class="key sm">Upscale</button><button class="chip">Not now</button></div></div></figure></div></div></section>
+
+<section class="frame" aria-label="Running, queued behind H3">
+<h2 class="fh"><span class="fn">2</span>Running, and queued behind H3</h2>
+<p class="note">2a: the child reports each stage; the Upscale step ticks per chunk on a long take. Stop kills the child at once. Close leaves it running (it shows in the Gallery tile and the block). 2b: an H3 run holds the Mac's native runner; the upscale waits and starts when it ends (one big run at a time on a 64 GB Mac: they do not fit together).</p>
+<div class="row2">
+<figure class="sc"><figcaption>2A · RUNNING</figcaption>
+<section class="dlg upd" role="dialog" aria-label="Upscale" style="width:520px">
+<div class="dh"><span class="upi"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span><h2>Upscaling</h2><span class="stp">shot 1 · 864×480 → 1280×736 · 3B</span><button class="x" aria-label="Close"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="rvsteps">
+<div class="rvstep"><span class="rvok"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg></span>Load SeedVR2 3B<span class="mono">1 s</span></div>
+<div class="rvstep"><span class="rvok"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg></span>Encode 124 frames<span class="mono">68 s</span></div>
+<div class="rvstep"><span class="rvok"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg></span>Upscale (1 step)<span class="mono">45 s</span></div>
+<div class="rvstep run"><span class="rvspin sm"></span>Decode<span class="mono">1:12 of ~2:47</span></div>
+<div class="rvstep wait"><span class="rvdot"></span>Colour and sound<span class="mono"></span></div></div>
+<div style="display:flex;align-items:center;gap:10px"><span class="pg" style="height:6px"><span style="width:62%;height:6px"></span></span><span class="stp">about 1.7 min left · mac-studio</span></div>
+<div class="foot"><span class="stp">peak so far 31 GB</span><span style="flex:1"></span><button class="chip">Stop</button><button class="chip">Close</button></div></section></figure>
+<figure class="sc"><figcaption>2B · QUEUED BEHIND H3</figcaption>
+<section class="dlg upd" role="dialog" aria-label="Upscale" style="width:520px">
+<div class="dh"><span class="upi"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span><h2>Upscale</h2><span class="stp">Fox at dusk · → 1920×1080 · 7B</span><button class="x" aria-label="Close"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="rvwait"><span class="rvspin"></span><span>Waits for Shot 2 (MiniMax H3)<small>One big run at a time on this Mac: about 4 min, then about 14 min.</small></span></div>
+<div class="upmem"><div class="top2"><b>mac-studio</b><span>budget 60 GB</span><span class="mono">now: H3 27 GB</span></div><div class="upbar"><i class="h3" style="width:45%"></i><b style="left:100%"></b></div><span class="stp">H3 27 GB + upscale 42 GB = 69 GB: not together</span></div>
+<div class="foot"><span style="flex:1"></span><button class="chip">Cancel</button><button class="chip">Close</button></div></section></figure></div></section>
+
+<section class="frame" aria-label="Before and after">
+<h2 class="fh"><span class="fn">3</span>Before and after</h2>
+<p class="note">The result: a wipe you drag (draft left, upscale right), both playing in step, and four zoomed crops (draft above, upscale below; the eye, the fur, the grass, the sky). The facts line says what happened. Keep closes; the take is already made, next to the original in the Gallery with the Upscaled mark (3b). The Timeline's toast offers Use on clip (3c).</p>
+<div class="row2">
+<figure class="sc"><figcaption>3A · THE RESULT</figcaption>
+<section class="dlg upd" role="dialog" aria-label="Upscale" style="width:660px">
+<div class="dh"><span class="rvok big"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg></span><h2>Upscaled</h2><span class="stp">The Lost Lamb · shot 1</span><button class="x" aria-label="Close"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="upcmp"><div class="a"></div><div class="b"></div><span class="wl"></span><span class="la" style="left:10px">draft 864×480</span><span class="la" style="right:10px">upscaled 1280×736</span></div>
+<div class="rvctl"><button class="pb" aria-label="Play"><svg width="12" height="12" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor"/></svg></button><span class="scrub"><span style="width:40%"></span></span><span class="mono" style="font-size:11px;color:var(--t2)">0:02.1 / 0:05.2</span></div>
+<div class="upcrops"><span class="upcrop dr" style="background-position:38% 42%"><span>draft</span></span><span class="upcrop dr" style="background-position:62% 55%"><span>draft</span></span><span class="upcrop dr" style="background-position:20% 85%"><span>draft</span></span><span class="upcrop dr" style="background-position:80% 10%"><span>draft</span></span><span class="upcrop" style="background-position:38% 42%"><span>3B</span></span><span class="upcrop" style="background-position:62% 55%"><span>3B</span></span><span class="upcrop" style="background-position:20% 85%"><span>3B</span></span><span class="upcrop" style="background-position:80% 10%"><span>3B</span></span></div>
+<div class="rvsum"><span class="rvok"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg></span><span>864×480 → 1280×736 · SeedVR2 3B · 4.7 min · sound copied<small>peak 37 GB · one pass, no tiles</small></span></div>
+<div class="foot"><button class="chip">Upscale again</button><button class="chip">Show in Gallery</button><span style="flex:1"></span><button class="key sm">Keep</button></div></section></figure>
+<div style="display:flex;flex-direction:column;gap:24px">
+<figure class="sc"><figcaption>3B · THE GALLERY TILE</figcaption>
+<div class="take" style="width:240px"><div class="pic" style="background-image:url(img/clearing.jpg)"></div><div class="row"><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">The Lost Lamb · shot 1 · 1280×736</b></div><div class="row"><span class="uptag"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Upscaled</span><span class="stp">5.2 s · 1280 × 736</span></div></div></figure>
+<figure class="sc"><figcaption>3C · THE TIMELINE'S TOAST</figcaption>
+<div class="toast"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Upscaled · Shot 2<button>Use on clip</button><button>Show</button></div></figure>
+<figure class="sc"><figcaption>3D · MAGIC'S TOAST</figcaption>
+<div class="toast"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Shot 1 · upscaled: its new take is on the block<button>Undo</button></div></figure></div></div></section>
+
+<section class="frame" aria-label="Draft, then upscale in Magic">
+<h2 class="fh"><span class="fn">4</span>Draft, then upscale in Magic</h2>
+<p class="note">How it fits the H3 flow: one Run, two runs. 4a: the board's canvas popover gets the setting (off by default until the owner says), the draft size from the canvas and the model, and the time saved. 4b: on the board the shot first runs its draft, then upscales; its status says which of the two. 4c: the block shows the final take with the Upscaled mark and no made-at badge (it is the canvas size); the draft is in Compare takes and the run history. 4d: a shot's own setting. A new draft is upscaled again; a draft already upscaled at this size and model is reused.</p>
+<div class="row2">
+<figure class="sc"><figcaption>4A · THE CANVAS POPOVER</figcaption>
+<div class="uppop"><h3>Canvas</h3>
+<div class="uprow"><span class="lbx" style="flex:0 0 52px">Size</span><span class="cvchip">1280 × 736</span><span class="cvchip">24 fps</span><span class="cvchip">Crop</span></div>
+<span style="height:1px;background:var(--s5)"></span>
+<label class="upsw"><span class="tog on"></span><span>Draft, then upscale<small>Video shots run small, then SeedVR2 makes them the canvas size. One Run does both.</small></span></label>
+<div class="uprow"><span class="lbx" style="flex:0 0 52px">Draft</span><div class="seg"><button aria-pressed="false">640×368</button><button aria-pressed="true">864×480</button><button aria-pressed="false">1024×576</button></div></div>
+<div class="uprow"><span class="lbx" style="flex:0 0 52px">Model</span><div class="seg"><button aria-pressed="true">3B</button><button aria-pressed="false">7B</button></div><span class="stp">7B: +1 min, 47 GB</span></div>
+<div class="upsave">H3 shot of 5 s: <b>about 11 min</b> <span class="stp">(6 draft + 5 upscale) instead of about 20</span></div></div></figure>
+<figure class="sc"><figcaption>4B · ON THE BOARD: DRAFT, THEN UPSCALING</figcaption>
+<div class="mb" style="--lh:96px;--px:12px;--px4:96px;width:620px"><div class="ln" style="height:96px"><div class="lh"><b>Shots</b><small>V · 2 blocks</small></div><div class="lt" style="width:510px;height:96px">
+<div class="blk" style="left:4px;width:246px"><div class="bh"><span class="kb k-video">H3</span><b>Shot 1 · lamb lost</b><span class="len">5.2s</span></div><div class="bf"><span class="st2"><span class="rvspin sm"></span>Upscaling · 2 of 2</span><span class="pg"><span style="width:40%"></span></span></div><div class="sk" style="background-image:url(img/clearing.jpg);filter:blur(1px)"></div></div>
+<div class="blk" style="left:256px;width:246px"><div class="bh"><span class="kb k-video">H3</span><b>Shot 2 · Tom finds her</b><span class="len">5.0s</span></div><div class="bf"><span class="st2"><span class="rvspin sm"></span>Draft · 1 of 2</span><span class="pg"><span style="width:70%"></span></span></div><div class="sk" style="background-image:url(img/tree-line.jpg)"></div></div></div></div>
+<p class="note" style="margin-top:4px">Run's estimate: “2 shots · 4 runs · about 22 min”. Stop stops whichever is running.</p></div></figure></div>
+<div class="row2">
+<figure class="sc"><figcaption>4C · THE BLOCK'S FINAL TAKE AND ITS DRAFT</figcaption>
+<div class="upchain">
+<div class="take"><div class="pic" style="background-image:url(img/clearing.jpg);filter:blur(1.2px)"></div><div class="row"><b>Draft</b><span class="mk" style="position:static">made at 864×480</span></div><div class="row"><span class="stp">MiniMax H3 · 6.1 min</span></div></div>
+<div class="arr"><svg width="28" height="16" viewBox="0 0 28 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 8h22M18 3l6 5-6 5"/></svg>SeedVR2 3B<br>4.7 min</div>
+<div class="take pk"><div class="pic" style="background-image:url(img/clearing.jpg)"></div><div class="row"><b>Shown on the block</b><span class="uptag">Upscaled</span></div><div class="row"><span class="stp">1280×736 · no made-at badge</span></div></div>
+<div class="cm static" role="menu" aria-label="Compare takes" style="width:260px;margin-left:12px"><span class="hd">Shot 1 · takes</span><button type="button" class="mi on" role="menuitem"><span class="tick">✓</span><span class="lb">Take 3 · upscaled</span><span class="mw">1280×736</span></button><button type="button" class="mi" role="menuitem"><span class="tick"></span><span class="lb">Take 2 · draft</span><span class="mw">864×480</span></button><button type="button" class="mi" role="menuitem"><span class="tick"></span><span class="lb">Take 1 · draft</span><span class="mw">864×480</span></button></div></div></figure>
+<figure class="sc"><figcaption>4D · A SHOT'S OWN SETTING (BLOCK DIALOG)</figcaption>
+<div class="uppop" style="width:360px"><h3>Draft, then upscale</h3><div class="seg"><button aria-pressed="true">Board's (on)</button><button aria-pressed="false">On</button><button aria-pressed="false">Off</button></div><p class="hint">Off runs this shot at 1280×736 (about 20 min). The last upscale is reused while the draft, size and model are the same.</p></div></figure></div></section>
+
+<section class="frame" aria-label="The menus and Export">
+<h2 class="fh"><span class="fn">5</span>The menus, and Export</h2>
+<p class="note">One new row in each, in the shared menu; each opens the dialog. Ids for the Assistant (plan 46): take.upscale, block.upscale, clip.upscale. Greyed rows say why. Export lists the shots still below the sequence's canvas and offers to upscale them first (one revision, Undo-able). Also drawn on ContextMenus frame 17.</p>
+<div class="row2" style="align-items:flex-start">
+<figure class="sc"><figcaption>5A · GALLERY · A VIDEO TAKE</figcaption>
+<div class="cm static" role="menu" aria-label="Gallery · a video take" style="width:240px"><span class="hd">Gallery · a video take</span><button type="button" class="mi" role="menuitem"><span class="lb">Edit…</span></button><button type="button" class="mi" role="menuitem"><span class="lb">Revoice…</span></button><button type="button" class="mi" role="menuitem"><span class="lb">Upscale…<i class="nw">new</i></span></button><span class="sep" role="separator"></span><button type="button" class="mi" role="menuitem"><span class="lb">Star</span><kbd>S</kbd></button><button type="button" class="mi" role="menuitem"><span class="lb">Download</span></button></div></figure>
+<figure class="sc"><figcaption>5B · MAGIC · A SHOT</figcaption>
+<div class="cm static" role="menu" aria-label="Magic · a shot" style="width:240px"><span class="hd">Magic · Shot 1</span><button type="button" class="mi" role="menuitem"><span class="lb">Run</span><kbd>R</kbd></button><button type="button" class="mi" role="menuitem"><span class="lb">Compare takes</span></button><button type="button" class="mi" role="menuitem"><span class="lb">Upscale…<i class="nw">new</i></span></button><button type="button" class="mi" role="menuitem"><span class="lb">Sound</span><span class="chev">›</span></button><span class="sep" role="separator"></span><button type="button" class="mi" role="menuitem"><span class="lb">Turn off</span><kbd>⇧E</kbd></button></div></figure>
+<figure class="sc"><figcaption>5C · TIMELINE · A V1 CLIP</figcaption>
+<div class="cm static" role="menu" aria-label="Timeline · a V1 clip" style="width:240px"><span class="hd">Timeline · a V1 clip</span><button type="button" class="mi" role="menuitem"><span class="lb">Re-render…</span></button><button type="button" class="mi" role="menuitem"><span class="lb">Upscale…<i class="nw">new</i></span></button><button type="button" class="mi" role="menuitem"><span class="lb">Detach sound</span></button><span class="sep" role="separator"></span><button type="button" class="mi danger" role="menuitem"><span class="lb">Remove</span><kbd>⌫</kbd></button></div></figure>
+<figure class="sc"><figcaption>5D · GREYED</figcaption>
+<div class="cm static" role="menu" aria-label="Greyed reasons" style="width:310px"><span class="hd">Greyed reasons</span><button type="button" class="mi" role="menuitem" aria-disabled="true" title="Not a video"><span class="lb">Upscale…</span><span class="why">Not a video</span></button><button type="button" class="mi" role="menuitem" aria-disabled="true" title="Already at the canvas size"><span class="lb">Upscale…</span><span class="why">Already at the canvas size</span></button><button type="button" class="mi" role="menuitem" aria-disabled="true" title="Turned off"><span class="lb">Upscale…</span><span class="why">Turned off</span></button><button type="button" class="mi" role="menuitem" aria-disabled="true" title="No Upscale model: Models"><span class="lb">Upscale…</span><span class="why">No Upscale model: Models</span></button></div></figure>
+<figure class="sc"><figcaption>5E · EXPORT: SHOTS STILL AT DRAFT SIZE</figcaption>
+<section class="dlg upexp" role="dialog" aria-label="Export"><div class="dh"><h2>Export</h2><span class="stp">The Lost Lamb · 1280×736 · 24 fps · 0:42</span></div>
+<div class="warn">3 shots are below 1280×736: Shot 2, Shot 4, Shot 5 (864×480).</div>
+<label class="upsw"><span class="tog on"></span><span>Upscale them first<small>SeedVR2 3B · about 15 min, then the export. The clips get the new takes in one change (Undo puts them back).</small></span></label>
+<div class="foot"><span style="flex:1"></span><span class="est">about <b>16 min</b></span><button class="chip">Cancel</button><button class="key sm">Export</button></div></section></figure></div></section>
+
+<section class="frame" aria-label="Edges: out of memory, a failed upscale, a changed draft, a long take">
+<h2 class="fh"><span class="fn">6</span>Edges: out of memory, a failed upscale, a changed draft, a long take</h2>
+<p class="note">6a: the plan refuses a run that does not fit even with tiles, before anything runs, and says what would (a smaller size, another host); sizes over 2048 a side are greyed. 6b: a run that still ran out of memory (another app took it) fails at its stage in words, with Run again with tiles. In Draft, then upscale the draft stays the block's take and the block shows the error. 6c: Run again made a new draft; the shown upscale is of the old one, so the block is out of date until its upscale runs. 6d: a take over 5 s runs in chunks; over 20 s is refused.</p>
+<div class="row2">
+<figure class="sc"><figcaption>6A · DOES NOT FIT, EVEN TILED</figcaption>
+<section class="dlg upd" role="dialog" aria-label="Upscale" style="width:540px">
+<div class="dh"><span class="upi"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></span><h2>Upscale</h2><span class="stp">Fox at dusk · 8.0 s · 1280×720 · on mac-mini</span><button class="x" aria-label="Close"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="uprow"><span class="lbx">Size</span><div class="seg"><button aria-pressed="false" aria-disabled="true" style="opacity:.45">720p</button><button aria-pressed="true">1080p</button><button aria-pressed="false" aria-disabled="true" style="opacity:.45" title="Over 2048 a side">2×</button></div><span class="stp">1920×1080</span></div>
+<div class="uprow" style="align-items:flex-start"><span class="lbx" style="padding-top:10px">Model</span><div class="upms" style="flex:1"><button class="upm" aria-checked="false"><b>SeedVR2 3B</b><span class="stp">33 GB with tiles</span></button><button class="upm" aria-checked="true"><b>SeedVR2 7B</b><span class="stp">42 GB with tiles</span></button></div></div>
+<div class="upmem bad"><div class="top2"><b>Memory</b><span>needs about 42 GB with tiles; mac-mini has 24 GB</span></div><div class="upbar over"><i style="width:100%"></i></div><span class="stp" style="color:var(--t1b)">3B needs 33 GB: too much as well. Pick a smaller size, or run it on mac-studio (60 GB).</span></div>
+<div class="foot"><span style="flex:1"></span><span class="why">Doesn't fit on mac-mini</span><button class="chip">Cancel</button><button class="key sm" aria-disabled="true" style="opacity:.5">Upscale</button></div></section></figure>
+<figure class="sc"><figcaption>6B · RAN OUT OF MEMORY WHILE RUNNING</figcaption>
+<section class="dlg upd" role="dialog" aria-label="Upscale" style="width:500px">
+<div class="dh"><h2>This upscale stopped</h2><span class="stp">shot 1 · 7B</span></div>
+<div class="rvsteps"><div class="rvstep"><span class="rvok"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg></span>Encode<span class="mono">72 s</span></div><div class="rvstep" style="box-shadow:inset 0 0 0 1.5px #ff8a80"><span style="color:#ff8a80;font-weight:700">!</span>Decode: ran out of memory at 58 GB<span class="mono">other apps held 14 GB</span></div></div>
+<p class="note">The draft is still the shot's take. Close other apps, or run it with tiles (26 GB, about 30 % slower).</p>
+<div class="foot"><button class="ghost">Show details</button><span style="flex:1"></span><button class="chip">Close</button><button class="key sm">Run again with tiles</button></div></section></figure></div>
+<div class="row2">
+<figure class="sc"><figcaption>6C · A NEW DRAFT: THE UPSCALE IS OUT OF DATE</figcaption>
+<div class="mb" style="--lh:0px;--px:12px;--px4:96px;width:300px"><div class="ln" style="height:96px"><div class="lt" style="width:270px;height:96px"><div class="blk old" style="left:4px;width:262px"><div class="bh"><span class="kb k-video">H3</span><b>Shot 1 · lamb lost</b><span class="len">5.2s</span></div><div class="bf"><span class="st old">New draft · upscale it</span><span class="uptag">Upscaled</span></div><div class="sk" style="background-image:url(img/clearing.jpg)"></div></div></div></div></div></figure>
+<figure class="sc"><figcaption>6D · A LONG TAKE</figcaption>
+<div style="display:flex;flex-direction:column;gap:8px;width:420px"><div class="rd">12.0 s · 288 frames · <b>3 chunks</b> · peak stays 37 GB · about 11 min</div><div class="rd bad">32 s: over 20 s · split it on the Timeline first</div></div></figure>
+<figure class="sc"><figcaption>6E · COMFYUI NOT FETCHED YET (FIRST RUN)</figcaption>
+<div class="rvwait" style="width:420px"><span class="rvspin"></span><span>Setting up Upscale · fetching ComfyUI 4fcb662 (72 MB)<small>Checked by SHA-256; from our mirror if GitHub fails. Once per host.</small></span></div></figure></div></section>
+
+<section class="frame" aria-label="The Assistant and helm mcp">
+<h2 class="fh"><span class="fn">7</span>The Assistant and helm mcp</h2>
+<p class="note">upscale with plan: true answers the estimate (no card); without it, its card follows the ask rule like any run. edit_board's canvas op takes draft for Draft, then upscale. helm mcp has both. The guides (seedvr2, MiniMax H3, LTX, the Magic director) say: a draft that looks right, upscale it; never run the shot again at full size.</p>
+<div class="row2">
+<figure class="sc"><figcaption>7A · IN THE DRAWER</figcaption>
+<div class="rvdrw"><div class="msg">Shot 1 looks right, make it full size</div>
+<div class="msg a"><span class="stp">upscale plan · 1280×736 · 3B · 37 GB of 60 · about 4.7 min</span><br>Shot 1's draft is 864×480. I'll upscale it to the canvas with SeedVR2 3B and keep the draft in Compare takes.</div>
+<div class="ask" style="position:static"><b>Upscale shot 1</b><span class="stp">864×480 → 1280×736 · SeedVR2 3B · about 4.7 min</span><div class="foot"><button class="key sm">Upscale</button><button class="chip">Not now</button></div></div></div></figure>
+<figure class="sc"><figcaption>7B · THE TOOL'S ARGS</figcaption><pre class="rvcode">upscale {
+  take_id: "c339247a…",
+  size: "canvas",
+  model: "3b",
+  board: {board_id, revision: 44, block: "shot1"}
+}
+
+edit_board ops: [{op: "canvas",
+  draft: {height: 480, model: "3b"}}]</pre></figure></div></section>
+<ol class="nl"><li><b>Runs on</b> the seedvr2 runner pack (native env, a child venv running core ComfyUI v0.46.4, cloned at install and checked by SHA-256, never in the repo). About 4.7 min and 37 GB for a 5 s shot from 864×480 to 1280×736 with 3B on the M5 Pro; 7B about 5.5 min and 47 GB.</li><li><b>Phase 1</b> is the Gallery with 3B and 7B; Magic and Draft, then upscale are phase 2; the Timeline and Export phase 3; NVIDIA phase 4.</li></ol>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":5200}}'>
+class Component extends DCLogic {
+state = { theme: null };
+renderVals() {
+return {
+theme: this.state.theme ?? this.props.theme ?? 'forest',
+setTheme: (e) => this.setState({ theme: e.target.value })
+};
+}
+}
+</script>
+</body>
+</html>
