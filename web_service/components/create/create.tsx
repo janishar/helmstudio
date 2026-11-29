@@ -2130,6 +2130,19 @@ export function Create({
     };
   });
   const lib = useLibraryDialog();
+  // the media rows' takes (the Inspector's MediaRows reads the same cache): the summary says each row's red line
+  const rowTake = useTakes(
+    fields.flatMap((f) => {
+      const k = mediaItem(f.param)?.[0];
+      const v = raws[f.key] ?? f.initial;
+      return k && Array.isArray(v)
+        ? (v as S<"RowItem">[]).flatMap((r) => {
+            const ref = r[k] as { take_id?: unknown } | undefined;
+            return typeof ref?.take_id === "string" ? [ref.take_id] : [];
+          })
+        : [];
+    }),
+  );
   const tools = createTools({
     workflow,
     workflows,
@@ -2137,7 +2150,13 @@ export function Create({
     fields,
     raws,
     held,
-    inputs: formInputs,
+    errors,
+    rules,
+    formLines: [error, settingErrors && "Some settings are not valid: see the Inspector."].filter(
+      (x): x is string => !!x,
+    ),
+    take: rowTake,
+    valueBlocks,
     change: (k, raw) => change(k, raw),
     restore: (k, old) =>
       setRaws((r) => {

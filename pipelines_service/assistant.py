@@ -342,6 +342,9 @@ def prompt(s: State, room: int = WINDOW * 4) -> str:
     parts = transcript(s)
     if s.get("screen"):
         parts.append(_block("The screen now", agents.compact(s["screen"])))
+        # alpha.9: the form's errors as the user sees them (Create: per field and row), said again where they show
+        if errs := (s["screen"].get("fields") or {}).get("errors"):
+            parts.append(_block("The form's errors now: fix these first, and only these", agents.compact(errs)))
     while len(parts) > 2 and sum(map(len, parts)) > room:
         parts.pop(0)
     caps = s["caps"]

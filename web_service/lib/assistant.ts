@@ -351,12 +351,17 @@ export function fitScreen(s: Screen, max = 15000): Screen {
         : x && typeof x === "object"
           ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, cut(v, text, list)]))
           : x;
+  // the form's errors stay whole: the model fixes them first (Create's summary; a few short lines)
+  const { errors, ...rest } = s.fields as Record<string, unknown>;
   for (const [text, list] of [
     [400, 40],
     [160, 16],
     [60, 6],
   ]) {
-    const fields = cut(s.fields, text, list) as Screen["fields"];
+    const fields = {
+      ...(errors !== undefined && { errors }),
+      ...(cut(rest, text, list) as object),
+    } as Screen["fields"];
     if (size({ ...s, fields }) <= max) return { ...s, fields };
   }
   return {

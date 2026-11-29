@@ -5211,6 +5211,14 @@ namespace) or a shell action; every screen route is a `navigate` target; a
 screen with `roles` registers only for them (`screen_actions`). The server's card kinds in assistant.schema.json are
 the tools' cards plus `delete` (Clear all); from 1.87 the tag `board` (`changes the board`) on Magic's `board_edit`.
 
+(alpha.9, no API change: `screen.fields` stays the screen's own object) Create's summary starts with `errors`: the
+form's red lines as the user sees them, `{key, field, row?, error}` per field and per row (`row` its mention, such as
+`<Audio 1>`) and `{error}` per form line ("Some settings are not valid: see the Inspector."); the tab never cuts them
+to fit 16 000 characters, and pipelines repeats them after the screen with "fix these first, and only these". Each
+field's `value` is what the control holds, `default: true` when it is the workflow's own (before, a value at its
+default read back empty, so a set looked lost); a clip length also has `seconds`; `greyed_options` names the values a
+missing add-on greys. `preset` and `change` refuse those values with why and what to do.
+
 ## Plugins (API 1.61; board docs/mock/Plugins.dc.html, release 0.1.0-alpha.2 items 33-34; normative)
 
 Owner, 2026-11-25: plugins are "a design of publishing additional features that plug into the system later". v1

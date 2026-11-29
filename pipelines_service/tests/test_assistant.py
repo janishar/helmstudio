@@ -262,6 +262,39 @@ async def test_a_repeated_action_that_already_took_answers_at_once_and_the_new_s
     assert "Already done: Switched to Image · Qwen Image" in c.asked()[2]["messages"][1]["content"]
 
 
+async def test_the_create_forms_errors_reach_the_model_first_and_a_default_reads_as_its_value(pool, fake):
+    """alpha.9 (owner, 2026-11-29: "assitant is failing"): the H3 References form showed both audio rows too short and
+    "Some settings are not valid"; the model saw none of it, set Length, LoRA, Steps and Seed, and read them back empty.
+    The tab's Create view now carries the errors per field and row, and each field's value marked default: the prompt
+    says the errors again after the screen, and the guide says to fix those first and only those."""
+    c = Chat(pool, fake)
+    c.script({"content": "Both audio references are too short."}, {"content": "Fine now."})
+    errors = [
+        {"key": "generate.audios", "field": "Audio", "row": "<Audio 1>",
+         "error": "take 6a31aaaa-0000-4000-8000-000000000001 lasts 1.8 s; this input takes at least 2.0 s"},
+        {"key": "generate.audios", "field": "Audio", "row": "<Audio 2>",
+         "error": "take 6a31aaaa-0000-4000-8000-000000000002 lasts 0.9 s; this input takes at least 2.0 s"},
+        {"error": "Some settings are not valid: see the Inspector."},
+    ]  # fmt: skip
+    fields = {"errors": errors, "fields": [
+        {"key": "duration.frames", "label": "Length", "type": "frames", "value": 125, "default": True, "seconds": 5.2},
+        {"key": "generate.steps", "label": "Steps", "type": "int", "value": 20, "default": True},
+    ]}  # fmt: skip
+    step = await c.say("check the error", more=fields)
+    assert step["done"] and step["text"] == "Both audio references are too short."
+    content = c.asked()[0]["messages"][1]["content"]
+    tail = content.split("The form's errors now: fix these first, and only these")[1]
+    assert tail.index("<Audio 1>") < tail.index("<Audio 2>") < tail.index("Some settings are not valid")
+    assert "lasts 0.9 s; this input takes at least 2.0 s" in tail
+    assert '"value":125,"default":true' in content.split("The screen now")[1]
+    # the guide: read the errors first, fix what they name, never other fields; a default is set
+    assert "read them first and fix what each one names" in assistant.SYSTEM
+    assert "Never set other fields" in assistant.SYSTEM and "it is set, not empty" in assistant.SYSTEM
+    # a screen with no errors says nothing more
+    await c.say("and now?", more={"errors": []})
+    assert "The form's errors now" not in c.asked()[1]["messages"][1]["content"].split("User: and now?")[1]
+
+
 def test_the_repeat_guard_answers_only_a_repeat_of_the_last_action_that_holds():
     """Only the message's last action counts (a switchTo or preset between may have reset the field); adding a node
     or a clip again is a real ask; a third repeat keeps one "Already done"; another message never counts."""
