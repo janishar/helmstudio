@@ -11,7 +11,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorNote, Info } from "@/components/kit";
-import { HubHead, hubHref } from "@/components/hub";
+import { HubHead, Switch, hubHref } from "@/components/hub";
 import { api, message, ok, type S } from "@/lib/api";
 import { pickable, sendsTo, titleOf, withThinking } from "@/lib/providers";
 
@@ -201,7 +201,6 @@ export function InPipelines() {
                           ? "the Assistant is remote; remote models are off"
                           : ""
                   }
-                  personal={providers.some((p) => p.owner_id)}
                   remoteOn={remoteOn}
                   onSaved={(d) => {
                     setPick(d);
@@ -417,7 +416,6 @@ function DefaultPanel({
   providers,
   assistant,
   assistantWhy,
-  personal,
   remoteOn,
   onSaved,
   onClose,
@@ -429,7 +427,6 @@ function DefaultPanel({
   /** why Same as Assistant is greyed */
   assistantWhy: string;
   /** an Only-you provider exists (Your Claude subscription): say why it is not offered */
-  personal: boolean;
   remoteOn: boolean;
   onSaved: (d: Default) => void;
   onClose: () => void;
@@ -530,15 +527,7 @@ function DefaultPanel({
         ) : (
           <span className="line">{goes ? `Sends ${sendsTo(goes)}.` : "Sends nothing out."}</span>
         )}
-        {personal && (
-          <p className="fine">
-            Your Claude subscription is not offered here: it answers only for you.
-          </p>
-        )}
-        <p className="fine">
-          Each user may run their own pipeline steps on their own subscription, in{" "}
-          <Link href={hubHref("assistant")}>Assistant</Link>.
-        </p>
+        <MySubscription which="run_pipelines" />
         {error && <ErrorNote>{error}</ErrorNote>}
         <Foot busy={busy} onCancel={onClose} />
       </form>
@@ -668,13 +657,70 @@ function NamesPanel({
             </span>
           </>
         )}
-        <p className="fine">
-          Each user may name their own sessions with their own subscription, in{" "}
-          <Link href={hubHref("assistant")}>Assistant</Link>.
-        </p>
+        <MySubscription which="name_sessions" />
         {error && <ErrorNote>{error}</ErrorNote>}
         <Foot busy={busy} onCancel={onClose} />
       </form>
     </section>
+  );
+}
+
+/** Your own Claude subscription for your own jobs, right in this panel (owner 2026-11-29: "dude i told you to build
+ * it"): the same switch as Hub › Assistant's, never the shared choice above, which names every account's sessions. */
+function MySubscription({ which }: { which: "name_sessions" | "run_pipelines" }) {
+  const [s, setS] = useState<S<"AssistantSettings"> | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    ok(api.GET("/v1/studio/admin/assistant")).then(setS, (e) => setError(message(e)));
+  }, []);
+  if (!s) return error ? <ErrorNote>{error}</ErrorNote> : null;
+  const mine = !!s.personal;
+  const on = mine && !!s[which];
+  const flip = async () => {
+    const web = s.web_search && s.remote_enabled;
+    try {
+      setS(
+        await ok(
+          api.PUT("/v1/studio/admin/assistant", {
+            body: {
+              enabled: s.enabled,
+              provider: s.provider,
+              model: s.model,
+              web_search: web,
+              search_provider: web ? s.search_provider : null,
+              name_sessions: s.name_sessions,
+              run_pipelines: s.run_pipelines,
+              [which]: !on,
+            },
+          }),
+        ),
+      );
+      setError("");
+    } catch (e) {
+      setError(message(e));
+    }
+  };
+  const what = which === "name_sessions" ? "Name my sessions" : "Run my pipeline steps";
+  return (
+    <div className="opt" aria-label="Your Claude subscription">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <b>Your Claude subscription</b>
+          <small className="block">
+            {mine
+              ? `${what}: only yours. Everyone else keeps the choice above.`
+              : "Only yours. Pick Your Claude subscription as the Assistant's Model first, in "}
+            {!mine && <Link href={hubHref("assistant")}>Assistant</Link>}
+          </small>
+        </div>
+        <Switch
+          on={on}
+          label={`${what} with my Claude subscription`}
+          disabled={!mine}
+          onClick={() => void flip()}
+        />
+      </div>
+      {error && <ErrorNote>{error}</ErrorNote>}
+    </div>
   );
 }

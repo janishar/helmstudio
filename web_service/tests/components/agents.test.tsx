@@ -129,10 +129,9 @@ describe("InPipelines", () => {
     await screen.findAllByText("Pipeline steps");
     edit("Pipeline steps");
     const dm = section("Default model");
+    // the shared list never holds it; its own switch below does, for the caller's own steps only
     expect(
-      within(dm).getByText(
-        "Your Claude subscription is not offered here: it answers only for you.",
-      ),
+      await within(dm).findByLabelText("Run my pipeline steps with my Claude subscription"),
     ).toBeTruthy();
     fireEvent.click(radio(/Provider model/, "Default model"));
     const prov = within(dm).getByLabelText("Provider") as HTMLSelectElement;
@@ -270,7 +269,7 @@ describe("InPipelines", () => {
     // right under its row
     expect(row("Pipeline steps").nextElementSibling?.contains(dm)).toBe(true);
     expect(
-      within(dm).getByText(/Each user may run their own pipeline steps on their own subscription/),
+      await within(dm).findByLabelText("Run my pipeline steps with my Claude subscription"),
     ).toBeTruthy();
     expect(row("Pipeline steps").getAttribute("aria-selected")).toBe("true");
     edit("Session names");
@@ -279,7 +278,7 @@ describe("InPipelines", () => {
     const sn = section("Session names");
     expect(row("Session names").nextElementSibling?.contains(sn)).toBe(true);
     expect(
-      within(sn).getByText(/Each user may name their own sessions with their own subscription/),
+      await within(sn).findByLabelText("Name my sessions with my Claude subscription"),
     ).toBeTruthy();
     fireEvent.keyDown(radio(/^Off/), { key: "Escape" });
     expect(screen.queryByRole("region", { name: "Session names" })).toBeNull();
