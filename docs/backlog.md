@@ -204,12 +204,15 @@ removed) and then logs nothing more; the runners stayed up; no crash report. Sus
 reopening the app too, and main.js opening the studio window only when the setup window was visible at the end of the
 run. Reproduce with the update check's fake-release test mode; fix with a desktop test that fails before it.
 
-## NVIDIA and Windows checks, from alpha.9 rows 1-5 (owner, 2026-11-29: "start rows 1-8 as well move to backlog")
+## From alpha.9 rows 1-8 (owner, 2026-11-29: "i mean add them to backlog")
 
-They need hardware this Mac has not got (a paid GPU session, which needs the owner's yes, and a real Windows PC), so they wait here:
+Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the owner's yes, and a real Windows PC); rows 6-8 wait for a later release.
 
 - NVIDIA check and choices for alpha.6 rows 1-3 (built in alpha.6 as code and tests): one GPU session for the Turbo LoRA on H3 Base fp8, the prebuilt ZONOS3 server and the automatic SGLang setup; the prebuilt server's card list (proposed 75, 80, 86, 89, 90, 120a), whether cudart and cuBLAS ship inside it, and when its CI build runs (owner, 2026-11-27: "next release") (from alpha.7 row 1; owner, 2026-11-29: only 2 changes in alpha.7) (from alpha.8 row 1)
 - The Turbo LoRA on MiniMax H3 Base fp8 again (from alpha.6 row 1; owner, 2026-11-27: "move 1–3 to next release"): after row 1's GPU check passes, drop `variants: [base]` on turbo and turbo_ref (model.yaml, the registry fixture, the help texts, test_minimax_turbo, run-on.test) as b3e4b840 did (from alpha.7 row 2; owner, 2026-11-29: only 2 changes in alpha.7) (from alpha.8 row 2)
 - The prebuilt ZONOS3 server's release job (from alpha.6 row 2): after row 1's GPU check, turn the zonos3-cuda job on in release-images.yml (drop `if: false`, put it back in release-files' needs and its download step) (from alpha.7 row 3; owner, 2026-11-29: only 2 changes in alpha.7) (from alpha.8 row 3)
 - The SGLang preflight's hostname limit (from alpha.6 row 3; 63 characters is a guess): set it on row 1's GPU check (from alpha.7 row 4; owner, 2026-11-29: only 2 changes in alpha.7) (from alpha.8 row 4)
 - A Windows (WSL2) test on a real PC (from alpha.6 row 4, alpha.5 item 8; owner, 2026-11-27: "4 as well") (from alpha.7 row 5; owner, 2026-11-29: only 2 changes in alpha.7) (from alpha.8 row 5)
+- CI on main: a GitHub workflow that runs on a push to main (a merge), not on every branch push or pull request (owner, 2026-11-29: "1 only on merge to main"): each changed service's `make test lint` (auth, studio, files, pipelines, runner, web, cli, desktop) and `make contracts-check`; the full contract suite and the browser journeys on the same push if the runners allow, else on demand; a red run is fixed before the next release tag (from an outside review: "no push/PR CI running the test suite") (from alpha.8 row 7)
+- "Your first film in 10 minutes" on the docs site: install the Mac app, sign in, a Magic board made with the Assistant, Export; short, with pictures, for someone new (the docs session writes it; owner, 2026-11-29) (from alpha.8 row 8)
+- Public GitHub issues for known work: 8 to 10 from the backlog and this list (the Windows test, the window that closes after an update relaunch, the NVIDIA check, an Upscale step, …), some marked "good first issue"; the list is shown to the owner before anything is posted (owner, 2026-11-29) (from alpha.8 row 9)
