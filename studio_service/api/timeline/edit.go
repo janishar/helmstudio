@@ -1,8 +1,11 @@
 package timeline
 
 import (
+	"cmp"
 	"encoding/json"
+	"fmt"
 	"slices"
+	"strconv"
 )
 
 // Op is one edit (contracts/README.md, Timeline rules: edits). Set holds the raw fields of a set or track op, so an
@@ -28,6 +31,9 @@ type Op struct {
 	Color   *string  `json:"color"`  // 1.50: a marker's
 	On      *bool    `json:"on"`     // 1.106: ducking's
 	DB      *float64 `json:"db"`     // 1.106: ducking's
+	Width   *int     `json:"width"`  // 1.113: canvas's (fit is read from Set: null differs from absent)
+	Height  *int     `json:"height"`
+	FPS     *float64 `json:"fps"`
 	Set     map[string]json.RawMessage
 }
 
@@ -76,7 +82,7 @@ func follow(before Doc, raw *Doc, op Op, takes map[string]Take) string {
 		for _, c := range d.Tracks[0].Clips {
 			kind, in := Kind(c, takes), g.F(val(c.In))
 			a := anchor{kind, pos, pos}
-			if kind == "video" {
+			if kind == "video" && c.Hold == nil { // 1.113: a fill clip is timed by its hold, as an image
 				a.content = pos - in
 				pos += g.F(val(c.Out)) - in
 			} else {
@@ -128,18 +134,18 @@ func v1Starts(clips []Clip, takes map[string]Take, g Grid) ([]int, int) {
 	return out, pos
 }
 
-// grow moves a V1 clip's end by df frames: a video's out, else its hold.
+// grow moves a V1 clip's end by df frames: a video's out, else its hold (from 1.113 a fill clip's too).
 func grow(c *Clip, kind string, df int, g Grid) {
-	if kind == "video" {
+	if kind == "video" && c.Hold == nil {
 		c.Out = new(g.S(g.F(val(c.Out)) + df))
 	} else {
 		c.Hold = new(g.S(g.F(val(c.Hold)) + df))
 	}
 }
 
-// front moves a V1 clip's start df frames into it: a video's in, else its hold shrinks.
+// front moves a V1 clip's start df frames into it: a video's in, else its hold shrinks (a fill clip keeps in).
 func front(c *Clip, kind string, df int, g Grid) {
-	if kind == "video" {
+	if kind == "video" && c.Hold == nil {
 		c.In = new(g.S(g.F(val(c.In)) + df))
 	} else {
 		c.Hold = new(g.S(g.F(val(c.Hold)) - df))
@@ -172,6 +178,20 @@ func cut(t *Track, k, f, a, ln int, id string, onV1 bool, takes map[string]Take,
 	c2 := Doc{Tracks: []Track{{Clips: []Clip{*c}}}}.Clone().Tracks[0].Clips[0]
 	c2.TransitionIn, c2.Shot, c2.ID = nil, nil, id
 	switch {
+	case c.fill(): // 1.113: the length and what it plays are cut in the same ratio
+		p, n, src := f-a, ln, g.F
+		if !onV1 {
+			p, src = g.Smp(g.S(f))-g.Smp(val(c.At)), g.Smp
+			n = src(*c.Hold)
+		}
+		m := src(val(c.In)) + Rnd(float64((src(val(c.Out))-src(val(c.In)))*p)/float64(n))
+		mid := g.S(m)
+		if !onV1 {
+			mid = float64(m) / float64(g.sr)
+			c2.At = new(g.S(f))
+		}
+		c.Out, c2.In = new(mid), new(mid)
+		c.Hold, c2.Hold = new(g.S(f-a)), new(g.S(ln-f+a))
 	case !onV1:
 		// the left part ends on the right part's start sample
 		s := float64(g.Smp(g.S(f))-g.Smp(val(c.At))+g.Smp(val(c.In))) / float64(g.sr)
@@ -492,6 +512,9 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 		}
 		d.Markers = slices.Delete(d.Markers, i, i+1)
 		return d, ""
+	case "canvas": // 1.113: the sequence's size, fps and fit
+		_, code := canvas(&d, op, takes)
+		return d, code
 	case "ducking": // 1.106: the sequence's Duck music (absent fields kept; a sequence without it is off)
 		was := Ducking{DB: new(float64(DuckDB))}
 		if d.Ducking != nil {
@@ -555,7 +578,7 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 		if onV1 {
 			dIn, dOut := din(i), din(i+1)
 			least := max(1, dIn/2+dOut/2)
-			if kind == "video" {
+			if kind == "video" && c.Hold == nil {
 				in, out := g.F(val(c.In)), g.F(val(c.Out))
 				if op.Edge == "in" {
 					in = min(max(in+df, dIn/2), out-least)
@@ -577,6 +600,14 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 				df = -df
 			}
 			c.Hold = new(g.S(max(g.F(val(c.Hold))+df, 1)))
+		} else if c.Hold != nil { // 1.113: a fill clip's length; its in edge moves its start (what it plays is kept)
+			h := g.F(*c.Hold)
+			if op.Edge == "in" {
+				df = min(max(df, -g.F(val(c.At))), h-1)
+				c.At, c.Hold = new(g.S(g.F(val(c.At))+df)), new(g.S(h-df))
+			} else {
+				c.Hold = new(g.S(max(h+df, 1)))
+			}
 		} else {
 			in, out, frame := g.Smp(val(c.In)), g.Smp(val(c.Out)), g.Smp(g.S(1))
 			sr := float64(g.sr)
@@ -666,9 +697,15 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 		if kind == "video" || kind == "audio" {
 			oldIn = g.F(val(c.In))
 		}
-		c.In, c.Out, c.Hold = nil, nil, nil
+		fill := c.Speed == "fill" && tk.Kind != "image" // 1.113: a fill clip stays one, its length kept
+		span, hold := g.F(val(c.Out))-g.F(val(c.In)), c.Hold
+		c.In, c.Out, c.Hold, c.Speed = nil, nil, nil, ""
 		if tk.Kind == "image" && onV1 {
 			c.Hold = new(g.S(ln))
+		} else if fill {
+			src := g.F(tk.DurationS)
+			in := min(oldIn, src-1)
+			c.In, c.Out, c.Hold, c.Speed = new(g.S(in)), new(g.S(min(in+span, src))), hold, "fill"
 		} else {
 			src := g.F(tk.DurationS)
 			in := min(oldIn, src-1)
@@ -677,9 +714,25 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 		tid := op.TakeID
 		c.TakeID = &tid
 	case "set":
+		if raw, ok := op.Set["speed"]; ok && (kind == "video" || kind == "audio") { // 1.113: fill gets its length
+			switch {
+			case string(raw) == "null":
+				c.Speed, c.Hold = "", nil
+			case c.Hold == nil && onV1:
+				c.Hold = new(g.S(Len(*c, kind, g, false)))
+			case c.Hold == nil:
+				c.Hold = new(g.Snap(val(c.Out) - val(c.In)))
+			}
+		}
 		for key, raw := range op.Set {
 			null := string(raw) == "null"
 			switch key {
+			case "speed", "fit": // 1.113
+				p := map[string]*string{"speed": &c.Speed, "fit": &c.Fit}[key]
+				*p = ""
+				if !null {
+					_ = json.Unmarshal(raw, p)
+				}
 			case "gain_db":
 				c.GainDB = nil
 				if !null {
@@ -718,8 +771,8 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 		}
 	case "fill": // studio: a shot's take fills its slot (README, Timeline: New shot; take actions)
 		tk, ln, in0, out0 := takes[op.TakeID], Len(*c, kind, g, false), c.In, c.Out
-		c.In, c.Out, c.Hold, c.Shot = nil, nil, nil, nil
-		if sm := tk.SourceMap; !onV1 { // 1.32, an audio track (New line, a line's re-render): the whole take at its start
+		c.In, c.Out, c.Hold, c.Shot, c.Speed = nil, nil, nil, nil, "" // 1.113: a new take plays as it is (Trim)
+		if sm := tk.SourceMap; !onV1 {                                // 1.32, an audio track (New line, a line's re-render): the whole take at its start
 			c.In, c.Out = new(0.0), new(tk.DurationS)
 		} else if tk.Kind == "image" {
 			c.Hold = new(g.S(ln))
@@ -750,6 +803,160 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 		return d, "unknown_op"
 	}
 	return d, ""
+}
+
+// ClipName is how a warning names a V1 clip: "Shot 3", else "clip <id>".
+func ClipName(c Clip) string {
+	if c.Number > 0 {
+		return "Shot " + strconv.Itoa(c.Number)
+	}
+	return "clip " + c.ID
+}
+
+// canvas is t_canvas (1.113), the canvas op on d: width and height snapped to steps of 8 (16-4096), any fps, the fit
+// (null: the default); absent fields kept. A new frame grid keeps every cut in seconds, rounded onto it: a V1 clip's
+// start and end, so its length; a video's in snaps and its out follows (moved back where it would pass its take's last
+// frame); a fill clip's in and out snap; a dissolve keeps its seconds in even frames, 2 shorter while its handles or a
+// clip's length do not hold it, else it goes; audio clips start on the nearest frame and one that now runs into the
+// next clip of its track or past V1's end is cut there; markers snap (onto the end at most). A clip rounding to no
+// frames: canvas_short. Answers the warnings.
+func canvas(d *Doc, op Op, takes map[string]Take) ([]string, string) {
+	var warns []string
+	og, nt := NewGrid(d.Target), d.Target
+	for _, wh := range []struct {
+		from *int
+		to   *int
+	}{{op.Width, &nt.Width}, {op.Height, &nt.Height}} {
+		if wh.from != nil {
+			*wh.to = min(max((*wh.from+4)/8*8, 16), 4096)
+		}
+	}
+	if op.FPS != nil {
+		nt.FPS = *op.FPS
+	}
+	if raw, ok := op.Set["fit"]; ok {
+		nt.Fit = ""
+		if string(raw) != "null" {
+			_ = json.Unmarshal(raw, &nt.Fit)
+		}
+	}
+	d.Target = nt
+	ng := NewGrid(nt)
+	if ng.num == og.num && ng.den == og.den {
+		return nil, ""
+	}
+	v1 := d.Tracks[0].Clips
+	starts, _ := v1Starts(v1, takes, og)
+	lens := make([]int, len(v1))
+	for i := range v1 {
+		c, kind, a := &v1[i], Kind(v1[i], takes), starts[i]
+		ln := ng.F(og.S(a+Len(*c, kind, og, false))) - ng.F(og.S(a))
+		if ln < 1 {
+			return nil, "canvas_short"
+		}
+		lens[i] = ln
+		if kind == "video" && c.Hold == nil {
+			in := ng.F(val(c.In))
+			if tk, ok := takes[c.Take()]; ok && in+ln > ng.F(tk.DurationS) {
+				in = max(0, ng.F(tk.DurationS)-ln)
+			}
+			c.In, c.Out = new(ng.S(in)), new(ng.S(in+ln))
+		} else {
+			if c.In != nil {
+				c.In, c.Out = new(ng.Snap(*c.In)), new(ng.Snap(val(c.Out)))
+			}
+			c.Hold = new(ng.S(ln))
+		}
+		if dz := c.din(); dz != 0 {
+			x := float64(dz) / 2 * float64(ng.num) * float64(og.den) / float64(ng.den*og.num)
+			c.TransitionIn = &Dissolve{Type: "dissolve", Frames: 2 * max(1, Rnd(x))}
+		}
+	}
+	for k := 1; k < len(v1); k++ {
+		c, p := &v1[k], v1[k-1]
+		dz := c.din()
+		if dz == 0 {
+			continue
+		}
+		nxt, pin := 0, 0
+		if k+1 < len(v1) {
+			nxt = v1[k+1].din()
+		}
+		if k > 1 {
+			pin = p.din()
+		}
+		ptk, pok := takes[p.Take()]
+		_, ok := takes[c.Take()]
+		holds := func(x int) bool {
+			if p.Hold == nil && pok && Kind(p, takes) == "video" && ng.F(val(p.Out))+x/2 > ng.F(ptk.DurationS) {
+				return false
+			}
+			if c.Hold == nil && ok && Kind(*c, takes) == "video" && ng.F(val(c.In))-x/2 < 0 {
+				return false
+			}
+			return pin/2+x/2 <= lens[k-1] && x/2+nxt/2 <= lens[k]
+		}
+		x := dz
+		for x >= 2 && !holds(x) {
+			x -= 2
+		}
+		switch {
+		case x < 2:
+			c.TransitionIn = nil
+			warns = append(warns, "canvas_dissolve: "+ClipName(*c)+"'s dissolve is gone")
+		case x != dz:
+			c.TransitionIn.Frames = x
+			warns = append(warns, fmt.Sprintf("canvas_dissolve: %s's dissolve is now %d frames", ClipName(*c), x))
+		}
+	}
+	end := 0
+	for _, l := range lens {
+		end += l
+	}
+	for ti := 1; ti < len(d.Tracks); ti++ {
+		clips := d.Tracks[ti].Clips
+		slices.SortStableFunc(clips, func(a, b Clip) int { return cmp.Compare(val(a.At), val(b.At)) })
+		for i := range clips {
+			c := &clips[i]
+			c.At = new(ng.Snap(val(c.At)))
+			if c.Hold != nil {
+				if ng.F(*c.Hold) < 1 {
+					return nil, "canvas_short"
+				}
+				c.Hold = new(ng.Snap(*c.Hold))
+			}
+		}
+		for k := range clips {
+			c := &clips[k]
+			room, has := 0, false
+			if k+1 < len(clips) {
+				room, has = ng.Smp(val(clips[k+1].At)), true
+			}
+			if len(v1) > 0 {
+				if e := ng.Smp(ng.S(end)); !has || e < room {
+					room, has = e, true
+				}
+			}
+			a := ng.Smp(val(c.At))
+			if !has || a+aLen(*c, ng) <= room || room <= a {
+				continue
+			}
+			if c.Hold != nil {
+				c.Hold = new(float64(room-a) / float64(ng.sr))
+			} else {
+				c.Out = new(float64(ng.Smp(val(c.In))+room-a) / float64(ng.sr))
+			}
+			warns = append(warns, "canvas_cut: clip "+c.ID+" now ends where the next clip or the sequence starts or ends")
+		}
+	}
+	for i := range d.Markers {
+		m := &d.Markers[i]
+		m.At = ng.Snap(m.At)
+		if len(v1) > 0 {
+			m.At = min(m.At, ng.S(end))
+		}
+	}
+	return warns, ""
 }
 
 // split cuts the clip of t under the playhead (op.At, sequence seconds); the right part gets op.ID, keeps the take
@@ -950,11 +1157,13 @@ func overwrite(d *Doc, ti, i int, op Op, takes map[string]Take, g Grid) string {
 	return ""
 }
 
-// Result is what Apply makes: the normalized document, its problems, or the edit's error code.
+// Result is what Apply makes: the normalized document, its problems, or the edit's error code; from 1.113 the canvas
+// op's warnings (what a new frame grid changed beyond the op).
 type Result struct {
 	Document *Doc      `json:"document,omitempty"`
 	Problems []Problem `json:"problems,omitempty"`
 	Error    string    `json:"error,omitempty"`
+	Warnings []string  `json:"warnings,omitempty"`
 }
 
 // Apply is an edit, then normalize against the document before it (t_apply). fill then drops a dissolve the new
@@ -966,6 +1175,11 @@ func Apply(doc Doc, op Op, takes map[string]Take) Result {
 		return Result{Error: code}
 	}
 	n, probs := Normalize(raw, takes, &doc)
+	if op.Op == "canvas" && n != nil {
+		d := doc.Clone()
+		w, _ := canvas(&d, op, takes)
+		return Result{Document: n, Warnings: w}
+	}
 	if op.Op == "fill" && len(probs) > 0 {
 		g := NewGrid(raw.Target)
 		bad, past := map[string]bool{}, map[string]bool{}

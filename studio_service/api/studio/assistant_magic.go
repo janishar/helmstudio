@@ -317,8 +317,9 @@ func (s *Service) magicEditPreview(ctx context.Context, caller common.Caller, ca
 		return out, nil, nil
 	}
 	est := map[string]any{"seconds": nil, "host": nil, "blocks": 0}
-	ids := append(slices.Clone(tried.Diff.Blocks.Added), tried.Diff.Blocks.Changed...)
-	ids = append(ids, tried.Diff.Transitions.Added...) // a new morph runs as a block
+	diff := magic.DiffDocs(magic.AtFPS(was, is.Target.FPS), is) // API 1.112: a canvas op's rescale starts no run
+	ids := append(slices.Clone(diff.Blocks.Added), diff.Blocks.Changed...)
+	ids = append(ids, diff.Transitions.Added...) // a new morph runs as a block
 	if len(ids) > 0 {
 		plan, err := s.PlanMagicDoc(ctx, caller, after.ID, is, ids)
 		if err != nil {

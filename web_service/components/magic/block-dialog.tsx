@@ -23,12 +23,17 @@ import {
   clock,
   end,
   shown,
+  rateOf,
+  speedWarning,
+  FIT_KINDS,
+  SPEED_KINDS,
   turnStatuses,
   type Block,
   type MagicRequest,
   type Ref,
   type TakeInfo,
   estText,
+  takeSizeText,
 } from "@/lib/magic";
 import {
   FORM_KINDS,
@@ -40,6 +45,7 @@ import {
   type Kinds,
 } from "@/lib/magic-standard";
 import { Range } from "@/components/range";
+import { FitTiles, RateLine, TimeSeg } from "@/components/fit";
 
 export function BlockDialog({
   act,
@@ -278,6 +284,64 @@ function Level({ a, b }: { a: Act; b: Block }) {
   );
 }
 
+/** API 1.113 (ClipFit frame 5): a frame, image or video block's own Picture (Board default first) and a video or
+ * sound block's Time (Trim / hold, or Slow or fast to fill: its take retimed to the block, kept on a resize). */
+function PictureTime({ a, b }: { a: Act; b: Block }) {
+  const pic = FIT_KINDS.includes(b.kind);
+  const timed = SPEED_KINDS.includes(b.kind);
+  if (!pic && !timed) return null;
+  const fps = a.doc.target.fps;
+  const t = shown(b, a.takes);
+  const rate = rateOf(b, t, fps);
+  const k = t ? b.takes.indexOf(t.id) + 1 : 0;
+  return (
+    <>
+      {pic && (
+        <div className="flex flex-col gap-1.5">
+          <h3 className="m-0 text-[13px]" id={`pic-${b.id}`}>
+            Picture
+          </h3>
+          <FitTiles
+            value={b.fit ?? null}
+            def="Board default"
+            label={`pic-${b.id}`}
+            onChange={(fit) => a.edit({ op: "block", id: b.id, set: { fit } })}
+          />
+        </div>
+      )}
+      {timed && (
+        <div className="flex flex-col gap-1.5">
+          <h3 className="m-0 text-[13px]">Time</h3>
+          <TimeSeg
+            trim="Trim / hold"
+            fill={b.speed === "fill"}
+            onChange={(fill) =>
+              a.edit({ op: "block", id: b.id, set: { speed: fill ? "fill" : null } })
+            }
+          />
+          {b.speed === "fill" && (
+            <p className="m-0 text-[12px] text-t2">
+              the block&apos;s length, {(b.length / fps).toFixed(1)} s: resize the block to change
+              it
+            </p>
+          )}
+          {rate !== null && t?.duration && (
+            <RateLine
+              rate={rate}
+              length={b.length / fps}
+              plays={`take ${k || 1} is ${t.duration.toFixed(1)} s`}
+              fix={speedWarning(b, rate)?.split("; ")[1]}
+            />
+          )}
+          {timed && AUDIO_KINDS.includes(b.kind) && b.speed === "fill" && (
+            <p className="mono m-0 text-[11px] text-t2">Audio keeps its pitch.</p>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** API 1.106 (AudioFades frame 1): a sound block's fade in and out, typed in seconds (0 to 10; 0 removes), under
  * Level. */
 function Fades({ a, b }: { a: Act; b: Block }) {
@@ -454,6 +518,7 @@ function Body({
               }
             />
           </div>
+          <PictureTime a={a} b={b} />
           {AUDIO_KINDS.includes(b.kind) && <Level a={a} b={b} />}
           {AUDIO_KINDS.includes(b.kind) && <Fades a={a} b={b} />}
           <div className="flex flex-col gap-1.5">
@@ -561,6 +626,7 @@ function Body({
               {/* the model line (API 1.94): what made it, "LTX 2.5 · Distilled · seed 43" (MagicBoard 3) */}
               {madeBy(kinds, runs, picked!) && ` · ${madeBy(kinds, runs, picked!)}`}
               {stage.seed != null && stage.seed >= 0 ? ` · seed ${stage.seed}` : ""}
+              {takeSizeText(stage) && ` · ${takeSizeText(stage)}`}
             </span>
           )}
           <h3 className="m-0 text-[13px]">

@@ -2,6 +2,8 @@ package magic
 
 import (
 	"fmt"
+	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -283,5 +285,100 @@ func TestSendSoundJoins(t *testing.T) {
 	takes[tM] = timeline.Take{Kind: "audio", DurationS: 4, HasAudio: true} // made before the crossfade
 	if w := DipWarnings(d, secs); len(w) != 1 || w[0] != "Soft rain theme was made before the crossfade: it dips instead." {
 		t.Fatalf("dip: %v", w)
+	}
+}
+
+// TestSendFit (API 1.113): a shot is never baked for its fit alone: the sequence takes the board's fit (crop when it
+// has none), a block's own fit goes on its clip, and a join's bake reads the take fitted.
+func TestSendFit(t *testing.T) {
+	d := Doc{Target: Target{Width: 1080, Height: 1920, FPS: 30, SampleRate: 48000},
+		Lanes: []*Lane{{ID: "shots", Name: "Shots", Role: "shots"}},
+		Blocks: []*Block{{ID: "s1", Lane: "shots", At: 0, Length: 60, Kind: "video", Name: "Shot 1", Takes: []string{tA}},
+			{ID: "s2", Lane: "shots", At: 60, Length: 60, Kind: "video", Name: "Shot 2", Takes: []string{tB}, Fit: new("fit_height")}},
+		Transitions: []*Transition{{ID: "t1", Between: &[2]string{"s1", "s2"}, Kind: "wipe", Length: 12}}}.filled()
+	takes := map[string]timeline.Take{tA: {Kind: "video", DurationS: 4, Width: 1280, Height: 720},
+		tB: {Kind: "video", DurationS: 4, Width: 1280, Height: 720}}
+	out := BuildSend(d, takes, nil, nil, true)
+	if out.Doc.Target.Fit != "crop" || out.Doc.Target.FPS != 30 {
+		t.Fatalf("target %+v", out.Doc.Target)
+	}
+	if len(out.Bakes) != 1 || out.Bakes[0].Kind != "wipe" {
+		t.Fatalf("bakes %+v", out.Bakes)
+	}
+	sides := out.Bakes[0].Sides
+	if !strings.Contains(strings.Join(sides[0].Filters, ","), "crop=1080:1920") || !strings.Contains(strings.Join(sides[1].Filters, ","), "scale=-2:1920") {
+		t.Errorf("sides %+v", sides)
+	}
+	var own string
+	for _, c := range out.Doc.Tracks[0].Clips {
+		if c.Take() == tB {
+			own = c.Fit
+		}
+	}
+	if own != "fit_height" {
+		t.Errorf("Shot 2's clip fit %q", own)
+	}
+	d.Target.Fit = new("contain")
+	if out := BuildSend(d, takes, nil, nil, true); out.Doc.Target.Fit != "contain" {
+		t.Errorf("contain: %+v", out.Doc.Target)
+	}
+}
+
+// A morph take of another shape plays fitted by the sequence's fit (API 1.113): its clip is the take, no bake.
+func TestSendMorphFit(t *testing.T) {
+	d := sendBoard()
+	d.Target.Fit = new("crop")
+	takes := sendTakes()
+	takes[tM] = timeline.Take{Kind: "video", DurationS: 1, Width: 720, Height: 1280}
+	out := BuildSend(d, takes, nil, nil, true)
+	if slices.ContainsFunc(out.Bakes, func(b SendBake) bool { return strings.Contains(b.Title, "Morph") }) {
+		t.Fatalf("bakes %+v", out.Bakes)
+	}
+	if !slices.ContainsFunc(out.Doc.Tracks[0].Clips, func(c timeline.Clip) bool { return c.Take() == tM }) {
+		t.Error("no morph clip")
+	}
+}
+
+// TestSendFill (API 1.113): a fill block's clip is its take over the block (hold = its length), its rate held to
+// 0.25-4× with a warning (out cut above 4×; below 0.25× a shorter hold and the rest a slot); a sound block too; its
+// Slow badge is skipped with a warning; the sequence passes the Timeline's rules.
+func TestSendFill(t *testing.T) {
+	for _, c := range []struct {
+		take   float64 // seconds of take over a 2 s block
+		hold   float64
+		span   float64
+		warn   string
+		rest   bool
+		effect bool
+	}{
+		{1.5, 2, 1.5, "", false, true},
+		{10, 2, 8, "Shot 1 needs 5× to fill; it plays at 4× and stops.", false, false},
+		{0.25, 1, 0.25, "Shot 1 needs 0.12× to fill; it plays at 0.25× and stops.", true, false},
+	} {
+		d := Doc{Target: DefaultTarget, Lanes: []*Lane{{ID: "shots", Name: "Shots", Role: "shots"}, {ID: "music", Name: "Music", Role: "music"}},
+			Blocks: []*Block{{ID: "s1", Lane: "shots", At: 0, Length: 48, Kind: "video", Name: "Shot 1", Takes: []string{tA}, Speed: new("fill")},
+				{ID: "m1", Lane: "music", At: 0, Length: 48, Kind: "music", Name: "Theme", Takes: []string{tV}, Speed: new("fill")}}}.filled()
+		if c.effect {
+			d.Blocks[0].Effects = []Effect{{Name: "Slow", Params: map[string]any{"rate": 0.5}}}
+		}
+		takes := map[string]timeline.Take{tA: {Kind: "video", DurationS: c.take, HasAudio: true}, tV: {Kind: "audio", DurationS: c.take, HasAudio: true}}
+		out := BuildSend(d, takes, nil, nil, true)
+		v1 := out.Doc.Tracks[0].Clips
+		if v1[0].Speed != "fill" || val(v1[0].Hold) != c.hold || val(v1[0].Out)-val(v1[0].In) != c.span || (len(v1) == 2) != c.rest {
+			t.Errorf("%v: V1 in %v out %v hold %v n %d", c.take, val(v1[0].In), val(v1[0].Out), val(v1[0].Hold), len(v1))
+		}
+		m := out.Doc.Tracks[1].Clips[0]
+		if m.Speed != "fill" || val(m.Hold) != c.hold || math.Abs(val(m.Out)-c.span) > 1e-9 {
+			t.Errorf("%v: music out %v hold %v", c.take, val(m.Out), val(m.Hold))
+		}
+		if c.warn != "" && !slices.Contains(out.Warnings, c.warn) {
+			t.Errorf("%v: warnings %v", c.take, out.Warnings)
+		}
+		if c.effect && (len(out.Bakes) != 0 || !slices.Contains(out.Warnings, "Shot 1 plays to fill its block: its Slow isn't baked")) {
+			t.Errorf("Slow: %+v %v", out.Bakes, out.Warnings)
+		}
+		if _, probs := timeline.Normalize(out.Doc, takes, nil); probs != nil {
+			t.Errorf("%v: %v", c.take, probs)
+		}
 	}
 }

@@ -917,6 +917,7 @@ type magicRunRow struct {
 	ModelKind, Variant       *string   // API 1.94: its <family>/model node's kind and the variant it loaded
 	Tail                     *float64  // API 1.106: seconds it ran past its block for a crossfade
 	TakeSeconds              []float64 // API 1.106: each take's seconds, in Takes' order (0 unknown)
+	Width, Height, FPS       *int      // API 1.112: the canvas it was made for (nil: an asset's run)
 }
 
 // takeFits is whether a take of kind takeKind joins a block of kind (API 1.85): a voice, music or sound block takes
@@ -940,8 +941,8 @@ func fitTakes(b *magic.Block, r magicRunRow) []string {
 }
 
 // boardRuns are the board's runs, the last 20 of each block (of each dialogue turn), oldest first; deleted runs and takes are left out.
-func boardRuns(ctx context.Context, tx pgx.Tx, boardID string) ([]magicRunRow, error) {
-	return collect[magicRunRow](ctx, tx, `SELECT m.block, m.run_id::text, m.inputs_hash, m.seed, m.via, m.label, m.created_at,
+func boardRuns(ctx context.Context, tx pgx.Tx, boardID string, d magic.Doc) ([]magicRunRow, error) {
+	rows, err := collect[magicRunRow](ctx, tx, `SELECT m.block, m.run_id::text, m.inputs_hash, m.seed, m.via, m.label, m.created_at,
 		r.workflow_id, r.status, r.progress, r.error,
 		coalesce((SELECT array_agg(o.take_id::text ORDER BY o.idx) FROM run_outputs o JOIN takes t ON t.id = o.take_id
 			AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'),
@@ -953,11 +954,65 @@ func boardRuns(ctx context.Context, tx pgx.Tx, boardID string) ([]magicRunRow, e
 		(SELECT n.value->'params'->>'variant' FROM jsonb_each(r.nodes) n WHERE n.value->>'kind' LIKE '%/model'
 			ORDER BY n.key LIMIT 1), m.tail::float8,
 		coalesce((SELECT array_agg(coalesce((coalesce(t.video, t.audio)->>'duration_s')::float8, 0) ORDER BY o.idx)
-			FROM run_outputs o JOIN takes t ON t.id = o.take_id AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}')
+			FROM run_outputs o JOIN takes t ON t.id = o.take_id AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'),
+		m.width, m.height, m.fps
 		FROM (SELECT *, row_number() OVER (PARTITION BY block, turn ORDER BY created_at DESC) AS n FROM magic_runs
 			WHERE board_id = $1 AND asset IS NULL) m
 		JOIN runs r ON r.id = m.run_id AND r.deleted_at IS NULL
 		WHERE m.n <= $2 ORDER BY m.created_at, m.run_id`, boardID, maxBlockRuns)
+	if err == nil {
+		atCanvas(d, rows)
+	}
+	return rows, err
+}
+
+// atCanvas reads each run made for another fps at the board's now (API 1.112: the canvas is not an input): its kept
+// hash counts its block's length in frames at its own fps, so a hash that matches the block's length converted to
+// that fps (R, within one frame) is taken as today's.
+func atCanvas(d magic.Doc, runs []magicRunRow) {
+	for i, r := range runs {
+		b := runBlockOf(d, r.Block)
+		if r.FPS == nil || *r.FPS == d.Target.FPS || b == nil {
+			continue
+		}
+		n := magic.Rescale(b.Length, d.Target.FPS, *r.FPS)
+		for l := n - 1; l <= n+1; l++ {
+			tb := *b
+			tb.Length = l
+			if r.Turn != nil && isDialogue(b) {
+				for t := range dialogueTurns(b) {
+					if now := turnBlock(b, t); slices.Contains([]string{hashInputs(d, turnBlock(&tb, t), false),
+						hashInputs(d, turnBlock(&tb, t), true)}, r.InputsHash) {
+						runs[i].InputsHash = inputsHash(d, now)
+					}
+				}
+			} else if sameInputs(d, &tb, r.InputsHash) {
+				runs[i].InputsHash = inputsHash(d, b)
+			}
+		}
+	}
+}
+
+// madeAt is the canvas block b's shown take was made for when that is not the board's (API 1.112), else nil.
+func madeAt(d magic.Doc, b *magic.Block, runs []magicRunRow) *dto.MagicMadeAt {
+	take := shownTake(b)
+	if take == "" {
+		return nil
+	}
+	for i := len(runs) - 1; i >= 0; i-- {
+		r := runs[i]
+		if r.Block != b.ID || !slices.Contains(r.Takes, take) {
+			continue
+		}
+		if r.Width == nil || r.Height == nil || r.FPS == nil {
+			return nil
+		}
+		if t := d.Target; *r.Width == t.Width && *r.Height == t.Height && *r.FPS == t.FPS {
+			return nil
+		}
+		return &dto.MagicMadeAt{Width: *r.Width, Height: *r.Height, FPS: *r.FPS}
+	}
+	return nil
 }
 
 // runPercent is a run's progress as a percentage (its last step of), nil without.
@@ -989,6 +1044,11 @@ func blockStatuses(d magic.Doc, runs []magicRunRow) map[string]dto.MagicStatus {
 			out[b.ID] = runStatus(mine, shownTake(b), func(h string) bool { return sameInputs(d, b, h) })
 			if out[b.ID].Status == "done" && shortTail(d, b, mine) {
 				out[b.ID] = dto.MagicStatus{Status: "out_of_date"}
+			}
+			if !slices.Contains(magic.AudioKinds, b.Kind) { // API 1.112: a picture's take made for another canvas
+				st := out[b.ID]
+				st.MadeAt = madeAt(d, b, mine)
+				out[b.ID] = st
 			}
 		}
 	}
@@ -1090,11 +1150,11 @@ func dialogueStatus(d magic.Doc, b *magic.Block, mine []magicRunRow) dto.MagicSt
 // boardExtras fills a board's session, runs, takes and statuses.
 func (s *Service) boardExtras(ctx context.Context, tx pgx.Tx, row boardRow, out *dto.MagicBoard) error {
 	out.SessionID = row.SessionID
-	runs, err := boardRuns(ctx, tx, row.ID)
+	d := out.Doc
+	runs, err := boardRuns(ctx, tx, row.ID, d)
 	if err != nil {
 		return err
 	}
-	d := out.Doc
 	out.Runs, out.Takes = []dto.MagicBlockRun{}, map[string]dto.MagicTake{}
 	byTake := map[string]string{}
 	hashes := map[string][]string{} // a dialogue's turn hashes, once a block
@@ -1136,8 +1196,14 @@ func (s *Service) boardExtras(ctx context.Context, tx pgx.Tx, row boardRow, out 
 	for id, t := range rows {
 		td := gallery.TakeDTO(s.signer, t)
 		mt := dto.MagicTake{ID: id, Kind: t.Kind, URL: td.URL, ThumbURL: &td.ThumbURL}
+		if t.Kind != "audio" { // API 1.112: its own size and fps
+			mt.Width, mt.Height = td.Width, td.Height
+		}
 		if td.Video != nil {
 			mt.PosterURL = &td.Video.PosterURL
+			if td.Video.FPS > 0 {
+				mt.FPS = &td.Video.FPS
+			}
 		}
 		if td.MadeWith != nil {
 			mt.Seed = td.MadeWith.Seed
@@ -1235,7 +1301,7 @@ func (s *Service) RunMagicBoard(ctx context.Context, caller common.Caller, id st
 			return err
 		}
 		d := row.doc()
-		runs, err := boardRuns(ctx, tx, row.ID)
+		runs, err := boardRuns(ctx, tx, row.ID, d)
 		if err != nil {
 			return err
 		}
@@ -1364,8 +1430,9 @@ func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller,
 		if err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO magic_runs (run_id, owner_id, board_id, block, inputs_hash, seed, via, label, tail)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, run.ID, row.OwnerID, row.ID, b.ID, hash, runSeed, via, label, tail); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO magic_runs (run_id, owner_id, board_id, block, inputs_hash, seed, via, label, tail,
+			width, height, fps) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`, run.ID, row.OwnerID, row.ID, b.ID,
+			hash, runSeed, via, label, tail, d.Target.Width, d.Target.Height, d.Target.FPS); err != nil {
 			return nil, err
 		}
 		out = append(out, run)
@@ -1376,7 +1443,7 @@ func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller,
 // runTurns runs dialogue b's turns that are not done or running (every one that is not running when all are done),
 // each as its line block (turnBlock), one run each, indexed with its turn.
 func (s *Service) runTurns(ctx context.Context, tx pgx.Tx, caller common.Caller, row *boardRow, session string, d magic.Doc, b *magic.Block) ([]dto.Run, error) {
-	runs, err := boardRuns(ctx, tx, row.ID)
+	runs, err := boardRuns(ctx, tx, row.ID, d)
 	if err != nil {
 		return nil, err
 	}
@@ -1408,8 +1475,9 @@ func (s *Service) runTurns(ctx context.Context, tx pgx.Tx, caller common.Caller,
 		if err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO magic_runs (run_id, owner_id, board_id, block, inputs_hash, seed, via, turn)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, run.ID, row.OwnerID, row.ID, b.ID, inputsHash(d, tb), runSeed, via, i); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO magic_runs (run_id, owner_id, board_id, block, inputs_hash, seed, via, turn,
+			width, height, fps) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`, run.ID, row.OwnerID, row.ID, b.ID,
+			inputsHash(d, tb), runSeed, via, i, d.Target.Width, d.Target.Height, d.Target.FPS); err != nil {
 			return nil, err
 		}
 		out = append(out, run)
@@ -1597,7 +1665,7 @@ func (s *Service) PlanMagicBoard(ctx context.Context, caller common.Caller, id s
 			return err
 		}
 		d := row.doc()
-		runs, err := boardRuns(ctx, tx, row.ID)
+		runs, err := boardRuns(ctx, tx, row.ID, d)
 		if err != nil {
 			return err
 		}
@@ -1706,6 +1774,48 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 	out.Ask = unknownRun || runs > out.LimitMinutes*60 || (anyRun && out.LimitMinutes == 0)
 	out.AskText = askText(kinds, out.Seconds)
 	return nil
+}
+
+// bigWarnings are an edit's memory warnings (API 1.112): when the canvas's size changed from before to d, each host
+// on which a block that is not done, planned at the new size, peaks above the host's memory: `Big for <host>: shots
+// may run out of memory.` Never a refusal; none while the registry is starting.
+func (s *Service) bigWarnings(ctx context.Context, tx pgx.Tx, caller common.Caller, boardID string, before, d magic.Doc) []string {
+	if !s.registry.Ready() || before.Target.Width == d.Target.Width && before.Target.Height == d.Target.Height {
+		return nil
+	}
+	runs, err := boardRuns(ctx, tx, boardID, d)
+	if err != nil {
+		return nil
+	}
+	ws, hosts, out := s.registry.Workflows(), s.registry.Hosts(), []string{}
+	status := blockStatuses(d, runs)
+	for _, b := range d.Blocks {
+		if status[b.ID].Status == "done" || slices.Contains(magic.AudioKinds, b.Kind) || whyNot(ws, d, b) != "" {
+			continue
+		}
+		w, _ := magicModel(ws, b.Kind, b.Request)
+		probe := func(doc magic.Doc) (model.Run, bool) {
+			_, p, _, err := s.probeRun(ctx, tx, caller, &dto.RunRequest{WorkflowID: w.ID,
+				Inputs: standardInputs(w, doc, b, magicPics{}, blockVoice(doc, b), -1), Host: hostOf(b)})
+			return p, err == nil
+		}
+		was, ok1 := probe(before)
+		now, ok2 := probe(d)
+		if !ok1 || !ok2 {
+			continue
+		}
+		slots, _, reason := eligible(s.registry, hosts, was, time.Now()) // the host it would run on at the old size
+		if reason != "" {
+			continue
+		}
+		host := slices.Sorted(maps.Keys(slots))[0]
+		budget, _ := budgets(hosts, host)
+		text := "Big for " + host + ": shots may run out of memory."
+		if p := planOf(s.registry, host, now); p.peak >= 0 && budget >= 0 && p.peak > budget && !slices.Contains(out, text) {
+			out = append(out, text)
+		}
+	}
+	return out
 }
 
 // PlanMagicDoc plans blocks ids of document d (an edit not stored yet, API 1.87: the Assistant's proposal) on board

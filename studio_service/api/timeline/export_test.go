@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -43,7 +44,7 @@ func TestExportRuns(t *testing.T) {
 		"B": {Kind: "video", DurationS: 2, HasAudio: true, Stream: vt("x")}, "I": {Kind: "image"}}
 	keys := map[string]string{"A": "u/o/a.mp4", "B": "u/o/b.mp4", "I": "u/o/i.png"}
 	id := func(s string) *string { return &s }
-	written := Doc{Target: Target{256, 128, 24, 48000}, Tracks: []Track{{Kind: "video", Clips: []Clip{
+	written := Doc{Target: Target{Width: 256, Height: 128, FPS: 24, SampleRate: 48000}, Tracks: []Track{{Kind: "video", Clips: []Clip{
 		{ID: "a", TakeID: id("A"), In: new(0.0), Out: new(1.5)},
 		{ID: "b", TakeID: id("B"), In: new(0.5), Out: new(1.75), TransitionIn: &Dissolve{"dissolve", 12}},
 		{ID: "i", TakeID: id("I"), Hold: new(0.5), TransitionIn: &Dissolve{"dissolve", 6}}, // into an image: no source time
@@ -97,7 +98,7 @@ func TestExportRuns(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := string(probe)
-		if !strings.Contains(got, "256,128,24/1,"+strconv.Itoa(doc.Frames)) || !strings.Contains(got, "48000") {
+		if !strings.Contains(got, probeSize+",24/1,"+strconv.Itoa(doc.Frames)) || !strings.Contains(got, "48000") {
 			t.Fatalf("%s export: %s (want %d frames)", wantMode, got, doc.Frames)
 		}
 	}
@@ -142,6 +143,49 @@ func TestExportRuns(t *testing.T) {
 		}
 	}
 	export(*faded, "copy")
+	// 1.113: a vertical sequence fit by crop, a fill clip (1.5 s of take over 1 s, into a dissolve that holds its last
+	// frame), a clip's own fit_width and contain, an image fit_height, and a voice slowed to fill (0.5 s over 1.25 s)
+	vert, probs := Normalize(Doc{Target: Target{Width: 128, Height: 256, FPS: 24, SampleRate: 48000, Fit: "crop"}, Tracks: []Track{
+		{Kind: "video", Clips: []Clip{
+			{ID: "f", TakeID: id("A"), In: new(0.0), Out: new(1.5), Hold: new(1.0), Speed: "fill"},
+			{ID: "w", TakeID: id("B"), In: new(0.5), Out: new(1.0), Fit: "fit_width", TransitionIn: &Dissolve{"dissolve", 6}},
+			{ID: "c", TakeID: id("A"), In: new(0.0), Out: new(0.5), Fit: "contain"},
+			{ID: "i", TakeID: id("I"), Hold: new(0.5), Fit: "fit_height"}}},
+		{Kind: "audio", Clips: []Clip{{ID: "vo", TakeID: id("O"), In: new(0.0), Out: new(0.5), At: new(0.25), Hold: new(1.25), Speed: "fill"}}}}}, takes, nil)
+	if probs != nil {
+		t.Fatal(probs)
+	}
+	plan := ExportPlan(*vert, takes)
+	if !slices.Contains(plan.Reasons, Reason{"speed", "f"}) {
+		t.Fatal(plan.Reasons)
+	}
+	job, _ = BuildExport(*vert, takes, keys, plan)
+	graph = strings.Join(job.Args, " ")
+	for _, want := range []string{"trim=start=0:end=1.5,setpts=(PTS-STARTPTS)/1.5",
+		"scale=128:256:force_original_aspect_ratio=increase:", "crop=128:256",
+		"scale=128:-2:", `pad=128:max(ih\,256):-1:-1,crop=128:256`, "pad=128:256:-1:-1",
+		"scale=-2:256:", `pad=max(iw\,128):256:-1:-1`,
+		"fps=24/1,tpad=start_duration=0:stop_duration=0.125:start_mode=clone:stop_mode=clone",
+		"atrim=start=0:end=0.5,asetpts=N/SR/TB,atempo=0.5,atempo=0.8,", "atrim=duration=1.25"} {
+		if !strings.Contains(graph, want) {
+			t.Errorf("the graph has no %s:\n%s", want, graph)
+		}
+	}
+	probeSize = "128,256"
+	export(*vert, "conform")
+	probeSize = "256,128"
+}
+
+// probeSize is the size the export's probe wants.
+var probeSize = "256,128"
+
+func TestAtempo(t *testing.T) {
+	for r, want := range map[float64]string{3: "atempo=2,atempo=1.5", 0.3: "atempo=0.5,atempo=0.6", 4: "atempo=2,atempo=2",
+		0.25: "atempo=0.5,atempo=0.5", 1.2: "atempo=1.2"} {
+		if got := strings.Join(Atempo(r), ","); got != want {
+			t.Errorf("%v: %s, want %s", r, got, want)
+		}
+	}
 }
 
 // ducking under many lines stays a shallow expression (ffmpeg refuses one nested past about 100 deep)

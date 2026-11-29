@@ -23,7 +23,7 @@ func magicRunBoard(shotTake string) map[string]any {
 	s1 := block("s1", "shots", 0, 48, "video", "Shot 1", map[string]any{"prompt": "a fox", "model": "echo-video"})
 	s1["takes"] = []string{shotTake}
 	return map[string]any{
-		"target": map[string]any{"width": 1280, "height": 720, "fps": 24, "sample_rate": 48000},
+		"target": map[string]any{"width": 1280, "height": 720, "fps": 24, "sample_rate": 48000, "fit": "fit_width"}, // API 1.112: the 2:1 takes letterboxed, no bake
 		"lanes": []any{map[string]any{"id": "shots", "name": "Shots", "role": "shots"},
 			map[string]any{"id": "lines", "name": "Voice", "role": "voice"},
 			map[string]any{"id": "music", "name": "Music", "role": "music"}},

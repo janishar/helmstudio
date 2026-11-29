@@ -5,6 +5,7 @@
 // the board draws the op's result while dragging, with dashed outlines where things were.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Square, Pin } from "lucide-react";
+import { Marks } from "@/components/fit";
 import { openMenu } from "@/components/context-menu";
 import { sectionColor } from "@/components/create/audio";
 import { JOIN_ICON, KIND_NAME, Wave } from "@/components/magic/icons";
@@ -30,6 +31,9 @@ import {
   joins,
   secs,
   dbText,
+  canvasText,
+  madeAtBadge,
+  rateOf,
   sectionsOf,
   shown,
   snap,
@@ -165,6 +169,8 @@ export function Lanes({
   takes,
   act,
   pps,
+  startLeft,
+  onLeft,
   frame,
   sel,
   snapOn,
@@ -190,6 +196,9 @@ export function Lanes({
   act: Act;
   /** px per second */
   pps: number;
+  /** the scroll this board was left at (this browser), restored once the view has a width */
+  startLeft?: number;
+  onLeft: (left: number) => void;
   frame: number;
   sel: string[];
   snapOn: boolean;
@@ -235,6 +244,15 @@ export function Lanes({
     ro.observe(el);
     return () => ro.disconnect();
   }, [head, onView]);
+
+  // back to the scroll the board was left at (the browser clamps it to the board's length)
+  const restored = useRef(false);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (restored.current || !el || !view) return;
+    restored.current = true;
+    if (startLeft) el.scrollLeft = startLeft;
+  }, [view, startLeft]);
 
   // ⌘ / Ctrl + wheel and a trackpad pinch zoom at the pointer (React's wheel listener is passive)
   const z = useRef({ pps, onZoom, anchor: null as number | null });
@@ -402,7 +420,10 @@ export function Lanes({
       ref={scroller}
       className={`scroller ${used ? "dimb" : ""}`}
       // the scroll as --sl: the playhead clips itself under the lane names (no re-render)
-      onScroll={(e) => e.currentTarget.style.setProperty("--sl", `${e.currentTarget.scrollLeft}px`)}
+      onScroll={(e) => {
+        e.currentTarget.style.setProperty("--sl", `${e.currentTarget.scrollLeft}px`);
+        if (restored.current) onLeft(Math.round(e.currentTarget.scrollLeft));
+      }}
       style={{ "--lh": `${head}px` } as React.CSSProperties}
     >
       <div className="relative" style={{ width: head + trackW }}>
@@ -802,6 +823,7 @@ function BlockView({
       </span>,
     );
   const status = <StatusChip d={d} b={b} takes={takes} />;
+  const made = act.madeAt?.(b.id);
   // API 1.106 (AudioFades frame 1): a voice, music or sound block's fades: the curve, the handles, the ducked stretches
   const sound = b.kind === "voice" || b.kind === "music" || b.kind === "sound";
   const [fd, setFd] = useState<{ fade_in: number; fade_out: number } | null>(null);
@@ -919,6 +941,12 @@ function BlockView({
           </div>
         )}
         <div className="bf">
+          {/* API 1.112 (MagicCanvas frame 3a): made at another canvas, played fitted; not a warning */}
+          {made && (
+            <span className="mbg" title={`Made at ${canvasText(made)}; fitted to this canvas`}>
+              {madeAtBadge(made, d.target)}
+            </span>
+          )}
           {b.kind === "voice" || b.kind === "music" ? null : chips}
           {fx}
           {(b.kind === "voice" || b.kind === "music" || b.kind === "sound") && tieMark}
@@ -934,6 +962,8 @@ function BlockView({
             </span>
           )}
           <span className="grow" />
+          {/* API 1.113 (ClipFit frame 5): its own fit and a fill's rate */}
+          <Marks fit={b.fit} rate={rateOf(b, shown(b, takes), fps)} />
           {mark && (
             <span
               className={`rounded-[5px] px-1.5 text-[10px] leading-[15px] font-semibold ${MARK[mark][1]}`}

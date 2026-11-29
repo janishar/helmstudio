@@ -2,7 +2,7 @@
 // Magic's board switcher (docs/mock/Search.dc.html frame 2, owner 2026-11-27 "approved"): the board name opens a
 // popover with the SearchField (past 8 boards), New board and the boards; each row has its right-click menu (Open,
 // Rename, Delete). A right-click on the name keeps the board's own menu (New board, Sample board, Rename, Delete).
-// New board asks its size and fps first (MagicBoard frame 12); they are set then and stay.
+// New board asks its size and fps first (MagicBoard frame 12); the header's chip changes them later (API 1.112, Canvas).
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
@@ -10,6 +10,7 @@ import { Modal } from "@/components/kit";
 import type { Board, BoardRow } from "@/components/magic/use-board";
 import { Marked, NoMatch, SearchField, useSearch, useSlashOpens } from "@/components/search";
 import { when } from "@/lib/format";
+import { SIZES } from "@/components/magic/canvas";
 
 export function BoardSwitcher({ board }: { board: Board }) {
   const pop = useRef<HTMLDivElement>(null);
@@ -168,17 +169,11 @@ export function BoardSwitcher({ board }: { board: Board }) {
   );
 }
 
-const SIZES = [
-  { label: "16:9 · 1280 × 720", w: 1280, h: 720 },
-  { label: "16:9 · 1920 × 1080", w: 1920, h: 1080 },
-  { label: "9:16 · 720 × 1280", w: 720, h: 1280 },
-  { label: "1:1 · 1024 × 1024", w: 1024, h: 1024 },
-];
 const FPS = [24, 25, 30, 50, 60];
 const field = "in h-[38px]";
 
 /** The New board form, as the Timeline's New sequence (name, width, height, frame rate) with a Size preset above
- * them; set once, the header shows them locked after. */
+ * them; the header's chip opens Canvas to change them later. */
 function NewBoard({
   onCreate,
   onClose,
@@ -191,8 +186,8 @@ function NewBoard({
   const [h, setH] = useState("720");
   const [fps, setFps] = useState("24");
   const preset = SIZES.findIndex((s) => String(s.w) === w && String(s.h) === h);
-  // a side: a whole number, 16 to 8192 (studio's rule), a multiple of 16 (what the models take)
-  const dim = (v: string) => /^\d+$/.test(v) && +v >= 16 && +v <= 8192 && +v % 16 === 0;
+  // a side: a whole number, 16 to 8192 (studio's rule), a multiple of 8 (API 1.112: 1080 is not a multiple of 16)
+  const dim = (v: string) => /^\d+$/.test(v) && +v >= 16 && +v <= 8192 && +v % 8 === 0;
   return (
     <form
       className="flex flex-col gap-3"
@@ -278,9 +273,7 @@ function NewBoard({
           </select>
         </div>
       </div>
-      <p className="m-0 text-[12px] text-t2">
-        Can&apos;t change later. Width and height in steps of 16. Sound is 48 kHz.
-      </p>
+      <p className="m-0 text-[12px] text-t2">Width and height in steps of 8. Sound is 48 kHz.</p>
       <div className="flex justify-end gap-2">
         <button type="button" className="chip bevel rounded-[10px]" onClick={onClose}>
           Cancel

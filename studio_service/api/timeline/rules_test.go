@@ -434,3 +434,42 @@ func near(a, b any) bool {
 	}
 	return reflect.DeepEqual(a, b)
 }
+
+// TestSpeedFixtures runs the API 1.113 cases (plan 43 rows 12 and 13: the canvas op, a clip's fit and speed, made_at),
+// kept in their own files until every implementation reads them.
+func TestSpeedFixtures(t *testing.T) {
+	common, _, cases := load(t, "normalize.speed.json")
+	for _, c := range cases {
+		n, probs := Normalize(c.Document, takesOf(common, c.Takes), c.Previous)
+		var got any = map[string]any{"problems": probs}
+		if n != nil {
+			got = map[string]any{"document": n}
+			if again, p := Normalize(*n, takesOf(common, c.Takes), n); p != nil || !same(t, again, n) {
+				t.Errorf("%q: normalize is not idempotent: %v", c.Description, p)
+			}
+		}
+		check(t, "normalize.speed", c, got)
+	}
+	common, _, cases = load(t, "edits.canvas.json")
+	for _, c := range cases {
+		r := Apply(c.Document, c.Op, takesOf(common, c.Takes))
+		var got any = map[string]any{"problems": r.Problems}
+		switch {
+		case r.Error != "":
+			got = map[string]any{"error": r.Error}
+		case r.Document != nil && len(r.Warnings) > 0:
+			got = map[string]any{"document": r.Document, "warnings": r.Warnings}
+		case r.Document != nil:
+			got = map[string]any{"document": r.Document}
+		}
+		check(t, "edits.canvas", c, got)
+	}
+	common, _, cases = load(t, "frame-at.speed.json")
+	for _, c := range cases {
+		check(t, "frame-at.speed", c, FrameAt(c.Document, c.Frame, takesOf(common, c.Takes)))
+	}
+	common, _, cases = load(t, "agent_view.speed.json")
+	for _, c := range cases {
+		check(t, "agent_view.speed", c, Agent(c.Document, takesOf(common, c.Takes)))
+	}
+}

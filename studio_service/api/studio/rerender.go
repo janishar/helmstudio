@@ -119,6 +119,15 @@ func (s *Service) RerenderTimeline(ctx context.Context, caller common.Caller, id
 			if key != "" && made.Seed != nil {
 				fixed[key] = float64(*made.Seed) // the recorded seed: the base seed of the step's one run
 			}
+			if w := workflows[made.WorkflowID]; body.Size && w.Standard != nil { // 1.113: Re-render at W × H
+				pw, okw := w.Standard.Fields["width"]
+				ph, okh := w.Standard.Fields["height"]
+				w1, fw := findParam(w, pw)
+				h1, fh := findParam(w, ph)
+				if okw && okh && fw && fh {
+					fixed[pw], fixed[ph] = fitSize(float64(doc.Target.Width), float64(doc.Target.Height), w1, h1)
+				}
+			}
 			node := dto.PipelineNode{Kind: "step", Workflow: made.WorkflowID, Seeds: &one, Fixed: fixed, Bind: step.Binds}
 			for _, l := range made.Looks {
 				node.Looks = append(node.Looks, l.ID)

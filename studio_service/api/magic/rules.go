@@ -7,6 +7,7 @@ import (
 	"math"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/helmstudio/studio_service/api/timeline"
@@ -50,6 +51,8 @@ func CheckTarget(t Target) string {
 		return "target: fps must be 1 to 120"
 	case t.SampleRate < 8000 || t.SampleRate > 192000:
 		return "target: sample_rate must be 8000 to 192000"
+	case t.Fit != nil && !slices.Contains(Fits, *t.Fit):
+		return "target: fit must be one of " + strings.Join(Fits, ", ")
 	}
 	return ""
 }
@@ -145,6 +148,16 @@ func Check(d Doc) string {
 			case *v < 0 || *v > 10:
 				return where + ": " + k + " is 0 to 10 seconds"
 			}
+		}
+		switch { // API 1.113
+		case b.Fit != nil && !slices.Contains(PictureKinds, b.Kind):
+			return where + ": fit is for picture blocks"
+		case b.Fit != nil && !slices.Contains(Fits, *b.Fit):
+			return where + ": fit must be one of " + strings.Join(Fits, ", ")
+		case b.Speed != nil && !slices.Contains(SpeedKinds, b.Kind):
+			return where + ": speed is for video and sound blocks"
+		case b.Speed != nil && *b.Speed != "fill":
+			return where + ": speed must be fill"
 		}
 		if k, _ := b.Request["kind"].(string); !slices.Contains(Kinds, k) {
 			return where + ": request.kind must be one of " + strings.Join(Kinds, ", ")
@@ -391,6 +404,13 @@ func Warnings(d Doc) []string {
 // ------------------------------------------------------------------ the agent view
 
 // AgentBlock is MagicAgentBlock.
+// MadeAt is the canvas a block's shown take was made for, when that is not the board's (API 1.112).
+type MadeAt struct {
+	Width  int `json:"width"`
+	Height int `json:"height"`
+	FPS    int `json:"fps"`
+}
+
 type AgentBlock struct {
 	ID     string  `json:"id"`
 	Lane   string  `json:"lane"`
@@ -420,6 +440,11 @@ type AgentBlock struct {
 	// Request is its standard request as stored (API 1.88): a block op's request replaces it whole, so an agent sends
 	// it back with its changes
 	Request map[string]any `json:"request"`
+	MadeAt  *MadeAt        `json:"made_at,omitempty"` // API 1.112
+	// API 1.113: its own fit and speed, and with speed and a shown take the rate it needs (take ÷ block seconds)
+	Fit   *string `json:"fit,omitempty"`
+	Speed *string `json:"speed,omitempty"`
+	Rate  float64 `json:"rate,omitempty"`
 }
 
 // TurnStatus is one dialogue turn's status (API 1.89, MagicStatus.turns).
@@ -526,6 +551,7 @@ func AgentView(d Doc) Agent {
 		if b.FadeOut != nil {
 			ab.FadeOut = *b.FadeOut
 		}
+		ab.Fit, ab.Speed = b.Fit, b.Speed // API 1.113 (the caller fills Rate: it needs the take's seconds)
 		for _, l := range d.Links {
 			if l.Block == b.ID {
 				ab.TiedTo = l.To
@@ -635,9 +661,23 @@ func blockWords(bs []*Block) string {
 	return andList(parts)
 }
 
+// AtFPS is d with its frames rescaled to fps as the canvas op does (API 1.112), so a diff against a board at fps shows
+// only what else changed; d when the fps is the same or a block would be too short.
+func AtFPS(d Doc, fps int) Doc {
+	if d.Target.FPS == fps {
+		return d
+	}
+	if r := Apply(d, Op{Name: "canvas", Raw: json.RawMessage(fmt.Sprintf(`{"op":"canvas","fps":%d}`, fps))}); r.Error == "" {
+		return r.Doc
+	}
+	return d
+}
+
 // Describe is an edit from a to b in the board's words (contracts/README.md "Magic: the Assistant"): "Added Shot 2
 // and Shot 3; moved Line 2; removed Shot 5; changed Shot 1", then lanes, assets, transitions and ties; "No change".
 func Describe(a, b Doc) string {
+	canvas := CanvasSummary(a.Target, b.Target) // API 1.112: first, and a's frames at b's fps so a rescale is no change
+	a = AtFPS(a, b.Target.FPS)
 	diff := DiffDocs(a, b)
 	pick := func(d Doc, ids []string, keep func(was, is *Block) bool) []*Block {
 		var out []*Block
@@ -718,6 +758,9 @@ func Describe(a, b Doc) string {
 	say("changed", count(len(diff.Transitions.Changed), "a transition", "transitions"))
 	say("tied", count(len(diff.Links.Added)+len(diff.Links.Changed), "a block", "blocks"))
 	say("untied", count(len(diff.Links.Removed), "a block", "blocks"))
+	if canvas != "" {
+		parts = append([]string{canvas}, parts...)
+	}
 	if len(parts) == 0 {
 		return "No change"
 	}
@@ -775,6 +818,37 @@ func JoinModes(d Doc, dur func(take string) (float64, bool)) map[string]string {
 	}
 	return out
 }
+
+// FillRate is a fill block's rate on board d (API 1.113): its shown take's seconds ÷ its own, 0 without speed or a
+// take of known length.
+func FillRate(d Doc, b *Block, dur func(take string) (float64, bool)) float64 {
+	sec, ok := dur(shown(b.Takes, b.Pinned))
+	if !b.Fill() || !ok || b.Length < 1 {
+		return 0
+	}
+	return sec / (float64(b.Length) / float64(d.Target.FPS))
+}
+
+// FillWarnings are the board's warnings of fill blocks outside 0.25-4× (API 1.113): `Shot 2 needs 4.4× to fill; it
+// plays at 4× and stops.`
+func FillWarnings(d Doc, dur func(take string) (float64, bool)) []string {
+	out := []string{}
+	for _, b := range d.Blocks {
+		if r := FillRate(d, b, dur); r > 0 && (r < timeline.SpeedMin || r > timeline.SpeedMax) {
+			out = append(out, fillText(b, r))
+		}
+	}
+	return out
+}
+
+// fillText is a fill block's warning at rate r outside 0.25-4×.
+func fillText(b *Block, r float64) string {
+	return fmt.Sprintf("%s needs %s× to fill; it plays at %g× and stops.", short(b), strconv.FormatFloat(r, 'g', 2, 64),
+		bound(r))
+}
+
+// bound is a fill rate held to 0.25-4× (API 1.113).
+func bound(r float64) float64 { return min(max(r, timeline.SpeedMin), timeline.SpeedMax) }
 
 // DipWarnings are the board's warnings of crossfade-kind joins (music or sound) that dip because the outgoing block's
 // take is too short: `<block> was made before the crossfade: it dips instead.` (another kind of join, which gets no

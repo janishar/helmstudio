@@ -97,7 +97,12 @@ type MagicStatus struct {
 	Error    string `json:"error,omitempty"`
 	// API 1.89, a dialogue only: each turn's own status and the take it plays
 	Turns []MagicTurnStatus `json:"turns,omitempty"`
+	// MadeAt is the canvas its shown take was made for when that is not the board's (API 1.112); not a status
+	MadeAt *MagicMadeAt `json:"made_at,omitempty"`
 }
+
+// MagicMadeAt is a canvas a take was made for (API 1.112).
+type MagicMadeAt = magic.MadeAt
 
 // MagicTurnStatus is one dialogue turn's status (API 1.89; the agent view's too, API 1.93).
 type MagicTurnStatus = magic.TurnStatus
@@ -115,6 +120,10 @@ type MagicTake struct {
 	// API 1.89: its seconds (a video or audio take) and a song's sections
 	DurationS *float64               `json:"duration_s"`
 	Sections  []gallery.AudioSection `json:"sections,omitempty"`
+	// API 1.112: its own size (null for audio) and a video's fps (null otherwise)
+	Width  *int     `json:"width"`
+	Height *int     `json:"height"`
+	FPS    *float64 `json:"fps"`
 }
 
 // MagicBlockRun is one run of a block (its run history).

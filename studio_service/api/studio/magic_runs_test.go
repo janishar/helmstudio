@@ -518,3 +518,37 @@ func TestAssetFirstViewIsTheInput(t *testing.T) {
 		t.Fatal("a new first view did not put the frame out of date")
 	}
 }
+
+// The canvas is not an input (API 1.112): a shot made at 24 fps stays done after the board goes to 30 fps (its length
+// counted in its run's frames, within one), shows made_at, and is out of date once its length really changes.
+func TestCanvasIsNotAnInput(t *testing.T) {
+	t1 := "11111111-1111-4111-8111-111111111111"
+	d := magic.Doc{Target: magic.Target{Width: 848, Height: 480, FPS: 24, SampleRate: 48000}}
+	b := &magic.Block{ID: "s1", Lane: "shots", Kind: "video", Name: "Shot 1", Length: 101, Takes: []string{t1},
+		Request: map[string]any{"kind": "video", "prompt": "the pier"}}
+	d.Blocks = []*magic.Block{b}
+	w, h, fps := 848, 480, 24
+	run := magicRunRow{Block: "s1", Status: "succeeded", Takes: []string{t1}, InputsHash: inputsHash(d, b), Width: &w, Height: &h, FPS: &fps}
+	if r := magic.Apply(d, magic.Op{Name: "canvas", Raw: []byte(`{"op":"canvas","width":1080,"height":1920,"fps":30}`)}); r.Error != "" {
+		t.Fatal(r.Error)
+	} else {
+		d = r.Doc
+	}
+	b = d.Blocks[0]
+	runs := []magicRunRow{run}
+	atCanvas(d, runs)
+	st := blockStatuses(d, runs)["s1"]
+	if st.Status != "done" || st.MadeAt == nil || *st.MadeAt != (dto.MagicMadeAt{Width: 848, Height: 480, FPS: 24}) {
+		t.Fatalf("after the canvas op: %+v", st)
+	}
+	b.Length += 10
+	runs = []magicRunRow{run}
+	atCanvas(d, runs)
+	if st := blockStatuses(d, runs)["s1"]; st.Status != "out_of_date" {
+		t.Fatalf("a longer shot: %+v", st)
+	}
+	w2, h2, f2 := 1080, 1920, 30
+	if madeAt(d, b, []magicRunRow{{Block: "s1", Takes: []string{t1}, Width: &w2, Height: &h2, FPS: &f2}}) != nil {
+		t.Fatal("made at the board's canvas")
+	}
+}

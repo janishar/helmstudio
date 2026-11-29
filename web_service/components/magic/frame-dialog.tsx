@@ -23,6 +23,7 @@ import {
   type MagicRequest,
   type Op,
   type Ref,
+  takeSizeText,
 } from "@/lib/magic";
 import {
   kindOf,
@@ -153,9 +154,7 @@ function Body({
   const done = b.takes.filter((id) => a.takes[id]?.status === "done");
   const running = Object.values(a.takes).filter((t) => t.block === b.id && t.status === "running");
   // each take by the style it was drawn in; a picture of your own is yours
-  const styleOf = new Map(
-    runs.flatMap((r) => r.takes.map((t) => [t, r.style ?? "film"] as const)),
-  );
+  const styleOf = new Map(runs.flatMap((r) => r.takes.map((t) => [t, r.style ?? "film"] as const)));
   // API 1.94: and by the variant it ran on ("Film · 2 · Turbo")
   const variantOfTake = (t: string) => a.takes[t]?.variant ?? "";
   const groups = [...STYLES, ["yours", "Yours"] as const].flatMap(([k, label]) => {
@@ -177,6 +176,7 @@ function Body({
           `${[...STYLES, ["yours", "Yours"] as const].find(([k]) => k === (styleOf.get(picked) ?? "yours"))?.[1]} ${n(picked)}`,
           madeBy(kinds, runs, picked),
           stage.seed != null && stage.seed >= 0 ? `seed ${stage.seed}` : "",
+          takeSizeText(stage),
         ]
           .filter(Boolean)
           .join(" · ")

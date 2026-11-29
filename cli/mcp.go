@@ -119,7 +119,7 @@ func newMCPServer(c *client) *mcp.Server {
 	c.app = "mcp" // its timeline edits are labelled via mcp
 	s := &mcpServer{c: c, runs: map[string]bool{}}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "helmstudio", Version: "1"}, &mcp.ServerOptions{
-		Instructions: "helmstudio: find a workflow (list_workflows, get_workflow), run_workflow, wait_run, then get_take to see a take. Inputs are take ids; upload turns a local image into one. To edit a sequence: show_timeline (clip ids, revision), try_timeline_edit, then edit_timeline with the same ops and base_revision; timeline_frame to look at a time; restore_timeline goes back. Magic boards: list_boards or create_board, show_board (block ids, revision), try_board_edit then edit_board; plan_board shows the cost before run_blocks (no card here: plan first); board_frame looks at a time; send_to_timeline makes a sequence.",
+		Instructions: "helmstudio: find a workflow (list_workflows, get_workflow), run_workflow, wait_run, then get_take to see a take. Inputs are take ids; upload turns a local image into one. To edit a sequence: show_timeline (clip ids, revision), try_timeline_edit, then edit_timeline with the same ops and base_revision; timeline_frame to look at a time; restore_timeline goes back; a canvas op changes a sequence's size, fps or fit, set {clip, fit} or {clip, speed: \"fill\"} a clip's own fit or slow-or-fast to fill. Magic boards: list_boards or create_board, show_board (block ids, revision), try_board_edit then edit_board; plan_board shows the cost before run_blocks (no card here: plan first); board_frame looks at a time; send_to_timeline makes a sequence.",
 	})
 	handlers := s.handlers()
 	for name, t := range mcpCatalog() {

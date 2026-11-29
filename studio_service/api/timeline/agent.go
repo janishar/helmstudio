@@ -2,6 +2,8 @@ package timeline
 
 import (
 	"encoding/json"
+	"fmt"
+	"math"
 	"reflect"
 	"slices"
 )
@@ -19,6 +21,7 @@ type Diff struct {
 	Duration [2]float64 `json:"duration"`
 	Markers  TrackDiff  `json:"markers"`           // 1.50: markers by id (changed: at, name, color)
 	Ducking  []*Ducking `json:"ducking,omitempty"` // 1.106: [before, after], only when it changed
+	Target   []Target   `json:"target,omitempty"`  // 1.113: [before, after], only when it changed (the canvas op)
 }
 
 // Change is one clip's, track's or (1.50) marker's changed fields, each [before, after] (absent = null).
@@ -37,7 +40,8 @@ type TrackDiff struct {
 }
 
 var diffFields = []string{"take_id", "in", "out", "hold", "at", "gain_db", "mute", "transition_in", "alternatives",
-	"shot", "offline", "track", "link", "fade_in", "fade_out", "crossfade"} // link: 1.50; the fades: 1.106
+	"shot", "offline", "track", "link", "fade_in", "fade_out", "crossfade", "speed", "fit"} // link: 1.50; the fades: 1.106;
+// speed and fit: 1.113
 
 // fieldsOf is v as JSON fields (numbers as float64, as the reference compares them).
 func fieldsOf(v any) map[string]any {
@@ -131,6 +135,9 @@ func DiffDocs(before, after Doc) Diff {
 	if !reflect.DeepEqual(fieldsOf(before)["ducking"], fieldsOf(after)["ducking"]) {
 		out.Ducking = []*Ducking{before.Ducking, after.Ducking}
 	}
+	if before.Target != after.Target {
+		out.Target = []Target{before.Target, after.Target}
+	}
 	return out
 }
 
@@ -164,6 +171,51 @@ type AgentClip struct {
 	Crossfade     *float64 `json:"crossfade,omitempty"`
 	CrossfadeMode string   `json:"crossfade_mode,omitempty"`
 	Sound         string   `json:"sound,omitempty"`
+	// 1.113: a fill clip's speed and rate, a clip's own fit, a V1 picture made at another size or fps
+	Speed  string  `json:"speed,omitempty"`
+	Rate   float64 `json:"rate,omitempty"`
+	Fit    string  `json:"fit,omitempty"`
+	MadeAt *MadeAt `json:"made_at,omitempty"`
+}
+
+// fitWords are a fit's words in a History row (1.113).
+var fitWords = map[string]string{"contain": "fit", "crop": "crop", "fit_width": "fit width", "fit_height": "fit height"}
+
+// CanvasSummary is a sequence's canvas change as its History row says it (1.113): "Sequence 1280 × 720 · 24 fps →
+// 1080 × 1920 · 30 fps, crop", or "Sequence fit: crop" when only the fit changed; "" when nothing changed.
+func CanvasSummary(was, now Target) string {
+	fit := func(t Target) string { return fitWords[t.FitOf(Clip{})] }
+	if was.Width == now.Width && was.Height == now.Height && was.FPS == now.FPS {
+		if fit(was) == fit(now) {
+			return ""
+		}
+		return "Sequence fit: " + fit(now)
+	}
+	return fmt.Sprintf("Sequence %d × %d · %g fps → %d × %d · %g fps, %s", was.Width, was.Height, was.FPS,
+		now.Width, now.Height, now.FPS, fit(now))
+}
+
+// MadeAt is the size and (a video) fps a workflow made a take at (1.113).
+type MadeAt struct {
+	Width  int      `json:"width"`
+	Height int      `json:"height"`
+	FPS    *float64 `json:"fps"`
+}
+
+// MadeAtOf is t_made_at: tk's size and fps when a workflow made it (made_with) for another size or (a video) fps
+// than target's, else nil. An upload, import, export or bake never was made for a size.
+func MadeAtOf(tk Take, kind string, target Target) *MadeAt {
+	if tk.MadeWith == nil || (kind != "video" && kind != "image") || tk.Width == 0 {
+		return nil
+	}
+	var fps *float64
+	if kind == "video" && tk.FPS != 0 {
+		fps = new(tk.FPS)
+	}
+	if tk.Width == target.Width && tk.Height == target.Height && (fps == nil || math.Abs(*fps-target.FPS) < 1e-6) {
+		return nil
+	}
+	return &MadeAt{tk.Width, tk.Height, fps}
 }
 
 // AgentMarker is one marker of the agent view (1.50).
@@ -235,6 +287,13 @@ func Agent(doc Doc, takes map[string]Take) AgentView {
 			if ti > 0 && kind == "audio" {
 				ac.Sound = takes[c.Take()].Sound
 			}
+			if c.Speed != "" { // 1.113
+				ac.Speed, ac.Rate = c.Speed, c.Rate()
+			}
+			ac.Fit = c.Fit
+			if tk, ok := takes[c.Take()]; ok && ti == 0 {
+				ac.MadeAt = MadeAtOf(tk, kind, doc.Target)
+			}
 			out.Clips = append(out.Clips, ac)
 		}
 	}
@@ -278,7 +337,7 @@ func FrameAtTime(doc Doc, t float64, takes map[string]Take) FrameTime {
 		case kind == "image":
 			out.Shown = str("image")
 		default:
-			src, last := g.S(g.F(val(c.In))+f-a), g.S(g.F(takes[c.Take()].DurationS)-1)
+			src, last := Src(c, f, a, g), g.S(g.F(takes[c.Take()].DurationS)-1)
 			out.T, out.Shown, out.ShownT = &src, str("last"), &last
 			if 2*g.F(src) <= g.F(last) {
 				out.Shown, out.ShownT = str("first"), new(0.0)

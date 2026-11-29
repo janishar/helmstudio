@@ -1,13 +1,20 @@
 // Magic's board (plan 39 §45.6; contracts/README.md "Magic"): the document one board is (openapi.yaml MagicDoc), and
 // the named ops that edit it (MagicOp). Pure: no React, no storage, no runtime imports (contracts/replay_magic.mjs runs
 // it under node). Studio applies the same ops (studio_service/api/magic/ops.go); contracts/fixtures/magic/edits.json
-// keeps the two the same. Times are frames at the board's fps.
+// keeps the two the same. Times are frames at the board's fps (API 1.112: the canvas op rescales them on a new fps).
 
 export type Kind = "frame" | "image" | "video" | "voice" | "music" | "sound";
 export type Role = "storyboard" | "shots" | "voice" | "music" | "sound" | "free";
 export type TransitionKind = "cut" | "dissolve" | "fade" | "wipe" | "morph" | "crossfade";
 
-export type Target = { width: number; height: number; fps: number; sample_rate: number };
+/** API 1.112: how a take of another shape fills the canvas (absent: crop). */
+export type Fit = "contain" | "crop" | "fit_width" | "fit_height";
+/** API 1.113: the kinds a block's own fit and speed are for */
+export const FIT_KINDS: readonly Kind[] = ["frame", "image", "video"];
+export const SPEED_KINDS: readonly Kind[] = ["video", "voice", "music", "sound"];
+export type Target = { width: number; height: number; fps: number; sample_rate: number; fit?: Fit };
+/** API 1.112: the canvas a block's shown take was made for, when it is not the board's now. */
+export type MadeAt = { width: number; height: number; fps: number };
 /** A lane; its place in `lanes` is its order. `kind`: the kind Add picks first (any kind goes on any lane). */
 export type Lane = { id: string; name: string; role: Role; hidden?: boolean; kind?: Kind };
 /** An @ pick inside a request: an asset, or another block's first frame, last frame or take. */
@@ -80,6 +87,10 @@ export type Block = {
   /** API 1.106, a voice, music or sound block: seconds its sound rises from / falls to silence (absent = 0) */
   fade_in?: number;
   fade_out?: number;
+  /** API 1.113, a frame, image or video block: its own fit over the board's */
+  fit?: Fit;
+  /** API 1.113, a video or sound block: its take retimed to fill the block (slow or fast to fill) */
+  speed?: "fill";
 };
 /** API 1.106: Duck music under voice (a board without it: on at −12 dB). */
 export type Ducking = { on: boolean; db?: number };
@@ -158,6 +169,9 @@ export type Op =
         /** API 1.106: 0 or null removes */
         fade_in?: number | null;
         fade_out?: number | null;
+        /** API 1.113: null removes */
+        fit?: Fit | null;
+        speed?: "fill" | null;
       };
     }
   /** API 1.106: Duck music (absent fields kept) */
@@ -177,7 +191,9 @@ export type Op =
       };
     }
   /** a block's own picture (an upload, a Gallery take): added to its takes and pinned */
-  | { op: "take_add"; id: string; take: string };
+  | { op: "take_add"; id: string; take: string }
+  /** API 1.112: the canvas (absent fields kept); a new fps rescales every frame so times in seconds stay */
+  | { op: "canvas"; width?: number; height?: number; fps?: number; fit?: Fit };
 
 export type Applied = { doc: Doc } | { error: string };
 
@@ -510,7 +526,14 @@ export function apply(doc: Doc, op: Op): Applied {
     case "block": {
       const b = get(op.id);
       if (!b) return { error: "That block is gone." };
+      // API 1.113: the board rules' 422s, by the block's index
+      const bi = d.blocks.indexOf(b);
+      if (op.set.fit && !FIT_KINDS.includes(b.kind))
+        return { error: `blocks[${bi}]: fit is for picture blocks` };
+      if (op.set.speed && !SPEED_KINDS.includes(b.kind))
+        return { error: `blocks[${bi}]: speed is for video and sound blocks` };
       Object.assign(b, structuredClone(op.set));
+      for (const k of ["fit", "speed"] as const) if (k in op.set && !op.set[k]) delete b[k];
       if ("pinned" in op.set && !op.set.pinned) delete b.pinned;
       if ("gain_db" in op.set && !op.set.gain_db) delete b.gain_db; // 0 or null: no level
       for (const k of ["fade_in", "fade_out"] as const) {
@@ -613,7 +636,119 @@ export function apply(doc: Doc, op: Op): Applied {
       b.pinned = op.take;
       return { doc: d };
     }
+    case "canvas":
+      return canvas(d, op);
   }
+}
+
+// ------------------------------------------------------------------------------------------------ the canvas (API 1.112)
+
+/** A side snapped to the nearest multiple of 8 (halves up), then held to 16-8192. */
+export const snap8 = (v: number) => Math.min(8192, Math.max(16, Math.floor((v + 4) / 8) * 8));
+/** Frames `x` at fps `from` as frames at fps `to`, half up in whole numbers (studio's R). */
+export const rescale = (x: number, from: number, to: number) =>
+  Math.floor((2 * x * to + from) / (2 * from));
+export const FIT_WORDS: Record<Fit, string> = {
+  contain: "fit",
+  crop: "crop",
+  fit_width: "fit width",
+  fit_height: "fit height",
+};
+/** "848 × 480 · 24 fps" */
+export const canvasText = (t: { width: number; height: number; fps: number }) =>
+  `${t.width} × ${t.height} · ${t.fps} fps`;
+/** Whether two sizes have the same shape (nothing to fit). */
+export const sameShape = (
+  a: { width: number; height: number },
+  b: { width: number; height: number },
+) => a.width * b.height === b.width * a.height;
+/** History's words for a canvas op on `was`: "Canvas 848 × 480 · 24 fps → 1080 × 1920 · 30 fps, crop", the fit
+ * alone "Canvas fit: fit width". */
+export function canvasSummary(was: Target, now: Target): string {
+  const fit = FIT_WORDS[now.fit ?? "crop"];
+  if (canvasText(was) === canvasText(now)) return `Canvas fit: ${fit}`;
+  return `Canvas ${canvasText(was)} → ${canvasText(now)}, ${fit}`;
+}
+/** The grey badge on a block: only the parts that differ from the board's ("848 × 480 · 24 fps"); its title says
+ * "Made at" (owner, 2026-11-29: "yes shorten the badge"). */
+export function madeAtBadge(m: MadeAt, t: Target): string {
+  const size = m.width !== t.width || m.height !== t.height ? `${m.width} × ${m.height}` : "";
+  const fps = m.fps !== t.fps ? `${m.fps} fps` : "";
+  return [size, fps].filter(Boolean).join(" · ") || canvasText(m);
+}
+/** The fix list's words: "made at 848 × 480 · 24 fps". */
+export const madeAtText = (m: MadeAt, t: Target): string => `made at ${madeAtBadge(m, t)}`;
+/** A take's size and length for the dialogs' model line: a video "832 × 512 · 4.0 s", an image its size, audio its
+ * length (a still has no duration, audio no size). */
+export function takeSizeText(t: {
+  width?: number | null;
+  height?: number | null;
+  duration?: number | null;
+}): string {
+  return [
+    t.width && t.height ? `${t.width} × ${t.height}` : "",
+    t.duration ? `${t.duration.toFixed(1)} s` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+/** How a picture of this size fills the canvas by the fit, as CSS object-fit (a take of unknown size: contain, cover
+ * for crop). fit_width on a wider take and fit_height on a taller one show it whole; the others cover. */
+export function objectFit(t: Target, w?: number | null, h?: number | null): "cover" | "contain" {
+  const fit = t.fit ?? "crop";
+  if (fit === "crop") return "cover";
+  if (fit === "contain") return "contain";
+  if (!w || !h) return "contain";
+  const wider = w * t.height > t.width * h;
+  return (fit === "fit_width") === wider ? "contain" : "cover";
+}
+
+/** Whether a canvas edit made on revision `rev` is still the board's latest at `now` (on its way: rev; stored: rev
+ * + 1): the toast's Undo takes back only the canvas change itself (row 6's review). */
+export const canvasLatest = (rev: number, now: number) => now === rev || now === rev + 1;
+
+/** API 1.113: a fill block's rate, its shown take's seconds ÷ the block's (before the 0.25-4 hold); null without. */
+export function rateOf(b: Block, take: TakeInfo | undefined, fps: number): number | null {
+  if (b.speed !== "fill" || !take?.duration || b.length < 1) return null;
+  return take.duration / (b.length / fps);
+}
+/** The rate it plays at: held to 0.25-4. */
+export const playRate = (r: number) => Math.min(4, Math.max(0.25, r));
+/** "×0.8", "×1.33": a rate as the mark says it. */
+export const rateText = (r: number) => `${+r.toFixed(2)}×`;
+/** The warning of a fill block outside 0.25-4: "Shot 2 needs 4.4× to fill; it plays at 4× and stops." */
+export const speedWarning = (b: Block, r: number) =>
+  r > 4 || r < 0.25
+    ? `${b.name} needs ${+r.toFixed(1)}× to fill; it plays at ${r > 4 ? 4 : 0.25}× and stops.`
+    : null;
+
+function canvas(d: Doc, op: Extract<Op, { op: "canvas" }>): Applied {
+  const t = d.target;
+  const fps = op.fps ?? t.fps;
+  if (!Number.isInteger(fps) || fps < 1 || fps > 120)
+    return { error: "fps is a whole number from 1 to 120." };
+  for (const v of [op.width, op.height])
+    if (v !== undefined && (!Number.isFinite(v) || v < 1 || v > 8192))
+      return { error: "width and height are 1 to 8192." };
+  if (fps !== t.fps) {
+    const r = (x: number) => rescale(x, t.fps, fps);
+    for (const b of d.blocks) {
+      const at = r(b.at);
+      const length = r(b.at + b.length) - at;
+      if (length < 1) return { error: `${b.name} is too short for ${fps} fps.` };
+      b.at = at;
+      b.length = length;
+    }
+    for (const x of d.transitions) if (x.length > 0) x.length = Math.max(1, r(x.length));
+  }
+  d.target = {
+    ...t,
+    width: op.width !== undefined ? snap8(op.width) : t.width,
+    height: op.height !== undefined ? snap8(op.height) : t.height,
+    fps,
+    ...(op.fit ? { fit: op.fit } : {}),
+  };
+  return { doc: tidy(d) };
 }
 
 export const ASSET_KINDS: AssetKind[] = ["character", "prop", "place"];
@@ -818,6 +953,10 @@ export type TakeInfo = {
   variant?: string;
   /** API 1.106: seconds its run went past its block for a crossfade */
   tail?: number;
+  /** API 1.112: its own size (a picture's) and fps (a video's); Play fits and retimes it to the canvas */
+  width?: number;
+  height?: number;
+  fps?: number;
 };
 export type Takes = Record<string, TakeInfo>;
 

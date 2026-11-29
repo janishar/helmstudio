@@ -1,0 +1,3659 @@
+{
+ "description": "API 1.113 (plan 43, alpha.8 rows 12 and 13): the Timeline's canvas op (size in steps of 8, any fps keeping cuts in seconds, the fit) and a clip's own fit and speed (fill); check.py's edits reference (kept apart from edits.json until every implementation reads them)",
+ "takes": {
+  "aaaaaaaa-0000-4000-8000-000000000003": {
+   "kind": "video",
+   "duration_s": 5.041666666666667,
+   "fps": 24,
+   "frames": 121,
+   "has_audio": true,
+   "width": 704,
+   "height": 448,
+   "bytes": 400000,
+   "made_with": {
+    "workflow_id": "ltx"
+   }
+  },
+  "aaaaaaaa-0000-4000-8000-000000000004": {
+   "kind": "video",
+   "duration_s": 4.0,
+   "fps": 24,
+   "frames": 96,
+   "has_audio": true,
+   "width": 1920,
+   "height": 1080,
+   "bytes": 300000
+  },
+  "aaaaaaaa-0000-4000-8000-000000000005": {
+   "kind": "video",
+   "duration_s": 8.0,
+   "fps": 25,
+   "frames": 200,
+   "has_audio": false,
+   "width": 704,
+   "height": 448,
+   "bytes": 500000,
+   "made_with": {
+    "workflow_id": "ltx"
+   }
+  },
+  "bbbbbbbb-0000-4000-8000-000000000001": {
+   "kind": "image",
+   "width": 256,
+   "height": 128,
+   "bytes": 90000
+  },
+  "dddddddd-0000-4000-8000-000000000002": {
+   "kind": "audio",
+   "duration_s": 4,
+   "has_audio": true,
+   "bytes": 96000,
+   "sample_rate": 48000,
+   "sound": "voice"
+  },
+  "dddddddd-0000-4000-8000-000000000001": {
+   "kind": "audio",
+   "duration_s": 10,
+   "has_audio": true,
+   "bytes": 96000,
+   "sample_rate": 48000,
+   "sound": "music"
+  }
+ },
+ "cases": [
+  {
+   "description": "1.113 canvas: 24 to 30 fps keeps every cut in seconds: V1 lengths, the dissolve's seconds (12 to 16 frames), audio starts and the marker on the new grid",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 1.0,
+        "out": 4.0,
+        "gain_db": 0,
+        "mute": false,
+        "transition_in": {
+         "type": "dissolve",
+         "frames": 12
+        },
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 3.0
+       },
+       {
+        "id": "c",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 3,
+        "at": 6.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "m",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 3.0,
+        "at": 0.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       },
+       {
+        "id": "n",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 4.5,
+        "at": 3.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 8.0,
+    "frames": 192,
+    "markers": [
+     {
+      "id": "k1",
+      "at": 7.0,
+      "name": "end"
+     }
+    ]
+   },
+   "op": {
+    "op": "canvas",
+    "fps": 30
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 30,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 3.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 1.0,
+         "out": 4.0,
+         "gain_db": 0,
+         "mute": false,
+         "transition_in": {
+          "type": "dissolve",
+          "frames": 16
+         },
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 3.0
+        },
+        {
+         "id": "c",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 3,
+         "at": 6.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "m",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 3.0,
+         "at": 0.5,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        },
+        {
+         "id": "n",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 4.5,
+         "at": 3.5,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 8.0,
+     "frames": 240,
+     "markers": [
+      {
+       "id": "k1",
+       "at": 7.0,
+       "name": "end"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "description": "1.113 canvas: width and height snap to steps of 8 (1990 to 1992, 1125 to 1128); nothing moves",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 1.0,
+        "out": 4.0,
+        "gain_db": 0,
+        "mute": false,
+        "transition_in": {
+         "type": "dissolve",
+         "frames": 12
+        },
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 3.0
+       },
+       {
+        "id": "c",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 3,
+        "at": 6.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "m",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 3.0,
+        "at": 0.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       },
+       {
+        "id": "n",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 4.5,
+        "at": 3.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 8.0,
+    "frames": 192,
+    "markers": [
+     {
+      "id": "k1",
+      "at": 7.0,
+      "name": "end"
+     }
+    ]
+   },
+   "op": {
+    "op": "canvas",
+    "width": 1990,
+    "height": 1125
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 1992,
+      "height": 1128,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 3.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 1.0,
+         "out": 4.0,
+         "gain_db": 0,
+         "mute": false,
+         "transition_in": {
+          "type": "dissolve",
+          "frames": 12
+         },
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 3.0
+        },
+        {
+         "id": "c",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 3,
+         "at": 6.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "m",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 3.0,
+         "at": 0.5,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        },
+        {
+         "id": "n",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 4.5,
+         "at": 3.5,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 8.0,
+     "frames": 192,
+     "markers": [
+      {
+       "id": "k1",
+       "at": 7.0,
+       "name": "end"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "description": "1.113 canvas: the fit alone",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 1.0,
+        "out": 4.0,
+        "gain_db": 0,
+        "mute": false,
+        "transition_in": {
+         "type": "dissolve",
+         "frames": 12
+        },
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 3.0
+       },
+       {
+        "id": "c",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 3,
+        "at": 6.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "m",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 3.0,
+        "at": 0.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       },
+       {
+        "id": "n",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 4.5,
+        "at": 3.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 8.0,
+    "frames": 192,
+    "markers": [
+     {
+      "id": "k1",
+      "at": 7.0,
+      "name": "end"
+     }
+    ]
+   },
+   "op": {
+    "op": "canvas",
+    "fit": "fit_width"
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000,
+      "fit": "fit_width"
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 3.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 1.0,
+         "out": 4.0,
+         "gain_db": 0,
+         "mute": false,
+         "transition_in": {
+          "type": "dissolve",
+          "frames": 12
+         },
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 3.0
+        },
+        {
+         "id": "c",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 3,
+         "at": 6.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "m",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 3.0,
+         "at": 0.5,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        },
+        {
+         "id": "n",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 4.5,
+         "at": 3.5,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 8.0,
+     "frames": 192,
+     "markers": [
+      {
+       "id": "k1",
+       "at": 7.0,
+       "name": "end"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "description": "1.113 canvas: the fit back to the default (null): contain, absent",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000,
+     "fit": "crop"
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "at": 0.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": []
+     }
+    ],
+    "duration_s": 3.0,
+    "frames": 72
+   },
+   "op": {
+    "op": "canvas",
+    "fit": null
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 3.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "at": 0.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": []
+      }
+     ],
+     "duration_s": 3.0,
+     "frames": 72
+    }
+   }
+  },
+  {
+   "description": "1.113 canvas: any whole fps, 12: a one-frame clip at 24 rounds to none: canvas_short",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 1.0416666666666667,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 0.041666666666666664,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "at": 1.0416666666666667
+       },
+       {
+        "id": "c",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 1.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "at": 1.0833333333333333
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": []
+     }
+    ],
+    "duration_s": 2.0833333333333335,
+    "frames": 50
+   },
+   "op": {
+    "op": "canvas",
+    "fps": 12
+   },
+   "expect": {
+    "error": "canvas_short"
+   }
+  },
+  {
+   "description": "1.113 canvas: 24 to 30: the dissolve's 16 frames would pass Shot 1's take end, so it is 14 (a warning)",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 4.791666666666667,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.25,
+        "out": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "transition_in": {
+         "type": "dissolve",
+         "frames": 12
+        },
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 4.791666666666667
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": []
+     }
+    ],
+    "duration_s": 6.541666666666667,
+    "frames": 157
+   },
+   "op": {
+    "op": "canvas",
+    "fps": 30
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 30,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 4.8,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.26666666666666666,
+         "out": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "transition_in": {
+          "type": "dissolve",
+          "frames": 14
+         },
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 4.8
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": []
+      }
+     ],
+     "duration_s": 6.533333333333333,
+     "frames": 196
+    },
+    "warnings": [
+     "canvas_dissolve: Shot 2's dissolve is now 14 frames"
+    ]
+   }
+  },
+  {
+   "description": "1.113 canvas: to 23.976, an NTSC rate: times on its exact grid",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 1.0,
+        "out": 4.0,
+        "gain_db": 0,
+        "mute": false,
+        "transition_in": {
+         "type": "dissolve",
+         "frames": 12
+        },
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 3.0
+       },
+       {
+        "id": "c",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 3,
+        "at": 6.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "m",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 3.0,
+        "at": 0.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       },
+       {
+        "id": "n",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 4.5,
+        "at": 3.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 8.0,
+    "frames": 192,
+    "markers": [
+     {
+      "id": "k1",
+      "at": 7.0,
+      "name": "end"
+     }
+    ]
+   },
+   "op": {
+    "op": "canvas",
+    "fps": 23.976
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 23.976,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 3.003,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 1.001,
+         "out": 4.004,
+         "gain_db": 0,
+         "mute": false,
+         "transition_in": {
+          "type": "dissolve",
+          "frames": 12
+         },
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 3.003
+        },
+        {
+         "id": "c",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 2.002,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 3,
+         "at": 6.006
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "m",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 3.0,
+         "at": 0.5005,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        },
+        {
+         "id": "n",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 4.5,
+         "at": 3.5035,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 8.008,
+     "frames": 192,
+     "markers": [
+      {
+       "id": "k1",
+       "at": 7.007,
+       "name": "end"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "description": "1.113 canvas: 24 to 25: an audio clip now running past V1's end is cut there (a warning)",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 1.0416666666666667,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "at": 0.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "m",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 0.5416666666666666,
+        "at": 0.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 1.0416666666666667,
+    "frames": 25
+   },
+   "op": {
+    "op": "canvas",
+    "fps": 25
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 25,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 1.04,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "at": 0.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "m",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 0.52,
+         "at": 0.52,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 1.04,
+     "frames": 26
+    },
+    "warnings": [
+     "canvas_cut: clip m now ends where the next clip or the sequence starts or ends"
+    ]
+   }
+  },
+  {
+   "description": "1.113 set speed fill: the clip keeps its length (hold = now's, rate 1)",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 1.0,
+        "out": 4.0,
+        "gain_db": 0,
+        "mute": false,
+        "transition_in": {
+         "type": "dissolve",
+         "frames": 12
+        },
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 3.0
+       },
+       {
+        "id": "c",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 3,
+        "at": 6.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "m",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 3.0,
+        "at": 0.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       },
+       {
+        "id": "n",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 4.5,
+        "at": 3.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 8.0,
+    "frames": 192,
+    "markers": [
+     {
+      "id": "k1",
+      "at": 7.0,
+      "name": "end"
+     }
+    ]
+   },
+   "op": {
+    "op": "set",
+    "clip": "a",
+    "speed": "fill"
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 3.0,
+         "hold": 3.0,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 1.0,
+         "out": 4.0,
+         "gain_db": 0,
+         "mute": false,
+         "transition_in": {
+          "type": "dissolve",
+          "frames": 12
+         },
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 3.0
+        },
+        {
+         "id": "c",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 3,
+         "at": 6.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "m",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 3.0,
+         "at": 0.5,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        },
+        {
+         "id": "n",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 4.5,
+         "at": 3.5,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 8.0,
+     "frames": 192,
+     "markers": [
+      {
+       "id": "k1",
+       "at": 7.0,
+       "name": "end"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "description": "1.113 set speed fill with a hold: 3 s of take played over 5 s (0.6×); V1 ripples",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 1.0,
+        "out": 4.0,
+        "gain_db": 0,
+        "mute": false,
+        "transition_in": {
+         "type": "dissolve",
+         "frames": 12
+        },
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 3.0
+       },
+       {
+        "id": "c",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 3,
+        "at": 6.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "m",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 3.0,
+        "at": 0.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       },
+       {
+        "id": "n",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 4.5,
+        "at": 3.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 8.0,
+    "frames": 192,
+    "markers": [
+     {
+      "id": "k1",
+      "at": 7.0,
+      "name": "end"
+     }
+    ]
+   },
+   "op": {
+    "op": "set",
+    "clip": "a",
+    "speed": "fill",
+    "hold": 5.0
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 3.0,
+         "hold": 5.0,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 1.0,
+         "out": 4.0,
+         "gain_db": 0,
+         "mute": false,
+         "transition_in": {
+          "type": "dissolve",
+          "frames": 12
+         },
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 5.0
+        },
+        {
+         "id": "c",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 3,
+         "at": 8.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "m",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 3.0,
+         "at": 0.5,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        },
+        {
+         "id": "n",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 4.5,
+         "at": 3.5,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 10.0,
+     "frames": 240,
+     "markers": [
+      {
+       "id": "k1",
+       "at": 7.0,
+       "name": "end"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "description": "1.113 set speed fill past 4×: speed_range",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 1.0,
+        "out": 4.0,
+        "gain_db": 0,
+        "mute": false,
+        "transition_in": {
+         "type": "dissolve",
+         "frames": 12
+        },
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 3.0
+       },
+       {
+        "id": "c",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 3,
+        "at": 6.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "m",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 3.0,
+        "at": 0.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       },
+       {
+        "id": "n",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 4.5,
+        "at": 3.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 8.0,
+    "frames": 192,
+    "markers": [
+     {
+      "id": "k1",
+      "at": 7.0,
+      "name": "end"
+     }
+    ]
+   },
+   "op": {
+    "op": "set",
+    "clip": "a",
+    "speed": "fill",
+    "hold": 0.5
+   },
+   "expect": {
+    "problems": [
+     [
+      "marker_past_end",
+      null,
+      "k1"
+     ],
+     [
+      "past_end",
+      "A2",
+      "n"
+     ],
+     [
+      "speed_range",
+      "V1",
+      "a"
+     ]
+    ]
+   }
+  },
+  {
+   "description": "1.113 set speed null: back to trim, as long as what it plays",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 5.0,
+        "speed": "fill",
+        "fit": "crop",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 5.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "l",
+        "take_id": "dddddddd-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 4.0,
+        "at": 1.0,
+        "hold": 3.0,
+        "speed": "fill",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000002"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 7.0,
+    "frames": 168
+   },
+   "op": {
+    "op": "set",
+    "clip": "a",
+    "speed": null
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 4.0,
+         "fit": "crop",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 4.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "l",
+         "take_id": "dddddddd-0000-4000-8000-000000000002",
+         "in": 0.0,
+         "out": 4.0,
+         "at": 1.0,
+         "hold": 3.0,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000002"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 6.0,
+     "frames": 144
+    }
+   }
+  },
+  {
+   "description": "1.113 set speed on an image: speed_clip",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 1.0,
+        "out": 4.0,
+        "gain_db": 0,
+        "mute": false,
+        "transition_in": {
+         "type": "dissolve",
+         "frames": 12
+        },
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 3.0
+       },
+       {
+        "id": "c",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 3,
+        "at": 6.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "m",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 3.0,
+        "at": 0.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       },
+       {
+        "id": "n",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 4.5,
+        "at": 3.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 8.0,
+    "frames": 192,
+    "markers": [
+     {
+      "id": "k1",
+      "at": 7.0,
+      "name": "end"
+     }
+    ]
+   },
+   "op": {
+    "op": "set",
+    "clip": "c",
+    "speed": "fill"
+   },
+   "expect": {
+    "problems": [
+     [
+      "speed_clip",
+      "V1",
+      "c"
+     ]
+    ]
+   }
+  },
+  {
+   "description": "1.113 set fit on a V1 clip",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 1.0,
+        "out": 4.0,
+        "gain_db": 0,
+        "mute": false,
+        "transition_in": {
+         "type": "dissolve",
+         "frames": 12
+        },
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 3.0
+       },
+       {
+        "id": "c",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 3,
+        "at": 6.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "m",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 3.0,
+        "at": 0.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       },
+       {
+        "id": "n",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 4.5,
+        "at": 3.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 8.0,
+    "frames": 192,
+    "markers": [
+     {
+      "id": "k1",
+      "at": 7.0,
+      "name": "end"
+     }
+    ]
+   },
+   "op": {
+    "op": "set",
+    "clip": "b",
+    "fit": "contain"
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 3.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 1.0,
+         "out": 4.0,
+         "fit": "contain",
+         "gain_db": 0,
+         "mute": false,
+         "transition_in": {
+          "type": "dissolve",
+          "frames": 12
+         },
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 3.0
+        },
+        {
+         "id": "c",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 3,
+         "at": 6.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "m",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 3.0,
+         "at": 0.5,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        },
+        {
+         "id": "n",
+         "take_id": "dddddddd-0000-4000-8000-000000000001",
+         "in": 0.0,
+         "out": 4.5,
+         "at": 3.5,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000001"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 8.0,
+     "frames": 192,
+     "markers": [
+      {
+       "id": "k1",
+       "at": 7.0,
+       "name": "end"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "description": "1.113 set fit null takes it off",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 5.0,
+        "speed": "fill",
+        "fit": "crop",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 5.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "l",
+        "take_id": "dddddddd-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 4.0,
+        "at": 1.0,
+        "hold": 3.0,
+        "speed": "fill",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000002"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 7.0,
+    "frames": 168
+   },
+   "op": {
+    "op": "set",
+    "clip": "a",
+    "fit": null
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 4.0,
+         "hold": 5.0,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 5.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "l",
+         "take_id": "dddddddd-0000-4000-8000-000000000002",
+         "in": 0.0,
+         "out": 4.0,
+         "at": 1.0,
+         "hold": 3.0,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000002"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 7.0,
+     "frames": 168
+    }
+   }
+  },
+  {
+   "description": "1.113 set fit on an audio clip: fit_clip",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 1.0,
+        "out": 4.0,
+        "gain_db": 0,
+        "mute": false,
+        "transition_in": {
+         "type": "dissolve",
+         "frames": 12
+        },
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 3.0
+       },
+       {
+        "id": "c",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 3,
+        "at": 6.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "m",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 3.0,
+        "at": 0.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       },
+       {
+        "id": "n",
+        "take_id": "dddddddd-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 4.5,
+        "at": 3.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000001"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 8.0,
+    "frames": 192,
+    "markers": [
+     {
+      "id": "k1",
+      "at": 7.0,
+      "name": "end"
+     }
+    ]
+   },
+   "op": {
+    "op": "set",
+    "clip": "m",
+    "fit": "crop"
+   },
+   "expect": {
+    "problems": [
+     [
+      "fit_clip",
+      "A2",
+      "m"
+     ]
+    ]
+   }
+  },
+  {
+   "description": "1.113 trim a fill clip's out: its length grows, what it plays is kept (rate falls)",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 5.0,
+        "speed": "fill",
+        "fit": "crop",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 5.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "l",
+        "take_id": "dddddddd-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 4.0,
+        "at": 1.0,
+        "hold": 3.0,
+        "speed": "fill",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000002"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 7.0,
+    "frames": 168
+   },
+   "op": {
+    "op": "trim",
+    "clip": "a",
+    "edge": "out",
+    "delta": 1.0
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 4.0,
+         "hold": 6.0,
+         "speed": "fill",
+         "fit": "crop",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 6.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "l",
+         "take_id": "dddddddd-0000-4000-8000-000000000002",
+         "in": 0.0,
+         "out": 4.0,
+         "at": 1.0,
+         "hold": 3.0,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000002"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 8.0,
+     "frames": 192
+    }
+   }
+  },
+  {
+   "description": "1.113 trim a fill clip's in: its length shrinks from the front, what it plays is kept",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 5.0,
+        "speed": "fill",
+        "fit": "crop",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 5.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "l",
+        "take_id": "dddddddd-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 4.0,
+        "at": 1.0,
+        "hold": 3.0,
+        "speed": "fill",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000002"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 7.0,
+    "frames": 168
+   },
+   "op": {
+    "op": "trim",
+    "clip": "a",
+    "edge": "in",
+    "delta": 1.0
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 4.0,
+         "hold": 4.0,
+         "speed": "fill",
+         "fit": "crop",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 4.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "l",
+         "take_id": "dddddddd-0000-4000-8000-000000000002",
+         "in": 0.0,
+         "out": 4.0,
+         "at": 1.0,
+         "hold": 3.0,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000002"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 6.0,
+     "frames": 144
+    }
+   }
+  },
+  {
+   "description": "1.113 trim a fill audio clip's in: its start and length move, what it plays is kept",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 5.0,
+        "speed": "fill",
+        "fit": "crop",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 5.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "l",
+        "take_id": "dddddddd-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 4.0,
+        "at": 1.0,
+        "hold": 3.0,
+        "speed": "fill",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000002"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 7.0,
+    "frames": 168
+   },
+   "op": {
+    "op": "trim",
+    "clip": "l",
+    "edge": "in",
+    "delta": 0.5
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 4.0,
+         "hold": 5.0,
+         "speed": "fill",
+         "fit": "crop",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 5.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "l",
+         "take_id": "dddddddd-0000-4000-8000-000000000002",
+         "in": 0.0,
+         "out": 4.0,
+         "at": 1.5,
+         "hold": 2.5,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000002"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 7.0,
+     "frames": 168
+    }
+   }
+  },
+  {
+   "description": "1.113 slip a fill clip: what it plays moves, its length is kept",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 1.0,
+        "out": 3.0,
+        "hold": 4.0,
+        "speed": "fill",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "at": 0.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": []
+     }
+    ],
+    "duration_s": 4.0,
+    "frames": 96
+   },
+   "op": {
+    "op": "slip",
+    "clip": "a",
+    "delta": 0.5
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 1.5,
+         "out": 3.5,
+         "hold": 4.0,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "at": 0.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": []
+      }
+     ],
+     "duration_s": 4.0,
+     "frames": 96
+    }
+   }
+  },
+  {
+   "description": "1.113 split a fill clip: the length and what it plays cut in the same ratio",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 5.0,
+        "speed": "fill",
+        "fit": "crop",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 5.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "l",
+        "take_id": "dddddddd-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 4.0,
+        "at": 1.0,
+        "hold": 3.0,
+        "speed": "fill",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000002"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 7.0,
+    "frames": 168
+   },
+   "op": {
+    "op": "split",
+    "track": "V1",
+    "at": 2.5,
+    "id": "a2"
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 2.0,
+         "hold": 2.5,
+         "speed": "fill",
+         "fit": "crop",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "a2",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 2.0,
+         "out": 4.0,
+         "hold": 2.5,
+         "speed": "fill",
+         "fit": "crop",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 2.5
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 5.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "l",
+         "take_id": "dddddddd-0000-4000-8000-000000000002",
+         "in": 0.0,
+         "out": 4.0,
+         "at": 1.0,
+         "hold": 3.0,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000002"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 7.0,
+     "frames": 168
+    }
+   }
+  },
+  {
+   "description": "1.113 split a fill audio clip",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 5.0,
+        "speed": "fill",
+        "fit": "crop",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 5.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "l",
+        "take_id": "dddddddd-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 4.0,
+        "at": 1.0,
+        "hold": 3.0,
+        "speed": "fill",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000002"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 7.0,
+    "frames": 168
+   },
+   "op": {
+    "op": "split",
+    "track": "A2",
+    "at": 2.6,
+    "id": "l2"
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 4.0,
+         "hold": 5.0,
+         "speed": "fill",
+         "fit": "crop",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 5.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "l",
+         "take_id": "dddddddd-0000-4000-8000-000000000002",
+         "in": 0.0,
+         "out": 2.111104166666667,
+         "at": 1.0,
+         "hold": 1.5833333333333333,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000002"
+         ]
+        },
+        {
+         "id": "l2",
+         "take_id": "dddddddd-0000-4000-8000-000000000002",
+         "in": 2.111104166666667,
+         "out": 4.0,
+         "at": 2.5833333333333335,
+         "hold": 1.4166666666666667,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000002"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 7.0,
+     "frames": 168
+    }
+   }
+  },
+  {
+   "description": "1.113 roll the cut after a fill clip: its length takes the frames",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 5.0,
+        "speed": "fill",
+        "fit": "crop",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "number": 2,
+        "at": 5.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "l",
+        "take_id": "dddddddd-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 4.0,
+        "at": 1.0,
+        "hold": 3.0,
+        "speed": "fill",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000002"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 7.0,
+    "frames": 168
+   },
+   "op": {
+    "op": "roll",
+    "clip": "b",
+    "delta": 1.0
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 4.0,
+         "hold": 6.0,
+         "speed": "fill",
+         "fit": "crop",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 1.0,
+         "out": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "number": 2,
+         "at": 6.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "l",
+         "take_id": "dddddddd-0000-4000-8000-000000000002",
+         "in": 0.0,
+         "out": 4.0,
+         "at": 1.0,
+         "hold": 3.0,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000002"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 7.0,
+     "frames": 168
+    }
+   }
+  }
+ ]
+}

@@ -29,7 +29,7 @@ var opFields = map[string][2][]string{
 	"remove":       {{"clip", "ripple"}, {"clip"}},
 	"lift":         {{"clip"}, {"clip"}},
 	"replace":      {{"clip", "take_id"}, {"clip", "take_id"}},
-	"set":          {{"clip", "gain_db", "mute", "hold", "transition_in", "link", "fade_in", "fade_out", "crossfade"}, {"clip"}},
+	"set":          {{"clip", "gain_db", "mute", "hold", "transition_in", "link", "fade_in", "fade_out", "crossfade", "speed", "fit"}, {"clip"}},
 	"add":          {{"take_ids", "track", "ids"}, {"take_ids"}},
 	"insert":       {{"at", "hold", "id"}, {"at", "hold"}},
 	"place":        {{"at", "hold", "id", "gap_id"}, {"at", "hold"}},
@@ -46,7 +46,8 @@ var opFields = map[string][2][]string{
 	"lift_range":    {{"from", "to", "ids"}, {"from", "to"}},
 	"marker":        {{"id", "at", "name", "color"}, {"at"}},
 	"remove_marker": {{"id"}, {"id"}},
-	"ducking":       {{"on", "db"}, {}}, // 1.106
+	"ducking":       {{"on", "db"}, {}},                      // 1.106
+	"canvas":        {{"width", "height", "fps", "fit"}, {}}, // 1.113: the sequence's size, fps and fit
 }
 
 // IDsOps take ids for the clips they make in `ids` (not one per take, as add's).
@@ -146,6 +147,43 @@ func checkOp(op timeline.Op) string {
 			return d[1:]
 		}
 	}
+	if op.Op == "canvas" { // 1.113
+		var k struct {
+			Width, Height *int
+			FPS           *float64
+		}
+		raw, _ := json.Marshal(op.Set)
+		if err := json.Unmarshal(raw, &k); err != nil {
+			return "width, height and fps have the wrong type"
+		}
+		switch {
+		case k.Width != nil && (*k.Width < 1 || *k.Width > 4096), k.Height != nil && (*k.Height < 1 || *k.Height > 4096):
+			return "width and height must be 1 to 4096"
+		case k.FPS != nil:
+			if _, _, ok := timeline.Rate(*k.FPS); !ok {
+				return "fps must be 23.976, 29.97, 59.94 or a whole number from 1 to 120"
+			}
+		}
+		for _, key := range []string{"width", "height", "fps"} {
+			if string(op.Set[key]) == "null" {
+				return key + " has the wrong type"
+			}
+		}
+	}
+	for _, key := range []string{"fit", "speed"} { // 1.113: canvas's fit, set's fit and speed (null removes)
+		raw, ok := op.Set[key]
+		if !ok || string(raw) == "null" {
+			continue
+		}
+		var v string
+		allowed := timeline.Fits
+		if key == "speed" {
+			allowed = []string{"fill"}
+		}
+		if json.Unmarshal(raw, &v) != nil || !slices.Contains(allowed, v) {
+			return key + " must be one of " + strings.Join(allowed, ", ")
+		}
+	}
 	for _, key := range []string{"name", "color", "ripple"} { // a null is not a value here
 		if raw, ok := op.Set[key]; ok && string(raw) == "null" {
 			return key + " has the wrong type"
@@ -192,6 +230,7 @@ func checkOp(op timeline.Op) string {
 				if err = json.Unmarshal(raw, &v); err == nil && v != nil && (*v < 0 || *v > 10) {
 					return "crossfade must be seconds from 0 to 10"
 				}
+			case "speed", "fit": // 1.113: checked above
 			case "link":
 				if err = json.Unmarshal(raw, &c.Link); err == nil && !ClipID.MatchString(*c.Link) {
 					return "link must be 1-16 lowercase letters or digits"

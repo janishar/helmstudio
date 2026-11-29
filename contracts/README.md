@@ -3965,7 +3965,7 @@ studio_service (Go: normalizes every write and restore, runs `add`, `insert`, `f
 Numbers in fixtures compare by value (1 = 1.0).
 
 - **Time** is JSON seconds on the target's exact grid. Rates: 23.976 → 24000/1001, 24, 25, 29.97 → 30000/1001, 30, 48,
-  50, 59.94 → 60000/1001, 60 (the fps matching within 1e-6). `frames(s) = rnd(s × num / den)`, `seconds(f) = f × den /
+  50, 59.94 → 60000/1001, 60 (the fps matching within 1e-6); from 1.113 any whole fps n 1-120 → n/1 (Timeline: canvas, clip fit and speed). `frames(s) = rnd(s × num / den)`, `seconds(f) = f × den /
   num`, computed in IEEE doubles in exactly that order; `rnd` = round half away from zero, exactly (Go `math.Round`; JS
   `Math.sign(x) * Math.round(Math.abs(x))`; never JS `Math.round` on a negative half). `snap(s) = seconds(frames(s))`.
   Audio-track `in` / `out` snap to the sample grid (`rnd(s × sample_rate) / sample_rate`); every other time to frames.
@@ -4009,6 +4009,9 @@ Numbers in fixtures compare by value (1 = 1.0).
 | `marker_past_end` | (1.50) a marker after the sequence's end, `frames(at) > frames` (with V1 clips; a marker on the end is fine) |
 | `fade_clip` | (1.106) a `fade_in` or `fade_out` on a clip without sound: an image, an empty slot or a line placeholder |
 | `crossfade_track` | (1.106) a `crossfade` on a V1 clip |
+| `speed_clip` | (1.113) a `speed` on an image or an empty slot |
+| `speed_range` | (1.113) a fill clip's rate outside 0.25-4 (V1 frames, audio samples) |
+| `fit_clip` | (1.113) a `fit` on an audio-track clip or an empty slot |
 
 - **Shot numbers** (from 1.29): a V1 clip's `number` (the board's "Shot 4 · birches"). Normalize keeps it as
   written on V1 and drops it on an audio track; studio alone gives numbers, when it stores a revision (every write,
@@ -4496,6 +4499,157 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
 - **Takes.** `MagicTake.duration_s` (a video's or audio take's seconds) and `sections` (a song with tagged lyrics,
   Take.audio.sections): the page draws a music block's sections as markers (a click seeks), else, for lyrics with
   `[tags]` and no take that has sections, the tags spread over the block by their lines.
+
+### Magic: canvas (API 1.112; alpha.8 row 6, plan 43, board docs/mock/MagicCanvas.dc.html; normative)
+
+A board's size and fps change after it is made (before 1.112 they were set by New board and locked). Times stay in
+seconds; old takes are fitted, never re-run by the change.
+
+- **The fit** (`MagicTarget.fit`: `crop`, `fit_width`, `fit_height`; absent = crop; `POST …/boards` `target` and `doc`
+  may set it): how a picture take of another shape fills the canvas. `crop` scales it to cover the canvas and cuts the
+  edges, centred; `fit_width` scales it to the canvas's width, `fit_height` to its height, keeping its aspect ratio,
+  centred (black where it does not reach, cut where it passes). A take of the canvas's shape is only scaled (up or
+  down). One setting per board; no per-shot override (backlog).
+- **The `canvas` op** `{op: canvas, width?, height?, fps?, fit?}` (absent fields kept): `width` and `height` snapped to
+  the nearest multiple of **8** (halves up: ⌊(v + 4) / 8⌋ × 8), then held to 16-8192 (8, not 16, so the 1920 × 1080
+  and 1080 × 1920 presets are kept as they are; a model's own steps are the resolver's, as before); `fps` a whole
+  number 1-120. It is an edit like any other: with the call's other ops one revision, so History shows it and one undo
+  puts back the size, fps, fit and every frame together. Its revision's summary (`ops_summary` for an assistant edit,
+  the History row): `Canvas 848 × 480 · 24 fps → 1080 × 1920 · 30 fps, crop` (the fit's words: crop, fit width,
+  fit height); the fit alone: `Canvas fit: fit width`.
+- **A new fps rescales every frame** with r = new / old, so every time in seconds stays: a block's `at'` = R(at) and
+  its end R(at + length), `length'` = end' − at' (blocks that met still meet; gaps scale); a transition's `length'` =
+  R(length), at least 1 when it was more than 0 (dissolves, fades, wipes, morphs and crossfades follow). R(x) =
+  ⌊(2 · x · new + old) / (2 · old)⌋ (half up, in whole numbers, so studio and the web agree). A block whose length
+  would round to 0 refuses the op: 422 `MagicEditError` `Shot 3 is too short for 12 fps.` (its name). The board rules
+  then run on the result as after any op. Fields in seconds (`fade_in`, `fade_out`) and dB (`gain_db`, `ducking`)
+  are unchanged; links, picks and requests are unchanged (a request's own `width` and `height` stay; absent ones are
+  the board's at run time). A size change moves no frame. Storyboard frames take the new shape the next time they are
+  made; assets do not depend on the canvas. `fixtures/magic/edits.canvas.json` holds the cases (studio's api/magic
+  and the web's lib/magic.ts replay it; `make contracts-check` validates its documents).
+- **Memory** (studio only, the dry run too): when the new size makes a block that is not done, planned at the board's
+  canvas, peak above what its host has, the edit's `warnings` carry `Big for <host>: shots may run out of memory.`
+  (the plan's `peak_gb` against the host's memory, as POST /runs/plan). Never a refusal. The Canvas dialog shows it
+  from a dry run.
+- **Status: the canvas is not an input.** The canvas op leaves every block's status as it was (a done shot stays done).
+  `magic_runs` keeps the canvas each run was made for (`width`, `height`, `fps`; rows from before 1.112 take the
+  board's target, which could not change then). The inputs hash counts the block's length in frames at that run's
+  fps: when the board's fps differs, the length is first converted, R(length) from the board's fps to the run's, and a
+  length within one frame of the kept one counts as the same (rounding).
+- **made_at** (`MagicStatus.made_at`, the agent view's block `made_at`: {width, height, fps}): present when the block's
+  shown take came from a board run made for another canvas (any of the three differs); absent for the board's
+  canvas, an upload (`take_add`), no run, or a voice, music or sound block (a sound does not depend on the canvas). It is not a status: the board shows a grey badge `made at 848 × 480 · 24
+  fps`; the fix list lists such blocks as neutral rows (grey, not counted in the amber warning count) with Run and
+  `Run again at the new size` (an ordinary `…/run` of those blocks, under the ask rule above the run limit); a new run
+  made for the board's canvas clears it, and an undo of the canvas op clears it too.
+- **A take's own size and fps** (`MagicTake.width`, `height`: Take.width and height, null for audio; `fps`:
+  Take.video.fps for a video, null otherwise).
+- **Play** fits each picture take (image or video, a morph's too) to the canvas by the board's fit, and plays a video
+  at its own fps retimed to the board's: the frame at a time t is the take's frame at t (its length in seconds kept).
+- **Send to Timeline** (and so Export, which sends then exports): the sequence's target is the board's (fps not on the
+  Timeline's table: 24, a warning, as before; times go over in seconds). The Timeline's export conform letterboxes (scale
+  then pad: the whole picture, black bars), which is `fit_width` for a take wider than the canvas and `fit_height` for
+  a taller one. A V1 shot whose take's shape differs from the canvas and whose fit gives another picture (`crop`
+  always; `fit_width` on a taller take; `fit_height` on a wider take) is **baked** as an effect is: its clip is a
+  bake with the fit's `scale` and `crop` steps (the bake job's graph, `BuildBake`), and the joins baked from it read
+  the fitted picture; a morph's take of another shape is baked the same way (its clip the bake). A take at another fps needs no bake: the conform's `fps` filter retimes it keeping its seconds.
+  Nothing is baked when every take has the canvas's shape.
+- **New board** offers 9:16 · 1080 × 1920 beside 16:9 · 1280 × 720, 16:9 · 1920 × 1080, 9:16 · 720 × 1280 and 1:1 ·
+  1024 × 1024 (the web's presets, not the contract's); the Canvas dialog offers the same presets and Custom, any fps
+  (24, 25, 30 as quick picks) and the fit, greyed with `same shape` while the new size keeps the canvas's shape (an
+  fps-only change).
+- **The Assistant and helm mcp**: `try_board_edit` and `edit_board` take the `canvas` op (both surfaces, from
+  tools/catalog.json); `create_board`'s `target` takes `fit`; `show_board`'s agent view carries the target's `fit` and
+  each block's `made_at`. The `board_edit` card's estimate is empty for a canvas op (it starts no run); re-running the
+  shots made at another canvas is `run_blocks` with their ids, under the ask rule. The Magic director skill says when
+  to change the canvas (a brief asks for vertical or a frame rate) and that old shots stay, fitted.
+
+### Timeline: canvas, clip fit and speed (API 1.113; alpha.8 rows 12 and 13, plan 43, board docs/mock/ClipFit.dc.html; normative)
+
+A sequence's size, fps and fit change after it is made (Magic's canvas, 1.112, for the Timeline), and every placed
+picture and sound may carry its own fit and speed, in Magic and on the Timeline. No hand-written picture or sound
+maths: ffmpeg's own filters in Export, bakes and conforms; the browser's `object-fit` and `playbackRate` with
+`preservesPitch` in the players. `check.py` holds the Timeline reference (`t_canvas`, `t_rate`, `t_src`, `t_made_at`
+and the fill branches of normalize and the edits); `fixtures/timelines/edits.canvas.json`, `normalize.speed.json`,
+`frame-at.speed.json` and `agent_view.speed.json` hold the cases (check.py only, until studio's edit.go and the web's
+lib/timeline.ts read them, then edits.json takes them); `fixtures/magic/edits.canvas.json` gains the block cases.
+
+- **The fit** (`MagicFit`, now four values everywhere): `contain` (Fit: the whole picture inside, centred, black bars),
+  `crop` (Fill: cover and cut the edges, centred), `fit_width` and `fit_height` (as 1.112). A **sequence's** fit is
+  `TimelineTarget.fit`, absent = `contain`, which is what every export did before 1.113 (old sequences are unchanged);
+  a **board's** stays absent = `crop` and may now be `contain`. A **clip's** `fit` (V1 video or image; elsewhere the
+  problem `fit_clip`) and a **block's** `fit` (frame, image or video; another kind: 422 `blocks[<i>]: fit is for
+  picture blocks`) override it; absent = the sequence's or board's. ffmpeg, per picture input, then `setsar=1`:
+  `contain` = `scale=W:H:force_original_aspect_ratio=decrease,pad=W:H:-1:-1`; `crop` =
+  `scale=W:H:force_original_aspect_ratio=increase,crop=W:H`; `fit_width` = `scale=W:-2,pad=W:max(ih\,H):-1:-1,crop=W:H`;
+  `fit_height` = `scale=-2:H,pad=max(iw\,W):H:-1:-1,crop=W:H` (pad then crop: black where it does not reach, cut where
+  it passes; the conform's `scale` keeps its `in_color_matrix`). The players: `object-fit: contain` / `cover`, and for
+  fit width / height the element sized to the frame's width (height) at the take's aspect ratio, centred in an
+  overflow-hidden frame (as 1.112's Play).
+- **The Timeline's `canvas` op** `{op: canvas, width?, height?, fps?, fit?}` (absent kept; `fit` null = the default):
+  width and height snapped to the nearest multiple of 8, halves up, held to 16-4096; `fps` the rate table **or, from
+  1.113, any whole number 1-120** (`TimelineTarget.fps`; a whole fps n is the exact rate n/1; Create, Send and the
+  sequence settings take it; 12.5 is still refused). One revision with the call's other ops, as any edit; its History
+  row (`ops_summary`): `Sequence 1280 × 720 · 24 fps → 1080 × 1920 · 30 fps, crop` (the fit's words: fit, crop, fit
+  width, fit height; the fit alone `Sequence fit: crop`; other op names follow, comma separated); the diff carries
+  `target: [before, after]`. **A new frame grid** (`t_canvas`): every V1 cut keeps its time in seconds, rounded onto the
+  new grid (`frames'(seconds(cut))`), so each clip's length is the difference; a length of 0 refuses the op, 422
+  `ops[i]: canvas_short` (the web says `Shot 3 is too short for 12 fps.`). A video's `in` snaps and its `out` = in +
+  that length (moved back where it would pass the take's last frame); an image, a slot and a fill clip take it as
+  `hold` (a fill clip's in and out snap). A dissolve keeps its seconds in even frames, d' = 2 × max(1, rnd(d/2 × new /
+  old)), then 2 shorter while a handle no longer reaches or either clip is too short for it, and gone below 2: the
+  warnings `canvas_dissolve: Shot 2's dissolve is now 14 frames` / `… is gone`. Audio-track clips start on the nearest
+  frame (`at` snapped; in and out stay on the sample grid; a hold snaps); one that now runs into the next clip of its
+  track or past V1's end is cut there (`out`, or a hold): `canvas_cut: clip m now ends where the next clip or the
+  sequence starts or ends`. Markers snap (with V1 clips, onto the end at most); seconds fields (fades, crossfade)
+  snap as normalize does. A size or fit change moves nothing.
+- **made_at on the Timeline** (`TimelineAgentClip.made_at {width, height, fps}`; check.py `t_made_at`): a V1 video or
+  image clip whose take a workflow made (`made_with`) at another size, or (a video) another fps, than the target's;
+  `fps` null for an image. An upload, import, export or bake has none (never made for a size). The Timeline shows the
+  grey badge `made at 1280 × 720 · 24 fps` (the part that differs) and the clip menu's `Re-render at W × H`:
+  **`POST …/rerender {…, size: true}`** lays the sequence's width and height on each step's inputs through its
+  workflow's standard `width` and `height` fields (registry `standard`; a workflow without them keeps its own size),
+  under Re-render's own rules. The Assistant's timeline `rerender` screen action takes `size`.
+- **Speed** (`ClipSpeed`: `speed: fill`, absent = trim / hold as before; "slow or fast to fill"). **On the Timeline**
+  (a video or audio take's clip; an image or slot: the problem `speed_clip`): `hold` is the clip's own length and in..out
+  is what it plays over it, rate r = (out − in) ÷ hold, within **0.25-4** compared exactly (V1 in frames, audio tracks
+  in samples: span > 4 × hold or 4 × span < hold is the problem `speed_range`); a fill clip without hold is
+  `hold_required`, a hold without it stays `hold_on_video`. It is **timed like an image**: V1 lays it by `hold`; trim
+  changes hold (an audio clip's in edge moves its `at` too), roll and slide give and take its hold, overwrite and the
+  ranges cut it as one; slip moves in and out; split (and every cut) cuts hold and in..out in the same ratio (the source
+  cut at in + rnd(span × p ÷ length), frames on V1, samples on audio); replace keeps hold and the span (within the new
+  take; an image ends it); a studio fill (a new shot's take) ends it. `set {clip, speed: fill, hold?}` makes one (hold =
+  its length now unless given: rate 1, so the user then trims or types the length); `set {speed: null}` drops speed
+  and hold (as long as what it plays; V1 ripples). Its dissolve handles hold its first and last frames (no
+  `dissolve_handles` check, as an image). **In Magic** (a video, voice, music or sound block; another kind: 422
+  `blocks[<i>]: speed is for video and sound blocks`): the shown take is retimed to the block's length, r = take
+  seconds ÷ block seconds, and a resize keeps it filled; outside 0.25-4 it plays at the bound (a video holds its last
+  frame, a sound stops) with the edit's and the board's warning `Shot 2 needs 4.4× to fill; it plays at 4× and stops.`
+  The agent views carry `speed` and `rate` (Timeline: (out − in) ÷ hold; Magic: with a shown take, before the hold).
+  The old **Slow** effect (`rate` 0.5-2) stays on old boards and Send still bakes it; Add effect stops offering it; a
+  block with `speed` skips its Slow badge on Send (a warning).
+- **Preview and Play**: `frame_at` gives a fill clip's picture and sound `rate` and t = in + seconds(f − start) × r
+  (held to in..out over a dissolve's handles), and a clip's own `fit` on its picture; `frame_at_time` maps t the same.
+  The player sets `playbackRate = r` with `preservesPitch = true` (Web Audio sources: the element's, so gain stays a
+  GainNode); a take at another fps plays as it is (its seconds kept).
+- **Export, bakes and conform**: per V1 picture, before the conform chain's `pad`: the clip's (else the sequence's)
+  fit as above, replacing the old `scale` + `pad`; a fill clip's picture `trim=start=in:end=out,setpts=(PTS-STARTPTS)/r`
+  then `fps` (the conform's) and `tpad=start_mode=clone:stop_mode=clone` for its dissolve handles; its sound (and a fill
+  audio clip's) `atrim=in:out,asetpts=PTS-STARTPTS,atempo=…` with r split into a chain of factors each within 0.5-2
+  (r = 3: `atempo=2,atempo=1.5`; r = 0.3: `atempo=0.5,atempo=0.6`; pitch kept), then the existing `aresample` and fades.
+  A take at another fps needs nothing new: the conform's `fps` filter retimes it keeping its seconds. Plan: a fill clip
+  stops a stream copy with the reason `speed`. **Send to Timeline** from 1.113: the sequence's target takes the board's
+  fps as it is (any whole fps) and its fit (`crop` when the board has none); each block's `fit` and `speed` go on its
+  clip (a fill block's clip gets `hold` = the block's length and in..out = its take, its rate held to 0.25-4 by cutting
+  `out` above 4× or shortening `hold` below 0.25× with the rest an empty slot, a warning); a shot is **no longer baked
+  for its fit alone** (the sequence's or clip's fit does it); joins baked as before read the fitted picture.
+- **The Assistant and helm mcp**: `try_timeline_edit` and `edit_timeline` (helm mcp) and the Assistant's timeline
+  `edit` screen action take the `canvas` op and `set`'s `speed` and `fit` (all from openapi's TimelineOp, check.py
+  checks the names); `show_timeline` answers `fit`, `speed`, `rate` and `made_at`; the timeline `rerender` screen
+  action takes `size`. `try_board_edit` and `edit_board` take a block op's `fit` and `speed` and `contain` on the
+  canvas op; `create_board` takes `contain`. The Magic director skill and the Timeline tools' knowledge say when to
+  use them (a brief asks for vertical, a shot too short or long for its slot: fill; an odd shape: fit). Every new
+  actionable thing has its right-click rows (ClipFit frame 4: Fit ›, Speed › / Time ›; Re-render at W × H).
 
 ### Magic: the Assistant (API 1.87; plan 39 phase F, board MagicBoard frame 8; normative)
 

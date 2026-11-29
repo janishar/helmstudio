@@ -48,12 +48,16 @@ export type Wire = {
   assetRuns: AssetRun[];
   takes: Record<string, Take>;
   snapshots: Snap[];
+  /** API 1.112: blocks whose shown take was made at another canvas (studio's status made_at) */
+  madeAt?: Record<string, { width: number; height: number; fps: number }>;
 };
 
 export const studio = {
   boards: [] as Wire[],
   calls: [] as { method: string; path: string; body?: unknown }[],
   onEvent: null as ((e: { type: string; data?: unknown }) => void) | null,
+  /** the plan's ask rule answers yes (above the limit) */
+  ask: false,
 };
 let n = 0;
 const AT = "2026-11-27T05:00:00Z";
@@ -62,6 +66,7 @@ export function reset() {
   studio.boards = [];
   studio.calls = [];
   studio.onEvent = null;
+  studio.ask = false;
   n = 0;
 }
 
@@ -182,6 +187,9 @@ const answer = (b: Wire) => ({
   runs: b.runs,
   asset_runs: b.assetRuns,
   takes: b.takes,
+  status: Object.fromEntries(
+    Object.entries(b.madeAt ?? {}).map(([id, m]) => [id, { status: "done", made_at: m }]),
+  ),
 });
 const res = (status: number, data?: unknown) => ({
   data: status < 300 ? data : undefined,
@@ -282,8 +290,15 @@ export const api = {
           if ("error" in r) return res(422, { detail: r.error, op_index: i });
           d = r.doc;
         }
+        // API 1.112: the canvas op's memory check (here: above 2 megapixels on mac-studio)
+        const warnings =
+          d.target.width * d.target.height > 2e6
+            ? ["Big for mac-studio: shots may run out of memory."]
+            : [];
+        if (body.dry_run)
+          return res(200, { revision: b.revision, dry_run: true, board: answer(b), warnings });
         write(b, d);
-        return res(200, { revision: b.revision, board: answer(b) });
+        return res(200, { revision: b.revision, board: answer(b), warnings });
       }
       case "/v1/studio/magic/boards/{board_id}/undo":
       case "/v1/studio/magic/boards/{board_id}/redo":
@@ -340,8 +355,8 @@ export const api = {
           lanes: [],
           seconds,
           order: [],
-          ask: false,
-          ask_text: "",
+          ask: studio.ask,
+          ask_text: studio.ask ? `${blocks.length} shots, about 14 min` : "",
           limit_minutes: 5,
         });
       }

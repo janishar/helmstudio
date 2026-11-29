@@ -148,7 +148,7 @@ func (s *Service) SendMagicBoard(ctx context.Context, caller common.Caller, id s
 			return staleBoard(row)
 		}
 		d := row.doc()
-		runs, err := boardRuns(ctx, tx, row.ID)
+		runs, err := boardRuns(ctx, tx, row.ID, d)
 		if err != nil {
 			return err
 		}

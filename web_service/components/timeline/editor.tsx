@@ -29,6 +29,7 @@ import {
   Pencil,
   Play,
   Plus,
+  RefreshCw,
   Repeat,
   RotateCcw,
   Scissors,
@@ -55,6 +56,7 @@ import { GalleryPicker } from "@/components/gallery/picker";
 import { Lanes, MARKER_COLORS, clipText, shotName, type LaneAt } from "@/components/timeline/lanes";
 import { ShortcutSheet, SlipSource, ToolRow } from "@/components/timeline/tools";
 import { ShotComposer, type ShotSlot } from "@/components/timeline/shot";
+import { FitTime, SequenceSettings, fitSpeedRows } from "@/components/timeline/sequence";
 import { FrameIn } from "@/components/create/frame-in";
 import { LineComposer } from "@/components/timeline/line";
 import { VoicePicker, type VoiceCtx } from "@/components/create/voices";
@@ -78,6 +80,7 @@ import { MAX_LOOKS, chosenFrom, type Chosen } from "@/lib/looks";
 import { failWords, followSession, renderTime } from "@/lib/runs";
 import { firstHint } from "@/components/create/sessions";
 import { Preview } from "@/lib/timeline-preview";
+import { objectFit } from "@/lib/magic";
 import {
   DUCK_DB,
   FADE_MAX,
@@ -88,7 +91,9 @@ import {
   factsOf,
   frameAt,
   kindOf,
+  madeAt,
   newId,
+  sizeText,
   xfade,
   shortTime,
   span,
@@ -175,8 +180,13 @@ export function TimelineEditor({ id }: { id?: string }) {
   const [notice, setNotice] = useState<React.ReactNode>("");
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<
-    "list" | "new" | "export" | "rerender" | "cast" | "look" | null
+    "list" | "new" | "export" | "rerender" | "cast" | "look" | "settings" | null
   >(null);
+  // 1.113 (ClipFit frame 2b): the toast after Sequence settings' Apply; its Undo is the canvas edit's only while that
+  // edit is still the latest (rev: the revision it was made on)
+  const [setToast, setSetToast] = useState<{ now: string; rev: number } | null>(null);
+  // Re-render at W × H: the clips made at another size (1.113, `size`)
+  const [sizeClips, setSizeClips] = useState<string[] | null>(null);
   const [picker, setPicker] = useState<{ track: string } | null>(null);
   const [shot, setShot] = useState<ShotSlot | null>(null);
   // New line docked at the playhead (API 1.32); what a clip's menu opened in the inspector
@@ -268,6 +278,14 @@ export function TimelineEditor({ id }: { id?: string }) {
     [tl],
   );
   useEffect(() => {
+    // 1.113: each picture fits the frame by its own fit, else the sequence's (absent: contain)
+    if (pv.current && doc)
+      pv.current.fitOf = (id, own) =>
+        objectFit(
+          { ...doc.target, fit: own ?? doc.target.fit ?? "contain" },
+          tlRef.current?.takes[id]?.width,
+          tlRef.current?.takes[id]?.height,
+        );
     if (doc) pv.current?.setDoc(doc, facts, urls);
   }, [doc, facts, urls]);
   const stage = useCallback((el: HTMLDivElement | null) => {
@@ -883,6 +901,19 @@ export function TimelineEditor({ id }: { id?: string }) {
             off: shots ? undefined : "Shots on V1 only",
             onPick: () => setDialog("rerender"),
           },
+          // 1.113: those made at another size or fps, at the sequence's
+          (() => {
+            const at = selected.filter(
+              (x) => x.ti === 0 && !x.c.offline && madeAt(tl.takes[x.c.take_id ?? ""], doc.target),
+            );
+            return (
+              at.length > 0 && {
+                label: `Re-render ${at.length} at ${doc.target.width} × ${doc.target.height}`,
+                icon: RefreshCw,
+                onPick: () => (setSizeClips(at.map((x) => x.c.id)), setDialog("rerender")),
+              }
+            );
+          })(),
           {
             label: "Leave gaps",
             icon: Space,
@@ -992,6 +1023,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           checked: !!c.mute,
           onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
         },
+        ...(take && !c.offline ? fitSpeedRows(doc, c, ti, facts, commit, inspect(null), off) : []),
         ...(take && !c.offline ? clipFadeItems(doc, ti, c, commit, off) : []),
         "-",
         ...edit,
@@ -1044,12 +1076,22 @@ export function TimelineEditor({ id }: { id?: string }) {
               { label: "First frame in…", icon: Film, onPick: inspect("first") },
             ],
           },
+        // 1.113 (ClipFit frame 2): made at another size or fps: Re-render with the sequence's size
+        made &&
+          madeAt(take, doc.target) && {
+            label: `Re-render at ${doc.target.width} × ${doc.target.height}`,
+            icon: RefreshCw,
+            off,
+            onPick: () => (choose(), setSizeClips([c.id]), setDialog("rerender")),
+          },
         made && {
           label: "Re-render…",
           icon: RotateCcw,
           off,
           onPick: () => (choose(), setDialog("rerender")),
         },
+        "-",
+        ...(c.offline ? [] : fitSpeedRows(doc, c, ti, facts, commit, inspect(null), off)),
         "-",
         ...edit,
       ];
@@ -1242,10 +1284,16 @@ export function TimelineEditor({ id }: { id?: string }) {
               </span>
             )}
           </div>
-          <span className="mono rounded-full bg-s2 px-2.5 py-1 text-[12px] text-t2">
+          <button
+            type="button"
+            className="mono rounded-full bg-s2 px-2.5 py-1 text-[12px] text-t2 hover:bg-s4 hover:text-t1"
+            title="Sequence settings: size, fps, fit"
+            aria-haspopup="dialog"
+            onClick={() => setDialog("settings")}
+          >
             {t.width} × {t.height} · {t.fps} fps · {shortTime(doc.duration_s)}
             {renderTotal && <span title="Render time of its shots, in all"> · {renderTotal}</span>}
-          </span>
+          </button>
           <button
             type="button"
             className="chip bevel rounded-[10px]"
@@ -1756,17 +1804,59 @@ export function TimelineEditor({ id }: { id?: string }) {
           </button>
         </div>
       </Modal>
+      <SequenceSettings
+        open={dialog === "settings"}
+        doc={doc}
+        facts={facts}
+        takes={tl.takes}
+        onClose={() => setDialog(null)}
+        onApply={(op, warnings) => {
+          const r = apply(doc, op, facts);
+          commit(op);
+          if ("document" in r) setSetToast({ now: sizeText(r.document.target), rev: tl.revision });
+          if (warnings.length) setNotice(warnings.join(" "));
+        }}
+      />
+      {setToast && setToast.rev + 1 >= tl.revision && (
+        <div
+          role="status"
+          className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
+        >
+          <span className="min-w-0 grow truncate">Sequence is {setToast.now}</span>
+          <button
+            type="button"
+            className="chip bevel h-7 text-[12px]"
+            onClick={() => {
+              // only the canvas edit itself: a later edit landed, the toast just goes
+              if (tl.revision <= setToast.rev + 1) undo();
+              setSetToast(null);
+            }}
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            className="text-t2"
+            aria-label="Close"
+            onClick={() => setSetToast(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
       <Rerender
         open={dialog === "rerender"}
-        onClose={() => setDialog(null)}
+        onClose={() => (setDialog(null), setSizeClips(null))}
         tl={tl}
-        clips={selected.filter((x) => x.ti === 0).map((x) => x.c.id)}
+        clips={sizeClips ?? selected.filter((x) => x.ti === 0).map((x) => x.c.id)}
+        size={!!sizeClips}
         workflows={workflows}
         onDone={(r) => {
           tlRef.current = r.timeline;
           setTl(r.timeline);
           setDraft(null);
           setDialog(null);
+          setSizeClips(null);
           setNotice(
             <>
               Re-rendering as a batch: each result becomes its slot&apos;s take.{" "}
@@ -2044,6 +2134,20 @@ function ClipPanel({
               0 to 10 s each.{ti > 0 ? " Drag a top corner of the clip, or type here." : ""}
             </span>
           </>
+        )}
+        {!!c.take_id && !c.offline && (
+          // 1.113 (ClipFit frame 3): the clip's own Fit and Time
+          <div className="col-span-2 flex flex-col gap-3">
+            <FitTime
+              key={`${c.id}:${c.hold ?? ""}`}
+              doc={doc}
+              c={c}
+              ti={ti}
+              facts={facts}
+              commit={onCommit}
+              disabled={busy}
+            />
+          </div>
         )}
         {ti > 0 && (
           // 1.50, linked sound (plan 23 §27.5): a sound clip that follows a V1 clip's edits

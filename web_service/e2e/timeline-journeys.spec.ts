@@ -79,11 +79,8 @@ const shot = (name: string) => page.screenshot({ path: `${SHOTS}/${name}.png`, f
 const v1 = () => page.getByRole("group", { name: "V1: the picture" }).getByRole("button");
 const clip = (i: number) => v1().nth(i);
 const inspector = () => page.getByRole("complementary", { name: "Clip inspector" });
-const header = () =>
-  page
-    .getByRole("main")
-    .locator("span.mono")
-    .filter({ hasText: / fps · / });
+// the size · fps · time pill is the Sequence settings button (row 12)
+const header = () => page.getByRole("main").getByRole("button", { name: / fps · / });
 const exportKey = () => page.getByRole("button", { name: /^Export/ });
 const grid = () => page.getByRole("list", { name: "Takes" });
 const card = (title: string) =>

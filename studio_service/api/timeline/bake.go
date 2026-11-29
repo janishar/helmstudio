@@ -78,7 +78,7 @@ func BuildBake(target Target, kind string, sides []BakeSide, frames int) (BakeJo
 			}
 		}
 		steps = append(steps, sd.Filters...)
-		steps = append(steps, pictureSteps(target, rate, sd.Stream)...)
+		steps = append(steps, pictureSteps(target, "contain", rate, sd.Stream)...)
 		// its held frames, and one more at the end so a source a frame short still fills it; then exactly frames of it,
 		// fps again (tpad leaves the frame rate unset, and xfade in ffmpeg 7 needs a constant one)
 		steps = append(steps, fmt.Sprintf("tpad=start_mode=clone:start_duration=%s:stop_mode=clone:stop_duration=%s",
@@ -96,7 +96,7 @@ func BuildBake(target Target, kind string, sides []BakeSide, frames int) (BakeJo
 		if sd.Kind == "video" && sd.HasAudio {
 			tempo := ""
 			if r != 1 {
-				tempo = ",atempo=" + secs(r)
+				tempo = "," + strings.Join(Atempo(r), ",")
 			}
 			chains = append(chains, fmt.Sprintf("[%d:a:0]atrim=start=%s:end=%s,asetpts=N/SR/TB%s,aresample=%d:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo[%sb]",
 				i, secs(sd.Start), secs(sd.End), tempo, target.SampleRate, a))
@@ -174,3 +174,18 @@ func EffectFilters(name string, params map[string]any) (filters []string, rate f
 	}
 	return nil, 1, false
 }
+
+// NeedsFit is whether a picture of tw × th fits a w × h canvas by fit (API 1.112, contracts/README.md "Magic:
+// canvas") into another picture than the export's conform gives (scale then pad: the whole picture): crop always, when
+// the shape differs; fit_width on a taller picture; fit_height on a wider one. False when a size is unknown.
+func NeedsFit(fit string, tw, th, w, h int) bool {
+	if tw < 1 || th < 1 || w < 1 || h < 1 || tw*h == th*w {
+		return false
+	}
+	taller := th*w > tw*h
+	return fit == "crop" || fit == "" || fit == "fit_width" && taller || fit == "fit_height" && !taller
+}
+
+// FitSteps are the picture steps that fit a picture to a w × h canvas by fit, centred and cut where it passes (a
+// bake's filters, before its conform): crop scales it to cover; fit_width to the width; fit_height to the height.
+func FitSteps(fit string, w, h int) []string { return FitFilter(fit, w, h, "flags=bicubic") }

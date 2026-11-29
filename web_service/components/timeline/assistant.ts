@@ -15,6 +15,7 @@ import {
   Grid,
   apply,
   factsOf,
+  madeAt,
   shortTime,
   shotBusy,
   timecode,
@@ -86,6 +87,7 @@ const VERB: Record<Op["op"], [string, string]> = {
   marker: ["Set", "marker"],
   remove_marker: ["Removed", "marker"],
   ducking: ["Set", "music ducking"],
+  canvas: ["Changed", "sequence setting"],
 };
 
 /** The edits in words, like the board's "Placed shots 5, 6, 7 at 0:12": runs of one kind, joined by " · ". */
@@ -453,12 +455,22 @@ export function timelineTools(c: TimelineCtx): ScreenSpec {
           void tl;
           return c.dialog({ kind: "clone", take: t, ctx: c.voiceCtx }, progress);
         }),
-      rerender: () =>
+      rerender: ({ size }) =>
         need((tl) => {
-          const chosen = v1.filter((x) => c.sel.includes(x.id) && x.take_id && !x.offline);
-          const all = v1.filter((x) => x.take_id && !x.offline);
-          const clips = chosen.length ? chosen : all;
-          if (!clips.length) return failed("Re-render · no clip here was made by a workflow");
+          // 1.113, size: the clips made at another size or fps (made_at), at the sequence's size
+          const sized = (x: (typeof v1)[number]) =>
+            !size || !!madeAt(tl.takes[x.take_id ?? ""], tl.target);
+          const chosen = v1.filter(
+            (x) => c.sel.includes(x.id) && x.take_id && !x.offline && sized(x),
+          );
+          const all = v1.filter((x) => x.take_id && !x.offline && sized(x));
+          const clips = size ? (chosen.length ? chosen : all) : chosen.length ? chosen : all;
+          if (!clips.length)
+            return failed(
+              size
+                ? "Re-render · no clip here was made at another size or fps"
+                : "Re-render · no clip here was made by a workflow",
+            );
           const n = clips.length;
           return {
             card: {
@@ -473,6 +485,9 @@ export function timelineTools(c: TimelineCtx): ScreenSpec {
                     .slice(0, 300),
                 ],
                 ["Preset", "each clip's own settings"],
+                ...(size
+                  ? [["Size", `${tl.target.width} × ${tl.target.height}`] as [string, string]]
+                  : []),
                 ["Runs as", "a batch: each result becomes its slot's take"],
               ],
               tags: ["uses the GPU"],
@@ -486,7 +501,8 @@ export function timelineTools(c: TimelineCtx): ScreenSpec {
                   params: { path: { timeline_id: cur.id } },
                   body: {
                     revision: cur.revision,
-                    ...(chosen.length && { clips: chosen.map((x) => x.id) }),
+                    ...(chosen.length || size ? { clips: clips.map((x) => x.id) } : {}),
+                    ...(size ? { size: true } : {}),
                   },
                 }),
               );

@@ -1,0 +1,1118 @@
+{
+ "description": "API 1.112 (plan 43, alpha.8 row 6): the canvas op: size snapped to 8, fps rescaling every block's and transition's frames so times in seconds stay, the fit; replayed through api/magic and lib/magic.ts once both read it (kept apart from edits.json until then)",
+ "documents": {
+  "canvas_board": {
+   "target": {
+    "width": 848,
+    "height": 480,
+    "fps": 24,
+    "sample_rate": 48000
+   },
+   "lanes": [
+    {
+     "id": "shots",
+     "name": "Shots",
+     "role": "shots"
+    },
+    {
+     "id": "lines",
+     "name": "Lines",
+     "role": "voice"
+    },
+    {
+     "id": "music",
+     "name": "Music",
+     "role": "music"
+    }
+   ],
+   "blocks": [
+    {
+     "id": "s1",
+     "lane": "shots",
+     "at": 0,
+     "length": 101,
+     "kind": "video",
+     "name": "Shot 1",
+     "request": {
+      "kind": "video",
+      "prompt": "the pier"
+     },
+     "takes": [],
+     "effects": []
+    },
+    {
+     "id": "s2",
+     "lane": "shots",
+     "at": 101,
+     "length": 96,
+     "kind": "video",
+     "name": "Shot 2",
+     "request": {
+      "kind": "video",
+      "prompt": "rain"
+     },
+     "takes": [],
+     "effects": []
+    },
+    {
+     "id": "s3",
+     "lane": "shots",
+     "at": 197,
+     "length": 1,
+     "kind": "video",
+     "name": "Shot 3",
+     "request": {
+      "kind": "video",
+      "prompt": "a flash"
+     },
+     "takes": [],
+     "effects": []
+    },
+    {
+     "id": "v1",
+     "lane": "lines",
+     "at": 10,
+     "length": 60,
+     "kind": "voice",
+     "name": "Line 1",
+     "request": {
+      "kind": "voice",
+      "line": "Not again."
+     },
+     "takes": [],
+     "effects": [],
+     "fade_in": 0.5
+    },
+    {
+     "id": "m1",
+     "lane": "music",
+     "at": 0,
+     "length": 144,
+     "kind": "music",
+     "name": "Theme",
+     "request": {
+      "kind": "music"
+     },
+     "takes": [],
+     "effects": []
+    },
+    {
+     "id": "m2",
+     "lane": "music",
+     "at": 144,
+     "length": 144,
+     "kind": "music",
+     "name": "Rain theme",
+     "request": {
+      "kind": "music"
+     },
+     "takes": [],
+     "effects": []
+    }
+   ],
+   "links": [
+    {
+     "block": "v1",
+     "to": [
+      "s1"
+     ]
+    }
+   ],
+   "transitions": [
+    {
+     "id": "t1",
+     "between": [
+      "s1",
+      "s2"
+     ],
+     "kind": "dissolve",
+     "length": 12
+    },
+    {
+     "id": "t2",
+     "between": [
+      "m1",
+      "m2"
+     ],
+     "kind": "crossfade",
+     "length": 48
+    },
+    {
+     "id": "t3",
+     "start": "shots",
+     "kind": "fade",
+     "length": 24
+    }
+   ],
+   "assets": [],
+   "notes": []
+  }
+ },
+ "cases": [
+  {
+   "description": "1.112 fps 24 to 30: every block's place and length rescaled (half up), blocks that met still meet, transitions and the crossfade follow; seconds fields (fade_in) stay",
+   "document": "canvas_board",
+   "ops": [
+    {
+     "op": "canvas",
+     "fps": 30
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 848,
+     "height": 480,
+     "fps": 30,
+     "sample_rate": 48000
+    },
+    "lanes": [
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "lines",
+      "name": "Lines",
+      "role": "voice"
+     },
+     {
+      "id": "music",
+      "name": "Music",
+      "role": "music"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 126,
+      "kind": "video",
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "prompt": "the pier"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 126,
+      "length": 120,
+      "kind": "video",
+      "name": "Shot 2",
+      "request": {
+       "kind": "video",
+       "prompt": "rain"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 246,
+      "length": 2,
+      "kind": "video",
+      "name": "Shot 3",
+      "request": {
+       "kind": "video",
+       "prompt": "a flash"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "v1",
+      "lane": "lines",
+      "at": 13,
+      "length": 75,
+      "kind": "voice",
+      "name": "Line 1",
+      "request": {
+       "kind": "voice",
+       "line": "Not again."
+      },
+      "takes": [],
+      "effects": [],
+      "fade_in": 0.5
+     },
+     {
+      "id": "m1",
+      "lane": "music",
+      "at": 0,
+      "length": 180,
+      "kind": "music",
+      "name": "Theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m2",
+      "lane": "music",
+      "at": 180,
+      "length": 180,
+      "kind": "music",
+      "name": "Rain theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "v1",
+      "to": [
+       "s1"
+      ]
+     }
+    ],
+    "transitions": [
+     {
+      "id": "t1",
+      "between": [
+       "s1",
+       "s2"
+      ],
+      "kind": "dissolve",
+      "length": 15
+     },
+     {
+      "id": "t2",
+      "between": [
+       "m1",
+       "m2"
+      ],
+      "kind": "crossfade",
+      "length": 60
+     },
+     {
+      "id": "t3",
+      "start": "shots",
+      "kind": "fade",
+      "length": 30
+     }
+    ],
+    "assets": [],
+    "notes": []
+   }
+  },
+  {
+   "description": "1.112 size snapped to the nearest multiple of 8 and the fit; frames unchanged",
+   "document": "canvas_board",
+   "ops": [
+    {
+     "op": "canvas",
+     "width": 1990,
+     "height": 1120,
+     "fit": "fit_width"
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 1992,
+     "height": 1120,
+     "fps": 24,
+     "sample_rate": 48000,
+     "fit": "fit_width"
+    },
+    "lanes": [
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "lines",
+      "name": "Lines",
+      "role": "voice"
+     },
+     {
+      "id": "music",
+      "name": "Music",
+      "role": "music"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 101,
+      "kind": "video",
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "prompt": "the pier"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 101,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 2",
+      "request": {
+       "kind": "video",
+       "prompt": "rain"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 197,
+      "length": 1,
+      "kind": "video",
+      "name": "Shot 3",
+      "request": {
+       "kind": "video",
+       "prompt": "a flash"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "v1",
+      "lane": "lines",
+      "at": 10,
+      "length": 60,
+      "kind": "voice",
+      "name": "Line 1",
+      "request": {
+       "kind": "voice",
+       "line": "Not again."
+      },
+      "takes": [],
+      "effects": [],
+      "fade_in": 0.5
+     },
+     {
+      "id": "m1",
+      "lane": "music",
+      "at": 0,
+      "length": 144,
+      "kind": "music",
+      "name": "Theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m2",
+      "lane": "music",
+      "at": 144,
+      "length": 144,
+      "kind": "music",
+      "name": "Rain theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "v1",
+      "to": [
+       "s1"
+      ]
+     }
+    ],
+    "transitions": [
+     {
+      "id": "t1",
+      "between": [
+       "s1",
+       "s2"
+      ],
+      "kind": "dissolve",
+      "length": 12
+     },
+     {
+      "id": "t2",
+      "between": [
+       "m1",
+       "m2"
+      ],
+      "kind": "crossfade",
+      "length": 48
+     },
+     {
+      "id": "t3",
+      "start": "shots",
+      "kind": "fade",
+      "length": 24
+     }
+    ],
+    "assets": [],
+    "notes": []
+   }
+  },
+  {
+   "description": "1.112 the 9:16 preset with a new fps and crop",
+   "document": "canvas_board",
+   "ops": [
+    {
+     "op": "canvas",
+     "width": 1080,
+     "height": 1920,
+     "fps": 30,
+     "fit": "crop"
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 1080,
+     "height": 1920,
+     "fps": 30,
+     "sample_rate": 48000,
+     "fit": "crop"
+    },
+    "lanes": [
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "lines",
+      "name": "Lines",
+      "role": "voice"
+     },
+     {
+      "id": "music",
+      "name": "Music",
+      "role": "music"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 126,
+      "kind": "video",
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "prompt": "the pier"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 126,
+      "length": 120,
+      "kind": "video",
+      "name": "Shot 2",
+      "request": {
+       "kind": "video",
+       "prompt": "rain"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 246,
+      "length": 2,
+      "kind": "video",
+      "name": "Shot 3",
+      "request": {
+       "kind": "video",
+       "prompt": "a flash"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "v1",
+      "lane": "lines",
+      "at": 13,
+      "length": 75,
+      "kind": "voice",
+      "name": "Line 1",
+      "request": {
+       "kind": "voice",
+       "line": "Not again."
+      },
+      "takes": [],
+      "effects": [],
+      "fade_in": 0.5
+     },
+     {
+      "id": "m1",
+      "lane": "music",
+      "at": 0,
+      "length": 180,
+      "kind": "music",
+      "name": "Theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m2",
+      "lane": "music",
+      "at": 180,
+      "length": 180,
+      "kind": "music",
+      "name": "Rain theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "v1",
+      "to": [
+       "s1"
+      ]
+     }
+    ],
+    "transitions": [
+     {
+      "id": "t1",
+      "between": [
+       "s1",
+       "s2"
+      ],
+      "kind": "dissolve",
+      "length": 15
+     },
+     {
+      "id": "t2",
+      "between": [
+       "m1",
+       "m2"
+      ],
+      "kind": "crossfade",
+      "length": 60
+     },
+     {
+      "id": "t3",
+      "start": "shots",
+      "kind": "fade",
+      "length": 30
+     }
+    ],
+    "assets": [],
+    "notes": []
+   }
+  },
+  {
+   "description": "1.112 a size under 16 is 16",
+   "document": "canvas_board",
+   "ops": [
+    {
+     "op": "canvas",
+     "width": 3,
+     "height": 4100
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 16,
+     "height": 4104,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "lanes": [
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "lines",
+      "name": "Lines",
+      "role": "voice"
+     },
+     {
+      "id": "music",
+      "name": "Music",
+      "role": "music"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 101,
+      "kind": "video",
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "prompt": "the pier"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 101,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 2",
+      "request": {
+       "kind": "video",
+       "prompt": "rain"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 197,
+      "length": 1,
+      "kind": "video",
+      "name": "Shot 3",
+      "request": {
+       "kind": "video",
+       "prompt": "a flash"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "v1",
+      "lane": "lines",
+      "at": 10,
+      "length": 60,
+      "kind": "voice",
+      "name": "Line 1",
+      "request": {
+       "kind": "voice",
+       "line": "Not again."
+      },
+      "takes": [],
+      "effects": [],
+      "fade_in": 0.5
+     },
+     {
+      "id": "m1",
+      "lane": "music",
+      "at": 0,
+      "length": 144,
+      "kind": "music",
+      "name": "Theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m2",
+      "lane": "music",
+      "at": 144,
+      "length": 144,
+      "kind": "music",
+      "name": "Rain theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "v1",
+      "to": [
+       "s1"
+      ]
+     }
+    ],
+    "transitions": [
+     {
+      "id": "t1",
+      "between": [
+       "s1",
+       "s2"
+      ],
+      "kind": "dissolve",
+      "length": 12
+     },
+     {
+      "id": "t2",
+      "between": [
+       "m1",
+       "m2"
+      ],
+      "kind": "crossfade",
+      "length": 48
+     },
+     {
+      "id": "t3",
+      "start": "shots",
+      "kind": "fade",
+      "length": 24
+     }
+    ],
+    "assets": [],
+    "notes": []
+   }
+  },
+  {
+   "description": "1.112 fps 24 to 12: a one-frame shot would be shorter than a frame, refused",
+   "document": "canvas_board",
+   "ops": [
+    {
+     "op": "canvas",
+     "fps": 12
+    }
+   ],
+   "expect": {
+    "error": "Shot 3 is too short for 12 fps.",
+    "op_index": 0
+   }
+  },
+  {
+   "description": "1.112 the same fps changes no frames; the fit alone",
+   "document": "canvas_board",
+   "ops": [
+    {
+     "op": "canvas",
+     "fps": 24,
+     "fit": "fit_height"
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 848,
+     "height": 480,
+     "fps": 24,
+     "sample_rate": 48000,
+     "fit": "fit_height"
+    },
+    "lanes": [
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "lines",
+      "name": "Lines",
+      "role": "voice"
+     },
+     {
+      "id": "music",
+      "name": "Music",
+      "role": "music"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 101,
+      "kind": "video",
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "prompt": "the pier"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 101,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 2",
+      "request": {
+       "kind": "video",
+       "prompt": "rain"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 197,
+      "length": 1,
+      "kind": "video",
+      "name": "Shot 3",
+      "request": {
+       "kind": "video",
+       "prompt": "a flash"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "v1",
+      "lane": "lines",
+      "at": 10,
+      "length": 60,
+      "kind": "voice",
+      "name": "Line 1",
+      "request": {
+       "kind": "voice",
+       "line": "Not again."
+      },
+      "takes": [],
+      "effects": [],
+      "fade_in": 0.5
+     },
+     {
+      "id": "m1",
+      "lane": "music",
+      "at": 0,
+      "length": 144,
+      "kind": "music",
+      "name": "Theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m2",
+      "lane": "music",
+      "at": 144,
+      "length": 144,
+      "kind": "music",
+      "name": "Rain theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "v1",
+      "to": [
+       "s1"
+      ]
+     }
+    ],
+    "transitions": [
+     {
+      "id": "t1",
+      "between": [
+       "s1",
+       "s2"
+      ],
+      "kind": "dissolve",
+      "length": 12
+     },
+     {
+      "id": "t2",
+      "between": [
+       "m1",
+       "m2"
+      ],
+      "kind": "crossfade",
+      "length": 48
+     },
+     {
+      "id": "t3",
+      "start": "shots",
+      "kind": "fade",
+      "length": 24
+     }
+    ],
+    "assets": [],
+    "notes": []
+   }
+  },
+  {
+   "description": "1.112 a canvas op then an edit in the same call: a trim after it is in the new fps's frames",
+   "document": "canvas_board",
+   "ops": [
+    {
+     "op": "canvas",
+     "fps": 30
+    },
+    {
+     "op": "trim",
+     "id": "s3",
+     "length": 30
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 848,
+     "height": 480,
+     "fps": 30,
+     "sample_rate": 48000
+    },
+    "lanes": [
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "lines",
+      "name": "Lines",
+      "role": "voice"
+     },
+     {
+      "id": "music",
+      "name": "Music",
+      "role": "music"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 126,
+      "kind": "video",
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "prompt": "the pier"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 126,
+      "length": 120,
+      "kind": "video",
+      "name": "Shot 2",
+      "request": {
+       "kind": "video",
+       "prompt": "rain"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 246,
+      "length": 30,
+      "kind": "video",
+      "name": "Shot 3",
+      "request": {
+       "kind": "video",
+       "prompt": "a flash"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "v1",
+      "lane": "lines",
+      "at": 13,
+      "length": 75,
+      "kind": "voice",
+      "name": "Line 1",
+      "request": {
+       "kind": "voice",
+       "line": "Not again."
+      },
+      "takes": [],
+      "effects": [],
+      "fade_in": 0.5
+     },
+     {
+      "id": "m1",
+      "lane": "music",
+      "at": 0,
+      "length": 180,
+      "kind": "music",
+      "name": "Theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m2",
+      "lane": "music",
+      "at": 180,
+      "length": 180,
+      "kind": "music",
+      "name": "Rain theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "v1",
+      "to": [
+       "s1"
+      ]
+     }
+    ],
+    "transitions": [
+     {
+      "id": "t1",
+      "between": [
+       "s1",
+       "s2"
+      ],
+      "kind": "dissolve",
+      "length": 15
+     },
+     {
+      "id": "t2",
+      "between": [
+       "m1",
+       "m2"
+      ],
+      "kind": "crossfade",
+      "length": 60
+     },
+     {
+      "id": "t3",
+      "start": "shots",
+      "kind": "fade",
+      "length": 30
+     }
+    ],
+    "assets": [],
+    "notes": []
+   }
+  }
+ ]
+}

@@ -41,8 +41,8 @@ Before any run, write the plan in chat and wait for the user's OK. No GPU time b
 
 The plan, short:
 - Idea: one or two sentences (who wants what, what stands in the way, how it ends) and the target length.
-- Format: the board's size and fps (16:9 1280 × 720 at 24 fps; 9:16 720 × 1280 for vertical). create_board passes
-  it as target; it can't change later.
+- Format: the board's size and fps (16:9 1280 × 720 at 24 fps; 9:16 720 × 1280 or 1080 × 1920 for vertical).
+  create_board passes it as target (with `fit`: crop, fit_width or fit_height; crop when unsure).
 - Style line: one line every frame and shot reuses, word for word. "2D cartoon, bold clean outlines, flat colours"
   or "Live action, 35 mm, soft window light, muted teal and amber". For a cartoon, take it from the Animator.
 - Characters: per character the look, outfit, age and voice, and its @handle (`@mara`). Only those who appear.
@@ -152,6 +152,18 @@ Once the user says yes:
   two sound blocks plays as a crossfade; a morph there never runs.
 - Ducking: music dips under voice by itself (on at −12 dB on a new board). Change it with `{"op": "ducking", "db":
   -18}` (−24 to −3) or turn it off with `{"op": "ducking", "on": false}`; it goes to the Timeline on Send.
+- Canvas: change the board's size, fps or fit only when the brief asks (vertical, a frame rate, a platform's size):
+  `{"op": "canvas", "width": 1080, "height": 1920, "fps": 30, "fit": "crop"}` (absent fields kept; sizes snap to steps
+  of 8). Times in seconds stay: every block's frames are rescaled. Shots already made stay, fitted (crop cuts the edges;
+  fit_width or fit_height keeps the whole width or height) and marked "made at …" in show_board's made_at; offer to run
+  them again at the new size (run_blocks with their ids, under the ask rule), never without the user's OK.
+- A block's own fit and time (API 1.113): a shot, frame or image of another shape than the board takes `fit`
+  (`contain` the whole picture with black bars, `crop`, `fit_width`, `fit_height`; null: the board's), e.g. a portrait
+  photo on a 16:9 board: `{"op": "block", "id": "s2", "set": {"fit": "contain"}}`. A take too short or long for its
+  block (a shot, voice, music or sound) plays slow or fast to fill it with `speed: fill` (`{"op": "block", "id":
+  "s2", "set": {"speed": "fill"}}`; null: trim as before): show_board's `rate` is take ÷ block (0.8 = slower). Keep it
+  within 0.75-1.33 for faces and voices, so it reads natural; past 0.25-4 it plays at the bound and stops (a warning),
+  so retake or resize the block instead. Prefer it to the old Slow effect, which Add effect no longer offers.
 
 ## 9. Review like a director
 

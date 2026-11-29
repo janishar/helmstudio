@@ -601,6 +601,26 @@
       "x": 3040,
       "y": 7440,
       "page": "timeline"
+    },
+    "MagicCanvas.dc.html": {
+      "expand": "fill",
+      "h": 2960,
+      "is_interactive": true,
+      "title": "Magic \u00b7 the canvas after a board is made: the size chip and Canvas dialog, the fit choices, shots made at another size, History (plan 43)",
+      "w": 1440,
+      "x": 4560,
+      "y": 7440,
+      "page": "timeline"
+    },
+    "ClipFit.dc.html": {
+      "expand": "fill",
+      "h": 5000,
+      "is_interactive": true,
+      "title": "Timeline and Magic \u00b7 clip fit and speed: sequence settings (size, fps, fit), clips made at another size, a clip's and a block's own Fit and Time (slow or fast to fill), the right-click rows (plan 43, alpha.8 rows 12 and 13)",
+      "w": 1440,
+      "x": 4560,
+      "y": 10480,
+      "page": "timeline"
     }
   },
   "createdOnFiles": {
@@ -724,6 +744,8 @@
     "Magic.dc.html",
     "ContextMenus.dc.html",
     "AudioFades.dc.html",
+    "MagicCanvas.dc.html",
+    "ClipFit.dc.html",
     "Pipelines.dc.html",
     "Pipeline.dc.html",
     "PipelineGraph.dc.html",

@@ -21,9 +21,11 @@ const (
 	MaxBytes       = 262144
 	MaxAlts        = 32
 	MaxRerender    = 22
-	MaxMarkers     = 200 // 1.50: markers on a sequence
-	DuckDB         = -12 // 1.106: ducking's default amount
-	DuckEase       = 0.3 // 1.106: seconds the duck eases each side of a voice span
+	MaxMarkers     = 200  // 1.50: markers on a sequence
+	DuckDB         = -12  // 1.106: ducking's default amount
+	DuckEase       = 0.3  // 1.106: seconds the duck eases each side of a voice span
+	SpeedMin       = 0.25 // 1.113: a fill clip's rate, what it plays ÷ its length
+	SpeedMax       = 4
 
 	// an export: at most 2 hours, an estimated 16 GiB written and 32 GiB of distinct takes read
 	MaxExportS      = 7200
@@ -38,12 +40,15 @@ var rates = []struct {
 }{{23.976, 24000, 1001}, {24, 24, 1}, {25, 25, 1}, {29.97, 30000, 1001}, {30, 30, 1}, {48, 48, 1}, {50, 50, 1},
 	{59.94, 60000, 1001}, {60, 60, 1}}
 
-// Rate is fps's exact rate num/den; ok false off the table.
+// Rate is fps's exact rate num/den: the table's, or (1.113) any whole fps n 1-120 as n/1; ok false otherwise.
 func Rate(fps float64) (num, den int, ok bool) {
 	for _, r := range rates {
 		if math.Abs(r.fps-fps) < 1e-6 {
 			return r.num, r.den, true
 		}
+	}
+	if fps >= 1 && fps <= 120 && fps == math.Trunc(fps) {
+		return int(fps), 1, true
 	}
 	return 0, 0, false
 }
@@ -54,11 +59,11 @@ func Rnd(x float64) int { return int(math.Round(x)) }
 // Grid is the target's frame and sample grids: f(s) = rnd(s × num / den), s(f) = f × den / num, in that order.
 type Grid struct{ num, den, sr int }
 
-// NewGrid is the grid of target (an fps off the table is 24).
+// NewGrid is the grid of target (an fps Rate refuses: its nearest whole number, at least 1).
 func NewGrid(t Target) Grid {
 	num, den, ok := Rate(t.FPS)
 	if !ok {
-		num, den = 24, 1
+		num, den = max(Rnd(t.FPS), 1), 1
 	}
 	return Grid{num, den, t.SampleRate}
 }
@@ -86,6 +91,21 @@ type Target struct {
 	Height     int     `json:"height"`
 	FPS        float64 `json:"fps"`
 	SampleRate int     `json:"sample_rate"`
+	Fit        string  `json:"fit,omitempty"` // 1.113: contain, crop, fit_width or fit_height; "" = contain
+}
+
+// Fits are MagicFit's values (1.113: contain too).
+var Fits = []string{"contain", "crop", "fit_width", "fit_height"}
+
+// FitOf is the fit a picture of clip c plays with: its own, else the sequence's, else contain.
+func (t Target) FitOf(c Clip) string {
+	switch {
+	case c.Fit != "":
+		return c.Fit
+	case t.Fit != "":
+		return t.Fit
+	}
+	return "contain"
 }
 
 // Dissolve is a clip's transition_in.
@@ -127,6 +147,20 @@ type Clip struct {
 	FadeIn    *float64 `json:"fade_in,omitempty"`
 	FadeOut   *float64 `json:"fade_out,omitempty"`
 	Crossfade *float64 `json:"crossfade,omitempty"`
+	// 1.113: speed fill (in..out retimed to fill hold) and a V1 picture's own fit ("" = absent)
+	Speed string `json:"speed,omitempty"`
+	Fit   string `json:"fit,omitempty"`
+}
+
+// fill is whether c is a fill clip (1.113: timed by its hold, as an image).
+func (c Clip) fill() bool { return c.Speed == "fill" && c.Hold != nil }
+
+// Rate is a fill clip's rate, what it plays ÷ its length (1.113); 0 for any other clip.
+func (c Clip) Rate() float64 {
+	if c.Speed != "fill" || c.Hold == nil || *c.Hold == 0 {
+		return 0
+	}
+	return (val(c.Out) - val(c.In)) / *c.Hold
 }
 
 // Ducking is a sequence's Duck music (1.106): music dips by DB wherever a voice clip plays.
@@ -206,6 +240,11 @@ type Take struct {
 	MadeWith   *MadeWith  `json:"made_with,omitempty"`
 	FrameOf    *FrameOf   `json:"frame_of,omitempty"`
 	SourceMap  *SourceMap `json:"source_map,omitempty"`
+	// Width and Height are a picture take's own size (API 1.112: a Magic send fits it to the canvas; 0 unknown)
+	Width  int `json:"width,omitempty"`
+	Height int `json:"height,omitempty"`
+	// FPS is a video take's own rate (1.113: made_at; 0 unknown)
+	FPS float64 `json:"fps,omitempty"`
 }
 
 // SourceMap is how a take made from a media take lines up with it (API 1.19, Take.source_map): output time = source
@@ -277,7 +316,7 @@ func Kind(c Clip, takes map[string]Take) string {
 	if tk, ok := takes[tid]; ok {
 		return tk.Kind
 	}
-	if c.Hold != nil {
+	if c.Hold != nil && c.Speed != "fill" { // a fill clip offline is still a video's (1.113)
 		return "image"
 	}
 	return "video"
@@ -288,7 +327,7 @@ func Len(c Clip, kind string, g Grid, audio bool) int {
 	if audio {
 		return g.F(val(c.At)+audioS(c)) - g.F(val(c.At))
 	}
-	if kind == "video" {
+	if kind == "video" && c.Hold == nil { // 1.113: a fill clip is timed by its hold
 		return g.F(val(c.Out)) - g.F(val(c.In))
 	}
 	return g.F(val(c.Hold))
@@ -396,8 +435,13 @@ func Normalize(doc Doc, takes map[string]Take, previous *Doc) (*Doc, []Problem) 
 			n := Clip{ID: cid, TakeID: c.TakeID}
 			switch {
 			case kind == "video" || kind == "audio":
-				if c.Hold != nil {
+				fill := c.Speed == "fill" // 1.113: its own length in hold, what it plays in in / out
+				if c.Hold != nil && !fill {
 					add("hold_on_video", name, cid)
+				}
+				if fill && c.Hold == nil {
+					add("hold_required", name, cid)
+					continue
 				}
 				endS := c.Out
 				if endS == nil && has {
@@ -413,6 +457,9 @@ func Normalize(doc Doc, takes map[string]Take, previous *Doc) (*Doc, []Problem) 
 						add("trim", name, cid)
 					}
 					n.In, n.Out = new(g.S(i)), new(g.S(o))
+					if fill {
+						speedRange(&n, c, o-i, g.F(*c.Hold), g, func(code string) { add(code, name, cid) })
+					}
 				} else {
 					i, o := g.Smp(val(c.In)), g.Smp(*endS)
 					if has && !(0 <= i && i < o && o <= g.Smp(tk.DurationS)) {
@@ -426,6 +473,9 @@ func Normalize(doc Doc, takes map[string]Take, previous *Doc) (*Doc, []Problem) 
 						continue
 					}
 					n.In, n.Out, n.At = new(float64(i)/float64(g.sr)), new(float64(o)/float64(g.sr)), new(g.Snap(*c.At))
+					if fill {
+						speedRange(&n, c, o-i, g.Smp(g.Snap(*c.Hold)), g, func(code string) { add(code, name, cid) })
+					}
 				}
 			case !video && !(kind == "slot" && c.Shot != nil): // 1.32: a New line placeholder is the exception
 				add("wrong_track", name, cid)
@@ -458,6 +508,16 @@ func Normalize(doc Doc, takes map[string]Take, previous *Doc) (*Doc, []Problem) 
 					add("hold", name, cid)
 				}
 				n.Hold = new(g.Snap(*c.Hold))
+			}
+			if c.Speed != "" && kind != "video" && kind != "audio" { // 1.113: an image or an empty slot has no time
+				add("speed_clip", name, cid)
+			}
+			if c.Fit != "" { // 1.113: a picture on V1 only
+				if video && (kind == "video" || kind == "image") {
+					n.Fit = c.Fit
+				} else {
+					add("fit_clip", name, cid)
+				}
 			}
 			n.GainDB, n.Mute = new(val(c.GainDB)), new(c.Mute != nil && *c.Mute)
 			if c.Link != nil { // 1.50: an audio-track clip linked to a V1 clip
@@ -539,7 +599,8 @@ func Normalize(doc Doc, takes map[string]Take, previous *Doc) (*Doc, []Problem) 
 				case d != 0:
 					p, pk := clips[k-1].n, clips[k-1].kind
 					ptk, phas := takes[p.Take()]
-					if (pk == "video" && phas && g.F(val(p.Out))+d/2 > g.F(ptk.DurationS)) || (kind == "video" && g.F(val(n.In))-d/2 < 0) {
+					// 1.113: a fill clip holds its first and last frames
+					if (pk == "video" && phas && p.Hold == nil && g.F(val(p.Out))+d/2 > g.F(ptk.DurationS)) || (kind == "video" && n.Hold == nil && g.F(val(n.In))-d/2 < 0) {
 						add("dissolve_handles", name, n.ID)
 					}
 				}
@@ -626,6 +687,18 @@ func Normalize(doc Doc, takes map[string]Take, previous *Doc) (*Doc, []Problem) 
 		return nil, probs
 	}
 	return &Doc{Target: doc.Target, Tracks: out, DurationS: g.S(frames), Frames: frames, Markers: marks, Ducking: doc.Ducking}, nil
+}
+
+// speedRange gives n a fill clip's hold and speed (1.113) and checks its rate: span (what it plays) against ln (its
+// length), frames on V1, samples on an audio track, within SpeedMin-SpeedMax compared exactly.
+func speedRange(n *Clip, c Clip, span, ln int, g Grid, add func(string)) {
+	if g.F(*c.Hold) < 1 {
+		add("hold")
+	}
+	n.Hold, n.Speed = new(g.Snap(*c.Hold)), "fill"
+	if float64(span) > SpeedMax*float64(ln) || float64(span) < SpeedMin*float64(ln) {
+		add("speed_range")
+	}
 }
 
 // fades snaps and clamps a clip's fades to its length ln frames (1.106): fade_in ≤ ln, fade_out ≤ ln − fade_in; 0 is

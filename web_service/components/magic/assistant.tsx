@@ -163,6 +163,7 @@ const OP_WORDS: Record<string, string> = {
   asset_add: "Added an asset",
   asset_delete: "Deleted an asset",
   ducking: "Changed Duck music",
+  canvas: "Changed the canvas",
 };
 const opWords = (s: string) => capital(OP_WORDS[s] ?? s.replace(/_/g, " "));
 

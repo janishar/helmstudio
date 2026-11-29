@@ -10,6 +10,7 @@
 // every other zoom (keys, the row's buttons) keeps the playhead still when it is on screen, else the centre; Fit
 // starts at 0. Only what meets the virtual window (the screen and one each side, §27.8) is drawn: clips, the ruler's
 // canvas, filmstrips and waveforms. The playhead brought off screen (playing, ↑ ↓, End) pages the view to it.
+import { Marks } from "@/components/fit";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Ellipsis, Link2, X } from "lucide-react";
 import type { S } from "@/lib/api";
@@ -34,6 +35,9 @@ import {
   type Op,
   type Takes,
   shotBusy,
+  madeAt,
+  madeAtBadge,
+  rateOf,
 } from "@/lib/timeline";
 import {
   clampFrames,
@@ -646,6 +650,7 @@ export function Lanes({
     const { title, line } = clipText(c, audio, takes, facts, g, progress[c.id]);
     const t = c.take_id ? takes[c.take_id] : undefined;
     const kind = kindOf(c, facts);
+    const made = !audio && !c.offline ? madeAt(t, doc.target) : null;
     const w = wAll;
     const on = sel.includes(c.id);
     const look = c.shot
@@ -769,6 +774,20 @@ export function Lanes({
             {linked && <Link2 size={11} aria-hidden className="shrink-0" />}
             {title}
           </b>
+        )}
+        {/* 1.113 (ClipFit frames 2 and 3): made at another size or fps (grey, not a warning), its own fit and rate */}
+        {!audio && !tiny && height > 40 && made && (
+          <span
+            className="cmark w-fit"
+            title={`Made at ${made.width} × ${made.height}; fitted to the sequence`}
+          >
+            {madeAtBadge(made, doc.target)}
+          </span>
+        )}
+        {!tiny && (c.fit || c.speed) && (
+          <span className="absolute right-1.5 bottom-[3px] z-[1]">
+            <Marks fit={c.fit} rate={rateOf(c)} />
+          </span>
         )}
         {ticks.map((k) => (
           <span key={k.line} aria-hidden>

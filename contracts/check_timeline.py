@@ -23,6 +23,7 @@ T_MAGNET_PX = 6  # an edge lands on a cut within this many screen pixels
 T_IMAGE_HOLD_S = 3.0  # an image take added to V1 holds this long
 T_MAX_AUDIO_TRACKS, T_MAX_CLIPS, T_MAX_BYTES, T_MAX_ALTERNATIVES, T_MAX_RERENDER = 8, 1000, 262144, 32, 22
 T_MAX_MARKERS = 200  # 1.50: markers on a sequence
+T_SPEED_MIN, T_SPEED_MAX = 0.25, 4  # 1.113: a fill clip's rate (README, Timeline: canvas, clip fit and speed)
 T_DUCK_DB, T_DUCK_EASE = -12, 0.3  # 1.106: ducking's default amount and the ease each side of a voice span (s)
 # an export: at most 2 hours, an estimated 16 GiB written and 32 GiB of distinct takes read (cmd.media.job, runner)
 T_MAX_EXPORT_S, T_MAX_EXPORT_BYTES, T_MAX_EXPORT_INPUTS = 7200, 16 << 30, 32 << 30
@@ -32,7 +33,8 @@ class Grid:
     """The target's frame and sample grids: f(s) = rnd(s × num / den), s(f) = f × den / num (in that order)."""
 
     def __init__(self, target: dict) -> None:
-        self.num, self.den = next((n, d) for fps, n, d in RATES if abs(fps - target["fps"]) < 1e-6)
+        self.num, self.den = next(((n, d) for fps, n, d in RATES if abs(fps - target["fps"]) < 1e-6),
+                                  (round(target["fps"]), 1))  # 1.113: any whole fps 1-120
         self.sr = target["sample_rate"]
 
     def f(self, s: float) -> int:
@@ -59,7 +61,7 @@ def t_len(c: dict, kind: str, g: Grid, audio: bool = False) -> int:
     """A clip's length in frames on the sequence (an audio-track clip: its end's frame minus its start's)."""
     if audio:
         return g.f(c["at"] + (c["hold"] if "hold" in c else c["out"] - c["in"])) - g.f(c["at"])
-    return g.f(c["out"]) - g.f(c["in"]) if kind == "video" else g.f(c["hold"])
+    return g.f(c["out"]) - g.f(c["in"]) if kind == "video" and "hold" not in c else g.f(c["hold"])
 
 
 def a_len(c: dict, g: Grid) -> int:
@@ -112,8 +114,12 @@ def t_normalize(doc: dict, takes: dict, previous: dict | None = None) -> tuple[d
                 add("shot_invalid", name, cid)
             n = {"id": cid, "take_id": tid}
             if kind in ("video", "audio"):
-                if "hold" in c:
+                fill = c.get("speed") == "fill"  # 1.113: its own length in hold, what it plays in in / out
+                if "hold" in c and not fill:
                     add("hold_on_video", name, cid)
+                if fill and "hold" not in c:
+                    add("hold_required", name, cid)
+                    continue
                 end = c.get("out", tk["duration_s"] if tk else None)
                 if end is None:
                     add("out_required", name, cid)
@@ -133,6 +139,13 @@ def t_normalize(doc: dict, takes: dict, previous: dict | None = None) -> tuple[d
                         add("at_required", name, cid)
                         continue
                     n |= {"in": i_ / g.sr, "out": o_ / g.sr, "at": g.snap(c["at"])}
+                if fill:  # 1.113: the rate, what it plays ÷ its length, within 0.25× to 4× (frames on V1, else samples)
+                    if g.f(c["hold"]) < 1:
+                        add("hold", name, cid)
+                    n |= {"hold": g.snap(c["hold"]), "speed": "fill"}
+                    span, ln = o_ - i_, g.f(c["hold"]) if video else g.smp(g.snap(c["hold"]))
+                    if span > T_SPEED_MAX * ln or span < T_SPEED_MIN * ln:
+                        add("speed_range", name, cid)
             elif not video and not (kind == "slot" and "shot" in c):  # 1.32: a New line placeholder is the exception
                 add("wrong_track", name, cid)
                 continue
@@ -154,6 +167,13 @@ def t_normalize(doc: dict, takes: dict, previous: dict | None = None) -> tuple[d
                 if g.f(c["hold"]) < 1:
                     add("hold", name, cid)
                 n["hold"] = g.snap(c["hold"])
+            if "speed" in c and kind not in ("video", "audio"):  # 1.113: an image or an empty slot has no time
+                add("speed_clip", name, cid)
+            if "fit" in c:  # 1.113: a picture on V1 only (README, Timeline: canvas, clip fit and speed)
+                if video and kind in ("video", "image"):
+                    n["fit"] = c["fit"]
+                else:
+                    add("fit_clip", name, cid)
             n |= {"gain_db": c.get("gain_db", 0), "mute": c.get("mute", False)}
             if "link" in c:  # 1.50: an audio-track clip linked to a V1 clip (README, Timeline rules: linked clips)
                 if video:
@@ -202,8 +222,8 @@ def t_normalize(doc: dict, takes: dict, previous: dict | None = None) -> tuple[d
                 elif d:
                     p, pk = clips[k - 1]
                     ptk = takes.get(p["take_id"])
-                    if (pk == "video" and ptk and g.f(p["out"]) + d // 2 > g.f(ptk["duration_s"])) or (
-                            kind == "video" and g.f(n["in"]) - d // 2 < 0):
+                    if (pk == "video" and ptk and "hold" not in p and g.f(p["out"]) + d // 2 > g.f(ptk["duration_s"])) or (
+                            kind == "video" and "hold" not in n and g.f(n["in"]) - d // 2 < 0):  # 1.113: fill holds its ends
                         add("dissolve_handles", name, n["id"])
                 half = (din[k] if k else 0) // 2 + din[k + 1] // 2
                 if half and half > t_len(n, kind, g):
@@ -294,8 +314,9 @@ def t_follow(before: dict, raw: dict, op: dict, takes: dict) -> dict | str:
         for c in d["tracks"][0]["clips"]:
             kind = t_kind(c, takes)
             i_ = g.f(c.get("in", 0))
-            out[c["id"]] = (kind, pos, pos - i_ if kind == "video" else pos)
-            pos += g.f(c.get("out", 0)) - i_ if kind == "video" else g.f(c.get("hold", 0))
+            vid = kind == "video" and "hold" not in c  # 1.113: a fill clip is timed by its hold, as an image
+            out[c["id"]] = (kind, pos, pos - i_ if vid else pos)
+            pos += g.f(c.get("out", 0)) - i_ if vid else g.f(c.get("hold", 0))
         return out
 
     b, a = anchors(before), anchors(raw)
@@ -326,16 +347,16 @@ def v1_starts(clips: list, takes: dict, g: Grid) -> tuple[list[int], int]:
 
 
 def t_grow(c: dict, kind: str, df: int, g: Grid) -> None:
-    """A V1 clip's end moves by df frames: a video's out, else its hold."""
-    if kind == "video":
+    """A V1 clip's end moves by df frames: a video's out, else its hold (from 1.113 a fill clip's too)."""
+    if kind == "video" and "hold" not in c:
         c["out"] = g.s(g.f(c["out"]) + df)
     else:
         c["hold"] = g.s(g.f(c["hold"]) + df)
 
 
 def t_front(c: dict, kind: str, df: int, g: Grid) -> None:
-    """A V1 clip's start moves by df frames into it: a video's in, else its hold shrinks."""
-    if kind == "video":
+    """A V1 clip's start moves by df frames into it: a video's in, else its hold shrinks (a fill clip keeps in)."""
+    if kind == "video" and "hold" not in c:
         c["in"] = g.s(g.f(c["in"]) + df)
     else:
         c["hold"] = g.s(g.f(c["hold"]) - df)
@@ -357,7 +378,17 @@ def t_cut(t: dict, k: int, f: int, a: int, ln: int, nid: str, on_v1: bool, takes
     take, alternatives and link, never the dissolve or the shot."""
     c = t["clips"][k]
     c2 = {x: v for x, v in copy.deepcopy(c).items() if x not in ("transition_in", "shot")} | {"id": nid}
-    if not on_v1:
+    if "hold" in c and c.get("speed") == "fill":  # 1.113: the length and what it plays are cut in the same ratio
+        p, src = (f - a, g.f) if on_v1 else (g.smp(g.s(f)) - g.smp(c["at"]), g.smp)
+        n = src(c["hold"]) if not on_v1 else ln
+        span = src(c["out"]) - src(c["in"])
+        m = src(c["in"]) + rnd(span * p / n)
+        mid = g.s(m) if on_v1 else m / g.sr
+        c["out"], c2["in"] = mid, mid
+        c["hold"], c2["hold"] = g.s(f - a), g.s(ln - f + a)
+        if not on_v1:
+            c2["at"] = g.s(f)
+    elif not on_v1:
         cut = g.smp(g.s(f)) - g.smp(c["at"]) + g.smp(c["in"])  # the left part ends on the right part's start sample
         c["out"], c2["in"], c2["at"] = cut / g.sr, cut / g.sr, g.s(f)
     elif t_kind(c, takes) == "video":
@@ -525,6 +556,8 @@ def t_edit_op(doc: dict, op: dict, takes: dict) -> dict | str:
             return "unknown_marker"
         d["markers"] = [m for m in d["markers"] if m["id"] != op["id"]]
         return d
+    if o == "canvas":  # 1.113: the sequence's size, fps and fit (README, Timeline: canvas, clip fit and speed)
+        return t_canvas(d, op, takes)[0]
     if o == "ducking":  # 1.106: the sequence's Duck music (absent fields kept; a sequence without it is off)
         was = d.get("ducking") or {"on": False, "db": T_DUCK_DB}
         d["ducking"] = {"on": op.get("on", was["on"]), "db": op.get("db", was.get("db", T_DUCK_DB))}
@@ -547,7 +580,7 @@ def t_edit_op(doc: dict, op: dict, takes: dict) -> dict | str:
         if on_v1:
             d_in, d_out = din(i), din(i + 1)
             least = max(1, d_in // 2 + d_out // 2)
-            if kind == "video":
+            if kind == "video" and "hold" not in c:
                 i_, o_ = g.f(c["in"]), g.f(c["out"])
                 if op["edge"] == "in":
                     i_ = min(max(i_ + df, d_in // 2), o_ - least)
@@ -559,6 +592,13 @@ def t_edit_op(doc: dict, op: dict, takes: dict) -> dict | str:
                 c["hold"] = g.s(max(g.f(c["hold"]) + (df if op["edge"] == "out" else -df), least))
         elif kind == "slot":  # 1.32: a line placeholder's hold, its start kept
             c["hold"] = g.s(max(g.f(c["hold"]) + (df if op["edge"] == "out" else -df), 1))
+        elif "hold" in c:  # 1.113: a fill clip's length; its in edge moves its start (what it plays is kept)
+            h = g.f(c["hold"])
+            if op["edge"] == "in":
+                df = min(max(df, -g.f(c["at"])), h - 1)
+                c["at"], c["hold"] = g.s(g.f(c["at"]) + df), g.s(h - df)
+            else:
+                c["hold"] = g.s(max(h + df, 1))
         else:
             i_, o_, frame = g.smp(c["in"]), g.smp(c["out"]), g.smp(g.s(1))
             if op["edge"] == "in":
@@ -624,18 +664,31 @@ def t_edit_op(doc: dict, op: dict, takes: dict) -> dict | str:
             return "take_not_found"
         tk, ln = takes[op["take_id"]], t_len(c, kind, g, audio=not on_v1)
         old_in = g.f(c["in"]) if kind in ("video", "audio") else 0
+        fill = c.pop("speed", None) == "fill" and tk["kind"] != "image"  # 1.113: a fill clip stays one, its length kept
+        span = g.f(c["out"]) - g.f(c["in"]) if fill else 0
+        hold = c.get("hold")
         for k in ("in", "out", "hold"):
             c.pop(k, None)
         if tk["kind"] == "image" and on_v1:
             c["hold"] = g.s(ln)
+        elif fill:
+            src = g.f(tk["duration_s"])
+            i_ = min(old_in, src - 1)
+            c |= {"in": g.s(i_), "out": g.s(min(i_ + span, src)), "hold": hold, "speed": "fill"}
         else:
             src = g.f(tk["duration_s"])
             i_ = min(old_in, src - 1)
             c["in"], c["out"] = g.s(i_), g.s(min(i_ + ln, src))
         c["take_id"] = op["take_id"]
     elif o == "set":
-        for k in ("gain_db", "mute", "hold", "transition_in", "link", "fade_in", "fade_out", "crossfade"):
-            if k in op:  # link: 1.50; the fades and crossfade: 1.106 (0 removes them too)
+        if "speed" in op and kind in ("video", "audio"):  # 1.113: fill gets its length (now's, or the op's hold)
+            if op["speed"] is None:
+                c.pop("speed", None)
+                c.pop("hold", None)
+            elif "hold" not in c:
+                c["hold"] = g.s(t_len(c, kind, g)) if on_v1 else g.snap(c["out"] - c["in"])
+        for k in ("gain_db", "mute", "hold", "transition_in", "link", "fade_in", "fade_out", "crossfade", "speed", "fit"):
+            if k in op:  # link: 1.50; the fades and crossfade: 1.106 (0 removes them too); speed and fit: 1.113
                 if op[k] is None or (op[k] == 0 and "fade" in k):
                     c.pop(k, None)
                 else:
@@ -643,7 +696,7 @@ def t_edit_op(doc: dict, op: dict, takes: dict) -> dict | str:
     elif o == "fill":  # studio: a shot's take fills its slot (README, Timeline: New shot; take actions)
         tk, ln, cur = takes[op["take_id"]], t_len(c, kind, g), takes.get(c.get("take_id")) or {}
         sm, i0, o0 = tk.get("source_map"), c.get("in"), c.get("out")
-        for k in ("in", "out", "hold", "shot"):
+        for k in ("in", "out", "hold", "shot", "speed"):  # 1.113: a new take plays as it is (Trim)
             c.pop(k, None)
         if not on_v1:  # 1.32, an audio track (New line, a line's re-render): the whole take at the slot's start
             c["in"], c["out"] = 0, tk["duration_s"]
@@ -666,6 +719,105 @@ def t_edit_op(doc: dict, op: dict, takes: dict) -> dict | str:
     else:
         return "unknown_op"
     return d
+
+
+def t_clip_name(c: dict) -> str:
+    return f"Shot {c['number']}" if c.get("number") else f"clip {c['id']}"
+
+
+def t_canvas(d: dict, op: dict, takes: dict) -> tuple[dict | str, list[str]]:
+    """1.113, the `canvas` op on a copy d: width and height snapped to steps of 8 (16-4096), any fps, the fit (null:
+    the default, contain); absent fields kept. A new frame grid keeps every cut in seconds, rounded onto it: a V1
+    clip's start and end, so its length; a video's in snaps and its out follows (moved back where it would pass its
+    take's last frame); a fill clip's in and out snap; a dissolve keeps its seconds in even frames, 2 shorter while its
+    handles or a clip's length do not hold it, else it goes; audio clips start on the nearest frame and one that now
+    runs into the next clip of its track or past V1's end is cut there; markers snap (onto the end at most). A clip
+    rounding to no frames: `canvas_short`. Answers (the document, warnings)."""
+    tg, warns = d["target"], []
+    go = Grid(tg)
+    nt = dict(tg)
+    for k in ("width", "height"):
+        if k in op:
+            nt[k] = min(max((op[k] + 4) // 8 * 8, 16), 4096)
+    if "fps" in op:
+        nt["fps"] = op["fps"]
+    if op.get("fit"):
+        nt["fit"] = op["fit"]
+    elif "fit" in op:
+        nt.pop("fit", None)
+    d["target"] = nt
+    ng = Grid(nt)
+    if (ng.num, ng.den) == (go.num, go.den):
+        return d, warns
+    v1 = d["tracks"][0]["clips"]
+    starts, _ = v1_starts(v1, takes, go)
+    lens = []
+    for c, a in zip(v1, starts):
+        kind = t_kind(c, takes)
+        e = a + t_len(c, kind, go)
+        ln = ng.f(go.s(e)) - ng.f(go.s(a))
+        if ln < 1:
+            return "canvas_short", []
+        lens.append(ln)
+        if kind == "video" and "hold" not in c:
+            tk = takes.get(c["take_id"])
+            i_ = ng.f(c["in"])
+            if tk and i_ + ln > ng.f(tk["duration_s"]):
+                i_ = max(0, ng.f(tk["duration_s"]) - ln)
+            c["in"], c["out"] = ng.s(i_), ng.s(i_ + ln)
+        else:
+            if "in" in c:
+                c["in"], c["out"] = ng.snap(c["in"]), ng.snap(c["out"])
+            c["hold"] = ng.s(ln)
+        if dz := c.get("transition_in", {}).get("frames"):
+            c["transition_in"] = {"type": "dissolve", "frames": 2 * max(1, rnd(dz / 2 * ng.num * go.den / (ng.den * go.num)))}
+    for k, c in enumerate(v1):
+        if not k or not (dz := c.get("transition_in", {}).get("frames")):
+            continue
+        p, nxt = v1[k - 1], v1[k + 1].get("transition_in", {}).get("frames", 0) if k + 1 < len(v1) else 0
+        pin = p.get("transition_in", {}).get("frames", 0) if k > 1 else 0
+        ptk, tk = takes.get(p.get("take_id")), takes.get(c.get("take_id"))
+
+        def holds(x: int) -> bool:
+            if "hold" not in p and ptk and t_kind(p, takes) == "video" and ng.f(p["out"]) + x // 2 > ng.f(ptk["duration_s"]):
+                return False
+            if "hold" not in c and tk and t_kind(c, takes) == "video" and ng.f(c["in"]) - x // 2 < 0:
+                return False
+            return pin // 2 + x // 2 <= lens[k - 1] and x // 2 + nxt // 2 <= lens[k]
+
+        x = dz
+        while x >= 2 and not holds(x):
+            x -= 2
+        if x >= 2:
+            c["transition_in"]["frames"] = x
+            if x != dz:
+                warns.append(f"canvas_dissolve: {t_clip_name(c)}'s dissolve is now {x} frames")
+        else:
+            del c["transition_in"]
+            warns.append(f"canvas_dissolve: {t_clip_name(c)}'s dissolve is gone")
+    end = sum(lens)
+    for t in d["tracks"][1:]:
+        t["clips"].sort(key=lambda c: c["at"])
+        for c in t["clips"]:
+            c["at"] = ng.snap(c["at"])
+            if "hold" in c:
+                if ng.f(c["hold"]) < 1:
+                    return "canvas_short", []
+                c["hold"] = ng.snap(c["hold"])
+        for k, c in enumerate(t["clips"]):
+            stop = [ng.smp(t["clips"][k + 1]["at"])] if k + 1 < len(t["clips"]) else []
+            stop += [ng.smp(ng.s(end))] if v1 else []
+            a, room = ng.smp(c["at"]), min(stop, default=None)
+            if room is None or a + a_len(c, ng) <= room or room <= a:
+                continue
+            if "hold" in c:
+                c["hold"] = (room - a) / ng.sr
+            else:
+                c["out"] = (ng.smp(c["in"]) + room - a) / ng.sr
+            warns.append(f"canvas_cut: clip {c['id']} now ends where the next clip or the sequence starts or ends")
+    for m in d.get("markers", []):
+        m["at"] = ng.snap(m["at"]) if not v1 else min(ng.snap(m["at"]), ng.s(end))
+    return d, warns
 
 
 def t_split(d: dict, t: dict, op: dict, takes: dict, g: Grid) -> dict | str:
@@ -801,6 +953,9 @@ def t_apply(doc: dict, op: dict, takes: dict) -> dict:
     if isinstance(raw, str):
         return {"error": raw}
     n, probs = t_normalize(raw, takes, doc)
+    if op["op"] == "canvas" and n:  # 1.113: what the new grid changed beyond the op, as the edit's warnings
+        if warns := t_canvas(copy.deepcopy(doc), op, takes)[1]:
+            return {"document": n, "warnings": warns}
     if op["op"] == "fill" and probs:
         g = Grid(raw["target"])
         bad = {p[2] for p in probs if p[0] in ("dissolve_handles", "dissolve_length")}
@@ -870,15 +1025,17 @@ def frame_at(doc: dict, f: int, takes: dict) -> dict:
             continue
         mix_in = (f - start) / dins[k] if dins[k] and f < a + dins[k] // 2 else 1
         mix_out = (f - (a + ln - dins[k + 1] // 2)) / dins[k + 1] if dins[k + 1] and f >= a + ln - dins[k + 1] // 2 else 0
-        src = g.s(g.f(c["in"]) + f - a) if kind == "video" else None
-        pic = {"clip": c["id"], "t": src, "opacity": mix_in}
+        src = t_src(c, f, a, g) if kind == "video" else None
+        pic = {"clip": c["id"], "t": src, "opacity": mix_in} | ({"rate": t_rate(c)} if "speed" in c else {}) \
+            | ({"fit": c["fit"]} if "fit" in c else {})  # 1.113: a fill clip's rate; the clip's own fit
         if c.get("offline"):
             pics.append(pic | {"offline": True})
             continue
         pics.append(pic)
         if kind == "video" and takes[c["take_id"]]["has_audio"] and not c["mute"] and not v1t["mute"]:
             sounds.append({"clip": c["id"], "t": src, "gain_db": v1t["gain_db"] + c["gain_db"],
-                           "fade": (mix_in if mix_in < 1 else 1 - mix_out) * t_ramp(f, a, a + ln, c, g)})
+                           "fade": (mix_in if mix_in < 1 else 1 - mix_out) * t_ramp(f, a, a + ln, c, g)}
+                          | ({"rate": t_rate(c)} if "speed" in c else {}))
     duck = t_duck(doc, takes)
     for t in doc["tracks"][1:]:
         for c in t["clips"]:
@@ -906,9 +1063,23 @@ def frame_at(doc: dict, f: int, takes: dict) -> dict:
                 fade *= t_ramp(f, a, end, {"fade_out": c.get("fade_out")}, g)
             if duck and takes[c["take_id"]].get("sound") == "music":
                 fade *= 10 ** (duck[0] * t_envelope(g.s(f), duck[1]) / 20)
-            sounds.append({"clip": c["id"], "t": c["in"] + g.s(f - a) if f < end else c["out"] + g.s(f - end),
-                           "gain_db": t["gain_db"] + c["gain_db"], "fade": fade})
+            r = t_rate(c) or 1  # 1.113: a fill clip plays at its rate
+            sounds.append({"clip": c["id"], "t": c["in"] + g.s(f - a) * r if f < end else c["out"] + g.s(f - end) * r,
+                           "gain_db": t["gain_db"] + c["gain_db"], "fade": fade} | ({"rate": r} if "speed" in c else {}))
     return {"pictures": pics, "sounds": sounds}
+
+
+def t_rate(c: dict) -> float | None:
+    """1.113: a fill clip's rate, what it plays ÷ its length (None for any other clip)."""
+    return (c["out"] - c["in"]) / c["hold"] if c.get("speed") == "fill" else None
+
+
+def t_src(c: dict, f: int, a: int, g: Grid) -> float:
+    """The source seconds a V1 video clip starting at frame a plays at frame f: in + (f − a) frames; from 1.113 a fill
+    clip's in + seconds(f − a) × its rate, held at in and out past its ends (a dissolve's handles)."""
+    if (r := t_rate(c)) is None:
+        return g.s(g.f(c["in"]) + f - a)
+    return min(max(c["in"] + g.s(f - a) * r, c["in"]), c["out"])
 
 
 def t_ramp(f: int, a: int, end: int, c: dict, g: Grid) -> float:
@@ -965,7 +1136,8 @@ def t_duck(doc: dict, takes: dict) -> tuple | None:
 
 
 DIFF_FIELDS = ("take_id", "in", "out", "hold", "at", "gain_db", "mute", "transition_in", "alternatives", "shot",
-               "offline", "track", "link", "fade_in", "fade_out", "crossfade")  # link: 1.50; fades: 1.106
+               "offline", "track", "link", "fade_in", "fade_out", "crossfade", "speed", "fit")  # link: 1.50; fades: 1.106;
+# speed and fit: 1.113
 
 
 def t_diff(before: dict, after: dict) -> dict:
@@ -991,6 +1163,8 @@ def t_diff(before: dict, after: dict) -> dict:
            "duration": [before["duration_s"], after["duration_s"]], "markers": t_diff_markers(before, after)}
     if before.get("ducking") != after.get("ducking"):  # 1.106: only when it changed
         out["ducking"] = [before.get("ducking"), after.get("ducking")]
+    if before["target"] != after["target"]:  # 1.113: the canvas op
+        out["target"] = [before["target"], after["target"]]
     return out
 
 
@@ -1027,6 +1201,12 @@ def t_agent_view(doc: dict, takes: dict) -> dict:
                 clips[-1]["crossfade_mode"] = x[1]
             if ti and kind == "audio" and (snd := takes.get(c["take_id"], {}).get("sound")):
                 clips[-1]["sound"] = snd
+            if "speed" in c:  # 1.113: a fill clip and its rate; the clip's own fit; made at another size or fps
+                clips[-1] |= {"speed": c["speed"], "rate": t_rate(c)}
+            if "fit" in c:
+                clips[-1]["fit"] = c["fit"]
+            if not ti and (m := t_made_at(takes.get(c.get("take_id")), kind, doc["target"])):
+                clips[-1]["made_at"] = m
     links = {}  # 1.50: each V1 clip's linked sound clips, in track order
     for c in clips:
         if c["link"]:
@@ -1038,6 +1218,18 @@ def t_agent_view(doc: dict, takes: dict) -> dict:
     if "ducking" in doc:  # 1.106
         out["ducking"] = doc["ducking"]
     return out
+
+
+def t_made_at(tk: dict | None, kind: str, target: dict) -> dict | None:
+    """1.113: {width, height, fps} of a take a workflow made (`made_with`) for another size or fps than the target's (a
+    video's fps; null for an image), else None. An upload, import, export or bake never was made for a size."""
+    if not tk or not tk.get("made_with") or kind not in ("video", "image") or not tk.get("width"):
+        return None
+    fps = tk.get("fps") if kind == "video" else None
+    if (tk["width"], tk["height"]) == (target["width"], target["height"]) and (
+            fps is None or abs(fps - target["fps"]) < 1e-6):
+        return None
+    return {"width": tk["width"], "height": tk["height"], "fps": fps}
 
 
 def frame_at_time(doc: dict, t: float, takes: dict) -> dict:
@@ -1060,7 +1252,7 @@ def frame_at_time(doc: dict, t: float, takes: dict) -> dict:
             return out | {"offline": True}
         if kind == "image":
             return out | {"shown": "image"}
-        src, last = g.s(g.f(c["in"]) + f - a), g.s(g.f(takes[c["take_id"]]["duration_s"]) - 1)
+        src, last = t_src(c, f, a, g), g.s(g.f(takes[c["take_id"]]["duration_s"]) - 1)
         first = 2 * g.f(src) <= g.f(last)
         return out | {"t": src, "shown": "first" if first else "last", "shown_t": 0 if first else last}
     return out
@@ -1097,7 +1289,7 @@ def export_plan(doc: dict, takes: dict) -> dict:
                           ("size", (s["width"], s["height"]) != (tg["width"], tg["height"])),
                           ("aspect", s["sar"] not in (None, "1:1")),
                           ("field_order", s["field_order"] not in (None, "progressive", "unknown")),
-                          ("frame_rate", fr[0] * g.den != fr[1] * g.num),
+                          ("frame_rate", fr[0] * g.den != fr[1] * g.num), ("speed", "speed" in c),  # speed: 1.113
                           ("trimmed", g.f(c["in"]) != 0 or g.f(c["out"]) != g.f(tk["duration_s"]))):
             if bad:
                 why(code, cid)
@@ -1369,3 +1561,17 @@ def check_magic_replay(registry: Registry) -> None:
         if "error" not in c["expect"] and (errs := list(magic_doc.iter_errors(c["expect"]))):
             fail(f"{name} {c['description']!r}: not a MagicDoc: {errs[0].json_path}: {errs[0].message}")
     print(f"ok   {name} replayed through api/magic and lib/magic.ts")
+    # 1.112: the canvas op's cases (replayed by studio's and the web's own tests until edits.json takes them)
+    name = "fixtures/magic/edits.canvas.json"
+    fx = json.loads((HERE / name).read_text())
+    for c in [{"description": "documents." + k, "expect": v} for k, v in fx["documents"].items()] + fx["cases"]:
+        if "error" not in c["expect"] and (errs := list(magic_doc.iter_errors(c["expect"]))):
+            fail(f"{name} {c['description']!r}: not a MagicDoc: {errs[0].json_path}: {errs[0].message}")
+    print(f"ok   {name} documents are MagicDocs")
+    # 1.113: a block's own fit and speed (replayed by studio's and the web's own tests once they read it)
+    name = "fixtures/magic/edits.clipfit.json"
+    fx = json.loads((HERE / name).read_text())
+    for c in [{"description": "documents." + k, "expect": v} for k, v in fx["documents"].items()] + fx["cases"]:
+        if "error" not in c["expect"] and (errs := list(magic_doc.iter_errors(c["expect"]))):
+            fail(f"{name} {c['description']!r}: not a MagicDoc: {errs[0].json_path}: {errs[0].message}")
+    print(f"ok   {name} documents are MagicDocs")

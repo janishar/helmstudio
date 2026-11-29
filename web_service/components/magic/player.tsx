@@ -1,10 +1,12 @@
 "use client";
 // The floating player (MagicBoard frame 1): small, dragged by its bar, resized at its corner, shrunk to a bar. It plays
 // the board through the Timeline's player (lib/timeline-preview.ts) on the board as a sequence (lib/magic.ts
-// toSequence); phase B's fake takes have no files, so the stage shows the shot's picture under the playhead.
+// toSequence); phase B's fake takes have no files, so the stage shows the shot's picture under the playhead. API 1.112:
+// the stage has the canvas's shape and each take fills it by the board's fit; a video plays by its seconds, so a take
+// at another fps is retimed.
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
-import { clock, duration, shown, type Doc, type Takes } from "@/lib/magic";
+import { clock, duration, objectFit, shown, type Doc, type Takes } from "@/lib/magic";
 import { pictures, playable } from "@/lib/magic-play";
 import { Preview } from "@/lib/timeline-preview";
 
@@ -102,6 +104,14 @@ export function Player({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
+    // API 1.112: each picture fits the canvas by the board's fit (a video's seconds already keep its time)
+    if (pv.current)
+      pv.current.fitOf = (id, own) =>
+        objectFit(
+          { ...doc.target, fit: own ?? doc.target.fit },
+          takes[id]?.width,
+          takes[id]?.height,
+        );
     const p = playable(doc, takes);
     // each take's file: without them the engine loads no clip and only the still under the playhead shows
     const urls = Object.fromEntries(Object.values(takes).map((t) => [t.id, t.url]));
@@ -197,14 +207,17 @@ export function Player({
           ⛶
         </button>
       </div>
-      <div
-        className="vid"
-        hidden={small}
-        style={{ backgroundImage: art }}
-        aria-label="Board preview"
-        role="img"
-      >
-        <div ref={stage} className="absolute inset-0" />
+      <div className="vid" hidden={small} aria-label="Board preview" role="img">
+        {/* the canvas's shape inside the player, black round it; a fake take's still fills that shape, not the player */}
+        <div
+          ref={stage}
+          className="absolute inset-0 m-auto overflow-hidden bg-cover bg-center"
+          style={{
+            backgroundImage: art,
+            width: `min(100cqw, 100cqh * ${doc.target.width / doc.target.height})`,
+            height: `min(100cqh, 100cqw * ${doc.target.height / doc.target.width})`,
+          }}
+        />
       </div>
       <div className="ctl">
         <button
