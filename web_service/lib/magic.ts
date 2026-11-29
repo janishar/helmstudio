@@ -675,6 +675,20 @@ export function madeAtText(m: MadeAt, t: Target): string {
   const fps = m.fps !== t.fps ? `${m.fps} fps` : "";
   return `made at ${[size, fps].filter(Boolean).join(" · ") || canvasText(m)}`;
 }
+/** A take's size and length for the dialogs' model line: a video "832 × 512 · 4.0 s", an image its size, audio its
+ * length (a still has no duration, audio no size). */
+export function takeSizeText(t: {
+  width?: number | null;
+  height?: number | null;
+  duration_s?: number | null;
+}): string {
+  return [
+    t.width && t.height ? `${t.width} × ${t.height}` : "",
+    t.duration_s ? `${t.duration_s.toFixed(1)} s` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 /** How a picture of this size fills the canvas by the fit, as CSS object-fit (a take of unknown size: contain, cover
  * for crop). fit_width on a wider take and fit_height on a taller one show it whole; the others cover. */
 export function objectFit(t: Target, w?: number | null, h?: number | null): "cover" | "contain" {

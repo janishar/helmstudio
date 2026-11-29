@@ -33,6 +33,7 @@ import {
   type Ref,
   type TakeInfo,
   estText,
+  takeSizeText,
 } from "@/lib/magic";
 import {
   FORM_KINDS,
@@ -625,6 +626,7 @@ function Body({
               {/* the model line (API 1.94): what made it, "LTX 2.5 · Distilled · seed 43" (MagicBoard 3) */}
               {madeBy(kinds, runs, picked!) && ` · ${madeBy(kinds, runs, picked!)}`}
               {stage.seed != null && stage.seed >= 0 ? ` · seed ${stage.seed}` : ""}
+              {takeSizeText(stage) && ` · ${takeSizeText(stage)}`}
             </span>
           )}
           <h3 className="m-0 text-[13px]">

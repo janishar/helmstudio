@@ -80,6 +80,7 @@ import {
   canvasSummary,
   canvasText,
   madeAtText,
+  takeSizeText,
 } from "@/lib/magic";
 import { MagicCanvasDialog } from "@/components/magic/canvas";
 import { FORM_KINDS, type Estimate } from "@/lib/magic-standard";
@@ -1767,6 +1768,7 @@ function BlockPanel({
           <span className="rounded-full bg-black/60 px-2 py-0.5 text-[11px] text-white">
             Take {nth(take.id)}
             {b.pinned === take.id ? " · pinned" : ""}
+            {takeSizeText(take) && ` · ${takeSizeText(take)}`}
           </span>
         ) : (
           <span className="text-[12px] text-t2">No take yet</span>
