@@ -1,0 +1,120 @@
+# Revoice (plan 47, API 1.122): a video or audio take's speakers found (scan) and given other voices (revoice), the
+# timing kept to the sample and the picture copied. The native runner runs the models in a child Python process of
+# their own (child/revoice.py in the venv envs/revoice, built on first use: native.setup), so the runner loads no
+# component (`uses: []`) and peak_gb is the child's whole peak (GOTCHAS.md). Generates exactly the canonical revoice
+# fixtures (contracts/fixtures/registry/revoice.*.valid.json; tests/test_revoice.py).
+id: revoice-v1
+family: revoice
+title: Revoice
+media: [video, audio]
+runtimes:
+  native: {env: native, devices: [mps, cuda]}   # MPS measured; CUDA untested until a GPU check (plan 47 phase 3)
+licences:
+  revoice-weights: {title: "Revoice weights: CC BY-NC 4.0, GPL-3.0, CC BY 4.0, Apache-2.0 and MIT",
+                    url: https://huggingface.co/BUT-FIT/diarizen-wavlm-large-s80-md}
+model:
+  help: "htdemucs separates the dialogue, DiariZen finds the speakers, Seed-VC v2 changes each voice (timbre only, so the timing stays)."
+  variant: {label: Variant}
+  precision:
+    label: Precision
+    default: fp16
+    help: "Loaded as stored by the child process; Seed-VC converts in fp16 on the GPU. Not a choice."
+variants:
+  v1:
+    dir: diarizen-wavlm-large-s80-md
+    title: Seed-VC v2
+    # every Hub repo into its own folder (revisions: the Hub's main on 2026-11-29, when the proof of concept fetched
+    # them; byte counts from the files on disk). htdemucs is not on the Hub (demucs fetches it from its own server):
+    # no download for it here, so a fresh host shows the variant partial until it is placed by hand (GOTCHAS.md)
+    source: {repo: BUT-FIT/diarizen-wavlm-large-s80-md, revision: 6285693ddd5b38e8229acb93f864f3d04a82bee1,
+             allow_patterns: [config.json, config.toml, pytorch_model.bin, plda/plda.npz, plda/xvec_transform.npz,
+                              plda/LICENSE],
+             licence: revoice-weights, must_accept: true, gated: false, bytes: 278335761}
+    sources:
+      - {repo: pyannote/wespeaker-voxceleb-resnet34-LM, revision: 837717ddb9ff5507820346191109dc79c958d614,
+         dir: wespeaker-voxceleb-resnet34-LM, allow_patterns: [config.yaml, pytorch_model.bin], gated: false,
+         bytes: 26645639}
+      - {repo: Plachta/Seed-VC, revision: 257283f9f41585055e8f858fba4fd044e5caed6e, dir: Seed-VC,
+         allow_patterns: [v2/cfm_small.pth, v2/ar_base.pth], gated: false, bytes: 712196587}
+      - {repo: Plachta/ASTRAL-quantization, revision: 4a2e9679f76eb03753adc8c503e3c23bb9c22f26, dir: ASTRAL-quantization,
+         allow_patterns: [bsq32/bsq32_light.pth, bsq2048/bsq2048_light.pth], gated: false, bytes: 156338292}
+      - {repo: funasr/campplus, revision: e4b6ede7ce16997aff4ae69fbca1f0175e2afede, dir: campplus,
+         allow_patterns: [campplus_cn_common.bin], gated: false, bytes: 28036335}
+      - {repo: nvidia/bigvgan_v2_22khz_80band_256x, revision: 633ff708ed5b74903e86ff1298cf4a98e921c513,
+         dir: bigvgan_v2_22khz_80band_256x, allow_patterns: [config.json, bigvgan_generator.pt], gated: false,
+         bytes: 449229576}
+      - {repo: facebook/hubert-large-ll60k, revision: ff022d095678a2995f3c49bab18a96a9e553f782, dir: hubert-large-ll60k,
+         allow_patterns: [config.json, preprocessor_config.json, pytorch_model.bin], gated: false, bytes: 1261921881}
+      - {repo: openai/whisper-small, revision: 973afd24965f72e36ca33b3055d56a652f456b4d, dir: whisper-small-tokenizer,
+         allow_patterns: [added_tokens.json, config.json, merges.txt, normalizer.json, preprocessor_config.json,
+                          special_tokens_map.json, tokenizer.json, tokenizer_config.json, vocab.json],
+         gated: false, bytes: 4368989}
+# memory plans (core/registry.py): a shot as the proof of concept's (Lost Lamb shot 1); the peaks do not grow with it
+plan_media:
+  video: {width: 1280, height: 736, frames: 124, fps: 24, duration_s: 5.17, has_audio: true}
+  audio: {duration_s: 5.17, has_audio: true, in: 0, out: 5.17}
+# presence, bytes and downloads only: the child loads them (native.FOLDERS names each one's folder for the child)
+components:
+  diarizen: {files: pytorch_model.bin, dtype: stored, precision: [fp16]}
+  htdemucs: {dir: htdemucs, files: "*.th", dtype: stored, precision: [fp16]}
+  wespeaker: {dir: wespeaker-voxceleb-resnet34-LM, files: pytorch_model.bin, dtype: stored, precision: [fp16]}
+  seedvc: {dir: Seed-VC, files: v2/cfm_small.pth, dtype: stored, precision: [fp16]}
+  astral: {dir: ASTRAL-quantization, files: "bsq*/*.pth", dtype: stored, precision: [fp16]}
+  campplus: {dir: campplus, files: campplus_cn_common.bin, dtype: stored, precision: [fp16]}
+  bigvgan: {dir: bigvgan_v2_22khz_80band_256x, files: bigvgan_generator.pt, dtype: stored, precision: [fp16]}
+  hubert: {dir: hubert-large-ll60k, files: pytorch_model.bin, dtype: stored, precision: [fp16]}
+  whisper_tokenizer: {dir: whisper-small-tokenizer, files: tokenizer.json, dtype: stored, precision: [fp16]}
+stages:
+  scan:
+    title: Find speakers
+    component: whole model
+    help: "Separates the dialogue from the rest (htdemucs) and finds who speaks when (DiariZen): the speakers' spans, other sounds in the dialogue that are nobody's speech, where two speak at once, and the levels, as JSON. The stems are kept for the revoice run on this host and uploaded for listening."
+    uses: []
+    inputs: {model: Model}
+    outputs: {answer: Text}
+    params:
+      source: &source {type: media, label: Take, default: null, accepts: [video, audio], max_s: 120,
+                       help: "The video or audio take, up to 120 s; a video's sound is read."}
+      separator: &separator {type: enum, label: Separator, default: htdemucs, enum: [htdemucs],
+                             help: "htdemucs: the vocals stem is the dialogue, the rest is the background."}
+      max_speakers: {type: int, label: Speakers, default: 0, min: 0, max: 8, step: 1,
+                     help: "0 finds the count; 1 to 8 is a hint when it got the count wrong."}
+    phases: [{id: separate, label: Separate}, {id: diarize, label: Find speakers}]
+    # measured (GOTCHAS.md): 2.6 GB on a 5 s shot, 4.1 GB at 120 s, 4.3 GB on 11 s of Hindi
+    peak_gb: "4.5"
+  revoice:
+    title: Revoice
+    component: whole model
+    help: "Gives each span its target voice (Seed-VC v2, timbre only: every span keeps its exact length), the original dialogue everywhere else, the background at its level, then the picture copied with the new sound (AAC 192k). A video take makes a video, an audio take an audio take."
+    uses: []
+    inputs: {model: Model}
+    outputs: {video: Video, audio: Audio, report: Text}
+    reports: [report]
+    params:
+      source: *source
+      spans: {type: rows, label: Spans, default: [], min: 0, max: 64,
+              item: {speaker: {type: string, label: Speaker, default: "", max: 80},
+                     start: {type: float, label: Start, default: 0, min: 0, max: 120, step: 0.001, position: seconds},
+                     end: {type: float, label: End, default: 0, min: 0, max: 120, step: 0.001, position: seconds},
+                     target: {type: media, label: Voice, default: null, accepts: [audio], trim: true, min_s: 1,
+                              max_s: 30, help: "The voice to give this span: an audio take or a video's sound, in..out its part."}},
+              help: "The spans to convert, each with its target voice; nothing outside them is converted. Studio writes them from the speakers' picks."}
+      separator: *separator
+      converter: {type: enum, label: Converter, default: seedvc, enum: [seedvc],
+                  help: "Seed-VC v2, timbre only: the voice changes, the timing and the words stay."}
+      steps: {type: int, label: Steps, default: 30, min: 10, max: 60, step: 1,
+              help: "Diffusion steps per piece: more is slower, rarely better past 30."}
+      background_db: {type: float, label: Background, default: 0, min: -24, max: 6, step: 0.5,
+                       help: "The background's level against the original, in dB."}
+    phases: [{id: separate, label: Separate}, {id: convert, label: Convert}, {id: mix, label: Mix}]
+    # measured (GOTCHAS.md): 5.2-5.4 GB; 6.9 GB when a piece reruns on CPU
+    peak_gb: "7"
+
+# The assistant's recipes (API 1.71): the Assistant uses the revoice tool, not these workflows; they name the defaults
+recipes:
+  - {name: revoice-default, title: Revoice (defaults), workflow: revoice,
+     params: {revoice.steps: 30, revoice.background_db: 0},
+     note: "Studio writes the spans from the speakers' picks (the revoice tool)."}
+  - {name: clearer-voices, title: Clearer voices, workflow: revoice,
+     params: {revoice.steps: 30, revoice.background_db: -6},
+     note: "The background 6 dB down under the new voices."}

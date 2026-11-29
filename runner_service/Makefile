@@ -78,19 +78,9 @@ zonos3-get:
 # (never git), and Seed-VC's pinned source beside it, checked by SHA-256 (GPL-3.0: only the child puts it on sys.path;
 # never in the repo, never imported by the runner). About 1.1 GB + 54 MB; the weights are the pack's components. The
 # runner runs the same steps on the first Revoice when they are missing (packs/revoice/native.py: built on first use).
-REVOICE_HOME ?= $(HOME)/.cache/helmstudio-runner/revoice
-SEEDVC_REV := 51383efd921027683c89e5348211d93ff12ac2a8
-SEEDVC_SHA256 := 501f89707e61ed346f05e59049c413b881043ecad823049ffc14917777016a7d
+# REVOICE_HOME (default RUNNER_CACHE/revoice) moves both; packs/revoice/native.py setup() does the work.
 revoice:
-	UV_PROJECT_ENVIRONMENT=$(REVOICE_HOME)/venv $(UV) sync --frozen --project envs/revoice
-	@d="$(REVOICE_HOME)/src"; s="$$d/seed-vc-$(SEEDVC_REV)"; \
-	if [ -f "$$s/.sha256-ok" ]; then echo "seed-vc $(SEEDVC_REV) in $$s"; exit 0; fi; \
-	mkdir -p "$$d/.get" && \
-	curl -fsSL -o "$$d/.get/seed-vc.tar.gz" https://github.com/Plachtaa/seed-vc/archive/$(SEEDVC_REV).tar.gz && \
-	{ [ "$$($(SHA256) "$$d/.get/seed-vc.tar.gz" | cut -d' ' -f1)" = "$(SEEDVC_SHA256)" ] || \
-	  { echo "the seed-vc tarball does not match its SHA-256: refused"; rm -f "$$d/.get/seed-vc.tar.gz"; exit 1; }; } && \
-	tar -xzf "$$d/.get/seed-vc.tar.gz" -C "$$d" && rm -f "$$d/.get/seed-vc.tar.gz" && touch "$$s/.sha256-ok" && \
-	echo "seed-vc $(SEEDVC_REV) in $$s"
+	$(UV) run python -m packs.revoice.native
 
 image:
 	docker build -t helmstudio/runner:dev .

@@ -317,6 +317,34 @@ stages:
       transcript: {type: bool, label: Transcript, default: true,
                    help: "Also write down the speech; empty when the take has no sound."}
       max_tokens: {type: int, label: Max tokens, default: 600, min: 16, max: 2048}
+  # Revoice (API 1.122, contracts/README.md Revoice; workflows echo-revoice-scan, echo-revoice, echo-revoice-audio):
+  # the fake scan and revoice, for the contract tests (fake.py revoice_scan, revoice)
+  revoice_scan:
+    title: Find speakers (fake)
+    help: "Fake scan: two speakers (S1 over the first 40 % of the take, S2 from 50 % to the end; one with max_speakers 1), no other sounds or overlaps, and two short stems uploaded, as the revoice scan's JSON."
+    outputs: {answer: Text}
+    params:
+      source: {type: media, label: Take, default: null, accepts: [video, audio], max_s: 120,
+               help: "The video or audio take; a video with no sound fails `No sound in this take`."}
+      max_speakers: {type: int, label: Speakers, default: 0, min: 0, max: 8, step: 1}
+      delay_ms: {type: int, label: Delay per step (ms), default: 300, min: 0, max: 10000}
+  revoice:
+    title: Revoice (fake)
+    help: "Fake revoice: a still clip of `revoiced <n> spans` as long as the source (its size and fps), with a tone as its sound, or that sound for an audio source; the report names each span's speaker."
+    outputs: {video: Video, audio: Audio, report: Text}
+    reports: [report]
+    params:
+      source: {type: media, label: Take, default: null, accepts: [video, audio], max_s: 120,
+               help: "The video or audio take; a video with no sound fails `No sound in this take`."}
+      spans: {type: rows, label: Spans, default: [], min: 0, max: 64,
+              item: {speaker: {type: string, label: Speaker, default: "", max: 80},
+                     start: {type: float, label: Start, default: 0, min: 0, max: 120, step: 0.001, position: seconds},
+                     end: {type: float, label: End, default: 0, min: 0, max: 120, step: 0.001, position: seconds},
+                     target: {type: media, label: Voice, default: null, accepts: [audio], trim: true, min_s: 1,
+                              max_s: 30, help: "The voice to give this span."}},
+              help: "The spans to convert, each with its target voice."}
+      background_db: {type: float, label: Background, default: 0, min: -24, max: 6, step: 0.5}
+      delay_ms: {type: int, label: Delay per step (ms), default: 300, min: 0, max: 10000}
 # The fake family takes LoRAs (registry models[].lora): exactly the modules the contract LoRA fixtures
 # (contracts/fixtures/loras) name, so they fit echo on a stack without a GPU. Family detection prefers a family a
 # non-fake env publishes, so a real Qwen LoRA is qwen-image wherever both are published. Model-free: no component is

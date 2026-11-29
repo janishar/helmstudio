@@ -142,7 +142,7 @@ def run(job: dict, work: Path) -> None:
     plan = [(s, a, b, mix.pieces(b - a, mix.cuts(mono[a:b]))) for s, a, b in todo]
     total = sum(len(p) for *_, p in plan)
     say(f"convert 0/{total}")
-    out_dia, rows, done, cpu = dia.copy(), [], 0, 0
+    out_dia, rows, done, cpu, refs = dia.copy(), [], 0, 0, {}
     tmp = work / "pieces"
     tmp.mkdir(exist_ok=True)
     for s, a, b, ps in plan:
@@ -167,8 +167,12 @@ def run(job: dict, work: Path) -> None:
         raw -= sum(ps[k][1] - ps[k + 1][0] for k in range(len(ps) - 1))  # the crossfade overlaps
         conv = mix.join(parts, ps, b - a)
         mix.place(out_dia, conv, a, mono[a:b])
+        if s["target"] not in refs:
+            refs[s["target"]] = librosa.load(s["target"], sr=16000, mono=True)[0]
+        match = vc.match(librosa.resample(conv, orig_sr=SR, target_sr=16000), refs[s["target"]])
         rows.append({"speaker": s.get("speaker", ""), "start": s["start"], "end": s["end"], "samples": b - a,
-                     "raw_ms": round(raw / SR * 1000, 1), "diff_ms": round((raw - (b - a)) / SR * 1000, 1)})  # fmt: skip
+                     "raw_ms": round(raw / SR * 1000, 1), "diff_ms": round((raw - (b - a)) / SR * 1000, 1),
+                     "match": round(match, 3)})  # fmt: skip
     say("mix 0/1")
     g = 10 ** (max(-24.0, min(6.0, float(job.get("background_db", 0.0)))) / 20)
     y = bg * g + out_dia
@@ -178,8 +182,13 @@ def run(job: dict, work: Path) -> None:
     models.write(job["out"], y, SR)
     say("mix 1/1")
     notes = [f"{cpu} piece{'s' if cpu > 1 else ''} ran on CPU"] if cpu else []
-    Path(job["report"]).write_text(json.dumps({"notes": notes, "pieces": total, "cpu_pieces": cpu, "spans": rows},
-                                              indent=1))  # fmt: skip
+    by: dict[str, tuple[int, float]] = {}
+    for r in rows:  # each speaker's voice match: the mean over its spans, weighted by length
+        w, m = by.get(r["speaker"], (0, 0.0))
+        by[r["speaker"]] = (w + r["samples"], m + r["match"] * r["samples"])
+    speakers = [{"speaker": k, "match": round(m / w, 2)} for k, (w, m) in by.items()]
+    Path(job["report"]).write_text(json.dumps({"notes": notes, "pieces": total, "cpu_pieces": cpu, "timing": "exact",
+                                               "speakers": speakers, "spans": rows}, indent=1))  # fmt: skip
 
 
 if __name__ == "__main__":

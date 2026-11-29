@@ -150,6 +150,13 @@ class SeedVC:
             if dev != self.dev:
                 self.vc.to(self.dev)
 
+    def match(self, a16: np.ndarray, b16: np.ndarray) -> float:
+        """How alike two voices are: the cosine of their CAM++ speaker embeddings (Seed-VC's own style encoder), on
+        16 kHz mono waves."""
+        st = [self.vc.compute_style(torch.from_numpy(np.ascontiguousarray(x, np.float32))[None].to(self.dev))
+              for x in (a16, b16)]  # fmt: skip
+        return float(torch.nn.functional.cosine_similarity(st[0].float(), st[1].float()).item())
+
 
 def write(path, y, sr) -> None:
     sf.write(path, y, sr, subtype="FLOAT")

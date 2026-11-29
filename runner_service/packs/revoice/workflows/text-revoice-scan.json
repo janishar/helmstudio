@@ -1,0 +1,33 @@
+{
+  "id": "revoice-scan",
+  "title": "Find speakers",
+  "family": "revoice",
+  "env": "native",
+  "media": "text",
+  "nodes": {
+    "model": {
+      "kind": "revoice/model",
+      "params": {
+        "variant": "v1",
+        "precision": "fp16"
+      }
+    },
+    "scan": {
+      "kind": "revoice/scan",
+      "in": {
+        "model": "model.model"
+      },
+      "params": {
+        "source": null,
+        "separator": "htdemucs",
+        "max_speakers": 0
+      }
+    },
+    "answer": {
+      "kind": "answer",
+      "in": {
+        "text": "scan.answer"
+      }
+    }
+  }
+}
