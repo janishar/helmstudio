@@ -222,7 +222,7 @@ The owner's question: "how will it fit in h3 workflow". The answer: one Run, two
    setting, the draft in Compare takes, the made-at badge rule; `edit_board`'s `draft`; the director's and guides' line.
 3. **Timeline and Export** (≈ 8 h): `clip.upscale`, Use on clip; the export plan's `below_canvas` and Upscale them
    first.
-4. **NVIDIA** (≈ 3 h, when the owner says yes to a paid GPU session): the runner's CUDA env, the same parity golden.
+4. **NVIDIA** (≈ 3 h; in the backlog, owner 2026-11-30: "navidia later put in backlog"): the runner's CUDA env, the same parity golden.
 
 About 42 h in all.
 
