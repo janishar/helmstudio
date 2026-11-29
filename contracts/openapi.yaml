@@ -1297,7 +1297,7 @@ paths:
         at 0 dB), `unknown speaker <id>`, `<name>'s voice has no clip: pick one of <name>'s lines, or save a take as
         <name>'s voice` (as 1.120), `voice <id> not found`, `take <id> not found` (a target), `a voice from a take
         needs your OK that you have the right to use it` (a take target without `consent`), `the spans of <a> and
-        <b> overlap`, `a span must be inside the take`, `at most 64 spans`, `at most 8 speakers`.
+        <b> overlap`, `a span must be inside the take` (one that starts past the end; an end past it is held to the take), `at most 64 spans`, `at most 8 speakers`.
       parameters: [{$ref: '#/components/parameters/TakeId'}]
       requestBody:
         required: true

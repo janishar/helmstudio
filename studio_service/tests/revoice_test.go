@@ -100,7 +100,7 @@ func TestRevoice(t *testing.T) {
 			map[string]any{"id": "S1", "target": map[string]any{"take_id": audio}, "spans": []any{map[string]any{"start": 0, "end": 3}}},
 			map[string]any{"id": "S2", "target": map[string]any{"take_id": audio}}}},
 		"a span must be inside the take": {"consent": true, "speakers": []any{
-			map[string]any{"id": "S1", "target": map[string]any{"take_id": audio}, "spans": []any{map[string]any{"start": 4, "end": 6}}}}},
+			map[string]any{"id": "S1", "target": map[string]any{"take_id": audio}, "spans": []any{map[string]any{"start": 99, "end": 100}}}}},
 		"speaker S1: target must be one of voice_id, take_id or keep": {"speakers": []any{map[string]any{"id": "S1", "target": map[string]any{}}}},
 	} {
 		if got := detail(rv, body, 422); got != want {
@@ -128,7 +128,14 @@ func TestRevoice(t *testing.T) {
 		map[string]any{"id": "S1", "target": map[string]any{"keep": true}}}}, 202); fmt.Sprint(got["inputs"].(map[string]any)["revoice.spans"]) != "[]" {
 		t.Fatal(got)
 	}
-	// the fake host runs one run at a time: the two revoice runs above end first
+	// a span past the picture's end (the diarizer's last span) is held to the take, not refused
+	e.exec(`UPDATE takes SET video = jsonb_set(video, '{duration_s}', '5') WHERE id = $1`, video)
+	late := e.call(userA, "POST", rv, map[string]any{"consent": true, "speakers": []any{
+		map[string]any{"id": "S2", "target": map[string]any{"take_id": audio}, "spans": []any{map[string]any{"start": 2.5, "end": 5.232}}}}}, 202)
+	if spans := late["inputs"].(map[string]any)["revoice.spans"].([]any); len(spans) != 1 || spans[0].(map[string]any)["end"] != 5.0 {
+		t.Fatal(spans)
+	}
+	// the fake host runs one run at a time: the three revoice runs above end first
 	e.exec(`UPDATE runs SET status = 'cancelled', finished_at = now() WHERE workflow_id = 'echo-revoice'`)
 	audioScan := e.call(userA, "POST", "/v1/studio/takes/"+audio+"/speakers", nil, 202)
 	e.relay()

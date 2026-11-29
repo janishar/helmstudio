@@ -598,8 +598,12 @@ func (s *Service) revoiceRows(ctx context.Context, tx pgx.Tx, caller common.Call
 	if len(rows) > revoiceMaxSpans {
 		return refuse(fmt.Sprintf("at most %d spans", revoiceMaxSpans))
 	}
-	for i, r := range rows {
-		if r.Start < 0 || r.End <= r.Start || r.End > seconds+0.001 {
+	for i := range rows {
+		// the diarizer's last span can run past the picture (owner, 2026-11-30: a 5.232 s end on a 5.167 s take,
+		// refused): an end past the take is held to it; a span that starts past it is still refused
+		rows[i].End = min(rows[i].End, seconds)
+		r := rows[i]
+		if r.Start < 0 || r.End <= r.Start {
 			return refuse("a span must be inside the take")
 		}
 		if i > 0 && r.Start < rows[i-1].End {

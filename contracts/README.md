@@ -1158,7 +1158,7 @@ the lips still match, the picture copied (its stream is never re-encoded), the b
   (`take <id> not found`), its part at most 30 s (`out` defaults to `min(in + 30, the take's end)`), and needs
   `consent: true` (`a voice from a take needs your OK that you have the right to use it`). Refusals (422): `Nothing
   to change` (no row and `background_db` 0), `unknown speaker <id>`, `<id> is given twice`, `the spans of <a> and
-  <b> overlap`, `a span must be inside the take`, `at most 64 spans`. The run is `revoice` for a video take,
+  <b> overlap`, `a span must be inside the take` (one that starts past the end; an end past it is held to the take), `at most 64 spans`. The run is `revoice` for a video take,
   `revoice-audio` for an audio take (the fakes when no real one can run; 409 in the scan's words otherwise), in the
   take's session, `background_db`, `separator` and `converter` as given. Its take is a run's take: `made_with` the
   workflow with the rows as resolved, `parents` the source take then each target take; never a "Use in…" offer (a
