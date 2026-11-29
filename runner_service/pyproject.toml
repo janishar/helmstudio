@@ -30,6 +30,25 @@ torch = [
     "open-clip-torch>=4.2.2",
     "timm>=1.0.31",
 ]
+# the revoice pack's child (plan 47: htdemucs, DiariZen, Seed-VC v2) on the runner's own torch, so no second torch
+# venv: synced with `--extra torch --extra revoice` (uv sync is exact: a sync without it removes these). Seed-VC
+# (GPL-3.0) is NOT a dependency: packs/revoice/native.py fetches its pinned source and only the child adds it to
+# sys.path. DiariZen and its pyannote-audio 3.1.1 fork (MIT) come from one pinned GitHub tarball.
+revoice = [
+    "soundfile>=0.13",
+    "librosa>=0.11",
+    "scipy>=1.15",
+    "demucs==4.1.0",
+    "diarizen @ https://github.com/BUTSpeechFIT/DiariZen/archive/844f5555b0a98acd0931511fc641a8c5b8ba92c7.tar.gz",
+    "pyannote-audio @ https://github.com/BUTSpeechFIT/DiariZen/archive/844f5555b0a98acd0931511fc641a8c5b8ba92c7.tar.gz#subdirectory=pyannote-audio",
+    "toml>=0.10",
+    # Seed-VC v2's imports (its own pins: transformers 4.46, numpy 1.26; it runs on the runner's, GOTCHAS.md)
+    "hydra-core==1.3.2",
+    "munch>=4",
+    "pydub==0.25.1",
+    "audioop-lts",  # pydub needs audioop, gone from the stdlib in 3.13
+    "matplotlib>=3.9",
+]
 
 [dependency-groups]
 dev = ["pytest>=9.2.0", "pytest-asyncio>=1.5.0", "ruff==0.17.5"]
@@ -37,6 +56,8 @@ dev = ["pytest>=9.2.0", "pytest-asyncio>=1.5.0", "ruff==0.17.5"]
 [tool.uv]
 package = false
 required-version = "==0.13.8"
+# no Intel Macs: torch 2.15 has no wheels for them, and demucs 4.1.0 (the revoice extra) wants numpy < 2 there
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'", "sys_platform == 'linux'", "sys_platform == 'win32'"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

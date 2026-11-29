@@ -1,5 +1,5 @@
-"""The revoice pack's child (docs/plan/47-revoice.md): `python revoice.py scan|run JOB.json`, run by native.py in the
-revoice venv (envs/revoice). JOB and its outputs: ../GOTCHAS.md "The child's CLI".
+"""The revoice pack's child (docs/plan/47-revoice.md): `python revoice.py scan|run JOB.json`, run by native.py on the
+runner's interpreter (the runner_service venv with the revoice extra). JOB and its outputs: ../GOTCHAS.md "The child's CLI".
 
 stderr is the runner's protocol (core/child.py): progress `<phase> <n>/<total>` (separate, diarize, convert, mix) and,
 on a failure the user reads, one line `revoice: <plain words>`, then exit 1. Everything the libraries print goes to

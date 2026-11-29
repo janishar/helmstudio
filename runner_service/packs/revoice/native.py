@@ -1,7 +1,7 @@
 """Stage functions of the revoice pack (runtime native; plan 47, contracts/README.md "Revoice"): the models run in a
-child Python process of their own (child/revoice.py, core.child.run), in the venv envs/revoice built on first use
-(setup: `uv sync --frozen` into RUNNER_CACHE/revoice/venv and Seed-VC's pinned source fetched and checked by
-SHA-256; GPL-3.0, so it is never imported here). Nothing stays resident after a run.
+child Python process of their own (child/revoice.py, core.child.run) on the runner's interpreter, whose venv carries
+the revoice extra (runner_service/pyproject.toml); setup fetches Seed-VC's pinned source on first use, checked by
+SHA-256 (GPL-3.0, so it is never imported here). Nothing stays resident after a run.
 
 scan: the take's sound (48 kHz stereo) → the child separates it (htdemucs) and finds the speakers (DiariZen); its
 JSON is the answer, with the two stems uploaded as AAC under u/<owner>/revoice/<source hash>/<separator>/ for the
@@ -13,11 +13,12 @@ video's picture is copied with the new sound (core.media.mux). The report (Text,
 holds the notes, the timing and each speaker's voice match."""
 
 import hashlib
+import importlib.util
 import json
 import logging
 import os
 import shutil
-import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -34,20 +35,18 @@ from core.graph import RunError
 log = logging.getLogger(__name__)
 
 PACK = Path(__file__).resolve().parent
-PROJECT = PACK.parents[1] / "envs/revoice"
 CHILD = PACK / "child/revoice.py"
 SEEDVC_REV = "51383efd921027683c89e5348211d93ff12ac2a8"
 SEEDVC_SHA256 = "501f89707e61ed346f05e59049c413b881043ecad823049ffc14917777016a7d"
 SEEDVC_URL = f"https://github.com/Plachtaa/seed-vc/archive/{SEEDVC_REV}.tar.gz"
-UV_VERSION = "uv 0.13.8"
 SR = 48000
 IDLE_S = 300  # the child's own limit between progress lines: a first load from a slow drive, a piece on CPU
-SETUP_S = 1800
 KEEP_DAYS = 7  # work folders (stems) unused this long are swept at the next scan
 # the component → the child's models key (its folder)
 FOLDERS = {"htdemucs": "htdemucs", "diarizen": "diarizen", "wespeaker": "wespeaker", "seedvc": "seedvc",
            "astral": "astral", "campplus": "campplus", "bigvgan": "bigvgan", "hubert": "hubert",
            "whisper_tokenizer": "whisper_tokenizer"}  # fmt: skip
+EXTRA_MODULES = ("demucs", "diarizen", "pyannote.audio", "hydra", "pydub", "audioop")  # the revoice extra
 PHASES = {"separate": ("separating", "separate"), "diarize": ("finding speakers", "diarize"),
           "convert": ("converting", "convert"), "mix": ("mixing", "mix")}  # fmt: skip
 
@@ -57,27 +56,23 @@ def home() -> Path:
 
 
 def python() -> Path:
-    return home() / "venv/bin/python"
+    """The runner's own interpreter: the child needs the runner_service venv synced with the revoice extra."""
+    return Path(sys.executable)
 
 
 def seedvc_src() -> Path:
     return home() / f"src/seed-vc-{SEEDVC_REV}"
 
 
+def has_extra() -> bool:
+    try:  # find_spec("pyannote.audio") raises, not None, when pyannote itself is missing
+        return all(importlib.util.find_spec(m) for m in EXTRA_MODULES)
+    except ModuleNotFoundError:
+        return False
+
+
 def ready() -> bool:
-    return python().exists() and (seedvc_src() / ".sha256-ok").exists()
-
-
-def uv() -> list[str]:
-    """uv 0.13.8 (envs/revoice's required version): `uv` when it is that one (the Mac app bundles it), else uvx."""
-    for cmd in (["uv"], ["uvx", "--from", "uv==0.13.8", "uv"]):
-        try:
-            out = subprocess.run([*cmd, "--version"], capture_output=True, text=True, timeout=120, check=False).stdout
-        except OSError:
-            continue
-        if out.startswith(UV_VERSION):
-            return cmd
-    raise RunError("Revoice is not set up and uv 0.13.8 is not found: make -C runner_service revoice")
+    return has_extra() and (seedvc_src() / ".sha256-ok").exists()
 
 
 def fetch_seedvc(dest: Path) -> None:
@@ -96,27 +91,11 @@ def fetch_seedvc(dest: Path) -> None:
     (dest / ".sha256-ok").touch()
 
 
-def setup(check=lambda: None) -> None:
-    """Build the child venv (uv sync --frozen of envs/revoice) and fetch Seed-VC, each only when missing (decided by
-    the owner: built on first use, not shipped). `check` is called while uv runs (a cancel point)."""
-    if not python().exists():
-        env = os.environ | {"UV_PROJECT_ENVIRONMENT": str(home() / "venv")}
-        p = subprocess.Popen([*uv(), "sync", "--frozen", "--no-dev", "--managed-python", "--project", str(PROJECT)],
-                             env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                             start_new_session=True)  # fmt: skip
-        until = time.monotonic() + SETUP_S
-        try:
-            while p.poll() is None:
-                check()
-                if time.monotonic() > until:
-                    raise RunError(f"Revoice's setup did not finish within {SETUP_S // 60} minutes")
-                time.sleep(0.5)
-        finally:
-            if p.poll() is None:
-                p.kill()
-        if p.returncode:
-            tail = p.stderr.read().decode(errors="replace").strip().splitlines()
-            raise RunError(f"Revoice's setup failed: {media.last_line(tail[-1] if tail else 'uv sync failed')}")
+def setup() -> None:
+    """Fetch Seed-VC when missing (decided by the owner: on first use, not shipped). The models' packages are the
+    runner's revoice extra, not installed here: a runner without them is refused with the fix."""
+    if not has_extra():
+        raise RunError("Revoice is not installed: uv sync --extra torch --extra revoice (runner_service)")
     if not (seedvc_src() / ".sha256-ok").exists():
         fetch_seedvc(seedvc_src())
 
@@ -125,7 +104,7 @@ def ensure(ctx) -> None:
     if not ready():
         ctx.progress(1, 1, "setting up Revoice (first use)")
         try:
-            setup(ctx.check)
+            setup()
         except OSError as e:
             raise RunError(f"{ctx.node}: Revoice's setup failed ({e.strerror or e})") from None
 
@@ -291,4 +270,4 @@ def revoice(ctx, params: dict, inputs: dict) -> dict:
 
 if __name__ == "__main__":  # make revoice
     setup()
-    print(f"revoice child venv {python()}, seed-vc {seedvc_src()}")
+    print(f"revoice: the runner's venv has the extra, seed-vc {seedvc_src()}")

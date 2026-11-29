@@ -2,8 +2,8 @@
 the child's numpy side (mix.py's self-check), and both stages end to end with a fake child (the job each writes, the
 stems uploaded under the owner's prefix, a video's picture copied with the new sound, an audio take's audio).
 
-The real models run only with REVOICE_REAL=1 (the child venv built: make revoice; the weights on disk): Lost Lamb
-shot 1 against tests/golden/revoice/lost-lamb-shot1.json, and a Hindi and a Hinglish line (macOS `say`)."""
+The real models run only with REVOICE_REAL=1 (the runner's venv with the revoice extra, Seed-VC fetched: make revoice;
+the weights on disk): Lost Lamb shot 1 against tests/golden/revoice/lost-lamb-shot1.json, and a Hindi and a Hinglish line (macOS `say`)."""
 
 import json
 import os
@@ -195,6 +195,13 @@ def test_old_work_folders_are_swept(fake):
     assert not old.exists() and new.exists()
 
 
+def test_setup_without_the_revoice_extra_names_the_fix(monkeypatch):
+    monkeypatch.setattr(native, "EXTRA_MODULES", ("no_such_module_revoice",))
+    assert not native.ready()
+    with pytest.raises(RunError, match="--extra revoice"):
+        native.setup()
+
+
 # --- the real models (REVOICE_REAL=1) ------------------------------------------------------------------------------
 MODELS = Path(os.environ.get("HELMSTUDIO_MODELS", "~/GenAI/models")).expanduser()
 FOLDERS = {"htdemucs": "htdemucs", "diarizen": "diarizen-wavlm-large-s80-md",
@@ -224,7 +231,7 @@ def spans_for(scan: dict, voices: dict) -> list[dict]:
     return [{"speaker": g["id"], **s, "target": voices[g["id"]]} for g in scan["speakers"] for s in g["spans"]]
 
 
-@pytest.mark.skipif(not REAL, reason="REVOICE_REAL=1: the child venv and the weights")
+@pytest.mark.skipif(not REAL, reason="REVOICE_REAL=1: the revoice extra and the weights")
 def test_real_lost_lamb_shot1_against_its_golden(tmp_path):
     mix48 = tmp_path / "mix48.wav"
     media.ffmpeg(["-i", str(LAMB), "-vn", "-ar", "48000", "-ac", "2", str(mix48)])

@@ -1,6 +1,6 @@
 # Revoice (plan 47, API 1.122): a video or audio take's speakers found (scan) and given other voices (revoice), the
 # timing kept to the sample and the picture copied. The native runner runs the models in a child Python process of
-# their own (child/revoice.py in the venv envs/revoice, built on first use: native.setup), so the runner loads no
+# their own (child/revoice.py on the runner's venv with its revoice extra; Seed-VC fetched on first use), so the runner loads no
 # component (`uses: []`) and peak_gb is the child's whole peak (GOTCHAS.md). Generates exactly the canonical revoice
 # fixtures (contracts/fixtures/registry/revoice.*.valid.json; tests/test_revoice.py).
 id: revoice-v1

@@ -1108,8 +1108,8 @@ the lips still match, the picture copied (its stream is never re-encoded), the b
   `[audio]` with `trim`, 1-30 s; `separator`, `converter` enum `seedvc`, `steps` 10-60 (30), `background_db` -24..6
   → `video`: Video, `audio`: Audio, `report`: Text with `reports [report]`). Workflows `revoice-scan` (text),
   `revoice` (video) and `revoice-audio` (audio). The runner loads no component (`uses: []`): the models run in a
-  child Python process of the pack's own venv (`envs/revoice`, built on first use; Seed-VC's GPL-3.0 code fetched
-  pinned into the runner's cache, never in the repo). Its components (DiariZen, htdemucs, wespeaker, Seed-VC,
+  child Python process on the runner's venv (its `revoice` extra; Seed-VC's GPL-3.0 code fetched pinned into the
+  runner's cache on first use, never in the repo). Its components (DiariZen, htdemucs, wespeaker, Seed-VC,
   ASTRAL, CAM++, BigVGAN, HuBERT, the Whisper tokenizer) are declared for presence, bytes and the download: the
   variant's `source` is DiariZen's, `sources` the other Hub repos (the registry allows 8 from 1.122); htdemucs is not
   on the Hub and is placed by hand. Licence `revoice-weights` (`must_accept`: DiariZen's weights are CC BY-NC 4.0).

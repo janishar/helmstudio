@@ -102,7 +102,7 @@ test-down:        ## stop the test stack; its volumes stay
 
 # The native runners of this Mac outside Docker, host mac: env torch (the torch packs; uv project runner_service/),
 # env mlx (the mlx packs; uv project runner_service/envs/mlx) and env native (packs that run a native binary as a child
-# process, MiniMax H3's h3; uv project runner_service/ without extras), joined to the dev stack through the loopback ports
+# process, MiniMax H3's h3, Revoice's child; uv project runner_service/, the venv the torch env syncs), joined to the dev stack through the loopback ports
 # compose publishes (NATS_HOST_PORT, S3_HOST_PORT). Each runs in the background with its own pid file and log,
 # runner_service/.run/runner-mac-<env>.{pid,log}; the pid file names a small sh supervisor that restarts the runner
 # after a stall (exit 70) or a SIGKILL (137: jetsam) and stops it on SIGTERM (make runners-stop).
@@ -117,7 +117,8 @@ UV ?= $(shell uv --version 2>/dev/null | grep -q '^uv 0.13.8' && echo uv || echo
 STACK ?= dev
 SECRETS := $(CURDIR)/deploy/$(if $(filter prod,$(STACK)),secrets-prod,$(if $(filter release,$(STACK)),secrets-release,secrets))
 RUNNER_S3 := $(if $(filter prod,$(STACK)),8435,$${S3_HOST_PORT:-8433})
-UV_RUN_torch := run --extra torch
+# the revoice extra (plan 47) rides on the torch env's venv: the native env runs Revoice's child on it
+UV_RUN_torch := run --extra torch --extra revoice
 UV_RUN_mlx := run --project envs/mlx --extra llm
 UV_RUN_native := run
 HEALTH_PORT_torch := 8091   # each runner's GET /health on 0.0.0.0 (envs on one Mac need their own ports)

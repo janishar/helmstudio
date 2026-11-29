@@ -35,6 +35,8 @@ Findings:
 - **Nemotron-3-Diarization** needed NeMo from git main (the 3.0.0 release cannot load its rotary encoder).
 - **Environments:** all three models of the built Revoice run in one Python environment on torch 2.15 (about 1.3 GB);
   the test folders' separate environments were deleted afterwards.
+  Since 2026-11-30 (alpha.9 row 30) that environment is the runner's own: Revoice is the `revoice` extra of the torch
+  runner's venv on Python 3.14, with the same output, and its separate 1.3 GB environment is gone.
 
 Decision (owner, 2026-11-30): keep Revoice as built (htdemucs, DiariZen, Seed-VC in one environment on torch 2.15).
 The main way to get a character's voice into a shot stays MiniMax H3 with the voice as an `<Audio n>` reference

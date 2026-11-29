@@ -70,7 +70,9 @@ progress and Stop for free.
 the torch runner itself:
 
 1. Their pins clash with the torch env (Seed-VC wants transformers 4.46 and numpy < 2; the env holds transformers
-   ≥ 5.23 and numpy ≥ 2): a child venv of its own keeps the torch env as it is.
+   ≥ 5.23 and numpy ≥ 2): planned as a child venv of its own. Built (2026-11-30, alpha.9 row 30): Seed-VC runs on
+   the env's pins, so the models' packages are the runner's `revoice` extra on the runner's own torch, Python 3.14
+   (no second venv); the child is still its own process (`python -I`).
 2. Seed-VC's code is GPL-3.0: it runs in its own process from a pinned download and is never vendored into this
    Apache-2.0 repo nor imported by the runner.
 3. Nothing stays resident after a run (the child exits), and the run's memory is measured with the child's.
@@ -79,9 +81,12 @@ The cost is the model load on every run (a few seconds, already inside the POC's
 
 - **Layout**: `runner_service/packs/revoice/`: `model.yaml` (variants, components, stages, peak), `native.py` (the
   stages: write inputs, call the child, build the Video value as ltx does), `child/` (the scripts: separate, diarize,
-  convert, mix, from the POC's), `envs/revoice/` (its uv project and lockfile), `workflows/1-revoice-scan.json` and
-  `workflows/2-revoice.json`, `assistant.md`, `GOTCHAS.md`, `licences/`. `make revoice` builds the child venv and
-  fetches the pinned upstream code (Seed-VC, DiariZen) checked by SHA-256 into the runner's cache, never into git.
+  convert, mix, from the POC's), `workflows/1-revoice-scan.json` and
+  `workflows/2-revoice.json`, `assistant.md`, `GOTCHAS.md`, `licences/`. The models' packages are the `revoice` extra
+  of runner_service/pyproject.toml (DiariZen a pinned tarball dependency), synced with the torch one
+  (`uv sync --extra torch --extra revoice`; uv sync is exact, so a sync without it removes them). `make revoice`
+  fetches Seed-VC's pinned source checked by SHA-256 into the runner's cache, never into git (the runner does it on
+  the first Revoice too).
 - **One venv if it holds**: phase 0 tries htdemucs, DiariZen and Seed-VC (and Chatterbox) together on torch 2.15; only
   a model that will not run there gets a venv of its own, with a reason in GOTCHAS.md.
 - **Two stages**:
@@ -198,7 +203,8 @@ The cost is the model load on every run (a few seconds, already inside the POC's
 
 ## Decided by the owner (2026-11-29)
 
-1. The child venv is built on first use, not shipped in the Mac app.
+1. The child venv is built on first use, not shipped in the Mac app. (Since alpha.9 row 30 there is no child venv:
+   the Mac app's runner venv carries the `revoice` extra; only Seed-VC's source is fetched on first use.)
 2. No per-speaker Try; the full run is the preview.
 3. The separated stems are not kept as Gallery takes (playable in the dialog only).
 4. The result shows a small sync line (e.g. "timing exact · voice match 0.77").
@@ -208,7 +214,8 @@ The cost is the model load on every run (a few seconds, already inside the POC's
 ## Phase 0: what the spike found (2026-11-29; packs/revoice/GOTCHAS.md)
 
 - **One venv holds**: htdemucs, DiariZen and Seed-VC v2 on torch 2.15, torchaudio 2.11, transformers 5, numpy 2,
-  Python 3.11 (`envs/revoice`, `make revoice`); every fix is at run time in the child, nothing fetched is edited.
+  Python 3.11 (`envs/revoice`, `make revoice`; since alpha.9 row 30 the runner's `revoice` extra on Python 3.14,
+  bit-identical output); every fix is at run time in the child, nothing fetched is edited.
   Seed-VC's source is a GitHub tarball at 51383efd checked by SHA-256; DiariZen 844f5555 a pinned tarball dependency.
 - **Diarize runs on the GPU, batch 2** (a departure: the plan said CPU): its own batch of 32 peaked at 28 GB on a
   120 s take; batch 2 holds 3.6 GB at the same speed, CPU is 4× slower; the speakers are the same.

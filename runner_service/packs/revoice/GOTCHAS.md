@@ -2,13 +2,24 @@
 
 ## One venv holds
 
-htdemucs, DiariZen and Seed-VC v2 run in one child venv (`envs/revoice`, Python 3.11): torch 2.15.0, torchaudio
-2.11.1, transformers 5.24, numpy 2.4, demucs 4.1.0, DiariZen 844f5555 with its pyannote.audio 3.1.1 fork. The POC's
-four venvs are not needed. Python 3.11, not 3.13: pydub (Seed-VC imports it) needs `audioop`. Chatterbox (phase 3)
-pins torch 2.6, transformers 5.2 and numpy < 2: not tried in this venv yet.
+htdemucs, DiariZen and Seed-VC v2 run in the runner's own venv (since 2026-11-30, alpha.9 row 30): the `revoice`
+extra of runner_service/pyproject.toml on the torch extra's packages, Python 3.14: torch 2.15.0, torchaudio 2.11.1,
+transformers 5.23, numpy 2.5, demucs 4.1.0, DiariZen 844f5555 with its pyannote.audio 3.1.1 fork. Revoice forced no
+version change on the runner's packages and needs no code shim; scan and run give the same samples as the old
+Python 3.11 child venv (Lost Lamb shot 1). The child still runs as its own process (`python -I`). Chatterbox
+(phase 3) pins torch 2.6, transformers 5.2 and numpy < 2: not tried here yet.
 
-`make revoice` syncs it from the lockfile into `~/.cache/helmstudio-runner/revoice/venv` (about 1.1 GB) and fetches
-Seed-VC's source at 51383efd as a GitHub tarball, checked by SHA-256 (501f8970…), into `…/revoice/src/seed-vc-<rev>`.
+- **Sync both extras**: `uv sync --extra torch --extra revoice` (`make -C runner_service test-torch`, the Mac app's
+  runner venv). uv sync is exact: a sync with `--extra torch` alone removes Revoice's packages, and native.py then
+  refuses with that command. (`uv run` is not exact; the Makefile's runner line passes both anyway.)
+- **audioop**: pydub (Seed-VC imports it) needs `audioop`, gone from the stdlib in 3.13: `audioop-lts` provides it.
+- **A harmless warning on 3.14**: speechbrain calls `torch.jit.script`, which says it "is not supported in Python
+  3.14+"; it runs (in `<work>/revoice.log`).
+- **No Intel Macs**: demucs 4.1.0 wants numpy < 2 on darwin x86_64 (and torch 2.15 has no wheels there), so the
+  runner's lock is limited to Apple Silicon, Linux and Windows (`[tool.uv] environments`).
+
+`make revoice` fetches Seed-VC's source at 51383efd as a GitHub tarball, checked by SHA-256 (501f8970…), into
+`~/.cache/helmstudio-runner/revoice/src/seed-vc-<rev>` (the runner does it on the first Revoice too).
 Seed-VC is GPL-3.0: it is never in the repo, never a dependency, never imported by the runner; only the child puts
 it on `sys.path`. DiariZen's code is MIT (a pinned tarball dependency); its weights are CC BY-NC 4.0.
 

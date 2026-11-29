@@ -10,10 +10,11 @@ dev:
 test:
 	$(UV) run pytest -q
 
-# the torch env: unit tests including the torch loader (CPU/MPS, tiny tensors); `-m gpu` loads real weights
+# the torch env: unit tests including the torch loader (CPU/MPS, tiny tensors); `-m gpu` loads real weights. The
+# revoice extra goes with it: uv sync is exact, a sync without it would remove Revoice's packages
 test-torch:
-	$(UV) sync --extra torch
-	$(UV) run --extra torch pytest -q
+	$(UV) sync --extra torch --extra revoice
+	$(UV) run --extra torch --extra revoice pytest -q
 
 lint:
 	$(UV) run ruff check .
@@ -74,13 +75,13 @@ zonos3-get:
 	tar -xzf $$d/$(ZONOS3_TAR) -C $(ZONOS3_BUILD) && rm -f $$d/$(ZONOS3_TAR) $$d/SHA256SUMS && \
 	echo "zonos3-server $(ZONOS3_RELEASE) in $(ZONOS3_BUILD)"
 
-# the revoice pack's child venv (packs/revoice, plan 47): envs/revoice synced from its lockfile into the runner's cache
-# (never git), and Seed-VC's pinned source beside it, checked by SHA-256 (GPL-3.0: only the child puts it on sys.path;
-# never in the repo, never imported by the runner). About 1.1 GB + 54 MB; the weights are the pack's components. The
-# runner runs the same steps on the first Revoice when they are missing (packs/revoice/native.py: built on first use).
-# REVOICE_HOME (default RUNNER_CACHE/revoice) moves both; packs/revoice/native.py setup() does the work.
+# the revoice pack (packs/revoice, plan 47): its models' packages are the runner's revoice extra (synced with the torch
+# one); this fetches Seed-VC's pinned source into the runner's cache, checked by SHA-256 (GPL-3.0: only the child puts
+# it on sys.path; never in the repo, never imported by the runner). About 54 MB; the weights are the pack's components.
+# The runner fetches it on the first Revoice when it is missing (packs/revoice/native.py setup()).
+# REVOICE_HOME (default RUNNER_CACHE/revoice) moves it.
 revoice:
-	$(UV) run python -m packs.revoice.native
+	$(UV) run --extra torch --extra revoice python -m packs.revoice.native
 
 image:
 	docker build -t helmstudio/runner:dev .
