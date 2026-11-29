@@ -35,11 +35,11 @@ def _demucs(repo: str):
     return get_model("htdemucs", repo=Path(repo)).eval()
 
 
-def separate(mix: np.ndarray, sr: int, repo: str) -> tuple[np.ndarray, np.ndarray]:
-    """mix (n, 2) → (dialogue, background), each (n, 2) at sr: vocals vs drums+bass+other."""
+def separate(mix: np.ndarray, sr: int, folders: dict) -> tuple[np.ndarray, np.ndarray]:
+    """htdemucs: mix (n, 2) → (dialogue, background), each (n, 2) at sr: vocals vs drums+bass+other."""
     from demucs.apply import apply_model
 
-    m = _demucs(repo)
+    m = _demucs(folders["htdemucs"])
     x = librosa.resample(mix.T, orig_sr=sr, target_sr=m.samplerate)  # the model runs at 44.1 kHz
     random.seed(0)  # shifts=1 picks a random offset: the same stems (and speakers) on every scan
     with torch.no_grad():
@@ -69,8 +69,9 @@ def _diarizen(hub: str, embedding: str):
     return inference, p
 
 
-def diarize(mono16: np.ndarray, hub: str, wespeaker: str, work: Path, max_speakers: int = 0):
-    """16 kHz mono → (turns [(start, end, label)], overlaps [(start, end)]). On the GPU, batch 2."""
+def diarize(mono16: np.ndarray, folders: dict, work: Path, max_speakers: int = 0):
+    """DiariZen: 16 kHz mono → (turns [(start, end, label)], overlaps [(start, end)]). On the GPU, batch 2."""
+    hub, wespeaker = folders["diarizen"], folders["wespeaker"]
     # pyannote's loader takes the embedding as a pyannote model only when its path names "pyannote"
     emb = work / "pyannote_embedding.bin"
     if not emb.exists():
@@ -93,7 +94,8 @@ def diarize(mono16: np.ndarray, hub: str, wespeaker: str, work: Path, max_speake
 class SeedVC:
     """Seed-VC v2, timbre only (no AR: the length is kept), its weights from local dirs."""
 
-    def __init__(self, src: str, models: dict) -> None:
+    def __init__(self, job: dict) -> None:
+        src, models = job["seedvc_src"], job["models"]
         os.environ["HF_HUB_OFFLINE"] = os.environ["TRANSFORMERS_OFFLINE"] = "1"
         sys.path.insert(0, src)
         import modules.bigvgan.bigvgan as bg
@@ -160,3 +162,13 @@ class SeedVC:
 
 def write(path, y, sr) -> None:
     sf.write(path, y, sr, subtype="FLOAT")
+
+
+# --- the seams --------------------------------------------------------------------------------------------------------
+# One entry per model a job can name; adding a model is one function or class here and one enum value in model.yaml.
+# A separator: (mix (n, 2), sr, folders) → (dialogue, background). A diarizer: (16 kHz mono, folders, work,
+# max_speakers) → (turns, overlaps). A converter: Class(job) with .sr, .dev, .convert(src_wav, ref_wav, steps, dev=None)
+# → wave at .sr, and .match(a16, b16) → the voices' cosine.
+SEPARATORS = {"htdemucs": separate}
+DIARIZERS = {"diarizen": diarize}
+CONVERTERS = {"seedvc": SeedVC}

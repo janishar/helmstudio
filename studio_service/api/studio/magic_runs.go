@@ -1216,6 +1216,7 @@ type magicRunRow struct {
 	Tail                     *float64  // API 1.106: seconds it ran past its block for a crossfade
 	TakeSeconds              []float64 // API 1.106: each take's seconds, in Takes' order (0 unknown)
 	Width, Height, FPS       *int      // API 1.112: the canvas it was made for (nil: an asset's run)
+	RevoiceOf                *string   // API 1.123: a revoice run's source take
 }
 
 // takeFits is whether a take of kind takeKind joins a block of kind (API 1.85): a voice, music or sound block takes
@@ -1253,7 +1254,7 @@ func boardRuns(ctx context.Context, tx pgx.Tx, boardID string, d magic.Doc) ([]m
 			ORDER BY n.key LIMIT 1), m.tail::float8,
 		coalesce((SELECT array_agg(coalesce((coalesce(t.video, t.audio)->>'duration_s')::float8, 0) ORDER BY o.idx)
 			FROM run_outputs o JOIN takes t ON t.id = o.take_id AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'),
-		m.width, m.height, m.fps
+		m.width, m.height, m.fps, m.revoice_of::text
 		FROM (SELECT *, row_number() OVER (PARTITION BY block, turn ORDER BY created_at DESC) AS n FROM magic_runs
 			WHERE board_id = $1 AND asset IS NULL) m
 		JOIN runs r ON r.id = m.run_id AND r.deleted_at IS NULL
@@ -1478,7 +1479,7 @@ func (s *Service) boardExtras(ctx context.Context, tx pgx.Tx, row boardRow, out 
 		out.Runs = append(out.Runs, dto.MagicBlockRun{Block: r.Block, RunID: r.RunID, WorkflowID: r.WorkflowID,
 			Status: r.Status, Progress: runPercent(r.Progress), Error: r.Error, Takes: r.Takes, Seed: r.Seed,
 			Current: current, By: by, CreatedAt: r.CreatedAt, RenderS: r.RenderS, Style: r.Label, Turn: r.Turn,
-			Variant: s.variantTitle(r.ModelKind, r.Variant), Tail: r.Tail})
+			Variant: s.variantTitle(r.ModelKind, r.Variant), Tail: r.Tail, RevoiceOf: r.RevoiceOf})
 		for _, t := range r.Takes {
 			byTake[t] = r.RunID
 		}

@@ -28,6 +28,10 @@ func (s *Service) findSpeakersTool(ctx context.Context, caller common.Caller, ra
 		TakeID      string  `json:"take_id"`
 		Separator   *string `json:"separator"`
 		MaxSpeakers *int    `json:"max_speakers"`
+		Board       *struct {
+			BoardID string `json:"board_id"`
+			Block   string `json:"block"`
+		} `json:"board"` // API 1.123: the guesses
 	}
 	if err := strictArgs(raw, &args); err != nil {
 		return toolErr("invalid", "args: %v", err)
@@ -38,7 +42,11 @@ func (s *Service) findSpeakersTool(ctx context.Context, caller common.Caller, ra
 	} else if !utility.IsUUID(args.TakeID) {
 		return toolErr("invalid", "args: take_id must be a uuid")
 	}
-	scan, err := s.FindSpeakers(ctx, caller, args.TakeID, body)
+	on := []string{"", ""}
+	if args.Board != nil {
+		on = []string{args.Board.BoardID, args.Board.Block}
+	}
+	scan, err := s.FindSpeakers(ctx, caller, args.TakeID, body, on...)
 	until := time.Now().Add(findWait)
 	for err == nil && scan.State == "scanning" && time.Now().Before(until) {
 		select {
@@ -46,7 +54,7 @@ func (s *Service) findSpeakersTool(ctx context.Context, caller common.Caller, ra
 			return toolErr("internal", "cancelled")
 		case <-time.After(findPoll):
 		}
-		scan, err = s.GetSpeakers(ctx, caller, args.TakeID, scan.Separator)
+		scan, err = s.GetSpeakers(ctx, caller, args.TakeID, scan.Separator, on...)
 	}
 	if err != nil {
 		return apiRefused(err, "find_speakers")
@@ -73,6 +81,11 @@ type revoiceArgs struct {
 	Separator    *string            `json:"separator"`
 	Converter    *string            `json:"converter"`
 	Consent      *bool              `json:"consent"` // helm mcp's; in the app the card's Yes is the OK
+	Board        *struct {
+		BoardID  string `json:"board_id"`
+		Revision int    `json:"revision"`
+		Block    string `json:"block"`
+	} `json:"board"` // API 1.123: a Magic shot's take, its run the block's
 }
 
 // request is the route's body; fromTake: a voice comes from a take (the card always asks then).
@@ -128,6 +141,15 @@ func (s *Service) revoiceTool(ctx context.Context, caller common.Caller, req *me
 				"host": nil, "ask_text": text}}}
 	}
 	body.Consent = req.Confirmed || (a.Consent != nil && *a.Consent)
+	if a.Board != nil { // API 1.123: the shot's board run
+		started, err := s.MagicRevoice(ctx, caller, a.Board.BoardID, a.Board.Block, &dto.MagicRevoice{Revision: a.Board.Revision,
+			RevoiceRequest: *body})
+		if err != nil {
+			return apiRefused(err, "revoice")
+		}
+		return message.ToolsReply{Result: map[string]any{"started": []map[string]any{{"run_id": started.Started[0].RunID}},
+			"seconds": seconds}}
+	}
 	run, err := s.Revoice(ctx, caller, a.TakeID, body)
 	if err != nil {
 		return apiRefused(err, "revoice")

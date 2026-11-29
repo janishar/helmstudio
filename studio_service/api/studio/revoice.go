@@ -17,6 +17,7 @@ import (
 
 	"github.com/helmstudio/helmgo/network"
 	"github.com/helmstudio/helmgo/utility"
+	"github.com/helmstudio/studio_service/api/magic"
 	"github.com/helmstudio/studio_service/api/studio/dto"
 	"github.com/helmstudio/studio_service/api/studio/model"
 	"github.com/helmstudio/studio_service/common"
@@ -181,7 +182,7 @@ func revoiceSession(ctx context.Context, tx pgx.Tx, ownerID string, sessionID *s
 }
 
 // FindSpeakers is POST /takes/{id}/speakers: the scan run (none sent when the same scan is ready or running).
-func (s *Service) FindSpeakers(ctx context.Context, caller common.Caller, takeID string, body *dto.SpeakerScanRequest) (dto.SpeakerScan, error) {
+func (s *Service) FindSpeakers(ctx context.Context, caller common.Caller, takeID string, body *dto.SpeakerScanRequest, on ...string) (dto.SpeakerScan, error) {
 	if !utility.IsUUID(takeID) {
 		return dto.SpeakerScan{}, errNotFound
 	}
@@ -233,14 +234,79 @@ func (s *Service) FindSpeakers(ctx context.Context, caller common.Caller, takeID
 		out, err = s.scanOf(ctx, tx, caller, takeID, sep, t)
 		return err
 	})
+	if err == nil && len(on) == 2 && on[0] != "" {
+		err = s.tx(ctx, caller, func(tx pgx.Tx) error { return guessSpeakers(ctx, tx, on[0], on[1], &out) })
+	}
 	if err == nil && created != nil {
 		err = s.placeQueued(ctx, created)
 	}
 	return out, err
 }
 
+// MagicRevoice is POST …/magic/boards/{id}/blocks/{block}/revoice (API 1.123): Revoice of the shot's shown take as a
+// board run (its block's runs, revoice_of the take), in the board's session.
+func (s *Service) MagicRevoice(ctx context.Context, caller common.Caller, id, block string, body *dto.MagicRevoice) (dto.MagicRunStarted, error) {
+	if !s.registry.Ready() {
+		return dto.MagicRunStarted{}, network.NewServiceUnavailableError("studio is starting; try again", nil)
+	}
+	out := dto.MagicRunStarted{Started: []dto.MagicStarted{}, Skipped: []dto.MagicSkipped{}}
+	var run dto.Run
+	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
+		row, err := readBoard(ctx, tx, id, true)
+		if err != nil {
+			return err
+		}
+		if err := boardAt(ctx, tx, row, body.Revision); err != nil {
+			return err
+		}
+		d := row.doc()
+		b := findBlock(d, block)
+		if b == nil {
+			return errNotFound
+		}
+		name := strings.Split(b.Name, " · ")[0]
+		take := b.Shown()
+		switch {
+		case b.Kind != "video":
+			return network.NewUnprocessableError(name+" is not a shot", nil)
+		case take == "":
+			return network.NewUnprocessableError(name+" has no take yet", nil)
+		case d.IsOff(b):
+			return network.NewUnprocessableError(name+" is turned off", nil)
+		case b.Mute:
+			return network.NewUnprocessableError("Put sound back first", nil)
+		}
+		runs, err := boardRuns(ctx, tx, row.ID, d)
+		if err != nil {
+			return err
+		}
+		if blockStatuses(d, runs)[b.ID].Status == "running" {
+			return network.NewConflictError(name+" is already running", nil)
+		}
+		session, err := boardSession(ctx, tx, &row)
+		if err != nil {
+			return err
+		}
+		if run, err = s.revoiceIn(ctx, tx, caller, take, &body.RevoiceRequest, &session); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO magic_runs (run_id, owner_id, board_id, block, inputs_hash, seed, via, width,
+			height, fps, revoice_of) VALUES ($1, $2, $3, $4, $5, -1, $6, $7, $8, $9, $10)`, run.ID, row.OwnerID, row.ID, b.ID,
+			inputsHash(d, b), common.ViaOf(caller.Via), d.Target.Width, d.Target.Height, d.Target.FPS, take); err != nil {
+			return err
+		}
+		out.Started = append(out.Started, dto.MagicStarted{Block: b.ID, RunID: run.ID})
+		out.Board, err = s.boardDTO(ctx, tx, row)
+		return err
+	})
+	if err == nil {
+		err = s.placeQueued(ctx, &run)
+	}
+	return out, err
+}
+
 // GetSpeakers is GET /takes/{id}/speakers.
-func (s *Service) GetSpeakers(ctx context.Context, caller common.Caller, takeID, separator string) (dto.SpeakerScan, error) {
+func (s *Service) GetSpeakers(ctx context.Context, caller common.Caller, takeID, separator string, on ...string) (dto.SpeakerScan, error) {
 	if !utility.IsUUID(takeID) {
 		return dto.SpeakerScan{}, errNotFound
 	}
@@ -254,9 +320,58 @@ func (s *Service) GetSpeakers(ctx context.Context, caller common.Caller, takeID,
 		if err == nil {
 			out, err = s.scanOf(ctx, tx, caller, takeID, sep, t)
 		}
+		if err == nil && len(on) == 2 && on[0] != "" {
+			err = guessSpeakers(ctx, tx, on[0], on[1], &out)
+		}
 		return err
 	})
 	return out, err
+}
+
+// guessSpeakers (API 1.123) puts on each speaker of scan the speaker of the dialogues tied to block on board id
+// (in board order, each asset once, by its first line): the n-th one is S<n>'s guess, its label the asset's name.
+// ponytail: by order of first speech, not by the lines' times; a scan speaker no line names keeps "Speaker n".
+func guessSpeakers(ctx context.Context, tx pgx.Tx, boardID, block string, scan *dto.SpeakerScan) error {
+	if !utility.IsUUID(boardID) {
+		return errNotFound
+	}
+	row, err := readBoard(ctx, tx, boardID, false)
+	if err != nil {
+		return err
+	}
+	d := row.doc()
+	if findBlock(d, block) == nil {
+		return errNotFound
+	}
+	var lines []*magic.Block
+	for _, l := range d.Links {
+		if slices.Contains(l.To, block) {
+			if b := findBlock(d, l.Block); b != nil && isDialogue(b) {
+				lines = append(lines, b)
+			}
+		}
+	}
+	slices.SortStableFunc(lines, func(a, b *magic.Block) int { return cmp.Compare(a.At, b.At) })
+	var order []string
+	for _, b := range lines {
+		for _, t := range dialogueTurns(b) {
+			if who, _ := t["speaker"].(string); who != "" && !slices.Contains(order, who) {
+				order = append(order, who)
+			}
+		}
+	}
+	for i := range scan.Speakers {
+		if i >= len(order) {
+			break
+		}
+		a := findAsset(d, order[i])
+		if a == nil {
+			continue
+		}
+		scan.Speakers[i].Label = string([]rune(a.Name)[:min(len([]rune(a.Name)), 80)])
+		scan.Speakers[i].Guess = &dto.SpeakerGuess{Asset: a.ID, Name: scan.Speakers[i].Label, VoiceID: a.VoiceID}
+	}
+	return nil
 }
 
 // scanOf is the take's scan for sep: read from its run once it succeeded, then kept on the take.
@@ -365,9 +480,23 @@ func (s *Service) Revoice(ctx context.Context, caller common.Caller, takeID stri
 	if !s.registry.Ready() {
 		return dto.Run{}, network.NewServiceUnavailableError("studio is starting; try again", nil)
 	}
-	sep := cmp.Or(deref(body.Separator), defaultSep)
 	var out dto.Run
 	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
+		var err error
+		out, err = s.revoiceIn(ctx, tx, caller, takeID, body, nil)
+		return err
+	})
+	if err == nil {
+		err = s.placeQueued(ctx, &out)
+	}
+	return out, err
+}
+
+// revoiceIn is Revoice in the caller's transaction, its run in session (nil: the take's, else the caller's newest).
+func (s *Service) revoiceIn(ctx context.Context, tx pgx.Tx, caller common.Caller, takeID string, body *dto.RevoiceRequest, session *string) (dto.Run, error) {
+	sep := cmp.Or(deref(body.Separator), defaultSep)
+	var out dto.Run
+	err := func() error {
 		t, err := readRevoiceTake(ctx, tx, caller.ID, takeID, false)
 		if err != nil {
 			return err
@@ -400,9 +529,12 @@ func (s *Service) Revoice(ctx context.Context, caller common.Caller, takeID stri
 		if why != "" {
 			return network.NewConflictError(why, nil)
 		}
-		session, err := revoiceSession(ctx, tx, caller.ID, t.SessionID)
-		if err != nil {
-			return err
+		if session == nil {
+			sid, err := revoiceSession(ctx, tx, caller.ID, t.SessionID)
+			if err != nil {
+				return err
+			}
+			session = &sid
 		}
 		inputs := map[string]any{node + ".source": map[string]any{"take_id": takeID}, node + ".spans": rows,
 			node + ".background_db": bg}
@@ -412,12 +544,9 @@ func (s *Service) Revoice(ctx context.Context, caller common.Caller, takeID stri
 		if hasParam(workflow, node, "converter") {
 			inputs[node+".converter"] = cmp.Or(deref(body.Converter), "seedvc")
 		}
-		out, err = s.createRun(ctx, tx, caller, session, &dto.RunRequest{WorkflowID: workflow.ID, Inputs: jsonInputs(inputs)})
+		out, err = s.createRun(ctx, tx, caller, *session, &dto.RunRequest{WorkflowID: workflow.ID, Inputs: jsonInputs(inputs)})
 		return err
-	})
-	if err == nil {
-		err = s.placeQueued(ctx, &out)
-	}
+	}()
 	return out, err
 }
 

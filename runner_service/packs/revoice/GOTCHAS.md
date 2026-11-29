@@ -41,6 +41,12 @@ it on `sys.path`. DiariZen's code is MIT (a pinned tarball dependency); its weig
   its exact sample count, loudness-matched to the original span, with 10 ms fades. Everything not converted keeps
   the original dialogue stem, so a sound not found as speech never drops out.
 
+## The seams
+
+The child names its models through three tables in child/models.py: `SEPARATORS` (htdemucs), `DIARIZERS` (DiariZen)
+and `CONVERTERS` (Seed-VC v2), chosen by the job's `separator`, `diarizer` and `converter` (an unknown one is refused in
+words). Another model is one entry there, its weights a component in model.yaml and its name an enum value.
+
 ## The child's CLI
 
 `python -I child/revoice.py scan|run JOB.json` (native.py writes the job). Progress on stderr `separate|diarize|

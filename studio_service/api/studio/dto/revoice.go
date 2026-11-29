@@ -27,10 +27,32 @@ type TimeSpan struct {
 
 // ScanSpeaker is one speaker of a scan.
 type ScanSpeaker struct {
-	ID      string     `json:"id"`
-	Label   string     `json:"label"`
-	Spans   []TimeSpan `json:"spans"`
-	Seconds float64    `json:"seconds"`
+	ID      string        `json:"id"`
+	Label   string        `json:"label"`
+	Spans   []TimeSpan    `json:"spans"`
+	Seconds float64       `json:"seconds"`
+	Guess   *SpeakerGuess `json:"guess,omitempty"` // API 1.123
+}
+
+// SpeakerGuess is a tied dialogue's speaker matched to a scan's (API 1.123).
+type SpeakerGuess struct {
+	Asset   string  `json:"asset"`
+	Name    string  `json:"name"`
+	VoiceID *string `json:"voice_id"`
+}
+
+// MagicRevoice is POST …/magic/boards/{id}/blocks/{block}/revoice (API 1.123).
+type MagicRevoice struct {
+	Revision int `json:"revision"`
+	RevoiceRequest
+}
+
+// Validate checks the revision and the request.
+func (b *MagicRevoice) Validate() string {
+	if b.Revision < 1 {
+		return "revision must be a whole number >= 1"
+	}
+	return b.RevoiceRequest.Validate()
 }
 
 // ScanStems are a ready scan's two stems, signed.
