@@ -121,6 +121,7 @@ import {
 } from "@/lib/timeline";
 import {
   MERGE_MS,
+  TOOLS,
   keyOf,
   merge,
   shuttle,
@@ -1379,10 +1380,47 @@ export function TimelineEditor({ id }: { id?: string }) {
     }
     return { title, items, then: choose };
   }
+  /** plan 46 phase 4: the tool row as items, with the same callbacks and keys as its buttons (ToolRow): the tools,
+   * Snapping, Hover scrub, zoom, the side panel and the shortcut sheet */
+  function toolbarMenu(): LaneMenu {
+    return {
+      title: "Tools",
+      items: [
+        ...TOOLS.map((x) => ({
+          id: `tool.${x.id}`,
+          label: x.name,
+          keys: x.key,
+          checked: tool === x.id,
+          onPick: () => setTool(x.id),
+        })),
+        "-",
+        {
+          id: "tool.snapping",
+          label: "Snapping",
+          keys: "N",
+          checked: snap,
+          onPick: () => setSnap((x) => !x),
+        },
+        {
+          id: "tool.hover_scrub",
+          label: "Hover scrub",
+          keys: "⇧S",
+          checked: scrub,
+          onPick: () => setScrub((x) => !x),
+        },
+        { id: "zoom.out", label: "Zoom out", keys: mod("−"), onPick: () => zoomTo(pps * 0.8) },
+        { id: "zoom.in", label: "Zoom in", keys: mod("="), onPick: () => zoomTo(pps * 1.25) },
+        { id: "zoom.fit", label: "Fit", keys: "⇧Z", checked: atFit, onPick: () => void fit() },
+        { id: "tool.panel", label: "Side panel", checked: panel, onPick: () => setPanel(!panel) },
+        { id: "tool.shortcuts", label: "Shortcuts", keys: "?", onPick: () => setSheet(true) },
+      ],
+    };
+  }
   /** plan 46: the Assistant's `on`: a clip id, `selection`, `sound:<clip>` (its A1 strip), a marker id, an audio
    * track's name, `ruler` or `gap:<track>` (both at the playhead) */
   function menuOf(on: string): LaneMenu | undefined {
     if (!doc) return;
+    if (on === "toolbar") return toolbarMenu();
     if (on === "selection") return sel[0] ? menuFor({ kind: "clip", id: sel[0] }) : undefined;
     if (on === "ruler") return menuFor({ kind: "ruler", t: at });
     if (on.startsWith("gap:")) return menuFor({ kind: "gap", track: on.slice(4), t: at });

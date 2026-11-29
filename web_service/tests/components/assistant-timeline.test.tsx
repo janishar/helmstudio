@@ -659,7 +659,7 @@ describe("editText", () => {
 
 // plan 46 phase 2: the lanes' menus are the Timeline's action list; a press is the user's pick with the sequence's Undo
 describe("menu and press on the Timeline", () => {
-  const THINGS = ["a", "b", "c", "s", "m", "sound:a", "A2", "ruler", "gap:A2"];
+  const THINGS = ["a", "b", "c", "s", "m", "sound:a", "A2", "ruler", "gap:A2", "toolbar"];
 
   it("every menu item has an id listed under timeline in actions.json, none stale", async () => {
     const { reg, call } = start();
@@ -676,6 +676,26 @@ describe("menu and press on the Timeline", () => {
     expect(c.noId).toEqual([]);
     expect(c.unlisted).toEqual([]);
     expect(c.stale.filter((k) => !TIMELINE_NOT_IN_FIXTURE.includes(k))).toEqual([]);
+  });
+
+  it("every tool row button has a toolbar item (plan 46 §4: a button with no Assistant twin fails)", async () => {
+    const { reg } = start();
+    await ready();
+    await waitFor(() => expect(reg.current()!.spec.menu!("toolbar")).toBeTruthy());
+    const bar = document.querySelector(".tl-bar")!;
+    const names = [...bar.querySelectorAll("button")].map(
+      (b) => b.getAttribute("aria-label") ?? b.textContent!.trim(),
+    );
+    const labels = reg.current()!.spec.menu!("toolbar")!.items.flatMap((x) =>
+      x && x !== "-" ? [x.label] : [],
+    );
+    // a button's own name where the menu's word is shorter
+    const TWIN: Record<string, string> = {
+      "Zoom to fit": "Fit",
+      "Keyboard shortcuts": "Shortcuts",
+    };
+    const missing = names.filter((n) => !labels.includes(TWIN[n] ?? n));
+    expect(missing).toEqual([]);
   });
 
   it("menu lists a clip's items; press refuses a greyed one with its reason, else saves with Undo", async () => {

@@ -5270,6 +5270,13 @@ A screen's right-click menus are the Assistant's action list. Phase 2: Magic and
 - **`AssistantScreen.items`**: `{on, title, items}`: the selection's menu, its top level (a submenu says `more`,
   its count), at most 64, so the model rarely calls `menu` first.
 - The named actions stay (Magic's select, openBlock, play, scrub; the Timeline's edit, …); `press` is for the rest.
+- **Phase 4** (owner, 2026-11-29: Create and the Gallery next): Create's take menus (a take id, `selection` the take
+  shown; a failed run's id) and the Gallery's (a take id, `selection` the picked ones with Select several on) are
+  actions too, `on` take, run or selection; a press picks it as the user's own (a delete opens the screen's own
+  confirm, an offer goes to Create as its menu does), and selects the take first as the right-click does. A file
+  saved to your machine (Download, Export file) is `yours`. The Timeline's tool row is `on` `toolbar`
+  (`tool.<tool>`, `tool.snapping`, `tool.hover_scrub`, `zoom.*`, `tool.panel`, `tool.shortcuts`), with the same keys
+  as its buttons; a web test fails on a tool row button with no toolbar item.
 
 ### Assistant: it checks its own work (API 1.118; plan 46 phase 3, board docs/mock/AssistantControl.dc.html; normative)
 

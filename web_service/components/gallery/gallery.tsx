@@ -106,6 +106,9 @@ const SOURCES: [S<"TakeSource">, string][] = [
 ];
 
 /** A filter chip: pressed is the light chip of the mock. */
+
+/** A take's menu (takeMenuOf): what openMenu shows, what runs once it is open, the items with offers. */
+type TakeMenu = { title: string; items: Item[]; then?: () => void; load?: () => Promise<Item[]> };
 export function Chip({
   pressed,
   onClick,
@@ -429,35 +432,46 @@ export function Gallery({
 
   /** A take's right-click menu (ContextMenus frame 4): the side panel's actions; with Select several on, the
    * selection bar's (a card outside the picked ones is picked alone first). */
-  function takeMenu(e: React.MouseEvent, t: Take) {
+  function takeMenuOf(t: Take): TakeMenu {
     if (selecting) {
       const ids = picked.has(t.id) ? [...picked] : [t.id];
       const list = (takes ?? []).filter((x) => ids.includes(x.id));
       const images = list.every((x) => x.kind === "image") && ids.length <= 4;
       const n = ids.length;
-      const h = openMenu(e, {
+      return {
         title: n === 1 ? "1 take" : `${n} takes`,
+        then: () => !picked.has(t.id) && setPicked(new Set([t.id])),
         items: [
-          { label: "Star", icon: Star, onPick: () => starAll(ids) },
-          { label: "Add to timeline", icon: Plus, onPick: () => addTo(ids) },
+          { id: "takes.star", label: "Star", icon: Star, onPick: () => starAll(ids) },
           {
+            id: "takes.add_to_timeline",
+            label: "Add to timeline",
+            icon: Plus,
+            onPick: () => addTo(ids),
+          },
+          {
+            id: "takes.save_as_element",
             label: "Save as element",
             icon: UserRound,
             off: images ? undefined : "An element takes 1 to 4 images",
             onPick: () => setMaking(list),
           },
-          { label: "Done", icon: Check, onPick: () => (setSelecting(false), setPicked(new Set())) },
+          {
+            id: "takes.done",
+            label: "Done",
+            icon: Check,
+            onPick: () => (setSelecting(false), setPicked(new Set())),
+          },
           "-",
           {
+            id: "takes.delete",
             label: n === 1 ? "Delete 1 take" : `Delete ${n} takes`,
             icon: Trash2,
             danger: true,
             onPick: () => setModal("bulk-delete"),
           },
         ],
-      });
-      if (h && !picked.has(t.id)) setPicked(new Set([t.id]));
-      return;
+      };
     }
     const m = t.made_with;
     const session = t.session_id ? `s=${encodeURIComponent(t.session_id)}&` : "";
@@ -467,11 +481,13 @@ export function Gallery({
         t.kind === "video"
           ? [
               {
+                id: "take.use_in.last_frame",
                 label: "Last frame in…",
                 icon: Film,
                 onPick: () => setFrameAt({ id: t.id, at: "last" }),
               },
               {
+                id: "take.use_in.first_frame",
                 label: "First frame in…",
                 icon: Film,
                 onPick: () => setFrameAt({ id: t.id, at: "first" }),
@@ -479,6 +495,7 @@ export function Gallery({
             ]
           : [];
       const list: Item[] = splitOffers(t, offers ?? []).rest.map((o) => ({
+        id: `take.use_in.${o.workflow_id}.${o.param}`,
         label: offerLabel(o),
         onPick: () =>
           router.push(
@@ -486,9 +503,15 @@ export function Gallery({
           ),
       }));
       if (!offers && !frames.length)
-        return { label: "Use in", icon: ArrowRight, off: "Reading what it fits" };
+        return {
+          id: "take.use_in",
+          label: "Use in",
+          icon: ArrowRight,
+          off: "Reading what it fits",
+        };
       if (!list.length && !frames.length) return null;
       return {
+        id: "take.use_in",
         label: "Use in",
         icon: ArrowRight,
         items: [...list, ...(list.length && frames.length ? ["-" as const] : []), ...frames],
@@ -505,6 +528,7 @@ export function Gallery({
       title: t.title,
       items: [
         t.kind !== "image" && {
+          id: "take.play",
           label: "Play",
           icon: PlayIcon,
           keys: "Space",
@@ -514,6 +538,7 @@ export function Gallery({
           },
         },
         t.kind === "video" && {
+          id: "take.full_screen",
           label: "Full screen",
           icon: Maximize,
           keys: "F",
@@ -521,53 +546,74 @@ export function Gallery({
         },
         inItem(offers),
         canEdit(tools, t) && {
+          id: "take.edit",
           label: "Edit",
           icon: Pencil,
           onPick: () => (setEditError(""), setEditing(t.id)),
         },
-        { label: "Add to timeline", icon: Plus, onPick: () => addTo([t.id], t.kind === "audio") },
+        {
+          id: "take.add_to_timeline",
+          label: "Add to timeline",
+          icon: Plus,
+          onPick: () => addTo([t.id], t.kind === "audio"),
+        },
         m && {
+          id: "take.reuse_settings",
           label: "Reuse settings",
           icon: RotateCcw,
           onPick: () => router.push(`/?${session}reuse=${encodeURIComponent(t.id)}`),
         },
         ...splitOffers(t, offers ?? []).edits.map((o) => ({
+          id: `take.offer.${o.workflow_id}.${o.param}`,
           label: `${o.action}…`,
           icon: Wand2,
           onPick: () => openOffer(o),
         })),
         alone && {
+          id: "take.sound_only",
           label: "Sound only",
           icon: AudioLines,
           onPick: () => setCurrentId(alone.id),
         },
         "-",
         {
+          id: "take.star",
           label: t.starred ? "Unstar" : "Star",
           icon: Star,
           onPick: () => void act(async () => replace(await patch(t.id, { starred: !t.starred }))),
         },
-        { label: "Rename", icon: Pencil, onPick: () => setModal("rename") },
+        { id: "take.rename", label: "Rename", icon: Pencil, onPick: () => setModal("rename") },
         t.kind === "image" && {
+          id: "take.full_screen",
           label: "Full screen",
           icon: Maximize,
           keys: "F",
           onPick: () => setFull(true),
         },
         t.kind === "image" && {
+          id: "take.save_as_element",
           label: "Save as element",
           icon: UserRound,
           onPick: () => setMaking([t]),
         },
-        m && !plain && { label: "Save as look", icon: Palette, onPick: () => setLookOf(t) },
         m &&
           !plain && {
+            id: "take.save_as_look",
+            label: "Save as look",
+            icon: Palette,
+            onPick: () => setLookOf(t),
+          },
+        m &&
+          !plain && {
+            id: "take.save_as_pipeline",
             label: "Save as pipeline",
             icon: Workflow,
             onPick: () =>
               void act(async () => router.push(`/pipelines/${(await pipelineOf(t.id)).id}`)),
           },
         url && {
+          id: "take.export_file",
+          yours: true, // a file saved to your machine: yours (plan 18 decision 6)
           label: "Export file",
           icon: Download,
           onPick: () => {
@@ -578,25 +624,43 @@ export function Gallery({
           },
         },
         "-",
-        { label: "Delete", icon: Trash2, danger: true, onPick: () => setModal("delete") },
+        {
+          id: "take.delete",
+          label: "Delete",
+          icon: Trash2,
+          danger: true,
+          onPick: () => setModal("delete"),
+        },
       ] as Item[],
     });
     const near = soundTakeOf(t, takes ?? []);
-    const h = openMenu(e, menu(null, near));
+    return {
+      ...menu(null, near),
+      then: () => setCurrentId(t.id),
+      load: () => {
+        // a video's sound take may not be in the list loaded: its session's sound takes are looked through once
+        const alone: Promise<Take | undefined> =
+          near || t.kind !== "video" || !t.run_id || !t.session_id
+            ? Promise.resolve(near)
+            : ok(
+                api.GET("/v1/studio/takes", {
+                  params: { query: { session_id: t.session_id, kind: "sound", limit: 100 } },
+                }),
+              )
+                .then((p) => soundTakeOf(t, p.takes))
+                .catch(() => undefined);
+        return Promise.all([usesOf(t.id).catch(() => []), alone]).then(
+          ([o, a]) => menu(o, a).items,
+        );
+      },
+    };
+  }
+  function takeMenu(e: React.MouseEvent, t: Take) {
+    const m = takeMenuOf(t);
+    const h = openMenu(e, { title: m.title, items: m.items });
     if (!h) return;
-    setCurrentId(t.id);
-    // a video's sound take may not be in the list loaded: its session's sound takes are looked through once
-    const alone: Promise<Take | undefined> =
-      near || t.kind !== "video" || !t.run_id || !t.session_id
-        ? Promise.resolve(near)
-        : ok(
-            api.GET("/v1/studio/takes", {
-              params: { query: { session_id: t.session_id, kind: "sound", limit: 100 } },
-            }),
-          )
-            .then((p) => soundTakeOf(t, p.takes))
-            .catch(() => undefined);
-    Promise.all([usesOf(t.id).catch(() => []), alone]).then(([o, a]) => h.update(menu(o, a)));
+    m.then?.();
+    void m.load?.().then((items) => h.update({ title: m.title, items }));
   }
 
   const toggle = (id: string) =>
@@ -627,6 +691,7 @@ export function Gallery({
       remove,
       push: (url) => router.push(url),
       dialog: lib.ask,
+      menu: takeMenuOf,
     }),
   );
   const filtered = !!(

@@ -730,6 +730,119 @@
      },
      "card": "delete"
     }
+   },
+   "items": {
+    "run.copy_error": {
+     "on": [
+      "run"
+     ]
+    },
+    "run.delete": {
+     "on": [
+      "run"
+     ]
+    },
+    "run.retry": {
+     "on": [
+      "run"
+     ]
+    },
+    "run.show_details": {
+     "on": [
+      "run"
+     ]
+    },
+    "take.add_to_timeline": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.compare": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.cover": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.delete": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.download": {
+     "on": [
+      "take"
+     ],
+     "yours": true
+    },
+    "take.explain_run": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.extend": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.full_screen": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.play": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.repaint": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.save_with_video": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.show": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.sound_only": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.star": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.use_in": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.use_in.*": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.use_in.timeline": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.vary": {
+     "on": [
+      "take"
+     ]
+    }
    }
   },
   "graph": {
@@ -2808,6 +2921,51 @@
       "clip"
      ]
     },
+    "tool.blade": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.hover_scrub": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.overwrite": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.panel": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.range": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.select": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.shortcuts": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.snapping": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.trim": {
+     "on": [
+      "toolbar"
+     ]
+    },
     "track.add_clips": {
      "on": [
       "track"
@@ -2835,17 +2993,20 @@
     },
     "zoom.fit": {
      "on": [
-      "ruler"
+      "ruler",
+      "toolbar"
      ]
     },
     "zoom.in": {
      "on": [
-      "ruler"
+      "ruler",
+      "toolbar"
      ]
     },
     "zoom.out": {
      "on": [
-      "ruler"
+      "ruler",
+      "toolbar"
      ]
     }
    }
@@ -3081,6 +3242,124 @@
       ]
      },
      "card": "delete"
+    }
+   },
+   "items": {
+    "take.add_to_timeline": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.delete": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.edit": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.export_file": {
+     "on": [
+      "take"
+     ],
+     "yours": true
+    },
+    "take.full_screen": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.offer.*": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.play": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.rename": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.reuse_settings": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.save_as_element": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.save_as_look": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.save_as_pipeline": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.sound_only": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.star": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.use_in": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.use_in.*": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.use_in.first_frame": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.use_in.last_frame": {
+     "on": [
+      "take"
+     ]
+    },
+    "takes.add_to_timeline": {
+     "on": [
+      "selection"
+     ]
+    },
+    "takes.delete": {
+     "on": [
+      "selection"
+     ]
+    },
+    "takes.done": {
+     "on": [
+      "selection"
+     ]
+    },
+    "takes.save_as_element": {
+     "on": [
+      "selection"
+     ]
+    },
+    "takes.star": {
+     "on": [
+      "selection"
+     ]
     }
    }
   },

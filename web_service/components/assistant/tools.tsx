@@ -24,7 +24,7 @@ import {
   type ScreenError,
 } from "@/lib/assistant";
 import { clock, sleep } from "@/lib/format";
-import { itemList, pressItem } from "@/lib/menu-press";
+import { findItem, itemList, pressItem, refusal } from "@/lib/menu-press";
 import type { Item } from "@/components/context-menu";
 
 /** What a screen registers: its actions (names from tools/actions.json), the "Sees" chips, the open ids, the
@@ -38,7 +38,9 @@ export type ScreenSpec = {
   errors?: () => Omit<ScreenError, "where">[];
   /** plan 46 (API 1.118): the menu of a thing (its id, `selection`, …) as the user would see it, built now; `load`
    * gives the items again with what it reads first (a Timeline clip's offers) */
-  menu?: (on: string) => { title: string; items: Item[]; load?: () => Promise<Item[]> } | null;
+  menu?: (
+    on: string,
+  ) => { title: string; items: Item[]; load?: () => Promise<Item[]>; then?: () => void } | null;
   /** press an item of that menu under the screen's wrap (Magic: a card for edits and runs; Timeline: Undo); absent:
    * picked as is */
   press?: (on: string, id: string, value?: unknown) => Outcome | Asked | Promise<Outcome | Asked>;
@@ -150,7 +152,10 @@ export class Registry {
     if (s?.press) return s.press(on, id, value);
     const m = s?.menu?.(on);
     if (!m) return failed(`Press · nothing called ${on} on this screen`);
-    return pressItem(m.title, m.load ? await m.load() : m.items, id, value);
+    const items = m.load ? await m.load() : m.items;
+    // what a right-click selects first (the take it acts on), as the user's own would
+    if (findItem(items, id) && !refusal(findItem(items, id), id, value)) m.then?.();
+    return pressItem(m.title, items, id, value);
   }
 
   /** The whole summary: route, open ids, roles, as of now, hidden or not, the actions, every red line, the fields. */

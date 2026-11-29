@@ -4,6 +4,7 @@
 import { api, ok, type S } from "@/lib/api";
 import { done, failed } from "@/lib/assistant";
 import type { ScreenSpec } from "@/components/assistant/tools";
+import type { Item } from "@/components/context-menu";
 import { takeById, type LibraryAsk } from "@/components/assistant/library";
 import type { Outcome } from "@/lib/assistant";
 import { safeUrl } from "@/lib/format";
@@ -63,6 +64,13 @@ export type GalleryCtx = {
   push: (url: string) => void;
   /** opens Save as element or Save as look prefilled; resolves on its close */
   dialog: (a: LibraryAsk, progress: (text: string) => void) => Promise<Outcome>;
+  /** plan 46: a take's right-click menu (gallery takeMenuOf); `then` selects it, `load` reads its offers */
+  menu?: (t: Take) => {
+    title: string;
+    items: Item[];
+    then?: () => void;
+    load?: () => Promise<Item[]>;
+  };
 };
 
 const patch = (id: string, body: S<"TakePatch">) =>
@@ -87,6 +95,13 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
       { text: "Find the takes of the rainy street", sub: "searches prompts" },
       { text: "Which of these four is sharpest?", sub: "looks at the takes" },
     ],
+    // plan 46 phase 4 (owner: Create and the Gallery first): a take's menu by its id, `selection` the picked ones
+    menu: (on) => {
+      const id = on === "selection" ? ([...c.picked][0] ?? c.current?.id) : on;
+      const t = c.takes?.find((x) => x.id === id) ?? (c.current?.id === id ? c.current : null);
+      return t && c.menu ? c.menu(t) : null;
+    },
+    selected: () => (c.selecting && c.picked.size ? "selection" : (c.current?.id ?? null)),
     summary: () => ({
       search: c.q,
       filters: { ...c.filter, order: undefined },

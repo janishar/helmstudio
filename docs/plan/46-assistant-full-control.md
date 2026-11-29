@@ -219,3 +219,11 @@ Owner, 2026-11-29: "yes build it", with these picks for the open questions:
   the frame only on differs (owner pick 2). Look-only-when-asked (pick 1) is the tool's and the tail's wording, not a
   rule pipelines can test. "Always allow" (pick 3) is on the web's card of an Undo-able change (`ScreenCard.always`:
   Magic's pressed edits), per chat in this tab; Timeline presses never ask, so it is moot there.
+- **Phase 4, first part** (owner pick 4: Create and the Gallery first): Create's take and failed-run menus and the
+  Gallery's take menus moved out of their right-click handlers into builders (`takeMenuOf`, `failMenuOf`) with ids,
+  and are `menu` / `press` actions (a generic press: the screen's own confirm dialogs stand for a delete, nothing in
+  them spends); Download and Export file are `yours`. The Timeline's tool row is `on: toolbar`, built as items with
+  the same callbacks and keys, and a test fails on a tool row button with no toolbar item. **Not built yet** (the rest
+  of phase 4, each its own piece): toolbars *rendered* from items (`<ItemButton>`), `useItemKeys` and the `?` sheet
+  listed from items; Magic's header as a toolbar; Models, Pipelines and the libraries; a dialog item filling and
+  saving its dialog (owner pick 5). Phase 4 as planned refactors every toolbar; it goes screen by screen after this.

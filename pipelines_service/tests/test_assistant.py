@@ -2130,7 +2130,7 @@ def test_every_menu_item_in_actions_json_is_offered_on_its_screen():
     listed id (a `*` part filled) passes the press check; an id from another screen does not."""
     screens = assistant._files()[1]
     with_items = {n: sc for n, sc in screens.items() if sc.get("items")}
-    assert {"magic", "timeline"} <= set(with_items)
+    assert {"magic", "timeline", "create", "gallery"} <= set(with_items)
     for name, sc in with_items.items():
         for route in sc["routes"]:
             assert assistant.action_spec("press", route, {"user", "admin"})["effect"] == "line"
@@ -2139,7 +2139,7 @@ def test_every_menu_item_in_actions_json_is_offered_on_its_screen():
                 assert v["on"], (name, k)
                 assert assistant.press_unknown(route, k.replace("*", "x1")) is None, (name, k)
     assert assistant.press_unknown("/magic", "clip.split").startswith("press: clip.split is not a menu item")
-    assert assistant.press_unknown("/", "anything") is None  # Create has no items yet: the tab answers
+    assert assistant.press_unknown("/pipelines", "anything") is None  # no items yet: the tab answers
 
 
 async def test_a_press_of_an_unknown_item_is_asked_again_and_a_known_one_reaches_the_tab(pool, fake):
