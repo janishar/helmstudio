@@ -680,11 +680,11 @@ export function madeAtText(m: MadeAt, t: Target): string {
 export function takeSizeText(t: {
   width?: number | null;
   height?: number | null;
-  duration_s?: number | null;
+  duration?: number | null;
 }): string {
   return [
     t.width && t.height ? `${t.width} × ${t.height}` : "",
-    t.duration_s ? `${t.duration_s.toFixed(1)} s` : "",
+    t.duration ? `${t.duration.toFixed(1)} s` : "",
   ]
     .filter(Boolean)
     .join(" · ");

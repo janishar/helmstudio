@@ -107,9 +107,9 @@ describe("the canvas", () => {
 
 describe("takeSizeText (owner: a video shows size and duration, an image size, audio duration)", () => {
   it("shows only what the take has", () => {
-    expect(takeSizeText({ width: 832, height: 512, duration_s: 4 })).toBe("832 × 512 · 4.0 s");
+    expect(takeSizeText({ width: 832, height: 512, duration: 4 })).toBe("832 × 512 · 4.0 s");
     expect(takeSizeText({ width: 1280, height: 720 })).toBe("1280 × 720");
-    expect(takeSizeText({ width: null, height: null, duration_s: 26.4 })).toBe("26.4 s");
+    expect(takeSizeText({ width: null, height: null, duration: 26.4 })).toBe("26.4 s");
     expect(takeSizeText({})).toBe("");
   });
 });
