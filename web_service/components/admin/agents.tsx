@@ -11,7 +11,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorNote, Info } from "@/components/kit";
-import { HubHead, Switch, hubHref } from "@/components/hub";
+import { HubHead, hubHref } from "@/components/hub";
 import { api, message, ok, type S } from "@/lib/api";
 import { pickable, sendsTo, titleOf, withThinking } from "@/lib/providers";
 
@@ -666,67 +666,29 @@ function NamesPanel({
   );
 }
 
-/** Your own Claude subscription for your own jobs, right in this panel (owner 2026-11-29: "dude i told you to build
- * it"): the same switch as Hub › Assistant's, never the shared choice above, which names every account's sessions. */
+/** Your own Claude subscription for your own jobs, as a line in this panel: the switch lives in Hub › Assistant (owner
+ * 2026-11-29: "remove the subsription switch from here and show onlny a message that your claude is used when i toggle
+ * from the assistant"); the shared choice above still covers everyone else. */
 function MySubscription({ which }: { which: "name_sessions" | "run_pipelines" }) {
   const [s, setS] = useState<S<"AssistantSettings"> | null>(null);
-  const [error, setError] = useState("");
   useEffect(() => {
-    ok(api.GET("/v1/studio/admin/assistant")).then(setS, (e) => setError(message(e)));
+    ok(api.GET("/v1/studio/admin/assistant")).then(setS, () => setS(null));
   }, []);
-  if (!s) return error ? <ErrorNote>{error}</ErrorNote> : null;
-  const mine = !!s.personal;
-  const on = mine && !!s[which];
-  const flip = async () => {
-    const web = s.web_search && s.remote_enabled;
-    try {
-      setS(
-        await ok(
-          api.PUT("/v1/studio/admin/assistant", {
-            body: {
-              enabled: s.enabled,
-              provider: s.provider,
-              model: s.model,
-              web_search: web,
-              search_provider: web ? s.search_provider : null,
-              name_sessions: s.name_sessions,
-              run_pipelines: s.run_pipelines,
-              [which]: !on,
-            },
-          }),
-        ),
-      );
-      setError("");
-    } catch (e) {
-      setError(message(e));
-    }
-  };
-  const what = which === "name_sessions" ? "Name my sessions" : "Run my pipeline steps";
+  const [does, can] =
+    which === "name_sessions"
+      ? ["names your own sessions", "name your own sessions"]
+      : ["runs your own pipeline steps", "run your own pipeline steps"];
+  if (s?.personal && s[which])
+    return (
+      <p className="fine">
+        Your Claude subscription {does}; everyone else keeps the choice above. Change it in{" "}
+        <Link href={hubHref("assistant")}>Assistant</Link>.
+      </p>
+    );
   return (
-    <div
-      aria-label="Your Claude subscription"
-      className={`flex items-center gap-3 rounded-xl bg-s2 px-3 py-2.5 text-[13px] ${on ? "shadow-[inset_0_0_0_2px_var(--a1)]" : ""}`}
-    >
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <b className={`font-semibold ${mine ? "" : "opacity-55"}`}>Your Claude subscription</b>
-        <span className="text-[12px] text-t2">
-          {mine ? (
-            `${what} with it: only yours. Everyone else keeps the choice above.`
-          ) : (
-            <>
-              Only yours. Pick Your Claude subscription as the Model in{" "}
-              <Link href={hubHref("assistant")}>Assistant</Link> first.
-            </>
-          )}
-        </span>
-        {error && <ErrorNote>{error}</ErrorNote>}
-      </span>
-      <Switch
-        on={on}
-        label={`${what} with my Claude subscription`}
-        disabled={!mine}
-        onClick={() => void flip()}
-      />
-    </div>
+    <p className="fine">
+      Your Claude subscription can {can}: turn it on in{" "}
+      <Link href={hubHref("assistant")}>Assistant</Link>.
+    </p>
   );
 }

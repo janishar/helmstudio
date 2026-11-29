@@ -131,7 +131,7 @@ describe("InPipelines", () => {
     const dm = section("Default model");
     // the shared list never holds it; its own switch below does, for the caller's own steps only
     expect(
-      await within(dm).findByLabelText("Run my pipeline steps with my Claude subscription"),
+      await within(dm).findByText(/Your Claude subscription can run your own pipeline steps/),
     ).toBeTruthy();
     // picking a provider in the dropdown picks Provider model (owner 2026-11-29: "deepseek drop down is not working?")
     const prov = within(dm).getByLabelText("Provider") as HTMLSelectElement;
@@ -272,7 +272,7 @@ describe("InPipelines", () => {
     // right under its row
     expect(row("Pipeline steps").nextElementSibling?.contains(dm)).toBe(true);
     expect(
-      await within(dm).findByLabelText("Run my pipeline steps with my Claude subscription"),
+      await within(dm).findByText(/Your Claude subscription can run your own pipeline steps/),
     ).toBeTruthy();
     expect(row("Pipeline steps").getAttribute("aria-selected")).toBe("true");
     edit("Session names");
@@ -281,7 +281,7 @@ describe("InPipelines", () => {
     const sn = section("Session names");
     expect(row("Session names").nextElementSibling?.contains(sn)).toBe(true);
     expect(
-      await within(sn).findByLabelText("Name my sessions with my Claude subscription"),
+      await within(sn).findByText(/Your Claude subscription can name your own sessions/),
     ).toBeTruthy();
     fireEvent.keyDown(radio(/^Off/), { key: "Escape" });
     expect(screen.queryByRole("region", { name: "Session names" })).toBeNull();
