@@ -57,10 +57,10 @@ export function ItemButton({
   toggle?: "pressed" | "radio" | "expanded" | "none";
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "title" | "name" | "type" | "onClick">) {
   const Icon = item.icon;
-  const tip =
-    item.off ??
-    title ??
-    (item.keys && parse(item.keys) ? `${item.label} (${item.keys})` : item.label);
+  // what it does, then why it is greyed
+  const does =
+    title ?? (item.keys && parse(item.keys) ? `${item.label} (${item.keys})` : item.label);
+  const tip = item.off ? `${does} · ${item.off}` : does;
   const on = !!item.checked;
   return (
     <button

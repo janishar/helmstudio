@@ -107,7 +107,14 @@ function useCardPlaying(id: string) {
   useEffect(() => {
     const f = () => redraw((n) => n + 1);
     cardListeners.add(f);
-    return () => void cardListeners.delete(f);
+    return () => {
+      cardListeners.delete(f);
+      // the last card gone (the page changed): the sound stops with it
+      if (cardListeners.size) return;
+      cardAudio?.pause();
+      cardAudio = null;
+      cardPlaying = null;
+    };
   }, []);
   return cardPlaying === id;
 }
@@ -142,7 +149,11 @@ function CardPlay({ take: t }: { take: Take }) {
       onDoubleClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && toggle(e)}
     >
-      {on ? <Pause size={16} className="fill-current" /> : <Play size={16} className="fill-current" />}
+      {on ? (
+        <Pause size={16} className="fill-current" />
+      ) : (
+        <Play size={16} className="fill-current" />
+      )}
     </span>
   );
 }

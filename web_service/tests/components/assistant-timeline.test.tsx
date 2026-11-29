@@ -745,6 +745,32 @@ describe("menu and press on the Timeline", () => {
     await timelineTools(c).press!("mk1", "marker.rename", "Chorus");
     expect(renameMarker).toHaveBeenCalledWith("mk1", "Chorus");
     expect(pick).not.toHaveBeenCalled();
+    // review of plan 46: a name over 80 characters, or a refusal, is said, not done
+    renameMarker.mockClear();
+    const long = await timelineTools(c).press!("mk1", "marker.rename", "x".repeat(81));
+    expect(long).toMatchObject({ status: "failed" });
+    expect(renameMarker).not.toHaveBeenCalled();
+    renameMarker.mockReturnValueOnce("No such marker");
+    const gone = await timelineTools(c).press!("mk1", "marker.rename", "Chorus");
+    expect(gone).toMatchObject({
+      status: "failed",
+      text: "Marker at 0:04 › Rename · No such marker",
+    });
+  });
+
+  it("a marker's Rename keeps its colour (review of plan 46)", async () => {
+    const { reg, edits, now } = start();
+    now().markers = [{ id: "mk1", at: 1, name: "Verse", color: "red" }];
+    await ready();
+    out(await act(() => reg.press("mk1", "marker.rename", "Chorus")));
+    await waitFor(() => expect(edits.length).toBe(1));
+    expect(edits[0].ops[0]).toEqual({
+      op: "marker",
+      id: "mk1",
+      at: 1,
+      name: "Chorus",
+      color: "red",
+    });
   });
 
   it("a press whose edit the sequence refuses at once says why, not done (review of alpha.9)", async () => {

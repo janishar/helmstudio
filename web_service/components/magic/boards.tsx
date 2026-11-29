@@ -16,7 +16,8 @@ import { SIZES } from "@/components/magic/canvas";
 /** The board name's menu for the Assistant (plan 46): its items, and Rename's save with a name. */
 export type BoardsMenu = {
   menu: () => { title: string; items: Item[] };
-  rename: (name: string) => void;
+  /** "" once saved, else the refusal */
+  rename: (name: string) => Promise<string>;
 };
 
 export function BoardSwitcher({

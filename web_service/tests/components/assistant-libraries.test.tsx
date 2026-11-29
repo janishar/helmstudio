@@ -77,6 +77,16 @@ describe("Create's libraries as actions", () => {
     }) as never);
     await reloadLoras();
     const r = reg();
+    // Create under the picker (registered first, as it mounts first)
+    r.register(() => ({
+      screen: "create",
+      sees: ["Create"],
+      summary: () => ({ view: "form" }),
+      actions: {},
+      menu: (on) =>
+        on === "t1" ? { title: "Take", items: [{ id: "take.open", label: "Open" }] } : null,
+      selected: () => "t1",
+    }));
     render(
       <ToolsContext value={r}>
         <LoraPicker
@@ -99,6 +109,24 @@ describe("Create's libraries as actions", () => {
     const renamed = out(await act(() => r.press(MINE, "lora.rename", "pencil")));
     expect(renamed.text).toBe("my-sketch-style › Rename · pencil");
     expect(patches).toEqual([{ name: "pencil" }]);
+    // review of plan 46: never done when nothing was saved: 80 characters at most, a refused save says why
+    const long = await act(() => r.press(MINE, "lora.rename", "x".repeat(81)));
+    expect(long).toMatchObject({ status: "failed" });
+    expect(patches).toHaveLength(1);
+    vi.mocked(api.PATCH).mockResolvedValueOnce({
+      data: undefined,
+      error: { detail: "Name taken" },
+      response: new Response(null, { status: 409 }),
+    } as never);
+    const no = await act(() => r.press(MINE, "lora.rename", "taken"));
+    expect(no).toMatchObject({ status: "failed", text: "pencil › Rename · Name taken" });
+    // the picker over Create: Create keeps its selection's items, the picker's own menu is in the summary
+    const s = r.summary();
+    expect(s.items).toMatchObject({ on: "t1", title: "Take" });
+    expect((s.fields as unknown as { picker: { title: string } }).picker.title).toBe(
+      "Create · Add LoRA",
+    );
+
     out(await act(() => r.press(MINE, "lora.delete")));
     expect(await screen.findByText(/^Delete .+\? Takes made with it keep it\.$/)).toBeTruthy();
     expect(deletes).toEqual([]);

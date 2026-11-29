@@ -1497,7 +1497,8 @@ export function TimelineEditor({ id }: { id?: string }) {
       menu: (on) => menuOf(on) ?? null,
       renameMarker: (id, name) => {
         const m = doc?.markers?.find((x) => x.id === id);
-        if (m) commit({ op: "marker", id, at: m.at, name });
+        if (!m) return "No such marker";
+        commit({ op: "marker", ...m, name }); // the op replaces the marker whole: keep its colour
       },
       notices: noticeRef,
     }),

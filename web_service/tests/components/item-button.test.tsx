@@ -23,7 +23,10 @@ describe("ItemButton and useItemKeys", () => {
     expect(onPick).toHaveBeenCalledTimes(1);
     rerender(<ItemButton item={{ ...undo, off: "Nothing to undo" }} iconOnly />);
     expect(b.hasAttribute("disabled")).toBe(true);
-    expect(b.getAttribute("title")).toBe("Nothing to undo");
+    // what it does, then why it is greyed (review of plan 46)
+    expect(b.getAttribute("title")).toBe("Undo (⌘Z) · Nothing to undo");
+    rerender(<ItemButton item={{ ...undo, off: "Nothing to run" }} title="Runs every block" />);
+    expect(b.getAttribute("title")).toBe("Runs every block · Nothing to run");
     rerender(<ItemButton item={{ id: "board.snap", label: "Snap", checked: true, onPick }} />);
     expect(screen.getByRole("button", { name: "Snap" }).getAttribute("aria-pressed")).toBe("true");
     expect(ariaKeys("⇧E")).toBe("Shift+E");
@@ -63,5 +66,16 @@ describe("the ? sheet from the tool row's items", () => {
     expect(rows[1]).toEqual(["T", "Trim · roll · slip (⌥ slide)"]);
     expect(rows.map(([k]) => k)).toContain("Esc"); // no button: kept from the board
     expect(groups.flatMap(([, r]) => r.map(([k]) => k)).filter((k) => k === "N")).toHaveLength(1);
+  });
+
+  it("a key of a combined row (zoom) is not listed again, on a Mac or off it (review of plan 46)", () => {
+    for (const m of ["⌘", "Ctrl+"]) {
+      const [[, rows]] = sheetOf([
+        { id: "zoom.out", label: "Zoom out", keys: `${m}−`, onPick: () => undefined },
+        { id: "zoom.in", label: "Zoom in", keys: `${m}=`, onPick: () => undefined },
+      ]);
+      expect(rows.map(([, d]) => d)).not.toContain("Zoom in");
+      expect(rows.map(([, d]) => d)).not.toContain("Zoom out");
+    }
   });
 });

@@ -204,7 +204,8 @@ export type Act = {
   /** plan 46: the board name's menu (New, Sample, Rename, Delete board) and Rename's save */
   boards?: () => {
     menu: () => { title: string; items: Item[] };
-    rename: (name: string) => void;
+    /** "" once saved, else the refusal */
+    rename: (name: string) => Promise<string>;
   } | null;
   /** API 1.115: Detach sound on these shots, its toast after (absent: the edit alone) */
   detach?: (ids: string[]) => void;
