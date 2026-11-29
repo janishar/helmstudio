@@ -203,3 +203,13 @@ removed) and then logs nothing more; the runners stayed up; no crash report. Sus
 `exec open -n` starting a second instance that hits `requestSingleInstanceLock` and exits, macOS state restoration
 reopening the app too, and main.js opening the studio window only when the setup window was visible at the end of the
 run. Reproduce with the update check's fake-release test mode; fix with a desktop test that fails before it.
+
+## NVIDIA and Windows checks, from alpha.9 rows 1-5 (owner, 2026-11-29: "start rows 1-8 as well move to backlog")
+
+They need hardware this Mac has not got (a paid GPU session, which needs the owner's yes, and a real Windows PC), so they wait here:
+
+- test
+- feature
+- feature
+- fix
+- test
