@@ -2131,6 +2131,21 @@ def test_the_guide_says_use_the_menu_read_more_and_check_before_done():
     assert "press {on, id} picks it" in skill and "call check before you say done" in skill
 
 
+def test_the_skills_write_video_prompts_in_the_official_format_and_send_voices_as_references():
+    """alpha.9 row 23 (owner, 2026-11-29: "Yes, build it"; "adopt the official format for our assistant prompt
+    drafts"): the Magic director writes H3 References in MiniMax's six sections and sends a speaking character's voice
+    as an audio reference bound to its subject, never a designed voice in words; the filmmaking skills say the same."""
+    plugins = assistant.Path(__file__).resolve().parents[2] / "plugins"
+    director = (plugins / "magic-director" / "SKILL.md").read_text()
+    for words in ("subject_definitions, summary, retention_analysis", "{asset, part: voice}",
+                  "{block, part: turn, turn: N}", "`<Audio 1> is the voice-timbre reference for <Subject 1> (S1).`",
+                  "Never describe a designed voice in", "a plain LTX shot can't keep a voice"):  # fmt: skip
+        assert words in director, words
+    for skill in ("cinematic-filmmaker", "animator"):
+        text = (plugins / skill / "SKILL.md").read_text()
+        assert "official format" in text and "voice-timbre reference" in text, skill
+
+
 # --- the menu as actions (plan 46 phase 2, API 1.118)
 
 

@@ -47,7 +47,8 @@ Workflows (id, title):
 - In Magic both are video models: "MiniMax H3" (first and last frame) and "MiniMax H3 References" (a block's
   request.refs: pictures, other shots' video takes, voice, music or sound takes, each sent by its take's kind and
   read from its first 15 s). Tags are numbered per kind in the refs' order; an @asset among them reads
-  "Mara <Picture 1>". [pack]
+  "Mara <Picture 1>". From API 1.120 a character's voice is a sound too: `{asset, part: voice}` (the asset's voice
+  clip) and `{block, part: turn, turn: N}` (line N of a dialogue, 0-based). [pack]
 
 How to choose:
 - The mode follows the inputs: any reference row switches to Ref2VA; references never go with a first or last
@@ -101,19 +102,109 @@ How to choose:
 - Camera: move type (push in, pull out, pan, truck, tilt, pedestal, arc, tracking, static, shake, POV, roll, zoom),
   with `small` / `large` amplitude and `slow` / `fast` speed only when not medium / normal; write it into the
   sentence. [card]
-- Dialogue: speaker ids `(S1)`, `(S2)`; describe the voice on first appearance; only the language tag and the exact
-  words inside the tag: `<d>[English] Where were you?</d>`. Voiceover: "says in an off-screen voiceover" and the
+- Dialogue: speaker ids `(S1)`, `(S2)` in speaking order; with no voice clip (Text and Image to video, or a speaker
+  with no voice yet) describe the voice on first appearance; on References a speaker with a clip is bound to it
+  instead (below). Only the language tag and the exact words inside the tag: `<d>[English] Where were you?</d>`. Voiceover: "says in an off-screen voiceover" and the
   on-screen lips stay closed. `<scenetrans>` for speech across a cut, `<cutoff>` for speech cut at the end. [card]
 - On-screen text: in English double quotes, verbatim. [card]
 - First and last frame: one continuous move from the first frame to the last, one shot unless asked; keep identity,
-  clothes and layout of the frames. The guide's instruction line mapping `<Picture N>` to times (0.00 and the end in
-  seconds) is for MiniMax's pipeline; whether h3 here needs it is not known yet (the pack passes the frames as
-  flags). [card] [pack]
-- References: the composer inserts `<Picture n>`, `<Video n>`, `<Audio n>`; numbering is per kind. [pack] The ref
-  guide defines what appears as `<Subject N>` lines that cite the files (a character "from <Picture 1>"), uses a
-  standalone `<Picture N>` only for a frame anchor, binds a voice as `<Subject N> (S1)`, and aims at 350-500 English
-  words for a generation task. [card]
+  clothes and layout of the frames. [card]
+
+## Base prompt (text, image, first and last frame)
+
+The base guide's format (owner, 2026-11-29: "adopt the official format for our assistant prompt drafts") [card]:
+- Line 1, the instruction, then one blank line (none for text to video):
+  - first frame only (I2VA): `For the target video, at 0.00 seconds into the target video, <Picture 1> (from
+    [Shot 1]) is fully referenced.`
+  - first and last (FL2VA): `How the reference pictures align with the target video — Picture 1 (from Shot 1)
+    aligns with the 0.00-second mark of the target video; Picture 2 (from Shot N) aligns with the S.SS-second mark
+    of the target video.`
+  - last only (L2VA): `How the reference pictures align with the target video — <Picture 1> (from [Shot N]) aligns
+    with the S.SS-second mark of the target video.`
+  N is the last shot, S.SS the clip's seconds with two decimals (124 frames: 5.17).
+- Then the three fields, each on its own line: `integrated_multimodal_description: [Shot 1] ...`,
+  `overall_soundscape: ...`, `non_diegetic_music: ...` (N/A when none).
+- The path: from the first frame forward (I2VA); first state, the changes, then the last frame's state (FL2VA);
+  a plausible earlier state landing on the last frame (L2VA).
+
+A short example (first frame only, about 5 s):
+
+```text
+For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.
+
+integrated_multimodal_description: [Shot 1] 2D cartoon, the old shepherd in <Picture 1> stands in the sunrise
+meadow beside his flock, leaning on his crook. The camera pushes in with small amplitude at slow speed as the old
+shepherd with a warm, slightly gravelly voice (S1) raises a hand and calls: <d>[English] Good morning, my lovely
+flock!</d> He closes his mouth and smiles as a small lamb bounces out of the flock toward him.
+
+overall_soundscape: A soft meadow breeze, distant sheep bleats and the light thud of the lamb's hooves.
+
+non_diegetic_music: N/A
+```
+- References: the composer inserts `<Picture n>`, `<Video n>`, `<Audio n>`; numbering is per kind. [pack] Write
+  the ref guide's six sections (below), not free prose. [card]
 - Use the same `<Picture n>` / `@element` words in every shot of a character. [pack: plugins]
+
+## References prompt (minimax-h3-references)
+
+The ref guide's six sections, in this order, in English (only `<d>` lines keep their language) [card]:
+- `subject_definitions`: one line per item. `<Subject N>` for what appears, citing its files ("<Subject 1> is Tom,
+  the old shepherd in <Picture 2>, ..."); a standalone `<Picture N>` only for a frame anchor ("<Picture 1> is the
+  first frame of [Shot 1], ..."); a voice: `<Audio N> is the voice-timbre reference for <Subject M> (Sx).`
+- `summary`: one paragraph starting with the task types, joined by ` + `: `[keyframe completion]` (a picture is a
+  frame), `[reference generation]`, `[audio reference]` (only a voice's timbre is used), `[audio reuse]` (the sound
+  itself is kept). No new labels here.
+- `retention_analysis`: one line per label. Pictures and subjects: `<Subject 1> (appears in [Shot 1]):
+  fully_preserved - ...` (or partially_preserved, attribute_transfer, weak_reference); a voice: `<Audio 1>:
+  reference - ...` (timbre only, its words not copied). No `(Sx)` here.
+- `detailed_description`: one or two style sentences, then `[Shot 1] ...`, `[Shot 2] At 00:03.000, ...`; each
+  subject described at its first appearance; a speaker as `<Subject 1> (S1)`, in "the voice timbre referenced from
+  <Audio 1>", then `<d>[English] ...</d>`. 350-500 words for a generation; a dialogue fits its whole spoken timeline
+  first.
+- `overall_soundscape`: ambience and physical sounds, no dialogue; `non_diegetic_music`: the score, or N/A.
+
+Voices: when a character speaks and has a voice clip, send it as an `<Audio n>` reference and bind it as above:
+the asset's voice (`{asset, part: voice}`), a dialogue line already made (`{block, part: turn, turn: N}`, 0-based),
+or a voice block's take (`{block, part: take}`). Never describe a designed voice in words instead; describe a voice
+in words only when it has no clip. `(Sx)` follow who speaks first in this shot. A clip under 2 s is padded. [pack]
+[card]
+
+A short example (shot 1: frame f1 first, then Tom's and Pip's pictures and voices; refs [{block: f1, part: take},
+{asset: tom}, {asset: pip}, {asset: tom, part: voice}, {asset: pip, part: voice}]; a real one runs 350-500 words):
+
+```text
+subject_definitions:
+<Picture 1> is the first frame of [Shot 1], a wide meadow at sunrise with Tom and his flock.
+<Subject 1> is Tom, the old shepherd in <Picture 2>, with a white beard, a brown wool cap and a wooden crook.
+<Subject 2> is Pip, the small white lamb in <Picture 3>, with a black face and a pink ribbon.
+<Audio 1> is the voice-timbre reference for <Subject 1> (S1).
+<Audio 2> is the voice-timbre reference for <Subject 2> (S2).
+
+summary:
+[keyframe completion + reference generation + audio reference] The shot begins from <Picture 1>; <Subject 1> greets
+his flock and <Subject 2> answers, in the voice timbres of <Audio 1> and <Audio 2>.
+
+retention_analysis:
+<Picture 1> ([Shot 1] first frame): fully_preserved - the meadow, the flock and their layout are kept.
+<Subject 1> (appears in [Shot 1]): fully_preserved - Tom's beard, cap and crook are kept.
+<Subject 2> (appears in [Shot 1]): fully_preserved - Pip's black face and pink ribbon are kept.
+<Audio 1>: reference - Tom's line follows its voice timbre without copying its words.
+<Audio 2>: reference - Pip's line follows its voice timbre without copying its words.
+
+detailed_description:
+The target video is a bright 2D cartoon with flat colours and soft morning light.
+[Shot 1] The shot begins from <Picture 1>. <Subject 1> (S1) stands at the left, leaning on his crook, and the
+camera pushes in with small amplitude at slow speed as he raises a hand and, in the warm voice timbre referenced
+from <Audio 1>, calls, <d>[English] Good morning, my lovely flock!</d> He closes his mouth and smiles. <Subject 2>
+(S2) leaps out of the flock at the right, lands with a bounce and, in the high voice timbre referenced from
+<Audio 2>, answers, <d>[English] Baa! Hello, Tom!</d>
+
+overall_soundscape:
+A soft meadow breeze, distant sheep bleats and the light thud of Pip's landing.
+
+non_diegetic_music:
+N/A
+```
 
 ## Speed and memory
 
@@ -154,8 +245,9 @@ The exact values are the recipes sent with this guide (model.yaml `recipes`); se
 
 - draft, fast, turbo (the Turbo LoRA add-on), default, reference: the presets; quick-preview (62.5% render).
 - film-shot (References or first-last), cartoon-shot, portrait (9:16), long-clip (about 15 s).
-- Not settings: a talking character is References with the character's image as `<Picture 1>` and the voice line as
-  `<Audio 1>` (2-15 s), dialogue in `<d>[English] ...</d>` [pack] [card].
+- Not settings: a talking character is References with the character's image and the character's voice as
+  `<Audio 1>` (its voice clip or a line already made; up to 15 s, padded under 2 s), bound in subject_definitions,
+  dialogue in `<d>[English] ...</d>` [pack] [card].
 
 ## Sources
 

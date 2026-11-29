@@ -136,6 +136,11 @@ Never Generate a long or final run the user has not seen planned. Generate alway
   simple round shapes.
 - Easing: "slowly turns", "eases to a stop", "snaps quickly". Cartoon timing likes contrast: a slow wind-up and a
   fast snap.
+- Write each prompt in its model's official format (owner, 2026-11-29: "adopt the official format"): LTX-2.5 one
+  flowing present-tense paragraph (its guide); MiniMax H3 the base three fields after the frame instruction line,
+  References the six sections with each voice bound as `<Audio n> is the voice-timbre reference for <Subject n>
+  (Sx).` (the MiniMax H3 guide's Base prompt and References prompt). A designed voice that matters goes as `<Audio n>`
+  (H3 References) or as the sound of LTX Audio to video, never only in words.
 - Holds: a still moment at the start and the end makes a shot easy to cut and lets a pose read. "Holds still,
   then ...", "... and holds."
 - One subject move plus at most one camera move per shot.

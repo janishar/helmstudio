@@ -81,3 +81,23 @@ run picks Turbo Ref LoRA by itself.
 1. Board and contract (this commit): owner review.
 2. Pack standard block and studio (fields, routing, MagicModel.refs, plan); touched tests.
 3. Web dialog, menus, tags; Assistant knowledge; design system; the full `make test` once.
+
+## Voices as references (API 1.120, alpha.9 row 23)
+
+Owner, 2026-11-29: "Yes, build it". On The Lost Lamb the Assistant put Tom's and Pip's pictures as references but
+described their voices in words, so H3 made up voices. A `MagicRef` could only be an asset's picture or a block's
+frame or whole take.
+
+- Two new picks: `{asset, part: voice}` (the asset's voice clip, sent with its in..out) and `{block, part: turn,
+  turn: N}` (line N of a dialogue, **0-based** as `MagicBlockRun.turn`). Both go to `ref_audios` in refs' order, as
+  sounds (<Audio n>); on a model without sounds they are kept, not sent.
+- A voice with no clip is refused with words to act on: "Tom's voice has no clip: pick one of Tom's lines instead,
+  or save a take as Tom's voice"; no voice, a missing line or a line with no take likewise. The plan shows it as the
+  block's reason.
+- Web: the + picker lists "Tom · voice" and each dialogue line ("Good morning · Tom"), a voice-orb thumb with the
+  speaker's name, counted as sounds; "Use voice as reference in ›" on an asset with a voice, "Use as reference in ›"
+  on a dialogue line (board frame 4).
+- The Assistant: the tools catalog names the picks; the MiniMax H3 guide and the Magic director write References in
+  MiniMax's six sections and bind each voice (`<Audio 1> is the voice-timbre reference for <Subject 1> (S1).`),
+  never a designed voice in words; base modes follow base-en's instruction line and three fields; LTX notes it has
+  no voice reference (owner: "adopt the official format for our assistant prompt drafts").
