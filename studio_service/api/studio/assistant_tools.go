@@ -157,7 +157,8 @@ func (s *Service) localCall(ctx context.Context, caller common.Caller, method, p
 	}
 	code := toolCodes[recorder.Code]
 	if code == "" {
-		code, failure.Detail = "internal", "internal error"
+		out := internalErr(ctx, method+" "+strings.SplitN(path, "?", 2)[0], fmt.Errorf("%d %s", recorder.Code, failure.Detail))
+		return nil, &out
 	}
 	out := toolErr(code, "%s", failure.Detail)
 	if out.Error == "" {
@@ -168,6 +169,7 @@ func (s *Service) localCall(ctx context.Context, caller common.Caller, method, p
 
 // assistantTool answers one assistant call (req.ThreadID set).
 func (s *Service) assistantTool(ctx context.Context, req *message.ToolsRequest) message.ToolsReply {
+	ctx = withCall(ctx, req.CallID)
 	tool, known := toolCatalog()[req.Tool]
 	switch {
 	case !utility.IsUUID(req.OwnerID) || !utility.IsUUID(req.ThreadID) || !assistantCallID.MatchString(req.CallID) ||

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"math"
 	"net/http"
 	"net/url"
@@ -257,8 +256,7 @@ func (s *Service) magicConfirmed(ctx context.Context, caller common.Caller, req 
 		return err
 	})
 	if err != nil {
-		log.Printf("studio.tools %s: %v", req.CallID, err)
-		return toolErr("internal", "internal error")
+		return internalErr(ctx, "keeping the answer", err)
 	}
 	return out
 }
@@ -279,7 +277,7 @@ func (s *Service) magicCaller(ctx context.Context, caller common.Caller) magicCa
 		got, refused := s.localCall(ctx, caller, method, path, body)
 		if refused == nil && out != nil {
 			if err := json.Unmarshal(got, out); err != nil {
-				r := toolErr("internal", "internal error")
+				r := internalErr(ctx, "reading "+method+" "+strings.SplitN(path, "?", 2)[0], err)
 				return &r
 			}
 		}
@@ -313,8 +311,8 @@ func (s *Service) magicEditPreview(ctx context.Context, caller common.Caller, ca
 	_ = json.Unmarshal(tried.Board, &after)
 	was, err1 := magic.Parse(before.Doc)
 	is, err2 := magic.Parse(after.Doc)
-	if err1 != nil || err2 != nil {
-		r := toolErr("internal", "internal error")
+	if err := errors.Join(err1, err2); err != nil {
+		r := internalErr(ctx, "reading the board", err)
 		return nil, nil, &r
 	}
 	if assetLane(is, tried.Diff) {
@@ -333,7 +331,7 @@ func (s *Service) magicEditPreview(ctx context.Context, caller common.Caller, ca
 	if len(ids) > 0 {
 		plan, err := s.PlanMagicDoc(ctx, caller, after.ID, is, ids)
 		if err != nil {
-			r := toolErr("internal", "internal error")
+			r := internalErr(ctx, "estimating the edit", err)
 			return nil, nil, &r
 		}
 		n := 0
@@ -529,7 +527,7 @@ func (s *Service) magicViews(ctx context.Context, caller common.Caller, call mag
 		if errors.As(err, &refused) && refused.Code == http.StatusNotFound {
 			return toolErr("not_found", "%s", refused.Message)
 		}
-		return toolErr("internal", "internal error")
+		return internalErr(ctx, "planning the views", err)
 	}
 	if confirmed || (!plan.Ask && !ask) || len(plan.Blocks) == 0 { // no asset: the route says why
 		return start(plan.Seconds)

@@ -56,13 +56,19 @@ class Studio:
 TOOLS = "studio.tools"
 
 
+INTERNAL_TRIES = 3  # alpha.9 row 21: a call studio failed on is asked twice more, quickly, then handed to the model
+INTERNAL_DELAY = 0.5
+
+
 async def tool(nc, request: dict) -> dict:
     """studio.tools: one agent tool call as the batch's owner ({result, row?} or {error, code}). Idempotent on
-    call_id, so a timeout, no responder, an off-contract reply or `internal` is asked again with backoff; the
-    other codes are final. ValueError when the request itself is off-contract."""
+    call_id, so a timeout, no responder, an off-contract reply or "studio is starting" is asked again with backoff;
+    any other `internal` reply is a failure, not a hiccup: asked twice more, quickly, then answered as
+    {error: "studio failed on this call: <cause>", code: internal} for the model to act on. The other codes are
+    final. ValueError when the request itself is off-contract."""
     if errs := schemas.tools_errors("request", request):
         raise ValueError(f"{TOOLS} request is off-contract: {'; '.join(errs[:3])}")
-    body, delay = json.dumps(request).encode(), 0.5
+    body, delay, failed = json.dumps(request).encode(), 0.5, 0
     while True:
         try:
             wait = FACTS_TIMEOUT if request.get("tool") in ("get_take", "look_at") else TIMEOUT
@@ -72,6 +78,13 @@ async def tool(nc, request: dict) -> dict:
             if not errs and reply.get("code") != "internal":
                 return reply
             log.warning("%s %s: %s", TOOLS, request["call_id"], errs or reply)
+            if not errs and "starting" not in reply.get("error", ""):
+                failed += 1
+                if failed >= INTERNAL_TRIES:
+                    cause = reply.get("error") or "internal error"
+                    return {"error": f"studio failed on this call: {cause}", "code": "internal"}
+                await asyncio.sleep(INTERNAL_DELAY)
+                continue
         except (nats.errors.Error, OSError, ValueError) as e:
             log.warning("%s %s: %r", TOOLS, request["call_id"], e)
         await asyncio.sleep(delay)
