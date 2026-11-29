@@ -86,7 +86,9 @@ export type KeyId =
   | "snap"
   | "scrub"
   | "marker"
-  | "sheet";
+  | "sheet"
+  /** 1.115: Turn off / on the selection (Premiere's Enable key) */
+  | "off";
 
 type Bind = { id: KeyId; code: string; shift?: true; alt?: true; mod?: true };
 const b = (id: KeyId, code: string, m = ""): Bind => ({
@@ -156,6 +158,7 @@ export const KEYMAP: Bind[] = [
   b("scrub", "KeyS", "s"),
   b("marker", "KeyM"),
   b("sheet", "Slash", "s"),
+  b("off", "KeyE", "s"),
 ];
 
 /** The key map's action for a key event, or null. */
@@ -286,7 +289,7 @@ export function withIds(o: Op, d: Norm): Op {
     while (d.markers?.some((m) => m.id === x)) x = id();
     return { ...o, id: x };
   }
-  if (o.op === "insert") return { ...o, id: o.id || id() };
+  if (o.op === "insert" || o.op === "detach") return { ...o, id: o.id || id() };
   if (o.op === "place") return { ...o, id: o.id || id(), gap_id: o.gap_id || id() };
   if (o.op === "add") {
     const ids: string[] = [];
@@ -354,7 +357,10 @@ export function describe(op: Op, doc: Norm, takes: Takes, name: (id: string) => 
       if ("speed" in op)
         return op.speed ? `${name(op.clip)} slow or fast to fill` : `${name(op.clip)} trimmed`;
       if ("fit" in op) return `${name(op.clip)} fit: ${op.fit ? FIT_LABEL[op.fit] : "sequence"}`;
+      if ("off" in op) return `Turned ${name(op.clip)} ${op.off ? "off" : "on"}`; // 1.115
       return "";
+    case "detach":
+      return `Detached ${name(op.clip)}'s sound`;
     default:
       return "";
   }

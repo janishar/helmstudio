@@ -3,7 +3,7 @@
 // Timeline and Magic: the fit tiles (the Canvas / Sequence settings dialog, the clip inspector, the block dialog), the
 // Fit › and Speed / Time › menu rows, the Trim / Slow or fast to fill switch, the rate line and the marks on a clip or
 // block. The picture itself is the browser's object-fit and playbackRate (lib/timeline-preview.ts).
-import { Gauge, Scan } from "lucide-react";
+import { Gauge, Power, Scan } from "lucide-react";
 import type { Item } from "@/components/context-menu";
 import { FIT_LABEL, type Fit } from "@/lib/timeline";
 
@@ -255,6 +255,14 @@ export function RateLine({
     </p>
   );
 }
+
+/** API 1.115 (SoundAndDisable frames 3 and 5): the small power badge on a turned-off block or clip. */
+export const OffBadge = () => (
+  <span className="offb" title="Turned off">
+    <Power size={10} aria-hidden />
+    Off
+  </span>
+);
 
 /** The marks at a clip's or block's bottom right: its own fit's name and its rate (hover says which). */
 export function Marks({ fit, rate }: { fit?: Fit; rate?: number | null }) {

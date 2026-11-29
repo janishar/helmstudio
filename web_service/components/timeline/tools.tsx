@@ -246,6 +246,7 @@ export const SHEET: [string, [string, string][]][] = [
       [", .", "Slip a frame"],
       ["⇧, ⇧.", "Slide a frame"],
       ["M", "Marker"],
+      ["⇧E", "Turn off · on"],
       ["⌘Z ⇧⌘Z", "Undo · Redo"],
     ],
   ],

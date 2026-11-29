@@ -1774,7 +1774,18 @@ const WORDS: Record<string, string> = {
   fit_clip: "Fit is for a picture on V1.",
   marker_past_end: "A marker would be past the end of the picture.",
   too_many_markers: "A sequence has at most 200 markers.",
+  // 1.115
+  detach_track: "Detach sound is for a clip on V1.",
 };
+/** 1.115: a V1 clip's detached sound: an audio-track clip linked to it that holds the same take. */
+export const detachedOf = (doc: Doc, c: Clip) =>
+  c.take_id
+    ? doc.tracks
+        .slice(1)
+        .flatMap((t) => t.clips)
+        .find((x) => x.link === c.id && x.take_id === c.take_id)
+    : undefined;
+
 export const say = (code: string) =>
   WORDS[code] ?? `The edit was refused (${code.replace(/_/g, " ")}).`;
 /** What the first of a refused edit's problems says. */

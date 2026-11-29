@@ -88,6 +88,7 @@ const VERB: Record<Op["op"], [string, string]> = {
   remove_marker: ["Removed", "marker"],
   ducking: ["Set", "music ducking"],
   canvas: ["Changed", "sequence setting"],
+  detach: ["Detached the sound of", "clip"],
 };
 
 /** The edits in words, like the board's "Placed shots 5, 6, 7 at 0:12": runs of one kind, joined by " · ". */
