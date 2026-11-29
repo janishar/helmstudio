@@ -495,8 +495,9 @@
               ],
               "trim": true,
               "min_s": 2,
+              "pad": true,
               "max_s": 15,
-              "help": "An audio take, or a video's sound; in and out pick the part it reads (2 to 15 s)."
+              "help": "An audio take, or a video's sound; in and out pick the part it reads (up to 15 s; under 2 s it is padded with silence to 2 s)."
             }
           },
           "mention": "<Audio {n}>",
@@ -511,7 +512,7 @@
               "error": "audio references need an image or video reference"
             }
           ],
-          "help": "Sounds the prompt names <Audio 1>, <Audio 2>, <Audio 3>: 2 to 15 s each, 15 s in all; needs an image or video reference too."
+          "help": "Sounds the prompt names <Audio 1>, <Audio 2>, <Audio 3>: up to 15 s each (a shorter one than 2 s is padded with silence to 2 s), 15 s in all; needs an image or video reference too."
         }
       ],
       "inputs": [

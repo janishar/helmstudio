@@ -671,7 +671,7 @@ export interface paths {
          *     with its wires first; a rows value while a `not_with` input is wired is 422 `generate.refs: must stay empty
          *     while generate.first is wired`; a media field of a rows item is resolved like a media param, items from 1:
          *     `generate.videos[2].video: take <id> not found`, `… take <id> is not a video`, `generate.audios[1].audio: take
-         *     <id> has no sound`, `… take <id> lasts 1.5 s; this input takes at least 2.0 s`, `… the part lasts 16.0 s; this
+         *     <id> has no sound`, `… the part lasts 16.0 s; this
          *     input takes at most 15.0 s`, `… in must be before out`, `… out <x> is past the take's end <d>`; a missing media
          *     field `generate.videos[1].video: a take is required`; then the items together: `generate.videos: the takes
          *     last 16.5 s in all; at most 15.0 s`. The counts are the rows `max` (`generate.videos: at most 3 items`).
@@ -4082,6 +4082,11 @@ export interface components {
             max_frames?: number;
             /** @description from 1.22, media only: the shortest it reads in seconds (`take <id> lasts <d> s; this input takes at least <min_s> s`; with trim also `the part lasts <d> s; …`) */
             min_s?: number;
+            /**
+             * @description from 1.117, media with min_s only: a take or part under min_s is not refused; it is read padded with silence to min_s and max_total_s counts it so (contracts/README.md, Padded short audio)
+             * @constant
+             */
+            pad?: true;
             /** @description from 1.22, rows with one media field only: the most seconds the items read together (`<node>.<param>: the takes last <d> s in all; at most <max_total_s> s`) */
             max_total_s?: number;
             /** @description from 1.22, rows only: optional inputs of the same node; while one is wired the rows must stay empty (`<node>.<param>: must stay empty while <node>.<input> is wired`) */
