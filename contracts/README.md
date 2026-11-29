@@ -4917,6 +4917,37 @@ video prompt's @handles were only words.
   (1-60 characters, one line) and stored with `title_source` model and `named_by`, and a `session` event
   (`TitleEvent` {title, title_source, named_by}, run_id = the run it was named from) goes to the session's log, kept
   in the replay even after that run is deleted.
+
+### Sessions: named by your own subscription (API 1.119; alpha.9 row 18, owner 2026-11-29: "add claude subscription for session names", "Yes, add it", "in pipeline as well"; normative)
+
+The shared jobs of Hub › In pipelines (Session names, Default model) run for every account, so an Only-you provider
+(Plugins: Only you; "Your Claude subscription") is never one of them. Instead each user has two switches of their own
+in Hub › Assistant, kept with their own Assistant choice (`assistant_personal`):
+
+- **`AssistantSettings.name_sessions`** ("Name my sessions with my Claude subscription") and **`run_pipelines`** ("Run
+  my pipeline steps with my Claude subscription"): off by default; offered only while `personal` (the caller's
+  Assistant runs on their own Only-you provider), greyed otherwise with the reason. A PUT may set either (absent =
+  unchanged); true with a shared provider is 422 `<field> needs your own provider as the Assistant's model`; a PUT that
+  picks a shared provider clears the caller's own choice and both switches with it.
+- **Naming** (as Sessions: titles and naming, unchanged otherwise): when a session of an owner whose `name_sessions` is
+  on is asked (`cmd.pipeline.name`, also for the sequences and boards named through their session), studio sends mode
+  `remote` with that owner's own provider (enabled, its plugin on, `owner_id` = the session's owner, the model of their
+  Assistant choice, else its default) and `named_by` its title with a leading `Your` lower-cased (`your Claude
+  subscription`); a kind remote one still needs the deployment's switch. While it is unusable (disabled, its plugin
+  off, a remote one under the switch off) the shared setting applies, as with the switch off. Everyone else, and that user with the switch
+  off, keep the shared setting. `GET /v1/studio/sessions`' `naming` is the caller's: `personal` true, mode remote,
+  `remote` true (the prompt leaves the machine), `named_by` as above; the session menu's amber line and the one-time
+  hint say "named by your Claude subscription".
+- **Pipeline steps**: while the caller's `run_pipelines` is on, `auto` on their write, decide and agent nodes
+  resolves at every check and Submit (and Run again) of their own pipelines and batches to their own provider and
+  model (`server:<name>/<model>`, a remote one under the switch), as the Default model would; a judge keeps its
+  family's vision model and a node that names a model keeps it. `ModelSourceList.auto` is the caller's. Unusable: the
+  Default model applies.
+- **Never across accounts.** The provider is found only by the owner's id (`owner_id` = the session's or batch's
+  owner, never the caller of another account's request) and the row-level policy hides it from everyone else; one
+  user's prompt never goes through another user's provider.
+- **Hub › In pipelines** says under each shared panel that each user may name their own sessions, or run their own
+  pipeline steps, with their own subscription (Hub › Assistant).
 ## Assistant (API 1.44; plan 18-assistant section 22; normative)
 
 The in-app assistant: a drawer on every screen of the app shell, a LangGraph agent per chat in pipelines_service,
@@ -5356,7 +5387,7 @@ kinds: model providers and Assistant tools only.
 - **Only you.** A provider made from a `personal` plugin has `owner_id` = the admin who added it (Anthropic's terms
   for plan credentials: "Only you"). The providers table's row-level policy shows it only to its owner (and to the
   service itself): every provider list, `GET /model-sources`, the pipeline rules and batch snapshots, the assistant's
-  settings and turns of any other account never see it. Session naming never uses one (422). The assistant
+  settings and turns of any other account never see it. Session naming and the Default model never use one (422); from 1.119 each user may name their own sessions and run their own pipeline steps on their own (Sessions: named by your own subscription). The assistant
   (`AssistantSettings.personal`): picking an Only-you provider in Admin › AI agents sets the caller's own choice
   (only the caller's chats use it); the deployment's provider stays for everyone else; picking a shared provider
   clears the caller's own choice. A plugin that is off hides its providers too.

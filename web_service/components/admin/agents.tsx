@@ -1,11 +1,13 @@
 "use client";
 // Hub › In pipelines (plan 33 37.9; docs/mock/Assistant.dc.html frame 24): the silent assistant, AI work done without a
-// chat. A table of each job and the model that does it, then its two editors side by side:
+// chat. A table of each job and the model that does it; Edit opens that job's editor right under its row, one at a time
+// (opening one closes the other; Cancel, Save or Esc closes it, dropping what was not saved):
 // - Default model: what a pipeline write, decide or agent step's Runs on · Auto runs on (API 1.74): Local LLM (as
 //   before; a judge always keeps its family's vision model), a shared provider model, or Same as Assistant. An
 //   Only-you provider (Your Claude subscription) is never offered: pipelines run for every account.
 // - Session names (was Admin › AI agents): Off · Local LLM (greyed while no host has it) · a provider model.
-// Edit marks its row and moves focus to its editor.
+// Edit marks its row and moves focus to its editor. Under each, a note: each user may name their own sessions, or run
+// their own pipeline steps, with their own subscription (Hub › Assistant; API 1.119).
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorNote, Info } from "@/components/kit";
@@ -58,16 +60,26 @@ export function InPipelines() {
   const offNote = (title: string) => (
     <span className="text-[#f2c14e]">{title} is off · Edit to pick another</span>
   );
-  const edit = (which: "steps" | "names") => {
-    setEditing(which);
-    const panel = (which === "steps" ? stepsPanel : namesPanel).current;
+  // the editor opens after Edit's render: then focus moves into it
+  useEffect(() => {
+    const panel = (editing === "steps" ? stepsPanel : editing === "names" ? namesPanel : null)
+      ?.current;
     panel?.scrollIntoView?.({ block: "nearest" });
     // a selector list matches in page order, so the checked option is asked first
     (
       panel?.querySelector<HTMLElement>("input[type=radio]:checked") ??
       panel?.querySelector<HTMLElement>("input, select")
     )?.focus();
-  };
+  }, [editing]);
+  const close = () => setEditing(null);
+  /** The open editor, right under its row. */
+  const under = (panel: React.ReactNode) => (
+    <tr>
+      <td colSpan={5} className="border-b border-s3 p-2.5">
+        {panel}
+      </td>
+    </tr>
+  );
   // the Assistant's provider as Same as Assistant follows it (the deployment's, never an admin's Only-you one)
   const asst = assistant && !assistant.personal ? live(assistant.provider) : undefined;
   const asstModel = asst && (assistant?.model ?? asst.default_model);
@@ -163,13 +175,41 @@ export function InPipelines() {
                     type="button"
                     className="chip bevel h-[30px]"
                     aria-controls="default-model"
-                    onClick={() => edit("steps")}
+                    aria-expanded={editing === "steps"}
+                    onClick={() => setEditing("steps")}
                   >
                     Edit
                   </button>
                 </td>
               </tr>
             )}
+            {pick &&
+              editing === "steps" &&
+              under(
+                <DefaultPanel
+                  ref={stepsPanel}
+                  key={pick.updated_at ?? "unset"}
+                  saved={pick}
+                  providers={shared}
+                  assistant={asst && { p: asst, model: asstModel! }}
+                  assistantWhy={
+                    !assistant?.provider
+                      ? "the Assistant is not set up"
+                      : assistant.personal
+                        ? "the Assistant answers only for you"
+                        : !asst
+                          ? "the Assistant is remote; remote models are off"
+                          : ""
+                  }
+                  personal={providers.some((p) => p.owner_id)}
+                  remoteOn={remoteOn}
+                  onSaved={(d) => {
+                    setPick(d);
+                    setEditing(null);
+                  }}
+                  onClose={close}
+                />,
+              )}
             {names && (
               <tr
                 aria-selected={editing === "names"}
@@ -204,56 +244,32 @@ export function InPipelines() {
                     type="button"
                     className="chip bevel h-[30px]"
                     aria-controls="session-names"
-                    onClick={() => edit("names")}
+                    aria-expanded={editing === "names"}
+                    onClick={() => setEditing("names")}
                   >
                     Edit
                   </button>
                 </td>
               </tr>
             )}
+            {names &&
+              editing === "names" &&
+              under(
+                <NamesPanel
+                  ref={namesPanel}
+                  key={names.updated_at ?? "unset"}
+                  names={names}
+                  providers={shared}
+                  onSaved={(n) => {
+                    setNames(n);
+                    setEditing(null);
+                  }}
+                  onClose={close}
+                />,
+              )}
           </tbody>
         </table>
       </div>
-      {pick && names && (
-        <div className="pgg">
-          <div className="pgc">
-            <DefaultPanel
-              ref={stepsPanel}
-              key={pick.updated_at ?? "unset"}
-              saved={pick}
-              providers={shared}
-              assistant={asst && { p: asst, model: asstModel! }}
-              assistantWhy={
-                !assistant?.provider
-                  ? "the Assistant is not set up"
-                  : assistant.personal
-                    ? "the Assistant answers only for you"
-                    : !asst
-                      ? "the Assistant is remote; remote models are off"
-                      : ""
-              }
-              personal={providers.some((p) => p.owner_id)}
-              remoteOn={remoteOn}
-              onSaved={(d) => {
-                setPick(d);
-                setEditing(null);
-              }}
-            />
-          </div>
-          <div className="pgc">
-            <NamesPanel
-              ref={namesPanel}
-              key={names.updated_at ?? "unset"}
-              names={names}
-              providers={shared}
-              onSaved={(n) => {
-                setNames(n);
-                setEditing(null);
-              }}
-            />
-          </div>
-        </div>
-      )}
     </main>
   );
 }
@@ -361,7 +377,7 @@ function ProviderModel({
   );
 }
 
-/** Cancel (back to what is saved) and Save. */
+/** Cancel (closes the editor, dropping what was not saved) and Save. */
 function Foot({ busy, onCancel }: { busy: boolean; onCancel: () => void }) {
   return (
     <div className="sv">
@@ -404,6 +420,7 @@ function DefaultPanel({
   personal,
   remoteOn,
   onSaved,
+  onClose,
 }: {
   ref: React.Ref<HTMLElement>;
   saved: Default;
@@ -415,6 +432,7 @@ function DefaultPanel({
   personal: boolean;
   remoteOn: boolean;
   onSaved: (d: Default) => void;
+  onClose: () => void;
 }) {
   const [mode, setMode] = useState(saved.mode);
   const [name, setName] = useState(saved.provider ?? providers[0]?.name ?? "");
@@ -435,13 +453,20 @@ function DefaultPanel({
   );
   const goes = mode === "remote" ? p : mode === "assistant" ? assistant?.p : undefined;
   return (
-    <section ref={ref} id="default-model" aria-label="Default model" className="panel sec">
+    <section
+      ref={ref}
+      id="default-model"
+      aria-label="Default model"
+      className="panel sec"
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
+    >
       <form onSubmit={submit} className="flex flex-col gap-3">
         <div className="pgh">
           <h2>Default model</h2>
         </div>
         <span className="line">
-          What Runs on · Auto means for write, decide and agent steps; a judge keeps its family&apos;s vision model.
+          What Runs on · Auto means for write, decide and agent steps; a judge keeps its
+          family&apos;s vision model.
         </span>
         <div role="radiogroup" aria-label="Default model" className="flex flex-col gap-2">
           <Option
@@ -510,15 +535,12 @@ function DefaultPanel({
             Your Claude subscription is not offered here: it answers only for you.
           </p>
         )}
+        <p className="fine">
+          Each user may run their own pipeline steps on their own subscription, in{" "}
+          <Link href={hubHref("assistant")}>Assistant</Link>.
+        </p>
         {error && <ErrorNote>{error}</ErrorNote>}
-        <Foot
-          busy={busy}
-          onCancel={() => {
-            setMode(saved.mode);
-            setName(saved.provider ?? providers[0]?.name ?? "");
-            setModel(saved.model ?? "");
-          }}
-        />
+        <Foot busy={busy} onCancel={onClose} />
       </form>
     </section>
   );
@@ -530,12 +552,14 @@ function NamesPanel({
   names,
   providers,
   onSaved,
+  onClose,
 }: {
   ref: React.Ref<HTMLElement>;
   names: Names;
   /** the ones a provider model may pick */
   providers: Provider[];
   onSaved: (n: Names) => void;
+  onClose: () => void;
 }) {
   const [mode, setMode] = useState(names.mode);
   const [name, setName] = useState(names.provider ?? providers[0]?.name ?? "");
@@ -556,7 +580,13 @@ function NamesPanel({
   );
   const noRemote = !providers.length;
   return (
-    <section ref={ref} id="session-names" aria-label="Session names" className="panel sec">
+    <section
+      ref={ref}
+      id="session-names"
+      aria-label="Session names"
+      className="panel sec"
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
+    >
       <form onSubmit={submit} className="flex flex-col gap-3">
         <div className="pgh">
           <h2 className="flex items-center">
@@ -638,15 +668,12 @@ function NamesPanel({
             </span>
           </>
         )}
+        <p className="fine">
+          Each user may name their own sessions with their own subscription, in{" "}
+          <Link href={hubHref("assistant")}>Assistant</Link>.
+        </p>
         {error && <ErrorNote>{error}</ErrorNote>}
-        <Foot
-          busy={busy}
-          onCancel={() => {
-            setMode(names.mode);
-            setName(names.provider ?? providers[0]?.name ?? "");
-            setModel(names.model ?? "");
-          }}
-        />
+        <Foot busy={busy} onCancel={onClose} />
       </form>
     </section>
   );

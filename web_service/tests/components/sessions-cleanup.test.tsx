@@ -265,14 +265,34 @@ describe("Create: the session menu", () => {
   });
 
   it("says a remote model names new sessions", () => {
-    start({ naming: { mode: "remote", named_by: "DeepSeek", remote: true } });
+    start({ naming: { mode: "remote", named_by: "DeepSeek", remote: true, personal: false } });
     expect(
       within(menu()).getByText("New sessions are named by DeepSeek from their first prompt."),
     ).toBeTruthy();
   });
 
+  it("your own subscription names them: the amber line and hint say so (API 1.119)", () => {
+    const by = "your Claude subscription";
+    start({ naming: { mode: "remote", named_by: by, remote: true, personal: true } });
+    const line = within(menu()).getByText(
+      "New sessions are named by your Claude subscription from their first prompt.",
+    );
+    expect(line.className).toContain("text-[#f2c14e]");
+    act(() =>
+      events.emit({
+        seq: 9,
+        type: "session",
+        run_id: "r1",
+        ts: "2026-11-22T10:01:00Z",
+        data: { title: "Red fox at dusk", title_source: "model", named_by: by },
+      }),
+    );
+    expect(screen.getByRole("status").textContent).toBe(`named by ${by}`);
+    expect(screen.getByRole("status").className).toContain("text-[#f2c14e]");
+  });
+
   it("no line for a local namer", () => {
-    start({ naming: { mode: "local", named_by: "Qwen3.8", remote: false } });
+    start({ naming: { mode: "local", named_by: "Qwen3.8", remote: false, personal: false } });
     expect(within(menu()).queryByText(/New sessions are named/)).toBeNull();
   });
 

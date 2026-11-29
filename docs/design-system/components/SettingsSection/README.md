@@ -9,5 +9,8 @@ A section on a settings page: Hub, Assistant, the providers and agents pages (`a
 - Fields `fl`: label 12px `t2` over a `.in` field, 6px apart; `g2` puts two side by side 8px apart, `g4` four from 768px.
 - Save row `sv`: Cancel (a 34px bevel chip) and Save (the `key` at 34px, 0 18px, 13px), pushed right.
 - Switch `sw` (Hub): 44×26, a 20px `t2` knob on `s1` with a 1px `ln` ring; on is `a1` with an `on1` knob; 0.55 disabled.
+- One editor at a time (Hub › Assistant, Hub › In pipelines; alpha.9 row 18): a card shows its values read-only with an Edit (a 30px bevel chip in its `pgh`; Model's says Change). Edit opens that card's editor in its place (In pipelines: in a row right under the job's row, that row marked `aria-selected`); opening one closes any other on the tab. Cancel, Save or Esc closes it; what was not saved is dropped (Cancel's meaning: the next Edit opens on what is saved). Focus moves into the editor. Instant switches (Tools, Skills) stay switches.
+- Your own switches (Hub › Assistant's Model card): a `sub` head "With your Claude subscription", then `sw` rows "Name my sessions" and "Run my pipeline steps", each with a 12px `t2` sub-line; off by default. Offered only while the Assistant runs on the caller's own Only-you provider; otherwise disabled with a `fine` reason under them ("Pick Your Claude subscription as the Model to use these.").
+- A shared editor that leaves the caller's own choice out ends with a `fine` note pointing to where it lives ("Each user may name their own sessions with their own subscription, in Assistant.").
 
 The consumer provides the fields and the save handler. Words follow the content rules: say what it does, then where it sends.
