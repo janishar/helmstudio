@@ -29,7 +29,7 @@ var opFields = map[string][2][]string{
 	"remove":       {{"clip", "ripple"}, {"clip"}},
 	"lift":         {{"clip"}, {"clip"}},
 	"replace":      {{"clip", "take_id"}, {"clip", "take_id"}},
-	"set":          {{"clip", "gain_db", "mute", "hold", "transition_in", "link", "fade_in", "fade_out", "crossfade", "speed", "fit"}, {"clip"}},
+	"set":          {{"clip", "gain_db", "mute", "off", "hold", "transition_in", "link", "fade_in", "fade_out", "crossfade", "speed", "fit"}, {"clip"}},
 	"add":          {{"take_ids", "track", "ids"}, {"take_ids"}},
 	"insert":       {{"at", "hold", "id"}, {"at", "hold"}},
 	"place":        {{"at", "hold", "id", "gap_id"}, {"at", "hold"}},
@@ -48,6 +48,7 @@ var opFields = map[string][2][]string{
 	"remove_marker": {{"id"}, {"id"}},
 	"ducking":       {{"on", "db"}, {}},                      // 1.106
 	"canvas":        {{"width", "height", "fps", "fit"}, {}}, // 1.113: the sequence's size, fps and fit
+	"detach":        {{"clip", "track", "id"}, {"clip"}},     // 1.115: Detach sound
 }
 
 // IDsOps take ids for the clips they make in `ids` (not one per take, as add's).
@@ -217,6 +218,8 @@ func checkOp(op timeline.Op) string {
 				err = json.Unmarshal(raw, &c.GainDB)
 			case "mute":
 				err = json.Unmarshal(raw, &c.Mute)
+			case "off": // 1.115
+				err = json.Unmarshal(raw, &c.Off)
 			case "hold":
 				err = json.Unmarshal(raw, &c.Hold)
 			case "transition_in":

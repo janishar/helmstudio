@@ -36,7 +36,7 @@ func MakeShot(doc Doc, clip string, takes map[string]gallery.MediaTake, workflow
 		}
 		c := t.Clips[k]
 		tk, ok := takes[c.Take()]
-		if ti == 0 || !ok || c.Offline {
+		if ti == 0 || !ok || c.Offline || c.Off { // 1.115: an off clip makes no shot
 			return out
 		}
 		snap := func(x float64) float64 { return math.Round(x*1000) / 1000 }

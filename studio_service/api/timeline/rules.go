@@ -150,6 +150,8 @@ type Clip struct {
 	// 1.113: speed fill (in..out retimed to fill hold) and a V1 picture's own fit ("" = absent)
 	Speed string `json:"speed,omitempty"`
 	Fit   string `json:"fit,omitempty"`
+	// 1.115: turned off, kept in place (V1: black and silence for its length; an audio clip: silence)
+	Off bool `json:"off,omitempty"`
 }
 
 // fill is whether c is a fill clip (1.113: timed by its hold, as an image).
@@ -519,7 +521,7 @@ func Normalize(doc Doc, takes map[string]Take, previous *Doc) (*Doc, []Problem) 
 					add("fit_clip", name, cid)
 				}
 			}
-			n.GainDB, n.Mute = new(val(c.GainDB)), new(c.Mute != nil && *c.Mute)
+			n.GainDB, n.Mute, n.Off = new(val(c.GainDB)), new(c.Mute != nil && *c.Mute), c.Off
 			if c.Link != nil { // 1.50: an audio-track clip linked to a V1 clip
 				if video {
 					add("link_track", name, cid)
