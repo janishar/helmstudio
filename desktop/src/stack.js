@@ -185,6 +185,10 @@ function oldImages(refs, keep, prefix) {
 
 function stackSteps({ p, cfg: shipped, settings, runners }) {
   const cfg = imagesCfg(shipped);
+  // the VM's size: stack.json's (the defaults, the disk's floor), the user's settings.vm over it
+  const baseVm = { ...shipped.vm };
+  const setVm = (vm) => (shipped.vm = cfg.vm = rules.vmOf(baseVm, vm));
+  setVm(settings.vm);
   let e = envs(p, cfg); // made again when a port changes (2c)
   const compose = (args) => [
     'compose',
@@ -200,16 +204,7 @@ function stackSteps({ p, cfg: shipped, settings, runners }) {
       () => true,
       () => false,
     );
-    if (!up) {
-      const { cpus, memoryGB, diskGB } = cfg.vm;
-      // vz, Docker, ports forwarded on 127.0.0.1 only (Lima's default; no --network-address)
-      await c.run(
-        p.colima,
-        ['start', '--profile', cfg.profile, '--vm-type', 'vz', '--arch', 'aarch64', '--runtime', 'docker',
-          '--cpu', `${cpus}`, '--memory', `${memoryGB}`, '--disk', `${diskGB}`, '--mount-type', 'virtiofs'],
-        { env: e.vm },
-      );
-    }
+    if (!up) await c.run(p.colima, rules.colimaStart(cfg.profile, cfg.vm), { env: e.vm });
     c.detail(`${cfg.vm.memoryGB} GB memory`);
   };
 
@@ -489,6 +484,49 @@ function stackSteps({ p, cfg: shipped, settings, runners }) {
     { ...every[2], run: async (c) => (await runners.stop(), await startRunners(c)) },
   ];
 
+  // the settings window's Restart now: the runners and the stack stopped (data stays), the VM stopped and started with
+  // the new size (Colima applies it on start; never deleted), then the stack and the runners again
+  const resize = [
+    {
+      ...every[0],
+      run: async (c) => {
+        await runners.stop();
+        await c.run('docker', compose(['down']), { env: e.compose, cwd: p.stack }).catch(() => {});
+        await c.run(p.colima, ['stop', '--profile', cfg.profile], { env: e.vm });
+        await checkDisk(c);
+        await vm(c);
+      },
+    },
+    every[1],
+    every[2],
+  ];
+
+  // the settings window's Virtual machine section: the VM's size now, stack.json's, and what this Mac allows (the
+  // current disk from Colima's own config, colima.yaml: it can only grow)
+  const vmLimits = () => {
+    let current = null;
+    try {
+      current = Number(/^disk:\s*(\d+)/m.exec(fs.readFileSync(path.join(p.vm, cfg.profile, 'colima.yaml'), 'utf8'))?.[1]) || null;
+    } catch {}
+    let freeGB = null;
+    try {
+      const st = fs.statfsSync(fs.existsSync(p.vm) ? p.vm : os.homedir());
+      freeGB = (st.bavail * st.bsize) / 2 ** 30;
+    } catch {}
+    return rules.vmLimits({ cores: os.cpus().length, totalGB: os.totalmem() / 2 ** 30, freeGB, currentDiskGB: current, base: baseVm });
+  };
+  const vmState = () => ({ vm: cfg.vm, defaults: baseVm, limits: vmLimits() });
+  // Save: checked, kept in settings.vm and used from the next VM start (Restart now runs `resize`; Later waits)
+  const saveVm = (vm) => {
+    const v = vm && Object.fromEntries(['cpus', 'memoryGB', 'diskGB'].map((k) => [k, Number(vm[k])]));
+    const error = rules.checkVm(v, vmLimits());
+    if (error) return error;
+    settings.vm = v;
+    settings.save();
+    setVm(v);
+    return null;
+  };
+
   // 2a's VM row
   const vmUp = () => exec(p.colima, ['status', '--profile', cfg.profile], { env: e.vm }).then(() => true, () => false);
 
@@ -502,7 +540,7 @@ function stackSteps({ p, cfg: shipped, settings, runners }) {
   // 2b's Restart runner for one that didn't start: its venv set up again first
   const setupVenv = (name, run) => syncVenv(cfg.venvs.find((v) => v.name === name), run);
 
-  return { first, every, update, restart, stopAll, vmUp, setupVenv, freeDisk: () => freeDisk([p.home, settings.modelsDir || cfg.defaultModelsDir]) };
+  return { first, every, update, restart, resize, vmState, saveVm, stopAll, vmUp, setupVenv, freeDisk: () => freeDisk([p.home, settings.modelsDir || cfg.defaultModelsDir]) };
 }
 
 // Activity Monitor names a process after its binary, and the venv's python is a symlink to uv's python3.14: so the

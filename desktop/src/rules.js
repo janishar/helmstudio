@@ -109,4 +109,45 @@ const missingVolume = (dir, exists) => {
   return m && !exists(`/Volumes/${m[1]}`) ? m[1] : null;
 };
 
-module.exports = { backoff, stopped, answers, Outage, diskRule, quitAsks, hostPorts, applyPorts, validPort, portClash, lsofHolder, missingVolume };
+// The VM's size (owner, 2026-11-29: "can i customize from the app"): settings.vm over stack.json's vm. A hand-edited
+// value that is not a whole number is left out; the disk never below stack.json's (Colima can only grow it)
+const VM_KEYS = ['cpus', 'memoryGB', 'diskGB'];
+function vmOf(base, vm = {}) {
+  const out = { ...base };
+  for (const k of VM_KEYS) if (Number.isInteger(vm?.[k]) && vm[k] >= 1) out[k] = vm[k];
+  out.diskGB = Math.max(base.diskGB, out.diskGB);
+  return out;
+}
+
+// what this Mac allows: CPUs 2..cores, memory 2..(total - 4 GB, at least 2), disk from stack.json's or the VM's
+// current disk (never lower: it cannot shrink) up to the free space (no top when it cannot be read)
+function vmLimits({ cores, totalGB, freeGB, currentDiskGB, base }) {
+  const dmin = Math.max(base.diskGB, currentDiskGB || 0);
+  return {
+    cpus: [2, Math.max(2, cores)],
+    memoryGB: [2, Math.max(2, Math.floor(totalGB - 4))],
+    diskGB: [dmin, freeGB == null ? null : Math.max(dmin, Math.floor(freeGB))],
+  };
+}
+
+// the settings window's Save: null, or what is wrong in its words
+function checkVm(vm, limits) {
+  const names = { cpus: ['CPUs', ''], memoryGB: ['Memory', ' GB'], diskGB: ['Disk', ' GB'] };
+  for (const k of VM_KEYS) {
+    const [lo, hi] = limits[k];
+    const n = vm?.[k];
+    const [name, unit] = names[k];
+    if (!Number.isInteger(n) || n < lo || (hi != null && n > hi))
+      return hi == null ? `${name}: ${lo}${unit} or more, a whole number.` : `${name}: ${lo} to ${hi}${unit}, a whole number.`;
+  }
+  return null;
+}
+
+// colima start's arguments: vz, Docker, ports forwarded on 127.0.0.1 only (Lima's default; no --network-address). On
+// a stopped VM Colima 0.10 applies new --cpu and --memory, grows the disk to --disk and ignores a smaller one
+const colimaStart = (profile, { cpus, memoryGB, diskGB }) => [
+  'start', '--profile', profile, '--vm-type', 'vz', '--arch', 'aarch64', '--runtime', 'docker',
+  '--cpu', `${cpus}`, '--memory', `${memoryGB}`, '--disk', `${diskGB}`, '--mount-type', 'virtiofs',
+];
+
+module.exports = { vmOf, vmLimits, checkVm, colimaStart, backoff, stopped, answers, Outage, diskRule, quitAsks, hostPorts, applyPorts, validPort, portClash, lsofHolder, missingVolume };

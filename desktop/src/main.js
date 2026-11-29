@@ -147,6 +147,7 @@ function setStatus(dot, text, sub = '') {
       { label: 'Open', click: showApp },
       { label: 'Restart stack', enabled: phase === 'ready', click: restartStack },
       { label: 'Restart runners', enabled: phase === 'ready', click: restartRunners },
+      { label: 'Settings…', click: showSettings },
       { label: 'Open logs', click: () => (fs.mkdirSync(p.logs, { recursive: true }), shell.openPath(p.logs)) },
       { type: 'separator' },
       {
@@ -426,7 +427,7 @@ function send() {
 }
 
 // the setup window's size for the start list, the first open, a failure, or a check that asks (2c, 2d, 2e)
-const SIZES = { start: [420, 340], restart: [420, 340], update: [460, 420] };
+const SIZES = { start: [420, 340], restart: [420, 340], resize: [420, 340], update: [460, 420] };
 const ASKS = new Set(['port', 'drive', 'disk']);
 function fit(snap) {
   if (!setupWin || setupWin.isDestroyed() || mode === 'first') return;
@@ -436,12 +437,13 @@ function fit(snap) {
 }
 const snapshot = () => runner && { mode, version, ...runner.snapshot() };
 
-// again: 'restart' (2a's Restart, the menu's Restart stack), a new start list over a running app
+// again: 'restart' (2a's Restart, the menu's Restart stack) or 'resize' (Settings' Restart now), a new start list
+// over a running app
 async function startUp(again) {
   if (!runner || again) {
     mode = again || openMode(settings, version);
     runner = new StepRunner({
-      steps: { first: stack.first, update: stack.update, start: stack.every, restart: stack.restart }[mode],
+      steps: { first: stack.first, update: stack.update, start: stack.every, restart: stack.restart, resize: stack.resize }[mode],
       stateFile: mode === 'first' ? p.state : null,
       logFile,
       exec: run,
@@ -480,12 +482,59 @@ async function startUp(again) {
   }
 }
 
-async function restartStack() {
+// a menu item's click passes the item: only restartWith takes the mode
+function restartStack() {
+  return restartWith('restart');
+}
+
+async function restartWith(again) {
   if (phase !== 'ready') return;
   issueWin?.close();
   if (studioWin && !studioWin.isDestroyed() && studioWin.isVisible()) showPage(null);
   else studioIssue = null;
-  startUp('restart');
+  startUp(again);
+}
+
+// ---------- settings (board Desktop.dc.html frame 12): the VM's size
+
+let setWin = null;
+function showSettings() {
+  if (setWin && !setWin.isDestroyed()) return reveal(setWin);
+  setWin = new BrowserWindow({
+    width: 420,
+    height: 560,
+    resizable: false,
+    fullscreenable: false,
+    minimizable: false,
+    title: 'Settings',
+    backgroundColor: '#16201b',
+    show: false,
+    webPreferences: { preload: path.join(__dirname, 'ui', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  setWin.webContents.on('will-navigate', (e) => e.preventDefault());
+  setWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  setWin.once('ready-to-show', () => reveal(setWin));
+  setWin.loadFile(path.join(__dirname, 'ui', 'settings.html'));
+}
+
+// Save: checked and kept; then asked (Restart now stops the stack and the VM and starts them with the new size; Later
+// keeps it for the VM's next start). Not ready yet (starting, a failed step): kept for the next start, not asked
+async function saveVm(e, vm) {
+  if (!setWin || setWin.isDestroyed() || e.sender !== setWin.webContents) return { error: 'Not from the settings window.' };
+  const error = stack.saveVm(vm);
+  if (error) return { error };
+  if (phase !== 'ready') return { later: true };
+  const { response } = await dialog.showMessageBox(setWin, {
+    message: 'Restart the VM now?',
+    detail: 'Running jobs stop.',
+    buttons: ['Restart now', 'Later'],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (response !== 0) return { later: true };
+  setWin.close();
+  restartWith('resize');
+  return { restart: true };
 }
 
 async function restartRunners() {
@@ -650,6 +699,8 @@ function installUpdate() {
   quitEntirely(() => updates.install({ dmg, bundle, logFile: path.join(p.logs, 'update.log') }));
 }
 
+ipcMain.handle('vm-hello', () => stack.vmState());
+ipcMain.handle('vm-save', saveVm);
 ipcMain.handle('upd-hello', () => updSnap());
 ipcMain.on('upd', (_e, action) => {
   if (action === 'install' && ['available', 'dlfail', 'sumfail'].includes(upd.state)) downloadUpdate();
@@ -732,7 +783,27 @@ if (process.env.HELMSTUDIO_TEST === '1') global.helmTest = { menu: () => trayMen
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(
-    Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]),
+    Menu.buildFromTemplate([
+      {
+        role: 'appMenu',
+        submenu: [
+          { role: 'about' },
+          { type: 'separator' },
+          { label: 'Settings…', accelerator: 'Cmd+,', click: showSettings },
+          { type: 'separator' },
+          { role: 'services' },
+          { type: 'separator' },
+          { role: 'hide' },
+          { role: 'hideOthers' },
+          { role: 'unhide' },
+          { type: 'separator' },
+          { role: 'quit' },
+        ],
+      },
+      { role: 'editMenu' },
+      { role: 'viewMenu' },
+      { role: 'windowMenu' },
+    ]),
   );
   // log out, restart, shut down: let the quit through (else before-quit cancels the Mac's log out), stop the runners
   powerMonitor.on('shutdown', () => ((quitting = true), runners.stop()));

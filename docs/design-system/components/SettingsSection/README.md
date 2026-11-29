@@ -13,4 +13,6 @@ A section on a settings page: Hub, Assistant, the providers and agents pages (`a
 - Your own switches (Hub › Assistant's Model card): a `sub` head "With your Claude subscription", then `sw` rows "Name my sessions" and "Run my pipeline steps", each with a 12px `t2` sub-line; off by default. Offered only while the Assistant runs on the caller's own Only-you provider; otherwise disabled with a `fine` reason under them ("Pick Your Claude subscription as the Model to use these.").
 - A shared editor that leaves the caller's own choice out ends with a `fine` note pointing to where it lives ("Each user may name their own sessions with their own subscription, in Assistant.").
 
+- The Mac app's Settings window (alpha.9 row 20; Desktop frame 12) uses the section as is in its own CSS (desktop/src/ui/setup.css: `sec`, `pgh`, `fine`): number Fields with a `fine` help line that ends with the range this Mac allows; one Save for the window, with its consequence beside it ("Saving restarts the VM.").
+
 The consumer provides the fields and the save handler. Words follow the content rules: say what it does, then where it sends.
