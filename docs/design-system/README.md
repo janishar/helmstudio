@@ -5,6 +5,7 @@ helmstudio is a local-first AI media studio: you steer image, video, music, soun
 The app speaks in short, plain words. It is a tool, not a host: no greetings, no exclamation marks, no emoji, no superlatives.
 
 - **Shortest label that says it.** Buttons and chips use the fewest words: "Generate", "Retry", "Undo", "Done", "Rename", "All settings". A chip shows the value alone ("16:9", "5 s", "Seed 42", "24 kHz"), never "Aspect: 16:9".
+- **As few words as possible** (owner, 2026-11-30: "make it a global rule to be less verbose"). Each line in a dialog, card, row or banner says one thing; no helper sentences, reasons or context the header already gives. Keep only the numbers, labels, buttons and short error reasons a user needs to decide or act: "After Shot 2 · starts in ~4 min", not "Waits for Shot 2 (MiniMax H3). One big run at a time on this Mac: about 4 min, then about 14 min."
 - **No repeated qualifiers.** Say a thing once where it is decided; don't repeat "(only you)", "(local)" or the section's name on every row.
 - **Sentence case** everywhere: "Add to timeline", "Save as look", "From Pipelines". Product and model names keep their own case ("ACE-Step 1.5", "Qwen3-TTS").
 - **A disabled action says why**, in its own label or its hover reason: "Write a prompt", "Pick a voice", "Not downloaded", "2 problems", "Fix line 2 first", "Reading what it fits".
