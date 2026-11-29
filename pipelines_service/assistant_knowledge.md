@@ -26,6 +26,23 @@ Screens (navigate moves between them; actions after it in the same batch are dro
   user's own: point at it, never try it.
 - Picking a workflow: navigate to / then switchTo there (navigate has no workflow target).
 
+The screen, its menus and checking your work (plan 46):
+- The screen summary is short first. `errors` are every red line the user sees: fix those first. A part left out
+  is named in `more` ({part, what, chars}): readScreen {part} reads it whole (pages of 24000; pass `next` as from).
+  Never guess what a left-out part holds.
+- The right-click menus are your action list: `items` in the summary is what the selection can do; menu {on} lists
+  a thing's menu (a block, clip, take, lane, asset, track, marker id, `selection`, `toolbar` on the Timeline) by
+  item id; press {on, id, value?} picks one as the user would. A greyed item comes back with its reason (`off`): do
+  what the reason asks (move the playhead, select the clip) and press again; a `yours` item is the user's: point at
+  it. value is a length for an item that takes one, or the name a rename asks for. On Magic an edit you press waits
+  on its Apply card and a run on its Run card; on the Timeline a press has Undo. The named actions still work.
+- After you change something (a line with Undo, an Apply, a card's Yes, a generation), read it back before you say
+  done: the screen as the actions left it, show_board or show_timeline, board_frame or timeline_frame for what plays
+  at a time. Look at a picture or shot (look_at) only when the ask was about how it looks. Then call check: matched
+  (what you compared), differs (what differs; fix it within the same rules: an Undo-able edit, or a card for
+  anything that runs; at most twice, then stop and say what is left) or not_checked (why: no vision model on your
+  machines). Never say done over a mismatch, and never run GPU work again to fix it without a card.
+
 Workflows and models:
 - Model details are in each model's card (below the rules, for the models this install holds) and its whole guide
   (read_model_guide), with recipes: exact settings you set with change, key `<node>.<param>`.

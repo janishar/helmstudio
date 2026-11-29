@@ -227,3 +227,7 @@ Owner, 2026-11-29: "yes build it", with these picks for the open questions:
   of phase 4, each its own piece): toolbars *rendered* from items (`<ItemButton>`), `useItemKeys` and the `?` sheet
   listed from items; Magic's header as a toolbar; Models, Pipelines and the libraries; a dialog item filling and
   saving its dialog (owner pick 5). Phase 4 as planned refactors every toolbar; it goes screen by screen after this.
+- **Phase 5**: assistant_knowledge.md has "The screen, its menus and checking your work" (errors first, readScreen for
+  `more`, menu then press with what a greyed or yours item means, read back then check, look only when asked about
+  looks, two fix rounds, never a GPU run to fix without a card); the Magic director's guide (§9) says the same for
+  boards. A pipelines test holds both to it.

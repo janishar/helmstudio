@@ -2122,6 +2122,15 @@ async def test_a_mismatch_keeps_its_frame_and_the_second_one_says_stop(pool, fak
     assert step["done"] and assistant.CHECK_BACK not in content
 
 
+def test_the_guide_says_use_the_menu_read_more_and_check_before_done():
+    """plan 46 phase 5: the guide (and the Magic director's) names menu then press, readScreen for `more`, check."""
+    for words in ("readScreen {part} reads it whole", "menu {on} lists", "press {on, id, value?} picks one",
+                  "Then call check", "Never say done over a mismatch"):  # fmt: skip
+        assert words in assistant.SYSTEM, words
+    skill = (assistant.Path(__file__).resolve().parents[2] / "plugins" / "magic-director" / "SKILL.md").read_text()
+    assert "press {on, id} picks it" in skill and "call check before you say done" in skill
+
+
 # --- the menu as actions (plan 46 phase 2, API 1.118)
 
 
