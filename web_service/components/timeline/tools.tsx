@@ -298,9 +298,13 @@ export function ShortcutSheet({
  * names), the other groups as they are; an item key no group names joins Tools. */
 export function sheetOf(tools: Item[]): [string, [string, string][]][] {
   const words = new Map(SHEET.flatMap(([, rows]) => rows));
-  const listed = new Set(SHEET.slice(1).flatMap(([, rows]) => rows.map(([k]) => k)));
+  // each key of a combined row ("⌘= ⌘−") is listed; Ctrl+ off a Mac is the same key as ⌘
+  const canon = (k: string) => k.replace(/Ctrl\+/g, "⌘");
+  const listed = new Set(
+    SHEET.slice(1).flatMap(([, rows]) => rows.flatMap(([k]) => k.split(" ").map(canon))),
+  );
   const rows: [string, string][] = tools.flatMap((i) =>
-    i && i !== "-" && i.keys && !listed.has(i.keys)
+    i && i !== "-" && i.keys && !listed.has(canon(i.keys))
       ? [[i.keys, words.get(i.keys) ?? i.label] as [string, string]]
       : [],
   );

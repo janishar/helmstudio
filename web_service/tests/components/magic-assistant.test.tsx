@@ -327,5 +327,17 @@ describe("Magic's toolbar", () => {
     const r = await act(async () => spec.press!("board", "boards.rename", "Rain at dusk"));
     expect("card" in r ? r : r.text).toMatch(/ › Rename · Rain at dusk$/);
     await waitFor(() => expect(screen.getAllByText("Rain at dusk").length).toBeGreaterThan(0));
+    // review of plan 46: never done when nothing was saved: the 80-character limit first, a refused save says why
+    const long = await spec.press!("board", "boards.rename", "x".repeat(81));
+    expect("card" in long ? long : long).toMatchObject({ status: "failed" });
+    const { api: studioApi } = await import("./magic-api");
+    vi.spyOn(studioApi, "PATCH").mockResolvedValueOnce({
+      data: undefined,
+      error: { detail: "Name taken" },
+      response: new Response(null, { status: 409 }),
+    } as never);
+    const no = await act(async () => spec.press!("board", "boards.rename", "Taken"));
+    expect("card" in no ? no : no).toMatchObject({ status: "failed" });
+    expect("card" in no ? "" : no.text).toMatch(/ › Rename · Name taken$/);
   });
 });

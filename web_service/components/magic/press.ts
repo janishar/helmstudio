@@ -132,8 +132,14 @@ export async function magicPress(
   if (m.kind === "board") {
     const line = f!.path.join(" › ");
     const name = typeof value === "string" ? value.trim() : "";
-    if (id === "boards.rename" && name)
-      return (real.boards?.()?.rename(name), done(`${line} · ${name}`));
+    if (id === "boards.rename" && name) {
+      // done only once saved: the name's limit first, a refusal says why
+      if (name.length > 80) return failed(`${line} · A board's name is at most 80 characters`);
+      const save = real.boards?.()?.rename;
+      if (!save) return failed(`${line} · The board can't be renamed here`);
+      const no = await save(name);
+      return no ? failed(`${line} · ${no}`) : done(`${line} · ${name}`);
+    }
     if (id === "boards.delete")
       return deleteCard(
         `Delete the board ${m.title}?`,

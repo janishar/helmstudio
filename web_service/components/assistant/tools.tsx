@@ -52,6 +52,8 @@ export type ScreenSpec = {
   /** the Assistant's runs still going on this screen (Magic: its runs on the board) and how to stop them: its Stop
    * offers "Stop its runs too" */
   runs?: () => Promise<{ going: number; stop: () => void }>;
+  /** a picker stacked over its screen (useMenuTools): the screen under it keeps its selection's items and labels */
+  over?: boolean;
 };
 
 type Entry = { key: number; get: () => ScreenSpec };
@@ -134,9 +136,9 @@ export class Registry {
     return readPart(this.whole().fields as Record<string, unknown>, part, from);
   }
 
-  /** The screen that has menus (the newest on the path). */
+  /** The screen that has menus (the newest on the path, under any picker stacked on it). */
   private menus() {
-    return this.stack().find((x) => x.spec.menu)?.spec;
+    return this.stack().find((x) => x.spec.menu && !x.spec.over)?.spec;
   }
 
   /** The screen whose menu holds `on`, newest first: a picker open over Create (its elements, LoRAs, voices) answers
@@ -189,7 +191,9 @@ export class Registry {
     }
     // a line the screen named already is not repeated from the page
     const seen = new Set(own.map((e) => e.text));
-    const shown = shownErrors(c?.sees[0] ?? screenLabel(this.path)).filter(
+    // the page's lines are the screen's, not a picker's open over it
+    const base = all.find((x) => !x.spec.over)?.spec ?? c;
+    const shown = shownErrors(base?.sees[0] ?? screenLabel(this.path)).filter(
       (e) => !seen.has(e.text) && !!seen.add(e.text),
     );
     const errors = [...own, ...shown]
@@ -325,12 +329,33 @@ export function useMenuTools(
   rename?: (on: string, id: string, name: string) => Promise<string | null>,
   /** `confirms`: the danger items that open their own confirm (an inline Delete?); any other danger item asks on the
    * delete card first. `screen`: the screen it sits on (Create's by default) */
-  { confirms = [], screen = "create" }: { confirms?: string[]; screen?: keyof typeof SCREENS } = {},
+  {
+    confirms = [],
+    screen = "create",
+    shown,
+  }: {
+    confirms?: string[];
+    screen?: keyof typeof SCREENS;
+    /** the ids of the things it shows, for its menu in the summary */
+    shown?: () => string[];
+  } = {},
 ) {
   useScreenTools({
     screen,
     sees: [sees],
-    summary: () => ({}),
+    over: true,
+    // the picker's own menu beside the screen's selection items: its things, and the first one's items
+    summary: () => {
+      const ids = shown?.() ?? [];
+      const first = ids.length ? menu(ids[0]) : null;
+      return {
+        picker: {
+          title: sees,
+          things: ids.slice(0, 40).map((on) => ({ on, title: menu(on)?.title ?? on })),
+          ...(first && { items: itemList(first.items, 0) }),
+        },
+      };
+    },
     actions: {},
     menu,
     press: async (on, id, value) => {
@@ -341,8 +366,17 @@ export function useMenuTools(
       if (no) return no;
       const line = f!.path.join(" › ");
       const name = typeof value === "string" ? value.trim() : "";
-      const saved = name && rename ? await rename(on, id, name) : null;
-      if (saved) return done(`${line} · ${saved}`);
+      // a fill-and-save says done only once saved: the names' own limit first, a refused save says why
+      if (name && rename) {
+        if (name.length > 80) return failed(`${line} · A name is at most 80 characters`);
+        let saved: string | null;
+        try {
+          saved = await rename(on, id, name);
+        } catch (e) {
+          return failed(`${line} · ${message(e)}`);
+        }
+        if (saved) return done(`${line} · ${saved}`);
+      }
       if (f!.item.danger && !confirms.includes(id))
         return deleteCard(
           `Delete · ${line}`,

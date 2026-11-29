@@ -546,10 +546,11 @@ function VoiceList({
     async (on, id, name) => {
       const x = all.find((v) => v.id === on);
       if (id !== "voice.rename" || !x) return null;
-      await rename(x, name);
+      const no = await rename(x, name);
+      if (no) throw new Error(no);
       return name;
     },
-    { confirms: ["voice.delete"] },
+    { confirms: ["voice.delete"], shown: () => all.map((v) => v.id) },
   );
   const voiceMenu = (e: React.MouseEvent, x: Item) => {
     if (renaming !== x.id && openMenu(e, voiceMenuOf(x)) && !reason(x)) setPicked(x.id);
@@ -601,7 +602,9 @@ function VoiceList({
     );
   };
 
-  async function rename(x: Item, name = draft) {
+  /** the voice's name saved; the reason when it was refused */
+  async function rename(x: Item, name = draft): Promise<string | null> {
+    let no: string | null = null;
     try {
       await ok(
         api.PUT("/v1/studio/library/{item_id}", {
@@ -619,9 +622,11 @@ function VoiceList({
       setRenaming(null);
     } catch (e) {
       fail(e);
+      no = message(e);
     }
     await load();
     void reloadLibrary();
+    return no;
   }
   async function remove(x: Item) {
     try {

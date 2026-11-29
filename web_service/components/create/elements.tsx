@@ -154,7 +154,7 @@ function Picker({
       return e ? elementMenu(e) : null;
     },
     undefined,
-    { confirms: ["element.delete"] },
+    { confirms: ["element.delete"], shown: () => shown.map((x) => x.id) },
   );
   async function remove(e: Item) {
     try {

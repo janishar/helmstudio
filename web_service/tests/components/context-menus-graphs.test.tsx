@@ -273,4 +273,35 @@ describe("a pipeline's menus as actions", () => {
     expect("card" in named ? null : named.text).toMatch(/ › Rename · Pick the sharpest$/);
     expect(edit).toHaveBeenCalledTimes(1);
   });
+
+  it("Delete step on one of several picked steps names every step that goes (review of plan 46)", async () => {
+    const onPick = vi.fn();
+    const spec = editorTools({
+      menus: () => ({
+        node: () => ({
+          title: "Judge",
+          goes: ["Judge", "Still", "Decide"],
+          then: () => undefined,
+          items: [{ id: "node.delete", label: "Delete step", danger: true, onPick }],
+        }),
+        pane: () => null,
+        rename: () => false,
+      }),
+      selected: null,
+      doc: () => placed,
+      pipeline: { id: "p", version: 1 },
+      view: "graph",
+      titles: {},
+      problems: [],
+    } as unknown as EditorCtx);
+    const r = await spec.press!("judge", "node.delete");
+    expect("card" in r && r.card).toMatchObject({
+      title: "Delete 3 steps: Judge, Still, Decide",
+      rows: [
+        ["Goes", "Judge, Still, Decide"],
+        ["Stays", expect.any(String)],
+      ],
+    });
+    expect(onPick).not.toHaveBeenCalled();
+  });
 });

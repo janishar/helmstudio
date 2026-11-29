@@ -346,7 +346,7 @@ function Picker({
       await renameLora(on, name);
       return name;
     },
-    { confirms: ["lora.delete"] },
+    { confirms: ["lora.delete"], shown: () => shown.map((l) => l.id) },
   );
 
   const icon = "grid size-6 place-items-center rounded-lg bg-s3 text-t2 hover:text-t1";

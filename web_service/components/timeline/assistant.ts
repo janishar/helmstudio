@@ -63,8 +63,8 @@ export type TimelineCtx = {
   dialog: (a: LibraryAsk, progress: (text: string) => void) => Promise<Outcome>;
   voiceCtx: VoiceCtx;
   /** plan 46: the lanes' right-click menu of a thing (editor's menuOf); `then` selects what it acts on */
-  /** a marker's name saved (its inline field's save) */
-  renameMarker?: (id: string, name: string) => void;
+  /** a marker's name saved (its inline field's save), every other field kept; a reason when it can't */
+  renameMarker?: (id: string, name: string) => string | void;
   /** the last notice an edit set (a refusal), so a press says why nothing was saved */
   notices?: { current: string };
   menu?: (on: string) => {
@@ -326,12 +326,16 @@ export function timelineTools(c: TimelineCtx): ScreenSpec {
         if (c.notices) c.notices.current = "";
         // owner pick 5: a marker's Rename with a value saves the name (its inline field's save), with Undo
         const name = typeof value === "string" ? value.trim() : "";
-        if (id === "marker.rename" && name && c.renameMarker) c.renameMarker(on, name);
-        else pick(f!.item, value);
+        const line = f!.path.join(" › ");
+        if (id === "marker.rename" && name && c.renameMarker) {
+          // the name's own limit (1-80), said before anything is sent
+          if (name.length > 80) return failed(`${line} · A marker's name is at most 80 characters`);
+          const no = c.renameMarker(on, name);
+          if (no) return failed(`${line} · ${no}`);
+        } else pick(f!.item, value);
         await c.inQueue(async () => undefined); // its edits saved
         const n = c.get()!.revision - before;
         let after = c.get()!.revision;
-        const line = f!.path.join(" › ");
         // an edit the sequence refused at once (its notice), nothing saved: say why, not done
         const why = c.notices?.current;
         if (!n && why) return failed(`${line} · ${why}`);

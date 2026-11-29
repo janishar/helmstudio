@@ -96,7 +96,7 @@ export type Board = {
   newBoard: (target?: S<"MagicTarget">, name?: string) => void;
   sampleBoard: () => void;
   /** renames a board (absent: the open one) */
-  rename: (name: string, id?: string) => void;
+  rename: (name: string, id?: string) => Promise<string>;
   /** deletes a board (absent: the open one; then the next opens) */
   remove: (id?: string) => void;
   /** Send to Timeline (phase G): studio's sends of this board */
@@ -203,16 +203,20 @@ export function useApiBoard():
           return held(n + 1);
         }
       };
-      chain.current = chain.current
+      // its outcome: "" saved, else the refusal (what a press reports in place of done)
+      const p = chain.current
         .then(() => held())
         .then(
-          () => setError(""),
+          () => (setError(""), ""),
           async (e) => {
             setError(message(e));
             pending.current = 0;
             if (current.current) await open(current.current).catch(() => undefined);
+            return message(e);
           },
         );
+      chain.current = p.then(() => undefined);
+      return p;
     },
     [open],
   );
@@ -331,7 +335,7 @@ export function useApiBoard():
       }),
     [queue, open, create],
   );
-  useEffect(start, [start]);
+  useEffect(() => void start(), [start]);
 
   const takes = useMemo(
     () => (wire ? takesOf(wire.doc as Doc, wire.runs ?? [], wire.takes ?? {}) : {}),

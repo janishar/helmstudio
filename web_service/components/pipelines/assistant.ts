@@ -178,10 +178,12 @@ export function editorTools(c: EditorCtx): ScreenSpec {
         c.menus?.()?.rename(on === "selection" ? c.selected! : on, name)
       )
         return done(`${line} · ${name}`);
+      // the card names every step the press removes (several picked: all of them, as the user's right-click)
+      const goes = m.goes?.length ? m.goes : [m.title];
       if (id === "node.delete")
         return deleteCard(
-          `Delete · ${line}`,
-          m.title,
+          goes.length > 1 ? `Delete ${goes.length} steps: ${goes.join(", ")}` : `Delete · ${line}`,
+          goes.join(", "),
           "The pipeline's other steps; ⌘Z takes it back before you save",
           "The same as Delete step on the canvas.",
           async () => (pick(f!.item), done(`Deleted · ${line}`)),

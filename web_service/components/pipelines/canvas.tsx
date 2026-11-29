@@ -121,7 +121,13 @@ export type CanvasProps = {
 };
 
 /** A canvas menu: what the right-click shows, and what it selects once open. */
-export type CanvasMenu = { title: string; items: Item[]; then: () => void };
+export type CanvasMenu = {
+  title: string;
+  items: Item[];
+  then: () => void;
+  /** what Delete step removes: every picked step when this one is picked, else this one */
+  goes?: string[];
+};
 export type CanvasMenus = {
   node: (id: string) => CanvasMenu | null;
   pane: () => CanvasMenu | null;
@@ -301,6 +307,7 @@ function Canvas({
     const ids = picked.includes(id) ? picked : [id];
     return {
       title: nodeLabel(doc, id, titles),
+      goes: ids.map((x) => nodeLabel(doc, x, titles)),
       then: () => {
         if (picked.includes(id)) return;
         setNodes((ns) =>
