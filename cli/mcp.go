@@ -394,8 +394,11 @@ var scanPoll, scanWait = time.Second, 10 * time.Minute
 
 // findSpeakers (API 1.122) posts the take's scan and waits for it (a kept scan answers at once).
 func (s *mcpServer) findSpeakers(ctx context.Context, in args) (any, error) {
-	path := "/takes/" + in.esc("take_id") + "/speakers"
-	raw, err := s.send(ctx, http.MethodPost, path, in.pick("separator", "max_speakers"), http.StatusAccepted)
+	path, q := "/takes/"+in.esc("take_id")+"/speakers", ""
+	if b, ok := in["board"].(map[string]any); ok { // API 1.123: the guesses from the shot's tied dialogue
+		q = fmt.Sprintf("board_id=%s&block=%s", url.QueryEscape(fmt.Sprint(b["board_id"])), url.QueryEscape(fmt.Sprint(b["block"])))
+	}
+	raw, err := s.send(ctx, http.MethodPost, path+"?"+q, in.pick("separator", "max_speakers"), http.StatusAccepted)
 	until := time.Now().Add(scanWait)
 	for err == nil {
 		var scan struct {
@@ -413,7 +416,7 @@ func (s *mcpServer) findSpeakers(ctx context.Context, in args) (any, error) {
 			return nil, ctx.Err()
 		case <-time.After(scanPoll):
 		}
-		raw, err = s.get(ctx, path+"?separator="+url.QueryEscape(scan.Separator))
+		raw, err = s.get(ctx, path+"?separator="+url.QueryEscape(scan.Separator)+"&"+q)
 	}
 	return nil, err
 }
@@ -440,6 +443,23 @@ func (s *mcpServer) revoice(ctx context.Context, in args) (any, error) {
 		speakers = append(speakers, row)
 	}
 	body["speakers"] = speakers
+	if b, ok := in["board"].(map[string]any); ok { // API 1.123: a Magic shot's take, its run the block's
+		body["revision"] = b["revision"]
+		raw, err := s.send(ctx, http.MethodPost, "/magic/boards/"+url.PathEscape(fmt.Sprint(b["board_id"]))+"/blocks/"+
+			url.PathEscape(fmt.Sprint(b["block"]))+"/revoice", body, http.StatusAccepted)
+		if err != nil {
+			return nil, err
+		}
+		var started struct {
+			Started []struct {
+				RunID string `json:"run_id"`
+			} `json:"started"`
+		}
+		if err := json.Unmarshal(raw, &started); err != nil || len(started.Started) == 0 {
+			return nil, fmt.Errorf("revoice: no run started")
+		}
+		return map[string]any{"started": []map[string]any{{"run_id": started.Started[0].RunID}}, "seconds": nil}, nil
+	}
 	raw, err := s.send(ctx, http.MethodPost, "/takes/"+in.esc("take_id")+"/revoice", body, http.StatusAccepted)
 	if err != nil {
 		return nil, err

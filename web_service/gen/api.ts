@@ -1083,7 +1083,7 @@ export interface paths {
          *     `Can't find speakers: Revoice is not on this Mac; download it in Models and ask again.`, else `Can't find
          *     speakers now: <reason>.`), `open Create once first: Revoice needs a session`, or the open-runs cap. 422
          *     `take <id> is image; Revoice changes the voices of video and audio takes`, `No sound in this take`, a take
-         *     longer than 120 s, `max_speakers must be 0-8`.
+         *     longer than 120 s, `max_speakers must be 0-8`. From 1.123 `board_id` and `block` guess the speakers as GET does.
          */
         post: operations["studioFindSpeakers"];
         delete?: never;
@@ -3601,6 +3601,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/magic/boards/{board_id}/blocks/{block}/revoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.123: Revoice a shot's take (Sound › Revoice…): a board run whose take joins the block
+         * @description contracts/README.md, Revoice: Magic and the Timeline. The shot's shown take must have its scan (POST
+         *     …/takes/{take_id}/speakers); the body is POST …/takes/{take_id}/revoice's with the board's `revision`. The run is
+         *     made in the board's session and indexed to the block as its runs are (`MagicBlockRun.revoice_of` the take it
+         *     changed), so its take joins the block. 404 for an unknown board or block; 409 when `revision` is stale (as a
+         *     run), the block is running, or the take's refusals; 422 `<name> is not a shot`, `<name> has no take yet`,
+         *     `<name> is turned off`, `Put sound back first` (the shot's sound is detached: muted), and the take route's.
+         */
+        post: operations["studioMagicRevoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/magic/boards/{board_id}/plan": {
         parameters: {
             query?: never;
@@ -5112,6 +5137,12 @@ export interface components {
          * @enum {string}
          */
         RevoiceSeparator: "htdemucs";
+        /**
+         * @description from 1.122: what changes the voices (Seed-VC v2, timbre only)
+         * @default seedvc
+         * @enum {string}
+         */
+        RevoiceConverter: "seedvc";
         /** @description from 1.122: seconds on the take, start < end */
         TimeSpan: {
             start: number;
@@ -5161,10 +5192,17 @@ export interface components {
         };
         ScanSpeaker: {
             id: string;
-            /** @description `Speaker 1`, … (phase 2: a tied dialogue's speaker name) */
+            /** @description `Speaker 1`, …; from 1.123 a guessed speaker's asset name */
             label: string;
             spans: components["schemas"]["TimeSpan"][];
             seconds: number;
+            /** @description from 1.123, asked with board_id and block: the dialogue's speaker matched to this one (contracts/README.md, Revoice: Magic and the Timeline) */
+            guess?: {
+                asset: components["schemas"]["MagicId"];
+                name: string;
+                /** @description the asset's voice (its clip is the target); null: none yet */
+                voice_id: string | null;
+            };
         };
         /** @description from 1.122: a speaker's new voice: a saved voice (its clip), any audio take or a video's sound with a part, or keep as is */
         RevoiceTarget: {
@@ -5201,15 +5239,27 @@ export interface components {
             /** @default 0 */
             background_db?: number;
             separator?: components["schemas"]["RevoiceSeparator"];
-            /**
-             * @default seedvc
-             * @enum {string}
-             */
-            converter?: "seedvc";
+            converter?: components["schemas"]["RevoiceConverter"];
             /**
              * @description the clone tick: you have the right to use a voice from a take (a saved voice already has it)
              * @default false
              */
+            consent?: boolean;
+        };
+        /** @description from 1.123: POST …/magic/boards/{board_id}/blocks/{block}/revoice: RevoiceRequest with the board's revision */
+        MagicRevoice: {
+            revision: number;
+            speakers: components["schemas"]["RevoiceSpeaker"][];
+            others?: {
+                start: number;
+                end: number;
+                to: string;
+            }[];
+            /** @default 0 */
+            background_db?: number;
+            separator?: components["schemas"]["RevoiceSeparator"];
+            converter?: components["schemas"]["RevoiceConverter"];
+            /** @default false */
             consent?: boolean;
         };
         /** @description from 1.122: the revoice run's report, `resolved.texts["revoice.report"]` as JSON: the result's sync line (`Timing exact · voice match 0.71`) */
@@ -8832,6 +8882,11 @@ export interface components {
             render_s?: number;
             /** @description from 1.106, kind audio only: its class (Take.sound): ducking dips music clips under voice clips */
             sound?: components["schemas"]["SoundClass"];
+            /**
+             * Format: uuid
+             * @description from 1.123, a take a revoice workflow made: the take it changed (replace takes it on a clip of that take: Use on clip; contracts/README.md Revoice: Magic and the Timeline)
+             */
+            revoice_of?: string;
         };
         TimelineProblem: {
             /**
@@ -10385,6 +10440,11 @@ export interface components {
             variant?: string;
             /** @description from 1.106, a music or sound block with a crossfade after it: the seconds it ran past its block for the crossfade (absent: none) */
             tail?: number;
+            /**
+             * Format: uuid
+             * @description from 1.123, a revoice run of the shot (Sound › Revoice…): the take it changed (absent otherwise)
+             */
+            revoice_of?: string;
             /** @description from 1.89: a dialogue's run of this turn (its index in `turns`); from 1.90 the turn it ran for while its inputs match that turn's, else the turn whose inputs it matches now (a line moved, or one before it removed), else the turn it ran for; `current` is against that turn */
             turn?: number;
         };
@@ -12633,6 +12693,9 @@ export interface operations {
         parameters: {
             query?: {
                 separator?: components["schemas"]["RevoiceSeparator"];
+                /** @description from 1.123, with block: guess the speakers from the dialogues tied to that shot (ScanSpeaker.guess and its label) */
+                board_id?: string;
+                block?: components["schemas"]["MagicId"];
             };
             header?: never;
             path: {
@@ -12659,7 +12722,11 @@ export interface operations {
     };
     studioFindSpeakers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description from 1.123, with block: guess the speakers from the dialogues tied to that shot (ScanSpeaker.guess and its label) */
+                board_id?: string;
+                block?: components["schemas"]["MagicId"];
+            };
             header?: never;
             path: {
                 /** @description take UUID (malformed = 404) */
@@ -16347,6 +16414,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MagicRunCreate"];
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MagicRunStarted"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioMagicRevoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.80: a Magic board's UUID (another user's or malformed = 404) */
+                board_id: components["parameters"]["MagicBoardId"];
+                block: components["schemas"]["MagicId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MagicRevoice"];
             };
         };
         responses: {

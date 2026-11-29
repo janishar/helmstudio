@@ -150,6 +150,8 @@ type MagicBlockRun struct {
 	Variant *string `json:"variant,omitempty"`
 	// Tail is the seconds a music or sound block's run went past its block for a crossfade (API 1.106)
 	Tail *float64 `json:"tail,omitempty"`
+	// RevoiceOf is a revoice run's source take (API 1.123)
+	RevoiceOf *string `json:"revoice_of,omitempty"`
 }
 
 // MagicParam is one Advanced field of a model.

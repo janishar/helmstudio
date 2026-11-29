@@ -90,10 +90,17 @@ it("the lanes say what a right-click is on", () => {
 
 describe("Timeline", () => {
   const TL = fixture as unknown as S<"Timeline">;
-  function start() {
+  type Route = (init: { params?: unknown; body?: unknown }) => { data?: unknown; status?: number };
+  function start(more: { get?: Record<string, Route>; post?: Record<string, Route> } = {}) {
     let cur: S<"Timeline"> = structuredClone(TL);
     const edits: Op[][] = [];
     answer("GET", {
+      ...more.get,
+      // API 1.122: the revoice workflows asked for one by one (Revoice… greyed without one)
+      "/v1/studio/workflows/{workflow_id}": ({ params }) =>
+        (params as { path: { workflow_id: string } }).path.workflow_id === "echo-revoice"
+          ? { data: { id: "echo-revoice" } }
+          : { status: 404 },
       "/v1/studio/timelines": () => ({ data: { timelines: [cur] } }),
       "/v1/studio/timelines/{timeline_id}": () => ({ data: cur }),
       "/v1/studio/timelines/{timeline_id}/exports": () => ({ data: { jobs: [] } }),
@@ -109,6 +116,8 @@ describe("Timeline", () => {
       }),
     });
     vi.spyOn(api, "POST").mockImplementation(((path: string, init: { body?: unknown }) => {
+      const own = more.post?.[path]?.(init);
+      if (own) return reply(own.data, own.status ?? 200);
       if (!path.endsWith("/edits")) return reply(undefined, 404);
       const body = init.body as S<"TimelineEdits">;
       edits.push(body.ops as Op[]);
@@ -147,6 +156,7 @@ describe("Timeline", () => {
       // API 1.115 (SoundAndDisable frame 6): its take has sound
       "Mute sound",
       "Detach sound",
+      "Revoice…",
       "Turn off",
       "Fit",
       "Speed",
@@ -168,6 +178,78 @@ describe("Timeline", () => {
     rightClick(clip("c"));
     fireEvent.click(item("Remove clip"));
     await waitFor(() => expect(edits.at(-1)).toEqual([{ op: "remove", clip: "c" }]));
+  });
+
+  it("Revoice… (API 1.123) on a V1 clip with sound: the dialog on its take; the toast's Use on clip is the replace edit", async () => {
+    const made = "aaaaaaaa-0000-4000-8000-000000000003";
+    const src = take({
+      id: "aaaaaaaa-0000-4000-8000-000000000002",
+      kind: "video",
+      title: "Fox",
+      video: { duration_s: 2, fps: 24, frames: 48, has_audio: true, poster_url: "/p.png" },
+    });
+    const scan = {
+      state: "ready",
+      take_id: src.id,
+      separator: "htdemucs",
+      max_speakers: 0,
+      duration_s: 2,
+      speakers: [{ id: "S1", label: "Speaker 1", spans: [{ start: 0, end: 1 }], seconds: 1 }],
+      others: [],
+      overlaps: [],
+      background_db: -40,
+    };
+    const run = {
+      id: "r1",
+      status: "succeeded",
+      outputs: [{ index: 0, take_id: made }],
+      progress: null,
+    };
+    const { edits } = start({
+      get: {
+        "/v1/studio/takes/{take_id}": ({ params }) => {
+          const id = (params as { path: { take_id: string } }).path.take_id;
+          return { data: id === made ? { ...src, id: made, title: "Fox · revoiced" } : src };
+        },
+        "/v1/studio/takes/{take_id}/speakers": () => ({ data: scan }),
+        "/v1/studio/runs/{run_id}": () => ({ data: run }),
+      },
+      post: {
+        "/v1/studio/takes/{take_id}/speakers": () => ({ data: scan, status: 202 }),
+        "/v1/studio/takes/{take_id}/revoice": () => ({
+          data: { ...run, status: "queued" },
+          status: 202,
+        }),
+      },
+    });
+    await screen.findByRole("heading", { name: `Timeline: ${TL.name}` });
+    rightClick(clip("c"));
+    await waitFor(() => expect(labels()[0]).toBe("Replace with another take"));
+    expect(item("Revoice…").getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(item("Revoice…"));
+    await screen.findByLabelText("Speaker 1");
+    fireEvent.change(screen.getByLabelText("Background level"), { target: { value: "-6" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep" }, { timeout: 3000 }));
+    // never a silent replace: the toast asks
+    expect(edits.flat().some((o) => o.op === "replace")).toBe(false);
+    expect(await screen.findByText(/Revoiced · /)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Use on clip" }));
+    await waitFor(() =>
+      expect(edits.at(-1)).toEqual([{ op: "replace", clip: "c", take_id: made }]),
+    );
+  });
+
+  it("Revoice… greyed Put sound back first on a clip whose sound is detached", async () => {
+    start();
+    await screen.findByRole("heading", { name: `Timeline: ${TL.name}` });
+    rightClick(clip("c"));
+    await waitFor(() => expect(labels()[0]).toBe("Replace with another take"));
+    fireEvent.click(item("Detach sound"));
+    await waitFor(() => expect(document.querySelectorAll(".cm").length).toBe(0));
+    rightClick(clip("c"));
+    await waitFor(() => expect(labels()).toContain("Revoice…"));
+    expect(item("Revoice…").title).toBe("Put sound back first");
   });
 
   it("several clips: the selection's menu; Remove 2 clips removes both", async () => {

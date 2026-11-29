@@ -826,7 +826,8 @@ func (c *controller) listenHandler(ctx *gin.Context) {
 
 // getSpeakersHandler: GET /takes/{id}/speakers — the take's scan (API 1.122).
 func (c *controller) getSpeakersHandler(ctx *gin.Context) {
-	out, err := c.service.GetSpeakers(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), ctx.Query("separator"))
+	out, err := c.service.GetSpeakers(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), ctx.Query("separator"),
+		ctx.Query("board_id"), ctx.Query("block"))
 	reply(ctx, http.StatusOK, out, err)
 }
 
@@ -841,7 +842,8 @@ func (c *controller) findSpeakersHandler(ctx *gin.Context) {
 		if detail := body.Validate(); detail != "" {
 			err = network.NewUnprocessableError(detail, nil)
 		} else {
-			out, err = c.service.FindSpeakers(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
+			out, err = c.service.FindSpeakers(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body,
+				ctx.Query("board_id"), ctx.Query("block"))
 		}
 	}
 	reply(ctx, http.StatusAccepted, out, err)

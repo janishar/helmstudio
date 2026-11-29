@@ -46,8 +46,11 @@ import {
   X,
   ZoomIn,
   ZoomOut,
+  type LucideIcon,
 } from "lucide-react";
 import { mod, openMenu, type Item } from "@/components/context-menu";
+import { RevoiceDialog, RevoiceIcon, useRevoiceFlows } from "@/components/gallery/revoice";
+import { clipRevoiceOff } from "@/lib/revoice";
 import { DipWarn, DuckRow, clipFadeItems, sText } from "@/components/fades";
 import { ErrorNote, Info, Modal } from "@/components/kit";
 import { OffBadge } from "@/components/fit";
@@ -197,6 +200,17 @@ export function TimelineEditor({ id }: { id?: string }) {
   // 1.113 (ClipFit frame 2b): the toast after Sequence settings' Apply; its Undo is the canvas edit's only while that
   // edit is still the latest (rev: the revision it was made on)
   const [setToast, setSetToast] = useState<{ now: string; rev: number } | null>(null);
+  // API 1.123 (Revoice frame 3d): Revoice… on a V1 clip opens the dialog on its take; the new take's toast offers
+  // Use on clip (the replace edit, never a silent one)
+  const revoiceFlows = useRevoiceFlows();
+  const [revoicing, setRevoicing] = useState<{
+    clip: string;
+    shot: string;
+    take: S<"Take">;
+  } | null>(null);
+  const [rvToast, setRvToast] = useState<{ clip: string; shot: string; take_id: string } | null>(
+    null,
+  );
   // Re-render at W × H: the clips made at another size (1.113, `size`)
   const [sizeClips, setSizeClips] = useState<string[] | null>(null);
   const [picker, setPicker] = useState<{ track: string } | null>(null);
@@ -1361,6 +1375,27 @@ export function TimelineEditor({ id }: { id?: string }) {
           off,
           onPick: () => commit({ op: "detach", clip: c.id, id: "" }),
         },
+        ti === 0 &&
+          kind === "video" &&
+          !c.offline &&
+          !!take && {
+            id: "clip.revoice",
+            label: "Revoice…",
+            icon: RevoiceIcon as unknown as LucideIcon,
+            off:
+              off ??
+              (clipRevoiceOff(
+                { sound: !!take.video?.has_audio, detached: !!detachedOf(doc, c) },
+                revoiceFlows,
+              ) ||
+                undefined),
+            onPick: () =>
+              void ok(
+                api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: take.id } } }),
+              )
+                .then((t) => setRevoicing({ clip: c.id, shot: shotName(c, take.title), take: t }))
+                .catch((e) => setError(message(e))),
+          },
         offItem,
         "-",
         ...(c.offline ? [] : fitSpeedRows(doc, c, ti, facts, commit, inspect(null), off)),
@@ -2130,6 +2165,48 @@ export function TimelineEditor({ id }: { id?: string }) {
           if (warnings.length) setNotice(warnings.join(" "));
         }}
       />
+      {revoicing && (
+        <RevoiceDialog
+          key={revoicing.take.id}
+          take={revoicing.take}
+          at={{ place: `Timeline · ${revoicing.shot}` }}
+          onClose={() => setRevoicing(null)}
+          onMade={(made) =>
+            setRvToast({ clip: revoicing.clip, shot: revoicing.shot, take_id: made.id })
+          }
+        />
+      )}
+      {rvToast && !revoicing && (
+        <div
+          role="status"
+          className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
+        >
+          <span className="rvtag">
+            <RevoiceIcon size={11} />
+          </span>
+          <span className="min-w-0 grow truncate">Revoiced · {rvToast.shot}</span>
+          <button
+            type="button"
+            className="chip bevel h-7 text-[12px]"
+            onClick={() => {
+              // the replace edit on the clip, in and out kept; Undo puts the old take back. Studio applies it: the
+              // new take is not among the sequence's takes yet (API 1.123: replace takes a revoice of the clip's take)
+              edits([{ op: "replace", clip: rvToast.clip, take_id: rvToast.take_id }]);
+              setRvToast(null);
+            }}
+          >
+            Use on clip
+          </button>
+          <button
+            type="button"
+            className="text-t2"
+            aria-label="Close"
+            onClick={() => setRvToast(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
       {setToast && setToast.rev + 1 >= tl.revision && (
         <div
           role="status"

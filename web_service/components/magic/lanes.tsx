@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Square, Pin } from "lucide-react";
 import { Marks, OffBadge } from "@/components/fit";
 import { openMenu } from "@/components/context-menu";
+import { RevoiceIcon } from "@/components/gallery/revoice";
 import { sectionColor } from "@/components/create/audio";
 import { JOIN_ICON, KIND_NAME, Wave } from "@/components/magic/icons";
 import { blockOff, hasSound, isMuted, isOff, laneOff, soundText } from "@/lib/magic-off";
@@ -908,6 +909,12 @@ function BlockView({
         <div className="bh">
           <span className={`kb k-${b.kind}`}>{KIND_NAME[b.kind]}</span>
           <b>{b.name}</b>
+          {take?.revoiced && (
+            // API 1.123: its shown take was made by Revoice (RevoiceDialog's Revoiced mark)
+            <span className="rvtag" title="Revoiced" aria-label="Revoiced">
+              <RevoiceIcon size={10} />
+            </span>
+          )}
           <span className="len">{secs(b.length, fps)}</span>
         </div>
         {b.kind === "frame" && (

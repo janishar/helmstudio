@@ -65,6 +65,13 @@ def main() -> int:
     return 1
 
 
+def pick(seams: dict, name: str, what: str):
+    """The model behind a seam (models.SEPARATORS, DIARIZERS, CONVERTERS) by the job's name for it."""
+    if name not in seams:
+        raise Refusal(f"The {what} {name} is not in this version")
+    return seams[name]
+
+
 def read48(path: str) -> np.ndarray:
     y, sr = sf.read(path, dtype="float32", always_2d=True)
     if y.shape[1] == 1:
@@ -81,12 +88,11 @@ def stems(job: dict, work: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     if d.exists() and b.exists():
         say("separate 1/1")
         return m, read48(str(d)), read48(str(b))
-    if job.get("separator", "htdemucs") != "htdemucs":
-        raise Refusal(f"The separator {job['separator']} is not in this version")
     import models
 
+    separate = pick(models.SEPARATORS, job.get("separator", "htdemucs"), "separator")
     say("separate 0/1")
-    dia, bg = models.separate(m, SR, job["models"]["htdemucs"])
+    dia, bg = separate(m, SR, job["models"])
     for p, y in ((d, dia), (b, bg)):
         models.write(str(p) + ".part.wav", y, SR)
         os.replace(str(p) + ".part.wav", p)
@@ -103,8 +109,9 @@ def scan(job: dict, work: Path) -> None:
     if dialogue_db <= mix.FLOOR_DB:  # nothing above -60 dBFS: DiariZen fails on silence ("negative dimensions")
         raise Refusal("No speech found in this take")
     say("diarize 0/1")
-    turns, overlaps = models.diarize(librosa.resample(mono, orig_sr=SR, target_sr=16000), job["models"]["diarizen"],
-                                     job["models"]["wespeaker"], work, int(job.get("max_speakers") or 0))  # fmt: skip
+    diarize = pick(models.DIARIZERS, job.get("diarizer", "diarizen"), "diarizer")
+    turns, overlaps = diarize(librosa.resample(mono, orig_sr=SR, target_sr=16000), job["models"], work,
+                              int(job.get("max_speakers") or 0))  # fmt: skip
     say("diarize 1/1")
     if not turns:
         raise Refusal("No speech found in this take")
@@ -136,7 +143,8 @@ def run(job: dict, work: Path) -> None:
             todo.append((s, a, b))
     import models
 
-    vc = models.SeedVC(job["seedvc_src"], job["models"]) if todo else None
+    converter = pick(models.CONVERTERS, job.get("converter", "seedvc"), "converter")
+    vc = converter(job) if todo else None
     models.torch.manual_seed(0)  # the diffusion noise: the same take for the same job
     mono = dia.mean(1)
     plan = [(s, a, b, mix.pieces(b - a, mix.cuts(mono[a:b]))) for s, a, b in todo]

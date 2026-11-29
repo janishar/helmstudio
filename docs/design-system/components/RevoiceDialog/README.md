@@ -1,10 +1,22 @@
 # RevoiceDialog
 
 Built for the Gallery (alpha.9 row 26, plan 47 phase 1, API 1.122; docs/mock/Revoice.dc.html frames 1 to 3 and 5;
-web_service/components/gallery/revoice.tsx): opened by Revoice… on a Gallery video or audio take. Magic's Sound › and a
-Timeline V1 clip open it in phase 2 (planned), with the Characters head of the voice list, the speakers guessed from a
-tied dialogue and More (Speakers: Auto, 2, 3, 4…). The classes are in `bundle.css` and the app's `globals.css` (Revoice
-block, the same rules).
+web_service/components/gallery/revoice.tsx): opened by Revoice… on a Gallery video or audio take. Built for Magic and
+the Timeline in phase 2 (API 1.123): a Magic shot's Sound › Revoice… opens it on the shot's shown take (the head reads
+"<board> · <shot> · 5.2 s"; the scan asks with `board_id` and `block`, so each speaker is labelled with its guessed
+asset and starts on that asset's voice, kind word "character"; the voice list has a Characters head first with the
+board's characters' voices, then Library voices; Run posts the board run and the take joins the block); a Timeline V1
+clip's Revoice… opens it on the clip's take ("Timeline · Shot 2"), and the new take's toast says "Revoiced · Shot 2"
+with **Use on clip** (the replace edit; never a silent replace). Show in Gallery shows only in the Gallery. The classes
+are in `bundle.css` and the app's `globals.css` (Revoice block, the same rules).
+
+As built in phase 2: a speaker's strip is edited by hand (`rvs ed`, a crosshair): drag on it to draw a span (drawn as
+`sp dr`, 55 % with a `t1` ring, while dragging; it joins the spans it touches), and each span has two edge handles
+`eg` (8px, a 2px `t1` bar on hover or focus; drag, or arrow keys 0.1 s, Shift 1 s) held between its neighbours; the
+row's seconds follow, and that speaker's `spans` are sent. **More** (a plain chip at the foot's left) opens `rvmore`
+(an `s3` panel): "Speakers" and a `seg` Auto, 1 to 8, "wrong count? find them again": a pick scans again with
+`max_speakers` and the picks start over. A guessed voice with no clip rings the pick `bad`, says why under the row
+(`rvbad`, coral 12px) and greys Run "Pip needs a voice with a clip".
 
 As built in phase 1: the Voice pick and Give to open the shared right-click menu (ContextMenu: a "Library voices" head,
 the clip's kind and length on the right, a voice with no clip greyed with its reason on hover, then Any take… and Keep as
@@ -39,4 +51,5 @@ as it is"); the result's sync line is the report's ("Timing exact · voice match
 - **No speech** (`rvnone`): a mic glyph, "No speech found in this take" and why.
 - **The Revoiced mark** (`rvtag`, an `a2` tinted pill with the glyph) on a Gallery tile (built: before the tile's
   facts line, a take whose `made_with.workflow_id` is `revoice`, `revoice-audio`, `echo-revoice` or
-  `echo-revoice-audio`) and a Magic block's take (phase 2).
+  `echo-revoice-audio`) and a Magic block's take (built in phase 2: the glyph alone in the block's head, titled
+  "Revoiced", when its shown take's run has `revoice_of` or a revoice workflow); the Timeline toast leads with it too.

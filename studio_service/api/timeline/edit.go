@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // Op is one edit (contracts/README.md, Timeline rules: edits). Set holds the raw fields of a set or track op, so an
@@ -692,7 +694,8 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 	case "overwrite":
 		return d, overwrite(&d, at, i, op, takes, g)
 	case "replace":
-		if !slices.Contains(c.Alternatives, op.TakeID) {
+		// 1.123: a revoice of the clip's own take is a pick too (Use on clip; contracts/README.md Revoice)
+		if !slices.Contains(c.Alternatives, op.TakeID) && (c.TakeID == nil || takes[op.TakeID].RevoiceOf == "" || takes[op.TakeID].RevoiceOf != *c.TakeID) {
 			return d, "not_alternative"
 		}
 		tk, ok := takes[op.TakeID]
@@ -1293,3 +1296,20 @@ func Apply(doc Doc, op Op, takes map[string]Take) Result {
 }
 
 func abs(x int) int { return max(x, -x) }
+
+// RevoiceWorkflows make revoiced takes (API 1.122, contracts/README.md Revoice).
+var RevoiceWorkflows = []string{"revoice", "revoice-audio", "echo-revoice", "echo-revoice-audio"}
+
+// RevoiceSource is the take a revoice run's take changed (its workflow's <node>.source), "" for any other run.
+func RevoiceSource(workflowID string, inputs map[string]any) string {
+	if !slices.Contains(RevoiceWorkflows, workflowID) {
+		return ""
+	}
+	for _, k := range slices.Sorted(maps.Keys(inputs)) {
+		if v, ok := inputs[k].(map[string]any); ok && strings.HasSuffix(k, ".source") {
+			id, _ := v["take_id"].(string)
+			return id
+		}
+	}
+	return ""
+}

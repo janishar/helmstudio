@@ -242,6 +242,20 @@ Built as planned, with these departures:
 - **The web** (web agent): the Voice pick and Give to › use the shared menu instead of the drawn list with orbs; no
   host in the estimate; Close while running just closes.
 
+## Phase 2: as built (2026-11-30)
+
+- **API 1.123.** Magic: Sound › Revoice… (`sound.revoice`) posts `…/magic/boards/{board_id}/blocks/{block}/revoice`, a
+  board run of the shot (the block's inputs hash, `MagicBlockRun.revoice_of`), so its take joins the block.
+- **Guesses** come from the dialogues tied to the shot, by order of first speech (ponytail: not by the lines' times),
+  on the scan routes' `board_id` and `block`: `ScanSpeaker.guess` and the asset's name as the label.
+- **Timeline**: Revoice… (`clip.revoice`) and the toast's Use on clip. `replace` now also takes a revoice of the clip's
+  own take (the fact `revoice_of`, `TimelineTake.revoice_of`), in check_timeline.py, edit.go and lib/timeline.ts; the
+  web sends it straight to studio (the new take is not among the sequence's takes yet).
+- **Spans by hand** and **Speakers** under More in the dialog; the routes already took `spans` and `max_speakers`.
+- **Seams**: the child picks its separator, diarizer and converter from three tables (child/models.py), so another
+  model is one entry (the owner is choosing the models again: phase 3's model work waits for that).
+- The tools take `board`; helm mcp posts the Magic route for it.
+
 ## Open questions (answered above)
 
 1. The child venv is about 2 to 4 GB: build it in the Mac app on the first Revoice (with progress) or ship it inside?

@@ -1034,6 +1034,25 @@
             "minimum": 0,
             "maximum": 8,
             "description": "0 finds the count (default); 1 to 8 when the scan got the count wrong"
+          },
+          "board": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "board_id",
+              "block"
+            ],
+            "description": "from API 1.123: the Magic shot the take is on: each speaker's guess from its tied dialogue",
+            "properties": {
+              "board_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "block": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              }
+            }
           }
         }
       },
@@ -1054,7 +1073,8 @@
       "roles": [],
       "routes": [
         "GET /v1/studio/takes/{take_id}/speakers",
-        "POST /v1/studio/takes/{take_id}/revoice"
+        "POST /v1/studio/takes/{take_id}/revoice",
+        "POST /v1/studio/magic/boards/{board_id}/blocks/{block}/revoice"
       ],
       "card": "magic_run",
       "input": {
@@ -1200,6 +1220,30 @@
           "consent": {
             "type": "boolean",
             "description": "helm mcp: you have the right to use a voice from a take (the app's card Yes is the OK there)"
+          },
+          "board": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "board_id",
+              "revision",
+              "block"
+            ],
+            "description": "from API 1.123: a Magic shot's take (its shown take): the run joins the block",
+            "properties": {
+              "board_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "block": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              }
+            }
           }
         }
       },

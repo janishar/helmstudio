@@ -103,9 +103,12 @@ import type { Kinds } from "@/lib/magic-standard";
 import { referencesItem, asReferenceItem, voiceReferenceItem } from "@/components/magic/references";
 import { FADE_MAX, FADE_PICKS } from "@/lib/timeline";
 import { fitRow, speedRow } from "@/components/fit";
+import { RevoiceIcon } from "@/components/gallery/revoice";
+import { shotRevoiceOff } from "@/lib/revoice";
 import {
   backTo,
   blockOff,
+  detachedOf,
   detachOps,
   hasSound,
   isMuted,
@@ -209,6 +212,10 @@ export type Act = {
   } | null;
   /** API 1.115: Detach sound on these shots, its toast after (absent: the edit alone) */
   detach?: (ids: string[]) => void;
+  /** API 1.123: Sound › Revoice… opens the Revoice dialog on the shot's shown take (absent: greyed) */
+  revoice?: (id: string) => void;
+  /** the revoice workflows studio answers (null while unknown) */
+  revoiceFlows?: string[] | null;
 };
 
 const icon = (C: (p: { className?: string }) => React.ReactNode) => C as unknown as LucideIcon;
@@ -248,9 +255,20 @@ export function offItem(a: Act, ids: string[]): MenuItem {
 const detach = (a: Act, bs: Block[]) =>
   a.detach ? a.detach(bs.map((b) => b.id)) : a.edit(detachOps(a.doc, bs));
 
-/** API 1.115 (SoundAndDisable frame 6): a shot's own sound: Mute, the level, Detach sound. */
+/** API 1.115 (SoundAndDisable frame 6): a shot's own sound: Mute, the level, Detach sound; API 1.123 (Revoice frame
+ * 4c, 4d) Revoice…. */
 export function soundItems(a: Act, b: Block): Item[] {
   const db = b.gain_db ?? 0;
+  const rvOff = a.revoice
+    ? shotRevoiceOff(
+        {
+          sound: hasSound(b, a.takes),
+          off: isOff(a.doc, b),
+          detached: isMuted(b) && !!detachedOf(a.doc, b, a.takes),
+        },
+        a.revoiceFlows ?? null,
+      )
+    : SOON.gallery;
   return [
     {
       id: "sound.mute",
@@ -283,6 +301,14 @@ export function soundItems(a: Act, b: Block): Item[] {
     },
     "-",
     { id: "sound.detach", label: "Detach sound", icon: AudioLines, onPick: () => detach(a, [b]) },
+    rvOff
+      ? why({ id: "sound.revoice", label: "Revoice…", icon: icon(RevoiceIcon) }, rvOff)
+      : {
+          id: "sound.revoice",
+          label: "Revoice…",
+          icon: icon(RevoiceIcon),
+          onPick: () => a.revoice!(b.id),
+        },
   ];
 }
 

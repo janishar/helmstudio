@@ -247,6 +247,8 @@ type Take struct {
 	Height int `json:"height,omitempty"`
 	// FPS is a video take's own rate (1.113: made_at; 0 unknown)
 	FPS float64 `json:"fps,omitempty"`
+	// RevoiceOf is the take a revoiced take changed (1.123: replace takes it on a clip of that take)
+	RevoiceOf string `json:"revoice_of,omitempty"`
 }
 
 // SourceMap is how a take made from a media take lines up with it (API 1.19, Take.source_map): output time = source
