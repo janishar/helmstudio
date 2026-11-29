@@ -1,4 +1,4 @@
-.PHONY: dev test test-torch lint gen image image-cuda h3 zonos3 zonos3-cuda zonos3-get
+.PHONY: dev test test-torch lint gen image image-cuda h3 zonos3 zonos3-cuda zonos3-get revoice
 # uv 0.13.8 is required (pyproject [tool.uv] required-version); `uvx --from uv==0.13.8 uv` stands in for an older uv
 UV ?= $(shell uv --version 2>/dev/null | grep -q '^uv 0.13.8' && echo uv || echo 'uvx --from uv==0.13.8 uv')
 
@@ -73,6 +73,24 @@ zonos3-get:
 	  { echo "$(ZONOS3_TAR) does not match the release's SHA256SUMS: refused"; rm -f $$d/$(ZONOS3_TAR); exit 1; }; \
 	tar -xzf $$d/$(ZONOS3_TAR) -C $(ZONOS3_BUILD) && rm -f $$d/$(ZONOS3_TAR) $$d/SHA256SUMS && \
 	echo "zonos3-server $(ZONOS3_RELEASE) in $(ZONOS3_BUILD)"
+
+# the revoice pack's child venv (packs/revoice, plan 47): envs/revoice synced from its lockfile into the runner's cache
+# (never git), and Seed-VC's pinned source beside it, checked by SHA-256 (GPL-3.0: only the child puts it on sys.path;
+# never in the repo, never imported by the runner). About 1.1 GB + 54 MB; the weights are the pack's components. The
+# runner runs the same steps on the first Revoice when they are missing (packs/revoice/native.py: built on first use).
+REVOICE_HOME ?= $(HOME)/.cache/helmstudio-runner/revoice
+SEEDVC_REV := 51383efd921027683c89e5348211d93ff12ac2a8
+SEEDVC_SHA256 := 501f89707e61ed346f05e59049c413b881043ecad823049ffc14917777016a7d
+revoice:
+	UV_PROJECT_ENVIRONMENT=$(REVOICE_HOME)/venv $(UV) sync --frozen --project envs/revoice
+	@d="$(REVOICE_HOME)/src"; s="$$d/seed-vc-$(SEEDVC_REV)"; \
+	if [ -f "$$s/.sha256-ok" ]; then echo "seed-vc $(SEEDVC_REV) in $$s"; exit 0; fi; \
+	mkdir -p "$$d/.get" && \
+	curl -fsSL -o "$$d/.get/seed-vc.tar.gz" https://github.com/Plachtaa/seed-vc/archive/$(SEEDVC_REV).tar.gz && \
+	{ [ "$$($(SHA256) "$$d/.get/seed-vc.tar.gz" | cut -d' ' -f1)" = "$(SEEDVC_SHA256)" ] || \
+	  { echo "the seed-vc tarball does not match its SHA-256: refused"; rm -f "$$d/.get/seed-vc.tar.gz"; exit 1; }; } && \
+	tar -xzf "$$d/.get/seed-vc.tar.gz" -C "$$d" && rm -f "$$d/.get/seed-vc.tar.gz" && touch "$$s/.sha256-ok" && \
+	echo "seed-vc $(SEEDVC_REV) in $$s"
 
 image:
 	docker build -t helmstudio/runner:dev .
