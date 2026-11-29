@@ -218,6 +218,30 @@ The cost is the model load on every run (a few seconds, already inside the POC's
 - Lost Lamb: 9.5 s scan, 13 s run, the video packets identical. Pip's "Baa!" is too quiet in this take's dialogue
   stem to be reported as another sound; it still plays, as everything not converted keeps the original dialogue.
 
+## Phase 1: as built (2026-11-30)
+
+Built as planned, with these departures:
+
+- **API 1.122**, not 1.121 (another branch took it). The registry's `sources` allow 8 repos (Revoice's helpers).
+- **Two run workflows**, `revoice` (Video) and `revoice-audio` (Audio), on one stage with both outputs: a stage's
+  output type is fixed, so studio picks the workflow by the take's kind. The fakes: `echo-revoice-scan`,
+  `echo-revoice`, `echo-revoice-audio`.
+- **Speakers are `S1`, `S2`, …** in the scan and in the spans rows, labelled "Speaker 1", …; a tied dialogue's names
+  come with Magic (phase 2). The route already takes a speaker's own `spans` (for phase 2's drawn spans).
+- **The stems** are uploaded as AAC under `u/<owner>/revoice/<hash>/<separator>/` for the dialog to play (never
+  takes); the runner keeps its work folder (the sound and the stems) for the revoice run and sweeps it after 7 days.
+- **The sync line's voice match** is the CAM++ cosine (Seed-VC's own speaker encoder, no extra model), not the POC's
+  ECAPA: 0.71 and 0.66 on Lost Lamb.
+- **htdemucs is not on the Hub**: the Models page downloads the other eight repos; htdemucs is placed by hand
+  (GOTCHAS.md). Its licence block shows all of them (`revoice-weights`, must accept: DiariZen is CC BY-NC).
+- **The Assistant's card** is the existing `magic_run` card ("Revoice “<take>”, about 23 s?"); a voice from a take
+  always asks, and its Yes is the clone tick. helm mcp sends `consent`.
+- **A revoice workflow is never a "Use in…" offer** (it has its own dialog); it still lists in Create and the Graph
+  palette like any workflow (hiding it there is a follow-up).
+- **The revoiced take** is titled "<original> · revoiced".
+- **The web** (web agent): the Voice pick and Give to › use the shared menu instead of the drawn list with orbs; no
+  host in the estimate; Close while running just closes.
+
 ## Open questions (answered above)
 
 1. The child venv is about 2 to 4 GB: build it in the Mac app on the first Revoice (with progress) or ship it inside?

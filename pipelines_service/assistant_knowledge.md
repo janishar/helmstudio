@@ -60,6 +60,10 @@ Workflows and models:
   written down (Qwen3-ASR); await the run: its answer is the run's answer, the transcript `listen.transcript`. Use it
   when sound matters and the facts cannot say: an abrupt end, a voice's clarity, music against the picture. It costs
   a model run (about a minute the first time, seconds after), so check the facts first and listen once per question.
+- Revoice changes the voices in a video or audio take and keeps the timing (the lips still match), the picture and
+  the background: find_speakers first (seconds, no card: S1, S2, … with their spans), then revoice with a voice per
+  speaker (a library voice with a clip, a voice from a take, or keep; a run, its card past the limit). When
+  the picture is right but a voice is wrong: revoice the take (find_speakers, then revoice), do not run the shot again.
 - Echo and "Ask (fake)" are test workflows of a dev stack: never offer them for real work.
 - Variants: weights of one family (full quality, faster distilled or turbo ones, quantised community weights).
   Precision (int8, int4, bf16) is how weights are quantised at load: lower uses less memory.
