@@ -8,7 +8,7 @@
 // published list in Add node, and a fanned-out step drawn as a stack of cards with "× item · max N".
 import "@xyflow/react/dist/base.css";
 import "@/components/graph/graph.css";
-import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, use, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -28,7 +28,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import { Brain, Check, Copy, Pencil, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
-import { mod, openMenu as openCm } from "@/components/context-menu";
+import { mod, openMenu as openCm, type Item } from "@/components/context-menu";
 import type { S } from "@/lib/api";
 import {
   addPipelineNode,
@@ -107,6 +107,15 @@ export type CanvasProps = {
   onOpenMemory?: () => void;
   /** the editor's undo and redo (the empty canvas's menu) */
   history?: { undo?: () => void; redo?: () => void };
+  /** plan 46: the canvas's menus for the Assistant (a node's by id, the empty canvas's), kept fresh here */
+  menus?: React.RefObject<CanvasMenus | null>;
+};
+
+/** A canvas menu: what the right-click shows, and what it selects once open. */
+export type CanvasMenu = { title: string; items: Item[]; then: () => void };
+export type CanvasMenus = {
+  node: (id: string) => CanvasMenu | null;
+  pane: () => CanvasMenu | null;
 };
 
 export function PipelineCanvas(props: CanvasProps) {
@@ -133,6 +142,7 @@ function Canvas({
   added,
   onOpenMemory,
   history,
+  menus,
 }: CanvasProps) {
   const rf = useReactFlow();
   const readOnly = !edit;
@@ -270,17 +280,26 @@ function Canvas({
         ? () => duplicate(selected)
         : null;
   });
-  const nodeMenu = (e: React.MouseEvent, id: string) => {
+  /** A node's menu (plan 46: the Assistant's too): Rename, Open memory, Duplicate, Delete step; `then` selects it. */
+  const nodeMenuOf = (id: string): CanvasMenu | null => {
     const n = doc.nodes[id];
-    if (!n) return;
+    if (!n) return null;
     const memory = n.kind === "judge" && !!n.memory && onOpenMemory;
-    if (readOnly && !memory) return;
+    if (readOnly && !memory) return null;
     const picked = nodes.filter((x) => x.selected).map((x) => x.id);
     const ids = picked.includes(id) ? picked : [id];
-    const h = openCm(e, {
+    return {
       title: nodeLabel(doc, id, titles),
+      then: () => {
+        if (picked.includes(id)) return;
+        setNodes((ns) =>
+          ns.map((x) => (x.selected === (x.id === id) ? x : { ...x, selected: x.id === id })),
+        );
+        onSelect(id);
+      },
       items: [
         !readOnly && {
+          id: "node.rename",
           label: "Rename",
           icon: Pencil,
           // the title's own double-click
@@ -289,8 +308,14 @@ function Canvas({
               ?.querySelector(`.react-flow__node[data-id="${id}"] [data-rename]`)
               ?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })),
         },
-        memory && { label: "Open memory", icon: Brain, onPick: onOpenMemory },
+        memory && {
+          id: "node.open_memory",
+          label: "Open memory",
+          icon: Brain,
+          onPick: onOpenMemory,
+        },
         !readOnly && {
+          id: "node.duplicate",
           label: "Duplicate",
           icon: Copy,
           keys: mod("D"),
@@ -299,6 +324,7 @@ function Canvas({
         },
         "-",
         !readOnly && {
+          id: "node.delete",
           label: "Delete step",
           icon: Trash2,
           keys: "Delete",
@@ -309,38 +335,51 @@ function Canvas({
           },
         },
       ],
-    });
-    if (h && !picked.includes(id)) {
-      setNodes((ns) =>
-        ns.map((x) => (x.selected === (x.id === id) ? x : { ...x, selected: x.id === id })),
-      );
-      onSelect(id);
-    }
+    };
   };
+  const nodeMenu = (e: React.MouseEvent, id: string) => {
+    const m = nodeMenuOf(id);
+    if (m && openCm(e, { title: m.title, items: m.items })) m.then();
+  };
+  /** The empty canvas's menu: Add node… (at `at`, else the middle), Undo, Redo. */
+  const paneMenuOf = (at?: { x: number; y: number }): CanvasMenu | null =>
+    readOnly
+      ? null
+      : {
+          title: "Canvas",
+          then: () => undefined,
+          items: [
+            {
+              id: "canvas.add_node",
+              label: "Add node…",
+              icon: Plus,
+              keys: "A",
+              onPick: () => openMenu(at),
+            },
+            "-",
+            {
+              id: "canvas.undo",
+              label: "Undo",
+              icon: Undo2,
+              keys: mod("Z"),
+              off: history?.undo ? undefined : "Nothing to undo",
+              onPick: history?.undo,
+            },
+            {
+              id: "canvas.redo",
+              label: "Redo",
+              icon: Redo2,
+              keys: `⇧${mod("Z")}`,
+              off: history?.redo ? undefined : "Nothing to redo",
+              onPick: history?.redo,
+            },
+          ],
+        };
   const paneMenu = (e: React.MouseEvent | MouseEvent) => {
-    if (readOnly) return;
-    const at = { x: e.clientX, y: e.clientY };
-    openCm(e as React.MouseEvent, {
-      items: [
-        { label: "Add node…", icon: Plus, keys: "A", onPick: () => openMenu(at) },
-        "-",
-        {
-          label: "Undo",
-          icon: Undo2,
-          keys: mod("Z"),
-          off: history?.undo ? undefined : "Nothing to undo",
-          onPick: history?.undo,
-        },
-        {
-          label: "Redo",
-          icon: Redo2,
-          keys: `⇧${mod("Z")}`,
-          off: history?.redo ? undefined : "Nothing to redo",
-          onPick: history?.redo,
-        },
-      ],
-    });
+    const m = paneMenuOf({ x: e.clientX, y: e.clientY });
+    if (m) openCm(e as React.MouseEvent, { items: m.items });
   };
+  useImperativeHandle(menus, () => ({ node: nodeMenuOf, pane: () => paneMenuOf() }));
 
   return (
     <CanvasCtx value={ctx}>

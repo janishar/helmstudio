@@ -23,6 +23,7 @@ import {
   type StudioLive,
 } from "@/components/pipelines/assistant";
 import { answer, take } from "./helpers";
+import { coverage } from "./coverage";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
@@ -525,5 +526,50 @@ describe("New batch on the Pipelines list", () => {
     expect(posts[0]).toMatchObject({ pipeline_id: plain.id });
     expect(push).toHaveBeenCalledWith("/pipelines/batches/nb1");
     await act(async () => void (await fill.undo!.undo()));
+  });
+
+  it("a pipeline's menu: Rename with a value saves it with Undo; Delete opens the confirm, nothing deleted (plan 46)", async () => {
+    const patches: unknown[] = [];
+    const deletes: string[] = [];
+    answer("GET", {});
+    answer("PATCH", {
+      "/v1/studio/pipelines/{pipeline_id}": ({ body }) => {
+        patches.push(body);
+        return { data: { ...plain, ...(body as object) } };
+      },
+    });
+    vi.spyOn(api, "DELETE").mockImplementation(((p: string) => {
+      deletes.push(p);
+      return Promise.resolve({
+        data: undefined,
+        error: undefined,
+        response: new Response(null, { status: 204 }),
+      });
+    }) as never);
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    const reg = new Registry();
+    reg.setPath("/pipelines");
+    const { Pipelines } = await import("@/components/pipelines/pipelines");
+    render(
+      <ToolsContext value={reg}>
+        <Pipelines
+          initial={{ batches: [], next_cursor: null }}
+          pipelines={[plain]}
+          workflows={[]}
+        />
+      </ToolsContext>,
+    );
+    const items = reg.current()!.spec.menu!("selection")!.items;
+    expect(coverage("batches", [items]).unlisted).toEqual([]);
+    const r = out(await act(async () => reg.press("selection", "pipeline.rename", "Fox at dawn")));
+    expect(r.text).toBe("Fox at night › Rename · Fox at dawn");
+    expect(patches).toEqual([{ title: "Fox at dawn" }]);
+    await act(async () => void (await r.undo!.undo()));
+    expect(patches).toEqual([{ title: "Fox at dawn" }, { title: "Fox at night" }]);
+    out(await act(async () => reg.press("selection", "pipeline.delete")));
+    expect(document.querySelector("dialog[open]")).toBeTruthy(); // the screen's own confirm
+    expect(deletes).toEqual([]);
   });
 });

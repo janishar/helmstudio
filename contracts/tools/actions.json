@@ -1283,6 +1283,43 @@
       ]
      }
     }
+   },
+   "items": {
+    "node.rename": {
+     "on": [
+      "node"
+     ]
+    },
+    "node.open_memory": {
+     "on": [
+      "node"
+     ]
+    },
+    "node.duplicate": {
+     "on": [
+      "node"
+     ]
+    },
+    "node.delete": {
+     "on": [
+      "node"
+     ]
+    },
+    "canvas.add_node": {
+     "on": [
+      "canvas"
+     ]
+    },
+    "canvas.undo": {
+     "on": [
+      "canvas"
+     ]
+    },
+    "canvas.redo": {
+     "on": [
+      "canvas"
+     ]
+    }
    }
   },
   "batches": {
@@ -1445,6 +1482,28 @@
        }
       }
      }
+    }
+   },
+   "items": {
+    "pipeline.open": {
+     "on": [
+      "pipeline"
+     ]
+    },
+    "pipeline.run": {
+     "on": [
+      "pipeline"
+     ]
+    },
+    "pipeline.rename": {
+     "on": [
+      "pipeline"
+     ]
+    },
+    "pipeline.delete": {
+     "on": [
+      "pipeline"
+     ]
     }
    }
   },

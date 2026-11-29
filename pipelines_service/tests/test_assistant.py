@@ -2148,7 +2148,7 @@ def test_every_menu_item_in_actions_json_is_offered_on_its_screen():
                 assert v["on"], (name, k)
                 assert assistant.press_unknown(route, k.replace("*", "x1")) is None, (name, k)
     assert assistant.press_unknown("/magic", "clip.split").startswith("press: clip.split is not a menu item")
-    assert assistant.press_unknown("/pipelines", "anything") is None  # no items yet: the tab answers
+    assert assistant.press_unknown("/hub", "anything") is None  # a screen with no items: the tab answers
 
 
 async def test_a_press_of_an_unknown_item_is_asked_again_and_a_known_one_reaches_the_tab(pool, fake):

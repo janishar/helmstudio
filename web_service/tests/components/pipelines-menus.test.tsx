@@ -173,13 +173,15 @@ describe("Pipelines panel", () => {
       .map((b) => b.textContent);
     expect(shown).toEqual(expect.arrayContaining(["Run", "Duplicate", "Open graph"]));
     expect(shown).not.toContain("Rename");
-    const menu = within(aside).getByRole("menu", { hidden: true });
+    // plan 46: the ⋯ button opens the shared menu (the right-click's and the Assistant's too)
+    fireEvent.click(within(aside).getByRole("button", { name: /^More for / }));
+    const menu = screen.getByRole("menu");
     expect(
       within(menu)
-        .getAllByRole("menuitem", { hidden: true })
+        .getAllByRole("menuitem")
         .map((m) => m.textContent),
-    ).toEqual(["Rename", "Delete"]);
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Rename", hidden: true }));
+    ).toEqual(["Open", "Run…", "Rename", "Delete"]);
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Rename" }));
     expect(screen.getByRole("dialog", { name: "Rename pipeline", hidden: true })).toBeTruthy();
     expect(screen.getByRole("button", { name: "New pipeline" })).toBeTruthy();
   });
