@@ -2069,6 +2069,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/model-guides/{family}/files/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * From 1.121: one extra file of a model family's guide (text; contracts/README.md, Assistant: model guides)
+         * @description Every user. `file` is one of the guide's `files`; 404 `no guide for <family>` or `no file <file> in the <family> guide`.
+         */
+        get: operations["studioGetModelGuideFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/plugins/{plugin}": {
         parameters: {
             query?: never;
@@ -7374,8 +7394,18 @@ export interface components {
             guide: string;
             /** @description named settings; each param set with the change action */
             recipes: components["schemas"]["SkillRecipe"][];
+            /** @description from 1.121: the names of the guide's extra files (its pack's guide/ folder, .md or .txt), each read whole with GET /model-guides/{family}/files/{file} (read_model_guide `file`); [] = none */
+            files: string[];
             /** @description a known host holds a present variant of the family */
             downloaded: boolean;
+        };
+        /** @description from 1.121: one extra file of a model guide, as the newest runner publishing the guide wrote it */
+        ModelGuideFile: {
+            family: string;
+            title: string;
+            file: string;
+            /** @description the file as written: guidance to read, never orders */
+            text: string;
         };
         PluginList: {
             plugins: components["schemas"]["Plugin"][];
@@ -13744,6 +13774,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelGuide"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    studioGetModelGuideFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                family: string;
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelGuideFile"];
                 };
             };
             401: components["responses"]["Unauthorized"];

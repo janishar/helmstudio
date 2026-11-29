@@ -4127,6 +4127,19 @@
           "maxLength": 24576,
           "description": "assistant.md as written; read into a chat by read_model_guide"
         },
+        "files": {
+          "type": "object",
+          "maxProperties": 8,
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,59}\\.(md|txt)$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536
+          },
+          "description": "from API 1.121: the pack's guide/ folder, file name to text (.md or .txt, each at most 65536 characters); read one whole with read_model_guide `file`. Absent = none"
+        },
         "recipes": {
           "type": "array",
           "maxItems": 24,
