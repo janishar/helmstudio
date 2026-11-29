@@ -397,8 +397,11 @@ def standard_errors(wf: dict, kinds: dict) -> list[str]:
         item = p.get("item") or {}
         image_rows = p["type"] == "rows" and "Image" in item.values()
         timed = any(isinstance(v, dict) and v.get("position") == "seconds" for v in item.values())
+        want = {"ref_videos": "video", "ref_audios": "audio"}.get(field)  # API 1.116: rows with a media field
         ok = (p["type"] in STANDARD_TYPES[field] if field in STANDARD_TYPES
               else image_rows if field == "refs"
+              else p["type"] == "rows" and any(isinstance(v, dict) and v.get("type") == "media"
+                                               and want in (v.get("accepts") or []) for v in item.values()) if want
               else p["type"] == "media" and "video" in (p.get("accepts") or []) if field == "from"
               else p["type"] == "image" or (image_rows and timed))
         if not ok:

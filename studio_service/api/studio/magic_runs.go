@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,7 +37,7 @@ import (
 // magicKindFields are each kind's shared fields in form order (size = width and height).
 var magicKindFields = map[string][]string{
 	"image": {"prompt", "refs", "size", "seed"},
-	"video": {"prompt", "first", "last", "length", "size", "seed"},
+	"video": {"prompt", "refs", "first", "last", "length", "size", "seed"}, // API 1.116: refs on a model that takes them
 	"voice": {"line", "voice", "seed"},
 	"frame": {"prompt", "refs", "size", "seed"}, // API 1.83: a board frame is a still of an image model
 	// API 1.85 (plan 39 phase H): music's style is its prompt; a sound may be made from a shot's video
@@ -218,17 +219,120 @@ func magicKinds(ws []registry.Workflow) dto.MagicKinds {
 				fields = slices.DeleteFunc(slices.Clone(magicKindFields[kind]), func(f string) bool { return !slices.Contains(fields, f) })
 			}
 			greyed := map[string]string{}
+			refs := modelRefs(w)
 			for _, f := range magicKindFields[kind] {
-				if !slices.Contains(fields, f) {
+				switch {
+				case slices.Contains(fields, f):
+				case refs != nil && slices.Contains(refs.NotWith, f): // API 1.116: H3 References has no first or last
+					greyed[f] = w.Standard.Model + " can't go with a first or last frame"
+				case f == "refs" && kind == "video":
+					greyed[f] = w.Standard.Model + " can't take references" + refsPick(ws, w)
+				default:
 					greyed[f] = w.Standard.Model + " can't take " + magicFieldWords[f]
 				}
 			}
 			info.Models = append(info.Models, dto.MagicModel{WorkflowID: w.ID, Name: w.Standard.Model, Title: w.Title, Env: w.Env, Family: modelFamily(w),
-				Fields: fields, Greyed: greyed, Seconds: w.Standard.Seconds, Advanced: advancedParams(w), Video: video})
+				Fields: fields, Greyed: greyed, Seconds: w.Standard.Seconds, Advanced: advancedParams(w), Video: video, Refs: refs})
 		}
 		out.Kinds = append(out.Kinds, info)
 	}
 	return out
+}
+
+// refsPick is ": pick <model>" naming a video model of w's family that takes references, "" without one.
+func refsPick(ws []registry.Workflow, w registry.Workflow) string {
+	for _, x := range standardModels(ws, w.Standard.Kind) {
+		if _, ok := x.Standard.Fields["refs"]; ok && x.ID != w.ID && modelFamily(x) == modelFamily(w) {
+			return ": pick " + x.Standard.Model
+		}
+	}
+	return ""
+}
+
+// refsTotal reads a rule "len(a) + len(b) + … > N" (all of a model's references together) as N.
+var refsTotal = regexp.MustCompile(`^len\(\w+\)(?: \+ len\(\w+\))+ > (\d+)$`)
+
+// modelRefs are a model's reference limits and tags (API 1.116, MagicModel.refs) from its rows params' own schema:
+// refs (pictures), ref_videos and ref_audios (their max, rules, mention, not_with, max_s); nil when it fills no refs.
+func modelRefs(w registry.Workflow) *dto.MagicRefs {
+	rowsOf := func(field string) (registry.Param, bool) {
+		path, ok := w.Standard.Fields[field]
+		if !ok {
+			return registry.Param{}, false
+		}
+		return findParam(w, path)
+	}
+	pics, ok := rowsOf("refs")
+	if !ok {
+		return nil
+	}
+	vids, vok := rowsOf("ref_videos")
+	auds, aok := rowsOf("ref_audios")
+	count := func(p registry.Param, ok bool) int {
+		switch {
+		case !ok:
+			return 0
+		case p.Max == nil:
+			return 50 // MagicRequest.refs' own bound
+		}
+		return int(*p.Max)
+	}
+	out := &dto.MagicRefs{Images: count(pics, true), Videos: count(vids, vok), Audios: count(auds, aok),
+		Mentions: dto.MagicMentions{Image: pics.Mention}, NotWith: []string{}}
+	out.Total = max(1, out.Images+out.Videos+out.Audios)
+	for _, p := range []registry.Param{pics, vids, auds} {
+		for _, r := range p.Rules {
+			if m := refsTotal.FindStringSubmatch(r.When); m != nil {
+				n, _ := strconv.Atoi(m[1])
+				out.Total = max(1, min(out.Total, n))
+			}
+		}
+		for _, f := range p.NotWith {
+			if (f == "first" || f == "last") && !slices.Contains(out.NotWith, f) {
+				out.NotWith = append(out.NotWith, f)
+			}
+		}
+	}
+	for _, x := range []struct {
+		p    registry.Param
+		ok   bool
+		kind string
+	}{{vids, vok, "video"}, {auds, aok, "audio"}} {
+		if !x.ok {
+			continue
+		}
+		s := x.p.MaxTotalS // all of a kind together, else what one reads
+		if f := mediaItem(x.p, x.kind); s == 0 && f != nil {
+			s = f.MaxS
+		}
+		if s > 0 && (out.MaxS == nil || s < *out.MaxS) {
+			out.MaxS = &s
+		}
+	}
+	if vok {
+		out.Mentions.Video = vids.Mention
+	}
+	if aok {
+		out.Mentions.Audio = auds.Mention
+		_, picName, _ := strings.Cut(w.Standard.Fields["refs"], ".")
+		for _, r := range auds.Rules {
+			out.AudioNeedsPicture = out.AudioNeedsPicture || strings.Contains(r.When, "len("+picName+") == 0")
+		}
+	}
+	return out
+}
+
+// mediaItem is a rows param's item field that is a media param accepting kind, with its name; nil without one.
+func mediaItem(p registry.Param, kind string) *registry.Param {
+	for _, name := range slices.Sorted(maps.Keys(p.Item)) {
+		var item registry.Param
+		if json.Unmarshal(p.Item[name], &item) == nil && item.Type == "media" && !item.Optional &&
+			slices.Contains(item.Accepts, kind) {
+			item.Name = name
+			return &item
+		}
+	}
+	return nil
 }
 
 // MagicKinds answers GET /magic/kinds.
@@ -345,6 +449,15 @@ func whyNot(ws []registry.Workflow, d magic.Doc, b *magic.Block) string {
 			}
 		}
 	}
+	// API 1.116: a video model's reference to a block with no take yet
+	if _, ok := w.Standard.Fields["refs"]; ok && b.Kind == "video" {
+		for _, r := range reqRefs(b.Request) {
+			id, _ := r["block"].(string)
+			if x := findBlock(d, id); x != nil && shownTake(x) == "" {
+				return strings.Split(x.Name, " · ")[0] + " has no take to use yet"
+			}
+		}
+	}
 	if _, ok := w.Standard.Fields["voice"]; ok && blockVoice(d, b) == "" {
 		return w.Standard.Model + " needs a voice"
 	}
@@ -454,6 +567,8 @@ type magicPics struct {
 	First, Last string
 	Refs        []string
 	RefAssets   []string
+	// API 1.116: other blocks' video and audio takes, on a model that fills ref_videos / ref_audios
+	Videos, Audios []string
 }
 
 // magicStyle and magicFraming are the words a frame's style and framing add to its prompt (and a shot made from it).
@@ -680,10 +795,34 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 	if path, p, ok := param("refs"); ok {
 		image, rows := rowField(p, "Image"), []any{}
 		for _, t := range pics.Refs {
-			if p.Max != nil && float64(len(rows)) >= *p.Max {
+			// an image model keeps its first max; a video model's run refuses past it with the pack's words (1.116)
+			if p.Max != nil && float64(len(rows)) >= *p.Max && magicServes(b.Kind) == "image" {
 				break
 			}
 			rows = append(rows, map[string]any{image: map[string]any{"take_id": t}})
+		}
+		inputs[path] = rows
+	}
+	// API 1.116: video and audio takes as their rows, each read from its start (the media param's max_s: 15 s); a
+	// video keeps its sound
+	for _, x := range []struct {
+		field, kind string
+		takes       []string
+	}{{"ref_videos", "video", pics.Videos}, {"ref_audios", "audio", pics.Audios}} {
+		path, p, ok := param(x.field)
+		if !ok {
+			continue
+		}
+		item, rows := mediaItem(p, x.kind), []any{}
+		for _, t := range x.takes {
+			if item == nil {
+				break
+			}
+			row := map[string]any{item.Name: map[string]any{"take_id": t}}
+			if _, ok := p.Item["sound"]; ok && x.kind == "video" {
+				row["sound"] = "keep"
+			}
+			rows = append(rows, row)
 		}
 		inputs[path] = rows
 	}
@@ -898,6 +1037,55 @@ func (s *Service) magicPicture(ctx context.Context, tx pgx.Tx, ownerID string, d
 		return "", network.NewConflictError(name+"'s "+part+" frame is being made; try again in a moment", nil)
 	}
 	return frameID, nil
+}
+
+// magicRefs puts block b's refs for model w into pics, in order (none when w fills no refs): on a model that fills
+// ref_videos or ref_audios (API 1.116) a block's take of that kind goes there as it is; every other pick is a picture
+// (magicPicture). frames false (the plan) leaves out a pick whose picture is a frame still to make.
+func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID string, d magic.Doc, b *magic.Block, w registry.Workflow, pics *magicPics, frames bool) error {
+	if _, ok := w.Standard.Fields["refs"]; !ok {
+		return nil
+	}
+	_, videos := w.Standard.Fields["ref_videos"]
+	_, audios := w.Standard.Fields["ref_audios"]
+	for _, r := range reqRefs(b.Request) {
+		asset, _ := r["asset"].(string)
+		if x := findBlock(d, reqString(r, "block")); x != nil && (videos || audios || !frames) {
+			name, take := strings.Split(x.Name, " · ")[0], shownTake(x)
+			if take == "" {
+				return network.NewUnprocessableError(name+" has no take to use yet", nil)
+			}
+			_, rows, err := loadTakes(ctx, tx, ownerID, []string{take})
+			if err != nil {
+				return err
+			}
+			row, ok := rows[take]
+			whole := r["part"] == "take"
+			switch {
+			case !ok:
+				return network.NewUnprocessableError(name+"'s take is gone", nil)
+			case whole && row.Kind == "video" && videos:
+				pics.Videos = append(pics.Videos, take)
+				continue
+			case whole && row.Kind == "audio" && audios:
+				pics.Audios = append(pics.Audios, take)
+				continue
+			case !frames:
+				if row.Kind == "image" {
+					pics.Refs, pics.RefAssets = append(pics.Refs, take), append(pics.RefAssets, "")
+				}
+				continue
+			}
+		}
+		t, err := s.magicPicture(ctx, tx, ownerID, d, r, "last")
+		if err != nil {
+			return err
+		}
+		if t != "" {
+			pics.Refs, pics.RefAssets = append(pics.Refs, t), append(pics.RefAssets, asset)
+		}
+	}
+	return nil
 }
 
 // ------------------------------------------------------------------ runs, takes and status
@@ -1384,24 +1572,22 @@ func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller,
 		return s.runTurns(ctx, tx, caller, row, session, d, b)
 	}
 	w, _ := magicModel(s.registry.Workflows(), b.Kind, b.Request)
-	first, last, refs := pickRefs(d, b)
+	first, last, _ := pickRefs(d, b)
 	var pics magicPics
 	var err error
-	if pics.First, err = s.magicPicture(ctx, tx, row.OwnerID, d, first, "last"); err != nil {
-		return nil, err
-	}
-	if pics.Last, err = s.magicPicture(ctx, tx, row.OwnerID, d, last, "first"); err != nil {
-		return nil, err
-	}
-	for _, r := range refs {
-		t, err := s.magicPicture(ctx, tx, row.OwnerID, d, r, "last")
-		if err != nil {
+	// only the picks its model takes: a request keeps first, last and refs across a model switch (API 1.116)
+	if _, ok := w.Standard.Fields["first"]; ok {
+		if pics.First, err = s.magicPicture(ctx, tx, row.OwnerID, d, first, "last"); err != nil {
 			return nil, err
 		}
-		if t != "" {
-			asset, _ := r["asset"].(string)
-			pics.Refs, pics.RefAssets = append(pics.Refs, t), append(pics.RefAssets, asset)
+	}
+	if _, ok := w.Standard.Fields["last"]; ok {
+		if pics.Last, err = s.magicPicture(ctx, tx, row.OwnerID, d, last, "first"); err != nil {
+			return nil, err
 		}
+	}
+	if err := s.magicRefs(ctx, tx, row.OwnerID, d, b, w, &pics, true); err != nil {
+		return nil, err
 	}
 	voiceID := blockVoice(d, b)
 	seed, seeded := reqNumber(b.Request, "seed")
@@ -1704,8 +1890,6 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 			out.Blocks = append(out.Blocks, pb)
 			continue
 		}
-		kinds = append(kinds, b.Kind)
-		anyRun = anyRun || b.Kind != "frame"
 		w, _ := magicModel(ws, b.Kind, b.Request)
 		// the host and peak as POST /runs/plan answers them, for the request without its pictures (a dialogue: its
 		// first turn's), on its Run on host when it has one
@@ -1713,8 +1897,24 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 		if isDialogue(b) {
 			pb0 = turnBlock(b, 0)
 		}
+		// API 1.116: a video model's references are planned with the takes they send (its add-on, Turbo Ref, and the
+		// peak follow them; a frame still to make is left out), and the run's own refusal is the block's reason
+		var pics magicPics
+		if b.Kind == "video" {
+			if err := s.magicRefs(ctx, tx, ownerID, d, b, w, &pics, false); err != nil {
+				pics = magicPics{}
+			}
+		}
 		_, probe, _, perr := s.probeRun(ctx, tx, caller, &dto.RunRequest{WorkflowID: w.ID,
-			Inputs: standardInputs(w, d, pb0, magicPics{}, blockVoice(d, pb0), -1), Host: hostOf(b)})
+			Inputs: standardInputs(w, d, pb0, pics, blockVoice(d, pb0), -1), Host: hostOf(b)})
+		var refused *network.APIError
+		if len(pics.Refs)+len(pics.Videos)+len(pics.Audios) > 0 && errors.As(perr, &refused) && refused.Code == 422 {
+			pb.Reason = &refused.Message
+			out.Blocks = append(out.Blocks, pb)
+			continue
+		}
+		kinds = append(kinds, b.Kind)
+		anyRun = anyRun || b.Kind != "frame"
 		if perr == nil {
 			if slots, _, reason := eligible(s.registry, s.registry.Hosts(), probe, time.Now()); reason == "" {
 				host := slices.Sorted(maps.Keys(slots))[0]
