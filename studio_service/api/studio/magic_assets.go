@@ -154,7 +154,7 @@ func (s *Service) PlanMagicViews(ctx context.Context, caller common.Caller, id, 
 		if a == nil {
 			return nil
 		}
-		return s.planBlocks(ctx, tx, caller, row.OwnerID, d, viewBlocks(d, a, v, viewModel(s.registry.Workflows(), v.Model)), &out)
+		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, viewBlocks(d, a, v, viewModel(s.registry.Workflows(), v.Model)), &out)
 	})
 	return out, err
 }

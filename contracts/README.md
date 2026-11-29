@@ -4771,7 +4771,7 @@ video prompt's @handles were only words.
   and `GET /magic/kinds` (show_board's models) carry `MagicModel.refs`; the Magic director skill says when to pick
   References (a character or place must look like its asset; a shot should move or sound like another).
 
-### Magic: voices as references (API 1.120; alpha.9 row 23, plan 45, board docs/mock/MagicReferences.dc.html frame 5; normative)
+### Magic: voices as references (API 1.120; alpha.9 row 23, plan 45, board docs/mock/MagicReferences.dc.html frame 4; normative)
 
 Owner, 2026-11-29: "Yes, build it" (character voices usable as audio references, so the Assistant sends Tom's
 designed voice to MiniMax H3 References instead of describing it in words). Until 1.120 a `MagicRef` could only be an

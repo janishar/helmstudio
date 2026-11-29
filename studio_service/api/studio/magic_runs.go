@@ -573,6 +573,8 @@ type magicPics struct {
 	RefAssets   []string
 	// API 1.116: other blocks' video and audio takes, on a model that fills ref_videos / ref_audios
 	Videos, Audios []string
+	// API 1.120: the part each audio take is read from (an asset's voice clip), nil for the whole take
+	AudioCuts []*dto.VoiceClip
 }
 
 // magicStyle and magicFraming are the words a frame's style and framing add to its prompt (and a shot made from it).
@@ -818,11 +820,15 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 			continue
 		}
 		item, rows := mediaItem(p, x.kind), []any{}
-		for _, t := range x.takes {
+		for i, t := range x.takes {
 			if item == nil {
 				break
 			}
-			row := map[string]any{item.Name: map[string]any{"take_id": t}}
+			media := map[string]any{"take_id": t}
+			if x.kind == "audio" && i < len(pics.AudioCuts) && pics.AudioCuts[i] != nil { // API 1.120: a voice's clip
+				media["in"], media["out"] = pics.AudioCuts[i].In, pics.AudioCuts[i].Out
+			}
+			row := map[string]any{item.Name: media}
 			if _, ok := p.Item["sound"]; ok && x.kind == "video" {
 				row["sound"] = "keep"
 			}
@@ -1046,14 +1052,48 @@ func (s *Service) magicPicture(ctx context.Context, tx pgx.Tx, ownerID string, d
 // magicRefs puts block b's refs for model w into pics, in order (none when w fills no refs): on a model that fills
 // ref_videos or ref_audios (API 1.116) a block's take of that kind goes there as it is; every other pick is a picture
 // (magicPicture). frames false (the plan) leaves out a pick whose picture is a frame still to make.
-func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID string, d magic.Doc, b *magic.Block, w registry.Workflow, pics *magicPics, frames bool) error {
+func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID, boardID string, d magic.Doc, b *magic.Block, w registry.Workflow, pics *magicPics, frames bool) error {
 	if _, ok := w.Standard.Fields["refs"]; !ok {
 		return nil
 	}
 	_, videos := w.Standard.Fields["ref_videos"]
 	_, audios := w.Standard.Fields["ref_audios"]
+	var runs []magicRunRow // read once, for a dialogue line's take
+	read := false
+	turnTake := func(x *magic.Block, n int) (string, error) {
+		if !read {
+			var err error
+			if runs, err = boardRuns(ctx, tx, boardID, d); err != nil {
+				return "", err
+			}
+			read = true
+		}
+		var mine []magicRunRow
+		for _, r := range runs {
+			if r.Block == x.ID {
+				mine = append(mine, r)
+			}
+		}
+		if ts := dialogueStatus(d, x, mine).Turns; n < len(ts) && ts[n].Take != nil {
+			return *ts[n].Take, nil
+		}
+		return "", nil
+	}
 	for _, r := range reqRefs(b.Request) {
 		asset, _ := r["asset"].(string)
+		if part := r["part"]; part == "voice" || part == "turn" { // API 1.120: a sound only, on a model that takes them
+			if !audios {
+				continue
+			}
+			take, cut, err := s.voiceRef(ctx, tx, ownerID, d, r, turnTake)
+			if err != nil {
+				return err
+			}
+			if take != "" {
+				pics.Audios, pics.AudioCuts = append(pics.Audios, take), append(pics.AudioCuts, cut)
+			}
+			continue
+		}
 		if x := findBlock(d, reqString(r, "block")); x != nil && (videos || audios || !frames) {
 			name, take := strings.Split(x.Name, " · ")[0], shownTake(x)
 			if take == "" {
@@ -1072,7 +1112,7 @@ func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID string, d ma
 				pics.Videos = append(pics.Videos, take)
 				continue
 			case whole && row.Kind == "audio" && audios:
-				pics.Audios = append(pics.Audios, take)
+				pics.Audios, pics.AudioCuts = append(pics.Audios, take), append(pics.AudioCuts, nil)
 				continue
 			case !frames:
 				if row.Kind == "image" {
@@ -1090,6 +1130,72 @@ func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID string, d ma
 		}
 	}
 	return nil
+}
+
+// voiceRef is an audio pick's take (API 1.120): an asset's voice clip ({asset, part: voice}) and its part, or line n
+// of a dialogue ({block, part: turn, turn: n}, 0-based) and its take; "" for a pick of nothing on the board, a 422 in
+// words the caller can act on when there is no sound to send.
+func (s *Service) voiceRef(ctx context.Context, tx pgx.Tx, ownerID string, d magic.Doc, r map[string]any,
+	turnTake func(*magic.Block, int) (string, error)) (string, *dto.VoiceClip, error) {
+	refuse := func(why string) (string, *dto.VoiceClip, error) {
+		return "", nil, network.NewUnprocessableError(why, nil)
+	}
+	if id, ok := r["asset"].(string); ok {
+		a := findAsset(d, id)
+		if a == nil {
+			return "", nil, nil
+		}
+		lines := "pick one of " + a.Name + "'s lines"
+		if a.VoiceID == nil {
+			return refuse(a.Name + " has no voice: design one first, or " + lines)
+		}
+		voices, err := readVoices(ctx, tx, s.registry, ownerID, []string{*a.VoiceID})
+		if err != nil {
+			return "", nil, err
+		}
+		v, ok := voices[strings.ToLower(*a.VoiceID)]
+		if !ok {
+			v, ok = voices[*a.VoiceID]
+		}
+		switch {
+		case !ok:
+			return refuse(a.Name + " has no voice: design one first, or " + lines)
+		case v.Voice.Clip == nil:
+			return refuse(a.Name + "'s voice has no clip: " + lines + " instead, or save a take as " + a.Name + "'s voice")
+		}
+		if _, rows, err := loadTakes(ctx, tx, ownerID, []string{v.Voice.Clip.TakeID}); err != nil {
+			return "", nil, err
+		} else if _, ok := rows[v.Voice.Clip.TakeID]; !ok {
+			return refuse(a.Name + "'s voice clip is gone: " + lines + " instead")
+		}
+		return v.Voice.Clip.TakeID, v.Voice.Clip, nil
+	}
+	x := findBlock(d, reqString(r, "block"))
+	if x == nil {
+		return "", nil, nil
+	}
+	name := strings.Split(x.Name, " · ")[0]
+	n, _ := reqNumber(r, "turn")
+	line := "line " + strconv.Itoa(int(n)+1)
+	switch {
+	case !isDialogue(x):
+		return refuse(name + " is not a dialogue: pick its take")
+	case n < 0 || int(n) >= len(dialogueTurns(x)):
+		return refuse(name + " has no " + line)
+	}
+	take, err := turnTake(x, int(n))
+	if err != nil {
+		return "", nil, err
+	}
+	if take == "" {
+		return refuse(name + "'s " + line + " has no take to use yet: run it first, or take it off")
+	}
+	if _, rows, err := loadTakes(ctx, tx, ownerID, []string{take}); err != nil {
+		return "", nil, err
+	} else if _, ok := rows[take]; !ok {
+		return refuse(name + "'s " + line + " take is gone")
+	}
+	return take, nil, nil
 }
 
 // ------------------------------------------------------------------ runs, takes and status
@@ -1593,7 +1699,7 @@ func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller,
 			return nil, err
 		}
 	}
-	if err := s.magicRefs(ctx, tx, row.OwnerID, d, b, w, &pics, true); err != nil {
+	if err := s.magicRefs(ctx, tx, row.OwnerID, row.ID, d, b, w, &pics, true); err != nil {
 		return nil, err
 	}
 	voiceID := blockVoice(d, b)
@@ -1866,14 +1972,14 @@ func (s *Service) PlanMagicBoard(ctx context.Context, caller common.Caller, id s
 		if err != nil {
 			return err
 		}
-		return s.planBlocks(ctx, tx, caller, row.OwnerID, d, blocks, &out)
+		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, blocks, &out)
 	})
 	return out, err
 }
 
 // planBlocks fills out with blocks' estimates on document d (owner's rates), the totals, the run order and the ask
 // rule.
-func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Caller, ownerID string, d magic.Doc, blocks []*magic.Block, out *dto.MagicPlan) error {
+func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Caller, ownerID, boardID string, d magic.Doc, blocks []*magic.Block, out *dto.MagicPlan) error {
 	var err error
 	if out.LimitMinutes, err = askAbove(ctx, tx); err != nil {
 		return err
@@ -1908,7 +2014,12 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 		// peak follow them; a frame still to make is left out), and the run's own refusal is the block's reason
 		var pics magicPics
 		if b.Kind == "video" {
-			if err := s.magicRefs(ctx, tx, ownerID, d, b, w, &pics, false); err != nil {
+			var refused *network.APIError
+			if err := s.magicRefs(ctx, tx, ownerID, boardID, d, b, w, &pics, false); errors.As(err, &refused) && refused.Code == 422 {
+				pb.Reason = &refused.Message // API 1.120: a voice with no clip, a line with no take: the run's own words
+				out.Blocks = append(out.Blocks, pb)
+				continue
+			} else if err != nil {
 				pics = magicPics{}
 			}
 		}
@@ -2047,7 +2158,7 @@ func (s *Service) PlanMagicDoc(ctx context.Context, caller common.Caller, id str
 		if blocks, err = pickBlocks(d, dto.MagicPick{Blocks: idsOf(blocks)}, nil); err != nil || len(blocks) == 0 {
 			return err
 		}
-		return s.planBlocks(ctx, tx, caller, row.OwnerID, d, blocks, &out)
+		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, blocks, &out)
 	})
 	return out, err
 }
