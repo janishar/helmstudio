@@ -48,6 +48,8 @@ export type Clip = {
   speed?: "fill";
   /** 1.113, a V1 video or image clip: its own fit over the sequence's */
   fit?: Fit;
+  /** 1.115: turned off, kept in place (absent = on): black and silence for its length */
+  off?: boolean;
 };
 /** 1.106: Duck music under voice (a sequence without it: off). */
 export type Ducking = { on: boolean; db?: number };
@@ -302,6 +304,7 @@ export function normalize(
       }
       n.gain_db = c.gain_db ?? 0;
       n.mute = c.mute ?? false;
+      if (c.off) n.off = true; // 1.115: turned off, kept in place
       if (c.link !== undefined) {
         // 1.50: an audio-track clip linked to a V1 clip
         if (video) add("link_track", name, cid);
@@ -459,7 +462,11 @@ export type Op =
       /** 1.113 */
       speed?: "fill" | null;
       fit?: Fit | null;
+      /** 1.115: false or null turns it on */
+      off?: boolean | null;
     }
+  /** 1.115: Detach sound: a V1 clip's own sound as audio-track clip `id`, linked to it */
+  | { op: "detach"; clip: string; track?: string; id: string }
   | { op: "ducking"; on?: boolean; db?: number }
   /** 1.113: the sequence's size, fps and fit (absent kept; fit null = contain) */
   | { op: "canvas"; width?: number; height?: number; fps?: number; fit?: Fit | null }
@@ -793,6 +800,7 @@ function editOp(doc: Doc, op: Op, takes: Takes): Doc | string {
     d.markers = d.markers!.filter((x) => x.id !== op.id);
     return d;
   }
+  if (op.op === "detach") return detach(d, op, takes, g); // 1.115
   if (op.op === "canvas") return canvas(d, op, takes)[0]; // 1.113
   if (op.op === "ducking") {
     // 1.106: absent fields kept
@@ -956,10 +964,12 @@ function editOp(doc: Doc, op: Op, takes: Takes): Doc | string {
       "crossfade",
       "speed",
       "fit",
+      "off",
     ] as const)
-      // link: 1.50; fades and crossfade: 1.106 (0 removes too); speed and fit: 1.113
+      // link: 1.50; fades and crossfade: 1.106 (0 removes too); speed and fit: 1.113; off: 1.115 (false = on)
       if (k in op) {
-        if (op[k] === null || (op[k] === 0 && k.includes("fade"))) delete c[k];
+        if (op[k] === null || (op[k] === 0 && k.includes("fade")) || (k === "off" && !op[k]))
+          delete c[k];
         else (c as Record<string, unknown>)[k] = op[k];
       }
   } else if (op.op === "fill") {
@@ -1014,6 +1024,57 @@ const dz = (c?: Clip) => c?.transition_in?.frames ?? 0;
  * seconds in even frames, 2 shorter while its handles or a clip's length do not hold it, else it goes; audio clips
  * start on the nearest frame and one running into the next clip or past V1's end is cut there; markers snap. A clip
  * rounding to no frames: `canvas_short`. Answers [the document or the code, warnings]. */
+/** 1.115, Detach sound on a copy d (t_detach): a V1 video clip's own sound as audio-track clip `id` (its take, in,
+ * out, hold and speed, at its start, its gain_db, mute and fades, linked to it) on `track` (absent: the first audio
+ * track with no clip over its span in samples, else a new track); the V1 clip is muted and loses gain_db and fades. */
+function detach(d: Doc, op: Extract<Op, { op: "detach" }>, takes: Takes, g: Grid): Doc | string {
+  const v1 = d.tracks[0].clips;
+  const i = v1.findIndex((c) => c.id === op.clip);
+  if (i < 0)
+    return d.tracks.some((t) => t.clips.some((c) => c.id === op.clip))
+      ? "detach_track"
+      : "unknown_clip";
+  const c = v1[i];
+  const take = tk(takes, c.take_id);
+  if (!take || c.offline || take.kind !== "video" || !take.has_audio) return "no_audio";
+  const nw: Clip = {
+    id: op.id,
+    take_id: c.take_id,
+    in: c.in,
+    out: c.out,
+    at: g.s(v1Starts(v1, takes, g)[0][i]),
+  };
+  if ("hold" in c) nw.hold = c.hold;
+  if ("speed" in c) nw.speed = c.speed;
+  nw.gain_db = c.gain_db;
+  nw.mute = c.mute;
+  if ("fade_in" in c) nw.fade_in = c.fade_in;
+  if ("fade_out" in c) nw.fade_out = c.fade_out;
+  nw.link = c.id;
+  const lo = g.smp(nw.at!);
+  const hi = lo + aLen(nw, g);
+  const free = (t: Track) =>
+    t.clips.every((x) => g.smp(x.at!) >= hi || g.smp(x.at!) + aLen(x, g) <= lo);
+  let t: Track | undefined;
+  if (op.track !== undefined) {
+    t = d.tracks.slice(1).find((x) => x.name === op.track);
+    if (!t) return "unknown_track";
+  } else {
+    t = d.tracks.slice(1).find(free);
+    if (!t) {
+      if (d.tracks.length > MAX_AUDIO_TRACKS) return "too_many_tracks";
+      t = { kind: "audio", gain_db: 0, mute: false, clips: [] };
+      d.tracks.push(t);
+    }
+  }
+  t.clips.push(nw);
+  c.mute = true;
+  delete c.gain_db;
+  delete c.fade_in;
+  delete c.fade_out;
+  return d;
+}
+
 function canvas(d: Doc, op: Extract<Op, { op: "canvas" }>, takes: Takes): [Doc | string, string[]] {
   const tg = d.target;
   const warns: string[] = [];
@@ -1388,14 +1449,18 @@ export function frameAt(
   const sounds: Sound[] = [];
   const v1t = doc.tracks[0];
   const v1 = v1t.clips;
-  const dins = [...v1.map((c) => c.transition_in?.frames ?? 0), 0];
+  // 1.115: a dissolve next to an off clip plays as a cut
+  const dins = [
+    ...v1.map((c, k) => (c.off || (k && v1[k - 1].off) ? 0 : (c.transition_in?.frames ?? 0))),
+    0,
+  ];
   v1.forEach((c, k) => {
     const kind = kindOf(c, takes);
     const a = g.f(c.at!);
     const ln = lenOf(c, kind, g);
     const start = a - Math.floor(dins[k] / 2);
     const end = a + ln + Math.floor(dins[k + 1] / 2);
-    if (kind === "slot" || !(start <= f && f < end)) return;
+    if (kind === "slot" || c.off || !(start <= f && f < end)) return; // 1.115: off is black and silence
     const mixIn = dins[k] && f < a + Math.floor(dins[k] / 2) ? (f - start) / dins[k] : 1;
     const outFrom = a + ln - Math.floor(dins[k + 1] / 2);
     const mixOut = dins[k + 1] && f >= outFrom ? (f - outFrom) / dins[k + 1] : 0;
@@ -1420,7 +1485,7 @@ export function frameAt(
   const duck = duckOf(doc, takes);
   for (const t of doc.tracks.slice(1))
     for (const c of t.clips) {
-      if (!c.take_id || c.offline || c.mute || t.mute) continue;
+      if (!c.take_id || c.offline || c.mute || t.mute || c.off) continue;
       const a = g.f(c.at!);
       const end = a + lenOf(c, "video", g, true);
       const x = xfade(doc, c, takes);
@@ -1469,7 +1534,7 @@ export function xfade(
   c: Clip,
   takes: Takes,
 ): { frames: number; mode: "blend" | "dip" } | null {
-  if (!c.crossfade || !c.take_id || "hold" in c) return null;
+  if (!c.crossfade || !c.take_id || "hold" in c || c.off) return null; // 1.115: off is silence
   const g = new Grid(doc.target);
   const take = c.offline ? undefined : takes[c.take_id];
   const blend = !!take?.duration_s && g.smp(c.out!) + g.smp(c.crossfade) <= g.smp(take.duration_s);
@@ -1513,7 +1578,7 @@ export function duckOf(doc: Doc, takes: Takes): { db: number; spans: [number, nu
   const spans: [number, number][] = [];
   for (const t of doc.tracks.slice(1))
     for (const c of t.clips) {
-      if (t.mute || c.mute || c.offline || !c.take_id) continue;
+      if (t.mute || c.mute || c.offline || c.off || !c.take_id) continue;
       if (takes[c.take_id]?.sound !== "voice") continue;
       const x = xfade(doc, c, takes);
       const a = g.f(c.at!);

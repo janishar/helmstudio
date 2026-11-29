@@ -13,6 +13,9 @@ import frameFades from "../../contracts/fixtures/timelines/frame-at.fades.json";
 import editsCanvas from "../../contracts/fixtures/timelines/edits.canvas.json";
 import normalizeSpeed from "../../contracts/fixtures/timelines/normalize.speed.json";
 import frameSpeed from "../../contracts/fixtures/timelines/frame-at.speed.json";
+// 1.115: Detach sound and Turn off
+import editsDetach from "../../contracts/fixtures/timelines/edits.detach.json";
+import frameOff from "../../contracts/fixtures/timelines/frame-at.off.json";
 import {
   Grid,
   apply,
@@ -95,6 +98,13 @@ run("normalize, speed (1.113)", normalizeSpeed as unknown as Fx, (c, takes) =>
   normalize(c.document as Doc, takes, c.previous as Doc | undefined),
 );
 run("frame-at, speed (1.113)", frameSpeed as unknown as Fx, (c, takes) =>
+  frameAt(c.document as Doc, c.frame as number, takes),
+);
+
+run("edits, detach and off (1.115)", editsDetach as unknown as Fx, (c, takes) =>
+  apply(c.document as Doc, c.op as Op, takes),
+);
+run("frame-at, off (1.115)", frameOff as unknown as Fx, (c, takes) =>
   frameAt(c.document as Doc, c.frame as number, takes),
 );
 
