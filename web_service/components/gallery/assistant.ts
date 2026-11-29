@@ -5,6 +5,7 @@ import { api, ok, type S } from "@/lib/api";
 import { done, failed } from "@/lib/assistant";
 import type { ScreenSpec } from "@/components/assistant/tools";
 import type { Item } from "@/components/context-menu";
+import { findItem, pick, refusal } from "@/lib/menu-press";
 import { takeById, type LibraryAsk } from "@/components/assistant/library";
 import type { Outcome } from "@/lib/assistant";
 import { safeUrl } from "@/lib/format";
@@ -102,6 +103,29 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
       return t && c.menu ? c.menu(t) : null;
     },
     selected: () => (c.selecting && c.picked.size ? "selection" : (c.current?.id ?? null)),
+    // owner pick 5 (2026-11-29): a dialog item may be filled and saved: Rename with value saves the name, as the
+    // Rename dialog's Save does, with Undo; without value it opens the dialog. Delete opens the screen's confirm.
+    press: async (on, id, value) => {
+      const tid = on === "selection" ? ([...c.picked][0] ?? c.current?.id) : on;
+      const t = c.takes?.find((x) => x.id === tid) ?? (c.current?.id === tid ? c.current : null);
+      const m = t && c.menu ? c.menu(t) : null;
+      if (!t || !m) return failed(`Press · no take ${on} here`);
+      const items = m.load ? await m.load() : m.items;
+      const f = findItem(items, id, [m.title]);
+      const no = refusal(f, id, value);
+      if (no) return no;
+      const line = f!.path.join(" › ");
+      if (id === "take.rename" && typeof value === "string" && value.trim()) {
+        const was = t.title;
+        c.replace(await patch(t.id, { title: value.trim() }));
+        return done(`${line} · ${value.trim()}`, {
+          undo: { undo: async () => c.replace(await patch(t.id, { title: was })) },
+        });
+      }
+      m.then?.();
+      pick(f!.item, value);
+      return done(line);
+    },
     summary: () => ({
       search: c.q,
       filters: { ...c.filter, order: undefined },

@@ -3460,6 +3460,44 @@
      },
      "card": "delete"
     }
+   },
+   "items": {
+    "variant.cancel_download": {
+     "on": [
+      "variant"
+     ]
+    },
+    "variant.copy.*": {
+     "on": [
+      "variant"
+     ]
+    },
+    "variant.delete": {
+     "on": [
+      "variant"
+     ]
+    },
+    "variant.download": {
+     "on": [
+      "variant"
+     ]
+    },
+    "variant.licence": {
+     "on": [
+      "variant"
+     ]
+    },
+    "variant.open": {
+     "on": [
+      "variant"
+     ]
+    },
+    "variant.show_in_finder": {
+     "on": [
+      "variant"
+     ],
+     "yours": true
+    }
    }
   },
   "magic": {
@@ -3865,6 +3903,56 @@
     "block.voice.*": {
      "on": [
       "block"
+     ]
+    },
+    "board.add_lane": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.mode.insert": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.mode.overwrite": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.play": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.redo": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.run": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.side_panel": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.snap": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.stop_runs": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.undo": {
+     "on": [
+      "toolbar"
      ]
     },
     "effect.copy_to_selected": {

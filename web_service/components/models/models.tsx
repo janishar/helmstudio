@@ -135,6 +135,11 @@ export function ModelsScreen({ tab }: { tab: "models" | "loras" }) {
       host,
       shown: model && variant ? { m: model, v: variant, host: aim || host } : null,
       row: () => row.current,
+      menu: (model, variant) => {
+        const m = list?.models.find((x) => x.id === model);
+        const v = m?.variants.find((x) => x.id === variant);
+        return m && v ? cardMenuOf(m, v) : null;
+      },
       openRow: async (model, variant, h) => {
         setHost((x) => (x && x !== h ? h : x));
         setSel({ model, variant });
@@ -149,25 +154,37 @@ export function ModelsScreen({ tab }: { tab: "models" | "loras" }) {
     }),
   );
   // a variant card's right-click (docs/mock/ContextMenus.dc.html frame 10): selects it, then the panel's actions
-  function cardMenu(e: React.MouseEvent, m: Model, v: Variant) {
-    if (!list) return;
+  function cardMenuOf(
+    m: Model,
+    v: Variant,
+  ): { title: string; items: Item[]; then: () => void } | null {
+    if (!list) return null;
     const run = (d: Ask["d"]) => () => setAsk({ m: m.id, v: v.id, d });
     // the open panel's target host when it shows this variant, else the one it opens on
     const r = row.current;
     const target = r?.m.id === m.id && r.v.id === v.id ? r.target : firstTarget(list, v, aim, host);
     const plan = downloadPlan(list, v, target);
     const on = v.hosts.find((h) => h.host === target);
-    const h = openMenu(e, {
+    return {
       title: `${m.title} · ${v.title}`,
+      then: () => setSel({ model: m.id, variant: v.id }),
       items: [
-        { label: "Open", icon: PanelRight, onPick: () => setSel({ model: m.id, variant: v.id }) },
         {
+          id: "variant.open",
+          label: "Open",
+          icon: PanelRight,
+          onPick: () => setSel({ model: m.id, variant: v.id }),
+        },
+        {
+          id: "variant.licence",
           label: "Licence",
           icon: FileText,
           off: plan.licence ? undefined : "No licence named",
           onPick: run("licence"),
         },
         {
+          id: "variant.show_in_finder",
+          yours: true, // your machine's own file window
           label: "Show in Finder", // greyed outside the Mac app, saying why (ModelFolders 5c)
           icon: FolderOpen,
           off: (on?.folder ? revealOff(target) : `Not on ${target}`) ?? undefined,
@@ -178,6 +195,7 @@ export function ModelsScreen({ tab }: { tab: "models" | "loras" }) {
         admin &&
           (on?.state === "downloading" && on.job
             ? {
+                id: "variant.cancel_download",
                 label: "Cancel download",
                 icon: X,
                 // the panel's Cancel download's call
@@ -191,6 +209,7 @@ export function ModelsScreen({ tab }: { tab: "models" | "loras" }) {
                     .catch((e) => setMenuError(message(e))),
               }
             : {
+                id: "variant.download",
                 label: "Download to host…",
                 icon: Download,
                 off: plan.blocked
@@ -199,6 +218,7 @@ export function ModelsScreen({ tab }: { tab: "models" | "loras" }) {
                 onPick: run("download"),
               }),
         admin && {
+          id: "variant.delete",
           label: "Delete from host…",
           icon: Trash2,
           danger: true,
@@ -206,8 +226,11 @@ export function ModelsScreen({ tab }: { tab: "models" | "loras" }) {
           onPick: run("delete"),
         },
       ],
-    });
-    if (h) setSel({ model: m.id, variant: v.id });
+    };
+  }
+  function cardMenu(e: React.MouseEvent, m: Model, v: Variant) {
+    const menu = cardMenuOf(m, v);
+    if (menu && openMenu(e, { title: menu.title, items: menu.items })) menu.then();
   }
   // frame 1: the picked host's folders (Edit… is there), or every host with more than one
   const strips = !list
@@ -359,6 +382,7 @@ function copyItems(list: List, v: Variant, host: string): Item[] {
     "-",
     { label: `Copies on ${host}`, heading: true },
     ...h!.copies!.map((c) => ({
+      id: `variant.copy.${c.folder}`,
       label: folderById(list, host, c.folder)?.name ?? c.folder,
       icon: c.folder === h!.folder ? Check : HardDrive,
       keys: copyWord(c, h!.folder),
