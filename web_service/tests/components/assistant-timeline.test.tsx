@@ -722,6 +722,31 @@ describe("menu and press on the Timeline", () => {
     expect(pressed.undo).toBeDefined();
   });
 
+  it("a marker's Rename with a value saves the name (owner pick 5), not its inline field", async () => {
+    const renameMarker = vi.fn();
+    const pick = vi.fn();
+    const c = {
+      tl: TL,
+      doc: TL,
+      frame: 0,
+      range: null,
+      sel: [],
+      plan: null,
+      open: null,
+      get: () => TL,
+      set: () => undefined,
+      inQueue: (f: () => Promise<unknown>) => f(),
+      renameMarker,
+      menu: () => ({
+        title: "Marker at 0:04",
+        items: [{ id: "marker.rename", label: "Rename", onPick: pick }],
+      }),
+    } as unknown as TimelineCtx;
+    await timelineTools(c).press!("mk1", "marker.rename", "Chorus");
+    expect(renameMarker).toHaveBeenCalledWith("mk1", "Chorus");
+    expect(pick).not.toHaveBeenCalled();
+  });
+
   it("a press whose edit the sequence refuses at once says why, not done (review of alpha.9)", async () => {
     const notices = { current: "" };
     const c = {

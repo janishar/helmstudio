@@ -23,7 +23,7 @@ import { ItemButton, useItemKeys } from "@/components/item-button";
 import { ErrorNote } from "@/components/kit";
 import { AddDialog, type AddAt } from "@/components/magic/add";
 import { AssetDialog } from "@/components/magic/asset-dialog";
-import { BoardSwitcher } from "@/components/magic/boards";
+import { BoardSwitcher, type BoardsMenu } from "@/components/magic/boards";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { BlockDialog, CompareDialog } from "@/components/magic/block-dialog";
 import { FrameDialog } from "@/components/magic/frame-dialog";
@@ -297,6 +297,7 @@ function Editor({ board }: { board: Board }) {
   // the Assistant's screen actions and summary (tools/actions.json `magic`); its menu and press act through `act`
   const actRef = useRef<Act | null>(null);
   const toolbarRef = useRef<MenuItem[]>([]);
+  const boardsMenu = useRef<BoardsMenu | null>(null);
   useScreenTools({
     // eslint-disable-next-line react-hooks/refs -- the player is read when an action runs, after render
     ...magicTools({
@@ -395,6 +396,7 @@ function Editor({ board }: { board: Board }) {
       },
       gallery: setPicking,
       toolbar: () => toolbarRef.current,
+      boards: () => boardsMenu.current,
       views: board.makeViews,
       board: board.id,
       fromBoard: (fid, before = []) => {
@@ -685,7 +687,7 @@ function Editor({ board }: { board: Board }) {
         <h1 className="sr-only">Magic: {board.name}</h1>
         {/* a long name (a board named from its prompt is up to 5 words) cuts short before the bar wraps (walk) */}
         <div className="flex flex-wrap items-center gap-3 md:flex-nowrap md:[&>*:not(:first-child)]:shrink-0">
-          <BoardSwitcher board={board} />
+          <BoardSwitcher board={board} menus={boardsMenu} />
           {board.namedBy && (
             <span
               role="status"

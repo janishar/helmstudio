@@ -1495,6 +1495,10 @@ export function TimelineEditor({ id }: { id?: string }) {
       dialog: lib.ask,
       voiceCtx: ANY,
       menu: (on) => menuOf(on) ?? null,
+      renameMarker: (id, name) => {
+        const m = doc?.markers?.find((x) => x.id === id);
+        if (m) commit({ op: "marker", id, at: m.at, name });
+      },
       notices: noticeRef,
     }),
   );

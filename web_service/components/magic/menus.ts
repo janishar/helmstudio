@@ -201,6 +201,11 @@ export type Act = {
   kinds?: Kinds | null;
   /** plan 46 phase 4: the header's and the board tools' buttons as items (the Assistant's `toolbar`) */
   toolbar?: () => MenuItem[];
+  /** plan 46: the board name's menu (New, Sample, Rename, Delete board) and Rename's save */
+  boards?: () => {
+    menu: () => { title: string; items: Item[] };
+    rename: (name: string) => void;
+  } | null;
   /** API 1.115: Detach sound on these shots, its toast after (absent: the edit alone) */
   detach?: (ids: string[]) => void;
 };

@@ -4,7 +4,7 @@
 // and edits held meanwhile; the bar's and the blocks' menu; History's words and menu; the screen's actions and summary;
 // navigate to /magic with a board.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { sampleBoard } from "@/lib/magic-fixture";
 import type { Op } from "@/lib/magic";
 import type { S } from "@/lib/api";
@@ -310,5 +310,22 @@ describe("Magic's toolbar", () => {
     );
     const run = await spec.press!("toolbar", "board.run");
     expect("card" in run && run.card).toMatchObject({ kind: "magic_run", tags: ["uses the GPU"] });
+  });
+
+  it("the board name's menu: Delete board asks on the delete card; Rename with a value saves the name", async () => {
+    const reg = new Registry();
+    reg.setPath("/magic");
+    await openBoard(reg);
+    const spec = reg.current()!.spec;
+    const m = spec.menu!("board")!;
+    expect(coverage("magic", [m.items]).unlisted).toEqual([]);
+    // the sample is the only board: Delete board is greyed with why (the card itself: menu-coverage.test)
+    const del = await spec.press!("board", "boards.delete");
+    expect("card" in del ? del.card.kind : del.text).toMatch(
+      /^delete$|greyed: It's the only board$/,
+    );
+    const r = await act(async () => spec.press!("board", "boards.rename", "Rain at dusk"));
+    expect("card" in r ? r : r.text).toMatch(/ › Rename · Rain at dusk$/);
+    await waitFor(() => expect(screen.getAllByText("Rain at dusk").length).toBeGreaterThan(0));
   });
 });

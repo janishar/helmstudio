@@ -268,5 +268,9 @@ describe("a pipeline's menus as actions", () => {
     const r = await spec.press!("judge", "node.delete");
     expect("card" in r && r.card).toMatchObject({ kind: "delete", danger: true });
     expect(edit).not.toHaveBeenCalled();
+    // owner pick 5: Rename with a value saves the card's title as its in-place edit does
+    const named = await act(async () => spec.press!("judge", "node.rename", "Pick the sharpest"));
+    expect("card" in named ? null : named.text).toMatch(/ › Rename · Pick the sharpest$/);
+    expect(edit).toHaveBeenCalledTimes(1);
   });
 });

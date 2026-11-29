@@ -63,6 +63,8 @@ export type TimelineCtx = {
   dialog: (a: LibraryAsk, progress: (text: string) => void) => Promise<Outcome>;
   voiceCtx: VoiceCtx;
   /** plan 46: the lanes' right-click menu of a thing (editor's menuOf); `then` selects what it acts on */
+  /** a marker's name saved (its inline field's save) */
+  renameMarker?: (id: string, name: string) => void;
   /** the last notice an edit set (a refusal), so a press says why nothing was saved */
   notices?: { current: string };
   menu?: (on: string) => {
@@ -322,7 +324,10 @@ export function timelineTools(c: TimelineCtx): ScreenSpec {
         const before = c.get()!.revision;
         m.then?.(); // selects what it acts on, as the right-click does
         if (c.notices) c.notices.current = "";
-        pick(f!.item, value);
+        // owner pick 5: a marker's Rename with a value saves the name (its inline field's save), with Undo
+        const name = typeof value === "string" ? value.trim() : "";
+        if (id === "marker.rename" && name && c.renameMarker) c.renameMarker(on, name);
+        else pick(f!.item, value);
         await c.inQueue(async () => undefined); // its edits saved
         const n = c.get()!.revision - before;
         let after = c.get()!.revision;

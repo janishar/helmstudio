@@ -170,6 +170,14 @@ export function editorTools(c: EditorCtx): ScreenSpec {
       if (no) return no;
       const line = f!.path.join(" › ");
       m.then();
+      // owner pick 5: Rename with a value saves the card's title as its in-place edit does (⌘Z takes it back)
+      const name = typeof value === "string" ? value.trim() : "";
+      if (
+        id === "node.rename" &&
+        name &&
+        c.menus?.()?.rename(on === "selection" ? c.selected! : on, name)
+      )
+        return done(`${line} · ${name}`);
       if (id === "node.delete")
         return deleteCard(
           `Delete · ${line}`,

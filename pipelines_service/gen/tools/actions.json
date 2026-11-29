@@ -4064,6 +4064,31 @@
       "toolbar"
      ]
     },
+    "boards.delete": {
+     "on": [
+      "board"
+     ]
+    },
+    "boards.new": {
+     "on": [
+      "board"
+     ]
+    },
+    "boards.open": {
+     "on": [
+      "board"
+     ]
+    },
+    "boards.rename": {
+     "on": [
+      "board"
+     ]
+    },
+    "boards.sample": {
+     "on": [
+      "board"
+     ]
+    },
     "effect.copy_to_selected": {
      "on": [
       "effect"

@@ -30,7 +30,8 @@ export type MagicOn =
   | "tie"
   | "effect"
   | "view"
-  | "toolbar";
+  | "toolbar"
+  | "board";
 
 /** The menu of a thing on the board: a block id, `selection`, a lane id, `<lane>@<seconds>` (the empty lane there),
  * an asset id, a join's key, `tie:<block>`; null when there is none. */
@@ -41,6 +42,10 @@ export function magicMenu(
   const d = a.doc;
   if (on === "toolbar")
     return a.toolbar ? { title: "Board", items: a.toolbar(), kind: "toolbar" } : null;
+  if (on === "board") {
+    const b = a.boards?.();
+    return b ? { ...b.menu(), kind: "board" } : null;
+  }
   let id = on;
   if (on === "selection") {
     if (a.sel.length > 1) return { ...multiMenu(a, a.sel), kind: "selection" };
@@ -123,6 +128,23 @@ export async function magicPress(
   const f = findItem(m.items, id, [m.title.split(" · ")[0]]);
   const no = refusal(f, id, value);
   if (no) return no;
+  // the board name's menu (plan 46): Rename with a value saves the name (owner pick 5), Delete board asks first
+  if (m.kind === "board") {
+    const line = f!.path.join(" › ");
+    const name = typeof value === "string" ? value.trim() : "";
+    if (id === "boards.rename" && name)
+      return (real.boards?.()?.rename(name), done(`${line} · ${name}`));
+    if (id === "boards.delete")
+      return deleteCard(
+        `Delete the board ${m.title}?`,
+        m.title,
+        "Your other boards, and the takes in the Gallery",
+        "The same as Delete board.",
+        async () => (pick(f!.item), done(`Deleted · ${line}`)),
+      );
+    pick(f!.item, value);
+    return done(line);
+  }
   // the toolbar's buttons act through the board itself, not the Act: what spends or stops asks on its card here
   if (m.kind === "toolbar") {
     const line = f!.path.join(" › ");

@@ -147,10 +147,15 @@ function Picker({
       },
     ],
   });
-  useMenuTools("Create · Elements", (on) => {
-    const e = shown.find((x) => x.id === on);
-    return e ? elementMenu(e) : null;
-  });
+  useMenuTools(
+    "Create · Elements",
+    (on) => {
+      const e = shown.find((x) => x.id === on);
+      return e ? elementMenu(e) : null;
+    },
+    undefined,
+    { confirms: ["element.delete"] },
+  );
   async function remove(e: Item) {
     try {
       await ok(api.DELETE("/v1/studio/library/{item_id}", { params: { path: { item_id: e.id } } }));

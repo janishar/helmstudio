@@ -549,6 +549,7 @@ function VoiceList({
       await rename(x, name);
       return name;
     },
+    { confirms: ["voice.delete"] },
   );
   const voiceMenu = (e: React.MouseEvent, x: Item) => {
     if (renaming !== x.id && openMenu(e, voiceMenuOf(x)) && !reason(x)) setPicked(x.id);

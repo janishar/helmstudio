@@ -346,6 +346,7 @@ function Picker({
       await renameLora(on, name);
       return name;
     },
+    { confirms: ["lora.delete"] },
   );
 
   const icon = "grid size-6 place-items-center rounded-lg bg-s3 text-t2 hover:text-t1";

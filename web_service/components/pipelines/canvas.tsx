@@ -8,7 +8,16 @@
 // published list in Add node, and a fanned-out step drawn as a stack of cards with "× item · max N".
 import "@xyflow/react/dist/base.css";
 import "@/components/graph/graph.css";
-import { createContext, use, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -116,6 +125,8 @@ export type CanvasMenu = { title: string; items: Item[]; then: () => void };
 export type CanvasMenus = {
   node: (id: string) => CanvasMenu | null;
   pane: () => CanvasMenu | null;
+  /** the card's title saved as its in-place edit saves it (false: read-only) */
+  rename: (id: string, title: string) => boolean;
 };
 
 export function PipelineCanvas(props: CanvasProps) {
@@ -379,7 +390,11 @@ function Canvas({
     const m = paneMenuOf({ x: e.clientX, y: e.clientY });
     if (m) openCm(e as React.MouseEvent, { items: m.items });
   };
-  useImperativeHandle(menus, () => ({ node: nodeMenuOf, pane: () => paneMenuOf() }));
+  useImperativeHandle(menus, () => ({
+    node: nodeMenuOf,
+    pane: () => paneMenuOf(),
+    rename: (id, t) => (rename ? (rename(id, t), true) : false),
+  }));
 
   return (
     <CanvasCtx value={ctx}>

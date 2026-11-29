@@ -6,6 +6,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState }
 import { api, message, ok, okOr, type S } from "@/lib/api";
 import {
   SCREENS,
+  deleteCard,
   argsError,
   asked,
   done,
@@ -322,9 +323,12 @@ export function useMenuTools(
   sees: string,
   menu: (on: string) => { title: string; items: Item[] } | null,
   rename?: (on: string, id: string, name: string) => Promise<string | null>,
+  /** `confirms`: the danger items that open their own confirm (an inline Delete?); any other danger item asks on the
+   * delete card first. `screen`: the screen it sits on (Create's by default) */
+  { confirms = [], screen = "create" }: { confirms?: string[]; screen?: keyof typeof SCREENS } = {},
 ) {
   useScreenTools({
-    screen: "create",
+    screen,
     sees: [sees],
     summary: () => ({}),
     actions: {},
@@ -339,6 +343,14 @@ export function useMenuTools(
       const name = typeof value === "string" ? value.trim() : "";
       const saved = name && rename ? await rename(on, id, name) : null;
       if (saved) return done(`${line} · ${saved}`);
+      if (f!.item.danger && !confirms.includes(id))
+        return deleteCard(
+          `Delete · ${line}`,
+          m.title,
+          "Everything else",
+          "This can't be undone. The same as the menu item.",
+          async () => (pick(f!.item, value), done(`Deleted · ${line}`)),
+        );
       pick(f!.item, value);
       return done(line);
     },
