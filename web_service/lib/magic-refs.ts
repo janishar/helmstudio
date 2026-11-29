@@ -38,12 +38,16 @@ export function refTags(d: Doc, takes: Takes, refs: Ref[], lim?: Limits) {
   });
 }
 
-/** The seconds a take pick is read for (its first max_s), 0 unknown. */
+/** The seconds a take pick is read for (its first max_s), 0 unknown; a short sound as studio reads it, padded with
+ * silence to `audio_pad_s` (API 1.117-1.118). */
 function readS(d: Doc, takes: Takes, r: Ref, lim: Limits) {
   if (!("block" in r)) return 0;
   const b = d.blocks.find((x) => x.id === r.block);
   const t = b && shown(b, takes);
-  return Math.min(t?.duration ?? 0, lim.max_s ?? Infinity);
+  const s = t?.duration ?? 0;
+  const pad =
+    s > 0 && lim.audio_pad_s && refKind(d, takes, r, lim) === "audio" ? lim.audio_pad_s : 0;
+  return Math.min(Math.max(s, pad), lim.max_s ?? Infinity);
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

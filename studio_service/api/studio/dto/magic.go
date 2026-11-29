@@ -182,6 +182,7 @@ type MagicRefs struct {
 	MaxS              *float64      `json:"max_s"`
 	Mentions          MagicMentions `json:"mentions"`
 	AudioNeedsPicture bool          `json:"audio_needs_picture"`
+	AudioPadS         *float64      `json:"audio_pad_s,omitempty"` // an audio reference shorter is read padded to it (API 1.118)
 	NotWith           []string      `json:"not_with"`
 }
 

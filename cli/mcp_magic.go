@@ -60,6 +60,9 @@ func (s *mcpServer) magicHandlers() map[string]toolFunc {
 				return nil, err
 			}
 			ids, _ := in["blocks"].([]any)
+			if _, ok := in["blocks"]; ok && len(ids) == 0 { // as studio's: an empty list is no read of the board
+				return nil, fmt.Errorf("blocks must name a block")
+			}
 			lane, picked := in["lane"].(string)
 			if _, ok := in["blocks"]; ok || picked {
 				want := []string{}

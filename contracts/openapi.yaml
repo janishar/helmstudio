@@ -9679,6 +9679,7 @@ components:
             max_s: {type: [number, 'null'], description: 'seconds one video or audio reference reads (15), and all of them of one kind together'}
             mentions: {type: object, additionalProperties: false, properties: {image: {type: string}, video: {type: string}, audio: {type: string}}, description: 'the tag the prompt names each by, `{n}` its number: <Picture {n}>, <Video {n}>, <Audio {n}>'}
             audio_needs_picture: {type: boolean, description: 'an audio reference needs a picture or video reference too'}
+            audio_pad_s: {type: number, exclusiveMinimum: 0, description: 'from 1.118: an audio reference shorter is read padded with silence to this (MiniMax H3: 2), and counted so against max_s; absent: as it is'}
             not_with: {type: array, items: {type: string, enum: [first, last]}, description: 'fields it cannot go with (H3: first and last)'}
         video:
           type: object

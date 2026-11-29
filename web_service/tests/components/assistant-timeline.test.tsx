@@ -12,7 +12,7 @@ import planFixture from "../../../contracts/fixtures/http/ExportPlan.valid.json"
 import { Registry, ToolsContext } from "@/components/assistant/tools";
 import { asked, type Asked, type Outcome } from "@/lib/assistant";
 import { api, type S } from "@/lib/api";
-import { editText } from "@/components/timeline/assistant";
+import { editText, timelineTools, type TimelineCtx } from "@/components/timeline/assistant";
 import { apply, factsOf, type Op } from "@/lib/timeline";
 import { answer, take } from "./helpers";
 import { coverage } from "./coverage";
@@ -720,5 +720,37 @@ describe("menu and press on the Timeline", () => {
     expect(edits.length).toBe(n + 1);
     expect(edits.at(-1)!.ops[0]).toMatchObject({ op: "split", track: "V1" });
     expect(pressed.undo).toBeDefined();
+  });
+
+  it("a press whose edit the sequence refuses at once says why, not done (review of alpha.9)", async () => {
+    const notices = { current: "" };
+    const c = {
+      tl: TL,
+      doc: TL,
+      frame: 0,
+      range: null,
+      sel: [],
+      plan: null,
+      open: null,
+      get: () => TL,
+      set: () => undefined,
+      inQueue: (f: () => Promise<unknown>) => f(),
+      notices,
+      menu: () => ({
+        title: "Shot 1",
+        items: [
+          {
+            id: "clip.move_to_track.A2",
+            label: "A2",
+            onPick: () => (notices.current = "The clip would overlap another on A2."),
+          },
+        ],
+      }),
+    } as unknown as TimelineCtx;
+    const r = (await timelineTools(c).press!("a", "clip.move_to_track.A2")) as Outcome;
+    expect(r).toMatchObject({
+      status: "failed",
+      text: "Shot 1 › A2 · The clip would overlap another on A2.",
+    });
   });
 });

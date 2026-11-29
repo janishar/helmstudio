@@ -63,6 +63,8 @@ export type TimelineCtx = {
   dialog: (a: LibraryAsk, progress: (text: string) => void) => Promise<Outcome>;
   voiceCtx: VoiceCtx;
   /** plan 46: the lanes' right-click menu of a thing (editor's menuOf); `then` selects what it acts on */
+  /** the last notice an edit set (a refusal), so a press says why nothing was saved */
+  notices?: { current: string };
   menu?: (on: string) => {
     title: string;
     items: Item[];
@@ -319,11 +321,15 @@ export function timelineTools(c: TimelineCtx): ScreenSpec {
         if (no) return no;
         const before = c.get()!.revision;
         m.then?.(); // selects what it acts on, as the right-click does
+        if (c.notices) c.notices.current = "";
         pick(f!.item, value);
         await c.inQueue(async () => undefined); // its edits saved
         const n = c.get()!.revision - before;
         let after = c.get()!.revision;
         const line = f!.path.join(" › ");
+        // an edit the sequence refused at once (its notice), nothing saved: say why, not done
+        const why = c.notices?.current;
+        if (!n && why) return failed(`${line} · ${why}`);
         return n > 0
           ? done(line, {
               undo: {

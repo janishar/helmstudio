@@ -82,11 +82,11 @@ func shortBoard(view, plan map[string]any) map[string]any {
 	blocks := []map[string]any{}
 	for _, b := range jsonRows(view["blocks"]) {
 		ids[b["lane"]] = append(ids[b["lane"]], b["id"])
-		blocks = append(blocks, jsonOnly(b, "id", "lane", "kind", "name", "at_s", "end_s", "status"))
+		blocks = append(blocks, jsonOnly(b, "id", "lane", "kind", "name", "at_s", "end_s", "status", "off", "mute", "has_audio"))
 	}
 	lanes := []map[string]any{}
 	for _, l := range jsonRows(view["lanes"]) {
-		lane := jsonOnly(l, "id", "name", "role", "hidden")
+		lane := jsonOnly(l, "id", "name", "role", "hidden", "off")
 		lane["block_ids"] = append([]any{}, ids[l["id"]]...)
 		lanes = append(lanes, lane)
 	}
