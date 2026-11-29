@@ -671,6 +671,7 @@ function Editor({ board }: { board: Board }) {
     "input, textarea, select, [contenteditable], dialog[open], [popover]",
   );
   const [undoItem, redoItem, , , , laneItem] = toolbar;
+  const tool = (id: string) => toolbar.find((x) => x.id === id)!;
   useEffect(() => {
     toolbarRef.current = toolbar;
   });
@@ -758,31 +759,23 @@ function Editor({ board }: { board: Board }) {
         ) : (
           <div className="mb">
             <div className="btools" role="toolbar" aria-label="Board tools">
-              <button
-                type="button"
+              <ItemButton
+                item={tool("board.snap")}
                 className={`chip bevel ${snapOn ? "on" : ""}`}
-                aria-pressed={snapOn}
                 title="Snap to edges, the playhead and the ruler"
-                onClick={() => setSnapOn((x) => !x)}
-              >
-                <MagnetGlyph />
-                Snap
-              </button>
+                glyph={<MagnetGlyph />}
+              />
               <div className="seg" role="group" aria-label="Place">
                 {(["insert", "overwrite"] as const).map((m) => (
-                  <button
+                  <ItemButton
                     key={m}
-                    type="button"
-                    aria-pressed={mode === m}
+                    item={tool(`board.mode.${m}`)}
                     title={
                       m === "insert"
                         ? "Insert pushes what's after along"
                         : "Overwrite covers what's there (or hold Alt while dragging)"
                     }
-                    onClick={() => setMode(m)}
-                  >
-                    {m === "insert" ? "Insert" : "Overwrite"}
-                  </button>
+                  />
                 ))}
               </div>
               <ItemButton item={laneItem} size={13} className="chip bevel" />
@@ -816,36 +809,33 @@ function Editor({ board }: { board: Board }) {
               </button>
               <span className="bsep" />
               {/* Play the board from the playhead (MagicBoard frame 1; owner, 2026-11-27: "keep it run add play button") */}
-              <button
-                type="button"
+              <ItemButton
+                item={tool("board.play")}
                 className="chip bevel max-md:hidden"
-                aria-label={playing ? "Pause the board" : "Play the board"}
-                aria-keyshortcuts="Space"
+                name={playing ? "Pause the board" : "Play the board"}
                 title={playing ? "Pause (Space)" : "Play the board from the playhead (Space)"}
-                onClick={() => (playing ? player.current?.pause() : player.current?.play())}
-              >
-                {playing ? <Pause10 /> : <Play10 />}
-                {playing ? "Pause" : "Play"}
-              </button>
+                glyph={playing ? <Pause10 /> : <Play10 />}
+                after={playing ? "Pause" : "Play"}
+                iconOnly
+              />
               {/* the board's estimate is the key's short suffix, its words in the tooltip (owner, 2026-11-28) */}
-              <button
-                type="button"
+              <ItemButton
+                item={tool("board.run")}
                 className="chip bevel"
-                disabled={!runnable.length}
-                onClick={() => void runBoard()}
                 style={{ anchorName: "--magic-runboard" } as React.CSSProperties}
                 title={
                   boardEst != null && runnable.length
                     ? `About ${estText(boardEst)}${boardHost ? ` on ${boardHost}` : ""}, from your own recent runs of these models`
                     : "Runs every block that isn't done"
                 }
-              >
-                <Play10 />
-                Run board
-                {boardEst != null && runnable.length > 0 && (
-                  <span className="mono text-t2">· ≈ {clockEst(boardEst)}</span>
-                )}
-              </button>
+                glyph={<Play10 />}
+                after={
+                  boardEst != null &&
+                  runnable.length > 0 && (
+                    <span className="mono text-t2">· ≈ {clockEst(boardEst)}</span>
+                  )
+                }
+              />
               {asking && (
                 <AskPop
                   anchor="--magic-runboard"
@@ -872,16 +862,13 @@ function Editor({ board }: { board: Board }) {
                 </AskPop>
               )}
               {board.going.length > 0 && (
-                <button
-                  type="button"
+                <ItemButton
+                  item={tool("board.stop_runs")}
                   className="chip bevel"
                   title="Stops the board's queued and running runs (asks first)"
                   style={{ anchorName: "--magic-stopruns" } as React.CSSProperties}
-                  onClick={() => setStopAsk(true)}
-                >
-                  <Square size={13} aria-hidden />
-                  Stop runs ({board.going.length})
-                </button>
+                  glyph={<Square size={13} aria-hidden />}
+                />
               )}
               {stopAsk && board.going.length > 0 && (
                 <AskPop

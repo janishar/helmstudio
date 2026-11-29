@@ -32,30 +32,56 @@ export function ItemButton({
   className,
   iconOnly = false,
   size = 16,
+  glyph,
+  name,
+  after,
+  title,
+  toggle = "pressed",
+  ...rest
 }: {
   item: MenuItem;
   className?: string;
-  /** the icon alone, the label as its name and tooltip */
+  /** the icon alone, the label (or `name`) as its accessible name */
   iconOnly?: boolean;
   size?: number;
-}) {
+  /** drawn instead of the item's icon (a board's own glyph) */
+  glyph?: React.ReactNode;
+  /** the accessible name when it is not the label ("Zoom to fit" for Fit) */
+  name?: string;
+  /** after the label (a key's kbd, an estimate) */
+  after?: React.ReactNode;
+  /** the tooltip when it says more than "label (keys)" */
+  title?: string;
+  /** how `checked` is said: a toggle (aria-pressed), a radio in a group (aria-checked, one tab stop), an open panel
+   * (aria-expanded), or not at all */
+  toggle?: "pressed" | "radio" | "expanded" | "none";
+} & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "title" | "name" | "type" | "onClick">) {
   const Icon = item.icon;
   const tip =
-    item.off ?? (item.keys && parse(item.keys) ? `${item.label} (${item.keys})` : item.label);
+    item.off ??
+    title ??
+    (item.keys && parse(item.keys) ? `${item.label} (${item.keys})` : item.label);
+  const on = !!item.checked;
   return (
     <button
       type="button"
       className={className}
       data-item={item.id}
       disabled={!!item.off || !item.onPick}
-      aria-label={iconOnly ? item.label : undefined}
-      aria-pressed={item.checked}
+      aria-label={iconOnly || name ? (name ?? item.label) : undefined}
+      aria-pressed={toggle === "pressed" ? item.checked : undefined}
+      aria-checked={toggle === "radio" ? on : undefined}
+      aria-expanded={toggle === "expanded" ? on : undefined}
+      role={toggle === "radio" ? "radio" : undefined}
+      tabIndex={toggle === "radio" ? (on ? 0 : -1) : undefined}
       aria-keyshortcuts={ariaKeys(item.keys)}
       title={tip}
       onClick={item.onPick}
+      {...rest}
     >
-      {Icon && <Icon size={size} aria-hidden />}
+      {glyph ?? (Icon && <Icon size={size} aria-hidden />)}
       {!iconOnly && item.label}
+      {after}
     </button>
   );
 }

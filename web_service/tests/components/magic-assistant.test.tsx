@@ -295,6 +295,15 @@ describe("Magic's toolbar", () => {
     expect(missing).toEqual([]);
     expect(labels).toContain("Run board");
     expect(coverage("magic", [items]).unlisted).toEqual([]);
+    // they render from their items: Snap, Insert / Overwrite, Play and Run board too
+    for (const b of tools.querySelectorAll(
+      ":scope > button:not([aria-label='Side panel']), :scope > .seg > button",
+    ))
+      if (!/^\d+ hidden$/.test(b.textContent!.trim()))
+        expect([b.textContent, b.getAttribute("data-item") ?? ""]).toEqual([
+          b.textContent,
+          expect.stringMatching(/^board\./),
+        ]);
     // the header's Undo renders from its item
     expect(screen.getByRole("button", { name: "Undo" }).getAttribute("data-item")).toBe(
       "board.undo",

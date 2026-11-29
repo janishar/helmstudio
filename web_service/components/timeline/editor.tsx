@@ -61,7 +61,7 @@ import { ElementsPicker } from "@/components/create/elements";
 import { LooksPicker } from "@/components/create/looks";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { Lanes, MARKER_COLORS, clipText, shotName, type LaneAt } from "@/components/timeline/lanes";
-import { ShortcutSheet, SlipSource, ToolRow } from "@/components/timeline/tools";
+import { ShortcutSheet, SlipSource, ToolRow, toolItems } from "@/components/timeline/tools";
 import { ShotComposer, type ShotSlot } from "@/components/timeline/shot";
 import { FitTime, SequenceSettings, fitSpeedRows } from "@/components/timeline/sequence";
 import { FrameIn } from "@/components/create/frame-in";
@@ -121,7 +121,6 @@ import {
 } from "@/lib/timeline";
 import {
   MERGE_MS,
-  TOOLS,
   keyOf,
   merge,
   shuttle,
@@ -1388,39 +1387,25 @@ export function TimelineEditor({ id }: { id?: string }) {
   }
   /** plan 46 phase 4: the tool row as items, with the same callbacks and keys as its buttons (ToolRow): the tools,
    * Snapping, Hover scrub, zoom, the side panel and the shortcut sheet */
+  // the tool row's buttons and the Assistant's toolbar: one builder (toolItems), these callbacks
+  const rowProps = {
+    tool,
+    onTool: setTool,
+    snap,
+    onSnap: () => setSnap((x) => !x),
+    scrub,
+    onScrub: () => setScrub((x) => !x),
+    zoom: doc ? spanText(viewW / pps, doc.target.fps, atFit ? doc.duration_s : null) : "",
+    onZoomOut: () => zoomTo(pps * 0.8),
+    onZoomIn: () => zoomTo(pps * 1.25),
+    onFit: () => void fit(),
+    fitted: atFit,
+    onSheet: () => setSheet(true),
+    panel,
+    onPanel: () => setPanel(!panel),
+  };
   function toolbarMenu(): LaneMenu {
-    return {
-      title: "Tools",
-      items: [
-        ...TOOLS.map((x) => ({
-          id: `tool.${x.id}`,
-          label: x.name,
-          keys: x.key,
-          checked: tool === x.id,
-          onPick: () => setTool(x.id),
-        })),
-        "-",
-        {
-          id: "tool.snapping",
-          label: "Snapping",
-          keys: "N",
-          checked: snap,
-          onPick: () => setSnap((x) => !x),
-        },
-        {
-          id: "tool.hover_scrub",
-          label: "Hover scrub",
-          keys: "⇧S",
-          checked: scrub,
-          onPick: () => setScrub((x) => !x),
-        },
-        { id: "zoom.out", label: "Zoom out", keys: mod("−"), onPick: () => zoomTo(pps * 0.8) },
-        { id: "zoom.in", label: "Zoom in", keys: mod("="), onPick: () => zoomTo(pps * 1.25) },
-        { id: "zoom.fit", label: "Fit", keys: "⇧Z", checked: atFit, onPick: () => void fit() },
-        { id: "tool.panel", label: "Side panel", checked: panel, onPick: () => setPanel(!panel) },
-        { id: "tool.shortcuts", label: "Shortcuts", keys: "?", onPick: () => setSheet(true) },
-      ],
-    };
+    return { title: "Tools", items: toolItems(rowProps) };
   }
   /** plan 46: the Assistant's `on`: a clip id, `selection`, `sound:<clip>` (its A1 strip), a marker id, an audio
    * track's name, `ruler` or `gap:<track>` (both at the playhead) */
@@ -1927,23 +1912,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             setMarker(mid);
           }}
           onView={setViewW}
-          toolbar={
-            <ToolRow
-              tool={tool}
-              onTool={setTool}
-              snap={snap}
-              onSnap={() => setSnap((x) => !x)}
-              scrub={scrub}
-              onScrub={() => setScrub((x) => !x)}
-              zoom={spanText(viewW / pps, t.fps, atFit ? doc.duration_s : null)}
-              onZoomOut={() => zoomTo(pps * 0.8)}
-              onZoomIn={() => zoomTo(pps * 1.25)}
-              onFit={fit}
-              onSheet={() => setSheet(true)}
-              panel={panel}
-              onPanel={() => setPanel(!panel)}
-            />
-          }
+          toolbar={<ToolRow {...rowProps} />}
         />
         {/* the live region: each edit said (plan 23 §27.9) */}
         <p role="status" className="m-0 -mt-2 min-h-4 px-1 text-[12px] text-t2">
