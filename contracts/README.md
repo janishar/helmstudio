@@ -1210,6 +1210,67 @@ the lips still match, the picture copied (its stream is never re-encoded), the b
 - **Tools**: `find_speakers` takes `board {board_id, block}` (the guesses); `revoice` takes `board {board_id,
   revision, block}` and then posts the Magic route (the same card).
 
+## Upscale (API 1.124; plan 48, owner 2026-11-30 "yes build it"; normative)
+
+A video take made bigger with SeedVR2 (one-step video restoration): a new take beside the original at the size
+picked, its aspect kept, its sound copied back as it is. Phase 1 is the Gallery; Magic and the Timeline come later.
+
+- **The seedvr2 family** (`fixtures/registry/seedvr2.{nodes,workflows,models}.valid.json`, the native runner's
+  `packs/seedvr2`): `seedvr2/model` (variants `3b`, the default, and `7b`; precision `fp16`, as stored) and
+  `seedvr2/upscale` (`source` media `[video]` up to 20 s, `width` and `height` 16-2048 in steps of 8, `tiles` enum
+  `off | on`, `color` enum `lab` → `video`: Video, `report`: Text with `reports [report]`; phases `load`, `encode`,
+  `dit`, `decode`, `mux`). Workflow `upscale` (video). The runner loads no component (`uses: []`): core ComfyUI
+  (GPL-3.0, commit 4fcb6625, v0.46.4, fetched by git on first use into the runner's cache from the owner's fork, then
+  upstream, kept only at that commit; never in the repo, never imported outside the child) runs in a child Python
+  process on the runner's venv (its `seedvr2` extra). Components `dit` and `vae` (Comfy-Org/SeedVR2 at a pinned
+  revision) are declared for presence, bytes and the download; licence `seedvr2` (`must_accept`: the weights'
+  Apache-2.0 and ComfyUI's GPL-3.0). The stage's peak_gb is 3B's at a 125-frame chunk; every real run is larger than
+  the plan's `plan_media` (864×480), so studio plans it at the host's whole budget: an upscale never runs beside
+  another run. The fake: `echo/upscale` (workflow `echo-upscale`): a still clip of `upscaled to <w>x<h>` at the size
+  asked with the source's frames and fps, its sound as the source had it.
+- **The report** (`resolved.texts["upscale.report"]`, JSON): `{frames, size: [w, h], tiles (px, 0 = untiled),
+  chunks, sound, seconds: {stage: s}, total_s, peak_gb}` (the real child adds the ComfyUI version, device and each
+  stage's peak).
+- **Sizes**: from the take's own size, snapped to 8: `720p` and `1080p` make the short side 720 or 1080 (864×480 →
+  1296×720, 1944×1080), `2x` doubles both sides, `{width, height}` both given (multiples of 8). A size whose both
+  sides are no bigger than the take's is `Already <w>×<h> or bigger`; a side above 2048 is `Over 2048 a side`.
+- **The memory plan and estimate** (MP = the new size's megapixels, f = the take's frames up to 125 a chunk):
+  3B untiled `max(30, 7 + 0.26 × MP × f)` GB, tiled `7 + 0.18 × MP × f`; 7B 9 GB more (39 GB the floor); time 3B
+  `20 + 2.4 × MP × frames` s, 7B `25 + 2.8 × MP × frames` s, tiles × 1.3. Tiles `auto` is on when the untiled peak
+  is over the host's budget or the size is above the measured 1280×736 (MP 0.95); `off` above it is refused
+  `Untiled is measured up to 1280×736: tiles on`; a peak over the budget even tiled is `Needs <n> GB · has <m>: a
+  smaller size or another host`.
+- **The route** `POST /v1/studio/takes/{take_id}/upscale` UpscaleRequest `{size, model = 3b, tiles = auto, plan =
+  false}`. With `plan: true` → 200 UpscalePlan (nothing is run, refused only for the take: 404, `Not a video`,
+  `Over 20 s`): the size and model as resolved, `seconds`, `peak_gb`, the host (the first by name that can run the
+  workflow) and its `budget_gb`, `fits`, `ask` (the estimate is above the ask rule's limit), `reason` (the words the
+  run would be refused with, else null), `after` (the caller's open run on that host it would wait for: `{run_id,
+  title}`), `frames`, `chunks`, `sizes` (the three named sizes with their sizes and reasons) and `models` (3b and 7b
+  with their seconds, peak, tiles and whether their weights are on a host). Without → 202 Run: one interactive run of
+  `upscale` (the fake `echo-upscale` when no real one can run) in the take's session, else the caller's newest, its
+  node given `source` `{take_id}`, `width`, `height` and `tiles` as resolved, the model node's `variant`. Refusals:
+  404 (the take unknown, another user's, deleted or not ready); 409 `Can't upscale: no runner that can upscale is on;
+  start the Mac's runner and ask again.`, `No Upscale model: Models` (no host has the variant), `open Create once
+  first: Upscale needs a session`, the open-runs cap; 422 the plan's `reason`. The run's take is a run's take
+  (`made_with` the workflow with its width, height, tiles and variant; `parents` the source take) titled
+  `<original> · <w>×<h>`; a workflow with a `seedvr2/upscale` or `echo/upscale` node is never a "Use in…" offer
+  and never listed in `GET /v1/studio/workflows` (it runs only through this route; `GET …/workflows/{id}` still
+  answers it).
+- **The Gallery** (board docs/mock/Upscale.dc.html frames 1-3 and 6): a video take's menu `take.upscale`
+  (Upscale…, after Revoice…; greyed `Not a video` is never shown, as the row is only on video takes; `No Upscale
+  model: Models`) opens the dialog: Size (720p, 1080p the default, 2×; greyed with their reasons), Model (3B the
+  default, 7B; each with its time and peak), the Memory bar (`37 of 60 GB`, `tiles` when on; red with the refusal
+  when it does not fit), More (Tiles: Auto | On | Off), the estimate (`~4.7 min · after <title>`), Upscale (the ask
+  first when `ask`); then the running steps from the run's phases (Load model, Encode, Upscale, Decode, Sound), the
+  bar, the time left, Stop and Close; then the result: a wipe to drag (draft | upscaled), the crops, `864×480 →
+  1280×736 · 4.7 min`, Again, Show (in the Gallery), Keep. The new take carries the Upscaled mark
+  (`made_with.workflow_id` an upscale workflow).
+- **Tools** (tools/catalog.json; surfaces assistant and mcp, served by studio): `upscale {take_id, size, model?,
+  tiles?, plan?}`: with `plan: true` the UpscalePlan (no card); otherwise `{started: [{run_id}], seconds}`, card
+  `magic_run` under the ask rule (the Assistant's call answers its preview first unless the estimate is within the
+  limit and Ask is off; the Yes asks again with `confirmed`). helm mcp runs it the same (no card) and answers the
+  Run's id. Menu id `take.upscale` (tools/actions.json, on take).
+
 ## Video (API 1.11, M4 stage A; 1.12, M4 stage B)
 
 Takes are `image` or `video`; `audio` takes come from uploads (1.19) and, from 1.30, from runs (Voices). A video take is one MP4 (H.264, may carry an AAC

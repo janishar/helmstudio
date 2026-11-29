@@ -3379,6 +3379,11 @@
       "take"
      ]
     },
+    "take.upscale": {
+     "on": [
+      "take"
+     ]
+    },
     "take.export_file": {
      "on": [
       "take"

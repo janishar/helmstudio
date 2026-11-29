@@ -1114,9 +1114,40 @@ export interface paths {
          *     at 0 dB), `unknown speaker <id>`, `<name>'s voice has no clip: pick one of <name>'s lines, or save a take as
          *     <name>'s voice` (as 1.120), `voice <id> not found`, `take <id> not found` (a target), `a voice from a take
          *     needs your OK that you have the right to use it` (a take target without `consent`), `the spans of <a> and
-         *     <b> overlap`, `a span must be inside the take`, `at most 64 spans`, `at most 8 speakers`.
+         *     <b> overlap`, `a span must be inside the take` (one that starts past the end; an end past it is held to the take), `at most 64 spans`, `at most 8 speakers`.
          */
         post: operations["studioRevoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/takes/{take_id}/upscale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upscale: a video take made bigger with SeedVR2, its sound copied back (a run whose take is the new one); plan: true for the estimate
+         * @description From 1.124 (contracts/README.md, Upscale): the size from the take's own aspect (`720p`, `1080p`: the short
+         *     side; `2x`; or {width, height}), in multiples of 8. With `plan: true` → 200 UpscalePlan (nothing is run): each
+         *     size and model with its time and peak, the tiles as Auto resolves them, the host, its budget, the run it
+         *     would wait for and `reason`, the words the run would be refused with (null when it can run). Without →
+         *     202 Run of the upscale workflow that can run now (`upscale`, the seedvr2 pack's; else the fake
+         *     `echo-upscale`) in the take's session, else the caller's newest; its take is a run's take (`made_with`, the
+         *     workflow with its size, model and tiles; `parents` the take) titled `<original> · <w>×<h>`; its report
+         *     `resolved.texts["upscale.report"]`. 404 the take unknown, another user's, deleted or not ready; 409 `Can't
+         *     upscale: no runner that can upscale is on; start the Mac's runner and ask again.`, `No Upscale model:
+         *     Models`, `open Create once first: Upscale needs a session`, the open-runs cap; 422 `Not a video`, `Over 20
+         *     s`, `Already <w>×<h> or bigger`, `Over 2048 a side`, `Untiled is measured up to 1280×736: tiles on`, the
+         *     memory refusal `Needs <n> GB · has <m>: a smaller size or another host`.
+         */
+        post: operations["studioUpscale"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5131,6 +5162,89 @@ export interface components {
             /** @description from 1.109, only when the smaller model answers (`omni-listen-3b`): which model and why, in plain words, e.g. `Answered by the smaller listen model (Qwen2.5-Omni-3B): the T9 with Qwen3-Omni is not connected.`; absent otherwise */
             note?: string;
         } & components["schemas"]["Run"];
+        /**
+         * @description from 1.124: SeedVR2 3B (the default, sharpest on drawn art) or 7B (softer lines, more detail on real footage)
+         * @default 3b
+         * @enum {string}
+         */
+        UpscaleModel: "3b" | "7b";
+        /** @description from 1.124: the size, the take's aspect kept and snapped to 8: 720p and 1080p the short side, 2x twice each side, or both sides given (16-2048, multiples of 8) */
+        UpscaleSize: ("720p" | "1080p" | "2x") | {
+            width: number;
+            height: number;
+        };
+        /** @description from 1.124: POST /v1/studio/takes/{take_id}/upscale (contracts/README.md, Upscale) */
+        UpscaleRequest: {
+            size: components["schemas"]["UpscaleSize"];
+            model?: components["schemas"]["UpscaleModel"];
+            /**
+             * @description auto: on only when the untiled peak does not fit the host's budget (or the size is above the measured 1280×736)
+             * @default auto
+             * @enum {string}
+             */
+            tiles?: "auto" | "on" | "off";
+            /**
+             * @description answer the UpscalePlan (200) and run nothing
+             * @default false
+             */
+            plan?: boolean;
+        };
+        /** @description from 1.124: one model's estimate at the plan's size */
+        UpscaleCost: {
+            model: components["schemas"]["UpscaleModel"];
+            seconds: number;
+            peak_gb: number;
+            /**
+             * @description as the request's tiles resolve for this model
+             * @enum {string}
+             */
+            tiles: "on" | "off";
+            /** @description its weights are on a host (else the dialog says `Not downloaded: Models`) */
+            present: boolean;
+        };
+        /** @description from 1.124: POST …/takes/{take_id}/upscale with plan: true (contracts/README.md, Upscale) */
+        UpscalePlan: {
+            width: number;
+            height: number;
+            model: components["schemas"]["UpscaleModel"];
+            /**
+             * @description as resolved
+             * @enum {string}
+             */
+            tiles: "on" | "off";
+            /** @description the estimate: 3B 20 + 2.4 × MP × frames, 7B 25 + 2.8 × MP × frames, tiles × 1.3 (MP of the new size) */
+            seconds: number;
+            /** @description the child's planned peak (README Upscale, the memory plan) */
+            peak_gb: number;
+            /** @description the host's memory budget; null when no host reports one */
+            budget_gb: number | null;
+            /** @description the host it would run on; null = none can */
+            host: string | null;
+            fits: boolean;
+            /** @description the estimate is above the ask rule's limit (Magic settings, 10 GPU minutes by default): the dialog asks first */
+            ask: boolean;
+            /** @description the words the run would be refused with; null when it can run */
+            reason: string | null;
+            /** @description the open run it would wait for on that host (one big run at a time); null = none */
+            after: null | {
+                /** Format: uuid */
+                run_id: string;
+                title: string;
+            };
+            frames: number;
+            /** @description temporal passes of 125 frames */
+            chunks: number;
+            /** @description the three named sizes for this take, each greyed with its reason (`Already 864×480 or bigger`, `Over 2048 a side`) or null */
+            sizes: {
+                /** @enum {string} */
+                size: "720p" | "1080p" | "2x";
+                width: number;
+                height: number;
+                reason: string | null;
+            }[];
+            /** @description 3b then 7b at this size */
+            models: components["schemas"]["UpscaleCost"][];
+        };
         /**
          * @description from 1.122: what separates the dialogue from the rest (htdemucs: the vocals stem; Bandit v2 comes in phase 3)
          * @default htdemucs
@@ -12773,6 +12887,47 @@ export interface operations {
         };
         responses: {
             /** @description the revoice run, queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioUpscale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpscaleRequest"];
+            };
+        };
+        responses: {
+            /** @description plan: true: the estimate, nothing run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpscalePlan"];
+                };
+            };
+            /** @description the upscale run, queued */
             202: {
                 headers: {
                     [name: string]: unknown;

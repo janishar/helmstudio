@@ -179,6 +179,7 @@
       "listen",
       "find_speakers",
       "revoice",
+      "upscale",
       "list_boards",
       "create_board",
       "show_board",
@@ -557,6 +558,22 @@
       "properties": {
        "args": {
         "$ref": "../tools/catalog.json#/tools/revoice/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "upscale"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/upscale/input"
        }
       }
      }
@@ -945,6 +962,7 @@
       "listen",
       "find_speakers",
       "revoice",
+      "upscale",
       "list_boards",
       "create_board",
       "show_board",
@@ -1385,6 +1403,25 @@
       "properties": {
        "result": {
         "$ref": "../tools/catalog.json#/tools/revoice/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "upscale"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/upscale/output"
        }
       }
      }

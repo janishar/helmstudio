@@ -1616,6 +1616,75 @@
           "envs": [
             "fake"
           ]
+        },
+        {
+          "kind": "echo/upscale",
+          "title": "Upscale (fake)",
+          "family": "echo",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "video"
+              ],
+              "max_s": 20,
+              "help": "The video take."
+            },
+            {
+              "name": "width",
+              "type": "int",
+              "label": "Width",
+              "default": 1280,
+              "min": 16,
+              "max": 2048,
+              "step": 8
+            },
+            {
+              "name": "height",
+              "type": "int",
+              "label": "Height",
+              "default": 736,
+              "min": 16,
+              "max": 2048,
+              "step": 8
+            },
+            {
+              "name": "tiles",
+              "type": "enum",
+              "label": "Tiles",
+              "default": "off",
+              "enum": [
+                "off",
+                "on"
+              ]
+            },
+            {
+              "name": "delay_ms",
+              "type": "int",
+              "label": "Delay per step (ms)",
+              "default": 300,
+              "min": 0,
+              "max": 10000
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "video",
+              "type": "Video"
+            },
+            {
+              "name": "report",
+              "type": "Text"
+            }
+          ],
+          "help": "Fake upscale: a still clip of `upscaled to <w>x<h>` at the size asked, the source's frames and fps; the report as the real one's.",
+          "envs": [
+            "fake"
+          ]
         }
       ]
     },
@@ -4937,6 +5006,153 @@
             }
           ],
           "peak_gb": "7",
+          "envs": [
+            "native"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "seedvr2",
+      "title": "SeedVR2 (Upscale)",
+      "nodes": [
+        {
+          "kind": "seedvr2/model",
+          "title": "SeedVR2 (Upscale)",
+          "family": "seedvr2",
+          "params": [
+            {
+              "name": "variant",
+              "type": "enum",
+              "enum": [
+                "3b",
+                "7b"
+              ],
+              "default": "3b",
+              "label": "Model"
+            },
+            {
+              "name": "precision",
+              "type": "enum",
+              "enum": [
+                "fp16"
+              ],
+              "default": "fp16",
+              "label": "Precision",
+              "help": "Loaded as stored by the child process (ComfyUI computes in bf16 where it can). Not a choice."
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "help": "SeedVR2 restores a video in one step at a bigger size. 3B is the default (sharpest on drawn art); 7B is softer on lines, with more detail on real footage.",
+          "envs": [
+            "native"
+          ]
+        },
+        {
+          "kind": "seedvr2/upscale",
+          "title": "Upscale",
+          "family": "seedvr2",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "video"
+              ],
+              "max_s": 20,
+              "help": "The video take, up to 20 s."
+            },
+            {
+              "name": "width",
+              "type": "int",
+              "label": "Width",
+              "default": 1280,
+              "min": 16,
+              "max": 2048,
+              "step": 8,
+              "help": "The new width (studio keeps the take's aspect)."
+            },
+            {
+              "name": "height",
+              "type": "int",
+              "label": "Height",
+              "default": 736,
+              "min": 16,
+              "max": 2048,
+              "step": 8,
+              "help": "The new height."
+            },
+            {
+              "name": "tiles",
+              "type": "enum",
+              "label": "Tiles",
+              "default": "off",
+              "enum": [
+                "off",
+                "on"
+              ],
+              "help": "On: the VAE in 512 px tiles, about 30 % slower, seams possible, much less memory. Studio's Auto turns it on when the untiled peak does not fit."
+            },
+            {
+              "name": "color",
+              "type": "enum",
+              "label": "Colour",
+              "default": "lab",
+              "enum": [
+                "lab"
+              ],
+              "help": "lab: the colours matched back to the take."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "video",
+              "type": "Video"
+            },
+            {
+              "name": "report",
+              "type": "Text"
+            }
+          ],
+          "component": "whole model",
+          "help": "Makes the video bigger in one step (SeedVR2 through core ComfyUI), its aspect kept; the sound is copied back as it is. Up to 20 s, in chunks of 125 frames.",
+          "phases": [
+            {
+              "id": "load",
+              "label": "Load model"
+            },
+            {
+              "id": "encode",
+              "label": "Encode"
+            },
+            {
+              "id": "dit",
+              "label": "Upscale"
+            },
+            {
+              "id": "decode",
+              "label": "Decode"
+            },
+            {
+              "id": "mux",
+              "label": "Sound"
+            }
+          ],
+          "peak_gb": "7 + 0.18 * width * height / 1e6 * 125 if tiles == 'on' else max(30, 7 + 0.26 * width * height / 1e6 * 125)",
           "envs": [
             "native"
           ]
