@@ -8,3 +8,5 @@ The song's section markers over the stage waveform, and the Repaint range picker
 - Under it a bar (`hs-abar`): the range in `mono` `t1` ("0:48 – 1:05 · 17 s"), the lyrics for that part (`hs-inl`), Cancel (`chip`) and a small key (`key video hs-key sm`) "Repaint" with its estimate ("≈ 10 s").
 
 The consumer provides the sections (from the take's lyric timestamps), the range and the handlers. Only the range is made again; the new take goes beside the old one in the strip.
+
+Create's media references (MiniMax H3 References, docs/mock/CreateMediaRefs.dc.html) use the same range under each row, with two `kv` lines below it: In · Out (`0:01.000 – 0:03.000`) and Part. Part is the length and the field's limits (`2.0 s · 2 to 15 s`); an audio reference reads `3.0 s · up to 15 s`, and one under its 2 s minimum `0.9 s · padded to 2.0 s` (alpha.9, API 1.117): a neutral note in `t1`, never the row's red error, and the row's total counts it as 2.0 s.

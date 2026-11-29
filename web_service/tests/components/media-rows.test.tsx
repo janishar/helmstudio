@@ -106,11 +106,33 @@ describe("MediaRows: the inspector's cards", () => {
     const short = video(1.5);
     remember([short]);
     mount(videos, rowsOf({ take_id: short.id, in: 0, out: 1.5 }));
+    // API 1.117: named by its title, not its id
     expect(screen.getByRole("alert").textContent).toBe(
-      `take ${short.id} lasts 1.5 s; this input takes at least 2.0 s`,
+      `take “${short.title}” lasts 1.5 s; this input takes at least 2.0 s`,
     );
     // the row's own error is not repeated as the field's
     expect(screen.queryByText(/^row 1:/)).toBeNull();
+  });
+
+  it("pads a short audio part (API 1.117): a neutral note, no error, counted padded in the total", () => {
+    const padded = field("generate", {
+      ...audios.param,
+      item: {
+        audio: { ...(audios.param.item as Record<string, object>).audio, pad: true },
+      } as unknown as S<"ParamSchema">["item"],
+    });
+    const line = audio(0.9);
+    const long = audio(14);
+    remember([line, long]);
+    mount(padded, [
+      { audio: { take_id: long.id, in: 0, out: 12.5 } },
+      { audio: { take_id: line.id, in: 0, out: 0.9 } },
+    ] as S<"RowItem">[]);
+    expect(screen.getByText("0.9 s · padded to 2.0 s")).toBeTruthy();
+    expect(screen.getByText("12.5 s · up to 15 s")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    // 12.5 + 2.0 (padded), not 13.4
+    expect(screen.getByText("14.5 s of 15.0 s in all").className).toContain("text-t2");
   });
 
   it("shows a deleted take as gone, with studio's not-found text", async () => {

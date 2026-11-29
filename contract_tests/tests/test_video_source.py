@@ -22,6 +22,7 @@ from helpers import (
     NO_SUCH_ID,
     STUDIO,
     check,
+    named,
     new_session,
     ok,
     png_bytes,
@@ -349,25 +350,28 @@ def test_a2v_from_a_videos_sound_fills_the_trim(api, sid, src):
 
 def test_media_values_are_refused_with_their_texts(api, sid, src, misfits):
     m, s = misfits, src["id"]
+    n = {
+        k: named(api, m[k]) for k in ("image", "audio", "offgrid", "long", "silent")
+    }  # 1.117: by title
     whole = {"start": 0, "end": 1}
     cases = [
         (RETAKE, {"retake.span": whole}, "retake.source: a take is required"),
         (RETAKE, {"retake.source": {"take_id": m["image"]}, "retake.span": whole},
-         f"retake.source: take {m['image']} is not a video"),
+         f"retake.source: take {n['image']} is not a video"),
         (RETAKE, {"retake.source": {"take_id": m["audio"]}, "retake.span": whole},
-         f"retake.source: take {m['audio']} is not a video"),
+         f"retake.source: take {n['audio']} is not a video"),
         (RETAKE, {"retake.source": {"take_id": m["offgrid"]}, "retake.span": whole},
-         f"retake.source: take {m['offgrid']} is 450 × 256; this input needs sides on a 32 px grid"),
+         f"retake.source: take {n['offgrid']} is 450 × 256; this input needs sides on a 32 px grid"),
         (RETAKE, {"retake.source": {"take_id": m["long"]}, "retake.span": whole},
-         f"retake.source: take {m['long']} has 390 frames; this input takes at most 321"),
+         f"retake.source: take {n['long']} has 390 frames; this input takes at most 321"),
         (RETAKE, {"retake.source": {"take_id": s, "in": 0, "out": 1}, "retake.span": whole},
          "retake.source: this input takes the whole take (no in or out)"),
         (RETAKE, {"retake.source": {"take_id": s}}, "retake.span: a range is required"),
         (RETAKE, {"retake.source": {"take_id": s}, "retake.span": {"start": 1, "end": 0.5}},
          "retake.span: start must be before end"),
         (A2V, {}, "a2v.source: a take is required"),
-        (A2V, {"a2v.source": {"take_id": m["image"]}}, f"a2v.source: take {m['image']} has no sound"),
-        (A2V, {"a2v.source": {"take_id": m["silent"]}}, f"a2v.source: take {m['silent']} has no sound"),
+        (A2V, {"a2v.source": {"take_id": m["image"]}}, f"a2v.source: take {n['image']} has no sound"),
+        (A2V, {"a2v.source": {"take_id": m["silent"]}}, f"a2v.source: take {n['silent']} has no sound"),
         (A2V, {"a2v.source": {"take_id": m["audio"], "in": 2, "out": 1}}, "a2v.source: in must be before out"),
         (A2V, {"a2v.source": {"take_id": m["audio20"], "in": 0, "out": 14}},
          "a2v.source: the part lasts 14.0 s; this input takes at most 13.4 s"),
@@ -626,9 +630,10 @@ def test_batch_over_a_video_column(api, src, src2, misfits):
     }
     r = api.post(BATCHES, json=bad)
     assert r.status_code == 422, r.text
-    assert f"row 2: retake.source: take {misfits['image']} is not a video" in r.json()["detail"], (
-        r.text
-    )
+    assert (
+        f"row 2: retake.source: take {named(api, misfits['image'])} is not a video"
+        in r.json()["detail"]
+    ), r.text
     batch = ok(api.post(BATCHES, json=body), 202)
     try:
         assert wait_batch(api, batch["id"])["status"] == "done"

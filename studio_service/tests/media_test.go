@@ -34,6 +34,8 @@ func TestMediaInputs(t *testing.T) {
 	offGrid := e.clipTake(userA, 2, true, nil)
 	e.exec(`UPDATE takes SET width = 250 WHERE id = $1`, offGrid)
 	e.exec(`UPDATE takes SET bytes = 5 WHERE kind = 'video'`) // clipTake's objects are 5 bytes ("0.mp4")
+	// API 1.117: a 422 names a take by its title in quotes, cut to 30 characters with …
+	e.exec(`UPDATE takes SET title = 'Good morning, everyone, and welcome back' WHERE id = $1`, audio)
 	session := e.call(userA, "POST", "/v1/studio/sessions", nil, 201)["id"].(string)
 	runs := "/v1/studio/sessions/" + session + "/runs"
 	run := func(workflow string, inputs map[string]any, want int) map[string]any {
@@ -48,28 +50,28 @@ func TestMediaInputs(t *testing.T) {
 	}
 	span := map[string]any{"start": 0.51, "end": 1.25}
 	for want, inputs := range map[string]map[string]any{
-		"retake.span: a range is required":                                                         {"retake.source": source(video)},
-		"retake.source: a take is required":                                                        {"retake.span": span},
-		"retake.source: take " + foreign + " not found":                                            {"retake.source": source(foreign), "retake.span": span},
-		"retake.source: take " + audio + " is not a video":                                         {"retake.source": source(audio), "retake.span": span},
-		"retake.source: take " + offGrid + " is 250 × 128; this input needs sides on a 32 px grid": {"retake.source": source(offGrid), "retake.span": span},
-		"retake.source: this input takes the whole take (no in or out)":                            {"retake.source": source(video, "in", 0.5), "retake.span": span},
-		"retake.span: start must be before end":                                                    {"retake.source": source(video), "retake.span": map[string]any{"start": 1, "end": 0.5}},
-		"retake.span: end 3.0 is past the clip's end 2.0":                                          {"retake.source": source(video), "retake.span": map[string]any{"start": 1, "end": 3}},
+		"retake.span: a range is required":                                                 {"retake.source": source(video)},
+		"retake.source: a take is required":                                                {"retake.span": span},
+		"retake.source: take " + foreign + " not found":                                    {"retake.source": source(foreign), "retake.span": span},
+		"retake.source: take “Good morning, everyone, and we…” is not a video":             {"retake.source": source(audio), "retake.span": span},
+		"retake.source: take “a fox” is 250 × 128; this input needs sides on a 32 px grid": {"retake.source": source(offGrid), "retake.span": span},
+		"retake.source: this input takes the whole take (no in or out)":                    {"retake.source": source(video, "in", 0.5), "retake.span": span},
+		"retake.span: start must be before end":                                            {"retake.source": source(video), "retake.span": map[string]any{"start": 1, "end": 0.5}},
+		"retake.span: end 3.0 is past the clip's end 2.0":                                  {"retake.source": source(video), "retake.span": map[string]any{"start": 1, "end": 3}},
 	} {
 		if got := run("echo-retake", inputs, 422); got["detail"] != want {
 			t.Errorf("%s: %v", want, got["detail"])
 		}
 	}
 	for want, inputs := range map[string]map[string]any{
-		"a2v.source: take " + video + " has no sound":                                  {"a2v.source": source(video)},
+		"a2v.source: take “a fox” has no sound":                                        {"a2v.source": source(video)},
 		"a2v.source: in must be before out":                                            {"a2v.source": source(audio, "in", 2.0, "out", 1.0)},
 		"a2v.source: out 4.0 is past the take's end 3.0":                               {"a2v.source": source(audio, "out", 4.0)},
 		"a2v.source: the part lasts 15.0 s; this input takes at most 13.4 s":           {"a2v.source": source(long, "in", 1.0, "out", 16.0)},
 		"a2v.source: take " + foreign + " not found":                                   {"a2v.source": source(foreign)},
 		`a2v.source: must be {"take_id": <uuid>, "in"?: <seconds>, "out"?: <seconds>}`: {"a2v.source": source(audio, "key", "u/x")},
 	} {
-		if want == "a2v.source: take "+video+" has no sound" {
+		if want == "a2v.source: take “a fox” has no sound" {
 			e.exec(`UPDATE takes SET video = jsonb_set(video, '{has_audio}', 'false') WHERE id = $1`, video)
 		}
 		if got := run("echo-a2v", inputs, 422); got["detail"] != want {

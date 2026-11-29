@@ -215,13 +215,14 @@ stages:
         min: 0
         max: 3
         item:
-          audio: {type: media, label: Audio, default: null, accepts: [audio], trim: true, min_s: 2, max_s: 15,
-                  help: "An audio take, or a video's sound; in and out pick the part it reads (2 to 15 s)."}
+          # API 1.117: pad: a part under 2 s is read padded with silence to 2 s (native.py cut), not refused
+          audio: {type: media, label: Audio, default: null, accepts: [audio], trim: true, min_s: 2, pad: true, max_s: 15,
+                  help: "An audio take, or a video's sound; in and out pick the part it reads (up to 15 s; under 2 s it is padded with silence to 2 s)."}
         mention: "<Audio {n}>"
         max_total_s: 15
         not_with: [first, last]
         rules: [{when: "len(audios) > 0 && len(refs) == 0 && len(videos) == 0", error: audio references need an image or video reference}]
-        help: "Sounds the prompt names <Audio 1>, <Audio 2>, <Audio 3>: 2 to 15 s each, 15 s in all; needs an image or video reference too."
+        help: "Sounds the prompt names <Audio 1>, <Audio 2>, <Audio 3>: up to 15 s each (a shorter one than 2 s is padded with silence to 2 s), 15 s in all; needs an image or video reference too."
     # a video reference joins the denoise sequence at its own size (h3_reference_video_canvas: its size on the 32 px
     # grid, at most h3's adapted canvas, <= 1.04 MP) for up to the clip's frames, and all video parts read <= 15 s
     # (360 frames at 24 fps): counted as 1.04 MP each (the peak is in the denoise, measure.md). ponytail: the largest

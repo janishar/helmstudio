@@ -62,7 +62,11 @@ DEFAULTS = (("layers", 50), ("reuse", 1), ("token_reduction", False), ("render",
 # clip and of its part (frames on the 5 + 17k grid), all reference sound
 MAX_REFS, MAX_SOUNDS, SOUND_FRAMES, MAX_SOUND_S = 12, 3, 56, 15.0
 # generate's lora param (API 1.41): which add-on each value asks for, by partition (model.yaml `addons`, `addons_with`)
-LORA = yaml.safe_load((Path(__file__).parent / "model.yaml").read_text())["stages"]["generate"]["params"]["lora"]
+PARAMS = yaml.safe_load((Path(__file__).parent / "model.yaml").read_text())["stages"]["generate"]["params"]
+LORA = PARAMS["lora"]
+# API 1.117: an audio reference shorter than this is read padded with silence at its end to it (model.yaml
+# generate.audios item audio: min_s with pad; h3's audio encoder takes 2 s at least)
+AUDIO_PAD_S = PARAMS["audios"]["item"]["audio"]["min_s"]
 
 
 def render_size(width: int, height: int, render: str) -> tuple[int, int] | None:
@@ -220,11 +224,13 @@ def sound(row: dict) -> bool | str:
     return s == "keep" and bool(row["video"].get("has_audio"))
 
 
-def cut(node: str, v: dict, dest: Path, *, picture: bool, audio: bool, soundtrack: dict | None = None) -> Path:
+def cut(node: str, v: dict, dest: Path, *, picture: bool, audio: bool, soundtrack: dict | None = None,
+        pad_s: float = 0) -> Path:  # fmt: skip
     """Write the media value's in..out part to `dest`: the picture as lossless H.264 (frame exact: -ss after -i),
     the sound as 16-bit PCM, either one left out when not wanted. API 1.37: with `soundtrack` (a media value), the
     picture is cut alone, then the soundtrack's part comes in as a second input and is mapped as its PCM track,
-    the shorter of the two setting the length (-shortest)."""
+    the shorter of the two setting the length (-shortest). API 1.117: with pad_s, a sound shorter than pad_s is
+    padded with silence at its end to pad_s (ffmpeg apad whole_dur; a longer one is left as it is)."""
     if soundtrack is not None:
         bare = cut(node, v, dest.with_name(dest.stem + "-picture" + dest.suffix), picture=True, audio=False)
         track = dest.with_name(dest.stem + "-soundtrack")
@@ -244,10 +250,13 @@ def cut(node: str, v: dict, dest: Path, *, picture: bool, audio: bool, soundtrac
         return dest
     src = dest.with_name(dest.stem + "-take")
     src.write_bytes(v["data"])
-    a = ["-protocol_whitelist", "file", "-i", str(src),
-         "-ss", f"{v.get('in', 0):.6f}", "-t", f"{part(v):.6f}"]  # fmt: skip
+    span = ["-ss", f"{v.get('in', 0):.6f}", "-t", f"{part(v):.6f}"]
+    # a pad needs the part cut on the input side (an output -t would cut the silence off too); sound alone seeks exact
+    pad = bool(pad_s and audio and not picture)
+    a = [*(span if pad else []), "-protocol_whitelist", "file", "-i", str(src), *([] if pad else span)]
     a += ["-map", "0:v:0", "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0"] if picture else ["-vn"]
     a += ["-map", "0:a:0", "-c:a", "pcm_s16le"] if audio else ["-an"]
+    a += ["-af", f"apad=whole_dur={pad_s:.6f}"] if pad else []
     try:
         media.ffmpeg([*a, str(dest)], timeout=600)
     except media.MediaError as e:
@@ -268,8 +277,9 @@ def generate(ctx, params: dict, inputs: dict) -> dict:
     facts = [[part(r["video"]), sound(r), part(r["soundtrack"]) if r.get("soundtrack") else None] for r in videos]
     fp8 = inputs["model"].variant == "base-fp8"
     speed = None if fp8 else [params.get(k, d_) for k, d_ in DEFAULTS]
+    heard = [max(part(a), AUDIO_PAD_S) for a in audios]  # API 1.117: as h3 reads them, padded
     if why := generate_error(ctx.node, len(refs), first is not None, last is not None, w, h, d["frames"], facts,
-                             [part(a) for a in audios], speed):  # fmt: skip
+                             heard, speed):  # fmt: skip
         raise RunError(why)
     if not fp8 and not BINARY.is_file():
         raise RunError(f"{ctx.node}: the h3 binary is not built (make h3 in runner_service)")
@@ -289,7 +299,8 @@ def generate(ctx, params: dict, inputs: dict) -> dict:
         # audios before videos: h3 numbers <Audio n> across every sound input in argv order, a kept video soundtrack
         # included, so this keeps audio row n as <Audio n> (h3_multimodal.c)
         for i, a in enumerate(audios):
-            images.append(("--ref-audio", cut(ctx.node, a, tmp / f"audio-{i}.wav", picture=False, audio=True)))
+            images.append(("--ref-audio", cut(ctx.node, a, tmp / f"audio-{i}.wav", picture=False, audio=True,
+                                              pad_s=AUDIO_PAD_S)))  # fmt: skip
         for i, (row, (_, keep, _)) in enumerate(zip(videos, facts, strict=True)):
             track = row.get("soundtrack") if keep == "replace" else None
             path = cut(ctx.node, row["video"], tmp / f"video-{i}.mkv", picture=True, audio=keep is True,
