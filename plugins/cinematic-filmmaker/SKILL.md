@@ -88,11 +88,11 @@ For each shot, in shot-list order:
    hair, edges; Mac only; needs the Detailer add-on).
 
 Prompting a shot:
-- Write each prompt in its model's official format (owner, 2026-11-29: "adopt the official format"): LTX-2.5 one
-  flowing present-tense paragraph (its guide); MiniMax H3 the base three fields after the frame instruction line,
-  References the six sections with each voice bound as `<Audio n> is the voice-timbre reference for <Subject n>
-  (Sx).` (the MiniMax H3 guide's Base prompt and References prompt). A designed voice that matters goes as `<Audio n>`
-  (H3 References) or as the sound of LTX Audio to video, never only in words.
+- Write each prompt in its model's official format (owner, 2026-11-29: "replace our pack guide with MiniMax's
+  official guides"; "same for ltx"): first read the model's official prompt guide with read_model_guide `file`
+  (MiniMax H3: `base-en.txt` for text, first and last frame, `ref-en.txt` for References; LTX-2.5:
+  `prompt-guide.md`) and follow it exactly. A designed voice that matters goes as `<Audio n>` (H3 References, bound
+  to its subject as ref-en.txt says) or as the sound of LTX Audio to video, never only in words.
 - Camera move first, plainly: "Slow dolly in. @mara sits at the counter ...". One camera move per shot.
 - Then the action with its speed, then the sound: "Rain hisses on the window; a fridge hums."
 - LTX prompt beats (up to 8 timed lines) time the parts: 0 s "@mara holds still", 1.5 s "she looks up", 3 s "she

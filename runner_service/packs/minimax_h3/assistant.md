@@ -88,123 +88,24 @@ How to choose:
   video whose sound is used needs a part of at least 56 frames (about 2.34 s) and a clip of at least 56 frames.
   [pack]
 
-## Prompt style
+## Prompt guide (MiniMax's official files)
 
-- MiniMax's guides use a structured prompt; follow it, since no Context-IR rewrites prompts here. [card]
-- Text and image to video: three parts after any instruction line [card]:
-  - `integrated_multimodal_description`: the timeline of picture, actions, shots, speech and sound in the scene.
-  - `overall_soundscape`: 1-4 English sentences of ambience, physical sounds, breathing; no dialogue. N/A only for
-    total silence.
-  - `non_diegetic_music`: 1-3 sentences on instruments, tempo, rhythm, dynamics (no mood words), or N/A.
-- Open Shot 1 with a visual style (live-action, cinematic, 3D CG, claymation, watercolor). [card]
-- Shots: Shot 1 has no time; later cuts as `[Shot 2] At 00:03.500,` with times rising inside the clip. Use a cut
-  only for new information; small reframes are camera moves. [card]
-- Camera: move type (push in, pull out, pan, truck, tilt, pedestal, arc, tracking, static, shake, POV, roll, zoom),
-  with `small` / `large` amplitude and `slow` / `fast` speed only when not medium / normal; write it into the
-  sentence. [card]
-- Dialogue: speaker ids `(S1)`, `(S2)` in speaking order; with no voice clip (Text and Image to video, or a speaker
-  with no voice yet) describe the voice on first appearance; on References a speaker with a clip is bound to it
-  instead (below). Only the language tag and the exact words inside the tag: `<d>[English] Where were you?</d>`. Voiceover: "says in an off-screen voiceover" and the
-  on-screen lips stay closed. `<scenetrans>` for speech across a cut, `<cutoff>` for speech cut at the end. [card]
-- On-screen text: in English double quotes, verbatim. [card]
-- First and last frame: one continuous move from the first frame to the last, one shot unless asked; keep identity,
-  clothes and layout of the frames. [card]
+MiniMax's own prompt guides are this guide's files (owner, 2026-11-29: "replace our pack guide with MiniMax's
+official guides"). Read the right one whole with read_model_guide `file` before you write or fix an H3 prompt:
+- `base-en.txt`: the base modes, Text to video, first frame, first and last frame, last frame (T2VA, I2VA, FL2VA,
+  L2VA): the frame instruction line and `integrated_multimodal_description`, `overall_soundscape`,
+  `non_diegetic_music`.
+- `ref-en.txt`: References (Ref2VA): `subject_definitions`, `summary`, `retention_analysis`,
+  `detailed_description`, `overall_soundscape`, `non_diegetic_music`.
+Follow its field names, section order, labels and timing exactly; no Context-IR rewrites the prompt here. [card]
 
-## Base prompt (text, image, first and last frame)
+In helmstudio [pack]:
+- A speaking character's voice clip is an `<Audio n>` reference bound to its subject as ref-en 2.4 says, sent
+  through Magic's voice picks: the asset's voice (`{asset, part: voice}`) or a dialogue line already made
+  (`{block, part: turn, turn: N}`, 0-based); never a designed voice described in words instead.
+- A sound clip under 2 s is padded with silence to 2 s.
 
-The base guide's format (owner, 2026-11-29: "adopt the official format for our assistant prompt drafts") [card]:
-- Line 1, the instruction, then one blank line (none for text to video):
-  - first frame only (I2VA): `For the target video, at 0.00 seconds into the target video, <Picture 1> (from
-    [Shot 1]) is fully referenced.`
-  - first and last (FL2VA): `How the reference pictures align with the target video — Picture 1 (from Shot 1)
-    aligns with the 0.00-second mark of the target video; Picture 2 (from Shot N) aligns with the S.SS-second mark
-    of the target video.`
-  - last only (L2VA): `How the reference pictures align with the target video — <Picture 1> (from [Shot N]) aligns
-    with the S.SS-second mark of the target video.`
-  N is the last shot, S.SS the clip's seconds with two decimals (124 frames: 5.17).
-- Then the three fields, each on its own line: `integrated_multimodal_description: [Shot 1] ...`,
-  `overall_soundscape: ...`, `non_diegetic_music: ...` (N/A when none).
-- The path: from the first frame forward (I2VA); first state, the changes, then the last frame's state (FL2VA);
-  a plausible earlier state landing on the last frame (L2VA).
-
-A short example (first frame only, about 5 s):
-
-```text
-For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.
-
-integrated_multimodal_description: [Shot 1] 2D cartoon, the old shepherd in <Picture 1> stands in the sunrise
-meadow beside his flock, leaning on his crook. The camera pushes in with small amplitude at slow speed as the old
-shepherd with a warm, slightly gravelly voice (S1) raises a hand and calls: <d>[English] Good morning, my lovely
-flock!</d> He closes his mouth and smiles as a small lamb bounces out of the flock toward him.
-
-overall_soundscape: A soft meadow breeze, distant sheep bleats and the light thud of the lamb's hooves.
-
-non_diegetic_music: N/A
-```
-- References: the composer inserts `<Picture n>`, `<Video n>`, `<Audio n>`; numbering is per kind. [pack] Write
-  the ref guide's six sections (below), not free prose. [card]
-- Use the same `<Picture n>` / `@element` words in every shot of a character. [pack: plugins]
-
-## References prompt (minimax-h3-references)
-
-The ref guide's six sections, in this order, in English (only `<d>` lines keep their language) [card]:
-- `subject_definitions`: one line per item. `<Subject N>` for what appears, citing its files ("<Subject 1> is Tom,
-  the old shepherd in <Picture 2>, ..."); a standalone `<Picture N>` only for a frame anchor ("<Picture 1> is the
-  first frame of [Shot 1], ..."); a voice: `<Audio N> is the voice-timbre reference for <Subject M> (Sx).`
-- `summary`: one paragraph starting with the task types, joined by ` + `: `[keyframe completion]` (a picture is a
-  frame), `[reference generation]`, `[audio reference]` (only a voice's timbre is used), `[audio reuse]` (the sound
-  itself is kept). No new labels here.
-- `retention_analysis`: one line per label. Pictures and subjects: `<Subject 1> (appears in [Shot 1]):
-  fully_preserved - ...` (or partially_preserved, attribute_transfer, weak_reference); a voice: `<Audio 1>:
-  reference - ...` (timbre only, its words not copied). No `(Sx)` here.
-- `detailed_description`: one or two style sentences, then `[Shot 1] ...`, `[Shot 2] At 00:03.000, ...`; each
-  subject described at its first appearance; a speaker as `<Subject 1> (S1)`, in "the voice timbre referenced from
-  <Audio 1>", then `<d>[English] ...</d>`. 350-500 words for a generation; a dialogue fits its whole spoken timeline
-  first.
-- `overall_soundscape`: ambience and physical sounds, no dialogue; `non_diegetic_music`: the score, or N/A.
-
-Voices: when a character speaks and has a voice clip, send it as an `<Audio n>` reference and bind it as above:
-the asset's voice (`{asset, part: voice}`), a dialogue line already made (`{block, part: turn, turn: N}`, 0-based),
-or a voice block's take (`{block, part: take}`). Never describe a designed voice in words instead; describe a voice
-in words only when it has no clip. `(Sx)` follow who speaks first in this shot. A clip under 2 s is padded. [pack]
-[card]
-
-A short example (shot 1: frame f1 first, then Tom's and Pip's pictures and voices; refs [{block: f1, part: take},
-{asset: tom}, {asset: pip}, {asset: tom, part: voice}, {asset: pip, part: voice}]; a real one runs 350-500 words):
-
-```text
-subject_definitions:
-<Picture 1> is the first frame of [Shot 1], a wide meadow at sunrise with Tom and his flock.
-<Subject 1> is Tom, the old shepherd in <Picture 2>, with a white beard, a brown wool cap and a wooden crook.
-<Subject 2> is Pip, the small white lamb in <Picture 3>, with a black face and a pink ribbon.
-<Audio 1> is the voice-timbre reference for <Subject 1> (S1).
-<Audio 2> is the voice-timbre reference for <Subject 2> (S2).
-
-summary:
-[keyframe completion + reference generation + audio reference] The shot begins from <Picture 1>; <Subject 1> greets
-his flock and <Subject 2> answers, in the voice timbres of <Audio 1> and <Audio 2>.
-
-retention_analysis:
-<Picture 1> ([Shot 1] first frame): fully_preserved - the meadow, the flock and their layout are kept.
-<Subject 1> (appears in [Shot 1]): fully_preserved - Tom's beard, cap and crook are kept.
-<Subject 2> (appears in [Shot 1]): fully_preserved - Pip's black face and pink ribbon are kept.
-<Audio 1>: reference - Tom's line follows its voice timbre without copying its words.
-<Audio 2>: reference - Pip's line follows its voice timbre without copying its words.
-
-detailed_description:
-The target video is a bright 2D cartoon with flat colours and soft morning light.
-[Shot 1] The shot begins from <Picture 1>. <Subject 1> (S1) stands at the left, leaning on his crook, and the
-camera pushes in with small amplitude at slow speed as he raises a hand and, in the warm voice timbre referenced
-from <Audio 1>, calls, <d>[English] Good morning, my lovely flock!</d> He closes his mouth and smiles. <Subject 2>
-(S2) leaps out of the flock at the right, lands with a bounce and, in the high voice timbre referenced from
-<Audio 2>, answers, <d>[English] Baa! Hello, Tom!</d>
-
-overall_soundscape:
-A soft meadow breeze, distant sheep bleats and the light thud of Pip's landing.
-
-non_diegetic_music:
-N/A
-```
+Source: github.com/MiniMax-AI/MiniMax-H3 skills/h3-prompt-writing (base-en.txt, ref-en.txt), byte-identical.
 
 ## Speed and memory
 
@@ -256,6 +157,6 @@ The exact values are the recipes sent with this guide (model.yaml `recipes`); se
 - plugins/cinematic-filmmaker/SKILL.md, plugins/animator/SKILL.md and their plugin.json recipes.
 - Model card: https://huggingface.co/MiniMaxAI/MiniMax-H3 (pinned revision 1cc7549f2cf0af8ff2f09b24f3c57303c8aa6317;
   read at main, 2026-11-25).
-- Prompt guides: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md and
-  https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_ref_en.md
+- Prompt guides: guide/base-en.txt and guide/ref-en.txt, from github.com/MiniMax-AI/MiniMax-H3
+  skills/h3-prompt-writing (also docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md and _ref_en.md on the model card).
 - Turbo LoRA: https://huggingface.co/lightx2v/Minimax-h3-Turbo (not read; facts from the pack).

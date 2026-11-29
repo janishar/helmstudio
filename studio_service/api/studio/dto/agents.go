@@ -486,7 +486,16 @@ type Skill struct {
 // ModelGuide is GET /model-guides/{family} (API 1.71): a family's guide and recipes, and whether a known host holds it.
 type ModelGuide struct {
 	registry.Guide
-	Downloaded bool `json:"downloaded"`
+	Files      []string `json:"files"` // API 1.121: the names of the guide's files (the text is ModelGuideFile)
+	Downloaded bool     `json:"downloaded"`
+}
+
+// ModelGuideFile is GET /model-guides/{family}/files/{file} (API 1.121): one of a guide's files, whole.
+type ModelGuideFile struct {
+	Family string `json:"family"`
+	Title  string `json:"title"`
+	File   string `json:"file"`
+	Text   string `json:"text"`
 }
 
 // SkillFile is GET /skills/{skill}/files/{file}.

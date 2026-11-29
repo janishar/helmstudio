@@ -119,6 +119,7 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.GET("/skills/:skill", c.getSkillHandler)                               // API 1.64
 	group.GET("/skills/:skill/files/:file", c.getSkillFileHandler)               // API 1.64
 	group.GET("/model-guides/:family", c.getModelGuideHandler)                   // API 1.71
+	group.GET("/model-guides/:family/files/:file", c.getModelGuideFileHandler)   // API 1.121
 	group.GET("/plugins/:plugin", c.getPluginUseHandler)                         // API 1.70
 	group.POST("/plugins/:plugin/tools/:tool", c.runPluginToolHandler)           // API 1.70
 	group.GET("/admin/plugins", c.listPluginsHandler)                            // API 1.61
@@ -1128,6 +1129,12 @@ func (c *controller) getSkillFileHandler(ctx *gin.Context) {
 // getModelGuideHandler: GET /model-guides/{family} (API 1.71).
 func (c *controller) getModelGuideHandler(ctx *gin.Context) {
 	out, err := c.service.GetModelGuide(ctx.Param("family"))
+	reply(ctx, http.StatusOK, out, err)
+}
+
+// getModelGuideFileHandler: GET /model-guides/{family}/files/{file} (API 1.121).
+func (c *controller) getModelGuideFileHandler(ctx *gin.Context) {
+	out, err := c.service.GetModelGuideFile(ctx.Param("family"), ctx.Param("file"))
 	reply(ctx, http.StatusOK, out, err)
 }
 

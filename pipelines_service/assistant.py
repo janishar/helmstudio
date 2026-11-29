@@ -129,7 +129,8 @@ changed.
 - When a skill fits the ask, or the user wrote @<skill name>, call use_skill first; read_skill_file only for files \
 its guide names.
 - Before you set up or advise on a model, read its guide once in this chat with read_model_guide; to use one of its \
-recipes, set each of its params with change.
+recipes, set each of its params with change. Before you write that model's prompt, read the prompt guide file its \
+guide names (read_model_guide with file) and follow it exactly.
 - The user names takes as [[take:<id>]] (picked with @) and attaches images as a last line "(attached: …)": they are \
 references you can look at and put into the form like any take id.
 - A film's plan is its shot list: save it with save_shots as soon as you write it (again when it changes), and set a \
@@ -1052,8 +1053,9 @@ class Assistant:
             n = len(r["stopped"])
             text = f"Stopped {n} run{'s' * (n != 1)}" if n else "Nothing was running"
             line = {"id": c["id"], "status": "done", "text": text, "undo": False}
-        elif name == "read_model_guide":  # API 1.71
-            line = {"id": c["id"], "status": "done", "text": f"Read the {r['title']} guide"[:300], "undo": False}
+        elif name == "read_model_guide":  # API 1.71; a file from 1.121
+            text = f"Read {a['file']} · {r['title']}" if a.get("file") else f"Read the {r['title']} guide"
+            line = {"id": c["id"], "status": "done", "text": text[:300], "undo": False}
         elif name == "read_skill_file":
             title = next(
                 (k["title"] for k in s["data"].get("skills") or [] if k["name"] == a["skill"]),

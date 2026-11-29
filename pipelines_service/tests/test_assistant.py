@@ -1340,7 +1340,7 @@ CARDS = [{"family": "ltx", "title": "LTX-2.5", "card": "LTX-2.5 makes video with
 GUIDE = {"family": "qwen-image", "title": "Qwen Image 2.1", "card": CARDS[1]["card"], "downloaded": True,
          "guide": "## Card\n...\n## Pitfalls\n- Turbo ignores Steps.",
          "recipes": [{"name": "fast-draft", "title": "Fast draft", "workflow": "qwen-image",
-                      "params": {"model.variant": "turbo"}}]}  # fmt: skip
+                      "params": {"model.variant": "turbo"}}], "files": []}  # fmt: skip
 
 
 async def test_the_model_cards_follow_the_rules_before_skills_and_memories_and_never_change(pool, fake):
@@ -1386,6 +1386,19 @@ async def test_read_model_guide_returns_the_guide_and_makes_its_line(pool, fake)
                                 "undo": False}  # fmt: skip
     got = json.dumps(c.asked()[1]["messages"])
     assert "Turbo ignores Steps." in got and "fast-draft" in got  # the guide and its recipes reach the model
+
+
+async def test_read_model_guide_reads_one_file_whole_and_makes_its_line(pool, fake):
+    """API 1.121 (alpha.9 row 27): `file` reads one of the guide's files (an official prompt guide) whole."""
+    c = Chat(pool, fake)
+    c.guides, c.tool_names = CARDS, TOOLS + ["read_model_guide"]
+    c.tools.results = {"read_model_guide": {"family": "ltx", "title": "LTX-2.5", "file": "prompt-guide.md",
+                                            "text": "# LTX-2.5 prompt guide\nOne flowing paragraph."}}  # fmt: skip
+    c.script(calls(("read_model_guide", {"family": "ltx", "file": "prompt-guide.md"})), {"content": "Read."})
+    step = await c.say("write an ltx prompt")
+    assert step["lines"][0]["text"] == "Read prompt-guide.md · LTX-2.5"
+    assert "One flowing paragraph." in json.dumps(c.asked()[1]["messages"])
+    assert "read the prompt guide file its guide names" in assistant.SYSTEM.replace("\n", " ")
 
 
 async def test_an_unknown_family_is_a_plain_error_to_the_model(pool, fake):
@@ -2131,19 +2144,31 @@ def test_the_guide_says_use_the_menu_read_more_and_check_before_done():
     assert "press {on, id} picks it" in skill and "call check before you say done" in skill
 
 
-def test_the_skills_write_video_prompts_in_the_official_format_and_send_voices_as_references():
-    """alpha.9 row 23 (owner, 2026-11-29: "Yes, build it"; "adopt the official format for our assistant prompt
-    drafts"): the Magic director writes H3 References in MiniMax's six sections and sends a speaking character's voice
-    as an audio reference bound to its subject, never a designed voice in words; the filmmaking skills say the same."""
-    plugins = assistant.Path(__file__).resolve().parents[2] / "plugins"
-    director = (plugins / "magic-director" / "SKILL.md").read_text()
-    for words in ("subject_definitions, summary, retention_analysis", "{asset, part: voice}",
-                  "{block, part: turn, turn: N}", "`<Audio 1> is the voice-timbre reference for <Subject 1> (S1).`",
-                  "Never describe a designed voice in", "a plain LTX shot can't keep a voice"):  # fmt: skip
+def test_the_skills_point_to_the_official_prompt_guides_and_send_voices_as_references():
+    """alpha.9 row 27 (owner, 2026-11-29: "replace our pack guide with MiniMax's official guides"; "same for ltx"):
+    the Magic director, Cinematic filmmaker and Animator read the official guide files (MiniMax H3 base-en.txt and
+    ref-en.txt, LTX-2.5 prompt-guide.md) instead of restating their formats, and still send a speaking character's
+    voice as an audio reference, never a designed voice in words (row 23)."""
+    root = assistant.Path(__file__).resolve().parents[2]
+    for f in ("minimax_h3/guide/base-en.txt", "minimax_h3/guide/ref-en.txt"):
+        assert (root / "runner_service/packs" / f).is_file(), f
+    director = (root / "plugins/magic-director/SKILL.md").read_text()
+    for words in ("{family: minimax-h3, file: ref-en.txt}", "`base-en.txt`", "`prompt-guide.md`", "{asset, part: voice}",
+                  "{block, part: turn, turn: N}", "as ref-en.txt section 2.4 says", "Never describe a designed",
+                  "a plain LTX shot can't keep a voice"):  # fmt: skip
         assert words in director, words
+    assert "subject_definitions, summary, retention_analysis" not in director  # the format lives in ref-en.txt
     for skill in ("cinematic-filmmaker", "animator"):
-        text = (plugins / skill / "SKILL.md").read_text()
-        assert "official format" in text and "voice-timbre reference" in text, skill
+        text = (root / "plugins" / skill / "SKILL.md").read_text()
+        for words in (
+            "read_model_guide `file`",
+            "`base-en.txt`",
+            "`ref-en.txt`",
+            "`prompt-guide.md`",
+            "never only in words",
+        ):
+            assert words in text, (skill, words)
+        assert "the base three fields" not in text, skill
 
 
 # --- the menu as actions (plan 46 phase 2, API 1.118)

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -100,7 +101,21 @@ func (s *Service) GetModelGuide(family string) (dto.ModelGuide, error) {
 		return dto.ModelGuide{}, network.NewNotFoundError("no guide for "+family, nil)
 	}
 	g.Recipes = append([]registry.Recipe{}, g.Recipes...) // [] never null
-	return dto.ModelGuide{Guide: g, Downloaded: held[family]}, nil
+	return dto.ModelGuide{Guide: g, Files: slices.Sorted(maps.Keys(g.Files)), Downloaded: held[family]}, nil
+}
+
+// GetModelGuideFile answers GET /model-guides/{family}/files/{file} (API 1.121): one of the newest guide's files.
+func (s *Service) GetModelGuideFile(family, file string) (dto.ModelGuideFile, error) {
+	all, _ := s.registry.Guides()
+	g, ok := all[family]
+	if !ok {
+		return dto.ModelGuideFile{}, network.NewNotFoundError("no guide for "+family, nil)
+	}
+	text, ok := g.Files[file]
+	if !ok {
+		return dto.ModelGuideFile{}, network.NewNotFoundError("no file "+file+" in the "+family+" guide", nil)
+	}
+	return dto.ModelGuideFile{Family: family, Title: g.Title, File: file, Text: text}, nil
 }
 
 // askWorkflow is the ask workflow look_at runs now: a template answering text whose ask node takes media (Qwen Image's
@@ -438,7 +453,10 @@ func (s *Service) readTool(ctx context.Context, caller common.Caller, name strin
 		return orRefused(refused, get("", "/skills/"+esc(args.Skill)))
 	case "read_skill_file":
 		return orRefused(refused, get("", "/skills/"+esc(args.Skill)+"/files/"+esc(args.File)))
-	case "read_model_guide": // API 1.71
+	case "read_model_guide": // API 1.71; `file` from 1.121
+		if args.File != nil {
+			return orRefused(refused, get("", "/model-guides/"+esc(args.Family)+"/files/"+esc(args.File)))
+		}
 		return orRefused(refused, get("", "/model-guides/"+esc(args.Family)))
 	case "custom_nodes":
 		return orRefused(refused, get("", "/custom-nodes"))
