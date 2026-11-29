@@ -139,7 +139,7 @@ The cost is the model load on every run (a few seconds, already inside the POC's
 - **More than 2 speakers**: up to 8 rows; DiariZen finds the count, and **Speakers: Auto, 1 to 8** under More in the
   dialog runs the scan again with a hint when it got the count wrong. More than 8 is refused in words.
 - **Overlapping speech**: one stem holds two voices there, and converting it would smear both. Kept as it is, hatched,
-  with the warning; phase 3 tries a speech separation model on just those spans.
+  with the warning (phase 3, which would have separated them, was dropped).
 - **A speaker set to Keep**: their spans are not converted, the original dialogue plays there. All keep and background
   at 0 dB is "Nothing to change".
 - **Errors in words**: "No speech found in this take" (the scan found no speaker); "Pip's voice has no clip: pick one of
@@ -179,8 +179,8 @@ The cost is the model load on every run (a few seconds, already inside the POC's
    and helm mcp; the guides; the design system and the menus board. The full `make test` once at the end.
 2. **Magic and the Timeline, spans by hand** (≈ 10 h): `sound.revoice` with the board run and the speaker guesses from
    a tied dialogue; `clip.revoice` and Use on clip; Give to › and drawn or moved spans; the Speakers hint.
-3. **Options and the hard cases** (≈ 8 h): Bandit for real films, tested on a shot with an ambient bed against
-   htdemucs; Chatterbox as the converter; a speech separation model for overlaps; the NVIDIA check on GCP.
+3. ~~Options and the hard cases~~: dropped (owner, 2026-11-30: "Drop it"). Bandit, Chatterbox and an overlap model are not added; the NVIDIA
+   check is in the backlog with the other GPU checks.
 
 ## Calls made for the owner (2026-11-29, review on the board)
 
@@ -191,7 +191,7 @@ The cost is the model load on every run (a few seconds, already inside the POC's
    reused.
 4. Spans as rows of existing params (no new param type); per-speaker args only in studio's route and the tool.
 5. Anything not converted keeps the original dialogue, so a sound not found as speech never drops out.
-6. Overlaps kept as they are, with a warning, until phase 3.
+6. Overlaps kept as they are, with a warning.
 7. Targets are clips: a character's voice and a library voice resolve to their clip; any audio take or a video's sound
    with a trim needs the clone tick; a starter voice with no clip is greyed (the 1.120 rule).
 8. Defaults: htdemucs, Seed-VC v2 timbre only at 30 steps; Bandit and Chatterbox as options under More.
@@ -208,7 +208,7 @@ The cost is the model load on every run (a few seconds, already inside the POC's
 2. No per-speaker Try; the full run is the preview.
 3. The separated stems are not kept as Gallery takes (playable in the dialog only).
 4. The result shows a small sync line (e.g. "timing exact · voice match 0.77").
-5. The overlapping-speech model is picked in phase 3 after a test.
+5. No overlapping-speech model: phase 3 dropped (owner, 2026-11-30: "Drop it").
 6. Phase 1's tests include a Hindi or Hinglish line.
 
 ## Phase 0: what the spike found (2026-11-29; packs/revoice/GOTCHAS.md)
@@ -261,7 +261,7 @@ Built as planned, with these departures:
   web sends it straight to studio (the new take is not among the sequence's takes yet).
 - **Spans by hand** and **Speakers** under More in the dialog; the routes already took `spans` and `max_speakers`.
 - **Seams**: the child picks its separator, diarizer and converter from three tables (child/models.py), so another
-  model is one entry (the owner is choosing the models again: phase 3's model work waits for that).
+  model is one entry (phase 3's other models were dropped).
 - The tools take `board`; helm mcp posts the Magic route for it.
 
 ## Open questions (answered above)
@@ -271,5 +271,5 @@ Built as planned, with these departures:
 2. A short **Try** per speaker (3 s converted) before the full run, or is the full run (about 20 s for a shot) the preview?
 3. Keep the stems (Dialogue only, Background only) as Gallery takes? The plan keeps them only in the runner's cache.
 4. Show a measured sync line on the result (the loudness envelope against the original, the words Whisper hears)?
-5. Phase 3's speech separation model for overlaps: pick on quality and size as usual, or skip overlaps?
+5. Phase 3's speech separation model for overlaps: skipped, phase 3 dropped (owner, 2026-11-30: "Drop it").
 6. Other languages (Hindi, Hinglish): Seed-VC is meant to be language-free; worth a check in phase 1's goldens?
