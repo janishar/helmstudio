@@ -9,6 +9,7 @@ import { sampleBoard } from "@/lib/magic-fixture";
 import type { Op } from "@/lib/magic";
 import type { S } from "@/lib/api";
 import { reset, seedSample } from "./magic-api";
+import { coverage } from "./coverage";
 
 vi.mock("@/components/magic/magic.css", () => ({}));
 // the page on the sample board in a mock of studio (./magic-api.ts)
@@ -266,5 +267,39 @@ describe("the screen's actions", () => {
     expect(routeUrl({ to: "/magic", query: { t: "x" } }, [])).toEqual({
       error: "/magic takes no t",
     });
+  });
+});
+
+// plan 46 phase 4: the header and the board tools are the Assistant's `toolbar`; Run board asks on its card
+describe("Magic's toolbar", () => {
+  it("every header and board-tools button has a toolbar item; Run board is a card that runs nothing first", async () => {
+    const reg = new Registry();
+    reg.setPath("/magic");
+    await openBoard(reg);
+    const spec = reg.current()!.spec;
+    const items = spec.menu!("toolbar")!.items.flatMap((x) => (x && x !== "-" ? [x] : []));
+    const labels = items.map((x) => x.label);
+    const tools = screen.getByRole("toolbar", { name: "Board tools" });
+    const names = [
+      ...[...tools.querySelectorAll(":scope > button, :scope > .seg > button")].map(
+        (b) => b.getAttribute("aria-label") ?? b.textContent!.trim(),
+      ),
+      "Undo",
+      "Redo",
+    ];
+    // a button's own words where the item's are shorter
+    const TWIN: Record<string, string> = { "Play the board": "Play", "Pause the board": "Pause" };
+    const missing = names.filter(
+      (n) => !labels.includes(TWIN[n] ?? n) && !/^\d+ hidden$/.test(n) && !/^Run board/.test(n),
+    );
+    expect(missing).toEqual([]);
+    expect(labels).toContain("Run board");
+    expect(coverage("magic", [items]).unlisted).toEqual([]);
+    // the header's Undo renders from its item
+    expect(screen.getByRole("button", { name: "Undo" }).getAttribute("data-item")).toBe(
+      "board.undo",
+    );
+    const run = await spec.press!("toolbar", "board.run");
+    expect("card" in run && run.card).toMatchObject({ kind: "magic_run", tags: ["uses the GPU"] });
   });
 });

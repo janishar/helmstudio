@@ -199,6 +199,8 @@ export type Act = {
   compare?: (id: string) => void;
   /** API 1.116: studio's kinds (which models take references, their limits) */
   kinds?: Kinds | null;
+  /** plan 46 phase 4: the header's and the board tools' buttons as items (the Assistant's `toolbar`) */
+  toolbar?: () => MenuItem[];
   /** API 1.115: Detach sound on these shots, its toast after (absent: the edit alone) */
   detach?: (ids: string[]) => void;
 };

@@ -21,7 +21,16 @@ import { joins, type Op } from "@/lib/magic";
 
 /** The thing kinds `menu` and `press` take on Magic (actions.json magic `items`' `on`). */
 export type MagicOn =
-  "block" | "selection" | "lane" | "empty" | "asset" | "join" | "tie" | "effect" | "view";
+  | "block"
+  | "selection"
+  | "lane"
+  | "empty"
+  | "asset"
+  | "join"
+  | "tie"
+  | "effect"
+  | "view"
+  | "toolbar";
 
 /** The menu of a thing on the board: a block id, `selection`, a lane id, `<lane>@<seconds>` (the empty lane there),
  * an asset id, a join's key, `tie:<block>`; null when there is none. */
@@ -30,6 +39,8 @@ export function magicMenu(
   on: string,
 ): { title: string; items: Item[]; kind: MagicOn } | null {
   const d = a.doc;
+  if (on === "toolbar")
+    return a.toolbar ? { title: "Board", items: a.toolbar(), kind: "toolbar" } : null;
   let id = on;
   if (on === "selection") {
     if (a.sel.length > 1) return { ...multiMenu(a, a.sel), kind: "selection" };
@@ -112,6 +123,36 @@ export async function magicPress(
   const f = findItem(m.items, id, [m.title.split(" · ")[0]]);
   const no = refusal(f, id, value);
   if (no) return no;
+  // the toolbar's buttons act through the board itself, not the Act: what spends or stops asks on its card here
+  if (m.kind === "toolbar") {
+    const line = f!.path.join(" › ");
+    if (id === "board.run")
+      return {
+        card: {
+          kind: "magic_run",
+          title: "Run the board?",
+          rows: [["Runs", "every block that isn't done"]],
+          tags: ["uses the GPU"],
+          go: "RUN",
+          fine: "The same as Run board. Above your limit the board asks again.",
+        },
+        yes: async () => (pick(f!.item), done(`You clicked RUN · ${line}`)),
+      };
+    if (id === "board.stop_runs")
+      return {
+        card: {
+          kind: "stop",
+          title: `Stop the board's runs?`,
+          rows: [["Stops", f!.item.label]],
+          tags: ["can't be undone"],
+          go: "STOP",
+          fine: "The same as Stop runs: it asks there once more. What they made so far stays.",
+        },
+        yes: async () => (pick(f!.item), done(`You clicked STOP · ${line}`)),
+      };
+    pick(f!.item, value);
+    return done(line);
+  }
   try {
     pick(f!.item, value);
     // a name askName asks (an asset's, a view's) is answered with `value` in a microtask: its edit is recorded

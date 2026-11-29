@@ -18,7 +18,8 @@ import {
   Undo2,
   Redo2,
 } from "lucide-react";
-import { mod, openMenu } from "@/components/context-menu";
+import { mod, openMenu, type MenuItem } from "@/components/context-menu";
+import { ItemButton } from "@/components/item-button";
 import { ErrorNote } from "@/components/kit";
 import { AddDialog, type AddAt } from "@/components/magic/add";
 import { AssetDialog } from "@/components/magic/asset-dialog";
@@ -295,6 +296,7 @@ function Editor({ board }: { board: Board }) {
   }, []);
   // the Assistant's screen actions and summary (tools/actions.json `magic`); its menu and press act through `act`
   const actRef = useRef<Act | null>(null);
+  const toolbarRef = useRef<MenuItem[]>([]);
   useScreenTools({
     // eslint-disable-next-line react-hooks/refs -- the player is read when an action runs, after render
     ...magicTools({
@@ -392,6 +394,7 @@ function Editor({ board }: { board: Board }) {
         });
       },
       gallery: setPicking,
+      toolbar: () => toolbarRef.current,
       views: board.makeViews,
       board: board.id,
       fromBoard: (fid, before = []) => {
@@ -561,6 +564,72 @@ function Editor({ board }: { board: Board }) {
         role: doc.lanes.length ? "free" : "shots",
       },
     });
+  // plan 46 phase 4: the header's and the board tools' buttons as items, one id each (the Assistant's `toolbar`);
+  // Undo, Redo, Lane and Side panel render from them (ItemButton)
+  /* eslint-disable react-hooks/refs -- the player is read when an item is picked, after render */
+  const toolbar = (
+    [
+      {
+        id: "board.undo",
+        label: "Undo",
+        icon: Undo2,
+        keys: mod("Z"),
+        off: board.canUndo ? undefined : "Nothing to undo",
+        onPick: board.undo,
+      },
+      {
+        id: "board.redo",
+        label: "Redo",
+        icon: Redo2,
+        keys: `⇧${mod("Z")}`,
+        off: board.canRedo ? undefined : "Nothing to redo",
+        onPick: board.redo,
+      },
+      { id: "board.snap", label: "Snap", checked: snapOn, onPick: () => setSnapOn((x) => !x) },
+      {
+        id: "board.mode.insert",
+        label: "Insert",
+        checked: mode === "insert",
+        onPick: () => setMode("insert"),
+      },
+      {
+        id: "board.mode.overwrite",
+        label: "Overwrite",
+        checked: mode === "overwrite",
+        onPick: () => setMode("overwrite"),
+      },
+      { id: "board.add_lane", label: "Lane", icon: Plus, onPick: addLane },
+      {
+        id: "board.side_panel",
+        label: "Side panel",
+        icon: SlidersHorizontal,
+        checked: panel,
+        onPick: () => setPanel(!panel),
+      },
+      {
+        id: "board.play",
+        label: playing ? "Pause" : "Play",
+        keys: "Space",
+        onPick: () => (playing ? player.current?.pause() : player.current?.play()),
+      },
+      {
+        id: "board.run",
+        label: "Run board",
+        off: runnable.length ? undefined : "Nothing to run",
+        onPick: () => void runBoard(),
+      },
+      board.going.length > 0 && {
+        id: "board.stop_runs",
+        label: `Stop runs (${board.going.length})`,
+        onPick: () => setStopAsk(true),
+      },
+    ] as (MenuItem | false)[]
+  ).filter((x): x is MenuItem => !!x);
+  /* eslint-enable react-hooks/refs */
+  const [undoItem, redoItem, , , , laneItem] = toolbar;
+  useEffect(() => {
+    toolbarRef.current = toolbar;
+  });
 
   return (
     <>
@@ -616,28 +685,16 @@ function Editor({ board }: { board: Board }) {
             onRestore={(rev) => board.restoreSnapshot({ id: "", name: "", at: "", rev })}
             onChanged={sendsList.reload}
           />
-          <button
-            type="button"
+          <ItemButton
+            item={undoItem}
+            iconOnly
             className="chip bevel rounded-[10px] bg-s4 px-0 w-9 justify-center max-md:hidden"
-            disabled={!board.canUndo}
-            aria-label="Undo"
-            title="Undo (⌘Z)"
-            aria-keyshortcuts="Meta+Z Control+Z"
-            onClick={board.undo}
-          >
-            <Undo2 size={16} aria-hidden />
-          </button>
-          <button
-            type="button"
+          />
+          <ItemButton
+            item={redoItem}
+            iconOnly
             className="chip bevel rounded-[10px] bg-s4 px-0 w-9 justify-center max-md:hidden"
-            disabled={!board.canRedo}
-            aria-label="Redo"
-            title="Redo (⇧⌘Z)"
-            aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
-            onClick={board.redo}
-          >
-            <Redo2 size={16} aria-hidden />
-          </button>
+          />
           <SendButton
             doc={doc}
             sends={board.sends}
@@ -684,10 +741,7 @@ function Editor({ board }: { board: Board }) {
                   </button>
                 ))}
               </div>
-              <button type="button" className="chip bevel" onClick={addLane}>
-                <Plus size={13} aria-hidden />
-                Lane
-              </button>
+              <ItemButton item={laneItem} size={13} className="chip bevel" />
               {hiddenLanes.length > 0 && (
                 <button
                   type="button"

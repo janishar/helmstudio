@@ -161,7 +161,10 @@ describe("every Magic menu item has an Assistant twin", () => {
       "ref.remove",
       "ref.show",
     ];
-    expect(c.stale.filter((k) => !NOT_IN_SAMPLE.includes(k))).toEqual([]);
+    // the toolbar (board.*) is built by the board itself: magic-assistant.test checks it against its buttons
+    expect(c.stale.filter((k) => !NOT_IN_SAMPLE.includes(k) && !k.startsWith("board."))).toEqual(
+      [],
+    );
   });
 });
 

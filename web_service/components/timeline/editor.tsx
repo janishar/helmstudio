@@ -1949,7 +1949,7 @@ export function TimelineEditor({ id }: { id?: string }) {
         <p role="status" className="m-0 -mt-2 min-h-4 px-1 text-[12px] text-t2">
           {said}
         </p>
-        <ShortcutSheet open={sheet} onClose={() => setSheet(false)} />
+        <ShortcutSheet open={sheet} onClose={() => setSheet(false)} tools={toolbarMenu().items} />
       </main>
 
       {panel && (
