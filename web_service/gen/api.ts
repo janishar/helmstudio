@@ -1057,6 +1057,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/takes/{take_id}/speakers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Revoice: the speakers found in one video or audio take (its scan), kept per take and separator
+         * @description From 1.122 (contracts/README.md, Revoice): the take's scan for `separator` (default htdemucs): state `none`
+         *     (never scanned), `scanning` (its run is open), `ready` (the speakers, other sounds, overlaps, levels and the
+         *     two stems signed for 15 minutes) or `failed` (`error` in plain words). A scan is kept once made, as take
+         *     facts are. 404 for a take that is unknown, another user's, deleted or not ready.
+         */
+        get: operations["studioGetSpeakers"];
+        put?: never;
+        /**
+         * Revoice: find the speakers in one video or audio take (the scan run, no card: seconds of GPU)
+         * @description From 1.122 (contracts/README.md, Revoice): one interactive run of the scan workflow that can run now
+         *     (`revoice-scan` first, else the fake `echo-revoice-scan`) in the take's session, else the caller's newest; the
+         *     answer is kept as the take's scan for the separator. A scan for the same separator and speakers hint that is
+         *     ready or still running is answered as it is (202, nothing sent). 404 as GET. 409 in plain words why no scan
+         *     can run now (`Can't find speakers: no runner that can revoice is on; start the Mac's runner and ask again.`,
+         *     `Can't find speakers: Revoice is not on this Mac; download it in Models and ask again.`, else `Can't find
+         *     speakers now: <reason>.`), `open Create once first: Revoice needs a session`, or the open-runs cap. 422
+         *     `take <id> is image; Revoice changes the voices of video and audio takes`, `No sound in this take`, a take
+         *     longer than 120 s, `max_speakers must be 0-8`.
+         */
+        post: operations["studioFindSpeakers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/takes/{take_id}/revoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoice: give each speaker of a scanned take another voice (a run whose take is the revoiced take)
+         * @description From 1.122 (contracts/README.md, Revoice): needs the take's scan for the separator ready. Studio expands the
+         *     speakers into the revoice workflow's `spans` rows (each span of a speaker with a target, plus each other
+         *     sound given to one, with that speaker's target clip), resolves a voice to its clip, and runs `revoice` (a
+         *     video take; `revoice-audio` for an audio take; the fakes `echo-revoice`, `echo-revoice-audio`) in the take's
+         *     session, else the caller's newest. The run's take is a run's take (`made_with`, `parents`: the take, then each
+         *     target take); its report is `resolved.texts["revoice.report"]` (RevoiceReport as JSON). 404 as GET; 409 `find
+         *     the speakers first` (no ready scan), no workflow that can run now (as the scan's words with `revoice`), the
+         *     session, the open-runs cap; 422 `Nothing to change` (every speaker keeps, no other sound given, background
+         *     at 0 dB), `unknown speaker <id>`, `<name>'s voice has no clip: pick one of <name>'s lines, or save a take as
+         *     <name>'s voice` (as 1.120), `voice <id> not found`, `take <id> not found` (a target), `a voice from a take
+         *     needs your OK that you have the right to use it` (a take target without `consent`), `the spans of <a> and
+         *     <b> overlap`, `a span must be inside the take`, `at most 64 spans`, `at most 8 speakers`.
+         */
+        post: operations["studioRevoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/takes/{take_id}/decisions": {
         parameters: {
             query?: never;
@@ -5020,6 +5086,128 @@ export interface components {
             /** @description from 1.109, only when the smaller model answers (`omni-listen-3b`): which model and why, in plain words, e.g. `Answered by the smaller listen model (Qwen2.5-Omni-3B): the T9 with Qwen3-Omni is not connected.`; absent otherwise */
             note?: string;
         } & components["schemas"]["Run"];
+        /**
+         * @description from 1.122: what separates the dialogue from the rest (htdemucs: the vocals stem; Bandit v2 comes in phase 3)
+         * @default htdemucs
+         * @enum {string}
+         */
+        RevoiceSeparator: "htdemucs";
+        /** @description from 1.122: seconds on the take, start < end */
+        TimeSpan: {
+            start: number;
+            end: number;
+        };
+        /** @description from 1.122: POST /v1/studio/takes/{take_id}/speakers (contracts/README.md, Revoice); missing = {} */
+        SpeakerScanRequest: {
+            separator?: components["schemas"]["RevoiceSeparator"];
+            /**
+             * @description 0 finds the count; 1 to 8 is a hint when it got the count wrong (a new scan)
+             * @default 0
+             */
+            max_speakers?: number;
+        };
+        /** @description from 1.122: a take's scan (contracts/README.md, Revoice) */
+        SpeakerScan: {
+            /** @enum {string} */
+            state: "none" | "scanning" | "ready" | "failed";
+            /** Format: uuid */
+            take_id: string;
+            separator: components["schemas"]["RevoiceSeparator"];
+            max_speakers: number;
+            /**
+             * Format: uuid
+             * @description the scan run; null with state none
+             */
+            run_id: string | null;
+            /** @description ready only: the take's length as the scan read it */
+            duration_s?: number;
+            /** @description S1, S2, … in the order they first speak; empty unless ready */
+            speakers: components["schemas"]["ScanSpeaker"][];
+            /** @description sound in the dialogue that is nobody's speech (kept as it is unless given to a speaker) */
+            others: components["schemas"]["TimeSpan"][];
+            /** @description where two speak at once (kept as it is) */
+            overlaps: components["schemas"]["TimeSpan"][];
+            /** @description ready only: the background's level (RMS dBFS over its active parts; -90 = none) */
+            background_db?: number;
+            /** @description ready only: the dialogue's level */
+            dialogue_db?: number;
+            /** @description ready only: the two stems to play in the dialog (AAC), signed for 15 minutes; never Gallery takes */
+            stems?: {
+                dialogue_url: components["schemas"]["SignedUrl"];
+                background_url: components["schemas"]["SignedUrl"];
+            };
+            /** @description failed only: why, in plain words (`No speech found in this take`) */
+            error?: string;
+        };
+        ScanSpeaker: {
+            id: string;
+            /** @description `Speaker 1`, … (phase 2: a tied dialogue's speaker name) */
+            label: string;
+            spans: components["schemas"]["TimeSpan"][];
+            seconds: number;
+        };
+        /** @description from 1.122: a speaker's new voice: a saved voice (its clip), any audio take or a video's sound with a part, or keep as is */
+        RevoiceTarget: {
+            /** Format: uuid */
+            voice_id: string;
+        } | {
+            /** Format: uuid */
+            take_id: string;
+            /** @description the part's start (default 0) */
+            in?: number;
+            /** @description the part's end (default the take's end, at most 30 s after in) */
+            out?: number;
+        } | {
+            /** @constant */
+            keep: true;
+        };
+        RevoiceSpeaker: {
+            /** @description a speaker of the scan */
+            id: string;
+            target: components["schemas"]["RevoiceTarget"];
+            /** @description the speaker's spans as moved or drawn by hand (phase 2); absent = the scan's */
+            spans?: components["schemas"]["TimeSpan"][];
+        };
+        /** @description from 1.122: POST /v1/studio/takes/{take_id}/revoice (contracts/README.md, Revoice) */
+        RevoiceRequest: {
+            /** @description a speaker left out keeps its voice */
+            speakers: components["schemas"]["RevoiceSpeaker"][];
+            /** @description other sounds given to a speaker (Give to ›): converted with that speaker's target */
+            others?: {
+                start: number;
+                end: number;
+                to: string;
+            }[];
+            /** @default 0 */
+            background_db?: number;
+            separator?: components["schemas"]["RevoiceSeparator"];
+            /**
+             * @default seedvc
+             * @enum {string}
+             */
+            converter?: "seedvc";
+            /**
+             * @description the clone tick: you have the right to use a voice from a take (a saved voice already has it)
+             * @default false
+             */
+            consent?: boolean;
+        };
+        /** @description from 1.122: the revoice run's report, `resolved.texts["revoice.report"]` as JSON: the result's sync line (`Timing exact · voice match 0.71`) */
+        RevoiceReport: {
+            /** @description what happened in plain words (`1 piece ran on CPU`) */
+            notes: string[];
+            /**
+             * @description every converted span is its exact sample count
+             * @constant
+             */
+            timing: "exact";
+            speakers: {
+                speaker: string;
+                /** @description how alike the new voice and its target are (CAM++ cosine; the same voice is about 0.7) */
+                match: number;
+            }[];
+            spans?: Record<string, never>[];
+        };
         /** @enum {string} */
         RunStatus: "queued" | "running" | "succeeded" | "failed" | "cancelled";
         /**
@@ -12402,6 +12590,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListenRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioGetSpeakers: {
+        parameters: {
+            query?: {
+                separator?: components["schemas"]["RevoiceSeparator"];
+            };
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the scan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeakerScan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    studioFindSpeakers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SpeakerScanRequest"];
+            };
+        };
+        responses: {
+            /** @description the scan, scanning (or as it was) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeakerScan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioRevoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description the revoice run, queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
                 };
             };
             401: components["responses"]["Unauthorized"];

@@ -177,6 +177,8 @@
       "read_model_guide",
       "look_at",
       "listen",
+      "find_speakers",
+      "revoice",
       "list_boards",
       "create_board",
       "show_board",
@@ -523,6 +525,38 @@
       "properties": {
        "args": {
         "$ref": "../tools/catalog.json#/tools/listen/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "find_speakers"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/find_speakers/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "revoice"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/revoice/input"
        }
       }
      }
@@ -909,6 +943,8 @@
       "read_model_guide",
       "look_at",
       "listen",
+      "find_speakers",
+      "revoice",
       "list_boards",
       "create_board",
       "show_board",
@@ -1311,6 +1347,44 @@
       "properties": {
        "result": {
         "$ref": "../tools/catalog.json#/tools/listen/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "find_speakers"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/find_speakers/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "revoice"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/revoice/output"
        }
       }
      }

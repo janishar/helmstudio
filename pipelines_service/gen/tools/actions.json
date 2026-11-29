@@ -3369,6 +3369,11 @@
       "take"
      ]
     },
+    "take.revoice": {
+     "on": [
+      "take"
+     ]
+    },
     "take.export_file": {
      "on": [
       "take"
