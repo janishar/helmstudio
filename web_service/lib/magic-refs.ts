@@ -78,7 +78,8 @@ const name = (d: Doc, id: string) =>
 export function refLimit(d: Doc, takes: Takes, refs: Ref[], lim: Limits): string | undefined {
   for (const r of refs) {
     const b = "block" in r && d.blocks.find((x) => x.id === r.block);
-    if (b && !shown(b, takes))
+    // as studio's shownTake: its pinned take, else its latest, even one made by another block's run (not in takes)
+    if (b && !(b.pinned ?? b.takes.at(-1)))
       return `${name(d, b.id)} has no take to use yet: run it first, or take it off.`;
   }
   const tags = refTags(d, takes, refs, lim);

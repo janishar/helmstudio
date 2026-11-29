@@ -114,7 +114,13 @@ describe("references (MagicReferences 1 and 2)", () => {
     expect(refLimit(doc, takes, twice, LIM)).toBe(
       "Video references read 21.0 s: at most 15 s in all. Shot 2 is read from its first 12.0 s.",
     );
-    doc.blocks.find((b) => b.id === "s3")!.takes = [];
+    // a take pinned from another block's run (not in the board's takes) is a take to use, as studio's pickRefs reads it
+    const s3 = doc.blocks.find((b) => b.id === "s3")!;
+    s3.takes = ["4d0707bc-df62-4076-b8e4-bf5c98cb87dd"];
+    s3.pinned = s3.takes[0];
+    expect(refLimit(doc, takes, refs, LIM)).toBeUndefined();
+    s3.takes = [];
+    s3.pinned = undefined;
     expect(refLimit(doc, takes, refs, LIM)).toBe(
       "Shot 3 has no take to use yet: run it first, or take it off.",
     );
