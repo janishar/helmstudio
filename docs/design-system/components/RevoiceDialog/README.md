@@ -1,7 +1,17 @@
 # RevoiceDialog
 
-Planned, not built (alpha.9 row 26, plan 47, API 1.121; docs/mock/Revoice.dc.html frames 1 to 6). Opened by Revoice…
-on a Gallery take, a Magic shot's Sound › and a Timeline V1 clip. The classes are in `bundle.css` (Revoice block).
+Built for the Gallery (alpha.9 row 26, plan 47 phase 1, API 1.122; docs/mock/Revoice.dc.html frames 1 to 3 and 5;
+web_service/components/gallery/revoice.tsx): opened by Revoice… on a Gallery video or audio take. Magic's Sound › and a
+Timeline V1 clip open it in phase 2 (planned), with the Characters head of the voice list, the speakers guessed from a
+tied dialogue and More (Speakers: Auto, 2, 3, 4…). The classes are in `bundle.css` and the app's `globals.css` (Revoice
+block, the same rules).
+
+As built in phase 1: the Voice pick and Give to open the shared right-click menu (ContextMenu: a "Library voices" head,
+the clip's kind and length on the right, a voice with no clip greyed with its reason on hover, then Any take… and Keep as
+is, the current one ticked) in place of the drawn `rvlist` with orbs; Any take… opens the Gallery picker (audio takes and
+videos with sound), then a trim under the row (RangeBar, at most 30 s); the clone tick is a checkbox in `rvcon`; the
+scrub is the one slider (Range); Other sound is a row per span with a line over them ("1 sound not found as speech · kept
+as it is"); the result's sync line is the report's ("Timing exact · voice match 0.71", the mean, then its notes).
 
 - **The dialog**: a Modal 640px wide; head `dh` with the revoice tile `rvi` (30px, the `a1` → `a2` gradient, the
   revoice glyph: three bars and an arrow), "Revoice" and the take's name and length in 11px mono `t2`.
@@ -27,4 +37,6 @@ on a Gallery take, a Magic shot's Sound › and a Timeline V1 clip. The classes 
 - **The result**: `rvsum` (the `a1` tint, a big tick, "Timing exact · picture untouched"), a `nr` per speaker with its
   swatch `rvsw` ("Tom → Tom's voice"), Revoice again, Show in Gallery, Keep (`key sm`).
 - **No speech** (`rvnone`): a mic glyph, "No speech found in this take" and why.
-- **The Revoiced mark** (`rvtag`, an `a2` tinted pill with the glyph) on a Gallery tile and a Magic block's take.
+- **The Revoiced mark** (`rvtag`, an `a2` tinted pill with the glyph) on a Gallery tile (built: before the tile's
+  facts line, a take whose `made_with.workflow_id` is `revoice`, `revoice-audio`, `echo-revoice` or
+  `echo-revoice-audio`) and a Magic block's take (phase 2).

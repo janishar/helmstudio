@@ -56,6 +56,9 @@ import {
   saveAsNew,
   useMediaTools,
 } from "@/components/gallery/edit";
+import { RevoiceDialog, RevoiceIcon } from "@/components/gallery/revoice";
+import { isRevoiced, revoiceOff } from "@/lib/revoice";
+import type { LucideIcon } from "lucide-react";
 import {
   AUDIO_ACCEPT,
   UPLOAD_START,
@@ -274,7 +277,15 @@ export function TakeCard({
         )}
       </span>
       <b className="truncate px-2 text-[12px] font-semibold">{t.title}</b>
-      <small className="mono truncate px-2 pb-2 text-[10px] text-t2">{sub ?? subLine(t)}</small>
+      <small className="mono flex min-w-0 items-center gap-1.5 px-2 pb-2 text-[10px] text-t2">
+        {isRevoiced(t) && (
+          <span className="rvtag">
+            <RevoiceIcon size={11} />
+            Revoiced
+          </span>
+        )}
+        <span className="truncate">{sub ?? subLine(t)}</span>
+      </small>
     </button>
   );
 }
@@ -320,6 +331,14 @@ export function Gallery({
     { saving: true } | { saving: false; take: Take; from: string } | null
   >(null);
   const [editError, setEditError] = useState("");
+  // Revoice (API 1.122): the take its dialog is open on, and the workflows that say whether Revoice is installed
+  const [revoicing, setRevoicing] = useState<Take | null>(null);
+  const [flows, setFlows] = useState<string[] | null>(null);
+  useEffect(() => {
+    ok(api.GET("/v1/studio/workflows"))
+      .then((r) => setFlows(r.workflows.map((w) => w.id)))
+      .catch(() => undefined);
+  }, []);
   useEffect(() => {
     if (!saved || saved.saving) return;
     const t = setTimeout(() => setSaved(null), 8000);
@@ -521,6 +540,7 @@ export function Gallery({
       router.push(
         `/?${session}use=${encodeURIComponent(t.id)}&w=${encodeURIComponent(o.workflow_id)}`,
       );
+    const rvOff = revoiceOff(t, flows);
     // music and sound (docs/mock/CreateMusicSound.dc.html 6a-6c): Play, the edits, Sound only; no looks or pipelines
     const sound = soundOf(t);
     const plain = sound === "music" || sound === "sound";
@@ -550,6 +570,13 @@ export function Gallery({
           label: "Edit",
           icon: Pencil,
           onPick: () => (setEditError(""), setEditing(t.id)),
+        },
+        rvOff !== null && {
+          id: "take.revoice",
+          label: "Revoice…",
+          icon: RevoiceIcon as unknown as LucideIcon,
+          off: rvOff || undefined,
+          onPick: () => setRevoicing(t),
         },
         {
           id: "take.add_to_timeline",
@@ -1046,6 +1073,27 @@ export function Gallery({
         />
       )}
 
+      {revoicing && (
+        <RevoiceDialog
+          key={revoicing.id}
+          take={revoicing}
+          onClose={() => setRevoicing(null)}
+          onMade={(made) => {
+            const from = revoicing;
+            remember([made]);
+            setTakes((list) => {
+              if (!list) return list;
+              const rest = list.filter((x) => x.id !== made.id);
+              const i = rest.findIndex((x) => x.id === from.id) + 1;
+              return [...rest.slice(0, i), made, ...rest.slice(i)];
+            });
+          }}
+          onShow={(made) => {
+            setRevoicing(null);
+            setCurrentId(made.id);
+          }}
+        />
+      )}
       <ElementEditor open={!!making} onClose={() => setMaking(null)} takes={making ?? undefined} />
       <SaveAsLook take={lookOf} onClose={() => setLookOf(null)} />
       {lib.node}
