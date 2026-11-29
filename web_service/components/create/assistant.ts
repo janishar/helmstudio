@@ -154,7 +154,7 @@ const presetBlock = (
     return why ? [fixOf(why)] : [];
   })[0];
 
-type FormError = { key?: string; field?: string; row?: string; error: string };
+type FormError = { key?: string; field?: string; row?: string; text: string };
 
 /** The form's errors as the user sees them (plan 18 §22.4): each field's red line, each media row's (`<Audio 1>`),
  * each row a param rule names, then the form's own lines. The model reads these first. */
@@ -162,7 +162,7 @@ export function formErrors(c: CreateCtx): FormError[] {
   const out: FormError[] = [];
   for (const f of c.fields) {
     const field = label(f);
-    if (c.errors?.[f.key]) out.push({ key: f.key, field, error: c.errors[f.key] });
+    if (c.errors?.[f.key]) out.push({ key: f.key, field, text: c.errors[f.key] });
     const m = mediaItem(f.param);
     const raw = c.raws[f.key] ?? f.initial;
     if (!m || !Array.isArray(raw)) continue;
@@ -170,16 +170,16 @@ export function formErrors(c: CreateCtx): FormError[] {
       const v = r[m[0]];
       const t = isRef(v) ? c.take(v.take_id) : undefined;
       const e = t !== undefined && mediaValueError(m[1], v as S<"MediaRef">, t && factsOf(t));
-      if (e) out.push({ key: f.key, field, row: mentionOf(f.param, i + 1), error: e });
+      if (e) out.push({ key: f.key, field, row: mentionOf(f.param, i + 1), text: e });
     });
   }
   for (const r of c.rules ?? []) {
     const f = c.fields.find((x) => x.key === r.key);
     const m = f && r.text.slice(r.key.length).match(/^\[(\d+)\]\.\w+: (.*)$/);
     if (f && m)
-      out.push({ key: f.key, field: label(f), row: mentionOf(f.param, Number(m[1])), error: m[2] });
+      out.push({ key: f.key, field: label(f), row: mentionOf(f.param, Number(m[1])), text: m[2] });
   }
-  return [...out, ...(c.formLines ?? []).map((error) => ({ error }))];
+  return [...out, ...(c.formLines ?? []).map((text) => ({ text }))];
 }
 
 /** A field as the summary shows it: its value even when it is the workflow's own (`default`), a clip length also in
@@ -376,9 +376,9 @@ export function createTools(c: CreateCtx): ScreenSpec {
       { text: "Turn my last take into a 5 s clip", sub: "switches to Video" },
       { text: "Why did my last run fail?", sub: "reads the run and explains" },
     ],
+    // the screen's `errors` (API 1.118): the model fixes these first; never cut, never left out
+    errors: () => formErrors(c),
     summary: () => ({
-      // first: the model fixes these before anything else (fitScreen never cuts them)
-      errors: formErrors(c),
       view: c.view,
       session: c.session ? { id: c.session.id, title: c.session.title } : null,
       workflow: w && {

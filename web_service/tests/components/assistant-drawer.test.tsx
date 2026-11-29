@@ -187,7 +187,7 @@ describe("the drawer", () => {
       hidden: false,
       fields: { screen: "create", prompt: "a rainy street" },
     });
-    expect(p.screen.actions).toEqual(["navigate", "await", "change"]);
+    expect(p.screen.actions).toEqual(["navigate", "await", "readScreen", "change"]);
     expect(Date.parse(p.screen.as_of)).toBeGreaterThan(0);
     fireEvent.keyDown(window, { key: "j", ctrlKey: true });
     expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
@@ -895,7 +895,7 @@ describe("other tabs, server cards, limits, memory", () => {
     const s = reg!.summary();
     expect(s.fields).toMatchObject({ screen: "graph", node_count: 5, prompt: "a rainy street" });
     expect(s.ids).toEqual({ session_id: "s1", node: "lora" });
-    expect(s.actions).toEqual(["navigate", "await", "addNode", "view"]);
+    expect(s.actions).toEqual(["navigate", "await", "readScreen", "addNode", "view"]);
     const r = await reg!.run(
       { id: id(0), name: "view", args: { view: "studio" } as never },
       () => undefined,

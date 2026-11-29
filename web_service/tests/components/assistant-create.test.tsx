@@ -280,7 +280,7 @@ describe("Create's actions", () => {
     expect(at("duration.frames").default).toBeUndefined();
     await call("change", { key: "duration.frames", value: 49 });
     expect(at("duration.frames")).toMatchObject({ value: 49, default: true });
-    expect((reg.summary().fields as unknown as { errors: unknown[] }).errors).toEqual([]);
+    expect(reg.summary().errors).toBeUndefined(); // API 1.118: no red line, no errors part
   });
 
   it("an unknown workflow is not installed: get it in Models", async () => {

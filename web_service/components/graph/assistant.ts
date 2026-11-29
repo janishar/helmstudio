@@ -118,10 +118,26 @@ export function graphTools(c: GraphCtx): ScreenSpec {
         selected: sel && {
           id: sel,
           kind: d.nodes[sel]?.kind,
-          params: d.nodes[sel]?.params ?? {},
+          // API 1.118: every param with the value it holds, `default: true` when left at the node's own (an unset
+          // one read as missing, like Create's before alpha.9)
+          params: [
+            ...(selSchema?.params ?? []).map((p) => {
+              const v = d.nodes[sel]?.params?.[p.name];
+              const value = v === undefined ? (p.default ?? null) : v;
+              return {
+                name: p.name,
+                value,
+                ...(JSON.stringify(value) === JSON.stringify(p.default ?? null) && {
+                  default: true,
+                }),
+              };
+            }),
+            ...Object.entries(d.nodes[sel]?.params ?? {})
+              .filter(([k]) => !selSchema?.params.some((p) => p.name === k))
+              .map(([name, value]) => ({ name, value })),
+          ],
           inputs: selSchema?.inputs.map((p) => p.name) ?? [],
           outputs: selSchema?.outputs.map((p) => p.name) ?? [],
-          param_names: selSchema?.params.map((p) => p.name) ?? [],
         },
         problems: c.problems.map((p) => ({ node: p.node ?? null, message: p.message })),
         unsaved: c.unsaved,

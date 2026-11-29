@@ -13,6 +13,7 @@ import {
   fitScreen,
   onRoute,
   ordinal,
+  readPart,
   routeUrl,
   screenLabel,
   type Action,
@@ -20,6 +21,7 @@ import {
   type Handler,
   type Outcome,
   type Screen,
+  type ScreenError,
 } from "@/lib/assistant";
 import { clock, sleep } from "@/lib/format";
 
@@ -30,6 +32,8 @@ export type ScreenSpec = {
   sees: string[];
   ids?: Record<string, string>;
   summary: () => Record<string, unknown>;
+  /** the screen's own red lines (Create's per field and row, with `key`), before the ones read from the page */
+  errors?: () => Omit<ScreenError, "where">[];
   actions: Record<string, Handler>;
   examples?: { text: string; sub: string }[];
   /** the Assistant's runs still going on this screen (Magic: its runs on the board) and how to stop them: its Stop
@@ -107,22 +111,44 @@ export class Registry {
   }
   alive = (key: number) => this.entries.some((e) => e.key === key);
 
-  /** The summary sent with a message (§22.4): route, open ids, roles, as of now, hidden or not, the actions. */
+  /** The summary sent with a message (§22.4, API 1.118): short first, the left-out parts named in `more`. */
   summary(): Screen {
+    return fitScreen(this.whole());
+  }
+
+  /** readScreen: a part of the summary's fields, whole, built again now. */
+  read(part: string, from?: number): Outcome {
+    return readPart(this.whole().fields as Record<string, unknown>, part, from);
+  }
+
+  /** The whole summary: route, open ids, roles, as of now, hidden or not, the actions, every red line, the fields. */
+  private whole(): Screen {
     const all = this.stack();
     const c = all[0]?.spec;
     let fields: Record<string, unknown> = {};
+    let own: ScreenError[] = [];
     try {
       fields = c
         ? Object.assign({}, ...[...all].reverse().map((x) => x.spec.summary()), {
             screen: c.screen,
           })
         : { screen: screenLabel(this.path) };
+      own = all.flatMap((x) =>
+        (x.spec.errors?.() ?? []).map((e) => ({ where: x.spec.sees[0] ?? x.spec.screen, ...e })),
+      );
     } catch (e) {
       fields = { screen: c?.screen, error: message(e) };
     }
+    // a line the screen named already is not repeated from the page
+    const seen = new Set(own.map((e) => e.text));
+    const shown = shownErrors(c?.sees[0] ?? screenLabel(this.path)).filter(
+      (e) => !seen.has(e.text) && !!seen.add(e.text),
+    );
+    const errors = [...own, ...shown]
+      .slice(0, 100)
+      .map((e) => ({ ...e, where: e.where.slice(0, 80), text: e.text.slice(0, 500) }));
     const route = typeof location === "undefined" ? this.path : location.pathname + location.search;
-    return fitScreen({
+    return {
       route: route.slice(0, 200) || "/",
       ids: Object.fromEntries(
         Object.entries(Object.assign({}, ...[...all].reverse().map((x) => x.spec.ids ?? {})))
@@ -139,8 +165,9 @@ export class Registry {
           ...all.flatMap((x) => Object.keys(x.spec.actions)),
         ]),
       ],
+      ...(errors.length && { errors }),
       fields: fields as Screen["fields"],
-    });
+    };
   }
 
   /** Runs one action: the shell's or the screen's, its arguments checked first. `key` is the screen that owns it
@@ -162,6 +189,26 @@ export class Registry {
       return { out: failed(`${a.name} · ${message(e)}`), key: null };
     }
   }
+}
+
+/** The red lines the page shows (API 1.118; plan 46 §2): every `role="alert"` note and `text-bad` line, as the user
+ * sees it, outside buttons, links, menu items and the drawer; one inside another is read once. `where` is the open
+ * dialog's title, else the screen. Read from the page, not registered: the app draws its red lines by hand (about
+ * 48 of them), so a new form's errors reach the Assistant with no code of its own. */
+export function shownErrors(where: string, root: ParentNode | undefined = globalThis.document) {
+  const out: ScreenError[] = [];
+  const LINE = '[role="alert"], .text-bad';
+  for (const el of root?.querySelectorAll<HTMLElement>(LINE) ?? []) {
+    if (el.closest('button, a, [role="menuitem"], .ast') || el.parentElement?.closest(LINE))
+      continue;
+    if (el.checkVisibility && !el.checkVisibility()) continue;
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("button").forEach((b) => b.remove()); // ErrorNote's Retry
+    const text = copy.textContent?.replace(/\s+/g, " ").trim();
+    if (!text) continue;
+    out.push({ where: el.closest("dialog[open]")?.getAttribute("aria-label") || where, text });
+  }
+  return out;
 }
 
 /** An Auto generation's Undo (API 1.68): its runs still going stop, the takes they made are deleted. */

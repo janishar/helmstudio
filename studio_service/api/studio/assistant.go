@@ -43,6 +43,7 @@ var (
 	assistantCallID   = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[1-9][0-9]{0,5}:([0-9]|[1-9][0-9])$`)
 	screenRoute       = regexp.MustCompile(`^/[^\s]{0,199}$`)
 	screenIDKey       = regexp.MustCompile(`^[a-z][a-z_]{0,31}$`)
+	screenPart        = regexp.MustCompile(`^[A-Za-z0-9_]{1,64}$`)
 	roleNamePattern   = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
 	actionNamePattern = regexp.MustCompile(`^[a-z][A-Za-z0-9]{0,47}$`)
 	providerNameRe    = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
@@ -785,6 +786,19 @@ type AssistantScreen struct {
 	Hidden  *bool             `json:"hidden"`
 	Actions []string          `json:"actions"`
 	Fields  map[string]any    `json:"fields"`
+	// API 1.118 (plan 46): every red line shown, and the parts of fields left out whole (read with readScreen)
+	Errors []struct {
+		Where string  `json:"where"`
+		Field *string `json:"field"`
+		Key   *string `json:"key"`
+		Row   *string `json:"row"`
+		Text  string  `json:"text"`
+	} `json:"errors,omitempty"`
+	More []struct {
+		Part  string `json:"part"`
+		What  string `json:"what"`
+		Chars *int   `json:"chars"`
+	} `json:"more,omitempty"`
 }
 
 // check is the 422 detail.
@@ -800,6 +814,21 @@ func (sc *AssistantScreen) check() string {
 		return "screen needs as_of, hidden and fields"
 	case sc.Actions == nil || len(sc.Actions) > 64 || len(slices.Compact(slices.Sorted(slices.Values(sc.Actions)))) < len(sc.Actions):
 		return "screen.actions: at most 64 actions, none twice"
+	}
+	if len(sc.Errors) > 100 || len(sc.More) > 32 {
+		return "screen: at most 100 errors and 32 more"
+	}
+	n := utf8.RuneCountInString
+	in := func(s *string, most int) bool { return s == nil || (*s != "" && n(*s) <= most) }
+	for _, e := range sc.Errors {
+		if n(e.Where) < 1 || n(e.Where) > 80 || n(e.Text) < 1 || n(e.Text) > 500 || !in(e.Field, 80) || !in(e.Key, 120) || !in(e.Row, 40) {
+			return "screen.errors: each needs where (1-80 characters) and text (1-500)"
+		}
+	}
+	for _, m := range sc.More {
+		if !screenPart.MatchString(m.Part) || n(m.What) < 1 || n(m.What) > 120 || m.Chars == nil || *m.Chars < 0 {
+			return "screen.more: each needs part (a fields key), what (1-120 characters) and chars"
+		}
 	}
 	for key, value := range sc.IDs {
 		if !screenIDKey.MatchString(key) || utf8.RuneCountInString(value) > 80 {

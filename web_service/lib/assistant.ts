@@ -336,38 +336,60 @@ export function routeUrl(
   return { url: qs ? `${path}?${qs}` : path, path };
 }
 
-/** The screen summary is at most 16 000 characters of JSON (studio's 422 above): long texts are cut, then long
- * lists, then the fields go (the route, ids and actions stay). */
-export function fitScreen(s: Screen, max = 15000): Screen {
-  const size = (x: unknown) => JSON.stringify(x).length;
-  if (size(s) <= max) return s;
-  const cut = (x: unknown, text: number, list: number): unknown =>
-    typeof x === "string"
-      ? x.length > text
-        ? `${x.slice(0, text)}…`
-        : x
-      : Array.isArray(x)
-        ? x.slice(0, list).map((y) => cut(y, text, list))
-        : x && typeof x === "object"
-          ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, cut(v, text, list)]))
-          : x;
-  // the form's errors stay whole: the model fixes them first (Create's summary; a few short lines)
-  const { errors, ...rest } = s.fields as Record<string, unknown>;
-  for (const [text, list] of [
-    [400, 40],
-    [160, 16],
-    [60, 6],
-  ]) {
-    const fields = {
-      ...(errors !== undefined && { errors }),
-      ...(cut(rest, text, list) as object),
-    } as Screen["fields"];
-    if (size({ ...s, fields }) <= max) return { ...s, fields };
+export type ScreenError = NonNullable<Screen["errors"]>[number];
+/** The summary aims at this many characters of JSON (plan 46 §2); studio refuses one over 16 000. */
+export const SCREEN_AIM = 6000;
+const SCREEN_MAX = 15000;
+/** readScreen's page (plan 46 §2). */
+export const PAGE = 24000;
+const PART = /^[A-Za-z0-9_]{1,64}$/;
+const size = (x: unknown) => JSON.stringify(x).length;
+/** What a left-out part holds, for `more`: "42 items", "6 fields", "1 200 characters". */
+const what = (v: unknown) =>
+  Array.isArray(v)
+    ? `${v.length} item${v.length === 1 ? "" : "s"}`
+    : v && typeof v === "object"
+      ? `${Object.keys(v).length} fields`
+      : typeof v === "string"
+        ? `${v.length} characters of text`
+        : "a value";
+
+/** The summary short first, nothing cut silently (API 1.118): past `aim` characters the biggest parts of `fields`
+ * are left out whole and named in `more` (readScreen reads one); `screen` and the errors are never left out. Still
+ * over studio's cap with every part out, only the errors that fit stay (each line whole). */
+export function fitScreen(s: Screen, aim = SCREEN_AIM): Screen {
+  if (size(s) <= aim) return s;
+  const fields = { ...(s.fields as Record<string, unknown>) };
+  const more = [...(s.more ?? [])];
+  const parts = Object.keys(fields)
+    .filter((k) => k !== "screen" && PART.test(k))
+    .sort((a, b) => size(fields[b]) - size(fields[a]));
+  for (const k of parts) {
+    if (size({ ...s, fields, more }) <= aim || more.length >= 32) break;
+    more.push({ part: k, what: what(fields[k]), chars: size(fields[k]) });
+    delete fields[k];
   }
-  return {
-    ...s,
-    fields: { cut: "the screen summary was too long" } as unknown as Screen["fields"],
-  };
+  let out: Screen = { ...s, fields: fields as Screen["fields"], ...(more.length && { more }) };
+  while (out.errors?.length && size(out) > SCREEN_MAX)
+    out = { ...out, errors: out.errors.slice(0, -1) };
+  return out;
+}
+
+/** readScreen {part, from?}: that part of the whole summary's fields as JSON text, a page of 24 000 characters from
+ * `from`, with `next` while there is more. */
+export function readPart(fields: Record<string, unknown>, part: string, from = 0): Outcome {
+  if (!(part in fields))
+    return failed(`Read more · no part ${part}: the parts are ${Object.keys(fields).join(", ")}`);
+  const text = JSON.stringify(fields[part]);
+  const next = from + PAGE < text.length ? from + PAGE : undefined;
+  return done(`Read more · ${part}`, {
+    result: {
+      part,
+      text: text.slice(from, from + PAGE),
+      chars: text.length,
+      ...(next && { next }),
+    },
+  });
 }
 
 /** The line of a card the user was asked, as it waits. */

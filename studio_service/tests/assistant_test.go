@@ -189,12 +189,25 @@ func TestAssistantChat(t *testing.T) {
 			s["fields"] = map[string]any{"big": strings.Repeat("x", 16001)}
 			return s
 		}()},
+		{"kind": "message", "client_id": tabA, "text": "hi", "screen": func() map[string]any { // API 1.118: an error needs text
+			s := screen("/")
+			s["errors"] = []any{map[string]any{"where": "Create", "field": "", "text": "x"}}
+			return s
+		}()},
+		{"kind": "message", "client_id": tabA, "text": "hi", "screen": func() map[string]any {
+			s := screen("/")
+			s["more"] = []any{map[string]any{"part": "a.b", "what": "3 items", "chars": 10}}
+			return s
+		}()},
 		{"kind": "shout", "client_id": tabA}} {
 		e.call(userA, "POST", msgs, bad, 422)
 	}
 
+	shown := screen("/gallery", "search")
+	shown["errors"] = []any{map[string]any{"where": "Gallery", "text": "Could not rename it"}} // API 1.118
+	shown["more"] = []any{map[string]any{"part": "takes", "what": "40 items", "chars": 9000}}
 	accepted := e.call(userA, "POST", msgs, map[string]any{"kind": "message", "client_id": tabA,
-		"text": "  Make a portrait of @mara  ", "screen": screen("/gallery", "search")}, 202)
+		"text": "  Make a portrait of @mara  ", "screen": shown}, 202)
 	entry := accepted["entry"].(map[string]any)
 	if entry["kind"] != "user" || entry["text"] != "Make a portrait of @mara" || entry["turn"] != float64(1) ||
 		accepted["thread"].(map[string]any)["state"] != "working" || accepted["thread"].(map[string]any)["title"] != "Make a portrait of @mara" {

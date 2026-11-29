@@ -5211,13 +5211,29 @@ namespace) or a shell action; every screen route is a `navigate` target; a
 screen with `roles` registers only for them (`screen_actions`). The server's card kinds in assistant.schema.json are
 the tools' cards plus `delete` (Clear all); from 1.87 the tag `board` (`changes the board`) on Magic's `board_edit`.
 
-(alpha.9, no API change: `screen.fields` stays the screen's own object) Create's summary starts with `errors`: the
-form's red lines as the user sees them, `{key, field, row?, error}` per field and per row (`row` its mention, such as
-`<Audio 1>`) and `{error}` per form line ("Some settings are not valid: see the Inspector."); the tab never cuts them
-to fit 16 000 characters, and pipelines repeats them after the screen with "fix these first, and only these". Each
-field's `value` is what the control holds, `default: true` when it is the workflow's own (before, a value at its
-default read back empty, so a set looked lost); a clip length also has `seconds`; `greyed_options` names the values a
-missing add-on greys. `preset` and `change` refuse those values with why and what to do.
+### Assistant: the screen summary (API 1.118; plan 46 phase 1, owner 2026-11-29: "yes build it"; normative)
+
+The summary sent with a message (`AssistantScreen`, assistant.schema.json `screen`) is short first, with nothing cut
+silently, and every red line in it:
+
+- **`errors`** (≤ 100): every red line the screen shows, `{where, field?, key?, row?, text}`, never cut and never
+  moved to `more`. The screen's own come first (Create's: per field with its `key` for `change`, per media row with
+  `row` its mention such as `<Audio 1>`, then the form's own lines such as "Some settings are not valid: see the
+  Inspector."), then every line shown on the page (a `role="alert"` note or a red `text-bad` line, outside buttons
+  and the drawer; `where` is the open dialog's title, else the screen). A shown line with the text of one already
+  listed is not repeated. Pipelines says them again after the screen with "fix these first, and only these".
+- **`more`** (≤ 32): the tab aims at 6000 characters. Past that, the biggest parts of `fields` (its top-level keys)
+  are left out whole, biggest first, and each is named `{part, what, chars}` (`{"part": "workflows", "what": "42
+  items", "chars": 4810}`). `screen` is never left out. Nothing inside a part is cut any more (the old "…" cuts and
+  "the screen summary was too long" are gone); a summary still over 16 000 characters with every part out keeps
+  only the errors that fit.
+- **`readScreen`** {part, from?} (shell action, effect `line`, on every screen): the tab builds the summary again and
+  answers that part whole as JSON text, `{part, text, chars, next?}`, in pages of 24 000 characters (`next`: pass it
+  as `from`). Its line is `Read more · <part>`; an unknown part fails with the parts there are.
+- Each form field's `value` is what the control holds, `default: true` when it is the workflow's own (Create; from
+  1.118 also Graph's selected node: `params` lists every param with its value), a clip length also has `seconds`;
+  `greyed_options` names the values a missing add-on greys. `preset` and `change` refuse those values with why and
+  what to do.
 
 ## Plugins (API 1.61; board docs/mock/Plugins.dc.html, release 0.1.0-alpha.2 items 33-34; normative)
 
