@@ -1,20 +1,35 @@
 // A video block's references (API 1.116, plan 45, docs/mock/MagicReferences.dc.html): each pick's kind as the run
 // sends it (a picture, a shot's video take, a voice, music or sound take), its tag numbered per kind ("Video 1"), the
 // count line, the pack's limits said before Run, and the prompt's tags rewritten when the references change.
-import { AUDIO_KINDS, shown, type Doc, type MagicRequest, type Ref, type Takes } from "@/lib/magic";
+import {
+  AUDIO_KINDS,
+  shown,
+  turnTakes,
+  type Doc,
+  type MagicRequest,
+  type Ref,
+  type Takes,
+} from "@/lib/magic";
 import type { Model } from "@/lib/magic-standard";
 
 export type Limits = NonNullable<Model["refs"]>;
 export type RefKind = "image" | "video" | "audio";
 
 /** A pick's key (the request form's). */
-export const refKey = (r: Ref) => ("asset" in r ? `a:${r.asset}` : `b:${r.block}:${r.part}`);
+export const refKey = (r: Ref) =>
+  "asset" in r
+    ? `a:${r.asset}${r.part ? `:${r.part}` : ""}`
+    : `b:${r.block}:${r.part}${r.part === "turn" ? `:${r.turn}` : ""}`;
+
+/** An asset's voice or a dialogue's line (API 1.120): a sound on a model that takes sounds, else kept, not sent. */
+export const isVoice = (r: Ref) => r.part === "voice" || r.part === "turn";
 
 const WORD: Record<RefKind, string> = { image: "Picture", video: "Video", audio: "Audio" };
 
 /** How a pick goes on a model with these limits: a block's whole take of a kind the model takes as itself, every
  * other pick (an asset, a first or last frame, a still) a picture. */
 export function refKind(d: Doc, takes: Takes, r: Ref, lim?: Limits): RefKind {
+  if (isVoice(r)) return lim?.audios ? "audio" : "image";
   if ("asset" in r || r.part !== "take") return "image";
   const b = d.blocks.find((x) => x.id === r.block);
   if (!b) return "image";
@@ -43,7 +58,7 @@ export function refTags(d: Doc, takes: Takes, refs: Ref[], lim?: Limits) {
 function readS(d: Doc, takes: Takes, r: Ref, lim: Limits) {
   if (!("block" in r)) return 0;
   const b = d.blocks.find((x) => x.id === r.block);
-  const t = b && shown(b, takes);
+  const t = b && (r.part === "turn" ? turnTakes(b, takes, d)[r.turn] : shown(b, takes));
   const s = t?.duration ?? 0;
   const pad =
     s > 0 && lim.audio_pad_s && refKind(d, takes, r, lim) === "audio" ? lim.audio_pad_s : 0;
@@ -77,8 +92,21 @@ const name = (d: Doc, id: string) =>
 /** The first of the pack's limits the references break, said before Run (MagicReferences 2), undefined when none. */
 export function refLimit(d: Doc, takes: Takes, refs: Ref[], lim: Limits): string | undefined {
   for (const r of refs) {
-    const b = "block" in r && d.blocks.find((x) => x.id === r.block);
-    if (b && !shown(b, takes))
+    if ("asset" in r) {
+      const a = d.assets.find((x) => x.id === r.asset);
+      if (a && r.part === "voice" && !a.voice_id)
+        return `${a.name} has no voice: design one first, or pick one of ${a.name}'s lines.`;
+      continue;
+    }
+    const b = d.blocks.find((x) => x.id === r.block);
+    if (b && r.part === "turn") {
+      // API 1.120: line N is 0-based in the request, "line N+1" in words (as the dialog's Line 1)
+      if (!turnTakes(b, takes, d)[r.turn])
+        return `${name(d, b.id)}'s line ${r.turn + 1} has no take to use yet: run it first, or take it off.`;
+      continue;
+    }
+    // as studio's shownTake: its pinned take, else its latest, even one made by another block's run (not in takes)
+    if (b && !(b.pinned ?? b.takes.at(-1)))
       return `${name(d, b.id)} has no take to use yet: run it first, or take it off.`;
   }
   const tags = refTags(d, takes, refs, lim);
@@ -100,7 +128,10 @@ export function refLimit(d: Doc, takes: Takes, refs: Ref[], lim: Limits): string
     const of = tags.filter((t) => t.kind === k);
     const s = of.reduce((sum, t) => sum + readS(d, takes, t.r, lim), 0);
     if (lim.max_s && s > lim.max_s + 1e-9) {
-      const last = of.at(-1)!.r as Ref & { block: string };
+      // the last pick of known length (an asset's voice reads as unknown, 0)
+      const last = of.filter((t) => readS(d, takes, t.r, lim) > 0).at(-1)!.r as Ref & {
+        block: string;
+      };
       return `${word} references read ${s1(s)} s: at most ${lim.max_s} s in all. ${name(d, last.block)} is read from its first ${s1(readS(d, takes, last, lim))} s.`;
     }
   }

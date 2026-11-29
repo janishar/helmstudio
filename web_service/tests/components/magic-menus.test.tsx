@@ -394,6 +394,7 @@ describe("phase E: assets, views and the Gallery", () => {
     expect(labels(mara.items)).toEqual([
       "Open",
       "Use as reference in",
+      "Use voice as reference in", // API 1.120: Mara has a voice
       "Show where used",
       "Copy @mara",
       "Make views",

@@ -7,9 +7,19 @@ import { ArrowLeft, ArrowRight, AtSign, AudioLines, Eye, Images, Plus, Trash2 } 
 import { openMenu, type Item } from "@/components/context-menu";
 import { refText } from "@/components/magic/lanes";
 import type { Act } from "@/components/magic/menus";
-import { shown, type Block, type Doc, type MagicRequest, type Ref, type Takes } from "@/lib/magic";
+import { SoundMark } from "@/components/magic/sound-mark";
+import {
+  shown,
+  turnTakes,
+  type Asset,
+  type Block,
+  type Doc,
+  type MagicRequest,
+  type Ref,
+  type Takes,
+} from "@/lib/magic";
 import { modelOf, type Kinds, type Model } from "@/lib/magic-standard";
-import { countLine, refKey, refTags, retag } from "@/lib/magic-refs";
+import { countLine, isVoice, refKey, refTags, retag } from "@/lib/magic-refs";
 
 /** A request with its refs changed to `next`, the prompt's tags renumbered (a removed one's tag goes). */
 export function withRefs(
@@ -28,20 +38,39 @@ export function withRefs(
   return { ...req, refs: next.length ? next : undefined, prompt: prompt || undefined };
 }
 
-/** The pick a block or an asset is as a reference: an asset's picture, a block's take. */
-const pickOf = (id: string, asset: boolean): Ref =>
-  asset ? { asset: id } : { block: id, part: "take" };
+/** The speaker of a voice pick (API 1.120): the asset whose voice it is, a dialogue line's speaker. */
+function speakerOf(d: Doc, r: Ref): Asset | undefined {
+  const id =
+    "asset" in r
+      ? r.asset
+      : r.part === "turn"
+        ? d.blocks.find((x) => x.id === r.block)?.request.turns?.[r.turn]?.speaker
+        : undefined;
+  return d.assets.find((a) => a.id === id);
+}
 
-/** "Picture 1 · @mara", "Video 1 · Shot 3", "Audio 1 · Rain on tin" (References ›). */
+/** A dialogue's line as a pick: "Good morning · Tom" (its text, cut short, then its speaker's name). */
+function lineName(d: Doc, b: Block, i: number) {
+  const t = b.request.turns?.[i];
+  const text = (t?.text ?? "").trim() || `Line ${i + 1}`;
+  const cut = text.length > 24 ? `${text.slice(0, 23).trimEnd()}…` : text;
+  const who = d.assets.find((a) => a.id === t?.speaker)?.name;
+  return who ? `${cut} · ${who}` : cut;
+}
+
+/** "Picture 1 · @mara", "Video 1 · Shot 3", "Audio 1 · Rain on tin", "Audio 2 · Mara · voice" (References ›). */
 function refName(d: Doc, r: Ref, label: string) {
-  if ("asset" in r) return `${label} · ${refText(d, r)}`;
+  if ("asset" in r)
+    return `${label} · ${r.part ? `${speakerOf(d, r)?.name ?? "gone"} · voice` : refText(d, r)}`;
   const b = d.blocks.find((x) => x.id === r.block);
+  if (r.part === "turn") return `${label} · ${b ? lineName(d, b, r.turn) : "gone"}`;
   const name = b?.name.split(" · ")[0] ?? "gone";
   return `${label} · ${r.part === "take" ? name : `${name} ${r.part} frame`}`;
 }
 
 /** A thumbnail's picture: an asset's first view, a block's shown take (a sound has none). */
 function artOf(d: Doc, takes: Takes, r: Ref) {
+  if (isVoice(r)) return undefined;
   if ("asset" in r) {
     const a = d.assets.find((x) => x.id === r.asset);
     return a?.sheet.map((t) => takes[t]?.art).find(Boolean);
@@ -52,7 +81,16 @@ function artOf(d: Doc, takes: Takes, r: Ref) {
 
 /** What + offers (MagicReferences 1): the board's assets, then every other block's take (a shot's video, a still, a
  * voice, music or sound) and a shot's first and last frame. */
-function pickItems(d: Doc, self: string, refs: Ref[], toggle: (r: Ref) => void): Item[] {
+const lineOff = (d: Doc, b: Block, i: number, takes: Takes) =>
+  turnTakes(b, takes, d)[i] ? undefined : "No take yet";
+
+export function pickItems(
+  d: Doc,
+  takes: Takes,
+  self: string,
+  refs: Ref[],
+  toggle: (r: Ref) => void,
+): Item[] {
   const on = (r: Ref) => refs.some((x) => refKey(x) === refKey(r));
   const item = (r: Ref, label: string, off?: string): Item => ({
     id: `ref.${refKey(r)}`,
@@ -64,9 +102,11 @@ function pickItems(d: Doc, self: string, refs: Ref[], toggle: (r: Ref) => void):
   const blocks = d.blocks.filter((b) => b.id !== self);
   return [
     d.assets.length > 0 && { label: "Assets", heading: true },
-    ...d.assets.map((a) =>
+    ...d.assets.flatMap((a) => [
       item({ asset: a.id }, `@${a.handle}`, a.sheet.length ? undefined : "No picture yet"),
-    ),
+      // API 1.120: its voice as a sound
+      !!a.voice_id && item({ asset: a.id, part: "voice" }, `${a.name} · voice`),
+    ]),
     blocks.length > 0 && { label: "Blocks", heading: true },
     ...blocks.flatMap((b) => {
       const name = b.name.split(" · ")[0];
@@ -79,6 +119,10 @@ function pickItems(d: Doc, self: string, refs: Ref[], toggle: (r: Ref) => void):
         ),
         b.kind === "video" && item({ block: b.id, part: "first" }, `${name} · first frame`),
         b.kind === "video" && item({ block: b.id, part: "last" }, `${name} · last frame`),
+        // API 1.120: each line of a dialogue, its take as a sound
+        ...(b.request.turns ?? []).map((_, i) =>
+          item({ block: b.id, part: "turn", turn: i }, lineName(d, b, i), lineOff(d, b, i, takes)),
+        ),
       ];
     }),
   ];
@@ -125,7 +169,7 @@ export function ReferencesField({
     <div
       key={refKey(t.r)}
       role="listitem"
-      className={`rf ${t.kind === "audio" ? "au" : ""}`}
+      className={`rf ${isVoice(t.r) ? "vo" : t.kind === "audio" ? "au" : ""}`}
       style={t.kind === "audio" ? undefined : { backgroundImage: artOf(d, takes, t.r) }}
       title={`${t.label} · ${refText(d, t.r)}`}
       aria-label={refName(d, t.r, t.label)}
@@ -175,7 +219,15 @@ export function ReferencesField({
         })
       }
     >
-      {t.kind === "audio" && <AudioLines size={16} aria-hidden />}
+      {isVoice(t.r) ? (
+        // API 1.120: a voice orb with the speaker's name
+        <>
+          <SoundMark look="voice" />
+          <b>{speakerOf(d, t.r)?.name}</b>
+        </>
+      ) : (
+        t.kind === "audio" && <AudioLines size={16} aria-hidden />
+      )}
       {/* a click puts the tag in the prompt (MagicReferences 2: "the tag you click on its thumbnail") */}
       <button
         type="button"
@@ -232,7 +284,10 @@ export function ReferencesField({
           title="Add a reference"
           aria-label="Add a reference"
           onClick={(e) =>
-            openMenu(e, { title: "Add a reference", items: pickItems(d, self, refs, toggle) })
+            openMenu(e, {
+              title: "Add a reference",
+              items: pickItems(d, takes, self, refs, toggle),
+            })
           }
         >
           <Plus size={16} aria-hidden />
@@ -285,14 +340,37 @@ export function referencesItem(a: Act, b: Block): Item {
 /** Use as reference in › on a block with a take or an asset (MagicReferences 3): the shots, ticked where it is one,
  * greyed on a model without references. */
 export function asReferenceItem(a: Act, id: string, asset = false): Item {
-  const d = a.doc;
-  const self = !asset && d.blocks.find((x) => x.id === id);
+  const self = !asset && a.doc.blocks.find((x) => x.id === id);
   if (self && !self.takes.length) return null;
-  const r = pickOf(id, asset);
-  const shots = d.blocks.filter((x) => x.kind === "video" && x.id !== id);
+  return shotsItem(a, asset ? { asset: id } : { block: id, part: "take" });
+}
+
+/** API 1.120 (MagicReferences 4): Use voice as reference in › on an asset with a voice. */
+export const voiceReferenceItem = (a: Act, x: Asset): Item =>
+  x.voice_id
+    ? shotsItem(
+        a,
+        { asset: x.id, part: "voice" },
+        "block.use_as_reference.voice",
+        "Use voice as reference in",
+      )
+    : null;
+
+/** API 1.120 (MagicReferences 4): Use as reference in › on a dialogue's line i with a take. */
+export const lineReferenceItem = (a: Act, b: Block, i: number): Item =>
+  turnTakes(b, a.takes, a.doc)[i] ? shotsItem(a, { block: b.id, part: "turn", turn: i }) : null;
+
+function shotsItem(
+  a: Act,
+  r: Ref,
+  id = "block.use_as_reference",
+  label = "Use as reference in",
+): Item {
+  const d = a.doc;
+  const shots = d.blocks.filter((x) => x.kind === "video" && !("block" in r && x.id === r.block));
   return {
-    id: "block.use_as_reference",
-    label: "Use as reference in",
+    id,
+    label,
     icon: Images,
     off: shots.length ? undefined : "No shot on the board yet",
     items: shots.map((s) => {
@@ -300,7 +378,7 @@ export function asReferenceItem(a: Act, id: string, asset = false): Item {
       const refs = s.request.refs ?? [];
       const on = refs.some((x) => refKey(x) === refKey(r));
       return {
-        id: `block.use_as_reference.${s.id}`,
+        id: `${id}.${s.id}`,
         label: s.name,
         checked: on,
         keys: m?.refs ? undefined : "not References",

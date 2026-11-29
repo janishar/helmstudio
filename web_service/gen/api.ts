@@ -9462,13 +9462,23 @@ export interface components {
             /** @description the kind Add picks first */
             kind?: components["schemas"]["MagicKind"];
         };
-        /** @description an @ pick inside a request: an asset, or another block's first frame, last frame or take */
+        /** @description an @ pick inside a request: an asset (its picture; from 1.120 `part: voice`, its voice's clip), or another block's first frame, last frame or take (from 1.120 `part: turn`, one line's take of a dialogue, `turn` 0-based as `MagicBlockRun.turn`); contracts/README.md, Magic: voices as references */
         MagicRef: {
             asset: components["schemas"]["MagicId"];
+            /**
+             * @description from 1.120: the asset's voice as an audio reference (its clip); absent: its picture
+             * @enum {string}
+             */
+            part?: "voice";
         } | {
             block: components["schemas"]["MagicId"];
-            /** @enum {string} */
-            part: "first" | "last" | "take";
+            /**
+             * @description from 1.120 `turn`: the take of line `turn` of a dialogue block
+             * @enum {string}
+             */
+            part: "first" | "last" | "take" | "turn";
+            /** @description from 1.120, with part turn only: the dialogue line, 0-based (the first line is 0, as MagicBlockRun.turn and MagicStatus.turns) */
+            turn?: number;
         };
         /** @description a block's generation request as the board keeps it: from 1.81 the standard request (contracts/README.md, Magic: the standard request): the same shared fields for every model of a kind, the model's own params in `advanced` */
         MagicRequest: {
@@ -9492,7 +9502,7 @@ export interface components {
             style?: "film" | "sketch" | "rough" | "full";
             /** @description a sound made from this shot's video (from 1.85: its shown take runs the model's `video` workflow, MMAudio's video to sound) */
             from?: components["schemas"]["MagicId"];
-            /** @description the @ picks: an image model's references (an asset's picture, a block's first or last frame or take); from 1.116 also a video block's, on a model that takes references (`MagicModel.refs`): each is sent by its take's kind, a picture to the `refs` field, a video take to `ref_videos` (its first 15 s, sound kept), an audio take to `ref_audios`; in order, numbered per kind (<Picture 1>, <Video 1>, <Audio 1>). Kept but not sent on a model without them (greyed). A request with refs on a model whose refs are `not_with` first and last sends no first or last (contracts/README.md, Magic: references on video) */
+            /** @description the @ picks: an image model's references (an asset's picture, a block's first or last frame or take); from 1.116 also a video block's, on a model that takes references (`MagicModel.refs`): each is sent by its take's kind, a picture to the `refs` field, a video take to `ref_videos` (its first 15 s, sound kept), an audio take to `ref_audios` (from 1.120 also an asset's voice clip, `part: voice`, and a dialogue line's take, `part: turn`); in order, numbered per kind (<Picture 1>, <Video 1>, <Audio 1>). Kept but not sent on a model without them (greyed). A request with refs on a model whose refs are `not_with` first and last sends no first or last (contracts/README.md, Magic: references on video) */
             refs?: components["schemas"]["MagicRef"][];
             /** @description from 1.81: the shot's first frame (a block's last frame, an image block's take, an asset's picture) */
             first?: components["schemas"]["MagicRef"];

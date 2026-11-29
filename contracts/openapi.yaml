@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.119.0
+  version: 1.120.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -9065,13 +9065,21 @@ components:
         'off': {type: boolean, description: 'from 1.115: the lane is turned off: every block on it is skipped as a turned-off block is (its blocks keep their own `off`); `hidden` only folds the row away'}
         kind: {$ref: '#/components/schemas/MagicKind', description: 'the kind Add picks first'}
     MagicRef:
-      description: 'an @ pick inside a request: an asset, or another block''s first frame, last frame or take'
+      description: 'an @ pick inside a request: an asset (its picture; from 1.120 `part: voice`, its voice''s clip), or another block''s first frame, last frame or take (from 1.120 `part: turn`, one line''s take of a dialogue, `turn` 0-based as `MagicBlockRun.turn`); contracts/README.md, Magic: voices as references'
       oneOf:
-        - {type: object, required: [asset], additionalProperties: false, properties: {asset: {$ref: '#/components/schemas/MagicId'}}}
+        - type: object
+          required: [asset]
+          additionalProperties: false
+          properties:
+            asset: {$ref: '#/components/schemas/MagicId'}
+            part: {type: string, enum: [voice], description: 'from 1.120: the asset''s voice as an audio reference (its clip); absent: its picture'}
         - type: object
           required: [block, part]
           additionalProperties: false
-          properties: {block: {$ref: '#/components/schemas/MagicId'}, part: {type: string, enum: [first, last, take]}}
+          properties:
+            block: {$ref: '#/components/schemas/MagicId'}
+            part: {type: string, enum: [first, last, take, turn], description: 'from 1.120 `turn`: the take of line `turn` of a dialogue block'}
+            turn: {type: integer, minimum: 0, maximum: 99, description: 'from 1.120, with part turn only: the dialogue line, 0-based (the first line is 0, as MagicBlockRun.turn and MagicStatus.turns)'}
     MagicRequest:
       type: object
       required: [kind]
@@ -9094,7 +9102,7 @@ components:
         voice: {$ref: '#/components/schemas/MagicId', description: 'a voice block''s voice: an asset id'}
         style: {type: string, enum: [film, sketch, rough, full], description: 'a storyboard frame''s style; from 1.99 `film` (the film''s own style: no style sentence), absent: film'}
         from: {$ref: '#/components/schemas/MagicId', description: 'a sound made from this shot''s video (from 1.85: its shown take runs the model''s `video` workflow, MMAudio''s video to sound)'}
-        refs: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/MagicRef'}, description: 'the @ picks: an image model''s references (an asset''s picture, a block''s first or last frame or take); from 1.116 also a video block''s, on a model that takes references (`MagicModel.refs`): each is sent by its take''s kind, a picture to the `refs` field, a video take to `ref_videos` (its first 15 s, sound kept), an audio take to `ref_audios`; in order, numbered per kind (<Picture 1>, <Video 1>, <Audio 1>). Kept but not sent on a model without them (greyed). A request with refs on a model whose refs are `not_with` first and last sends no first or last (contracts/README.md, Magic: references on video)'}
+        refs: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/MagicRef'}, description: 'the @ picks: an image model''s references (an asset''s picture, a block''s first or last frame or take); from 1.116 also a video block''s, on a model that takes references (`MagicModel.refs`): each is sent by its take''s kind, a picture to the `refs` field, a video take to `ref_videos` (its first 15 s, sound kept), an audio take to `ref_audios` (from 1.120 also an asset''s voice clip, `part: voice`, and a dialogue line''s take, `part: turn`); in order, numbered per kind (<Picture 1>, <Video 1>, <Audio 1>). Kept but not sent on a model without them (greyed). A request with refs on a model whose refs are `not_with` first and last sends no first or last (contracts/README.md, Magic: references on video)'}
         first: {$ref: '#/components/schemas/MagicRef', description: 'from 1.81: the shot''s first frame (a block''s last frame, an image block''s take, an asset''s picture)'}
         last: {$ref: '#/components/schemas/MagicRef', description: 'from 1.81: the shot''s last frame'}
         width: {type: integer, minimum: 16, maximum: 8192, description: 'from 1.81: absent: the board''s'}

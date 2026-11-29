@@ -170,6 +170,9 @@ func Check(d Doc) string {
 				return where + ": request: unknown field " + k
 			}
 		}
+		if why := checkRefs(b.Request); why != "" { // API 1.120: a voice pick is an asset's, a line pick a block's
+			return where + ": " + why
+		}
 		if fr, ok := b.Request["framing"]; ok {
 			m, ok := fr.(map[string]any)
 			if !ok {
@@ -873,4 +876,26 @@ func DipWarnings(d Doc, dur func(take string) (float64, bool)) []string {
 		}
 	}
 	return out
+}
+
+// checkRefs is "" or why a request's refs break the 1.120 picks' rules: part voice only with an asset, part turn
+// with a block and a whole turn of 0 or more, turn only with part turn.
+func checkRefs(req map[string]any) string {
+	refs, _ := req["refs"].([]any)
+	for j, r := range refs {
+		m, _ := r.(map[string]any)
+		_, asset := m["asset"]
+		turn, hasTurn := m["turn"]
+		n, isNum := turn.(float64)
+		where := fmt.Sprintf("request.refs[%d]", j)
+		switch {
+		case m["part"] == "voice" && !asset:
+			return where + ": part voice is an asset's voice"
+		case m["part"] == "turn" && (asset || !isNum || n < 0 || n != float64(int(n))):
+			return where + ": part turn needs a block and turn, a line number from 0"
+		case hasTurn && m["part"] != "turn":
+			return where + ": turn goes with part turn"
+		}
+	}
+	return ""
 }

@@ -105,10 +105,25 @@ How to choose:
   holds ("holds still, then ...") or set a length. [card] For exact timing use `encode.beats`. [pack]
 - Multishot: 2-4 shots in one chronological paragraph; name each cut (hard cut, match cut), re-establish framing,
   reuse the same names, say whether the sound continues. No shot lists or numbered beats. [card]
+- Dialogue-heavy scenes may use a longer screenplay-style form instead (a scene header, character cues, the lines in
+  quotes), still present tense with physical cues. [card]
+- No voice reference: LTX can't take a character's voice clip. A line that must keep a designed voice goes through
+  MiniMax H3 References (the voice as `<Audio n>`) or Audio to video (the voice line as `audio.source`), not a plain
+  LTX shot. [card]
 - Image to video: describe one continuous take from the first frame unless you deliberately write a cut. [card]
 - Do not paste prompts written for other models (tag syntax, shot lists, `<Picture n>`): rewrite as prose. [card]
 - Names: @element handles are plain words to LTX (no reference images); describe the look in words too. [pack]
 - The prompt and all beats together must fit 1024 tokens or the run is refused. [pack]
+
+A short example (one shot, about 5 s, the official form) [card]:
+
+```text
+A medium shot in a sunlit 2D cartoon meadow at sunrise, flat colours and soft gold light on the grass. An old
+shepherd with a white beard and a brown wool cap leans on his wooden crook beside his flock. He straightens, lifts
+one hand high and calls out in a warm, gravelly voice, "Good morning, my lovely flock!" A small white lamb bounces
+out from the flock and lands at his feet, ears flopping. The camera slowly pushes in as he laughs and his shoulders
+shake. A soft breeze moves through the grass, sheep bleat in the distance, and the lamb's hooves thud lightly.
+```
 
 ## Speed and memory
 

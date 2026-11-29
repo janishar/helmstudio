@@ -71,3 +71,25 @@ def test_a_guide_without_a_card_or_too_long_stops_the_runner(tmp_path):
         (tmp_path / "assistant.md").write_text(text)
         with pytest.raises(ValueError, match="## Card"):
             registry.guides([p], [], {})
+
+
+def test_the_video_guides_hold_the_official_prompt_formats():
+    """alpha.9 row 23 (owner, 2026-11-29: "adopt the official format for our assistant prompt drafts"): MiniMax H3's
+    base three fields and frame instruction lines (base-en), References' six sections with each voice bound to its
+    subject (ref-en), never a designed voice in words; LTX's flowing paragraph, its screenplay form and no voice
+    reference; each with a worked example."""
+    h3 = (pack.PACKS / "minimax_h3" / "assistant.md").read_text()
+    for words in ("integrated_multimodal_description:", "overall_soundscape:", "non_diegetic_music:",
+                  "For the target video, at 0.00 seconds into the target video, <Picture 1> (from\n    [Shot 1]) is fully referenced.",
+                  "aligns with the 0.00-second mark", "subject_definitions:", "summary:", "retention_analysis:",
+                  "detailed_description:", "<Audio 1> is the voice-timbre reference for <Subject 1> (S1).",
+                  "<Audio 1>: reference -", "Never describe a designed voice in words instead",
+                  "{asset, part: voice}", "{block, part: turn, turn: N}", "<d>[English] Good morning, my lovely flock!</d>"):  # fmt: skip
+        assert words in h3, words
+    assert (
+        "`(S2)`; describe the voice on first appearance" not in h3
+    )  # the rule that made the Assistant write voices in words
+    ltx = (pack.PACKS / "ltx" / "assistant.md").read_text()
+    for words in ("One flowing paragraph, present tense", "screenplay-style form", "No voice reference",
+                  '"Good morning, my lovely flock!"'):  # fmt: skip
+        assert words in ltx, words

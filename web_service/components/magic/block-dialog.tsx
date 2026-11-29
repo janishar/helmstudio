@@ -28,6 +28,7 @@ import { Modal } from "@/components/kit";
 import { KIND_NAME, LinkGlyph } from "@/components/magic/icons";
 import { StatusChip, refText } from "@/components/magic/lanes";
 import { runMenu, takeMenu, type Act } from "@/components/magic/menus";
+import { lineReferenceItem } from "@/components/magic/references";
 import { EstimateLine, RequestForm, useVariant } from "@/components/magic/request";
 import { SoundMark, soundLook } from "@/components/magic/sound-mark";
 import {
@@ -640,37 +641,7 @@ function Body({
           <ItsSound a={a} b={b} />
           {AUDIO_KINDS.includes(b.kind) && <Level a={a} b={b} />}
           {AUDIO_KINDS.includes(b.kind) && <Fades a={a} b={b} />}
-          <div className="flex flex-col gap-1.5">
-            <h3 className="m-0 text-[13px]">Run history</h3>
-            {runs.length ? (
-              runs
-                .map((r, i) => ({ r, i }))
-                .reverse()
-                .map(({ r, i }) => {
-                  const line = runLine(r, i + 1);
-                  return (
-                    <div
-                      key={r.run_id}
-                      className="flex flex-col rounded-[10px] bg-s2 px-2.5 py-1.5 text-[12px]"
-                      role="group"
-                      aria-label={line.title}
-                      // ErrorStates c2: a failed run's plain words (the raw text in its menu's details)
-                      title={
-                        r.status === "failed"
-                          ? `${failWords(r.error)} ${r.error ?? ""}`.trim()
-                          : undefined
-                      }
-                      onContextMenu={(e) => openMenu(e, runMenu(a, b, r, i + 1))}
-                    >
-                      <b className="text-t1">{line.title}</b>
-                      <span className="mono min-w-0 truncate text-[11px] text-t2">{line.sub}</span>
-                    </div>
-                  );
-                })
-            ) : (
-              <span className="text-[12px] text-t2">No runs yet</span>
-            )}
-          </div>
+          <RunHistory a={a} b={b} runs={runs} />
         </section>
         <section className="flex min-w-0 flex-col gap-3" aria-label="Request">
           {form ? (
@@ -692,6 +663,7 @@ function Body({
                 turnStatuses={
                   req.turns ? turnStatuses(d, { ...b, request: req }, a.takes) : undefined
                 }
+                lineRef={(i) => lineReferenceItem(a, b, i)}
                 tie={
                   link && (b.kind === "voice" || b.kind === "music")
                     ? { to: link.to, onUnlink: () => a.edit({ op: "unlink", block: b.id }) }
@@ -816,6 +788,61 @@ function Body({
             Save and close
           </button>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** The newest SHOWN runs, then "Show all N runs": the rest in a scroll area of their own, so the dialog keeps its
+ * height (owner, 2026-11-29: "its making the whole ui scroll"). */
+const SHOWN = 3;
+export function RunHistory({ a, b, runs }: { a: Act; b: Block; runs: BlockRun[] }) {
+  const [all, setAll] = useState(false);
+  const row = (r: BlockRun, i: number) => {
+    const line = runLine(r, i + 1);
+    return (
+      <div
+        key={r.run_id}
+        className="flex flex-col rounded-[10px] bg-s2 px-2.5 py-1.5 text-[12px]"
+        role="group"
+        aria-label={line.title}
+        // ErrorStates c2: a failed run's plain words (the raw text in its menu's details)
+        title={r.status === "failed" ? `${failWords(r.error)} ${r.error ?? ""}`.trim() : undefined}
+        onContextMenu={(e) => openMenu(e, runMenu(a, b, r, i + 1))}
+      >
+        <b className="text-t1">{line.title}</b>
+        <span className="mono min-w-0 truncate text-[11px] text-t2">{line.sub}</span>
+      </div>
+    );
+  };
+  const newest = runs.map((r, i) => ({ r, i })).reverse();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h3 className="m-0 text-[13px]">Run history</h3>
+      {runs.length ? (
+        <>
+          {newest.slice(0, SHOWN).map(({ r, i }) => row(r, i))}
+          {all && (
+            <div
+              className="flex max-h-44 flex-col gap-1.5 overflow-y-auto"
+              role="list"
+              aria-label="Older runs"
+            >
+              {newest.slice(SHOWN).map(({ r, i }) => row(r, i))}
+            </div>
+          )}
+          {runs.length > SHOWN && (
+            <button
+              type="button"
+              className="self-start text-[12px] text-t2 underline"
+              onClick={() => setAll(!all)}
+            >
+              {all ? `Show the newest ${SHOWN}` : `Show all ${runs.length} runs`}
+            </button>
+          )}
+        </>
+      ) : (
+        <span className="text-[12px] text-t2">No runs yet</span>
       )}
     </div>
   );

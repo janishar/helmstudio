@@ -4771,6 +4771,35 @@ video prompt's @handles were only words.
   and `GET /magic/kinds` (show_board's models) carry `MagicModel.refs`; the Magic director skill says when to pick
   References (a character or place must look like its asset; a shot should move or sound like another).
 
+### Magic: voices as references (API 1.120; alpha.9 row 23, plan 45, board docs/mock/MagicReferences.dc.html frame 4; normative)
+
+Owner, 2026-11-29: "Yes, build it" (character voices usable as audio references, so the Assistant sends Tom's
+designed voice to MiniMax H3 References instead of describing it in words). Until 1.120 a `MagicRef` could only be an
+asset's picture or a block's first frame, last frame or whole take, so it could not point at a character's voice or at
+one line of a dialogue.
+
+- **`{asset, part: "voice"}`**: the asset's voice (`MagicAsset.voice_id`, a designed or cloned library voice) as an
+  audio reference: the voice's clip (`VoiceInfo.clip {take_id, in, out}`, Voices: cloned voices), sent as
+  `{audio: {take_id, in, out}}`. Refused with words the caller can act on: an asset with no voice (`Tom has no voice:
+  design one first, or pick one of Tom's lines`), a voice with no clip, a starter voice included (`Tom's voice has no
+  clip: pick one of Tom's lines instead, or save a take as Tom's voice`), a clip whose take is gone (`Tom's voice
+  clip is gone: pick one of Tom's lines instead`).
+- **`{block, part: "turn", turn: N}`**: the take of line N of a dialogue block (a voice block with `turns`). **N is
+  0-based**, as `MagicBlockRun.turn` and `MagicStatus.turns[N]`: the first line is 0. The take is that turn's
+  `MagicStatus.turns[N].take` (its newest run's take made from its inputs now, else its newest). Refused: not a dialogue
+  (`Shot 2 is not a dialogue: pick its take`), no such line (`Good morning has no line 3`), a line with no take yet
+  (`Good morning's line 2 has no take to use yet: run it first, or take it off`). `turn` goes only with `part: turn`,
+  `part: voice` only with an asset (the board's checks: `blocks[i]: request.refs[j]: …`).
+- **Both resolve at run time** like the other picks, and only on a model that fills `ref_audios` (elsewhere they are
+  kept, not sent). They go into `ref_audios` (MiniMax H3's `generate.audios`) in the order of `refs`, numbered with the
+  other audio picks (`<Audio 1>`); under 2 s they are padded as 1.117. They count as sounds in the pack's limits, the
+  plan (`POST …/plan` names a refusal as the block's reason) and the web's count line.
+- **The prompt** names them by their tag, "in the voice of <Audio 1>"; a designed voice is never described in words
+  instead (the Magic director skill and the MiniMax H3 guide).
+- **The web**: References + lists "Tom · voice" for every asset with a voice and each line of a dialogue ("Good
+  morning · Tom"); the thumb is a voice orb with the speaker's name; "Use as reference in ›" on a dialogue line and on
+  an asset's voice.
+
 ### Magic: the Assistant (API 1.87; plan 39 phase F, board MagicBoard frame 8; normative)
 
 - **Tools** (`tools/catalog.json`, surface assistant, served by studio as the thread's owner, its writes labelled

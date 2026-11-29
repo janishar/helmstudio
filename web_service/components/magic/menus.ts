@@ -100,7 +100,7 @@ import {
 } from "@/lib/magic";
 import { missingViews, viewName } from "@/lib/magic-assets";
 import type { Kinds } from "@/lib/magic-standard";
-import { referencesItem, asReferenceItem } from "@/components/magic/references";
+import { referencesItem, asReferenceItem, voiceReferenceItem } from "@/components/magic/references";
 import { FADE_MAX, FADE_PICKS } from "@/lib/timeline";
 import { fitRow, speedRow } from "@/components/fit";
 import {
@@ -1211,6 +1211,7 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
         onPick: () => a.openAsset?.(x.id),
       },
       asReferenceItem(a, x.id, true),
+      voiceReferenceItem(a, x), // API 1.120: its voice as a sound
       {
         id: "asset.show_used",
         label: "Show where used",
@@ -1601,15 +1602,17 @@ export function compareItem(a: Act, b: Block): MenuItem {
   };
 }
 
-/** A dialogue's line in its form (API 1.89): move it, remove it. */
+/** A dialogue's line in its form (API 1.89): move it, remove it; from 1.120 use its take as a shot's reference. */
 export function turnMenu(
   i: number,
   n: number,
   on: { up: () => void; down: () => void; remove: () => void },
+  use?: Item,
 ): { title: string; items: Item[] } {
   return {
     title: `Line ${i + 1}`,
     items: [
+      ...(use ? [use, "-" as const] : []),
       {
         id: "turn.move_up",
         label: "Move up",

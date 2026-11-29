@@ -431,6 +431,27 @@
   background: color-mix(in srgb, #86cdea 20%, var(--s3));
   color: #86cdea;
 }
+/* API 1.120 (MagicReferences 4): an asset's voice or a dialogue's line: a voice orb with the speaker's name */
+.mg-add .rf.vo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px 13px;
+  background: color-mix(in srgb, #f2b84b 16%, var(--s3));
+}
+.mg-add .rf.vo .mo {
+  width: 18px;
+  height: 18px;
+}
+.mg-add .rf.vo b {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--t1);
+}
 .mg-add .rf.add {
   display: grid;
   place-items: center;

@@ -4,7 +4,7 @@
 // fill greyed with the reason, the model's own params under Advanced, and the GPU-time estimate before Generate.
 import { useEffect, useState } from "react";
 import { Clock3, Plus, X } from "lucide-react";
-import { openMenu } from "@/components/context-menu";
+import { openMenu, type Item } from "@/components/context-menu";
 import { RunOnChip } from "@/components/create/run-on";
 import { useHosts } from "@/components/create/memory-chip";
 import { TextArea } from "@/components/expand-text";
@@ -233,11 +233,13 @@ function Turns({
   req,
   set,
   statuses,
+  lineRef,
 }: {
   doc: Doc;
   req: MagicRequest;
   set: (p: Partial<MagicRequest>) => void;
   statuses?: Status[];
+  lineRef?: (i: number) => Item;
 }) {
   const turns = req.turns ?? [];
   const speakers = doc.assets.filter((a) => a.voice_id);
@@ -263,11 +265,16 @@ function Turns({
               onContextMenu={(e) =>
                 openMenu(
                   e,
-                  turnMenu(i, turns.length, {
-                    up: () => move(i, -1),
-                    down: () => move(i, 1),
-                    remove: () => put(turns.filter((_, j) => j !== i)),
-                  }),
+                  turnMenu(
+                    i,
+                    turns.length,
+                    {
+                      up: () => move(i, -1),
+                      down: () => move(i, 1),
+                      remove: () => put(turns.filter((_, j) => j !== i)),
+                    },
+                    lineRef?.(i),
+                  ),
                 )
               }
             >
@@ -346,6 +353,7 @@ export function RequestForm({
   tie,
   runOn = false,
   turnStatuses,
+  lineRef,
   takes,
   onShowRef,
 }: {
@@ -365,6 +373,8 @@ export function RequestForm({
   runOn?: boolean;
   /** a dialogue's turn statuses (the block dialog) */
   turnStatuses?: Status[];
+  /** API 1.120: a line's Use as reference in › (the block dialog) */
+  lineRef?: (i: number) => Item;
 }) {
   const voices = useVoices();
   const kind = kindOf(kinds, block.kind);
@@ -715,7 +725,9 @@ export function RequestForm({
         {runOn && <RunOnField req={req} env={model?.env} set={set} />}
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
-        {req.turns && <Turns doc={doc} req={req} set={set} statuses={turnStatuses} />}
+        {req.turns && (
+          <Turns doc={doc} req={req} set={set} statuses={turnStatuses} lineRef={lineRef} />
+        )}
         {fields.map((f) => body[f]())}
         {/* a still's place on the board (MagicBoard 2h) */}
         {block.kind === "image" && (

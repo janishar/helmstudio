@@ -6,6 +6,7 @@ import { useId, useRef, useState } from "react";
 import { Expand } from "@/components/expand-text";
 import { insertMention, mentionAt } from "@/lib/mentions";
 import { atMatches, mentionedRefs } from "@/lib/magic-assets";
+import { refKey } from "@/lib/magic-refs";
 import type { Doc, Ref } from "@/lib/magic";
 
 /** A request's text box (the board's .pr): a fixed 66px that scrolls, with Expand, as Create's prompt (owner,
@@ -42,8 +43,8 @@ export function AtText({
   const at = caret == null ? null : mentionAt(value, caret);
   const open = !!at && at.start !== closed;
   const items = open ? atMatches(doc, at.query, self) : [];
-  const key = (r: Ref) => ("asset" in r ? `a:${r.asset}` : `b:${r.block}:${r.part}`);
-  const withRef = (rs: Ref[], r: Ref) => (rs.some((x) => key(x) === key(r)) ? rs : [...rs, r]);
+  const withRef = (rs: Ref[], r: Ref) =>
+    rs.some((x) => refKey(x) === refKey(r)) ? rs : [...rs, r];
 
   const change = (text: string, rs = refs) =>
     onChange(text, [...rs, ...mentionedRefs(doc, text, rs)]);
@@ -111,7 +112,7 @@ export function AtText({
         >
           {items.map((it, i) => (
             <button
-              key={key(it.ref)}
+              key={refKey(it.ref)}
               id={`${uid}-${i}`}
               type="button"
               role="option"
