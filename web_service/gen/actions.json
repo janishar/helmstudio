@@ -2715,6 +2715,11 @@
       "clip"
      ]
     },
+    "clip.revoice": {
+     "on": [
+      "clip"
+     ]
+    },
     "clip.fade_in": {
      "on": [
       "clip"
@@ -4505,6 +4510,11 @@
      ]
     },
     "sound.reset_level": {
+     "on": [
+      "block"
+     ]
+    },
+    "sound.revoice": {
      "on": [
       "block"
      ]

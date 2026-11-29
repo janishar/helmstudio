@@ -1181,6 +1181,32 @@ the lips still match, the picture copied (its stream is never re-encoded), the b
   own rate) is within the ask rule's limit and Ask is off; the Yes asks again with `confirmed`, and the Yes is the
   clone tick. Menu id `take.revoice` (tools/actions.json, on take).
 
+### Revoice: Magic and the Timeline (API 1.123; plan 47 phase 2)
+
+- **Magic** (`sound.revoice`, Sound › Revoice… on a shot, so its sound strip's menu has it too; greyed `No sound in
+  this take`, `Turned off`, `Put sound back first` (its sound detached: the shot muted), `No Revoice model: Models`):
+  the dialog scans the shot's shown take with `board_id` and `block`, then posts `POST
+  /v1/studio/magic/boards/{board_id}/blocks/{block}/revoice` (MagicRevoice: the take route's body and the board's
+  `revision`) → 202 MagicRunStarted. The run is the take route's run, made in the board's session and indexed to the
+  block (its inputs hash the block's, so the block stays current), `MagicBlockRun.revoice_of` the take it changed:
+  its take joins the block as any run's (a studio revision) and is shown unless another is pinned; Compare takes has
+  both; Run again makes a fresh take without the revoice. Refusals: 404 (the board or block unknown); 409 a stale
+  `revision`, `<name> is already running`, `find the speakers first`; 422 `<name> is not a shot`, `<name> has no
+  take yet`, `<name> is turned off`, `Put sound back first`, and the take route's.
+- **Guesses** (`ScanSpeaker.guess`): asked with `board_id` and `block`, the voice dialogues tied to the shot (a
+  link to it), in board order, give their speakers (assets) in the order they first speak; the n-th becomes S<n>'s
+  guess `{asset, name, voice_id}` and its label the asset's name (ponytail: by order of first speech, not by time;
+  a speaker found that no line names keeps `Speaker n`). The dialog picks the guess's voice for it (its clip is the
+  target; a voice with no clip is greyed with its reason).
+- **The Timeline** (`clip.revoice`, Revoice… beside Detach sound on a V1 clip with sound; greyed `Put sound back
+  first` on a clip whose sound is detached): the Gallery dialog on the clip's take; the new take's toast
+  `Revoiced · Shot n` has **Use on clip**: the `replace` op on the clip (in and out kept; Undo puts the old one back).
+  Never a silent replace.
+- **Spans by hand**: on a speaker's strip a span can be drawn by dragging and its edges moved; the request then
+  sends that speaker's `spans`. **Speakers** under More (Auto, 1 to 8) scans again with `max_speakers`.
+- **Tools**: `find_speakers` takes `board {board_id, block}` (the guesses); `revoice` takes `board {board_id,
+  revision, block}` and then posts the Magic route (the same card).
+
 ## Video (API 1.11, M4 stage A; 1.12, M4 stage B)
 
 Takes are `image` or `video`; `audio` takes come from uploads (1.19) and, from 1.30, from runs (Voices). A video take is one MP4 (H.264, may carry an AAC
