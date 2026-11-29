@@ -186,6 +186,36 @@ def test_an_audio_take_makes_audio_only_and_a_silent_video_is_refused(fake):
                             "max_speakers": 0}, {"model": Model()})  # fmt: skip
 
 
+def repo(tmp: Path, text: str) -> tuple[str, str]:
+    """A local git repo with one commit: (its file:// URL, the commit)."""
+    tmp.mkdir()
+    run = lambda *a: subprocess.run(["git", *a], cwd=tmp, check=True, capture_output=True, text=True).stdout.strip()
+    run("init", "-q")
+    (tmp / "inference_v2.py").write_text(text)
+    run("add", ".")
+    run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "c")
+    run("config", "uploadpack.allowAnySHA1InWant", "true")
+    return tmp.as_uri(), run("rev-parse", "HEAD")
+
+
+def test_seedvc_comes_from_the_fork_then_upstream_and_only_at_its_commit(tmp_path, monkeypatch):
+    """The owner's fork first, upstream on a miss (a 404: here a repo that is not there); the commit is the check."""
+    upstream, rev = repo(tmp_path / "upstream", "seed-vc")
+    gone = (tmp_path / "fork-gone").as_uri()
+    dest = tmp_path / "src/seed-vc"
+    native.fetch_seedvc(dest, urls=(gone, upstream), rev=rev)
+    assert (dest / "inference_v2.py").read_text() == "seed-vc" and (dest / native.OK).exists()
+    assert not (dest / ".git").exists()
+    other, _ = repo(tmp_path / "other", "not seed-vc")  # neither has the commit: refused, each reason named
+    with pytest.raises(RunError, match=f"could not fetch Seed-VC at {rev[:12]}: .*fork-gone.*other"):
+        native.fetch_seedvc(tmp_path / "src/x", urls=(gone, other), rev=rev)
+    real_git = native.git  # a server that answers another commit than asked: refused
+    monkeypatch.setattr(native, "git", lambda *a, cwd: "0" * 40 if a[0] == "rev-parse" else real_git(*a, cwd=cwd))
+    with pytest.raises(RunError, match="gave commit 0000000000000000000000000000000000000000, not"):
+        native.fetch_seedvc(tmp_path / "src/y", urls=(upstream,), rev=rev)
+    assert not (tmp_path / "src/y").exists()
+
+
 def test_old_work_folders_are_swept(fake):
     old, new = fake / "cache/revoice/work/a/old", fake / "cache/revoice/work/a/new"
     old.mkdir(parents=True)

@@ -18,10 +18,12 @@ Python 3.11 child venv (Lost Lamb shot 1). The child still runs as its own proce
 - **No Intel Macs**: demucs 4.1.0 wants numpy < 2 on darwin x86_64 (and torch 2.15 has no wheels there), so the
   runner's lock is limited to Apple Silicon, Linux and Windows (`[tool.uv] environments`).
 
-`make revoice` fetches Seed-VC's source at 51383efd as a GitHub tarball, checked by SHA-256 (501f8970…), into
+`make revoice` fetches Seed-VC's source at commit 51383efd (git, the owner's fork janishar/seed-vc, upstream as
+fallback, kept only at that commit; GitHub's tarballs are not byte-stable), into
 `~/.cache/helmstudio-runner/revoice/src/seed-vc-<rev>` (the runner does it on the first Revoice too).
 Seed-VC is GPL-3.0: it is never in the repo, never a dependency, never imported by the runner; only the child puts
-it on `sys.path`. DiariZen's code is MIT (a pinned tarball dependency); its weights are CC BY-NC 4.0.
+it on `sys.path`. DiariZen's code is MIT (a git dependency on the owner's fork janishar/DiariZen, locked by commit; uv takes no
+fallback URL); its weights are CC BY-NC 4.0.
 
 ## The fixes (all at run time in child/models.py; nothing fetched is edited)
 

@@ -528,23 +528,7 @@ wheels = [
 [[package]]
 name = "diarizen"
 version = "0.0.1"
-source = { url = "https://github.com/BUTSpeechFIT/DiariZen/archive/844f5555b0a98acd0931511fc641a8c5b8ba92c7.tar.gz" }
-sdist = { hash = "sha256:067793e5dba7aed2930031137bf537b833999e9f9c5abb5ce0ec083e8dfaddde" }
-
-[package.metadata]
-requires-dist = [
-    { name = "flit", marker = "extra == 'build'" },
-    { name = "importlib-metadata", marker = "extra == 'docs'" },
-    { name = "myst-nb", marker = "extra == 'docs'" },
-    { name = "myst-parser", marker = "extra == 'docs'" },
-    { name = "pytest", marker = "extra == 'test'" },
-    { name = "pytest-cov", marker = "extra == 'test'" },
-    { name = "python-semantic-release", marker = "extra == 'build'" },
-    { name = "sphinx-autoapi", marker = "extra == 'docs'" },
-    { name = "sphinx-autobuild", marker = "extra == 'build'" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'" },
-]
-provides-extras = ["test", "docs", "build"]
+source = { git = "https://github.com/janishar/DiariZen?rev=844f5555b0a98acd0931511fc641a8c5b8ba92c7#844f5555b0a98acd0931511fc641a8c5b8ba92c7" }
 
 [[package]]
 name = "diffusers"
@@ -743,7 +727,7 @@ requires-dist = [
     { name = "audioop-lts", marker = "extra == 'revoice'" },
     { name = "boto3", specifier = ">=1.44.3" },
     { name = "demucs", marker = "extra == 'revoice'", specifier = "==4.1.0" },
-    { name = "diarizen", marker = "extra == 'revoice'", url = "https://github.com/BUTSpeechFIT/DiariZen/archive/844f5555b0a98acd0931511fc641a8c5b8ba92c7.tar.gz" },
+    { name = "diarizen", marker = "extra == 'revoice'", git = "https://github.com/janishar/DiariZen?rev=844f5555b0a98acd0931511fc641a8c5b8ba92c7" },
     { name = "diffusers", marker = "extra == 'torch'", specifier = ">=0.43.0" },
     { name = "einops", marker = "extra == 'torch'", specifier = ">=0.8.2" },
     { name = "huggingface-hub", specifier = ">=2.4.0,<3" },
@@ -756,7 +740,7 @@ requires-dist = [
     { name = "numpy", marker = "extra == 'torch'", specifier = ">=2.5.4" },
     { name = "open-clip-torch", marker = "extra == 'torch'", specifier = ">=4.2.2" },
     { name = "pillow", specifier = ">=13.0.0" },
-    { name = "pyannote-audio", marker = "extra == 'revoice'", url = "https://github.com/BUTSpeechFIT/DiariZen/archive/844f5555b0a98acd0931511fc641a8c5b8ba92c7.tar.gz", subdirectory = "pyannote-audio" },
+    { name = "pyannote-audio", marker = "extra == 'revoice'", git = "https://github.com/janishar/DiariZen?subdirectory=pyannote-audio&rev=844f5555b0a98acd0931511fc641a8c5b8ba92c7" },
     { name = "pydub", marker = "extra == 'revoice'", specifier = "==0.25.1" },
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "safetensors", marker = "extra == 'torch'", specifier = ">=0.8.0" },
@@ -1794,7 +1778,7 @@ wheels = [
 [[package]]
 name = "pyannote-audio"
 version = "3.1.1"
-source = { url = "https://github.com/BUTSpeechFIT/DiariZen/archive/844f5555b0a98acd0931511fc641a8c5b8ba92c7.tar.gz", subdirectory = "pyannote-audio" }
+source = { git = "https://github.com/janishar/DiariZen?subdirectory=pyannote-audio&rev=844f5555b0a98acd0931511fc641a8c5b8ba92c7#844f5555b0a98acd0931511fc641a8c5b8ba92c7" }
 dependencies = [
     { name = "asteroid-filterbanks" },
     { name = "einops" },
@@ -1816,40 +1800,6 @@ dependencies = [
     { name = "torchaudio" },
     { name = "torchmetrics" },
 ]
-sdist = { hash = "sha256:067793e5dba7aed2930031137bf537b833999e9f9c5abb5ce0ec083e8dfaddde" }
-
-[package.metadata]
-requires-dist = [
-    { name = "asteroid-filterbanks", specifier = ">=0.4" },
-    { name = "black", marker = "extra == 'dev'", specifier = ">=22.3.0" },
-    { name = "einops", specifier = ">=0.6.0" },
-    { name = "huggingface-hub", specifier = ">=0.13.0" },
-    { name = "hydra-core", marker = "extra == 'cli'", specifier = ">=1.1,<1.2" },
-    { name = "jupyter", marker = "extra == 'testing'" },
-    { name = "lightning", specifier = ">=2.0.1" },
-    { name = "omegaconf", specifier = ">=2.1,<3.0" },
-    { name = "papermill", marker = "extra == 'testing'" },
-    { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=2.7" },
-    { name = "pyannote-core", specifier = "==5.0.0" },
-    { name = "pyannote-database", specifier = "==5.1.3" },
-    { name = "pyannote-metrics", specifier = "==3.2.1" },
-    { name = "pyannote-pipeline", specifier = "==3.0.1" },
-    { name = "pytest", marker = "extra == 'testing'", specifier = ">=6.0" },
-    { name = "pytest-cov", marker = "extra == 'testing'", specifier = ">=2.10" },
-    { name = "pytorch-metric-learning", specifier = ">=2.1.0" },
-    { name = "recommonmark", marker = "extra == 'dev'", specifier = ">=0.6" },
-    { name = "rich", specifier = ">=12.0.0" },
-    { name = "semver", specifier = ">=3.0.0" },
-    { name = "soundfile", specifier = ">=0.12.1" },
-    { name = "speechbrain", specifier = ">=0.5.14" },
-    { name = "tensorboardx", specifier = ">=2.6" },
-    { name = "torch", specifier = ">=2.0.0" },
-    { name = "torch-audiomentations", specifier = ">=0.11.0" },
-    { name = "torchaudio", specifier = ">=2.1.1" },
-    { name = "torchmetrics", specifier = ">=0.11.0" },
-    { name = "typer", marker = "extra == 'cli'", specifier = ">=0.4.0,<0.5.0" },
-]
-provides-extras = ["testing", "dev", "cli"]
 
 [[package]]
 name = "pyannote-core"

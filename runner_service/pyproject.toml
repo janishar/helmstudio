@@ -33,14 +33,15 @@ torch = [
 # the revoice pack's child (plan 47: htdemucs, DiariZen, Seed-VC v2) on the runner's own torch, so no second torch
 # venv: synced with `--extra torch --extra revoice` (uv sync is exact: a sync without it removes these). Seed-VC
 # (GPL-3.0) is NOT a dependency: packs/revoice/native.py fetches its pinned source and only the child adds it to
-# sys.path. DiariZen and its pyannote-audio 3.1.1 fork (MIT) come from one pinned GitHub tarball.
+# sys.path. DiariZen and its pyannote-audio 3.1.1 fork (MIT) come from the owner's fork (2026-11-30), pinned by the
+# commit (uv locks a git source by its commit; uv takes no fallback URL: GOTCHAS.md).
 revoice = [
     "soundfile>=0.13",
     "librosa>=0.11",
     "scipy>=1.15",
     "demucs==4.1.0",
-    "diarizen @ https://github.com/BUTSpeechFIT/DiariZen/archive/844f5555b0a98acd0931511fc641a8c5b8ba92c7.tar.gz",
-    "pyannote-audio @ https://github.com/BUTSpeechFIT/DiariZen/archive/844f5555b0a98acd0931511fc641a8c5b8ba92c7.tar.gz#subdirectory=pyannote-audio",
+    "diarizen @ git+https://github.com/janishar/DiariZen@844f5555b0a98acd0931511fc641a8c5b8ba92c7",
+    "pyannote-audio @ git+https://github.com/janishar/DiariZen@844f5555b0a98acd0931511fc641a8c5b8ba92c7#subdirectory=pyannote-audio",
     "toml>=0.10",
     # Seed-VC v2's imports (its own pins: transformers 4.46, numpy 1.26; it runs on the runner's, GOTCHAS.md)
     "hydra-core==1.3.2",

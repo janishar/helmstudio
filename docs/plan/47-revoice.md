@@ -83,9 +83,9 @@ The cost is the model load on every run (a few seconds, already inside the POC's
   stages: write inputs, call the child, build the Video value as ltx does), `child/` (the scripts: separate, diarize,
   convert, mix, from the POC's), `workflows/1-revoice-scan.json` and
   `workflows/2-revoice.json`, `assistant.md`, `GOTCHAS.md`, `licences/`. The models' packages are the `revoice` extra
-  of runner_service/pyproject.toml (DiariZen a pinned tarball dependency), synced with the torch one
+  of runner_service/pyproject.toml (DiariZen a git dependency pinned by commit), synced with the torch one
   (`uv sync --extra torch --extra revoice`; uv sync is exact, so a sync without it removes them). `make revoice`
-  fetches Seed-VC's pinned source checked by SHA-256 into the runner's cache, never into git (the runner does it on
+  fetches Seed-VC's pinned commit into the runner's cache, never into git (the runner does it on
   the first Revoice too).
 - **One venv if it holds**: phase 0 tries htdemucs, DiariZen and Seed-VC (and Chatterbox) together on torch 2.15; only
   a model that will not run there gets a venv of its own, with a reason in GOTCHAS.md.
@@ -216,7 +216,8 @@ The cost is the model load on every run (a few seconds, already inside the POC's
 - **One venv holds**: htdemucs, DiariZen and Seed-VC v2 on torch 2.15, torchaudio 2.11, transformers 5, numpy 2,
   Python 3.11 (`envs/revoice`, `make revoice`; since alpha.9 row 30 the runner's `revoice` extra on Python 3.14,
   bit-identical output); every fix is at run time in the child, nothing fetched is edited.
-  Seed-VC's source is a GitHub tarball at 51383efd checked by SHA-256; DiariZen 844f5555 a pinned tarball dependency.
+  Seed-VC's source and DiariZen come from the owner's forks (janishar/seed-vc, janishar/DiariZen; Seed-VC falls back
+  to upstream), verified by commit: Seed-VC 51383efd, DiariZen 844f5555 (owner, 2026-11-30).
 - **Diarize runs on the GPU, batch 2** (a departure: the plan said CPU): its own batch of 32 peaked at 28 GB on a
   120 s take; batch 2 holds 3.6 GB at the same speed, CPU is 4× slower; the speakers are the same.
 - **Peaks**: scan 2.6-4.3 GB (120 s: 4.1 GB), run 5.2-5.4 GB, 6.9 GB when a piece reruns on CPU: `peak_gb` 4.5 and 7.

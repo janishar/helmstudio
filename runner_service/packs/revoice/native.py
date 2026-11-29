@@ -1,7 +1,7 @@
 """Stage functions of the revoice pack (runtime native; plan 47, contracts/README.md "Revoice"): the models run in a
 child Python process of their own (child/revoice.py, core.child.run) on the runner's interpreter, whose venv carries
-the revoice extra (runner_service/pyproject.toml); setup fetches Seed-VC's pinned source on first use, checked by
-SHA-256 (GPL-3.0, so it is never imported here). Nothing stays resident after a run.
+the revoice extra (runner_service/pyproject.toml); setup fetches Seed-VC's pinned commit on first use (the owner's fork,
+then upstream; GPL-3.0, so it is never imported here). Nothing stays resident after a run.
 
 scan: the take's sound (48 kHz stereo) → the child separates it (htdemucs) and finds the speakers (DiariZen); its
 JSON is the answer, with the two stems uploaded as AAC under u/<owner>/revoice/<source hash>/<separator>/ for the
@@ -18,11 +18,10 @@ import json
 import logging
 import os
 import shutil
+import subprocess
 import sys
-import tarfile
 import tempfile
 import time
-import urllib.request
 from pathlib import Path
 
 from PIL import Image
@@ -37,8 +36,10 @@ log = logging.getLogger(__name__)
 PACK = Path(__file__).resolve().parent
 CHILD = PACK / "child/revoice.py"
 SEEDVC_REV = "51383efd921027683c89e5348211d93ff12ac2a8"
-SEEDVC_SHA256 = "501f89707e61ed346f05e59049c413b881043ecad823049ffc14917777016a7d"
-SEEDVC_URL = f"https://github.com/Plachtaa/seed-vc/archive/{SEEDVC_REV}.tar.gz"
+# the owner's fork first (upstream is archived), then upstream; the commit is the check (git verifies every object
+# by its hash; GitHub's generated tarballs are not byte-stable, so no tarball SHA-256)
+SEEDVC_URLS = ("https://github.com/janishar/seed-vc.git", "https://github.com/Plachtaa/seed-vc.git")
+OK = ".commit-ok"  # marks a whole checkout of SEEDVC_REV
 SR = 48000
 IDLE_S = 300  # the child's own limit between progress lines: a first load from a slow drive, a piece on CPU
 KEEP_DAYS = 7  # work folders (stems) unused this long are swept at the next scan
@@ -72,23 +73,44 @@ def has_extra() -> bool:
 
 
 def ready() -> bool:
-    return has_extra() and (seedvc_src() / ".sha256-ok").exists()
+    return has_extra() and (seedvc_src() / OK).exists()
 
 
-def fetch_seedvc(dest: Path) -> None:
-    """Seed-VC's source at SEEDVC_REV, checked by SHA-256, unpacked to dest (dest/.sha256-ok marks it whole)."""
+def git(*args: str, cwd: Path) -> str:
+    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=600, check=False)
+    if r.returncode:
+        raise OSError((r.stderr.strip().splitlines() or [f"git {args[0]} failed"])[-1])
+    return r.stdout.strip()
+
+
+def fetch_seedvc(dest: Path, urls=SEEDVC_URLS, rev: str = SEEDVC_REV) -> None:
+    """Seed-VC at commit rev into dest: from each of urls in turn, `git fetch --depth 1 <url> <rev>`, kept only when
+    HEAD is exactly rev (no .git kept; dest/OK marks it whole). None gives it: RunError naming each one's reason."""
+    if not shutil.which("git"):
+        raise RunError("Revoice's setup needs git to fetch Seed-VC (on a Mac: xcode-select --install)")
     dest.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".get-") as tmp:
-        tar = Path(tmp) / "seed-vc.tar.gz"
-        with urllib.request.urlopen(SEEDVC_URL, timeout=120) as r, tar.open("wb") as f:
-            shutil.copyfileobj(r, f)
-        if hashlib.sha256(tar.read_bytes()).hexdigest() != SEEDVC_SHA256:
-            raise RunError("Revoice's setup: the Seed-VC download does not match its SHA-256: refused")
-        with tarfile.open(tar) as t:
-            t.extractall(tmp, filter="data")
-        shutil.rmtree(dest, ignore_errors=True)
-        (Path(tmp) / f"seed-vc-{SEEDVC_REV}").rename(dest)
-    (dest / ".sha256-ok").touch()
+    why = []
+    for url in urls:
+        with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".get-") as tmp:
+            tmp = Path(tmp)
+            try:
+                git("init", "-q", cwd=tmp)
+                git("fetch", "-q", "--depth", "1", url, rev, cwd=tmp)
+                git("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD", cwd=tmp)
+                head = git("rev-parse", "HEAD", cwd=tmp)
+            except OSError as e:
+                why.append(f"{url}: {e}")
+                continue
+            if head != rev:
+                why.append(f"{url}: gave commit {head}, not {rev}")
+                continue
+            shutil.rmtree(tmp / ".git")
+            shutil.rmtree(dest, ignore_errors=True)
+            tmp.rename(dest)
+            tmp.mkdir()  # for the context's own cleanup
+        (dest / OK).touch()
+        return
+    raise RunError(f"Revoice's setup could not fetch Seed-VC at {rev[:12]}: " + "; ".join(why))
 
 
 def setup() -> None:
@@ -96,7 +118,7 @@ def setup() -> None:
     runner's revoice extra, not installed here: a runner without them is refused with the fix."""
     if not has_extra():
         raise RunError("Revoice is not installed: uv sync --extra torch --extra revoice (runner_service)")
-    if not (seedvc_src() / ".sha256-ok").exists():
+    if not (seedvc_src() / OK).exists():
         fetch_seedvc(seedvc_src())
 
 
