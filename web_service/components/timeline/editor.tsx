@@ -2189,8 +2189,9 @@ export function TimelineEditor({ id }: { id?: string }) {
             type="button"
             className="chip bevel h-7 text-[12px]"
             onClick={() => {
-              // the replace edit on the clip, in and out kept; Undo puts the old take back
-              commit({ op: "replace", clip: rvToast.clip, take_id: rvToast.take_id });
+              // the replace edit on the clip, in and out kept; Undo puts the old take back. Studio applies it: the
+              // new take is not among the sequence's takes yet (API 1.123: replace takes a revoice of the clip's take)
+              edits([{ op: "replace", clip: rvToast.clip, take_id: rvToast.take_id }]);
               setRvToast(null);
             }}
           >

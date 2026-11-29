@@ -84,6 +84,8 @@ export type Facts = {
   source_map?: SourceMap;
   /** 1.106, an audio take: music, sound or voice (what ducking reads) */
   sound?: string;
+  /** 1.123: the take a revoiced take changed (replace takes it on a clip of that take) */
+  revoice_of?: string;
 };
 export type Takes = Record<string, Facts>;
 export type Problem = [string, string | null, string | null];
@@ -920,7 +922,9 @@ function editOp(doc: Doc, op: Op, takes: Takes): Doc | string {
   } else if (op.op === "overwrite") {
     return overwrite(d, t, i, op, takes, g);
   } else if (op.op === "replace") {
-    if (!(c.alternatives ?? []).includes(op.take_id)) return "not_alternative";
+    // 1.123: a revoice of the clip's own take is a pick too (Use on clip; contracts/README.md Revoice)
+    if (!(c.alternatives ?? []).includes(op.take_id) && (!c.take_id || takes[op.take_id]?.revoice_of !== c.take_id))
+      return "not_alternative";
     const take = takes[op.take_id];
     if (!take) return "take_not_found";
     const ln = lenOf(c, kind, g, !onV1);
@@ -1600,6 +1604,7 @@ export function factsOf(takes: Record<string, S<"TimelineTake">>): Takes {
         duration_s: t.video?.duration_s ?? t.audio?.duration_s,
         has_audio: t.kind === "audio" || (t.video?.has_audio ?? false),
         ...(t.sound ? { sound: t.sound } : {}),
+        ...(t.revoice_of ? { revoice_of: t.revoice_of } : {}),
       },
     ]),
   );

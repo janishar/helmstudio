@@ -8882,6 +8882,11 @@ export interface components {
             render_s?: number;
             /** @description from 1.106, kind audio only: its class (Take.sound): ducking dips music clips under voice clips */
             sound?: components["schemas"]["SoundClass"];
+            /**
+             * Format: uuid
+             * @description from 1.123, a take a revoice workflow made: the take it changed (replace takes it on a clip of that take: Use on clip; contracts/README.md Revoice: Magic and the Timeline)
+             */
+            revoice_of?: string;
         };
         TimelineProblem: {
             /**

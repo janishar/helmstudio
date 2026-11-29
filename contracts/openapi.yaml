@@ -8606,6 +8606,7 @@ components:
         workflow_title: {type: [string, 'null']}
         render_s: {type: number, minimum: 0, description: 'from 1.60: `made_with.render_s` (the clip inspector''s "⏱ 3:12"; the sequence''s total sums its clips'' takes that have one); absent without one'}
         sound: {$ref: '#/components/schemas/SoundClass', description: 'from 1.106, kind audio only: its class (Take.sound): ducking dips music clips under voice clips'}
+        revoice_of: {type: string, format: uuid, description: 'from 1.123, a take a revoice workflow made: the take it changed (replace takes it on a clip of that take: Use on clip; contracts/README.md Revoice: Magic and the Timeline)'}
     TimelineProblem:
       type: object
       required: [code, track, clip, message]

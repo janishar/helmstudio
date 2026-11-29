@@ -1201,7 +1201,10 @@ the lips still match, the picture copied (its stream is never re-encoded), the b
 - **The Timeline** (`clip.revoice`, Revoice… beside Detach sound on a V1 clip with sound; greyed `Put sound back
   first` on a clip whose sound is detached): the Gallery dialog on the clip's take; the new take's toast
   `Revoiced · Shot n` has **Use on clip**: the `replace` op on the clip (in and out kept; Undo puts the old one back).
-  Never a silent replace.
+  Never a silent replace. `replace` takes, besides the slot's `alternatives`, a revoice of the clip's own take: a take
+  whose `revoice_of` fact is the clip's `take_id` (`TimelineTake.revoice_of`: a take made by a revoice workflow,
+  `revoice`, `revoice-audio` or a fake's, from that take; check_timeline.py `revoice_of`); it is then appended to
+  `alternatives` as any pick.
 - **Spans by hand**: on a speaker's strip a span can be drawn by dragging and its edges moved; the request then
   sends that speaker's `spans`. **Speakers** under More (Auto, 1 to 8) scans again with `max_speakers`.
 - **Tools**: `find_speakers` takes `board {board_id, block}` (the guesses); `revoice` takes `board {board_id,
