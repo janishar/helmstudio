@@ -3,7 +3,7 @@
 alpha.9 row 28 (owner, 2026-11-30, after the proof of concept in `~/GenAI/upscale-poc`: "plan to use 3b as default and 7b
 when choosen. but how will it fit in h3 workflow"; "use the comfyui then clone when installed"). Board:
 docs/mock/Upscale.dc.html; menus: docs/mock/ContextMenus.dc.html frame 17. Contract 1.124 (alpha.9 is at 1.123). Owner,
-2026-11-30: "yes build it" (phases 0 to 3; NVIDIA, phase 4, in the backlog). Phase 0 built (below).
+2026-11-30: "yes build it" (phases 0 to 3; NVIDIA, phase 4, in the backlog). Phases 0 and 1 built (below).
 
 ## The feature
 
@@ -255,6 +255,28 @@ draft (864×480, 124 frames) to 1280×736, 3B fp16, one pass, MPS:
   tiled and untiled, and the 10 s take in two chunks. Phase 1 refuses untiled above the measured 1280×736 until these
   are measured, and Tiles: Auto turns tiles on there.
 
+## Phase 1 as built (2026-11-30, overnight)
+
+The Gallery's Upscale, 3B and 7B, on API 1.124 (contracts/README.md "Upscale"):
+
+- **The pack**: `packs/seedvr2/model.yaml` (variants `3b` and `7b` from Comfy-Org/SeedVR2 at revision a31b4bb0, the
+  `dit` and `vae` components matched flat, as the owner's copies are, or in the Hub's `diffusion_models/` and `vae/`;
+  licence `seedvr2` with ComfyUI's GPL-3.0), the stage `seedvr2/upscale` {source up to 20 s, width and height 16-2048
+  in steps of 8, tiles off | on, color lab} → video and report, phases Load model, Encode, Upscale, Decode, Sound (the
+  child's `post` is part of Sound), the workflow `upscale`, `native.upscale` (the child on the runner's interpreter,
+  512-px tiles when on, an idle limit of an hour), assistant.md, licences, GOTCHAS; the fake `echo/upscale`
+  (`echo-upscale`). `core.media.video_value` is shared with Revoice.
+- **Studio**: `POST /v1/studio/takes/{take_id}/upscale` (plan: true answers UpscalePlan, else a 202 Run) with the
+  formulas above per model; the upscaled take titled `<original> · <w>×<h>`; upscale workflows internal (as Revoice's).
+- **The Assistant and helm mcp**: `upscale` (plan: true without a card; otherwise the magic_run card past the limit);
+  the guide line in the MiniMax H3 and LTX guides; the Assistant's knowledge.
+- **Web**: Upscale… (`take.upscale`) on a Gallery video take and the dialog as the board's frames 1B, 1C, 2, 3A and 6;
+  the Upscaled mark; UpscaleDialog, ContextMenu and the design system README as built.
+- **The Models page** lists SeedVR2 (Upscale) with its two variants from the pack, with presence, size, licence and
+  download, as any pack; nothing of its own.
+- **Not measured yet** (memory): a real run through the app; the untiled golden; 1080p and 2× (so their peaks and times
+  are the formulas' guesses, tiled).
+
 ## Calls made for the owner (2026-11-30, review on the board)
 
 1. SeedVR2 3B is the default and 7B the choice (owner); 7B is shown with its time and peak, never picked by itself.
@@ -280,6 +302,26 @@ draft (864×480, 124 frames) to 1280×736, 3B fp16, one pass, MPS:
 18. The cache copy of ComfyUI is not made read-only (Python writes its bytecode there) (decided overnight, 2026-11-30).
 19. The parity golden keeps each frame's SHA-256 and the metrics in the repo; the POC's frames (350 MB) stay in
     ~/GenAI/upscale-poc for the per-frame MAD fallback (decided overnight, 2026-11-30).
+
+20. Phase 1's size is `720p | 1080p | 2x | {width, height}`; `canvas` (with a `timeline_id`) waits for phases 2 and
+    3, where a canvas exists (decided overnight, 2026-11-30).
+21. Sizes are snapped to 8, not 16 (1080p is 1080 tall, as the board's 1920×1080; SeedVR2 pads inside and the frames
+    are cut back) (decided overnight, 2026-11-30).
+22. The stage's peak_gb formula is 3B's at a whole 125-frame chunk: a stage's formula cannot see the model node's
+    variant. Studio's plan (the dialog's numbers) adds 7B's 9 GB and uses the take's own frames; 7B's floor is 39 GB.
+    Every real run is larger than `plan_media` (864×480), so studio plans it at the host's whole budget: an upscale
+    never runs beside another run, which is the plan's "never beside H3" without a gate of its own (decided overnight,
+    2026-11-30).
+23. Tiled peak `7 + 0.18 × MP × frames` (28 GB at 1280×736, measured 27.5) and untiled refused above MP 0.95 (the
+    measured 1280×736): Tiles: Auto turns tiles on there (decided overnight, 2026-11-30).
+24. The Assistant's card is `magic_run` (the card revoice uses; there is no `run` card): "Upscale “<title>” to
+    1280×736?", its row "3B · about 5 min · <host>" (decided overnight, 2026-11-30).
+25. The plan answers 200 with `reason` for every refusal but the take's own (404, Not a video, Over 20 s), so the
+    dialog can show it; without `plan`, no runner or no model is 409 and the rest 422 (decided overnight, 2026-11-30).
+26. `after` is the caller's oldest open run on that host (a running one first), titled by its workflow; a Magic
+    block's name comes with phase 2 (decided overnight, 2026-11-30).
+27. The Gallery dialog has no poster on top and no Sound line (the board's 1B has neither) (decided overnight,
+    2026-11-30).
 
 ## Open questions
 
