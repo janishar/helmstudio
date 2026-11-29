@@ -32,7 +32,7 @@ import {
   secs,
   dbText,
   canvasText,
-  madeAtText,
+  madeAtBadge,
   rateOf,
   sectionsOf,
   shown,
@@ -944,7 +944,7 @@ function BlockView({
           {/* API 1.112 (MagicCanvas frame 3a): made at another canvas, played fitted; not a warning */}
           {made && (
             <span className="mbg" title={`Made at ${canvasText(made)}; fitted to this canvas`}>
-              {madeAtText(made, d.target)}
+              {madeAtBadge(made, d.target)}
             </span>
           )}
           {b.kind === "voice" || b.kind === "music" ? null : chips}

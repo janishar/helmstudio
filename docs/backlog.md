@@ -74,6 +74,7 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
 - **Flaky contract test** `tests/test_queue.py::test_round_robin_between_users` (seen 2026-11-21 and -22, passes on
   rerun): a queued run's `position` can go back up by one (…5, 4, 5) while runs are released, so the count races with
   release or retry. Unrelated to the work it failed under; fix the position count, then drop this line.
+- Two web unit tests fail now and then in the full `make test` run and pass alone (2026-11-29, seen three runs in a row): tests/components/search-lists.test.tsx "revoked keys hide behind Show revoked" and tests/components/assistant-models.test.tsx (the Models screen's Download / Delete cards). Likely a findBy timeout under 129 parallel workers; give them a longer wait or await the list before the text.
 
 ## Plugins (later kinds)
 

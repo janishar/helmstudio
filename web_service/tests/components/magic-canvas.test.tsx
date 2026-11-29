@@ -137,7 +137,7 @@ describe("the canvas", () => {
     studio.ask = true;
     await board();
     const shot = screen.getByRole("button", { name: /Video block Shot 1/ });
-    expect(within(shot).getByText("made at 848 × 480").className).toContain("mbg");
+    expect(within(shot).getByText("848 × 480").className).toContain("mbg");
     fireEvent.contextMenu(shot, { button: 2, clientX: 10, clientY: 10 });
     expect(within(popOf("Shot 1 · bus stop")).getByText("Run again at 1280 × 720")).toBeTruthy();
     closeMenu();
@@ -167,9 +167,7 @@ describe("the canvas", () => {
     b.runs = b.runs.map((r) => ({ ...r, current: true }));
     await board();
     expect(
-      within(screen.getByRole("button", { name: /Video block Shot 1/ })).getByText(
-        "made at 30 fps",
-      ),
+      within(screen.getByRole("button", { name: /Video block Shot 1/ })).getByText("30 fps"),
     ).toBeTruthy();
     const icon = screen.getByRole("button", { name: /^Blocks to fix: / });
     expect(icon.className).toContain("neu");

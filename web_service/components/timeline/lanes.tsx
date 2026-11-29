@@ -36,7 +36,7 @@ import {
   type Takes,
   shotBusy,
   madeAt,
-  madeAtText,
+  madeAtBadge,
   rateOf,
 } from "@/lib/timeline";
 import {
@@ -781,7 +781,7 @@ export function Lanes({
             className="cmark w-fit"
             title={`Made at ${made.width} × ${made.height}; fitted to the sequence`}
           >
-            {madeAtText(made, doc.target)}
+            {madeAtBadge(made, doc.target)}
           </span>
         )}
         {!tiny && (c.fit || c.speed) && (

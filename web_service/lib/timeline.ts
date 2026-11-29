@@ -1558,12 +1558,16 @@ export function madeAt(
   return { width: take.width, height: take.height, fps };
 }
 
-/** The grey badge's words, only the part that differs: "made at 1280 × 720 · 24 fps". */
-export function madeAtText(m: { width: number; height: number; fps: number | null }, t: Target) {
+/** The grey badge on a clip, only the part that differs: "1280 × 720 · 24 fps"; its title says "Made at" (owner,
+ * 2026-11-29: "yes shorten the badge"). */
+export function madeAtBadge(m: { width: number; height: number; fps: number | null }, t: Target) {
   const size = m.width !== t.width || m.height !== t.height ? `${m.width} × ${m.height}` : "";
   const fps = m.fps !== null && Math.abs(m.fps - t.fps) > 1e-6 ? `${m.fps} fps` : "";
-  return `made at ${[size, fps].filter(Boolean).join(" · ")}`;
+  return [size, fps].filter(Boolean).join(" · ");
 }
+/** The same in words: "made at 1280 × 720 · 24 fps". */
+export const madeAtText = (m: { width: number; height: number; fps: number | null }, t: Target) =>
+  `made at ${madeAtBadge(m, t)}`;
 
 /** "1280 × 720 · 24 fps" */
 export const sizeText = (t: Pick<Target, "width" | "height" | "fps">) =>

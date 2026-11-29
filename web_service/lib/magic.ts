@@ -669,12 +669,15 @@ export function canvasSummary(was: Target, now: Target): string {
   if (canvasText(was) === canvasText(now)) return `Canvas fit: ${fit}`;
   return `Canvas ${canvasText(was)} → ${canvasText(now)}, ${fit}`;
 }
-/** The grey badge's words: only the parts that differ from the board's ("made at 848 × 480 · 24 fps"). */
-export function madeAtText(m: MadeAt, t: Target): string {
+/** The grey badge on a block: only the parts that differ from the board's ("848 × 480 · 24 fps"); its title says
+ * "Made at" (owner, 2026-11-29: "yes shorten the badge"). */
+export function madeAtBadge(m: MadeAt, t: Target): string {
   const size = m.width !== t.width || m.height !== t.height ? `${m.width} × ${m.height}` : "";
   const fps = m.fps !== t.fps ? `${m.fps} fps` : "";
-  return `made at ${[size, fps].filter(Boolean).join(" · ") || canvasText(m)}`;
+  return [size, fps].filter(Boolean).join(" · ") || canvasText(m);
 }
+/** The fix list's words: "made at 848 × 480 · 24 fps". */
+export const madeAtText = (m: MadeAt, t: Target): string => `made at ${madeAtBadge(m, t)}`;
 /** A take's size and length for the dialogs' model line: a video "832 × 512 · 4.0 s", an image its size, audio its
  * length (a still has no duration, audio no size). */
 export function takeSizeText(t: {
