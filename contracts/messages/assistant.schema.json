@@ -350,6 +350,83 @@
               }
             }
           }
+        },
+        "check": {
+          "type": "object",
+          "required": [
+            "state",
+            "text"
+          ],
+          "additionalProperties": false,
+          "description": "from 1.118 (plan 46 §3): the check line: matched (Checked), differs (Doesn't match, with the frame it looked at), not_checked (Not checked by eye, and why)",
+          "properties": {
+            "state": {
+              "enum": [
+                "matched",
+                "differs",
+                "not_checked"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "frame": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "take_id"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "take_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "board_id",
+                    "at_s"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "board_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "at_s": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "timeline_id",
+                    "at_s"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "timeline_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "at_s": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                }
+              ],
+              "description": "what it looked at: a take, or a board's or sequence's frame at a time"
+            }
+          }
         }
       }
     },

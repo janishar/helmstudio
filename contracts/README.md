@@ -5271,6 +5271,27 @@ A screen's right-click menus are the Assistant's action list. Phase 2: Magic and
   its count), at most 64, so the model rarely calls `menu` first.
 - The named actions stay (Magic's select, openBlock, play, scrub; the Timeline's edit, …); `press` is for the rest.
 
+### Assistant: it checks its own work (API 1.118; plan 46 phase 3, board docs/mock/AssistantControl.dc.html; normative)
+
+- **A change** this message is a call done with Undo, a write served after its card (`edit_board`, `restore_board`,
+  `run_blocks`, `make_views`, `design_voice`, `save_voice`, `send_to_timeline`, `create_board`), or an action whose
+  line starts `You clicked`, `Applied` or `Auto · `. After one, the next prompt says "You changed something: compare
+  it with what was asked (read it back), then call check before you reply."
+- **`check`** (tools/catalog.json, served by pipelines, read only, no card) {state: matched | differs | not_checked,
+  text ≤ 200, frame?: {take_id} | {board_id, at_s} | {timeline_id, at_s}}: its line is `Checked · <text>`, `Doesn't
+  match · <text>` or `Not checked by eye · <text>` with `AssistantLine.check` {state, text, frame?}; the frame is
+  kept only on differs (owner, 2026-11-29: the checked frame shows only on Doesn't match). A differs answers "Try one
+  fix within the same rules (an Undo-able edit; a card for anything that runs), then check again"; the second of a
+  message answers "That is the second miss: stop now and say what you saw and what is left …".
+- **The check step**: a reply with no calls after a change with no `check` since is sent back once (the model is
+  asked again, with "You changed something and have not checked it: read it back first …"); the second reply goes
+  out as it is. Only while `check` is offered. Look at a picture or shot (look_at) only when the ask was about how it
+  looks (owner, 2026-11-29); with no vision workflow runnable the state is not_checked and the text says why. Checks
+  count in the message's caps.
+- **Always allow** (owner, 2026-11-29: "yes"): the web's card of an Undo-able change (a Magic edit pressed from a
+  menu) offers Always allow: the Yes now, and that card kind's next one in the same chat runs without asking (this
+  tab, until it reloads). Never for a run, a spend or a delete.
+
 ## Plugins (API 1.61; board docs/mock/Plugins.dc.html, release 0.1.0-alpha.2 items 33-34; normative)
 
 Owner, 2026-11-25: plugins are "a design of publishing additional features that plug into the system later". v1

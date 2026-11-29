@@ -150,6 +150,7 @@ export function magicPress(real: Act, on: string, id: string, value?: unknown): 
         tags: ["changes the board"],
         go: "APPLY",
         fine: "The same as the menu item on the board. ⌘Z on the board takes it back.",
+        always: true,
       },
       yes: async () => (apply(), done(`Applied · ${line}`)),
     };

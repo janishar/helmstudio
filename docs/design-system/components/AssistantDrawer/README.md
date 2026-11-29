@@ -15,4 +15,10 @@ The Assistant drawer (assistant/assistant.tsx, `ast drw`): a 340px panel on the 
 - The phone sheet: from 25% of the height to the bottom, 28px top corners, a 40×5 grab bar in `ln`, every tap target 44px.
 
 The amber, coral and green values are literals in the code, not tokens. The consumer provides the chat entries, the screen's name and the handlers; Enter sends, Shift+Enter breaks the line.
-- Check line (plan 46, board docs/mock/AssistantControl.dc.html; to build): the last row of `al` after a change, `chk`, 44px: an eye in `ok`, "**Checked** · what it compared" on a 9% `ok` tint, and the frame it looked at (`fr`, 56 × 32, 6px corners, tap opens the viewer) when it looked; `chk dif` amber "**Doesn't match** · what differs" on an 11% amber tint; `chk nc` grey "Not checked by eye · why", no tint. A press line names the menu item in its words ("Shot 2 › Fit › Fill"); a read-more line (`more`, a book in `t2`) "Read more · <part>".
+- Check line (built, alpha.9 row 14, plan 46 phase 3; board docs/mock/AssistantControl.dc.html): a row of `al` after
+  a change, `chk`, 44px, 9px corners: a check in `ok` and "**Checked** · what it compared" on a 9% `a1` tint; `chk
+  dif` a triangle in amber, "**Doesn't match** · what differs" on an 11% amber tint and the frame it looked at (`fr`,
+  a 56 × 32 button, 6px corners, a 12% white ring; a tap opens it full screen); `chk nc` an eye-off in `t2`, "Not
+  checked by eye · why" in `t2`, no tint. The frame shows only on Doesn't match (owner, 2026-11-29). A press line
+  names the menu item in its words ("Shot 2 › Fit › Fill"); a read-more line has a book in `t2`, "Read more ·
+  <part>".

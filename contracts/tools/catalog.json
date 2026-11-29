@@ -7398,6 +7398,108 @@
         "$ref": "../openapi.yaml#/components/schemas/MagicSendResult"
       },
       "card": "send"
+    },
+    "check": {
+      "description": "After a change, say what you checked (read it back first): matched, differs (one fix at most twice) or not_checked (why you could not look); text: what you compared; frame on differs.",
+      "surfaces": [
+        "assistant"
+      ],
+      "served_by": "pipelines",
+      "read_only": true,
+      "roles": [],
+      "routes": [],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "matched",
+              "differs",
+              "not_checked"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "frame": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "take_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "take_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "board_id",
+                  "at_s"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "board_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "at_s": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "timeline_id",
+                  "at_s"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "timeline_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "at_s": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            ],
+            "description": "what it looked at: a take, or a board's or sequence's frame at a time"
+          }
+        },
+        "required": [
+          "state",
+          "text"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "noted"
+        ],
+        "properties": {
+          "noted": {
+            "const": true
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      }
     }
   }
 }

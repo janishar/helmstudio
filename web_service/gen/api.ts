@@ -7585,6 +7585,25 @@ export interface components {
                 title: string;
                 url: string;
             }[];
+            /** @description from 1.118 (plan 46 §3): the check line: matched (Checked), differs (Doesn't match, with the frame it looked at), not_checked (Not checked by eye, and why) */
+            check?: {
+                /** @enum {string} */
+                state: "matched" | "differs" | "not_checked";
+                text: string;
+                /** @description what it looked at: a take, or a board's or sequence's frame at a time */
+                frame?: {
+                    /** Format: uuid */
+                    take_id: string;
+                } | {
+                    /** Format: uuid */
+                    board_id: string;
+                    at_s: number;
+                } | {
+                    /** Format: uuid */
+                    timeline_id: string;
+                    at_s: number;
+                };
+            };
         };
         /** @description twin of assistant.schema.json card: a card the server asks (look_at, web_search, forget); Yes or Not now is a message of kind answer */
         AssistantCard: {

@@ -211,6 +211,11 @@ Owner, 2026-11-29: "yes build it", with these picks for the open questions:
   card in the drawer (Apply / Run); it is not drawn on the board as the server's board_edit proposal is. The
   Timeline's menus moved out of the right-click handler into `menuFor(on)` (the same items), and a press there is the
   user's own pick with Undo counted in saved revisions. Pipelines asks the model again for a press id its screen
-  does not list. Not yet: "Always allow" for Undo-able presses (owner pick 3) waits for the card's button (phase 3,
-  with the check line's design-system change); a dialog item opens its dialog (pick 5, fill and save, comes with
-  Create and the Gallery in phase 4).
+  does not list. A dialog item opens its dialog (pick 5, fill and save, comes with Create and the Gallery in phase 4).
+- **Phase 3** (API 1.118): the model says what it checked through one new tool, `check` {state, text, frame?}
+  (served by pipelines, read only, no card), because a line's state has to come from the model and a tool call is
+  the one structured way it answers; catalog.json gains it (the plan's "catalog unchanged" was for readScreen). The
+  `check` step is in the model node: a reply after a change with no check since is asked again once. Pipelines keeps
+  the frame only on differs (owner pick 2). Look-only-when-asked (pick 1) is the tool's and the tail's wording, not a
+  rule pipelines can test. "Always allow" (pick 3) is on the web's card of an Undo-able change (`ScreenCard.always`:
+  Magic's pressed edits), per chat in this tab; Timeline presses never ask, so it is moot there.
