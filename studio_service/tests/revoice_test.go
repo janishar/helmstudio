@@ -15,6 +15,8 @@ func TestRevoice(t *testing.T) {
 	e := setup(t)
 	video, audio := e.clipTake(userA, 5, true, nil), e.audioTake(userA, 8)
 	image := e.image(userA)
+	sized := func() { e.exec(`UPDATE takes SET bytes = 5 WHERE kind = 'video'`) } // clipTake's objects are 5 bytes ("0.mp4")
+	sized()
 	speakers := "/v1/studio/takes/" + video + "/speakers"
 	detail := func(path string, body any, want int) string {
 		t.Helper()
@@ -126,6 +128,8 @@ func TestRevoice(t *testing.T) {
 		map[string]any{"id": "S1", "target": map[string]any{"keep": true}}}}, 202); fmt.Sprint(got["inputs"].(map[string]any)["revoice.spans"]) != "[]" {
 		t.Fatal(got)
 	}
+	// the fake host runs one run at a time: the two revoice runs above end first
+	e.exec(`UPDATE runs SET status = 'cancelled', finished_at = now() WHERE workflow_id = 'echo-revoice'`)
 	audioScan := e.call(userA, "POST", "/v1/studio/takes/"+audio+"/speakers", nil, 202)
 	e.relay()
 	e.emit(userA, sessionID, audioScan["run_id"].(string), "status", 1, map[string]any{"status": "running", "host": "fake"})
@@ -136,7 +140,9 @@ func TestRevoice(t *testing.T) {
 	}
 
 	// a failed scan says why without the node id
+	e.exec(`UPDATE runs SET status = 'cancelled', finished_at = now() WHERE workflow_id = 'echo-revoice-audio'`)
 	other := e.clipTake(userA, 3, true, nil)
+	sized()
 	failed := e.call(userA, "POST", "/v1/studio/takes/"+other+"/speakers", nil, 202)["run_id"].(string)
 	e.relay()
 	e.emit(userA, sessionID, failed, "status", 1, map[string]any{"status": "running", "host": "fake"})

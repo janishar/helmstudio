@@ -14,7 +14,7 @@ export const isRevoiced = (t: Pick<Take, "made_with">) =>
   REVOICE_WORKFLOWS.includes(t.made_with?.workflow_id ?? "");
 
 /** The menu row: absent (null) on an image, a music or a sound take; else its greyed reason, or "" when it opens the dialog. `workflows`:
- * the ids GET /workflows answered (null while unknown: not greyed, the scan's 409 says why). */
+ * the revoice workflow ids GET /workflows/{id} found (they are never listed; null while unknown: not greyed, the scan's 409 says why). */
 export function revoiceOff(t: Take, workflows: string[] | null): string | null {
   if (t.kind !== "video" && t.kind !== "audio") return null;
   // music and sound takes keep their short menu (no speech to revoice)

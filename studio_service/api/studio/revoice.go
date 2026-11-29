@@ -219,7 +219,7 @@ func (s *Service) FindSpeakers(ctx context.Context, caller common.Caller, takeID
 		if hasParam(workflow, node, "separator") {
 			inputs[node+".separator"] = sep
 		}
-		run, err := s.createRun(ctx, tx, caller, session, &dto.RunRequest{WorkflowID: workflow.ID, Inputs: inputs, Ask: true})
+		run, err := s.createRun(ctx, tx, caller, session, &dto.RunRequest{WorkflowID: workflow.ID, Inputs: jsonInputs(inputs), Ask: true})
 		if err != nil {
 			return err
 		}
@@ -341,6 +341,14 @@ func scanError(failure *string, status string) string {
 	return string([]rune(why)[:min(len([]rune(why)), 500)])
 }
 
+// jsonInputs is inputs as a caller's JSON body decodes (numbers float64, rows []any), as the run checks read them.
+func jsonInputs(inputs map[string]any) map[string]any {
+	raw, _ := json.Marshal(inputs)
+	out := map[string]any{}
+	_ = json.Unmarshal(raw, &out)
+	return out
+}
+
 // revoiceRow is one spans row of the revoice workflow.
 type revoiceRow struct {
 	Speaker string         `json:"speaker"`
@@ -404,7 +412,7 @@ func (s *Service) Revoice(ctx context.Context, caller common.Caller, takeID stri
 		if hasParam(workflow, node, "converter") {
 			inputs[node+".converter"] = cmp.Or(deref(body.Converter), "seedvc")
 		}
-		out, err = s.createRun(ctx, tx, caller, session, &dto.RunRequest{WorkflowID: workflow.ID, Inputs: inputs})
+		out, err = s.createRun(ctx, tx, caller, session, &dto.RunRequest{WorkflowID: workflow.ID, Inputs: jsonInputs(inputs)})
 		return err
 	})
 	if err == nil {
@@ -422,7 +430,7 @@ func (s *Service) revoiceRows(ctx context.Context, tx pgx.Tx, caller common.Call
 		known[sp.ID] = sp
 	}
 	targets := map[string]map[string]any{}
-	var rows []revoiceRow
+	rows := []revoiceRow{} // never null: an empty list when only the background changes
 	seen := map[string]bool{}
 	for _, sp := range body.Speakers {
 		scanned, ok := known[sp.ID]

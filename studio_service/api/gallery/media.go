@@ -153,9 +153,7 @@ func Offers(t MediaTake, workflows []registry.Workflow, rng *[2]float64) []dto.T
 		if wf.Media == "text" { // API 1.107: a text workflow (listen) answers, it makes no take: never a use
 			continue
 		}
-		if slices.ContainsFunc(slices.Collect(maps.Values(wf.Nodes)), func(n registry.Node) bool {
-			return strings.HasSuffix(n.Kind, "/revoice")
-		}) { // API 1.122: Revoice has its own dialog, never a use
+		if registry.IsRevoice(wf.Nodes) { // API 1.122: Revoice has its own dialog, never a use
 			continue
 		}
 		class := registry.WorkflowSound(wf.Nodes, wf.NodeSchemas)

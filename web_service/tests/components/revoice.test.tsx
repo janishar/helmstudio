@@ -148,7 +148,11 @@ describe("the Gallery take menu and tile", () => {
   async function menuOf(t: S<"Take">, workflows: string[]) {
     const { Gallery: G } = await import("@/components/gallery/gallery");
     answer("GET", {
-      "/v1/studio/workflows": () => ({ data: { workflows: workflows.map((id) => ({ id })) } }),
+      // API 1.122: revoice workflows are never listed; the menu asks for each by id
+      "/v1/studio/workflows/{workflow_id}": ({ params }) => {
+        const id = (params as { path: { workflow_id: string } }).path.workflow_id;
+        return workflows.includes(id) ? { data: { id } } : { status: 404, error: { detail: "not found" } };
+      },
       "/v1/studio/takes/{take_id}/uses": () => ({ data: { uses: [] } }),
     });
     render(<G initial={{ takes: [t], next_cursor: null }} />);

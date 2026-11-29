@@ -730,6 +730,17 @@ func (m Model) Plan(variant, precision, workflow string) (MemoryPlan, bool) {
 
 // IsText reports whether a graph answers text (API 1.14): an answer node with its text wired. Such a workflow makes
 // no take; only a pipeline's judge, write and decide nodes run it.
+// IsRevoice: a Revoice workflow (API 1.122, contracts/README.md Revoice), a node whose kind ends in /revoice or
+// /revoice_scan or is revoice/scan. It runs only through its own routes and dialog: never listed, never a use.
+func IsRevoice(nodes map[string]Node) bool {
+	for _, node := range nodes {
+		if strings.HasSuffix(node.Kind, "/revoice") || strings.HasSuffix(node.Kind, "/revoice_scan") || node.Kind == "revoice/scan" {
+			return true
+		}
+	}
+	return false
+}
+
 func IsText(nodes map[string]Node) bool {
 	for _, node := range nodes {
 		if _, ok := node.In["text"]; ok && node.Kind == "answer" {

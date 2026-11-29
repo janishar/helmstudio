@@ -1162,7 +1162,9 @@ the lips still match, the picture copied (its stream is never re-encoded), the b
   `revoice-audio` for an audio take (the fakes when no real one can run; 409 in the scan's words otherwise), in the
   take's session, `background_db`, `separator` and `converter` as given. Its take is a run's take: `made_with` the
   workflow with the rows as resolved, `parents` the source take then each target take; never a "Use in…" offer (a
-  workflow with a node whose kind ends in `/revoice` is never a use: it has its own dialog).
+  workflow with a node whose kind ends in `/revoice` is never a use and, like a text workflow, never listed in `GET
+  /v1/studio/workflows`: it runs only through these routes and its dialog; `GET /v1/studio/workflows/{id}` still
+  answers it).
 - **The Gallery** (board docs/mock/Revoice.dc.html): a video or audio take's menu `take.revoice` (Revoice…, after
   Edit…; greyed `No sound in this take`, `No Revoice model: Models`) opens the dialog: Find speakers runs at once
   (a kept scan opens at once), a row per speaker (its spans on a strip, play, seconds, a Voice pick: a library voice
