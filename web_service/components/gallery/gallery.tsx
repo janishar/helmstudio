@@ -58,6 +58,8 @@ import {
 } from "@/components/gallery/edit";
 import { RevoiceDialog, RevoiceIcon, useRevoiceFlows } from "@/components/gallery/revoice";
 import { isRevoiced, revoiceOff } from "@/lib/revoice";
+import { UpscaleDialog, UpscaleIcon, useUpscaleFlows } from "@/components/gallery/upscale";
+import { isUpscaled, upscaleOff } from "@/lib/upscale";
 import type { LucideIcon } from "lucide-react";
 import {
   AUDIO_ACCEPT,
@@ -284,6 +286,12 @@ export function TakeCard({
             Revoiced
           </span>
         )}
+        {isUpscaled(t) && (
+          <span className="uptag">
+            <UpscaleIcon size={10} />
+            Upscaled
+          </span>
+        )}
         <span className="truncate">{sub ?? subLine(t)}</span>
       </small>
     </button>
@@ -334,6 +342,9 @@ export function Gallery({
   // Revoice (API 1.122): the take its dialog is open on, and the workflows that say whether Revoice is installed
   const [revoicing, setRevoicing] = useState<Take | null>(null);
   const flows = useRevoiceFlows();
+  // Upscale (API 1.124): the take its dialog is open on, and the workflows that say whether Upscale is installed
+  const [upscaling, setUpscaling] = useState<Take | null>(null);
+  const upFlows = useUpscaleFlows();
   useEffect(() => {
     if (!saved || saved.saving) return;
     const t = setTimeout(() => setSaved(null), 8000);
@@ -536,6 +547,7 @@ export function Gallery({
         `/?${session}use=${encodeURIComponent(t.id)}&w=${encodeURIComponent(o.workflow_id)}`,
       );
     const rvOff = revoiceOff(t, flows);
+    const upOff = upscaleOff(t, upFlows);
     // music and sound (docs/mock/CreateMusicSound.dc.html 6a-6c): Play, the edits, Sound only; no looks or pipelines
     const sound = soundOf(t);
     const plain = sound === "music" || sound === "sound";
@@ -572,6 +584,13 @@ export function Gallery({
           icon: RevoiceIcon as unknown as LucideIcon,
           off: rvOff || undefined,
           onPick: () => setRevoicing(t),
+        },
+        upOff !== null && {
+          id: "take.upscale",
+          label: "Upscale…",
+          icon: UpscaleIcon as unknown as LucideIcon,
+          off: upOff || undefined,
+          onPick: () => setUpscaling(t),
         },
         {
           id: "take.add_to_timeline",
@@ -1064,6 +1083,28 @@ export function Gallery({
           onStep={(d) => {
             const i = takes.findIndex((t) => t.id === current.id) + d;
             if (i >= 0 && i < takes.length) setCurrentId(takes[i].id);
+          }}
+        />
+      )}
+
+      {upscaling && (
+        <UpscaleDialog
+          key={upscaling.id}
+          take={upscaling}
+          onClose={() => setUpscaling(null)}
+          onMade={(made) => {
+            const from = upscaling;
+            remember([made]);
+            setTakes((list) => {
+              if (!list) return list;
+              const rest = list.filter((x) => x.id !== made.id);
+              const i = rest.findIndex((x) => x.id === from.id) + 1;
+              return [...rest.slice(0, i), made, ...rest.slice(i)];
+            });
+          }}
+          onShow={(made) => {
+            setUpscaling(null);
+            setCurrentId(made.id);
           }}
         />
       )}
