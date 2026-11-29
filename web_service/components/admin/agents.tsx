@@ -702,25 +702,30 @@ function MySubscription({ which }: { which: "name_sessions" | "run_pipelines" })
   };
   const what = which === "name_sessions" ? "Name my sessions" : "Run my pipeline steps";
   return (
-    <div className="opt" aria-label="Your Claude subscription">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <b>Your Claude subscription</b>
-          <small className="block">
-            {mine
-              ? `${what}: only yours. Everyone else keeps the choice above.`
-              : "Only yours. Pick Your Claude subscription as the Assistant's Model first, in "}
-            {!mine && <Link href={hubHref("assistant")}>Assistant</Link>}
-          </small>
-        </div>
-        <Switch
-          on={on}
-          label={`${what} with my Claude subscription`}
-          disabled={!mine}
-          onClick={() => void flip()}
-        />
-      </div>
-      {error && <ErrorNote>{error}</ErrorNote>}
+    <div
+      aria-label="Your Claude subscription"
+      className={`flex items-center gap-3 rounded-xl bg-s2 px-3 py-2.5 text-[13px] ${on ? "shadow-[inset_0_0_0_2px_var(--a1)]" : ""}`}
+    >
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <b className={`font-semibold ${mine ? "" : "opacity-55"}`}>Your Claude subscription</b>
+        <span className="text-[12px] text-t2">
+          {mine ? (
+            `${what} with it: only yours. Everyone else keeps the choice above.`
+          ) : (
+            <>
+              Only yours. Pick Your Claude subscription as the Model in{" "}
+              <Link href={hubHref("assistant")}>Assistant</Link> first.
+            </>
+          )}
+        </span>
+        {error && <ErrorNote>{error}</ErrorNote>}
+      </span>
+      <Switch
+        on={on}
+        label={`${what} with my Claude subscription`}
+        disabled={!mine}
+        onClick={() => void flip()}
+      />
     </div>
   );
 }
