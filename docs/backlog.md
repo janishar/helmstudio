@@ -216,3 +216,11 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
 - CI on main: a GitHub workflow that runs on a push to main (a merge), not on every branch push or pull request (owner, 2026-11-29: "1 only on merge to main"): each changed service's `make test lint` (auth, studio, files, pipelines, runner, web, cli, desktop) and `make contracts-check`; the full contract suite and the browser journeys on the same push if the runners allow, else on demand; a red run is fixed before the next release tag (from an outside review: "no push/PR CI running the test suite") (from alpha.8 row 7)
 - "Your first film in 10 minutes" on the docs site: install the Mac app, sign in, a Magic board made with the Assistant, Export; short, with pictures, for someone new (the docs session writes it; owner, 2026-11-29) (from alpha.8 row 8)
 - Public GitHub issues for known work: 8 to 10 from the backlog and this list (the Windows test, the window that closes after an update relaunch, the NVIDIA check, an Upscale step, …), some marked "good first issue"; the list is shown to the owner before anything is posted (owner, 2026-11-29) (from alpha.8 row 9)
+
+## Less text in every design (owner, 2026-11-30: "make a backlog item to review all the design and reduce verbosity making the user less overwellmed")
+
+- Review every board in docs/mock/ and the screens built from them (web_service), and cut the UI text to the rule in the
+  design system's "Content fundamentals" (as few words as possible): drop helper sentences, reasons and context the
+  header already gives; keep only the numbers, labels, buttons and short error reasons a user needs to decide or act.
+  Boards first, then the app to match; the design system's component previews too. The Upscale board (7ab551a4) is the
+  example.
