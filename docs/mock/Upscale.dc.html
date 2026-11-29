@@ -778,7 +778,7 @@ nav button[aria-label="Magic"] svg{background:linear-gradient(155deg,#f2a8ff,#8a
 
 edit_board ops: [{op: "canvas",
   draft: {height: 480, model: "3b"}}]</pre></figure></div></section>
-<ol class="nl"><li><b>Runs on</b> the seedvr2 runner pack (native env, a child venv running core ComfyUI v0.46.4, cloned at install and checked by SHA-256, never in the repo). About 4.7 min and 37 GB for a 5 s shot from 864×480 to 1280×736 with 3B on the M5 Pro; 7B about 5.5 min and 47 GB.</li><li><b>Phase 1</b> is the Gallery with 3B and 7B; Magic and Draft, then upscale are phase 2; the Timeline and Export phase 3; NVIDIA phase 4.</li></ol>
+<ol class="nl"><li><b>Runs on</b> the seedvr2 runner pack (native env, a child process on the runner's own Python and libraries running core ComfyUI v0.46.4; only its code is downloaded, at install, checked by SHA-256, never in the repo). About 4.7 min and 37 GB for a 5 s shot from 864×480 to 1280×736 with 3B on the M5 Pro; 7B about 5.5 min and 47 GB.</li><li><b>Phase 1</b> is the Gallery with 3B and 7B; Magic and Draft, then upscale are phase 2; the Timeline and Export phase 3; NVIDIA phase 4.</li></ol>
 </div></div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":5200}}'>
