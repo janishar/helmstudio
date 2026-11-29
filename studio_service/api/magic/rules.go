@@ -562,7 +562,7 @@ func AgentView(d Doc) Agent {
 			ab.FadeOut = *b.FadeOut
 		}
 		ab.Mute, ab.Off = b.Mute, d.IsOff(b) // API 1.115
-		ab.Fit, ab.Speed = b.Fit, b.Speed // API 1.113 (the caller fills Rate: it needs the take's seconds)
+		ab.Fit, ab.Speed = b.Fit, b.Speed    // API 1.113 (the caller fills Rate: it needs the take's seconds)
 		for _, l := range d.Links {
 			if l.Block == b.ID {
 				ab.TiedTo = l.To

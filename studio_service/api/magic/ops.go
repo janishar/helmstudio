@@ -57,10 +57,10 @@ func (t Target) FitOf() string {
 
 // Lane is one lane; its place in Doc.Lanes is its order.
 type Lane struct {
-	ID     string  `json:"id"`
-	Name   string  `json:"name"`
-	Role   string  `json:"role"`
-	Hidden *bool   `json:"hidden,omitempty"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Role   string `json:"role"`
+	Hidden *bool  `json:"hidden,omitempty"`
 	// Off turns the whole lane off (API 1.115): every block on it is skipped as an off block is
 	Off  bool    `json:"off,omitempty"`
 	Kind *string `json:"kind,omitempty"`
@@ -623,7 +623,7 @@ var opFields = map[string][2][]string{
 	"take_add":     {{"id", "take"}, {"id", "take"}},
 	"ducking":      {{"on", "db"}, {}},                      // API 1.106: the board's Duck music
 	"canvas":       {{"width", "height", "fps", "fit"}, {}}, // API 1.112: the board's size, fps and fit
-	"detach":       {{"id", "lane", "new_id"}, {"id"}},        // API 1.115: Detach sound
+	"detach":       {{"id", "lane", "new_id"}, {"id"}},      // API 1.115: Detach sound
 }
 
 // AssetNew is an asset as asset_add gives it (its id optional).

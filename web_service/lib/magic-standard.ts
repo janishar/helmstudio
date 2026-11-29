@@ -216,8 +216,7 @@ export function takesOf(doc: Doc, runs: BlockRun[], takes: Record<string, S<"Mag
       height: t.height ?? undefined,
       fps: t.fps ?? undefined,
     };
-    // API 1.115: a video with sound (its strip, Play plays it); the cast goes when TakeInfo has the field
-    if (t.has_audio) (out[id] as { has_audio?: boolean }).has_audio = true;
+    if (t.has_audio) out[id].has_audio = true; // API 1.115: a video with sound (its strip, Play plays it)
   }
   // made from the inputs studio has now: they are the block's inputs as studio's document has them (a dialogue
   // turn's: its line block's, API 1.89)

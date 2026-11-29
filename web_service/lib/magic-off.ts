@@ -14,23 +14,18 @@ import {
   type Takes,
 } from "@/lib/magic";
 
-// ponytail: lib/magic.ts gains these 1.115 fields with its apply (the lead's file); read through these until then
-type B = Block & { mute?: boolean; off?: boolean };
-type L = Lane & { off?: boolean };
-type T = TakeInfo & { has_audio?: boolean };
-const asOp = (o: unknown) => o as Op;
 
-export const laneOff = (l: Lane | undefined) => !!(l as L | undefined)?.off;
-export const blockOff = (b: Block) => !!(b as B).off;
+export const laneOff = (l: Lane | undefined) => !!l?.off;
+export const blockOff = (b: Block) => !!b.off;
 /** Off: turned off itself, or on a lane turned off. */
 export const isOff = (d: Doc, b: Block) =>
   blockOff(b) || laneOff(d.lanes.find((l) => l.id === b.lane));
-export const isMuted = (b: Block) => !!(b as B).mute;
+export const isMuted = (b: Block) => !!b.mute;
 /** The blocks a run, an estimate or a fix list takes: those not off. */
 export const onOnly = (d: Doc, bs: Block[]) => bs.filter((b) => !isOff(d, b));
 
 /** A take with sound (a video's own, from 1.115's has_audio). */
-export const takeHasAudio = (t: TakeInfo | undefined) => !!(t as T | undefined)?.has_audio;
+export const takeHasAudio = (t: TakeInfo | undefined) => !!t?.has_audio;
 /** A video block whose shown take has sound: it draws the strip and offers Sound ›. */
 export const hasSound = (b: Block, takes: Takes) =>
   b.kind === "video" && takeHasAudio(shown(b, takes));
@@ -64,15 +59,15 @@ export function soundText(d: Doc, b: Block, takes: Takes): string {
 export function offOps(d: Doc, ids: string[]): Op[] {
   const bs = d.blocks.filter((b) => ids.includes(b.id));
   const on = bs.some((b) => !blockOff(b));
-  return bs.map((b) => asOp({ op: "block", id: b.id, set: { off: on ? true : null } }));
+  return bs.map((b): Op => ({ op: "block", id: b.id, set: { off: on ? true : null } }));
 }
 export const laneOffOp = (l: Lane): Op =>
-  asOp({ op: "lane", id: l.id, set: { off: laneOff(l) ? null : true } });
+  ({ op: "lane", id: l.id, set: { off: laneOff(l) ? null : true } });
 export const muteOp = (b: Block): Op =>
-  asOp({ op: "block", id: b.id, set: { mute: isMuted(b) ? null : true } });
+  ({ op: "block", id: b.id, set: { mute: isMuted(b) ? null : true } });
 /** A level step, held to −60..12 dB; 0 is absent. */
 export const levelOp = (b: Block, by: number | null): Op =>
-  asOp({
+  ({
     op: "block",
     id: b.id,
     set: {
@@ -84,21 +79,21 @@ export const levelOp = (b: Block, by: number | null): Op =>
  * it, else a new one). Several: the first Sound lane free over every one of them, else one new "Sound" lane at the
  * end, so the sounds land side by side. */
 export function detachOps(d: Doc, shots: Block[]): Op[] {
-  if (shots.length === 1) return [asOp({ op: "detach", id: shots[0].id })];
+  if (shots.length === 1) return [{ op: "detach", id: shots[0].id }];
   // ponytail: shots that overlap each other in time would still collide on the one lane (studio refuses that one)
   const free = (l: Lane) =>
     shots.every((s) => !inLane(d, l.id).some((x) => x.at < end(s) && s.at < end(x)));
   const lane = d.lanes.find((l) => l.role === "sound" && free(l));
-  if (lane) return shots.map((s) => asOp({ op: "detach", id: s.id, lane: lane.id }));
+  if (lane) return shots.map((s): Op => ({ op: "detach", id: s.id, lane: lane.id }));
   const id = freshId(d, "l");
   return [
     { op: "lane_add", lane: { id, name: "Sound", role: "sound" } },
-    ...shots.map((s) => asOp({ op: "detach", id: s.id, lane: id })),
+    ...shots.map((s): Op => ({ op: "detach", id: s.id, lane: id })),
   ];
 }
 
 /** Put sound back: the detached block deleted, the shot's sound on again at its level; one edit. */
 export const putBackOps = (s: Block, shot: Block): Op[] => [
   { op: "delete", ids: [s.id], mode: "overwrite" },
-  asOp({ op: "block", id: shot.id, set: { mute: null, gain_db: s.gain_db || null } }),
+  { op: "block", id: shot.id, set: { mute: null, gain_db: s.gain_db || null } },
 ];

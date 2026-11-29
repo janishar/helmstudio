@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import fx from "../../contracts/fixtures/magic/edits.canvas.json";
 import clipfit from "../../contracts/fixtures/magic/edits.clipfit.json";
+import off from "../../contracts/fixtures/magic/edits.off.json";
 import { fillSpan } from "@/lib/magic-play";
 import {
   apply,
@@ -57,6 +58,22 @@ describe("edits.clipfit.json", () => {
       }
       expect(got ?? doc).toEqual(c.expect);
     });
+  it("edits.off.json (API 1.115: mute, off, Detach sound, Put sound back) as studio replays it", () => {
+    const odocs = off.documents as unknown as Record<string, Doc>;
+    for (const c of off.cases as unknown as Case[]) {
+      let doc = odocs[c.document];
+      let got: unknown;
+      for (const op of c.ops) {
+        const r = apply(doc, op);
+        if ("error" in r) {
+          got = { error: r.error };
+          break;
+        }
+        doc = r.doc;
+      }
+      expect(got ?? doc, c.description).toEqual(c.expect);
+    }
+  });
   it("a fill block's rate and its warning", () => {
     const b = cdocs.canvas_board.blocks[1];
     const take = { id: "k", block: "s2", status: "done" as const, inputs: "", duration: 4 };
