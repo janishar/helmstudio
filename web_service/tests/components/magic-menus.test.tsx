@@ -89,6 +89,7 @@ describe("a block's menu, by kind", () => {
       "Add effect",
       "Tie to",
       "Make sound from video",
+      "Use as reference in",
       "Use last frame in a new shot",
       "-",
       "Delete",
@@ -166,6 +167,7 @@ describe("a block's menu, by kind", () => {
       "Run",
       "Play",
       "Model",
+      "Use as reference in",
       "-",
       "Louder (+3 dB)",
       "Quieter (−3 dB)",
@@ -216,6 +218,7 @@ describe("a block's menu, by kind", () => {
       "Redraw",
       "Style",
       "Replace with an image",
+      "Use as reference in",
       "Fit",
       "-",
       "Generate from board",
@@ -384,6 +387,7 @@ describe("phase E: assets, views and the Gallery", () => {
     const mara = assetMenu(a, a.doc.assets[0]);
     expect(labels(mara.items)).toEqual([
       "Open",
+      "Use as reference in",
       "Show where used",
       "Copy @mara",
       "Make views",

@@ -104,7 +104,13 @@ Once the user says yes:
   - LTX: fast, sound in the same pass, keyframes at set times. Lengths are 8k + 1 frames at 24 fps (49 = 2 s,
     97 = 4 s, 121 = 5 s). Good for drafts and for most shots.
   - MiniMax H3: higher quality, a first and a last frame to land a move exactly; slower. Lengths are 5 + 17k
-    (73 = 3 s, 124 = 5 s). References keep a look but take no first or last frame.
+    (73 = 3 s, 124 = 5 s).
+  - MiniMax H3 References (its own entry in the video models): pick it when a character or place must look like
+    its asset, or a shot should move or sound like another. The block's request.refs take assets' pictures, other
+    blocks' frames or takes ({block, part: take}: a shot's video, a voice, music or sound take); magic_kinds' `refs`
+    gives the limits (9 pictures, 3 videos, 3 sounds, 12 in all, 15 s of each kind; a sound needs a picture or a
+    video). An @asset among the refs reads "Mara <Picture 1>"; name a take in the prompt by its tag, numbered per
+    kind in the refs' order (<Video 1>, <Audio 1>). No first or last frame with it; the run picks the Turbo Ref LoRA.
   - A last frame is for a shot that must end somewhere exact (a jump that lands, a door that closes).
 - Joins between shots: a cut by default; a dissolve for time passing; a fade at the start or the end; a morph when
   one picture should turn into the next (a morph is a block with its own prompt and runs with run_blocks). Fade and

@@ -44,6 +44,7 @@ import {
   type Estimate,
   type Kinds,
 } from "@/lib/magic-standard";
+import { refLimit, refsAddon } from "@/lib/magic-refs";
 import { Range } from "@/components/range";
 import { FitTiles, RateLine, TimeSeg } from "@/components/fit";
 
@@ -415,6 +416,9 @@ function Body({
     : !model
       ? { key: "No model", line: "No model for this kind on any host. Download one in Models." }
       : runnerWhy(hosts, model.env, pinnedMachine(machines(hosts), req.host ?? ""));
+  // API 1.116 (MagicReferences 2): the pack's limits said before Run; the first greys it as its reason line
+  const refLim = model?.refs && b.kind === "video" ? model.refs : undefined;
+  const limit = refLim ? refLimit(d, a.takes, req.refs ?? [], refLim) : undefined;
   const form = FORM_KINDS.includes(b.kind);
   const refs: { r: Ref; why: string }[] = [
     ...(req.first ? [{ r: req.first, why: "first frame of this shot" }] : []),
@@ -564,6 +568,12 @@ function Body({
                 onChange={setReq}
                 advancedOpen
                 runOn={!!a.gallery} // in studio: hosts to run on
+                takes={a.takes}
+                onShowRef={(r) => {
+                  close();
+                  if ("asset" in r) a.openAsset?.(r.asset);
+                  else a.select([r.block]);
+                }}
                 turnStatuses={
                   req.turns ? turnStatuses(d, { ...b, request: req }, a.takes) : undefined
                 }
@@ -580,13 +590,14 @@ function Body({
                   block={{ ...b, request: req }}
                   doc={d}
                   variant={variant}
+                  addon={refsAddon(model, req)}
                 />
                 <span className="grow" />
                 <button
                   type="button"
                   className="key h-9 rounded-xl px-3.5 text-[13px]"
-                  disabled={!!a.runOff || !model || !!why || down}
-                  title={a.runOff}
+                  disabled={!!a.runOff || !model || !!why || down || !!limit}
+                  title={a.runOff ?? limit}
                   onClick={generate}
                 >
                   Generate
@@ -604,6 +615,12 @@ function Body({
                   )}
                 </button>
               </div>
+              {limit && !why && !a.runOff && (
+                <p className="why" role="status">
+                  <TriangleAlert size={14} aria-hidden />
+                  {limit}
+                </p>
+              )}
               {why && !a.runOff && (
                 <p className="why" role="status">
                   <TriangleAlert size={14} aria-hidden />

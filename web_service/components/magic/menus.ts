@@ -97,6 +97,8 @@ import {
   estText,
 } from "@/lib/magic";
 import { missingViews, viewName } from "@/lib/magic-assets";
+import type { Kinds } from "@/lib/magic-standard";
+import { referencesItem, asReferenceItem } from "@/components/magic/references";
 import { FADE_MAX, FADE_PICKS } from "@/lib/timeline";
 import { fitRow, speedRow } from "@/components/fit";
 
@@ -178,6 +180,8 @@ export type Act = {
   board?: string;
   /** Compare takes of a block (API 1.89: its dialog's Compare) */
   compare?: (id: string) => void;
+  /** API 1.116: studio's kinds (which models take references, their limits) */
+  kinds?: Kinds | null;
 };
 
 const icon = (C: (p: { className?: string }) => React.ReactNode) => C as unknown as LucideIcon;
@@ -388,6 +392,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
   const db = b.gain_db ?? 0;
   const gain = (v: number) => () => a.edit({ op: "block", id: b.id, set: { gain_db: v } });
   const level: Item[] = [
+    asReferenceItem(a, b.id), // API 1.116: a voice, music or sound take as a shot's reference
     "-",
     {
       label: "Louder (+3 dB)",
@@ -583,6 +588,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
               onPick: ([t]) => t && a.edit({ op: "take_add", id: b.id, take: t.id }),
             }),
         },
+        asReferenceItem(a, b.id),
         ...fitTimeItems(a, [b]),
         "-",
         gate(a, {
@@ -644,6 +650,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
             off: take ? undefined : "No take yet",
             onPick: () => take && a.edit({ op: "block", id: b.id, set: { pinned: take.id } }),
           },
+      referencesItem(a, b),
       "-",
       {
         label: "Split at playhead",
@@ -711,6 +718,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
             else a.run([id]);
           },
         }),
+      asReferenceItem(a, b.id),
       b.kind === "video" && {
         label: "Use last frame in a new shot",
         icon: ImagePlus,
@@ -968,6 +976,7 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
         off: a.openAsset ? undefined : "Comes with the board",
         onPick: () => a.openAsset?.(x.id),
       },
+      asReferenceItem(a, x.id, true),
       {
         label: "Show where used",
         icon: Eye,

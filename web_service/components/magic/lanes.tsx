@@ -50,6 +50,7 @@ import {
 } from "@/lib/magic";
 import { wheelZoom, zoomAbout } from "@/lib/timeline-tools";
 import { blockFades, soundJoin, voiceSpans } from "@/lib/magic-play";
+import { modelOf } from "@/lib/magic-standard";
 import { DuckShades, FadeCurve, FadeHandles, XfadeBadge, sText, spansIn } from "@/components/fades";
 import { SoundMark, soundLook, type SoundLook } from "@/components/magic/sound-mark";
 
@@ -809,7 +810,16 @@ function BlockView({
       {text}
     </span>
   ));
-  if (refs.length > 1)
+  // API 1.116 (MagicReferences 3): a shot on a references model shows the count as its mark
+  if (b.kind === "video" && refs.length && modelOf(act.kinds ?? null, b.request)?.refs)
+    chips.splice(
+      0,
+      chips.length,
+      <span key="refs" className="rc lk" title={refs.map((x) => x.text).join(", ")}>
+        {refs.length}
+      </span>,
+    );
+  else if (refs.length > 1)
     chips.push(
       <span
         key="more"
