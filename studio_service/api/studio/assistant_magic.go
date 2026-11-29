@@ -127,15 +127,25 @@ func (s *Service) magicTool(ctx context.Context, caller common.Caller, req *mess
 			out.Kinds = slices.DeleteFunc(out.Kinds, func(k dto.MagicKindInfo) bool { return k.Kind != *a.Kind })
 		}
 		return message.ToolsReply{Result: out}
-	case "show_board":
-		var board, plan json.RawMessage
+	case "show_board": // API 1.114: blocks or lane read just those whole; a big board comes short
+		var board, plan map[string]any
+		if _, ok := top["blocks"]; ok && len(a.Blocks) == 0 {
+			return toolErr("invalid", "args: blocks must name a block")
+		}
 		if refused := call(http.MethodGet, base+"?view=agent", nil, &board); refused != nil {
 			return *refused
+		}
+		if a.Blocks != nil || a.Lane != nil {
+			out, missing := pickBoard(board, a.Blocks, a.Lane)
+			if missing != "" {
+				return toolErr("not_found", "no %s on the board (show_board lists them)", missing)
+			}
+			return message.ToolsReply{Result: map[string]any{"board": out}}
 		}
 		if refused := call(http.MethodPost, base+"/plan", map[string]any{"stale": true}, &plan); refused != nil {
 			return *refused
 		}
-		return message.ToolsReply{Result: map[string]any{"board": board, "plan": plan}}
+		return message.ToolsReply{Result: shortBoard(board, plan)}
 	case "plan_board":
 		if len(pick) == 0 {
 			pick["stale"] = true // the tool's own default: what is not done

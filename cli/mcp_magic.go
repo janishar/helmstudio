@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"net/url"
@@ -53,16 +54,33 @@ func (s *mcpServer) magicHandlers() map[string]toolFunc {
 			}
 			return map[string]any{"board_id": b.ID, "name": b.Name, "revision": b.Revision}, nil
 		}),
-		"show_board": plain(func(ctx context.Context, in args) (any, error) {
-			view, err := s.get(ctx, board(in)+"?view=agent")
+		"show_board": plain(func(ctx context.Context, in args) (any, error) { // API 1.114: blocks, lane, the short form
+			var view, plan map[string]any
+			if err := s.c.callCtx(ctx, http.MethodGet, "/v1/studio"+board(in)+"?view=agent", nil, http.StatusOK, &view); err != nil {
+				return nil, err
+			}
+			ids, _ := in["blocks"].([]any)
+			lane, picked := in["lane"].(string)
+			if _, ok := in["blocks"]; ok || picked {
+				want := []string{}
+				for _, id := range ids {
+					want = append(want, fmt.Sprint(id))
+				}
+				var on *string
+				if picked {
+					on = &lane
+				}
+				out, missing := pickBoard(view, want, on)
+				if missing != "" {
+					return nil, fmt.Errorf("no %s on the board (show_board lists them)", missing)
+				}
+				return map[string]any{"board": out}, nil
+			}
+			err := s.c.callCtx(ctx, http.MethodPost, "/v1/studio"+board(in)+"/plan", map[string]any{"stale": true}, http.StatusOK, &plan)
 			if err != nil {
 				return nil, err
 			}
-			plan, err := s.send(ctx, http.MethodPost, board(in)+"/plan", map[string]any{"stale": true}, http.StatusOK)
-			if err != nil {
-				return nil, err
-			}
-			return map[string]any{"board": view, "plan": plan}, nil
+			return shortBoard(view, plan), nil
 		}),
 		"try_board_edit": plain(func(ctx context.Context, in args) (any, error) { return s.editBoard(ctx, in, true) }),
 		"edit_board":     plain(func(ctx context.Context, in args) (any, error) { return s.editBoard(ctx, in, false) }),
