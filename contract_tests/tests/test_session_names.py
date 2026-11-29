@@ -74,7 +74,12 @@ def test_an_untitled_session_is_named_once(api, admin, fake_server):
     got = ok(admin.put(NAMES, json={"mode": "remote", "provider": fake_server}))
     assert (got["provider"], got["model"]) == (fake_server, "namer")
     naming = ok(api.get(f"{STUDIO}/sessions"))["naming"]
-    assert naming == {"mode": "remote", "named_by": "Fake server", "remote": False, "personal": False}
+    assert naming == {
+        "mode": "remote",
+        "named_by": "Fake server",
+        "remote": False,
+        "personal": False,
+    }
     sid = ok(api.post(f"{STUDIO}/sessions"), 201)["id"]
     answer = "ECHO-ANSWER: " + json.dumps({"title": "Red fox at dusk"})
     run = start_run(api, sid, {"prompt.text": answer, **FAST})
