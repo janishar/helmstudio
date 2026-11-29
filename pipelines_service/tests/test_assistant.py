@@ -2150,7 +2150,7 @@ def test_the_skills_point_to_the_official_prompt_guides_and_send_voices_as_refer
     ref-en.txt, LTX-2.5 prompt-guide.md) instead of restating their formats, and still send a speaking character's
     voice as an audio reference, never a designed voice in words (row 23)."""
     root = assistant.Path(__file__).resolve().parents[2]
-    for f in ("minimax_h3/guide/base-en.txt", "minimax_h3/guide/ref-en.txt"):
+    for f in ("minimax_h3/guide/base-en.txt", "minimax_h3/guide/ref-en.txt", "ltx/guide/prompt-guide.md"):
         assert (root / "runner_service/packs" / f).is_file(), f
     director = (root / "plugins/magic-director/SKILL.md").read_text()
     for words in ("{family: minimax-h3, file: ref-en.txt}", "`base-en.txt`", "`prompt-guide.md`", "{asset, part: voice}",

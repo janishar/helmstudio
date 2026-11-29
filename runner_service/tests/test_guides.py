@@ -84,13 +84,19 @@ def test_the_video_guides_carry_the_official_prompt_guides():
         (h3 / "guide/base-en.txt").read_text().startswith("# Video Prompt Writing Guide (T2VA / I2VA / FL2VA / L2VA)")
     )
     assert (h3 / "guide/ref-en.txt").read_text().startswith("# Full-Reference Mode Rewrite Output Format Guide")
+    assert (ltx / "guide/prompt-guide.md").read_text().startswith("# LTX-2.5 prompt guide (Lightricks, official)")
     text = (h3 / "assistant.md").read_text()
     for words in ("`base-en.txt`", "`ref-en.txt`", "read_model_guide `file`", "field names, section order, labels and timing exactly",
                   "ref-en 2.4", "{asset, part: voice}", "{block, part: turn, turn: N}", "under 2 s is padded"):  # fmt: skip
         assert words in text, words
     for gone in ("## Prompt style", "## Base prompt", "## References prompt", "<Audio 1>: reference -"):
         assert gone not in text, gone
-    for d in (h3,):  # within the caps, so the runner publishes them
+    text = (ltx / "assistant.md").read_text()
+    for words in ("`prompt-guide.md`", "read_model_guide `file`", "1024 tokens", "`encode.beats`",
+                  "plain words to LTX", "No voice reference"):  # fmt: skip
+        assert words in text, words
+    assert "## Prompt style" not in text
+    for d in (h3, ltx):  # within the caps, so the runner publishes them
         assert registry.guide_files(SimpleNamespace(dir=d, name=d.name)).keys() == {
             f.name for f in (d / "guide").iterdir()
         }
