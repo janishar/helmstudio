@@ -221,6 +221,10 @@ func (s *Service) assistantTool(ctx context.Context, req *message.ToolsRequest) 
 		return s.magicConfirmed(ctx, caller, req)
 	case req.Tool == "listen": // API 1.107: no card; it costs a model run, the director skill says when
 		out = s.listenTool(ctx, caller, req.Args)
+	case req.Tool == "find_speakers": // API 1.122: no card; seconds of GPU, it answers the scan
+		out = s.findSpeakersTool(ctx, caller, req.Args)
+	case req.Tool == "revoice": // API 1.122: the magic_run card's preview first (revoiceTool says when)
+		out = s.revoiceTool(ctx, caller, req)
 	case req.Tool == "cancel_runs": // no card: stopping needs no asking
 		out = s.cancelRunsTool(ctx, caller, req.Args)
 	case isMagicTool(req.Tool):

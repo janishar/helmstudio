@@ -98,6 +98,9 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.GET("/judge-tests/:id", c.getJudgeTestHandler)
 	group.POST("/takes/:id/pipeline", c.saveTakeAsPipelineHandler)
 	group.POST("/takes/:id/listen", c.listenHandler)
+	group.GET("/takes/:id/speakers", c.getSpeakersHandler) // API 1.122: Revoice
+	group.POST("/takes/:id/speakers", c.findSpeakersHandler)
+	group.POST("/takes/:id/revoice", c.revoiceHandler)
 	group.GET("/batches/:id/chat", c.getChatHandler)
 	group.POST("/batches/:id/chat", c.postChatHandler)
 	group.GET("/model-sources", c.modelSourcesHandler)
@@ -816,6 +819,39 @@ func (c *controller) listenHandler(ctx *gin.Context) {
 	var out dto.ListenRun
 	if err == nil { // strict: an unknown key is a 422; Validate ran
 		out, err = c.service.Listen(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
+	}
+	reply(ctx, http.StatusAccepted, out, err)
+}
+
+// getSpeakersHandler: GET /takes/{id}/speakers — the take's scan (API 1.122).
+func (c *controller) getSpeakersHandler(ctx *gin.Context) {
+	out, err := c.service.GetSpeakers(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), ctx.Query("separator"))
+	reply(ctx, http.StatusOK, out, err)
+}
+
+// findSpeakersHandler: POST /takes/{id}/speakers — 202 with the scan (API 1.122); the body is optional.
+func (c *controller) findSpeakersHandler(ctx *gin.Context) {
+	body, err := optionalBody[dto.SpeakerScanRequest](ctx)
+	var out dto.SpeakerScan
+	if err == nil {
+		if body == nil {
+			body = &dto.SpeakerScanRequest{}
+		}
+		if detail := body.Validate(); detail != "" {
+			err = network.NewUnprocessableError(detail, nil)
+		} else {
+			out, err = c.service.FindSpeakers(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
+		}
+	}
+	reply(ctx, http.StatusAccepted, out, err)
+}
+
+// revoiceHandler: POST /takes/{id}/revoice — 202 with the revoice run (API 1.122).
+func (c *controller) revoiceHandler(ctx *gin.Context) {
+	body, err := strictBody[dto.RevoiceRequest](ctx, false)
+	var out dto.Run
+	if err == nil {
+		out, err = c.service.Revoice(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
 	}
 	reply(ctx, http.StatusAccepted, out, err)
 }
