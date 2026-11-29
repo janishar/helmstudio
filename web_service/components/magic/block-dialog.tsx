@@ -5,7 +5,19 @@
 // marked, a running one with its progress) and Pin. Takes and runs have their right-click menus. API 1.89: a
 // dialogue's lines with their statuses, Run on, the tie with Unlink, and Compare takes (two side by side).
 import { useState } from "react";
-import { Columns2, Maximize2, Pin, TriangleAlert } from "lucide-react";
+import { AudioLines, Columns2, Maximize2, Pin, TriangleAlert } from "lucide-react";
+import { OffBadge } from "@/components/fit";
+import {
+  blockOff,
+  detachOps,
+  isMuted,
+  isOff,
+  laneOffOp,
+  levelOp,
+  muteOp,
+  offOps,
+  takeHasAudio,
+} from "@/lib/magic-off";
 import { FullScreen } from "@/components/media";
 import { useHosts } from "@/components/create/memory-chip";
 import { machines, pinnedMachine, runnerWhy } from "@/lib/run-on";
@@ -21,6 +33,7 @@ import { SoundMark, soundLook } from "@/components/magic/sound-mark";
 import {
   AUDIO_KINDS,
   clock,
+  dbText,
   end,
   shown,
   rateOf,
@@ -285,6 +298,106 @@ function Level({ a, b }: { a: Act; b: Block }) {
   );
 }
 
+/** API 1.115 (SoundAndDisable frames 1b and 1c), a video block: its own sound's level and Mute, Detach sound; a take
+ * without sound says how to get one. */
+function ItsSound({ a, b }: { a: Act; b: Block }) {
+  const t = shown(b, a.takes);
+  if (b.kind !== "video" || !t) return null;
+  const db = b.gain_db ?? 0;
+  const set = (v: number) => a.edit(levelOp({ ...b, gain_db: 0 }, v));
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h3 className="m-0 text-[13px]">Its sound</h3>
+      {takeHasAudio(t) ? (
+        <>
+          <div className="srow">
+            <AudioLines size={16} aria-hidden />
+            <span className="grow">Level</span>
+            <button
+              type="button"
+              className="dbc"
+              aria-label={`Level ${dbText(db)}`}
+              onClick={(e) =>
+                openMenu(e, {
+                  title: "Level",
+                  items: [
+                    ...[-12, -6, -3, 0, 3].map((v) => ({
+                      label: dbText(v),
+                      checked: v === db,
+                      onPick: () => set(v),
+                    })),
+                    "-",
+                    {
+                      label: "Typed…",
+                      seconds: {
+                        title: "Level",
+                        value: db,
+                        picks: [-6, 0],
+                        min: -60,
+                        max: 12,
+                        unit: "dB",
+                        note: "−60 to +12 dB. Enter sets it.",
+                        onSet: (v: number) => set(Math.round(v)),
+                      },
+                    },
+                  ],
+                })
+              }
+            >
+              {dbText(db)}
+            </button>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!isMuted(b)}
+              aria-label="Sound on"
+              className="dk-tog"
+              onClick={() => a.edit(muteOp(b))}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="chip bevel h-7 rounded-[10px] bg-s4 text-[12px]"
+              onClick={() => (a.detach ? a.detach([b.id]) : a.edit(detachOps(a.doc, [b])))}
+            >
+              <AudioLines size={14} aria-hidden />
+              Detach sound
+            </button>
+            <span className="mono text-[11px] text-t2">puts it on a Sound lane</span>
+          </div>
+        </>
+      ) : (
+        <span className="text-[12px] text-t2">
+          This take has no sound. Make sound from video, or add a sound block.
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** API 1.115: an off block's row at the top of the left pane, with Turn on (its lane's when the lane is off). */
+function OffRow({ a, b }: { a: Act; b: Block }) {
+  if (!isOff(a.doc, b)) return null;
+  const lane = a.doc.lanes.find((l) => l.id === b.lane);
+  const own = blockOff(b) || !lane;
+  return (
+    <div className="flex items-center gap-2 rounded-[10px] bg-s2 px-2.5 py-1.5 text-[12px]">
+      <OffBadge />
+      <span className="grow text-t2">
+        {own ? "Skipped in Play, Send and runs" : `${lane.name} is off`}
+      </span>
+      <button
+        type="button"
+        className="chip bevel h-7 rounded-[10px] bg-s4 text-[12px]"
+        onClick={() => a.edit(own ? offOps(a.doc, [b.id]) : [laneOffOp(lane)])}
+      >
+        {own ? "Turn on" : "Turn on lane"}
+      </button>
+    </div>
+  );
+}
+
 /** API 1.113 (ClipFit frame 5): a frame, image or video block's own Picture (Board default first) and a video or
  * sound block's Time (Trim / hold, or Slow or fast to fill: its take retimed to the block, kept on a resize). */
 function PictureTime({ a, b }: { a: Act; b: Block }) {
@@ -473,6 +586,7 @@ function Body({
           </button>
         )}
       </div>
+      <OffRow a={a} b={b} />
       <div className="grid gap-4 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
         <section className="flex min-w-0 flex-col gap-3" aria-label="About it">
           <div className="flex flex-col gap-1.5">
@@ -523,6 +637,7 @@ function Body({
             />
           </div>
           <PictureTime a={a} b={b} />
+          <ItsSound a={a} b={b} />
           {AUDIO_KINDS.includes(b.kind) && <Level a={a} b={b} />}
           {AUDIO_KINDS.includes(b.kind) && <Fades a={a} b={b} />}
           <div className="flex flex-col gap-1.5">

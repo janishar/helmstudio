@@ -18,7 +18,7 @@ import {
   viewMenu,
   type Act,
 } from "@/components/magic/menus";
-import { joins, type Doc } from "@/lib/magic";
+import { joins, type Block, type Doc, type Lane } from "@/lib/magic";
 import { sampleBoard } from "@/lib/magic-fixture";
 
 afterEach(() => {
@@ -91,6 +91,7 @@ describe("a block's menu, by kind", () => {
       "Make sound from video",
       "Use as reference in",
       "Use last frame in a new shot",
+      "Turn off",
       "-",
       "Delete",
     ]);
@@ -149,6 +150,7 @@ describe("a block's menu, by kind", () => {
       "-",
       "Duplicate",
       "Move to lane",
+      "Turn off",
       "-",
       "Delete",
     ]);
@@ -185,6 +187,7 @@ describe("a block's menu, by kind", () => {
       "-",
       "Duplicate",
       "Move to lane",
+      "Turn off",
       "-",
       "Delete",
     ]);
@@ -225,6 +228,7 @@ describe("a block's menu, by kind", () => {
       "Rough cut from here",
       "-",
       "Duplicate",
+      "Turn off",
       "-",
       "Delete",
     ]);
@@ -257,6 +261,7 @@ describe("a block's menu, by kind", () => {
       "Time",
       "Add effect",
       "Duplicate",
+      "Turn off",
       "-",
       "Delete 3",
     ]);
@@ -286,6 +291,7 @@ describe("the other things on the board", () => {
       "Move up",
       "Move down",
       "Hide",
+      "Turn off lane",
       "New lane below",
       "-",
       "Delete lane",
@@ -534,5 +540,44 @@ describe('Stop runs (owner, 2026-11-27: "yes build it")', () => {
     expect(labels(blockMenu(a, f).items)[1]).toBe("Stop");
     expect(labels(blockMenu({ ...a, stop: undefined }, f).items)[1]).toBe("Redraw");
     expect(labels(blockMenu(actOn(), block(a.doc, "s2")).items)[1]).toBe("Run");
+  });
+});
+
+describe("sound and Turn off (API 1.115, SoundAndDisable frame 6)", () => {
+  it("a shot with sound: Sound › with Mute, the level and Detach sound", () => {
+    const a = actOn();
+    const s1 = block(a.doc, "s1");
+    (a.takes[s1.pinned!] as { has_audio?: boolean }).has_audio = true;
+    const m = blockMenu(a, s1);
+    const sound = item(m.items, "Sound");
+    expect(labels(sound.items!)).toEqual([
+      "Mute sound",
+      "Louder (+3 dB)",
+      "Quieter (−3 dB)",
+      "Reset level",
+      "-",
+      "Detach sound",
+    ]);
+    item(sound.items!, "Mute sound").onPick!();
+    expect(a.edit).toHaveBeenCalledWith({ op: "block", id: "s1", set: { mute: true } });
+    item(sound.items!, "Detach sound").onPick!();
+    expect(a.edit).toHaveBeenCalledWith([{ op: "detach", id: "s1" }]);
+    // a take without sound has no Sound ›
+    expect(labels(blockMenu(a, block(a.doc, "s3")).items)).not.toContain("Sound");
+  });
+  it("an off shot: Run greyed Turned off, Turn on; an off lane's block turns its lane on", () => {
+    const a = actOn();
+    const s2 = block(a.doc, "s2") as Block & { off?: boolean };
+    s2.off = true;
+    const m = blockMenu(a, s2);
+    expect(labels(m.items)).toEqual(["Open", "Run", "Play", "Turn on", "-", "Delete"]);
+    expect(item(m.items, "Run").off).toBe("Turned off");
+    item(m.items, "Turn on").onPick!();
+    expect(a.edit).toHaveBeenCalledWith([{ op: "block", id: "s2", set: { off: null } }]);
+    const lines = a.doc.lanes.find((l) => l.id === "lines") as Lane & { off?: boolean };
+    lines.off = true;
+    expect(labels(blockMenu(a, block(a.doc, "v1")).items)).toContain("Turn on lane");
+    expect(item(laneMenu(a, lines).items, "Run lane").off).toBe("Turned off");
+    expect(labels(laneMenu(a, lines).items)).toContain("Turn on lane");
   });
 });

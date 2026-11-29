@@ -144,6 +144,10 @@ describe("Timeline", () => {
       "Redo this shot",
       "Use in",
       "Re-render…",
+      // API 1.115 (SoundAndDisable frame 6): its take has sound
+      "Mute sound",
+      "Detach sound",
+      "Turn off",
       "Fit",
       "Speed",
       "Split at playhead",

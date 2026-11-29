@@ -85,6 +85,7 @@ import {
 } from "@/lib/magic";
 import { MagicCanvasDialog } from "@/components/magic/canvas";
 import { FORM_KINDS, type Estimate } from "@/lib/magic-standard";
+import { detachOps, isOff, offOps, onOnly } from "@/lib/magic-off";
 import { LoadingBoard } from "@/components/magic/loading";
 import { OUTAGE_TEXT, retryNow } from "@/lib/health";
 import { useScreenTools } from "@/components/assistant/tools";
@@ -171,18 +172,18 @@ function Editor({ board }: { board: Board }) {
   /** Stop runs (N) asks first */
   const [stopAsk, setStopAsk] = useState(false);
   // API 1.112 (MagicCanvas): the Canvas dialog, the toast after Apply (its new canvas; Undo puts it back), and the ask
-  // before running shots made at another canvas again above the limit
+  // before running shots made at another canvas again above the limit; API 1.115: Detach sound's toast too
   const [canvasOpen, setCanvasOpen] = useState(false);
-  // rev: the board's revision before the canvas edit; the toast's Undo is the canvas edit's only while that edit is
-  // still the latest (rev + 1, or rev while it is on its way), else the toast goes
-  const [canvasToast, setCanvasToast] = useState<{ now: string; was: string; rev: number } | null>(
+  // rev: the board's revision before the edit; the toast's Undo is the edit's only while that edit is still the latest
+  // (rev + 1, or rev while it is on its way), else the toast goes; `back`: what the live line says after Undo
+  const [undoToast, setUndoToast] = useState<{ text: string; back: string; rev: number } | null>(
     null,
   );
   useEffect(() => {
-    if (!canvasToast) return;
-    const t = setTimeout(() => setCanvasToast(null), 10_000);
+    if (!undoToast) return;
+    const t = setTimeout(() => setUndoToast(null), 10_000);
     return () => clearTimeout(t);
-  }, [canvasToast]);
+  }, [undoToast]);
   const [againAsk, setAgainAsk] = useState<{ ids: string[]; text: string } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [usedAsset, setUsedAsset] = useState<string | null>(null);
@@ -374,6 +375,20 @@ function Editor({ board }: { board: Board }) {
       rough: setRough,
       openMorph: setMorph,
       compare: setComparing,
+      // API 1.115: Detach sound, one edit; the toast with Undo (SoundAndDisable frame 2)
+      detach: (ids) => {
+        const shots = doc.blocks.filter((b) => ids.includes(b.id));
+        const rev = board.revision;
+        if (!shots.length || !edit(detachOps(doc, shots))) return;
+        setUndoToast({
+          text:
+            shots.length > 1
+              ? `${shots.length} shots' sounds are on the Sound lane`
+              : `${shots[0].name.split(" · ")[0]}'s sound is on the Sound lane`,
+          back: "Sound put back",
+          rev,
+        });
+      },
       gallery: setPicking,
       views: board.makeViews,
       board: board.id,
@@ -462,6 +477,8 @@ function Editor({ board }: { board: Board }) {
         act.paste?.(lane, frame);
       } else if (cmd) done = false;
       else if (e.shiftKey && k === "z") fit();
+      // API 1.115: Turn off / on the selection (Premiere's Enable key)
+      else if (e.shiftKey && k === "e" && sel.length) edit(offOps(doc, sel));
       else if ((k === "delete" || k === "backspace") && sel.length)
         edit({ op: "delete", ids: sel, mode });
       else if (k === "s" && sel.length === 1) edit({ op: "split", id: sel[0], at: frame });
@@ -480,7 +497,7 @@ function Editor({ board }: { board: Board }) {
 
   const zPct = Math.round((Math.log(pps / lo) / Math.log(MAX_PPS / lo)) * 100) || 0;
 
-  const runnable = doc.blocks.filter(runsHere);
+  const runnable = onOnly(doc, doc.blocks.filter(runsHere));
   const todo = runnable.filter((b) => statusOf(doc, b, takes).s !== "done");
   const ests = (todo.length ? todo : runnable).map(estOf);
   const boardEst = ests.some((e) => e?.seconds == null)
@@ -512,17 +529,19 @@ function Editor({ board }: { board: Board }) {
   const applyCanvas = (op: Op) => {
     const r = apply(doc, op);
     if ("error" in r || !edit(op)) return false;
-    setCanvasToast({
-      now: canvasText(r.doc.target),
-      was: canvasText(doc.target),
+    setUndoToast({
+      text: `Canvas · ${canvasText(r.doc.target)}`,
+      back: `Back to ${canvasText(doc.target)}`,
       rev: board.revision,
     });
     return true;
   };
   const hiddenLanes = doc.lanes.filter((l) => l.hidden);
-  const over = overruns(doc).filter((o) => !kept.includes(o.block));
+  // API 1.115: the fix list leaves off blocks out
+  const offIds = new Set(doc.blocks.filter((b) => isOff(doc, b)).map((b) => b.id));
+  const over = overruns(doc).filter((o) => !kept.includes(o.block) && !offIds.has(o.block));
   // API 1.106 (AudioFades frame 2): a crossfade whose outgoing take was made before it dips (Keep dip hides it)
-  const dips = doc.blocks.filter(
+  const dips = onOnly(doc, doc.blocks).filter(
     (b) => !kept.includes(`dip:${b.id}`) && xfadeMode(doc, b, takes) === "dip",
   );
   const one = sel.length === 1 ? doc.blocks.find((b) => b.id === sel[0]) : undefined;
@@ -1063,21 +1082,21 @@ function Editor({ board }: { board: Board }) {
           onApply={applyCanvas}
           onTry={(op) => board.tryEdit([op])}
         />
-        {canvasToast && !toast && canvasLatest(canvasToast.rev, board.revision) && (
+        {undoToast && !toast && canvasLatest(undoToast.rev, board.revision) && (
           <div
             role="status"
             className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
           >
-            <span className="min-w-0 grow truncate">Canvas · {canvasToast.now}</span>
+            <span className="min-w-0 grow truncate">{undoToast.text}</span>
             <button
               type="button"
               className="chip bevel h-7 text-[12px]"
               onClick={() => {
-                if (canvasLatest(canvasToast.rev, board.revision)) {
+                if (canvasLatest(undoToast.rev, board.revision)) {
                   board.undo();
-                  setSaid(`Back to ${canvasToast.was}`);
+                  setSaid(undoToast.back);
                 }
-                setCanvasToast(null);
+                setUndoToast(null);
               }}
             >
               Undo
@@ -1432,13 +1451,14 @@ function FixButton({
     return () => el?.removeEventListener("toggle", onToggle);
   }, []);
   const fps = doc.target.fps;
-  const rows = doc.blocks
+  const live = onOnly(doc, doc.blocks); // API 1.115: off blocks are left out
+  const rows = live
     .map((b) => ({ b, st: statusOf(doc, b, takes) }))
     .filter((x) => x.st.s === "failed" || x.st.s === "old")
     .sort((x, y) => Number(y.st.s === "failed") - Number(x.st.s === "failed"));
   const failed = rows.filter((x) => x.st.s === "failed").length;
   // API 1.113: a fill block whose take needs more than 4× or less than 0.25×: it plays at the bound and stops
-  const speeds = doc.blocks.flatMap((b) => {
+  const speeds = live.flatMap((b) => {
     const r = rateOf(b, shown(b, takes), fps);
     const w = r === null ? null : speedWarning(b, r);
     return w ? [{ b, w }] : [];
@@ -1446,7 +1466,7 @@ function FixButton({
   const n = rows.length + over.length + dips.length + speeds.length;
   // made at another canvas: shown fitted, so not a warning (a block already listed, or running, is left out)
   const listed = new Set(rows.map((x) => x.b.id));
-  const elsewhere = doc.blocks.filter(
+  const elsewhere = live.filter(
     (b) => madeAt[b.id] && !listed.has(b.id) && statusOf(doc, b, takes).s !== "running",
   );
   const visible = n || elsewhere.length;
@@ -1892,11 +1912,11 @@ function BlockPanel({
         <button
           type="button"
           className="chip bevel flex-1 justify-center rounded-[10px] bg-s4"
-          disabled={!!act.runOff}
-          title={act.runOff}
+          disabled={!!act.runOff || isOff(d, b)}
+          title={act.runOff ?? (isOff(d, b) ? "Turned off" : undefined)}
           onClick={() => act.run([b.id])}
         >
-          Run
+          {isOff(d, b) ? "Turned off" : "Run"}
         </button>
         <button
           type="button"
@@ -1905,7 +1925,7 @@ function BlockPanel({
           title={act.runOff}
           onClick={() =>
             act.run(
-              inLane(d, b.lane)
+              onOnly(d, inLane(d, b.lane))
                 .filter((x) => x.at <= b.at)
                 .map((x) => x.id),
             )
