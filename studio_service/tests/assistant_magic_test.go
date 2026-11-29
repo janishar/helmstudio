@@ -390,3 +390,69 @@ func TestAssistantStaleByTakes(t *testing.T) {
 	}
 	e.call(userA, "POST", base+"/run", map[string]any{"revision": 3, "blocks": []string{"s1"}}, 409)
 }
+
+// alpha.9 row 21: a board like The Lost Lamb (a storyboard frame, characters with sheets and voices, shots on MiniMax H3
+// Image to video, a dialogue voice block): shot 1 switched to H3 References with the frame and both characters as refs
+// and the dialogue in its prompt, the voice block turned off. try_board_edit and edit_board's preview both answer.
+func TestAssistantEditToH3References(t *testing.T) {
+	e := setup(t)
+	e.voices()
+	e.native()
+	e.assistantOn()
+	thread := e.call(userA, "POST", "/v1/studio/assistant/threads", map[string]any{"client_id": tabA}, 201)["id"].(string)
+	frame, shot, line1, line2 := e.image(userA), e.clipTake(userA, 5, true, nil), e.audioTake(userA, 2), e.audioTake(userA, 2)
+	asset := func(id, name string) map[string]any {
+		front, side := e.image(userA), e.image(userA)
+		return map[string]any{"id": id, "kind": "character", "name": name, "handle": id, "note": name + ", 2D cartoon",
+			"sheet": []string{front, side}, "views": map[string]any{front: "Front", side: "Side"}, "voice_id": "echo/ada"}
+	}
+	block := func(id, lane string, at, length int, kind, name string, takes []string, request map[string]any) map[string]any {
+		request["kind"] = kind
+		return map[string]any{"id": id, "lane": lane, "at": at, "length": length, "kind": kind, "name": name,
+			"request": request, "takes": takes, "effects": []any{}}
+	}
+	doc := map[string]any{
+		"target": map[string]any{"width": 1280, "height": 720, "fps": 24, "sample_rate": 48000},
+		"lanes": []any{map[string]any{"id": "storyboard", "name": "Storyboard", "role": "storyboard"},
+			map[string]any{"id": "shots", "name": "Shots", "role": "shots"},
+			map[string]any{"id": "voice", "name": "Voice", "role": "voice"}},
+		"assets": []any{asset("tom", "Tom"), asset("pip", "Pip")},
+		"blocks": []any{
+			block("f1", "storyboard", 0, 360, "frame", "1 Meadow morning", []string{frame}, map[string]any{"model": "qwen-image",
+				"prompt": "Wide shot: @tom counts his flock while @pip leaps", "refs": []any{map[string]any{"asset": "tom"},
+					map[string]any{"asset": "pip"}}, "width": 1920, "height": 1080, "seed": -1, "count": 1}),
+			block("s1", "shots", 0, 124, "video", "1 Meadow morning", []string{shot}, map[string]any{"model": "minimax-h3-image-to-video",
+				"prompt": "Tom smiles, Pip hops", "first": map[string]any{"block": "f1", "part": "take"}, "width": 1280, "height": 720,
+				"seed": -1, "count": 1}),
+			block("s2", "shots", 124, 124, "video", "2 Butterfly begins", []string{}, map[string]any{"model": "minimax-h3-image-to-video",
+				"prompt": "a butterfly", "first": map[string]any{"block": "s1", "part": "last"}, "width": 1280, "height": 720, "seed": -1, "count": 1}),
+			block("v1", "voice", 0, 124, "voice", "1 Good morning", []string{line1, line2}, map[string]any{"model": "echo-voice",
+				"turns": []any{map[string]any{"speaker": "tom", "text": "Good morning, my lovely flock!"},
+					map[string]any{"speaker": "pip", "text": "Baa! Hello, Tom!"}}}),
+		},
+		"links": []any{}, "transitions": []any{}, "notes": []string{},
+	}
+	id := e.call(userA, "POST", "/v1/studio/magic/boards", map[string]any{"name": "The Lost Lamb", "doc": doc}, 201)["id"].(string)
+	ops := []any{
+		map[string]any{"op": "block", "id": "s1", "set": map[string]any{"request": map[string]any{"kind": "video",
+			"model": "minimax-h3-references", "count": 1, "width": 1280, "height": 720, "seed": -1,
+			"advanced": map[string]any{"generate.lora": "turbo", "generate.steps": 8},
+			"refs":     []any{map[string]any{"block": "f1", "part": "take"}, map[string]any{"asset": "tom"}, map[string]any{"asset": "pip"}},
+			"prompt": "2D cartoon. <Picture 1> is the opening frame. Subject 1: @tom (S1). Subject 2: @pip (S2). Tom calls: " +
+				"<d>[English] Good morning, my lovely flock!</d> Pip answers: <d>[English] Baa! Hello, Tom!</d>"}}},
+		map[string]any{"op": "block", "id": "v1", "set": map[string]any{"off": true}},
+	}
+	args, _ := json.Marshal(map[string]any{"board_id": id, "base_revision": 1, "ops": ops})
+	for i, tool := range []string{"try_board_edit", "edit_board"} {
+		r := e.service.Tool(context.Background(), &message.ToolsRequest{OwnerID: userA, ThreadID: thread,
+			CallID: fmt.Sprintf("%s:1:%d", thread, i), Tool: tool, Args: args})
+		if r.Code != "" {
+			t.Fatal(tool, r)
+		}
+		if tool == "edit_board" { // the turned-off voice block is left out of the estimate, not refused
+			if est := r.Preview.(map[string]any)["estimate"].(map[string]any); est["blocks"] != 1 {
+				t.Fatal(est)
+			}
+		}
+	}
+}

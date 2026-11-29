@@ -2026,7 +2026,8 @@ func (s *Service) bigWarnings(ctx context.Context, tx pgx.Tx, caller common.Call
 }
 
 // PlanMagicDoc plans blocks ids of document d (an edit not stored yet, API 1.87: the Assistant's proposal) on board
-// id with the caller's rates; ids that are not blocks of d are left out.
+// id with the caller's rates; ids that are not blocks of d, or are turned off (an edit that turns one off runs nothing
+// there: alpha.9 row 21), are left out.
 func (s *Service) PlanMagicDoc(ctx context.Context, caller common.Caller, id string, d magic.Doc, ids []string) (dto.MagicPlan, error) {
 	if !s.registry.Ready() {
 		return dto.MagicPlan{}, network.NewServiceUnavailableError("studio is starting; try again", nil)
@@ -2039,7 +2040,7 @@ func (s *Service) PlanMagicDoc(ctx context.Context, caller common.Caller, id str
 		}
 		var blocks []*magic.Block
 		for _, b := range ids {
-			if x := runBlockOf(d, b); x != nil {
+			if x := runBlockOf(d, b); x != nil && !d.IsOff(x) {
 				blocks = append(blocks, x)
 			}
 		}

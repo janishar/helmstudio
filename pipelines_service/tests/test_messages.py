@@ -176,3 +176,43 @@ def test_assistant_tool_calls_resolve_into_the_tools_copy():
     }
     assert schemas.errors(ref, call | {"tool": "get_run", "args": {"run_id": RUN}}) == []
     assert schemas.errors(ref, call | {"tool": "get_run", "args": {}}) != []
+
+
+class _Msg:
+    def __init__(self, data: dict) -> None:
+        self.data = json.dumps(data).encode()
+
+
+class _Nc:
+    """studio.tools' replies in order (the last one again and again); an exception is raised."""
+
+    def __init__(self, replies) -> None:
+        self.replies, self.asked = list(replies), 0
+
+    async def request(self, subject, body, timeout):
+        self.asked += 1
+        r = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+        if isinstance(r, Exception):
+            raise r
+        return _Msg(r)
+
+
+async def test_an_internal_tool_reply_is_asked_twice_more_then_handed_to_the_model(monkeypatch):
+    """alpha.9 row 21: studio.tools' `internal` is a failure, not a hiccup: three asks in all, then the model gets
+    "studio failed on this call: <cause>"; "studio is starting" and timeouts are still retried until a reply."""
+    from messaging import studio
+
+    async def no_sleep(_):
+        return None
+
+    monkeypatch.setattr(studio.asyncio, "sleep", no_sleep)
+    call = {"owner_id": OWNER, "thread_id": BATCH["batch_id"], "call_id": f"{BATCH['batch_id']}:1:7"}
+    req = call | {"tool": "get_run", "args": {"run_id": RUN}}
+    failed = _Nc([{"error": "internal error: estimating the edit", "code": "internal"}])
+    got = await studio.tool(failed, req)
+    assert failed.asked == 3
+    assert got == {"error": "studio failed on this call: internal error: estimating the edit", "code": "internal"}
+    ok = {"tool": "get_run", "result": {"id": RUN}}
+    starting = {"error": "studio is starting; try again", "code": "internal"}
+    flaky = _Nc([studio.nats.errors.TimeoutError(), starting, starting, starting, ok])
+    assert await studio.tool(flaky, req) == ok and flaky.asked == 5
