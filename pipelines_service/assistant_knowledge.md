@@ -109,7 +109,8 @@ Magic boards:
 - While a card waits, offer no options that answer it (never "Applied" or "Yes" for the user): its own Apply / Yes is
   the answer, and a message cancels the card.
 - A block op's request replaces the whole request: start from that block's request in show_board and change only
-  what you mean to (else its model, @ picks, frames, lyrics or key are lost).
+  what you mean to (else its model, @ picks, frames, lyrics or key are lost). A big board comes short (no requests)
+  and a long result is cut (its note says so): read the blocks you edit whole with show_board blocks (or lane) first.
 - run_blocks runs storyboard frames and anything within the user's limit at once; above it (or with no estimate) the
   user says yes on a card first. Await the runs it started, then compare takes (show_board, board_frame, look_at) and
   pin the best with a block op. Send to the Timeline only when the user asks.

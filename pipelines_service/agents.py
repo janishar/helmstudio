@@ -322,7 +322,7 @@ AGENT_SYSTEM = (
     "Answer only with JSON that matches the given schema."
 )
 LIST_TOKENS = 4096
-RESULT_MAX = 8000  # a tool result's JSON in the transcript
+RESULT_MAX = 8000  # a tool result's JSON in an agent node's transcript (its whole prompt is PROMPT_MAX)
 CHAT_MAX = 16000  # the director's conversation in its prompt
 WIRE = {"gallery.search": "gallery_search", "memory.read": "memory_read", "memory.write": "memory_write",
         "library.read": "library_read", "rows.add": "rows_add", "rows.edit": "rows_edit"}  # fmt: skip
@@ -419,12 +419,16 @@ def agent_turn(turn: dict, node: dict, calls_left: int, items_set: bool, chat: b
     return {"calls": calls, "final": bool(routes) or not calls, "route": calls[-1]["args"]["to"] if routes else None}
 
 
-def cut_result(result: dict | None) -> dict | None:
-    """A tool result as the transcript keeps it: at most RESULT_MAX characters of JSON."""
+def cut_result(result: dict | None, limit: int = RESULT_MAX, hint: str = "ask for less") -> dict | None:
+    """A tool result as the transcript keeps it: at most `limit` characters of JSON; a longer one is its start and a
+    note the model can act on (API 1.114: `cut at 32000 of 51234 characters: read less (show_board blocks or lane)`)."""
     if result is None:
         return None
     text = compact(result)
-    return result if len(text) <= RESULT_MAX else {"cut": text[: RESULT_MAX - 20] + "…"}
+    if len(text) <= limit:
+        return result
+    note = f"cut at {limit} of {len(text)} characters: {hint}"
+    return {"cut": text[: limit - len(note) - 30] + "…", "note": note}
 
 
 def _transcript(turns: list[dict]) -> list[tuple[str, str]]:

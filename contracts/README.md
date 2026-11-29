@@ -4803,6 +4803,18 @@ video prompt's @handles were only words.
   then the asset's id). Answers {stopped: [{run_id, block, status: cancelled | running}]}. The web stops runs the
   same way (each run's cancel): a running block's Stop (menu, dialog), Stop runs (N) in the board toolbar after a
   confirm, and the Assistant's Stop offers "Stop its runs too" (the board's open runs by Assistant). No board route.
+- **Reading part of a board** (1.114; alpha.9, owner, 2026-11-29: "Yes, fix it", after the Assistant could not
+  edit a block's request because a board's show_board answer was cut at 8000 characters before its Shots lane).
+  `show_board` takes `blocks` (block or morph transition ids, at most 200) and `lane` (a lane id; both: the union):
+  the answer is then {board: {id, name, revision, blocks, transitions}} with just those, each whole as the agent view
+  has it (request included), and no plan; an id not on the board is `not_found`. With neither, a board whose whole
+  answer {board, plan} is over 24000 characters of JSON comes **short**: {board: {id, name, revision, target, frames,
+  duration_s, lanes [{id, name, role, hidden, block_ids}], blocks [{id, lane, kind, name, at_s, end_s, status}],
+  transitions [{id, kind, at_s}], assets [{id, kind, name}], notes}, plan {seconds, ask, ask_text, limit_minutes},
+  short: why, in words}; still over, `blocks`, `transitions`, `assets` and `notes` go and only the lanes' block ids
+  stay, so every block id is always there. Studio's Assistant and helm mcp answer the same. The Assistant keeps a tool
+  result up to 32000 characters of JSON (was 8000; an agent node's stays 8000, its prompt is 32768); a longer one is
+  {cut: the start…, note: `cut at 32000 of N characters: read less (show_board blocks or lane)`}.
 - **Auto mode's caps** (1.93): with the chat's Auto on, every Magic run that starts without a card (run_blocks within
   the limit, its board frames, make_views within the limit) is reserved in `assistant_spend` (kind `auto`, keyed by
   the call: one take per run, its estimate in GPU seconds, unknown as 0). Once the hour's takes or GPU minutes are at

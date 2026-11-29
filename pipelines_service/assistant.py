@@ -71,6 +71,13 @@ WINDOW = 60000  # until the admin sets the model's own (settings.window_tokens)
 # past FOLD_AT of the window the oldest half of the chat folds into its running summary
 FOLD_AT = 0.7
 FOLD_TOKENS, DIGEST_MAX = 700, 2000
+# API 1.114 (alpha.9; owner, 2026-11-29: "make the result_max larger as well"): a tool result keeps up to 32000
+# characters of JSON (was agents.RESULT_MAX, 8000, which cut show_board before a board's later lanes). The default
+# window is 240000 characters and folds at 70%, so one result is under a fifth of what folds.
+# ponytail: fixed, not a share of the window; at the 8000-token minimum window (32000 characters) a big result pushes
+# the oldest of the prompt out by the window's hard cut. A cap per window is the upgrade if that matters.
+RESULT_MAX = 32000
+CUT_HINTS = {"show_board": "read less (show_board blocks or lane)"}
 CHAT_KEEP = 400  # transcript entries kept in the thread; past half of it the chat folds too
 CARDS = ("look_at", "web_search", "forget")
 # API 1.96: the built-in skill read on every Magic board, once per chat, without the model asking
@@ -368,7 +375,8 @@ def _time(t: datetime) -> str:
 
 def _entry(c: dict, status: str, result=None, error=None, line=None, undo=False) -> dict:
     return {"role": "call", "id": c["id"], "name": c["name"], "args": c["args"], "kind": c.get("kind", "action"),
-            "status": status, "result": agents.cut_result(result), "error": (error or None) and error[:500],
+            "status": status,
+            "result": agents.cut_result(result, RESULT_MAX, CUT_HINTS.get(c["name"], "ask for less")), "error": (error or None) and error[:500],
             "line": line, "undo": undo}  # fmt: skip
 
 

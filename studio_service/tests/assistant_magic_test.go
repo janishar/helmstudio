@@ -75,6 +75,18 @@ func TestAssistantMagic(t *testing.T) {
 			t.Fatal(b)
 		}
 	}
+	// API 1.114: blocks and lane read just those, whole (request included), with no plan; an unknown one is not found
+	part := result(ask(userA, fresh(), "show_board", false, map[string]any{"board_id": id, "blocks": []string{"s2"}, "lane": "story"}))
+	got := part["board"].(map[string]any)
+	if ids := fmt.Sprint(got["blocks"]); part["plan"] != nil || got["revision"] != float64(1) || len(got["blocks"].([]any)) != 2 ||
+		!strings.Contains(ids, "first:map[block:s1 part:last]") || !strings.Contains(ids, "id:f1") {
+		t.Fatal(part)
+	}
+	for _, args := range []map[string]any{{"board_id": id, "blocks": []string{"zz"}}, {"board_id": id, "lane": "zz"}} {
+		if r := ask(userA, fresh(), "show_board", false, args); r.Code != "not_found" || !strings.Contains(r.Error, "zz") {
+			t.Fatal(args, r)
+		}
+	}
 	if got := result(ask(userA, fresh(), "list_boards", false, map[string]any{"q": "nothing like it"})); len(got["boards"].([]any)) != 0 {
 		t.Fatal(got)
 	}
@@ -310,7 +322,7 @@ func TestAssistantMagic(t *testing.T) {
 		Tool: "make_views", Args: raw, Confirmed: true}); r.Code != "not_found" {
 		t.Fatal(r)
 	}
-	for _, args := range []map[string]any{{"board_id": "x"}, {"board_id": id, "lane": "shots"}, {}} {
+	for _, args := range []map[string]any{{"board_id": "x"}, {"board_id": id, "stale": true}, {"board_id": id, "blocks": []string{}}, {}} {
 		if r := ask(userA, fresh(), "show_board", false, args); r.Code != "invalid" {
 			t.Fatal(args, r)
 		}

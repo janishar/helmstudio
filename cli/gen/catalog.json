@@ -3945,7 +3945,7 @@
       }
     },
     "show_board": {
-      "description": "One Magic board for an agent: revision, lanes, every block (times, status, error, the take shown, all take ids, pinned, request, dialogue turns, ties, badges), transitions, assets (sheet views, voice, note, used in), notes, and the estimate for what is not done.",
+      "description": "One Magic board: revision, lanes, every block (times, status, takes, request, turns, ties, badges), transitions, assets, notes, the estimate. A big board comes short, without requests: before you change a block's request, read that block whole with blocks (or lane).",
       "surfaces": [
         "assistant",
         "mcp"
@@ -3965,6 +3965,22 @@
             "type": "string",
             "format": "uuid",
             "description": "the board (list_boards)"
+          },
+          "blocks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,40}$"
+            },
+            "description": "from 1.114: read only these blocks (or morph transitions) whole, request included; use it before editing a block's request"
+          },
+          "lane": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,40}$",
+            "description": "from 1.114: read only this lane's blocks whole (with blocks: both)"
           }
         },
         "required": [
@@ -3975,16 +3991,261 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "board",
-          "plan"
+          "board"
         ],
+        "description": "the whole board and its plan; from 1.114 with blocks or lane only those (no plan), and a big board short (`short`)",
         "properties": {
           "board": {
-            "$ref": "../openapi.yaml#/components/schemas/MagicAgentView"
+            "anyOf": [
+              {
+                "$ref": "../openapi.yaml#/components/schemas/MagicAgentView"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "name",
+                  "revision",
+                  "blocks",
+                  "transitions"
+                ],
+                "description": "from 1.114, with blocks or lane: those blocks and transitions whole, as the agent view has them",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "blocks": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "../openapi.yaml#/components/schemas/MagicAgentBlock"
+                    }
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "../openapi.yaml#/components/schemas/MagicAgentView/properties/transitions/items"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "name",
+                  "revision",
+                  "target",
+                  "frames",
+                  "duration_s",
+                  "lanes"
+                ],
+                "description": "from 1.114, a board whose whole answer is over 24000 characters of JSON: its summary; past that too, only the lanes with their block ids",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "target": {
+                    "$ref": "../openapi.yaml#/components/schemas/MagicTarget"
+                  },
+                  "frames": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "duration_s": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "lanes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "name",
+                        "role",
+                        "hidden",
+                        "block_ids"
+                      ],
+                      "properties": {
+                        "id": {
+                          "$ref": "../openapi.yaml#/components/schemas/MagicId"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "$ref": "../openapi.yaml#/components/schemas/MagicRole"
+                        },
+                        "hidden": {
+                          "type": "boolean"
+                        },
+                        "block_ids": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "../openapi.yaml#/components/schemas/MagicId"
+                          },
+                          "description": "its blocks in the board's order"
+                        }
+                      }
+                    }
+                  },
+                  "blocks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "lane",
+                        "kind",
+                        "name",
+                        "at_s",
+                        "end_s",
+                        "status"
+                      ],
+                      "properties": {
+                        "id": {
+                          "$ref": "../openapi.yaml#/components/schemas/MagicId"
+                        },
+                        "lane": {
+                          "$ref": "../openapi.yaml#/components/schemas/MagicId"
+                        },
+                        "kind": {
+                          "$ref": "../openapi.yaml#/components/schemas/MagicKind"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "at_s": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "end_s": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "status": {
+                          "$ref": "../openapi.yaml#/components/schemas/MagicStatusName"
+                        }
+                      }
+                    }
+                  },
+                  "transitions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "kind",
+                        "at_s"
+                      ],
+                      "properties": {
+                        "id": {
+                          "$ref": "../openapi.yaml#/components/schemas/MagicId"
+                        },
+                        "kind": {
+                          "$ref": "../openapi.yaml#/components/schemas/MagicTransitionKind"
+                        },
+                        "at_s": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  },
+                  "assets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "kind",
+                        "name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "$ref": "../openapi.yaml#/components/schemas/MagicId"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "notes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            ]
           },
           "plan": {
-            "$ref": "../openapi.yaml#/components/schemas/MagicPlan",
-            "description": "every block not done"
+            "anyOf": [
+              {
+                "$ref": "../openapi.yaml#/components/schemas/MagicPlan"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "seconds",
+                  "ask",
+                  "ask_text",
+                  "limit_minutes"
+                ],
+                "description": "from 1.114, short: the plan without its blocks (plan_board has them)",
+                "properties": {
+                  "seconds": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "ask": {
+                    "type": "boolean"
+                  },
+                  "ask_text": {
+                    "type": "string"
+                  },
+                  "limit_minutes": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            ],
+            "description": "every block not done (absent with blocks or lane)"
+          },
+          "short": {
+            "type": "string",
+            "description": "from 1.114: why the board came short and how to read the rest"
           }
         }
       }

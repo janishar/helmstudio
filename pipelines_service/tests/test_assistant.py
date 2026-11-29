@@ -287,6 +287,23 @@ def test_the_repeat_guard_answers_only_a_repeat_of_the_last_action_that_holds():
     assert again(third, "switchTo", sw) == "Already done: switchTo line. The screen shows it; go on"
 
 
+def test_a_long_result_keeps_32000_characters_and_says_it_was_cut():
+    """API 1.114: a board up to 32000 characters of JSON stays whole (was cut at 8000); past that the cut says how to
+    read less, its text and note within the cap."""
+    c = {"id": "t:1:0", "name": "show_board", "args": {"board_id": "b"}}
+    board = {"board": {"blocks": [{"id": f"b{i}", "request": {"prompt": "rain " * 50}} for i in range(200)]}}
+    assert len(assistant.agents.compact(board)) > 32000
+    got = assistant._entry(c, "done", board)["result"]
+    assert set(got) == {"cut", "note"} and got["note"].startswith("cut at 32000 of ")
+    assert got["note"].endswith(": read less (show_board blocks or lane)")
+    assert len(got["cut"]) + len(got["note"]) < assistant.RESULT_MAX  # before JSON escapes its quotes
+    small = {"board": {"blocks": board["board"]["blocks"][:40]}}  # about 11500 characters: whole now
+    assert assistant._entry(c, "done", small)["result"] == small
+    other = assistant._entry(c | {"name": "search_takes"}, "done", board)["result"]
+    assert other["note"].endswith(": ask for less")
+    assert assistant.agents.cut_result(small)["note"].startswith("cut at 8000 of ")  # an agent node's cap stays
+
+
 async def test_admin_tools_are_never_offered_to_a_user(pool, fake):
     c = Chat(pool, fake)
     c.script({"content": "Hi."}, calls(("model_jobs", {})), calls(("model_jobs", {})))

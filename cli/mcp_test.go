@@ -678,6 +678,17 @@ func TestMCPMagicBoards(t *testing.T) {
 	if !slices.ContainsFunc(got, func(g string) bool { return strings.Contains(g, "set:map[gain_db:-6]") }) {
 		t.Errorf("edit, gain_db not sent: %v", got)
 	}
+	// API 1.114: blocks and lane read just those blocks whole, with no plan; one not on the board is an error
+	got = nil
+	_, o := call(t, cs, "show_board", map[string]any{"board_id": id, "blocks": []any{"s2"}, "lane": "x"})
+	if b := o["board"].(map[string]any); o["plan"] != nil || b["revision"] != float64(4) || fmt.Sprint(len(b["blocks"].([]any))) != "2" ||
+		len(got) != 1 {
+		t.Errorf("show_board blocks: %v %v", o, got)
+	}
+	if res, _ := call(t, cs, "show_board", map[string]any{"board_id": id, "blocks": []any{"zz"}}); !res.IsError ||
+		!strings.Contains(text(res), "no block zz") {
+		t.Errorf("show_board unknown: %s", text(res))
+	}
 	if o := outs["run_blocks"]; o["revision"] != float64(6) || o["plan"].(map[string]any)["ask"] != true || len(o["started"].([]any)) != 1 || o["seconds"] != float64(12) {
 		t.Errorf("run: %v", o)
 	}

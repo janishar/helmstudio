@@ -171,6 +171,11 @@ def test_mcp_magic_board_from_empty_to_a_sequence(mcp):
 
     shown = structured(mcp.tool("show_board", {"board_id": bid}))
     assert [x["id"] for x in shown["board"]["blocks"]] == ["s1"] and shown["plan"]["blocks"]
+    # API 1.114: blocks reads just those whole (request included), no plan; one not on the board is an error
+    part = structured(mcp.tool("show_board", {"board_id": bid, "blocks": ["s1"]}))
+    assert "plan" not in part and part["board"]["blocks"] == shown["board"]["blocks"], part
+    gone = mcp.tool("show_board", {"board_id": bid, "blocks": ["zz"]})
+    assert gone.get("isError") and "no block zz" in gone["content"][0]["text"], gone
     plan = structured(mcp.tool("plan_board", {"board_id": bid}))
     assert [x["block"] for x in plan["blocks"]] == ["s1"]
     ran = structured(mcp.tool("run_blocks", {"board_id": bid, "revision": 2, "blocks": ["s1"]}))
