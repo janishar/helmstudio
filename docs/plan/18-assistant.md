@@ -140,7 +140,7 @@ scraped text), sent with each message, fenced as data. Every summary has the rou
 
 | Screen | Summary fields |
 |---|---|
-| Create | session; workflow (family, version); the fields shown and their values (prompt, size, seeds, LoRAs, looks, `@elements`, references with binding Auto / Replace / Guide, source range, keyframes, dialogue); each variant and its download state; presets with their greyed reason; **Run on** with each host's enabled and reason; each host's up, busy, memory and queue; add-ons per variant (downloaded, not downloaded, Mac only) and the controls they grey; Enhance / No enhance / Think; uploads in flight or failed per field; the plan estimate and run count; the Studio or Graph view; selected takes; runs in progress |
+| Create | first `errors`: the form's red lines as the user sees them (each field's, each row's with its name such as `<Audio 1>`, then the form's own line "Some settings are not valid"; alpha.9); session; workflow (family, version); the fields shown and their values, a value at the workflow's own marked `default` (never empty), a clip length also in `seconds` (prompt, size, seeds, LoRAs, looks, `@elements`, references with binding Auto / Replace / Guide, source range, keyframes, dialogue); each variant and its download state; presets with their greyed reason; **Run on** with each host's enabled and reason; each host's up, busy, memory and queue; add-ons per variant (downloaded, not downloaded, Mac only) and the controls they grey; Enhance / No enhance / Think; uploads in flight or failed per field; the plan estimate and run count; the Studio or Graph view; selected takes; runs in progress |
 | Graph | workflow and version, node count, selected node and its params, validation problems, unsaved |
 | Pipeline editor | pipeline, nodes, selected node, problems, Editor or Studio view, Studio step states and picks |
 | Pipelines list | pipelines, recent batches, the open New batch draft (rows, seeds, looks) |
@@ -151,7 +151,9 @@ scraped text), sent with each message, fenced as data. Every summary has the rou
 | Admin | the tab only |
 
 A Create action refuses any control the form shows greyed or hidden, with the form's own reason, using the same
-gating (`addonBlocks`, the Run on rules, `when` / `requires`).
+gating (`addonBlocks`, the value gates of `addons_with` such as H3's Turbo with references, the Run on rules, `when` /
+`requires`); a greyed preset or value says why and what to do ("Turbo Ref LoRA not downloaded: get it in Models, or
+pick another value").
 
 **navigate** targets (from `web_service/app/(app)`); it resolves when the new screen has registered its actions
 (about 10 s, else "screen did not load"); actions after it in the same batch are dropped and the new summary comes

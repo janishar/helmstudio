@@ -263,6 +263,26 @@ describe("Create's actions", () => {
     });
   });
 
+  it("the summary reads a field at its default as its value, marked default, never empty (alpha.9)", async () => {
+    // the owner's chat: Set Length 5.2 s, Steps 8, Seed "done", then the summary read them back empty (it read the
+    // run's inputs, which leave defaults out) and the model thought its sets had failed
+    const { reg, call } = start();
+    const at = (key: string) =>
+      (reg.summary().fields as unknown as { fields: Record<string, unknown>[] }).fields.find(
+        (x) => x.key === key,
+      )!;
+    await waitFor(() => expect(at("duration.frames")).toBeTruthy());
+    const first = at("duration.frames");
+    expect(first).toMatchObject({ default: true, seconds: expect.any(Number) });
+    expect(first).toMatchObject({ value: 49, seconds: 2 });
+    await call("change", { key: "duration.frames", value: 121 });
+    expect(at("duration.frames")).toMatchObject({ value: 121, seconds: 5 });
+    expect(at("duration.frames").default).toBeUndefined();
+    await call("change", { key: "duration.frames", value: 49 });
+    expect(at("duration.frames")).toMatchObject({ value: 49, default: true });
+    expect((reg.summary().fields as unknown as { errors: unknown[] }).errors).toEqual([]);
+  });
+
   it("an unknown workflow is not installed: get it in Models", async () => {
     const { call } = start();
     expect(out(await call("switchTo", { workflow: "LTX 2.3" }))).toMatchObject({

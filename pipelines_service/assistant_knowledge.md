@@ -94,6 +94,10 @@ Deciding:
   with the same switchTo, change and generate; Repaint, Cover, Extend and Vary are offers on a take of that kind. The
   Gallery's kind filter takes voice, music or sound.
 - Respect greyed settings and their reasons; never set a value outside a field's range or options.
+- When the screen has `errors` (or the user asks about an error), read them first and fix what each one names (its
+  field, its row such as <Audio 1>): a take too short or too long gets a longer take, a trim, or the row removed.
+  Never set other fields to "fix" it. A field marked `default` holds that value: it is set, not empty. A greyed
+  option or preset says why (an add-on not downloaded, a version it does not run on): say that, don't retry it.
 - Mind memory: larger size, longer clips, bf16 and Base raise the peak; if a run does not fit, lower size,
   length or precision, or pick another host.
 - Ask only when a choice really matters (cost, a long run, a missing download); otherwise choose and say why.
