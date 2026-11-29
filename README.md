@@ -45,6 +45,10 @@
   can be rerun, stopped or set louder or quieter. Play plays the board as a rough cut; Export makes the MP4 in one
   step, or Send to Timeline cuts it further. Ask the Assistant and its built-in Magic director plans the board, makes
   the views, frames and shots, and gives each speaking character a voice.
+- **Change the size and frame rate later.** A Magic board or a Timeline sequence takes a new size (9:16 1080 × 1920
+  among the presets) and any frame rate after it is made, in one undoable edit; shots made at the old size are fitted
+  and scaled, with a badge and Run again at the new size. Each clip or block can fit on its own (Fit, Fill, Fit width,
+  Fit height) and play slow or fast to fill its length, with the sound keeping its pitch.
 - **Fade, crossfade and duck the sound.** Drag fade handles on any audio clip on the Timeline or block in Magic;
   two touching clips crossfade, and music dips under the voice. The fades carry to the player, Send and Export.
 - **Work with the Assistant.** An in-app assistant drives every screen: it fills the form, wires the graph, places

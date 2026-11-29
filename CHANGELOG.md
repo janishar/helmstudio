@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.1.0-alpha.8 (2026-11-29)
+
+Change a film's size and frame rate after it is made, in Magic and on the Timeline, and fit or retime each shot on
+its own.
+
+### What's new
+
+- **Change a Magic board's size and fps after it is made.** The size chip in the board's header opens Canvas:
+  presets (9:16 1080 × 1920 among them) or Custom in steps of 8, any frame rate, and the Fit (crop, fit width, fit
+  height). Every block keeps its time in seconds. Shots made at the old size are fitted and scaled, with a grey badge
+  that says their size ("848 × 480") and **Run again at W × H** in their menu. Big sizes warn when shots may not fit
+  a host's memory. It is one edit, with Undo and a line in History.
+- **Sequence settings on the Timeline.** The size chip opens the same choices for a sequence, any whole fps from 1 to
+  120, and Fit (whole picture, the default, as Export did before), Fill, fit width or fit height. Clips made at
+  another size or fps are fitted and retimed in the player and Export, with the same badge and **Re-render at W × H**.
+- **Each clip and block fits on its own.** Fit, Fill, Fit width or Fit height for an image or video, and **Slow or
+  fast to fill** (0.25× to 4×) to make a take fill its length; audio keeps its pitch. Set it in the Timeline
+  inspector, Magic's block dialog or the right-click menu; the player, Send and Export match.
+- **Takes show their size and length** in Magic's frame and block dialogs and side panel: a video's size and seconds,
+  an image's size, an audio's seconds.
+- **Magic remembers each board's zoom** and scroll in this browser.
+- **The Mac app's start list stays a compact card** on a large or full-screen window.
+- The Assistant and `helm mcp` can do all of the above.
+
+### Known limits
+
+Same as 0.1.0-alpha.6 (the Windows, NVIDIA and Turbo LoRA items moved to 0.1.0-alpha.9), and:
+
+- A shot shown at a bigger size is scaled up, not remade: it is softer until you Run again (or Re-render) at the new
+  size.
+- A big canvas can make shots too big for a host's memory (long LTX shots most of all); Canvas warns, but does not
+  stop it.
+
 ## 0.1.0-alpha.7 (2026-11-29)
 
 A short fix release.
