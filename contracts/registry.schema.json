@@ -4176,7 +4176,7 @@
         "fields"
       ],
       "additionalProperties": false,
-      "description": "API 1.81: what Magic's standard request (MagicRequest) fills in this workflow. `fields` maps each shared field the workflow supports to the param it fills; a field it leaves out is greyed in Magic for this model; every other param is its Advanced. The fields: prompt and line (a text or string param), refs (a rows param whose items have an Image field: the @ picks' pictures, in order), first and last (an image param, or a rows param whose items have an Image field and a `position: seconds` field: a row at the clip's first or last frame; such a rows param left empty bypasses its node), length (a frames param: the block's length on the param's grid; from 1.85 also a float param: the block's seconds, music and sound), width and height (int params: the board's size, or the request's), seed (a seed param), voice (a voice param); from 1.85 (plan 39 phase H) lyrics (a text or string param), instrumental (a bool param: true when the lyrics are empty), key (an enum param: the request's key when it is one of its values), bpm (an int param) and from (a media param that accepts video: the shot's video take, MMAudio's video to sound). The kind must fit the workflow's media (image: image; video: video; voice, music and sound: audio). Checked by the runner at start and by contracts-check.",
+      "description": "API 1.81: what Magic's standard request (MagicRequest) fills in this workflow. `fields` maps each shared field the workflow supports to the param it fills; a field it leaves out is greyed in Magic for this model; every other param is its Advanced. The fields: prompt and line (a text or string param), refs (a rows param whose items have an Image field: the @ picks' pictures, in order), first and last (an image param, or a rows param whose items have an Image field and a `position: seconds` field: a row at the clip's first or last frame; such a rows param left empty bypasses its node), length (a frames param: the block's length on the param's grid; from 1.85 also a float param: the block's seconds, music and sound), width and height (int params: the board's size, or the request's), seed (a seed param), voice (a voice param); from 1.85 (plan 39 phase H) lyrics (a text or string param), instrumental (a bool param: true when the lyrics are empty), key (an enum param: the request's key when it is one of its values), bpm (an int param) and from (a media param that accepts video: the shot's video take, MMAudio's video to sound); from 1.116 refs on a video workflow too, with ref_videos and ref_audios (rows params whose items have a media field accepting video, audio: the request's video and audio takes; MiniMax H3 References). The kind must fit the workflow's media (image: image; video: video; voice, music and sound: audio). Checked by the runner at start and by contracts-check.",
       "properties": {
         "kind": {
           "enum": [
@@ -4272,6 +4272,16 @@
               "type": "string",
               "pattern": "^[a-z][a-z0-9_]{0,63}\\.[a-z][a-z0-9_]{0,63}$",
               "description": "<node id>.<param> of this workflow"
+            },
+            "ref_videos": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}\\.[a-z][a-z0-9_]{0,63}$",
+              "description": "API 1.116: <node id>.<param>, a rows param whose items have a media field accepting video: the request's video-take refs"
+            },
+            "ref_audios": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}\\.[a-z][a-z0-9_]{0,63}$",
+              "description": "API 1.116: <node id>.<param>, a rows param whose items have a media field accepting audio: the request's audio-take refs"
             }
           }
         },

@@ -4717,6 +4717,44 @@ lib/timeline.ts and lib/magic.ts read them, then edits.json takes them).
   dB), Quieter (−3 dB), Reset level, Detach sound (`audio-lines`); on a detached sound: Put sound back; on a linked
   Timeline clip: Unlink.
 
+### Magic: references on video (API 1.116; alpha.9 row 11, plan 45, board docs/mock/MagicReferences.dc.html; normative)
+
+Owner, 2026-11-29: "Yes, add it" (MiniMax H3's reference-to-video, Ref2VA, in Magic). Until 1.116 Magic's video kind
+filled prompt, first, last, length, size and seed, and only the image-to-video workflow had a `standard` block, so a
+video prompt's @handles were only words.
+
+- **The model.** `minimax-h3-references` gets a standard block (kind video, model `MiniMax H3 References`, fields
+  prompt → `prompt.text`, refs → `generate.refs`, ref_videos → `generate.videos`, ref_audios → `generate.audios`,
+  length → `duration.frames`, width / height → `canvas.*`, seed → `seed.seed`; no first or last). It is its own entry
+  in the video picker beside `MiniMax H3` (the same family, so Variant works as 1.94). The video kind's fields become
+  prompt, refs, first, last, length, size, seed; a model without refs greys References (`MiniMax H3 can't take
+  references: pick MiniMax H3 References`), the References model greys First and Last frame (`can't go with a first or
+  last frame`), as every greyed field today.
+- **`MagicModel.refs`** (studio reads it from the params' own schema): images 9, videos 3, audios 3, total 12, max_s 15,
+  mentions `<Picture {n}>`, `<Video {n}>`, `<Audio {n}>`, audio_needs_picture true, not_with [first, last].
+- **The request.** A video block's `refs` hold `MagicRef`s as an image block's: an asset (its picture: the sheet's
+  first view), another block's first or last frame, or another block's take (`part: take`): a picture, a **video take**
+  (a shot) or an **audio take** (a voice, music or sound block). At run time each goes by its take's kind, in order,
+  numbered per kind: pictures to `refs` (`{image}` rows), videos to `ref_videos` (`{video, sound: keep}`, the take's
+  first 15 s; a take under 2 s is refused), audio to `ref_audios` (`{audio}`, first 15 s). The pack's rules hold (the
+  run's 422 as Create's): at most 9 pictures, 3 videos, 3 sounds, 12 in all, 15 s of video and 15 s of sound together,
+  sound needs a picture or a video. A block's references keep their block's shown take at run time; a reference to a
+  block with no take yet is refused (`Shot 3 has no take to use yet`). First and last in the request are kept (a switch
+  back to MiniMax H3 uses them) but never sent with references.
+- **The prompt** (`magicPrompt`): an @handle of an asset among the refs becomes its name and its tag, "Mara <Picture
+  1>" (as an image model's since 1.83, with the model's `mentions.image`); an asset with no picture stays its name. A
+  block's take is named in the prompt by the tag the dialog shows on it ("<Video 1>"), typed or inserted by clicking
+  the tag. Tags are numbered at run time from the refs' order, so a removed reference renumbers the rest; the dialog
+  rewrites the tags in the prompt when that happens.
+- **Turbo Ref LoRA.** The workflow's own `generate.lora: turbo` stays, and the param's `addons_with` already picks Turbo
+  Ref LoRA when any reference is wired: no new field. The plan (`POST …/plan`) and the estimate show it: a host
+  without the add-on refuses as Create does (`needs the Turbo Ref LoRA (1.4 GB): download it in Models`), and its
+  variants [base] keep it to Base (MiniMax H3 on a Mac) until alpha.9 row 2 lands; on a Base fp8 host the model's
+  Variant greys fp8 with that reason. The peak counts video references (`peak_gb`'s `len(videos)`).
+- **The Assistant and helm mcp**: `edit_board` / `try_board_edit` already take a block's `request.refs`; the agent view
+  and `GET /magic/kinds` (show_board's models) carry `MagicModel.refs`; the Magic director skill says when to pick
+  References (a character or place must look like its asset; a shot should move or sound like another).
+
 ### Magic: the Assistant (API 1.87; plan 39 phase F, board MagicBoard frame 8; normative)
 
 - **Tools** (`tools/catalog.json`, surface assistant, served by studio as the thread's owner, its writes labelled

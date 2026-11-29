@@ -3552,3 +3552,46 @@ mark {
   font-weight: 600;
   line-height: 16px;
 }
+
+/* API 1.116 (plan 45, MagicReferences): a reference thumbnail and its tag, the count line */
+.rf {
+  position: relative;
+  width: 64px;
+  height: 40px;
+  border-radius: 9px 9px 9px 4px;
+  background-size: cover;
+  background-position: center;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+}
+.rf i {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 13px;
+}
+.rf.au {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, #86cdea 20%, var(--s3));
+  color: #86cdea;
+}
+.rf.add {
+  display: grid;
+  place-items: center;
+  background: var(--s3);
+  color: var(--t2);
+  box-shadow: inset 0 0 0 1.5px var(--dash);
+}
+.cnt {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--t2);
+}
