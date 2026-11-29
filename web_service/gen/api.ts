@@ -2373,7 +2373,9 @@ export interface paths {
          * From 1.44: set the assistant on or off, its provider and model, web search and the caps
          * @description Admin only (403). Applies from each chat's next input. 422 when `enabled` without a provider, for a provider
          *     that is not an enabled server or remote, a model not in its models, or a search provider that is not an
-         *     enabled provider of kind search; 409 `remote models are off on this deployment` for a remote provider or web
+         *     enabled provider of kind search; from 1.119 422 `name_sessions needs your own provider as the Assistant's
+         *     model` and `run_pipelines needs your own provider as the Assistant's model` when either is true while the
+         *     PUT's provider is not the caller's Only-you one; 409 `remote models are off on this deployment` for a remote provider or web
          *     search while the deployment's switch is off.
          */
         put: operations["studioAdminPutAssistant"];
@@ -3937,14 +3939,16 @@ export interface components {
             sessions: components["schemas"]["StudioSession"][];
             /** @description from 1.92: pass as `cursor` for the next page; null on the last page */
             next_cursor: string | null;
-            /** @description from 1.43: how an untitled session is named after its first run succeeds (the admin's setting, redacted) */
+            /** @description from 1.43: how an untitled session is named after its first run succeeds (the admin's setting, redacted); from 1.119 the caller's own subscription instead while their `name_sessions` is on */
             naming?: {
                 /** @enum {string} */
                 mode: "off" | "local" | "remote";
-                /** @description local: Qwen3.8; remote: the provider's title; null when off */
+                /** @description local: Qwen3.8; remote: the provider's title; null when off; personal: the caller's provider title with a leading `Your` lower-cased (`your Claude subscription`) */
                 named_by: string | null;
-                /** @description the prompt leaves this machine (a provider of kind remote) */
+                /** @description the prompt leaves this machine (a provider of kind remote; from 1.119 always true while personal: a subscription answers off the machine) */
                 remote: boolean;
+                /** @description from 1.119: the caller's own Only-you provider names the caller's sessions (`AssistantSettings.name_sessions`); mode remote */
+                personal: boolean;
             };
         };
         SessionCreate: {
@@ -7889,6 +7893,10 @@ export interface components {
             model: string | null;
             /** @description from 1.61: `provider` is the caller's own Only-you provider: only the caller's chats use it; everyone else's use the deployment's provider. A PUT naming an Only-you provider sets the caller's own choice (the deployment's stays); naming another clears it and sets the deployment's */
             personal?: boolean;
+            /** @description from 1.119, the caller's own (off by default): the caller's new untitled sessions, and the sequences and boards named with them, are named through `provider` (their Only-you one) instead of the shared Session names setting. Always false while `personal` is false (contracts/README.md, Sessions: named by your own subscription) */
+            name_sessions?: boolean;
+            /** @description from 1.119, the caller's own (off by default): write, decide and agent steps on Auto in the caller's own pipelines and batches run on `provider` (their Only-you one) instead of the shared Default model. Always false while `personal` is false (contracts/README.md, Sessions: named by your own subscription) */
+            run_pipelines?: boolean;
             /** @description web search's own egress switch (off by default) */
             web_search: boolean;
             /** @description a provider of kind search */
@@ -7935,6 +7943,10 @@ export interface components {
             limits?: components["schemas"]["AssistantLimits"];
             /** @description from 1.66: the chat window of the provider and model this PUT sets; absent = unchanged */
             window_tokens?: number;
+            /** @description from 1.119: the caller's own switch; absent = unchanged; true needs `provider` to be the caller's Only-you one (422); a PUT naming a shared provider turns it off */
+            name_sessions?: boolean;
+            /** @description from 1.119: the caller's own switch; absent = unchanged; true needs `provider` to be the caller's Only-you one (422); a PUT naming a shared provider turns it off */
+            run_pipelines?: boolean;
         };
         /** @description from 1.15: a custom node a pack registered (registry key pipelines.engine.custom) */
         CustomNode: {
