@@ -15,6 +15,29 @@ import { api, type S } from "@/lib/api";
 import { editText } from "@/components/timeline/assistant";
 import { apply, factsOf, type Op } from "@/lib/timeline";
 import { answer, take } from "./helpers";
+import { coverage } from "./coverage";
+
+/** listed timeline ids the fixture sequence has no state for (a marker, several clips selected, an offer, an audio
+ * take, a detached or linked sound, another size) */
+const TIMELINE_NOT_IN_FIXTURE = [
+  "clip.offer.*",
+  "clip.offers_loading",
+  "clip.save_as_voice",
+  "clip.put_sound_back",
+  "clip.unlink",
+  "clip.rerender_at_size",
+  "clip.move_to_track.*",
+  "marker.rename",
+  "marker.remove",
+  "speed.fill_to_next",
+  "clips.replace",
+  "clips.rerender",
+  "clips.rerender_at_size",
+  "clips.leave_gaps",
+  "clips.deselect",
+  "clips.turn_off",
+  "clips.remove",
+];
 
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -631,5 +654,51 @@ describe("editText", () => {
         { op: "trim", clip: "a", edge: "in", delta: 0.5 },
       ]),
     ).toBe("Placed 2 slots at 0:12 · Trimmed 1 clip");
+  });
+});
+
+// plan 46 phase 2: the lanes' menus are the Timeline's action list; a press is the user's pick with the sequence's Undo
+describe("menu and press on the Timeline", () => {
+  const THINGS = ["a", "b", "c", "s", "m", "sound:a", "A2", "ruler", "gap:A2"];
+
+  it("every menu item has an id listed under timeline in actions.json, none stale", async () => {
+    const { reg, call } = start();
+    await ready();
+    await call("setPlayhead", { at_s: 1 });
+    const menus = await Promise.all(
+      THINGS.map(async (on) => {
+        const m = reg.current()!.spec.menu!(on);
+        return m ? (m.load ? await m.load() : m.items) : [];
+      }),
+    );
+    const c = coverage("timeline", menus);
+    if (process.env.DUMP_IDS) console.log(JSON.stringify({ noId: c.noId, ids: c.ids.sort() }));
+    expect(c.noId).toEqual([]);
+    expect(c.unlisted).toEqual([]);
+    expect(c.stale.filter((k) => !TIMELINE_NOT_IN_FIXTURE.includes(k))).toEqual([]);
+  });
+
+  it("menu lists a clip's items; press refuses a greyed one with its reason, else saves with Undo", async () => {
+    const { reg, call, edits } = start();
+    reg.configure(["user"], {
+      menu: (a) => reg.menu(String(a.on)),
+      press: (a) => reg.press(String(a.on), String(a.id), a.value),
+    });
+    await ready();
+    await call("setPlayhead", { at_s: 30 });
+    const m = out(await call("menu", { on: "a" }));
+    expect((m.result as { items: { id: string }[] }).items.map((x) => x.id)).toContain(
+      "clip.split",
+    );
+    const greyed = out(await call("press", { on: "a", id: "clip.split" }));
+    expect(greyed.status).toBe("failed");
+    expect(greyed.text).toMatch(/ › Split at playhead · greyed: The playhead is not on this clip$/);
+    await call("setPlayhead", { at_s: 1 });
+    const n = edits.length;
+    const pressed = out(await call("press", { on: "a", id: "clip.split" }));
+    expect(pressed.text).toMatch(/ › Split at playhead$/);
+    expect(edits.length).toBe(n + 1);
+    expect(edits.at(-1)!.ops[0]).toMatchObject({ op: "split", track: "V1" });
+    expect(pressed.undo).toBeDefined();
   });
 });

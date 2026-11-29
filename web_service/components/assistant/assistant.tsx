@@ -202,6 +202,8 @@ export function useAssistant(me: S<"User"> | null) {
         navigateTo(reg, a as Parameters<typeof navigateTo>[1], (url) => router.push(url)),
       await: (a, { progress }) => awaitIt(a as { what: string; id: string }, progress),
       readScreen: (a) => reg.read(String(a.part), a.from as number | undefined),
+      menu: (a) => reg.menu(String(a.on)),
+      press: (a) => reg.press(String(a.on), String(a.id), a.value),
     });
   }, [reg, me, router]);
 

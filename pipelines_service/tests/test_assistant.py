@@ -2076,3 +2076,37 @@ async def test_replay_a_big_board_comes_short_then_the_shots_lane_whole_then_the
     yes = [r for r in c.tools.asked if r["tool"] == "edit_board"][-1]
     assert yes["confirmed"] is True and yes["args"]["ops"][0]["set"]["request"]["prompt"] == prompt
     assert step["done"] and step["text"] == "Shot 9 now has the fox looking back."
+
+
+# --- the menu as actions (plan 46 phase 2, API 1.118)
+
+
+def test_every_menu_item_in_actions_json_is_offered_on_its_screen():
+    """Each screen's actions.json `items` are pressable there: menu and press are offered on its routes, and every
+    listed id (a `*` part filled) passes the press check; an id from another screen does not."""
+    screens = assistant._files()[1]
+    with_items = {n: sc for n, sc in screens.items() if sc.get("items")}
+    assert {"magic", "timeline"} <= set(with_items)
+    for name, sc in with_items.items():
+        for route in sc["routes"]:
+            assert assistant.action_spec("press", route, {"user", "admin"})["effect"] == "line"
+            assert assistant.action_spec("menu", route, {"user", "admin"})
+            for k, v in sc["items"].items():
+                assert v["on"], (name, k)
+                assert assistant.press_unknown(route, k.replace("*", "x1")) is None, (name, k)
+    assert assistant.press_unknown("/magic", "clip.split").startswith("press: clip.split is not a menu item")
+    assert assistant.press_unknown("/", "anything") is None  # Create has no items yet: the tab answers
+
+
+async def test_a_press_of_an_unknown_item_is_asked_again_and_a_known_one_reaches_the_tab(pool, fake):
+    c = magic_chat(pool, fake)
+    c.script(calls(("press", {"on": "s2", "id": "clip.split"})),
+             calls(("press", {"on": "s2", "id": "block.split"})))  # fmt: skip
+    global ACTIONS
+    keep, ACTIONS = ACTIONS, [*ACTIONS, "menu", "press"]
+    try:
+        step = await c.say("split shot 2")
+    finally:
+        ACTIONS = keep
+    assert "press: clip.split is not a menu item on this screen" in c.asked()[1]["messages"][1]["content"]
+    assert [(a["name"], a["args"]) for a in step["actions"]] == [("press", {"on": "s2", "id": "block.split"})]

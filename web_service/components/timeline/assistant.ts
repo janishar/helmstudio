@@ -6,6 +6,8 @@
 import { api, editTimeline, editTimelineRetry, getTimeline, message, ok, type S } from "@/lib/api";
 import { done, failed, ordinal, placeInLine, type Asked, type Outcome } from "@/lib/assistant";
 import type { ScreenSpec } from "@/components/assistant/tools";
+import type { Item } from "@/components/context-menu";
+import { findItem, pick, refusal } from "@/lib/menu-press";
 import { hasSound, takeById, type LibraryAsk } from "@/components/assistant/library";
 import type { VoiceCtx } from "@/components/create/voices";
 import type { ShotSlot } from "@/components/timeline/shot";
@@ -60,6 +62,13 @@ export type TimelineCtx = {
   ) => Promise<FormSlot>;
   dialog: (a: LibraryAsk, progress: (text: string) => void) => Promise<Outcome>;
   voiceCtx: VoiceCtx;
+  /** plan 46: the lanes' right-click menu of a thing (editor's menuOf); `then` selects what it acts on */
+  menu?: (on: string) => {
+    title: string;
+    items: Item[];
+    then?: () => void;
+    load?: () => Promise<Item[]>;
+  } | null;
 };
 
 const VERB: Record<Op["op"], [string, string]> = {
@@ -298,6 +307,32 @@ export function timelineTools(c: TimelineCtx): ScreenSpec {
               : null,
           }
         : { sequence: null },
+    // plan 46: the lanes' menus are its action list; a press is the user's pick, an edit with the sequence's Undo
+    menu: (on) => c.menu?.(on) ?? null,
+    selected: () => (c.sel.length ? "selection" : null),
+    press: (on, id, value) =>
+      need(async () => {
+        const m = c.menu?.(on);
+        if (!m) return failed(`Press · nothing called ${on} on the sequence: read it for its ids`);
+        const f = findItem(m.load ? await m.load() : m.items, id, [m.title]);
+        const no = refusal(f, id, value);
+        if (no) return no;
+        const before = c.get()!.revision;
+        m.then?.(); // selects what it acts on, as the right-click does
+        pick(f!.item, value);
+        await c.inQueue(async () => undefined); // its edits saved
+        const n = c.get()!.revision - before;
+        let after = c.get()!.revision;
+        const line = f!.path.join(" › ");
+        return n > 0
+          ? done(line, {
+              undo: {
+                undo: async () => (after = await history(c, n, false, () => after)),
+                redo: async () => (after = await history(c, n, true, () => after)),
+              },
+            })
+          : done(line);
+      }),
     actions: {
       edit: ({ ops }) =>
         need(async () => {

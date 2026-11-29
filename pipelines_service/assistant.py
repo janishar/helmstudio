@@ -53,7 +53,7 @@ import assistant_memory as mem
 import consumer
 import providers
 import remote
-from assistant_check import allowed_handles, check, not_plain, unplanned  # noqa: F401 - not_plain, unplanned: tests
+from assistant_check import allowed_handles, check, not_plain, press_unknown, unplanned  # noqa: F401 - tests
 from assistant_magic import MAGIC_CARDS, MAGIC_RUNS, magic_card, magic_done
 from messaging import schemas
 from messaging.publisher import envelope, send

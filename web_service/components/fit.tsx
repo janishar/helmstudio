@@ -146,12 +146,14 @@ export function fitRow(
   off?: string,
 ): Item {
   return {
+    id: "fit",
     label: "Fit",
     icon: Scan,
     off,
     items: [
-      { label: def, checked: !cur, onPick: () => cur && onSet(null) },
+      { id: "fit.default", label: def, checked: !cur, onPick: () => cur && onSet(null) },
       ...FITS.map((f) => ({
+        id: `fit.${f}`,
         label: FIT_LABEL[f],
         keys: FIT_HINT[f],
         checked: cur === f,
@@ -172,16 +174,19 @@ export function speedRow(
   extra?: Item,
 ): Item {
   return {
+    id: label.toLowerCase(),
     label,
     icon: Gauge,
     off,
     items: [
       {
+        id: `${label.toLowerCase()}.trim`,
         label: label === "Time" ? "Trim / hold" : "Trim",
         checked: !fill,
         onPick: () => fill && onSet(false),
       },
       {
+        id: `${label.toLowerCase()}.fill`,
         label: "Slow or fast to fill",
         keys: fill && rate ? rateText(rate) : undefined,
         checked: fill,

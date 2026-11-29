@@ -201,3 +201,16 @@ Owner, 2026-11-29: "yes build it", with these picks for the open questions:
   ErrorNote alone: the app has no shared field-error component (about 48 red lines are drawn by hand), so reading what
   is shown covers them all with no code per form. A screen's own `errors` (Create's per field and row, with `key`)
   come first; a shown line with the same text is not repeated.
+- **Phase 2** (API 1.118, same version: alpha.9 not released): `menu` and `press` are shell actions answered by the
+  screen that has menus. `AssistantScreen.items` is an object `{on, title, items}` (the selection's top-level items,
+  ≤ 64), not a bare list, so the model knows what `on` they belong to. Item ids were written into the builders once
+  by a script from each item's place (`block.split`, `clip.mute_sound`, `lane.rename`) and are plain literals from
+  then on; a part a thing names is its id (`block.move_to_lane.<lane>`). actions.json `items` lists them with the
+  kinds of thing that hold them, and no `effect` per item: the wrapped Act decides what asks (an item that forgets
+  to say it spends still cannot). Magic's press records the edit or run and shows the `board_edit` / `magic_run`
+  card in the drawer (Apply / Run); it is not drawn on the board as the server's board_edit proposal is. The
+  Timeline's menus moved out of the right-click handler into `menuFor(on)` (the same items), and a press there is the
+  user's own pick with Undo counted in saved revisions. Pipelines asks the model again for a press id its screen
+  does not list. Not yet: "Always allow" for Undo-able presses (owner pick 3) waits for the card's button (phase 3,
+  with the check line's design-system change); a dialog item opens its dialog (pick 5, fill and save, comes with
+  Create and the Gallery in phase 4).

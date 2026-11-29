@@ -293,7 +293,8 @@ function Editor({ board }: { board: Board }) {
     setSel([id]);
     setOpened(id);
   }, []);
-  // the Assistant's screen actions and summary (tools/actions.json `magic`)
+  // the Assistant's screen actions and summary (tools/actions.json `magic`); its menu and press act through `act`
+  const actRef = useRef<Act | null>(null);
   useScreenTools({
     // eslint-disable-next-line react-hooks/refs -- the player is read when an action runs, after render
     ...magicTools({
@@ -313,6 +314,7 @@ function Editor({ board }: { board: Board }) {
       play: (f) => player.current?.play(f),
       pause: () => player.current?.pause(),
       seek,
+      act: () => actRef.current,
     }),
     // the Assistant's Stop offers to stop its runs on this board too
     // (read again: a run the Assistant started may not have reached the board yet)
@@ -446,6 +448,9 @@ function Editor({ board }: { board: Board }) {
     }),
     [doc, takes, mode, frame, sel, edit, run, stop, board, open, seek, clip],
   );
+  useEffect(() => {
+    actRef.current = act;
+  });
 
   // zoom: fit (the whole board across) up to 240 px a second, ×1.25 a step
   const total = duration(doc);

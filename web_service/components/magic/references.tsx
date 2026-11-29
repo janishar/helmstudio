@@ -55,6 +55,7 @@ function artOf(d: Doc, takes: Takes, r: Ref) {
 function pickItems(d: Doc, self: string, refs: Ref[], toggle: (r: Ref) => void): Item[] {
   const on = (r: Ref) => refs.some((x) => refKey(x) === refKey(r));
   const item = (r: Ref, label: string, off?: string): Item => ({
+    id: `ref.${refKey(r)}`,
     label,
     checked: on(r),
     off,
@@ -141,19 +142,22 @@ export function ReferencesField({
           title: refName(d, t.r, t.label),
           items: [
             {
+              id: "ref.insert_tag",
               label: "Insert tag in prompt",
               icon: AtSign,
               onPick: () =>
                 set({ ...req, prompt: `${(req.prompt ?? "").trimEnd()} ${t.tag}`.trim() }),
             },
-            onShow && { label: "Show it", icon: Eye, onPick: () => onShow(t.r) },
+            onShow && { id: "ref.show", label: "Show it", icon: Eye, onPick: () => onShow(t.r) },
             {
+              id: "ref.move_earlier",
               label: "Move earlier",
               icon: ArrowLeft,
               off: i ? undefined : "first",
               onPick: () => move(i, i - 1),
             },
             {
+              id: "ref.move_later",
               label: "Move later",
               icon: ArrowRight,
               off: i < refs.length - 1 ? undefined : "last",
@@ -161,6 +165,7 @@ export function ReferencesField({
             },
             "-",
             {
+              id: "ref.remove",
               label: "Remove",
               icon: Trash2,
               danger: true,
@@ -254,17 +259,20 @@ export function referencesItem(a: Act, b: Block): Item {
   const set = (next: Ref[]) =>
     a.edit({ op: "block", id: b.id, set: { request: withRefs(d, a.takes, b.request, next, m) } });
   return {
+    id: "block.references",
     label: "References",
     icon: Images,
     keys: tags.length ? String(tags.length) : undefined,
     items: [
       ...tags.map((t) => ({
+        id: `block.references.${refKey(t.r)}`,
         label: refName(d, t.r, t.label),
         onPick: () => ("asset" in t.r ? a.openAsset?.(t.r.asset) : a.select([t.r.block])),
       })),
       tags.length > 0 && "-",
-      { label: "Add…", icon: Plus, onPick: () => a.open(b.id) },
+      { id: "block.references.add", label: "Add…", icon: Plus, onPick: () => a.open(b.id) },
       {
+        id: "block.references.clear",
         label: "Clear references",
         icon: Trash2,
         off: tags.length ? undefined : "None yet",
@@ -283,6 +291,7 @@ export function asReferenceItem(a: Act, id: string, asset = false): Item {
   const r = pickOf(id, asset);
   const shots = d.blocks.filter((x) => x.kind === "video" && x.id !== id);
   return {
+    id: "block.use_as_reference",
     label: "Use as reference in",
     icon: Images,
     off: shots.length ? undefined : "No shot on the board yet",
@@ -291,6 +300,7 @@ export function asReferenceItem(a: Act, id: string, asset = false): Item {
       const refs = s.request.refs ?? [];
       const on = refs.some((x) => refKey(x) === refKey(r));
       return {
+        id: `block.use_as_reference.${s.id}`,
         label: s.name,
         checked: on,
         keys: m?.refs ? undefined : "not References",

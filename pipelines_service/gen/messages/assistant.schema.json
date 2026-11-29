@@ -157,6 +157,34 @@
               }
             }
           }
+        },
+        "items": {
+          "type": "object",
+          "required": [
+            "on",
+            "title",
+            "items"
+          ],
+          "additionalProperties": false,
+          "description": "from 1.118 (plan 46): what the selection can do: its menu's items, one level (a submenu says more), so the model rarely calls menu first; press {on, id} picks one",
+          "properties": {
+            "on": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "$ref": "#/$defs/menuItem"
+              }
+            }
+          }
         }
       }
     },
@@ -679,6 +707,89 @@
           "items": {
             "$ref": "#/$defs/shot"
           }
+        }
+      }
+    },
+    "menuItem": {
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "additionalProperties": false,
+      "description": "from 1.118 (plan 46): a menu item as the user sees it, by its hand-written id (never from the label)",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "keys": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "its shortcut, or a value shown on the right"
+        },
+        "off": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "greyed: the reason, as on hover"
+        },
+        "checked": {
+          "type": "boolean"
+        },
+        "danger": {
+          "type": "boolean"
+        },
+        "yours": {
+          "type": "boolean",
+          "description": "the user's only: press refuses it"
+        },
+        "value": {
+          "type": "object",
+          "required": [
+            "title",
+            "value",
+            "min",
+            "max",
+            "unit"
+          ],
+          "additionalProperties": false,
+          "description": "a length typed in its popover: press gives it as value",
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "value": {
+              "type": "number"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string",
+              "maxLength": 8
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/menuItem"
+          }
+        },
+        "more": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "a submenu not listed here: its item count"
         }
       }
     }

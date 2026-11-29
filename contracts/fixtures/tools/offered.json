@@ -252,7 +252,9 @@
     "await",
     "delete",
     "filter",
+    "menu",
     "navigate",
+    "press",
     "readScreen",
     "rename",
     "saveAsElement",
@@ -272,7 +274,9 @@
    ],
    "expect": [
     "await",
+    "menu",
     "navigate",
+    "press",
     "readScreen"
    ]
   },
@@ -287,8 +291,10 @@
     "cancelJob",
     "delete",
     "download",
+    "menu",
     "navigate",
     "openRow",
+    "press",
     "readScreen"
    ]
   },
@@ -300,9 +306,11 @@
    ],
    "expect": [
     "await",
+    "menu",
     "navigate",
     "openBlock",
     "play",
+    "press",
     "readScreen",
     "scrub",
     "select"

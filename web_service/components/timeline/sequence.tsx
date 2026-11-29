@@ -122,6 +122,7 @@ export function fitSpeedRows(
       const hold = next.at! - c.at!;
       const r = (c.out! - c.in!) / hold;
       toNext = {
+        id: "speed.fill_to_next",
         label: "Fill to the next clip",
         keys: `${+r.toFixed(2)}×`,
         off: off ?? (r > 4 || r < 0.25 ? "Past 0.25× to 4×" : undefined),

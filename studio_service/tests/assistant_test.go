@@ -206,6 +206,7 @@ func TestAssistantChat(t *testing.T) {
 	shown := screen("/gallery", "search")
 	shown["errors"] = []any{map[string]any{"where": "Gallery", "text": "Could not rename it"}} // API 1.118
 	shown["more"] = []any{map[string]any{"part": "takes", "what": "40 items", "chars": 9000}}
+	shown["items"] = map[string]any{"on": "selection", "title": "Shot 2", "items": []any{map[string]any{"id": "block.open", "label": "Open"}}}
 	accepted := e.call(userA, "POST", msgs, map[string]any{"kind": "message", "client_id": tabA,
 		"text": "  Make a portrait of @mara  ", "screen": shown}, 202)
 	entry := accepted["entry"].(map[string]any)

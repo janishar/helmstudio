@@ -799,6 +799,12 @@ type AssistantScreen struct {
 		What  string `json:"what"`
 		Chars *int   `json:"chars"`
 	} `json:"more,omitempty"`
+	// the selection's menu items (plan 46 phase 2): pipelines checks each item against the schema
+	Items *struct {
+		On    string            `json:"on"`
+		Title string            `json:"title"`
+		Items []json.RawMessage `json:"items"`
+	} `json:"items,omitempty"`
 }
 
 // check is the 422 detail.
@@ -819,6 +825,9 @@ func (sc *AssistantScreen) check() string {
 		return "screen: at most 100 errors and 32 more"
 	}
 	n := utf8.RuneCountInString
+	if it := sc.Items; it != nil && (n(it.On) < 1 || n(it.On) > 200 || n(it.Title) > 200 || it.Items == nil || len(it.Items) > 64) {
+		return "screen.items: on (1-200 characters), a title and at most 64 items"
+	}
 	in := func(s *string, most int) bool { return s == nil || (*s != "" && n(*s) <= most) }
 	for _, e := range sc.Errors {
 		if n(e.Where) < 1 || n(e.Where) > 80 || n(e.Text) < 1 || n(e.Text) > 500 || !in(e.Field, 80) || !in(e.Key, 120) || !in(e.Row, 40) {

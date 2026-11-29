@@ -1,0 +1,157 @@
+// Magic's menus as the Assistant's actions (plan 46 §1, API 1.118; board docs/mock/AssistantControl.dc.html): `menu`
+// builds a thing's menu with the board's own builders, `press` builds it again at press time and picks the item with
+// a wrapped Act. The wrap is where safety sits, not the items: an edit becomes the board_edit card (Apply), a run or
+// anything that spends the magic_run card (Run), so an item that forgets to say it spends still cannot spend.
+import {
+  assetMenu,
+  blockMenu,
+  effectMenu,
+  emptyMenu,
+  joinMenu,
+  laneMenu,
+  multiMenu,
+  tieMenu,
+  viewMenu,
+  type Act,
+} from "@/components/magic/menus";
+import type { Item } from "@/components/context-menu";
+import { done, failed, type Asked, type Outcome } from "@/lib/assistant";
+import { findItem, pick, refusal } from "@/lib/menu-press";
+import { joins, type Op } from "@/lib/magic";
+
+/** The thing kinds `menu` and `press` take on Magic (actions.json magic `items`' `on`). */
+export type MagicOn =
+  "block" | "selection" | "lane" | "empty" | "asset" | "join" | "tie" | "effect" | "view";
+
+/** The menu of a thing on the board: a block id, `selection`, a lane id, `<lane>@<seconds>` (the empty lane there),
+ * an asset id, a join's key, `tie:<block>`; null when there is none. */
+export function magicMenu(
+  a: Act,
+  on: string,
+): { title: string; items: Item[]; kind: MagicOn } | null {
+  const d = a.doc;
+  let id = on;
+  if (on === "selection") {
+    if (a.sel.length > 1) return { ...multiMenu(a, a.sel), kind: "selection" };
+    id = a.sel[0] ?? "";
+  }
+  const b = d.blocks.find((x) => x.id === id);
+  if (b) return { ...blockMenu({ ...a, sel: [b.id] }, b), kind: "block" };
+  // `<block>#<n>`: its nth effect badge (from 1); `<asset>/<take>`: a view on its sheet
+  const [bid, nth] = id.split("#");
+  const fx = nth && d.blocks.find((x) => x.id === bid);
+  if (fx && fx.effects[Number(nth) - 1])
+    return { ...effectMenu(a, fx, Number(nth) - 1), kind: "effect" };
+  const [aid, take] = id.split("/");
+  const sheet = take && d.assets.find((x) => x.id === aid);
+  if (sheet && sheet.sheet.includes(take)) return { ...viewMenu(a, sheet, take), kind: "view" };
+  const [lid, at] = id.split("@");
+  const lane = d.lanes.find((l) => l.id === lid);
+  if (lane && at !== undefined && Number.isFinite(Number(at)))
+    return {
+      ...emptyMenu(a, lane, Math.max(0, Math.round(Number(at) * d.target.fps))),
+      kind: "empty",
+    };
+  if (lane) return { ...laneMenu(a, lane), kind: "lane" };
+  const x = d.assets.find((y) => y.id === id);
+  if (x) return { ...assetMenu(a, x), kind: "asset" };
+  if (id.startsWith("tie:")) {
+    const l = d.links.find((y) => y.block === id.slice(4));
+    if (l) return { ...tieMenu(a, l), kind: "tie" };
+  }
+  for (const l of d.lanes) {
+    const j = joins(d, l.id).find((y) => y.key === id);
+    if (j) return { ...joinMenu(a, j), kind: "join" };
+  }
+  return null;
+}
+
+/** `press` on Magic: the item picked with an Act that records edits and runs instead of doing them, then a card for
+ * them (nothing recorded: a select, a seek, a dialog opened, done at once). A dialog the pick opened is the user's
+ * from then on: what it does later goes to the board as the user's own. */
+export function magicPress(real: Act, on: string, id: string, value?: unknown): Outcome | Asked {
+  const ops: Op[] = [];
+  const runs: string[] = [];
+  const spends: (() => void)[] = [];
+  const edits: (() => void)[] = [];
+  let live = false; // after the press: the user's dialog acts as the user
+  const rec: Act = {
+    ...real,
+    edit: (op) => (live ? real.edit(op) : void ops.push(...(Array.isArray(op) ? op : [op]))),
+    run: (ids) => (live ? real.run(ids) : void runs.push(...ids)),
+    runWhenAdded: undefined,
+    detach: undefined, // its edit (detachOps) is recorded as one
+    views:
+      real.views &&
+      ((...x) => (live ? real.views!(...x) : void spends.push(() => real.views!(...x)))),
+    fromBoard:
+      real.fromBoard &&
+      ((...x) => (live ? real.fromBoard!(...x) : void spends.push(() => real.fromBoard!(...x)))),
+    paste:
+      real.paste &&
+      ((...x) => (live ? real.paste!(...x) : void edits.push(() => real.paste!(...x)))),
+    // a lane is renamed inline: with a value it is the lane op the inline edit makes
+    rename: (lane) =>
+      typeof value === "string" && value.trim()
+        ? void ops.push({ op: "lane", id: lane, set: { name: value.trim() } })
+        : real.rename(lane),
+  };
+  const m = magicMenu(rec, on);
+  if (!m) return failed(`Press · nothing called ${on} on the board: read the board for its ids`);
+  const f = findItem(m.items, id, [m.title.split(" · ")[0]]);
+  const no = refusal(f, id, value);
+  if (no) return no;
+  try {
+    pick(f!.item, value);
+  } finally {
+    live = true;
+  }
+  const line = f!.path.join(" › ");
+  const added = new Set(ops.flatMap((o) => (o.op === "add" && o.block.id ? [o.block.id] : [])));
+  const apply = () => {
+    if (ops.length) real.edit(ops);
+    edits.forEach((g) => g());
+    const now = runs.filter((r) => !added.has(r) || !real.runWhenAdded);
+    if (now.length) real.run(now);
+    runs.filter((r) => added.has(r) && real.runWhenAdded).forEach((r) => real.runWhenAdded!(r));
+    spends.forEach((g) => g());
+  };
+  const name = (b: string) =>
+    real.doc.blocks.find((x) => x.id === b)?.name.split(" · ")[0] ?? "the new block";
+  if (runs.length || spends.length)
+    return {
+      card: {
+        kind: "magic_run",
+        title: `Run · ${line}`,
+        rows: [
+          ["Item", line],
+          ...(runs.length ? [["Runs", runs.map(name).join(", ")] as [string, string]] : []),
+          ...(ops.length
+            ? [
+                ["Changes", `${ops.length} change${ops.length === 1 ? "" : "s"} first`] as [
+                  string,
+                  string,
+                ],
+              ]
+            : []),
+        ],
+        tags: ["uses the GPU"],
+        go: "RUN",
+        fine: "The same as the menu item on the board. Nothing runs before your Yes.",
+      },
+      yes: async () => (apply(), done(`You clicked RUN · ${line}`)),
+    };
+  if (ops.length || edits.length)
+    return {
+      card: {
+        kind: "board_edit",
+        title: "Assistant's change",
+        rows: [["Change", line]],
+        tags: ["changes the board"],
+        go: "APPLY",
+        fine: "The same as the menu item on the board. ⌘Z on the board takes it back.",
+      },
+      yes: async () => (apply(), done(`Applied · ${line}`)),
+    };
+  return done(line);
+}

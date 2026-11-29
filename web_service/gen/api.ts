@@ -7514,6 +7514,36 @@ export interface components {
                 what: string;
                 chars: number;
             }[];
+            /** @description from 1.118 (plan 46): what the selection can do: its menu's items, one level (a submenu says more), so the model rarely calls menu first; press {on, id} picks one */
+            items?: {
+                on: string;
+                title: string;
+                items: components["schemas"]["AssistantMenuItem"][];
+            };
+        };
+        /** @description twin of assistant.schema.json menuItem (from 1.118, plan 46): a menu item as the user sees it, by its hand-written id (never from the label) */
+        AssistantMenuItem: {
+            id: string;
+            label: string;
+            /** @description its shortcut, or a value shown on the right */
+            keys?: string;
+            /** @description greyed: the reason, as on hover */
+            off?: string;
+            checked?: boolean;
+            danger?: boolean;
+            /** @description the user's only: press refuses it */
+            yours?: boolean;
+            /** @description a length typed in its popover: press gives it as value */
+            value?: {
+                title: string;
+                value: number;
+                min: number;
+                max: number;
+                unit: string;
+            };
+            items?: components["schemas"]["AssistantMenuItem"][];
+            /** @description a submenu not listed here: its item count */
+            more?: number;
         };
         /** @description twin of assistant.schema.json action: one screen action for the tab to run */
         AssistantAction: {

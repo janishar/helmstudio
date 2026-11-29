@@ -157,6 +157,9 @@ const PANEL = "timeline-side-panel";
 type Opened = string | null;
 
 /** The editor; `id` is the sequence to open (else the one opened last, else the newest). */
+
+/** A lane thing's menu (menuFor): what openMenu shows, what runs once it is open, the items with offers. */
+type LaneMenu = { title: string; items: Item[]; then?: () => void; load?: () => Promise<Item[]> };
 export function TimelineEditor({ id }: { id?: string }) {
   const router = useRouter();
   const [tl, setTl] = useState<Timeline | null>(null);
@@ -774,35 +777,65 @@ export function TimelineEditor({ id }: { id?: string }) {
   }, []);
 
   // ------------------------------------------------------------------ right-click menus (alpha.5 item 17, ContextMenus frames 1-3)
-  function laneMenu(e: React.MouseEvent, on: LaneAt) {
+  /** The menu of a thing on the lanes, as its right-click opens it; `alt`: ⌥ (the one clip, not its linked ones).
+   * `then` runs once it is open (it selects what it acts on), `load` gives the items again with the clip's offers. */
+  function menuFor(on: LaneAt, alt = false): LaneMenu | undefined {
     if (!doc || !g || !tl) return;
     const busyWhy = "The shot is still running";
     const audioTracks = doc.tracks.slice(1);
     const zoomItems: Item[] = [
-      { label: "Zoom in", icon: ZoomIn, keys: mod("="), onPick: () => zoomTo(pps * 1.25) },
-      { label: "Zoom out", icon: ZoomOut, keys: mod("−"), onPick: () => zoomTo(pps * 0.8) },
-      { label: "Fit", icon: Maximize2, keys: "⇧Z", checked: atFit, onPick: () => void fit() },
+      {
+        id: "zoom.in",
+        label: "Zoom in",
+        icon: ZoomIn,
+        keys: mod("="),
+        onPick: () => zoomTo(pps * 1.25),
+      },
+      {
+        id: "zoom.out",
+        label: "Zoom out",
+        icon: ZoomOut,
+        keys: mod("−"),
+        onPick: () => zoomTo(pps * 0.8),
+      },
+      {
+        id: "zoom.fit",
+        label: "Fit",
+        icon: Maximize2,
+        keys: "⇧Z",
+        checked: atFit,
+        onPick: () => void fit(),
+      },
     ];
     const markerAt = (t: number) =>
       commit({ op: "marker", id: "", at: Math.min(t, doc.duration_s) });
     if (on.kind === "ruler")
-      return openMenu(e, {
+      return {
         title: `Ruler at ${shortTime(on.t)}`,
         items: [
-          { label: "Add marker", icon: Flag, keys: "M", onPick: () => markerAt(on.t) },
           {
+            id: "ruler.add_marker",
+            label: "Add marker",
+            icon: Flag,
+            keys: "M",
+            onPick: () => markerAt(on.t),
+          },
+          {
+            id: "ruler.mark_in",
             label: "Mark in",
             icon: ChevronsRight,
             keys: "I",
             onPick: () => setRange((r) => markRange(r, "in", on.t, doc.duration_s)),
           },
           {
+            id: "ruler.mark_out",
             label: "Mark out",
             icon: ChevronsLeft,
             keys: "O",
             onPick: () => setRange((r) => markRange(r, "out", on.t, doc.duration_s)),
           },
           {
+            id: "ruler.clear_range",
             label: "Clear range",
             icon: X,
             keys: "⌥X",
@@ -813,6 +846,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           ...zoomItems,
           "-",
           {
+            id: "ruler.snapping",
             label: "Snapping",
             icon: Magnet,
             keys: "N",
@@ -820,6 +854,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             onPick: () => setSnap((x) => !x),
           },
           {
+            id: "ruler.hover_scrub",
             label: "Hover scrub",
             icon: MousePointer2,
             keys: "⇧S",
@@ -827,19 +862,21 @@ export function TimelineEditor({ id }: { id?: string }) {
             onPick: () => setScrub((x) => !x),
           },
         ],
-      });
+      };
     if (on.kind === "marker") {
       const m = doc.markers?.find((x) => x.id === on.id);
-      return openMenu(e, {
+      return {
         title: m?.name || `Marker at ${shortTime(m?.at ?? 0)}`,
         items: [
           {
+            id: "marker.rename",
             label: "Rename",
             icon: Pencil,
             onPick: () => (setSel([]), setTrack(null), setMarker(on.id)),
           },
           "-",
           {
+            id: "marker.remove",
             label: "Remove marker",
             icon: Trash2,
             keys: "Delete",
@@ -847,36 +884,50 @@ export function TimelineEditor({ id }: { id?: string }) {
             onPick: () => commit({ op: "remove_marker", id: on.id }),
           },
         ],
-      });
+      };
     }
     if (on.kind === "track") {
       const t = audioTracks.find((x) => x.name === on.track);
       if (!t) return;
-      return openMenu(e, {
+      return {
         title: on.track,
         items: [
           {
+            id: "track.mute",
             label: "Mute",
             icon: VolumeX,
             checked: !!t.mute,
             onPick: () => commit({ op: "track", track: on.track, mute: !t.mute }),
           },
           {
+            id: "track.add_clips",
             label: `Add clips to ${on.track}`,
             icon: ListPlus,
             onPick: () => setPicker({ track: on.track }),
           },
-          { label: "New line", icon: Mic, onPick: () => openLine(at, on.track) },
           {
+            id: "track.new_line",
+            label: "New line",
+            icon: Mic,
+            onPick: () => openLine(at, on.track),
+          },
+          {
+            id: "track.add_track",
             label: "Add audio track",
             icon: Plus,
             off: doc.tracks.length >= 9 ? "Eight audio tracks at most" : undefined,
             onPick: () => commit({ op: "add_track" }),
           },
           "-",
-          { label: "Remove track", icon: Trash2, danger: true, onPick: () => askRemove(on.track) },
+          {
+            id: "track.remove",
+            label: "Remove track",
+            icon: Trash2,
+            danger: true,
+            onPick: () => askRemove(on.track),
+          },
         ],
-      });
+      };
     }
     if (on.kind === "gap") {
       const t = audioTracks.find((x) => x.name === on.track);
@@ -885,23 +936,37 @@ export function TimelineEditor({ id }: { id?: string }) {
       const before = Math.max(0, ...spans.filter((x) => x.s[1] <= on.t).map((x) => x.s[1]));
       const after = spans.filter((x) => x.s[0] >= on.t).sort((a, b) => a.s[0] - b.s[0]);
       const gap = after.length ? after[0].s[0] - before : 0;
-      return openMenu(e, {
+      return {
         title: `${on.track} at ${shortTime(on.t)}`,
         items: [
           {
+            id: "gap.new_shot",
             label: "New shot",
             icon: Clapperboard,
             onPick: () => (setLine(false), setShot({ at: on.t })),
           },
-          { label: "New line", icon: Mic, onPick: () => openLine(on.t, on.track) },
           {
+            id: "gap.new_line",
+            label: "New line",
+            icon: Mic,
+            onPick: () => openLine(on.t, on.track),
+          },
+          {
+            id: "gap.add_clips",
             label: `Add clips to ${on.track}`,
             icon: ListPlus,
             onPick: () => setPicker({ track: on.track }),
           },
-          { label: "Add marker", icon: Flag, keys: "M", onPick: () => markerAt(on.t) },
+          {
+            id: "gap.add_marker",
+            label: "Add marker",
+            icon: Flag,
+            keys: "M",
+            onPick: () => markerAt(on.t),
+          },
           "-",
           {
+            id: "gap.close",
             label: "Close gap",
             icon: FoldHorizontal,
             off: gap > 0 ? undefined : "Nothing after it to move",
@@ -909,7 +974,7 @@ export function TimelineEditor({ id }: { id?: string }) {
               edits(after.map((x) => ({ op: "move", clip: x.c.id, at: x.c.at! - gap }))),
           },
         ],
-      });
+      };
     }
     if (on.kind === "a1") {
       // 1.115 (SoundAndDisable frame 6): a V1 clip's own sound: its level, fades and Detach sound
@@ -921,18 +986,21 @@ export function TimelineEditor({ id }: { id?: string }) {
         commit({ op: "set", clip: c.id, gain_db: Math.max(-60, Math.min(12, db + by)) || null });
       const items: Item[] = [
         {
+          id: "sound.mute",
           label: "Mute",
           icon: VolumeX,
           checked: !!c.mute,
           onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
         },
         {
+          id: "sound.louder",
           label: "Louder (+3 dB)",
           icon: Volume2,
           off: off ?? (db >= 12 ? "At +12 dB" : undefined),
           onPick: () => level(3),
         },
         {
+          id: "sound.quieter",
           label: "Quieter (−3 dB)",
           icon: Volume1,
           off: off ?? (db <= -60 ? "At −60 dB" : undefined),
@@ -942,6 +1010,7 @@ export function TimelineEditor({ id }: { id?: string }) {
         ...clipFadeItems(doc, 0, c, commit, off).slice(0, 3),
         "-",
         {
+          id: "sound.detach",
           label: "Detach sound",
           icon: AudioLines,
           off,
@@ -949,17 +1018,20 @@ export function TimelineEditor({ id }: { id?: string }) {
         },
       ];
       const title = `${shotName(c, c.take_id ? tl.takes[c.take_id]?.title : undefined)} sound`;
-      if (openMenu(e, { title, items })) {
-        setTrack(null);
-        setMarker(null);
-        setSel([c.id]);
-      }
-      return;
+      return {
+        title,
+        items,
+        then: () => {
+          setTrack(null);
+          setMarker(null);
+          setSel([c.id]);
+        },
+      };
     }
     // a clip: on the selection it acts on all of it, else it selects that clip (and its linked one; ⌥ the one) first
     const hit = all.find((x) => x.c.id === on.id);
     if (!hit) return;
-    const ids = e.altKey ? [on.id] : linkedTo(doc, on.id);
+    const ids = alt ? [on.id] : linkedTo(doc, on.id);
     const inSel = sel.includes(on.id);
     const group = inSel ? selected : all.filter((x) => ids.includes(x.c.id));
     const many = inSel && !sameSet(sel, linkedTo(doc, sel[0])) && selected.length > 1;
@@ -972,11 +1044,17 @@ export function TimelineEditor({ id }: { id?: string }) {
     };
     if (many) {
       const shots = selected.every((x) => x.ti === 0);
-      return openMenu(e, {
+      return {
         title: `${selected.length} clips`,
         items: [
-          { label: "Replace with another take", icon: Repeat, off: "One clip at a time" },
           {
+            id: "clips.replace",
+            label: "Replace with another take",
+            icon: Repeat,
+            off: "One clip at a time",
+          },
+          {
+            id: "clips.rerender",
             label: "Re-render…",
             icon: RotateCcw,
             off: shots ? undefined : "Shots on V1 only",
@@ -989,6 +1067,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             );
             return (
               at.length > 0 && {
+                id: "clips.rerender_at_size",
                 label: `Re-render ${at.length} at ${doc.target.width} × ${doc.target.height}`,
                 icon: RefreshCw,
                 onPick: () => (setSizeClips(at.map((x) => x.c.id)), setDialog("rerender")),
@@ -996,13 +1075,21 @@ export function TimelineEditor({ id }: { id?: string }) {
             );
           })(),
           {
+            id: "clips.leave_gaps",
             label: "Leave gaps",
             icon: Space,
             keys: "⇧Delete",
             onPick: () => remove(true, selected),
           },
-          { label: "Deselect", icon: X, keys: "Esc", onPick: () => setSel([]) },
           {
+            id: "clips.deselect",
+            label: "Deselect",
+            icon: X,
+            keys: "Esc",
+            onPick: () => setSel([]),
+          },
+          {
+            id: "clips.turn_off",
             label: selected.every((x) => x.c.off) ? "Turn on" : "Turn off",
             icon: Power,
             keys: "⇧E",
@@ -1010,6 +1097,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           },
           "-",
           {
+            id: "clips.remove",
             label: `Remove ${selected.length} clips`,
             icon: Trash2,
             keys: "Delete",
@@ -1017,7 +1105,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             onPick: () => remove(false, selected),
           },
         ],
-      });
+      };
     }
     const { c, ti } = hit;
     const busy = shotBusy(c);
@@ -1028,12 +1116,14 @@ export function TimelineEditor({ id }: { id?: string }) {
     const [a, b] = span(c, ti, facts, g);
     const title = clipText(c, ti > 0, tl.takes, facts, g).title;
     const replaceItem: Item = alts.some((x) => x !== c.take_id) && {
+      id: "clip.replace",
       label: "Replace with another take",
       icon: Repeat,
       off,
       items: alts.map((x) => {
         const t = tl.takes[x];
         return {
+          id: `clip.replace.${x}`,
           label: t.seed != null ? `seed ${t.seed}` : t.title,
           checked: x === c.take_id,
           onPick: () => x !== c.take_id && commit({ op: "replace", clip: c.id, take_id: x }),
@@ -1043,6 +1133,7 @@ export function TimelineEditor({ id }: { id?: string }) {
     const inspect = (o: Opened) => () => (choose(), setOpened(o));
     // 1.115: Turn off / on the clip with its linked ones (⌥: this one), as the menu's selection
     const offItem: Item = {
+      id: "clip.turn_off",
       label: c.off ? "Turn on" : "Turn off",
       icon: Power,
       keys: "⇧E",
@@ -1052,6 +1143,7 @@ export function TimelineEditor({ id }: { id?: string }) {
     const back = ti > 0 ? backTo(c) : undefined;
     const edit: Item[] = [
       {
+        id: "clip.split",
         label: "Split at playhead",
         icon: Scissors,
         keys: "S",
@@ -1060,12 +1152,14 @@ export function TimelineEditor({ id }: { id?: string }) {
           commit({ op: "split", track: ti ? doc.tracks[ti].name! : "V1", at, id: newId(doc) }),
       },
       ti === 0 && {
+        id: "clip.mark_range",
         label: "Mark clip as range",
         icon: Brackets,
         keys: "X",
         onPick: () => setRange([a, b]),
       },
       {
+        id: "clip.leave_gap",
         label: "Leave a gap",
         icon: Space,
         keys: "⇧Delete",
@@ -1074,6 +1168,7 @@ export function TimelineEditor({ id }: { id?: string }) {
       },
       "-",
       {
+        id: "clip.remove",
         label: "Remove clip",
         icon: Trash2,
         keys: "Delete",
@@ -1091,24 +1186,41 @@ export function TimelineEditor({ id }: { id?: string }) {
       const newName = `A${doc.tracks.length + 1}`;
       items = [
         take &&
-          !c.offline && { label: "Make shot", icon: Clapperboard, off, onPick: inspect("make") },
+          !c.offline && {
+            id: "clip.make_shot",
+            label: "Make shot",
+            icon: Clapperboard,
+            off,
+            onPick: inspect("make"),
+          },
         replaceItem,
-        take && !c.offline && { label: "Use in…", icon: ArrowRight, off, onPick: inspect("use") },
+        take &&
+          !c.offline && {
+            id: "clip.use_in_audio",
+            label: "Use in…",
+            icon: ArrowRight,
+            off,
+            onPick: inspect("use"),
+          },
         take?.kind === "audio" && {
+          id: "clip.save_as_voice",
           label: "Save as voice…",
           icon: Mic,
           onPick: () => setVoiceTake(c.take_id!),
         },
         {
+          id: "clip.move_to_track",
           label: "Move to track",
           icon: ArrowUpDown,
           off,
           items: [
             ...others.map((t) => ({
+              id: `clip.move_to_track.${t.name}`,
               label: t.name!,
               onPick: () => commit({ op: "move", clip: c.id, at: c.at!, track: t.name! }),
             })),
             doc.tracks.length < 9 && {
+              id: "clip.move_to_track.new",
               label: "New audio track",
               icon: Plus,
               onPick: () =>
@@ -1117,13 +1229,21 @@ export function TimelineEditor({ id }: { id?: string }) {
           ],
         },
         {
+          id: "clip.mute",
           label: "Mute",
           icon: VolumeX,
           checked: !!c.mute,
           onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
         },
-        back && { label: "Put sound back", icon: Undo2, off, onPick: () => putBack(c, back) },
+        back && {
+          id: "clip.put_sound_back",
+          label: "Put sound back",
+          icon: Undo2,
+          off,
+          onPick: () => putBack(c, back),
+        },
         c.link !== undefined && {
+          id: "clip.unlink",
           label: "Unlink",
           icon: Unlink,
           off,
@@ -1138,6 +1258,7 @@ export function TimelineEditor({ id }: { id?: string }) {
     } else if (!c.take_id) {
       items = [
         {
+          id: "clip.new_shot",
           label: c.shot?.status === "failed" ? "Try this shot again" : "New shot here",
           icon: Clapperboard,
           off,
@@ -1145,6 +1266,7 @@ export function TimelineEditor({ id }: { id?: string }) {
         },
         "-",
         {
+          id: "clip.remove",
           label: "Remove clip",
           icon: Trash2,
           keys: "Delete",
@@ -1160,8 +1282,15 @@ export function TimelineEditor({ id }: { id?: string }) {
         ...(c.offline
           ? []
           : offers === null
-            ? [{ label: "Reading the clip's actions…", off: "Reading the clip's actions" }]
+            ? [
+                {
+                  id: "clip.offers_loading",
+                  label: "Reading the clip's actions…",
+                  off: "Reading the clip's actions",
+                },
+              ]
             : offers.map((o) => ({
+                id: `clip.offer.${offerKey(o).replace(" ", ".")}`,
                 label: o.action ?? o.title,
                 icon: Sparkles,
                 off,
@@ -1169,6 +1298,7 @@ export function TimelineEditor({ id }: { id?: string }) {
               }))),
         replaceItem,
         made && {
+          id: "clip.redo_shot",
           label: "Redo this shot",
           icon: RotateCcw,
           off,
@@ -1176,22 +1306,35 @@ export function TimelineEditor({ id }: { id?: string }) {
         },
         kind === "video" &&
           !c.offline && {
+            id: "clip.use_in",
             label: "Use in",
             icon: ArrowRight,
             items: [
-              { label: "Last frame in…", icon: Film, onPick: inspect("last") },
-              { label: "First frame in…", icon: Film, onPick: inspect("first") },
+              {
+                id: "clip.use_in.last_frame",
+                label: "Last frame in…",
+                icon: Film,
+                onPick: inspect("last"),
+              },
+              {
+                id: "clip.use_in.first_frame",
+                label: "First frame in…",
+                icon: Film,
+                onPick: inspect("first"),
+              },
             ],
           },
         // 1.113 (ClipFit frame 2): made at another size or fps: Re-render with the sequence's size
         made &&
           madeAt(take, doc.target) && {
+            id: "clip.rerender_at_size",
             label: `Re-render at ${doc.target.width} × ${doc.target.height}`,
             icon: RefreshCw,
             off,
             onPick: () => (choose(), setSizeClips([c.id]), setDialog("rerender")),
           },
         made && {
+          id: "clip.rerender",
           label: "Re-render…",
           icon: RotateCcw,
           off,
@@ -1199,12 +1342,14 @@ export function TimelineEditor({ id }: { id?: string }) {
         },
         "-",
         sounded && {
+          id: "clip.mute_sound",
           label: "Mute sound",
           icon: VolumeX,
           checked: !!c.mute,
           onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
         },
         sounded && {
+          id: "clip.detach_sound",
           label: "Detach sound",
           icon: AudioLines,
           off,
@@ -1216,20 +1361,43 @@ export function TimelineEditor({ id }: { id?: string }) {
         "-",
         ...edit,
       ];
-      const h = openMenu(e, { title, items: build(null) });
-      if (!h) return;
-      choose();
-      if (c.offline) return;
-      ok(
-        api.GET("/v1/studio/timelines/{timeline_id}/clips/{clip_id}/actions", {
-          params: { path: { timeline_id: tl.id, clip_id: c.id } },
-        }),
-      )
-        .then((r) => h.update({ title, items: build(r.actions.filter((o) => !o.slot)) }))
-        .catch(() => h.update({ title, items: build([]) }));
-      return;
+      return {
+        title,
+        items: build(null),
+        then: choose,
+        load: c.offline
+          ? undefined
+          : () =>
+              ok(
+                api.GET("/v1/studio/timelines/{timeline_id}/clips/{clip_id}/actions", {
+                  params: { path: { timeline_id: tl.id, clip_id: c.id } },
+                }),
+              )
+                .then((r) => build(r.actions.filter((o) => !o.slot)))
+                .catch(() => build([])),
+      };
     }
-    if (openMenu(e, { title, items })) choose();
+    return { title, items, then: choose };
+  }
+  /** plan 46: the Assistant's `on`: a clip id, `selection`, `sound:<clip>` (its A1 strip), a marker id, an audio
+   * track's name, `ruler` or `gap:<track>` (both at the playhead) */
+  function menuOf(on: string): LaneMenu | undefined {
+    if (!doc) return;
+    if (on === "selection") return sel[0] ? menuFor({ kind: "clip", id: sel[0] }) : undefined;
+    if (on === "ruler") return menuFor({ kind: "ruler", t: at });
+    if (on.startsWith("gap:")) return menuFor({ kind: "gap", track: on.slice(4), t: at });
+    if (on.startsWith("sound:")) return menuFor({ kind: "a1", id: on.slice(6) });
+    if (doc.markers?.some((m) => m.id === on)) return menuFor({ kind: "marker", id: on });
+    if (doc.tracks.slice(1).some((t) => t.name === on))
+      return menuFor({ kind: "track", track: on });
+    return menuFor({ kind: "clip", id: on });
+  }
+  function laneMenu(e: React.MouseEvent, on: LaneAt) {
+    const m = menuFor(on, e.altKey);
+    const h = m && openMenu(e, { title: m.title, items: m.items });
+    if (!m || !h) return;
+    m.then?.();
+    void m.load?.().then((items) => h.update({ title: m.title, items }));
   }
   const openLine = (t: number, name: string) => {
     setShot(null);
@@ -1297,6 +1465,7 @@ export function TimelineEditor({ id }: { id?: string }) {
       },
       dialog: lib.ask,
       voiceCtx: ANY,
+      menu: (on) => menuOf(on) ?? null,
     }),
   );
 

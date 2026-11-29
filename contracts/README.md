@@ -5239,6 +5239,38 @@ silently, and every red line in it:
   `greyed_options` names the values a missing add-on greys. `preset` and `change` refuse those values with why and
   what to do.
 
+### Assistant: the menu as actions (API 1.118; plan 46 phase 2, owner 2026-11-29: "yes build it"; normative)
+
+A screen's right-click menus are the Assistant's action list. Phase 2: Magic and the Timeline.
+
+- **Ids.** Every menu item (`MenuItem.id` in the web's shared menu) has a stable dotted id written in its builder,
+  never taken from its label (`block.turn_off` stays one id while the label reads Turn off or Turn on); a part a
+  thing names is the thing's id (`block.move_to_lane.<lane>`, `clip.replace.<take>`). actions.json lists each
+  screen's ids under `items` (`*` the named part) with the kinds of thing whose menus hold them (`on`). A web test
+  builds every Magic and Timeline menu over fixtures and fails on an item with no id, an id not listed, or a listed
+  id no menu reaches.
+- **`menu` {on}** (shell action, effect `line`): the thing's menu as the user would see it, built now:
+  `{on, title, items: [{id, label, keys?, off?, checked?, danger?, yours?, value?, items?}]}` (`AssistantMenuItem`;
+  `off` is the greyed reason, `value` a length's popover {title, value, min, max, unit}). `on` on Magic: a block id,
+  `selection`, a lane id, `<lane>@<seconds>` (the empty lane there), an asset id, `<asset>/<take>` (a view),
+  `<block>#<n>` (its nth effect), a join's key, `tie:<block>`; on the Timeline: a clip id, `selection`,
+  `sound:<clip>` (a V1 clip's own sound), a marker id, an audio track's name, `ruler`, `gap:<track>` (both at the
+  playhead). A Timeline clip's offers are read first, as its right-click reads them.
+- **`press` {on, id, value?}** (shell action, effect `line`): the menu is built again at press time and the item
+  found by id; a greyed one is refused with its own reason (`Shot 9 › Split at playhead · greyed: Put the playhead
+  on it`), a `yours` one with `this one is yours: <label>`, a submenu with "press one of its items". `value` is a
+  length's number (within its range) or the name a rename asks for. The line is the item's path in the menu's
+  words (`Shot 2 › Fit › Fill`). Pipelines refuses (asks the model again) an id its screen's `items` does not list.
+- **The wrap, not the item, decides what asks.** On Magic the item is picked with an Act that records instead of
+  doing: an edit is the `board_edit` card (Apply makes it; ⌘Z on the board takes it back), a run or anything that
+  spends (Make views, Generate from board) the `magic_run` card (Run), nothing before the Yes; a pick that records
+  nothing (select, play, open a dialog) is done at once, and a dialog it opened is the user's from then on. On the
+  Timeline a press is the user's own pick: its edits save as the screen's own, and the line has Undo (the
+  sequence's undo, as many steps as it saved).
+- **`AssistantScreen.items`**: `{on, title, items}`: the selection's menu, its top level (a submenu says `more`,
+  its count), at most 64, so the model rarely calls `menu` first.
+- The named actions stay (Magic's select, openBlock, play, scrub; the Timeline's edit, …); `press` is for the rest.
+
 ## Plugins (API 1.61; board docs/mock/Plugins.dc.html, release 0.1.0-alpha.2 items 33-34; normative)
 
 Owner, 2026-11-25: plugins are "a design of publishing additional features that plug into the system later". v1
