@@ -148,9 +148,9 @@ func (s *Service) ListSessions(ctx context.Context, caller common.Caller, page P
 			out.Sessions = append(out.Sessions, sessionDTO(row))
 		}
 		if err == nil {
-			out.Naming, err = naming(ctx, tx)
+			out.Naming, err = naming(ctx, tx, s.remoteOn, caller.ID)
 		}
-		if out.Naming.Remote && !s.remoteOn { // the projector asks nothing while the switch is off: say nothing
+		if out.Naming.Remote && !out.Naming.Personal && !s.remoteOn { // the projector asks nothing while the switch is off: say nothing
 			out.Naming = dto.SessionNaming{Mode: "off"}
 		}
 		return err

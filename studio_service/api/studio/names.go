@@ -80,9 +80,29 @@ func namer(ctx context.Context, tx pgx.Tx, set namesRow) (string, *providerRow, 
 	return "", nil, false, nil
 }
 
-// naming is SessionList.naming: the setting as a user may see it.
-func naming(ctx context.Context, tx pgx.Tx) (dto.SessionNaming, error) {
+// ownNamer is ownerID's own provider while their name_sessions is on and it may answer now (API 1.119): the row, its
+// model and named_by (its title, a leading "Your" lower-cased: "your Claude subscription").
+func ownNamer(ctx context.Context, tx pgx.Tx, remoteOn bool, ownerID string) (providerRow, string, string, bool, error) {
+	p, model, ok, err := ownProvider(ctx, tx, ownerID, "name_sessions")
+	if err != nil || !ok || (p.Kind == "remote" && !remoteOn) {
+		return providerRow{}, "", "", false, err
+	}
+	title := cmp.Or(deref(p.Title), p.Name)
+	if rest, found := strings.CutPrefix(title, "Your "); found {
+		title = "your " + rest
+	}
+	return p, model, title, true, nil
+}
+
+// naming is SessionList.naming: the setting as ownerID may see it (API 1.119: their own subscription while on).
+func naming(ctx context.Context, tx pgx.Tx, remoteOn bool, ownerID string) (dto.SessionNaming, error) {
 	out := dto.SessionNaming{Mode: "off"}
+	if _, _, title, ok, err := ownNamer(ctx, tx, remoteOn, ownerID); err != nil || ok {
+		if ok {
+			out = dto.SessionNaming{Mode: "remote", NamedBy: &title, Remote: true, Personal: true}
+		}
+		return out, err
+	}
 	set, err := readNames(ctx, tx)
 	if err != nil {
 		return out, err
@@ -246,8 +266,16 @@ func (p *Projector) askName(ctx context.Context, tx pgx.Tx, run model.Run) error
 }
 
 // enqueueName writes cmd.pipeline.name for sessionID (named from runID's prompt) when the setting names something
-// usable: a remote provider is skipped while the deployment's switch is off.
+// usable: a remote provider is skipped while the deployment's switch is off. API 1.119: while the session owner's
+// name_sessions is on, their own provider instead (found by ownerID only: never another account's).
 func enqueueName(ctx context.Context, tx pgx.Tx, remoteOn bool, ownerID, sessionID, runID, prompt string) error {
+	if p, model, title, ok, err := ownNamer(ctx, tx, remoteOn, ownerID); err != nil {
+		return err
+	} else if ok {
+		return messaging.Enqueue(ctx, tx, messaging.Command{JobID: sessionID, OwnerID: ownerID, MsgID: "name:" + sessionID,
+			Data: message.Name{SessionID: sessionID, RunID: runID, Prompt: prompt, Mode: "remote", NamedBy: title,
+				Provider: &message.NameProvider{Name: p.Name, Model: model, Snapshot: p.snapshot()}}})
+	}
 	set, err := readNames(ctx, tx)
 	if err != nil {
 		return err

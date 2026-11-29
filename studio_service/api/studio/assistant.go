@@ -100,7 +100,9 @@ type AssistantSettings struct {
 	Enabled        bool            `json:"enabled"`
 	Provider       *string         `json:"provider"`
 	Model          *string         `json:"model"`
-	Personal       bool            `json:"personal"` // API 1.61: provider is the caller's own Only-you one
+	Personal       bool            `json:"personal"`      // API 1.61: provider is the caller's own Only-you one
+	NameSessions   bool            `json:"name_sessions"` // API 1.119: the caller's own: their sessions named by it
+	RunPipelines   bool            `json:"run_pipelines"` // API 1.119: the caller's own: their Auto steps run on it
 	WebSearch      bool            `json:"web_search"`
 	SearchProvider *string         `json:"search_provider"`
 	Limits         AssistantLimits `json:"limits"`
@@ -142,6 +144,8 @@ type AssistantSettingsPut struct {
 	SearchProvider *string          `json:"search_provider"`
 	Limits         *AssistantLimits `json:"limits"`
 	WindowTokens   *int             `json:"window_tokens"` // API 1.66: absent = unchanged
+	NameSessions   *bool            `json:"name_sessions"` // API 1.119: absent = unchanged
+	RunPipelines   *bool            `json:"run_pipelines"` // API 1.119: absent = unchanged
 }
 
 // Validate checks the shape; the providers are checked by the service.
@@ -186,12 +190,13 @@ func readAssistantSettings(ctx context.Context, tx pgx.Tx) (AssistantSettings, e
 func ownChoice(ctx context.Context, tx pgx.Tx, set *AssistantSettings) error {
 	var provider string
 	var model *string
-	err := tx.QueryRow(ctx, `SELECT provider, model FROM assistant_personal
-		WHERE owner_id::text = current_setting('app.user_id', true)`).Scan(&provider, &model)
+	var names, runs bool
+	err := tx.QueryRow(ctx, `SELECT provider, model, name_sessions, run_pipelines FROM assistant_personal
+		WHERE owner_id::text = current_setting('app.user_id', true)`).Scan(&provider, &model, &names, &runs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	} else if err == nil {
-		set.Provider, set.Model, set.Personal = &provider, model, true
+		set.Provider, set.Model, set.Personal, set.NameSessions, set.RunPipelines = &provider, model, true, names, runs
 	}
 	return err
 }
@@ -272,9 +277,13 @@ func (s *Service) PutAssistantSettings(ctx context.Context, caller common.Caller
 		// API 1.61: an Only-you provider is the caller's own choice; the deployment's stays for everyone else
 		provider, model := body.Provider, body.Model
 		if p, ok := find(body.Provider); ok && p.OwnerID != nil {
-			if _, err := tx.Exec(ctx, `INSERT INTO assistant_personal (owner_id, provider, model) VALUES ($1, $2, $3)
+			// API 1.119: the caller's own switches, absent = unchanged
+			if _, err := tx.Exec(ctx, `INSERT INTO assistant_personal (owner_id, provider, model, name_sessions, run_pipelines)
+				VALUES ($1, $2, $3, coalesce($4, false), coalesce($5, false))
 				ON CONFLICT (owner_id) DO UPDATE SET provider = excluded.provider, model = excluded.model,
-				updated_at = clock_timestamp()`, caller.ID, p.Name, body.Model); err != nil {
+				name_sessions = coalesce($4, assistant_personal.name_sessions),
+				run_pipelines = coalesce($5, assistant_personal.run_pipelines), updated_at = clock_timestamp()`,
+				caller.ID, p.Name, body.Model, body.NameSessions, body.RunPipelines); err != nil {
 				return err
 			}
 			provider, model = nil, nil
@@ -282,6 +291,10 @@ func (s *Service) PutAssistantSettings(ctx context.Context, caller common.Caller
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
+		} else if body.NameSessions != nil && *body.NameSessions {
+			return unprocessable("name_sessions needs your own provider as the Assistant's model")
+		} else if body.RunPipelines != nil && *body.RunPipelines {
+			return unprocessable("run_pipelines needs your own provider as the Assistant's model")
 		} else if _, err := tx.Exec(ctx, `DELETE FROM assistant_personal WHERE owner_id = $1`, caller.ID); err != nil {
 			return err
 		}

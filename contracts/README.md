@@ -4918,7 +4918,7 @@ video prompt's @handles were only words.
   (`TitleEvent` {title, title_source, named_by}, run_id = the run it was named from) goes to the session's log, kept
   in the replay even after that run is deleted.
 
-### Sessions: named by your own subscription (API 1.119; alpha.9 row 17, owner 2026-11-29: "add claude subscription for session names", "Yes, add it", "in pipeline as well"; normative)
+### Sessions: named by your own subscription (API 1.119; alpha.9 row 18, owner 2026-11-29: "add claude subscription for session names", "Yes, add it", "in pipeline as well"; normative)
 
 The shared jobs of Hub › In pipelines (Session names, Default model) run for every account, so an Only-you provider
 (Plugins: Only you; "Your Claude subscription") is never one of them. Instead each user has two switches of their own
