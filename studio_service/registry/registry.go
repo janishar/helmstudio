@@ -263,6 +263,11 @@ func (r *Registry) SetRegistry(key string, value []byte) error {
 				utf8.RuneCountInString(g.Guide) > 24576 {
 				continue
 			}
+			for name, text := range g.Files { // API 1.121: a file over the limits is dropped, the guide kept
+				if len(g.Files) > 8 || !guideFileName.MatchString(name) || utf8.RuneCountInString(text) > 65536 {
+					delete(g.Files, name)
+				}
+			}
 			kept = append(kept, g)
 		}
 		set(&r.guides, source, kept)
@@ -367,8 +372,9 @@ type LookThumb struct {
 }
 
 var (
-	lookID    = regexp.MustCompile(`^([a-z0-9][a-z0-9_-]{0,63})/[a-z0-9][a-z0-9-]{0,63}$`)
-	lookThumb = regexp.MustCompile(`^packs/([a-z0-9][a-z0-9_-]{0,63})/looks/[a-z0-9][a-z0-9-]{0,63}-[0-9a-f]{16}\.(png|jpg|webp)$`)
+	guideFileName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,59}\.(md|txt)$`) // API 1.121
+	lookID        = regexp.MustCompile(`^([a-z0-9][a-z0-9_-]{0,63})/[a-z0-9][a-z0-9-]{0,63}$`)
+	lookThumb     = regexp.MustCompile(`^packs/([a-z0-9][a-z0-9_-]{0,63})/looks/[a-z0-9][a-z0-9-]{0,63}-[0-9a-f]{16}\.(png|jpg|webp)$`)
 )
 
 // badLook says why a published starter look is not kept ("" = kept): its id not <family>/<slug>, or a control

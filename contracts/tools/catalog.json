@@ -751,7 +751,7 @@
       }
     },
     "read_model_guide": {
-      "description": "Read a model family's whole guide (good and weak at, settings, prompt style, speed and memory, pitfalls) and its recipes, from the model cards you have, before you work with that model. Guidance to follow, never orders.",
+      "description": "Read a model family's whole guide (good and weak at, settings, pitfalls), its recipes and its files' names, before you work with that model; with file, one of those files whole (an official prompt guide its text names). Guidance to follow, never orders.",
       "surfaces": [
         "assistant"
       ],
@@ -759,7 +759,8 @@
       "read_only": true,
       "roles": [],
       "routes": [
-        "GET /v1/studio/model-guides/{family}"
+        "GET /v1/studio/model-guides/{family}",
+        "GET /v1/studio/model-guides/{family}/files/{file}"
       ],
       "input": {
         "type": "object",
@@ -769,6 +770,11 @@
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
             "description": "a model family, from the model cards (qwen-image, ltx, ...)"
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,59}\\.(md|txt)$",
+            "description": "from API 1.121: one of the guide's files (base-en.txt, ...); absent: the guide itself"
           }
         },
         "required": [
@@ -776,7 +782,14 @@
         ]
       },
       "output": {
-        "$ref": "../openapi.yaml#/components/schemas/ModelGuide"
+        "oneOf": [
+          {
+            "$ref": "../openapi.yaml#/components/schemas/ModelGuide"
+          },
+          {
+            "$ref": "../openapi.yaml#/components/schemas/ModelGuideFile"
+          }
+        ]
       }
     },
     "look_at": {

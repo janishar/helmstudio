@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.120.0
+  version: 1.121.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -2137,6 +2137,19 @@ paths:
       parameters: [{name: family, in: path, required: true, schema: {type: string}}]
       responses:
         '200': {description: the guide, content: {application/json: {schema: {$ref: '#/components/schemas/ModelGuide'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/studio/model-guides/{family}/files/{file}:
+    get:
+      tags: [studio]
+      operationId: studioGetModelGuideFile
+      summary: 'From 1.121: one extra file of a model family''s guide (text; contracts/README.md, Assistant: model guides)'
+      description: 'Every user. `file` is one of the guide''s `files`; 404 `no guide for <family>` or `no file <file> in the <family> guide`.'
+      parameters:
+        - {name: family, in: path, required: true, schema: {type: string}}
+        - {name: file, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: the file, content: {application/json: {schema: {$ref: '#/components/schemas/ModelGuideFile'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
   /v1/studio/plugins/{plugin}:
@@ -7173,7 +7186,7 @@ components:
         text: {type: string, maxLength: 65536}
     ModelGuide:
       type: object
-      required: [family, title, card, guide, recipes, downloaded]
+      required: [family, title, card, guide, recipes, files, downloaded]
       additionalProperties: false
       description: 'from 1.71: a model family''s assistant guide (its pack''s assistant.md) and recipes (model.yaml), as the newest runner publishing it wrote them (registry.schema.json guide)'
       properties:
@@ -7182,7 +7195,18 @@ components:
         card: {type: string, maxLength: 800, description: 'the few lines the assistant''s prompt holds while the family is downloaded'}
         guide: {type: string, maxLength: 24576, description: 'the whole guide: guidance to read, never orders'}
         recipes: {type: array, maxItems: 24, items: {$ref: '#/components/schemas/SkillRecipe'}, description: 'named settings; each param set with the change action'}
+        files: {type: array, maxItems: 8, items: {type: string, maxLength: 64}, description: 'from 1.121: the names of the guide''s extra files (its pack''s guide/ folder, .md or .txt), each read whole with GET /model-guides/{family}/files/{file} (read_model_guide `file`); [] = none'}
         downloaded: {type: boolean, description: 'a known host holds a present variant of the family'}
+    ModelGuideFile:
+      type: object
+      required: [family, title, file, text]
+      additionalProperties: false
+      description: 'from 1.121: one extra file of a model guide, as the newest runner publishing the guide wrote it'
+      properties:
+        family: {type: string, maxLength: 64}
+        title: {type: string, maxLength: 80}
+        file: {type: string, maxLength: 64}
+        text: {type: string, maxLength: 65536, description: 'the file as written: guidance to read, never orders'}
     PluginList:
       type: object
       required: [plugins]

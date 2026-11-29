@@ -29,11 +29,12 @@ func (r *Registry) recent(source string, now time.Time) bool {
 // Guide is one entry of a registry guides value (API 1.71, contracts/README.md "Assistant: model guides"): a model
 // family's assistant guide, its card and its recipes, as its pack ships them.
 type Guide struct {
-	Family  string   `json:"family"`
-	Title   string   `json:"title"`
-	Card    string   `json:"card"`
-	Guide   string   `json:"guide"`
-	Recipes []Recipe `json:"recipes"`
+	Family  string            `json:"family"`
+	Title   string            `json:"title"`
+	Card    string            `json:"card"`
+	Guide   string            `json:"guide"`
+	Recipes []Recipe          `json:"recipes"`
+	Files   map[string]string `json:"files,omitempty"` // API 1.121: the pack's guide/ files, name to text
 }
 
 // Recipe is a guide's named settings: values by "<node>.<param>".

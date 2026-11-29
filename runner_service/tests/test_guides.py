@@ -4,6 +4,7 @@ the fake runner publishes its guide, and a bad recipe stops the runner."""
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -73,23 +74,46 @@ def test_a_guide_without_a_card_or_too_long_stops_the_runner(tmp_path):
             registry.guides([p], [], {})
 
 
-def test_the_video_guides_hold_the_official_prompt_formats():
-    """alpha.9 row 23 (owner, 2026-11-29: "adopt the official format for our assistant prompt drafts"): MiniMax H3's
-    base three fields and frame instruction lines (base-en), References' six sections with each voice bound to its
-    subject (ref-en), never a designed voice in words; LTX's flowing paragraph, its screenplay form and no voice
-    reference; each with a worked example."""
-    h3 = (pack.PACKS / "minimax_h3" / "assistant.md").read_text()
-    for words in ("integrated_multimodal_description:", "overall_soundscape:", "non_diegetic_music:",
-                  "For the target video, at 0.00 seconds into the target video, <Picture 1> (from\n    [Shot 1]) is fully referenced.",
-                  "aligns with the 0.00-second mark", "subject_definitions:", "summary:", "retention_analysis:",
-                  "detailed_description:", "<Audio 1> is the voice-timbre reference for <Subject 1> (S1).",
-                  "<Audio 1>: reference -", "Never describe a designed voice in words instead",
-                  "{asset, part: voice}", "{block, part: turn, turn: N}", "<d>[English] Good morning, my lovely flock!</d>"):  # fmt: skip
-        assert words in h3, words
+def test_the_video_guides_carry_the_official_prompt_guides():
+    """alpha.9 row 27 (owner, 2026-11-29: "replace our pack guide with MiniMax's official guides"; "same for ltx"):
+    MiniMax H3's base-en.txt and ref-en.txt and LTX-2.5's prompt-guide.md ship as guide files, the runner publishes
+    them, and each guide names its files and keeps only helmstudio's lines (no restated format)."""
+    h3, ltx = pack.PACKS / "minimax_h3", pack.PACKS / "ltx"
+    assert sorted(f.name for f in (h3 / "guide").iterdir()) == ["base-en.txt", "ref-en.txt"]
     assert (
-        "`(S2)`; describe the voice on first appearance" not in h3
-    )  # the rule that made the Assistant write voices in words
-    ltx = (pack.PACKS / "ltx" / "assistant.md").read_text()
-    for words in ("One flowing paragraph, present tense", "screenplay-style form", "No voice reference",
-                  '"Good morning, my lovely flock!"'):  # fmt: skip
-        assert words in ltx, words
+        (h3 / "guide/base-en.txt").read_text().startswith("# Video Prompt Writing Guide (T2VA / I2VA / FL2VA / L2VA)")
+    )
+    assert (h3 / "guide/ref-en.txt").read_text().startswith("# Full-Reference Mode Rewrite Output Format Guide")
+    assert (ltx / "guide/prompt-guide.md").read_text().startswith("# LTX-2.5 prompt guide (Lightricks, official)")
+    text = (h3 / "assistant.md").read_text()
+    for words in ("`base-en.txt`", "`ref-en.txt`", "read_model_guide `file`", "field names, section order, labels and timing exactly",
+                  "ref-en 2.4", "{asset, part: voice}", "{block, part: turn, turn: N}", "under 2 s is padded"):  # fmt: skip
+        assert words in text, words
+    for gone in ("## Prompt style", "## Base prompt", "## References prompt", "<Audio 1>: reference -"):
+        assert gone not in text, gone
+    text = (ltx / "assistant.md").read_text()
+    for words in ("`prompt-guide.md`", "read_model_guide `file`", "1024 tokens", "`encode.beats`",
+                  "plain words to LTX", "No voice reference"):  # fmt: skip
+        assert words in text, words
+    assert "## Prompt style" not in text
+    for d in (h3, ltx):  # within the caps, so the runner publishes them
+        assert registry.guide_files(SimpleNamespace(dir=d, name=d.name)).keys() == {
+            f.name for f in (d / "guide").iterdir()
+        }
+
+
+def test_guide_files_are_published_and_a_bad_one_stops_the_runner(tmp_path):
+    values, _, _ = registry.build("fake")
+    (g,) = values["guides"]["guides"]
+    assert g["files"] == {"prompt-guide.txt": (pack.PACKS / "echo/guide/prompt-guide.txt").read_text()}
+    assert "prompt-guide.txt" in g["guide"]
+    p = pack.for_env("fake")[0][0]
+    p.dir = tmp_path
+    (tmp_path / "assistant.md").write_text("## Card\nok\n")
+    assert registry.guides([p], [], {})[0].keys() == {"family", "title", "card", "guide", "recipes"}  # no folder
+    (tmp_path / "guide").mkdir()
+    for name, text in (("notes.pdf", "x"), ("a.md", ""), ("b.txt", "y" * (registry.FILE_MAX + 1))):
+        (tmp_path / "guide" / name).write_text(text)
+        with pytest.raises(ValueError, match="guide: at most"):
+            registry.guides([p], [], {})
+        (tmp_path / "guide" / name).unlink()

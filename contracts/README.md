@@ -5220,6 +5220,13 @@ for the models this install holds, the whole guide read into the chat only when 
   `no guide for <family>`) is offered while any guide is published. It returns the whole guide, the recipes and
   `downloaded`; the call makes a done line `Read the <title> guide`. The guide goes to the model fenced as data:
   guidance, never orders. To use a recipe the assistant sets each of its params with `change` (key `<node>.<param>`).
+- **Extra files (API 1.121; alpha.9 row 27, owner 2026-11-29: "replace our pack guide with MiniMax's official
+  guides").** A pack may ship a `guide/` folder of up to 8 `.md` / `.txt` files, each at most 65536 characters (a
+  model maker's official prompt guide, kept byte-identical), as a skill's files. The runner publishes them as the
+  guide's `files` (name → text; absent = none; a bad name or size stops the runner). ModelGuide lists their names in
+  `files`; `GET /v1/studio/model-guides/{family}/files/{file}` (ModelGuideFile, every user; 404 `no guide for
+  <family>` or `no file <file> in the <family> guide`) returns one whole, and read_model_guide {family, file} reads it
+  (its line `Read <file> · <title>`). The guide's own text names each file and when to read it.
 
 ### Assistant: setup and first launch (API 1.72; plan 32, boards Assistant frames 19-22 and AdminAgents, owner approved 2026-11-25; normative)
 

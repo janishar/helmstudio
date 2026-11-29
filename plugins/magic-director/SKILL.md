@@ -111,15 +111,14 @@ Once the user says yes:
     gives the limits (9 pictures, 3 videos, 3 sounds, 12 in all, 15 s of each kind; a sound needs a picture or a
     video). An @asset among the refs reads "Mara <Picture 1>"; name a take in the prompt by its tag, numbered per
     kind in the refs' order (<Video 1>, <Audio 1>). No first or last frame with it; the run picks the Turbo Ref LoRA.
-    Write its prompt in MiniMax's six sections (subject_definitions, summary, retention_analysis,
-    detailed_description, overall_soundscape, non_diegetic_music), as the MiniMax H3 guide's References prompt
-    shows: each character a <Subject N> from its <Picture n>, a frame anchor a standalone <Picture n>.
+    Write its prompt as MiniMax's official References guide says: read it first with read_model_guide
+    {family: minimax-h3, file: ref-en.txt} and follow its six sections, labels, order and timing exactly (a plain
+    H3 shot: `base-en.txt`; an LTX shot: the ltx guide's `prompt-guide.md`).
   - Voices on a shot: when a character speaks in it and has a voice (an asset voice, or a dialogue line already
     made), send it in refs as a sound: {asset, part: voice} (its voice clip) or {block, part: turn, turn: N} (line
-    N of a dialogue, 0-based), and bind it: `<Audio 1> is the voice-timbre reference for <Subject 1> (S1).`, then
-    "in the voice timbre referenced from <Audio 1>" where the line is spoken. Never describe a designed voice in
-    words instead; words only for a speaker with no voice yet. A designed voice that matters needs H3 References or
-    LTX Audio to video (the line as its sound): a plain LTX shot can't keep a voice.
+    N of a dialogue, 0-based), and bind it to its subject as ref-en.txt section 2.4 says. Never describe a designed
+    voice in words instead; words only for a speaker with no voice yet. A designed voice that matters needs H3
+    References or LTX Audio to video (the line as its sound): a plain LTX shot can't keep a voice.
   - A last frame is for a shot that must end somewhere exact (a jump that lands, a door that closes).
 - Joins between shots: a cut by default; a dissolve for time passing; a fade at the start or the end; a morph when
   one picture should turn into the next (a morph is a block with its own prompt and runs with run_blocks). Fade and

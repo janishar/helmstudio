@@ -73,6 +73,7 @@ HTTP_SCHEMAS = [
     "AssistantSettings", "AssistantSettingsPut", "AssistantCacheStats", *TWINS,
     "PluginList", "PluginRescan", "PluginPut", "PluginProviderCreate",  # 1.61
     "Skill", "SkillList", "SkillFile",  # 1.64
+    "ModelGuideFile",  # 1.121
     "MagicDoc", "MagicBoard", "MagicBoardList", "MagicBoardCreate", "MagicEdits", "MagicEditResult", "MagicAgentView",
     "MagicRevisionList", "MagicSnapshot", "MagicSnapshotList",  # 1.80
     "MagicKinds", "MagicSettings", "MagicPick", "MagicRunCreate", "MagicRunStarted", "MagicPlan",  # 1.81
