@@ -151,7 +151,9 @@ describe("the Gallery take menu and tile", () => {
       // API 1.122: revoice workflows are never listed; the menu asks for each by id
       "/v1/studio/workflows/{workflow_id}": ({ params }) => {
         const id = (params as { path: { workflow_id: string } }).path.workflow_id;
-        return workflows.includes(id) ? { data: { id } } : { status: 404, error: { detail: "not found" } };
+        return workflows.includes(id)
+          ? { data: { id } }
+          : { status: 404, error: { detail: "not found" } };
       },
       "/v1/studio/takes/{take_id}/uses": () => ({ data: { uses: [] } }),
     });
@@ -277,5 +279,154 @@ describe("the Revoice dialog", () => {
     expect(await screen.findByText("No speech found in this take")).toBeTruthy();
     expect(screen.getByText("Revoice changes voices only.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
+  });
+});
+
+describe("the dialog in Magic and by hand (API 1.123)", () => {
+  const guessed = ready({
+    speakers: [
+      {
+        id: "S1",
+        label: "Tom",
+        spans: [{ start: 0, end: 1.7 }],
+        seconds: 1.7,
+        guess: { asset: "a1", name: "Tom", voice_id: "v1" },
+      },
+      {
+        id: "S2",
+        label: "Pip",
+        spans: [{ start: 2.3, end: 4.8 }],
+        seconds: 2.5,
+        guess: { asset: "a2", name: "Pip", voice_id: "v2" },
+      },
+    ],
+    others: [],
+    overlaps: [],
+  });
+
+  it("Magic: scans with board_id and block; the guesses' voices are the picks (one with no clip greyed); Characters first; Run starts the board run", async () => {
+    const scans: unknown[] = [];
+    answer("POST", {
+      "/v1/studio/takes/{take_id}/speakers": (init) => {
+        scans.push(init);
+        return { status: 202, data: guessed };
+      },
+    });
+    answer("GET", {
+      "/v1/studio/takes/{take_id}/speakers": () => ({ data: guessed }),
+      "/v1/studio/library": (init) =>
+        (init.params as { query: { kind: string } }).query.kind === "voice"
+          ? { data: { items: [voice("v1", "Narrator", true), voice("v2", "Ryan", false)] } }
+          : { data: { items: [] } },
+    });
+    const start = vi.fn(async () => "run1");
+    render(
+      <RevoiceDialog
+        take={src}
+        at={{
+          board: { board_id: "b1", block: "s1" },
+          place: "The Lost Lamb · Shot 1",
+          characters: ["v1"],
+          start,
+        }}
+        onClose={vi.fn()}
+        onMade={vi.fn()}
+      />,
+    );
+    await screen.findByLabelText("Tom");
+    expect(screen.getByText("The Lost Lamb · Shot 1 · 5.2 s")).toBeTruthy();
+    expect(scans).toEqual([
+      {
+        params: { path: { take_id: src.id }, query: { board_id: "b1", block: "s1" } },
+        body: {},
+      },
+    ]);
+    // Tom on his asset's voice (a character's); Pip's has no clip: said on the row and on Run
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Voice for Tom" }).textContent).toBe(
+        "Narratorcharacter",
+      ),
+    );
+    expect(screen.getByText(/Ryan's voice has no clip/)).toBeTruthy();
+    expect(screen.getByText("Pip needs a voice with a clip")).toBeTruthy();
+    expect(runBtn().disabled).toBe(true);
+    // the board's characters' voices first, under Characters; then the library's
+    fireEvent.click(screen.getByRole("button", { name: "Voice for Pip" }));
+    const text = screen.getByRole("menu").textContent!;
+    expect(text.indexOf("Characters")).toBeLessThan(text.indexOf("Narrator"));
+    expect(text.indexOf("Narrator")).toBeLessThan(text.indexOf("Library voices"));
+    fireEvent.click(menu().getByRole("menuitemcheckbox", { name: /Keep as is/ }));
+    expect(runBtn().disabled).toBe(false);
+    fireEvent.click(runBtn());
+    await waitFor(() => expect(start).toHaveBeenCalled());
+    expect(start).toHaveBeenCalledWith({
+      speakers: [
+        { id: "S1", target: { voice_id: "v1" } },
+        { id: "S2", target: { keep: true } },
+      ],
+      others: [],
+      background_db: 0,
+      separator: "htdemucs",
+      consent: false,
+    });
+  });
+
+  it("a span drawn on a strip and an edge moved: that speaker's spans are sent", async () => {
+    const posts = serve(ready());
+    open();
+    await screen.findByLabelText("Speaker 1");
+    const strip = screen.getByRole("group", { name: "Speaker 2's spans" });
+    // 520 px for 5.2 s: 100 px a second
+    strip.getBoundingClientRect = () => ({ left: 0, width: 520 }) as DOMRect;
+    fireEvent.pointerDown(strip, { clientX: 50, button: 0 });
+    fireEvent.pointerMove(window, { clientX: 120 });
+    fireEvent.pointerUp(window, { clientX: 120 });
+    expect(screen.getByLabelText("Speaker 2").textContent).toContain("3.2 s");
+    // its end later by keys, 0.1 s a press
+    const end = screen.getByRole("slider", { name: "Speaker 2 span 1 end" });
+    fireEvent.keyDown(end, { key: "ArrowRight" });
+    fireEvent.keyDown(end, { key: "ArrowRight" });
+    fireEvent.click(screen.getByRole("button", { name: "Voice for Speaker 2" }));
+    fireEvent.click(await menu().findByRole("menuitemcheckbox", { name: /Narrator/ }));
+    fireEvent.click(runBtn());
+    await waitFor(() => expect(posts[1]?.path).toBe("revoice"));
+    expect((posts[1].body as S<"RevoiceRequest">).speakers).toEqual([
+      { id: "S1", target: { keep: true } },
+      {
+        id: "S2",
+        target: { voice_id: "v1" },
+        spans: [
+          { start: 0.5, end: 1.4 },
+          { start: 2.3, end: 4.8 },
+        ],
+      },
+    ]);
+  });
+
+  it("Speakers under More: a hint scans again with max_speakers", async () => {
+    const posts = serve(ready());
+    open();
+    await screen.findByLabelText("Speaker 1");
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const hint = within(screen.getByRole("group", { name: "Speakers" }));
+    expect(hint.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Auto",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+    ]);
+    fireEvent.click(hint.getByRole("button", { name: "3" }));
+    await waitFor(() =>
+      expect(posts.filter((p) => p.path === "speakers").map((p) => p.body)).toEqual([
+        {},
+        { max_speakers: 3 },
+      ]),
+    );
+    expect(await screen.findByLabelText("Speaker 1")).toBeTruthy();
   });
 });

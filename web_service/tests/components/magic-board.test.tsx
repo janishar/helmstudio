@@ -3,7 +3,16 @@
 // blocks with their statuses, select and delete then Undo, Add at a point with Music and Sound, the shorten warning,
 // the side panel's toggle remembered, a new board's empty state.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { finishRuns, reset, seedSample, studio } from "./magic-api";
 
 vi.mock("@/lib/api", async (orig) => ({
@@ -386,5 +395,36 @@ describe("the board", () => {
     ).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Lane" }));
     expect(screen.getByRole("group", { name: "Lane Shots" })).toBeTruthy();
+  });
+});
+
+describe("Revoice (API 1.123)", () => {
+  it("Sound › Revoice… runs as a board run: the take route's body with the board's revision", async () => {
+    seedSample();
+    const { useApiBoard } = await import("@/components/magic/use-board");
+    const { result } = renderHook(() => useApiBoard());
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    const b = result.current as Extract<typeof result.current, { ready: true }>;
+    const body = {
+      speakers: [{ id: "S1", target: { voice_id: "v1" }, spans: [{ start: 0.2, end: 1.4 }] }],
+      background_db: -6,
+      consent: false,
+    };
+    let id = "";
+    await act(async () => void (id = await b.revoice("s1", body)));
+    expect(studio.calls.filter((c) => c.path.endsWith("/revoice"))).toEqual([
+      {
+        method: "POST",
+        path: "/v1/studio/magic/boards/{board_id}/blocks/{block}/revoice",
+        body: { ...body, revision: b.revision },
+      },
+    ]);
+    expect(id).toMatch(/^r\d+$/);
+    // the run is the block's: the board answered with it
+    await waitFor(() =>
+      expect(
+        (result.current as typeof b).runs.some((r) => r.block === "s1" && r.run_id === id),
+      ).toBe(true),
+    );
   });
 });

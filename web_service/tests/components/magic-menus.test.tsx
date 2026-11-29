@@ -12,6 +12,7 @@ import {
   laneMenu,
   multiMenu,
   sectionMenu,
+  soundMenu,
   tieMenu,
   turnMenu,
   effectMenu,
@@ -558,6 +559,7 @@ describe("sound and Turn off (API 1.115, SoundAndDisable frame 6)", () => {
       "Reset level",
       "-",
       "Detach sound",
+      "Revoice…",
     ]);
     item(sound.items!, "Mute sound").onPick!();
     expect(a.edit).toHaveBeenCalledWith({ op: "block", id: "s1", set: { mute: true } });
@@ -565,6 +567,44 @@ describe("sound and Turn off (API 1.115, SoundAndDisable frame 6)", () => {
     expect(a.edit).toHaveBeenCalledWith([{ op: "detach", id: "s1" }]);
     // a take without sound has no Sound ›
     expect(labels(blockMenu(a, block(a.doc, "s3")).items)).not.toContain("Sound");
+  });
+  it("Sound › Revoice… (API 1.123): opens the dialog; greyed No sound, Turned off, Put sound back first, No Revoice model", () => {
+    const revoice = vi.fn();
+    const a = actOn({ revoice, revoiceFlows: ["echo-revoice"] });
+    const s1 = block(a.doc, "s1") as Block & { off?: boolean };
+    const t = a.takes[s1.pinned!] as { has_audio?: boolean };
+    t.has_audio = true;
+    const row = () => item(soundMenu(a, s1).items, "Revoice…");
+    expect(row().off).toBeUndefined();
+    row().onPick!();
+    expect(revoice).toHaveBeenCalledWith("s1");
+    // the strip's own menu has the same row
+    expect(labels(soundMenu(a, s1).items)).toContain("Revoice…");
+    expect(item(soundMenu({ ...a, revoiceFlows: ["ltx-video"] }, s1).items, "Revoice…").off).toBe(
+      "No Revoice model: Models",
+    );
+    // unknown yet: not greyed (the scan's 409 says why)
+    expect(item(soundMenu({ ...a, revoiceFlows: null }, s1).items, "Revoice…").off).toBeUndefined();
+    t.has_audio = false;
+    expect(row().off).toBe("No sound in this take");
+    t.has_audio = true;
+    // detached: muted, a sound block tied to it shows its take
+    a.doc.blocks.push({
+      ...s1,
+      id: "snd",
+      kind: "sound",
+      lane: s1.lane,
+      name: "Shot 1 · sound",
+      takes: [s1.pinned!],
+      pinned: s1.pinned,
+      mute: undefined,
+    } as Block);
+    a.doc.links.push({ block: "snd", to: ["s1"] } as Doc["links"][number]);
+    const muted = { ...s1, mute: true } as Block;
+    expect(item(soundMenu(a, muted).items, "Revoice…").off).toBe("Put sound back first");
+    s1.off = true;
+    expect(row().off).toBe("Turned off");
+    expect(row().onPick).toBeUndefined();
   });
   it("an off shot: Run greyed Turned off, Turn on; an off lane's block turns its lane on", () => {
     const a = actOn();

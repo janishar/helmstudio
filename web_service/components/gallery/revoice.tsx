@@ -1,11 +1,13 @@
 "use client";
-// Revoice (plan 47 phase 1, API 1.122; docs/mock/Revoice.dc.html frames 1, 2, 3 and 5; RevoiceDialog): the Gallery's
-// dialog. Find speakers runs as it opens (POST …/speakers, then GET until ready or failed; a kept scan is ready at
+// Revoice (plan 47 phases 1 and 2, API 1.122 and 1.123; docs/mock/Revoice.dc.html frames 1, 2, 3 and 5; RevoiceDialog):
+// the dialog of a Gallery take, a Magic shot's shown take (`at.board`: the speakers guessed from its tied dialogue, the
+// board's characters' voices first, Run posts the board run) or a Timeline clip's take. Find speakers runs as it opens (POST …/speakers, then GET until ready or failed; a kept scan is ready at
 // once); the take plays at the top (All, Dialogue, Background: the scan's stems, never takes); a row per speaker with
 // its strip, a play button for its spans and its Voice pick (a library voice with a clip, Any take… with a trim, or
 // Keep as is); Other sound rows (Give to ›) and Both speak kept as they are; the background level; Run (POST
 // …/revoice) with its estimate. Then the steps from the run's phases, Stop; the new take next to the original, A / B
-// in step, the sync line from its report.
+// in step, the sync line from its report. Phase 2: a span drawn on a speaker's strip by dragging, its edges moved
+// (that speaker's `spans` sent), and Speakers under More (Auto, 1 to 8: a new scan with `max_speakers`).
 import { useEffect, useRef, useState } from "react";
 import { Check, Mic, Pause, Play, Square } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
@@ -19,20 +21,26 @@ import { safeUrl, sleep } from "@/lib/format";
 import { useVoices } from "@/lib/library";
 import { fraction, isActive } from "@/lib/runs";
 import {
+  REVOICE_WORKFLOWS,
   KEEP,
   MAX_PART_S,
   colourOf,
   dbText,
+  drawSpan,
   estimate,
+  guessPicks,
   lengthOf,
   levelText,
+  moveEdge,
   needsConsent,
+  noClip,
   phaseStates,
   pickText,
   reportOf,
   revoiceRequest,
   runOff,
   secs,
+  spanSeconds,
   spanStyle,
   syncLine,
   type StepState,
@@ -63,6 +71,38 @@ export const RevoiceIcon = ({ className, size = 16 }: { className?: string; size
     <path d="M14 12h8" />
   </svg>
 );
+
+/** API 1.122: the revoice workflows studio answers (never listed: asked for one by one); null while unknown. */
+export function useRevoiceFlows(): string[] | null {
+  const [flows, setFlows] = useState<string[] | null>(null);
+  useEffect(() => {
+    let stop = false;
+    Promise.all(
+      REVOICE_WORKFLOWS.map((id) =>
+        api
+          .GET("/v1/studio/workflows/{workflow_id}", { params: { path: { workflow_id: id } } })
+          .then(
+            (r) => (r.data ? id : null),
+            () => null,
+          ),
+      ),
+    ).then((ids) => !stop && setFlows(ids.filter((id): id is string => id !== null)));
+    return () => void (stop = true);
+  }, []);
+  return flows;
+}
+
+/** Where the dialog is opened from (absent: the Gallery). */
+export type RevoiceAt = {
+  /** API 1.123, Magic: the scan's `board_id` and `block` (the guesses) */
+  board?: { board_id: string; block: string };
+  /** the head's place ("The Lost Lamb · Shot 1"); absent: "Gallery · <the take's title>" */
+  place?: string;
+  /** the board's characters' voices (ids), listed first under Characters */
+  characters?: string[];
+  /** posts the run and answers its id (Magic's board run); absent: the take route */
+  start?: (body: S<"RevoiceRequest">) => Promise<string>;
+};
 
 const play = (m: HTMLMediaElement | null) => void m?.play?.()?.catch?.(() => undefined);
 
@@ -225,17 +265,19 @@ type Stage =
   | { at: "result"; run: Run; made: Take };
 
 /** The Revoice dialog of a take; `onMade`: the new take landed (the Gallery puts it next to the original);
- * `onShow`: Show in Gallery (selects it). */
+ * `onShow`: Show in Gallery (selects it; absent: no such button). */
 export function RevoiceDialog({
   take: t,
+  at,
   onClose,
   onMade,
   onShow,
 }: {
   take: Take;
+  at?: RevoiceAt;
   onClose: () => void;
   onMade: (made: Take) => void;
-  onShow: (made: Take) => void;
+  onShow?: (made: Take) => void;
 }) {
   const d = lengthOf(t);
   const [scan, setScan] = useState<Scan | null>(null);
@@ -247,30 +289,66 @@ export function RevoiceDialog({
   const [stage, setStage] = useState<Stage>({ at: "picks" });
   const [error, setError] = useState("");
   const [choosing, setChoosing] = useState<string | null>(null); // the speaker Any take… picks for
+  // API 1.123: spans drawn or moved by hand, per speaker; the Speakers hint (0: Auto); More open
+  const [spans, setSpans] = useState<Record<string, Span[]>>({});
+  const [hint, setHint] = useState(0);
+  const [more, setMore] = useState(false);
+  const voices = useVoices();
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
     return () => void (alive.current = false);
   }, []);
 
-  // Find speakers: once on open
+  // Find speakers: once on open, again with a Speakers hint (a new scan: the picks start over)
+  const boardId = at?.board?.board_id;
+  const block = at?.board?.block;
+  const seq = useRef(0);
   useEffect(() => {
-    const path = { params: { path: { take_id: t.id } } };
+    const n = ++seq.current;
+    const now = () => alive.current && seq.current === n;
+    const path = {
+      params: {
+        path: { take_id: t.id },
+        ...(boardId && block ? { query: { board_id: boardId, block } } : {}),
+      },
+    };
     void (async () => {
       try {
-        let s = await ok(api.POST("/v1/studio/takes/{take_id}/speakers", { ...path, body: {} }));
-        while (alive.current && s.state === "scanning") {
+        let s = await ok(
+          api.POST("/v1/studio/takes/{take_id}/speakers", {
+            ...path,
+            body: hint ? { max_speakers: hint } : {},
+          }),
+        );
+        while (now() && s.state === "scanning") {
           await sleep(1000);
           s = await ok(api.GET("/v1/studio/takes/{take_id}/speakers", path));
         }
-        if (alive.current) setScan(s);
+        if (!now()) return;
+        setPicks({});
+        setGives({});
+        setSpans({});
+        setScan(s);
       } catch (e) {
-        if (alive.current) setScanError(message(e));
+        if (now()) setScanError(message(e));
       }
     })();
-  }, [t.id]);
+  }, [t.id, boardId, block, hint]);
+  const again = (n: number) => {
+    if (n === hint) return;
+    setScan(null);
+    setScanError("");
+    setHint(n);
+  };
 
   const ready = scan?.state === "ready" ? scan : null;
+  // API 1.123: a Magic scan's guesses are the picks it starts on (once the voices are read)
+  const [guessed, setGuessed] = useState<Scan | null>(null);
+  if (ready && voices && guessed !== ready) {
+    setGuessed(ready);
+    setPicks((p) => ({ ...guessPicks(ready, voices), ...p }));
+  }
   const why = runOff(scan, picks, bg, consent);
   const name = (s: S<"ScanSpeaker">) => s.label || s.id;
 
@@ -304,12 +382,19 @@ export function RevoiceDialog({
     if (!ready || why) return;
     setError("");
     try {
-      const run = await ok(
-        api.POST("/v1/studio/takes/{take_id}/revoice", {
-          params: { path: { take_id: t.id } },
-          body: revoiceRequest(ready, picks, gives, bg, consent),
-        }),
-      );
+      const body = revoiceRequest(ready, picks, gives, bg, consent, spans);
+      const run = at?.start
+        ? await ok(
+            api.GET("/v1/studio/runs/{run_id}", {
+              params: { path: { run_id: await at.start(body) } },
+            }),
+          )
+        : await ok(
+            api.POST("/v1/studio/takes/{take_id}/revoice", {
+              params: { path: { take_id: t.id } },
+              body,
+            }),
+          );
       void follow(run);
     } catch (e) {
       setError(message(e));
@@ -329,7 +414,9 @@ export function RevoiceDialog({
       </span>
       <h2 className="heading m-0">{result ? "Revoiced" : "Revoice"}</h2>
       <span className="mono truncate text-[11px] text-t2">
-        {result ? `${t.title} · revoiced` : `Gallery · ${t.title} · ${secs(d)}`}
+        {result
+          ? `${at?.place ?? t.title} · revoiced`
+          : `${at?.place ?? `Gallery · ${t.title}`} · ${secs(d)}`}
       </span>
     </span>
   );
@@ -351,7 +438,7 @@ export function RevoiceDialog({
             scan={ready}
             picks={picks}
             onAgain={() => setStage({ at: "picks" })}
-            onShow={() => onShow(stage.made)}
+            onShow={onShow && (() => onShow(stage.made))}
             onClose={onClose}
           />
         ) : stage.at === "running" ? (
@@ -406,7 +493,11 @@ export function RevoiceDialog({
                 scan={ready}
                 picks={picks}
                 gives={gives}
+                spans={spans}
+                voices={voices}
+                characters={at?.characters ?? []}
                 name={name}
+                onSpans={(id, sp) => setSpans((x) => ({ ...x, [id]: sp }))}
                 onPick={(id, p) => setPicks((x) => ({ ...x, [id]: p }))}
                 onAnyTake={setChoosing}
                 onGive={(i, to) =>
@@ -451,14 +542,36 @@ export function RevoiceDialog({
                 </span>
               </label>
             )}
+            {more && (
+              <div className="rvmore">
+                <span className="text-[13px] font-semibold">Speakers</span>
+                <Seg
+                  label="Speakers"
+                  value={String(hint)}
+                  onChange={(v) => again(Number(v))}
+                  options={[
+                    ["0", "Auto"],
+                    ...Array.from(
+                      { length: 8 },
+                      (_, i) => [String(i + 1), String(i + 1)] as [string, string],
+                    ),
+                  ]}
+                />
+                <small>wrong count? find them again</small>
+              </div>
+            )}
             {error && <ErrorNote>{error}</ErrorNote>}
             {(!scan || ready) && (
               <div className="flex flex-wrap items-center justify-end gap-2.5">
-                {why && (
-                  <span className="mr-auto text-[11px] whitespace-nowrap text-[#e8c468]">
-                    {why}
-                  </span>
-                )}
+                <button
+                  type="button"
+                  className="chip mr-auto"
+                  aria-expanded={more}
+                  onClick={() => setMore((m) => !m)}
+                >
+                  More
+                </button>
+                {why && <span className="text-[11px] whitespace-nowrap text-[#e8c468]">{why}</span>}
                 {ready && <span className="mono text-[11px] text-t2">{estimate(d)}</span>}
                 <button type="button" className="chip bevel" onClick={onClose}>
                   Cancel
@@ -567,13 +680,106 @@ const Strip = ({ spans, d }: { spans: Span[]; d: number }) => (
   </span>
 );
 
+/** API 1.123: a speaker's strip edited by hand: drag on it to draw a span, drag a span's edge (or arrow keys on it)
+ * to move it. */
+function EditStrip({
+  label,
+  spans,
+  d,
+  onChange,
+}: {
+  label: string;
+  spans: Span[];
+  d: number;
+  onChange: (sp: Span[]) => void;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [draft, setDraft] = useState<Span | null>(null);
+  const at = (x: number) => {
+    const r = ref.current!.getBoundingClientRect();
+    return Math.max(0, Math.min(d, ((x - r.left) / (r.width || 1)) * d));
+  };
+  // a drag: window events until the pointer is up
+  const drag = (move: (t: number) => void, up: (t: number) => void) => {
+    const mv = (e: PointerEvent) => move(at(e.clientX));
+    const end = (e: PointerEvent) => {
+      window.removeEventListener("pointermove", mv);
+      window.removeEventListener("pointerup", end);
+      up(at(e.clientX));
+    };
+    window.addEventListener("pointermove", mv);
+    window.addEventListener("pointerup", end);
+  };
+  const edge = (i: number, e: "start" | "end") => (
+    <span
+      role="slider"
+      tabIndex={0}
+      className={`eg ${e}`}
+      aria-label={`${label} span ${i + 1} ${e}`}
+      aria-valuemin={0}
+      aria-valuemax={d}
+      aria-valuenow={spans[i][e]}
+      aria-valuetext={secs(spans[i][e])}
+      onPointerDown={(ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        drag(
+          (t) => onChange(moveEdge(spans, i, e, t, d)),
+          (t) => onChange(moveEdge(spans, i, e, t, d)),
+        );
+      }}
+      onKeyDown={(ev) => {
+        if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+        ev.preventDefault();
+        const by = (ev.key === "ArrowLeft" ? -0.1 : 0.1) * (ev.shiftKey ? 10 : 1);
+        onChange(moveEdge(spans, i, e, spans[i][e] + by, d));
+      }}
+    />
+  );
+  return (
+    <span
+      ref={ref}
+      className="rvs ed"
+      role="group"
+      aria-label={`${label}'s spans`}
+      title="Drag to draw a span; drag its edges to move them"
+      onPointerDown={(ev) => {
+        if (ev.button !== 0) return;
+        ev.preventDefault();
+        const a = at(ev.clientX);
+        setDraft({ start: a, end: a });
+        drag(
+          (t) => setDraft({ start: Math.min(a, t), end: Math.max(a, t) }),
+          (t) => {
+            setDraft(null);
+            const next = drawSpan(spans, a, t, d);
+            if (next !== spans) onChange(next);
+          },
+        );
+      }}
+    >
+      {spans.map((sp, i) => (
+        <i key={i} className="sp" style={spanStyle(sp, d)}>
+          {edge(i, "start")}
+          {edge(i, "end")}
+        </i>
+      ))}
+      {draft && <i className="sp dr" style={spanStyle(draft, d)} />}
+    </span>
+  );
+}
+
 /** The speaker rows, Other sound rows and Both speak; a play button plays that row's spans of the take. */
 function Speakers({
   take: t,
   scan,
   picks,
   gives,
+  spans,
+  voices,
+  characters,
   name,
+  onSpans,
   onPick,
   onAnyTake,
   onGive,
@@ -582,13 +788,16 @@ function Speakers({
   scan: Scan;
   picks: Record<string, VoicePick>;
   gives: Record<number, string>;
+  spans: Record<string, Span[]>;
+  voices: ReturnType<typeof useVoices>;
+  characters: string[];
   name: (s: S<"ScanSpeaker">) => string;
+  onSpans: (id: string, sp: Span[]) => void;
   onPick: (id: string, p: VoicePick) => void;
   onAnyTake: (id: string) => void;
   onGive: (i: number, to: string | null) => void;
 }) {
   const d = scan.duration_s ?? lengthOf(t);
-  const voices = useVoices();
   // the rows' play: the dialogue stem when there is one (the speaker alone), else the take
   const p = useLinked(1);
   const src = safeUrl(scan.stems?.dialogue_url) ?? safeUrl(t.url);
@@ -613,7 +822,7 @@ function Speakers({
   );
   const voiceMenu = (e: React.MouseEvent, s: S<"ScanSpeaker">) => {
     const cur = picks[s.id] ?? KEEP;
-    const lib: Item[] = (voices ?? []).map((v) => {
+    const row = (v: NonNullable<typeof voices>[number], character: boolean): Item => {
       const c = v.voice?.clip;
       return {
         id: "revoice.voice",
@@ -621,16 +830,20 @@ function Speakers({
         keys: c
           ? `${v.voice?.source} · ${secs(c.out - c.in)} clip`
           : `${v.group === "preset" ? "starter" : (v.voice?.source ?? "")} · no clip`,
-        off: c
-          ? undefined
-          : `${v.name}'s voice has no clip: pick one of ${v.name}'s lines, or save a take as ${v.name}'s voice`,
+        off: c ? undefined : noClip(v.name),
         checked: "voice_id" in cur && cur.voice_id === v.id,
-        onPick: () => onPick(s.id, { voice_id: v.id, name: v.name }),
+        onPick: () => onPick(s.id, { voice_id: v.id, name: v.name, character }),
       };
-    });
+    };
+    // API 1.123 (frame 1b): the board's characters' voices first, under Characters
+    const chars = (voices ?? []).filter((v) => characters.includes(v.id));
+    const lib = (voices ?? []).filter((v) => !characters.includes(v.id)).map((v) => row(v, false));
     openMenu(e, {
       title: `Voice for ${name(s)}`,
       items: [
+        ...(chars.length
+          ? [{ label: "Characters", heading: true }, ...chars.map((v) => row(v, true))]
+          : []),
         { label: "Library voices", heading: true },
         ...(voices === null
           ? [{ label: "Reading your voices", off: "Reading your voices" }]
@@ -682,6 +895,8 @@ function Speakers({
         const pick = picks[s.id] ?? KEEP;
         const [label, kind] = pickText(pick);
         const part = "take_id" in pick ? pick : null;
+        const bad = "voice_id" in pick ? pick.bad : undefined;
+        const own = spans[s.id] ?? s.spans;
         return (
           <div
             key={s.id}
@@ -689,15 +904,15 @@ function Speakers({
             style={{ "--c": colourOf(i) } as React.CSSProperties}
           >
             <div className="rvrow" aria-label={name(s)}>
-              {playBtn(s.id, name(s), s.spans)}
+              {playBtn(s.id, name(s), own)}
               <span className="rvn">
                 <b>{name(s)}</b>
-                <small>{secs(s.seconds)}</small>
+                <small>{secs(spans[s.id] ? spanSeconds(own) : s.seconds)}</small>
               </span>
-              <Strip spans={s.spans} d={d} />
+              <EditStrip label={name(s)} spans={own} d={d} onChange={(sp) => onSpans(s.id, sp)} />
               <button
                 type="button"
-                className="rvp"
+                className={bad ? "rvp bad" : "rvp"}
                 aria-label={`Voice for ${name(s)}`}
                 aria-haspopup="menu"
                 onClick={(e) => voiceMenu(e, s)}
@@ -706,6 +921,7 @@ function Speakers({
                 {kind && <small>{kind}</small>}
               </button>
             </div>
+            {bad && <p className="rvbad">{bad}.</p>}
             {part && (
               <Trim
                 label={name(s)}
@@ -926,7 +1142,7 @@ function Result({
   scan: Scan | null;
   picks: Record<string, VoicePick>;
   onAgain: () => void;
-  onShow: () => void;
+  onShow?: () => void;
   onClose: () => void;
 }) {
   const [hear, setHear] = useState<"a" | "b">("b");
@@ -989,9 +1205,11 @@ function Result({
         <button type="button" className="chip bevel" onClick={onAgain}>
           Revoice again
         </button>
-        <button type="button" className="chip bevel" onClick={onShow}>
-          Show in Gallery
-        </button>
+        {onShow && (
+          <button type="button" className="chip bevel" onClick={onShow}>
+            Show in Gallery
+          </button>
+        )}
         <button
           type="button"
           className="key h-9 rounded-xl px-[18px] text-[13px] font-semibold"

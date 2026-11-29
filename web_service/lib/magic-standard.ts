@@ -4,6 +4,7 @@
 import type { S } from "@/lib/api";
 import { drivesOf, misfit, type Machine } from "@/lib/run-on";
 import { coverFor } from "@/lib/takes";
+import { REVOICE_WORKFLOWS } from "@/lib/revoice";
 import {
   inputsOf,
   turnBlock,
@@ -171,6 +172,10 @@ export function takesOf(doc: Doc, runs: BlockRun[], takes: Record<string, S<"Mag
         turn: r.turn ?? undefined,
         variant: r.variant,
         ...(r.tail ? { tail: r.tail } : {}),
+        // API 1.123: a revoice run of the shot (the Revoiced mark)
+        ...(r.revoice_of || REVOICE_WORKFLOWS.includes(r.workflow_id ?? "")
+          ? { revoiced: true }
+          : {}),
       };
     if (r.takes.length) continue;
     if (r.status === "queued" || r.status === "running")

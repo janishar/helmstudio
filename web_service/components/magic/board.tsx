@@ -40,6 +40,8 @@ import {
 } from "@/components/magic/send";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { useVoices } from "@/lib/library";
+import { api, message, ok, type S } from "@/lib/api";
+import { RevoiceDialog, useRevoiceFlows } from "@/components/gallery/revoice";
 import { KIND_NAME, LinkGlyph } from "@/components/magic/icons";
 import { DipWarn, DuckRow } from "@/components/fades";
 import { SoundMark, soundLook } from "@/components/magic/sound-mark";
@@ -166,6 +168,9 @@ function Editor({ board }: { board: Board }) {
   const [opened, setOpened] = useState<string | null>(null);
   /** a block whose takes are compared side by side (API 1.89) */
   const [comparing, setComparing] = useState<string | null>(null);
+  /** API 1.123: Sound › Revoice… on a shot: its shown take, in the Revoice dialog; whether Revoice is installed */
+  const [revoicing, setRevoicing] = useState<{ block: Block; take: S<"Take"> } | null>(null);
+  const revoiceFlows = useRevoiceFlows();
   /** a block Generate made: it runs once the board has it */
   const toRun = useRef<string | null>(null);
   /** the ask card: a run of the board above the limit (plan 39 §45.8) */
@@ -380,6 +385,17 @@ function Editor({ board }: { board: Board }) {
       rough: setRough,
       openMorph: setMorph,
       compare: setComparing,
+      // API 1.123: Sound › Revoice… opens the dialog on the shot's shown take (read whole: its sound, length, title)
+      revoiceFlows,
+      revoice: (id) => {
+        const b = doc.blocks.find((x) => x.id === id);
+        const t = b && shown(b, takes);
+        if (!b || !t) return;
+        ok(api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: t.id } } })).then(
+          (take) => setRevoicing({ block: b, take }),
+          (e) => setError(message(e)),
+        );
+      },
       // API 1.115: Detach sound, one edit; the toast with Undo (SoundAndDisable frame 2)
       detach: (ids) => {
         const shots = doc.blocks.filter((b) => ids.includes(b.id));
@@ -451,7 +467,7 @@ function Editor({ board }: { board: Board }) {
         if (shot) toRun.current = shot.id;
       },
     }),
-    [doc, takes, mode, frame, sel, edit, run, stop, board, open, seek, clip],
+    [doc, takes, mode, frame, sel, edit, run, stop, board, open, seek, clip, revoiceFlows],
   );
   useEffect(() => {
     actRef.current = act;
@@ -1212,6 +1228,24 @@ function Editor({ board }: { board: Board }) {
             )
           }
         />
+        {revoicing && (
+          <RevoiceDialog
+            key={revoicing.take.id}
+            take={revoicing.take}
+            at={{
+              board: { board_id: board.id, block: revoicing.block.id },
+              place: `${board.name} · ${revoicing.block.name.split(" · ")[0]}`,
+              // the board's characters' voices, listed first
+              characters: doc.assets.flatMap((x) =>
+                x.kind === "character" && x.voice_id ? [x.voice_id] : [],
+              ),
+              start: (body) => board.revoice(revoicing.block.id, body),
+            }}
+            onClose={() => setRevoicing(null)}
+            // the take joins the block as any run's: the board read again
+            onMade={() => board.reload()}
+          />
+        )}
         <CompareDialog
           act={act}
           block={doc.blocks.find((b) => b.id === comparing) ?? null}

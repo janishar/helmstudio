@@ -56,8 +56,8 @@ import {
   saveAsNew,
   useMediaTools,
 } from "@/components/gallery/edit";
-import { RevoiceDialog, RevoiceIcon } from "@/components/gallery/revoice";
-import { REVOICE_WORKFLOWS, isRevoiced, revoiceOff } from "@/lib/revoice";
+import { RevoiceDialog, RevoiceIcon, useRevoiceFlows } from "@/components/gallery/revoice";
+import { isRevoiced, revoiceOff } from "@/lib/revoice";
 import type { LucideIcon } from "lucide-react";
 import {
   AUDIO_ACCEPT,
@@ -333,17 +333,7 @@ export function Gallery({
   const [editError, setEditError] = useState("");
   // Revoice (API 1.122): the take its dialog is open on, and the workflows that say whether Revoice is installed
   const [revoicing, setRevoicing] = useState<Take | null>(null);
-  const [flows, setFlows] = useState<string[] | null>(null);
-  useEffect(() => {
-    // API 1.122: revoice workflows are never listed (their own dialog): asked for one by one
-    Promise.all(
-      REVOICE_WORKFLOWS.map((id) =>
-        api
-          .GET("/v1/studio/workflows/{workflow_id}", { params: { path: { workflow_id: id } } })
-          .then((r) => (r.data ? id : null), () => null),
-      ),
-    ).then((ids) => setFlows(ids.filter((id): id is string => id !== null)));
-  }, []);
+  const flows = useRevoiceFlows();
   useEffect(() => {
     if (!saved || saved.saving) return;
     const t = setTimeout(() => setSaved(null), 8000);

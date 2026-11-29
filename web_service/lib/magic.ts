@@ -1031,6 +1031,8 @@ export type TakeInfo = {
   fps?: number;
   /** API 1.115: a video has sound (the shot's sound strip; Play plays it) */
   has_audio?: boolean;
+  /** API 1.123: made by a revoice run of the shot (its `revoice_of`, or a revoice workflow): the Revoiced mark */
+  revoiced?: boolean;
 };
 export type Takes = Record<string, TakeInfo>;
 

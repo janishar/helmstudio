@@ -80,6 +80,8 @@ export type Board = {
     views: string[],
     more?: Omit<S<"MagicViewsCreate">, "revision" | "views">,
   ) => void;
+  /** API 1.123: Sound › Revoice… on a shot: the board run (the take route's body and the board's revision), its id */
+  revoice: (block: string, body: S<"RevoiceRequest">) => Promise<string>;
   /** a block's GPU-time estimate (studio's plan), undefined while unknown here */
   estimate: (id: string) => Estimate | undefined;
   /** studio's plan of a pick (the ask rule) */
@@ -456,6 +458,21 @@ export function useApiBoard():
         if (current.current === id) show(r.board);
       });
       return ids === "stale" ? -1 : ids.length;
+    },
+    revoice: async (block, body) => {
+      const r = await fresh(() =>
+        ok(
+          api.POST("/v1/studio/magic/boards/{board_id}/blocks/{block}/revoice", {
+            params: { path: { board_id: id, block } },
+            headers: web,
+            body: { ...body, revision: rev.current },
+          }),
+        ),
+      );
+      if (current.current === id) show(r.board);
+      const s = r.started.find((x) => x.block === block);
+      if (!s) throw new Error(r.skipped[0]?.reason ?? "The revoice run did not start.");
+      return s.run_id;
     },
     kinds,
     runs: wire.runs ?? [],
