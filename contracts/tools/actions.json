@@ -3768,6 +3768,11 @@
       "block"
      ]
     },
+    "block.upscale": {
+     "on": [
+      "block"
+     ]
+    },
     "block.crossfade": {
      "on": [
       "block"

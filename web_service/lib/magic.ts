@@ -12,7 +12,33 @@ export type Fit = "contain" | "crop" | "fit_width" | "fit_height";
 /** API 1.113: the kinds a block's own fit and speed are for */
 export const FIT_KINDS: readonly Kind[] = ["frame", "image", "video"];
 export const SPEED_KINDS: readonly Kind[] = ["video", "voice", "music", "sound"];
-export type Target = { width: number; height: number; fps: number; sample_rate: number; fit?: Fit };
+export type Target = {
+  width: number;
+  height: number;
+  fps: number;
+  sample_rate: number;
+  fit?: Fit;
+  /** API 1.124: the board's Draft, then upscale (absent: off) */
+  draft?: Draft;
+};
+/** API 1.124: Draft, then upscale: a video shot run with its short side `height`, then upscaled to the canvas. */
+export type Draft = { height: 360 | 480 | 576; model: "3b" | "7b" };
+/** A video block's own: `{off: true}` never drafts; absent: the board's. */
+export type BlockDraft = Draft | { off: true };
+export const DRAFT_HEIGHTS = [360, 480, 576] as const;
+const draftWhy = (g: BlockDraft, block: boolean): string | null =>
+  (
+    "off" in g
+      ? block && Object.keys(g).length === 1 && g.off === true
+      : DRAFT_HEIGHTS.includes(g.height) && ["3b", "7b"].includes(g.model) && Object.keys(g).length === 2
+  )
+    ? null
+    : `draft is {height: 360, 480 or 576, model: 3b or 7b}${block ? " or {off: true}" : ""}`;
+/** API 1.124: block b's Draft, then upscale on board d (its own, else the board's), null when off or not a shot. */
+export function draftOf(d: Doc, b: Block): Draft | null {
+  const g = b.draft ?? d.target.draft;
+  return b.kind !== "video" || !g || "off" in g ? null : g;
+}
 /** API 1.112: the canvas a block's shown take was made for, when it is not the board's now. */
 export type MadeAt = { width: number; height: number; fps: number };
 /** A lane; its place in `lanes` is its order. `kind`: the kind Add picks first (any kind goes on any lane). */
@@ -106,6 +132,8 @@ export type Block = {
   /** API 1.115: a video block's own sound off; any block turned off (kept in place, skipped) */
   mute?: boolean;
   off?: boolean;
+  /** API 1.124: a video block's own Draft, then upscale (absent: the board's) */
+  draft?: BlockDraft;
 };
 /** API 1.106: Duck music under voice (a board without it: on at −12 dB). */
 export type Ducking = { on: boolean; db?: number };
@@ -190,6 +218,8 @@ export type Op =
         /** API 1.115: false or null turns them on */
         mute?: boolean | null;
         off?: boolean | null;
+        /** API 1.124: null: the board's */
+        draft?: BlockDraft | null;
       };
     }
   /** API 1.115: Detach sound (the shot's own sound as a sound block tied to it) */
@@ -213,7 +243,7 @@ export type Op =
   /** a block's own picture (an upload, a Gallery take): added to its takes and pinned */
   | { op: "take_add"; id: string; take: string }
   /** API 1.112: the canvas (absent fields kept); a new fps rescales every frame so times in seconds stay */
-  | { op: "canvas"; width?: number; height?: number; fps?: number; fit?: Fit };
+  | { op: "canvas"; width?: number; height?: number; fps?: number; fit?: Fit; draft?: Draft | null };
 
 export type Applied = { doc: Doc } | { error: string };
 
@@ -555,8 +585,12 @@ export function apply(doc: Doc, op: Op): Applied {
         return { error: `blocks[${bi}]: speed is for video and sound blocks` };
       if (op.set.mute && b.kind !== "video")
         return { error: `blocks[${bi}]: mute is for video blocks` };
+      if (op.set.draft && b.kind !== "video") // API 1.124
+        return { error: `blocks[${bi}]: draft is for video blocks` };
+      const why = op.set.draft ? draftWhy(op.set.draft, true) : null;
+      if (why) return { error: `blocks[${bi}]: ${why}` };
       Object.assign(b, structuredClone(op.set));
-      for (const k of ["fit", "speed", "mute", "off"] as const)
+      for (const k of ["fit", "speed", "mute", "off", "draft"] as const)
         if (k in op.set && !op.set[k]) delete b[k];
       if ("pinned" in op.set && !op.set.pinned) delete b.pinned;
       if ("gain_db" in op.set && !op.set.gain_db) delete b.gain_db; // 0 or null: no level
@@ -802,6 +836,8 @@ function canvas(d: Doc, op: Extract<Op, { op: "canvas" }>): Applied {
   for (const v of [op.width, op.height])
     if (v !== undefined && (!Number.isFinite(v) || v < 1 || v > 8192))
       return { error: "width and height are 1 to 8192." };
+  const why = op.draft ? draftWhy(op.draft, false) : null; // API 1.124
+  if (why) return { error: why };
   if (fps !== t.fps) {
     const r = (x: number) => rescale(x, t.fps, fps);
     for (const b of d.blocks) {
@@ -820,6 +856,8 @@ function canvas(d: Doc, op: Extract<Op, { op: "canvas" }>): Applied {
     fps,
     ...(op.fit ? { fit: op.fit } : {}),
   };
+  if (op.draft) d.target.draft = { ...op.draft };
+  else if (op.draft === null) delete d.target.draft; // API 1.124: null turns it off
   return { doc: tidy(d) };
 }
 

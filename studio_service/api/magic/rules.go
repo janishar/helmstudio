@@ -53,6 +53,8 @@ func CheckTarget(t Target) string {
 		return "target: sample_rate must be 8000 to 192000"
 	case t.Fit != nil && !slices.Contains(Fits, *t.Fit):
 		return "target: fit must be one of " + strings.Join(Fits, ", ")
+	case t.Draft != nil && checkDraft(t.Draft, false) != "": // API 1.124
+		return "target: " + checkDraft(t.Draft, false)
 	}
 	return ""
 }
@@ -161,6 +163,10 @@ func Check(d Doc) string {
 			return where + ": speed is for video and sound blocks"
 		case b.Speed != nil && *b.Speed != "fill":
 			return where + ": speed must be fill"
+		case b.Draft != nil && b.Kind != "video": // API 1.124
+			return where + ": draft is for video blocks"
+		case b.Draft != nil && checkDraft(b.Draft, true) != "":
+			return where + ": " + checkDraft(b.Draft, true)
 		}
 		if k, _ := b.Request["kind"].(string); !slices.Contains(Kinds, k) {
 			return where + ": request.kind must be one of " + strings.Join(Kinds, ", ")

@@ -25,6 +25,45 @@ type Target struct {
 	// Fit is how a take of another shape fills the canvas (API 1.112: crop, fit_width, fit_height; 1.113 contain;
 	// absent = crop)
 	Fit *string `json:"fit,omitempty"`
+	// Draft is the board's Draft, then upscale (API 1.124; absent: off)
+	Draft *Draft `json:"draft,omitempty"`
+}
+
+// Draft is Draft, then upscale (API 1.124, MagicDraft): a video shot run with its short side Height, its take then
+// upscaled to the canvas with Model. A block's own has Off (never) or its own size and model.
+type Draft struct {
+	Off    bool   `json:"off,omitempty"`
+	Height int    `json:"height,omitempty"`
+	Model  string `json:"model,omitempty"`
+}
+
+// DraftHeights and DraftModels are MagicDraft's values (API 1.124).
+var (
+	DraftHeights = []int{360, 480, 576}
+	DraftModels  = []string{"3b", "7b"}
+)
+
+// checkDraft is "" or why a draft is not one ({off: true} only when block).
+func checkDraft(g *Draft, block bool) string {
+	switch {
+	case g.Off && block && g.Height == 0 && g.Model == "":
+		return ""
+	case g.Off || !slices.Contains(DraftHeights, g.Height) || !slices.Contains(DraftModels, g.Model):
+		return "draft is {height: 360, 480 or 576, model: 3b or 7b}" + map[bool]string{true: " or {off: true}"}[block]
+	}
+	return ""
+}
+
+// DraftOf is block b's Draft, then upscale on board d (API 1.124): its own, else the board's; nil when off.
+func (d Doc) DraftOf(b *Block) *Draft {
+	g := d.Target.Draft
+	if b.Draft != nil {
+		g = b.Draft
+	}
+	if b.Kind != "video" || g == nil || g.Off {
+		return nil
+	}
+	return g
 }
 
 // Fits are MagicFit's values (API 1.112; 1.113: contain, the whole picture with black bars).
@@ -98,6 +137,8 @@ type Block struct {
 	// API 1.115: a video block's own sound off (Mute), and any block turned off (Off: kept, skipped)
 	Mute bool `json:"mute,omitempty"`
 	Off  bool `json:"off,omitempty"`
+	// Draft is a video block's own Draft, then upscale (API 1.124; absent: the board's)
+	Draft *Draft `json:"draft,omitempty"`
 }
 
 func (b *Block) end() int { return b.At + b.Length }
@@ -597,6 +638,7 @@ type fields struct {
 	FPS     *int            `json:"fps"`
 	Fit     *string         `json:"fit"`
 	NewID   *string         `json:"new_id"` // API 1.115: detach's
+	Draft   json.RawMessage `json:"draft"`  // API 1.124: canvas's (null: off)
 }
 
 // opFields is each op's fields (MagicOp): the ones it takes, then the required ones.
@@ -622,7 +664,7 @@ var opFields = map[string][2][]string{
 	"asset":        {{"id", "set"}, {"id", "set"}},
 	"take_add":     {{"id", "take"}, {"id", "take"}},
 	"ducking":      {{"on", "db"}, {}},                      // API 1.106: the board's Duck music
-	"canvas":       {{"width", "height", "fps", "fit"}, {}}, // API 1.112: the board's size, fps and fit
+	"canvas":       {{"width", "height", "fps", "fit", "draft"}, {}}, // API 1.112: the board's size, fps and fit; 1.124 draft
 	"detach":       {{"id", "lane", "new_id"}, {"id"}},      // API 1.115: Detach sound
 }
 
@@ -1221,12 +1263,22 @@ func opBlock(d *Doc, f fields, before map[string]Block) Applied {
 		Speed   *string         `json:"speed"`    // API 1.113
 		Mute    *bool           `json:"mute"`     // API 1.115: false or null turns it on; the board rules check kind
 		Off     *bool           `json:"off"`      // API 1.115: false or null turns it on
+		Draft   *Draft          `json:"draft"`    // API 1.124: null: the board's; the board rules check kind and values
 	}
 	if err := strict(f.Set, &set); err != nil {
 		return refused("set: " + err.Error())
 	}
 	var keys map[string]json.RawMessage
 	_ = json.Unmarshal(f.Set, &keys)
+	if _, ok := keys["draft"]; ok { // API 1.124: as the board rules say it, by the block's index
+		where := fmt.Sprintf("blocks[%d]: ", slices.Index(d.Blocks, b))
+		if set.Draft != nil && b.Kind != "video" {
+			return refused(where + "draft is for video blocks")
+		} else if set.Draft != nil && checkDraft(set.Draft, true) != "" {
+			return refused(where + checkDraft(set.Draft, true))
+		}
+		b.Draft = set.Draft
+	}
 	if set.Name != nil {
 		b.Name = *set.Name
 	}
@@ -1541,6 +1593,18 @@ func opCanvas(d *Doc, f fields, before map[string]Block) Applied {
 	}
 	if f.Fit != nil {
 		d.Target.Fit = new(*f.Fit)
+	}
+	if len(f.Draft) > 0 { // API 1.124: null turns it off
+		var g *Draft
+		if err := strict(f.Draft, &g); err != nil {
+			return refused("draft: " + err.Error())
+		}
+		if g != nil {
+			if why := checkDraft(g, false); why != "" {
+				return refused(why)
+			}
+		}
+		d.Target.Draft = g
 	}
 	if old := d.Target.FPS; f.FPS != nil && *f.FPS != old {
 		nw := *f.FPS

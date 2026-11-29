@@ -1213,7 +1213,8 @@ the lips still match, the picture copied (its stream is never re-encoded), the b
 ## Upscale (API 1.124; plan 48, owner 2026-11-30 "yes build it"; normative)
 
 A video take made bigger with SeedVR2 (one-step video restoration): a new take beside the original at the size
-picked, its aspect kept, its sound copied back as it is. Phase 1 is the Gallery; Magic and the Timeline come later.
+picked, its aspect kept, its sound copied back as it is. Phase 1 is the Gallery; Magic is phase 2 (Upscale: Magic);
+the Timeline comes later.
 
 - **The seedvr2 family** (`fixtures/registry/seedvr2.{nodes,workflows,models}.valid.json`, the native runner's
   `packs/seedvr2`): `seedvr2/model` (variants `3b`, the default, and `7b`; precision `fp16`, as stored) and
@@ -1270,6 +1271,45 @@ picked, its aspect kept, its sound copied back as it is. Phase 1 is the Gallery;
   `magic_run` under the ask rule (the Assistant's call answers its preview first unless the estimate is within the
   limit and Ask is off; the Yes asks again with `confirmed`). helm mcp runs it the same (no card) and answers the
   Run's id. Menu id `take.upscale` (tools/actions.json, on take).
+
+## Upscale: Magic (API 1.124; plan 48 phase 2; normative)
+
+A shot's take upscaled as its board run, and **Draft, then upscale**: a video shot run small and upscaled to the
+canvas in the same Run (board docs/mock/Upscale.dc.html frame 4).
+
+- **Upscale…** (`block.upscale`, after Compare takes, on a video block with a take; greyed `Turned off`, `No Upscale
+  model: Models`, `At canvas size` when the shown take is already the canvas's size or bigger) opens the Upscale
+  dialog with Size `canvas` first (the board's canvas as it is, `Canvas 1280×736`, the default), 1080p, 2×. `POST
+  …/magic/boards/{board_id}/blocks/{block}/upscale` MagicUpscale `{revision, size = canvas, model, tiles, plan}`:
+  the shown take's upscale (the take route's rules and plan; `canvas` is refused on the take route: `canvas is a
+  board's size`) as a board run in the board's session (`magic_runs`, `MagicBlockRun.upscale_of` the take; its
+  inputs hash the run's that made the take, so the block stays current; its canvas the board's, so no `made_at`).
+  Refusals as Revoice's (`<name> is not a shot`, `has no take yet`, `is turned off`, `is already running`, a stale
+  revision).
+- **The reuse key** (the take, width, height, model, tiles as asked): when a succeeded upscale run of the block has
+  that key and its take is still on the block, nothing runs: the take is pinned (studio's `take` write) and the 202
+  has `started` empty.
+- **Draft, then upscale** (`MagicTarget.draft` MagicDraft `{height: 360 | 480 | 576, model}`, set by the canvas op's
+  `draft`, null off; absent: off, the default; a video block's own `draft`: absent the board's, `{off: true}` never,
+  a MagicDraft its own, set by the block op's `draft`, null back to the board's). It applies to a video block whose
+  request has no own width and height and whose model runs on a runner (not a `server` env). Run then makes the
+  draft run: the request at the draft size (the canvas's shape, short side `height`, on the model's grid), indexed
+  with `draft` (`MagicBlockRun.draft: true`, its canvas the draft's size, so a shown draft has `made_at` `864×480`)
+  and the upscale it queues; when the draft run succeeds (the projector, in the same transaction as its status) its
+  first take's upscale to the canvas (`model`, tiles auto) is made in the board's session and indexed to the block
+  as above. A failed or refused upscale leaves the draft as the block's take, its error on the block's status
+  (`done` with `error`). Run on a block whose current draft has no upscale at the canvas and model (the canvas or
+  the model changed) upscales that draft again without running the model (reused when the key matches); otherwise
+  Run makes a new draft. Stop stops whichever runs.
+- **Status and plan**: while a pair runs, `MagicStatus.step` is `draft` or `upscale` with `steps: 2` (`Draft 1 of
+  2`, `Upscaling 2 of 2`); a shown upscale whose draft is no longer the block's newest draft is `out_of_date`. The
+  plan's block (`MagicPlanBlock.steps: 2`) counts the draft at its size and the upscale (the Upscale time formula at
+  the canvas, the block's frames).
+- **The board**: the block shows the final take with the Upscaled mark; Compare takes names each take `upscaled
+  1280×736` or `draft 864×480` (its run's `upscale_of` or `draft`); the canvas popover has Draft, then upscale (Draft
+  sizes, Model 3B | 7B, the time line); a shot's dialog `Board's (on) | On | Off`.
+- **Tools**: `upscale`'s `board {board_id, revision, block}` posts the block route (size canvas by default), the
+  same card; `edit_board`'s and `try_board_edit`'s canvas op `draft` and block op `draft`. helm mcp the same.
 
 ## Video (API 1.11, M4 stage A; 1.12, M4 stage B)
 

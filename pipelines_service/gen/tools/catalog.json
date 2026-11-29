@@ -1286,17 +1286,18 @@
       }
     },
     "upscale": {
-      "description": "Make a video take bigger with SeedVR2, its sound copied back: a new take. A draft that looks right but small: upscale it, never run the shot again at full size. 3B unless asked for 7B; plan: true first. Past your limit the card asks.",
+      "description": "Make a video take bigger with SeedVR2, its sound copied back: a new take. A draft that looks right but small: upscale it, never run the shot again at full size. On a board pass board (size canvas). 3B unless asked for 7B; plan: true first. Past your limit the card asks.",
       "surfaces": [
         "assistant",
         "mcp"
       ],
-      "mcp_description": "Make a video take bigger with SeedVR2, its sound copied back (Upscale); plan: true answers the estimate and runs nothing; otherwise returns the run (wait_run for its take).",
+      "mcp_description": "Make a video take bigger with SeedVR2, its sound copied back (Upscale); board upscales a shot's take as its board run (size canvas); plan: true answers the estimate and runs nothing; otherwise returns the run (wait_run for its take).",
       "served_by": "studio",
       "read_only": false,
       "roles": [],
       "routes": [
-        "POST /v1/studio/takes/{take_id}/upscale"
+        "POST /v1/studio/takes/{take_id}/upscale",
+        "POST /v1/studio/magic/boards/{board_id}/blocks/{block}/upscale"
       ],
       "card": "magic_run",
       "input": {
@@ -1313,11 +1314,12 @@
             "description": "a video take, up to 20 s"
           },
           "size": {
-            "description": "720p or 1080p (the short side), 2x, or {width, height} (multiples of 8, at most 2048); the take's aspect is kept",
+            "description": "canvas (a shot's: the board's canvas, the default with board), 720p or 1080p (the short side), 2x, or {width, height} (multiples of 8, at most 2048); the take's aspect is kept",
             "oneOf": [
               {
                 "type": "string",
                 "enum": [
+                  "canvas",
                   "720p",
                   "1080p",
                   "2x"
@@ -1367,6 +1369,31 @@
           "plan": {
             "type": "boolean",
             "description": "answer the estimate (UpscalePlan) and run nothing"
+          },
+          "board": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "board_id",
+              "revision",
+              "block"
+            ],
+            "description": "from 1.124: upscale a shot's shown take as its board run (take_id must be that take): its take joins the block and shows; the draft stays in Compare takes",
+            "properties": {
+              "board_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "show_board's"
+              },
+              "block": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              }
+            }
           }
         }
       },
@@ -1383,7 +1410,7 @@
             "properties": {
               "started": {
                 "type": "array",
-                "minItems": 1,
+                "minItems": 0,
                 "maxItems": 1,
                 "items": {
                   "type": "object",
@@ -1395,9 +1422,14 @@
                     "run_id": {
                       "type": "string",
                       "format": "uuid"
+                    },
+                    "block": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
                     }
                   }
-                }
+                },
+                "description": "the run; with board empty when a matching upscale on the block was reused (pinned)"
               },
               "seconds": {
                 "type": [
@@ -5452,6 +5484,52 @@
                             "null"
                           ],
                           "description": "from 1.115, any block: turn it off (true) or on (false or null)"
+                        },
+                        "draft": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "off"
+                              ],
+                              "properties": {
+                                "off": {
+                                  "const": true
+                                }
+                              }
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "height",
+                                "model"
+                              ],
+                              "description": "Draft, then upscale (from 1.124): a video shot runs at the draft size (its short side height) and is upscaled to the canvas with model in the same Run",
+                              "properties": {
+                                "height": {
+                                  "type": "integer",
+                                  "enum": [
+                                    360,
+                                    480,
+                                    576
+                                  ]
+                                },
+                                "model": {
+                                  "type": "string",
+                                  "enum": [
+                                    "3b",
+                                    "7b"
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "from 1.124, a video block: its own Draft, then upscale: {off: true} never, a draft its own; null: the board's"
                         }
                       }
                     }
@@ -5869,7 +5947,7 @@
                     "op"
                   ],
                   "additionalProperties": false,
-                  "description": "canvas: the board's size, fps and fit after it is made (absent fields kept): width and height snap to steps of 8; a new fps rescales every block's and transition's frames so times in seconds stay; old takes are not re-run, they play fitted (fit: crop fills and cuts the edges, fit_width or fit_height keeps the take's aspect ratio, from 1.113 contain shows the whole picture with black bars); a block's own fit and speed are block op fields and show made_at in show_board",
+                  "description": "canvas: the board's size, fps and fit after it is made (absent fields kept): width and height snap to steps of 8; a new fps rescales every block's and transition's frames so times in seconds stay; old takes are not re-run, they play fitted (fit: crop fills and cuts the edges, fit_width or fit_height keeps the take's aspect ratio, from 1.113 contain shows the whole picture with black bars); a block's own fit and speed are block op fields and show made_at in show_board; draft: Draft, then upscale",
                   "properties": {
                     "op": {
                       "const": "canvas"
@@ -5897,6 +5975,40 @@
                         "fit_width",
                         "fit_height"
                       ]
+                    },
+                    "draft": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "height",
+                            "model"
+                          ],
+                          "description": "Draft, then upscale (from 1.124): a video shot runs at the draft size (its short side height) and is upscaled to the canvas with model in the same Run",
+                          "properties": {
+                            "height": {
+                              "type": "integer",
+                              "enum": [
+                                360,
+                                480,
+                                576
+                              ]
+                            },
+                            "model": {
+                              "type": "string",
+                              "enum": [
+                                "3b",
+                                "7b"
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "from 1.124: the board's Draft, then upscale for its video shots (H3, LTX: about 11 min a shot, not 20): {height: 480, model: 3b} is the usual; null turns it off"
                     }
                   }
                 }
@@ -6609,6 +6721,52 @@
                             "null"
                           ],
                           "description": "from 1.115, any block: turn it off (true) or on (false or null)"
+                        },
+                        "draft": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "off"
+                              ],
+                              "properties": {
+                                "off": {
+                                  "const": true
+                                }
+                              }
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "height",
+                                "model"
+                              ],
+                              "description": "Draft, then upscale (from 1.124): a video shot runs at the draft size (its short side height) and is upscaled to the canvas with model in the same Run",
+                              "properties": {
+                                "height": {
+                                  "type": "integer",
+                                  "enum": [
+                                    360,
+                                    480,
+                                    576
+                                  ]
+                                },
+                                "model": {
+                                  "type": "string",
+                                  "enum": [
+                                    "3b",
+                                    "7b"
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "from 1.124, a video block: its own Draft, then upscale: {off: true} never, a draft its own; null: the board's"
                         }
                       }
                     }
@@ -7026,7 +7184,7 @@
                     "op"
                   ],
                   "additionalProperties": false,
-                  "description": "canvas: the board's size, fps and fit after it is made (absent fields kept): width and height snap to steps of 8; a new fps rescales every block's and transition's frames so times in seconds stay; old takes are not re-run, they play fitted (fit: crop fills and cuts the edges, fit_width or fit_height keeps the take's aspect ratio, from 1.113 contain shows the whole picture with black bars); a block's own fit and speed are block op fields and show made_at in show_board",
+                  "description": "canvas: the board's size, fps and fit after it is made (absent fields kept): width and height snap to steps of 8; a new fps rescales every block's and transition's frames so times in seconds stay; old takes are not re-run, they play fitted (fit: crop fills and cuts the edges, fit_width or fit_height keeps the take's aspect ratio, from 1.113 contain shows the whole picture with black bars); a block's own fit and speed are block op fields and show made_at in show_board; draft: Draft, then upscale",
                   "properties": {
                     "op": {
                       "const": "canvas"
@@ -7054,6 +7212,40 @@
                         "fit_width",
                         "fit_height"
                       ]
+                    },
+                    "draft": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "height",
+                            "model"
+                          ],
+                          "description": "Draft, then upscale (from 1.124): a video shot runs at the draft size (its short side height) and is upscaled to the canvas with model in the same Run",
+                          "properties": {
+                            "height": {
+                              "type": "integer",
+                              "enum": [
+                                360,
+                                480,
+                                576
+                              ]
+                            },
+                            "model": {
+                              "type": "string",
+                              "enum": [
+                                "3b",
+                                "7b"
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "from 1.124: the board's Draft, then upscale for its video shots (H3, LTX: about 11 min a shot, not 20): {height: 480, model: 3b} is the usual; null turns it off"
                     }
                   }
                 }
