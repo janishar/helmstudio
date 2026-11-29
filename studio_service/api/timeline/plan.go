@@ -1,6 +1,7 @@
 package timeline
 
 import (
+	"cmp"
 	"encoding/json"
 	"math"
 	"slices"
@@ -64,6 +65,8 @@ type Picture struct {
 	T       *float64 `json:"t"`
 	Opacity float64  `json:"opacity"`
 	Offline bool     `json:"offline,omitempty"`
+	Rate    float64  `json:"rate,omitempty"` // 1.113: a fill clip's
+	Fit     string   `json:"fit,omitempty"`  // 1.113: the clip's own
 }
 
 // Sound is what the preview plays of a clip at a frame.
@@ -72,6 +75,17 @@ type Sound struct {
 	T      float64 `json:"t"`
 	GainDB float64 `json:"gain_db"`
 	Fade   float64 `json:"fade"`
+	Rate   float64 `json:"rate,omitempty"` // 1.113: a fill clip's
+}
+
+// Src is the source seconds a V1 video clip starting at frame a plays at frame f: in + (f − a) frames; from 1.113 a
+// fill clip's in + seconds(f − a) × its rate, held at in and out past its ends (a dissolve's handles).
+func Src(c Clip, f, a int, g Grid) float64 {
+	r := c.Rate()
+	if r == 0 {
+		return g.S(g.F(val(c.In)) + f - a)
+	}
+	return min(max(val(c.In)+g.S(f-a)*r, val(c.In)), val(c.Out))
 }
 
 // Frame is the preview at one sequence frame: pictures bottom first, and sounds.
@@ -104,9 +118,9 @@ func FrameAt(doc Doc, f int, takes map[string]Take) Frame {
 		}
 		var src *float64
 		if kind == "video" {
-			src = new(g.S(g.F(val(c.In)) + f - a))
+			src = new(Src(c, f, a, g))
 		}
-		pic := Picture{Clip: c.ID, T: src, Opacity: mixIn}
+		pic := Picture{Clip: c.ID, T: src, Opacity: mixIn, Rate: c.Rate(), Fit: c.Fit}
 		if c.Offline {
 			pic.Offline = true
 			out.Pictures = append(out.Pictures, pic)
@@ -119,7 +133,7 @@ func FrameAt(doc Doc, f int, takes map[string]Take) Frame {
 				fade = mixIn
 			}
 			fade *= ramp(f, a, a+ln, c.FadeIn, c.FadeOut, g)
-			out.Sounds = append(out.Sounds, Sound{Clip: c.ID, T: *src, GainDB: *v1t.GainDB + *c.GainDB, Fade: fade})
+			out.Sounds = append(out.Sounds, Sound{Clip: c.ID, T: *src, GainDB: *v1t.GainDB + *c.GainDB, Fade: fade, Rate: c.Rate()})
 		}
 	}
 	duck, spans := Duck(doc, takes)
@@ -166,11 +180,12 @@ func FrameAt(doc Doc, f int, takes map[string]Take) Frame {
 			if duck != nil && takes[c.Take()].Sound == "music" {
 				fade *= math.Pow(10, *duck*Envelope(g.S(f), spans)/20)
 			}
-			src := val(c.In) + g.S(f-a)
+			r := cmp.Or(c.Rate(), 1) // 1.113: a fill clip plays at its rate
+			src := val(c.In) + g.S(f-a)*r
 			if f >= end {
-				src = val(c.Out) + g.S(f-end)
+				src = val(c.Out) + g.S(f-end)*r
 			}
-			out.Sounds = append(out.Sounds, Sound{Clip: c.ID, T: src, GainDB: *t.GainDB + *c.GainDB, Fade: fade})
+			out.Sounds = append(out.Sounds, Sound{Clip: c.ID, T: src, GainDB: *t.GainDB + *c.GainDB, Fade: fade, Rate: c.Rate()})
 		}
 	}
 	return out
@@ -369,7 +384,7 @@ func ExportPlan(doc Doc, takes map[string]Take) Plan {
 			{"pixel_format", s.PixFmt != "yuv420p"}, {"size", s.Width != tg.Width || s.Height != tg.Height},
 			{"aspect", s.SAR != nil && sar != "1:1"},
 			{"field_order", s.FieldOrder != nil && field != "progressive" && field != "unknown"},
-			{"frame_rate", fn*g.den != fd*g.num},
+			{"frame_rate", fn*g.den != fd*g.num}, {"speed", c.Speed != ""}, // speed: 1.113
 			{"trimmed", g.F(val(c.In)) != 0 || g.F(val(c.Out)) != g.F(tk.DurationS)}} {
 			if check.bad {
 				why(check.code, cid)

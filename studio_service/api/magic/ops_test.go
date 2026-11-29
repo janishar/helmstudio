@@ -130,3 +130,39 @@ func TestAssetBounds(t *testing.T) {
 		t.Fatalf("long name: %q %q", r.Error, Check(r.Doc))
 	}
 }
+
+// TestMagicClipFitReplay checks fixtures/magic/edits.clipfit.json (API 1.113: a block's own fit and speed, contain on
+// the canvas op); a document the board rules refuse is their 422's detail.
+func TestMagicClipFitReplay(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "fixtures", "magic", "edits.clipfit.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fx replayFixture
+	if err := json.Unmarshal(data, &fx); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range fx.Cases {
+		doc, err := Parse(fx.Documents[c.Document])
+		if err != nil {
+			t.Fatalf("%s: %v", c.Description, err)
+		}
+		var got any
+		for _, op := range c.Ops {
+			if r := Apply(doc, op); r.Error != "" {
+				got = map[string]any{"error": r.Error}
+				break
+			} else {
+				doc = r.Doc
+			}
+		}
+		if why := Check(doc); got == nil && why != "" {
+			got = map[string]any{"error": why}
+		} else if got == nil {
+			got = doc
+		}
+		if raw, _ := json.Marshal(got); !sameJSON(raw, c.Expect) {
+			t.Errorf("%s:\n got %s\nwant %s", c.Description, raw, c.Expect)
+		}
+	}
+}

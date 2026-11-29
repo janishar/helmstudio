@@ -2,8 +2,8 @@
 256 × 144 · 24 fps, then the canvas op to 144 × 256 · 30 fps: every frame rescaled so seconds stay (the shot, the
 dissolve), the size snapped to 8, the History text, the shot still done with made_at (the board, the agent view),
 the take's own size and fps, an fps that would make a shot shorter than a frame refused (422), the fit alone, an
-undo clearing made_at; Send's plan baking the shot fitted for crop and fit_height and not for fit_width (the
-conform's letterbox); then Export at the new size for each fit, the 24 fps take retimed to 30 fps keeping its seconds
+undo clearing made_at; Send's plan baking only the dissolve for every fit (from 1.113 a shot is never baked for its
+fit alone: the sequence takes the board's fit); then Export at the new size for each fit, the 24 fps take retimed to 30 fps keeping its seconds
 (skipped with no live env that has ffmpeg). Every JSON answer is checked against openapi.yaml with
 CONTRACT_SCHEMAS=1. No GPU."""
 
@@ -61,7 +61,9 @@ def test_the_canvas_op(uc, made):
     rev = board["revision"]
     take = board["doc"]["blocks"][0]["takes"][-1]
     t = board["takes"][take]
-    assert t["width"] > t["height"] > 0 and t["fps"] == 24  # the echo model makes 2:1, wider than the new canvas
+    assert (
+        t["width"] > t["height"] > 0 and t["fps"] == 24
+    )  # the echo model makes 2:1, wider than the new canvas
     assert "made_at" not in board["status"]["s1"]
     # a one-frame shot at 6 fps would be shorter than a frame: refused with its name
     r = bedit(
@@ -119,7 +121,7 @@ def fitted(uc, base: str, rev: int, fit: str) -> dict:
     return r["board"] | {"plan": plan}
 
 
-@pytest.mark.parametrize("fit,bakes", [("crop", 3), ("fit_width", 1), ("fit_height", 3)])
+@pytest.mark.parametrize("fit,bakes", [("crop", 1), ("fit_width", 1), ("fit_height", 1)])
 def test_send_and_export_at_a_new_canvas(uc, fit, bakes):
     b = ok(uc.post(BOARDS, json={"name": f"Pier {fit}", "doc": canvas_doc()}), 201)
     base = f"{BOARDS}/{b['id']}"
@@ -134,8 +136,7 @@ def test_send_and_export_at_a_new_canvas(uc, fit, bakes):
     )
     board = fitted(uc, base, board["revision"], fit)
     plan = board["plan"]
-    # each wider shot is baked fitted when the fit cuts it (crop, fit_height), with the dissolve between them (its
-    # takes have no media past the cut); fit_width is the conform's own letterbox: only the dissolve
+    # 1.113: only the dissolve between them (its takes have no media past the cut); the sequence's fit fits the shots
     assert plan["bakes"] == bakes, plan
     if plan["host"] is None:
         pytest.skip(
@@ -154,6 +155,7 @@ def test_send_and_export_at_a_new_canvas(uc, fit, bakes):
     assert sent["status"] == "done", sent
     tl = ok(uc.get(f"{TL}/{sent['timeline_id']}"))
     assert (tl["target"]["width"], tl["target"]["height"], tl["target"]["fps"]) == (144, 256, 30)
+    assert tl["target"]["fit"] == fit  # 1.113: the board's fit
     assert tl["frames"] == 60  # 2 s, as at 24 fps
     p = ok(uc.post(f"{TL}/{tl['id']}/export/plan", json={}))
     if p["host"] is None:

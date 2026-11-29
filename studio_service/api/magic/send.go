@@ -81,12 +81,13 @@ var joinNames = map[string]string{"dissolve": "Dissolve", "fade": "Fade", "wipe"
 type sendShot struct {
 	b          *Block
 	take       string
-	kind       string  // video, image, or "" (no take)
-	avail      int     // board frames its take covers from its start (an image: all of them)
-	srcOff     int     // board frames into its take its clip starts (a kept dissolve's handle)
-	rate       float64 // Slow
-	filters    []string
-	fitted     bool     // API 1.112: its take is fitted to the canvas in a bake (filters start with the fit's)
+	kind       string   // video, image, or "" (no take)
+	avail      int      // board frames its take covers from its start (an image: all of them)
+	srcOff     int      // board frames into its take its clip starts (a kept dissolve's handle)
+	rate       float64  // Slow
+	speed      float64  // API 1.113: a fill block's rate, held to 0.25-4 (0: none); wins over Slow
+	filters    []string // its effects'
+	fit        []string // API 1.112: the fit of a take of another shape, for the bakes that read it (never baked alone)
 	head, tail int      // board frames a bake or a morph takes from its start and its end
 	headClip   *v1Piece // what fills its head (a fade in's bake)
 	after      *v1Piece // what follows it (its join's bake or morph)
@@ -106,6 +107,7 @@ type sendBuild struct {
 	d         Doc
 	takes     map[string]timeline.Take
 	fps       float64
+	sr        int // the sequence's sample rate
 	out       Send
 	shotsLane *Lane
 	shots     []*sendShot
@@ -142,7 +144,9 @@ func BuildSend(d Doc, takes map[string]timeline.Take, status map[string]string, 
 	sb := &sendBuild{d: d, takes: takes, fps: float64(d.Target.FPS), out: Send{Goes: []SendGoes{}, Joins: []SendJoin{}, Effects: []SendEffect{}, Warnings: []string{}},
 		xfades: map[string]int{}, laneFades: map[string][2]int{}}
 	out, warn, fps := &sb.out, sb.warn, sb.fps
-	target := timeline.Target{Width: d.Target.Width, Height: d.Target.Height, FPS: fps, SampleRate: d.Target.SampleRate}
+	// API 1.113: the board's fps as it is (the Timeline takes any whole fps) and its fit (crop when it has none)
+	target := timeline.Target{Width: d.Target.Width, Height: d.Target.Height, FPS: fps, SampleRate: d.Target.SampleRate,
+		Fit: d.Target.FitOf()}
 	if _, _, ok := timeline.Rate(fps); !ok {
 		warn("The Timeline has no %d fps: the sequence is 24 fps", d.Target.FPS)
 		target.FPS = 24
@@ -151,6 +155,7 @@ func BuildSend(d Doc, takes map[string]timeline.Take, status map[string]string, 
 		warn("The Timeline's sound is 44100 or 48000 Hz: the sequence is 48000 Hz")
 		target.SampleRate = 48000
 	}
+	sb.sr = target.SampleRate
 	var shotsLane *Lane
 	for _, l := range d.Lanes {
 		if l.Role == "shots" {
@@ -234,12 +239,20 @@ func (sb *sendBuild) collectShots(status map[string]string) {
 				default:
 					sh.take, sh.kind = id, tk.Kind
 					sh.avail = b.Length
-					// API 1.112: a take of another shape whose fit is not the conform's letterbox is baked fitted
-					if t := d.Target; timeline.NeedsFit(t.FitOf(), tk.Width, tk.Height, t.Width, t.Height) {
-						sh.filters, sh.fitted = timeline.FitSteps(t.FitOf(), t.Width, t.Height), true
+					// API 1.112: a bake reads a take of another shape fitted as Play fits it (API 1.113: the block's own
+					// fit, else the board's); the sequence's or the clip's fit does it everywhere else
+					if t := d.Target; timeline.NeedsFit(b.FitOf(t), tk.Width, tk.Height, t.Width, t.Height) {
+						sh.fit = timeline.FitSteps(b.FitOf(t), t.Width, t.Height)
 					}
 					if tk.Kind == "video" {
 						sh.avail = int(math.Floor(tk.DurationS*fps + 1e-6))
+					}
+					if tk.Kind == "video" && b.Fill() { // API 1.113: the rate in whole frames, take ÷ block
+						r := float64(sh.avail) / float64(b.Length)
+						if sh.speed = bound(r); sh.speed != r {
+							warn("%s", fillText(b, r))
+						}
+						sh.avail = int(math.Floor(float64(sh.avail)/sh.speed + 1e-6))
 					}
 				}
 			}
@@ -249,7 +262,10 @@ func (sb *sendBuild) collectShots(status map[string]string) {
 				}
 				f, r, ok := timeline.EffectFilters(e.Name, e.Params)
 				how := "baked"
-				if !ok || sh.take == "" {
+				if head, _, _ := strings.Cut(e.Name, " · "); head == "Slow" && b.Fill() { // API 1.113: its speed wins
+					how = "skipped"
+					warn("%s plays to fill its block: its Slow isn't baked", short(b))
+				} else if !ok || sh.take == "" {
 					how = "skipped"
 					warn("%s's %s isn't baked", short(b), e.Name)
 				} else {
@@ -271,7 +287,7 @@ func (sb *sendBuild) collectShots(status map[string]string) {
 			case sh.take != "" && st == "running":
 				warn("%s is still running: sends take %d", short(b), slices.Index(b.Takes, sh.take)+1)
 			}
-			if sh.take != "" && sh.kind == "video" && sh.avail < b.Length {
+			if sh.take != "" && sh.kind == "video" && sh.avail < b.Length && sh.speed == 0 {
 				warn("%s's take is %s shorter than its block: the rest is a gap", short(b), secs(b.Length-sh.avail, d.Target.FPS))
 			}
 			shots = append(shots, sh)
@@ -288,8 +304,9 @@ func fits(sh *sendShot, head, tail int) bool { return sh.b.Length-head-tail >= 1
 func (sb *sendBuild) side(sh *sendShot, w0, w1 int) SendBakeSide {
 	s := sb.s
 	lo, hi := max(w0, 0), min(w1, sh.avail-sh.srcOff)
+	filters := slices.Concat(sh.fit, sh.filters)
 	if sh.kind == "image" {
-		return SendBakeSide{TakeID: sh.take, Filters: sh.filters}
+		return SendBakeSide{TakeID: sh.take, Filters: filters}
 	}
 	held := hi <= lo
 	if held { // nothing of it there: its nearest frame held for the whole span
@@ -300,8 +317,9 @@ func (sb *sendBuild) side(sh *sendShot, w0, w1 int) SendBakeSide {
 	if held {
 		pre, post = 0, w1-w0-1
 	}
-	return SendBakeSide{TakeID: sh.take, Start: s(sh.srcOff+lo) * sh.rate, End: s(sh.srcOff+hi) * sh.rate, Rate: sh.rate,
-		Pre: pre, Post: post, Filters: sh.filters}
+	r := cmp.Or(sh.speed, sh.rate)
+	return SendBakeSide{TakeID: sh.take, Start: s(sh.srcOff+lo) * r, End: s(sh.srcOff+hi) * r, Rate: r,
+		Pre: pre, Post: post, Filters: filters}
 }
 
 func (sb *sendBuild) addBake(clip, kind, title string, frames int, sides ...SendBakeSide) {
@@ -429,20 +447,9 @@ func (sb *sendBuild) joins(v1Transitions []*Transition, keep bool) {
 			if a.after.avail < L {
 				warn("%s's take is shorter than the morph: the rest is a gap", title)
 			}
-			// API 1.112: a morph take of another shape is fitted as Play fits it, baked like a shot's fit (the rest
-			// still a gap)
-			if dt := sb.d.Target; a.after.avail > 0 && timeline.NeedsFit(dt.FitOf(), tk.Width, tk.Height, dt.Width, dt.Height) {
-				n := min(L, a.after.avail)
-				addBake(a.after.id, "effects", title+" · fit", n, SendBakeSide{TakeID: m, Start: 0, End: sb.s(n), Rate: 1,
-					Filters: timeline.FitSteps(dt.FitOf(), dt.Width, dt.Height)})
-				a.after.take = ""
-				a.after.frames = n
-				if L > n {
-					a.after.rest = L - n
-				}
-			}
+			// API 1.113: a morph take of another shape plays fitted by the sequence's fit (the board's), as Play fits it
 		case keep && t.Kind == "dissolve" && a.kind == "video" && b.kind == "video" && len(a.filters) == 0 && len(b.filters) == 0 &&
-			a.rate == 1 && b.rate == 1 && a.tail == 0 && b.head == 0 && a.srcOff+a.b.Length+h1 <= a.avail &&
+			a.rate == 1 && b.rate == 1 && a.speed == 0 && b.speed == 0 && a.tail == 0 && b.head == 0 && a.srcOff+a.b.Length+h1 <= a.avail &&
 			h1+b.b.Length <= b.avail && h1 <= a.b.Length-a.head && h1+h2 <= b.b.Length:
 			join.How = "kept" // the Timeline's own: the takes have the media past each cut
 			b.srcOff, b.dissolve = h1, L
@@ -468,11 +475,7 @@ func (sb *sendBuild) effectBakes() {
 			hi = min(hi, sh.avail-sh.srcOff)
 		}
 		if hi > lo {
-			title := short(sh.b) + " · effects"
-			if sh.fitted && len(sh.filters) == 2 && sh.rate == 1 { // only the fit (API 1.112)
-				title = short(sh.b) + " · fit"
-			}
-			addBake(sh.b.ID, "effects", title, hi-lo, side(sh, lo, hi))
+			addBake(sh.b.ID, "effects", short(sh.b)+" · effects", hi-lo, side(sh, lo, hi))
 		}
 	}
 }
@@ -521,7 +524,14 @@ func (sb *sendBuild) layV1() (v1 []timeline.Clip, cursor int) {
 			if n > 0 {
 				take := sh.take
 				c := timeline.Clip{ID: sh.b.ID, TakeID: &take, In: new(s(sh.srcOff + sh.head)), Out: new(s(sh.srcOff + sh.head + n)),
-					Alternatives: []string{}}
+					Alternatives: []string{}, Fit: deref(sh.b.Fit)}
+				if sh.speed > 0 { // API 1.113: what it plays over its own length, its rate held to 0.25-4 in frames
+					a, last := sh.srcOff+sh.head, int(math.Floor(sb.takes[take].DurationS*sb.fps+1e-6))
+					in := min(timeline.Rnd(float64(a)*sh.speed), last-1)
+					lo, hi := in+int(math.Ceil(timeline.SpeedMin*float64(n))), in+int(math.Floor(timeline.SpeedMax*float64(n)))
+					out := min(max(timeline.Rnd(float64(a+n)*sh.speed), lo, in+1), hi, last)
+					c.In, c.Out, c.Hold, c.Speed = new(s(in)), new(s(out)), new(s(n)), "fill"
+				}
 				if sh.dissolve > 0 {
 					c.TransitionIn = &timeline.Dissolve{Type: "dissolve", Frames: sh.dissolve}
 				}
@@ -530,7 +540,7 @@ func (sb *sendBuild) layV1() (v1 []timeline.Clip, cursor int) {
 			slot(sh.b.ID+map[bool]string{true: "-rest", false: ""}[n > 0], own-n)
 		case sh.kind == "image":
 			take := sh.take
-			v1 = append(v1, timeline.Clip{ID: sh.b.ID, TakeID: &take, Hold: new(s(own)), Alternatives: []string{}})
+			v1 = append(v1, timeline.Clip{ID: sh.b.ID, TakeID: &take, Hold: new(s(own)), Alternatives: []string{}, Fit: deref(sh.b.Fit)})
 		default:
 			slot(sh.b.ID, own)
 		}
@@ -591,6 +601,14 @@ func (sb *sendBuild) sound(tracks []timeline.Track, turns map[string][]string, e
 					continue
 				}
 				n := min(stop-at, int(math.Floor(tk.DurationS*fps+1e-6)))
+				fill := b.Fill() && !dialogue && !loop // ponytail: a dialogue's turns and a Loop play as they are
+				r := tk.DurationS * fps / float64(b.Length)
+				if fill { // API 1.113: retimed to fill the block, below 0.25× as long as it lasts at 0.25×
+					n = min(stop-at, int(math.Floor(tk.DurationS*fps/bound(r)+1e-6)))
+					if bound(r) != r {
+						warn("%s", fillText(b, r))
+					}
+				}
 				if shotsLane != nil && len(shots) > 0 {
 					switch {
 					case at >= end:
@@ -612,6 +630,13 @@ func (sb *sendBuild) sound(tracks []timeline.Track, turns map[string][]string, e
 					cid = b.ID + "." + strconv.Itoa(made)
 				}
 				c := timeline.Clip{ID: cid, TakeID: &take, In: new(0.0), Out: new(s(n)), At: new(s(at)), Alternatives: []string{}}
+				if fill { // what it plays over its hold, in samples within 0.25-4×
+					sr := float64(sb.sr)
+					h := timeline.Rnd(s(n) * sr)
+					o := min(max(timeline.Rnd(s(n)*bound(r)*sr), int(math.Ceil(timeline.SpeedMin*float64(h)))),
+						int(math.Floor(timeline.SpeedMax*float64(h))), timeline.Rnd(tk.DurationS*sr))
+					c.Out, c.Hold, c.Speed = new(float64(o)/sr), new(s(n)), "fill"
+				}
 				if b.GainDB != nil { // API 1.101: the block's level is its clips' gain
 					c.GainDB = new(*b.GainDB)
 				}
@@ -676,4 +701,12 @@ func (sb *sendBuild) sound(tracks []timeline.Track, turns map[string][]string, e
 		}
 	}
 	return tracks
+}
+
+// deref is *p, "" for nil.
+func deref(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }

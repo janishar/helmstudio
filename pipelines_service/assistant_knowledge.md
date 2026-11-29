@@ -137,11 +137,21 @@ Magic boards:
   sound blocks plays as a crossfade. The ducking op {on?, db? −24 to −3} sets Duck music (a board: on at −12). On the
   Timeline the same: a set op's fade_in, fade_out and (an audio-track clip) crossfade into the clip touching it, and a
   ducking op (a sequence: off until set); a crossfade_dip warning means the clip has no sound past its cut.
-- Canvas: the canvas op {width?, height?, fps?, fit? crop | fit_width | fit_height} changes the board's size (snapped
+- Canvas: the canvas op {width?, height?, fps?, fit? contain | crop | fit_width | fit_height} changes the board's size (snapped
   to steps of 8), fps (1 to 120; every block's and transition's frames are rescaled so seconds stay) or fit; only when
   the user asks. Shots made before stay, fitted, with made_at in show_board; run them again (run_blocks) only on a yes.
-- Effects: only Grade (temperature, contrast), Slow (rate) and Stabilize bake into the shot on Send; others are
-  badges on the board only.
+- A block's own fit and time: a frame, image or video block's set.fit (contain = whole picture with bars, crop, fit_width,
+  fit_height; null: the board's) for a picture of another shape; a video, voice, music or sound block's set.speed
+  "fill" plays its take slow or fast to fill the block (show_board's rate = take ÷ block; outside 0.25-4 it plays at
+  the bound and stops, a warning: retake or resize instead; null: trim). Use fill when a take is a little short or
+  long for its slot, fit when a picture's shape differs.
+- Timeline the same (edit screen action ops): the canvas op {width?, height?, fps? (any whole 1-120, 23.976, 29.97,
+  59.94), fit?} changes a sequence's size, fps (every cut keeps its seconds; dissolves may shorten, warnings) or fit
+  (a sequence's default is contain); set {clip, fit} on a V1 picture; set {clip, speed: "fill", hold?} retimes a video
+  or audio clip's in..out over hold (its length; rate (out − in) ÷ hold within 0.25-4), set {speed: null} undoes it.
+  A clip with made_at was made at another size: the rerender action with size true makes it again at the sequence's.
+- Effects: only Grade (temperature, contrast), Slow (rate, old boards: use speed fill now) and Stabilize bake into the
+  shot on Send; others are badges on the board only. A block with speed skips its Slow on Send.
 - Make views: make_views {asset, views ["Front", "Side"]} runs one image each onto the asset's sheet, under the same
   ask rule as run_blocks. Views may be any names ("3/4 view", "smiling"), up to 6 a call. With no model it runs a real
   image model, never Echo (the test model) while another is on a host.

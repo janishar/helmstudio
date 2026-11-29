@@ -131,7 +131,10 @@ func CheckTarget(t timeline.Target) string {
 		return "target.sample_rate must be 44100 or 48000"
 	}
 	if _, _, ok := timeline.Rate(t.FPS); !ok {
-		return "target.fps must be one of 23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60"
+		return "target.fps must be 23.976, 29.97, 59.94 or a whole number from 1 to 120"
+	}
+	if t.Fit != "" && !slices.Contains(timeline.Fits, t.Fit) { // 1.113
+		return "target.fit must be one of " + strings.Join(timeline.Fits, ", ")
 	}
 	return ""
 }
@@ -228,6 +231,10 @@ func checkClip(c timeline.Clip) string {
 		return ".fade_in and fade_out must be seconds from 0 to 10"
 	case c.Crossfade != nil && (*c.Crossfade <= 0 || *c.Crossfade > 10):
 		return ".crossfade must be more than 0 and at most 10 seconds"
+	case c.Speed != "" && c.Speed != "fill": // 1.113
+		return ".speed must be fill"
+	case c.Fit != "" && !slices.Contains(timeline.Fits, c.Fit):
+		return ".fit must be one of " + strings.Join(timeline.Fits, ", ")
 	}
 	seen := map[string]bool{}
 	for _, a := range c.Alternatives {
@@ -386,6 +393,7 @@ type TimelineRerender struct {
 	Revision int      `json:"revision"`
 	Clips    []string `json:"clips"`
 	Preset   *string  `json:"preset"`
+	Size     bool     `json:"size"` // 1.113: Re-render at W × H, the sequence's size on each workflow's width and height
 }
 
 // Validate checks the shapes.

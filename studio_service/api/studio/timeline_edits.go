@@ -70,7 +70,7 @@ func (s *Service) EditTimeline(ctx context.Context, caller common.Caller, id str
 			Warnings: warnings}
 		if body.DryRun {
 			row.Doc, _ = json.Marshal(clean(doc, &stored)) // what it would be: nothing is written
-		} else if err := storeUser(ctx, tx, &row, doc, userWrite(caller, opsSummary(body.Ops))); err != nil {
+		} else if err := storeUser(ctx, tx, &row, doc, userWrite(caller, opsSummary(body.Ops, stored.Target, doc.Target))); err != nil {
 			return err
 		} else if err := askTimelineName(ctx, tx, s.registry, s.remoteOn, &row); err != nil {
 			return err
@@ -158,6 +158,7 @@ func applyOps(doc timeline.Doc, ops []timeline.Op, rules map[string]timeline.Tak
 				Code: r.Problems[0].Code, Problems: pe.Problems}
 		}
 		doc = *r.Document
+		warnings = append(warnings, r.Warnings...) // 1.113: the canvas op's
 	}
 	return doc, append(warnings, timeline.Dips(doc, rules)...), nil
 }
@@ -188,11 +189,16 @@ func snapped(i int, op timeline.Op, g timeline.Grid) []string {
 	return out
 }
 
-// opsSummary is an /edits call's distinct op names in order: "split, remove".
-func opsSummary(ops []timeline.Op) string {
+// opsSummary is an /edits call's distinct op names in order: "split, remove"; from 1.113 a canvas op is the sequence's
+// change first (timeline.CanvasSummary, from was to now), the other names after it.
+func opsSummary(ops []timeline.Op, was, now timeline.Target) string {
 	var names []string
+	canvas := timeline.CanvasSummary(was, now)
+	if canvas != "" {
+		names = append(names, canvas)
+	}
 	for _, op := range ops {
-		if !slices.Contains(names, op.Op) {
+		if !slices.Contains(names, op.Op) && (op.Op != "canvas" || canvas == "") {
 			names = append(names, op.Op)
 		}
 	}
@@ -272,6 +278,12 @@ func (s *Service) GetTimelineAgent(ctx context.Context, caller common.Caller, id
 		}
 		if t.Sound != nil {
 			tk.Sound = *t.Sound
+		}
+		if t.WorkflowID != nil && t.Width != nil && t.Height != nil { // 1.113: made_at
+			tk.MadeWith, tk.Width, tk.Height = &timeline.MadeWith{WorkflowID: *t.WorkflowID}, *t.Width, *t.Height
+			if t.Video != nil {
+				tk.FPS = t.Video.FPS
+			}
 		}
 		takes[tid] = tk
 	}

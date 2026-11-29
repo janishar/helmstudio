@@ -327,6 +327,7 @@ func (s *Service) GetMagicAgent(ctx context.Context, caller common.Caller, id st
 			st := status[out.Blocks[i].ID]
 			out.Blocks[i].Status, out.Blocks[i].Error, out.Blocks[i].Turns = st.Status, st.Error, st.Turns // API 1.93
 			out.Blocks[i].MadeAt = st.MadeAt                                                               // API 1.112
+			out.Blocks[i].Rate = magic.FillRate(d, d.Blocks[i], secs)                                      // API 1.113
 		}
 		return err
 	})
@@ -435,7 +436,7 @@ func (s *Service) EditMagicBoard(ctx context.Context, caller common.Caller, id s
 			return err
 		}
 		out = dto.MagicEditResult{Revision: row.Revision, DryRun: body.DryRun, Diff: magic.DiffDocs(before, doc),
-			Warnings: append(magic.Warnings(doc), magic.DipWarnings(doc, secs)...)}
+			Warnings: append(append(magic.Warnings(doc), magic.DipWarnings(doc, secs)...), magic.FillWarnings(doc, secs)...)}
 		out.Warnings = append(out.Warnings, s.bigWarnings(ctx, tx, caller, row.ID, before, doc)...) // API 1.112
 		if body.DryRun {
 			out.Board, err = s.boardDTO(ctx, tx, row)

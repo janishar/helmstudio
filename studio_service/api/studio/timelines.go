@@ -199,7 +199,7 @@ func ruleTake(row gallerymodel.Take) timeline.Take {
 	}
 	var video *gallerydto.Video
 	if json.Unmarshal(row.Video, &video) == nil && video != nil {
-		out.DurationS, out.HasAudio = video.DurationS, video.HasAudio
+		out.DurationS, out.HasAudio, out.FPS = video.DurationS, video.HasAudio, video.FPS // FPS: 1.113, made_at
 		if len(video.Stream) > 0 && string(video.Stream) != "null" {
 			_ = json.Unmarshal(video.Stream, &out.Stream)
 		}

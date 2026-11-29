@@ -7,6 +7,7 @@ import (
 	"math"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/helmstudio/studio_service/api/timeline"
@@ -147,6 +148,16 @@ func Check(d Doc) string {
 			case *v < 0 || *v > 10:
 				return where + ": " + k + " is 0 to 10 seconds"
 			}
+		}
+		switch { // API 1.113
+		case b.Fit != nil && !slices.Contains(PictureKinds, b.Kind):
+			return where + ": fit is for picture blocks"
+		case b.Fit != nil && !slices.Contains(Fits, *b.Fit):
+			return where + ": fit must be one of " + strings.Join(Fits, ", ")
+		case b.Speed != nil && !slices.Contains(SpeedKinds, b.Kind):
+			return where + ": speed is for video and sound blocks"
+		case b.Speed != nil && *b.Speed != "fill":
+			return where + ": speed must be fill"
 		}
 		if k, _ := b.Request["kind"].(string); !slices.Contains(Kinds, k) {
 			return where + ": request.kind must be one of " + strings.Join(Kinds, ", ")
@@ -430,6 +441,10 @@ type AgentBlock struct {
 	// it back with its changes
 	Request map[string]any `json:"request"`
 	MadeAt  *MadeAt        `json:"made_at,omitempty"` // API 1.112
+	// API 1.113: its own fit and speed, and with speed and a shown take the rate it needs (take ÷ block seconds)
+	Fit   *string `json:"fit,omitempty"`
+	Speed *string `json:"speed,omitempty"`
+	Rate  float64 `json:"rate,omitempty"`
 }
 
 // TurnStatus is one dialogue turn's status (API 1.89, MagicStatus.turns).
@@ -536,6 +551,7 @@ func AgentView(d Doc) Agent {
 		if b.FadeOut != nil {
 			ab.FadeOut = *b.FadeOut
 		}
+		ab.Fit, ab.Speed = b.Fit, b.Speed // API 1.113 (the caller fills Rate: it needs the take's seconds)
 		for _, l := range d.Links {
 			if l.Block == b.ID {
 				ab.TiedTo = l.To
@@ -802,6 +818,37 @@ func JoinModes(d Doc, dur func(take string) (float64, bool)) map[string]string {
 	}
 	return out
 }
+
+// FillRate is a fill block's rate on board d (API 1.113): its shown take's seconds ÷ its own, 0 without speed or a
+// take of known length.
+func FillRate(d Doc, b *Block, dur func(take string) (float64, bool)) float64 {
+	sec, ok := dur(shown(b.Takes, b.Pinned))
+	if !b.Fill() || !ok || b.Length < 1 {
+		return 0
+	}
+	return sec / (float64(b.Length) / float64(d.Target.FPS))
+}
+
+// FillWarnings are the board's warnings of fill blocks outside 0.25-4× (API 1.113): `Shot 2 needs 4.4× to fill; it
+// plays at 4× and stops.`
+func FillWarnings(d Doc, dur func(take string) (float64, bool)) []string {
+	out := []string{}
+	for _, b := range d.Blocks {
+		if r := FillRate(d, b, dur); r > 0 && (r < timeline.SpeedMin || r > timeline.SpeedMax) {
+			out = append(out, fillText(b, r))
+		}
+	}
+	return out
+}
+
+// fillText is a fill block's warning at rate r outside 0.25-4×.
+func fillText(b *Block, r float64) string {
+	return fmt.Sprintf("%s needs %s× to fill; it plays at %g× and stops.", short(b), strconv.FormatFloat(r, 'g', 2, 64),
+		bound(r))
+}
+
+// bound is a fill rate held to 0.25-4× (API 1.113).
+func bound(r float64) float64 { return min(max(r, timeline.SpeedMin), timeline.SpeedMax) }
 
 // DipWarnings are the board's warnings of crossfade-kind joins (music or sound) that dip because the outgoing block's
 // take is too short: `<block> was made before the crossfade: it dips instead.` (another kind of join, which gets no

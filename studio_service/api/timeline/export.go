@@ -1,9 +1,11 @@
 package timeline
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -102,8 +104,9 @@ func hasExpect(list []Expect, n int) bool {
 	return false
 }
 
-// span is where the export reads a clip from (a dissolve widens it by half on each side) and the dissolve it ends.
-type span struct{ start, end, fadeOut float64 }
+// span is where the export reads a clip from (a dissolve widens it by half on each side) and the dissolve it ends;
+// a fill clip (1.113) is timed by its hold like an image, head and tail its held first and last frames.
+type span struct{ start, end, fadeOut, head, tail float64 }
 
 // buildArgs is the whole argument list: copy = the picture through the concat demuxer, conform = re-encoded.
 func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, copyMode bool) []string {
@@ -117,7 +120,7 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 	}
 	spans := make([]span, len(v1.Clips))
 	for i, c := range v1.Clips {
-		if c.In != nil {
+		if c.In != nil && !c.fill() {
 			spans[i] = span{start: *c.In, end: *c.Out}
 		} else {
 			spans[i] = span{end: val(c.Hold)}
@@ -128,12 +131,19 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 			continue
 		}
 		half := g.S(c.TransitionIn.Frames / 2)
-		if c.In != nil {
+		switch {
+		case c.fill(): // 1.113: its first frame held
+			spans[i].end += half
+			spans[i].head = half
+		case c.In != nil:
 			spans[i].start = max(0, spans[i].start-half) // a video's incoming handle (Normalize checked it)
-		} else {
+		default:
 			spans[i].end += half // an image or a slot has no source time: it holds half a dissolve longer
 		}
 		spans[i-1].end += half
+		if v1.Clips[i-1].fill() {
+			spans[i-1].tail = half
+		}
 		spans[i-1].fadeOut = g.S(c.TransitionIn.Frames)
 	}
 	var chains, vlabels []string
@@ -144,18 +154,33 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 		// 1.106: its own fades in chain seconds ([inSt, inSt+inD), [outSt, outSt+outD)) and whether music ducks
 		inSt, inD, outSt, outD float64
 		music                  bool
+		// 1.113: a fill clip's rate and its length on the sequence (0: end − start)
+		rate, length float64
 	}
 	var sounds []sound
 	for i, c := range v1.Clips {
 		kind, label := Kind(c, takes), "v"+strconv.Itoa(i)
 		length := spans[i].end - spans[i].start
 		var steps []string
-		switch kind {
-		case "slot": // black, no sound
+		switch {
+		case kind == "slot": // black, no sound
 			steps = []string{fmt.Sprintf("color=c=black:s=%dx%d:r=%s:d=%s", tg.Width, tg.Height, rate, secs(length))}
-		case "image":
+		case kind == "image":
 			args = append(args, "-loop", "1", "-framerate", rate, "-t", secs(length), "-i", in(index[c.Take()]))
 			steps = []string{fmt.Sprintf("[%d:v:0]trim=duration=%s", next, secs(length))}
+			next++
+		case c.fill(): // 1.113: in..out retimed to its hold (setpts), the dissolve handles its held ends (tpad, below)
+			args = append(args, "-i", in(index[c.Take()]))
+			r := c.Rate()
+			steps = []string{fmt.Sprintf("[%d:v:0]trim=start=%s:end=%s", next, secs(*c.In), secs(*c.Out)),
+				"setpts=(PTS-STARTPTS)/" + secs(r)}
+			if tk := takes[c.Take()]; tk.HasAudio && !*c.Mute && !*v1.Mute {
+				// ponytail: its sound has no dissolve handles; a dissolve's fades fall inside its own length
+				s := sound{input: next, start: *c.In, end: *c.Out, at: *c.At, gain: *v1.GainDB + *c.GainDB, out: spans[i].tail,
+					fadeIn: spans[i].head, rate: r, length: *c.Hold}
+				s.inD, s.outSt, s.outD = val(c.FadeIn), *c.Hold-val(c.FadeOut), val(c.FadeOut)
+				sounds = append(sounds, s)
+			}
 			next++
 		default:
 			args = append(args, "-i", in(index[c.Take()]))
@@ -176,7 +201,12 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 			next++
 		}
 		steps = append(steps, "setpts=PTS-STARTPTS")
-		steps = append(steps, pictureSteps(tg, rate, takes[c.Take()].Stream)...)
+		steps = append(steps, pictureSteps(tg, tg.FitOf(c), rate, takes[c.Take()].Stream)...)
+		if sp := spans[i]; sp.head > 0 || sp.tail > 0 { // after fps: whole frames cloned
+			at := slices.Index(steps, "fps="+rate) + 1
+			steps = slices.Insert(steps, at, fmt.Sprintf("tpad=start_duration=%s:stop_duration=%s:start_mode=clone:stop_mode=clone",
+				secs(sp.head), secs(sp.tail)))
+		}
 		chains = append(chains, strings.Join(steps, ",")+"["+label+"]")
 		vlabels = append(vlabels, label)
 	}
@@ -191,6 +221,9 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 			s := sound{input: next, start: *c.In, end: *c.Out, at: *c.At, gain: *t.GainDB + *c.GainDB,
 				music: duck != nil && takes[c.Take()].Sound == "music"}
 			length := *c.Out - *c.In
+			if c.fill() { // 1.113: in..out stretched over its hold
+				s.rate, s.length, length = c.Rate(), *c.Hold, *c.Hold
+			}
 			// 1.106: a crossfade's sides in place of the clip's own fades (a blend plays d past out, faded out over it;
 			// a dip fades each side over d/2); the two overlap in the amix, each placed on its own
 			switch prev := into(doc, ti, c, takes); {
@@ -204,7 +237,10 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 			switch x := Xfade(doc, c, takes); {
 			case x != nil && x.Blend:
 				d := g.S(x.Frames)
-				s.end += d
+				s.end += d * cmp.Or(s.rate, 1)
+				if s.length > 0 {
+					s.length += d
+				}
 				s.outSt, s.outD = length, d
 			case x != nil:
 				s.outSt, s.outD = length-g.S(x.Frames)/2, g.S(x.Frames)/2
@@ -240,10 +276,13 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 	alabels := []string{"abase"}
 	for i, s := range sounds {
 		label := "a" + strconv.Itoa(i)
-		length := s.end - s.start
-		steps := []string{fmt.Sprintf("atrim=start=%s:end=%s", secs(s.start), secs(s.end)), "asetpts=N/SR/TB",
-			fmt.Sprintf("aresample=%d:async=1:first_pts=0", tg.SampleRate), "aformat=sample_fmts=fltp:channel_layouts=stereo",
-			"apad", "atrim=duration=" + secs(length)}
+		length := cmp.Or(s.length, s.end-s.start)
+		steps := []string{fmt.Sprintf("atrim=start=%s:end=%s", secs(s.start), secs(s.end)), "asetpts=N/SR/TB"}
+		if s.rate > 0 { // 1.113: a fill clip's speed, pitch kept
+			steps = append(steps, Atempo(s.rate)...)
+		}
+		steps = append(steps, fmt.Sprintf("aresample=%d:async=1:first_pts=0", tg.SampleRate),
+			"aformat=sample_fmts=fltp:channel_layouts=stereo", "apad", "atrim=duration="+secs(length))
 		// order (1.106): its own fades, a dissolve's fades, gain, then (placed) ducking
 		if s.inD > 0 {
 			steps = append(steps, fmt.Sprintf("afade=t=in:st=%s:d=%s:curve=tri", secs(s.inSt), secs(s.inD)))
@@ -296,9 +335,9 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 		"-ar", strconv.Itoa(tg.SampleRate), "-ac", "2", "-movflags", "+faststart", "-f", "mp4", "{out}")
 }
 
-// pictureSteps put a clip's frames on the target: scaled to fit (its own colour matrix and range read from stream),
-// padded black, square pixels, the target's rate, yuv420p on one timebase, tagged bt709.
-func pictureSteps(tg Target, rate string, stream *Stream) []string {
+// pictureSteps put a clip's frames on the target: fitted by fit (FitFilter; its own colour matrix and range read
+// from stream), square pixels, the target's rate, yuv420p on one timebase, tagged bt709.
+func pictureSteps(tg Target, fit, rate string, stream *Stream) []string {
 	matrix, rng := "bt601", "tv"
 	if s := stream; s != nil {
 		switch s.Color["space"] {
@@ -311,15 +350,42 @@ func pictureSteps(tg Target, rate string, stream *Stream) []string {
 			rng = "pc"
 		}
 	}
-	return []string{
-		fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=decrease:flags=bicubic+accurate_rnd+bitexact:in_color_matrix=%s:in_range=%s:out_color_matrix=bt709:out_range=tv",
-			tg.Width, tg.Height, matrix, rng),
-		fmt.Sprintf("pad=%d:%d:(ow-iw)/2:(oh-ih)/2:color=black", tg.Width, tg.Height),
-		"setsar=1", "fps=" + rate, "format=yuv420p",
+	flags := fmt.Sprintf("flags=bicubic+accurate_rnd+bitexact:in_color_matrix=%s:in_range=%s:out_color_matrix=bt709:out_range=tv", matrix, rng)
+	return append(FitFilter(fit, tg.Width, tg.Height, flags),
+		"setsar=1", "fps="+rate, "format=yuv420p",
 		// every chain on one timebase: xfade refuses two sides counting in different units after a concat
 		"settb=AVTB",
 		// the frames carry their colour: videotoolbox writes its own VUI and drops primaries and transfer
-		"setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"}
+		"setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709")
+}
+
+// FitFilter is ffmpeg's own fit of a picture to w × h (1.113, contracts/README.md "Timeline: canvas, clip fit and
+// speed"; setsar=1 follows it): contain scales it inside and pads black, crop scales it to cover and cuts the edges,
+// fit_width / fit_height scale to the width / height and pad or cut the other side, all centred. flags are scale's
+// own (its flags and colour matrix).
+func FitFilter(fit string, w, h int, flags string) []string {
+	switch fit {
+	case "crop":
+		return []string{fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=increase:%s", w, h, flags), fmt.Sprintf("crop=%d:%d", w, h)}
+	case "fit_width":
+		return []string{fmt.Sprintf("scale=%d:-2:%s", w, flags), fmt.Sprintf(`pad=%d:max(ih\,%d):-1:-1`, w, h), fmt.Sprintf("crop=%d:%d", w, h)}
+	case "fit_height":
+		return []string{fmt.Sprintf("scale=-2:%d:%s", h, flags), fmt.Sprintf(`pad=max(iw\,%d):%d:-1:-1`, w, h), fmt.Sprintf("crop=%d:%d", w, h)}
+	}
+	return []string{fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=decrease:%s", w, h, flags), fmt.Sprintf("pad=%d:%d:-1:-1", w, h)}
+}
+
+// Atempo is a speed r as atempo filters, each factor within 0.5-2 (1.113: audio retimed with its pitch kept; r = 3:
+// atempo=2,atempo=1.5; r = 0.3: atempo=0.5,atempo=0.6).
+func Atempo(r float64) []string {
+	var out []string
+	for ; r > 2; r /= 2 {
+		out = append(out, "atempo=2")
+	}
+	for ; r < 0.5; r /= 0.5 {
+		out = append(out, "atempo=0.5")
+	}
+	return append(out, "atempo="+secs(r))
 }
 
 // duckExpr is ducking's volume expression over the voice spans (1.106): pow(10, db × e(t) / 20), e the largest of

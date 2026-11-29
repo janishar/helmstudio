@@ -22,12 +22,30 @@ type Target struct {
 	Height     int `json:"height"`
 	FPS        int `json:"fps"`
 	SampleRate int `json:"sample_rate"`
-	// Fit is how a take of another shape fills the canvas (API 1.112: crop, fit_width, fit_height; absent = crop)
+	// Fit is how a take of another shape fills the canvas (API 1.112: crop, fit_width, fit_height; 1.113 contain;
+	// absent = crop)
 	Fit *string `json:"fit,omitempty"`
 }
 
-// Fits are MagicFit's values (API 1.112).
-var Fits = []string{"crop", "fit_width", "fit_height"}
+// Fits are MagicFit's values (API 1.112; 1.113: contain, the whole picture with black bars).
+var Fits = []string{"contain", "crop", "fit_width", "fit_height"}
+
+// PictureKinds may carry a fit, SpeedKinds a speed (API 1.113).
+var (
+	PictureKinds = []string{"frame", "image", "video"}
+	SpeedKinds   = []string{"video", "voice", "music", "sound"}
+)
+
+// FitOf is b's fit on board d: its own, else the board's.
+func (b *Block) FitOf(t Target) string {
+	if b.Fit != nil {
+		return *b.Fit
+	}
+	return t.FitOf()
+}
+
+// Fill is whether b's take is retimed to fill it (API 1.113, speed fill).
+func (b *Block) Fill() bool { return b.Speed != nil && *b.Speed == "fill" }
 
 // FitOf is t's fit: crop when absent.
 func (t Target) FitOf() string {
@@ -72,6 +90,9 @@ type Block struct {
 	// FadeIn and FadeOut are an audio block's fades in seconds (API 1.106; 0..10, absent = none), sent onto its clips
 	FadeIn  *float64 `json:"fade_in,omitempty"`
 	FadeOut *float64 `json:"fade_out,omitempty"`
+	// Fit (a picture block's own, over the board's) and Speed (fill: its take retimed to the block) are API 1.113's
+	Fit   *string `json:"fit,omitempty"`
+	Speed *string `json:"speed,omitempty"`
 }
 
 func (b *Block) end() int { return b.At + b.Length }
@@ -523,6 +544,8 @@ type BlockNew struct {
 	GainDB    *float64       `json:"gain_db"`
 	FadeIn    *float64       `json:"fade_in"`  // API 1.106
 	FadeOut   *float64       `json:"fade_out"` // API 1.106
+	Fit       *string        `json:"fit"`      // API 1.113
+	Speed     *string        `json:"speed"`    // API 1.113
 }
 
 // LaneNew is a lane as lane_add gives it.
@@ -898,7 +921,7 @@ func opAdd(d *Doc, f fields, before map[string]Block) Applied {
 	}
 	b := Block{Lane: nb.Lane, At: nb.At, Length: nb.Length, Kind: nb.Kind, Name: nb.Name, Request: nb.Request,
 		Takes: nb.Takes, Pinned: nb.Pinned, Note: nb.Note, Effects: nb.Effects, FromFrame: nb.FromFrame, GainDB: nb.GainDB,
-		FadeIn: nonZero(nb.FadeIn), FadeOut: nonZero(nb.FadeOut)}
+		FadeIn: nonZero(nb.FadeIn), FadeOut: nonZero(nb.FadeOut), Fit: nb.Fit, Speed: nb.Speed}
 	if nb.ID != nil {
 		b.ID = *nb.ID
 	} else {
@@ -1182,6 +1205,8 @@ func opBlock(d *Doc, f fields, before map[string]Block) Applied {
 		GainDB  *float64        `json:"gain_db"`
 		FadeIn  *float64        `json:"fade_in"`  // API 1.106
 		FadeOut *float64        `json:"fade_out"` // API 1.106
+		Fit     *string         `json:"fit"`      // API 1.113: null removes; the board rules check kind and value
+		Speed   *string         `json:"speed"`    // API 1.113
 	}
 	if err := strict(f.Set, &set); err != nil {
 		return refused("set: " + err.Error())
@@ -1215,6 +1240,12 @@ func opBlock(d *Doc, f fields, before map[string]Block) Applied {
 			return refused(k.key + " is for voice, music and sound blocks")
 		}
 		*k.to = nonZero(k.from)
+	}
+	if _, ok := keys["fit"]; ok {
+		b.Fit = set.Fit
+	}
+	if _, ok := keys["speed"]; ok {
+		b.Speed = set.Speed
 	}
 	if _, ok := keys["pinned"]; ok { // null or "" unpins
 		b.Pinned = set.Pinned
@@ -1505,7 +1536,7 @@ func opCanvas(d *Doc, f fields, before map[string]Block) Applied {
 }
 
 // fitWords are the fit's words in a summary.
-var fitWords = map[string]string{"crop": "crop", "fit_width": "fit width", "fit_height": "fit height"}
+var fitWords = map[string]string{"contain": "fit", "crop": "crop", "fit_width": "fit width", "fit_height": "fit height"}
 
 // CanvasSummary is a canvas change's History text (API 1.112): "Canvas 848 × 480 · 24 fps → 1080 × 1920 · 30 fps,
 // crop", or "Canvas fit: fit width" when only the fit changed; "" when nothing changed.
