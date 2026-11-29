@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from conftest import CONTRACTS
 
-from core import media
+from core import child, media
 from core.graph import RunError
 from packs.revoice import native
 
@@ -210,8 +210,8 @@ def test_seedvc_comes_from_the_fork_then_upstream_and_only_at_its_commit(tmp_pat
     other, _ = repo(tmp_path / "other", "not seed-vc")  # neither has the commit: refused, each reason named
     with pytest.raises(RunError, match=f"could not fetch Seed-VC at {rev[:12]}: .*fork-gone.*other"):
         native.fetch_seedvc(tmp_path / "src/x", urls=(gone, other), rev=rev)
-    real_git = native.git  # a server that answers another commit than asked: refused
-    monkeypatch.setattr(native, "git", lambda *a, cwd: "0" * 40 if a[0] == "rev-parse" else real_git(*a, cwd=cwd))
+    real_git = child.git  # a server that answers another commit than asked: refused
+    monkeypatch.setattr(child, "git", lambda *a, cwd: "0" * 40 if a[0] == "rev-parse" else real_git(*a, cwd=cwd))
     with pytest.raises(RunError, match="gave commit 0000000000000000000000000000000000000000, not"):
         native.fetch_seedvc(tmp_path / "src/y", urls=(upstream,), rev=rev)
     assert not (tmp_path / "src/y").exists()

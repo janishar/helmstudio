@@ -50,6 +50,17 @@ revoice = [
     "audioop-lts",  # pydub needs audioop, gone from the stdlib in 3.13
     "matplotlib>=3.9",
 ]
+# the seedvr2 pack's child (plan 48: SeedVR2 through core ComfyUI's own nodes) on the runner's own torch: only what
+# ComfyUI v0.46.4's SeedVR2 path imports beyond the runner's set (the test of 2026-11-30: no runner pin moved).
+# Synced with `--extra torch --extra revoice --extra seedvr2` (uv sync is exact). ComfyUI (GPL-3.0) is NOT a
+# dependency: packs/seedvr2/native.py fetches its pinned commit and only the child adds it to sys.path.
+seedvr2 = [
+    "av>=17.0.0",
+    "comfy-aimdo==0.6.0",
+    "comfy-kitchen==0.2.41",
+    "scipy>=1.18.1",
+    "torchsde>=0.2.6",
+]
 
 [dependency-groups]
 dev = ["pytest>=9.2.0", "pytest-asyncio>=1.5.0", "ruff==0.17.5"]

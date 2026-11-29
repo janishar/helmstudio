@@ -36,7 +36,7 @@
     "postgres:18.7-alpine3.24"
   ],
   "venvs": [
-    { "name": "runner", "project": "runner_service", "extras": ["torch", "revoice"] },
+    { "name": "runner", "project": "runner_service", "extras": ["torch", "revoice", "seedvr2"] },
     { "name": "mlx", "project": "runner_service/envs/mlx", "extras": ["llm"] }
   ],
   "runners": [
