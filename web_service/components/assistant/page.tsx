@@ -4,6 +4,10 @@
 // Tools and Skills (the plugins' on/off switches: their only home), Auto mode (the caps), Context (the chat window and
 // the prompt cache), and their own Memory. Behind it are the admin routes as they are (providers, provider-keys, /admin/assistant, the plugins and their
 // switches, Add as provider); keys are checked by KeyArea, never kept in React state.
+// One editor at a time (alpha.9 row 18): Model, Auto mode and Context show their values with Change or Edit, which
+// opens that card's editor in its place and closes any other; Cancel, Save or Esc closes it, dropping what was not
+// saved (as Cancel always has). Tools and Skills stay instant switches. Model also holds the caller's own two
+// switches (API 1.119), offered only while the Assistant runs on their own Your Claude subscription.
 import { sleep } from "@/lib/format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -37,6 +41,7 @@ type Provider = S<"Provider">;
 type Plugin = S<"Plugin">;
 type Cache = S<"AssistantCacheStats">;
 type MemoryItem = S<"AssistantMemoryItem">;
+type Editor = "model" | "auto" | "context";
 
 const WINDOW = 60000; // a model's chat window until set (AssistantSettings.window_tokens default)
 const BRIDGE = "claude-code-bridge";
@@ -177,7 +182,8 @@ function AdminPage({ setup }: { setup: boolean }) {
   const [presets, setPresets] = useState<Preset[]>([]);
   const [cache, setCache] = useState<Cache | null>(null);
   const [error, setError] = useState("");
-  const [form, setForm] = useState(setup);
+  // the one editor open (setup: the drawer's Set up opens Model's)
+  const [editing, setEditing] = useState<Editor | null>(setup ? "model" : null);
   const loadPlugins = useCallback(
     () =>
       ok(api.GET("/v1/studio/admin/plugins"))
@@ -227,7 +233,7 @@ function AdminPage({ setup }: { setup: boolean }) {
   const [asked, setAsked] = useState(setup);
   if (asked !== setup) {
     setAsked(setup);
-    if (setup) setForm(true);
+    if (setup) setEditing("model");
   }
 
   if (!settings || !list)
@@ -290,7 +296,27 @@ function AdminPage({ setup }: { setup: boolean }) {
   }
   const tools = (plugins ?? []).filter((p) => p.kind === "assistant-tools" && !unusable(p));
   const skills = (plugins ?? []).filter((p) => p.kind === "skill" && !unusable(p));
-  const open = form || !setUp;
+  const open = !setUp;
+  const close = () => setEditing(null);
+  const setupForm = (
+    <SetupForm
+      settings={settings}
+      providers={providers}
+      presets={presets}
+      plugins={plugins}
+      reloadPlugins={loadPlugins}
+      onCancel={setUp ? close : undefined}
+      onSaved={(s) => {
+        setSettings(s);
+        close();
+        load();
+        changed();
+        router.replace("/hub");
+        a?.setOpen(true); // done: the drawer opens
+      }}
+    />
+  );
+  const mine = !!settings.personal; // the caller's own Only-you provider answers: their switches are offered
 
   return (
     <main
@@ -301,7 +327,7 @@ function AdminPage({ setup }: { setup: boolean }) {
         tab="assistant"
         chip={on ? "On" : setUp ? "Off" : "Not set up"}
         line={
-          open
+          open || editing === "model"
             ? "Pick who answers, then it is ready. You can change it later."
             : "Who answers, what it can use and what it remembers. Set here for everyone; Memory is yours."
         }
@@ -316,51 +342,64 @@ function AdminPage({ setup }: { setup: boolean }) {
       {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
       {open ? (
         <div className="flex max-w-[860px] flex-col gap-4">
-          <SetupForm
-            settings={settings}
-            providers={providers}
-            presets={presets}
-            plugins={plugins}
-            reloadPlugins={loadPlugins}
-            onCancel={setUp ? () => setForm(false) : undefined}
-            onSaved={(s) => {
-              setSettings(s);
-              setForm(false);
-              load();
-              changed();
-              router.replace("/hub");
-              a?.setOpen(true); // done: the drawer opens
-            }}
-          />
+          {setupForm}
           <Summary settings={settings} tools={tools} skills={skills} />
         </div>
       ) : (
         <div className="pgg">
           <div className="pgc">
-            <section aria-label="Model" className="panel sec">
-              <div className="pgh">
-                <h2>Model</h2>
-                <button type="button" className="chip bevel h-[30px]" onClick={() => setForm(true)}>
-                  Change
-                </button>
-              </div>
-              <div className="who">
-                <Tile id={live!.preset ?? live!.plugin ?? live!.name} title={titleOf(live!)} />
-                <div>
-                  <b>{titleOf(live!)}</b>
-                  <small>{modelLine(live!, model!)}</small>
+            {editing === "model" ? (
+              <div onKeyDown={(e) => e.key === "Escape" && close()}>{setupForm}</div>
+            ) : (
+              <section aria-label="Model" className="panel sec">
+                <div className="pgh">
+                  <h2>Model</h2>
+                  <button
+                    type="button"
+                    className="chip bevel h-[30px]"
+                    onClick={() => setEditing("model")}
+                  >
+                    Change
+                  </button>
                 </div>
-                <span className={`tag ${live!.kind === "remote" ? "tag-accent" : ""}`}>
-                  {live!.kind === "remote" ? "remote" : "on this network"}
+                <div className="who">
+                  <Tile id={live!.preset ?? live!.plugin ?? live!.name} title={titleOf(live!)} />
+                  <div>
+                    <b>{titleOf(live!)}</b>
+                    <small>{modelLine(live!, model!)}</small>
+                  </div>
+                  <span className={`tag ${live!.kind === "remote" ? "tag-accent" : ""}`}>
+                    {live!.kind === "remote" ? "remote" : "on this network"}
+                  </span>
+                </div>
+                <span className="line">
+                  Thinking is set per model in <Link href={hubHref("providers")}>Providers</Link>.
                 </span>
-              </div>
-              <span className="line">
-                Thinking is set per model in <Link href={hubHref("providers")}>Providers</Link>.
-              </span>
-              <span className={live!.kind === "remote" ? "warn" : "line"}>
-                {sendsLine(titleOf(live!), live!.kind === "server")}
-              </span>
-            </section>
+                <span className={live!.kind === "remote" ? "warn" : "line"}>
+                  {sendsLine(titleOf(live!), live!.kind === "server")}
+                </span>
+                <span className="sub">With your Claude subscription</span>
+                <Row
+                  title="Name my sessions"
+                  sub="Your new sessions, from their first prompt"
+                  on={mine && !!settings.name_sessions}
+                  readOnly={!mine}
+                  onToggle={() => void tryPut({ name_sessions: !settings.name_sessions })}
+                />
+                <Row
+                  title="Run my pipeline steps"
+                  sub="Write, decide and agent steps on Auto"
+                  on={mine && !!settings.run_pipelines}
+                  readOnly={!mine}
+                  onToggle={() => void tryPut({ run_pipelines: !settings.run_pipelines })}
+                />
+                <p className="fine">
+                  {mine
+                    ? "Only yours. Off by default."
+                    : "Pick Your Claude subscription as the Model to use these."}
+                </p>
+              </section>
+            )}
             <section aria-label="Tools" className="panel sec">
               <div className="pgh">
                 <h2>Tools</h2>
@@ -406,7 +445,14 @@ function AdminPage({ setup }: { setup: boolean }) {
             </section>
           </div>
           <div className="pgc">
-            <AutoSection key={`a${settings.updated_at}`} settings={settings} put={put} />
+            <AutoSection
+              key={`a${settings.updated_at}`}
+              settings={settings}
+              put={put}
+              open={editing === "auto"}
+              onOpen={() => setEditing("auto")}
+              onClose={close}
+            />
             <ContextSection
               key={`c${settings.updated_at}`}
               settings={settings}
@@ -414,6 +460,9 @@ function AdminPage({ setup }: { setup: boolean }) {
               cache={cache}
               providers={providers}
               put={put}
+              open={editing === "context"}
+              onOpen={() => setEditing("context")}
+              onClose={close}
             />
             <MemorySection />
           </div>
@@ -457,15 +506,16 @@ function SearchWith({
   );
 }
 
-/** Saves a section: the error under it, Cancel puts the saved values back. */
+/** Saves a section: the error under it; `done` (closing the editor) only once saved. */
 function useSave(put: (over: Partial<Put>) => Promise<unknown>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const save = async (over: Partial<Put>) => {
+  const save = async (over: Partial<Put>, done: () => void) => {
     setBusy(true);
     setError("");
     try {
       await put(over);
+      done();
     } catch (e) {
       setError(message(e));
     } finally {
@@ -475,14 +525,87 @@ function useSave(put: (over: Partial<Put>) => Promise<unknown>) {
   return { busy, error, save };
 }
 
+type Editing = { open: boolean; onOpen: () => void; onClose: () => void };
+
+/** A card that shows its values with Edit, or, open, its editor (a form: Esc closes it; focus moves into it). */
+function EditCard({
+  name,
+  open,
+  onOpen,
+  onClose,
+  onSubmit,
+  children,
+}: Editing & { name: string; onSubmit: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (open) ref.current?.querySelector<HTMLElement>("input, select")?.focus();
+  }, [open]);
+  const head = (
+    <div className="pgh">
+      <h2>{name}</h2>
+      {!open && (
+        <button
+          type="button"
+          className="chip bevel h-[30px]"
+          aria-label={`Edit ${name}`}
+          onClick={onOpen}
+        >
+          Edit
+        </button>
+      )}
+    </div>
+  );
+  return open ? (
+    <form
+      ref={ref}
+      aria-label={name}
+      className="panel sec"
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit();
+      }}
+    >
+      {head}
+      {children}
+    </form>
+  ) : (
+    <section aria-label={name} className="panel sec">
+      {head}
+      {children}
+    </section>
+  );
+}
+
+/** Cancel and Save at an editor's foot. */
+function SaveRow({ fine, busy, onCancel }: { fine?: string; busy: boolean; onCancel: () => void }) {
+  return (
+    <div className="sv">
+      {fine ? <p className="fine flex-auto">{fine}</p> : <span className="flex-auto" />}
+      <button type="button" className="chip bevel h-[34px]" onClick={onCancel}>
+        Cancel
+      </button>
+      <button type="submit" className="key h-[34px] px-[18px] text-[13px]" disabled={busy}>
+        Save
+      </button>
+    </div>
+  );
+}
+
+const AUTO_FINE = "Auto still asks for deletes, overwrites and anything sent off the machine.";
+
 function AutoSection({
   settings,
   put,
-}: {
+  open,
+  onOpen,
+  onClose,
+}: Editing & {
   settings: Settings;
   put: (over: Partial<Put>) => Promise<unknown>;
 }) {
-  const [caps, setCaps] = useState(() => capsText(settings.limits));
+  const l = settings.limits;
+  const [caps, setCaps] = useState(() => capsText(l));
   const { busy, error, save } = useSave(put);
   const field = ([k, label]: [keyof Limits, string]) => (
     <div key={k} className="fl">
@@ -499,39 +622,47 @@ function AutoSection({
     </div>
   );
   return (
-    <form
-      aria-label="Auto mode"
-      className="panel sec"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save({
-          limits: Object.fromEntries(CAPS.map(([k]) => [k, Number(caps[k])])) as unknown as Limits,
-        });
+    <EditCard
+      name="Auto mode"
+      open={open}
+      onOpen={() => {
+        setCaps(capsText(l)); // an editor opens on what is saved
+        onOpen();
       }}
+      onClose={onClose}
+      onSubmit={() =>
+        void save(
+          {
+            limits: Object.fromEntries(
+              CAPS.map(([k]) => [k, Number(caps[k])]),
+            ) as unknown as Limits,
+          },
+          onClose,
+        )
+      }
     >
-      <div className="pgh">
-        <h2>Auto mode</h2>
-      </div>
-      <div className="g4">{AUTO.map(field)}</div>
-      <span className="sub">Caps per user</span>
-      <div className="g4">{PER_USER.map(field)}</div>
-      {error && <ErrorNote>{error}</ErrorNote>}
-      <div className="sv">
-        <p className="fine flex-auto">
-          Auto still asks for deletes, overwrites and anything sent off the machine.
-        </p>
-        <button
-          type="button"
-          className="chip bevel h-[34px]"
-          onClick={() => setCaps(capsText(settings.limits))}
-        >
-          Cancel
-        </button>
-        <button type="submit" className="key h-[34px] px-[18px] text-[13px]" disabled={busy}>
-          Save
-        </button>
-      </div>
-    </form>
+      {open ? (
+        <>
+          <div className="g4">{AUTO.map(field)}</div>
+          <span className="sub">Caps per user</span>
+          <div className="g4">{PER_USER.map(field)}</div>
+          {error && <ErrorNote>{error}</ErrorNote>}
+          <SaveRow fine={AUTO_FINE} busy={busy} onCancel={onClose} />
+        </>
+      ) : (
+        <>
+          <span className="line">
+            {capOf(l, "auto_takes_per_hour")} takes · {capOf(l, "auto_gpu_minutes_per_hour")} GPU
+            minutes an hour
+          </span>
+          <span className="sub">Caps per user</span>
+          <span className="line">
+            {PER_USER.map(([k, label]) => `${label}: ${capOf(l, k)}`).join(" · ")}
+          </span>
+          <p className="fine">{AUTO_FINE}</p>
+        </>
+      )}
+    </EditCard>
   );
 }
 
@@ -541,70 +672,71 @@ function ContextSection({
   cache,
   providers,
   put,
-}: {
+  open,
+  onOpen,
+  onClose,
+}: Editing & {
   settings: Settings;
   model: string;
   cache: Cache | null;
   providers: Provider[];
   put: (over: Partial<Put>) => Promise<unknown>;
 }) {
-  const [win, setWin] = useState(String(settings.window_tokens ?? WINDOW));
+  const saved = settings.window_tokens ?? WINDOW;
+  const [win, setWin] = useState(String(saved));
   const { busy, error, save } = useSave(put);
   return (
-    <form
-      aria-label="Context"
-      className="panel sec"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save({ window_tokens: Number(win) });
+    <EditCard
+      name="Context"
+      open={open}
+      onOpen={() => {
+        setWin(String(saved));
+        onOpen();
       }}
+      onClose={onClose}
+      onSubmit={() => void save({ window_tokens: Number(win) }, onClose)}
     >
-      <div className="pgh">
-        <h2>Context</h2>
-      </div>
-      <div className="g2">
-        <div className="fl">
-          <label htmlFor="c-win" className="flex items-center">
-            Chat window, tokens
-            <Info>
-              The model&apos;s real limit. Past 70% the oldest half of a chat folds once into a
-              short summary, so plans and decisions stay. A smaller window costs less per answer.
-            </Info>
-          </label>
-          <input
-            id="c-win"
-            className="in"
-            type="number"
-            min={8000}
-            max={1000000}
-            required
-            value={win}
-            onChange={(e) => setWin(e.target.value)}
-          />
+      {open ? (
+        <div className="g2">
+          <div className="fl">
+            <label htmlFor="c-win" className="flex items-center">
+              Chat window, tokens
+              <Info>
+                The model&apos;s real limit. Past 70% the oldest half of a chat folds once into a
+                short summary, so plans and decisions stay. A smaller window costs less per answer.
+              </Info>
+            </label>
+            <input
+              id="c-win"
+              className="in"
+              type="number"
+              min={8000}
+              max={1000000}
+              required
+              value={win}
+              onChange={(e) => setWin(e.target.value)}
+            />
+          </div>
+          <span className="line pb-[9px]">
+            for {model} · {WINDOW} until set
+          </span>
         </div>
-        <span className="line pb-[9px]">
-          for {model} · {WINDOW} until set
+      ) : (
+        <span className="line">
+          Chat window: {saved} tokens for {model}
         </span>
-      </div>
+      )}
       <span className="line">
         Each model keeps its own. Past 70% the oldest half folds into a summary.
       </span>
       {cache && <CacheTable cache={cache} providers={providers} />}
-      {error && <ErrorNote>{error}</ErrorNote>}
-      <div className="sv">
-        <span className="flex-auto" />
-        <button
-          type="button"
-          className="chip bevel h-[34px]"
-          onClick={() => setWin(String(settings.window_tokens ?? WINDOW))}
-        >
-          Cancel
-        </button>
-        <button type="submit" className="key h-[34px] px-[18px] text-[13px]" disabled={busy}>
-          Save
-        </button>
-      </div>
-    </form>
+      {open && (
+        <>
+          {error && <ErrorNote>{error}</ErrorNote>}
+          <SaveRow busy={busy} onCancel={onClose} />
+        </>
+      )}
+    </EditCard>
   );
 }
 
