@@ -28,8 +28,8 @@ const maxSheet = 50
 // turnaround sheet ("character sheet", "in every view" made the models draw a grid of poses in each view; the
 // reference then copied that grid into the others).
 var viewWords = map[string]string{
-	"character": "%s. %s. A single full-body figure, one pose only, centred, full colour, plain light background. Not a character sheet, no other figures",
-	"prop":      "%s. %s. The single object alone, centred, plain light background. No other objects",
+	"character": "%s. %s. A single full-body figure, one pose only, centred, full colour, plain white background, no scenery. Not a character sheet, no other figures",
+	"prop":      "%s. %s. The single object alone, centred, plain white background, no scenery. No other objects",
 	"place":     "%s. %s. An establishing view of the place, no people",
 }
 

@@ -106,7 +106,7 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 	e.call(userA, "POST", views, map[string]any{"revision": rev, "views": []string{"Front", "Back"}}, 409)
 	sideRun := e.call(userA, "GET", "/v1/studio/runs/"+started[0].(map[string]any)["run_id"].(string), nil, 200)
 	if p := sideRun["inputs"].(map[string]any)["prompt.text"]; p != "Mara (yellow raincoat). Side view, in profile. "+
-		"A single full-body figure, one pose only, centred, full colour, plain light background. Not a character sheet, no other figures" {
+		"A single full-body figure, one pose only, centred, full colour, plain white background, no scenery. Not a character sheet, no other figures" {
 		t.Fatal(p)
 	}
 	e.relay()
