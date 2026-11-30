@@ -94,15 +94,37 @@ func assetWho(a *magic.Asset) string {
 	return a.Name
 }
 
-// sheetPrompt is the prompt of asset a's sheet; detail is a prop's or place's key part (" (the brass clasp)").
-func sheetPrompt(a *magic.Asset, detail string) string {
+// sheetStyle is the Look's words a sheet or named view of asset a takes (API 1.127): "Style: <words>." and, a place,
+// "Palette: <colours>." (a person's or a thing's sheet takes no colours: they would tint its plain background); ""
+// without a Look.
+func sheetStyle(l *magic.LookBook, a *magic.Asset) string {
+	if l == nil {
+		return ""
+	}
+	var parts []string
+	if w := strings.TrimSpace(l.Words); w != "" {
+		parts = append(parts, "Style: "+w)
+	}
+	if a.Kind == "place" && len(l.Palette) > 0 {
+		parts = append(parts, "Palette: "+colourNames(l))
+	}
+	return sentences(parts...)
+}
+
+// sheetPrompt is the prompt of asset a's sheet with the Look l's words (nil: none); detail is a prop's or place's
+// key part (" (the brass clasp)").
+func sheetPrompt(l *magic.LookBook, a *magic.Asset, detail string) string {
+	style := sheetStyle(l, a)
+	if style != "" {
+		style += " "
+	}
 	if a.Kind == "character" {
-		return fmt.Sprintf(sheetWords[a.Kind], assetWho(a), "")
+		return fmt.Sprintf(sheetWords[a.Kind], assetWho(a), style)
 	}
 	if detail = strings.TrimSpace(detail); detail != "" {
 		detail = " (" + detail + ")"
 	}
-	return fmt.Sprintf(sheetWords[a.Kind], assetWho(a), "", detail)
+	return fmt.Sprintf(sheetWords[a.Kind], assetWho(a), style, detail)
 }
 
 // sheetSize is a sheet's size at 2K (owner, 2026-12-01: "2k"): a character or prop 2048 square, a place the board's
@@ -146,16 +168,20 @@ func framePicture(a *magic.Asset, end string) (string, error) {
 	return "", nil
 }
 
-// viewPrompt is the prompt of one view of asset a ("Front", "Side"), or its sheet.
-func viewPrompt(a *magic.Asset, view, detail string) string {
+// viewPrompt is the prompt of one view of asset a ("Front", "Side"), or its sheet, with the Look l's words.
+func viewPrompt(l *magic.LookBook, a *magic.Asset, view, detail string) string {
 	if isSheet(view) {
-		return sheetPrompt(a, detail)
+		return sheetPrompt(l, a, detail)
 	}
 	angle, ok := angleWords[strings.ToLower(strings.TrimSpace(view))]
 	if !ok {
 		angle = view
 	}
-	return fmt.Sprintf(viewWords[a.Kind], assetWho(a), angle)
+	out := fmt.Sprintf(viewWords[a.Kind], assetWho(a), angle)
+	if style := sheetStyle(l, &magic.Asset{Kind: "character"}); style != "" { // a named view: the words only
+		out = endSentence(out) + " " + style
+	}
+	return out
 }
 
 // addView puts take on asset id's sheet named view (first: at the front); false when the asset is gone, has it or its
@@ -203,7 +229,9 @@ func viewBlocks(d magic.Doc, a *magic.Asset, v *dto.MagicViewsCreate, views []st
 	var out []*magic.Block
 	for _, view := range views {
 		b := &magic.Block{ID: a.ID, Kind: "image", Length: 1, Name: "@" + a.Handle,
-			Request: map[string]any{"kind": "image", "prompt": viewPrompt(a, view, deref(v.Detail))}}
+			// its own prompt carries the Look's words (sheetStyle), so the run's own Look is off
+			Request: map[string]any{"kind": "image", "prompt": viewPrompt(d.LookBook, a, view, deref(v.Detail)),
+				"look_book": false}}
 		if model != "" {
 			b.Request["model"] = model
 		}

@@ -93,13 +93,13 @@ Marked `destructiveHint` (the client asks before each one). The deletes cannot b
 The same board tools the in-app Assistant has. There is no card over MCP: a write does what it says when it is
 called, and your client's own ask is the Yes.
 
-Work in a film's pre-production order: the breakdown (each character, prop and place as an asset), each asset's
-sheet (`make_views` with no views; look at it), then frames and shots.
+Work in a film's pre-production order: the breakdown (each character, prop and place as an asset), the Look book (the
+`look_book` op), each asset's sheet (`make_views` with no views; look at it), then frames and shots.
 
 | Tool | Does | Kind |
 |---|---|---|
-| `list_boards`, `show_board` | Your boards; one for an agent (block ids, revision, lanes, every block with its request and status, assets and their sheets, the estimate for what is not done) | read |
-| `try_board_edit` | Tries edit ops without saving: the diff and warnings, or the op that fails and why | read |
+| `list_boards`, `show_board` | Your boards; one for an agent (block ids, revision, lanes, every block with its request and status, assets and their sheets, the Look, the estimate for what is not done) | read |
+| `try_board_edit` | Tries edit ops without saving: the diff and warnings, or the op that fails and why. `look_book {set}` sets the board's Look whole (style words, up to 5 colours, up to 6 mood pictures and the key; null clears it): studio adds it to every picture and shot run | read |
 | `plan_board` | What running blocks would cost: GPU seconds per block, lane and in all, the machine, the run order | read |
 | `board_frame` | What each visible lane shows at a time (the block, its take and the second into it); `get_take` shows the picture | read |
 | `create_board` | A new empty board (name, size and rates) | write |

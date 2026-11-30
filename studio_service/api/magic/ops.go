@@ -188,6 +188,64 @@ type Doc struct {
 	Notes       []string      `json:"notes"`
 	// Ducking is the board's Duck music (API 1.106): absent is on at -12 dB (BoardDucking)
 	Ducking *timeline.Ducking `json:"ducking,omitempty"`
+	// LookBook is the board's Look (API 1.127, plan 51 phase 2): absent, none
+	LookBook *LookBook `json:"look_book,omitempty"`
+}
+
+// Colour is one of a Look's colours (MagicColour).
+type Colour struct {
+	Hex  string `json:"hex"`
+	Name string `json:"name"`
+}
+
+// LookBook is a board's Look (MagicLookBook, API 1.127): style words, up to 5 colours and up to 6 mood pictures, the
+// key (absent: the first) the only one sent to a model.
+type LookBook struct {
+	Words    string   `json:"words"`
+	Palette  []Colour `json:"palette"`
+	Pictures []string `json:"pictures"`
+	Key      *string  `json:"key,omitempty"`
+}
+
+// KeyOf is the Look's key picture: its key, else its first ("" none).
+func (l *LookBook) KeyOf() string {
+	switch {
+	case l == nil || len(l.Pictures) == 0:
+		return ""
+	case l.Key != nil:
+		return *l.Key
+	}
+	return l.Pictures[0]
+}
+
+var hexColour = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+
+// checkLook is "" or why l is not a Look (the look_book op's refusals, MagicLookBook's bounds).
+func checkLook(l *LookBook) string {
+	switch {
+	case len(l.Pictures) > 6:
+		return "A look book keeps at most 6 pictures."
+	case len(l.Palette) > 5:
+		return "A look book keeps at most 5 colours."
+	case len([]rune(l.Words)) > 400:
+		return "A look's words are at most 400 characters."
+	case l.Key != nil && !slices.Contains(l.Pictures, *l.Key):
+		return "Pick the key from its pictures."
+	}
+	for i, t := range l.Pictures {
+		if !uuidPattern.MatchString(t) || slices.Contains(l.Pictures[:i], t) {
+			return "A look's pictures are take ids, each once."
+		}
+	}
+	for _, c := range l.Palette {
+		if !hexColour.MatchString(c.Hex) {
+			return "A colour is #rrggbb."
+		}
+		if n := len([]rune(strings.TrimSpace(c.Name))); n == 0 || n > 24 {
+			return "A colour's name is 1-24 characters."
+		}
+	}
+	return ""
 }
 
 // BoardDucking is a board's Duck music when its document has none (API 1.106), and a new board's.
@@ -666,6 +724,7 @@ var opFields = map[string][2][]string{
 	"ducking":      {{"on", "db"}, {}},                               // API 1.106: the board's Duck music
 	"canvas":       {{"width", "height", "fps", "fit", "draft"}, {}}, // API 1.112: the board's size, fps and fit; 1.124 draft
 	"detach":       {{"id", "lane", "new_id"}, {"id"}},               // API 1.115: Detach sound
+	"look_book":    {{"set"}, {"set"}},                               // API 1.127: the board's Look, whole (null clears)
 }
 
 // AssetNew is an asset as asset_add gives it (its id optional).
@@ -938,9 +997,10 @@ var opApply = map[string]func(d *Doc, f fields, before map[string]Block) Applied
 	"asset_add":    opAssetAdd,
 	"asset":        opAsset,
 	"take_add":     opTakeAdd,
-	"ducking":      opDucking, // API 1.106
-	"canvas":       opCanvas,  // API 1.112
-	"detach":       opDetach,  // API 1.115
+	"ducking":      opDucking,  // API 1.106
+	"canvas":       opCanvas,   // API 1.112
+	"detach":       opDetach,   // API 1.115
+	"look_book":    opLookBook, // API 1.127
 }
 
 // picked is the blocks of ids still on d.
@@ -1339,6 +1399,29 @@ func opDucking(d *Doc, f fields, before map[string]Block) Applied {
 		k.DB = new(*f.DB)
 	}
 	d.Ducking = &k
+	return Applied{Doc: *d}
+}
+
+// opLookBook applies the look_book op to d (API 1.127): the Look whole, null clears it.
+func opLookBook(d *Doc, f fields, before map[string]Block) Applied {
+	if string(f.Set) == "null" {
+		d.LookBook = nil
+		return Applied{Doc: *d}
+	}
+	var l LookBook
+	if err := strict(f.Set, &l); err != nil {
+		return refused("look_book: " + err.Error())
+	}
+	if l.Palette == nil {
+		l.Palette = []Colour{}
+	}
+	if l.Pictures == nil {
+		l.Pictures = []string{}
+	}
+	if why := checkLook(&l); why != "" {
+		return refused(why)
+	}
+	d.LookBook = &l
 	return Applied{Doc: *d}
 }
 

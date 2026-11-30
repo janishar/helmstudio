@@ -9,6 +9,8 @@ import {
   emptyMenu,
   joinMenu,
   laneMenu,
+  lookMenu,
+  moodMenu,
   multiMenu,
   tieMenu,
   viewMenu,
@@ -30,11 +32,13 @@ export type MagicOn =
   | "tie"
   | "effect"
   | "view"
+  | "look"
+  | "mood"
   | "toolbar"
   | "board";
 
 /** The menu of a thing on the board: a block id, `selection`, a lane id, `<lane>@<seconds>` (the empty lane there),
- * an asset id, a join's key, `tie:<block>`; null when there is none. */
+ * an asset id, a join's key, `tie:<block>`, `look` and `look/<take>` (API 1.127); null when there is none. */
 export function magicMenu(
   a: Act,
   on: string,
@@ -46,6 +50,10 @@ export function magicMenu(
     const b = a.boards?.();
     return b ? { ...b.menu(), kind: "board" } : null;
   }
+  // API 1.127: the Look chip, `look/<take>` one of its mood pictures
+  if (on === "look") return { ...lookMenu(a), kind: "look" };
+  if (on.startsWith("look/") && d.look_book?.pictures.includes(on.slice(5)))
+    return { ...moodMenu(a, on.slice(5)), kind: "mood" };
   let id = on;
   if (on === "selection") {
     if (a.sel.length > 1) return { ...multiMenu(a, a.sel), kind: "selection" };

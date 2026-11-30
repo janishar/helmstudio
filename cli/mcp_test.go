@@ -697,6 +697,16 @@ func TestMCPMagicBoards(t *testing.T) {
 	if !slices.ContainsFunc(got, func(g string) bool { return strings.Contains(g, "set:map[gain_db:-6]") }) {
 		t.Errorf("edit, gain_db not sent: %v", got)
 	}
+	// API 1.127: the look_book op (the board's Look, whole; null clears) passes the tool's schema and goes as given
+	look := []any{map[string]any{"op": "look_book", "set": map[string]any{"words": "35 mm, soft grain",
+		"palette": []any{map[string]any{"hex": "#c8642e", "name": "rust"}}, "pictures": []any{}}},
+		map[string]any{"op": "look_book", "set": nil}}
+	if res, _ := call(t, cs, "edit_board", map[string]any{"board_id": id, "base_revision": 4, "ops": look}); res.IsError {
+		t.Fatalf("edit, look_book: %s", text(res))
+	}
+	if !slices.ContainsFunc(got, func(g string) bool { return strings.Contains(g, "op:look_book set:map[palette:[map[hex:#c8642e") }) {
+		t.Errorf("edit, look_book not sent: %v", got)
+	}
 	// API 1.114: blocks and lane read just those blocks whole, with no plan; one not on the board is an error
 	got = nil
 	_, o := call(t, cs, "show_board", map[string]any{"board_id": id, "blocks": []any{"s2"}, "lane": "x"})

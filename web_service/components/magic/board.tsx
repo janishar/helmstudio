@@ -23,6 +23,7 @@ import { ItemButton, useItemKeys } from "@/components/item-button";
 import { ErrorNote } from "@/components/kit";
 import { AddDialog, type AddAt } from "@/components/magic/add";
 import { AssetDialog } from "@/components/magic/asset-dialog";
+import { LookChip, LookPanel } from "@/components/magic/look-book";
 import { BoardSwitcher, type BoardsMenu } from "@/components/magic/boards";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { BlockDialog, CompareDialog } from "@/components/magic/block-dialog";
@@ -209,6 +210,9 @@ function Editor({ board }: { board: Board }) {
   // null closed), a Gallery pick
   const [assetOpen, setAssetOpen] = useState<string | null>(null);
   const [importing, setImporting] = useState<{ asset?: string } | null>(null);
+  // API 1.127: the Look panel (and its From Looks)
+  const [lookOpen, setLookOpen] = useState(false);
+  const [lookImport, setLookImport] = useState(false);
   const [rough, setRough] = useState<string | null | undefined>(null);
   const [picking, setPicking] = useState<Pick | null>(null);
   // phase G: a morph opened, the board's sends, the toast of the newest one (it follows its send while it bakes)
@@ -395,6 +399,10 @@ function Editor({ board }: { board: Board }) {
       copyText: (s) => void navigator.clipboard?.writeText(s).catch(() => undefined),
       openAsset: setAssetOpen,
       importTo: (asset) => setImporting({ asset }),
+      look: (part) => {
+        setLookImport(part === "import");
+        setLookOpen(true);
+      },
       rough: setRough,
       openMorph: setMorph,
       compare: setComparing,
@@ -625,6 +633,8 @@ function Editor({ board }: { board: Board }) {
         checked: panel,
         onPick: () => setPanel(!panel),
       },
+      // API 1.127: the Look chip opens the Look (its right-click: the Look menu)
+      { id: "board.look", label: "Look", onPick: () => setLookOpen(true) },
       {
         id: "board.play",
         label: playing ? "Pause" : "Play",
@@ -836,6 +846,7 @@ function Editor({ board }: { board: Board }) {
                 ))}
               </div>
               <ItemButton item={laneItem} size={13} className="chip bevel" />
+              <LookChip act={act} item={tool("board.look")} />
               {hiddenLanes.length > 0 && (
                 <button
                   type="button"
@@ -1204,6 +1215,13 @@ function Editor({ board }: { board: Board }) {
             setUsedAsset(null);
           }}
           onClose={() => setAssetOpen(null)}
+        />
+        <LookPanel
+          act={act}
+          open={lookOpen}
+          importing={lookImport}
+          onImporting={setLookImport}
+          onClose={() => setLookOpen(false)}
         />
         <ImportDialog
           act={act}

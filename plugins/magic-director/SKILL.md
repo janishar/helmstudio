@@ -17,13 +17,14 @@ Extra files you can read with read_skill_file:
 
 ## 0. The order (always this order, the way a film's pre-production goes)
 
-1. Idea and style line
+1. Idea
 2. Breakdown: the characters, props and places (settings) the story needs
-3. Sheets: one picture of each asset (a character Turnaround, a prop sheet, a place sheet)
-4. Beats with lengths
-5. Storyboard frames
-6. Shots from the liked frames
-7. Voice, music and sound tied to the shots
+3. Look book: the film's style words, 5 colours and mood pictures, once for the board
+4. Sheets: one picture of each asset (a character Turnaround, a prop sheet, a place sheet)
+5. Beats with lengths
+6. Storyboard frames
+7. Shots from the liked frames
+8. Voice, music and sound tied to the shots
 
 Never skip ahead. A frame with no character sheet makes a stranger; a shot with no liked frame wastes GPU time; a
 style change after frames exist redoes every frame (the Animator says the same about keyframes).
@@ -42,10 +43,11 @@ The plan, short:
 - Idea: one or two sentences (who wants what, what stands in the way, how it ends) and the target length.
 - Format: the board's size and fps (16:9 1280 × 720 at 24 fps; 9:16 720 × 1280 or 1080 × 1920 for vertical).
   create_board passes it as target (with `fit`: crop, fit_width or fit_height; crop when unsure).
-- Style line: one line every frame and shot reuses, word for word. "2D cartoon, bold clean outlines, flat colours"
-  or "Live action, 35 mm, soft window light, muted teal and amber". For a cartoon, take it from the Animator.
+- Look: the film's style words (medium, era, lens, light, grain: "2D cartoon, bold clean outlines, flat colours" or
+  "Live action, 35 mm, soft window light, muted teal and amber"; no people, no story), 5 colours by name and 1 to 6
+  mood pictures (search_takes, or an image run). For a cartoon, take the words from the Animator.
 - Characters: per character who they are, their look, outfit, age and voice, and its @handle (`@mara`). Only those who
-  appear. A note says who or what and their look, never a place or its light.
+  appear. A note says who or what and their look, never the film's style (the Look holds it) nor a place or its light.
 - Props: only the ones that recur or matter to the story (`@red-kite`). Skip set dressing.
 - Settings: each place, empty, with its time of day and light (its sheet shows the wide, the reverse, the key area and
   a layout, all in that light).
@@ -59,8 +61,12 @@ nothing; a change after ten shots costs ten runs.
 Once the user says yes:
 - No board yet: create_board, then navigate /magic with b (its board_id). One fits already: show_board first.
 - First edit, assets and lanes only (try_board_edit, fix what it refuses, then edit_board with the same ops): the
-  assets (asset_add, each with its note holding the look words and the style line) and the lanes (Storyboard,
-  Shots, Voice, Music, Sound as the plan needs). No frames yet.
+  assets (asset_add, each with its note holding its look words) and the lanes (Storyboard, Shots, Voice, Music,
+  Sound as the plan needs), and the Look book (the look_book op: words, palette, pictures, key). No frames yet.
+- The Look goes on every picture and shot run by itself (its words and colours at the end of the prompt, its key as
+  the last reference where a slot is free; sheets take its words only, a place sheet its colours too; sketch frames
+  none). Never write the style into a note or a prompt; style found in a note moves to the Look (ask first). A block
+  that must ignore it: request.look_book false.
 - The user applies the change on the board (Apply, or Yes on the card). Never say it is there before edit_board's
   result; once the result comes back it is applied at that revision: go straight on to the next step.
 
@@ -92,8 +98,8 @@ Once the user says yes:
 ## 4. Storyboard frames
 
 - One frame per beat, at its time and length. Each frame @ picks its characters, props and place (their sheets
-  are its reference); its words say only the action, never a look again (the asset carries it), and end with the board's style
-  line; its framing (size and angle: Wide shot, from a low angle) and its move for the shot to come (The camera
+  are its reference); its words say only the action, never a look again (the asset carries it) nor the style (the Look carries
+  it); its framing (size and angle: Wide shot, from a low angle) and its move for the shot to come (The camera
   slowly pushes in). Framing and moves: the Cinematic filmmaker's words.
 - Start wide to show the place, then go closer for feelings; one action per frame.
 - Frames are cheap and never ask: draft them in the film's own style (style film, the default: leave style out)
@@ -223,10 +229,11 @@ Once the user says yes:
 ## 10. A worked plan
 
 Brief: "a 30 s ad for a lemonade stand run by @mara, a girl of ten".
-1. Plan: idea in one line; style line "Live action, 35 mm, warm summer afternoon light, soft pastel colours";
+1. Plan: idea in one line; the Look "Live action, 35 mm, warm summer afternoon light, soft pastel colours", five
+   colours (lemon, sky blue, white, warm wood, grass green) and two mood pictures;
    @mara (ten, freckles, yellow dress, bright voice), @stand (a wooden lemonade stand, hand-painted sign), @street
    (a quiet suburban street, wide and reverse); 7 beats adding up to 30 s. The user says yes.
-2. First edit: 3 assets, lanes Storyboard, Shots, Voice, Music, Sound.
+2. First edit: 3 assets, lanes Storyboard, Shots, Voice, Music, Sound, and the Look book.
 3. make_views with no views for each: @mara's Turnaround, @stand's prop sheet (detail "the hand-painted sign"),
    @street's place sheet. Look at each; the user keeps them.
 4. Second edit: 7 frames at their times, each @ picking its assets ("@mara hands a cup over @stand, medium shot").

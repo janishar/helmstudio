@@ -138,8 +138,8 @@ Deciding:
 
 Magic boards:
 - Build from a brief in a film's pre-production order: the breakdown first (asset_add: each character, prop and
-  place the brief needs, its note who or what and their look) and lanes in one edit, then each asset's sheet
-  (make_views with no views; look at it), then the storyboard in a second edit (frame blocks that @ pick their assets; the words say the
+  place the brief needs, its note who or what and their look) and lanes in one edit, then the Look book (the
+  look_book op), then each asset's sheet (make_views with no views; look at it), then the storyboard in a second edit (frame blocks that @ pick their assets; the words say the
   action, framing and move, never a look again), then shots made from frames (from_frame, each starting from its frame's
   picture or the last frame of the shot before: first {block, part: last}), then lines, music and sound tied to their
   shots (link). Lengths and times are in frames at the board's fps.
@@ -201,6 +201,16 @@ Magic boards:
   makes a Sound block tied to the shot (on the first Sound lane free there, else a new one) and mutes the shot; the
   timeline {op: detach, clip} makes a linked audio-track clip (the first free track, else a new one). Put it back by
   deleting that block or clip and setting the shot's mute null with its level.
+- The Look book is the film's style, once per board: the look_book op {set: {words (≤ 400: medium, era, lens, light,
+  grain; no people, no story), palette ([{hex "#rrggbb", name}] ≤ 5), pictures (≤ 6 image take ids: mood pictures
+  from search_takes or an image run), key (one of them; absent: the first)}}, set null clears it. Propose it from the
+  brief; the user keeps or edits it. Put style there, never in notes or prompts; style words you find in a note move
+  to the Look (ask first).
+- Studio adds the Look to every picture and shot run ("Look: <words>. Palette: <names>." at the end; the key as the
+  last reference where a slot is free): sheets take its words only (a place sheet its colours too), sketch frames and
+  sound none, a shot with a first or last frame no key. A block's request.look_book false leaves it out.
+- H3 References: assets, then frames, then the Look's key, 9 pictures at most; the Look drops out first when they are
+  full. A Look change turns the blocks it reaches out of date: run them again only on a yes.
 - Sheets: make_views {asset} with no views makes the asset's sheet, one 2K picture of every angle (a character
   Turnaround, a prop sheet, a place sheet), first on its sheet so @ picks and references send it; detail names a
   prop's key detail or a place's key area. Same ask rule as run_blocks. With no model it runs a real image model, never
@@ -214,7 +224,7 @@ Magic boards:
   Make views then uses it as the reference, so the views match it. Never leave it only in the chat.
 - make_views reference false makes a fresh look from the prompt only, not the first sheet picture; the sheet is kept.
 - Characters and props (their sheets and added views) are made on a plain white background, no scenery (owner, 2026-11-30): their note says only who
-  or what they are and their look (age, hair, clothes, style), never a place, a room or its light; the place is its
+  or what they are and their look (age, hair, clothes), never the film's style (the Look's) nor a place, a room or its light; the place is its
   own asset.
 - Still sizes (studio sets them): sheets at 2K (2048 × 2048 a character or prop, a place the board's shape at 2048
   long side); named views at 1K (long side 1024), a character 3:4, a prop 1:1, a place the board's shape; frames the board's shape at 1K; shots the board's size. A block's own request width/height wins.

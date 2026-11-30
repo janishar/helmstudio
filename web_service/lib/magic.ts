@@ -93,6 +93,8 @@ export type MagicRequest = {
    * neither is one of its inputs (API 1.89) */
   host?: string;
   loop?: boolean;
+  /** API 1.127: false leaves the board's Look out of this block's runs (the Look switch; absent: on) */
+  look_book?: boolean;
   refs?: Ref[];
   advanced?: Record<string, unknown>;
 };
@@ -177,7 +179,45 @@ export type Doc = {
   notes: string[];
   /** API 1.106: absent = on at −12 dB */
   ducking?: Ducking;
+  /** API 1.127: the board's Look (absent: none) */
+  look_book?: LookBook;
 };
+/** API 1.127: one of a Look's colours. */
+export type Colour = { hex: string; name: string };
+/** API 1.127 (plan 51 phase 2): the board's Look: style words, up to 5 colours, up to 6 mood pictures; the key (absent:
+ * the first) is the only picture sent to a model. */
+export type LookBook = { words: string; palette: Colour[]; pictures: string[]; key?: string };
+/** The Look's key picture: its key, else its first (null: none). */
+export const lookKey = (l?: LookBook) => (l?.pictures.length ? (l.key ?? l.pictures[0]) : null);
+/** Why `l` is not a Look (the look_book op's refusals, studio's checkLook), null when it is. */
+export function lookWhy(l: LookBook): string | null {
+  if (l.pictures.length > 6) return "A look book keeps at most 6 pictures.";
+  if (l.palette.length > 5) return "A look book keeps at most 5 colours.";
+  if ([...l.words].length > 400) return "A look's words are at most 400 characters.";
+  if (l.key !== undefined && !l.pictures.includes(l.key)) return "Pick the key from its pictures.";
+  if (l.pictures.some((t, i) => !UUID.test(t) || l.pictures.indexOf(t) !== i))
+    return "A look's pictures are take ids, each once.";
+  for (const c of l.palette) {
+    if (!/^#[0-9a-f]{6}$/.test(c.hex)) return "A colour is #rrggbb.";
+    const n = [...c.name.trim()].length;
+    if (!n || n > 24) return "A colour's name is 1-24 characters.";
+  }
+  return null;
+}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** The parts of the board's Look block b's run takes (studio's lookParts): words and colours on a frame (not a
+ * sketch), an image or a shot; the key too, except on a shot with a first or last frame; none with the switch off. */
+export function lookParts(d: Doc, b: Block) {
+  const l = d.look_book;
+  const none = { words: false, palette: false, key: false };
+  if (!l || b.request.look_book === false) return none;
+  let key = true;
+  if (b.kind === "frame") {
+    if (b.request.style === "sketch") return none;
+  } else if (b.kind === "video") key = !b.request.first && !b.from_frame && !b.request.last;
+  else if (b.kind !== "image") return none;
+  return { words: !!l.words.trim(), palette: l.palette.length > 0, key: key && !!lookKey(l) };
+}
 
 /** Insert pushes what is after the point along (and a move closes the gap it leaves); Overwrite covers it. */
 export type Mode = "insert" | "overwrite";
@@ -228,6 +268,8 @@ export type Op =
   | { op: "detach"; id: string; lane?: string; new_id?: string }
   /** API 1.106: Duck music (absent fields kept) */
   | { op: "ducking"; on?: boolean; db?: number }
+  /** API 1.127: the board's Look, whole (null clears it) */
+  | { op: "look_book"; set: LookBook | null }
   | { op: "lane_add"; lane: Omit<Lane, "id"> & { id?: string }; after?: string }
   | { op: "lane"; id: string; set: Partial<Omit<Lane, "id" | "off">> & { off?: boolean | null } }
   | { op: "lane_move"; id: string; by: -1 | 1 }
@@ -615,6 +657,22 @@ export function apply(doc: Doc, op: Op): Applied {
     case "ducking": {
       const was = d.ducking ?? BOARD_DUCKING;
       d.ducking = { on: op.on ?? was.on, db: op.db ?? was.db ?? -12 };
+      return { doc: d };
+    }
+    case "look_book": {
+      if (op.set === null) {
+        delete d.look_book;
+        return { doc: d };
+      }
+      const l: LookBook = {
+        words: op.set.words ?? "",
+        palette: structuredClone(op.set.palette ?? []),
+        pictures: [...(op.set.pictures ?? [])],
+        ...(op.set.key !== undefined ? { key: op.set.key } : {}),
+      };
+      const why = lookWhy(l);
+      if (why) return { error: why };
+      d.look_book = l;
       return { doc: d };
     }
     case "lane_add": {
@@ -1134,8 +1192,25 @@ export function inputsOf(d: Doc, b: Block, takes: Takes): string {
     pick(b.request.last),
     b.request.voice ? asset(b.request.voice) : null,
     frame?.request ?? null,
+    // API 1.127: the parts of the Look its run takes (only then, as studio's hash)
+    ...lookInputs(d, b),
   ]);
 }
+
+const lookInputs = (d: Doc, b: Block) => {
+  const p = lookParts(d, b);
+  const l = d.look_book;
+  if (!l || !(p.words || p.palette || p.key)) return [];
+  return [
+    {
+      look: {
+        ...(p.words ? { words: l.words } : {}),
+        ...(p.palette ? { palette: l.palette } : {}),
+        ...(p.key ? { key: lookKey(l) } : {}),
+      },
+    },
+  ];
+};
 
 export type Status =
   | { s: "draft" }

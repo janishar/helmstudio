@@ -3828,11 +3828,6 @@
       "block"
      ]
     },
-    "block.upscale": {
-     "on": [
-      "block"
-     ]
-    },
     "block.crossfade": {
      "on": [
       "block"
@@ -4069,6 +4064,11 @@
       "block"
      ]
     },
+    "block.upscale": {
+     "on": [
+      "block"
+     ]
+    },
     "block.use_as_reference": {
      "on": [
       "block"
@@ -4095,6 +4095,11 @@
      ]
     },
     "board.add_lane": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.look": {
      "on": [
       "toolbar"
      ]
@@ -4434,6 +4439,31 @@
       "lane"
      ]
     },
+    "look.clear": {
+     "on": [
+      "look"
+     ]
+    },
+    "look.edit": {
+     "on": [
+      "look"
+     ]
+    },
+    "look.import": {
+     "on": [
+      "look"
+     ]
+    },
+    "look.key": {
+     "on": [
+      "mood"
+     ]
+    },
+    "look.remove_picture": {
+     "on": [
+      "mood"
+     ]
+    },
     "multi.add_effect": {
      "on": [
       "selection"
@@ -4537,6 +4567,26 @@
     "send.restore_board": {
      "on": [
       "send"
+     ]
+    },
+    "sheet.first": {
+     "on": [
+      "view"
+     ]
+    },
+    "sheet.open": {
+     "on": [
+      "view"
+     ]
+    },
+    "sheet.remake": {
+     "on": [
+      "view"
+     ]
+    },
+    "sheet.remove": {
+     "on": [
+      "view"
      ]
     },
     "snapshot.compare": {

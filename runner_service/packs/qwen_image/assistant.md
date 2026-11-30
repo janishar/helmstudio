@@ -137,6 +137,10 @@ The exact values are the recipes sent with this guide (model.yaml `recipes`); se
   2 x 2 grid of wide, reverse angle, the key area closer and a top-down layout, one light. A good sheet has the same
   face, outfit and colours in every view, the right count of figures, a plain background, no text. Sheets are 2K
   and a reference only, never a video's first or last frame.
+- Magic's Look book: studio adds the board's Look to frames and image blocks ("Look: <words>. Palette: <names>." at
+  the end) and its key picture as the last reference, after the assets' pictures, with the line "<image n> is a look
+  reference for colour, light and texture only"; a sheet takes the Look's words only (a place sheet its colours too).
+  Keep a frame's own words on the action; the Look carries the style.
 - Not settings: multi-reference work names each `<imageN>` in the prompt, up to 10 references [pack].
 
 ## Sources

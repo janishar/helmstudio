@@ -756,6 +756,20 @@ export function RequestForm({
             {req.from && <span className="text-[11px] text-t2">Not with a shot&apos;s video</span>}
           </div>
         )}
+        {/* API 1.127: the board's Look on this block's runs (Preproduction frame 5; on by default) */}
+        {doc.look_book && ["frame", "image", "video"].includes(block.kind) && (
+          <div className="fld">
+            <span className="lb">Look</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={req.look_book !== false}
+              aria-label="Look"
+              className="dk-tog"
+              onClick={() => set({ look_book: req.look_book === false ? undefined : false })}
+            />
+          </div>
+        )}
       </div>
       {tie && (
         <div className="nr">

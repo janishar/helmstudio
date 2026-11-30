@@ -4769,7 +4769,7 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
 ### Magic: sheets and the Look book (API 1.127; alpha.10 row 3, plan 51, board docs/mock/Preproduction.dc.html; normative)
 
 One API version, 1.127, covers plans 50 and 51 (none of it released before). Built so far: **sheets** (plan 51 phase
-1); the Look book, storyboard panels and the script follow in later phases of the same version.
+1) and **the Look book** (phase 2); storyboard panels and the script follow in later phases of the same version.
 
 - **A sheet** is one picture of an asset showing every angle the film needs: a character's `Turnaround` (top row the
   full body front, left profile, right profile, back; bottom row three head-and-shoulders close-ups), a `Prop sheet`
@@ -4789,6 +4789,35 @@ One API version, 1.127, covers plans 50 and 51 (none of it released before). Bui
   first sheet take that is not a sheet; with only sheets the run is refused, 422 `Shot 2: Mara has only a sheet: add a
   Front view for a first frame` (`… for a last frame`). The web's view menu never offers a sheet as a frame.
 - The Assistant's and helm mcp's `make_views` take the same args (`views` optional, `detail`, `first`).
+- **The Look book** (`MagicDoc.look_book`, absent: none): the board's one Look: `words` (≤ 400: medium, era, lens,
+  light, grain; no people, no story), `palette` (≤ 5 `{hex: "#rrggbb", name ≤ 24}`), `pictures` (≤ 6 mood pictures:
+  your image takes, as `take_add` takes them) and `key` (one of them; absent: the first), the only picture ever sent.
+  The op `look_book {set}` replaces it whole; `set: null` clears it. Refused: `A look book keeps at most 6 pictures.`,
+  `Pick the key from its pictures.`, `A colour is #rrggbb.`, `A colour's name is 1-24 characters.`, `A look book keeps
+  at most 5 colours.`, `A look's words are at most 400 characters.`; a picture that is not your image take is 422.
+- **Into runs.** Its words go once at the end of the prompt: `Look: <words>. Palette: rust, deep navy, bone.` (each
+  part only when the Look has it). Which runs take what:
+
+  | Run | Words | Palette | Key picture |
+  |---|---|---|---|
+  | a character or prop sheet, a named view | `Style: <words>.` in the sheet's words | no | no |
+  | a place sheet | `Style: <words>.` | `Palette: …` | no |
+  | a frame (not `sketch`), an image block | yes | yes | after its own references, when the model takes them and one is free |
+  | a `sketch` frame | no | no | no |
+  | a shot (video) with no first or last frame | yes | yes | last, at most 1, only when a picture slot is free (H3: 9) |
+  | a shot with a first or last frame (also one made from a frame) | yes | yes | no |
+  | voice, music, sound | no | no | no |
+
+  The key's line in the prompt, on a model with tags: `<Picture 9> is a look reference for colour, light and texture
+  only, not for people or places.` The key never pushes a run over its model's limit: when the pictures are full it
+  is left out (the web's count line: `9 pictures (of 9) · Look left out`).
+- **Off for one block**: `MagicRequest.look_book: false` (the block dialog's Look switch; absent: on).
+- **Out of date**: a block's inputs include the parts of the Look its run takes (appended only when it takes some, so
+  a board with no Look keeps its hashes), so a Look change turns them out of date; the web counts them (`Look changed ·
+  6 out of date`, Run them).
+- The agent view and `show_board` carry `look_book`; History says `changed the Look`. The Assistant and helm mcp set it
+  with the `look_book` op (try_board_edit, edit_board); on the board the Look chip and its panel, the menus `look.*`
+  (`menu`/`press` on `look`, a mood picture `look/<take>`).
 
 ### Magic: music and sound (API 1.85; plan 39 phase H; normative)
 
@@ -5653,7 +5682,8 @@ A screen's right-click menus are the Assistant's action list. Phase 2: Magic and
   `{on, title, items: [{id, label, keys?, off?, checked?, danger?, yours?, value?, items?}]}` (`AssistantMenuItem`;
   `off` is the greyed reason, `value` a length's popover {title, value, min, max, unit}). `on` on Magic: a block id,
   `selection`, a lane id, `<lane>@<seconds>` (the empty lane there), an asset id, `<asset>/<take>` (a view),
-  `<block>#<n>` (its nth effect), a join's key, `tie:<block>`; on the Timeline: a clip id, `selection`,
+  `<block>#<n>` (its nth effect), a join's key, `tie:<block>`, from 1.127 `look` (the Look chip) and `look/<take>` (a
+  mood picture); on the Timeline: a clip id, `selection`,
   `sound:<clip>` (a V1 clip's own sound), a marker id, an audio track's name, `ruler`, `gap:<track>` (both at the
   playhead). A Timeline clip's offers are read first, as its right-click reads them.
 - **`press` {on, id, value?}** (shell action, effect `line`): the menu is built again at press time and the item

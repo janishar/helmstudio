@@ -86,15 +86,19 @@ func checkTakes(ctx context.Context, tx pgx.Tx, ownerID string, before, doc magi
 	if len(fresh) == 0 {
 		return nil
 	}
-	type idRow struct{ ID string }
-	found, err := collect[idRow](ctx, tx, `SELECT id::text FROM takes WHERE id = ANY($1::uuid[]) AND owner_id = $2
+	type idRow struct{ ID, Kind string }
+	found, err := collect[idRow](ctx, tx, `SELECT id::text, kind FROM takes WHERE id = ANY($1::uuid[]) AND owner_id = $2
 		AND deleted_at IS NULL AND ready`, fresh, ownerID)
 	if err != nil {
 		return err
 	}
 	for _, t := range fresh {
-		if !slices.ContainsFunc(found, func(r idRow) bool { return r.ID == t }) {
+		i := slices.IndexFunc(found, func(r idRow) bool { return r.ID == t })
+		switch {
+		case i < 0:
 			return network.NewUnprocessableError("take "+t+" not found", nil)
+		case doc.LookBook != nil && slices.Contains(doc.LookBook.Pictures, t) && found[i].Kind != "image":
+			return network.NewUnprocessableError("A look picture is an image.", nil) // API 1.127
 		}
 	}
 	return nil

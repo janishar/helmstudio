@@ -9,6 +9,8 @@ import { coverage } from "./coverage";
 import type { Item } from "@/components/context-menu";
 import {
   assetMenu,
+  lookMenu,
+  moodMenu,
   blockMenu,
   effectMenu,
   emptyMenu,
@@ -74,6 +76,8 @@ export function actOn(over: Partial<Act> = {}): Act {
   };
 }
 
+const LOOK_PIC = "11111111-1111-4111-8111-111111111111";
+
 /** Every Magic menu over the sample board: each block (as is, off, its lane off, several), lane, empty lane, asset,
  * view, join, tie, effect, take, run, turn, section, snapshot, send, proposal, history. */
 function magicMenus(): Item[][] {
@@ -87,6 +91,10 @@ function magicMenus(): Item[][] {
     takes: Object.fromEntries(
       Object.entries(a.takes).map(([k, t]) => [k, { ...t, has_audio: true }]),
     ) as Act["takes"],
+  });
+  const looked = actOn({
+    doc: { ...d, look_book: { words: "soft grain", palette: [], pictures: [LOOK_PIC] } },
+    look: vi.fn(),
   });
   const send = {
     id: "x",
@@ -125,7 +133,14 @@ function magicMenus(): Item[][] {
     ...d.assets.flatMap((x) => [
       assetMenu(a, x),
       ...x.sheet.map((t) => viewMenu(a, x, t, () => undefined)),
+      // API 1.127: a sheet take's own menu
+      ...x.sheet.map((t) =>
+        viewMenu(a, { ...x, views: { ...x.views, [t]: "Turnaround" } }, t, () => undefined),
+      ),
     ]),
+    // API 1.127: the Look chip and a mood picture
+    lookMenu(looked),
+    moodMenu(looked, LOOK_PIC),
     ...d.lanes.flatMap((l) => joins(d, l.id).map((j) => joinMenu(a, j))),
     ...d.links.map((l) => tieMenu(a, l)),
     turnMenu(0, 2, { up: vi.fn(), down: vi.fn(), remove: vi.fn() }),

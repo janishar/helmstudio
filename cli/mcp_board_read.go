@@ -90,7 +90,7 @@ func shortBoard(view, plan map[string]any) map[string]any {
 		lane["block_ids"] = append([]any{}, ids[l["id"]]...)
 		lanes = append(lanes, lane)
 	}
-	board := jsonOnly(view, "id", "name", "revision", "target", "frames", "duration_s", "notes")
+	board := jsonOnly(view, "id", "name", "revision", "target", "frames", "duration_s", "notes", "look_book") // API 1.127: the Look is small
 	board["lanes"], board["blocks"] = lanes, blocks
 	for key, keep := range map[string][]string{"transitions": {"id", "kind", "at_s"}, "assets": {"id", "kind", "name"}} {
 		got := []map[string]any{}

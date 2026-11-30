@@ -1622,6 +1622,13 @@ def check_magic_replay(registry: Registry) -> None:
         if "error" not in c["expect"] and (errs := list(magic_doc.iter_errors(c["expect"]))):
             fail(f"{name} {c['description']!r}: not a MagicDoc: {errs[0].json_path}: {errs[0].message}")
     print(f"ok   {name} documents are MagicDocs")
+    # 1.127: the Look book (replayed by studio's and the web's own tests)
+    name = "fixtures/magic/edits.look.json"
+    fx = json.loads((HERE / name).read_text())
+    for c in [{"description": "documents." + k, "expect": v} for k, v in fx["documents"].items()] + fx["cases"]:
+        if "error" not in c["expect"] and (errs := list(magic_doc.iter_errors(c["expect"]))):
+            fail(f"{name} {c['description']!r}: not a MagicDoc: {errs[0].json_path}: {errs[0].message}")
+    print(f"ok   {name} documents are MagicDocs")
     # 1.113: a block's own fit and speed (replayed by studio's and the web's own tests once they read it)
     name = "fixtures/magic/edits.clipfit.json"
     fx = json.loads((HERE / name).read_text())

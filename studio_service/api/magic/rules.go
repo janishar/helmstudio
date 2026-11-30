@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -36,7 +37,8 @@ var (
 		"last", "width", "height", "seed", "count", "voice_id", // API 1.81: first … voice_id
 		"framing", "shot_model", // API 1.83: a storyboard frame's framing and the model of the shot made from it
 		"lyrics", "key", "bpm", // API 1.85: a music block's
-		"host", "loop"} // API 1.89: Run on, a sound's Loop
+		"host", "loop", // API 1.89: Run on, a sound's Loop
+		"look_book"} // API 1.127: false leaves the board's Look out
 	// Framing is a frame's shot size, angle and move, each one's values.
 	Framing = map[string][]string{"size": {"wide", "medium", "close", "over_shoulder"}, "angle": {"eye", "low", "high"},
 		"move": {"still", "push_in", "pan", "follow"}}
@@ -176,6 +178,11 @@ func Check(d Doc) string {
 				return where + ": request: unknown field " + k
 			}
 		}
+		if v, ok := b.Request["look_book"]; ok {
+			if _, ok := v.(bool); !ok {
+				return where + ": request.look_book is true or false"
+			}
+		}
 		if why := checkRefs(b.Request); why != "" { // API 1.120: a voice pick is an asset's, a line pick a block's
 			return where + ": " + why
 		}
@@ -236,6 +243,11 @@ func Check(d Doc) string {
 	}
 	if k := d.Ducking; k != nil && (k.DB == nil || *k.DB < -24 || *k.DB > -3) { // API 1.106
 		return "ducking: db is -24 to -3"
+	}
+	if d.LookBook != nil { // API 1.127
+		if why := checkLook(d.LookBook); why != "" {
+			return "look_book: " + why
+		}
 	}
 	assets := map[string]bool{}
 	for i, a := range d.Assets {
@@ -328,6 +340,9 @@ func TakeIDs(d Doc) []string {
 	}
 	for _, a := range d.Assets {
 		add(a.Sheet...)
+	}
+	if d.LookBook != nil { // API 1.127: the mood pictures
+		add(d.LookBook.Pictures...)
 	}
 	for _, t := range d.Transitions {
 		add(t.Takes...)
@@ -519,7 +534,8 @@ type Agent struct {
 	Transitions []AgentTransition `json:"transitions"`
 	Assets      []AgentAsset      `json:"assets"`
 	Notes       []string          `json:"notes"`
-	Ducking     timeline.Ducking  `json:"ducking"` // API 1.106: as it plays (absent in the doc: on, -12)
+	Ducking     timeline.Ducking  `json:"ducking"`             // API 1.106: as it plays (absent in the doc: on, -12)
+	LookBook    *LookBook         `json:"look_book,omitempty"` // API 1.127
 }
 
 // AgentView is what an agent reads of d: every block flat with its times in seconds and frames and its status
@@ -528,7 +544,8 @@ func AgentView(d Doc) Agent {
 	fps := float64(d.Target.FPS)
 	s := func(f int) float64 { return math.Round(float64(f)/fps*1000) / 1000 }
 	out := Agent{Target: d.Target, Frames: d.Duration(), DurationS: s(d.Duration()), Lanes: []AgentLane{},
-		Blocks: []AgentBlock{}, Transitions: []AgentTransition{}, Assets: []AgentAsset{}, Notes: d.Notes, Ducking: d.Ducks()}
+		Blocks: []AgentBlock{}, Transitions: []AgentTransition{}, Assets: []AgentAsset{}, Notes: d.Notes, Ducking: d.Ducks(),
+		LookBook: d.LookBook}
 	for _, l := range d.Lanes {
 		n := 0
 		for _, b := range d.Blocks {
@@ -778,6 +795,13 @@ func Describe(a, b Doc) string {
 	say("changed", count(len(diff.Transitions.Changed), "a transition", "transitions"))
 	say("tied", count(len(diff.Links.Added)+len(diff.Links.Changed), "a block", "blocks"))
 	say("untied", count(len(diff.Links.Removed), "a block", "blocks"))
+	if la, lb := a.LookBook, b.LookBook; la == nil && lb != nil { // API 1.127
+		say("added", "the Look")
+	} else if la != nil && lb == nil {
+		say("removed", "the Look")
+	} else if la != nil && !reflect.DeepEqual(la, lb) {
+		say("changed", "the Look")
+	}
 	if canvas != "" {
 		parts = append([]string{canvas}, parts...)
 	}

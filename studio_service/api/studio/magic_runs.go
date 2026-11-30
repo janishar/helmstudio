@@ -655,7 +655,95 @@ func magicPrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string
 		}
 		text = magic.ReplaceMention(text, a.Handle, name)
 	}
+	// API 1.127: the Look's words and colours once at the end; its key's line when it went as a reference
+	if words, palette, _ := lookParts(d, b); words || palette {
+		text = strings.TrimSpace(endSentence(text) + " " + lookLine(d.LookBook, words, palette))
+	}
+	if i := slices.Index(refAssets, lookMark); i >= 0 && mention != "" {
+		text = strings.TrimSpace(endSentence(text) + " " + strings.ReplaceAll(mention, "{n}", strconv.Itoa(i+1)) +
+			" is a look reference for colour, light and texture only, not for people or places.")
+	}
 	return text
+}
+
+// The Look book (API 1.127, plan 51 phase 2; contracts/README.md "Magic: sheets and the Look book"): the board's
+// style words, colours and key picture, put on each run by its kind.
+
+// lookMark is the Look's key among a run's references (magicPics.RefAssets).
+const lookMark = "\x00look"
+
+// lookParts are the parts of board d's Look that block b's run takes: its words and colours on a frame (not a
+// sketch), an image or a shot; its key picture too, except on a shot with a first or last frame (its frames carry
+// the look). None without a Look, with request.look_book false, on a sketch frame, a voice, music or sound.
+func lookParts(d magic.Doc, b *magic.Block) (words, palette, key bool) {
+	l := d.LookBook
+	if l == nil || b.Request["look_book"] == false {
+		return false, false, false
+	}
+	switch b.Kind {
+	case "frame":
+		if reqString(b.Request, "style") == "sketch" {
+			return false, false, false
+		}
+		key = true
+	case "image":
+		key = true
+	case "video":
+		first, last, _ := pickRefs(d, b)
+		key = first == nil && last == nil
+	default:
+		return false, false, false
+	}
+	return strings.TrimSpace(l.Words) != "", len(l.Palette) > 0, key && l.KeyOf() != ""
+}
+
+// lookLine is the Look's sentence: "Look: 35 mm film, soft grain. Palette: rust, deep navy."
+func lookLine(l *magic.LookBook, words, palette bool) string {
+	var parts []string
+	if words {
+		parts = append(parts, "Look: "+strings.TrimSpace(l.Words))
+	}
+	if palette {
+		parts = append(parts, "Palette: "+colourNames(l))
+	}
+	return sentences(parts...)
+}
+
+// colourNames are a Look's colours by name: "rust, deep navy, bone".
+func colourNames(l *magic.LookBook) string {
+	names := make([]string, 0, len(l.Palette))
+	for _, c := range l.Palette {
+		names = append(names, strings.TrimSpace(c.Name))
+	}
+	return strings.Join(names, ", ")
+}
+
+// endSentence is text ending in a full stop (or its own ! or ?); "" stays "".
+func endSentence(text string) string {
+	text = strings.TrimSpace(text)
+	if text != "" && !strings.ContainsAny(text[len(text)-1:], ".!?") {
+		text += "."
+	}
+	return text
+}
+
+// lookRef adds the Look's key to pics as the last reference when block b's run takes it and model w has a picture
+// slot free (the Look never pushes a run over its model's limit; it drops out first) and the key is still your image.
+func (s *Service) lookRef(ctx context.Context, tx pgx.Tx, ownerID string, d magic.Doc, b *magic.Block, w registry.Workflow, pics *magicPics) error {
+	if _, _, key := lookParts(d, b); !key {
+		return nil
+	}
+	lim := modelRefs(w)
+	if lim == nil || len(pics.Refs) >= lim.Images || len(pics.Refs)+len(pics.Videos)+len(pics.Audios) >= lim.Total {
+		return nil
+	}
+	t := d.LookBook.KeyOf()
+	_, rows, err := loadTakes(ctx, tx, ownerID, []string{t})
+	if row, ok := rows[t]; err != nil || !ok || row.Kind != "image" {
+		return err
+	}
+	pics.Refs, pics.RefAssets = append(pics.Refs, t), append(pics.RefAssets, lookMark)
+	return nil
 }
 
 // stillSize is a still's size in shape w:h at 1K (its long side 1024); fitSize then caps it and puts it on the grid.
@@ -987,6 +1075,20 @@ func hashInputs(d magic.Doc, b *magic.Block, wholeSheet bool) string {
 	if from := reqString(b.Request, "from"); from != "" {
 		parts = append(parts, pick(map[string]any{"block": from}))
 	}
+	// API 1.127: the parts of the Look its run takes (appended only then, so a board with no Look keeps its hashes)
+	if words, palette, key := lookParts(d, b); words || palette || key {
+		look := map[string]any{}
+		if words {
+			look["words"] = d.LookBook.Words
+		}
+		if palette {
+			look["palette"] = d.LookBook.Palette
+		}
+		if key {
+			look["key"] = d.LookBook.KeyOf()
+		}
+		parts = append(parts, map[string]any{"look": look})
+	}
 	data, _ := json.Marshal(parts)
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:16])
@@ -1135,7 +1237,7 @@ func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID, boardID str
 			pics.Refs, pics.RefAssets = append(pics.Refs, t), append(pics.RefAssets, asset)
 		}
 	}
-	return nil
+	return s.lookRef(ctx, tx, ownerID, d, b, w, pics) // API 1.127: the Look's key, last
 }
 
 // voiceRef is an audio pick's take (API 1.120): an asset's voice clip ({asset, part: voice}) and its part, or line n

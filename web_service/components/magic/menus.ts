@@ -8,6 +8,9 @@ import {
   ArrowDownUp,
   ArrowUp,
   AtSign,
+  Download,
+  KeyRound,
+  Palette,
   AudioLines,
   Blend,
   Brush,
@@ -220,6 +223,8 @@ export type Act = {
   revoice?: (id: string) => void;
   /** the revoice workflows studio answers (null while unknown) */
   revoiceFlows?: string[] | null;
+  /** API 1.127: the Look panel opened ("import": Import from Looks; absent: greyed) */
+  look?: (part?: "import") => void;
   /** API 1.124: Upscale… opens the Upscale dialog on the shot's shown take (absent: greyed) */
   upscale?: (id: string) => void;
   /** the upscale workflows studio answers (null while unknown) */
@@ -1778,6 +1783,74 @@ export function historyMenu(
         icon: RotateCcw,
         off: r.revision === now ? "It's the board now" : undefined,
         onPick: () => on.restore(r),
+      },
+    ],
+  };
+}
+
+/** The Look chip (API 1.127, Preproduction frame 8): edit it in its panel, import a library Look, clear it. */
+export function lookMenu(a: Act): { title: string; items: Item[] } {
+  const l = a.doc.look_book;
+  return {
+    title: "Look",
+    items: [
+      {
+        id: "look.edit",
+        label: l ? "Edit look" : "Make a look",
+        icon: Palette,
+        off: a.look ? undefined : "Not here",
+        onPick: () => a.look?.(),
+      },
+      {
+        id: "look.import",
+        label: "Import from Looks…",
+        icon: Download,
+        off: a.look ? undefined : "Not here",
+        onPick: () => a.look?.("import"),
+      },
+      "-",
+      {
+        id: "look.clear",
+        label: "Clear look",
+        icon: Trash2,
+        danger: true,
+        off: l ? undefined : "No look yet",
+        onPick: () => a.edit({ op: "look_book", set: null }),
+      },
+    ],
+  };
+}
+
+/** A mood picture of the Look (API 1.127): make it the key (the only one sent to a model), remove it. */
+export function moodMenu(a: Act, take: string): { title: string; items: Item[] } {
+  const l = a.doc.look_book;
+  const isKey = !!l && (l.key ?? l.pictures[0]) === take;
+  const set = (next: NonNullable<Act["doc"]["look_book"]>) => a.edit({ op: "look_book", set: next });
+  return {
+    title: isKey ? "Look · key" : "Look · picture",
+    items: [
+      {
+        id: "look.key",
+        label: "Make it the key",
+        icon: KeyRound,
+        off: isKey ? "It is the key" : undefined,
+        onPick: () => l && set({ ...l, key: take }),
+      },
+      "-",
+      {
+        id: "look.remove_picture",
+        label: "Remove picture",
+        icon: X,
+        danger: true,
+        onPick: () => {
+          if (!l) return;
+          const { key, ...rest } = l;
+          set({
+            ...rest,
+            pictures: l.pictures.filter((t) => t !== take),
+            ...(key && key !== take ? { key } : {}),
+          });
+        },
       },
     ],
   };

@@ -39,7 +39,7 @@ func TestMagicSheets(t *testing.T) {
 	if w, h := sheetSize("place", magic.Target{Width: 1920, Height: 1080}); w != 2048 || h != 1152 {
 		t.Fatal(w, h)
 	}
-	if p := sheetPrompt(&magic.Asset{Kind: "prop", Name: "Cup"}, ""); !strings.Contains(p, "its key detail, and") {
+	if p := sheetPrompt(nil, &magic.Asset{Kind: "prop", Name: "Cup"}, ""); !strings.Contains(p, "its key detail, and") {
 		t.Fatal(p)
 	}
 	// first: a sheet goes in front, a named view after

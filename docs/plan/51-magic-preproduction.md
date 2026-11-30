@@ -406,6 +406,17 @@ Owner: "delete older boards no migration". No code reads old boards or old field
   building, 2026-12-01).
 - The measured sheet time (≈ 2 min 50 s at 2048², ≈ 1 min 40 s for a place) replaces the boards' guessed estimates
   (Preproduction frames 2-4, the design system preview) (decided while building, 2026-12-01).
+- Phase 2 (Look book) as built: `look_book {set}` replaces the Look whole (no partial merge); extra refusals beside the
+  plan's three: `A look book keeps at most 5 colours.`, `A colour's name is 1-24 characters.`, `A look's words are at
+  most 400 characters.`, `A look's pictures are take ids, each once.`; a picture that is not your image take is 422 `A
+  look picture is an image.` Until panels exist (phase 3) the table's "Film panels" row applies to today's frames (all
+  but `sketch`), and "Shots, first and last frame" to any shot with a first or last pick or made from a frame. A named
+  view takes the Look's words only (as a character sheet), every kind. The inputs hash counts the key on every run
+  the table gives one, even when a full run leaves it out (no model is known when hashing): a key change then marks
+  such a shot out of date too. The Look panel is a dialog (Modal), not a fixed side panel; Clear lives in the Look
+  menu only; the colours fill from the pictures in the browser (a picture its host won't share leaves them to typing);
+  "Look changed · N out of date" counts the out-of-date blocks the Look reaches (whatever changed them) (decided while
+  building, 2026-12-01).
 
 ## Phases (agent-hours; the owner's order, plan 50's phases folded in once)
 

@@ -1023,6 +1023,13 @@ def test_the_system_prompt_keeps_the_rules_first_then_the_helmstudio_knowledge()
     assert "make_views {asset} with no views makes the asset's sheet" in s and "never a first or last frame" in s
     assert "a remade sheet keeps the old one as its reference" in s and "sheets at 2K" in s
     assert 'views ["Front", "Side"]' not in s and assistant.step_label("make_views") == "Making the sheet…"
+    # plan 51 phase 2: the Look book, before the sheets; style lives there, not in notes; the H3 order
+    assert "the Look book (the\n  look_book op), then each asset's sheet" in s and "the Look drops out first" in s
+    assert "Put style there, never in notes or prompts" in s and "(age, hair, clothes, style)" not in s
+    root = assistant.Path(__file__).resolve().parents[2] / "plugins"
+    director = (root / "magic-director/SKILL.md").read_text()
+    assert "3. Look book" in director and "the look_book op" in director and "Style line:" not in director
+    assert "The Look book" in (root / "magic-director/consistency.md").read_text()
     # API 1.126: places, list_places and search_takes' place
     assert "list_places" in s and "search_takes with place" in s
 

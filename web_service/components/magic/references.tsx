@@ -9,6 +9,8 @@ import { refText } from "@/components/magic/lanes";
 import type { Act } from "@/components/magic/menus";
 import { SoundMark } from "@/components/magic/sound-mark";
 import {
+  lookKey,
+  lookParts,
   shown,
   turnTakes,
   type Asset,
@@ -240,6 +242,29 @@ export function ReferencesField({
       </button>
     </div>
   ));
+  // API 1.127: the board's Look key goes last, only when a picture slot is free (it drops out first)
+  const blk = d.blocks.find((x) => x.id === self);
+  const pictures = tags.filter((t) => t.kind === "image").length;
+  const look =
+    lim && blk && lookParts(d, { ...blk, request: req }).key
+      ? pictures < lim.images && refs.length < lim.total
+        ? "in"
+        : "out"
+      : null;
+  const key = lookKey(d.look_book);
+  if (look === "in" && key)
+    thumbs.push(
+      <div
+        key="look"
+        role="listitem"
+        className="rf shadow-[0_0_0_2px_var(--a1)]"
+        style={{ backgroundImage: takes[key]?.art }}
+        title="The board's Look: colour, light and texture only"
+        aria-label="Look"
+      >
+        <i>Look</i>
+      </div>,
+    );
   if (!lim) {
     // the plain model: the references kept, not sent, and the model that takes them one click away
     const other = kindOf(kinds, model)?.find((m) => m.refs && m.family === model?.family);
@@ -293,7 +318,10 @@ export function ReferencesField({
           <Plus size={16} aria-hidden />
         </button>
       </div>
-      <span className="cnt">{countLine(d, takes, refs, lim)}</span>
+      <span className={`cnt ${look === "out" ? "bad" : ""}`}>
+        {countLine(d, takes, refs, lim)}
+        {look === "in" ? " · Look" : look === "out" ? " · Look left out" : ""}
+      </span>
     </div>
   );
 }

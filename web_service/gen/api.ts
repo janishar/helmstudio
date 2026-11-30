@@ -10089,6 +10089,8 @@ export interface components {
             host?: string;
             /** @description from 1.89, a sound block: its take repeats to fill the block when played and sent (one clip after another); not one of its inputs; from 1.90 off while the sound is made from a shot's video (`from`) */
             loop?: boolean;
+            /** @description from 1.127, a frame, image or video block: false leaves the board's Look out of its runs (the dialog's Look switch); absent: on */
+            look_book?: boolean;
         };
         /** @description an effect badge (baked when sent) */
         MagicEffect: {
@@ -10211,6 +10213,26 @@ export interface components {
             notes: string[];
             /** @description from 1.106: the board's Duck music (absent: on, -12; a new board stores it on); Play applies it, Send puts it on the sequence */
             ducking?: components["schemas"]["Ducking"];
+            /** @description from 1.127: the board's Look (absent: none; the look_book op sets or clears it) */
+            look_book?: components["schemas"]["MagicLookBook"];
+        };
+        MagicColour: {
+            hex: string;
+            /** @description what prompts say ("rust", "deep navy") */
+            name: string;
+        };
+        /** @description from 1.127: the board's Look (contracts/README.md, Magic: sheets and the Look book): style words, 5 colours and mood pictures, put on every picture and shot run by the table there */
+        MagicLookBook: {
+            /** @description medium, era, lens, light, grain; no people, no story */
+            words: string;
+            palette: components["schemas"]["MagicColour"][];
+            /** @description mood pictures: your image takes */
+            pictures: string[];
+            /**
+             * Format: uuid
+             * @description one of pictures: the only one sent to a model; absent: the first
+             */
+            key?: string;
         };
         MagicBoard: {
             /** Format: uuid */
@@ -10452,6 +10474,10 @@ export interface components {
             fit?: components["schemas"]["MagicFit"];
             /** @description from 1.124: the board's Draft, then upscale; null turns it off */
             draft?: components["schemas"]["MagicDraft"] | null;
+        } | {
+            /** @constant */
+            op: "look_book";
+            set: components["schemas"]["MagicLookBook"] | null;
         };
         MagicIds: components["schemas"]["MagicId"][];
         MagicEdits: {
@@ -11088,6 +11114,8 @@ export interface components {
             /** @description from 1.106: the board's Duck music as it plays (absent in the doc: on, -12) */
             ducking?: components["schemas"]["Ducking"];
             notes: string[];
+            /** @description from 1.127: the board's Look, when it has one */
+            look_book?: components["schemas"]["MagicLookBook"];
         };
         SigninRequest: {
             /** @description normalised like sign-up; a malformed one is just a failed sign-in (401) */

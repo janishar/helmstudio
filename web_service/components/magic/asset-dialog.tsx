@@ -663,7 +663,7 @@ function Body({
               aria-label="Note"
               className="in min-h-14 px-2.5 py-2 text-[13px]"
               saved={x.note ?? ""}
-              placeholder="What it looks like"
+              placeholder="Who or what, and their look"
               onSave={(note) => set({ note })}
             />
           </label>

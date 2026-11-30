@@ -1,0 +1,163 @@
+// The Look book (API 1.127, plan 51 phase 2): which blocks take which parts (as studio's lookParts), a Look change
+// putting them out of date (inputsOf), the colours from pictures and their names, From Looks, the Look and mood
+// picture menus and their press on Magic.
+import { describe, expect, it, vi } from "vitest";
+import {
+  inputsOf,
+  lookKey,
+  lookParts,
+  statusOf,
+  type Block,
+  type Doc,
+  type LookBook,
+} from "@/lib/magic";
+import { colourName, lookFromLibrary, paletteOf } from "@/lib/magic-look";
+import { sampleBoard } from "@/lib/magic-fixture";
+import { lookMenu, moodMenu, type Act } from "@/components/magic/menus";
+import { magicMenu } from "@/components/magic/press";
+import { lookStale } from "@/components/magic/look-book";
+import type { S } from "@/lib/api";
+
+const P = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
+const LOOK: LookBook = {
+  words: "35 mm film, soft grain",
+  palette: [{ hex: "#c8642e", name: "rust" }],
+  pictures: P,
+  key: P[1],
+};
+const blk = (
+  kind: Block["kind"],
+  request: Partial<Block["request"]> = {},
+  more: Partial<Block> = {},
+): Block =>
+  ({
+    id: "x",
+    lane: "l",
+    at: 0,
+    length: 24,
+    kind,
+    name: "X",
+    request: { kind, ...request },
+    takes: [],
+    effects: [],
+    ...more,
+  }) as Block;
+
+describe("the Look book", () => {
+  it("reaches frames (not sketches), images and shots; a shot with a first frame takes no key; the switch and sound none", () => {
+    const d = { ...sampleBoard().doc, look_book: LOOK } as Doc;
+    const all = { words: true, palette: true, key: true };
+    const none = { words: false, palette: false, key: false };
+    expect(lookParts(d, blk("frame"))).toEqual(all);
+    expect(lookParts(d, blk("frame", { style: "sketch" }))).toEqual(none);
+    expect(lookParts(d, blk("image"))).toEqual(all);
+    expect(lookParts(d, blk("video"))).toEqual(all);
+    expect(lookParts(d, blk("video", {}, { from_frame: "f1" }))).toEqual({ ...all, key: false });
+    expect(lookParts(d, blk("video", { first: { asset: "a1" } }))).toEqual({ ...all, key: false });
+    expect(lookParts(d, blk("voice"))).toEqual(none);
+    expect(lookParts(d, blk("image", { look_book: false }))).toEqual(none);
+    expect(lookParts({ ...d, look_book: undefined }, blk("image"))).toEqual(none);
+    expect(lookKey(LOOK)).toBe(P[1]);
+    expect(lookKey({ ...LOOK, key: undefined })).toBe(P[0]);
+    expect(lookKey({ ...LOOK, pictures: [], key: undefined })).toBeNull();
+  });
+
+  it("a Look change puts the blocks it reaches out of date, the others keep their inputs", () => {
+    const { doc, takes } = sampleBoard();
+    const was = Object.fromEntries(doc.blocks.map((b) => [b.id, inputsOf(doc, b, takes)]));
+    const d = { ...doc, look_book: LOOK };
+    for (const b of d.blocks) {
+      const p = lookParts(d, b);
+      expect(inputsOf(d, b, takes) !== was[b.id], b.name).toBe(p.words || p.palette || p.key);
+    }
+    // the takes made before the Look: the shots and frames with a take it reaches are counted
+    const a = { doc: d, takes } as unknown as Act;
+    const stale = lookStale(a);
+    expect(stale.length).toBeGreaterThan(0);
+    for (const id of stale)
+      expect(
+        statusOf(
+          d,
+          d.blocks.find((b) => b.id === id)!,
+          takes,
+        ).s,
+      ).toBe("old");
+  });
+
+  it("picks 5 colours apart and names them from the table", () => {
+    const px: number[] = [];
+    const fill = (n: number, c: number[]) => {
+      for (let i = 0; i < n; i++) px.push(...c, 255);
+    };
+    fill(500, [200, 100, 46]);
+    fill(498, [202, 101, 47]); // the same colour again: one swatch
+    fill(300, [29, 42, 58]);
+    fill(100, [236, 228, 212]);
+    fill(50, [0, 0, 0]);
+    fill(40, [60, 140, 70]);
+    fill(10, [255, 0, 0]);
+    const hexes = paletteOf(px);
+    expect(hexes).toHaveLength(5);
+    expect(hexes.map(colourName)).toEqual(["rust", "deep navy", "bone", "black", "green"]);
+    expect(paletteOf([])).toEqual([]);
+  });
+
+  it("From Looks copies a library Look's words and pictures, keeping the board's colours", () => {
+    const item = {
+      text: "x".repeat(500),
+      images: [{ take_id: P[0] }, { take_id: P[0] }],
+      from_take_id: null,
+    } as unknown as S<"LibraryItem">;
+    expect(lookFromLibrary(item, LOOK)).toEqual({
+      words: "x".repeat(400),
+      palette: LOOK.palette,
+      pictures: [P[0]],
+    });
+    expect(lookFromLibrary({ ...item, images: [], from_take_id: P[1] }).pictures).toEqual([P[1]]);
+  });
+
+  it("the Look and a mood picture's menus edit the Look; press reaches them as look and look/<take>", () => {
+    const edit = vi.fn();
+    const look = vi.fn();
+    const a = {
+      doc: { ...sampleBoard().doc, look_book: LOOK },
+      takes: {},
+      edit,
+      look,
+    } as unknown as Act;
+    const items = lookMenu(a).items.filter((x) => x && x !== "-") as {
+      id: string;
+      onPick: () => void;
+    }[];
+    expect(items.map((x) => x.id)).toEqual(["look.edit", "look.import", "look.clear"]);
+    items[1].onPick();
+    expect(look).toHaveBeenCalledWith("import");
+    items[2].onPick();
+    expect(edit).toHaveBeenLastCalledWith({ op: "look_book", set: null });
+    const mood = moodMenu(a, P[0]).items.filter((x) => x && x !== "-") as {
+      id: string;
+      onPick: () => void;
+      off?: string;
+    }[];
+    mood[0].onPick();
+    expect(edit).toHaveBeenLastCalledWith({ op: "look_book", set: { ...LOOK, key: P[0] } });
+    moodMenu(a, P[1])
+      .items.filter((x) => x && x !== "-")
+      .forEach((x) => {
+        const it = x as { id: string; onPick: () => void; off?: string };
+        if (it.id === "look.key") expect(it.off).toBe("It is the key");
+        if (it.id === "look.remove_picture") it.onPick();
+      });
+    // the key removed: the first is the key again
+    expect(edit).toHaveBeenLastCalledWith({
+      op: "look_book",
+      set: { words: LOOK.words, palette: LOOK.palette, pictures: [P[0]] },
+    });
+    expect(magicMenu(a, "look")?.kind).toBe("look");
+    expect(magicMenu(a, `look/${P[0]}`)?.kind).toBe("mood");
+    expect(magicMenu(a, "look/nope")).toBeNull();
+    expect(lookMenu({ ...a, doc: { ...a.doc, look_book: undefined } }).items.at(-1)).toMatchObject({
+      off: "No look yet",
+    });
+  });
+});

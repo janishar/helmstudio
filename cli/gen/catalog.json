@@ -4555,7 +4555,7 @@
       }
     },
     "show_board": {
-      "description": "One Magic board: revision, lanes, every block (times, status, takes, request, turns, ties, badges), transitions, assets, notes, the estimate. A big board comes short, without requests: before you change a block's request, read that block whole with blocks (or lane).",
+      "description": "One Magic board: revision, lanes, every block (times, status, takes, request, turns, ties, badges), transitions, assets, notes, the Look, the estimate. A big board comes short, without requests: before you change a block's request, read that block whole with blocks (or lane).",
       "surfaces": [
         "assistant",
         "mcp"
@@ -4992,7 +4992,7 @@
                         },
                         "request": {
                           "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block)"
+                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs)"
                         },
                         "takes": {
                           "type": "array",
@@ -5311,7 +5311,7 @@
                     },
                     "request": {
                       "type": "object",
-                      "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block)"
+                      "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs)"
                     },
                     "pinned": {
                       "oneOf": [
@@ -5469,7 +5469,7 @@
                         },
                         "request": {
                           "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block)"
+                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs)"
                         },
                         "pinned": {
                           "oneOf": [
@@ -6085,6 +6085,78 @@
                         }
                       ],
                       "description": "from 1.124: the board's Draft, then upscale for its video shots (H3, LTX: about 11 min a shot, not 20): {height: 480, model: 3b} is the usual; null turns it off"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "op",
+                    "set"
+                  ],
+                  "additionalProperties": false,
+                  "description": "look_book: the board's Look, whole (null clears): style words (≤ 400: medium, era, lens, light, grain; no people, no story), palette (≤ 5 {hex #rrggbb, name}), pictures (≤ 6 image take ids), key (one of pictures; absent: the first). Put the film's style here, not in notes or prompts",
+                  "properties": {
+                    "op": {
+                      "const": "look_book"
+                    },
+                    "set": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "words",
+                            "palette",
+                            "pictures"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "words": {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            "palette": {
+                              "type": "array",
+                              "maxItems": 5,
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "hex",
+                                  "name"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "hex": {
+                                    "type": "string",
+                                    "pattern": "^#[0-9a-f]{6}$"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 24
+                                  }
+                                }
+                              }
+                            },
+                            "pictures": {
+                              "type": "array",
+                              "maxItems": 6,
+                              "uniqueItems": true,
+                              "items": {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            },
+                            "key": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   }
                 }
@@ -6229,7 +6301,7 @@
                         },
                         "request": {
                           "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block)"
+                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs)"
                         },
                         "takes": {
                           "type": "array",
@@ -6548,7 +6620,7 @@
                     },
                     "request": {
                       "type": "object",
-                      "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block)"
+                      "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs)"
                     },
                     "pinned": {
                       "oneOf": [
@@ -6706,7 +6778,7 @@
                         },
                         "request": {
                           "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block)"
+                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs)"
                         },
                         "pinned": {
                           "oneOf": [
@@ -7322,6 +7394,78 @@
                         }
                       ],
                       "description": "from 1.124: the board's Draft, then upscale for its video shots (H3, LTX: about 11 min a shot, not 20): {height: 480, model: 3b} is the usual; null turns it off"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "op",
+                    "set"
+                  ],
+                  "additionalProperties": false,
+                  "description": "look_book: the board's Look, whole (null clears): style words (≤ 400: medium, era, lens, light, grain; no people, no story), palette (≤ 5 {hex #rrggbb, name}), pictures (≤ 6 image take ids), key (one of pictures; absent: the first). Put the film's style here, not in notes or prompts",
+                  "properties": {
+                    "op": {
+                      "const": "look_book"
+                    },
+                    "set": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "words",
+                            "palette",
+                            "pictures"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "words": {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            "palette": {
+                              "type": "array",
+                              "maxItems": 5,
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "hex",
+                                  "name"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "hex": {
+                                    "type": "string",
+                                    "pattern": "^#[0-9a-f]{6}$"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 24
+                                  }
+                                }
+                              }
+                            },
+                            "pictures": {
+                              "type": "array",
+                              "maxItems": 6,
+                              "uniqueItems": true,
+                              "items": {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            },
+                            "key": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   }
                 }

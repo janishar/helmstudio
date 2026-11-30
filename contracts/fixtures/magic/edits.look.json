@@ -1,0 +1,677 @@
+{
+ "cases": [
+  {
+   "description": "1.127 a Look set whole: words, colours, pictures, the key",
+   "document": "board",
+   "expect": {
+    "assets": [],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "prompt": "a bus stop at night"
+      },
+      "takes": []
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "id": "s1",
+      "kind": "video",
+      "lane": "shots",
+      "length": 96,
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "prompt": "Mara waits"
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "look_book": {
+     "key": "22222222-2222-4222-8222-222222222222",
+     "palette": [
+      {
+       "hex": "#1d2a3a",
+       "name": "deep navy"
+      },
+      {
+       "hex": "#c8642e",
+       "name": "rust"
+      }
+     ],
+     "pictures": [
+      "11111111-1111-4111-8111-111111111111",
+      "22222222-2222-4222-8222-222222222222"
+     ],
+     "words": "35 mm film, low-key light, wet streets, soft grain"
+    },
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "op": "look_book",
+     "set": {
+      "key": "22222222-2222-4222-8222-222222222222",
+      "palette": [
+       {
+        "hex": "#1d2a3a",
+        "name": "deep navy"
+       },
+       {
+        "hex": "#c8642e",
+        "name": "rust"
+       }
+      ],
+      "pictures": [
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "words": "35 mm film, low-key light, wet streets, soft grain"
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.127 a Look with no key: the first picture is its key (absent stays absent)",
+   "document": "board",
+   "expect": {
+    "assets": [],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "prompt": "a bus stop at night"
+      },
+      "takes": []
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "id": "s1",
+      "kind": "video",
+      "lane": "shots",
+      "length": 96,
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "prompt": "Mara waits"
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "look_book": {
+     "palette": [],
+     "pictures": [
+      "11111111-1111-4111-8111-111111111111"
+     ],
+     "words": "hand-painted 2D animation"
+    },
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "op": "look_book",
+     "set": {
+      "palette": [],
+      "pictures": [
+       "11111111-1111-4111-8111-111111111111"
+      ],
+      "words": "hand-painted 2D animation"
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.127 null clears the Look",
+   "document": "looked",
+   "expect": {
+    "assets": [],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "prompt": "a bus stop at night"
+      },
+      "takes": []
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "id": "s1",
+      "kind": "video",
+      "lane": "shots",
+      "length": 96,
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "prompt": "Mara waits"
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "op": "look_book",
+     "set": null
+    }
+   ]
+  },
+  {
+   "description": "1.127 a Look set again replaces it whole",
+   "document": "looked",
+   "expect": {
+    "assets": [],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "prompt": "a bus stop at night"
+      },
+      "takes": []
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "id": "s1",
+      "kind": "video",
+      "lane": "shots",
+      "length": 96,
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "prompt": "Mara waits"
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "look_book": {
+     "palette": [
+      {
+       "hex": "#efe6d6",
+       "name": "bone"
+      }
+     ],
+     "pictures": [],
+     "words": ""
+    },
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "op": "look_book",
+     "set": {
+      "palette": [
+       {
+        "hex": "#efe6d6",
+        "name": "bone"
+       }
+      ],
+      "pictures": [],
+      "words": ""
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.127 the key must be one of its pictures",
+   "document": "board",
+   "expect": {
+    "error": "Pick the key from its pictures."
+   },
+   "ops": [
+    {
+     "op": "look_book",
+     "set": {
+      "key": "22222222-2222-4222-8222-222222222222",
+      "palette": [],
+      "pictures": [
+       "11111111-1111-4111-8111-111111111111"
+      ],
+      "words": ""
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.127 at most 6 pictures",
+   "document": "board",
+   "expect": {
+    "error": "A look book keeps at most 6 pictures."
+   },
+   "ops": [
+    {
+     "op": "look_book",
+     "set": {
+      "palette": [],
+      "pictures": [
+       "00000000-1111-4111-8111-111111111111",
+       "00000001-1111-4111-8111-111111111111",
+       "00000002-1111-4111-8111-111111111111",
+       "00000003-1111-4111-8111-111111111111",
+       "00000004-1111-4111-8111-111111111111",
+       "00000005-1111-4111-8111-111111111111",
+       "00000006-1111-4111-8111-111111111111"
+      ],
+      "words": ""
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.127 a colour is #rrggbb",
+   "document": "board",
+   "expect": {
+    "error": "A colour is #rrggbb."
+   },
+   "ops": [
+    {
+     "op": "look_book",
+     "set": {
+      "palette": [
+       {
+        "hex": "#C8642E",
+        "name": "rust"
+       }
+      ],
+      "pictures": [],
+      "words": ""
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.127 a colour has a name",
+   "document": "board",
+   "expect": {
+    "error": "A colour's name is 1-24 characters."
+   },
+   "ops": [
+    {
+     "op": "look_book",
+     "set": {
+      "palette": [
+       {
+        "hex": "#c8642e",
+        "name": " "
+       }
+      ],
+      "pictures": [],
+      "words": ""
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.127 at most 5 colours",
+   "document": "board",
+   "expect": {
+    "error": "A look book keeps at most 5 colours."
+   },
+   "ops": [
+    {
+     "op": "look_book",
+     "set": {
+      "palette": [
+       {
+        "hex": "#c8642e",
+        "name": "rust"
+       },
+       {
+        "hex": "#c8642e",
+        "name": "rust"
+       },
+       {
+        "hex": "#c8642e",
+        "name": "rust"
+       },
+       {
+        "hex": "#c8642e",
+        "name": "rust"
+       },
+       {
+        "hex": "#c8642e",
+        "name": "rust"
+       },
+       {
+        "hex": "#c8642e",
+        "name": "rust"
+       }
+      ],
+      "pictures": [],
+      "words": ""
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.127 a block's Look switch off (request.look_book false)",
+   "document": "looked",
+   "expect": {
+    "assets": [],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "prompt": "a bus stop at night"
+      },
+      "takes": []
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "id": "s1",
+      "kind": "video",
+      "lane": "shots",
+      "length": 96,
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "look_book": false,
+       "prompt": "Mara waits"
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "look_book": {
+     "key": "22222222-2222-4222-8222-222222222222",
+     "palette": [
+      {
+       "hex": "#1d2a3a",
+       "name": "deep navy"
+      },
+      {
+       "hex": "#c8642e",
+       "name": "rust"
+      }
+     ],
+     "pictures": [
+      "11111111-1111-4111-8111-111111111111",
+      "22222222-2222-4222-8222-222222222222"
+     ],
+     "words": "35 mm film, low-key light, wet streets, soft grain"
+    },
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "id": "s1",
+     "op": "block",
+     "set": {
+      "request": {
+       "kind": "video",
+       "look_book": false,
+       "prompt": "Mara waits"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "description": "API 1.127 (plan 51 phase 2): the board's Look book (the look_book op) and a block's Look switch; replayed through api/magic (Apply, then the board rules) and lib/magic.ts (contracts/README.md, Magic: sheets and the Look book)",
+ "documents": {
+  "board": {
+   "assets": [],
+   "blocks": [
+    {
+     "at": 0,
+     "effects": [],
+     "id": "f1",
+     "kind": "frame",
+     "lane": "story",
+     "length": 96,
+     "name": "Frame 1",
+     "request": {
+      "kind": "frame",
+      "prompt": "a bus stop at night"
+     },
+     "takes": []
+    },
+    {
+     "at": 0,
+     "effects": [],
+     "id": "s1",
+     "kind": "video",
+     "lane": "shots",
+     "length": 96,
+     "name": "Shot 1",
+     "request": {
+      "kind": "video",
+      "prompt": "Mara waits"
+     },
+     "takes": []
+    }
+   ],
+   "lanes": [
+    {
+     "id": "story",
+     "name": "Storyboard",
+     "role": "storyboard"
+    },
+    {
+     "id": "shots",
+     "name": "Shots",
+     "role": "shots"
+    }
+   ],
+   "links": [],
+   "notes": [],
+   "target": {
+    "fps": 24,
+    "height": 720,
+    "sample_rate": 48000,
+    "width": 1280
+   },
+   "transitions": []
+  },
+  "looked": {
+   "assets": [],
+   "blocks": [
+    {
+     "at": 0,
+     "effects": [],
+     "id": "f1",
+     "kind": "frame",
+     "lane": "story",
+     "length": 96,
+     "name": "Frame 1",
+     "request": {
+      "kind": "frame",
+      "prompt": "a bus stop at night"
+     },
+     "takes": []
+    },
+    {
+     "at": 0,
+     "effects": [],
+     "id": "s1",
+     "kind": "video",
+     "lane": "shots",
+     "length": 96,
+     "name": "Shot 1",
+     "request": {
+      "kind": "video",
+      "prompt": "Mara waits"
+     },
+     "takes": []
+    }
+   ],
+   "lanes": [
+    {
+     "id": "story",
+     "name": "Storyboard",
+     "role": "storyboard"
+    },
+    {
+     "id": "shots",
+     "name": "Shots",
+     "role": "shots"
+    }
+   ],
+   "links": [],
+   "look_book": {
+    "key": "22222222-2222-4222-8222-222222222222",
+    "palette": [
+     {
+      "hex": "#1d2a3a",
+      "name": "deep navy"
+     },
+     {
+      "hex": "#c8642e",
+      "name": "rust"
+     }
+    ],
+    "pictures": [
+     "11111111-1111-4111-8111-111111111111",
+     "22222222-2222-4222-8222-222222222222"
+    ],
+    "words": "35 mm film, low-key light, wet streets, soft grain"
+   },
+   "notes": [],
+   "target": {
+    "fps": 24,
+    "height": 720,
+    "sample_rate": 48000,
+    "width": 1280
+   },
+   "transitions": []
+  }
+ }
+}
