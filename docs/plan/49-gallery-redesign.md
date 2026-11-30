@@ -129,12 +129,9 @@ About 26 h. Phases 2 and 3 wait for the other agent's contract and studio work (
   (Delete N takes… says how many are used in Magic).
 - **Concurrent work**: another agent is in contracts/, studio_service and web_service now.
 
-## Open questions
+## Decisions (owner, 2026-11-30, asked one by one)
 
-1. **Merge, A or B?** (Recommended: the merge.)
-2. **Stack on by default?** (Planned: on, remembered per viewer.)
-3. **Do a run's seeds stack** with each other, or only lineage (edit, upscale, view)? (Planned: both.)
-4. **Kind as 4 (Audio with a sub-group) or keep 6?** (Planned: 4.)
-5. **Starred inside Filter ▾, or keep it as its own chip?** (Planned: inside, shown as a chip when on.)
-6. **Skip day sections, tile sizes and the board tile?** (Planned: skip all three; frames 6 and 7 show them.)
-7. **Ship phase 1 now**, before the contract work lands? (Planned: yes.)
+1. **The merge.** 2. **Stacks on by default** (remembered per viewer). 3. **Versions and seeds** stack (lineage: edits,
+upscales, revoices, views; and a run's other seeds). 4. **Four kinds**: All, Images, Video, Audio (Voice, Music, Sound
+inside Audio). 5. **Starred inside Filter**, shown as a chip on the bar while on. 6. **Skip** day sections, tile sizes
+and the board tile. 7. **Build it all at once** (phases 1-3 together, shown when done), not phase 1 first.
