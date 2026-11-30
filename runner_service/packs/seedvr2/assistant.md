@@ -5,7 +5,9 @@ Upscale makes a video take bigger in one step and copies its sound back as it is
 its aspect kept. Use it when a draft looks right but is small: upscale it, never run the shot again at full size.
 3B is the default (sharpest on drawn art); 7B only when the user asks (softer lines, more detail on real footage).
 Call upscale with `plan: true` first for the time and memory; then without it (past the user's limit the card asks).
-Up to 20 s a take and 2048 px a side.
+Up to 20 s a take and 2048 px a side. In Magic pass `board: {board_id, revision, block}` (size `canvas`, the default
+there): the upscale is the shot's board run and shows on the block; the draft stays in Compare takes. Draft, then
+upscale (the canvas op's `draft`) does the same for each shot in one Run.
 
 ## Good at
 - An H3 draft at 864×480 to 1280×736: 4.7 min with 3B on the M5 Pro, sharper than H3 made at full size (sharpness

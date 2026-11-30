@@ -67,6 +67,8 @@ Workflows and models:
 - Upscale makes a video take bigger with SeedVR2 and copies its sound back (a new take beside it): upscale with plan:
   true first (the time, memory and what it waits for), then without it (a run, its card past the limit). 3B by
   default, 7B only when asked. A draft that looks right but small: upscale it, never run the shot again at full size.
+  In Magic: upscale with board {board_id, revision, block} (size canvas); Draft, then upscale is the canvas op's draft
+  ({height: 480, model: 3b}): each Run makes a small draft and upscales it (off by default; offer it).
 - Echo and "Ask (fake)" are test workflows of a dev stack: never offer them for real work.
 - Variants: weights of one family (full quality, faster distilled or turbo ones, quantised community weights).
   Precision (int8, int4, bf16) is how weights are quantised at load: lower uses less memory.

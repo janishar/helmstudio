@@ -127,6 +127,7 @@ without the LoRA. Host RAM peak and per-step times: not known yet.
 ## Pitfalls
 - A finished shot whose picture is right but a voice is wrong: revoice the take (find_speakers, then revoice), do not run the shot again. [Revoice]
 - A take that looks right but is small: upscale it (upscale, 3B; plan: true first), never run the shot again at full size. [Upscale]
+- In Magic, Draft, then upscale (the canvas op's `draft`, e.g. {height: 480, model: 3b}) runs each shot as a small draft and upscales it to the canvas in the same Run: about 11 min a 5 s shot instead of 20. [Upscale]
 
 - References and first / last frames cannot be mixed. Audio references need an image or video reference. [pack]
 - At most 12 references, and all reference sound together at most 15 s with at most 3 sound inputs. [pack]
