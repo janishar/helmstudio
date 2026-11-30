@@ -34,6 +34,7 @@ Revoice and Upscale a video take, a calmer Gallery, and an Assistant that drives
 Same as 0.1.0-alpha.6 (the Windows, NVIDIA and Turbo LoRA items are in the backlog), and:
 
 - Revoice and Upscale run on the Mac only for now.
+- Revoice's separator (htdemucs) is not on Hugging Face: Models downloads the rest; on a fresh Mac place htdemucs in the models folder by hand (Revoice shows as partly downloaded until then).
 - Upscale at 1080p or 2×, and of long takes, is not measured yet: its time and memory estimates err high.
 - The first Upscale downloads ComfyUI once.
 
