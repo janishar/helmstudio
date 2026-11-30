@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Magic pre-production</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Bricolage+Grotesque:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* themes */
+[data-theme="forest"]{--g:#0e1512;--in:#090e0c;--p0:#131c17;--s1:#16201b;--s2:#1e2a24;--s3:#26342d;--s4:#2c3b33;--s5:#32433a;--ln:#3d5146;--dash:#5a7265;--t2:#a9b8ab;--t1:#f0f2e8;--t1b:#dfe5d8;--ib:#354a3f;--it:#cfdacb;--a1:#b9e37a;--on1:#17200a;--a2:#ff8552;--on2:#2b0c02;--shd:#000000}
+[data-theme="ocean"]{--g:#0c1320;--in:#080d17;--p0:#101a2a;--s1:#131d2e;--s2:#1c2940;--s3:#24344f;--s4:#2b3d5c;--s5:#33486b;--ln:#40587f;--dash:#5e779e;--t2:#9fb0c6;--t1:#eaf0f7;--t1b:#d6dfeb;--ib:#33486b;--it:#cdd8e6;--a1:#ff8a6b;--on1:#2b0d05;--a2:#7cc7f2;--on2:#06202e;--shd:#000000}
+[data-theme="aubergine"]{--g:#15101a;--in:#0f0b13;--p0:#1a1421;--s1:#1f1826;--s2:#2b2135;--s3:#352a41;--s4:#3f324d;--s5:#4a3b5a;--ln:#5c4a6e;--dash:#7a678c;--t2:#b3a6b8;--t1:#f3ecf2;--t1b:#e2d8e3;--ib:#4a3b5a;--it:#d9cedc;--a1:#ffb36b;--on1:#2b1500;--a2:#d59bf6;--on2:#230a33;--shd:#000000}
+[data-theme="espresso"]{--g:#17110d;--in:#0f0b08;--p0:#1c1510;--s1:#211914;--s2:#2e231c;--s3:#3a2d24;--s4:#45362b;--s5:#514033;--ln:#655141;--dash:#84705e;--t2:#b8a896;--t1:#f5ece0;--t1b:#e5d9c9;--ib:#514033;--it:#dccfbd;--a1:#f2b84b;--on1:#2a1c00;--a2:#ff8552;--on2:#2b0c02;--shd:#000000}
+[data-theme="oxblood"]{--g:#170e10;--in:#0f0809;--p0:#1c1113;--s1:#221517;--s2:#301d20;--s3:#3c2529;--s4:#472d31;--s5:#54363a;--ln:#694549;--dash:#896266;--t2:#bfa8a6;--t1:#f6ecea;--t1b:#e6d8d6;--ib:#54363a;--it:#dccccb;--a1:#f6c177;--on1:#2b1a00;--a2:#ff7d96;--on2:#33060f;--shd:#000000}
+[data-theme="indigo"]{--g:#0e0f22;--in:#090a18;--p0:#12142b;--s1:#161832;--s2:#20234a;--s3:#292d5c;--s4:#32376c;--s5:#3c417d;--ln:#4b5194;--dash:#6a70b0;--t2:#a5a9cf;--t1:#eceefc;--t1b:#d9dcf3;--ib:#3c417d;--it:#d0d3ee;--a1:#ffc145;--on1:#2b1d00;--a2:#ff7fa8;--on2:#33061a;--shd:#000000}
+[data-theme="parchment"]{--g:#f3ede2;--in:#e9e1d3;--p0:#f8f3ea;--s1:#fbf7ef;--s2:#ffffff;--s3:#efe7d9;--s4:#e6ddcd;--s5:#dcd1be;--ln:#cdbfa8;--dash:#a8987f;--t2:#6e6455;--t1:#1f1a14;--t1b:#3a3228;--ib:#dcd1be;--it:#3a3228;--a1:#c8553d;--on1:#ffffff;--a2:#2f5d8a;--on2:#ffffff;--shd:#b8a688}
+body{margin:0}
+nav button{flex-direction:column!important;width:58px!important;height:54px!important;gap:3px;font-size:10px;font-weight:500}
+nav button::after{content:attr(aria-label)}
+*{text-transform:none!important}
+nav button{height:64px!important;gap:5px!important;background:transparent!important}
+nav button svg{width:36px;height:36px;padding:8px;box-sizing:border-box;border-radius:12px;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -4px 6px color-mix(in srgb, var(--shd) 35%, transparent),0 8px 14px -4px color-mix(in srgb, var(--shd) 70%, transparent)}
+nav button[aria-label="Create"] svg{background:linear-gradient(155deg,#a393ff,#4a2fe0)}
+nav button[aria-label="Pipelines"] svg{background:linear-gradient(155deg,#6cc4ff,#1f5fe0)}
+nav button[aria-label="Gallery"] svg{background:linear-gradient(155deg,#ffb07a,#e0457a)}
+nav button[aria-label="Timeline"] svg{background:linear-gradient(155deg,#ffe07a,#f08a1c)}
+nav button[aria-label="Models"] svg{background:linear-gradient(155deg,#7af5d6,#12967f)}
+/* the shipped alpha.4 rail (shell.tsx): Hub and System grouped for admins, then a divider, Assistant (the drawer) and Settings */
+nav button[aria-label="Hub"] svg{background:linear-gradient(155deg,#d8f58c,#3c9a2e)}
+nav button[aria-label="System"] svg{background:linear-gradient(155deg,#c9ced9,#5b6478)}
+nav button[aria-label="Assistant"] svg{background:linear-gradient(155deg,#b9f0d0,#2f8f6a)}
+nav button[aria-label="Assistant"][aria-expanded="true"]{color:var(--t1)!important}
+nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
+.rsep{width:32px;height:1px;background:var(--s4);display:block}
+.rgrp{display:flex;flex-direction:column;align-items:center;gap:8px;width:56px;padding:6px 0;box-sizing:border-box;border-radius:16px;background:color-mix(in srgb,var(--s3) 55%,transparent)}
+nav button:not([aria-current]) svg{filter:saturate(.55) brightness(.8)}
+nav button[aria-current]{color:var(--t1)!important}
+nav button[aria-current] svg{outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
+main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 -2px 0 color-mix(in srgb, var(--shd) 30%, transparent),0 2px 5px color-mix(in srgb, var(--shd) 45%, transparent)}
+[style*="border-radius: 16px"],[style*="border-radius: 18px"],[style*="border-radius: 14px"]{box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 28px 48px -18px color-mix(in srgb, var(--shd) 85%, transparent),0 10px 18px -10px color-mix(in srgb, var(--shd) 60%, transparent)}
+aside{box-shadow:-28px 0 48px -28px color-mix(in srgb, var(--shd) 80%, transparent)}
+.n{background:linear-gradient(180deg,var(--s3),var(--s1))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 20px 34px -12px color-mix(in srgb, var(--shd) 85%, transparent)!important}
+.pi,.po{box-shadow:0 0 8px currentColor}
+input[type=range]{filter:drop-shadow(0 2px 3px color-mix(in srgb, var(--shd) 60%, transparent))}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--t2)}a:hover{color:var(--t1)}
+nav{gap:14px!important}
+.i{width:18px;height:18px;margin-left:6px;border-radius:50%;border:0;background:var(--ib);color:var(--it);font:600 11px/18px Inter,sans-serif;padding:0;vertical-align:middle;flex:0 0 auto}
+[style*="border-radius: 16px"],[style*="border-radius: 18px"],.set,.crit,.tile{background-image:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 46%)}
+.chip{height:36px;padding:0 12px;border-radius:10px;border:0;background:var(--s4);font-size:13px;font-weight:500}
+.lane{display:flex;align-items:stretch;height:56px}
+.lane>span:first-child{flex:0 0 72px;display:flex;align-items:center;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2)}
+.clip{outline:3px solid var(--s1);outline-offset:-1px;flex:0 0 auto;box-sizing:border-box;height:56px;border-radius:8px;padding:6px 8px;text-align:left;font-size:11px;line-height:14px;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
+.clip b{font-weight:600;font-size:12px;white-space:nowrap}
+.clip small{font-family:'JetBrains Mono',monospace;font-size:10px;white-space:nowrap}
+.act{height:40px;border-radius:10px;border:0;background:var(--s3);font-size:13px;font-weight:500;text-align:left;padding:0 12px}
+/* organic layer */
+[style*="min-height: 960px"]{background-image:radial-gradient(1100px 620px at 14% -12%,rgba(255,196,120,.11),transparent 62%),radial-gradient(900px 640px at 108% 112%,color-mix(in srgb, var(--a1) 7%, transparent),transparent 60%),repeating-linear-gradient(118deg,rgba(255,255,255,.014) 0 1px,transparent 1px 4px)}
+nav{margin:14px 0 14px 14px;border:0!important;border-radius:30px;background:var(--s1);align-self:flex-start;padding:14px 4px!important;flex:0 0 68px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 40px -18px color-mix(in srgb, var(--shd) 80%, transparent)}
+aside{margin:14px 14px 14px 0;border:0!important;border-radius:34px 34px 34px 14px;background:var(--p0)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 28px 48px -20px color-mix(in srgb, var(--shd) 85%, transparent)!important}
+main [style*="border-radius: 16px"]{border-radius:28px 28px 28px 12px!important;border-color:transparent!important}
+main [style*="border-radius: 18px"]{border-radius:32px!important;border-color:transparent!important}
+aside [style*="border-radius: 14px"],aside [style*="border-radius: 12px"],.set,.crit{border-radius:18px 18px 18px 8px!important;border-color:transparent!important}
+.n{border-radius:20px 20px 20px 8px!important;border-color:rgba(255,255,255,.08)}
+button[style*="border-radius: 14px"]{border-radius:20px 20px 20px 8px!important}
+main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 color-mix(in srgb, var(--shd) 28%, transparent),0 3px 6px color-mix(in srgb, var(--shd) 35%, transparent)}
+.pic{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.9)}.pic.pnb{border-color:transparent!important}
+.sbt{width:36px;padding:0}
+.sbt[aria-expanded="true"]{background:var(--s5);box-shadow:inset 0 0 0 1px var(--a2)!important}
+.note{font-size:12px;color:var(--t2);margin:0}</style>
+<style>
+/* Logo A in its own panel above the rail: same form as the rail (width, background, radius, shadow), 14 px apart */
+.rail{flex:0 0 68px;align-self:flex-start;display:flex;flex-direction:column;gap:14px;margin:14px 0 14px 14px}
+.rail>nav,.rail-logo{margin:0!important;flex:none!important;box-sizing:border-box;width:68px;border-radius:30px;background:var(--s1);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 40px -18px color-mix(in srgb, var(--shd) 80%, transparent)}
+.rail-logo{display:flex;justify-content:center;padding:14px 4px}
+.brand{width:36px;height:36px;border-radius:12px 12px 12px 5px;display:flex;align-items:center;justify-content:center;color:var(--on1);background:linear-gradient(155deg,var(--a1),var(--a2));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -4px 6px color-mix(in srgb, var(--shd) 35%, transparent),0 8px 14px -4px color-mix(in srgb, var(--shd) 70%, transparent)}
+</style>
+<style>
+nav button[aria-label="Magic"] svg{background:linear-gradient(155deg,#f2a8ff,#8a3fd6)}
+/* Magic board: lanes in time, blocks, joins, the floating player, frames */
+.frames{display:flex;flex-direction:column;gap:64px;padding:40px 32px 72px;border-top:1px dashed var(--ln)}
+.frame{display:flex;flex-direction:column;gap:12px;min-width:0}
+.frame .note{max-width:1180px;font-size:13px;line-height:19px}
+.fh{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:20px;font-weight:700}
+.q{color:var(--t1)}
+.mono{font-family:'JetBrains Mono',monospace}
+.chip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.chip.on{background:var(--s5);box-shadow:inset 0 0 0 1px var(--a1)!important}
+.chip.sm{height:30px;padding:0 10px;font-size:12px}
+.key{height:48px;padding:0 20px;border-radius:12px;border:0;background:var(--a1);color:var(--on1);background-image:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -5px 0 color-mix(in srgb,var(--shd) 25%,transparent),0 14px 26px -8px color-mix(in srgb,var(--shd) 75%,transparent)!important;font-family:'Bricolage Grotesque',Inter,sans-serif;font-weight:700;font-size:14px;letter-spacing:.04em;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap}
+.key small{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;letter-spacing:0}
+.key.sm{height:36px;padding:0 14px;font-size:13px}
+.ghost{height:36px;padding:0 14px;border-radius:10px;border:0;background:transparent;font-size:13px;font-weight:500;color:var(--t2)}
+.seg{display:inline-flex;height:34px;padding:3px;box-sizing:border-box;border-radius:11px;background:var(--s2)}
+.seg button{height:28px;padding:0 12px;border-radius:8px;border:0;background:transparent;font-size:12px;font-weight:500;color:var(--t2);box-shadow:none!important}
+.seg button[aria-pressed="true"]{background:var(--s5);color:var(--t1);font-weight:600}
+/* board */
+.mb{position:relative;box-sizing:border-box;border-radius:28px 28px 28px 12px;background:var(--in);padding:10px 14px 14px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.btools{display:flex;align-items:center;gap:6px;min-height:36px;flex-wrap:wrap}.btools>*{flex:none}
+.btools .chip{height:30px;padding:0 10px;font-size:12px}
+.btools .sep{width:1px;height:20px;background:var(--s5)}
+.rul{position:relative;height:26px;margin-left:var(--lh);font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t2)}
+.rul>span{position:absolute;top:0;transform:translateX(-1px);padding-left:4px;border-left:1px solid var(--ln);height:14px;line-height:12px}
+.rul::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:6px;background:repeating-linear-gradient(90deg,var(--ln) 0 1px,transparent 1px var(--px))}
+.ln{display:flex;align-items:stretch;gap:0}
+.lh{flex:0 0 var(--lh);box-sizing:border-box;padding:6px 10px 6px 2px;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
+.lh b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lh small{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t2);white-space:nowrap}
+.lt{position:relative;flex:0 0 auto;border-radius:12px 12px 12px 5px;background-color:var(--s1);background-image:repeating-linear-gradient(90deg,color-mix(in srgb,var(--s4) 70%,transparent) 0 1px,transparent 1px var(--px4))}
+.lt.empty{background-color:transparent;box-shadow:inset 0 0 0 1.5px var(--s4);background-image:none;display:flex;align-items:center;padding-left:14px;font-size:12px;color:var(--t2)}
+.ph{position:absolute;top:0;bottom:0;width:2px;background:var(--t1);z-index:6;pointer-events:none}
+.ph>span{position:absolute;top:0;left:-26px;width:54px;height:18px;border-radius:6px;background:var(--t1);color:var(--g);font:500 10px/18px 'JetBrains Mono',monospace;text-align:center}
+/* blocks */
+.blk{position:absolute;top:5px;bottom:5px;box-sizing:border-box;padding:5px 7px 6px;border-radius:11px 11px 11px 4px;background:linear-gradient(180deg,var(--s4),var(--s3));box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 10px 18px -10px color-mix(in srgb,var(--shd) 90%,transparent);display:flex;flex-direction:column;gap:4px;font-size:11px;line-height:14px;overflow:hidden;z-index:2;min-width:0}
+.blk.sel{outline:2px solid var(--t1);outline-offset:1px}
+.blk.old{box-shadow:inset 0 0 0 1.5px #e8c468,0 10px 18px -10px color-mix(in srgb,var(--shd) 90%,transparent)}
+.blk.prop{background:color-mix(in srgb,var(--a1) 10%,var(--s2));outline:2px dashed var(--a1);outline-offset:1px}
+.blk.chg{outline:2px dashed #86cdea;outline-offset:1px}
+.blk.ghostb{background:transparent;box-shadow:inset 0 0 0 1.5px var(--dash);opacity:.8}
+.blk.lift{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 26px 34px -10px #000;transform:rotate(-.6deg);z-index:7}
+.bh{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap}
+.bh b{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bh .len{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t2);flex:0 0 auto}
+.kb{flex:0 0 auto;padding:0 5px;border-radius:5px;font-size:10px;font-weight:600;line-height:15px;color:#111}
+.k-video{background:#ff9a6e}.k-image{background:#b8abff}.k-board{background:#e8d88a}.k-voice{background:#7af5d6}.k-dialogue{background:#ffc48a}.k-music{background:#86cdea}.k-sound{background:#c9ced9}
+.bf{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap;overflow:hidden}
+.rc{display:inline-flex;align-items:center;flex:0 1 auto;min-width:0;box-sizing:border-box;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--a2) 22%,var(--s5));font-size:10px;line-height:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--t1)}
+.rc.ch{background:color-mix(in srgb,var(--a1) 22%,var(--s5))}
+.rc.lk{background:color-mix(in srgb,#86cdea 24%,var(--s5))}
+.rc.big{font-size:12px;line-height:22px;padding:0 9px}
+.st{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;white-space:nowrap;flex:0 0 auto}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;display:block}
+.st.done{color:var(--a1)}.st.run{color:var(--a2)}.st.old{color:#e8c468}.st.dr{color:var(--t2)}
+.st.old::before,.st.dr::before{background:transparent;box-shadow:inset 0 0 0 2px currentColor}
+.pg{flex:1 1 auto;min-width:20px;height:4px;border-radius:2px;background:var(--s5);display:block}.pg>span{display:block;height:4px;border-radius:2px;background:var(--a2)}
+.fx{flex:0 0 auto;padding:0 6px;border-radius:999px;background:color-mix(in srgb,#d59bf6 32%,var(--s5));font-size:10px;line-height:16px;font-weight:600;white-space:nowrap}
+.pin{flex:0 0 auto;width:16px;height:16px;border-radius:5px;background:var(--a1);color:var(--on1);display:inline-flex;align-items:center;justify-content:center}
+.lkm{flex:0 0 auto;width:16px;height:16px;border-radius:5px;background:#86cdea;color:#10222b;display:inline-flex;align-items:center;justify-content:center}
+.fs{flex:1 1 auto;min-height:0;border-radius:6px;background-repeat:repeat-x;background-size:auto 100%;background-position:left center;position:relative;box-shadow:inset 0 4px 0 #000,inset 0 -4px 0 #000}
+.fs::after{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:repeating-linear-gradient(90deg,transparent 0 3px,#555 3px 6px)}
+.sk{flex:1 1 auto;min-height:0;border-radius:6px;background-size:cover;background-position:center;filter:grayscale(1) contrast(1.9) brightness(1.25);opacity:.9;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.wvf{flex:1 1 auto;min-height:0;display:block;width:100%}
+.scr{flex:0 0 auto;font-size:11px;line-height:14px;font-style:italic;color:var(--t1b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* joins and transitions */
+.jn{position:absolute;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:7px;background:var(--s2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 3 14 13V3L2 13Z' fill='%23d59bf655' stroke='%23d59bf6' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat;border:1.5px solid #d59bf6;box-shadow:0 0 0 3px var(--s1),0 4px 10px rgba(0,0,0,.6);z-index:4;cursor:pointer}.jn:hover{background-color:var(--s3)}
+.jn.cut{border-color:var(--t2);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 2v12' stroke='%23e8ede3' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");background-size:14px}.jl.fi{display:inline-flex;align-items:center;gap:4px}.jl.fi::before{content:"";width:11px;height:11px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 11 11 1v10z' fill='%23d59bf655' stroke='%23d59bf6' stroke-width='1.1' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}.jl{position:absolute;bottom:-1px;transform:translate(-50%,50%);padding:0 7px;border-radius:999px;background:var(--s5);font-size:10px;line-height:17px;font-weight:600;white-space:nowrap;z-index:5;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+.jcut{position:absolute;top:8px;bottom:8px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--t2);z-index:4}
+.jplus{position:absolute;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:0;padding:0;background:var(--t1);color:var(--g);font:700 16px/24px Inter,sans-serif;z-index:6;box-shadow:0 0 0 3px var(--s1),0 4px 10px rgba(0,0,0,.6)!important}
+.edge{position:absolute;top:0;bottom:0;width:22px;z-index:3;border-radius:11px 0 0 4px;background:linear-gradient(90deg,rgba(0,0,0,.65),transparent)}
+.edge.r{border-radius:0 11px 11px 0;background:linear-gradient(270deg,rgba(0,0,0,.65),transparent)}
+.tie{position:absolute;width:0;border-left:1.5px dashed #86cdea;z-index:3}
+.snap{position:absolute;top:0;bottom:0;width:0;border-left:2px solid #ffe07a;z-index:8}
+.snap>span{position:absolute;top:-2px;left:6px;padding:0 7px;border-radius:6px;background:#ffe07a;color:#2a2000;font-size:10px;line-height:17px;font-weight:600;white-space:nowrap}
+.tip{position:absolute;z-index:9;padding:5px 9px;border-radius:9px;background:var(--t1);color:var(--g);font-size:11px;line-height:15px;font-weight:500;white-space:nowrap;box-shadow:0 8px 16px rgba(0,0,0,.5)}
+.warn{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;background:color-mix(in srgb,#e8c468 18%,var(--s2));box-shadow:inset 0 0 0 1px #e8c468;font-size:12px}
+/* floating player */
+.fp{position:absolute;box-sizing:border-box;border-radius:16px 16px 16px 7px;background:var(--s2);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 26px 44px -14px #000,0 0 0 1px var(--s5);overflow:hidden;display:flex;flex-direction:column;z-index:10}
+.fp .bar{display:flex;align-items:center;gap:5px;height:24px;padding:0 5px 0 9px;font-size:11px;color:var(--t2);cursor:grab}
+.fp .bar button,.fp .ctl button.sq{height:20px;min-width:20px;padding:0 5px;border-radius:6px;border:0;background:var(--s4);font-size:10px;line-height:20px;box-shadow:none!important}
+.fp .vid{flex:1 1 auto;min-height:0}
+.fp .ctl{display:flex;align-items:center;gap:7px;height:32px;padding:0 9px;font-size:10px}
+.fp .scrub{flex-grow:1;height:4px;border-radius:2px;background:var(--s5);position:relative}
+.fp .scrub>span{position:absolute;left:0;top:0;height:4px;border-radius:2px;background:var(--t1)}
+.fp .pb{width:22px;height:22px;border-radius:999px;border:0;padding:0;background:var(--t1);color:var(--g);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.fp .rz{position:absolute;right:2px;bottom:2px;width:11px;height:11px;background:linear-gradient(135deg,transparent 45%,var(--t2) 45% 55%,transparent 55% 70%,var(--t2) 70% 80%,transparent 80%)}
+/* side panel */
+.side{flex:0 0 320px;box-sizing:border-box;margin:14px 14px 14px 0;padding:16px 18px 20px;border-radius:34px 34px 34px 14px;background:var(--p0);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 28px 48px -20px color-mix(in srgb,var(--shd) 85%,transparent);display:flex;flex-direction:column;gap:14px;min-width:0}
+.side h2,.pane h2,.dlg h2{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:16px;font-weight:700;letter-spacing:.02em}
+.side h3,.pane h3,.dlg h3{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--t2);display:flex;align-items:center;gap:6px}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kv>div{padding:7px 10px;border-radius:12px;background:var(--s2);min-width:0}
+.kv span{display:block;font-size:11px;color:var(--t2)}
+.kv b{font-weight:600;font-size:13px}
+.nr{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;background:var(--s2);font-size:12px;min-width:0}
+.nr .mono{margin-left:auto;font-size:10px;color:var(--t2);white-space:nowrap}
+.act{height:38px;border-radius:10px;border:0;background:var(--s3);font-size:13px;font-weight:500;text-align:left;padding:0 12px}
+.wrap{display:flex;flex-wrap:wrap;gap:6px}
+/* dialogs, sheet, panes */
+.stage{position:relative;border-radius:24px 24px 24px 10px;background:var(--g);box-shadow:inset 0 0 0 1px var(--s3);padding:16px;overflow:hidden}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:11}
+.dlg{position:relative;box-sizing:border-box;padding:16px 18px 18px;border-radius:22px 22px 22px 9px;background:var(--s2);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 30px 60px -16px #000,0 0 0 1px var(--s5);display:flex;flex-direction:column;gap:12px;z-index:12;min-width:0}
+.dh{display:flex;align-items:center;gap:10px}
+.dh .x{margin-left:auto;width:30px;height:30px;border-radius:9px;border:0;background:var(--s4);padding:0}
+.stp{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2)}
+.kg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.kt{box-sizing:border-box;height:84px;padding:10px;border-radius:14px 14px 14px 6px;border:0;background:var(--s3);display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;font-size:13px;font-weight:600}
+.sp{height:34px;width:36px;display:grid;place-items:center;border-radius:10px;border:0;background:var(--s4);color:var(--t1);padding:0}.sp[aria-expanded="true"]{background:var(--s5);box-shadow:inset 0 0 0 1px var(--a2)}.zf{display:flex;align-items:center;height:34px;border-radius:10px;background:var(--s4)}.zf button{height:34px;min-width:32px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 8px;border:0;background:transparent;color:var(--t1);font:500 13px Inter,sans-serif;box-shadow:none}.zf .fit{border-left:1px solid var(--s5)}.zr{position:relative;width:96px;height:4px;border-radius:2px;background:var(--s5)}.zr i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--t2)}.zr b{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--t1);box-shadow:0 1px 3px rgba(0,0,0,.5)}.zv{min-width:84px;text-align:center;font-size:11px;color:var(--t2)}.kt .kn{display:flex;align-items:center;gap:8px}.kt .ki{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;background:radial-gradient(circle at 34% 30%,color-mix(in srgb,var(--k) 30%,#fff) 0,var(--k) 42%,color-mix(in srgb,var(--k) 45%,#000) 100%);box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 16%,transparent),0 0 14px 2px color-mix(in srgb,var(--k) 40%,transparent)}.kt .ki svg{width:14px;height:14px}.kt .ki.k-video{--k:#ff9a6e}.kt .ki.k-image{--k:#b8abff}.kt .ki.k-board{--k:#e8d88a}.kt .ki.k-voice,.kt .ki.k-dialogue{--k:#f2b84b}.kt .ki.k-sound{--k:#7cc7f2}.kt .ki.k-gallery{--k:#f59a8c}.kt .ki.k-music{--k:#d59bf6;border-radius:50%;background:radial-gradient(circle,#e9e2f0 0 3px,#0d0b10 3px 4px,transparent 4px),repeating-radial-gradient(circle,#141018 0 1.5px,#2a2236 1.5px 2.5px);box-shadow:0 0 0 3px #d59bf633,0 0 14px 2px #d59bf666}.kt .ki.k-music svg{display:none}.kt small{font-size:11px;font-weight:400;color:var(--t2);line-height:14px}
+.kt[aria-pressed="true"]{background:var(--s5);box-shadow:inset 0 0 0 2px var(--a1)!important}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld>.lb{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:6px}
+.box{height:36px;box-sizing:border-box;padding:0 10px;border-radius:10px;background:var(--s4);display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;overflow:hidden}
+.box .mono{font-size:12px}
+.pr{position:relative;box-sizing:border-box;height:66px;overflow-y:auto;scrollbar-gutter:stable;padding:8px 38px 8px 10px;border-radius:10px;background:var(--s4);font-size:13px;line-height:22px}
+/* a fixed 66px that scrolls, with the shared Expand (top right) that opens it big, as Create's prompt (owner, 2026-11-27) */
+.pr::after{content:"";position:absolute;top:0;right:0;width:28px;height:28px;border-radius:8px;background:var(--s3) no-repeat center/16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'/%3E%3C/svg%3E")}
+.pr .rc{vertical-align:middle}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fld.off{opacity:.55}
+.fld.off .box{background:var(--s3);cursor:not-allowed;color:var(--t2)}
+.why{font-size:11px;color:#e8c468;line-height:14px}
+.adv{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:var(--s3);font-size:13px;font-weight:500}
+.adv small{color:var(--t2);font-weight:400;font-size:12px}
+.foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sheet{display:grid;grid-template-columns:300px minmax(0,1fr) 400px;gap:14px;padding:14px;border-radius:32px 32px 32px 12px;background:var(--s1);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 28px 48px -18px #000}
+.shd{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:4px 6px 2px}
+.shd h2{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:18px;font-weight:700}
+.pane{box-sizing:border-box;padding:14px 16px 16px;border-radius:22px 22px 22px 8px;background:var(--p0);display:flex;flex-direction:column;gap:12px;min-width:0}
+.pane.mid{background:var(--s2)}
+.inp{display:flex;gap:10px;align-items:center;padding:7px;border-radius:12px;background:var(--s2)}
+.inp .pic{width:64px;height:40px;border-radius:7px;flex:0 0 auto}
+.inp>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.inp small{font-size:11px;color:var(--t2)}
+.take{position:relative;border-radius:12px;padding:6px;background:var(--s2);display:flex;flex-direction:column;gap:6px}
+.take.pk{box-shadow:inset 0 0 0 2px var(--a1)}
+.take .pic{aspect-ratio:16/9;border-radius:8px}
+.take .row{display:flex;align-items:center;gap:6px;font-size:12px;min-width:0}
+.tks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.menu{box-sizing:border-box;width:250px;padding:6px;border-radius:16px 16px 16px 7px;background:var(--s2);box-shadow:0 24px 40px -12px #000,0 0 0 1px var(--s5);display:flex;flex-direction:column;gap:2px;z-index:12}
+.menu .hd{padding:6px 10px 2px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+.mi{text-align:left;padding:7px 10px;border-radius:10px;border:0;background:transparent;box-shadow:none!important;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mi small{font-size:11px;color:var(--t2)}
+.mi[aria-selected="true"]{background:var(--s4);font-weight:600}
+/* assistant drawer */
+.drw{box-sizing:border-box;width:380px;flex:0 0 380px;padding:16px;border-radius:30px 30px 30px 12px;background:var(--p0);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 28px 48px -20px #000;display:flex;flex-direction:column;gap:12px}
+.msg{padding:10px 12px;border-radius:16px 16px 6px 16px;background:var(--s4);font-size:13px;line-height:19px;align-self:flex-end;max-width:300px}
+.msg.a{border-radius:16px 16px 16px 6px;background:var(--s2);align-self:flex-start;max-width:none}
+.pbar{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:18px 18px 18px 8px;background:var(--s2);box-shadow:0 0 0 1.5px var(--a1),0 24px 40px -12px #000;z-index:12;white-space:nowrap;font-size:13px}
+.toast{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:16px 16px 16px 7px;background:var(--t1);color:var(--g);font-size:13px;font-weight:500;box-shadow:0 20px 36px -10px #000}
+.toast button{height:30px;padding:0 12px;border-radius:9px;border:0;background:var(--g);color:var(--t1);font-size:12px;font-weight:600}
+.sheet7{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;padding:14px;border-radius:32px 32px 32px 12px;background:var(--s1);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 28px 48px -18px #000}
+.skl{aspect-ratio:16/9;border-radius:12px;background-size:cover;background-position:center;filter:grayscale(1) contrast(1.9) brightness(1.25);opacity:.9;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.tk7{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.drop{display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--dash);font-size:12px;color:var(--t2)}
+.fld>.seg{align-self:flex-start}
+.tied{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,#86cdea 14%,var(--s2));box-shadow:inset 0 0 0 1px #86cdea;font-size:12px}
+/* assets shelf: off the ruler */
+.shelf{display:flex;align-items:stretch;gap:0;margin-bottom:4px}
+.shb{flex:1 1 auto;display:flex;align-items:center;gap:8px;padding:7px;border-radius:14px 14px 14px 6px;background:color-mix(in srgb,var(--s2) 60%,transparent);box-shadow:inset 0 0 0 1.5px var(--dash);min-width:0}
+.ast{box-sizing:border-box;width:206px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:6px;border-radius:12px 12px 12px 5px;background:var(--s3);min-width:0}
+.ast.hov{background:var(--s5);box-shadow:inset 0 0 0 2px var(--a1),0 12px 22px -10px #000;transform:translateY(-1px)}
+.ast>span{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ast .nm{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;white-space:nowrap}
+.ast small{font-size:10px;line-height:13px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ast small.u{color:var(--t1b)}
+.ast.hov small.u{color:var(--a1);font-weight:600}
+.ath{width:48px;height:48px;flex:0 0 auto;border-radius:8px;background-size:cover;background-position:center}
+.ath.sh{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;overflow:hidden;background:var(--s5)}
+.ath.sh>i{background-size:cover;background-position:center}
+.astb{box-sizing:border-box;height:60px;flex:0 0 auto;padding:0 12px;border-radius:12px 12px 12px 5px;border:0;background:transparent;box-shadow:inset 0 0 0 1.5px var(--dash)!important;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;color:var(--t1)}
+.k-char{background:#f2a8ff}.k-prop{background:#ffd27a}.k-place{background:#9fe0a8}
+.blk.use{box-shadow:inset 0 0 0 2px var(--a1),0 10px 18px -10px color-mix(in srgb,var(--shd) 90%,transparent)}
+.blk.use .bh b{color:var(--a1)}
+.dimb .blk:not(.use){opacity:.5}
+.sheet8{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;padding:14px;border-radius:32px 32px 32px 12px;background:var(--s1);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 28px 48px -18px #000}
+.cs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cs figure{margin:0;display:flex;flex-direction:column;gap:4px}
+.cs i{display:block;border-radius:10px;background-size:cover;background-color:var(--s4)}
+.cs figcaption{font-size:11px;color:var(--t2)}
+.imp{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:16px 16px 16px 7px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--s5)}
+.ig{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.ig i{display:block;aspect-ratio:16/9;border-radius:7px;background-size:cover;background-position:center}
+.ig i.on{box-shadow:0 0 0 2px var(--s2),0 0 0 4px var(--a1)}
+</style>
+
+<style>
+/* MagicBoard: kind colours match CreateMusicSound (music violet cover, sound sky orb, voice amber orb) */
+.k-voice{background:#f2b84b}.k-music{background:#d59bf6}.k-sound{background:#7cc7f2}.k-morph{background:#ff9ad0}
+.fx{background:color-mix(in srgb,#ff9ad0 30%,var(--s5))}
+.k8s{--k:#7cc7f2;--kd:#06202e}.k8v{--k:#f2b84b;--kd:#2a1c00}
+.mo{width:24px;height:24px;flex:0 0 auto;border-radius:50%;background:radial-gradient(circle at 34% 30%,color-mix(in srgb,var(--k) 30%,#fff) 0,var(--k) 42%,color-mix(in srgb,var(--k) 45%,#000) 100%);box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 16%,transparent),0 0 14px 2px color-mix(in srgb,var(--k) 45%,transparent);display:flex;align-items:center;justify-content:center;color:var(--kd)}
+.mo svg{width:12px;height:12px}
+.mo.big{width:64px;height:64px;box-shadow:0 0 0 8px color-mix(in srgb,var(--k) 16%,transparent),0 0 34px 6px color-mix(in srgb,var(--k) 45%,transparent)}.mo.big svg{width:26px;height:26px}
+.mcv{position:relative;overflow:hidden;flex:0 0 auto;width:38px;height:38px;border-radius:7px;box-shadow:0 4px 10px -4px #000}
+.mcv .disc,.bcv .disc{position:absolute;top:50%;border-radius:50%;background:radial-gradient(circle,var(--dl,#e9e2f0) 0 18%,#0d0b10 18% 21%,transparent 21%),repeating-radial-gradient(circle,#141018 0 2px,#262030 2px 3px);box-shadow:-4px 0 10px rgba(0,0,0,.45)}
+.mcv .disc{right:-14px;width:32px;height:32px;margin-top:-16px}
+.bcv{position:relative;overflow:hidden;border-radius:12px;aspect-ratio:16/9}
+.bcv .disc{right:-40px;width:150px;height:150px;margin-top:-75px}
+.bcv .ct{position:absolute;left:16px;top:14px;right:100px;font:700 22px/24px 'Bricolage Grotesque',Inter,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.o8b{position:relative;border-radius:12px;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;background:radial-gradient(55% 75% at 50% 45%,color-mix(in srgb,var(--k) 22%,transparent),transparent 72%),var(--s1)}
+.arow{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto}
+.arow .wvf{flex:1 1 auto;min-width:0}
+.ipic{flex:1 1 auto;min-height:0;border-radius:6px;background-size:cover;background-position:center}
+.st.fail{color:#ff8a80}.st.fail::before{background:#ff8a80}
+.blk.fl{box-shadow:inset 0 0 0 1.5px #ff8a80,0 10px 18px -10px #000}
+/* transition chips at joins: one look, an icon per kind */
+.tj{position:absolute;top:50%;height:26px;min-width:26px;margin-top:-13px;transform:translateX(-50%);box-sizing:border-box;padding:0 6px;border-radius:999px;background:var(--s2);border:1.5px solid var(--k,#d59bf6);box-shadow:0 0 0 3px var(--s1),0 4px 10px rgba(0,0,0,.6);display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:10px;font-weight:600;white-space:nowrap;z-index:5;color:var(--t1)}
+.tj svg{width:14px;height:14px;flex:0 0 auto}
+.tj.cut{--k:var(--t2);padding:0;width:26px}
+.tj.dis{--k:#d59bf6}.tj.fade{--k:#ffe07a}.tj.wipe{--k:#7cc7f2}.tj.mor{--k:#ff9ad0}
+.tj.hov{box-shadow:0 0 0 3px var(--s1),0 0 0 5px var(--t1),0 4px 10px rgba(0,0,0,.6)}
+.tj.end{z-index:6}
+.lkl{position:absolute;z-index:3;height:0;border-top:1.5px dashed #86cdea}
+/* shared right-click menu (ContextMenus) */
+.cm{position:absolute;z-index:20;width:250px;box-sizing:border-box;padding:6px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px color-mix(in srgb,var(--shd) 85%,transparent),0 6px 14px -6px color-mix(in srgb,var(--shd) 70%,transparent);display:flex;flex-direction:column;gap:1px;text-align:left}
+.cm .hd{padding:5px 10px 4px;font-size:12px;font-weight:600;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm .sep{display:block;width:auto;height:1px;margin:4px 6px;background:var(--s5)}
+.cm .mi{display:flex;align-items:center;justify-content:flex-start;gap:9px;height:30px;padding:0 8px 0 9px;border:0;border-radius:9px;background:transparent;box-shadow:none!important;font-size:13px;line-height:16px;color:var(--t1);text-align:left;white-space:nowrap;cursor:default}
+.cm .mi .ic{width:16px;height:16px;flex:0 0 16px;color:var(--t2)}
+.cm .mi .lb{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis}
+.cm .mi kbd,.cm .mi .mw{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2);flex:0 0 auto}
+.cm .mi .chev{font-size:15px;color:var(--t2);margin-left:2px;flex:0 0 auto}
+.cm .mi.on{background:var(--s4)}.cm .mi.on .ic{color:var(--t1)}
+.cm .mi.danger,.cm .mi.danger .ic{color:#ff8a80}
+.cm .mi[aria-disabled="true"]{color:var(--t2);opacity:.55}
+.cm .mi .tick{width:14px;flex:0 0 14px;font-size:13px;font-weight:700;color:var(--a1);text-align:center}
+.cur{position:absolute;z-index:40;width:20px;height:20px;pointer-events:none}
+.mstage{position:relative;border-radius:24px 24px 24px 10px;background:var(--g);box-shadow:inset 0 0 0 1px var(--s3);overflow:hidden}
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.mgrid figure{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.mgrid figcaption{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--t2)}
+/* misc */
+.pill{padding:4px 10px;border-radius:999px;background:var(--s2);color:var(--t2);font-family:'JetBrains Mono',monospace;font-size:12px;white-space:nowrap}
+.est{display:inline-flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t2);white-space:nowrap}
+.est b{color:var(--t1);font-weight:500}
+.hist{display:flex;flex-direction:column;gap:6px}
+.hist .nr .by{font-size:10px;font-weight:600;padding:0 6px;border-radius:999px;line-height:16px;background:var(--s5);color:var(--t1b)}
+.hist .nr .by.ai{background:color-mix(in srgb,#2f8f6a 50%,var(--s5));color:#d6f5e4}
+.ask{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:18px 18px 18px 8px;background:var(--s2);box-shadow:inset 0 0 0 1.5px var(--a1)}
+.ask .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cols{display:grid;gap:16px;align-items:start}
+.c2{grid-template-columns:repeat(2,minmax(0,1fr))}.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dlg.w{width:auto}
+.sk.rough{filter:grayscale(.5) contrast(1.2);opacity:1}
+.skl.rough{filter:grayscale(.5) contrast(1.2);opacity:1}.skl.full{filter:none;opacity:1}
+.phone{width:390px;flex:0 0 390px;height:780px;box-sizing:border-box;border-radius:44px;padding:14px 12px;background:var(--g);box-shadow:0 0 0 10px #111,0 0 0 11px #333,0 40px 60px -20px #000;overflow:hidden;display:flex;flex-direction:column;gap:10px}
+.sk-ln{height:var(--h,56px);border-radius:12px 12px 12px 5px;background:linear-gradient(90deg,var(--s2) 0,var(--s3) 40%,var(--s2) 80%);background-size:300% 100%}
+.rev{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;background:var(--s2);font-size:12px}
+.rev .mono{font-size:10px;color:var(--t2)}
+.rev.now{box-shadow:inset 0 0 0 1.5px var(--a1)}
+.tag{font-size:10px;font-weight:600;padding:0 6px;border-radius:5px;line-height:16px;background:var(--a1);color:var(--on1);flex:0 0 auto}
+.tag.c{background:#86cdea;color:#10222b}
+</style>
+<style>
+/* RAIL-BUILT: the built rail (web_service/components/shell.tsx, globals.css; Rail.dc.html frames 2, 2e, 4), one copy per board:
+   the logo in its own 76 px panel, one menu panel down to the window's foot (tools, a rule, Assistant; a rule at the foot,
+   then Hub, System, Settings, or the Setup wrench under about 805 px), items 58 x 56 with 10 px gaps, tiles 32 px, glyphs 18 px */
+.rail.hr{flex:0 0 76px!important;width:76px;box-sizing:border-box;align-self:stretch!important;display:flex;flex-direction:column;gap:14px;margin:14px 0 14px 14px!important}
+.rail.hr>.rail-logo{width:76px!important;box-sizing:border-box;margin:0!important;flex:none!important;display:flex;justify-content:center;padding:14px 4px!important;border-radius:30px;background:var(--s1);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 40px -18px color-mix(in srgb,var(--shd) 80%,transparent)}
+.rail.hr .brand{position:relative;width:32px!important;height:32px!important;border-radius:12px 12px 12px 5px!important}
+.rail.hr>nav.hr-m{flex:1 1 auto!important;width:76px!important;box-sizing:border-box;margin:0!important;padding:14px 4px!important;gap:10px!important;display:flex!important;flex-direction:column!important;align-items:center!important;align-self:auto!important;border:0!important;border-radius:30px!important;background:var(--s1)!important;background-image:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 46%)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 40px -18px color-mix(in srgb,var(--shd) 80%,transparent)!important}
+.hr-i{position:relative;box-sizing:border-box;width:58px;height:56px;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border-radius:16px;font:500 10px/14px Inter,system-ui,sans-serif;color:var(--t2)!important;text-decoration:none;list-style:none;cursor:pointer}
+.hr-i::-webkit-details-marker{display:none}
+.hr-i[aria-current],.hr-i[aria-expanded="true"],details[open]>.hr-i{color:var(--t1)!important}
+.hr-t{width:32px;height:32px;flex:0 0 32px;box-sizing:border-box;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#fff;background:var(--tile);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -4px 6px color-mix(in srgb,var(--shd) 35%,transparent),0 8px 14px -4px color-mix(in srgb,var(--shd) 70%,transparent);filter:saturate(.55) brightness(.8)}
+.hr-t svg{width:18px;height:18px;padding:0;box-shadow:none;background:none}
+.hr-i[aria-current] .hr-t,.hr-i[aria-expanded="true"] .hr-t,details[open]>.hr-i .hr-t{filter:none;outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
+.hr-i .dot{position:absolute;right:8px;top:4px;width:10px;height:10px;border-radius:50%;background:#f2c14e;box-shadow:0 0 0 2px var(--s1)}
+.hr-r{display:block;width:32px;height:1px;flex:0 0 auto;background:var(--s4)}
+.hr-foot{margin-top:auto}
+.hr-d{position:relative;flex:0 0 auto}
+.rail.hr .logo-dot{position:absolute;right:-3px;top:-3px;width:11px;height:11px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--s1);pointer-events:none}
+</style>
+<style>
+/* AudioFades board (plan 41): Timeline piece, as ContextMenus draws it (t-prefixed so Magic's .ln/.lt stay) */
+.top{display:flex;align-items:center;gap:16px}
+.top h1{margin:0;white-space:nowrap;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:26px;font-weight:700}
+.top select{height:32px;padding:0 8px;border-radius:9px;border:0;background:var(--s4);color:var(--t1);font:inherit;font-size:12px}
+.fn{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9px 9px 9px 4px;background:var(--s4);font-size:14px}
+.fh{display:flex;align-items:center;gap:10px}
+.nl{margin:0;padding-left:20px;max-width:1180px;font-size:13px;line-height:19px;color:var(--t2);display:flex;flex-direction:column;gap:4px}
+.nl b{color:var(--t1);font-weight:600}
+.nw{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:14px;padding:0 5px;border-radius:5px;border:1px dashed var(--a2);color:var(--a2);flex:0 0 auto}
+.row2{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.sc{margin:0;display:flex;flex-direction:column;gap:8px}
+.sc figcaption{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+.tlp{position:absolute;left:16px;top:16px;display:flex;flex-direction:column;gap:5px}
+.tru{display:flex;height:20px}
+.tru .tth{height:20px}
+.trt{position:relative;flex:0 0 auto;border-radius:7px;background:var(--s1);font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t2)}
+.trt span{position:absolute;top:3px;padding-left:4px;border-left:1px solid var(--ln);line-height:14px}
+.tln{display:flex;height:54px;gap:0}
+.tln.sm{height:30px}
+.tth{flex:0 0 62px;box-sizing:border-box;margin-right:6px;padding:0 8px;border:0;border-radius:9px 9px 9px 4px;background:var(--s2);box-shadow:none!important;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;font-family:'JetBrains Mono',monospace;font-size:11px;line-height:13px}
+.tth small{font-size:10px;color:var(--t2)}
+.tlt{position:relative;flex:0 0 auto;display:flex;border-radius:9px 9px 9px 4px;background:var(--s1)}
+.tclp{position:relative;flex:0 0 auto;box-sizing:border-box;height:100%;margin:0;padding:5px 7px;border:1px solid var(--a2);border-radius:8px;outline:2px solid var(--s1);outline-offset:-1px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;font-size:11px;line-height:13px;overflow:hidden;background:var(--s2);box-shadow:none!important}
+.tclp b{font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:4;align-self:flex-start;max-width:100%;box-sizing:border-box;padding:0 4px;margin-left:-4px;border-radius:4px;background:color-mix(in srgb,var(--s1) 72%,transparent)}
+.tclp small{font-family:'JetBrains Mono',monospace;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:4;align-self:flex-start;max-width:100%;box-sizing:border-box;padding:0 4px;margin-left:-4px;border-radius:4px;background:color-mix(in srgb,var(--s1) 72%,transparent)}
+.tclp b:empty,.tclp small:empty{display:none}
+.tclp.v{border-color:transparent;background-color:var(--s3)}
+.tclp[aria-pressed="true"]{border:2px solid var(--t1)!important}
+.tclp.a1{border-color:var(--ln)}
+.tclp.mu{border-color:#86cdea;background:rgba(62,224,255,.12)}
+.tclp.vo{border-color:#7af5d6;background:rgba(122,245,214,.12)}
+.tclp .wv{position:absolute;left:0;right:0;top:16px;bottom:14px;width:100%;height:auto}
+.tgp{flex:0 0 auto;height:100%}
+.tph{position:absolute;top:0;bottom:0;width:2px;background:var(--t1);z-index:5;margin-left:68px}
+/* fades (plan 41): the curve over the waveform, the handles at the top corners */
+.fov{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}
+.fh-h{position:absolute;top:1px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border-radius:4px;background:var(--t1);box-shadow:0 0 0 2px var(--g),0 3px 6px rgba(0,0,0,.6);z-index:6}
+.fh-h.idle{background:var(--s1);box-shadow:inset 0 0 0 2px var(--t1),0 0 0 2px var(--g)}
+.fh-h.drag{background:#ffe07a;box-shadow:0 0 0 2px var(--g),0 0 0 5px color-mix(in srgb,#ffe07a 35%,transparent)}
+.fl{position:absolute;z-index:9;padding:3px 8px;border-radius:7px;background:#ffe07a;color:#2a2000;font:600 11px/15px Inter,sans-serif;white-space:nowrap;box-shadow:0 6px 12px rgba(0,0,0,.5)}
+.fl .mono{color:#2a2000;font-size:11px}
+.tj.xf{--k:#86cdea}
+.tj.dip{--k:#f2c14e;color:#f2c14e}
+.tl-ext{position:absolute;top:5px;bottom:5px;box-sizing:border-box;border-radius:0 11px 11px 0;background:repeating-linear-gradient(135deg,color-mix(in srgb,#d59bf6 26%,transparent) 0 5px,transparent 5px 10px);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,#d59bf6 70%,transparent);z-index:4;pointer-events:none}
+.duck{position:absolute;top:0;bottom:0;z-index:3;pointer-events:none;background:linear-gradient(180deg,color-mix(in srgb,#7cc7f2 20%,transparent),transparent 70%);border-left:1px dashed #7cc7f2;border-right:1px dashed #7cc7f2}
+.duck>span{position:absolute;top:2px;left:50%;transform:translateX(-50%);padding:0 5px;border-radius:5px;background:#7cc7f2;color:#06202e;font:600 9px/14px 'JetBrains Mono',monospace;white-space:nowrap}
+.tog{position:relative;width:34px;height:20px;flex:0 0 34px;border-radius:999px;background:var(--s5);box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.tog::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--t2)}
+.tog.on{background:var(--a1)}.tog.on::after{left:17px;background:var(--on1)}
+.srow{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:var(--s2);font-size:13px;min-width:0}
+.srow small{font-size:11px;color:var(--t2)}
+.srow.off{opacity:.55}
+.dbc{height:28px;padding:0 9px;border-radius:9px;border:0;background:var(--s4);font:500 12px/28px 'JetBrains Mono',monospace;color:var(--t1);box-shadow:none!important}
+.pop{position:absolute;z-index:22;box-sizing:border-box;width:220px;padding:10px 12px 12px;border-radius:18px 18px 18px 8px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px #000;display:flex;flex-direction:column;gap:8px;font-size:12px}
+.pop h3{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+.pop .num{display:flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:10px;background:var(--s4);font:500 13px 'JetBrains Mono',monospace}
+.pop .num span{color:var(--t2)}
+.cell{padding:7px 10px;border-radius:12px;background:var(--s2);min-width:0}
+.cell span{display:block;font-size:11px;color:var(--t2)}
+.cell b{font-weight:600;font-size:13px}
+.insp{box-sizing:border-box;width:320px;padding:16px 18px 18px;border-radius:34px 34px 34px 14px;background:var(--p0);display:flex;flex-direction:column;gap:12px}
+.insp h2{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:16px;font-weight:700;letter-spacing:.03em}
+.insp .g2{gap:8px}
+.blk>.bh,.blk>.bf,.blk>.scr{position:relative;z-index:4}
+.tl-ext .fov{position:absolute}
+/* board answers (owner 2026-11-28, "Move them down"): the handles sit on the waveform, under the title row */
+.tclp .fh-h{top:17px}
+.blk .fh-h{top:27px}
+/* the playhead dragged by its line (owner 2026-11-28) */
+.ph.grab,.tph.grab{box-shadow:0 0 0 2px color-mix(in srgb,var(--t1) 30%,transparent),0 0 12px color-mix(in srgb,var(--t1) 45%,transparent)}
+.phz{position:absolute;top:0;bottom:0;width:10px;margin-left:-4px;z-index:5;pointer-events:none;background:color-mix(in srgb,var(--t1) 9%,transparent);border-left:1px dashed color-mix(in srgb,var(--t1) 35%,transparent);border-right:1px dashed color-mix(in srgb,var(--t1) 35%,transparent)}
+.phk{position:absolute;bottom:0;width:10px;height:10px;margin-left:-4px;border-radius:2px 2px 5px 5px;background:var(--t1);z-index:6}
+</style>
+<style>
+/* MagicCanvas additions, copied (plan 43) */
+.cvchip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:999px;border:0;background:var(--s2);color:var(--t1b);font-family:'JetBrains Mono',monospace;font-size:12px;white-space:nowrap}
+.cvchip:hover,.cvchip[aria-expanded="true"]{background:var(--s4);color:var(--t1)}
+.tip{position:absolute;padding:5px 9px;border-radius:9px;background:var(--t1);color:var(--g);font-size:12px;white-space:nowrap;box-shadow:0 10px 20px -8px #000}
+.cfld{width:100%;box-sizing:border-box;height:38px;padding:0 12px;border-radius:10px;border:0;background:var(--s4);color:var(--t1);font:inherit;font-size:13px}
+.lbl{display:block;font-size:12px;color:var(--t2);margin-bottom:4px}
+.hint{font-size:11px;color:var(--t2);margin:4px 0 0}
+.fits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fit{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px 8px;border-radius:12px;border:0;background:var(--s3);font-size:12px;font-weight:500;color:var(--t1)}
+.fit[aria-checked="true"]{background:var(--s4);box-shadow:inset 0 0 0 2px var(--a1)!important}
+.fit svg{color:var(--t2)}
+.fit[aria-checked="true"] svg{color:var(--t1)}
+.fits[aria-disabled="true"] .fit{opacity:.45;cursor:default}
+.fitoff{margin-left:6px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2)}
+.cvn{font-size:12px;color:var(--t1b);margin:0;display:flex;gap:6px;align-items:flex-start}
+.ft{display:flex;flex-direction:column;gap:8px;align-items:center}
+.ft figcaption{font-size:12px;color:var(--t2);text-align:center;max-width:420px}
+.ft b{color:var(--t1);font-size:13px}
+.fstage{position:relative;height:260px;border-radius:24px 24px 24px 10px;background:var(--in);overflow:hidden}
+.ghost-f{position:absolute;background:center/cover no-repeat;opacity:.22;outline:1px dashed var(--dash)}
+.cv{position:absolute;overflow:hidden;background:#000;box-shadow:0 0 0 2px var(--a1)}
+.cv i{position:absolute;background:center/cover no-repeat}
+.cvlab{position:absolute;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2)}
+.mbg{display:inline-flex;align-items:center;gap:4px;padding:0 5px;border-radius:5px;background:var(--s5);color:var(--t1b);font-size:10px;font-weight:500;line-height:15px;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ask{position:absolute;padding:10px 12px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px #000;display:flex;flex-direction:column;gap:8px;font-size:12px;z-index:30}
+.ticks{display:flex;gap:0;height:16px;align-items:flex-end}
+.ticks span{flex:1 1 0;border-left:1px solid var(--t2);height:100%}
+</style>
+<style>
+/* ClipFit additions (plan 43, alpha.8 rows 12 and 13) */
+.fits5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.fits4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fits5 .fit{padding:8px 2px 6px;font-size:11px}
+.mk{display:inline-flex;align-items:center;gap:3px;height:15px;padding:0 4px;border-radius:5px;background:color-mix(in srgb,var(--s1) 78%,transparent);color:var(--t1b);font-family:'JetBrains Mono',monospace;font-size:10px;line-height:15px;flex:0 0 auto;position:relative;z-index:4}
+.mks{position:absolute;right:6px;bottom:5px;display:flex;gap:3px;z-index:4}
+.rd{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;background:var(--s3);font-size:12px}
+.rd b{font-family:'JetBrains Mono',monospace;font-size:13px}
+.rd.bad{background:color-mix(in srgb,#e8c468 18%,var(--s2));box-shadow:inset 0 0 0 1px #e8c468}
+.sub{position:absolute;z-index:21;width:200px;box-sizing:border-box;padding:6px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px #000;display:flex;flex-direction:column;gap:1px}
+.sub .mi{display:flex;align-items:center;justify-content:flex-start;gap:9px;height:30px;padding:0 8px;border:0;border-radius:9px;background:transparent;box-shadow:none!important;font-size:13px;color:var(--t1);white-space:nowrap;text-align:left}
+.sub .mi.on{background:var(--s4)}
+.sub .mi .ck{width:16px;flex:0 0 16px;color:var(--a1)}
+.mi .chev{margin-left:auto;color:var(--t2)}
+.mi .mw{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2)}
+.sec{display:flex;flex-direction:column;gap:8px}
+.sec h3{margin:0;font-size:12px;font-weight:600;color:var(--t2)}
+.dlg{box-sizing:border-box;padding:18px 20px;border-radius:18px 18px 18px 8px;background:var(--s2);border:1px solid var(--s5);display:flex;flex-direction:column;gap:14px}
+.dlg h2{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:16px;font-weight:700}
+.hdr{display:flex;align-items:center;gap:12px;height:56px;padding:0 14px;border-radius:18px 18px 18px 8px;background:var(--p0)}
+.hist{display:flex;flex-direction:column;gap:2px;width:420px;padding:8px;border-radius:18px 18px 18px 8px;background:var(--s2)}
+.hist .r{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;font-size:12px}
+.hist .r.on{background:var(--s4)}
+.toast{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:14px 14px 14px 6px;background:var(--t1);color:var(--g);font-size:12px;width:max-content}
+.toast button{height:26px;padding:0 10px;border-radius:8px;border:0;background:var(--g);color:var(--t1);font-size:12px;font-weight:600}
+</style>
+<style>
+/* 1.115: a video's own sound strip, Turn off */
+.snd{flex:0 0 18px;min-height:18px;box-sizing:border-box;display:flex;align-items:center;gap:5px;padding:0 5px;border-radius:5px;background:color-mix(in srgb,#86cdea 16%,var(--s1));box-shadow:inset 0 0 0 1px color-mix(in srgb,#86cdea 45%,transparent);font:500 10px/18px 'JetBrains Mono',monospace;color:var(--t1b);overflow:hidden;white-space:nowrap}
+.snd svg.w{flex:1 1 auto;min-width:0;height:12px;color:#86cdea}
+.snd.mu{background:var(--s1);box-shadow:inset 0 0 0 1px var(--s5);color:var(--t2)}.snd.mu svg.w{color:var(--s5)}
+.snd.sel{box-shadow:inset 0 0 0 2px var(--t1)}
+.is-off{opacity:.42;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.09) 0 2px,transparent 2px 9px)!important;filter:saturate(.3)}
+.offb{display:inline-flex;align-items:center;gap:3px;height:16px;padding:0 5px;border-radius:5px;background:var(--s1);color:var(--t1);font:600 10px/16px Inter,sans-serif;flex:0 0 auto}
+.offb svg{width:10px;height:10px}
+.lh.off b{color:var(--t2);text-decoration:line-through}
+.lt.off{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--s4) 60%,transparent) 0 2px,transparent 2px 9px)}
+.tclp .wv2{position:absolute;left:6px;right:6px;top:15px;bottom:13px;width:calc(100% - 12px);height:auto;color:#86cdea;opacity:.8}
+.tclp.a1m{border-color:var(--ln);opacity:.55}
+.nl{margin:0;padding-left:20px;max-width:1180px;font-size:13px;line-height:19px;color:var(--t2);display:flex;flex-direction:column;gap:4px}.nl b{color:var(--t1);font-weight:600}
+.lkl2{position:absolute;z-index:3;width:0;border-left:1.5px dashed #86cdea}
+.refs{display:flex;flex-wrap:wrap;gap:6px}
+.rf{position:relative;width:64px;height:40px;border-radius:9px 9px 9px 4px;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.rf i{position:absolute;left:3px;bottom:3px;font:600 9px/13px 'JetBrains Mono',monospace;font-style:normal;padding:0 4px;border-radius:4px;background:rgba(0,0,0,.7);color:#fff}
+.rf.add{display:grid;place-items:center;background:var(--s3);color:var(--t2);font-size:18px;box-shadow:inset 0 0 0 1.5px var(--dash)}
+.rf.au{display:grid;place-items:center;background:color-mix(in srgb,#86cdea 20%,var(--s3));color:#86cdea}
+.rf.vo{display:flex;align-items:center;gap:4px;padding:0 5px 13px;background:color-mix(in srgb,#f2b84b 16%,var(--s3))}
+.rf.vo b{min-width:0;overflow:hidden;font-size:10px;font-weight:600;white-space:nowrap;text-overflow:ellipsis;color:var(--t1)}
+.vorb{width:18px;height:18px;flex:0 0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#2a1c00;background:radial-gradient(circle at 34% 30%,color-mix(in srgb,#f2b84b 30%,#fff) 0,#f2b84b 42%,color-mix(in srgb,#f2b84b 45%,#000) 100%);box-shadow:0 0 0 3px color-mix(in srgb,#f2b84b 16%,transparent),0 0 14px 2px color-mix(in srgb,#f2b84b 45%,transparent)}
+.slot{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:var(--s3);font-size:12px}
+.slot.dis{opacity:.5}
+.slot .sw{width:52px;height:32px;border-radius:7px;background-size:cover;background-position:center;flex:0 0 auto;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.why{font-size:12px;color:var(--t2)}
+.pmt{padding:10px 12px;border-radius:12px;background:var(--in);font-size:13px;line-height:19px}
+.at{font-family:'JetBrains Mono',monospace;font-size:12px;padding:0 5px;border-radius:6px;background:color-mix(in srgb,var(--a1) 22%,var(--s4))}
+.cnt{font:500 11px 'JetBrains Mono',monospace;color:var(--t2)}
+.cnt.bad{color:#e8c468}
+</style>
+<style>
+/* StoryboardPanels (plan 50): panels across a frame block, the panel list, the animatic, the turnaround */
+.pnl{position:relative;display:flex;gap:2px;flex:1 1 auto;min-height:0}
+.pnl>i{position:relative;display:block;height:100%;border-radius:5px;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.pnl>i>em{position:absolute;left:2px;top:2px;font:600 9px/12px 'JetBrains Mono',monospace;font-style:normal;padding:0 3px;border-radius:3px;background:rgba(0,0,0,.72);color:#fff}
+.pnl>i.e{background:var(--s2);box-shadow:inset 0 0 0 1.5px var(--dash)}
+.pnl>i.e>em{background:transparent;color:var(--t2)}
+.pnl>i.run{background:var(--s2);box-shadow:inset 0 0 0 1.5px var(--a2)}
+.pnl>i.run>em{background:transparent;color:var(--a2)}
+.pnl>i.hov{box-shadow:0 0 0 2px var(--t1)}
+.pnl.sketch>i:not(.e):not(.run){filter:grayscale(1) contrast(1.9) brightness(1.25)}
+.prow{display:grid;grid-template-columns:28px 96px minmax(0,1fr) auto;gap:10px;align-items:start;padding:8px;border-radius:12px;background:var(--s2)}
+.prow.on{box-shadow:inset 0 0 0 2px var(--a1)}
+.prow .n{font:600 12px/54px 'JetBrains Mono',monospace;color:var(--t2);text-align:center}
+.prow .th{width:96px;height:54px;border-radius:8px;background-size:cover;background-position:center}
+.prow .th.sk{filter:grayscale(1) contrast(1.9) brightness(1.25)}
+.prow .th.e{background:var(--s3);box-shadow:inset 0 0 0 1.5px var(--dash)}
+.prow .ls{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:12px;line-height:17px}
+.prow .ls>span{display:flex;gap:6px;min-width:0}
+.prow .ls>span>b{flex:0 0 52px;font-weight:500;color:var(--t2)}
+.prow .ls>span>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .ls .add{color:var(--t2);font-size:11px}
+.prow .rt{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.dur{height:26px;padding:0 8px;border-radius:8px;background:var(--s4);font:500 12px/26px 'JetBrains Mono',monospace}
+.big{aspect-ratio:16/9;border-radius:12px;background-size:cover;background-position:center}
+.big.sk{filter:grayscale(1) contrast(1.9) brightness(1.25)}
+.anim{position:relative;width:720px;border-radius:18px 18px 18px 8px;overflow:hidden;background:#000;box-shadow:0 0 0 1px var(--s5),0 26px 44px -14px #000}
+.anim .big{border-radius:0}
+.anim .cap{position:absolute;left:0;right:0;bottom:96px;text-align:center;font-size:16px;line-height:22px;color:#fff;text-shadow:0 1px 3px #000}
+.anim .ctl{display:flex;align-items:center;gap:10px;height:44px;padding:0 12px;background:var(--s2);font:500 11px 'JetBrains Mono',monospace;color:var(--t2)}
+.anim .tr{display:flex;gap:2px;height:28px;padding:0 12px 8px;background:var(--s2)}
+.anim .tr i{display:block;height:28px;border-radius:4px;background-size:cover;background-position:center;opacity:.6}
+.anim .tr i.on{opacity:1;box-shadow:0 0 0 2px var(--t1)}
+.anim .pb{width:28px;height:28px;border-radius:50%;border:0;padding:0;background:var(--t1);color:var(--g);display:grid;place-items:center}
+.turn{display:block;width:100%;aspect-ratio:1/1;border-radius:12px}
+</style>
+<style>
+/* Preproduction (plan 51): the pipeline strip, sheets, the Look book, the script lane */
+.strip{display:flex;align-items:stretch;gap:4px;padding:4px;border-radius:14px;background:var(--s1)}
+.stg{display:flex;flex-direction:column;gap:1px;padding:6px 12px;border-radius:10px;font-size:12px;min-width:0;white-space:nowrap}
+.stg b{font-weight:600}.stg small{font:500 10px 'JetBrains Mono',monospace;color:var(--t2)}
+.stg.done{background:color-mix(in srgb,var(--a1) 14%,var(--s2))}.stg.now{background:var(--s4);box-shadow:inset 0 0 0 1.5px var(--a2)}
+.stg .ok{color:var(--a1)}
+.arr{align-self:center;color:var(--dash);font-size:12px}
+.sheetimg{display:block;width:100%;border-radius:12px}.sheetimg.sqr{aspect-ratio:1/1}.sheetimg.wd{aspect-ratio:16/9}
+.vth{display:flex;gap:6px;flex-wrap:wrap}
+.vth span{position:relative;width:72px;height:54px;border-radius:8px;background:var(--s3);background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.vth span.on{box-shadow:0 0 0 2px var(--a1)}
+.vth span i{position:absolute;left:3px;bottom:3px;font:600 9px/13px 'JetBrains Mono',monospace;font-style:normal;padding:0 4px;border-radius:4px;background:rgba(0,0,0,.72);color:#fff}
+.in1{height:34px;box-sizing:border-box;padding:0 10px;border-radius:10px;background:var(--s4);font-size:13px;display:flex;align-items:center;color:var(--t1);min-width:0}
+.in1.ghtx{color:var(--t2)}
+.lookp{width:360px;flex:0 0 360px;box-sizing:border-box;padding:16px;border-radius:30px 30px 30px 12px;background:var(--p0);display:flex;flex-direction:column;gap:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 28px 48px -20px #000}
+.lookp h2{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:16px}
+.moods{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.moods span{position:relative;aspect-ratio:16/10;border-radius:9px;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.moods span.kp{box-shadow:0 0 0 2px var(--a1)}
+.moods span.kp i{position:absolute;left:4px;top:4px;font:600 9px/14px Inter,sans-serif;font-style:normal;padding:0 5px;border-radius:4px;background:var(--a1);color:var(--on1)}
+.moods span.add{display:grid;place-items:center;background:var(--s3);color:var(--t2);font-size:18px;box-shadow:inset 0 0 0 1.5px var(--dash)}
+.pal{display:flex;gap:6px}
+.pal span{flex:1 1 0;display:flex;flex-direction:column;gap:3px;font:500 10px 'JetBrains Mono',monospace;color:var(--t2);min-width:0}
+.pal span i{display:block;height:34px;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.words{padding:10px 12px;border-radius:12px;background:var(--in);font-size:13px;line-height:19px}
+.lkchip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:10px;border:0;background:var(--s5);font-size:12px;font-weight:500;box-shadow:inset 0 0 0 1px var(--a2)!important}
+.lkchip i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.k-scene{background:#e8e4d8}
+.scn{display:flex;flex-direction:column;gap:3px}
+.scn .hd2{font:600 10px/14px 'JetBrains Mono',monospace;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scn .l1{font-size:11px;color:var(--t1b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.script{padding:12px 14px;border-radius:12px;background:var(--in);font:400 13px/20px 'JetBrains Mono',monospace;white-space:pre-wrap;color:var(--t1b)}
+.script b{color:var(--t1);font-weight:600}
+.bdn{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bdn .gl{font-size:11px;color:var(--t2);margin-right:2px}
+.gone{display:grid;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);gap:8px 12px;align-items:center;max-width:980px}
+.gone .was{padding:8px 12px;border-radius:12px;background:var(--s2);font-size:13px;color:var(--t2);text-decoration:line-through}
+.gone .gnw{padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--a1) 12%,var(--s2));font-size:13px}
+.gone .ar{color:var(--t2);text-align:center}
+.warnrow{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px 14px 14px 6px;background:color-mix(in srgb,#e8c468 16%,var(--s2));box-shadow:inset 0 0 0 1px #e8c468;font-size:13px;max-width:980px}
+</style>
+</helmet>
+
+<div data-theme="{{theme}}" style="background: var(--g); color: var(--t1); font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; width: 1440px; min-height: 960px"><div class="frames" style="border-top:0;padding-top:28px"><div class="top"><h1>Magic pre-production</h1><span class="note">plan 51 · alpha.10 row 3 · owner 2026-12-01: <span class="q">"like an actual high budget movie"</span></span></div><section class="frame" aria-label="Pre-production on a board"><h2 class="fh"><span class="fn">1</span>Pre-production on a board</h2><p class="note">Stages over the lanes. A click goes to the stage.</p><div style="display:flex;flex-direction:column;gap:12px"><div class="strip" role="list" aria-label="Pre-production"><div class="stg done"><b>Script</b><small>3 scenes</small></div><span class="arr">›</span><div class="stg done"><b>Breakdown</b><small>4 assets</small></div><span class="arr">›</span><div class="stg done"><b>Look</b><small><span class="ok">✓</span></small></div><span class="arr">›</span><div class="stg now"><b>Sheets</b><small>3 / 4</small></div><span class="arr">›</span><div class="stg "><b>Storyboard</b><small>5 frames · 22</small></div><span class="arr">›</span><div class="stg "><b>Animatic</b><small>0:42</small></div><span class="arr">›</span><div class="stg "><b>Shots</b><small>2 / 5</small></div></div><div class="mb" style="--px:44px;--px4:176px;--lh:110px;width:1120px">
+<div class="btools"><b style="font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:15px">The Last Bus</b><span class="sep"></span><button class="lkchip"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.5"/><circle cx="12" cy="7.5" r="1.5"/><circle cx="16" cy="10" r="1.5"/></svg>Look <i style="background:#1d2a3a"></i><i style="background:#c8642e"></i><i style="background:#e9c97a"></i><i style="background:#5f8a86"></i><i style="background:#efe6d6"></i></button><button class="chip"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M17 9h4M3 15h4M17 15h4"/></svg>Assets 4</button><span style="flex-grow:1"></span><button class="chip"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M6 4l14 8-14 8z"/></svg>Animatic</button><button class="key sm">RUN BOARD<small>≈ 6 min</small></button></div>
+<div class="rul" aria-hidden="true"><span style="left:0px">0:00</span><span style="left:176px">0:04</span><span style="left:352px">0:08</span><span style="left:528px">0:12</span><span style="left:704px">0:16</span><span style="left:880px">0:20</span></div>
+<div style="position:relative;display:flex;flex-direction:column;gap:6px">
+<div class="ln"><div class="lh"><b>Script</b><small>3 scenes</small></div><div class="lt" style="width:990px;height:70px">
+<div class="blk " role="button" aria-label="Scene block EXT. BUS STOP" style="left:2px;width:348px"><div class="bh"><span class="kb k-scene">Scene</span><b>EXT. BUS STOP</b><span class="len"></span></div><div class="scn"><span class="hd2">EXT. BUS STOP – NIGHT</span><span class="l1">Rain. Mara checks the empty road.</span></div><div class="bf"><span class="rc ch">@mara</span><span class="rc ">@ticket</span><span class="rc lk">@stop</span></div></div>
+<div class="blk " role="button" aria-label="Scene block EXT. STREET" style="left:354px;width:260px"><div class="bh"><span class="kb k-scene">Scene</span><b>EXT. STREET</b><span class="len"></span></div><div class="scn"><span class="hd2">EXT. STREET – NIGHT</span><span class="l1">She runs, ticket in hand.</span></div><div class="bf"><span class="rc ch">@mara</span><span class="rc ">@ticket</span></div></div>
+<div class="blk " role="button" aria-label="Scene block INT. TRAIN" style="left:618px;width:360px"><div class="bh"><span class="kb k-scene">Scene</span><b>INT. TRAIN</b><span class="len"></span></div><div class="scn"><span class="hd2">INT. TRAIN – NIGHT</span><span class="l1">MARA: Not again.</span></div><div class="bf"><span class="rc ch">@mara</span><span class="rc lk">@train</span></div></div>
+</div></div>
+<div class="ln"><div class="lh"><b>Storyboard</b><small>3 frames · 14 panels</small></div><div class="lt" style="width:990px;height:100px">
+<div class="blk " role="button" aria-label="Board block Frame 1 · waits" style="left:2px;width:348px"><div class="bh"><span class="kb k-board">Board</span><b>Frame 1 · waits</b><span class="len">8 s · 6</span></div><div class="pnl"><i style="background-image:url(img/mara-bus.jpg);width:54.0px"><em>1</em></i><i style="background-image:url(img/mara-street.jpg);width:54.0px"><em>2</em></i><i style="background-image:url(img/mara-looks-back.jpg);width:54.0px"><em>3</em></i><i style="background-image:url(img/mara-bus.jpg);width:54.0px"><em>4</em></i><i style="background-image:url(img/mara-umbrella.jpg);width:54.0px"><em>5</em></i><i style="background-image:url(img/mara-puddle.jpg);width:54.0px"><em>6</em></i></div><div class="bf"><span class="rc ch">@mara</span><span class="rc lk">@stop</span></div></div>
+<div class="blk " role="button" aria-label="Board block Frame 2 · runs" style="left:354px;width:260px"><div class="bh"><span class="kb k-board">Board</span><b>Frame 2 · runs</b><span class="len">6 s · 4</span></div><div class="pnl"><i style="background-image:url(img/mara-street.jpg);width:60.0px"><em>1</em></i><i style="background-image:url(img/mara-motorbike.jpg);width:60.0px"><em>2</em></i><i class="e" style="width:60.0px"><em>3</em></i><i class="e" style="width:60.0px"><em>4</em></i></div><div class="bf"><span class="rc ch">@mara</span></div></div>
+<div class="blk " role="button" aria-label="Board block Frame 3 · train" style="left:618px;width:360px"><div class="bh"><span class="kb k-board">Board</span><b>Frame 3 · train</b><span class="len">8 s · 4</span></div><div class="pnl"><i style="background-image:url(img/mara-train.jpg);width:85.0px"><em>1</em></i><i style="background-image:url(img/mara-rooftop.jpg);width:85.0px"><em>2</em></i><i style="background-image:url(img/mara-train.jpg);width:85.0px"><em>3</em></i><i style="background-image:url(img/mara-portrait.jpg);width:85.0px"><em>4</em></i></div><div class="bf"><span class="rc ch">@mara</span><span class="rc lk">@train</span></div></div>
+</div></div>
+<div class="ln"><div class="lh"><b>Shots</b><small>3 shots</small></div><div class="lt" style="width:990px;height:76px">
+<div class="blk " role="button" aria-label="Video block Shot 1" style="left:2px;width:348px"><div class="bh"><span class="kb k-video">Video</span><b>Shot 1</b><span class="len">8 s</span></div><div class="fs" style="background-image:url(img/mara-bus.jpg)"></div><div class="bf"><span class="mbg">Refs · 9 · Look</span><span style="flex-grow:1"></span><span class="st done">Done</span></div></div>
+<div class="blk " role="button" aria-label="Video block Shot 2" style="left:354px;width:260px"><div class="bh"><span class="kb k-video">Video</span><b>Shot 2</b><span class="len">6 s</span></div><div class="fs" style="background-image:url(img/mara-street.jpg)"></div><div class="bf"><span class="mbg">Refs · 6</span><span style="flex-grow:1"></span><span class="st dr">Draft</span></div></div>
+<div class="blk " role="button" aria-label="Video block Shot 3" style="left:618px;width:360px"><div class="bh"><span class="kb k-video">Video</span><b>Shot 3</b><span class="len">8 s</span></div><div class="fs" style="background-image:url(img/mara-train.jpg)"></div><div class="bf"><span class="mbg">Keyframes · LTX</span><span style="flex-grow:1"></span><span class="st dr">Draft</span></div></div>
+</div></div>
+<div class="ln"><div class="lh"><b>Voice</b><small>1 line</small></div><div class="lt" style="width:990px;height:48px">
+<div class="blk " role="button" aria-label="Voice block Not again" style="left:700px;width:120px"><div class="bh"><span class="kb k-voice">Voice</span><b>Not again</b><span class="len">2 s</span></div><div class="bf"><span class="rc ch">@mara</span></div></div>
+</div></div>
+</div></div></div><ol class="nl"><li><b>Order</b>: script → breakdown → Look → sheets → storyboard → animatic → shots.</li><li><b>Strip</b>: one line, counts only; the stage in progress ringed.</li><li><b>Script lane</b> first; scene blocks over the frames they cover; chips = the breakdown.</li><li>Shot 3 on LTX: Film panels as keyframes, no references.</li></ol></section><section class="frame" aria-label="Character sheet"><h2 class="fh"><span class="fn">2</span>Character sheet</h2><p class="note">Make views makes the sheet. Stand-in figure.</p><div class="row2"><section class="dlg" style="width:520px"><div style="display:flex;align-items:center;gap:8px"><h2>@mara</h2><span class="mbg">Character</span><span style="flex-grow:1"></span><button class="chip sm" style="width:30px;padding:0" aria-label="Close"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<svg class="sheetimg sqr" viewBox="0 0 560 560" role="img" aria-label="Turnaround sheet, stand-in figure"><rect width="560" height="560" fill="#ececec"/><line x1="20" y1="300" x2="540" y2="300" stroke="#d6d6d6"/><g transform="translate(85,0)"><rect x="-18" y="214" width="15" height="86" rx="6" fill="#3a3f4a"/><rect x="3" y="214" width="15" height="86" rx="6" fill="#3a3f4a"/><rect x="-22" y="120" width="44" height="100" rx="14" fill="#5b7fa8"/><path d="M-20 130 L-40 208M20 130 L40 208" stroke="#d9b89a" stroke-width="9" stroke-linecap="round"/><ellipse cx="0" cy="92" rx="23" ry="24" fill="#4a3426"/><circle cx="0" cy="98" r="19" fill="#d9b89a"/><circle cx="-7" cy="96" r="2" fill="#222"/><circle cx="7" cy="96" r="2" fill="#222"/></g><g transform="translate(215,0)"><rect x="-9" y="214" width="18" height="86" rx="7" fill="#3a3f4a"/><rect x="-13" y="120" width="26" height="100" rx="11" fill="#5b7fa8"/><path d="M-3 128 L-10 212" stroke="#d9b89a" stroke-width="8" stroke-linecap="round"/><circle cx="-4" cy="96" r="20" fill="#d9b89a"/><path d="M18 92 a20 20 0 0 1 -36 -8 l-6 -10 a20 20 0 0 0 30 6z" fill="#4a3426"/><circle cx="12" cy="100" r="9" fill="#4a3426"/></g><g transform="translate(345,0)"><rect x="-9" y="214" width="18" height="86" rx="7" fill="#3a3f4a"/><rect x="-13" y="120" width="26" height="100" rx="11" fill="#5b7fa8"/><path d="M3 128 L10 212" stroke="#d9b89a" stroke-width="8" stroke-linecap="round"/><circle cx="4" cy="96" r="20" fill="#d9b89a"/><path d="M-18 92 a20 20 0 0 1 36 -8 l-6 -10 a20 20 0 0 0 -30 6z" fill="#4a3426"/><circle cx="-12" cy="100" r="9" fill="#4a3426"/></g><g transform="translate(475,0)"><rect x="-18" y="214" width="15" height="86" rx="6" fill="#3a3f4a"/><rect x="3" y="214" width="15" height="86" rx="6" fill="#3a3f4a"/><rect x="-22" y="120" width="44" height="100" rx="14" fill="#5b7fa8"/><path d="M-20 130 L-40 208M20 130 L40 208" stroke="#5b7fa8" stroke-width="9" stroke-linecap="round"/><circle cx="0" cy="94" r="21" fill="#4a3426"/></g><g transform="translate(95,0)"><rect x="-90" y="352" width="180" height="168" rx="10" fill="#e9e9e9" stroke="#cfcfcf"/><path d="M-70 520 q0 -50 70 -52 q70 2 70 52z" fill="#5b7fa8"/><rect x="-12" y="460" width="24" height="16" fill="#d9b89a"/><ellipse cx="0" cy="428" rx="42" ry="48" fill="#4a3426"/><ellipse cx="0" cy="440" rx="35" ry="40" fill="#d9b89a"/><circle cx="-14" cy="440" r="3" fill="#222"/><circle cx="14" cy="440" r="3" fill="#222"/></g><g transform="translate(280,0)"><rect x="-90" y="352" width="180" height="168" rx="10" fill="#e9e9e9" stroke="#cfcfcf"/><path d="M-70 520 q0 -50 70 -52 q70 2 70 52z" fill="#5b7fa8"/><rect x="-12" y="460" width="24" height="16" fill="#d9b89a"/><ellipse cx="-7" cy="428" rx="42" ry="48" fill="#4a3426"/><ellipse cx="-12" cy="440" rx="35" ry="40" fill="#d9b89a"/><circle cx="-20" cy="440" r="3" fill="#222"/><circle cx="2" cy="440" r="3" fill="#222"/></g><g transform="translate(465,0)"><rect x="-90" y="352" width="180" height="168" rx="10" fill="#e9e9e9" stroke="#cfcfcf"/><path d="M-70 520 q0 -50 70 -52 q70 2 70 52z" fill="#5b7fa8"/><rect x="-12" y="460" width="24" height="16" fill="#d9b89a"/><ellipse cx="7" cy="428" rx="42" ry="48" fill="#4a3426"/><ellipse cx="12" cy="440" rx="35" ry="40" fill="#d9b89a"/><circle cx="4" cy="440" r="3" fill="#222"/><circle cx="26" cy="440" r="3" fill="#222"/></g></svg>
+<span class="cnt">Turnaround · 1024 × 1024</span>
+<div class="vth"><span class="on" style="background:#ececec"><i>Turnaround</i></span><span class="" style="background-image:url(img/mara-portrait.jpg)"><i>Front</i></span><span style="display:grid;place-items:center;color:var(--t2);font-size:18px;background:var(--s3);box-shadow:inset 0 0 0 1.5px var(--dash)">+</span></div>
+
+<div style="display:flex;align-items:center;gap:8px"><span class="tog"></span><span style="font-size:12px">No reference</span><span style="flex-grow:1"></span><button class="chip sm">1024 × 1024 · Turbo ›</button><button class="key sm">MAKE SHEET<small>≈ 25 s</small></button></div>
+<div style="display:flex;gap:8px;align-items:center"><div class="in1 ghtx" style="flex:1">Add a view</div><button class="chip sm">Add</button></div>
+</section><div class="mstage" style="width:300px;height:220px"><div class="cm" role="menu" aria-label="Turnaround" style="left:16px;top:16px"><span class="hd">Turnaround</span><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span class="lb">Open full screen</span><kbd>F</kbd></button><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg><span class="lb">Make again</span></button><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span class="lb">Make it the first</span></button><span class="sep" role="separator"></span><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg><span class="lb">Take off the sheet</span></button></div></div></div><ol class="nl"><li>Top: full body ×4, A-pose, one floor line: front, left, right, back. Bottom: close-ups front, 3/4 left, 3/4 right.</li><li>Plain light grey or white. First on the sheet: the asset's reference everywhere.</li><li>Reference only: no “Use as first frame” in its menu; refused in studio.</li><li>Named views kept: “Add a view” (Front for a first frame, “smiling”).</li></ol></section><section class="frame" aria-label="Prop sheet"><h2 class="fh"><span class="fn">3</span>Prop sheet</h2><p class="note">One picture, like the turnaround. Stand-in prop.</p><div class="row2"><section class="dlg" style="width:520px"><div style="display:flex;align-items:center;gap:8px"><h2>@lantern</h2><span class="mbg">Prop</span><span style="flex-grow:1"></span><button class="chip sm" style="width:30px;padding:0" aria-label="Close"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<svg class="sheetimg sqr" viewBox="0 0 560 560" role="img" aria-label="Prop sheet, stand-in lantern"><rect width="560" height="560" fill="#ececec"/><line x1="20" y1="290" x2="540" y2="290" stroke="#d6d6d6"/><g transform="translate(80,290)"><rect x="-37.400000000000006" y="-11.0" width="74.80000000000001" height="11.0" rx="3.3000000000000003" fill="#7a5a32"/><rect x="-30.800000000000004" y="-110.00000000000001" width="61.60000000000001" height="99.00000000000001" rx="6.6000000000000005" fill="#e9c97a" stroke="#7a5a32" stroke-width="4.4"/><ellipse cx="0" cy="-57.2" rx="8.8" ry="17.6" fill="#fff6d0"/><path d="M-35.2 -110.00000000000001h70.4l-11.0 -17.6h-48.400000000000006z" fill="#7a5a32"/><path d="M-13.200000000000001 -127.60000000000001q13.200000000000001 -28.6 26.400000000000002 0" fill="none" stroke="#3a2a1a" stroke-width="4.4"/><rect x="-6.6000000000000005" y="-39.6" width="13.200000000000001" height="11.0" rx="2.2" fill="#b5532c"/></g><g transform="translate(205,290)"><rect x="-28.6" y="-11.0" width="57.2" height="11.0" rx="3.3000000000000003" fill="#7a5a32"/><rect x="-22.0" y="-110.00000000000001" width="44.0" height="99.00000000000001" rx="6.6000000000000005" fill="#e9c97a" stroke="#7a5a32" stroke-width="4.4"/><ellipse cx="0" cy="-57.2" rx="8.8" ry="17.6" fill="#fff6d0"/><path d="M-26.4 -110.00000000000001h52.8l-11.0 -17.6h-30.799999999999997z" fill="#7a5a32"/><path d="M-13.200000000000001 -127.60000000000001q13.200000000000001 -28.6 26.400000000000002 0" fill="none" stroke="#3a2a1a" stroke-width="4.4"/></g><g transform="translate(330,290)"><rect x="-37.400000000000006" y="-11.0" width="74.80000000000001" height="11.0" rx="3.3000000000000003" fill="#7a5a32"/><rect x="-30.800000000000004" y="-110.00000000000001" width="61.60000000000001" height="99.00000000000001" rx="6.6000000000000005" fill="#d8b764" stroke="#7a5a32" stroke-width="4.4"/><path d="M-35.2 -110.00000000000001h70.4l-11.0 -17.6h-48.400000000000006z" fill="#7a5a32"/><path d="M-13.200000000000001 -127.60000000000001q13.200000000000001 -28.6 26.400000000000002 0" fill="none" stroke="#3a2a1a" stroke-width="4.4"/></g><g transform="translate(460,224.0)"><circle r="37.400000000000006" fill="#7a5a32"/><circle r="26.400000000000002" fill="#e9c97a"/><circle r="8.8" fill="#3a2a1a"/><path d="M-37.400000000000006 0h74.80000000000001" stroke="#3a2a1a" stroke-width="3.3000000000000003"/></g><rect x="20" y="320" width="250" height="220" rx="10" fill="#e9e9e9" stroke="#cfcfcf"/><g transform="translate(145,430)"><rect x="-60" y="-50" width="120" height="100" rx="12" fill="#e9c97a" stroke="#7a5a32" stroke-width="6"/><rect x="-28" y="-14" width="56" height="44" rx="6" fill="#b5532c"/><circle cx="0" cy="6" r="8" fill="#3a2a1a"/></g><rect x="290" y="320" width="250" height="220" rx="10" fill="#e9e9e9" stroke="#cfcfcf"/><g fill="#9aa0a8"><circle cx="370" cy="372" r="16"/><rect x="354" y="390" width="32" height="70" rx="12"/><rect x="356" y="456" width="12" height="68" rx="5"/><rect x="372" y="456" width="12" height="68" rx="5"/><rect x="384" y="398" width="10" height="56" rx="5"/></g><g transform="translate(430,524)"><rect x="-20.4" y="-6.0" width="40.8" height="6.0" rx="1.7999999999999998" fill="#7a5a32"/><rect x="-16.8" y="-60.0" width="33.6" height="54.0" rx="3.5999999999999996" fill="#e9c97a" stroke="#7a5a32" stroke-width="2.4"/><ellipse cx="0" cy="-31.2" rx="4.8" ry="9.6" fill="#fff6d0"/><path d="M-19.2 -60.0h38.4l-6.0 -9.6h-26.400000000000002z" fill="#7a5a32"/><path d="M-7.199999999999999 -69.6q7.199999999999999 -15.6 14.399999999999999 0" fill="none" stroke="#3a2a1a" stroke-width="2.4"/><rect x="-3.5999999999999996" y="-21.599999999999998" width="7.199999999999999" height="6.0" rx="1.2" fill="#b5532c"/></g></svg>
+<span class="cnt">Prop sheet · 1024 × 1024</span>
+<div class="vth"><span class="on" style="background:#ececec"><i>Prop sheet</i></span><span style="display:grid;place-items:center;color:var(--t2);font-size:18px;background:var(--s3);box-shadow:inset 0 0 0 1.5px var(--dash)">+</span></div>
+<div class="fld"><span class="lb">Detail</span><div class="in1">the brass clasp</div></div>
+<div style="display:flex;align-items:center;gap:8px"><span class="tog"></span><span style="font-size:12px">No reference</span><span style="flex-grow:1"></span><button class="chip sm">1024 × 1024 · Turbo ›</button><button class="key sm">MAKE SHEET<small>≈ 25 s</small></button></div>
+<div style="display:flex;gap:8px;align-items:center"><div class="in1 ghtx" style="flex:1">Add a view</div><button class="chip sm">Add</button></div>
+</section></div><ol class="nl"><li>Top: front, side, back, top, one scale, one base line.</li><li>Bottom: the key detail close (Detail field, else the model picks), and the prop beside a grey human silhouette for size.</li><li>Plain light background; takes the Look's words only.</li></ol></section><section class="frame" aria-label="Place sheet"><h2 class="fh"><span class="fn">4</span>Place sheet</h2><p class="note">One picture, 4 views, the same light. Stand-in place.</p><div class="row2"><section class="dlg" style="width:520px"><div style="display:flex;align-items:center;gap:8px"><h2>@stop</h2><span class="mbg">Place</span><span style="flex-grow:1"></span><button class="chip sm" style="width:30px;padding:0" aria-label="Close"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<svg class="sheetimg wd" viewBox="0 0 640 360" role="img" aria-label="Place sheet, stand-in bus stop">
+<rect width="640" height="360" fill="#1d2a3a"/>
+<g><rect x="0" y="0" width="318" height="178" fill="#22344a"/><rect x="0" y="120" width="318" height="58" fill="#2b3036"/><rect x="40" y="70" width="110" height="60" fill="none" stroke="#9fb0c6" stroke-width="4"/><rect x="44" y="74" width="102" height="10" fill="#c8642e"/><circle cx="240" cy="40" r="10" fill="#e9c97a"/><path d="M240 50 210 130h60z" fill="#e9c97a" opacity=".25"/><rect x="236" y="50" width="8" height="80" fill="#5f6a78"/></g>
+<g><rect x="322" y="0" width="318" height="178" fill="#1f2f44"/><rect x="322" y="120" width="318" height="58" fill="#2b3036"/><rect x="480" y="60" width="130" height="70" fill="none" stroke="#9fb0c6" stroke-width="4"/><rect x="340" y="40" width="70" height="80" fill="#2a3b52"/><rect x="350" y="52" width="14" height="14" fill="#e9c97a"/><rect x="380" y="52" width="14" height="14" fill="#e9c97a"/></g>
+<g><rect x="0" y="182" width="318" height="178" fill="#24364c"/><rect x="40" y="200" width="240" height="120" fill="none" stroke="#9fb0c6" stroke-width="6"/><rect x="60" y="300" width="200" height="14" fill="#5f6a78"/><rect x="100" y="220" width="80" height="50" fill="#efe6d6"/><path d="M110 232h60M110 244h50M110 256h40" stroke="#1d2a3a" stroke-width="3"/></g>
+<g><rect x="322" y="182" width="318" height="178" fill="#efe6d6"/><g fill="none" stroke="#1d2a3a" stroke-width="2"><rect x="350" y="200" width="262" height="40"/><rect x="420" y="250" width="110" height="34"/><path d="M350 300h262"/><circle cx="560" cy="267" r="6"/></g><text x="430" y="272" font-family="Inter,sans-serif" font-size="10" fill="#1d2a3a"> </text><path d="M380 330l20-14 20 14" fill="none" stroke="#c8642e" stroke-width="2.5"/></g>
+<path d="M320 0v360M0 180h640" stroke="#0a0f16" stroke-width="4"/>
+</svg>
+<span class="cnt">Place sheet · 1536 × 864</span>
+<div class="vth"><span class="on" style="background:#1d2a3a"><i>Place sheet</i></span><span style="display:grid;place-items:center;color:var(--t2);font-size:18px;background:var(--s3);box-shadow:inset 0 0 0 1.5px var(--dash)">+</span></div>
+<div class="fld"><span class="lb">Detail</span><div class="in1">the ticket window</div></div>
+<div style="display:flex;align-items:center;gap:8px"><span class="tog"></span><span style="font-size:12px">No reference</span><span style="flex-grow:1"></span><button class="chip sm">1536 × 864 · Turbo ›</button><button class="key sm">MAKE SHEET<small>≈ 40 s</small></button></div>
+<div style="display:flex;gap:8px;align-items:center"><div class="in1 ghtx" style="flex:1">Add a view</div><button class="chip sm">Add</button></div>
+</section></div><ol class="nl"><li>Wide · reverse angle · the key area closer · a top-down layout.</li><li>The board's shape at 1536 long side. Light and time of day from the note; takes the Look's words and colours.</li><li>No people.</li></ol></section><section class="frame" aria-label="Look book"><h2 class="fh"><span class="fn">5</span>Look book</h2><p class="note">One Look per board. Every picture and shot run reads it.</p><div class="row2"><aside class="lookp" aria-label="Look"><div style="display:flex;align-items:center;gap:8px"><h2>Look</h2><span style="flex-grow:1"></span><button class="chip sm"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>From Looks</button><button class="chip sm" style="width:30px;padding:0" aria-label="Close"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="sec"><h3>Mood · 5 of 6</h3><div class="moods"><span class="kp" style="background-image:url(img/neon-alley.jpg)"><i>Key</i></span><span class="" style="background-image:url(img/look-practicals.jpg)"></span><span class="" style="background-image:url(img/look-window.jpg)"></span><span class="" style="background-image:url(img/look-silhouette.jpg)"></span><span class="" style="background-image:url(img/look-overhead.jpg)"></span><span class="add">+</span></div></div>
+<div class="sec"><h3>Colours</h3><div class="pal"><span><i style="background:#1d2a3a"></i>deep navy</span><span><i style="background:#c8642e"></i>rust</span><span><i style="background:#e9c97a"></i>sodium</span><span><i style="background:#5f8a86"></i>wet teal</span><span><i style="background:#efe6d6"></i>bone</span></div></div>
+<div class="sec"><h3>Style</h3><div class="words">35 mm film, low-key light, wet streets, sodium and teal, soft grain</div><span class="cnt">68 / 400</span></div>
+<div class="warnrow" style="font-size:12px;padding:8px 10px">Look changed · 6 out of date<span style="flex-grow:1"></span><button class="chip sm">Run them</button></div>
+</aside><section class="dlg" style="width:460px"><h2>Shot 1 · References</h2>
+<div class="refs"><span class="rf" style="background-image:url(img/mara-portrait.jpg)"><i>Picture 1</i></span><span class="rf" style="background:#ececec"><i>Picture 2</i></span><span class="rf" style="background-image:url(img/mara-bus.jpg)"><i>Picture 3</i></span><span class="rf" style="background-image:url(img/mara-street.jpg)"><i>Picture 4</i></span><span class="rf" style="background-image:url(img/mara-looks-back.jpg)"><i>Picture 5</i></span><span class="rf" style="background-image:url(img/mara-bus.jpg)"><i>Picture 6</i></span><span class="rf" style="background-image:url(img/mara-umbrella.jpg)"><i>Picture 7</i></span><span class="rf" style="background-image:url(img/mara-puddle.jpg)"><i>Picture 8</i></span><span class="rf" style="background-image:url(img/neon-alley.jpg);box-shadow:0 0 0 2px var(--a1)"><i>Look</i></span></div>
+<span class="cnt">9 pictures (of 9): 2 assets, 6 panels, Look</span>
+<div style="display:flex;align-items:center;gap:8px"><span class="tog on"></span><span style="font-size:12px">Look</span></div>
+<span class="cnt bad">With 7 panels: Look left out</span></section></div><ol class="nl"><li><b>Mood</b>: up to 6; the key is the only one sent to a model.</li><li><b>Colours</b>: 5, filled from the pictures, each editable; names go in prompts.</li><li><b>Style</b>: words added once at the end: “Look: … Palette: …”.</li><li><b>Where</b>: sheets get words only (a place also colours); Film panels and image blocks words, colours, key; Sketch panels none; H3 References the key last, only when a slot is free; LTX and first/last words only.</li><li><b>Off</b> per block: the Look switch.</li></ol></section><section class="frame" aria-label="Script lane · a scene"><h2 class="fh"><span class="fn">6</span>Script lane · a scene</h2><p class="note">Heading, script, breakdown.</p><div class="sheet7" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);width:1000px"><div class="shd"><span class="kb k-scene" style="font-size:11px;line-height:18px;padding:0 7px">Scene</span><h2>Scene 1</h2><span class="mono" style="font-size:12px;color:var(--t2)">0:00 – 0:08 · 1 frame</span><span style="flex-grow:1"></span><button class="chip sm" style="width:30px;padding:0" aria-label="Close"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="pane"><div class="in1" style="font-family:'JetBrains Mono',monospace">EXT. BUS STOP – NIGHT</div><div class="script"><b>EXT. BUS STOP – NIGHT</b>
+
+Rain. MARA (30s, yellow raincoat) checks the empty road.
+The last bus pulls away. A paper TICKET in her hand.
+
+<b>MARA</b>
+Not again.
+
+She runs.</div></div>
+<div class="pane mid"><h3>Breakdown</h3>
+<div class="bdn"><span class="gl">Cast</span><span class="rc big ch">@mara</span></div>
+<div class="bdn"><span class="gl">Props</span><span class="rc big">@ticket</span></div>
+<div class="bdn"><span class="gl">Place</span><span class="rc big lk">@stop</span></div>
+<span style="flex-grow:1"></span>
+<button class="key sm">BREAK DOWN<small>Assistant</small></button><button class="chip sm"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M4 6h16M4 12h10M4 18h7"/></svg>Make frames</button></div></div><ol class="nl"><li>Scene blocks never run; Send skips the lane.</li><li>Breakdown = the scene's refs (its assets); a frame under it starts with them.</li><li>Break down asks the Assistant; paste or upload a script: one scene per heading.</li></ol></section><section class="frame" aria-label="The Assistant breaks down a script"><h2 class="fh"><span class="fn">7</span>The Assistant breaks down a script</h2><p class="note">Script → assets → sheets → frames, checking as it goes.</p><div style="display:flex;gap:16px;align-items:flex-start"><div style="flex:1 1 auto;min-width:0"><div class="mb" style="--px:44px;--px4:176px;--lh:100px"><div class="rul" aria-hidden="true"><span style="left:0px">0:00</span><span style="left:176px">0:04</span></div>
+<div style="position:relative;display:flex;flex-direction:column;gap:6px">
+<div class="ln"><div class="lh"><b>Script</b><small>1 scene</small></div><div class="lt" style="width:360px;height:70px"><div class="blk " role="button" aria-label="Scene block EXT. BUS STOP" style="left:2px;width:348px"><div class="bh"><span class="kb k-scene">Scene</span><b>EXT. BUS STOP</b><span class="len"></span></div><div class="scn"><span class="hd2">EXT. BUS STOP – NIGHT</span><span class="l1">Rain. Mara checks the empty road.</span></div><div class="bf"><span class="rc ch">@mara</span><span class="rc ">@ticket</span><span class="rc lk">@stop</span></div></div></div></div>
+<div class="ln"><div class="lh"><b>Storyboard</b><small>1 frame</small></div><div class="lt" style="width:360px;height:100px"><div class="blk prop" role="button" aria-label="Board block Frame 1 · waits" style="left:2px;width:348px"><div class="bh"><span class="kb k-board">Board</span><b>Frame 1 · waits</b><span class="len">8 s · 6</span></div><div class="pnl"><i class="e" style="width:54.0px"><em>1</em></i><i class="e" style="width:54.0px"><em>2</em></i><i class="e" style="width:54.0px"><em>3</em></i><i class="e" style="width:54.0px"><em>4</em></i><i class="e" style="width:54.0px"><em>5</em></i><i class="e" style="width:54.0px"><em>6</em></i></div><div class="bf"><span class="rc ch">@mara</span><span class="rc lk">@stop</span><span style="flex-grow:1"></span><span class="tag">New</span></div></div></div></div>
+</div></div>
+<div style="display:flex;gap:8px;margin-top:10px"><div style="width:112px;display:flex;flex-direction:column;gap:4px"><div class="sheetimg sqr" style="background:#ececec;border-radius:10px"></div><span class="cnt">@mara · Turnaround</span></div><div style="width:112px;display:flex;flex-direction:column;gap:4px"><div class="sheetimg sqr" style="background:#ececec;border-radius:10px"></div><span class="cnt">@ticket · Prop sheet</span></div><div style="width:112px;display:flex;flex-direction:column;gap:4px"><div class="sheetimg sqr" style="background:#1d2a3a;border-radius:10px"></div><span class="cnt">@stop · Place sheet</span></div></div></div><div class="drw"><div class="dh"><h2 style="margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:16px">Assistant</h2><span class="stp">on The Last Bus</span></div>
+<div class="msg">Break down scene 1.</div>
+<div class="msg a">Cast <b>@mara</b> (new: 30s, yellow raincoat, short dark hair). Prop <b>@ticket</b> (new). Place <b>@stop</b> (new: rainy night, sodium light). “35 mm, wet streets” moved to the Look.</div>
+<div class="nr"><span class="mono" style="margin:0">edit_board · 3 assets · scene refs</span><span class="mono">rev 4</span></div>
+<div class="nr"><span class="mono" style="margin:0">make_views · 3 sheets</span><span class="mono">3 / 3</span></div>
+<div class="msg a">Checked the sheets: @mara's back view had no hood. Remade it.</div>
+<div class="nr"><span class="mono" style="margin:0">edit_board · frame 1 · 6 panels</span><span class="mono">rev 6</span></div>
+<div class="ask" style="position:static"><b>Draw 6 panels, ≈ 2 min?</b><div class="row"><button class="ghost">Not now</button><button class="key sm">Yes, draw</button></div></div></div></div><ol class="nl"><li><b>Breakdown</b>: adds missing assets with notes (who or what, never the style), sets the scene's refs.</li><li><b>Style</b> found in notes moves to the Look (asks first).</li><li><b>Sheets</b>: make_views with no views; looks at each, remakes what is off.</li><li><b>Storyboard</b>: frames and panels per plan 50; panels draw without a card within the limit.</li></ol></section><section class="frame" aria-label="Right-click menus"><h2 class="fh"><span class="fn">8</span>Right-click menus</h2><p class="note">Shared menu.</p><div class="mgrid" style="grid-template-columns:repeat(3,320px)"><figure class="sc"><figcaption>A SHEET</figcaption><div class="mstage" style="width:320px;height:220px"><div class="cm" role="menu" aria-label="@mara · Turnaround" style="left:16px;top:16px"><span class="hd">@mara · Turnaround</span><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span class="lb">Open full screen</span><kbd>F</kbd></button><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg><span class="lb">Make again</span></button><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span class="lb">Make it the first</span></button><span class="sep" role="separator"></span><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg><span class="lb">Take off the sheet</span></button></div></div></figure><figure class="sc"><figcaption>THE LOOK CHIP · A MOOD PICTURE</figcaption><div class="mstage" style="width:320px;height:250px"><div class="cm" role="menu" aria-label="Look" style="left:16px;top:16px"><span class="hd">Look</span><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span class="lb">Edit look</span></button><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg><span class="lb">Import from Looks</span></button><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3"/></svg><span class="lb">Make it the key</span></button><span class="sep" role="separator"></span><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M18 6 6 18M6 6l12 12"/></svg><span class="lb">Remove picture</span></button><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg><span class="lb">Clear look</span></button></div></div></figure><figure class="sc"><figcaption>A SCENE</figcaption><div class="mstage" style="width:320px;height:220px"><div class="cm" role="menu" aria-label="Scene 1" style="left:16px;top:16px"><span class="hd">Scene 1</span><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg><span class="lb">Break down</span></button><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M4 6h16M4 12h10M4 18h7"/></svg><span class="lb">Make frames</span></button><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span class="lb">Edit script</span><kbd>↵</kbd></button><span class="sep" role="separator"></span><button type="button" class="mi " role="menuitem"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ic"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg><span class="lb">Delete</span><kbd>⌫</kbd></button></div></div></figure></div><ol class="nl"><li>Ids: sheet.open, sheet.remake, sheet.first, sheet.remove; look.edit, look.import, look.key, look.remove_picture, look.clear; scene.break_down, scene.make_frames, scene.edit, scene.delete.</li><li>No “Use as first frame” on a sheet.</li></ol></section><section class="frame" aria-label="What goes away"><h2 class="fh"><span class="fn">9</span>What goes away</h2><p class="note">Removed, not hidden. Kept: No reference, Add a view.</p><div style="display:flex;flex-direction:column;gap:14px"><div class="gone"><div class="was">Make views toggles: Front, Side, Back, Full figure · Wide, Reverse angle</div><div class="ar">→</div><div class="gnw">Make sheet · Add a view</div><div class="was">Frame Style: Film, Sketch, Rough, Full</div><div class="ar">→</div><div class="gnw">Panels' look: Film, Sketch</div><div class="was">Frame Size, Angle, Move and Line</div><div class="ar">→</div><div class="gnw">Each panel's Camera and Line</div><div class="was">Rough cut</div><div class="ar">→</div><div class="gnw">Animatic</div><div class="was">Style words in notes</div><div class="ar">→</div><div class="gnw">The Look</div></div><div class="warnrow">Magic boards made before 0.1.0-alpha.10 are removed; their takes stay in the Gallery.</div></div><ol class="nl"><li>Old boards: deleted at the release (no conversion); every take stays in the Gallery.</li><li>Runs on the dev stack at the end of the build; on the Mac app when the release is installed.</li></ol></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":6760}}'>
+class Component extends DCLogic {
+state = { theme: null };
+renderVals() {
+return {
+theme: this.state.theme ?? this.props.theme ?? 'forest',
+setTheme: (e) => this.setState({ theme: e.target.value })
+};
+}
+}
+</script>
+</body>
+</html>

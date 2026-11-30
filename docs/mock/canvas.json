@@ -691,6 +691,16 @@
       "x": 7600,
       "y": 0,
       "page": "timeline"
+    },
+    "Preproduction.dc.html": {
+      "expand": "fill",
+      "h": 6760,
+      "is_interactive": true,
+      "title": "Magic \u00b7 pre-production: character, prop and place sheets, the Look book, the script lane and breakdown, the Assistant, what goes away (plan 51)",
+      "w": 1440,
+      "x": 9120,
+      "y": 0,
+      "page": "timeline"
     }
   },
   "createdOnFiles": {
@@ -853,7 +863,8 @@
     "SoundAndDisable.dc.html",
     "Revoice.dc.html",
     "Upscale.dc.html",
-    "StoryboardPanels.dc.html"
+    "StoryboardPanels.dc.html",
+    "Preproduction.dc.html"
   ],
   "pages": [
     {
