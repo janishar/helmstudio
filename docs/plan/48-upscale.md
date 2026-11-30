@@ -3,7 +3,7 @@
 alpha.9 row 28 (owner, 2026-11-30, after the proof of concept in `~/GenAI/upscale-poc`: "plan to use 3b as default and 7b
 when choosen. but how will it fit in h3 workflow"; "use the comfyui then clone when installed"). Board:
 docs/mock/Upscale.dc.html; menus: docs/mock/ContextMenus.dc.html frame 17. Contract 1.124 (alpha.9 is at 1.123). Owner,
-2026-11-30: "yes build it" (phases 0 to 3; NVIDIA, phase 4, in the backlog). Phases 0 and 1 built (below).
+2026-11-30: "yes build it" (phases 0 to 3; NVIDIA, phase 4, in the backlog). Phases 0, 1 and 2 built (below).
 
 ## The feature
 
@@ -277,6 +277,30 @@ The Gallery's Upscale, 3B and 7B, on API 1.124 (contracts/README.md "Upscale"):
 - **Not measured yet** (memory): a real run through the app; the untiled golden; 1080p and 2× (so their peaks and times
   are the formulas' guesses, tiled).
 
+## Phase 2 as built (2026-11-30, overnight)
+
+Magic's Upscale… and Draft, then upscale, on API 1.124 extended (contracts/README.md "Upscale: Magic"):
+
+- **Upscale…** (`block.upscale`, after Compare takes) opens the dialog on the shot's shown take, Size Canvas first:
+  `POST …/magic/boards/{board_id}/blocks/{block}/upscale` (MagicUpscale; `plan: true` answers UpscalePlan with
+  `canvas` first) makes a board run of the block (`magic_runs.upscale_of`, its key in `magic_runs.upscale`; migration
+  00072). A succeeded upscale with that key still on the block is pinned and nothing runs.
+- **Draft, then upscale**: `MagicTarget.draft` and a video block's `draft` (the canvas op's and the block op's
+  `draft`, in api/magic and lib/magic.ts, edits.canvas.json's cases). Run makes the draft run at the draft size
+  (`draft`, its made-at the draft's size); the projector's new `Chain` hook (studio's `ChainUpscale`, in the status
+  transaction, as the owner, in a savepoint) queues its upscale to the canvas when it succeeds. Run with a current
+  draft upscales it again when the canvas or the model changed; otherwise it makes a new draft.
+- **Status and plan**: `MagicStatus.step` and `steps`, a failed or refused upscale's error on the block (done with
+  `error`), out of date when a newer draft exists (studio and the web's statusOf); `MagicPlanBlock.steps` with the
+  draft at its size plus the upscale's time.
+- **Web**: the Canvas dialog's Draft, then upscale (board frame 4A), a shot's own setting in its dialog (4D), the
+  block chip "Draft" then "Upscaling" (4B), the Upscaled mark on a block and Compare takes' names (4C), the dialog's
+  Magic mode (1A).
+- **The Assistant and helm mcp**: `upscale`'s `board`; `edit_board`'s and `try_board_edit`'s `draft`; the director
+  skill's, the H3, LTX and seedvr2 guides' and the knowledge's lines.
+- **Not done**: Magic's toast "Shot 1 upscaled · Undo" (board frame 3D): the dialog's result shows instead; not
+  checked in a browser; no real H3 → SeedVR2 pair run.
+
 ## Calls made for the owner (2026-11-30, review on the board)
 
 1. SeedVR2 3B is the default and 7B the choice (owner); 7B is shown with its time and peak, never picked by itself.
@@ -321,6 +345,32 @@ The Gallery's Upscale, 3B and 7B, on API 1.124 (contracts/README.md "Upscale"):
 26. `after` is the caller's oldest open run on that host (a running one first), titled by its workflow; a Magic
     block's name comes with phase 2 (decided overnight, 2026-11-30).
 27. The Gallery dialog has no poster on top and no Sound line (the board's 1B has neither) (decided overnight,
+    2026-11-30).
+28. `canvas` is the board's canvas as it is (snapped to 8), not the take's aspect fitted: the draft was made for the
+    canvas's shape, and the final take then has no made-at badge; the take route refuses it (`canvas is a board's
+    size`) (decided overnight, 2026-11-30).
+29. The chain runs in the projector's status transaction (a `Chain` hook set to studio's `ChainUpscale`), as the
+    owner (RLS) in a savepoint: no new loop, no outbox message; a refusal is kept on the draft's row and shown as the
+    block's error, the draft staying its take (decided overnight, 2026-11-30).
+30. Draft, then upscale applies to a video shot whose model is on a runner (not a `server` env) with a width and
+    height field, whose request has no own size, on a canvas whose short side is above the draft's; dialogues and
+    other kinds ignore it (decided overnight, 2026-11-30).
+31. The draft's size is the canvas's shape with its short side the draft's height, then the model's grid; the dialog
+    labels it with the short side on 16 and the long on 64 (640×368, 832×480, 1024×576 for 1280×736: the board's
+    864×480 is H3's own grid, which the web cannot know) (decided overnight, 2026-11-30).
+32. The reuse key is (take, width, height, model, tiles as resolved); Run's re-upscale of a current draft matches any
+    tiles. A reused take is pinned (studio's write `pin`) (decided overnight, 2026-11-30).
+33. Run on a block whose shown take is already its current draft's upscale at the canvas and model makes a new
+    draft ("Run again"); otherwise a current draft is upscaled again (the canvas or the model changed) (decided
+    overnight, 2026-11-30).
+34. The plan always counts both steps for a draft-on block (the draft at its size by the model's rate, plus the
+    Upscale time formula at the canvas over the block's frames), even when Run would only re-upscale (decided
+    overnight, 2026-11-30).
+35. A pinned take stays shown when a pair finishes (pins win, as for any run); the status is out of date when the
+    pinned upscale's draft is no longer the newest (board 6C) (decided overnight, 2026-11-30).
+36. The Canvas dialog's time line uses the board's first shot's model's pack rate (else the kind's first) and hides
+    without one; the shot's setting shows "Off: full size" without a time (decided overnight, 2026-11-30).
+37. The block chip reads "Draft 40%" and "Upscaling 40%" (the board's 4B words with the progress) (decided overnight,
     2026-11-30).
 
 ## Open questions
