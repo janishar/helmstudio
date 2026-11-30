@@ -280,18 +280,33 @@ func (s *Service) Upscale(ctx context.Context, caller common.Caller, takeID stri
 		if why := upscaleCheck(t); why != "" {
 			return network.NewUnprocessableError(why, nil)
 		}
-		if body.Size.Named == "canvas" {
+		// API 1.124 (phase 3): a Timeline clip's: canvas is the sequence's, the run in its session
+		var canvas *magic.Target
+		var seq *timelineRow
+		if body.Timeline != nil {
+			row, err := readTimeline(ctx, tx, body.Timeline.TimelineID, false)
+			if err != nil {
+				return err
+			}
+			d := row.doc()
+			canvas, seq = &magic.Target{Width: d.Target.Width, Height: d.Target.Height}, &row
+		} else if body.Size.Named == "canvas" {
 			return network.NewUnprocessableError("canvas is a board's size", nil)
 		}
 		var workflow registry.Workflow
 		var node string
-		if plan, workflow, node, err = s.upscalePlan(ctx, tx, caller.ID, t, body, nil); err != nil || body.Plan {
+		if plan, workflow, node, err = s.upscalePlan(ctx, tx, caller.ID, t, body, canvas); err != nil || body.Plan {
 			return err
 		}
 		if err := planRefused(plan); err != nil {
 			return err
 		}
-		sid, err := upscaleSession(ctx, tx, caller.ID, t.SessionID)
+		var sid string
+		if seq != nil {
+			sid, err = s.timelineSession(ctx, tx, seq)
+		} else {
+			sid, err = upscaleSession(ctx, tx, caller.ID, t.SessionID)
+		}
 		if err != nil {
 			return err
 		}
@@ -357,6 +372,7 @@ func (s *Service) upscaleTool(ctx context.Context, caller common.Caller, req *me
 			Revision int    `json:"revision"`
 			Block    string `json:"block"`
 		} `json:"board"` // API 1.124: a shot's upscale as its board run
+		Timeline *dto.UpscaleTimeline `json:"timeline"` // API 1.124 (phase 3): a sequence clip's (canvas the sequence's)
 	}
 	if err := strictArgs(req.Args, &a); err != nil {
 		return toolErr("invalid", "args: %v", err)
@@ -364,7 +380,7 @@ func (s *Service) upscaleTool(ctx context.Context, caller common.Caller, req *me
 	if !utility.IsUUID(a.TakeID) {
 		return toolErr("invalid", "args: take_id must be a uuid")
 	}
-	body := &dto.UpscaleRequest{Size: a.Size, Model: a.Model, Tiles: a.Tiles, Plan: true}
+	body := &dto.UpscaleRequest{Size: a.Size, Model: a.Model, Tiles: a.Tiles, Plan: true, Timeline: a.Timeline}
 	var board *dto.MagicUpscale
 	if a.Board != nil {
 		board = &dto.MagicUpscale{Revision: a.Board.Revision, Size: a.Size, Model: a.Model, Tiles: a.Tiles, Plan: true}

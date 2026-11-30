@@ -278,6 +278,9 @@ func (s *Service) ChainUpscale(ctx context.Context, tx pgx.Tx, run model.Run) er
 	if run.Status != "succeeded" {
 		return nil
 	}
+	if err := s.chainExport(ctx, tx, run); err != nil { // API 1.124 (phase 3): Upscale them first's export
+		return err
+	}
 	var boardID, block, hash string
 	var via *string
 	var key upscaleKey

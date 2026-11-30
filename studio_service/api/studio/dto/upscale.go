@@ -43,10 +43,16 @@ var errSize = sizeError{}
 
 // UpscaleRequest is POST /takes/{id}/upscale.
 type UpscaleRequest struct {
-	Size  *UpscaleSize `json:"size"`
-	Model *string      `json:"model"`
-	Tiles *string      `json:"tiles"`
-	Plan  bool         `json:"plan"`
+	Size     *UpscaleSize     `json:"size"`
+	Model    *string          `json:"model"`
+	Tiles    *string          `json:"tiles"`
+	Plan     bool             `json:"plan"`
+	Timeline *UpscaleTimeline `json:"timeline"` // API 1.124 (phase 3): canvas the sequence's
+}
+
+// UpscaleTimeline is a Timeline clip's upscale: its sequence (API 1.124, phase 3).
+type UpscaleTimeline struct {
+	TimelineID string `json:"timeline_id"`
 }
 
 // Validate checks the shape (sizes against the take are the plan's).

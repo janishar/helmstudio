@@ -63,20 +63,21 @@ type mediaRow struct {
 	Failure                              json.RawMessage
 	CreatedAt, HeardAt                   time.Time
 	StartedAt, FinishedAt                *time.Time
-	TakeIDs                              []string // thumbs: its takes, in input order
-	VideoTakeID                          *string  // mux (API 1.79): the video take; SourceTakeID is the audio
-	SendID                               *string  // bake (API 1.82): the Magic send it bakes for
+	TakeIDs                              []string        // thumbs: its takes, in input order
+	VideoTakeID                          *string         // mux (API 1.79): the video take; SourceTakeID is the audio
+	SendID                               *string         // bake (API 1.82): the Magic send it bakes for
+	Upscale                              json.RawMessage // export (API 1.124): Upscale them first (exportUpscale)
 }
 
 const mediaCols = `id::text, owner_id::text, kind, status, host, env, timeline_id::text, timeline_name, revision, parents,
 	source_take_id::text, at, mode, reason, frames, progress, take_id::text, failure, created_at, heard_at, started_at,
-	finished_at, take_ids::text[], video_take_id::text, send_id::text`
+	finished_at, take_ids::text[], video_take_id::text, send_id::text, upscale`
 
 func (r mediaRow) dto() dto.MediaJob {
 	return dto.MediaJob{ID: r.ID, Kind: r.Kind, Status: r.Status, Host: r.Host, Env: r.Env, TimelineID: r.TimelineID,
 		Revision: r.Revision, SourceTakeID: r.SourceTakeID, Mode: r.Mode, Reason: r.Reason, Progress: nullable(r.Progress),
 		TakeID: r.TakeID, Failure: nullable(r.Failure), CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
-		VideoTakeID: r.VideoTakeID, SendID: r.SendID}
+		VideoTakeID: r.VideoTakeID, SendID: r.SendID, Upscale: nullable(r.Upscale)}
 }
 
 // mediaCommand is cmd.media.job's data.
@@ -158,15 +159,20 @@ func insertMediaJob(ctx context.Context, tx pgx.Tx, j mediaRow, command mediaCom
 			MaxOpenMediaJobs), nil)
 	}
 	row, err := one[mediaRow](ctx, tx, `INSERT INTO media_jobs (id, owner_id, kind, host, env, timeline_id, timeline_name,
-		revision, parents, source_take_id, at, mode, reason, frames, take_ids, video_take_id, send_id) VALUES ($1, $2, $3, $4, $5,
-		$6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING `+mediaCols, j.ID, j.OwnerID, j.Kind, j.Host, j.Env,
-		j.TimelineID, j.TimelineName, j.Revision, j.Parents, j.SourceTakeID, j.At, j.Mode, j.Reason, j.Frames, j.TakeIDs,
-		j.VideoTakeID, j.SendID)
-	if err != nil {
+		revision, parents, source_take_id, at, mode, reason, frames, take_ids, video_take_id, send_id, upscale) VALUES ($1, $2,
+		$3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING `+mediaCols, j.ID, j.OwnerID, j.Kind,
+		j.Host, j.Env, j.TimelineID, j.TimelineName, j.Revision, j.Parents, j.SourceTakeID, j.At, j.Mode, j.Reason, j.Frames,
+		j.TakeIDs, j.VideoTakeID, j.SendID, j.Upscale)
+	if err != nil || command.Kind == "" { // API 1.124: an export waiting for its upscales is sent when they end
 		return row, err
 	}
 	command.host, command.env = j.Host, j.Env
-	return row, messaging.Enqueue(ctx, tx, messaging.Command{JobID: j.ID, OwnerID: j.OwnerID, MsgID: j.ID + ":1", Data: command})
+	return row, enqueueMedia(ctx, tx, j.ID, j.OwnerID, command)
+}
+
+// enqueueMedia sends a job's command (through the outbox).
+func enqueueMedia(ctx context.Context, tx pgx.Tx, jobID, ownerID string, command mediaCommand) error {
+	return messaging.Enqueue(ctx, tx, messaging.Command{JobID: jobID, OwnerID: ownerID, MsgID: jobID + ":1", Data: command})
 }
 
 // ------------------------------------------------------------------ export plan
@@ -183,7 +189,8 @@ type planned struct {
 
 // plan is the export plan of doc (a stored revision of row): normalized against the takes now, with the env that
 // would run it.
-func (s *Service) plan(ctx context.Context, tx pgx.Tx, row timelineRow, revision int, doc timeline.Doc, host *string) (planned, error) {
+func (s *Service) plan(ctx context.Context, tx pgx.Tx, row timelineRow, revision int, doc timeline.Doc, body *dto.TimelineExportCreate) (planned, error) {
+	host := body.Host
 	rules, rows, err := loadTakes(ctx, tx, row.OwnerID, docTakeIDs(doc))
 	if err != nil {
 		return planned{}, err
@@ -207,6 +214,11 @@ func (s *Service) plan(ctx context.Context, tx pgx.Tx, row timelineRow, revision
 	for _, r := range p.Blocked {
 		out.Blocked = append(out.Blocked, exportReason(r, doc, rules))
 	}
+	model := "3b"
+	if body.Upscale != nil {
+		model = body.Upscale.Model
+	}
+	out.BelowCanvas = belowCanvas(doc, rows, model) // API 1.124
 	result := planned{rules: p, doc: doc, takes: rules, rows: rows}
 	if env, ok := s.mediaEnv(host); ok {
 		hardware := env.Media.Encoders[0] != "libx264" // VideoToolbox or (API 1.18) NVENC
@@ -307,7 +319,7 @@ func (s *Service) PlanExport(ctx context.Context, caller common.Caller, id strin
 		if err != nil {
 			return err
 		}
-		p, err := s.plan(ctx, tx, row, revision, doc, body.Host)
+		p, err := s.plan(ctx, tx, row, revision, doc, body)
 		out = p.out
 		return err
 	})
@@ -320,6 +332,7 @@ func (s *Service) ExportTimeline(ctx context.Context, caller common.Caller, id s
 		return dto.MediaJob{}, network.NewUnprocessableError("revision is required", nil)
 	}
 	var out mediaRow
+	var runs []dto.Run
 	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
 		row, err := readTimeline(ctx, tx, id, true)
 		if err != nil {
@@ -333,7 +346,7 @@ func (s *Service) ExportTimeline(ctx context.Context, caller common.Caller, id s
 				return network.NewUnprocessableError("host "+*body.Host+" cannot export", nil)
 			}
 		}
-		p, err := s.plan(ctx, tx, row, row.Revision, row.doc(), body.Host)
+		p, err := s.plan(ctx, tx, row, row.Revision, row.doc(), body)
 		if err != nil {
 			return err
 		}
@@ -347,33 +360,52 @@ func (s *Service) ExportTimeline(ctx context.Context, caller common.Caller, id s
 		} else if open {
 			return network.NewConflictError("an export of this sequence is already running", nil)
 		}
-		keys, parents := map[string]string{}, []string{}
-		for _, t := range p.doc.Tracks {
-			for _, c := range t.Clips {
-				if take, ok := p.rows[c.Take()]; ok {
-					keys[take.ID] = take.Key
-					if !slices.Contains(parents, take.ID) {
-						parents = append(parents, take.ID)
-					}
+		if body.Upscale != nil && len(p.out.BelowCanvas) > 0 { // API 1.124: Upscale them first
+			out, runs, err = s.exportUpscales(ctx, tx, caller, row, p, body)
+			return err
+		}
+		j, command, err := exportJob(p, row, utility.NewID())
+		if err != nil {
+			return err
+		}
+		out, err = insertMediaJob(ctx, tx, j, command)
+		return err
+	})
+	if err != nil {
+		return out.dto(), err
+	}
+	for i := range runs {
+		if err := s.placeQueued(ctx, &runs[i]); err != nil {
+			return out.dto(), err
+		}
+	}
+	return out.dto(), nil
+}
+
+// exportJob is the export of plan p (row's revision it planned) as job jobID: its row and its command.
+func exportJob(p planned, row timelineRow, jobID string) (mediaRow, mediaCommand, error) {
+	keys, parents := map[string]string{}, []string{}
+	for _, t := range p.doc.Tracks {
+		for _, c := range t.Clips {
+			if take, ok := p.rows[c.Take()]; ok {
+				keys[take.ID] = take.Key
+				if !slices.Contains(parents, take.ID) {
+					parents = append(parents, take.ID)
 				}
 			}
 		}
-		job, err := timeline.BuildExport(p.doc, p.takes, keys, p.rules)
-		if err != nil {
-			return network.NewConflictError(err.Error(), nil)
-		}
-		jobID := utility.NewID()
-		parentsJSON, _ := json.Marshal(parents)
-		out, err = insertMediaJob(ctx, tx, mediaRow{ID: jobID, OwnerID: caller.ID, Kind: "export", Host: p.env.Host,
-			Env: p.env.Env, TimelineID: &row.ID, TimelineName: &row.Name, Revision: &row.Revision, Parents: parentsJSON,
-			Mode: &job.Mode, Frames: &job.Frames},
-			mediaCommand{Kind: "export", Inputs: job.Inputs, OutputPrefix: common.OwnerPrefix(caller.ID) + "exports/" + jobID + "/",
-				Export: &mediaExport{TimelineID: row.ID, Revision: row.Revision, Mode: job.Mode, Target: job.Target,
-					Frames: job.Frames, Samples: job.Samples, VideoBitrate: job.VideoBitrate, Args: job.Args, Concat: job.Concat,
-					Expect: job.Expect, ConformArgs: job.ConformArgs}})
-		return err
-	})
-	return out.dto(), err
+	}
+	job, err := timeline.BuildExport(p.doc, p.takes, keys, p.rules)
+	if err != nil {
+		return mediaRow{}, mediaCommand{}, network.NewConflictError(err.Error(), nil)
+	}
+	parentsJSON, _ := json.Marshal(parents)
+	return mediaRow{ID: jobID, OwnerID: row.OwnerID, Kind: "export", Host: p.env.Host, Env: p.env.Env, TimelineID: &row.ID,
+			TimelineName: &row.Name, Revision: &row.Revision, Parents: parentsJSON, Mode: &job.Mode, Frames: &job.Frames},
+		mediaCommand{Kind: "export", Inputs: job.Inputs, OutputPrefix: common.OwnerPrefix(row.OwnerID) + "exports/" + jobID + "/",
+			Export: &mediaExport{TimelineID: row.ID, Revision: row.Revision, Mode: job.Mode, Target: job.Target,
+				Frames: job.Frames, Samples: job.Samples, VideoBitrate: job.VideoBitrate, Args: job.Args, Concat: job.Concat,
+				Expect: job.Expect, ConformArgs: job.ConformArgs}}, nil
 }
 
 // ListExports is the sequence's exports, newest first.
@@ -421,6 +453,9 @@ func (s *Service) CancelMediaJob(ctx context.Context, caller common.Caller, id s
 		}
 		if jobEnded[out.Status] {
 			return network.NewConflictError("job already ended", nil)
+		}
+		if waitingUpscale(out) { // API 1.124: never sent; its runs go on
+			return endMedia(ctx, tx, &out, "cancelled", nil)
 		}
 		if s.mediaKeyLive(out, time.Now()) {
 			ask = true
@@ -520,7 +555,7 @@ func SweepMediaJobs(ctx context.Context, pool *pgxpool.Pool, reg *registry.Regis
 	var silent, unused []string
 	err := common.System(ctx, pool, func(tx pgx.Tx) error {
 		open, err := collect[mediaRow](ctx, tx, `SELECT `+mediaCols+` FROM media_jobs WHERE status IN ('queued', 'running')
-			FOR UPDATE SKIP LOCKED`)
+			AND NOT coalesce((upscale->>'waiting')::boolean, false) FOR UPDATE SKIP LOCKED`) // 1.124: one waiting is not sent
 		if err != nil {
 			return err
 		}
