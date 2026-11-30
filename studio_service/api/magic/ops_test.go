@@ -202,3 +202,16 @@ func TestMagicPanelsReplay(t *testing.T) { checkedReplay(t, "edits.panels.json")
 // TestMagicScriptReplay checks fixtures/magic/edits.script.json (API 1.127: the Script lane, scene blocks, a frame under
 // a scene starting with its refs, and their refusals) as edits.clipfit.json is checked.
 func TestMagicScriptReplay(t *testing.T) { checkedReplay(t, "edits.script.json") }
+
+// TestRequestKindFilled: a block added without request.kind takes the block's kind (the Assistant leaves it out).
+func TestRequestKindFilled(t *testing.T) {
+	d := Empty(Target{Width: 848, Height: 480, FPS: 24, SampleRate: 48000})
+	d.Lanes = []*Lane{{ID: "story", Name: "Storyboard", Role: "storyboard"}}
+	r := Apply(d, Op{Name: "add", Raw: json.RawMessage(`{"op":"add","block":{"id":"f1","lane":"story","at":0,"length":48,"kind":"frame","request":{"prompt":"x"}},"mode":"overwrite"}`)})
+	if r.Error != "" || Check(r.Doc) != "" {
+		t.Fatalf("%q %q", r.Error, Check(r.Doc))
+	}
+	if k := r.Doc.Blocks[0].Request["kind"]; k != "frame" {
+		t.Fatalf("kind %v", k)
+	}
+}

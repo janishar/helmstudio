@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -954,6 +955,15 @@ func Apply(doc Doc, op Op) Applied {
 	r := apply(doc, op)
 	if r.Error == "" {
 		r.Doc = r.Doc.filled()
+		for _, b := range r.Doc.Blocks { // a request without its kind takes the block's (the Assistant often leaves it out)
+			if k, _ := b.Request["kind"].(string); k == "" && slices.Contains(Kinds, b.Kind) {
+				b.Request = maps.Clone(b.Request)
+				if b.Request == nil {
+					b.Request = map[string]any{}
+				}
+				b.Request["kind"] = b.Kind
+			}
+		}
 		NormPanels(&r.Doc) // API 1.127: every frame's panels fill it
 	}
 	return r
