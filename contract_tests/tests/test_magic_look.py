@@ -117,3 +117,32 @@ def test_the_look_goes_on_sheets_and_frames(api):
         )
     )["board"]
     assert "look_book" not in board["doc"]
+
+
+def test_an_own_look_replaces_the_boards_on_its_block(api):
+    # plan 51 phase 5 (owner, 2026-12-01: "Yes, build it"): request.look_book a Look is the block's own, in place of the
+    # board's on its run; its refusals as the board's, prefixed by the block
+    b = ok(api.post(BOARDS, json={"name": "Own look", "doc": board_doc()}), 201)
+    base, f1 = f"{BOARDS}/{b['id']}", board_doc()["blocks"][0]
+    dream = {"words": "pastel haze", "palette": [], "pictures": []}
+    ops = [
+        {"op": "look_book", "set": {**LOOK, "pictures": []}},
+        {"op": "block", "id": "f1", "set": {"request": {**f1["request"], "look_book": dream}}},
+    ]
+    board = ok(api.post(f"{base}/edits", json={"base_revision": 1, "ops": ops}))["board"]
+    assert board["doc"]["blocks"][0]["request"]["look_book"] == dream
+    r = ok(api.post(f"{base}/run", json={"revision": board["revision"], "blocks": ["f1"]}), 202)
+    prompt = ok(api.get(f"{STUDIO}/runs/{r['started'][0]['run_id']}"))["inputs"]["prompt.text"]
+    assert prompt.endswith("Look: pastel haze.") and "35 mm" not in prompt
+    bad = {**dream, "key": "33333333-3333-4333-8333-333333333333"}
+    r = api.post(
+        f"{base}/edits",
+        json={
+            "base_revision": board["revision"],
+            "ops": [
+                {"op": "block", "id": "f1", "set": {"request": {**f1["request"], "look_book": bad}}}
+            ],
+        },
+    )
+    assert r.status_code == 422
+    assert r.json()["detail"] == "blocks[0]: look_book: Pick the key from its pictures."

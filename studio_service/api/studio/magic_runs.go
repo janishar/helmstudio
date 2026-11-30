@@ -614,7 +614,7 @@ func magicPrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string
 	}
 	// API 1.127: the Look's words and colours once at the end; its key's line when it went as a reference
 	if words, palette, _ := lookParts(d, b); words || palette {
-		text = strings.TrimSpace(endSentence(text) + " " + lookLine(d.LookBook, words, palette))
+		text = strings.TrimSpace(endSentence(text) + " " + lookLine(d.LookFor(b), words, palette))
 	}
 	if i := slices.Index(refAssets, lookMark); i >= 0 && mention != "" {
 		text = strings.TrimSpace(endSentence(text) + " " + strings.ReplaceAll(mention, "{n}", strconv.Itoa(i+1)) +
@@ -629,12 +629,13 @@ func magicPrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string
 // lookMark is the Look's key among a run's references (magicPics.RefAssets).
 const lookMark = "\x00look"
 
-// lookParts are the parts of board d's Look that block b's run takes: its words and colours on a frame's Film panel,
-// an image or a shot; its key picture too, except on a shot with a first or last frame of its own (its frames carry
-// the look; a shot made from a frame sends it only on a References model, lookRef). None without a Look, with request.look_book false, on a sketch frame, a voice, music or sound.
+// lookParts are the parts of block b's Look (d.LookFor: its own, its scene's or the board's) that its run takes: its
+// words and colours on a frame's Film panel, an image or a shot; its key picture too, except on a shot with a first or
+// last frame of its own (its frames carry the look; a shot made from a frame sends it only on a References model,
+// lookRef). None without a Look, with request.look_book false, on a sketch frame, a voice, music or sound.
 func lookParts(d magic.Doc, b *magic.Block) (words, palette, key bool) {
-	l := d.LookBook
-	if l == nil || b.Request["look_book"] == false {
+	l := d.LookFor(b)
+	if l == nil {
 		return false, false, false
 	}
 	switch b.Kind {
@@ -694,7 +695,7 @@ func (s *Service) lookRef(ctx context.Context, tx pgx.Tx, ownerID string, d magi
 	if lim == nil || len(pics.Refs) >= lim.Images || len(pics.Refs)+len(pics.Videos)+len(pics.Audios) >= lim.Total {
 		return nil
 	}
-	t := d.LookBook.KeyOf()
+	t := d.LookFor(b).KeyOf()
 	_, rows, err := loadTakes(ctx, tx, ownerID, []string{t})
 	if row, ok := rows[t]; err != nil || !ok || row.Kind != "image" {
 		return err
@@ -1060,15 +1061,15 @@ func hashInputs(d magic.Doc, b *magic.Block, wholeSheet bool) string {
 	}
 	// API 1.127: the parts of the Look its run takes (appended only then, so a board with no Look keeps its hashes)
 	if words, palette, key := lookParts(d, b); words || palette || key {
-		look := map[string]any{}
+		look, l := map[string]any{}, d.LookFor(b) // its own, its scene's or the board's: an own Look's change reaches only its blocks
 		if words {
-			look["words"] = d.LookBook.Words
+			look["words"] = l.Words
 		}
 		if palette {
-			look["palette"] = d.LookBook.Palette
+			look["palette"] = l.Palette
 		}
 		if key {
-			look["key"] = d.LookBook.KeyOf()
+			look["key"] = l.KeyOf()
 		}
 		parts = append(parts, map[string]any{"look": look})
 	}

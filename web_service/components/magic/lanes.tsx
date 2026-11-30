@@ -29,6 +29,7 @@ import {
 import {
   BOARD_DUCKING,
   apply,
+  ownLook,
   clock,
   type Role,
   end,
@@ -934,6 +935,15 @@ function BlockView({
             <span className="rvtag" title="Upscaled" aria-label="Upscaled">
               <UpscaleIcon size={10} />
             </span>
+          )}
+          {ownLook(b) && (
+            // API 1.127 (Own Look): its Look is its own, the dot its first colour
+            <i
+              className="lkdot"
+              title="Own look"
+              aria-label="Own look"
+              style={{ background: ownLook(b)!.palette[0]?.hex }}
+            />
           )}
           <span className="len">{scene ? "" : secs(b.length, fps)}</span>
         </div>

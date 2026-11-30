@@ -68,3 +68,55 @@ func TestMagicLookBook(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+// API 1.127 (plan 51 "Own Look"): a block's own Look replaces the board's on its runs; a scene's reaches the blocks
+// under it that have none; false still turns it off; an own Look's change turns only its blocks out of date.
+func TestMagicOwnLook(t *testing.T) {
+	board := &magic.LookBook{Words: "35 mm film", Palette: []magic.Colour{}, Pictures: []string{}}
+	dream := map[string]any{"words": "soft focus, pastel haze", "palette": []any{}, "pictures": []any{}}
+	night := map[string]any{"words": "blue night, sodium lamps", "palette": []any{}, "pictures": []any{}}
+	scene := &magic.Block{ID: "sc1", Kind: "scene", At: 0, Length: 96, Request: map[string]any{"kind": "scene", "look_book": night}}
+	own := &magic.Block{ID: "f1", Kind: "frame", At: 0, Request: map[string]any{"kind": "frame", "prompt": "a dream", "look_book": dream}}
+	under := &magic.Block{ID: "s1", Kind: "video", At: 24, Request: map[string]any{"kind": "video", "prompt": "Mara waits"}}
+	off := &magic.Block{ID: "s2", Kind: "video", At: 24, Request: map[string]any{"kind": "video", "prompt": "x", "look_book": false}}
+	after := &magic.Block{ID: "s3", Kind: "video", At: 120, Request: map[string]any{"kind": "video", "prompt": "Home"}}
+	d := magic.Doc{Target: magic.DefaultTarget, LookBook: board, Blocks: []*magic.Block{scene, own, under, off, after}}
+	for b, want := range map[*magic.Block]string{own: "A dream. Look: soft focus, pastel haze.",
+		under: "Mara waits. Look: blue night, sodium lamps.", off: "x", after: "Home. Look: 35 mm film."} {
+		if got := magicPrompt(d, b, "", nil); got != want {
+			t.Errorf("%s: %q", b.ID, got)
+		}
+	}
+	hashes := map[string]string{}
+	for _, b := range d.Blocks[1:] {
+		hashes[b.ID] = inputsHash(d, b)
+	}
+	dream["words"] = "a dream in pink"
+	for _, b := range d.Blocks[1:] {
+		if changed := inputsHash(d, b) != hashes[b.ID]; changed != (b == own) {
+			t.Errorf("%s: hash changed %v", b.ID, changed)
+		}
+	}
+	for _, c := range []struct {
+		v    any
+		want string
+	}{{"yes", "request.look_book is true, false or a Look"},
+		{map[string]any{"words": "x", "palette": []any{}, "pictures": []any{}, "mood": 1}, "look_book: words, palette, pictures and key only"},
+		{map[string]any{"words": "x", "palette": []any{}, "pictures": []any{}, "key": "33333333-3333-4333-8333-333333333333"}, "look_book: Pick the key from its pictures."}} {
+		req := map[string]any{"kind": "frame", "look_book": c.v}
+		if got := magic.Check(magic.Doc{Target: magic.DefaultTarget, Lanes: []*magic.Lane{{ID: "story", Name: "S", Role: "storyboard"}},
+			Blocks: []*magic.Block{{ID: "f1", Kind: "frame", Lane: "story", Length: 24, Name: "F", Request: req}}}); got != "blocks[0]: "+c.want {
+			t.Errorf("%v: %q", c.v, got)
+		}
+	}
+	sc := magic.Doc{Target: magic.DefaultTarget, Lanes: []*magic.Lane{{ID: "script", Name: "Script", Role: "script"}},
+		Blocks: []*magic.Block{{ID: "sc1", Kind: "scene", Lane: "script", Length: 24, Name: "Scene 1",
+			Request: map[string]any{"kind": "scene", "look_book": false}}}}
+	if got := magic.Check(sc); got != "blocks[0]: a scene's look_book is a Look" {
+		t.Error(got)
+	}
+	sc.Blocks[0].Request["look_book"] = night
+	if got := magic.Check(sc); got != "" {
+		t.Error(got)
+	}
+}

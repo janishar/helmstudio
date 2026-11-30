@@ -10080,8 +10080,8 @@ export interface components {
             host?: string;
             /** @description from 1.89, a sound block: its take repeats to fill the block when played and sent (one clip after another); not one of its inputs; from 1.90 off while the sound is made from a shot's video (`from`) */
             loop?: boolean;
-            /** @description from 1.127, a frame, image or video block: false leaves the board's Look out of its runs (the dialog's Look switch); absent: on */
-            look_book?: boolean;
+            /** @description from 1.127, a frame, image or video block: false leaves the Look out of its runs (the dialog's Look switch: Off); a Look: its own (Own), in place of the board's for its runs, same limits; absent: the board's, or the own Look of the scene over its start. A scene takes only a Look: it reaches the frames and shots under it that have none of their own (contracts/README.md, Magic: sheets and the Look book) */
+            look_book?: boolean | components["schemas"]["MagicLookBook"];
             /** @description from 1.127, a frame only (another kind: 422 `blocks[<i>]: request.panels are a frame's`): its beats in order, filling it (contracts/README.md, Magic: storyboard panels). Studio fills them after every edit: a frame with none gets one per about 1.5 s (1 to 6, even, the remainder on the last), a panel with no id the first unused p<n>, lengths that don't add up to the frame (a block resize, a trim) are scaled, each at least a frame, the remainder on the last */
             panels?: components["schemas"]["MagicPanel"][];
             /**

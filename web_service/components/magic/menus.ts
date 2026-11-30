@@ -83,6 +83,8 @@ import {
   secs,
   shown,
   lookOf,
+  ownLook,
+  withLook,
   rateOf,
   FIT_KINDS,
   SPEED_KINDS,
@@ -95,6 +97,7 @@ import {
   type Kind,
   type Lane,
   type Link,
+  type LookBook,
   type MadeAt,
   type Mode,
   type Op,
@@ -239,7 +242,7 @@ export type Act = {
   breakDown?: (scene: string) => void;
   importScript?: () => void;
   /** API 1.127: the Look panel opened ("import": Import from Looks; absent: greyed) */
-  look?: (part?: "import") => void;
+  look?: (part?: "import", block?: string) => void;
   /** API 1.124: Upscale… opens the Upscale dialog on the shot's shown take (absent: greyed) */
   upscale?: (id: string) => void;
   /** the upscale workflows studio answers (null while unknown) */
@@ -810,13 +813,15 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
           id: "frame.look",
           label: "Look",
           icon: Brush,
-          items: LOOKS.map(([l, label]) => ({
-            id: `frame.look.${l}`,
-            label,
-            checked: lookOf(b) === l,
-            onPick: () =>
-              a.edit({ op: "block", id: b.id, set: { request: { ...b.request, look: l } } }),
-          })),
+          items: (
+            LOOKS.map(([l, label]) => ({
+              id: `frame.look.${l}`,
+              label,
+              checked: lookOf(b) === l,
+              onPick: () =>
+                a.edit({ op: "block", id: b.id, set: { request: { ...b.request, look: l } } }),
+            })) as Item[]
+          ).concat(["-", ...lookBookItems(a, b)]),
         },
         asReferenceItem(a, b.id),
         ...fitTimeItems(a, [b]),
@@ -959,6 +964,12 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
           },
         }),
       asReferenceItem(a, b.id),
+      (b.kind === "video" || b.kind === "image") && {
+        id: "block.look_book",
+        label: "Look",
+        icon: Palette,
+        items: lookBookItems(a, b),
+      },
       b.kind === "video" && {
         id: "block.use_last_frame",
         label: "Use last frame in a new shot",
@@ -1855,12 +1866,63 @@ export function lookMenu(a: Act): { title: string; items: Item[] } {
   };
 }
 
+/** API 1.127 (Own Look): Board / Own / Off for a frame, image or shot (a scene: Board / Own). Own copies the board's
+ * Look when the block has none yet and opens its Look panel. */
+function lookBookItems(a: Act, b: Block): MenuItem[] {
+  const v = b.request.look_book;
+  const set = (look_book: Block["request"]["look_book"]) =>
+    a.edit({ op: "block", id: b.id, set: { request: withLook(b.request, look_book) } });
+  const items: MenuItem[] = [
+    {
+      id: "block.look_book.board",
+      label: "Board",
+      checked: v === undefined || v === true,
+      onPick: () => set(undefined),
+    },
+    {
+      id: "block.look_book.own",
+      label: "Own",
+      checked: typeof v === "object",
+      off: a.look ? undefined : "Not here",
+      onPick: () => {
+        if (typeof v !== "object")
+          set(structuredClone(a.doc.look_book) ?? { words: "", palette: [], pictures: [] });
+        a.look?.(undefined, b.id);
+      },
+    },
+  ];
+  if (b.kind !== "scene")
+    items.push({
+      id: "block.look_book.off",
+      label: "Off",
+      checked: v === false,
+      onPick: () => set(false),
+    });
+  return items;
+}
+
+/** Where the Look panel writes: the board's Look (the look_book op) or a block's own (its request.look_book). */
+export function lookTarget(a: Act, block?: string) {
+  const b: Block | undefined = block ? a.doc.blocks.find((x) => x.id === block) : undefined;
+  const l = b ? ownLook(b) : a.doc.look_book;
+  const put = (next: LookBook) => {
+    const { key, ...rest } = next;
+    const v = key && rest.pictures.includes(key) ? next : rest;
+    if (b) a.edit({ op: "block", id: b.id, set: { request: { ...b.request, look_book: v } } });
+    else a.edit({ op: "look_book", set: v });
+  };
+  return { b, l, put };
+}
+
 /** A mood picture of the Look (API 1.127): make it the key (the only one sent to a model), remove it. */
-export function moodMenu(a: Act, take: string): { title: string; items: Item[] } {
-  const l = a.doc.look_book;
+export function moodMenu(
+  a: Act,
+  take: string,
+  /** a block's own Look (API 1.127) in place of the board's */
+  block?: string,
+): { title: string; items: Item[] } {
+  const { l, put: set } = lookTarget(a, block);
   const isKey = !!l && (l.key ?? l.pictures[0]) === take;
-  const set = (next: NonNullable<Act["doc"]["look_book"]>) =>
-    a.edit({ op: "look_book", set: next });
   return {
     title: isKey ? "Look · key" : "Look · picture",
     items: [
@@ -2026,6 +2088,7 @@ export function sceneMenu(a: Act, b: Block): { title: string; items: Item[] } {
         keys: "↵",
         onPick: () => a.open(b.id),
       },
+      { id: "block.look_book", label: "Look", icon: Palette, items: lookBookItems(a, b) },
       "-",
       {
         id: "scene.delete",

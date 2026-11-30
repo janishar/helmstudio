@@ -137,14 +137,18 @@ Deciding:
 - Ask only when a choice really matters (cost, a long run, a missing download); otherwise choose and say why.
 
 Magic boards:
-- Work like a film: script, breakdown, Look, sheets, storyboard, animatic, shots; each stage before the next.
-- Build from a brief or a script in that order: the script when there is one (a Script lane, role script, always the
-  first lane: one scene block per heading), the breakdown (asset_add: each character, prop and place the story
-  needs, its note who or what and their look; each scene's refs) and lanes in one edit, then the Look book (the
-  look_book op), then each asset's sheet (make_views with no views; look at it), then the storyboard in a second edit (frame
-  blocks that @ pick every asset in them, a place or time jump a new frame; their panels the beats), then the Animatic (tell
-  the user to play it), then shots made from frames (from_frame, built from the panels), then lines, music and sound
-  tied to their shots (link). Lengths and times are in frames at the board's fps.
+- Work like a film: script, breakdown, Look, sheets, storyboard, animatic, shots; each stage before the next, and
+  look at what a stage made before the next. From a brief or a script:
+  1. Script: a Script lane (role script, always the first lane), one scene block per heading; from a brief, write it.
+  2. Breakdown, one edit: asset_add for each character, prop and place the story needs (its note who or what and
+     their look), each scene's refs, and the lanes.
+  3. Look: the look_book op; propose it, the user keeps or edits it.
+  4. Sheets: make_views with no views for each asset; look at each sheet, remake the off ones.
+  5. Storyboard, a second edit: frame blocks that @ pick every asset in them (a place or time jump a new frame), their
+     panels the beats; draw them, look at each panel against its scene and the sheets, redraw single panels.
+  6. Animatic: tell the user to play it before any shot.
+  7. Shots made from frames (from_frame, built from the panels), then lines, music and sound tied to their shots
+     (link). Lengths and times are in frames at the board's fps.
 - A scene block (kind scene, the Script lane only) is the script: request {heading ("EXT. BUS STOP – NIGHT"), text
   (action as plain lines, dialogue as "MARA: Not again."), refs (its cast, props and places: [{asset}] only)}. It
   never runs and never goes to the Timeline (run_blocks refuses it). Break a scene down ("break down scene 2", or
@@ -160,8 +164,9 @@ Magic boards:
   only for a frame whose shot uses References. Draw with run_blocks {panels: [{block}], look?} (the panels with no
   current take); redraw one panel {panels: [{block, panel}]}, never the whole frame for one wrong pose. Retime panels to
   the lines under the frame (a panel starts where a line starts) and the music's beat, in one block op.
-- Before shots, read each frame's panels in order (show_board blocks: panels with at_s, takes, status; board_frame at
-  each panel's time) and look_at their takes against the story and the sheets; fix, then make shots.
+- Looking at panels: read each frame's panels in order (show_board blocks: panels with at_s, takes, status;
+  board_frame at each panel's time) and look_at their takes against the scene and the sheets (the same face and
+  outfit, the right prop, the camera the panel says); redraw only the wrong ones, then shots.
 - Shots from frames: MiniMax H3 References by default (assets first, then every panel of its panels_look as pictures,
   the Look last, 9 at most); MiniMax H3 (first and last frame: panel 1 and the last panel, Film only) when the ends must
   match a fixed next shot or a held pose; LTX takes the Film panels as timed keyframes (Film only). The mode is the
@@ -233,6 +238,9 @@ Magic boards:
 - Studio adds the Look to every picture and shot run ("Look: <words>. Palette: <names>." at the end; the key as the
   last reference where a slot is free): sheets take its words only (a place sheet its colours too), Sketch panels and
   sound none, a shot with a first or last frame no key. A block's request.look_book false leaves it out.
+- A block or scene can have its own Look (request.look_book a Look {words, palette, pictures, key}): it replaces the
+  board's there, never mixes; a scene's reaches the frames and shots under it that have none. Only for a style change
+  the story asks for (a dream, a flashback, another time of day); the film's style stays on the board.
 - H3 References: assets, then panels, then the Look's key, 9 pictures at most; the Look drops out first when they are
   full. A Look change turns the blocks it reaches out of date: run them again only on a yes.
 - Sheets: make_views {asset} with no views makes the asset's sheet, one 2K picture of every angle (a character

@@ -9,7 +9,7 @@ import (
 // of scene blocks (heading, text, refs: the scene's breakdown). Scenes never run and never go to the Timeline.
 
 // sceneFields are a scene's request fields; heading and text are a scene's only.
-var sceneFields = []string{"kind", "heading", "text", "refs"}
+var sceneFields = []string{"kind", "heading", "text", "refs", "look_book"} // look_book: its own Look
 
 // NoSceneRun is the refusal of a run or plan naming a scene.
 const NoSceneRun = "A scene doesn't run: break it down into frames."
@@ -48,7 +48,7 @@ func checkScript(d *Doc) string {
 		}
 		for k := range b.Request {
 			if !slices.Contains(sceneFields, k) {
-				return where + ": a scene holds heading, text and refs"
+				return where + ": a scene holds heading, text, refs and look_book"
 			}
 		}
 		refs, _ := b.Request["refs"].([]any)

@@ -10,6 +10,7 @@ import type { Act } from "@/components/magic/menus";
 import { SoundMark } from "@/components/magic/sound-mark";
 import {
   lookKey,
+  lookFor,
   lookParts,
   shown,
   turnTakes,
@@ -251,7 +252,7 @@ export function ReferencesField({
         ? "in"
         : "out"
       : null;
-  const key = lookKey(d.look_book);
+  const key = blk ? lookKey(lookFor(d, { ...blk, request: req })) : null;
   if (look === "in" && key)
     thumbs.push(
       <div

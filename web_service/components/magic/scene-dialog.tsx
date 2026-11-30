@@ -9,7 +9,8 @@ import { Modal } from "@/components/kit";
 import { openMenu } from "@/components/context-menu";
 import { KIND_NAME } from "@/components/magic/icons";
 import type { Act } from "@/components/magic/menus";
-import { clock, end, type AssetKind, type Block } from "@/lib/magic";
+import { LookSwitch } from "@/components/magic/request";
+import { clock, end, withLook, type AssetKind, type Block } from "@/lib/magic";
 import {
   breakdown,
   importOps,
@@ -136,6 +137,30 @@ export function SceneDialog({
               </div>
             );
           })}
+          {/* API 1.127 (Own Look): a scene's own Look reaches the frames and shots under it */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="w-12 text-[12px] text-t2">Look</span>
+            <LookSwitch
+              scene
+              value={b.request.look_book}
+              board={d.look_book}
+              onChange={(v) =>
+                a.edit({ op: "block", id: b.id, set: { request: withLook(b.request, v) } })
+              }
+            />
+            {typeof b.request.look_book === "object" && a.look && (
+              <button
+                type="button"
+                className="chip sm bevel"
+                onClick={() => {
+                  onClose();
+                  a.look?.(undefined, b.id);
+                }}
+              >
+                Edit
+              </button>
+            )}
+          </div>
           <span className="grow" />
           <button
             type="button"

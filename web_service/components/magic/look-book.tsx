@@ -8,7 +8,7 @@ import { Download, Palette, Plus, X } from "lucide-react";
 import { Modal } from "@/components/kit";
 import { openMenu, type MenuItem } from "@/components/context-menu";
 import { ItemButton } from "@/components/item-button";
-import { lookMenu, moodMenu, type Act } from "@/components/magic/menus";
+import { lookMenu, lookTarget, moodMenu, type Act } from "@/components/magic/menus";
 import { lookKey, lookParts, statusOf, type LookBook } from "@/lib/magic";
 import { colourName, lookFromLibrary, picturePalette } from "@/lib/magic-look";
 import { reloadLibrary, useLibrary } from "@/lib/library";
@@ -53,22 +53,24 @@ export function lookStale(a: Act): string[] {
 export function LookPanel({
   act: a,
   open,
+  block,
   importing,
   onImporting,
   onClose,
 }: {
   act: Act;
   open: boolean;
+  /** API 1.127 (Own Look): a block's or scene's own Look in place of the board's */
+  block?: string;
   /** From Looks shown in place of the Look */
   importing: boolean;
   onImporting: (on: boolean) => void;
   onClose: () => void;
 }) {
-  const l = a.doc.look_book ?? EMPTY;
-  const put = (next: LookBook) => {
-    const { key, ...rest } = next;
-    a.edit({ op: "look_book", set: key && rest.pictures.includes(key) ? next : rest });
-  };
+  const target = lookTarget(a, block);
+  const l = target.l ?? EMPTY;
+  const put = target.put;
+  const board = a.doc.look_book;
   // the words being typed, kept until blur; a Look changed elsewhere (undo, the Assistant) shows its own
   const [words, setWords] = useState(l.words);
   const [was, setWas] = useState(l.words);
@@ -86,7 +88,7 @@ export function LookPanel({
     void picturePalette(urls).then((palette) => palette.length && put({ ...l, palette }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, l.pictures, l.palette.length, a.takes]);
-  const stale = lookStale(a);
+  const stale = target.b ? [] : lookStale(a);
   const key = lookKey(l);
   const addPictures = () =>
     a.gallery?.({
@@ -100,20 +102,27 @@ export function LookPanel({
     <Modal
       open={open}
       onClose={onClose}
-      title={importing ? "From Looks" : "Look"}
+      title={
+        importing ? "From Looks" : target.b ? `${target.b.name.split(" · ")[0]} · own look` : "Look"
+      }
       back={importing ? () => onImporting(false) : undefined}
       width="w-[min(94vw,400px)]"
     >
       {importing ? (
         <FromLooks
           onPick={(item) => {
-            put(lookFromLibrary(item, a.doc.look_book));
+            put(lookFromLibrary(item, target.l));
             onImporting(false);
           }}
         />
       ) : (
         <div className="flex flex-col gap-3">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-1.5">
+            {target.b && board && (
+              <button type="button" className="chip sm bevel" onClick={() => put(board)}>
+                Copy board&apos;s
+              </button>
+            )}
             <button type="button" className="chip sm bevel" onClick={() => onImporting(true)}>
               <Download size={13} aria-hidden />
               From Looks
@@ -133,7 +142,7 @@ export function LookPanel({
                   className={`relative aspect-[16/10] rounded-[9px] bg-s3 bg-cover bg-center ${t === key ? "shadow-[0_0_0_2px_var(--a1)]" : ""}`}
                   style={a.takes[t]?.art ? { backgroundImage: a.takes[t]!.art } : undefined}
                   onClick={() => t !== key && put({ ...l, key: t })}
-                  onContextMenu={(e) => openMenu(e, moodMenu(a, t))}
+                  onContextMenu={(e) => openMenu(e, moodMenu(a, t, block))}
                 >
                   {t === key && (
                     <i className="absolute left-1 top-1 rounded bg-a1 px-1.5 text-[9px] font-semibold not-italic leading-[14px] text-on1">

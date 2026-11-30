@@ -38,7 +38,7 @@ var (
 		"shot_model",           // API 1.83: the model of the shot made from a storyboard frame
 		"lyrics", "key", "bpm", // API 1.85: a music block's
 		"host", "loop", // API 1.89: Run on, a sound's Loop
-		"look_book",                     // API 1.127: false leaves the board's Look out
+		"look_book",                     // API 1.127: false leaves the Look out, a Look is the block's own
 		"panels", "look", "panels_look", // API 1.127: a frame's panels and look, a shot's panel set
 		"heading", "text"} // API 1.127: a scene's
 )
@@ -177,10 +177,8 @@ func Check(d Doc) string {
 				return where + ": request: unknown field " + k
 			}
 		}
-		if v, ok := b.Request["look_book"]; ok {
-			if _, ok := v.(bool); !ok {
-				return where + ": request.look_book is true or false"
-			}
+		if why := checkOwnLook(b); why != "" { // API 1.127: false, absent or its own Look
+			return where + ": " + why
 		}
 		if why := checkRefs(b.Request); why != "" { // API 1.120: a voice pick is an asset's, a line pick a block's
 			return where + ": " + why
@@ -336,9 +334,7 @@ func TakeIDs(d Doc) []string {
 	for _, a := range d.Assets {
 		add(a.Sheet...)
 	}
-	if d.LookBook != nil { // API 1.127: the mood pictures
-		add(d.LookBook.Pictures...)
-	}
+	add(d.LookPictures()...) // API 1.127: the mood pictures, the board's and the blocks' own
 	for _, t := range d.Transitions {
 		add(t.Takes...)
 		if t.Pinned != nil {

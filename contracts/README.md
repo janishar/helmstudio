@@ -4806,7 +4806,15 @@ later phase of the same version.
   The key's line in the prompt, on a model with tags: `<Picture 9> is a look reference for colour, light and texture
   only, not for people or places.` The key never pushes a run over its model's limit: when the pictures are full it
   is left out (the web's count line: `9 pictures (of 9) · Look left out`).
-- **Off for one block**: `MagicRequest.look_book: false` (the block dialog's Look switch; absent: on).
+- **Off or its own for one block**: `MagicRequest.look_book` on a frame, image or video block is `false` (Off: no
+  Look on its runs), absent (Board: the board's) or a Look object (Own: same fields and refusals as the board's, each
+  prefixed `blocks[<i>]: look_book: `), which replaces the board's for that block, never mixed. A scene takes only a
+  Look; it reaches the blocks whose start is under the scene and that have none of their own (`false` still turns it
+  off). Its pictures are your image takes as the board's are. The block dialog's Look switch reads Board · Own · Off
+  (Own opens the Look panel for that block, Copy board's fills it); the menus `block.look_book.board`, `.own`, `.off`
+  (a frame's under its Look ›, a scene's Board and Own only); a block with its own Look shows a dot. The inputs hash
+  takes the Look the block uses, so changing an own Look turns only its blocks out of date. The Assistant gives one
+  only for a style change the story asks for (a dream, a flashback).
 - **Out of date**: a block's inputs include the parts of the Look its run takes (appended only when it takes some, so
   a board with no Look keeps its hashes), so a Look change turns them out of date; the web counts them (`Look changed ·
   6 out of date`, Run them).
@@ -4900,11 +4908,11 @@ later phase of the same version.
   whatever its `after`). It holds only **scene** blocks and a scene goes only there. Refusals (the board rules, 422):
   `lanes[<i>]: a board has one script lane, the first`, `blocks[<i>]: a scene goes on the script lane`,
   `blocks[<i>]: the script lane holds scenes`.
-- **A scene** (`kind: scene`): `request` `{kind, heading?, text?, refs?}` only: `heading` (≤ 120, `EXT. BUS STOP –
+- **A scene** (`kind: scene`): `request` `{kind, heading?, text?, refs?, look_book?}` only (`look_book` its own Look, Magic: sheets and the Look book): `heading` (≤ 120, `EXT. BUS STOP –
   NIGHT`), `text` (≤ 8000, screenplay lines: action as plain lines, dialogue as `MARA: Not again.`), `refs` its
   **breakdown**: its cast, props and places as asset picks (`{asset}` only). No takes, never pinned. Refusals:
-  `blocks[<i>]: a scene holds heading, text and refs`, `… heading is at most 120 characters, text 8000`, `… a scene's
-  refs are assets`, `… a scene has no takes`, and on another kind `blocks[<i>]: request.heading and request.text are a
+  `blocks[<i>]: a scene holds heading, text, refs and look_book`, `… heading is at most 120 characters, text 8000`, `… a scene's
+  refs are assets`, `… a scene's look_book is a Look`, `… a scene has no takes`, and on another kind `blocks[<i>]: request.heading and request.text are a
   scene's`. A scene sits in time over the frames it covers.
 - **A frame under a scene**: an `add` of a frame with no `refs` whose start is inside a scene starts with that
   scene's refs (`fixtures/magic/edits.script.json`, replayed by Go and TS).

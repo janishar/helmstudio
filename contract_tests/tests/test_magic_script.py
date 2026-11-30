@@ -95,7 +95,7 @@ def test_script(api, api_b):
     ) == ("blocks[1]: the script lane holds scenes")
     assert refused(
         {"op": "block", "id": "sc1", "set": {"request": {"kind": "scene", "prompt": "rain"}}}
-    ) == ("blocks[0]: a scene holds heading, text and refs")
+    ) == ("blocks[0]: a scene holds heading, text, refs and look_book")
 
     # the breakdown: assets with notes and the scene's refs; then a frame under it starts with them
     breakdown = [

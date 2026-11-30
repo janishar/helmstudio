@@ -519,7 +519,7 @@ func shotReads(ws []registry.Workflow, d magic.Doc, b *magic.Block) *magic.Reads
 	}
 	if _, _, key := lookParts(d, b); key && fp.mode == "references" && !ownPicks(b) {
 		if lim := modelRefs(w); lim != nil && len(pics.Refs) < lim.Images && len(pics.Refs) < lim.Total {
-			pics.Refs, pics.RefAssets = append(pics.Refs, d.LookBook.KeyOf()), append(pics.RefAssets, lookMark)
+			pics.Refs, pics.RefAssets = append(pics.Refs, d.LookFor(b).KeyOf()), append(pics.RefAssets, lookMark)
 			n := strconv.Itoa(len(pics.Refs))
 			refs = append(refs, magic.ReadsRef{Tag: strings.ReplaceAll(cmp.Or(lim.Mentions.Image, "Picture {n}"), "{n}", n), What: "Look"})
 		}

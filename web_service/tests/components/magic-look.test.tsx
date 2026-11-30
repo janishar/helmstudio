@@ -85,7 +85,7 @@ describe("the Look book", () => {
     ).toBe(true);
   });
 
-  it("a shot's dialog has the Look switch once the board has a Look; off is request.look_book false", async () => {
+  it("a shot's Look switch: Board, Off (request.look_book false), Own (a copy of the board's, Edit opens its panel)", async () => {
     seedSample((d) => {
       d.look_book = { words: "soft grain", palette: [], pictures: [] };
     });
@@ -93,9 +93,32 @@ describe("the Look book", () => {
     await screen.findByRole("toolbar", { name: "Board tools" });
     await act(async () => {});
     fireEvent.doubleClick(await screen.findByRole("button", { name: /Video block Shot 1/ }));
-    const sw = await screen.findByRole("switch", { name: "Look" });
-    expect(sw.getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(sw);
-    expect(screen.getByRole("switch", { name: "Look" }).getAttribute("aria-checked")).toBe("false");
+    const sw = await screen.findByRole("group", { name: "Look" });
+    const pressed = () =>
+      within(screen.getByRole("group", { name: "Look" }))
+        .getAllByRole("button")
+        .filter((b) => b.getAttribute("aria-pressed") === "true")
+        .map((b) => b.textContent);
+    expect(pressed()).toEqual(["Board"]);
+    fireEvent.click(within(sw).getByRole("button", { name: "Off" }));
+    expect(pressed()).toEqual(["Off"]);
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Look" })).getByRole("button", { name: "Own" }),
+    );
+    expect(pressed()).toEqual(["Own"]);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const shot = () => doc().blocks.find((b) => b.kind === "video" && b.name.startsWith("Shot 1"))!;
+    await waitFor(() =>
+      expect(shot().request.look_book).toEqual({ words: "soft grain", palette: [], pictures: [] }),
+    );
+    const dlg = await screen.findByRole("dialog", { name: /Shot 1 · own look/ });
+    expect(within(dlg).getByRole("button", { name: "Copy board's" })).toBeTruthy();
+    const words = within(dlg).getByRole("textbox", { name: "Style words" });
+    fireEvent.change(words, { target: { value: "dream haze" } });
+    fireEvent.blur(words);
+    await waitFor(() =>
+      expect((shot().request.look_book as { words: string }).words).toBe("dream haze"),
+    );
+    expect(doc().look_book?.words).toBe("soft grain"); // the board's is kept
   });
 });

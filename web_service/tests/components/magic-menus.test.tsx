@@ -93,6 +93,7 @@ describe("a block's menu, by kind", () => {
       "Tie to",
       "Make sound from video",
       "Use as reference in",
+      "Look",
       "Use last frame in a new shot",
       "Turn off",
       "-",
@@ -250,7 +251,15 @@ describe("a block's menu, by kind", () => {
     expect(draw).toHaveBeenCalledWith("f3");
     // Look › Sketch: the frame's look
     const look = item(f3.items, "Look").items!;
-    expect(look.map((x) => (x as { checked?: boolean }).checked)).toEqual([true, false]);
+    // API 1.127 (Own Look): Film, Sketch, then Board / Own / Off after a divider
+    expect(look.map((x) => (x as { checked?: boolean }).checked)).toEqual([
+      true,
+      false,
+      undefined,
+      true,
+      false,
+      false,
+    ]);
     (look[1] as { onPick: () => void }).onPick();
     expect(b.edit).toHaveBeenCalledWith({
       op: "block",
@@ -731,7 +740,14 @@ describe("the script (API 1.127, plan 51 phase 4, Preproduction frame 8)", () =>
     const breakDown = vi.fn();
     const a = scripted({ breakDown });
     const m = blockMenu(a, scene);
-    expect(labels(m.items)).toEqual(["Break down", "Make frames", "Edit script", "-", "Delete"]);
+    expect(labels(m.items)).toEqual([
+      "Break down",
+      "Make frames",
+      "Edit script",
+      "Look",
+      "-",
+      "Delete",
+    ]);
     item(m.items, "Break down").onPick!();
     expect(breakDown).toHaveBeenCalledWith("sc1");
     expect(item(blockMenu(scripted(), scene).items, "Break down").off).toBe("Needs the Assistant");

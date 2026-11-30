@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   inputsOf,
+  lookFor,
   lookKey,
   lookParts,
   statusOf,
@@ -13,7 +14,7 @@ import {
 } from "@/lib/magic";
 import { colourName, lookFromLibrary, paletteOf } from "@/lib/magic-look";
 import { sampleBoard } from "@/lib/magic-fixture";
-import { lookMenu, moodMenu, type Act } from "@/components/magic/menus";
+import { blockMenu, lookMenu, moodMenu, type Act } from "@/components/magic/menus";
 import { magicMenu } from "@/components/magic/press";
 import { lookStale } from "@/components/magic/look-book";
 import type { S } from "@/lib/api";
@@ -160,5 +161,63 @@ describe("the Look book", () => {
     expect(lookMenu({ ...a, doc: { ...a.doc, look_book: undefined } }).items.at(-1)).toMatchObject({
       off: "No look yet",
     });
+  });
+
+  it("an own Look replaces the board's; a scene's reaches the blocks under it; Look › Board / Own / Off", () => {
+    const dream: LookBook = { words: "pastel haze", palette: [], pictures: [] };
+    const night: LookBook = { words: "blue night", palette: [], pictures: [] };
+    const scene = blk("scene", { look_book: night }, { id: "sc1", at: 0, length: 48 });
+    const own = blk("frame", { look_book: dream }, { id: "f1", at: 0 });
+    const under = blk("video", {}, { id: "s1", at: 24 });
+    const later = blk("video", {}, { id: "s2", at: 96 });
+    const d = { ...sampleBoard().doc, look_book: LOOK, blocks: [scene, own, under, later] } as Doc;
+    expect(lookFor(d, own)).toBe(dream);
+    expect(lookFor(d, under)).toBe(night);
+    expect(lookFor(d, later)).toBe(LOOK);
+    expect(lookFor(d, blk("video", { look_book: false }, { at: 24 }))).toBeUndefined();
+    // an own Look's change turns only its block out of date
+    const was = d.blocks.map((b) => inputsOf(d, b, {}));
+    const d2 = {
+      ...d,
+      blocks: [
+        scene,
+        { ...own, request: { ...own.request, look_book: { ...dream, words: "pink" } } },
+        under,
+        later,
+      ],
+    };
+    expect(d2.blocks.map((b, i) => inputsOf(d2, b, {}) !== was[i])).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+    // Look › Board / Own / Off on a shot (a scene: Board and Own); Own copies the board's and opens the panel
+    const edits: unknown[] = [];
+    const opened: unknown[] = [];
+    const a = {
+      doc: d,
+      takes: {},
+      sel: [],
+      edit: (op: unknown) => edits.push(op),
+      look: (...args: unknown[]) => opened.push(args),
+    } as unknown as Act;
+    type Sub = { id: string; items?: Sub[]; onPick?: () => void; checked?: boolean };
+    const sub = (b: Block) =>
+      (blockMenu(a, b).items.filter(Boolean) as Sub[]).find((i) => i.id === "block.look_book")!
+        .items!;
+    expect(sub(later).map((i) => [i.id, !!i.checked])).toEqual([
+      ["block.look_book.board", true],
+      ["block.look_book.own", false],
+      ["block.look_book.off", false],
+    ]);
+    sub(later)[1].onPick!();
+    expect(edits.at(-1)).toEqual({
+      op: "block",
+      id: "s2",
+      set: { request: { kind: "video", look_book: LOOK } },
+    });
+    expect(opened.at(-1)).toEqual([undefined, "s2"]);
+    expect(sub(scene).map((i) => i.id)).toEqual(["block.look_book.board", "block.look_book.own"]);
   });
 });

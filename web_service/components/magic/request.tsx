@@ -17,9 +17,12 @@ import { useVoices } from "@/lib/library";
 import { machines, pinnedMachine, runnerWhy } from "@/lib/run-on";
 import {
   estText,
+  lookFor,
   secs,
+  withLook,
   type Block,
   type Doc,
+  type LookBook,
   type MagicRequest,
   type Ref,
   type Status,
@@ -381,23 +384,41 @@ function FromFrame({
   const set_ = req.panels_look ?? "film";
   const ps = frame.request.panels ?? [];
   const sketchWhy =
-    mode === "references" ? undefined : mode === "keyframes" ? "LTX: Film only" : "Only with References";
-  const send = mode === "first_last" ? [0, ps.length - 1].filter((v, i, a) => a.indexOf(v) === i) : ps.map((_, i) => i);
+    mode === "references"
+      ? undefined
+      : mode === "keyframes"
+        ? "LTX: Film only"
+        : "Only with References";
+  const send =
+    mode === "first_last"
+      ? [0, ps.length - 1].filter((v, i, a) => a.indexOf(v) === i)
+      : ps.map((_, i) => i);
   const missing = send.filter((i) => !(ps[i]?.takes?.[set_] && takes?.[ps[i].takes![set_]!]));
   const assets = (frame.request.refs ?? []).filter(
     (r) => "asset" in r && (doc.assets.find((a) => a.id === r.asset)?.sheet.length ?? 0) > 0,
   ).length;
   const max = model?.refs?.images ?? 9;
   const n = assets + ps.length;
-  const lookIn = !!doc.look_book?.pictures.length && req.look_book !== false;
+  const lookIn = !!lookFor(doc, { ...frame, kind: "video", request: req })?.pictures.length;
   const name = frame.name.split(" · ")[0];
   const why = missing.length
-    ? `${missing.length > 1 ? `Panels ${missing.map((i) => i + 1).join(", ").replace(/, (\d+)$/, " and $1")} have` : `Panel ${missing[0] + 1} has`} no ${set_ === "film" ? "Film" : "Sketch"} take: draw ${missing.length > 1 ? "them" : "it"} first.`
+    ? `${
+        missing.length > 1
+          ? `Panels ${missing
+              .map((i) => i + 1)
+              .join(", ")
+              .replace(/, (\d+)$/, " and $1")} have`
+          : `Panel ${missing[0] + 1} has`
+      } no ${set_ === "film" ? "Film" : "Sketch"} take: draw ${missing.length > 1 ? "them" : "it"} first.`
     : mode === "references" && n > max
       ? `${n} pictures: at most ${max}. Take a panel or an asset off.`
       : "";
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-s2 p-2.5" role="group" aria-label={`From ${name}`}>
+    <div
+      className="flex flex-col gap-2 rounded-xl bg-s2 p-2.5"
+      role="group"
+      aria-label={`From ${name}`}
+    >
       <div className="flex flex-wrap items-center gap-3">
         <b className="text-[12px]">From {name}</b>
         <div className="fld">
@@ -423,7 +444,12 @@ function FromFrame({
                   disabled={!m}
                   title={m ? m.name : "Not on any host"}
                   onClick={() =>
-                    m && set({ model: m.workflow_id, advanced: undefined, ...(k === "first_last" ? { panels_look: undefined } : {}) })
+                    m &&
+                    set({
+                      model: m.workflow_id,
+                      advanced: undefined,
+                      ...(k === "first_last" ? { panels_look: undefined } : {}),
+                    })
                   }
                 >
                   {label}
@@ -463,6 +489,40 @@ function FromFrame({
   );
 }
 
+/** API 1.127 (Own Look): the Look switch, Board · Own · Off (a scene: Board · Own); Own starts as a copy of the
+ * board's. */
+export function LookSwitch({
+  value,
+  board,
+  scene = false,
+  onChange,
+}: {
+  value: MagicRequest["look_book"];
+  board?: LookBook;
+  scene?: boolean;
+  onChange: (v: MagicRequest["look_book"]) => void;
+}) {
+  const now = value === false ? "off" : typeof value === "object" ? "own" : "board";
+  const pick = (k: string) =>
+    k === now ||
+    onChange(
+      k === "off"
+        ? false
+        : k === "own"
+          ? (structuredClone(board) ?? { words: "", palette: [], pictures: [] })
+          : undefined,
+    );
+  return (
+    <span className="seg" role="group" aria-label="Look">
+      {(scene ? ["board", "own"] : ["board", "own", "off"]).map((k) => (
+        <button key={k} type="button" aria-pressed={now === k} onClick={() => pick(k)}>
+          {k === "board" ? "Board" : k === "own" ? "Own" : "Off"}
+        </button>
+      ))}
+    </span>
+  );
+}
+
 export function RequestForm({
   doc,
   block,
@@ -476,7 +536,10 @@ export function RequestForm({
   lineRef,
   takes,
   onShowRef,
+  onEditLook,
 }: {
+  /** API 1.127 (Own Look): opens the Look panel for this block's own Look (the block dialog) */
+  onEditLook?: () => void;
   /** API 1.116: the board's takes (a reference's kind, picture and seconds) and Show it on a reference */
   takes?: Takes;
   onShowRef?: (r: Ref) => void;
@@ -845,7 +908,15 @@ export function RequestForm({
         {runOn && <RunOnField req={req} env={model?.env} set={set} />}
       </div>
       {block.kind === "video" && (
-        <FromFrame doc={doc} id={block.id} req={req} kinds={kinds} model={model} takes={takes} set={set} />
+        <FromFrame
+          doc={doc}
+          id={block.id}
+          req={req}
+          kinds={kinds}
+          model={model}
+          takes={takes}
+          set={set}
+        />
       )}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
         {req.turns && (
@@ -879,20 +950,23 @@ export function RequestForm({
             {req.from && <span className="text-[11px] text-t2">Not with a shot&apos;s video</span>}
           </div>
         )}
-        {/* API 1.127: the board's Look on this block's runs (Preproduction frame 5; on by default) */}
-        {doc.look_book && ["frame", "image", "video"].includes(block.kind) && (
-          <div className="fld">
-            <span className="lb">Look</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={req.look_book !== false}
-              aria-label="Look"
-              className="dk-tog"
-              onClick={() => set({ look_book: req.look_book === false ? undefined : false })}
-            />
-          </div>
-        )}
+        {/* API 1.127: the Look on this block's runs (Preproduction frame 5): the board's, its own or none */}
+        {(doc.look_book || typeof req.look_book === "object") &&
+          ["frame", "image", "video"].includes(block.kind) && (
+            <div className="fld">
+              <span className="lb">Look</span>
+              <LookSwitch
+                value={req.look_book}
+                board={doc.look_book}
+                onChange={(v) => onChange(withLook(req, v))}
+              />
+              {typeof req.look_book === "object" && onEditLook && (
+                <button type="button" className="chip sm bevel" onClick={onEditLook}>
+                  Edit
+                </button>
+              )}
+            </div>
+          )}
       </div>
       {tie && (
         <div className="nr">

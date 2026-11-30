@@ -41,6 +41,7 @@ Before any run, write the plan in chat and wait for the user's OK. No GPU time b
 
 The plan, short:
 - Idea: one or two sentences (who wants what, what stands in the way, how it ends) and the target length.
+- Script: the user's, or a short one you write: one scene per place and time (a heading, action lines, `NAME:` lines).
 - Format: the board's size and fps (16:9 1280 × 720 at 24 fps; 9:16 720 × 1280 or 1080 × 1920 for vertical).
   create_board passes it as target (with `fit`: crop, fit_width or fit_height; crop when unsure).
 - Look: the film's style words (medium, era, lens, light, grain: "2D cartoon, bold clean outlines, flat colours" or
@@ -60,15 +61,29 @@ nothing; a change after ten shots costs ten runs.
 
 Once the user says yes:
 - No board yet: create_board, then navigate /magic with b (its board_id). One fits already: show_board first.
-- First edit, assets and lanes only (try_board_edit, fix what it refuses, then edit_board with the same ops): the
-  assets (asset_add, each with its note holding its look words) and the lanes (Storyboard, Shots, Voice, Music,
-  Sound as the plan needs), and the Look book (the look_book op: words, palette, pictures, key). No frames yet.
+- First edit, no frames yet (try_board_edit, fix what it refuses, then edit_board with the same ops): the Script lane
+  and its scenes when there is a script (§2b), the assets (asset_add, each with its note holding its look words),
+  each scene's refs, the lanes (Storyboard, Shots, Voice, Music, Sound as the plan needs) and the Look book
+  (the look_book op: words, palette, pictures, key).
 - The Look goes on every picture and shot run by itself (its words and colours at the end of the prompt, its key as
   the last reference where a slot is free; sheets take its words only, a place sheet its colours too; Sketch panels
   none). Never write the style into a note or a prompt; style found in a note moves to the Look (ask first). A block
-  that must ignore it: request.look_book false.
+  that must ignore it: request.look_book false. A dream, a flashback or another time of day with its own style: give
+  that block or its scene its own Look (request.look_book a Look, the board's fields; a scene's reaches the frames and
+  shots under it); the film's style stays on the board.
 - The user applies the change on the board (Apply, or Yes on the card). Never say it is there before edit_board's
   result; once the result comes back it is applied at that revision: go straight on to the next step.
+
+## 2b. A script, scene by scene
+
+- A scene block (Script lane only) holds request {heading, text, refs}: the heading (`INT. TRAIN – NIGHT`), the
+  screenplay lines (action plain, dialogue `MARA: Not again.`) and its breakdown, the assets in it as [{asset}].
+  Scenes never run; they sit over the frames they cover.
+- Break a scene down when asked (Break down on a scene, "break down scene 2"): read its text, add the assets it lacks
+  with notes (who or what and their look; a place with its light and time), set the scene's refs, make each new
+  asset's sheet and look at it, then frames under the scene by place and time (a new frame starts with its scene's
+  refs) with panels by its beats and lines from its dialogue. One edit for assets and refs, sheets, then one for frames.
+- A script the user pastes: one scene per heading, lengths about a minute a page; retime them to the frames later.
 
 ## 3. Characters, props and settings first (sheets)
 
@@ -94,17 +109,6 @@ Once the user says yes:
   - Redo on the user's word: design_voice again with voice_id (other words, no new voice). Each try differs.
   - save_voice {asset, take_id} with the take the user picked: it keeps that take and sets the voice on the asset.
   - Only then dialogue. A voice the user already has (Create's design or clone): set it with an asset op instead.
-
-## 3b. A script, scene by scene
-
-- A scene block (Script lane only) holds request {heading, text, refs}: the heading (`INT. TRAIN – NIGHT`), the
-  screenplay lines (action plain, dialogue `MARA: Not again.`) and its breakdown, the assets in it as [{asset}].
-  Scenes never run; they sit over the frames they cover.
-- Break a scene down when asked (Break down on a scene, "break down scene 2"): read its text, add the assets it lacks
-  with notes (who or what and their look; a place with its light and time), set the scene's refs, make each new
-  asset's sheet and look at it, then frames under the scene by place and time (a new frame starts with its scene's
-  refs) with panels by its beats and lines from its dialogue. One edit for assets and refs, sheets, then one for frames.
-- A script the user pastes: one scene per heading, lengths about a minute a page; retime them to the frames later.
 
 ## 4. Storyboard: frames and panels
 
@@ -261,10 +265,11 @@ Brief: "a 30 s ad for a lemonade stand run by @mara, a girl of ten".
    colours (lemon, sky blue, white, warm wood, grass green) and two mood pictures;
    @mara (ten, freckles, yellow dress, bright voice), @stand (a wooden lemonade stand, hand-painted sign), @street
    (a quiet suburban street, wide and reverse); 7 beats adding up to 30 s. The user says yes.
-2. First edit: 3 assets, lanes Storyboard, Shots, Voice, Music, Sound, and the Look book.
+2. First edit: the Script lane with 3 scenes (the street, the stand, the end card), 3 assets as each scene's refs,
+   lanes Storyboard, Shots, Voice, Music, Sound, and the Look book.
 3. make_views with no views for each: @mara's Turnaround, @stand's prop sheet (detail "the hand-painted sign"),
-   @street's place sheet. Look at each; the user keeps them.
-4. Second edit: 4 frames (the street, the stand, the pour, the end card), each @ picking its assets, 2 to 6 panels
+   @street's place sheet. Look at each (one face, one outfit, nothing behind); the user keeps them.
+4. Second edit: 4 frames under their scenes (the street, the stand, the pour, the end card), each @ picking its assets, 2 to 6 panels
    each by beats ("@mara pours a cup", camera "Close, push in"; line "Mara: Fresh today!"). Draw them in Film on
    Turbo; look at each panel against the sheets; redraw the one with the wrong cup; the user plays the Animatic.
 5. Shots from the frames on H3 References (each frame's panels as pictures), compare, then finals with the same

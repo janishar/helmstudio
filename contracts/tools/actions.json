@@ -3873,6 +3873,26 @@
       "block"
      ]
     },
+    "block.look_book": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.look_book.board": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.look_book.off": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.look_book.own": {
+     "on": [
+      "block"
+     ]
+    },
     "block.loop": {
      "on": [
       "block"

@@ -1540,3 +1540,13 @@
     transparent 2px 9px
   );
 }
+
+/* API 1.127 (Own Look): a block whose Look is its own; the dot its first colour */
+.blk .lkdot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--a1);
+  box-shadow: 0 0 0 1.5px var(--s5);
+}

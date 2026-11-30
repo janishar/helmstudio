@@ -1024,7 +1024,7 @@ def test_the_system_prompt_keeps_the_rules_first_then_the_helmstudio_knowledge()
     assert "a remade sheet keeps the old one as its reference" in s and "sheets at 2K" in s
     assert 'views ["Front", "Side"]' not in s and assistant.step_label("make_views") == "Making the sheet…"
     # plan 51 phase 2: the Look book, before the sheets; style lives there, not in notes; the H3 order
-    assert "the Look book (the\n  look_book op), then each asset's sheet" in s and "the Look drops out first" in s
+    assert "3. Look: the look_book op" in s and "the Look drops out first" in s
     assert "Put style there, never in notes or prompts" in s and "(age, hair, clothes, style)" not in s
     root = assistant.Path(__file__).resolve().parents[2] / "plugins"
     director = (root / "magic-director/SKILL.md").read_text()
@@ -1034,7 +1034,7 @@ def test_the_system_prompt_keeps_the_rules_first_then_the_helmstudio_knowledge()
     # and last, LTX keyframes, the Animatic; the old frame lines are gone
     assert "A frame holds panels (request.panels" in s and "a filled Camera is a cut" in s
     assert "MiniMax H3 References by default" in s and "LTX takes the Film panels as timed keyframes" in s
-    assert "run_blocks {panels: [{block}], look?}" in s and "the Animatic" in s
+    assert "run_blocks {panels: [{block}], look?}" in s and "Animatic" in s
     for gone in ("action, framing and move", "starting from its frame's", "sketch frames"):
         assert gone not in s, gone
     assert "A filled\n  Camera is a cut" in director and "make_views with no views" in director
@@ -1043,7 +1043,11 @@ def test_the_system_prompt_keeps_the_rules_first_then_the_helmstudio_knowledge()
     # plan 51 phase 4: the script: scene blocks on the Script lane, their refs the breakdown, Break down, never run
     assert "Work like a film: script, breakdown, Look, sheets, storyboard, animatic, shots" in s
     assert "A scene block (kind scene, the Script lane only)" in s and "a new frame starts with its scene's refs" in s
-    assert "run_blocks refuses it" in s and "## 3b. A script, scene by scene" in director
+    assert "run_blocks refuses it" in s and "## 2b. A script, scene by scene" in director
+    # plan 51 phase 5: one flow, looking at each stage's work; a block's or scene's own Look
+    assert "look at what a stage made before the next" in s and "6. Animatic: tell the user to play it" in s
+    assert "look at each panel against its scene and the sheets" in s and "Before shots, read" not in s
+    assert "A block or scene can have its own Look" in s and "its own Look (request.look_book a Look" in director
     # API 1.126: places, list_places and search_takes' place
     assert "list_places" in s and "search_takes with place" in s
 
@@ -1996,6 +2000,87 @@ async def test_a_script_is_broken_down_scene_by_scene_in_fake_mode(pool, fake):
     assert [x["text"] for x in step["lines"]].count("Started 1 run") == 2 and step["cards"][0]["kind"] == "board_edit"
     edits = [r["args"]["ops"] for r in c.tools.asked if r["tool"] == "edit_board" and r.get("confirmed")]
     assert edits == [SCRIPT_OPS, BREAKDOWN]
+
+
+LOOK = {"words": "35 mm film, wet streets, soft grain", "palette": [{"hex": "#1d2a3a", "name": "deep navy"}],
+        "pictures": [TAKES[0]]}  # fmt: skip
+DREAM = {"words": "soft focus, pastel haze", "palette": [], "pictures": []}
+PLAN_OPS = [*SCRIPT_OPS, {"op": "lane_add", "lane": {"id": "story", "name": "Storyboard", "role": "storyboard"}},
+            {"op": "lane_add", "lane": {"id": "shots", "name": "Shots", "role": "shots"}},
+            *BREAKDOWN, {"op": "look_book", "set": LOOK}]  # fmt: skip
+STORY = [FRAMES[0] | {"block": FRAMES[0]["block"] | {"id": "f1"}},
+         {"op": "add", "mode": "overwrite", "block": {
+             "id": "f2", "lane": "story", "at": 192, "length": 48, "kind": "frame", "name": "Frame 2 · dream",
+             "takes": [], "effects": [], "request": {"kind": "frame", "prompt": "Mara dreams of home",
+                                                     "look_book": DREAM}}}]  # fmt: skip
+FROM_FRAME = [{"op": "add", "mode": "overwrite", "block": {
+    "id": "s1", "lane": "shots", "at": 0, "length": 192, "kind": "video", "name": "Shot 1", "from_frame": "f1",
+    "takes": [], "effects": [], "request": {"kind": "video", "model": "minimax-h3-ref"}}}]  # fmt: skip
+
+
+async def test_a_film_goes_brief_to_shots_through_every_stage_looking_at_its_work_in_fake_mode(pool, fake):
+    # plan 51 phase 5 (owner, 2026-12-01: "Yes, build it"): the Assistant across the stages, in order: the script and
+    # breakdown with the lanes and the Look in one edit, the sheets, a look at each (one remade), the storyboard (a
+    # dream frame with its own Look), the panels drawn, looked at and one redrawn, the Animatic, then shots on a card;
+    # every op holds the tools' schema
+    c = magic_chat(pool, fake)
+    c.tools.ask_rule, c.sees, seen = False, True, []
+
+    async def see(req: dict) -> dict:
+        seen.append(req["take_id"])
+        return {"take_id": req["take_id"], "kind": "image", "title": "Sheet", "images": [JPEG]}
+
+    c.a.see = see
+    c.tools.results["create_board"] = {"board_id": BOARD, "name": "Last bus", "revision": 1}
+    c.script(calls(("create_board", {"name": "Last bus"})),
+             calls(("try_board_edit", {"board_id": BOARD, "base_revision": 1, "ops": PLAN_OPS})),
+             calls(("edit_board", {"board_id": BOARD, "base_revision": 1, "ops": PLAN_OPS})),
+             {"content": "Scene 1, Mara and the bus stop, the Look."})  # fmt: skip
+    step = await c.say("a 10 s film: Mara misses the last bus. Go ahead.")
+    (card,) = step["cards"]
+    assert card["board"]["ops"] == PLAN_OPS
+    await c.answer(card["id"])
+    # sheets, then a look at each: Mara's views differ, so it is made again (the old one its reference)
+    c.script(calls(("make_views", {"board_id": BOARD, "revision": 2, "asset": "mara"}),
+                   ("make_views", {"board_id": BOARD, "revision": 2, "asset": "stop", "detail": "the shelter"})),
+             {"content": "Making the sheets."})  # fmt: skip
+    step = await c.say("make the sheets")
+    assert [x["text"] for x in step["lines"]].count("Started 1 run") == 2
+    c.script(calls(("look_at", {"take_ids": [TAKES[1]], "question": "Same face and coat in every view?"})),
+             calls(("make_views", {"board_id": BOARD, "revision": 2, "asset": "mara"})),
+             {"content": "Mara's coat changed between views: remaking her sheet."})  # fmt: skip
+    step = await c.say("they're done")
+    assert seen == [TAKES[1]] and len(images_of(c.asked()[-2])) == 1  # the model saw the sheet before remaking
+    # the storyboard: a frame under the scene, a dream frame with its own Look; panels drawn, looked at, one redrawn
+    c.script(calls(("edit_board", {"board_id": BOARD, "base_revision": 2, "ops": STORY})),
+             {"content": "Two frames."})  # fmt: skip
+    (card,) = (await c.say("now the storyboard"))["cards"]
+    await c.answer(card["id"])
+    c.script(calls(("run_blocks", {"board_id": BOARD, "revision": 3, "panels": [{"block": "f1"}, {"block": "f2"}]})),
+             {"content": "Drawing the panels."})  # fmt: skip
+    await c.say("draw them")
+    c.script(calls(("look_at", {"take_ids": [TAKES[0]], "question": "Panel 2: Mara looks down, as the sheet?"})),
+             calls(("run_blocks", {"board_id": BOARD, "revision": 3, "panels": [{"block": "f1", "panel": "p2"}]})),
+             {"content": "Redrew panel 2. Play the Animatic before shots."})  # fmt: skip
+    step = await c.say("drawn")
+    assert "Animatic" in step["text"]
+    # shots from the frames; the run asks on its card
+    c.tools.ask_rule = True
+    c.script(calls(("edit_board", {"board_id": BOARD, "base_revision": 3, "ops": FROM_FRAME})),
+             {"content": "Shot 1 from Frame 1."})  # fmt: skip
+    (card,) = (await c.say("played it, make the shots"))["cards"]
+    await c.answer(card["id"])
+    c.script(calls(("run_blocks", {"board_id": BOARD, "revision": 4, "blocks": ["s1"]})), {"content": "Asked."})
+    (card,) = (await c.say("run it"))["cards"]
+    assert card["kind"] == "magic_run"
+    await c.answer(card["id"])
+    order = [r["tool"] for r in c.tools.asked if r.get("confirmed") or r["tool"] in ("make_views", "look_at")]
+    assert order == ["edit_board", "make_views", "make_views", "make_views", "edit_board", "edit_board", "run_blocks"]
+    assert [r["args"]["ops"] for r in c.tools.asked if r["tool"] == "edit_board" and r.get("confirmed")] == [
+        PLAN_OPS,
+        STORY,
+        FROM_FRAME,
+    ]
 
 
 async def test_upscale_plans_without_a_card_then_asks_on_its_card(pool, fake):

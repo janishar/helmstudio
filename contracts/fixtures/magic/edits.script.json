@@ -695,7 +695,7 @@
    "description": "a scene with a prompt: refused",
    "document": "board",
    "expect": {
-    "error": "blocks[0]: a scene holds heading, text and refs"
+    "error": "blocks[0]: a scene holds heading, text, refs and look_book"
    },
    "ops": [
     {

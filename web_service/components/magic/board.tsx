@@ -222,6 +222,7 @@ function Editor({ board }: { board: Board }) {
   // API 1.127: the Look panel (and its From Looks)
   const [lookOpen, setLookOpen] = useState(false);
   const [lookImport, setLookImport] = useState(false);
+  const [lookBlock, setLookBlock] = useState<string | undefined>(); // API 1.127: a block's own Look in the panel
   const [animatic, setAnimatic] = useState<string | null | undefined>(null);
   // API 1.127 (plan 51 phase 4): Import script
   const [importingScript, setImportingScript] = useState(false);
@@ -435,8 +436,9 @@ function Editor({ board }: { board: Board }) {
       copyText: (s) => void navigator.clipboard?.writeText(s).catch(() => undefined),
       openAsset: setAssetOpen,
       importTo: (asset) => setImporting({ asset }),
-      look: (part) => {
+      look: (part, block) => {
         setLookImport(part === "import");
+        setLookBlock(block);
         setLookOpen(true);
       },
       animatic: setAnimatic,
@@ -681,7 +683,14 @@ function Editor({ board }: { board: Board }) {
         onPick: () => setPanel(!panel),
       },
       // API 1.127: the Look chip opens the Look (its right-click: the Look menu)
-      { id: "board.look", label: "Look", onPick: () => setLookOpen(true) },
+      {
+        id: "board.look",
+        label: "Look",
+        onPick: () => {
+          setLookBlock(undefined);
+          setLookOpen(true);
+        },
+      },
       {
         id: "board.play",
         label: playing ? "Pause" : "Play",
@@ -877,7 +886,10 @@ function Editor({ board }: { board: Board }) {
                 return setAssetOpen(
                   (doc.assets.find((x) => !sheetTake(x)) ?? doc.assets[0])?.id ?? "new",
                 );
-              if (s === "look") return setLookOpen(true);
+              if (s === "look") {
+                setLookBlock(undefined);
+                return setLookOpen(true);
+              }
               if (s === "animatic") return setAnimatic(storyFrames[0]?.id);
               setSel(ids(s === "storyboard" ? "frame" : "video"));
             }}
@@ -1288,6 +1300,7 @@ function Editor({ board }: { board: Board }) {
         <LookPanel
           act={act}
           open={lookOpen}
+          block={lookBlock}
           importing={lookImport}
           onImporting={setLookImport}
           onClose={() => setLookOpen(false)}

@@ -108,8 +108,9 @@ export type MagicRequest = {
    * neither is one of its inputs (API 1.89) */
   host?: string;
   loop?: boolean;
-  /** API 1.127: false leaves the board's Look out of this block's runs (the Look switch; absent: on) */
-  look_book?: boolean;
+  /** API 1.127: false leaves the Look out of this block's runs, a Look is its own (the Look switch: Board · Own · Off;
+   * absent: the board's, or its scene's own) */
+  look_book?: boolean | LookBook;
   /** API 1.127 (contracts/README.md "Magic: script"): a scene's heading and screenplay lines; its refs, the breakdown */
   heading?: string;
   text?: string;
@@ -218,12 +219,31 @@ export function lookWhy(l: LookBook): string | null {
   return null;
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** The parts of the board's Look block b's run takes (studio's lookParts): words and colours on a frame's Film panel,
- * an image or a shot; the key too, except on a shot with a first or last frame of its own; none with the switch off. */
+/** A block's own Look (request.look_book a Look), undefined when it has none. */
+export const ownLook = (b: Block): LookBook | undefined =>
+  typeof b.request.look_book === "object" ? b.request.look_book : undefined;
+/** request with its look_book set (undefined: the board's, the field left out). */
+export function withLook(request: MagicRequest, v: MagicRequest["look_book"]): MagicRequest {
+  const r = { ...request };
+  if (v === undefined) delete r.look_book;
+  else r.look_book = v;
+  return r;
+}
+/** The Look block b's runs take (studio's LookFor): none with the switch off; its own; the own Look of the scene over
+ * its start; else the board's. */
+export function lookFor(d: Doc, b: Block): LookBook | undefined {
+  const v = b.request.look_book;
+  if (v === false) return undefined;
+  if (typeof v === "object") return v;
+  const scene = b.kind === "scene" ? undefined : sceneAt(d, b.at);
+  return (scene && ownLook(scene)) || d.look_book;
+}
+/** The parts of block b's Look (lookFor) its run takes (studio's lookParts): words and colours on a frame's Film
+ * panel, an image or a shot; the key too, except on a shot with a first or last frame of its own; none with it off. */
 export function lookParts(d: Doc, b: Block) {
-  const l = d.look_book;
+  const l = lookFor(d, b);
   const none = { words: false, palette: false, key: false };
-  if (!l || b.request.look_book === false) return none;
+  if (!l) return none;
   let key = true;
   if (b.kind === "frame") {
     if (b.request.look === "sketch") return none;
@@ -1248,7 +1268,7 @@ export function inputsOf(d: Doc, b: Block, takes: Takes): string {
 
 const lookInputs = (d: Doc, b: Block) => {
   const p = lookParts(d, b);
-  const l = d.look_book;
+  const l = lookFor(d, b);
   if (!l || !(p.words || p.palette || p.key)) return [];
   return [
     {

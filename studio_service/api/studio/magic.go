@@ -97,7 +97,7 @@ func checkTakes(ctx context.Context, tx pgx.Tx, ownerID string, before, doc magi
 		switch {
 		case i < 0:
 			return network.NewUnprocessableError("take "+t+" not found", nil)
-		case doc.LookBook != nil && slices.Contains(doc.LookBook.Pictures, t) && found[i].Kind != "image":
+		case slices.Contains(doc.LookPictures(), t) && found[i].Kind != "image": // the board's Look or a block's own
 			return network.NewUnprocessableError("A look picture is an image.", nil) // API 1.127
 		}
 	}

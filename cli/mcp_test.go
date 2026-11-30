@@ -973,3 +973,89 @@ func TestMCPScenes(t *testing.T) {
 		t.Fatal(text(res))
 	}
 }
+
+// TestMCPStages: a film through every stage over helm mcp (plan 51 phase 5, owner 2026-12-01: "Yes, build it"): the
+// script, breakdown and Look in one edit (a scene with its own Look passes the tool's schema), each sheet made and
+// looked at, the panels drawn and looked at, then the shots; each call reaches studio as given.
+func TestMCPStages(t *testing.T) {
+	f, cs, _ := mcpSession(t, "")
+	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "Work like a film, each stage before the next") ||
+		!strings.Contains(in, "a block's or scene's own Look") {
+		t.Fatal(in)
+	}
+	const id = "bbbbbbbb-0000-4000-8000-000000000004"
+	base := "/v1/studio/magic/boards/" + id
+	var got []string
+	record := func(status int, answer string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			b, _ := io.ReadAll(r.Body)
+			got = append(got, r.Method+" "+strings.TrimPrefix(r.URL.Path, base)+" "+string(b))
+			w.WriteHeader(status)
+			fmt.Fprint(w, answer)
+		}
+	}
+	f.extra["POST /v1/studio/magic/boards"] = record(201, `{"id":"`+id+`","name":"Last bus","revision":1,"doc":{}}`)
+	f.extra["POST "+base+"/edits"] = record(200, `{"revision":2,"dry_run":false,"diff":{},"warnings":[]}`)
+	f.extra["GET "+base+"/revisions"] = record(200, `{"revisions":[{"revision":2,"ops_summary":"Added Scene 1"}]}`)
+	f.extra["POST "+base+"/assets/mara/views"] = record(202, `{"board":{"revision":3},"started":[{"view":"Turnaround","run_id":"r1"}]}`)
+	f.extra["POST "+base+"/plan"] = record(200, `{"seconds":20,"ask":false}`)
+	f.extra["POST "+base+"/run"] = record(202, `{"board":{"revision":4},"started":[{"block":"f1","run_id":"r2"}],"skipped":[]}`)
+	f.extra["GET "+base] = record(200, `{"target":{"fps":24},"lanes":[{"id":"story","hidden":false}],"blocks":[{"id":"f1",
+		"lane":"story","name":"Frame 1","kind":"frame","at":0,"length":48,"take_id":"t9","status":"done","request":{"kind":"frame"},
+		"panels":[{"id":"p1","n":1,"length":48,"at_s":0,"end_s":2,"action":"waits","takes":{"film":"t9"}}]}]}`)
+	f.extra["GET /v1/studio/takes/t9"] = func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"id":"t9","kind":"image","thumb_url":"/files/u/o1/runs/r1/0.png?exp=1&sig=ok"}`)
+	}
+	f.extra["GET /v1/studio/takes/t9/uses"] = func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, `{"uses":[]}`) }
+	f.extra["GET /v1/studio/takes/t9/decisions"] = func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, `{"decisions":[]}`) }
+	night := map[string]any{"words": "blue night", "palette": []any{}, "pictures": []any{}}
+	plan := []any{
+		map[string]any{"op": "lane_add", "lane": map[string]any{"id": "script", "name": "Script", "role": "script"}},
+		map[string]any{"op": "add", "mode": "overwrite", "block": map[string]any{"id": "sc1", "lane": "script", "at": 0,
+			"length": 48, "kind": "scene", "name": "Scene 1", "takes": []any{}, "effects": []any{},
+			"request": map[string]any{"kind": "scene", "heading": "EXT. BUS STOP – NIGHT", "look_book": night}}},
+		map[string]any{"op": "asset_add", "asset": map[string]any{"id": "mara", "kind": "character", "handle": "mara",
+			"name": "Mara", "note": "30s, yellow raincoat"}},
+		map[string]any{"op": "look_book", "set": map[string]any{"words": "35 mm film", "palette": []any{}, "pictures": []any{}}},
+	}
+	for _, c := range []struct {
+		tool string
+		in   map[string]any
+	}{
+		{"create_board", map[string]any{"name": "Last bus"}},
+		{"edit_board", map[string]any{"board_id": id, "base_revision": 1, "ops": plan}},
+		{"make_views", map[string]any{"board_id": id, "revision": 2, "asset": "mara"}},
+		{"get_take", map[string]any{"take_id": "t9"}}, // looks at the sheet
+		{"run_blocks", map[string]any{"board_id": id, "revision": 3, "panels": []any{map[string]any{"block": "f1"}}}},
+		{"board_frame", map[string]any{"board_id": id, "at": 1}}, // looks at the panel
+		{"run_blocks", map[string]any{"board_id": id, "revision": 4, "blocks": []any{"s1"}}},
+	} {
+		if res, _ := call(t, cs, c.tool, c.in); res.IsError {
+			t.Fatalf("%s: %s", c.tool, text(res))
+		}
+	}
+	want := []string{
+		"POST /v1/studio/magic/boards ",
+		"POST /edits ",
+		"GET /revisions ",
+		"POST /assets/mara/views ",
+		"POST /plan ",
+		"POST /run ",
+		"GET  ",
+		"POST /plan ",
+		"POST /run ",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("calls:\n%s", strings.Join(got, "\n"))
+	}
+	for i, w := range want {
+		if !strings.HasPrefix(got[i], w) {
+			t.Fatalf("call %d: %s, want %s", i, got[i], w)
+		}
+	}
+	if !strings.Contains(got[1], `"look_book":{"palette":[],"pictures":[],"words":"blue night"}`) ||
+		!strings.Contains(got[1], `"op":"look_book"`) || strings.Contains(got[3], `"views"`) ||
+		!strings.Contains(got[5], `"panels":[{"block":"f1"}]`) || !strings.Contains(got[8], `"blocks":["s1"]`) {
+		t.Fatalf("calls:\n%s", strings.Join(got, "\n"))
+	}
+}

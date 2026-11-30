@@ -454,6 +454,23 @@ Owner: "delete older boards no migration". No code reads old boards or old field
   adds an 8 s scene and opens it (no Add dialog). The strip shows once a board has a scene, an asset or a frame; its
   Animatic is done once shots exist (the web can't know it was played). Not built: a scene's own Look (phase 2's own
   Look per block is not built either) (decided while building, 2026-12-01).
+- Phase 5 (the Assistant across the stages) as built: still API 1.127. The knowledge's "Work like a film" and "Build
+  from a brief" lines are one numbered flow (script, breakdown, Look, sheets, storyboard, animatic, shots, each looked
+  at before the next); "Before shots, read …" became "Looking at panels" (the how; the flow holds the when). The
+  magic-director's script section moved before the sheets (§2b) and the first edit holds the Script lane, its scenes
+  and their refs; the worked plan has the script. helm mcp's instructions say the same flow in one sentence (get_take
+  looks at a sheet, board_frame at a panel). Fake-mode end to end: the Assistant (test_assistant.py, brief → script,
+  breakdown and Look in one edit → sheets → a look at one and a remake → frames with a dream frame's own Look → panels
+  drawn, looked at, one redrawn → the Animatic line → a shot on a card) and helm mcp (TestMCPStages). **Own Look built
+  here** (left by phases 2 and 4): `request.look_book` is `false`, absent or a Look (MagicLookBook's fields and
+  refusals, each `blocks[<i>]: look_book: …`; unknown fields `… words, palette, pictures and key only`); a scene takes
+  only a Look (`a scene's look_book is a Look`), reaching the blocks whose start is under it and that have none (the
+  same rule as a new frame's refs: by start); its pictures are checked as the board's (your image takes, kept by
+  TakeIDs). Studio's LookFor and the web's lookFor pick it for every run part and the inputs hash. The dialog's Look
+  switch is a `seg` Board · Own · Off shown when the board has a Look or the block its own; Own copies the board's (no
+  separate "Copy board's" step needed there; the own Look panel still has Copy board's). On a frame the own-Look rows
+  sit after a divider in its existing Look › (Film, Sketch) rather than a second "Look" submenu. The Own Look's panel
+  has no out-of-date bar (decided while building, 2026-12-01).
 
 ## Phases (agent-hours; the owner's order, plan 50's phases folded in once)
 
