@@ -23,7 +23,8 @@
         "done": {"type": "boolean", "description": "the turn ended (nothing pending)"},
         "caps": {"$ref": "assistant.schema.json#/$defs/caps"},
         "error": {"oneOf": [{"$ref": "assistant.schema.json#/$defs/error"}, {"type": "null"}], "description": "why the turn ended early (done is then true)"},
-        "summary_id": {"$ref": "defs.schema.json#/$defs/uuid", "description": "a summarize input: the summary item written"}
+        "summary_id": {"$ref": "defs.schema.json#/$defs/uuid", "description": "a summarize input: the summary item written"},
+        "usage": {"type": "object", "required": ["prompt_tokens", "hit_tokens"], "additionalProperties": false, "properties": {"prompt_tokens": {"type": "integer", "minimum": 0}, "hit_tokens": {"type": ["integer", "null"], "minimum": 0}}, "description": "from API 1.127: the turn's last model call so far: its prompt tokens and the cache hits its reply reported (null: none reported); absent before the turn's first call. On every step, progress ones too: studio keeps it as AssistantThread.usage"}
       },
       "allOf": [
         {"if": {"properties": {"done": {"const": true}}}, "then": {"properties": {"actions": {"maxItems": 0}, "cards": {"maxItems": 0}}}},

@@ -785,6 +785,11 @@ export type AssistantApi = ReturnType<typeof useAssistant>;
 
 /** "Thinking… N s" (plan 29, 33.7), "Working… N s" for a model that does not think (owner, 2026-11-25): a quiet reply
  * bubble under the last message, whole seconds since this tab saw the model call start; the reply replaces it. */
+/** 157000 → "157k", 1500 → "1.5k", 900 → "900": the model chip's Context. */
+function kTokens(n: number): string {
+  return n < 1000 ? String(n) : `${+(n / 1000).toFixed(n < 10000 ? 1 : 0)}k`;
+}
+
 function Thinking({ since, thinks }: { since: number; thinks: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -2491,6 +2496,30 @@ function Drawer({ a }: { a: AssistantApi }) {
   const [atCur, setAtCur] = useState(""); // the @ picker's highlighted option, for aria-activedescendant
   const [dropping, setDropping] = useState(false);
   const [told, setTold] = useState(false); // "This model can't see images" shows once
+  const [modelTip, setModelTip] = useState(false); // the model chip's card: Model and Thinking (owner, 2026-12-01)
+  const modelChip = useRef<HTMLButtonElement>(null);
+  const modelCard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!modelTip) return;
+    const out = (e: PointerEvent) => {
+      const n = e.target as Node;
+      if (!modelChip.current?.contains(n) && !modelCard.current?.contains(n)) setModelTip(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setModelTip(false);
+        modelChip.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", out);
+    document.addEventListener("keydown", esc, true);
+    return () => {
+      document.removeEventListener("pointerdown", out);
+      document.removeEventListener("keydown", esc, true);
+    };
+  }, [modelTip]);
   const [autoTip, setAutoTip] = useState(false); // the Auto switch's line (board frame 13a): hover, focus or hold
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -3104,6 +3133,35 @@ function Drawer({ a }: { a: AssistantApi }) {
                 undo. Up to the cap. Deletes, anything off the machine and big runs still ask.
               </div>
             )}
+            {!a.readOnly && modelTip && a.status?.provider?.model && (
+              <div className="tip mdl-tip" role="dialog" aria-label="Model" id="model-tip" ref={modelCard}>
+                <span>Model</span>
+                <code>{a.status.provider.model}</code>
+                <span>Thinking</span>
+                <code>{a.status.provider.thinking ?? "off"}</code>
+                <span>Context</span>
+                <span className="ctx">
+                  <code>
+                    {t?.usage ? `${kTokens(t.usage.prompt_tokens)} / ${kTokens(a.status.provider.window ?? 0)}` : "–"}
+                  </code>
+                  {t?.usage && !!a.status.provider.window && (
+                    <span className="bar" aria-hidden>
+                      <i
+                        style={{
+                          width: `${Math.min(100, (100 * t.usage.prompt_tokens) / a.status.provider.window)}%`,
+                        }}
+                      />
+                    </span>
+                  )}
+                </span>
+                <span>Cache</span>
+                <code>
+                  {t?.usage?.hit_tokens != null && t.usage.prompt_tokens > 0
+                    ? `${Math.round((100 * t.usage.hit_tokens) / t.usage.prompt_tokens)}%`
+                    : "–"}
+                </code>
+              </div>
+            )}
             {!a.readOnly && dropping && (
               <div className="drop" aria-hidden>
                 <ImagePlus size={18} strokeWidth={1.75} />
@@ -3263,13 +3321,16 @@ function Drawer({ a }: { a: AssistantApi }) {
                     Auto
                   </button>
                   {a.status?.provider?.model && !phone && (
-                    <span
-                      className="min-w-0 truncate text-[11px]"
-                      style={{ color: "var(--t3)" }}
-                      title={a.status.provider.model}
+                    <button
+                      ref={modelChip}
+                      type="button"
+                      className="aut mdl"
+                      aria-expanded={modelTip}
+                      aria-controls="model-tip"
+                      onClick={() => setModelTip((v) => !v)}
                     >
-                      {a.status.provider.model}
-                    </span>
+                      <span className="min-w-0 truncate">{a.status.provider.model}</span>
+                    </button>
                   )}
                   <small>
                     {a.stopping ? null : atOpen ? (

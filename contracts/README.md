@@ -5466,6 +5466,8 @@ chats (threads), their rows, roles, caps and SSE in studio_service.
   (Thinking, Model sources) is not `off` (a saved level, or with none saved the rule's `default`), or it always
   thinks. No rule, no saved level of a `"models"` preset, no provider: false. The drawer shows `Thinking… N s` (a
   browser timer) while the thread is `working`; no thinking text is stored or sent.
+  From API 1.127 `AssistantStatus.provider.thinking` is that level (`on` when it always thinks), absent when `thinks`
+  is false; the composer's model chip opens a card with Model and Thinking (owner 2026-12-01).
 - **Cap hit** (API 1.57): a per-user cap's error carries `limit`, the cap it hit. The drawer keeps the composer shut
   until `resets_at`, unless the cap now in `AssistantStatus.limits` is above `limit` (the admin raised it).
 - **One input = one command.** Studio stores the input and writes `cmd.assistant.turn` (owner from its thread row,
@@ -5593,6 +5595,11 @@ The prompt is laid out so the provider's prompt cache hits (DeepSeek and OpenAI 
   like any call. The summary opens the transcript (`Earlier in this chat`) until the next fold rewrites it, so the
   start stays stable between folds; @handles of the folded part stay usable. A prompt still past the whole window
   drops its oldest entries.
+- **The chip** (API 1.127; owner 2026-12-01: "there also show context used and cache hit"): every
+  `evt.assistant.step` of a turn, progress ones too, carries `usage`, the turn's last model call so far (its prompt
+  tokens and the hits its reply reported, null when none); studio keeps it on the chat as `AssistantThread.usage`
+  and sends the thread event when it changes. `AssistantStatus.provider.window` is the model's window. The
+  composer's model chip shows Context `<prompt> / <window>` with a bar and Cache `<hits / prompt>` (– when unknown).
 - **Hits.** Each model call's row in `assistant_spend` keeps its provider, model, prompt tokens and the hits the
   reply reported (DeepSeek `prompt_cache_hit_tokens` with `prompt_cache_miss_tokens`, OpenAI
   `prompt_tokens_details.cached_tokens`, Anthropic `cache_read_input_tokens`); a reply that reports none is not

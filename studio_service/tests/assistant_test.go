@@ -110,7 +110,8 @@ func TestAssistantSettings(t *testing.T) {
 	}
 	status := e.call(userA, "GET", "/v1/studio/assistant/threads", nil, 200)["status"].(map[string]any)
 	if status["enabled"] != true || status["web_search"] != "brave" || status["thinks"] != false ||
-		status["provider"].(map[string]any)["remote"] != false || status["provider"].(map[string]any)["title"] != "ollama" {
+		status["provider"].(map[string]any)["remote"] != false || status["provider"].(map[string]any)["title"] != "ollama" ||
+		status["provider"].(map[string]any)["thinking"] != nil || status["provider"].(map[string]any)["window"] != float64(60000) {
 		t.Fatal(status)
 	}
 	// web search goes with the switch
@@ -257,14 +258,27 @@ func TestAssistantChat(t *testing.T) {
 	// API 1.97: a progress step (the next step's seq, nothing pending) stores its running line, the state stays
 	running := json.RawMessage(fmt.Sprintf(`{"id": %q, "status": "running", "text": "Remembering…", "undo": false}`, call(3)))
 	progress := message.AssistantStep{ThreadID: id, Turn: 1, Seq: 1, Lines: []json.RawMessage{running}}
-	e.step(userA, progress)
-	if got := e.call(userA, "GET", threads+"/"+id, nil, 200); got["state"] != "working" || len(got["entries"].([]any)) != 2 {
+	if got := e.call(userA, "GET", threads+"/"+id, nil, 200); got["usage"] != nil { // API 1.127: none before a call
 		t.Fatal(got)
+	}
+	progress.Usage = json.RawMessage(`{"prompt_tokens": 1000, "hit_tokens": 900}`)
+	e.step(userA, progress)
+	progress.Usage = nil
+	got := e.call(userA, "GET", threads+"/"+id, nil, 200)
+	if got["state"] != "working" || len(got["entries"].([]any)) != 2 ||
+		fmt.Sprint(got["usage"]) != "map[hit_tokens:900 prompt_tokens:1000]" {
+		t.Fatal(got)
+	}
+	// the progress step's usage reached the drawer as a thread event
+	evs := e.call(userA, "GET", threads+"/"+id+"/events", nil, 200)["events"].([]any)
+	if last := evs[len(evs)-1].(map[string]any); last["type"] != "thread" ||
+		last["thread"].(map[string]any)["usage"] == nil {
+		t.Fatal(evs)
 	}
 	e.step(userA, parked)
 	e.step(userA, parked)   // a republish: nothing twice
 	e.step(userA, progress) // a late progress step: dropped, its line stays done
-	got := e.call(userA, "GET", threads+"/"+id, nil, 200)
+	got = e.call(userA, "GET", threads+"/"+id, nil, 200)
 	for _, x := range got["entries"].([]any) {
 		if l, ok := x.(map[string]any)["line"].(map[string]any); ok && l["status"] != "done" {
 			t.Fatal(got)

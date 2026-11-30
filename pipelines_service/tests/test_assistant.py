@@ -1587,6 +1587,19 @@ async def test_cache_hits_are_stored_with_the_spend_rows_and_summed_per_model(po
     assert (await assistant.cache_stats(pool, b'{"days": 0}'))["code"] == "invalid"
 
 
+async def test_every_step_carries_the_last_calls_usage(pool, fake):
+    """API 1.127 (the Assistant chip): each step, progress ones too, carries the turn's last model call's prompt
+    tokens and cache hits (null when the reply reported none)."""
+    c = Chat(pool, fake)
+    c.script({"content": "Looking.", "tool_calls": [{"tool": "search_takes", "args": {}}],
+              "usage": {"prompt_tokens": 1000, "prompt_tokens_details": {"cached_tokens": 900}}},
+             {"content": "Done."})  # fmt: skip
+    await c.say("find foxes")
+    steps = c.steps(progress=True)
+    assert steps and all(x["usage"] == {"prompt_tokens": 1000, "hit_tokens": 900} for x in steps[:-1]), steps
+    assert steps[-1]["usage"]["hit_tokens"] is None
+
+
 async def test_the_daily_token_cap_counts_a_cache_read_as_a_tenth(pool, fake):
     c = Chat(pool, fake)
     c.script({"content": "One.", "usage": {"prompt_tokens": 1000, "prompt_tokens_details": {"cached_tokens": 900}}},

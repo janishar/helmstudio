@@ -60,7 +60,7 @@ const ME = "tabA00000001";
 const T = "11111111-2222-4333-8444-555555555555";
 const id = (n: number, turn = 1) => `${T}:${turn}:${n}`;
 const user = { id: "u1", email: "u@x.test", name: "U", roles: ["user"] } as unknown as S<"User">;
-const status = (remote = false, thinks = false, model?: string): S<"AssistantStatus"> => ({
+const status = (remote = false, thinks = false, model?: string, thinking?: string): S<"AssistantStatus"> => ({
   enabled: true,
   set_up: true,
   can_set_up: false,
@@ -68,7 +68,7 @@ const status = (remote = false, thinks = false, model?: string): S<"AssistantSta
   tools: [],
   thinks,
   sees: false,
-  provider: { title: "DeepSeek", remote, model },
+  provider: { title: "DeepSeek", remote, model, window: 200000, ...(thinking ? { thinking } : {}) },
   web_search: null,
   limits: {
     model_calls_per_day: 200,
@@ -102,19 +102,21 @@ function serve({
   remote = false,
   thinks = false,
   model,
+  thinking,
   existing,
   entries = [],
 }: {
   remote?: boolean;
   thinks?: boolean;
   model?: string;
+  thinking?: string;
   existing?: S<"AssistantThread">;
   entries?: S<"AssistantEntry">[];
 } = {}) {
   const posts: S<"AssistantPost">[] = [];
   answer("GET", {
     "/v1/studio/assistant/threads": () => ({
-      data: { status: status(remote, thinks, model), threads: existing ? [existing] : [] },
+      data: { status: status(remote, thinks, model, thinking), threads: existing ? [existing] : [] },
     }),
     "/v1/studio/assistant/threads/{thread_id}": () => ({ data: { ...existing, entries } }),
   });
@@ -1355,14 +1357,42 @@ describe("steer while it answers (board frame 8)", () => {
     await screen.findByText(text);
   };
 
-  it("the box row shows the model; a long local name truncates and keeps its full name on hover", async () => {
+  it("the model chip: a long name truncates; a click shows Model and Thinking; Esc closes (owner, 2026-12-01)", async () => {
     const name = "Qwen3-Coder-30B-A3B-Instruct-MLX-4bit";
-    serve({ model: name });
+    serve({ model: name, thinks: true, thinking: "high" });
     await openDrawer();
-    const el = await screen.findByText(name);
-    expect(el.className).toContain("truncate");
-    expect(el.className).toContain("min-w-0");
-    expect(el.getAttribute("title")).toBe(name);
+    const label = await screen.findByText(name);
+    expect(label.className).toContain("truncate");
+    const chip = label.closest("button")!;
+    expect(chip.className).toContain("mdl");
+    expect(chip.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("high")).toBeNull();
+    fireEvent.click(chip);
+    const card = screen.getByRole("dialog", { name: "Model" });
+    expect(chip.getAttribute("aria-expanded")).toBe("true");
+    expect(card.textContent).toBe(`Model${name}ThinkinghighContext–Cache–`);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Model" })).toBeNull();
+    expect(chip.isConnected).toBe(true); // the drawer stays open
+  });
+
+  it("the model chip's card says Thinking off when the model does not think", async () => {
+    serve({ model: "deepseek-chat" });
+    await openDrawer();
+    fireEvent.click((await screen.findByText("deepseek-chat")).closest("button")!);
+    expect(screen.getByRole("dialog", { name: "Model" }).textContent).toBe("Modeldeepseek-chatThinkingoffContext–Cache–");
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("dialog", { name: "Model" })).toBeNull();
+  });
+
+  it("the model chip's card shows the chat's context used and cache hit (owner, 2026-12-01)", async () => {
+    serve({ model: "claude-sonnet", existing: thread({ usage: { prompt_tokens: 157000, hit_tokens: 141300 } }) });
+    await openDrawer();
+    fireEvent.click((await screen.findByText("claude-sonnet")).closest("button")!);
+    const card = await screen.findByRole("dialog", { name: "Model" });
+    await waitFor(() => expect(within(card).getByText("157k / 200k")).toBeTruthy());
+    expect(within(card).getByText("90%")).toBeTruthy();
+    expect((card.querySelector(".bar i") as HTMLElement).style.width).toBe("78.5%");
   });
 
   it("a · while it works the box stays open: Steer the answer…, and Stop", async () => {

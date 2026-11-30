@@ -72,6 +72,7 @@ def test_a_turn_reads_through_studio(api, api_b, assistant):
     assert status["enabled"] and status["provider"]["remote"] is False
     assert status["set_up"] is True and status["provider"]["model"] == assistant  # API 1.72
     assert status["thinks"] is False  # API 1.54: the fake model has no preset, so no thinking rule
+    assert "thinking" not in status["provider"]  # API 1.127: no level when it does not think
     chat = ok(api.post(THREADS, json={"client_id": TAB}), 201)
     tid = chat["id"]
     url = f"{THREADS}/{tid}"
@@ -86,6 +87,9 @@ def test_a_turn_reads_through_studio(api, api_b, assistant):
     got = wait_for(answered, timeout=60, what="the assistant's answer")
     words = [e["text"] for e in got["entries"] if e["kind"] == "assistant"]
     assert any("no takes matching" in w for w in words), got["entries"]
+    # API 1.127: the chat keeps its last model call's prompt tokens and cache hits (the fake reports none)
+    assert got["usage"]["prompt_tokens"] >= 0 and got["usage"]["hit_tokens"] is None, got.get("usage")
+    assert status["provider"]["window"] >= 1
     # the second model call saw the tool's result, the API's own TakePage
     calls = [r for r in fake("GET", "/__requests") if r["model"] == assistant]
     assert len(calls) == 2 and '"takes"' in str(calls[1]["body"]["messages"])

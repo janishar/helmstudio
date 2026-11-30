@@ -46,6 +46,10 @@
    "tool_calls": 5,
    "memory_writes": 0
   },
-  "error": null
+  "error": null,
+  "usage": {
+   "prompt_tokens": 157000,
+   "hit_tokens": 141300
+  }
  }
 }

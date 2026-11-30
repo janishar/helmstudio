@@ -823,6 +823,7 @@ type AssistantStep struct {
 	Done     bool              `json:"done"`
 	Caps     json.RawMessage   `json:"caps"`
 	Error    json.RawMessage   `json:"error"`
+	Usage    json.RawMessage   `json:"usage,omitempty"` // API 1.127: the turn's last model call {prompt_tokens, hit_tokens}
 }
 
 // SubjectAssistantMemory is pipelines' request/reply subject for the assistant's memory (the Memory list).

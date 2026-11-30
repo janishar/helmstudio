@@ -8211,6 +8211,10 @@ export interface components {
                 remote: boolean;
                 /** @description from 1.72: the model it answers with (`deepseek-chat`) */
                 model?: string;
+                /** @description from 1.127: the model's thinking level as `thinks` resolves it (`high`; `on` when it always thinks); absent when it does not think (contracts/README.md, Assistant: Thinks) */
+                thinking?: string;
+                /** @description from 1.127: the model's chat window in tokens (AssistantSettings.window_tokens for this provider and model; 60000 until set): the chip's Context (contracts/README.md, Assistant: context and cache) */
+                window?: number;
             } | null;
             /** @description the search provider's title when web search is on */
             web_search: string | null;
@@ -8231,6 +8235,11 @@ export interface components {
             id: string;
             /** @description from 1.68: the chat's Auto switch (starts off): safe steps run without asking (contracts/README.md, Assistant: Auto mode) */
             auto: boolean;
+            /** @description from 1.127: the chat's last model call: its prompt tokens and the cache hits its reply reported (null: none reported); absent before its first call (contracts/README.md, Assistant: context and cache) */
+            usage?: {
+                prompt_tokens: number;
+                hit_tokens: number | null;
+            };
             /** @description from the first message; `New chat` before */
             title: string;
             /**

@@ -325,7 +325,7 @@ type AssistantStatus struct {
 	Provider  *AssistantProvider `json:"provider"`
 	WebSearch *string            `json:"web_search"`
 	Limits    AssistantLimits    `json:"limits"`
-	Thinks    bool               `json:"thinks"` // API 1.54 (plan 29): the model thinks (modelThinks)
+	Thinks    bool               `json:"thinks"` // API 1.54 (plan 29): the model thinks (modelThinking is not "")
 	Sees      bool               `json:"sees"`   // API 1.65: the model sees images (modelSees)
 	// API 1.72 (plan 32): a usable provider is saved (on or off), the caller is an admin, the drawer opens by itself
 	// now, and the assistant-tools plugins that are on
@@ -338,9 +338,11 @@ type AssistantStatus struct {
 
 // AssistantProvider names where the model runs.
 type AssistantProvider struct {
-	Title  string `json:"title"`
-	Remote bool   `json:"remote"`
-	Model  string `json:"model"` // API 1.72
+	Title    string `json:"title"`
+	Remote   bool   `json:"remote"`
+	Model    string `json:"model"`              // API 1.72
+	Window   int    `json:"window"`             // API 1.127: the model's chat window (AssistantSettings.window_tokens)
+	Thinking string `json:"thinking,omitempty"` // API 1.127: the level thinks resolves (modelThinking); "" when it doesn't think
 }
 
 // AssistantPlugin is an assistant-tools plugin that is on (API 1.72).
@@ -374,8 +376,10 @@ func (s *Service) assistantConfig(ctx context.Context, tx pgx.Tx) (AssistantStat
 			continue
 		}
 		status.Enabled = true
-		status.Provider = &AssistantProvider{Title: cmp.Or(deref(p.Title), p.Name), Remote: p.Kind == "remote", Model: model}
-		status.Thinks = modelThinks(p.Preset, model, p.Thinking)
+		level := modelThinking(p.Preset, model, p.Thinking)
+		status.Provider = &AssistantProvider{Title: cmp.Or(deref(p.Title), p.Name), Remote: p.Kind == "remote", Model: model,
+			Thinking: level, Window: set.window(p.Name, model)}
+		status.Thinks = level != ""
 		status.Sees = modelSees(p.Preset, model)
 		snap.Sees = status.Sees
 		snap.Source = map[string]any{"kind": p.Kind, "provider": p.Name, "model": model}
@@ -408,6 +412,7 @@ type AssistantThread struct {
 	Auto      bool            `json:"auto"` // API 1.68: the chat's Auto switch
 	CreatedAt time.Time       `json:"created_at"`
 	UpdatedAt time.Time       `json:"updated_at"`
+	Usage     json.RawMessage `json:"usage,omitempty"` // API 1.127: the last model call's prompt and cache hits
 }
 
 // AssistantEntry is one stored entry of a chat.
@@ -442,10 +447,11 @@ type threadRow struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	Auto      bool
+	Usage     json.RawMessage
 }
 
 const threadCols = `id::text, owner_id::text, title, state, client_id, pending, caps, roles, actions, turn, step_seq,
-	created_at, updated_at, auto`
+	created_at, updated_at, auto, usage`
 
 func (t threadRow) dto() AssistantThread {
 	pending := t.Pending
@@ -453,7 +459,7 @@ func (t threadRow) dto() AssistantThread {
 		pending = json.RawMessage("null")
 	}
 	return AssistantThread{ID: t.ID, Title: t.Title, State: t.State, ClientID: t.ClientID, Pending: pending, Caps: t.Caps,
-		Auto: t.Auto, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt}
+		Auto: t.Auto, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, Usage: t.Usage}
 }
 
 // pending is AssistantPending.
@@ -1263,6 +1269,18 @@ func (p *Projector) ApplyAssistantStep(ctx context.Context, ownerID string, step
 				lineKey += ":line"
 			}
 			if _, err := putEntry(ctx, tx, t, lineKey, step.Turn, "line", nil, raw, nil, nil); err != nil {
+				return err
+			}
+		}
+		// API 1.127: the last model call's usage, kept on the chat; a progress step sends the thread when it changed
+		if len(step.Usage) > 0 && string(step.Usage) != "null" {
+			tag, err := tx.Exec(ctx, `UPDATE assistant_threads SET usage = $2::jsonb WHERE id = $1 AND usage IS DISTINCT FROM $2::jsonb`,
+				t.ID, string(step.Usage))
+			if err != nil {
+				return err
+			}
+			if progress && tag.RowsAffected() > 0 {
+				_, err = threadEvent(ctx, tx, t.ID)
 				return err
 			}
 		}

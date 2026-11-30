@@ -190,6 +190,7 @@ class State(TypedDict, total=False):
     digest: str  # the running summary of the folded oldest part of the chat
     handles: list  # @handles of the folded part, still usable
     checkback: bool  # API 1.118 (plan 46 §3): this message's done was sent back once to read it back first
+    usage: dict | None  # API 1.127: the turn's last model call: {prompt_tokens, hit_tokens}, on every step
 
 
 # --- the tool catalog and the screen actions (gen/tools, copied from contracts/tools by make gen)
@@ -573,7 +574,7 @@ class Assistant:
         inp = s["data"]["input"]
         fresh = {"msg": s["turn"], "caps": dict(ZERO), "text": "", "lines": [], "reask": None, "error": None,
                  "queue": [], "pending": None, "resumed": None, "summary_id": None, "steered": [], "seen": [],
-                 "looked": [], "checkback": False}  # fmt: skip
+                 "looked": [], "checkback": False, "usage": None}  # fmt: skip
         if inp["kind"] == "summarize":
             return fresh | {"to": "summarize"}
         chat = s.get("chat") or []
@@ -749,16 +750,20 @@ class Assistant:
             return _end("off" if why.kind == "off" else "provider", str(why), caps=caps)
         if why:
             return {"caps": caps, "to": "steer"}  # steer sees the Stop and ends the turn
+        # API 1.127: this call's prompt and cache hits go on every step from now (the Assistant chip)
+        cache = got.get("cache")
+        prompt_n, hits = cache or (got["tokens_in"], None)
+        u = {"usage": {"prompt_tokens": prompt_n, "hit_tokens": hits}}
         calls, err = check(got, off, s)
         if err:
             if s.get("reask"):
-                return _end("answer", f"The answer was invalid twice: {err}", caps=caps, reask=None)
-            return {"caps": caps, "reask": err, "to": "model"}
+                return _end("answer", f"The answer was invalid twice: {err}", caps=caps, reask=None) | u
+            return {"caps": caps, "reask": err, "to": "model"} | u
         if not calls and not s.get("checkback") and "check" in off and unchecked(s):
             # API 1.118 (plan 46 §3): a done after a change with no check since goes back once: read it back first
-            return {"caps": caps, "checkback": True, "to": "model"}
+            return {"caps": caps, "checkback": True, "to": "model"} | u
         if caps["tool_calls"] + len(calls) > TOOL_CALLS:
-            return _end("cap_message", f"Stopped at {TOOL_CALLS} tool calls for one message.", caps=caps)
+            return _end("cap_message", f"Stopped at {TOOL_CALLS} tool calls for one message.", caps=caps) | u
         # options checked, refs to ids it never read flagged (alpha.2 items 17, 19)
         chat, text = (
             list(s["chat"]),
@@ -772,7 +777,7 @@ class Assistant:
         # one step joins every answer since the last: one options block in all of it, never cut open
         say = answer.cut(answer.tidy((s["text"] + "\n\n" + text).strip(), read)) if text else s["text"]
         return {"caps": caps, "reask": None, "chat": chat[-CHAT_KEEP:], "text": say, "queue": calls,
-                "lines": lines, "looked": looked, "to": "tools" if calls else "reply"}  # fmt: skip
+                "lines": lines, "looked": looked, "to": "tools" if calls else "reply"} | u  # fmt: skip
 
     async def tools(self, s: State) -> State:
         """Apply what resumed the turn, then run the queue until it parks or is empty."""
@@ -951,7 +956,8 @@ class Assistant:
         return {"thread_id": s["thread_id"], "turn": s["turn"], "seq": s.get("seq", 0) + 1,
                 "text": s.get("text", "")[:4000], "lines": (s.get("lines") or [])[:30],
                 "actions": (pending or {}).get("actions", []), "cards": (pending or {}).get("cards", []),
-                "done": done, "caps": s.get("caps") or dict(ZERO), "error": s.get("error") if done else None}  # fmt: skip
+                "done": done, "caps": s.get("caps") or dict(ZERO), "error": s.get("error") if done else None} | (
+                    {"usage": s["usage"]} if s.get("usage") else {})  # fmt: skip
 
     async def progress(self, s: State, tag: str, lines: list) -> bool:
         """A progress step (API 1.97): the lines so far, sent now with the next step's seq; studio keeps the lines

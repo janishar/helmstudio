@@ -210,11 +210,15 @@ func testThinking(preset *string, reply message.ProviderTestReply) map[string]dt
 	return out
 }
 
-// modelThinks is AssistantStatus.thinks (API 1.54, plan 29): the model's level resolved as the snapshot's is (a saved
-// level, else its rule's default, or always thinks) and is not off. No rule or nothing resolved: false.
-func modelThinks(preset *string, model string, saved map[string]string) bool {
-	t, ok := thinkingSnapshot(preset, []string{model}, saved)[model].(map[string]any)
-	return ok && t["level"] != "off"
+// modelThinking is AssistantStatus.provider.thinking (API 1.127; thinks, API 1.54, is it not ""): the model's level
+// resolved as the snapshot's is (a saved level, else its rule's default, "on" when it always thinks). Off, no rule or
+// nothing resolved: "".
+func modelThinking(preset *string, model string, saved map[string]string) string {
+	t, _ := thinkingSnapshot(preset, []string{model}, saved)[model].(map[string]any)
+	if level, _ := t["level"].(string); level != "off" {
+		return level
+	}
+	return ""
 }
 
 // modelSees is AssistantStatus.sees (API 1.65): the provider's preset has a `vision` expression matching the model id.

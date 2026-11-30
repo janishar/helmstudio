@@ -2821,6 +2821,48 @@
   display: block;
   margin-bottom: 2px;
 }
+/* the model chip and its card: Model and Thinking (owner, 2026-12-01) */
+.ast .aut.mdl {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 14ch;
+  padding: 0 9px;
+  font-weight: 500;
+}
+.ast .aut.mdl[aria-expanded="true"] {
+  background: var(--s5);
+  color: var(--t1);
+}
+.ast .tip.mdl-tip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 10px;
+  color: var(--t2);
+}
+.ast .tip.mdl-tip .ctx {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ast .tip.mdl-tip .bar {
+  display: block;
+  width: 96px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--s3);
+  overflow: hidden;
+}
+.ast .tip.mdl-tip .bar i {
+  display: block;
+  height: 100%;
+  background: var(--a1);
+}
+.ast .tip.mdl-tip code {
+  font-family: var(--font-mono);
+  color: var(--t1);
+  overflow-wrap: anywhere;
+}
 .ast .att-chip {
   position: relative;
   align-self: flex-start;
