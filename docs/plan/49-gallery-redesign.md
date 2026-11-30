@@ -135,3 +135,5 @@ About 26 h. Phases 2 and 3 wait for the other agent's contract and studio work (
 upscales, revoices, views; and a run's other seeds). 4. **Four kinds**: All, Images, Video, Audio (Voice, Music, Sound
 inside Audio). 5. **Starred inside Filter**, shown as a chip on the bar while on. 6. **Skip** day sections, tile sizes
 and the board tile. 7. **Build it all at once** (phases 1-3 together, shown when done), not phase 1 first.
+8. **Audio keeps the current icons** (owner, on the board's audio row: "use current icon"): the voice orb (mic) and
+the sound orb (wave) the Gallery's tiles use today, not the board's small waveform circle.
