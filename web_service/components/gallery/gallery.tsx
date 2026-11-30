@@ -17,7 +17,6 @@ import {
   ListFilter,
   Loader2,
   MapPin,
-  Mic,
   Maximize,
   Palette,
   Pencil,
@@ -32,7 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
-import { FullScreen, Media, Thumb, useFullScreenKey } from "@/components/media";
+import { FullScreen, Media, SoundOrb, Thumb, useFullScreenKey } from "@/components/media";
 import { videoLine } from "@/lib/media";
 import { renderTime } from "@/lib/runs";
 import { ErrorNote, Info, Modal, UploadStatus } from "@/components/kit";
@@ -318,10 +317,9 @@ export function Marks({ take: t, className = "" }: { take: Take; className?: str
   );
 }
 
-/** A voice or sound take's face in a mixed grid (plan 49): its words, two lines, with its mic or wave glyph. */
+/** A voice or sound take's face in a mixed grid (plan 49): its words, two lines, with the voice or sound orb the app uses (owner: \"use current icon\"). */
 function WordsFace({ take: t, on }: { take: Take; on: boolean }) {
   const voice = soundOf(t) === "voice";
-  const Icon = voice ? Mic : AudioLines;
   return (
     <span
       data-sound={soundOf(t)}
@@ -331,7 +329,9 @@ function WordsFace({ take: t, on }: { take: Take; on: boolean }) {
         {wordsOf(t)}
       </span>
       <span className="flex items-center justify-between text-t2">
-        <Icon size={14} aria-label={voice ? "Voice" : "Sound"} />
+        <span role="img" aria-label={voice ? "Voice" : "Sound"}>
+          <SoundOrb sound={voice ? "voice" : "sound"} className="size-6" />
+        </span>
         {t.audio && <span className="mono text-[10px]">{clock(t.audio.duration_s)}</span>}
       </span>
     </span>
@@ -1691,7 +1691,8 @@ export function Gallery({
             onClick={() => {
               const t = stackDel;
               setStackDel(null);
-              if (t) void act(async () => bulk(del, remove, await membersOf(t.stack_id, filter, query)));
+              if (t)
+                void act(async () => bulk(del, remove, await membersOf(t.stack_id, filter, query)));
             }}
           >
             Delete

@@ -226,20 +226,10 @@ function SoundLook({
             background: `radial-gradient(55% 75% at 50% 40%, color-mix(in srgb, ${look.k} 22%, transparent), transparent 72%), var(--s1)`,
           }}
         >
-          <span
-            className="absolute top-[40%] left-1/2 grid aspect-square h-[42%] max-h-[50px] -translate-1/2 place-items-center rounded-full"
-            style={{
-              color: look.on,
-              background: `radial-gradient(circle at 34% 30%, color-mix(in srgb, ${look.k} 30%, #fff) 0, ${look.k} 42%, color-mix(in srgb, ${look.k} 45%, #000) 100%)`,
-              boxShadow: `0 0 0 6px color-mix(in srgb, ${look.k} 16%, transparent), 0 0 30px 4px color-mix(in srgb, ${look.k} 45%, transparent)`,
-            }}
-          >
-            {sound === "sound" ? (
-              <AudioLines strokeWidth={2.2} className="size-2/5" />
-            ) : (
-              <Mic strokeWidth={2.2} className="size-2/5" />
-            )}
-          </span>
+          <SoundOrb
+            sound={sound}
+            className="absolute top-[40%] left-1/2 aspect-square h-[42%] max-h-[50px] -translate-1/2"
+          />
         </span>
       )}
       {badge && (
@@ -254,6 +244,29 @@ function SoundLook({
           )}
           <CardPlay take={t} />
         </>
+      )}
+    </span>
+  );
+}
+
+/** The voice or sound orb (the glowing circle with its mic or wave): a sound tile's centre and, small, the Gallery's
+ * word faces (owner, 2026-11-30: "use current icon"). Size it with `className`. */
+export function SoundOrb({ sound, className }: { sound: "voice" | "sound"; className?: string }) {
+  const look = KIND_LOOK[sound];
+  return (
+    <span
+      aria-hidden
+      className={`grid place-items-center rounded-full ${className ?? ""}`}
+      style={{
+        color: look.on,
+        background: `radial-gradient(circle at 34% 30%, color-mix(in srgb, ${look.k} 30%, #fff) 0, ${look.k} 42%, color-mix(in srgb, ${look.k} 45%, #000) 100%)`,
+        boxShadow: `0 0 0 6px color-mix(in srgb, ${look.k} 16%, transparent), 0 0 30px 4px color-mix(in srgb, ${look.k} 45%, transparent)`,
+      }}
+    >
+      {sound === "sound" ? (
+        <AudioLines strokeWidth={2.2} className="size-2/5" />
+      ) : (
+        <Mic strokeWidth={2.2} className="size-2/5" />
       )}
     </span>
   );

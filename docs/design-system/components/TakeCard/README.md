@@ -27,3 +27,4 @@ Stacks (built, alpha.9 row 48 phase 2, API 1.126; Gallery2 frames 1 and 2):
 Places (built, alpha.9 row 48 phase 3, API 1.126; Gallery2 frames 1, 3 and 4):
 - The sub-line's place is the project, board or batch title. Magic takes are named when made ("Toy shop · Shot 3", "Toy repair shop · Front"); an opened stack's member and a Versions thumb show the name's last part (Front, Side) when it has no mark.
 - The inspector's Place row (after the prompt): "Place", then the title as a mono 12px `t2` link to the board, project or batch; right-click: the place menu.
+- A voice or sound word face carries the app's own orb (`SoundOrb`, 24px: the glowing voice mic or sound wave, as a sound tile's centre), not a plain glyph (owner, 2026-11-30: "use current icon").
