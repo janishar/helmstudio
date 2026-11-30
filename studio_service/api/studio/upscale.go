@@ -171,8 +171,11 @@ func upscaleProbe(w registry.Workflow, variant string, width, height int, tiles 
 	return model.Run{WorkflowID: w.ID, Env: w.Env, Nodes: nodes}, node
 }
 
-// upscalePick is the first upscale workflow that can run now with variant (its node and host), else why in words.
-func (s *Service) upscalePick(variant string, width, height int, tiles string) (registry.Workflow, string, string, string) {
+// upscalePick is the first published upscale workflow (SeedVR2 over the fake) with a live host holding variant (its node
+// and host), else why in words; the fake echo-upscale only where no real one is published (the test stack).
+// It probes at the smallest size, tiled: memory is the plan's own check against that host ("Doesn't fit"), never a
+// reason to fall through to the next workflow (dev's fake echo-upscale was picked when SeedVR2 was too big for the Mac).
+func (s *Service) upscalePick(variant string) (registry.Workflow, string, string, string) {
 	templates, now := s.registry.Workflows(), time.Now()
 	reasons := []string{}
 	for _, id := range gallery.UpscaleWorkflows {
@@ -180,7 +183,7 @@ func (s *Service) upscalePick(variant string, width, height int, tiles string) (
 		if i < 0 {
 			continue
 		}
-		probe, node := upscaleProbe(templates[i], variant, width, height, tiles)
+		probe, node := upscaleProbe(templates[i], variant, 16, 16, "on")
 		if node == "" {
 			continue
 		}
@@ -189,6 +192,7 @@ func (s *Service) upscalePick(variant string, width, height int, tiles string) (
 			return templates[i], node, slices.Sorted(maps.Keys(slots))[0], ""
 		}
 		reasons = append(reasons, reason)
+		break // the first one published is the upscaler: never fall through to the fake (dev's echo-upscale) for a real take
 	}
 	switch {
 	case len(reasons) == 0 || strings.HasPrefix(reasons[0], "no live host for env") && !strings.Contains(reasons[0], " has "):
@@ -219,7 +223,7 @@ func (s *Service) upscalePlan(ctx context.Context, tx pgx.Tx, ownerID string, t 
 	} else {
 		out.Width, out.Height = body.Size.Width, body.Size.Height
 	}
-	workflow, node, host, why := s.upscalePick(variant, out.Width, out.Height, "off")
+	workflow, node, host, why := s.upscalePick(variant)
 	budget := -1
 	if host != "" {
 		out.Host = &host
@@ -233,7 +237,7 @@ func (s *Service) upscalePlan(ctx context.Context, tx pgx.Tx, ownerID string, t 
 		tiled := upscaleTiles(asked, untiled, out.Width, out.Height, budget)
 		_, seconds := upscaleCost(v, tiled, out.Width, out.Height, out.Frames)
 		peak := s.upscalePeak(workflow, node, v, tiled, out.Width, out.Height, out.Frames)
-		_, _, _, missing := s.upscalePick(v, out.Width, out.Height, "off")
+		_, _, _, missing := s.upscalePick(v)
 		out.Models = append(out.Models, dto.UpscaleCost{Model: v, Seconds: seconds, PeakGB: peak,
 			Tiles: map[bool]string{true: "on", false: "off"}[tiled], Present: missing == ""})
 		if v == variant {

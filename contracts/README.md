@@ -2238,7 +2238,7 @@ graph is saved first: "Save" for one's own, "Save as my workflow" for a template
 ## Param rules, option help and memory per run (API 1.47; plan 20-h3-options-and-uploads; normative)
 
 - **One expression language** for `when`, rules, `preset_help` and `peak_gb` (`fixtures/video/rules.json`
-  `expressions`; check.py `expr_eval`): numbers, `'strings'`, `true` / `false` / `null` (and Python's spellings),
+  `expressions`; check.py `expr_eval`): numbers (`1e6` too), `'strings'`, `true` / `false` / `null` (and Python's spellings),
   names, `!` and unary `-` (`not`), `*` `/` `**`, `+` `-`, `==` `!=` `<` `<=` `>` `>=` (`==` between a number and
   a string is false), `&&` (`and`), `||` (`or`), `a if c else b`, `len(x)` (a rows param's items; null is 0),
   `min`, `max` and `gcd(a, b)` (whole numbers). A name that resolves to nothing fails the expression.

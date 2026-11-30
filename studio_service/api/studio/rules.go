@@ -18,7 +18,7 @@ import (
 	"github.com/helmstudio/studio_service/registry"
 )
 
-var exprToken = regexp.MustCompile(`^\s*(\d+(?:\.\d+)?|'[^']*'|"[^"]*"|==|!=|<=|>=|&&|\|\||\*\*|[-+*/<>!(),]|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)`)
+var exprToken = regexp.MustCompile(`^\s*(\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|'[^']*'|"[^"]*"|==|!=|<=|>=|&&|\|\||\*\*|[-+*/<>!(),]|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)`)
 
 var exprWords = map[string]any{"true": true, "false": false, "null": nil, "True": true, "False": false, "None": nil}
 

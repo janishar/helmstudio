@@ -217,7 +217,7 @@ type ExprValue = unknown;
 export function evaluate(expr: string, get: (ref: string) => ExprValue): ExprValue {
   const tokens: string[] = [];
   const re =
-    /\s*(\d+(?:\.\d+)?|'[^']*'|"[^"]*"|==|!=|<=|>=|&&|\|\||\*\*|[-+*/<>!(),]|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)/y;
+    /\s*(\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|'[^']*'|"[^"]*"|==|!=|<=|>=|&&|\|\||\*\*|[-+*/<>!(),]|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)/y;
   while (re.lastIndex < expr.length) {
     const at = re.lastIndex;
     const m = re.exec(expr);
