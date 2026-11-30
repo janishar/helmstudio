@@ -370,6 +370,19 @@ Owner: "delete older boards no migration". No code reads old boards or old field
   owner's Mac app only when that release is installed. During the build, old boards on the dev stack may show wrong
   (no back-compat code); that is expected.
 
+## Calls made
+
+- One API version, **1.127**, for all of plans 50 and 51 (sheets, the Look book, panels, the script): none is released,
+  so one bump covers the build; the README sections keep their names with 1.127 (decided while building, 2026-12-01).
+- Boards: sheet sizes and estimates at 2K (2048 × 2048 ≈ 1 min 40 s; a place 2048 × 1152 ≈ 1 min; measured in phase
+  1); StoryboardPanels frame 4's LTX shot reads Mode Keyframes and Panels Film with Sketch greyed "LTX: Film only";
+  its frame 1 "Old frames" line and frame 7 (Turnaround) marked gone or superseded; MagicBoard frames 6 and 7 marked
+  superseded; ContextMenus frames 21 (panels, frames) and 22 (sheet, Look, scene) (decided while building, 2026-12-01).
+- Design system: the new parts go in MagicBlockDialog and ContextMenu as "planned, built in phase N"; the removed
+  parts (view toggles, frame Style, Framing, Rough cut, `block.style.*`, `block.rough_cut`) leave the design system in
+  the phase that removes them from code; the claude.ai artifact is republished once the boards are OK'd, as for
+  earlier boards (decided while building, 2026-12-01).
+
 ## Phases (agent-hours; the owner's order, plan 50's phases folded in once)
 
 0. **Boards and design system** (≈ 5 h): Preproduction (this) and StoryboardPanels frames to the owner's picks;
