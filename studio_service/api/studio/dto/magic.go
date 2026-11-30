@@ -99,6 +99,9 @@ type MagicStatus struct {
 	Turns []MagicTurnStatus `json:"turns,omitempty"`
 	// MadeAt is the canvas its shown take was made for when that is not the board's (API 1.112); not a status
 	MadeAt *MagicMadeAt `json:"made_at,omitempty"`
+	// Step is the running run of a Draft, then upscale pair: draft or upscale, Steps 2 (API 1.124)
+	Step  *string `json:"step,omitempty"`
+	Steps *int    `json:"steps,omitempty"`
 }
 
 // MagicMadeAt is a canvas a take was made for (API 1.112).
@@ -152,6 +155,9 @@ type MagicBlockRun struct {
 	Tail *float64 `json:"tail,omitempty"`
 	// RevoiceOf is a revoice run's source take (API 1.123)
 	RevoiceOf *string `json:"revoice_of,omitempty"`
+	// UpscaleOf is an upscale run's source take; Draft marks a Draft, then upscale pair's draft run (API 1.124)
+	UpscaleOf *string `json:"upscale_of,omitempty"`
+	Draft     *bool   `json:"draft,omitempty"`
 }
 
 // MagicParam is one Advanced field of a model.
@@ -293,6 +299,7 @@ type MagicPlanBlock struct {
 	Host    *string  `json:"host"`
 	PeakGB  *float64 `json:"peak_gb"`
 	Reason  *string  `json:"reason"`
+	Steps   *int     `json:"steps,omitempty"` // API 1.124: Draft, then upscale: the draft and its upscale
 }
 
 // MagicPlanLane is a lane's total.

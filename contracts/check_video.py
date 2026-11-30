@@ -69,6 +69,7 @@ def position_errors(nodes: dict, palette: dict) -> list[str]:
 
 
 # ---------------------------------------------------------------- media inputs (README, "Media inputs")
+UPSCALE_KINDS = ("seedvr2/upscale", "echo/upscale")  # API 1.124: Upscale runs only through its route (never ltx/upscale)
 LTX_MAX_FRAMES = 321  # ltx/duration's max: the longest clip retake, extend and audio to video make
 
 
@@ -267,7 +268,7 @@ def take_uses(take: dict, workflows: list[dict], palette: dict, rng: tuple | Non
     for wf in workflows:
         if wf.get("media") == "text":  # API 1.107: a text workflow (listen) answers, it makes no take: never a use
             continue
-        if any(n["kind"].endswith("/revoice") for n in wf["nodes"].values()):  # API 1.122: Revoice has its dialog
+        if any(n["kind"].endswith("/revoice") or n["kind"] in UPSCALE_KINDS for n in wf["nodes"].values()):  # API 1.122 Revoice, 1.124 Upscale: their dialogs
             continue
         found, shown = [], placed_paths(wf)
         cls = workflow_sound(wf["nodes"], palette)

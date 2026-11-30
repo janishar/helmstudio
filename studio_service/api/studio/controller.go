@@ -101,6 +101,7 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.GET("/takes/:id/speakers", c.getSpeakersHandler) // API 1.122: Revoice
 	group.POST("/takes/:id/speakers", c.findSpeakersHandler)
 	group.POST("/takes/:id/revoice", c.revoiceHandler)
+	group.POST("/takes/:id/upscale", c.upscaleHandler) // API 1.124: Upscale
 	group.GET("/batches/:id/chat", c.getChatHandler)
 	group.POST("/batches/:id/chat", c.postChatHandler)
 	group.GET("/model-sources", c.modelSourcesHandler)
@@ -857,6 +858,21 @@ func (c *controller) revoiceHandler(ctx *gin.Context) {
 		out, err = c.service.Revoice(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
 	}
 	reply(ctx, http.StatusAccepted, out, err)
+}
+
+// upscaleHandler: POST /takes/{id}/upscale — 202 with the upscale run, or 200 with its plan (plan: true; API 1.124).
+func (c *controller) upscaleHandler(ctx *gin.Context) {
+	body, err := strictBody[dto.UpscaleRequest](ctx, false)
+	if err != nil {
+		sendError(ctx, err)
+		return
+	}
+	plan, run, err := c.service.Upscale(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
+	if plan != nil {
+		reply(ctx, http.StatusOK, plan, err)
+		return
+	}
+	reply(ctx, http.StatusAccepted, run, err)
 }
 
 // saveTakeAsPipelineHandler: POST /takes/{id}/pipeline — 201 with the new pipeline; the body is optional.

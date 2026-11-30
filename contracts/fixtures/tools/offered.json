@@ -47,7 +47,8 @@
     "show_board",
     "show_timeline",
     "timeline_revisions",
-    "try_board_edit"
+    "try_board_edit",
+    "upscale"
    ]
   },
   {
@@ -96,7 +97,8 @@
     "show_board",
     "show_timeline",
     "timeline_revisions",
-    "try_board_edit"
+    "try_board_edit",
+    "upscale"
    ]
   },
   {
@@ -148,6 +150,7 @@
     "show_timeline",
     "timeline_revisions",
     "try_board_edit",
+    "upscale",
     "use_skill"
    ]
   },
@@ -199,7 +202,8 @@
     "show_board",
     "show_timeline",
     "timeline_revisions",
-    "try_board_edit"
+    "try_board_edit",
+    "upscale"
    ]
   },
   {
@@ -254,6 +258,7 @@
     "show_timeline",
     "timeline_revisions",
     "try_board_edit",
+    "upscale",
     "web_search"
    ]
   },

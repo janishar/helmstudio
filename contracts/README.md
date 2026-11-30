@@ -1210,6 +1210,142 @@ the lips still match, the picture copied (its stream is never re-encoded), the b
 - **Tools**: `find_speakers` takes `board {board_id, block}` (the guesses); `revoice` takes `board {board_id,
   revision, block}` and then posts the Magic route (the same card).
 
+## Upscale (API 1.124; plan 48, owner 2026-11-30 "yes build it"; normative)
+
+A video take made bigger with SeedVR2 (one-step video restoration): a new take beside the original at the size
+picked, its aspect kept, its sound copied back as it is. Phase 1 is the Gallery; Magic is phase 2 (Upscale: Magic);
+the Timeline and Export phase 3 (Upscale: the Timeline and Export).
+
+- **The seedvr2 family** (`fixtures/registry/seedvr2.{nodes,workflows,models}.valid.json`, the native runner's
+  `packs/seedvr2`): `seedvr2/model` (variants `3b`, the default, and `7b`; precision `fp16`, as stored) and
+  `seedvr2/upscale` (`source` media `[video]` up to 20 s, `width` and `height` 16-2048 in steps of 8, `tiles` enum
+  `off | on`, `color` enum `lab` → `video`: Video, `report`: Text with `reports [report]`; phases `load`, `encode`,
+  `dit`, `decode`, `mux`). Workflow `upscale` (video). The runner loads no component (`uses: []`): core ComfyUI
+  (GPL-3.0, commit 4fcb6625, v0.46.4, fetched by git on first use into the runner's cache from the owner's fork, then
+  upstream, kept only at that commit; never in the repo, never imported outside the child) runs in a child Python
+  process on the runner's venv (its `seedvr2` extra). Components `dit` and `vae` (Comfy-Org/SeedVR2 at a pinned
+  revision) are declared for presence, bytes and the download; licence `seedvr2` (`must_accept`: the weights'
+  Apache-2.0 and ComfyUI's GPL-3.0). The stage's peak_gb is 3B's at a 125-frame chunk; every real run is larger than
+  the plan's `plan_media` (864×480), so studio plans it at the host's whole budget: an upscale never runs beside
+  another run. The fake: `echo/upscale` (workflow `echo-upscale`): a still clip of `upscaled to <w>x<h>` at the size
+  asked with the source's frames and fps, its sound as the source had it.
+- **The report** (`resolved.texts["upscale.report"]`, JSON): `{frames, size: [w, h], tiles (px, 0 = untiled),
+  chunks, sound, seconds: {stage: s}, total_s, peak_gb}` (the real child adds the ComfyUI version, device and each
+  stage's peak).
+- **Sizes**: from the take's own size, snapped to 8: `720p` and `1080p` make the short side 720 or 1080 (864×480 →
+  1296×720, 1944×1080), `2x` doubles both sides, `{width, height}` both given (multiples of 8). A size whose both
+  sides are no bigger than the take's is `Already <w>×<h> or bigger`; a side above 2048 is `Over 2048 a side`.
+- **The memory plan and estimate** (MP = the new size's megapixels, f = the take's frames up to 125 a chunk):
+  3B untiled `max(30, 7 + 0.26 × MP × f)` GB, tiled `7 + 0.18 × MP × f`, both plus `0.048 × MP × (frames − 125)`
+  past a chunk (the child's whole-take copies; frames with no count: duration × fps, 24 when unknown); 7B 9 GB more
+  (39 GB the floor); time 3B
+  `20 + 2.4 × MP × frames` s, 7B `25 + 2.8 × MP × frames` s, tiles × 1.3. Tiles `auto` is on when the untiled peak
+  is over the host's budget or the size is above the measured 1280×736 (MP 0.95); `off` above it is refused
+  `Untiled is measured up to 1280×736: tiles on`; a peak over the budget even tiled is `Needs <n> GB · has <m>: a
+  smaller size or another host`.
+- **The route** `POST /v1/studio/takes/{take_id}/upscale` UpscaleRequest `{size, model = 3b, tiles = auto, plan =
+  false}`. With `plan: true` → 200 UpscalePlan (nothing is run, refused only for the take: 404, `Not a video`,
+  `Over 20 s`): the size and model as resolved, `seconds`, `peak_gb`, the host (the first by name that can run the
+  workflow) and its `budget_gb`, `fits`, `ask` (the estimate is above the ask rule's limit), `reason` (the words the
+  run would be refused with, else null), `after` (the caller's open run on that host it would wait for: `{run_id,
+  title}`), `frames`, `chunks`, `sizes` (the three named sizes with their sizes and reasons) and `models` (3b and 7b
+  with their seconds, peak, tiles and whether their weights are on a host). Without → 202 Run: one interactive run of
+  `upscale` (the fake `echo-upscale` when no real one can run) in the take's session, else the caller's newest, its
+  node given `source` `{take_id}`, `width`, `height` and `tiles` as resolved, the model node's `variant`. Refusals:
+  404 (the take unknown, another user's, deleted or not ready); 409 `Can't upscale: no runner that can upscale is on;
+  start the Mac's runner and ask again.`, `No Upscale model: Models` (no host has the variant), `open Create once
+  first: Upscale needs a session`, the open-runs cap; 422 the plan's `reason`. The run's take is a run's take
+  (`made_with` the workflow with its width, height, tiles and variant; `parents` the source take) titled
+  `<original> · <w>×<h>`; a workflow with a `seedvr2/upscale` or `echo/upscale` node is never a "Use in…" offer
+  and never listed in `GET /v1/studio/workflows` (it runs only through this route; `GET …/workflows/{id}` still
+  answers it).
+- **The Gallery** (board docs/mock/Upscale.dc.html frames 1-3 and 6): a video take's menu `take.upscale`
+  (Upscale…, after Revoice…; greyed `Not a video` is never shown, as the row is only on video takes; `No Upscale
+  model: Models`) opens the dialog: Size (720p, 1080p the default, 2×; greyed with their reasons), Model (3B the
+  default, 7B; each with its time and peak), the Memory bar (`37 of 60 GB`, `tiles` when on; red with the refusal
+  when it does not fit), More (Tiles: Auto | On | Off), the estimate (`~4.7 min · after <title>`), Upscale (the ask
+  first when `ask`); then the running steps from the run's phases (Load model, Encode, Upscale, Decode, Sound), the
+  bar, the time left, Stop and Close; then the result: a wipe to drag (draft | upscaled), the crops, `864×480 →
+  1280×736 · 4.7 min`, Again, Show (in the Gallery), Keep. The new take carries the Upscaled mark
+  (`made_with.workflow_id` an upscale workflow).
+- **Tools** (tools/catalog.json; surfaces assistant and mcp, served by studio): `upscale {take_id, size, model?,
+  tiles?, plan?}`: with `plan: true` the UpscalePlan (no card); otherwise `{started: [{run_id}], seconds}`, card
+  `magic_run` under the ask rule (the Assistant's call answers its preview first unless the estimate is within the
+  limit and Ask is off; the Yes asks again with `confirmed`). helm mcp runs it the same (no card) and answers the
+  Run's id. Menu id `take.upscale` (tools/actions.json, on take).
+
+## Upscale: Magic (API 1.124; plan 48 phase 2; normative)
+
+A shot's take upscaled as its board run, and **Draft, then upscale**: a video shot run small and upscaled to the
+canvas in the same Run (board docs/mock/Upscale.dc.html frame 4).
+
+- **Upscale…** (`block.upscale`, after Compare takes, on a video block with a take; greyed `Turned off`, `No Upscale
+  model: Models`, `At canvas size` when the shown take is already the canvas's size or bigger) opens the Upscale
+  dialog with Size `canvas` first (the board's canvas as it is, `Canvas 1280×736`, the default), 1080p, 2×. `POST
+  …/magic/boards/{board_id}/blocks/{block}/upscale` MagicUpscale `{revision, size = canvas, model, tiles, plan}`:
+  the shown take's upscale (the take route's rules and plan; `canvas` is refused on the take route: `canvas is a
+  board's size`) as a board run in the board's session (`magic_runs`, `MagicBlockRun.upscale_of` the take; its
+  inputs hash the run's that made the take, so the block stays current; its canvas the board's, so no `made_at`).
+  Refusals as Revoice's (`<name> is not a shot`, `has no take yet`, `is turned off`, `is already running`, a stale
+  revision).
+- **The reuse key** (the take, width, height, model, tiles as asked): when a succeeded upscale run of the block has
+  that key and its take is still on the block, nothing runs: the take is pinned (studio's `take` write) and the 202
+  has `started` empty.
+- **Draft, then upscale** (`MagicTarget.draft` MagicDraft `{height: 360 | 480 | 576, model}`, set by the canvas op's
+  `draft`, null off; absent: off, the default; a video block's own `draft`: absent the board's, `{off: true}` never,
+  a MagicDraft its own, set by the block op's `draft`, null back to the board's). It applies to a video block whose
+  request has no own width and height and whose model runs on a runner (not a `server` env). Run then makes the
+  draft run: the request at the draft size (the canvas's shape, short side `height`, on the model's grid), indexed
+  with `draft` (`MagicBlockRun.draft: true`, its canvas the draft's size, so a shown draft has `made_at` `864×480`)
+  and the upscale it queues; when the draft run succeeds (the projector, in the same transaction as its status) its
+  first take's upscale to the canvas (`model`, tiles auto) is made in the board's session and indexed to the block
+  as above. A failed or refused upscale leaves the draft as the block's take, its error on the block's status
+  (`done` with `error`). Run on a block whose current draft has no upscale at the canvas and model (the canvas or
+  the model changed) upscales that draft again without running the model (reused when the key matches); otherwise
+  Run makes a new draft. Stop stops whichever runs.
+- **Status and plan**: while a pair runs, `MagicStatus.step` is `draft` or `upscale` with `steps: 2` (`Draft 1 of
+  2`, `Upscaling 2 of 2`); a shown upscale whose draft is no longer the block's newest draft is `out_of_date`. The
+  plan's block (`MagicPlanBlock.steps: 2`) counts the draft at its size and the upscale (the Upscale time formula at
+  the canvas, the block's frames).
+- **The board**: the block shows the final take with the Upscaled mark; Compare takes names each take `upscaled
+  1280×736` or `draft 864×480` (its run's `upscale_of` or `draft`); the canvas popover has Draft, then upscale (Draft
+  sizes, Model 3B | 7B, the time line); a shot's dialog `Board's (on) | On | Off`.
+- **Tools**: `upscale`'s `board {board_id, revision, block}` posts the block route (size canvas by default), the
+  same card; `edit_board`'s and `try_board_edit`'s canvas op `draft` and block op `draft`. helm mcp the same.
+
+## Upscale: the Timeline and Export (API 1.124; plan 48 phase 3; normative)
+
+A V1 clip's take upscaled to the sequence's canvas, put on the clip by Use on clip; and Export's **Upscale them
+first** (board docs/mock/Upscale.dc.html frames 3C and 5E).
+
+- **Upscale…** (`clip.upscale`, after Revoice… on a V1 video clip with a take; greyed `Turned off`, `No Upscale
+  model: Models`, `At canvas size` when the take is already the canvas's size or bigger on both sides) opens the
+  Upscale dialog with Size `canvas` first (`Canvas 1280×736`, the default), 1080p, 2×: the take route with
+  `timeline {timeline_id}` (UpscaleRequest.timeline: `canvas` is the sequence's canvas, the run made in the
+  sequence's session; another user's sequence is 404; without `timeline`, `canvas` stays refused). The new take's
+  toast `Upscaled · Shot n` has **Use on clip**: the `replace` op on the clip (in and out kept; Undo puts the old one
+  back), never a silent replace. `replace` takes, besides the slot's `alternatives` and a revoice of the clip's own
+  take, an upscale of it: a take whose `upscale_of` fact is the clip's `take_id` (`TimelineTake.upscale_of`: a take
+  made by an upscale workflow, `upscale` or `echo-upscale`, from that take; check_timeline.py `made_from`).
+- **The export plan's `below_canvas`** (always sent): each V1 clip, on and not offline, whose take is a video smaller
+  than the canvas on a side (not `Already … or bigger` at the canvas) and up to 20 s: `{clip, take_id, width,
+  height, seconds}` (the take's size; `seconds` the upscale's estimate to the canvas with the request's
+  `upscale.model`, else 3B). The plan itself is unchanged: those clips are still fitted when exported as they are.
+- **Upscale them first** (the export request's `upscale {model}`; the dialog's switch, on by default when
+  `below_canvas` is not empty, its time `~16 min` the sum): studio plans each clip's upscale at the canvas (a
+  refusal is 422 `Shot <n>: <why>`, 409 for no runner or no Upscale model), starts one run each in the sequence's
+  session and answers 202 the export's MediaJob, `queued`, with `upscale {model, waiting: true, runs: [{clip,
+  run_id}]}` (not sent to a runner; never swept as silent). When the last run succeeds (the projector, in its status
+  transaction) each clip still holding the take it was upscaled from gets its upscale by `replace` in one revision
+  (studio's write, Undo-able: undo goes back before it), then the job is planned and sent at that revision
+  (`waiting: false`). A run that fails or is stopped fails the job (`failure.detail` `Upscale of Shot <n>: <why>`);
+  cancelling a waiting job ends it at once (its runs go on and their takes stay). With `below_canvas` empty,
+  `upscale` changes nothing.
+- **Magic's Send, then Export** is that same dialog on the sent sequence.
+- **Tools**: `upscale`'s `timeline {timeline_id}` (size canvas the sequence's; then `edit_timeline`'s `replace
+  {clip, take_id}` is Use on clip); `export_timeline`'s `upscale {model}` (helm mcp). Menu id `clip.upscale`
+  (tools/actions.json, on clip).
+
 ## Video (API 1.11, M4 stage A; 1.12, M4 stage B)
 
 Takes are `image` or `video`; `audio` takes come from uploads (1.19) and, from 1.30, from runs (Voices). A video take is one MP4 (H.264, may carry an AAC

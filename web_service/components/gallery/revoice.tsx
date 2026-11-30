@@ -108,7 +108,7 @@ const play = (m: HTMLMediaElement | null) => void m?.play?.()?.catch?.(() => und
 
 /** Media elements played in step: the first leads (its time is shown), the others follow it; `queue` plays only
  * those spans of the lead, then stops. */
-function useLinked(n: number) {
+export function useLinked(n: number) {
   const els = useRef<(HTMLMediaElement | null)[]>(Array(n).fill(null));
   const queue = useRef<Span[] | null>(null);
   const [t, setT] = useState(0);
@@ -157,7 +157,7 @@ function useLinked(n: number) {
 }
 
 /** The play button, the scrub and the time of a linked player. */
-function Controls({
+export function Controls({
   p,
   d,
   children,
@@ -193,7 +193,7 @@ function Controls({
 }
 
 /** A segmented control (the board's .seg). */
-function Seg<T extends string>({
+export function Seg<T extends string>({
   label,
   value,
   options,
@@ -1029,7 +1029,7 @@ const targetName = (p: VoicePick | undefined) =>
   !p || "keep" in p ? null : "voice_id" in p ? p.name : p.title;
 
 /** A step row: ticked, running (ringed, a small spinner) or waiting. */
-function Step({ state, label, note }: { state: StepState; label: string; note?: string }) {
+export function Step({ state, label, note }: { state: StepState; label: string; note?: string }) {
   return (
     <div className={`rvstep ${state}`} aria-label={`${label} · ${state}`}>
       {state === "done" ? (

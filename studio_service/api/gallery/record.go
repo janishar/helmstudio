@@ -3,6 +3,7 @@ package gallery
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -69,6 +70,14 @@ func Record(ctx context.Context, tx pgx.Tx, output Output) (string, error) {
 			return id, err
 		}
 	}
+	if slices.Contains(UpscaleWorkflows, output.MadeWith.WorkflowID) && output.Width != nil && output.Height != nil {
+		// API 1.124: "<original> · 1280×736"
+		if _, err := tx.Exec(ctx, `UPDATE takes SET title = left(p.title, 180) || ' · ' || $3 FROM takes p
+			WHERE takes.id = $1 AND p.id = $2 AND p.title <> ''`, id, output.Parents[0],
+			fmt.Sprintf("%d×%d", *output.Width, *output.Height)); err != nil {
+			return id, err
+		}
+	}
 	_, err = tx.Exec(ctx, `INSERT INTO take_parents (take_id, parent_id, owner_id, idx)
 		SELECT $1, parent, $2, idx - 1 FROM unnest($3::uuid[]) WITH ORDINALITY AS u(parent, idx)
 		ON CONFLICT DO NOTHING`, id, output.OwnerID, output.Parents)
@@ -77,6 +86,10 @@ func Record(ctx context.Context, tx pgx.Tx, output Output) (string, error) {
 
 // RevoiceWorkflows make a revoiced take (API 1.122, contracts/README.md Revoice): titled after the take it changed.
 var RevoiceWorkflows = []string{"revoice", "revoice-audio", "echo-revoice", "echo-revoice-audio"}
+
+// UpscaleWorkflows make an upscaled take (API 1.124, contracts/README.md Upscale), in order of preference: titled
+// after the take it upscaled with its new size.
+var UpscaleWorkflows = []string{"upscale", "echo-upscale"}
 
 // Title is a run output's first title: the prompt's first line (at most 80 characters), else the workflow's title. A
 // longer line is cut at a word with "…" (alpha.2 item 21); when that would keep under 40 characters (a long word),

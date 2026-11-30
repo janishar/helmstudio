@@ -31,7 +31,7 @@ torch = [
     "timm>=1.0.31",
 ]
 # the revoice pack's child (plan 47: htdemucs, DiariZen, Seed-VC v2) on the runner's own torch, so no second torch
-# venv: synced with `--extra torch --extra revoice` (uv sync is exact: a sync without it removes these). Seed-VC
+# venv: synced with `--extra torch --extra revoice --extra seedvr2` (uv sync is exact: a sync without one removes it). Seed-VC
 # (GPL-3.0) is NOT a dependency: packs/revoice/native.py fetches its pinned source and only the child adds it to
 # sys.path. DiariZen and its pyannote-audio 3.1.1 fork (MIT) come from the owner's fork (2026-11-30), pinned by the
 # commit (uv locks a git source by its commit; uv takes no fallback URL: GOTCHAS.md).
@@ -49,6 +49,17 @@ revoice = [
     "pydub==0.25.1",
     "audioop-lts",  # pydub needs audioop, gone from the stdlib in 3.13
     "matplotlib>=3.9",
+]
+# the seedvr2 pack's child (plan 48: SeedVR2 through core ComfyUI's own nodes) on the runner's own torch: only what
+# ComfyUI v0.46.4's SeedVR2 path imports beyond the runner's set (the test of 2026-11-30: no runner pin moved).
+# Synced with `--extra torch --extra revoice --extra seedvr2` (uv sync is exact). ComfyUI (GPL-3.0) is NOT a
+# dependency: packs/seedvr2/native.py fetches its pinned commit and only the child adds it to sys.path.
+seedvr2 = [
+    "av>=17.0.0",
+    "comfy-aimdo==0.6.0",
+    "comfy-kitchen==0.2.41",
+    "scipy>=1.18.1",
+    "torchsde>=0.2.6",
 ]
 
 [dependency-groups]

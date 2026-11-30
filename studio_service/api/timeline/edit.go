@@ -694,8 +694,10 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 	case "overwrite":
 		return d, overwrite(&d, at, i, op, takes, g)
 	case "replace":
-		// 1.123: a revoice of the clip's own take is a pick too (Use on clip; contracts/README.md Revoice)
-		if !slices.Contains(c.Alternatives, op.TakeID) && (c.TakeID == nil || takes[op.TakeID].RevoiceOf == "" || takes[op.TakeID].RevoiceOf != *c.TakeID) {
+		// 1.123: a revoice of the clip's own take is a pick too, 1.124 an upscale of it (Use on clip; contracts/README.md
+		// Revoice, Upscale)
+		if from := takes[op.TakeID]; !slices.Contains(c.Alternatives, op.TakeID) && (c.TakeID == nil ||
+			from.RevoiceOf != *c.TakeID && from.UpscaleOf != *c.TakeID) {
 			return d, "not_alternative"
 		}
 		tk, ok := takes[op.TakeID]
@@ -1300,9 +1302,22 @@ func abs(x int) int { return max(x, -x) }
 // RevoiceWorkflows make revoiced takes (API 1.122, contracts/README.md Revoice).
 var RevoiceWorkflows = []string{"revoice", "revoice-audio", "echo-revoice", "echo-revoice-audio"}
 
+// UpscaleWorkflows make upscaled takes (API 1.124, contracts/README.md Upscale).
+var UpscaleWorkflows = []string{"upscale", "echo-upscale"}
+
 // RevoiceSource is the take a revoice run's take changed (its workflow's <node>.source), "" for any other run.
 func RevoiceSource(workflowID string, inputs map[string]any) string {
-	if !slices.Contains(RevoiceWorkflows, workflowID) {
+	return sourceOf(RevoiceWorkflows, workflowID, inputs)
+}
+
+// UpscaleSource is the take an upscale run's take upscaled (API 1.124), "" for any other run.
+func UpscaleSource(workflowID string, inputs map[string]any) string {
+	return sourceOf(UpscaleWorkflows, workflowID, inputs)
+}
+
+// sourceOf is the <node>.source take of a run of one of workflows, "" otherwise.
+func sourceOf(workflows []string, workflowID string, inputs map[string]any) string {
+	if !slices.Contains(workflows, workflowID) {
 		return ""
 	}
 	for _, k := range slices.Sorted(maps.Keys(inputs)) {

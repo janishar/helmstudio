@@ -117,8 +117,8 @@ UV ?= $(shell uv --version 2>/dev/null | grep -q '^uv 0.13.8' && echo uv || echo
 STACK ?= dev
 SECRETS := $(CURDIR)/deploy/$(if $(filter prod,$(STACK)),secrets-prod,$(if $(filter release,$(STACK)),secrets-release,secrets))
 RUNNER_S3 := $(if $(filter prod,$(STACK)),8435,$${S3_HOST_PORT:-8433})
-# the revoice extra (plan 47) rides on the torch env's venv: the native env runs Revoice's child on it
-UV_RUN_torch := run --extra torch --extra revoice
+# the revoice and seedvr2 extras (plans 47, 48) ride on the torch env's venv: the native env runs their children on it
+UV_RUN_torch := run --extra torch --extra revoice --extra seedvr2
 UV_RUN_mlx := run --project envs/mlx --extra llm
 UV_RUN_native := run
 HEALTH_PORT_torch := 8091   # each runner's GET /health on 0.0.0.0 (envs on one Mac need their own ports)

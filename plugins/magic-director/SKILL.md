@@ -200,6 +200,11 @@ Once the user says yes:
   facts; never to measure length or loudness (the facts do).
 - Fix the part that is wrong, not the board: one frame's words, one shot's seed, one view of an asset. When
   the picture is right but a voice is wrong: revoice the take (find_speakers, then revoice), do not run the shot again: the timing and the picture are kept.
+- A draft that looks right: upscale it, never run the shot again at full size (upscale with `board: {board_id,
+  revision, block}` and size `canvas`, plan: true first; the draft stays in Compare takes). For a board of H3 or LTX
+  shots, Draft, then upscale makes each Run a small draft then its upscale to the canvas, about 11 min a shot instead
+  of 20: `{"op": "canvas", "draft": {"height": 480, "model": "3b"}}` (null turns it off; a shot's own `{"op":
+  "block", "id": "s2", "set": {"draft": {"off": true}}}`). Off by default: offer it, never turn it on unasked.
 - Before Send: read the board's statuses. List any block out of date (its frame, asset or request changed after its
   take) or with no take (it becomes a gap) and ask: run them, or send as is. Send only when the user asks.
 

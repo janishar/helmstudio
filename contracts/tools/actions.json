@@ -2720,6 +2720,11 @@
       "clip"
      ]
     },
+    "clip.upscale": {
+     "on": [
+      "clip"
+     ]
+    },
     "clip.fade_in": {
      "on": [
       "clip"
@@ -3379,6 +3384,11 @@
       "take"
      ]
     },
+    "take.upscale": {
+     "on": [
+      "take"
+     ]
+    },
     "take.export_file": {
      "on": [
       "take"
@@ -3759,6 +3769,11 @@
      ]
     },
     "block.compare_takes": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.upscale": {
      "on": [
       "block"
      ]

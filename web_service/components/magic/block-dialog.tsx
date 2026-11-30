@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { AudioLines, Columns2, Maximize2, Pin, TriangleAlert } from "lucide-react";
 import { OffBadge } from "@/components/fit";
+import { Seg } from "@/components/gallery/revoice";
 import {
   blockOff,
   detachOps,
@@ -46,6 +47,8 @@ import {
   type MagicRequest,
   type Ref,
   type TakeInfo,
+  type BlockDraft,
+  type Draft,
   estText,
   takeSizeText,
 } from "@/lib/magic";
@@ -173,6 +176,12 @@ function Stage({ b, t, n }: { b: Block; t?: TakeInfo; n: number }) {
 
 /** Compare takes (MagicBoard frames 3 and 10, API 1.89): two of a block's takes side by side, each picked from its
  * takes, with Pin. */
+/** API 1.124 (Upscale frame 4C): " · upscaled 1280×736" or " · draft 864×480" (a Draft, then upscale pair's). */
+export const chainText = (t?: TakeInfo) =>
+  !t || !(t.upscaled || t.draft)
+    ? ""
+    : ` · ${t.upscaled ? "upscaled" : "draft"}${t.width && t.height ? ` ${t.width}×${t.height}` : ""}`;
+
 export function CompareDialog({
   act: a,
   block: b,
@@ -224,6 +233,7 @@ function CompareBody({ a, b }: { a: Act; b: Block }) {
               return (
                 <option key={t} value={t}>
                   Take {n(t)}
+                  {chainText(a.takes[t])}
                   {seed != null && seed >= 0 ? ` · seed ${seed}` : ""}
                   {b.pinned === t ? " · pinned" : ""}
                 </option>
@@ -457,6 +467,39 @@ function PictureTime({ a, b }: { a: Act; b: Block }) {
   );
 }
 
+/** API 1.124 (Upscale frame 4D): a shot's own Draft, then upscale: Board's (on or off), On (its own, from the board's
+ * or 480 · 3B), Off (never). */
+function DraftRow({ a, b }: { a: Act; b: Block }) {
+  if (b.kind !== "video" || b.request.turns) return null;
+  const board = a.doc.target.draft;
+  const v = !b.draft ? "board" : "off" in b.draft ? "off" : "on";
+  const set = (draft: BlockDraft | null) => a.edit({ op: "block", id: b.id, set: { draft } });
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h3 className="m-0 text-[13px]">Draft, then upscale</h3>
+      <Seg
+        label="Draft, then upscale"
+        value={v}
+        onChange={(x) =>
+          v !== x &&
+          set(x === "board" ? null : x === "off" ? { off: true } : { ...(board ?? DRAFT) })
+        }
+        options={[
+          ["board", `Board's (${board ? "on" : "off"})`],
+          ["on", "On"],
+          ["off", "Off"],
+        ]}
+      />
+      {(v === "off" || (v === "board" && !board)) && (
+        <p className="m-0 text-[12px] text-t2">Off: full size</p>
+      )}
+    </div>
+  );
+}
+
+/** A new draft's setting (Draft, then upscale): 480 tall, 3B. */
+const DRAFT: Draft = { height: 480, model: "3b" };
+
 /** API 1.106 (AudioFades frame 1): a sound block's fade in and out, typed in seconds (0 to 10; 0 removes), under
  * Level. */
 function Fades({ a, b }: { a: Act; b: Block }) {
@@ -561,7 +604,13 @@ function Body({
             {clock(b.at, fps)} – {clock(end(b), fps)}
           </span>
         </span>
-        <StatusChip d={d} b={b} takes={a.takes} onStop={a.stop && (() => a.stop!([b.id]))} />
+        <StatusChip
+          d={d}
+          b={b}
+          takes={a.takes}
+          step={a.step?.(b.id)}
+          onStop={a.stop && (() => a.stop!([b.id]))}
+        />
         <span className="grow" />
         {takes.length > 1 && a.compare && !b.request.turns && (
           <button
@@ -638,6 +687,7 @@ function Body({
             />
           </div>
           <PictureTime a={a} b={b} />
+          <DraftRow a={a} b={b} />
           <ItsSound a={a} b={b} />
           {AUDIO_KINDS.includes(b.kind) && <Level a={a} b={b} />}
           {AUDIO_KINDS.includes(b.kind) && <Fades a={a} b={b} />}

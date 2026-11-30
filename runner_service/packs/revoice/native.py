@@ -18,13 +18,10 @@ import json
 import logging
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
-
-from PIL import Image
 
 import config
 from core import ask as asks
@@ -39,7 +36,7 @@ SEEDVC_REV = "51383efd921027683c89e5348211d93ff12ac2a8"
 # the owner's fork first (upstream is archived), then upstream; the commit is the check (git verifies every object
 # by its hash; GitHub's generated tarballs are not byte-stable, so no tarball SHA-256)
 SEEDVC_URLS = ("https://github.com/janishar/seed-vc.git", "https://github.com/Plachtaa/seed-vc.git")
-OK = ".commit-ok"  # marks a whole checkout of SEEDVC_REV
+OK = child.OK  # marks a whole checkout of SEEDVC_REV
 SR = 48000
 IDLE_S = 300  # the child's own limit between progress lines: a first load from a slow drive, a piece on CPU
 KEEP_DAYS = 7  # work folders (stems) unused this long are swept at the next scan
@@ -76,48 +73,17 @@ def ready() -> bool:
     return has_extra() and (seedvc_src() / OK).exists()
 
 
-def git(*args: str, cwd: Path) -> str:
-    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=600, check=False)
-    if r.returncode:
-        raise OSError((r.stderr.strip().splitlines() or [f"git {args[0]} failed"])[-1])
-    return r.stdout.strip()
-
-
 def fetch_seedvc(dest: Path, urls=SEEDVC_URLS, rev: str = SEEDVC_REV) -> None:
-    """Seed-VC at commit rev into dest: from each of urls in turn, `git fetch --depth 1 <url> <rev>`, kept only when
-    HEAD is exactly rev (no .git kept; dest/OK marks it whole). None gives it: RunError naming each one's reason."""
-    if not shutil.which("git"):
-        raise RunError("Revoice's setup needs git to fetch Seed-VC (on a Mac: xcode-select --install)")
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    why = []
-    for url in urls:
-        with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".get-") as tmp:
-            tmp = Path(tmp)
-            try:
-                git("init", "-q", cwd=tmp)
-                git("fetch", "-q", "--depth", "1", url, rev, cwd=tmp)
-                git("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD", cwd=tmp)
-                head = git("rev-parse", "HEAD", cwd=tmp)
-            except OSError as e:
-                why.append(f"{url}: {e}")
-                continue
-            if head != rev:
-                why.append(f"{url}: gave commit {head}, not {rev}")
-                continue
-            shutil.rmtree(tmp / ".git")
-            shutil.rmtree(dest, ignore_errors=True)
-            tmp.rename(dest)
-            tmp.mkdir()  # for the context's own cleanup
-        (dest / OK).touch()
-        return
-    raise RunError(f"Revoice's setup could not fetch Seed-VC at {rev[:12]}: " + "; ".join(why))
+    child.fetch_commit(dest, urls, rev, "Revoice", "Seed-VC")
 
 
 def setup() -> None:
     """Fetch Seed-VC when missing (decided by the owner: on first use, not shipped). The models' packages are the
     runner's revoice extra, not installed here: a runner without them is refused with the fix."""
     if not has_extra():
-        raise RunError("Revoice is not installed: uv sync --extra torch --extra revoice (runner_service)")
+        raise RunError(
+            "Revoice is not installed: uv sync --extra torch --extra revoice --extra seedvr2 (runner_service)"
+        )
     if not (seedvc_src() / OK).exists():
         fetch_seedvc(seedvc_src())
 
@@ -244,19 +210,6 @@ def target_wav(ctx, t: dict, tmp: Path, k: int) -> Path:
     return out
 
 
-def video_value(mp4: Path, tmp: Path) -> dict:
-    info = media.probe(mp4)
-    media.frame_png(mp4, 0, tmp / "poster.png")
-    media.frame_png(mp4, info["frames"] - 1, tmp / "last.png")
-    with Image.open(tmp / "poster.png") as im:
-        poster = im.copy()
-    with Image.open(tmp / "last.png") as im:
-        last = im.copy()
-    num, den = (int(x) for x in info["stream"]["frame_rate"].split("/"))
-    return {"mp4": mp4.read_bytes(), "poster": poster, "last": last, "frames": info["frames"], "fps": num / den,
-            "has_audio": True, "stream": info["stream"]}  # fmt: skip
-
-
 def revoice(ctx, params: dict, inputs: dict) -> dict:
     src, sep, spans = params["source"], params["separator"], params["spans"]
     if why := spans_problem(spans, src["duration_s"]):
@@ -286,7 +239,7 @@ def revoice(ctx, params: dict, inputs: dict) -> dict:
         if src["kind"] == "video":
             mp4 = tmp / "out.mp4"
             mp4.write_bytes(media.mux(src["data"], media.wav(pcm, SR, 2)))
-            out["video"] = video_value(mp4, tmp)
+            out["video"] = media.video_value(mp4, tmp) | {"has_audio": True}
     return out
 
 

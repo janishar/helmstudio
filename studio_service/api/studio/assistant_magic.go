@@ -247,6 +247,8 @@ func (s *Service) magicConfirmed(ctx context.Context, caller common.Caller, req 
 		}
 		if req.Tool == "revoice" { // API 1.122: the same card, the take's routes
 			out = s.revoiceTool(ctx, caller, req)
+		} else if req.Tool == "upscale" { // API 1.124: the same card, the take's route
+			out = s.upscaleTool(ctx, caller, req)
 		} else {
 			out = s.magicTool(ctx, caller, req, &asked)
 		}

@@ -86,6 +86,8 @@ export type Facts = {
   sound?: string;
   /** 1.123: the take a revoiced take changed (replace takes it on a clip of that take) */
   revoice_of?: string;
+  /** 1.124: the take an upscaled take upscaled (the same rule) */
+  upscale_of?: string;
 };
 export type Takes = Record<string, Facts>;
 export type Problem = [string, string | null, string | null];
@@ -922,8 +924,13 @@ function editOp(doc: Doc, op: Op, takes: Takes): Doc | string {
   } else if (op.op === "overwrite") {
     return overwrite(d, t, i, op, takes, g);
   } else if (op.op === "replace") {
-    // 1.123: a revoice of the clip's own take is a pick too (Use on clip; contracts/README.md Revoice)
-    if (!(c.alternatives ?? []).includes(op.take_id) && (!c.take_id || takes[op.take_id]?.revoice_of !== c.take_id))
+    // 1.123: a revoice of the clip's own take is a pick too, 1.124 an upscale of it (Use on clip; contracts/README.md
+    // Revoice, Upscale)
+    const from = takes[op.take_id];
+    if (
+      !(c.alternatives ?? []).includes(op.take_id) &&
+      (!c.take_id || (from?.revoice_of !== c.take_id && from?.upscale_of !== c.take_id))
+    )
       return "not_alternative";
     const take = takes[op.take_id];
     if (!take) return "take_not_found";
@@ -1605,6 +1612,7 @@ export function factsOf(takes: Record<string, S<"TimelineTake">>): Takes {
         has_audio: t.kind === "audio" || (t.video?.has_audio ?? false),
         ...(t.sound ? { sound: t.sound } : {}),
         ...(t.revoice_of ? { revoice_of: t.revoice_of } : {}),
+        ...(t.upscale_of ? { upscale_of: t.upscale_of } : {}),
       },
     ]),
   );

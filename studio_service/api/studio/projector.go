@@ -37,6 +37,9 @@ type Projector struct {
 	RemoteOn bool
 	// Store holds the objects media jobs write: a last frame's copy, unused thumbnails deleted (API 1.48)
 	Store storage.Store
+	// Chain runs in the transaction that made a run terminal (API 1.124: a draft's upscale, Service.ChainUpscale); nil:
+	// none
+	Chain func(ctx context.Context, tx pgx.Tx, run model.Run) error
 }
 
 // NewProjector returns the projector writing through pool.

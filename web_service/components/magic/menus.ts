@@ -105,6 +105,8 @@ import { FADE_MAX, FADE_PICKS } from "@/lib/timeline";
 import { fitRow, speedRow } from "@/components/fit";
 import { RevoiceIcon } from "@/components/gallery/revoice";
 import { shotRevoiceOff } from "@/lib/revoice";
+import { UpscaleIcon } from "@/components/gallery/upscale";
+import { shotUpscaleOff } from "@/lib/upscale";
 import {
   backTo,
   blockOff,
@@ -155,6 +157,8 @@ export type Act = {
   stop?: (ids: string[]) => void;
   /** API 1.112: the canvas a block's shown take was made for, when it is not the board's */
   madeAt?: (id: string) => MadeAt | undefined;
+  /** API 1.124: the running step of a block's Draft, then upscale pair (studio's status) */
+  step?: (id: string) => "draft" | "upscale" | undefined;
   /** a morph opened (its dialog, API 1.82) */
   openMorph?: (id: string) => void;
   /** why runs can't go yet; estimates hide with it */
@@ -216,6 +220,10 @@ export type Act = {
   revoice?: (id: string) => void;
   /** the revoice workflows studio answers (null while unknown) */
   revoiceFlows?: string[] | null;
+  /** API 1.124: Upscale… opens the Upscale dialog on the shot's shown take (absent: greyed) */
+  upscale?: (id: string) => void;
+  /** the upscale workflows studio answers (null while unknown) */
+  upscaleFlows?: string[] | null;
 };
 
 const icon = (C: (p: { className?: string }) => React.ReactNode) => C as unknown as LucideIcon;
@@ -848,6 +856,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
           ),
       }),
       compareItem(a, b),
+      upscaleItem(a, b),
       pinned
         ? {
             id: "block.unpin",
@@ -1614,6 +1623,20 @@ export function takeMenu(
       { id: "take.copy_id", label: "Copy take id", icon: Copy, onPick: () => a.copyText(take) },
     ],
   };
+}
+
+/** API 1.124 (Upscale frame 5B): a shot's Upscale…, after Compare takes; absent on a still. */
+export function upscaleItem(a: Act, b: Block): MenuItem | false {
+  const t = shown(b, a.takes);
+  const off = shotUpscaleOff(
+    { video: b.kind === "video", off: isOff(a.doc, b), take: t, canvas: a.doc.target },
+    a.upscaleFlows ?? null,
+  );
+  if (off === null) return false;
+  const item: MenuItem = { id: "block.upscale", label: "Upscale…", icon: icon(UpscaleIcon) };
+  return off || !a.upscale
+    ? why(item, off || SOON.dialog)
+    : { ...item, onPick: () => a.upscale!(b.id) };
 }
 
 /** Compare takes (frame 10): its dialog's two takes side by side; off with fewer than two. */

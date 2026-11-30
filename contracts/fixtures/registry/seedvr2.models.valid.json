@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "native",
+  "published_at": "2026-11-21T10:00:00Z",
+  "published_by": "runner native 0.3.0",
+  "models": [
+    {
+      "id": "seedvr2-v1",
+      "family": "seedvr2",
+      "title": "SeedVR2 (Upscale)",
+      "media": [
+        "video"
+      ],
+      "runtimes": [
+        {
+          "runtime": "native",
+          "env": "native",
+          "devices": [
+            "mps",
+            "cuda"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "3b",
+          "presence": "present",
+          "bytes": 7285593150,
+          "precisions": [
+            "fp16"
+          ],
+          "title": "SeedVR2 3B",
+          "dir": "seedvr2-3b-comfy",
+          "source": {
+            "repo": "Comfy-Org/SeedVR2",
+            "revision": "a31b4bb015e3c4c5e0f518cfbe071c808e3929ce",
+            "allow_patterns": [
+              "diffusion_models/seedvr2_3b_fp16.safetensors",
+              "vae/seedvr2_ema_vae_fp16.safetensors"
+            ],
+            "licence": "seedvr2",
+            "must_accept": true,
+            "gated": false,
+            "bytes": 7285593150
+          },
+          "components": [
+            {
+              "component": "dit",
+              "from_variant": "3b",
+              "precisions": [
+                "fp16"
+              ],
+              "stored": "fp16",
+              "bytes": 6784268336
+            },
+            {
+              "component": "vae",
+              "from_variant": "3b",
+              "precisions": [
+                "fp16"
+              ],
+              "stored": "fp16",
+              "bytes": 501324814
+            }
+          ],
+          "files": [
+            {
+              "path": "seedvr2_3b_fp16.safetensors",
+              "bytes": 6784268336,
+              "component": "dit"
+            },
+            {
+              "path": "seedvr2_ema_vae_fp16.safetensors",
+              "bytes": 501324814,
+              "component": "vae"
+            }
+          ],
+          "memory": [
+            {
+              "precision": "fp16",
+              "peak_gb": 37.62,
+              "components": [],
+              "planned_at": {
+                "mp": 0.4147,
+                "frames": 124
+              }
+            }
+          ]
+        },
+        {
+          "id": "7b",
+          "presence": "present",
+          "bytes": 16480583960,
+          "precisions": [
+            "fp16"
+          ],
+          "title": "SeedVR2 7B",
+          "dir": "seedvr2-7b-comfy",
+          "source": {
+            "repo": "Comfy-Org/SeedVR2",
+            "revision": "a31b4bb015e3c4c5e0f518cfbe071c808e3929ce",
+            "allow_patterns": [
+              "diffusion_models/seedvr2_7b_fp16.safetensors",
+              "vae/seedvr2_ema_vae_fp16.safetensors"
+            ],
+            "licence": "seedvr2",
+            "must_accept": true,
+            "gated": false,
+            "bytes": 16981908774
+          },
+          "components": [
+            {
+              "component": "dit",
+              "from_variant": "7b",
+              "precisions": [
+                "fp16"
+              ],
+              "stored": "fp16",
+              "bytes": 16480583960
+            },
+            {
+              "component": "vae",
+              "from_variant": "7b",
+              "precisions": [
+                "fp16"
+              ],
+              "stored": "fp16",
+              "bytes": 501324814
+            }
+          ],
+          "files": [
+            {
+              "path": "seedvr2_7b_fp16.safetensors",
+              "bytes": 16480583960,
+              "component": "dit"
+            }
+          ],
+          "memory": [
+            {
+              "precision": "fp16",
+              "peak_gb": 37.62,
+              "components": [],
+              "planned_at": {
+                "mp": 0.4147,
+                "frames": 124
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "licences": [
+    {
+      "id": "seedvr2",
+      "title": "SeedVR2 weights: Apache-2.0; ComfyUI (fetched on first use): GPL-3.0",
+      "url": "https://huggingface.co/Comfy-Org/SeedVR2",
+      "text": "Upscale downloads the SeedVR2 weights and, on its first run, fetches ComfyUI's code. Read both licences before you\naccept:\n\n- SeedVR2 3B and 7B and its VAE (ByteDance Seed, repackaged by Comfy-Org): Apache License 2.0,\n  https://www.apache.org/licenses/LICENSE-2.0.\n- ComfyUI v0.46.4 (comfyanonymous): GNU General Public License v3.0, https://www.gnu.org/licenses/gpl-3.0.html.\n  Its unmodified source is fetched by the runner into its own cache (from github.com/janishar/Comfy-UI, else\n  github.com/comfyanonymous/ComfyUI, checked by its commit) and run in its own process; it is not part of\n  helmstudio.\n\nBy accepting you confirm that you have read these licences and will use the weights and the code as they allow.\n"
+    }
+  ]
+}

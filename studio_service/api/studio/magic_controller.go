@@ -126,6 +126,20 @@ func (c *controller) mountMagic(group *gin.RouterGroup) {
 		}
 		reply(ctx, http.StatusAccepted, out, err)
 	})
+	// API 1.124: Upscale… on a shot (plan: true answers its plan)
+	group.POST("/magic/boards/:id/blocks/:block/upscale", func(ctx *gin.Context) {
+		body, err := strictBody[dto.MagicUpscale](ctx, false)
+		if err != nil {
+			sendError(ctx, err)
+			return
+		}
+		plan, out, err := c.service.MagicUpscale(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), ctx.Param("block"), "", body)
+		if plan != nil {
+			reply(ctx, http.StatusOK, plan, err)
+			return
+		}
+		reply(ctx, http.StatusAccepted, out, err)
+	})
 	// API 1.82: Send to Timeline
 	group.POST("/magic/boards/:id/send", func(ctx *gin.Context) {
 		body, err := strictBody[dto.MagicSendCreate](ctx, false)

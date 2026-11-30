@@ -1114,9 +1114,40 @@ export interface paths {
          *     at 0 dB), `unknown speaker <id>`, `<name>'s voice has no clip: pick one of <name>'s lines, or save a take as
          *     <name>'s voice` (as 1.120), `voice <id> not found`, `take <id> not found` (a target), `a voice from a take
          *     needs your OK that you have the right to use it` (a take target without `consent`), `the spans of <a> and
-         *     <b> overlap`, `a span must be inside the take`, `at most 64 spans`, `at most 8 speakers`.
+         *     <b> overlap`, `a span must be inside the take` (one that starts past the end; an end past it is held to the take), `at most 64 spans`, `at most 8 speakers`.
          */
         post: operations["studioRevoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/takes/{take_id}/upscale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upscale: a video take made bigger with SeedVR2, its sound copied back (a run whose take is the new one); plan: true for the estimate
+         * @description From 1.124 (contracts/README.md, Upscale): the size from the take's own aspect (`720p`, `1080p`: the short
+         *     side; `2x`; or {width, height}), in multiples of 8. With `plan: true` → 200 UpscalePlan (nothing is run): each
+         *     size and model with its time and peak, the tiles as Auto resolves them, the host, its budget, the run it
+         *     would wait for and `reason`, the words the run would be refused with (null when it can run). Without →
+         *     202 Run of the upscale workflow that can run now (`upscale`, the seedvr2 pack's; else the fake
+         *     `echo-upscale`) in the take's session, else the caller's newest; its take is a run's take (`made_with`, the
+         *     workflow with its size, model and tiles; `parents` the take) titled `<original> · <w>×<h>`; its report
+         *     `resolved.texts["upscale.report"]`. 404 the take unknown, another user's, deleted or not ready; 409 `Can't
+         *     upscale: no runner that can upscale is on; start the Mac's runner and ask again.`, `No Upscale model:
+         *     Models`, `open Create once first: Upscale needs a session`, the open-runs cap; 422 `Not a video`, `Over 20
+         *     s`, `Already <w>×<h> or bigger`, `Over 2048 a side`, `Untiled is measured up to 1280×736: tiles on`, the
+         *     memory refusal `Needs <n> GB · has <m>: a smaller size or another host`.
+         */
+        post: operations["studioUpscale"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3233,6 +3264,8 @@ export interface paths {
          *     plan is `blocked` (the first reason's text: `Shot <n> is offline` (1.58, a V1 clip; before, and an audio clip:
          *     `clip <id> is offline`), `the sequence is empty`, `no live host can export (ffmpeg)`), `an export of this
          *     sequence is already running`, or `revision`. 422 `host <h> cannot export` for a named host with no media env.
+         *     From 1.124 (plan 48 phase 3) `upscale` upscales the plan's `below_canvas` clips first (the job waits queued,
+         *     MediaJob.upscale); a clip the upscale refuses is 422 `Shot <n>: <why>` (409 for no runner or no Upscale model).
          */
         post: operations["studioExportTimeline"];
         delete?: never;
@@ -3620,6 +3653,32 @@ export interface paths {
          *     `<name> is turned off`, `Put sound back first` (the shot's sound is detached: muted), and the take route's.
          */
         post: operations["studioMagicRevoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/magic/boards/{board_id}/blocks/{block}/upscale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.124: Upscale a shot's take (Upscale…): a board run whose take joins the block; plan: true for the estimate
+         * @description contracts/README.md, Upscale: Magic. The shot's shown take is upscaled as POST …/takes/{take_id}/upscale does,
+         *     the size `canvas` (the default: the board's canvas) or the take route's; with `plan: true` → 200 UpscalePlan
+         *     (nothing run). The run is made in the board's session and indexed to the block (`MagicBlockRun.upscale_of` the
+         *     take it upscaled), so its take joins the block and shows. When a succeeded upscale of that take at that size,
+         *     model and tiles is still on the block, nothing runs: that take is pinned (202 with `started` empty). 404 an
+         *     unknown board or block; 409 `revision` stale (as a run), the block is running, the take route's 409s; 422 `<name>
+         *     is not a shot`, `<name> has no take yet`, `<name> is turned off`, and the take route's 422s.
+         */
+        post: operations["studioMagicUpscale"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5131,6 +5190,121 @@ export interface components {
             /** @description from 1.109, only when the smaller model answers (`omni-listen-3b`): which model and why, in plain words, e.g. `Answered by the smaller listen model (Qwen2.5-Omni-3B): the T9 with Qwen3-Omni is not connected.`; absent otherwise */
             note?: string;
         } & components["schemas"]["Run"];
+        /**
+         * @description from 1.124: SeedVR2 3B (the default, sharpest on drawn art) or 7B (softer lines, more detail on real footage)
+         * @default 3b
+         * @enum {string}
+         */
+        UpscaleModel: "3b" | "7b";
+        /** @description from 1.124: the size, the take's aspect kept and snapped to 8: 720p and 1080p the short side, 2x twice each side, or both sides given (16-2048, multiples of 8); `canvas` (phase 2) the board's canvas as it is, only on a shot's upscale or (phase 3) the take route with `timeline` (the sequence's canvas; without it: 422 `canvas is a board's size`) */
+        UpscaleSize: ("canvas" | "720p" | "1080p" | "2x") | {
+            width: number;
+            height: number;
+        };
+        /** @description from 1.124: POST /v1/studio/takes/{take_id}/upscale (contracts/README.md, Upscale) */
+        UpscaleRequest: {
+            size: components["schemas"]["UpscaleSize"];
+            model?: components["schemas"]["UpscaleModel"];
+            /**
+             * @description auto: on only when the untiled peak does not fit the host's budget (or the size is above the measured 1280×736)
+             * @default auto
+             * @enum {string}
+             */
+            tiles?: "auto" | "on" | "off";
+            /**
+             * @description answer the UpscalePlan (200) and run nothing
+             * @default false
+             */
+            plan?: boolean;
+            /** @description from 1.124 (plan 48 phase 3): opened from a Timeline clip (`clip.upscale`): `canvas` is that sequence's canvas (listed first in the plan's sizes) and the run is made in the sequence's session; another user's sequence is 404 (contracts/README.md, Upscale: the Timeline and Export) */
+            timeline?: {
+                /** Format: uuid */
+                timeline_id: string;
+            };
+        };
+        /** @description from 1.124: POST …/magic/boards/{board_id}/blocks/{block}/upscale: UpscaleRequest with the board's revision; size absent: canvas */
+        MagicUpscale: {
+            revision: number;
+            size?: components["schemas"]["UpscaleSize"];
+            model?: components["schemas"]["UpscaleModel"];
+            /**
+             * @default auto
+             * @enum {string}
+             */
+            tiles?: "auto" | "on" | "off";
+            /** @default false */
+            plan?: boolean;
+        };
+        /** @description from 1.124: Draft, then upscale (contracts/README.md, Upscale: Magic): a video shot runs at the draft size (the canvas's shape, its short side `height`, on the model's grid) and its take is upscaled to the canvas with `model` in the same Run */
+        MagicDraft: {
+            /** @enum {integer} */
+            height: 360 | 480 | 576;
+            model: components["schemas"]["UpscaleModel"];
+        };
+        /** @description from 1.124, a video block only (another kind: 422 `blocks[<i>]: draft is for video blocks`): `{off: true}` never drafts, a MagicDraft is its own; absent: the board's */
+        MagicBlockDraft: {
+            /** @constant */
+            off: true;
+        } | components["schemas"]["MagicDraft"];
+        /** @description from 1.124: one model's estimate at the plan's size */
+        UpscaleCost: {
+            model: components["schemas"]["UpscaleModel"];
+            seconds: number;
+            peak_gb: number;
+            /**
+             * @description as the request's tiles resolve for this model
+             * @enum {string}
+             */
+            tiles: "on" | "off";
+            /** @description its weights are on a host (else the dialog says `Not downloaded: Models`) */
+            present: boolean;
+        };
+        /** @description from 1.124: POST …/takes/{take_id}/upscale with plan: true (contracts/README.md, Upscale) */
+        UpscalePlan: {
+            width: number;
+            height: number;
+            model: components["schemas"]["UpscaleModel"];
+            /**
+             * @description as resolved
+             * @enum {string}
+             */
+            tiles: "on" | "off";
+            /** @description the estimate: 3B 20 + 2.4 × MP × frames, 7B 25 + 2.8 × MP × frames, tiles × 1.3 (MP of the new size) */
+            seconds: number;
+            /** @description the child's planned peak (README Upscale, the memory plan) */
+            peak_gb: number;
+            /** @description the host's memory budget; null when no host reports one */
+            budget_gb: number | null;
+            /** @description the host it would run on; null = none can */
+            host: string | null;
+            fits: boolean;
+            /** @description the estimate is above the ask rule's limit (Magic settings, 10 GPU minutes by default): the dialog asks first */
+            ask: boolean;
+            /** @description the words the run would be refused with; null when it can run */
+            reason: string | null;
+            /** @description the open run it would wait for on that host (one big run at a time); null = none */
+            after: null | {
+                /** Format: uuid */
+                run_id: string;
+                title: string;
+            };
+            frames: number;
+            /** @description temporal passes of 125 frames */
+            chunks: number;
+            /** @description the three named sizes for this take, each greyed with its reason (`Already 864×480 or bigger`, `Over 2048 a side`) or null */
+            sizes: {
+                /**
+                 * @description canvas first, on a shot's plan only
+                 * @enum {string}
+                 */
+                size: "canvas" | "720p" | "1080p" | "2x";
+                width: number;
+                height: number;
+                reason: string | null;
+            }[];
+            /** @description 3b then 7b at this size */
+            models: components["schemas"]["UpscaleCost"][];
+        };
         /**
          * @description from 1.122: what separates the dialogue from the rest (htdemucs: the vocals stem; Bandit v2 comes in phase 3)
          * @default htdemucs
@@ -8887,6 +9061,11 @@ export interface components {
              * @description from 1.123, a take a revoice workflow made: the take it changed (replace takes it on a clip of that take: Use on clip; contracts/README.md Revoice: Magic and the Timeline)
              */
             revoice_of?: string;
+            /**
+             * Format: uuid
+             * @description from 1.124 (plan 48 phase 3), a take an upscale workflow made: the take it upscaled (replace takes it on a clip of that take: Use on clip; contracts/README.md Upscale: the Timeline and Export)
+             */
+            upscale_of?: string;
         };
         TimelineProblem: {
             /**
@@ -9412,6 +9591,10 @@ export interface components {
             revision?: number;
             /** @description run it on this host (one of its envs with `media`); absent = automatic */
             host?: string;
+            /** @description from 1.124 (plan 48 phase 3), Upscale them first: export only: each of the plan's `below_canvas` clips is upscaled to the canvas with `model` (a run each, in the sequence's session), their takes replaced in one revision (Undo-able) when the last succeeds, then the export starts (the job waits queued: MediaJob.upscale); plan: the `below_canvas` times are this model's. Absent: they are fitted as before (contracts/README.md, Upscale: the Timeline and Export) */
+            upscale?: {
+                model: components["schemas"]["UpscaleModel"];
+            };
         };
         ExportReason: {
             /**
@@ -9465,6 +9648,16 @@ export interface components {
             env: string | null;
             /** @description true: a hardware encoder (VideoToolbox or, from 1.18, NVENC); false: software (libx264); null without a host */
             hardware: boolean | null;
+            /** @description from 1.124 (plan 48 phase 3, always sent): the V1 clips (on, not offline) whose video take is smaller than the canvas on a side and could be upscaled to it (up to 20 s), in order, with the take's size and the upscale's time (`upscale.model`'s, else 3B; Upscale them first; contracts/README.md, Upscale: the Timeline and Export) */
+            below_canvas?: {
+                clip: components["schemas"]["TimelineClipId"];
+                /** Format: uuid */
+                take_id: string;
+                width: number;
+                height: number;
+                /** @description the upscale's estimate (UpscalePlan.seconds) */
+                seconds: number;
+            }[];
         };
         /**
          * @description from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send's baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline)
@@ -9502,6 +9695,16 @@ export interface components {
              * @description from 1.82, bake only (absent otherwise): the Magic send it bakes for
              */
             send_id?: string | null;
+            /** @description from 1.124 (plan 48 phase 3), an export with Upscale them first (absent otherwise): the clips' upscale runs. While `waiting` the job is queued and not sent: when the last run succeeds studio replaces those clips' takes (one revision) and sends the export at that revision; one that fails or stops fails the job (failure.detail `Upscale of Shot <n>: <why>`); cancelling the job leaves the runs */
+            upscale?: {
+                model: components["schemas"]["UpscaleModel"];
+                waiting: boolean;
+                runs: {
+                    clip: components["schemas"]["TimelineClipId"];
+                    /** Format: uuid */
+                    run_id: string;
+                }[];
+            };
             /**
              * @description export: what was planned (copy = picture stream copy); once it ended, what the runner did (copy can fall back to conform)
              * @enum {string|null}
@@ -9708,6 +9911,8 @@ export interface components {
             sample_rate: number;
             /** @description from 1.112: how a take of another shape fills the canvas when played and sent; absent: crop */
             fit?: components["schemas"]["MagicFit"];
+            /** @description from 1.124: Draft, then upscale for the board's video shots (absent: off; the canvas op's `draft`) */
+            draft?: components["schemas"]["MagicDraft"];
         };
         /**
          * @description from 1.112 (contracts/README.md, Magic: canvas); from 1.113 contain (Fit: the whole picture, black bars, the Timeline's default) and on sequences, clips and blocks too (contracts/README.md, Timeline: canvas, clip fit and speed): contain scales the take to fit inside, centred, black bars; crop scales the take to cover the canvas and cuts the edges, centred; fit_width scales it to the canvas's width and fit_height to its height, keeping its aspect ratio, centred (black where it does not reach, cut where it passes)
@@ -9860,6 +10065,7 @@ export interface components {
             fit?: components["schemas"]["MagicFit"];
             /** @description from 1.113, a video, voice, music or sound block only (another kind: 422 `blocks[<i>]: speed is for video and sound blocks`): fill = its take retimed to fill the block (rate take ÷ block, held to 0.25-4 with the warning `Shot 2 needs 4.4× to fill; it plays at 4× and stops.`); absent: trim / hold. It wins over an old Slow badge (skipped on Send, a warning) */
             speed?: components["schemas"]["ClipSpeed"];
+            draft?: components["schemas"]["MagicBlockDraft"];
         };
         /** @description a block on a lane (MagicBlockNew with its id) */
         MagicBlock: WithRequired<components["schemas"]["MagicBlockNew"], "id">;
@@ -10087,6 +10293,8 @@ export interface components {
                 fit?: components["schemas"]["MagicFit"] | null;
                 /** @description from 1.113, a video, voice, music or sound block: fill (its take retimed to fill the block); null: trim / hold */
                 speed?: components["schemas"]["ClipSpeed"] | null;
+                /** @description from 1.124, a video block: its own Draft, then upscale (`{off: true}` or a MagicDraft); null: the board's */
+                draft?: components["schemas"]["MagicBlockDraft"] | null;
             };
         } | {
             /** @constant */
@@ -10171,6 +10379,8 @@ export interface components {
             height?: number;
             fps?: number;
             fit?: components["schemas"]["MagicFit"];
+            /** @description from 1.124: the board's Draft, then upscale; null turns it off */
+            draft?: components["schemas"]["MagicDraft"] | null;
         };
         MagicIds: components["schemas"]["MagicId"][];
         MagicEdits: {
@@ -10359,10 +10569,20 @@ export interface components {
             status: components["schemas"]["MagicStatusName"];
             /** @description running: its newest run's */
             progress?: number;
-            /** @description failed: why */
+            /** @description failed: why; from 1.124 also done with `Upscale: <why>` when a Draft, then upscale pair's upscale failed or was refused (the draft is the take) */
             error?: string;
             /** @description from 1.112: its shown take came from a run made for another canvas (absent: the board's, or no run); a neutral badge, not a status: the take plays fitted and retimed */
             made_at?: components["schemas"]["MagicMadeAt"];
+            /**
+             * @description from 1.124, running a Draft, then upscale pair: the draft run (`Draft 1 of 2`) or its upscale (`Upscaling 2 of 2`)
+             * @enum {string}
+             */
+            step?: "draft" | "upscale";
+            /**
+             * @description from 1.124: with `step`
+             * @constant
+             */
+            steps?: 2;
             /** @description from 1.89, a dialogue only: each turn's own status, in the turns' order (the block's is running when one is, failed when one failed with no take, draft when none has a take, out of date when one is out of date or has no take, else done) */
             turns?: {
                 status: components["schemas"]["MagicStatusName"];
@@ -10445,6 +10665,16 @@ export interface components {
              * @description from 1.123, a revoice run of the shot (Sound › Revoice…): the take it changed (absent otherwise)
              */
             revoice_of?: string;
+            /**
+             * Format: uuid
+             * @description from 1.124, an upscale run of the shot (Upscale…, or a draft's upscale): the take it upscaled (absent otherwise)
+             */
+            upscale_of?: string;
+            /**
+             * @description from 1.124: the draft run of a Draft, then upscale pair (its take is the draft; absent otherwise)
+             * @constant
+             */
+            draft?: true;
             /** @description from 1.89: a dialogue's run of this turn (its index in `turns`); from 1.90 the turn it ran for while its inputs match that turn's, else the turn whose inputs it matches now (a line moved, or one before it removed), else the turn it ran for; `current` is against that turn */
             turn?: number;
         };
@@ -10642,6 +10872,11 @@ export interface components {
             peak_gb: number | null;
             /** @description why it cannot run (then nothing else is planned for it) */
             reason: string | null;
+            /**
+             * @description from 1.124: Draft, then upscale: `seconds` counts the draft run at its size and its upscale to the canvas (absent: one run)
+             * @constant
+             */
+            steps?: 2;
         };
         MagicPlan: {
             blocks: components["schemas"]["MagicPlanBlock"][];
@@ -12773,6 +13008,47 @@ export interface operations {
         };
         responses: {
             /** @description the revoice run, queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioUpscale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpscaleRequest"];
+            };
+        };
+        responses: {
+            /** @description plan: true: the estimate, nothing run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpscalePlan"];
+                };
+            };
+            /** @description the upscale run, queued */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -16450,6 +16726,48 @@ export interface operations {
             };
         };
         responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MagicRunStarted"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioMagicUpscale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.80: a Magic board's UUID (another user's or malformed = 404) */
+                board_id: components["parameters"]["MagicBoardId"];
+                block: components["schemas"]["MagicId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MagicUpscale"];
+            };
+        };
+        responses: {
+            /** @description plan: true: the estimate, nothing run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpscalePlan"];
+                };
+            };
             /** @description started */
             202: {
                 headers: {

@@ -8,6 +8,7 @@ import { Square, Pin } from "lucide-react";
 import { Marks, OffBadge } from "@/components/fit";
 import { openMenu } from "@/components/context-menu";
 import { RevoiceIcon } from "@/components/gallery/revoice";
+import { UpscaleIcon } from "@/components/gallery/upscale";
 import { sectionColor } from "@/components/create/audio";
 import { JOIN_ICON, KIND_NAME, Wave } from "@/components/magic/icons";
 import { blockOff, hasSound, isMuted, isOff, laneOff, soundText } from "@/lib/magic-off";
@@ -141,18 +142,24 @@ export function StatusChip({
   d,
   b,
   takes,
+  step,
   onStop,
 }: {
   d: Doc;
   b: Block;
   takes: Takes;
+  /** API 1.124 (Upscale frame 4B): the running step of a Draft, then upscale pair */
+  step?: "draft" | "upscale";
   onStop?: () => void;
 }) {
   const st = statusOf(d, b, takes);
   if (st.s === "running")
     return (
       <>
-        <span className="mst run">{Math.round(st.progress)}%</span>
+        <span className="mst run">
+          {step && <>{step === "draft" ? "Draft" : "Upscaling"} </>}
+          {Math.round(st.progress)}%
+        </span>
         {onStop && (
           <button
             type="button"
@@ -844,7 +851,7 @@ function BlockView({
         +{refs.length - 1}
       </span>,
     );
-  const status = <StatusChip d={d} b={b} takes={takes} />;
+  const status = <StatusChip d={d} b={b} takes={takes} step={act.step?.(b.id)} />;
   const made = act.madeAt?.(b.id);
   // API 1.106 (AudioFades frame 1): a voice, music or sound block's fades: the curve, the handles, the ducked stretches
   const sound = b.kind === "voice" || b.kind === "music" || b.kind === "sound";
@@ -913,6 +920,12 @@ function BlockView({
             // API 1.123: its shown take was made by Revoice (RevoiceDialog's Revoiced mark)
             <span className="rvtag" title="Revoiced" aria-label="Revoiced">
               <RevoiceIcon size={10} />
+            </span>
+          )}
+          {take?.upscaled && (
+            // API 1.124 (Upscale frame 4C): its shown take is an upscale (UpscaleDialog's Upscaled mark)
+            <span className="rvtag" title="Upscaled" aria-label="Upscaled">
+              <UpscaleIcon size={10} />
             </span>
           )}
           <span className="len">{secs(b.length, fps)}</span>

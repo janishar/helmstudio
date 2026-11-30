@@ -1,4 +1,4 @@
-.PHONY: dev test test-torch lint gen image image-cuda h3 zonos3 zonos3-cuda zonos3-get revoice
+.PHONY: dev test test-torch lint gen image image-cuda h3 zonos3 zonos3-cuda zonos3-get revoice seedvr2
 # uv 0.13.8 is required (pyproject [tool.uv] required-version); `uvx --from uv==0.13.8 uv` stands in for an older uv
 UV ?= $(shell uv --version 2>/dev/null | grep -q '^uv 0.13.8' && echo uv || echo 'uvx --from uv==0.13.8 uv')
 
@@ -11,10 +11,10 @@ test:
 	$(UV) run pytest -q
 
 # the torch env: unit tests including the torch loader (CPU/MPS, tiny tensors); `-m gpu` loads real weights. The
-# revoice extra goes with it: uv sync is exact, a sync without it would remove Revoice's packages
+# revoice and seedvr2 extras go with it: uv sync is exact, a sync without them would remove their packages
 test-torch:
-	$(UV) sync --extra torch --extra revoice
-	$(UV) run --extra torch --extra revoice pytest -q
+	$(UV) sync --extra torch --extra revoice --extra seedvr2
+	$(UV) run --extra torch --extra revoice --extra seedvr2 pytest -q
 
 lint:
 	$(UV) run ruff check .
@@ -81,7 +81,14 @@ zonos3-get:
 # The runner fetches it on the first Revoice when it is missing (packs/revoice/native.py setup()).
 # REVOICE_HOME (default RUNNER_CACHE/revoice) moves it.
 revoice:
-	$(UV) run --extra torch --extra revoice python -m packs.revoice.native
+	$(UV) run --extra torch --extra revoice --extra seedvr2 python -m packs.revoice.native
+
+# the seedvr2 pack (packs/seedvr2, plan 48): ComfyUI's few extra packages are the runner's seedvr2 extra; this only
+# fetches ComfyUI v0.46.4's pinned commit by git (the owner's fork, then upstream; GPL-3.0: only the child puts it on
+# sys.path, never in the repo, never imported by the runner) into the runner's cache. The runner fetches it on the first
+# Upscale when it is missing (packs/seedvr2/native.py setup()). SEEDVR2_HOME (default RUNNER_CACHE/seedvr2) moves it.
+seedvr2:
+	$(UV) run --extra torch --extra revoice --extra seedvr2 python -m packs.seedvr2.native
 
 image:
 	docker build -t helmstudio/runner:dev .

@@ -108,6 +108,18 @@ describe("the canvas", () => {
     expect(screen.getByRole("button", { name: "1280 × 720 · 24 fps" })).toBeTruthy();
   });
 
+  it("Draft, then upscale: the switch, the draft size and model go as the canvas op's draft (Upscale frame 4A)", async () => {
+    await board();
+    fireEvent.click(screen.getByRole("button", { name: "1280 × 720 · 24 fps" }));
+    const dlg = dialog();
+    fireEvent.click(within(dlg).getByRole("switch", { name: "Draft, then upscale" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "640×368" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "7B" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Apply" }));
+    await act(async () => {});
+    expect(canvasCall()).toEqual([{ op: "canvas", draft: { height: 360, model: "7b" } }]);
+  });
+
   it("Custom snaps to 8 on leaving a side; an fps only greys the Fit (frames 1c, 1d)", async () => {
     await board();
     fireEvent.click(screen.getByRole("button", { name: "1280 × 720 · 24 fps" }));

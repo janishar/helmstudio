@@ -294,9 +294,10 @@ def t_fades(n: dict, ln: int, g: Grid) -> None:
 T_ALL_TRACKS = ("split_all", "remove_range", "lift_range")  # 1.50: ops that cut every track themselves
 
 
-def revoice_of(tk: dict | None) -> str | None:
-    """1.123: the take a revoiced take changed (its fact `revoice_of`), None for any other take."""
-    return (tk or {}).get("revoice_of")
+def made_from(tk: dict | None) -> set[str]:
+    """1.123: the take a revoiced take changed (its fact `revoice_of`); 1.124: the take an upscaled take upscaled
+    (`upscale_of`); empty for any other take."""
+    return {v for k in ("revoice_of", "upscale_of") if (v := (tk or {}).get(k))}
 
 
 def t_edit(doc: dict, op: dict, takes: dict) -> dict | str:
@@ -667,8 +668,9 @@ def t_edit_op(doc: dict, op: dict, takes: dict) -> dict | str:
     elif o == "overwrite":
         return t_overwrite(d, t, i, op, takes, g)
     elif o == "replace":
-        # 1.123: a revoice of the clip's own take is a pick too (Use on clip; contracts/README.md Revoice)
-        if op["take_id"] not in c.get("alternatives", []) and revoice_of(takes.get(op["take_id"])) != c.get("take_id"):
+        # 1.123: a revoice of the clip's own take is a pick too, 1.124 an upscale of it (Use on clip; contracts/README.md
+        # Revoice, Upscale)
+        if op["take_id"] not in c.get("alternatives", []) and c.get("take_id") not in made_from(takes.get(op["take_id"])):
             return "not_alternative"
         if op["take_id"] not in takes:
             return "take_not_found"
