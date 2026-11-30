@@ -241,7 +241,7 @@
       }
     },
     "search_takes": {
-      "description": "Search your takes (the Gallery): words in the title, prompt, @elements, workflow or model; stack_id lists a take's versions.",
+      "description": "Search your takes (the Gallery): words in the title, prompt, @elements, workflow or model; stack_id lists a take's versions; place a project's, board's or batch's (list_places).",
       "surfaces": [
         "assistant",
         "mcp"
@@ -288,6 +288,11 @@
             "format": "uuid",
             "description": "only this stack's members (a take's stack_id): its versions and seeds"
           },
+          "place": {
+            "type": "string",
+            "format": "uuid",
+            "description": "only takes made in this place (a take's place.id: a project, a board or a batch; list_places)"
+          },
           "order": {
             "enum": [
               "newest",
@@ -307,6 +312,41 @@
       },
       "output": {
         "$ref": "../openapi.yaml#/components/schemas/TakePage"
+      }
+    },
+    "list_places": {
+      "description": "Where your takes were made: Create projects, Magic boards and batches, each with its take count, newest first; q finds them by name.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": true,
+      "roles": [],
+      "routes": [
+        "GET /v1/studio/takes/places"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "create",
+              "magic",
+              "batch"
+            ],
+            "description": "only projects, boards or batches"
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "words that must all occur in the name (any case)"
+          }
+        }
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/TakePlaceList"
       }
     },
     "get_take": {

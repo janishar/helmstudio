@@ -944,6 +944,28 @@ A take's versions and seeds show as one Gallery item (owner: "versions and seeds
 - **The Assistant and helm mcp**: `search_takes` takes `stack_id` (a take's versions); every take they read carries
   its `stack_id`.
 
+## Places (API 1.126; plan 49 phase 3, board docs/mock/Gallery2.dc.html frames 1, 3, 4 and 5; owner 2026-11-30; normative)
+
+Where a take was made, so every take says it (the Gallery's second line, place · time).
+
+- **`Take.place`** `{kind, id, title}` (title cut to 200): `batch` when the take has a `batch_id` (the batch's title);
+  else `magic` when its session is a Magic board's (the board's name; not a deleted board); else `create`, its session
+  (the project's title). Absent for an upload, an import, an export, a frame, a tool's take, a baked clip, and a take
+  whose project, board or batch is gone.
+- **`GET /v1/studio/takes?place=<id>`**: the takes whose `place.id` is that id. **`source=magic`** (a filter only, no
+  take has it): the takes of a Magic board's runs (deleted boards too) and baked clips (`bake`); from 1.126
+  `source=create` leaves a board's run takes out.
+- **`GET /v1/studio/takes/places`** (`kind`, `q`): the places of the caller's visible takes with their `count`, newest
+  take first, at most 50.
+- **Magic names**: a board run's take is titled `<board> · <block>` (the block's name: "Toy shop · Shot 3"), a Make
+  views take `<asset> · <view>` ("Toy repair shop · Front"); a board's Revoice and Upscale keep their own titles
+  (Revoice; Upscale). Only takes made from 1.126; older ones keep their prompt titles.
+- **The Gallery**: Filter ▾ has Place (search, the list with counts); picking one sends `place` and shows a chip with
+  its title. A place's right-click menu (tools/actions.json `gallery`): Only this (`place.only`), Open board, Open
+  project or Open batch (`place.open`). The inspector's Place row links to it. The screen action `filter` takes
+  `place`; From has Magic (`source=magic`).
+- **The Assistant and helm mcp**: `list_places` (`kind`, `q`), and `search_takes` takes `place`.
+
 ## Search in lists (API 1.92; alpha.6 row 27, board docs/mock/Search.dc.html, owner 2026-11-27 "approved"; normative)
 
 One rule for every list that can grow, the Gallery's `q` (GET /v1/studio/takes) made general.

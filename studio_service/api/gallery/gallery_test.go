@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -171,7 +172,15 @@ func TestParseFilter(t *testing.T) {
 		!filter.Stack || filter.StackID != userA || !filter.After.Stack {
 		t.Fatal(filter, detail)
 	}
-	for _, bad := range []url.Values{{"stack": {"1"}}, {"stack_id": {"x"}}, {"cursor": {stacked}},
+	// API 1.126: place, and source magic (a filter only)
+	if filter, detail := ParseFilter(url.Values{"place": {userA}, "source": {"magic"}}, true); detail != "" ||
+		filter.Place != userA || filter.Source != "magic" {
+		t.Fatal(filter, detail)
+	}
+	if filter, _ := ParseFilter(url.Values{"place": {"x"}}, false); filter.Place != "" {
+		t.Fatal("place read where it is not a filter", filter)
+	}
+	for _, bad := range []url.Values{{"place": {"x"}}, {"stack": {"1"}}, {"stack_id": {"x"}}, {"cursor": {stacked}},
 		{"stack": {"true"}, "cursor": {cursor{CreatedAt: at, ID: userB, Order: "newest"}.encode()}}} {
 		if _, detail := ParseFilter(bad, true); detail == "" {
 			t.Errorf("%v accepted", bad)
@@ -855,5 +864,96 @@ func TestStacksBackfill(t *testing.T) {
 	}
 	if want := map[string]string{a: a, b: a, c: a, d: d, e: e}; fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("stacks %v, want %v", got, want)
+	}
+}
+
+// API 1.126 (contracts/README.md, Places): a take's place (a project, a board, a batch; none for an upload or a baked
+// clip, or once its board is deleted), the place filter, source magic and create, and GET /takes/places.
+func TestPlaces(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	made := f.record(0, "a fox")
+	boardSession, board, boardRun, boardTake := utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID()
+	batch, batchTake, upload, bake := utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID()
+	f.system(`INSERT INTO sessions (id, owner_id, title) VALUES ($1, $2, 'hidden')`, boardSession, userA)
+	f.system(`INSERT INTO magic_boards (id, owner_id, name, doc, session_id) VALUES ($1, $2, 'Toy shop board', '{}', $3)`,
+		board, userA, boardSession)
+	f.system(`INSERT INTO runs (id, owner_id, session_id, workflow_id, env, inputs, status) VALUES ($1, $2, $3, 'echo', 'fake', '{}', 'done')`,
+		boardRun, userA, boardSession)
+	f.system(`INSERT INTO batches (id, owner_id, session_id, title, workflow_id, workflow_title, snapshot, inputs)
+		VALUES ($1, $2, $3, 'Robots', 'echo', 'Echo', '{}', '{}')`, batch, userA, f.sessionID)
+	insert := func(id, source string, session, run, batchID any) {
+		f.system(`INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, bytes, session_id, run_id, output_idx,
+			batch_id, ready) VALUES ($1, $2, 'image', $3, 'x', $4, 'image/png', 1, $5, $6, 0, $7, true)`,
+			id, userA, source, "u/k/"+id, session, run, batchID)
+	}
+	insert(boardTake, "create", boardSession, boardRun, nil)
+	insert(batchTake, "pipeline", f.sessionID, nil, batch)
+	insert(upload, "upload", nil, nil, nil)
+	insert(bake, "bake", nil, nil, nil)
+
+	placeOf := func(id string) *dto.TakePlace {
+		take, err := f.service.Get(ctx, callerA, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return take.Place
+	}
+	for id, want := range map[string]dto.TakePlace{made: {Kind: "create", ID: f.sessionID, Title: "S"},
+		boardTake: {Kind: "magic", ID: board, Title: "Toy shop board"}, batchTake: {Kind: "batch", ID: batch, Title: "Robots"}} {
+		if got := placeOf(id); got == nil || *got != want {
+			t.Fatalf("place of %s: %v, want %v", id, got, want)
+		}
+	}
+	if placeOf(upload) != nil || placeOf(bake) != nil {
+		t.Fatal("an upload or a baked clip has a place")
+	}
+	list := func(filter Filter) string {
+		filter.Limit = 60
+		page, err := f.service.List(ctx, callerA, filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ids(page)
+		slices.Sort(got)
+		return strings.Join(got, ",")
+	}
+	sorted := func(list ...string) string { slices.Sort(list); return strings.Join(list, ",") }
+	for _, c := range []struct {
+		filter Filter
+		want   string
+	}{{Filter{Place: board}, boardTake}, {Filter{Place: boardSession}, ""}, {Filter{Place: f.sessionID}, made},
+		{Filter{Place: batch}, batchTake}, {Filter{Source: "magic"}, sorted(boardTake, bake)}, {Filter{Source: "create"}, made},
+		{Filter{Source: "bake"}, bake}} {
+		if got := list(c.filter); got != c.want {
+			t.Errorf("%+v: %s, want %s", c.filter, got, c.want)
+		}
+	}
+
+	places := func(caller common.Caller, kind string, words ...string) []dto.TakePlaceCount {
+		out, err := f.service.Places(ctx, caller, kind, words)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out.Places
+	}
+	got := places(callerA, "")
+	if len(got) != 3 || got[0].ID != batch || got[1].ID != board || got[1].Kind != "magic" || got[2].ID != f.sessionID ||
+		got[2].Count != 1 || got[0].Count != 1 {
+		t.Fatal("places, newest first", got)
+	}
+	if got := places(callerA, "magic"); len(got) != 1 || got[0].Title != "Toy shop board" {
+		t.Fatal("kind", got)
+	}
+	if got := places(callerA, "", "TOY", "board"); len(got) != 1 || got[0].ID != board {
+		t.Fatal("words", got)
+	}
+	if got := places(callerB, ""); len(got) != 0 {
+		t.Fatal("another user's places", got)
+	}
+	// a deleted board: its takes lose their place, and it leaves the list
+	f.system(`UPDATE magic_boards SET deleted_at = clock_timestamp() WHERE id = $1`, board)
+	if placeOf(boardTake) != nil || len(places(callerA, "magic")) != 0 || list(Filter{Source: "magic"}) != sorted(boardTake, bake) {
+		t.Fatal("a deleted board")
 	}
 }

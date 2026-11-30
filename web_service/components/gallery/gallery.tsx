@@ -2,10 +2,10 @@
 // Gallery: every take of the user (docs/mock/Gallery.dc.html, plan 9.1). Search and chips filter the list (the API
 // ANDs them), pages load as the grid scrolls, images (and wav, mp3 or m4a audio) upload from the picker or by dropping them
 // on the grid, and the side panel shows the selected take with the actions that exist so far.
-import { noSubscribe, useStoredFlag } from "@/lib/hydrated";
+import { useStoredFlag } from "@/lib/hydrated";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   AudioLines,
@@ -16,6 +16,7 @@ import {
   Layers,
   ListFilter,
   Loader2,
+  MapPin,
   Mic,
   Maximize,
   Palette,
@@ -72,7 +73,6 @@ import {
   appendPage,
   fits,
   joinStack,
-  lastProject,
   mergeFresh,
   shortTime,
   stackCount,
@@ -83,7 +83,9 @@ import {
   soundOf,
   soundTakeOf,
   splitOffers,
+  placeHref,
   placeLine,
+  placeOpen,
   shortName,
   takeQuery,
   templateLine,
@@ -121,8 +123,9 @@ const AUDIO_CLASSES: [S<"SoundClass">, string][] = [
 export const isAudioKind = (k?: Filter["kind"]) => k === "audio" || CLASSES.includes(k ?? "");
 /** The audio row's menu (Gallery2 frame 5C): these of the take menu. */
 const ROW_ITEMS = ["take.play", "take.revoice", "take.star", "take.add_to_timeline", "take.delete"];
-const SOURCES: [S<"TakeSource">, string][] = [
+const SOURCES: [NonNullable<Filter["source"]>, string][] = [
   ["create", "Create"],
+  ["magic", "Magic"],
   ["pipeline", "Pipelines"],
   ["export", "Timeline"],
   ["upload", "Uploads"],
@@ -501,8 +504,30 @@ export function Gallery({
   batch?: { id: string; title: string };
 }) {
   const [filter, setFilter] = useState<Filter>(batch ? { batch_id: batch.id } : {});
-  // "This project only": the session last opened in Create in this browser (none on the server)
-  const project = useSyncExternalStore(noSubscribe, lastProject, () => null);
+  // Place in Filter ▾ (API 1.126): read once Filter opens, again as its search changes; titles seen name the chip
+  const [placeQ, setPlaceQ] = useState("");
+  const [places, setPlaces] = useState<S<"TakePlaceCount">[] | null>(null);
+  const [placesOn, setPlacesOn] = useState(false);
+  const [placeNames, setPlaceNames] = useState<Record<string, string>>({});
+  const named = (list: S<"TakePlace">[]) =>
+    setPlaceNames((n) => ({ ...n, ...Object.fromEntries(list.map((x) => [x.id, x.title])) }));
+  useEffect(() => {
+    if (!placesOn) return;
+    const text = placeQ.trim().slice(0, 200);
+    const t = setTimeout(
+      () =>
+        void ok(api.GET("/v1/studio/takes/places", { params: { query: text ? { q: text } : {} } }))
+          .then((p) => {
+            named(p.places);
+            setPlaces(p.places);
+          })
+          .catch(() => setPlaces([])),
+      text ? 200 : 0,
+    );
+    return () => clearTimeout(t);
+  }, [placesOn, placeQ]);
+  const placeTitle = (id: string) =>
+    placeNames[id] ?? takes?.find((t) => t.place?.id === id)?.place?.title ?? "Place";
   // a cleared batch leaves the URL too, so a reload shows the whole gallery
   useEffect(() => {
     if (!filter.batch_id && new URLSearchParams(location.search).has("batch"))
@@ -1031,6 +1056,7 @@ export function Gallery({
       stacked,
       setStacked,
       batchTitle: batch?.title,
+      placeTitle,
       takes,
       current,
       setCurrent: setCurrentId,
@@ -1047,7 +1073,31 @@ export function Gallery({
       menu: (t) => rowMenu(t, takeMenuOf(t)),
     }),
   );
-  const narrowed = [filter.source, filter.starred, filter.session_id].filter(Boolean).length;
+  const narrowed = [filter.source, filter.starred, filter.session_id, filter.place].filter(
+    Boolean,
+  ).length;
+  /** A place's menu (Gallery2 frame 5D, ContextMenus frame 20): Only this, Open board, project or batch. */
+  const placeMenu = (e: React.MouseEvent, p: S<"TakePlace">) =>
+    openMenu(e, {
+      title: p.title,
+      items: [
+        {
+          id: "place.only",
+          label: "Only this",
+          icon: MapPin,
+          onPick: () => {
+            named([p]);
+            setFilter((f) => ({ kind: f.kind, order: f.order, place: p.id }));
+          },
+        },
+        {
+          id: "place.open",
+          label: placeOpen(p),
+          icon: ArrowRight,
+          onPick: () => router.push(placeHref(p)),
+        },
+      ],
+    });
   const rows = isAudioKind(filter.kind);
   const filtered = !!(
     filter.kind ||
@@ -1123,7 +1173,7 @@ export function Gallery({
           </div>
 
           {/* plan 49: Kind is one choice (All, Images, Video, Audio; Audio's classes under it); From, Starred and
-              This project sit in Filter ▾, each on one shows as a clearable chip */}
+              Place sit in Filter ▾, each on one shows as a clearable chip */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="seg" role="group" aria-label="Kind">
               <button
@@ -1172,6 +1222,7 @@ export function Gallery({
               popoverTarget="gallery-filter"
               style={{ anchorName: "--gallery-filter" } as React.CSSProperties}
               className="chip bevel"
+              onClick={() => setPlacesOn(true)}
             >
               <ListFilter size={13} aria-hidden />
               Filter
@@ -1220,20 +1271,31 @@ export function Gallery({
                     <Star size={13} aria-hidden fill={filter.starred ? "currentColor" : "none"} />
                     Starred
                   </Chip>
-                  <Chip
-                    pressed={!!filter.session_id}
-                    disabled={!project && !filter.session_id}
-                    title={project ? undefined : "Open a project in Create first"}
-                    onClick={() =>
-                      setFilter((f) => ({
-                        ...f,
-                        session_id: f.session_id ? undefined : (project ?? undefined),
-                      }))
-                    }
-                  >
-                    This project
-                  </Chip>
                 </div>
+                <span className="text-[12px] text-t2">Place</span>
+                <SearchField value={placeQ} onChange={setPlaceQ} label="Search" className="h-8" />
+                <ul
+                  role="list"
+                  aria-label="Places"
+                  className="m-0 flex max-h-48 list-none flex-col overflow-y-auto p-0"
+                >
+                  {places?.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        aria-pressed={filter.place === p.id}
+                        onClick={() =>
+                          setFilter((f) => ({ ...f, place: f.place === p.id ? undefined : p.id }))
+                        }
+                        onContextMenu={(e) => placeMenu(e, p)}
+                        className="flex h-8 w-full items-center gap-2 rounded-lg bg-transparent px-2 text-left aria-pressed:bg-s3 hover:bg-s2"
+                      >
+                        <span className="min-w-0 flex-1 truncate">{p.title}</span>
+                        <span className="mono text-[11px] text-t2">{p.count}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
                 <button
                   type="button"
                   className="chip bevel self-end"
@@ -1244,6 +1306,7 @@ export function Gallery({
                       source: undefined,
                       starred: undefined,
                       session_id: undefined,
+                      place: undefined,
                     }))
                   }
                 >
@@ -1289,8 +1352,15 @@ export function Gallery({
               )}
               {filter.session_id && (
                 <OnChip
-                  label="This project"
+                  label="Project"
                   onClear={() => setFilter((f) => ({ ...f, session_id: undefined }))}
+                />
+              )}
+              {filter.place && (
+                <OnChip
+                  label={placeTitle(filter.place)}
+                  name={`Clear place ${placeTitle(filter.place)}`}
+                  onClear={() => setFilter((f) => ({ ...f, place: undefined }))}
                 />
               )}
               {filter.order && filter.order !== "newest" && (
@@ -1512,6 +1582,7 @@ export function Gallery({
             onDelete={() => setModal("delete")}
             onFull={() => setFull(true)}
             onMakeElement={() => setMaking([current])}
+            onPlace={placeMenu}
             frameStart={frameAt?.id === current.id ? frameAt.at : undefined}
             play={play === current.id}
             onPlayed={() => setPlay(null)}
@@ -1682,10 +1753,13 @@ function TakePanel({
   onSaveLook,
   onEdit,
   onPick,
+  onPlace,
   frameStart,
   play,
   onPlayed,
 }: {
+  /** a place's right-click menu (API 1.126) */
+  onPlace?: (e: React.MouseEvent, p: S<"TakePlace">) => void;
   /** a menu's Last / First frame in…: opens it */
   frameStart?: "first" | "last";
   /** a menu's Play: plays the take now (then onPlayed) */
@@ -1811,6 +1885,19 @@ function TakePanel({
           >
             {m.prompt}
           </p>
+        )}
+        {t.place && (
+          // API 1.126: where it was made, a link to it
+          <div className="flex justify-between gap-2.5 text-[13px]">
+            <span>Place</span>
+            <Link
+              href={placeHref(t.place)}
+              onContextMenu={(e) => onPlace?.(e, t.place!)}
+              className="mono truncate text-right text-[12px] text-t2 underline-offset-2 hover:text-t1 hover:underline"
+            >
+              {t.place.title}
+            </Link>
+          </div>
         )}
         {m && <Row label="Template" value={templateLine(m)} />}
         {m?.host && <Row label="Host" value={m.host} />}
@@ -1997,12 +2084,17 @@ function TakePanel({
 const markOf = (t: Take) =>
   isUpscaled(t) ? "Up" : t.source === "tool" ? "Edit" : isRevoiced(t) ? "Voice" : "";
 
-/** A version's label in the strip: its mark, else its short name. */
-export const versionLabel = (t: Take) => markOf(t) || shortName(t.title);
+/** A version's own label: its mark, else a Magic name's last part ("Toy shop · Front": "Front"; API 1.126). */
+const labelOf = (t: Take) =>
+  markOf(t) ||
+  (t.place?.kind === "magic" && t.title.includes(" · ") ? t.title.split(" · ").at(-1)! : "");
 
-/** A member's second line in an opened stack: its mark · time, else place · time. */
+/** A version's label in the strip: its label, else its short name. */
+export const versionLabel = (t: Take) => labelOf(t) || shortName(t.title);
+
+/** A member's second line in an opened stack: its label · time, else place · time. */
 export const memberLine = (t: Take) =>
-  markOf(t) ? `${markOf(t)} · ${shortTime(t.created_at)}` : placeLine(t);
+  labelOf(t) ? `${labelOf(t)} · ${shortTime(t.created_at)}` : placeLine(t);
 
 /** The Versions strip (plan 49, API 1.126): the take's stack, oldest first; a click shows that version. Hidden when
  * the stack is the take alone. */

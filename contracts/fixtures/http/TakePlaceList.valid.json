@@ -1,0 +1,22 @@
+{
+  "places": [
+    {
+      "kind": "magic",
+      "id": "9f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f",
+      "title": "Toy shop board",
+      "count": 42
+    },
+    {
+      "kind": "create",
+      "id": "0b5c1f8e-7a2d-4c1e-9a4f-3d6f2b1c9e10",
+      "title": "Lost Lamb",
+      "count": 18
+    },
+    {
+      "kind": "batch",
+      "id": "3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b35",
+      "title": "Robots",
+      "count": 7
+    }
+  ]
+}

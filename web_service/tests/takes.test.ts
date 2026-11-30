@@ -17,6 +17,8 @@ import {
   splitOffers,
   stripItems,
   placeLine,
+  placeHref,
+  placeOf,
   joinStack,
   mergeFresh,
   shortName,
@@ -526,5 +528,37 @@ describe("stacks (API 1.126)", () => {
       "x",
       "y",
     ]);
+  });
+});
+
+describe("places (API 1.126)", () => {
+  const board = { kind: "magic" as const, id: "b1", title: "Toy shop board" };
+  const shot = take({ title: "Toy shop · Shot 3", place: board });
+  const made = take({ place: { kind: "create", id: "s1", title: "Lost Lamb" } });
+  const baked = take({ source: "bake" });
+  it("place · time names the place, else what made it; a place opens its board, project or batch", () => {
+    expect([placeOf(shot), placeOf(made), placeOf(baked)]).toEqual([
+      "Toy shop board",
+      "Lost Lamb",
+      "Magic",
+    ]);
+    expect([
+      placeHref(board),
+      placeHref({ kind: "create", id: "s1", title: "" }),
+      placeHref({ kind: "batch", id: "x", title: "" }),
+    ]).toEqual(["/magic?b=b1", "/?s=s1", "/pipelines/batches/x"]);
+  });
+  it("the query sends place; a take fits its place and source magic, and Create leaves a board's out", () => {
+    expect(takeQuery({ place: "b1", source: "magic" }, "")).toEqual({
+      place: "b1",
+      source: "magic",
+    });
+    expect([shot, made, baked].map((t) => fits(t, { source: "magic" }))).toEqual([
+      true,
+      false,
+      true,
+    ]);
+    expect([shot, made].map((t) => fits(t, { source: "create" }))).toEqual([false, true]);
+    expect([shot, made].map((t) => fits(t, { place: "b1" }))).toEqual([true, false]);
   });
 });

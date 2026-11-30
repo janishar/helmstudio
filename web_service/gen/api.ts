@@ -863,9 +863,30 @@ export interface paths {
          *     From 1.44 `order`: `newest` (the default), `oldest` (`created_at`, then `id`, ascending), `starred` (starred
          *     first, each part newest first), `name` (the title, case-insensitively, then newest first). A cursor belongs to
          *     its order: one from another order is 422. From 1.126 `stack=true` lists one item per stack, its cover with
-         *     `stack` (contracts/README.md, Stacks); a cursor belongs to its `stack` too.
+         *     `stack` (contracts/README.md, Stacks); a cursor belongs to its `stack` too. From 1.126 `place` and
+         *     `source=magic` (contracts/README.md, Places).
          */
         get: operations["studioListTakes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/takes/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where the caller's takes were made, newest first
+         * @description From 1.126 (contracts/README.md, Places): the places of the caller's visible takes (`Take.place`), each with its count, newest take first, at most 50.
+         */
+        get: operations["studioListTakePlaces"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5942,6 +5963,8 @@ export interface components {
             stack_id: string;
             /** @description from 1.126, only on the items of GET /v1/studio/takes with `stack=true` (absent otherwise): the stack this cover stands for */
             stack?: components["schemas"]["TakeStack"];
+            /** @description from 1.126: where it was made (contracts/README.md, Places); absent for an upload, an import, an export, a frame, a tool's take, a baked clip and a take whose project, board or batch is gone */
+            place?: components["schemas"]["TakePlace"];
             /** @description kind video only (absent for an image): length, frame rate, audio and the poster */
             video?: components["schemas"]["VideoInfo"];
             /** @description from 1.19, kind audio only: its length (from 1.30 a run's audio take also its sample rate) */
@@ -5963,6 +5986,34 @@ export interface components {
         TakeStack: {
             /** @description its members that match the list's filters, the cover included */
             count: number;
+        };
+        /** @description From 1.126 (contracts/README.md, Places): where a take was made. */
+        TakePlace: {
+            /**
+             * @description create: a Create project (a session); magic: a Magic board (its runs); batch: a Pipelines batch
+             * @enum {string}
+             */
+            kind: "create" | "magic" | "batch";
+            /**
+             * Format: uuid
+             * @description the session, the board or the batch
+             */
+            id: string;
+            /** @description its name now */
+            title: string;
+        };
+        /** @description From 1.126: a place with the caller's visible takes made there. */
+        TakePlaceCount: {
+            /** @enum {string} */
+            kind: "create" | "magic" | "batch";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            count: number;
+        };
+        TakePlaceList: {
+            /** @description newest take first */
+            places: components["schemas"]["TakePlaceCount"][];
         };
         /**
          * @description From 1.104 (contracts/README.md, Take facts): a video or audio take's facts from ffmpeg, and a video's frame
@@ -12683,9 +12734,12 @@ export interface operations {
             query?: {
                 /** @description a take kind, or from 1.79 a sound class: audio takes of that class (`Take.sound`; contracts/README.md, Music and sound) */
                 kind?: "image" | "video" | "audio" | "music" | "sound" | "voice";
-                source?: components["schemas"]["TakeSource"];
+                /** @description a TakeSource; from 1.126 `magic` (a filter only, no take has it): the takes of a Magic board's runs and its baked clips (`bake`), and `create` leaves those runs' takes out (contracts/README.md, Places) */
+                source?: "create" | "upload" | "pipeline" | "import" | "export" | "frame" | "tool" | "bake" | "magic";
                 /** @description true = only starred, false = only unstarred */
                 starred?: boolean;
+                /** @description from 1.126: only the takes of this place (`Take.place.id`: a Create project, a Magic board or a batch); unknown or another user's matches nothing (contracts/README.md, Places) */
+                place?: string;
                 /** @description only takes of this session */
                 session_id?: string;
                 /** @description from 1.27: only takes of this batch (`Take.batch_id`, its collection) */
@@ -12715,6 +12769,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TakePage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioListTakePlaces: {
+        parameters: {
+            query?: {
+                /** @description only places of this kind */
+                kind?: "create" | "magic" | "batch";
+                /** @description every word in the title, case-insensitively; blank = no filter */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the places */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakePlaceList"];
                 };
             };
             401: components["responses"]["Unauthorized"];

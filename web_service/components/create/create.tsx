@@ -165,7 +165,7 @@ import {
   type RunTrack,
 } from "@/lib/runs";
 import { isDown, onBack, OUTAGE_TEXT, useHealth } from "@/lib/health";
-import { rememberProject, soundOf, soundTakeOf, stripItems } from "@/lib/takes";
+import { soundOf, soundTakeOf, stripItems } from "@/lib/takes";
 import { hostMemory } from "@/lib/hosts";
 import { estimateText, Memory, useHosts, usePlan } from "@/components/create/memory-chip";
 import { RunOnChip } from "@/components/create/run-on";
@@ -482,7 +482,6 @@ export function Create({
   useEffect(() => {
     if (!sessionId) return;
     history.replaceState(null, "", `/?s=${encodeURIComponent(sessionId)}`);
-    rememberProject(sessionId); // the Gallery's "This project only"
   }, [sessionId]);
 
   const loadRuns = useCallback(

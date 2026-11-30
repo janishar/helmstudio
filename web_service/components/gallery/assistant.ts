@@ -31,6 +31,7 @@ const KIND: Record<string, string> = {
 };
 const SOURCE: Record<string, string> = {
   create: "From Create",
+  magic: "From Magic",
   pipeline: "From Pipelines",
   export: "From Timeline",
   upload: "Uploads",
@@ -39,12 +40,13 @@ const SOURCE: Record<string, string> = {
 };
 
 /** The filter in words: "Images · Starred". */
-export const filterWords = (f: Filter, batch?: string) =>
+export const filterWords = (f: Filter, batch?: string, place?: (id: string) => string) =>
   [
     f.kind && KIND[f.kind],
     f.starred && "Starred",
     f.source && SOURCE[f.source],
-    f.session_id && "This project only",
+    f.session_id && "Project",
+    f.place && `Place · ${place?.(f.place) ?? f.place.slice(0, 8)}`,
     f.batch_id && `Batch · ${batch || f.batch_id.slice(0, 8)}`,
     f.stack_id && "Stack opened",
   ].filter(Boolean) as string[];
@@ -58,6 +60,8 @@ export type GalleryCtx = {
   stacked?: boolean;
   setStacked?: (on: boolean) => void;
   batchTitle?: string;
+  /** API 1.126: a place's title by its id */
+  placeTitle?: (id: string) => string;
   takes: Take[] | null;
   current?: Take | null;
   setCurrent: (id: string | null) => void;
@@ -84,7 +88,7 @@ const patch = (id: string, body: S<"TakePatch">) =>
 export function galleryTools(c: GalleryCtx): ScreenSpec {
   const shown = c.takes ?? [];
   const name = (id: unknown) => shown.find((t) => t.id === id)?.title || "the take";
-  const words = filterWords(c.filter, c.batchTitle);
+  const words = filterWords(c.filter, c.batchTitle, c.placeTitle);
   return {
     screen: "gallery",
     sees: [
@@ -158,7 +162,7 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
           undo: { undo: () => c.setQ(prev), redo: () => c.setQ(text) },
         });
       },
-      filter: ({ kind, source, starred, batch_id, stack, stack_id }) => {
+      filter: ({ kind, source, starred, batch_id, stack, stack_id, place }) => {
         if (source !== undefined && !(String(source) in SOURCE))
           return failed(`Filter · source must be one of ${Object.keys(SOURCE).join(", ")}`);
         const f: Filter = {
@@ -167,6 +171,7 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
           ...(starred ? { starred: true } : {}),
           ...(batch_id ? { batch_id: String(batch_id) } : {}),
           ...(stack_id ? { stack_id: String(stack_id) } : {}),
+          ...(place ? { place: String(place) } : {}),
           ...(c.filter.order && { order: c.filter.order }),
         };
         const prev = c.filter;
@@ -175,7 +180,7 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
         c.setFilter(f);
         if (on !== wasStacked) c.setStacked?.(on);
         const w = [
-          ...filterWords(f),
+          ...filterWords(f, c.batchTitle, c.placeTitle),
           ...(on !== wasStacked ? [on ? "Stacks on" : "Stacks off"] : []),
         ];
         return done(w.length ? `Filtered: ${w.join(" · ")}` : "Showing every take", {

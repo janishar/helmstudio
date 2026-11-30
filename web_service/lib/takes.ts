@@ -1,5 +1,4 @@
 // Takes: the gallery's filters, labels and the upload flow (contracts/README.md "Takes, the gallery and uploads").
-import { stored } from "@/lib/hydrated";
 import { api, ApiError, errorText, ok, type S } from "@/lib/api";
 import { clock, safeUrl } from "@/lib/format";
 import { audioFormat } from "@/lib/media";
@@ -9,14 +8,17 @@ import { prettyModel } from "@/lib/workflow";
 type Take = S<"Take">;
 type Run = S<"Run">;
 
-/** The gallery's chips: a kind, starred, a source, the project (a session) and a batch combine (the API ANDs them);
- * none set is "All". */
+/** The gallery's chips: a kind, starred, a source, a place and a batch combine (the API ANDs them); none set is
+ * "All". */
 export type Filter = {
   /** a take kind, or from API 1.79 a sound class (the audio takes of that class) */
   kind?: S<"TakeKind"> | S<"SoundClass">;
   starred?: boolean;
-  source?: S<"TakeSource">;
+  /** a TakeSource, or from API 1.126 magic (a filter only: a board's takes and baked clips) */
+  source?: S<"TakeSource"> | "magic";
   session_id?: string;
+  /** API 1.126: a place's id (Take.place.id: a project, a board or a batch) */
+  place?: string;
   batch_id?: string;
   /** API 1.44: the Gallery's sort (absent = newest) */
   order?: "newest" | "oldest" | "starred" | "name";
@@ -29,13 +31,6 @@ export type Filter = {
 /** The Stack toggle's key (plan 49: on by default, remembered per viewer). */
 export const STACK_KEY = "helm.gallery.stack";
 
-const PROJECT = "helm.project";
-
-/** The session last opened in Create in this browser: the Gallery's "This project only" (a convenience: gone when
- * the store is cleared). */
-export const lastProject = () => stored.get(PROJECT);
-export const rememberProject = (id: string) => stored.set(PROJECT, id);
-
 /** The list query for a filter, a search text and a page cursor: only what is set (a blank search is none). */
 export function takeQuery(f: Filter, q: string, cursor?: string | null) {
   const text = q.trim().slice(0, 200);
@@ -45,6 +40,7 @@ export function takeQuery(f: Filter, q: string, cursor?: string | null) {
     ...(f.source && { source: f.source }),
     ...(f.session_id && { session_id: f.session_id }),
     ...(f.batch_id && { batch_id: f.batch_id }),
+    ...(f.place && { place: f.place }),
     ...(f.order && f.order !== "newest" && { order: f.order }),
     ...(f.stack && { stack: true }),
     ...(f.stack_id && { stack_id: f.stack_id }),
@@ -62,7 +58,11 @@ export const soundOf = (t: Take | S<"RunOutput">): S<"SoundClass"> | undefined =
 export const fits = (t: Take, f: Filter) =>
   (!f.kind || t.kind === f.kind || soundOf(t) === f.kind) &&
   (!f.starred || t.starred) &&
-  (!f.source || t.source === f.source) &&
+  (!f.source ||
+    (f.source === "magic"
+      ? t.source === "bake" || t.place?.kind === "magic"
+      : t.source === f.source && (f.source !== "create" || t.place?.kind !== "magic"))) &&
+  (!f.place || t.place?.id === f.place) &&
   (!f.session_id || t.session_id === f.session_id) &&
   (!f.batch_id || t.batch_id === f.batch_id) &&
   (!f.stack_id || t.stack_id === f.stack_id);
@@ -114,7 +114,7 @@ export function shortName(title: string): string {
   return (cut || title).split(/\s+/).slice(0, 6).join(" ");
 }
 
-/** Where a take came from, until Take.place (plan 49 phase 3) names the board or project: what made it. */
+/** What made a take, its place when Take.place (API 1.126) names none. */
 const PLACE: Record<S<"TakeSource">, string> = {
   create: "Create",
   pipeline: "Pipeline",
@@ -125,7 +125,19 @@ const PLACE: Record<S<"TakeSource">, string> = {
   tool: "Tools",
   bake: "Magic",
 };
-export const placeOf = (t: Take) => PLACE[t.source] ?? "";
+export const placeOf = (t: Take) => t.place?.title || (PLACE[t.source] ?? "");
+
+/** Where a place opens: its board, its project in Create or its batch. */
+export const placeHref = (p: S<"TakePlace">) =>
+  p.kind === "magic"
+    ? `/magic?b=${encodeURIComponent(p.id)}`
+    : p.kind === "batch"
+      ? `/pipelines/batches/${encodeURIComponent(p.id)}`
+      : `/?s=${encodeURIComponent(p.id)}`;
+
+/** A place's Open item: "Open board", "Open project" or "Open batch". */
+export const placeOpen = (p: S<"TakePlace">) =>
+  `Open ${p.kind === "magic" ? "board" : p.kind === "batch" ? "batch" : "project"}`;
 
 /** "14:02" today, "Mon" this week, "3 Nov" this year, else "3 Nov 2025"; "" when unreadable. */
 export function shortTime(iso: string, now = new Date()): string {

@@ -50,7 +50,7 @@ TWINS = {
 }
 # openapi.yaml components/schemas with body fixtures in fixtures/http/<name>.*
 HTTP_SCHEMAS = [
-    "Run", "RunRequest", "RunPlan", "Queue", "Take", "TakePage", "TakePatch", "TakeReuse", "TakeUse", "UploadCreate", "Upload", "UploadLimits",
+    "Run", "RunRequest", "RunPlan", "Queue", "Take", "TakePage", "TakePlaceList", "TakePatch", "TakeReuse", "TakeUse", "UploadCreate", "Upload", "UploadLimits",
     "Batch", "BatchCreate", "BatchRow", "BatchEvent",
     "Workflow", "WorkflowCreate", "WorkflowUpdate", "WorkflowPatch", "WorkflowValidation", "WorkflowError", "NodePalette",
     "Pipeline", "PipelineCreate", "PipelineUpdate", "PipelinePatch", "PipelineValidation", "PipelineError", "TakePipeline",

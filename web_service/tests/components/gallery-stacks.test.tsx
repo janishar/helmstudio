@@ -40,7 +40,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const { Gallery } = await import("@/components/gallery/gallery");
+const { Gallery, memberLine, versionLabel } = await import("@/components/gallery/gallery");
 type Take = S<"Take">;
 const page = (...takes: Take[]): S<"TakePage"> => ({ takes, next_cursor: null });
 
@@ -219,4 +219,16 @@ describe("Stacks (plan 49 phase 2)", () => {
     await waitFor(() => expect(screen.queryByRole("group", { name: "Versions" })).toBeNull());
     expect(queries.filter((q) => q.stack_id === lone.stack_id)).toHaveLength(0);
   });
+});
+
+// plan 49 phase 3 (API 1.126): a Magic name's last part labels a version ("Toy shop · Front": Front)
+it("a Magic view is labelled by its name; a take without a mark by its short name", () => {
+  const board = { kind: "magic" as const, id: ref.id, title: "Toy shop board" };
+  const front = take({ title: "Toy repair shop · Front", place: board });
+  expect([versionLabel(front), versionLabel(edit), versionLabel(ref)]).toEqual([
+    "Front",
+    "Edit",
+    "Toy repair shop",
+  ]);
+  expect(memberLine(front)).toMatch(/^Front · /);
 });

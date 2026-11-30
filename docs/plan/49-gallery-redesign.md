@@ -182,3 +182,27 @@ the sound orb (wave) the Gallery's tiles use today, not the board's small wavefo
   building, 2026-11-30).
 - The Assistant's screen action `filter` takes `stack` (the toggle) and `stack_id` (open a stack); `search_takes` and
   helm mcp take `stack_id` (decided while building, 2026-11-30).
+- Phase 3 stays in API 1.126 (unreleased, the same branch as stacks): `Take.place`, `place`, `source=magic` and
+  GET /v1/studio/takes/places are additive there (decided while building, 2026-11-30).
+- `Take.place` is computed when read (one subquery in the take columns), not stored: a pipeline take's batch, else a
+  Create take's session as its board's or as a project; absent for uploads, imports, exports, frames, tools' takes and
+  baked clips, and for a deleted board's takes (its link would be dead) (decided while building, 2026-11-30).
+- Picking a place sends one `place=<id>` (the board, project or batch id), not `session_id`: a board's id stands for
+  its hidden session on the server, so the client never needs that session (decided while building, 2026-11-30).
+- `source=magic` is a board's run takes and baked clips (deleted boards too); `source=create` now leaves a board's run
+  takes out, so From: Create is the Create screen's; `source` also accepts `tool` and `bake`, which the server
+  refused before (decided while building, 2026-11-30).
+- Magic names: a board run's take is "<board> · <block name>", a Make views take "<asset> · <view>", set by the
+  projector for every output; a board's Revoice and Upscale keep their own titles (decided while building,
+  2026-11-30).
+- An opened stack's member and a Versions thumb show a Magic name's last part (Front, Side, Shot 3) when it has no
+  mark (decided while building, 2026-11-30).
+- Place in Filter ▾ is read when Filter is first opened, again 200 ms after its search changes; a plain click toggles
+  that place with the other filters kept; the menu's Only this keeps only Kind and the sort (decided while building,
+  2026-11-30).
+- The place chip is the place's title alone ("Toy shop board", as the board's frame 4A); This project and the
+  "last project" memory are gone (Place covers it) (decided while building, 2026-11-30).
+- The inspector's Place row sits after the prompt, a link to the board, project or batch, with the place menu on
+  right-click (decided while building, 2026-11-30).
+- Place menu ids `place.only` and `place.open` ("on": place); the Assistant reaches the same through the screen
+  action `filter`'s `place` and `list_places`, so press has no place target (decided while building, 2026-11-30).

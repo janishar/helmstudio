@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // The Gallery's search and filters (components/gallery/gallery.tsx; plan 49, docs/mock/Gallery2.dc.html frames 1, 3, 4):
 // the placeholder of the wider search (API 1.27), Kind as four (Audio holds its classes), Filter ▾ (From, Starred,
-// This project: the session Create opened last) with its count and chips, and the Pipelines list's Open collection:
+// Place: API 1.126) with its count, chips and the place's menu, and the Pipelines list's Open collection:
 // a clearable "Batch · <title>" chip that sends batch_id.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { closeMenu } from "@/components/context-menu";
 import type { S } from "@/lib/api";
-import { rememberProject } from "@/lib/takes";
+import actions from "@/gen/actions.json";
 import { answer, take } from "./helpers";
 
 vi.mock("next/navigation", () => ({
@@ -24,7 +25,11 @@ vi.mock("next/link", () => ({
 
 const { Gallery } = await import("@/components/gallery/gallery");
 
-const SESSION = "11111111-2222-4333-8444-555555555555";
+const BOARD = {
+  kind: "magic" as const,
+  id: "11111111-2222-4333-8444-555555555555",
+  title: "Toy shop board",
+};
 const BATCH = "22222222-3333-4444-8555-666666666666";
 const page = (...takes: S<"Take">[]): S<"TakePage"> => ({ takes, next_cursor: null });
 
@@ -39,16 +44,18 @@ function serve() {
     },
     "/v1/studio/takes/{take_id}": () => ({ data: take() }),
     "/v1/studio/takes/{take_id}/uses": () => ({ data: { uses: [] } }),
+    "/v1/studio/takes/places": () => ({ data: { places: [{ ...BOARD, count: 42 }] } }),
   });
   return queries;
 }
 
 /** A button in the Filter popover (jsdom draws a popover as hidden: read by its id). */
-const inFilter = (name: string) =>
+const inFilter = (name: string | RegExp) =>
   within(document.getElementById("gallery-filter")!).getByRole("button", { name, hidden: true });
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
+  act(closeMenu);
   cleanup();
   vi.restoreAllMocks();
 });
@@ -62,27 +69,45 @@ describe("Gallery filters", () => {
     );
   });
 
-  it("This project only waits for a session opened in Create", () => {
-    serve();
-    render(<Gallery initial={page(take())} />);
-    expect((inFilter("This project") as HTMLButtonElement).disabled).toBe(true);
+  it("Place lists where takes were made; a pick sends place and shows its chip (API 1.126)", async () => {
+    const queries = serve();
+    render(<Gallery initial={page(take({ place: BOARD }))} />);
+    // the inspector's Place row links to the board
+    expect(screen.getByRole("link", { name: "Toy shop board" }).getAttribute("href")).toBe(
+      `/magic?b=${BOARD.id}`,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+    const place = await waitFor(() => inFilter(/Toy shop board/));
+    expect(place.textContent).toBe("Toy shop board42");
+    fireEvent.click(place);
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ place: BOARD.id }));
+    expect(screen.getByRole("button", { name: /^Filter/ }).textContent).toBe("Filter1");
+    expect(screen.getByRole("button", { name: "Clear place Toy shop board" }).textContent).toBe(
+      "Toy shop board",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Clear place Toy shop board" }));
+    await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("place"));
+    // From has Magic: a board's takes
+    fireEvent.click(inFilter("Magic"));
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ source: "magic" }));
   });
 
-  it("This project filters to the session Create opened last; on, it is a chip that clears it", async () => {
-    rememberProject(SESSION);
+  it("a place's menu: Only this, Open board (ContextMenus frame 20)", async () => {
     const queries = serve();
     render(<Gallery initial={page(take())} />);
-    fireEvent.click(inFilter("This project"));
-    await waitFor(() => expect(queries.at(-1)).toMatchObject({ session_id: SESSION }));
-    expect(inFilter("This project").getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: /^Filter/ }).textContent).toBe("Filter1");
-    // All is every kind: the project stays on until it is cleared
-    fireEvent.click(screen.getByRole("button", { name: "Video" }));
-    fireEvent.click(screen.getByRole("button", { name: "All" }));
-    await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("kind"));
-    expect(queries.at(-1)).toMatchObject({ session_id: SESSION });
-    fireEvent.click(screen.getByRole("button", { name: "Clear This project" }));
-    await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("session_id"));
+    fireEvent.click(inFilter("Starred"));
+    fireEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+    fireEvent.contextMenu(await waitFor(() => inFilter(/Toy shop board/)));
+    expect(screen.getAllByRole("menuitem", { hidden: true }).map((m) => m.textContent)).toEqual([
+      "Only this",
+      "Open board",
+    ]);
+    fireEvent.click(screen.getByRole("menuitem", { name: /Only this/, hidden: true }));
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ place: BOARD.id }));
+    expect(queries.at(-1)).not.toHaveProperty("starred");
+    const items = (actions as { screens: { gallery: { items: Record<string, unknown> } } }).screens
+      .gallery.items;
+    expect(["place.only", "place.open"].every((id) => id in items)).toBe(true);
   });
 
   it("a batch's collection shows a clearable chip and clearing it lists everything", async () => {

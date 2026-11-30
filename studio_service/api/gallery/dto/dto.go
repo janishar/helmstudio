@@ -133,6 +133,7 @@ type Take struct {
 	BatchID     *string    `json:"batch_id,omitempty"`
 	StackID     string     `json:"stack_id"`        // API 1.126 (contracts/README.md, Stacks)
 	Stack       *TakeStack `json:"stack,omitempty"` // API 1.126: only on the items of GET /takes?stack=true
+	Place       *TakePlace `json:"place,omitempty"` // API 1.126 (contracts/README.md, Places)
 	Video       *VideoInfo `json:"video,omitempty"` // kind video only
 	// only GET /takes/{id}: the judge decisions that weighed it, newest first (API 1.14)
 	Decisions *[]TakeDecision `json:"decisions,omitempty"`
@@ -156,6 +157,24 @@ type Take struct {
 // TakeStack is the stack a cover stands for in GET /takes?stack=true (API 1.126): its matching members.
 type TakeStack struct {
 	Count int `json:"count"`
+}
+
+// TakePlace is where a take was made (API 1.126): a Create project, a Magic board or a batch.
+type TakePlace struct {
+	Kind  string `json:"kind"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// TakePlaceCount is a place with the caller's visible takes made there (GET /takes/places, API 1.126).
+type TakePlaceCount struct {
+	TakePlace
+	Count int `json:"count"`
+}
+
+// TakePlaceList is GET /takes/places's reply, newest take first, at most 50.
+type TakePlaceList struct {
+	Places []TakePlaceCount `json:"places"`
 }
 
 // AudioInfo is an audio take's length as the client declared it at upload, or (API 1.30) a run's WAV's length and

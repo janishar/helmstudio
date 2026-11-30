@@ -6,7 +6,7 @@ Built:
 - The card is a button with `shadow-bevel`, `radius-field`, `space-card` between parts; disabled at 0.5 opacity.
 - Picture: 16:10, `radius-field`, on `s1`, cover-fit. Image: its thumbnail. Video: its poster with a length badge (`hs-len`: play mark + mono 10px on 90% `s2`, top left). Audio: the `wave` tile with its length. Other kinds: a dashed `dash` box with a file icon and the kind.
 - Selected (`aria-pressed`): a 2px `a1` outline inside the picture. Starred: a 14px `a1` star top right. While selecting, a ticked `a1` disc top left.
-- Name: `take-title`, one line: the short name (`shortName`: the title up to its first `(` `:` `,`, at most 6 words); the whole title is the card's tooltip. Sub-line: `mono-sub` in `t2`, place · time (`placeLine`: what made it until `Take.place` names the board or project; `14:02` today, `Mon` this week, `3 Nov` this year, else with the year). Both sit 8px in from the card's sides, with 8px under the sub-line, so the text never touches the bevel (owner, 2026-11-27: "the card text is merging with the left-right borders").
+- Name: `take-title`, one line: the short name (`shortName`: the title up to its first `(` `:` `,`, at most 6 words); the whole title is the card's tooltip. Sub-line: `mono-sub` in `t2`, place · time (`placeLine`: the place's title, `Take.place` from API 1.126, else what made it; `14:02` today, `Mon` this week, `3 Nov` this year, else with the year). Both sit 8px in from the card's sides, with 8px under the sub-line, so the text never touches the bevel (owner, 2026-11-27: "the card text is merging with the left-right borders").
 
 Audio looks (CreateMusicSound frame 7, picked 2026-11-27; built in alpha.6):
 - Music: an album cover. The gradient comes from the prompt's mood; a vinyl disc peeks from the right; the title in `wordmark` white top left; a Music badge (`kind-music`) and the length bottom left.
@@ -23,3 +23,7 @@ Stacks (built, alpha.9 row 48 phase 2, API 1.126; Gallery2 frames 1 and 2):
 - A stack's tile is its cover (the member made cover last, else the starred newest, else the newest) with `×N` (mono 11px 600, `t1` on `s3`, `radius` 6px) bottom right of the picture, and two offset edges above it (`s3` 4px in, then `s2` 8px in, 4px each), 8px of room over the card. A lone take has neither.
 - Enter, a double-click or `×N` opens the stack: its members fill the grid, each sub-line its mark · time (Up, Edit, Voice), else place · time. A single take's double-click still opens the full preview.
 - The inspector's Versions strip is the take's stack, oldest first (`GET /takes?stack_id=`); hidden for a lone take.
+
+Places (built, alpha.9 row 48 phase 3, API 1.126; Gallery2 frames 1, 3 and 4):
+- The sub-line's place is the project, board or batch title. Magic takes are named when made ("Toy shop · Shot 3", "Toy repair shop · Front"); an opened stack's member and a Versions thumb show the name's last part (Front, Side) when it has no mark.
+- The inspector's Place row (after the prompt): "Place", then the title as a mono 12px `t2` link to the board, project or batch; right-click: the place menu.

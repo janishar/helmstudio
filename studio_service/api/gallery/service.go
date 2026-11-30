@@ -109,6 +109,7 @@ type Filter struct {
 	Order                            string   // API 1.44: newest (default), oldest, starred, name
 	Stack                            bool     // API 1.126: one item per stack, its cover
 	StackID                          string   // API 1.126: only this stack's members
+	Place                            string   // API 1.126: only this place's takes (a session, a board or a batch)
 	After                            *cursor
 	Limit                            int
 }
@@ -157,12 +158,16 @@ var takeOrders = []string{"newest", "oldest", "starred", "name"}
 // takeKinds are GET /takes's `kind` values: a take kind, or (API 1.79) a sound class (audio takes of that class).
 var takeKinds = []string{"", "image", "video", "audio", "music", "sound", "voice"}
 
-// takeSources are TakeSource's values (contracts/openapi.yaml): import from 1.16, export and frame from 1.17.
-var takeSources = []string{"create", "upload", "pipeline", "import", "export", "frame"}
+// takeSources are GET /takes's `source` values: TakeSource's (import from 1.16, export and frame from 1.17, tool from
+// 1.70, bake from 1.82) and magic, a filter only (API 1.126; contracts/README.md, Places).
+var takeSources = []string{"create", "upload", "pipeline", "import", "export", "frame", "tool", "bake", "magic"}
 
-// ParseFilter reads kind, source, starred, session_id, batch_id, q, order, stack, stack_id, cursor and limit; the
-// second result is the 422 detail. sessionParam false ignores session_id, batch_id, order, stack and stack_id (GET
-// /sessions/{id}/takes sets the session from the path).
+// boardSession is whether takes aliased t ran in a Magic board's session (API 1.126).
+const boardSession = `EXISTS (SELECT 1 FROM magic_boards m WHERE m.session_id = t.session_id)`
+
+// ParseFilter reads kind, source, starred, session_id, batch_id, place, q, order, stack, stack_id, cursor and limit;
+// the second result is the 422 detail. sessionParam false ignores session_id, batch_id, place, order, stack and
+// stack_id (GET /sessions/{id}/takes sets the session from the path).
 func ParseFilter(query url.Values, sessionParam bool) (Filter, string) {
 	filter := Filter{Limit: 60, Kind: query.Get("kind"), Source: query.Get("source")}
 	if !slices.Contains(takeKinds, filter.Kind) {
@@ -186,6 +191,11 @@ func ParseFilter(query url.Values, sessionParam bool) (Filter, string) {
 	if sessionParam && query.Has("batch_id") {
 		if filter.BatchID = query.Get("batch_id"); !utility.IsUUID(filter.BatchID) {
 			return filter, "batch_id must be a uuid"
+		}
+	}
+	if sessionParam && query.Has("place") { // API 1.126
+		if filter.Place = query.Get("place"); !utility.IsUUID(filter.Place) {
+			return filter, "place must be a uuid"
 		}
 	}
 	q := query.Get("q")
@@ -251,8 +261,20 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 	default:
 		where(`t.kind = $?`, filter.Kind)
 	}
-	if filter.Source != "" {
+	switch filter.Source { // API 1.126: magic is a board's run takes and baked clips; create leaves the board's out
+	case "":
+	case "magic":
+		where(`(t.source = 'bake' OR (t.source = 'create' AND ` + boardSession + `))`)
+	case "create":
+		where(`t.source = 'create' AND NOT ` + boardSession)
+	default:
 		where(`t.source = $?`, filter.Source)
+	}
+	if filter.Place != "" { // API 1.126: Take.place.id (model.PlaceCol)
+		where(`(t.source = 'pipeline' AND t.batch_id = $? OR t.source = 'create' AND
+			(t.session_id = (SELECT m.session_id FROM magic_boards m WHERE m.id = $? AND m.deleted_at IS NULL)
+			OR t.session_id = $? AND NOT EXISTS (SELECT 1 FROM magic_boards m WHERE m.session_id = $?)))`,
+			filter.Place, filter.Place, filter.Place, filter.Place)
 	}
 	if filter.Starred != nil {
 		where(`t.starred = $?`, *filter.Starred)
@@ -394,6 +416,40 @@ func (s *Service) stacks(ctx context.Context, caller common.Caller, filter Filte
 			take.Stack = &dto.TakeStack{Count: row.Count}
 			out.Takes = append(out.Takes, take)
 		}
+		return err
+	})
+	return out, err
+}
+
+// Places lists where the caller's visible takes were made (GET /takes/places, API 1.126; contracts/README.md, Places):
+// model.PlaceCol's places of kind (blank: any) whose title has every word, each with its count, newest take first, at
+// most 50.
+func (s *Service) Places(ctx context.Context, caller common.Caller, kind string, words []string) (dto.TakePlaceList, error) {
+	args, title := []any{kind}, ""
+	for _, word := range words {
+		args = append(args, "%"+likeEscaper.Replace(word)+"%")
+		title += ` AND p.title ILIKE $` + strconv.Itoa(len(args))
+	}
+	out := dto.TakePlaceList{Places: []dto.TakePlaceCount{}}
+	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
+		rows, _ := tx.Query(ctx, `WITH g AS (
+			SELECT CASE WHEN t.source = 'pipeline' THEN t.batch_id ELSE t.session_id END AS id, t.source = 'pipeline' AS batch,
+				count(*) AS n, max(t.created_at) AS at
+			FROM takes t WHERE `+visible+` AND (t.source = 'pipeline' AND t.batch_id IS NOT NULL
+				OR t.source = 'create' AND t.session_id IS NOT NULL)
+			GROUP BY 1, 2)
+		SELECT p.kind, p.id::text, p.title, g.n::int FROM g CROSS JOIN LATERAL (
+			SELECT 'batch' AS kind, b.id, left(b.title, 200) AS title FROM batches b WHERE g.batch AND b.id = g.id
+			UNION ALL
+			SELECT CASE WHEN m.id IS NULL THEN 'create' ELSE 'magic' END, coalesce(m.id, s.id), left(coalesce(m.name, s.title), 200)
+			FROM sessions s LEFT JOIN magic_boards m ON m.session_id = s.id
+			WHERE NOT g.batch AND s.id = g.id AND m.deleted_at IS NULL) p
+		WHERE ($1 = '' OR p.kind = $1)`+title+` ORDER BY g.at DESC, p.id DESC LIMIT 50`, args...)
+		list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (dto.TakePlaceCount, error) {
+			var p dto.TakePlaceCount
+			return p, row.Scan(&p.Kind, &p.ID, &p.Title, &p.Count)
+		})
+		out.Places = append(out.Places, list...)
 		return err
 	})
 	return out, err
@@ -945,6 +1001,7 @@ func TakeDTO(signer *common.Signer, row model.Take) dto.Take {
 		}
 	}
 	_ = json.Unmarshal(row.SourceMap, &out.SourceMap)
+	_ = json.Unmarshal(row.Place, &out.Place) // API 1.126: null leaves it nil
 	if out.Parents == nil {
 		out.Parents = []string{}
 	}

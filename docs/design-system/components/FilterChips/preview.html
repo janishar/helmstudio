@@ -1,4 +1,4 @@
-<!-- @dsCard group="Actions" height=110 -->
+<!-- @dsCard group="Actions" height=170 -->
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>FilterChips · preview</title></head>
@@ -16,13 +16,18 @@
   <div class="seg" role="group" aria-label="From">
     <button type="button" aria-pressed="false">Any</button>
     <button type="button" aria-pressed="false">Create</button>
+    <button type="button" aria-pressed="false">Magic</button>
     <button type="button" aria-pressed="true">Pipelines</button>
     <button type="button" aria-pressed="false">Timeline</button>
     <button type="button" aria-pressed="false">Uploads</button>
   </div>
   <div role="group" aria-label="Filters" style="display:flex;gap:8px">
     <button class="chip bevel" type="button" aria-pressed="true">★ Starred</button>
-    <button class="chip bevel" type="button" aria-pressed="false">This project</button>
+  </div>
+  <span style="font-size:12px;color:var(--t2)">Place</span>
+  <div role="list" aria-label="Places" style="display:flex;flex-direction:column;width:220px;font-size:13px">
+    <button type="button" aria-pressed="true" style="display:flex;justify-content:space-between;height:32px;align-items:center;padding:0 8px;border:0;border-radius:8px;background:var(--s3);color:var(--t1)">Toy shop board <span class="mono" style="font-size:11px;color:var(--t2)">42</span></button>
+    <button type="button" aria-pressed="false" style="display:flex;justify-content:space-between;height:32px;align-items:center;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--t1)">Lost Lamb <span class="mono" style="font-size:11px;color:var(--t2)">18</span></button>
   </div>
 </div>
 </body>

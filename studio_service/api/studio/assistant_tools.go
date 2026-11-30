@@ -282,6 +282,7 @@ type toolArgs struct {
 	Starred    *bool   `json:"starred"`
 	BatchID    *string `json:"batch_id"`
 	StackID    *string `json:"stack_id"` // search_takes (API 1.126)
+	Place      *string `json:"place"`    // search_takes (API 1.126)
 	Order      *string `json:"order"`
 	TakeID     *string `json:"take_id"`
 	PipelineID *string `json:"pipeline_id"`
@@ -392,7 +393,7 @@ func (s *Service) readTool(ctx context.Context, caller common.Caller, name strin
 	case "search_takes":
 		query := url.Values{"limit": {fmt.Sprint(limit)}}
 		for key, value := range map[string]*string{"q": args.Q, "kind": args.Kind, "session_id": args.SessionID,
-			"batch_id": args.BatchID, "order": args.Order, "stack_id": args.StackID} {
+			"batch_id": args.BatchID, "order": args.Order, "stack_id": args.StackID, "place": args.Place} {
 			if value != nil {
 				query.Set(key, *value)
 			}
@@ -401,6 +402,14 @@ func (s *Service) readTool(ctx context.Context, caller common.Caller, name strin
 			query.Set("starred", fmt.Sprint(*args.Starred))
 		}
 		return orRefused(refused, get("", "/takes?"+query.Encode()))
+	case "list_places": // API 1.126 (contracts/README.md, Places)
+		query := url.Values{}
+		for key, value := range map[string]*string{"kind": args.Kind, "q": args.Q} {
+			if value != nil {
+				query.Set(key, *value)
+			}
+		}
+		return orRefused(refused, get("", "/takes/places?"+query.Encode()))
 	case "get_take":
 		get("take", "/takes/"+esc(args.TakeID))
 		get("uses", "/takes/"+esc(args.TakeID)+"/uses")
