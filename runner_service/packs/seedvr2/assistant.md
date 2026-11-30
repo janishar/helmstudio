@@ -23,6 +23,8 @@ upscale (the canvas op's `draft`) does the same for each shot in one Run.
 - size: `720p` or `1080p` (the short side), `2x`, or {width, height}; the aspect is always the take's own.
 - model: `3b` (default) or `7b`.
 - tiles: `auto` (default: on only when the untiled peak does not fit), `on`, `off`.
+- timeline: `{timeline_id}` on a sequence's clip (size `canvas`, the sequence's); then edit_timeline's `replace` puts
+  the take on the clip. helm mcp's export_timeline `upscale: {model}` upscales the shots below the canvas first.
 
 ## Speed and memory
 - 3B: about 20 s + 2.4 s per megapixel-frame, 37 GB at 1280×736 × 124 frames (at least 30 GB whatever the length);
