@@ -8,6 +8,9 @@ import {
   ArrowDownUp,
   ArrowUp,
   AtSign,
+  Download,
+  KeyRound,
+  Palette,
   AudioLines,
   Blend,
   Brush,
@@ -22,6 +25,7 @@ import {
   EyeOff,
   FastForward,
   Film,
+  FileUp,
   GitCompare,
   ImagePlus,
   ImageUp,
@@ -78,6 +82,9 @@ import {
   inLane,
   secs,
   shown,
+  lookOf,
+  ownLook,
+  withLook,
   rateOf,
   FIT_KINDS,
   SPEED_KINDS,
@@ -90,16 +97,19 @@ import {
   type Kind,
   type Lane,
   type Link,
+  type LookBook,
   type MadeAt,
   type Mode,
   type Op,
+  type PanelLook,
   type Takes,
   type TransitionKind,
   EST_S,
   estText,
 } from "@/lib/magic";
-import { missingViews, viewName } from "@/lib/magic-assets";
-import type { Kinds } from "@/lib/magic-standard";
+import { isSheet, viewName } from "@/lib/magic-assets";
+import { makeFrameOps } from "@/lib/magic-script";
+import { modelOf, type Kinds } from "@/lib/magic-standard";
 import { referencesItem, asReferenceItem, voiceReferenceItem } from "@/components/magic/references";
 import { FADE_MAX, FADE_PICKS } from "@/lib/timeline";
 import { fitRow, speedRow } from "@/components/fit";
@@ -139,7 +149,10 @@ export const EFFECTS: Effect[] = [
   { name: "Stabilize" },
 ];
 export const LENGTHS = [0.5, 1, 2];
-const STYLES = ["film", "sketch", "rough", "full"] as const;
+const LOOKS: [PanelLook, string][] = [
+  ["film", "Film"],
+  ["sketch", "Sketch"],
+];
 
 /** Make views' model, size and the model's own params for the batch (API 1.98). */
 export type ViewsMore = Omit<S<"MagicViewsCreate">, "revision" | "views">;
@@ -187,8 +200,12 @@ export type Act = {
   importTo?: (asset?: string) => void;
   /** Generate from board: the shot under a frame, made from it, run (after `before`, the frame's own changes) */
   fromBoard?: (frame: string, before?: Op[]) => void;
-  /** the rough cut, from a frame */
-  rough?: (from?: string) => void;
+  /** API 1.127: the Animatic (the Storyboard lane played in time with the board's sound), from a frame */
+  animatic?: (from?: string) => void;
+  /** API 1.127: draw a frame's panels (none named: those with no current take in the look; look absent: its own) */
+  draw?: (frame: string, panels?: string[], look?: PanelLook) => void;
+  /** API 1.127: the frame dialog opened on one of its panels */
+  openPanel?: (frame: string, panel: string) => void;
   /** Gallery takes picked (null: none): of a kind (null: images and video), up to max */
   gallery?:
     | ((o: {
@@ -220,6 +237,12 @@ export type Act = {
   revoice?: (id: string) => void;
   /** the revoice workflows studio answers (null while unknown) */
   revoiceFlows?: string[] | null;
+  /** API 1.127 (plan 51 phase 4): Break down asks the Assistant about a scene; Import script opens its dialog (absent:
+   * greyed) */
+  breakDown?: (scene: string) => void;
+  importScript?: () => void;
+  /** API 1.127: the Look panel opened ("import": Import from Looks; absent: greyed) */
+  look?: (part?: "import", block?: string) => void;
   /** API 1.124: Upscale… opens the Upscale dialog on the shot's shown take (absent: greyed) */
   upscale?: (id: string) => void;
   /** the upscale workflows studio answers (null while unknown) */
@@ -477,6 +500,7 @@ function runLabel(a: Act, b: Block): { id: string; label: string; icon: LucideIc
 /** A block's menu, by its kind; several selected blocks get the several menu. */
 export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
   if (a.sel.length > 1 && a.sel.includes(b.id)) return multiMenu(a, a.sel);
+  if (b.kind === "scene") return sceneMenu(a, b);
   const d = a.doc;
   const link = linkOf(d, b.id);
   const tiedTo = link && blockById(d, link.to[0]);
@@ -771,36 +795,33 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         going && a.stop
           ? run
           : gate(a, {
-              id: "block.redraw",
-              label: "Redraw",
+              id: "frame.draw_panels",
+              label: "Draw panels",
               icon: RefreshCw,
-              keys: est("frame"),
-              onPick: () => a.run([b.id]),
+              keys: "R",
+              onPick: () => (a.draw ? a.draw(b.id) : a.run([b.id])),
             }),
         {
-          id: "block.style",
-          label: "Style",
-          icon: Brush,
-          items: STYLES.map((s) => ({
-            id: `block.style.${s}`,
-            label: s[0].toUpperCase() + s.slice(1),
-            checked: (b.request.style ?? "film") === s,
-            onPick: () =>
-              a.edit({ op: "block", id: b.id, set: { request: { ...b.request, style: s } } }),
-          })),
+          id: "frame.animatic",
+          label: "Animatic",
+          icon: Film,
+          keys: "Space",
+          off: a.animatic ? undefined : "Comes with the board",
+          onPick: () => a.animatic?.(b.id),
         },
         {
-          id: "block.replace_with_image",
-          label: "Replace with an image",
-          icon: ImageUp,
-          off: a.gallery ? undefined : SOON.gallery,
-          onPick: () =>
-            a.gallery?.({
-              kind: "image",
-              max: 1,
-              title: `Replace ${b.name}'s picture`,
-              onPick: ([t]) => t && a.edit({ op: "take_add", id: b.id, take: t.id }),
-            }),
+          id: "frame.look",
+          label: "Look",
+          icon: Brush,
+          items: (
+            LOOKS.map(([l, label]) => ({
+              id: `frame.look.${l}`,
+              label,
+              checked: lookOf(b) === l,
+              onPick: () =>
+                a.edit({ op: "block", id: b.id, set: { request: { ...b.request, look: l } } }),
+            })) as Item[]
+          ).concat(["-", ...lookBookItems(a, b)]),
         },
         asReferenceItem(a, b.id),
         ...fitTimeItems(a, [b]),
@@ -819,13 +840,6 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
               : "Add a Shots lane first",
           onPick: () => a.fromBoard?.(b.id),
         }),
-        {
-          id: "block.rough_cut",
-          label: "Rough cut from here",
-          icon: Film,
-          off: a.rough ? undefined : "Comes with the board",
-          onPick: () => a.rough?.(b.id),
-        },
         "-",
         dup,
         offItem(a, [b.id]),
@@ -950,6 +964,12 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
           },
         }),
       asReferenceItem(a, b.id),
+      (b.kind === "video" || b.kind === "image") && {
+        id: "block.look_book",
+        label: "Look",
+        icon: Palette,
+        items: lookBookItems(a, b),
+      },
       b.kind === "video" && {
         id: "block.use_last_frame",
         label: "Use last frame in a new shot",
@@ -1043,10 +1063,12 @@ const KIND_LABEL: Record<Kind, string> = {
   music: "Music",
   sound: "Sound",
   frame: "Board frame",
+  scene: "Scene",
 };
 
 /** A lane header's menu. */
 export function laneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
+  if (lane.role === "script") return scriptLaneMenu(a, lane);
   const d = a.doc;
   const bs = inLane(d, lane.id);
   const i = d.lanes.indexOf(lane);
@@ -1065,6 +1087,13 @@ export function laneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
           icon: kindIcon(k),
           onPick: () => a.add(lane.id, a.playhead, k),
         })),
+      },
+      lane.role === "storyboard" && {
+        id: "lane.animatic",
+        label: "Animatic",
+        icon: Film,
+        off: !bs.length ? "Nothing on it" : a.animatic ? undefined : "Comes with the board",
+        onPick: () => a.animatic?.(bs[0]?.id),
       },
       gate(a, {
         id: "lane.run",
@@ -1148,6 +1177,7 @@ export function defaultKind(lane: Lane): Kind {
       music: "music",
       sound: "sound",
       free: "video",
+      script: "scene",
     } as const
   )[lane.role];
 }
@@ -1196,6 +1226,26 @@ export function fromGallery(a: Act, lane: Lane, at: number, mode: Mode = a.mode)
 
 /** The empty lane at a time. */
 export function emptyMenu(a: Act, lane: Lane, at: number): { title: string; items: Item[] } {
+  if (lane.role === "script")
+    return {
+      title: `${lane.name} · at ${clock(at, a.doc.target.fps, true)}`,
+      items: [
+        {
+          id: "empty.add.scene",
+          label: "Add scene",
+          icon: kindIcon("scene"),
+          onPick: () => a.add(lane.id, at, "scene"),
+        },
+        importScriptItem(a),
+        "-",
+        {
+          id: "empty.playhead_here",
+          label: "Playhead here",
+          icon: LocateFixed,
+          onPick: () => a.seek(at),
+        },
+      ],
+    };
   return {
     title: `${lane.name} · at ${clock(at, a.doc.target.fps, true)}`,
     items: [
@@ -1263,10 +1313,10 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
       },
       {
         id: "asset.make_views",
-        label: "Make views",
+        label: "Make sheet",
         icon: Images,
         off: a.views ? undefined : (a.runOff ?? RUNS_OFF),
-        onPick: () => a.views?.(x.id, missingViews(x)),
+        onPick: () => a.views?.(x.id, []),
       },
       {
         id: "asset.voice",
@@ -1307,7 +1357,8 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
 }
 
 /** A view on an asset's sheet (the asset dialog, frame 6): open it full screen, rename it, make it the first (the
- * picture @ picks send), take it off the sheet. */
+ * picture @ picks send), take it off the sheet. A sheet (API 1.127, Preproduction frame 2): open, make again, make it
+ * the first, take off; never renamed and never offered as a frame. */
 export function viewMenu(
   a: Act,
   x: Asset,
@@ -1315,13 +1366,15 @@ export function viewMenu(
   onOpen?: () => void,
 ): { title: string; items: Item[] } {
   const i = x.sheet.indexOf(take);
+  const sheet = isSheet(x.views?.[take]);
+  const p = sheet ? "sheet" : "view";
   return {
     title: `@${x.handle} · ${viewName(x, take)}`,
     items: [
       ...(onOpen
         ? [
             {
-              id: "view.full_screen",
+              id: sheet ? "sheet.open" : "view.full_screen",
               label: "Open full screen",
               icon: Maximize2,
               keys: "F",
@@ -1330,20 +1383,28 @@ export function viewMenu(
             "-" as const,
           ]
         : []),
+      sheet
+        ? {
+            id: "sheet.remake",
+            label: "Make again",
+            icon: RefreshCw,
+            off: a.views ? undefined : (a.runOff ?? RUNS_OFF),
+            onPick: () => a.views?.(x.id, [], { first: i === 0 }),
+          }
+        : {
+            id: "view.rename",
+            label: "Rename view",
+            icon: PencilLine,
+            onPick: () => {
+              void askName("View name", viewName(x, take), { max: 40 }).then(
+                (name) =>
+                  name &&
+                  a.edit({ op: "asset", id: x.id, set: { views: { ...x.views, [take]: name } } }),
+              );
+            },
+          },
       {
-        id: "view.rename",
-        label: "Rename view",
-        icon: PencilLine,
-        onPick: () => {
-          void askName("View name", viewName(x, take), { max: 40 }).then(
-            (name) =>
-              name &&
-              a.edit({ op: "asset", id: x.id, set: { views: { ...x.views, [take]: name } } }),
-          );
-        },
-      },
-      {
-        id: "view.make_first",
+        id: `${p}.${sheet ? "first" : "make_first"}`,
         label: "Make it the first",
         icon: ArrowUp,
         keys: i === 0 ? undefined : "@ picks send it",
@@ -1357,7 +1418,7 @@ export function viewMenu(
       },
       "-",
       {
-        id: "view.take_off",
+        id: `${p}.${sheet ? "remove" : "take_off"}`,
         label: "Take off the sheet",
         icon: Trash2,
         danger: true,
@@ -1767,6 +1828,302 @@ export function historyMenu(
         icon: RotateCcw,
         off: r.revision === now ? "It's the board now" : undefined,
         onPick: () => on.restore(r),
+      },
+    ],
+  };
+}
+
+/** The Look chip (API 1.127, Preproduction frame 8): edit it in its panel, import a library Look, clear it. */
+export function lookMenu(a: Act): { title: string; items: Item[] } {
+  const l = a.doc.look_book;
+  return {
+    title: "Look",
+    items: [
+      {
+        id: "look.edit",
+        label: l ? "Edit look" : "Make a look",
+        icon: Palette,
+        off: a.look ? undefined : "Not here",
+        onPick: () => a.look?.(),
+      },
+      {
+        id: "look.import",
+        label: "Import from Looks…",
+        icon: Download,
+        off: a.look ? undefined : "Not here",
+        onPick: () => a.look?.("import"),
+      },
+      "-",
+      {
+        id: "look.clear",
+        label: "Clear look",
+        icon: Trash2,
+        danger: true,
+        off: l ? undefined : "No look yet",
+        onPick: () => a.edit({ op: "look_book", set: null }),
+      },
+    ],
+  };
+}
+
+/** API 1.127 (Own Look): Board / Own / Off for a frame, image or shot (a scene: Board / Own). Own copies the board's
+ * Look when the block has none yet and opens its Look panel. */
+function lookBookItems(a: Act, b: Block): MenuItem[] {
+  const v = b.request.look_book;
+  const set = (look_book: Block["request"]["look_book"]) =>
+    a.edit({ op: "block", id: b.id, set: { request: withLook(b.request, look_book) } });
+  const items: MenuItem[] = [
+    {
+      id: "block.look_book.board",
+      label: "Board",
+      checked: v === undefined || v === true,
+      onPick: () => set(undefined),
+    },
+    {
+      id: "block.look_book.own",
+      label: "Own",
+      checked: typeof v === "object",
+      off: a.look ? undefined : "Not here",
+      onPick: () => {
+        if (typeof v !== "object")
+          set(structuredClone(a.doc.look_book) ?? { words: "", palette: [], pictures: [] });
+        a.look?.(undefined, b.id);
+      },
+    },
+  ];
+  if (b.kind !== "scene")
+    items.push({
+      id: "block.look_book.off",
+      label: "Off",
+      checked: v === false,
+      onPick: () => set(false),
+    });
+  return items;
+}
+
+/** Where the Look panel writes: the board's Look (the look_book op) or a block's own (its request.look_book). */
+export function lookTarget(a: Act, block?: string) {
+  const b: Block | undefined = block ? a.doc.blocks.find((x) => x.id === block) : undefined;
+  const l = b ? ownLook(b) : a.doc.look_book;
+  const put = (next: LookBook) => {
+    const { key, ...rest } = next;
+    const v = key && rest.pictures.includes(key) ? next : rest;
+    if (b) a.edit({ op: "block", id: b.id, set: { request: { ...b.request, look_book: v } } });
+    else a.edit({ op: "look_book", set: v });
+  };
+  return { b, l, put };
+}
+
+/** A mood picture of the Look (API 1.127): make it the key (the only one sent to a model), remove it. */
+export function moodMenu(
+  a: Act,
+  take: string,
+  /** a block's own Look (API 1.127) in place of the board's */
+  block?: string,
+): { title: string; items: Item[] } {
+  const { l, put: set } = lookTarget(a, block);
+  const isKey = !!l && (l.key ?? l.pictures[0]) === take;
+  return {
+    title: isKey ? "Look · key" : "Look · picture",
+    items: [
+      {
+        id: "look.key",
+        label: "Make it the key",
+        icon: KeyRound,
+        off: isKey ? "It is the key" : undefined,
+        onPick: () => l && set({ ...l, key: take }),
+      },
+      "-",
+      {
+        id: "look.remove_picture",
+        label: "Remove picture",
+        icon: X,
+        danger: true,
+        onPick: () => {
+          if (!l) return;
+          const { key, ...rest } = l;
+          set({
+            ...rest,
+            pictures: l.pictures.filter((t) => t !== take),
+            ...(key && key !== take ? { key } : {}),
+          });
+        },
+      },
+    ],
+  };
+}
+
+/** API 1.127 (StoryboardPanels frame 3): a panel on the lane or in the frame dialog: Open, Redraw, Move earlier or
+ * later, Use as first or last frame in › (the board's shots; greyed on a References shot, and with no Film take),
+ * Delete (greyed on the only panel). */
+export function panelMenu(a: Act, b: Block, id: string): { title: string; items: Item[] } {
+  const ps = b.request.panels ?? [];
+  const i = ps.findIndex((p) => p.id === id);
+  const p = ps[i];
+  const title = `${b.name.split(" · ")[0]} · panel ${i + 1}`;
+  if (!p) return { title, items: [] };
+  const set = (panels: typeof ps) =>
+    a.edit({ op: "block", id: b.id, set: { request: { ...b.request, panels } } });
+  const swap = (j: number) => {
+    const next = [...ps];
+    [next[i], next[j]] = [next[j], next[i]];
+    set(next);
+  };
+  const shots = a.doc.blocks.filter((x) => x.kind === "video");
+  const film = p.takes?.film;
+  const refsModel = (x: Block) => !!(a.kinds && modelOf(a.kinds, x.request)?.refs);
+  const frameIn = (end: "first" | "last"): MenuItem => ({
+    id: `panel.use_${end}`,
+    label: end === "first" ? "Use as first frame in" : "Use as last frame in",
+    icon: end === "first" ? ArrowUp : ArrowDown,
+    off: !film ? "Draw its Film take first" : shots.length ? undefined : "No shots yet",
+    items: shots.map((x) => ({
+      id: `panel.use_${end}.${x.id}`,
+      label: x.name,
+      off: refsModel(x) ? "References takes panels as pictures" : undefined,
+      checked: (() => {
+        const r = x.request[end];
+        return !!r && "panel" in r && r.block === b.id && r.panel === id;
+      })(),
+      onPick: () =>
+        a.edit({
+          op: "block",
+          id: x.id,
+          set: { request: { ...x.request, [end]: { block: b.id, part: "panel", panel: id } } },
+        }),
+    })),
+  });
+  // the next panel takes the deleted one's length (the last: the one before)
+  const remove = () => {
+    const next = ps.filter((x) => x.id !== id);
+    const k = Math.min(i, next.length - 1);
+    next[k] = { ...next[k], length: next[k].length + p.length };
+    set(next);
+  };
+  return {
+    title,
+    items: [
+      {
+        id: "panel.open",
+        label: "Open",
+        icon: Eye,
+        keys: "↵",
+        onPick: () => (a.openPanel ? a.openPanel(b.id, id) : a.open(b.id)),
+      },
+      gate(a, {
+        id: "panel.redraw",
+        label: "Redraw",
+        icon: RefreshCw,
+        keys: "R",
+        onPick: () => (a.draw ? a.draw(b.id, [id]) : a.run([b.id])),
+      }),
+      {
+        id: "panel.move_earlier",
+        label: "Move earlier",
+        icon: ArrowUp,
+        keys: "[",
+        off: i === 0 ? "It is the first" : undefined,
+        onPick: () => swap(i - 1),
+      },
+      {
+        id: "panel.move_later",
+        label: "Move later",
+        icon: ArrowDown,
+        keys: "]",
+        off: i === ps.length - 1 ? "It is the last" : undefined,
+        onPick: () => swap(i + 1),
+      },
+      "-",
+      frameIn("first"),
+      frameIn("last"),
+      "-",
+      {
+        id: "panel.delete",
+        label: "Delete",
+        icon: X,
+        keys: "⌫",
+        danger: true,
+        off: ps.length < 2 ? "A frame keeps one panel" : undefined,
+        onPick: remove,
+      },
+    ],
+  };
+}
+
+// ------------------------------------------------------------------ the script (API 1.127, plan 51 phase 4)
+
+const importScriptItem = (a: Act): MenuItem => ({
+  id: "lane.import_script",
+  label: "Import script…",
+  icon: FileUp,
+  off: a.importScript ? undefined : "Comes with the board",
+  onPick: () => a.importScript?.(),
+});
+
+/** A scene (Preproduction frame 8): Break down (the Assistant), Make frames, Edit script, Delete. */
+export function sceneMenu(a: Act, b: Block): { title: string; items: Item[] } {
+  const frames = makeFrameOps(a.doc, b);
+  return {
+    title: b.name,
+    items: [
+      {
+        id: "scene.break_down",
+        label: "Break down",
+        icon: WandSparkles,
+        keys: "Assistant",
+        off: a.breakDown ? undefined : "Needs the Assistant",
+        onPick: () => a.breakDown?.(b.id),
+      },
+      {
+        id: "scene.make_frames",
+        label: "Make frames",
+        icon: kindIcon("frame"),
+        off: "error" in frames ? frames.error : undefined,
+        onPick: () => "error" in frames || a.edit(frames),
+      },
+      {
+        id: "scene.edit",
+        label: "Edit script",
+        icon: PencilLine,
+        keys: "↵",
+        onPick: () => a.open(b.id),
+      },
+      { id: "block.look_book", label: "Look", icon: Palette, items: lookBookItems(a, b) },
+      "-",
+      {
+        id: "scene.delete",
+        label: "Delete",
+        icon: Trash2,
+        keys: "⌫",
+        danger: true,
+        onPick: () => a.edit({ op: "delete", ids: [b.id], mode: a.mode }),
+      },
+    ],
+  };
+}
+
+/** The Script lane's header: Rename, Import script, Hide, Delete (it stays the first lane: no moves). */
+function scriptLaneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
+  const n = inLane(a.doc, lane.id).length;
+  return {
+    title: `Lane · ${lane.name}`,
+    items: [
+      { id: "lane.rename", label: "Rename", icon: PencilLine, onPick: () => a.rename(lane.id) },
+      importScriptItem(a),
+      {
+        id: "lane.hide",
+        label: "Hide",
+        icon: EyeOff,
+        onPick: () => a.edit({ op: "lane", id: lane.id, set: { hidden: true } }),
+      },
+      "-",
+      {
+        id: "lane.delete",
+        label: "Delete lane",
+        icon: Trash2,
+        keys: n ? `${n} scene${n === 1 ? "" : "s"}` : undefined,
+        danger: true,
+        onPick: () => a.edit({ op: "lane_delete", id: lane.id }),
       },
     ],
   };

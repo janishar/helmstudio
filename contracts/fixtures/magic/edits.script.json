@@ -1,0 +1,917 @@
+{
+ "cases": [
+  {
+   "description": "a scene on the script lane: its heading, text and breakdown (refs)",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": []
+     },
+     {
+      "handle": "ticket",
+      "id": "a2",
+      "kind": "prop",
+      "name": "Ticket",
+      "sheet": []
+     },
+     {
+      "handle": "stop",
+      "id": "a3",
+      "kind": "place",
+      "name": "Bus stop",
+      "sheet": []
+     }
+    ],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "sc1",
+      "kind": "scene",
+      "lane": "script",
+      "length": 192,
+      "name": "Scene 1 · EXT. BUS STOP",
+      "request": {
+       "heading": "EXT. BUS STOP – NIGHT",
+       "kind": "scene",
+       "refs": [
+        {
+         "asset": "a1"
+        },
+        {
+         "asset": "a3"
+        }
+       ],
+       "text": "Rain. MARA checks the empty road.\nMARA: Not again."
+      },
+      "takes": []
+     },
+     {
+      "at": 192,
+      "effects": [],
+      "id": "sc2",
+      "kind": "scene",
+      "lane": "script",
+      "length": 144,
+      "name": "Scene 2 · EXT. STREET",
+      "request": {
+       "heading": "EXT. STREET – NIGHT",
+       "kind": "scene",
+       "refs": [
+        {
+         "asset": "a1"
+        },
+        {
+         "asset": "a2"
+        }
+       ],
+       "text": "She runs, ticket in hand."
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "script",
+      "name": "Script",
+      "role": "script"
+     },
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "block": {
+      "at": 192,
+      "effects": [],
+      "id": "sc2",
+      "kind": "scene",
+      "lane": "script",
+      "length": 144,
+      "name": "Scene 2 · EXT. STREET",
+      "request": {
+       "heading": "EXT. STREET – NIGHT",
+       "kind": "scene",
+       "refs": [
+        {
+         "asset": "a1"
+        },
+        {
+         "asset": "a2"
+        }
+       ],
+       "text": "She runs, ticket in hand."
+      },
+      "takes": []
+     },
+     "mode": "overwrite",
+     "op": "add"
+    }
+   ]
+  },
+  {
+   "description": "a frame added under a scene starts with the scene's refs",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": []
+     },
+     {
+      "handle": "ticket",
+      "id": "a2",
+      "kind": "prop",
+      "name": "Ticket",
+      "sheet": []
+     },
+     {
+      "handle": "stop",
+      "id": "a3",
+      "kind": "place",
+      "name": "Bus stop",
+      "sheet": []
+     }
+    ],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "sc1",
+      "kind": "scene",
+      "lane": "script",
+      "length": 192,
+      "name": "Scene 1 · EXT. BUS STOP",
+      "request": {
+       "heading": "EXT. BUS STOP – NIGHT",
+       "kind": "scene",
+       "refs": [
+        {
+         "asset": "a1"
+        },
+        {
+         "asset": "a3"
+        }
+       ],
+       "text": "Rain. MARA checks the empty road.\nMARA: Not again."
+      },
+      "takes": []
+     },
+     {
+      "at": 48,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 32
+        },
+        {
+         "id": "p2",
+         "length": 32
+        },
+        {
+         "id": "p3",
+         "length": 32
+        }
+       ],
+       "refs": [
+        {
+         "asset": "a1"
+        },
+        {
+         "asset": "a3"
+        }
+       ]
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "script",
+      "name": "Script",
+      "role": "script"
+     },
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "block": {
+      "at": 48,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame"
+      },
+      "takes": []
+     },
+     "mode": "overwrite",
+     "op": "add"
+    }
+   ]
+  },
+  {
+   "description": "a frame with its own refs keeps them",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": []
+     },
+     {
+      "handle": "ticket",
+      "id": "a2",
+      "kind": "prop",
+      "name": "Ticket",
+      "sheet": []
+     },
+     {
+      "handle": "stop",
+      "id": "a3",
+      "kind": "place",
+      "name": "Bus stop",
+      "sheet": []
+     }
+    ],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "sc1",
+      "kind": "scene",
+      "lane": "script",
+      "length": 192,
+      "name": "Scene 1 · EXT. BUS STOP",
+      "request": {
+       "heading": "EXT. BUS STOP – NIGHT",
+       "kind": "scene",
+       "refs": [
+        {
+         "asset": "a1"
+        },
+        {
+         "asset": "a3"
+        }
+       ],
+       "text": "Rain. MARA checks the empty road.\nMARA: Not again."
+      },
+      "takes": []
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 32
+        },
+        {
+         "id": "p2",
+         "length": 32
+        },
+        {
+         "id": "p3",
+         "length": 32
+        }
+       ],
+       "refs": [
+        {
+         "asset": "a2"
+        }
+       ]
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "script",
+      "name": "Script",
+      "role": "script"
+     },
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "block": {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "refs": [
+        {
+         "asset": "a2"
+        }
+       ]
+      },
+      "takes": []
+     },
+     "mode": "overwrite",
+     "op": "add"
+    }
+   ]
+  },
+  {
+   "description": "a frame past every scene starts with none",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": []
+     },
+     {
+      "handle": "ticket",
+      "id": "a2",
+      "kind": "prop",
+      "name": "Ticket",
+      "sheet": []
+     },
+     {
+      "handle": "stop",
+      "id": "a3",
+      "kind": "place",
+      "name": "Bus stop",
+      "sheet": []
+     }
+    ],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "sc1",
+      "kind": "scene",
+      "lane": "script",
+      "length": 192,
+      "name": "Scene 1 · EXT. BUS STOP",
+      "request": {
+       "heading": "EXT. BUS STOP – NIGHT",
+       "kind": "scene",
+       "refs": [
+        {
+         "asset": "a1"
+        },
+        {
+         "asset": "a3"
+        }
+       ],
+       "text": "Rain. MARA checks the empty road.\nMARA: Not again."
+      },
+      "takes": []
+     },
+     {
+      "at": 192,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 48,
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 24
+        },
+        {
+         "id": "p2",
+         "length": 24
+        }
+       ]
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "script",
+      "name": "Script",
+      "role": "script"
+     },
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "block": {
+      "at": 192,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 48,
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame"
+      },
+      "takes": []
+     },
+     "mode": "overwrite",
+     "op": "add"
+    }
+   ]
+  },
+  {
+   "description": "a script lane added goes first, whatever its after",
+   "document": "plain",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": []
+     },
+     {
+      "handle": "ticket",
+      "id": "a2",
+      "kind": "prop",
+      "name": "Ticket",
+      "sheet": []
+     },
+     {
+      "handle": "stop",
+      "id": "a3",
+      "kind": "place",
+      "name": "Bus stop",
+      "sheet": []
+     }
+    ],
+    "blocks": [],
+    "lanes": [
+     {
+      "id": "script",
+      "name": "Script",
+      "role": "script"
+     },
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "after": "shots",
+     "lane": {
+      "id": "script",
+      "name": "Script",
+      "role": "script"
+     },
+     "op": "lane_add"
+    }
+   ]
+  },
+  {
+   "description": "a second script lane: refused",
+   "document": "board",
+   "expect": {
+    "error": "lanes[1]: a board has one script lane, the first"
+   },
+   "ops": [
+    {
+     "lane": {
+      "id": "script2",
+      "name": "Script 2",
+      "role": "script"
+     },
+     "op": "lane_add"
+    }
+   ]
+  },
+  {
+   "description": "the script lane moved down: refused",
+   "document": "board",
+   "expect": {
+    "error": "lanes[1]: a board has one script lane, the first"
+   },
+   "ops": [
+    {
+     "by": 1,
+     "id": "script",
+     "op": "lane_move"
+    }
+   ]
+  },
+  {
+   "description": "a scene on the storyboard lane: refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[1]: a scene goes on the script lane"
+   },
+   "ops": [
+    {
+     "block": {
+      "at": 0,
+      "effects": [],
+      "kind": "scene",
+      "lane": "story",
+      "length": 48,
+      "name": "Scene 2",
+      "request": {
+       "kind": "scene"
+      },
+      "takes": []
+     },
+     "mode": "overwrite",
+     "op": "add"
+    }
+   ]
+  },
+  {
+   "description": "a frame on the script lane: refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[1]: the script lane holds scenes"
+   },
+   "ops": [
+    {
+     "block": {
+      "at": 192,
+      "effects": [],
+      "kind": "frame",
+      "lane": "script",
+      "length": 48,
+      "name": "Frame 1",
+      "request": {
+       "kind": "frame"
+      },
+      "takes": []
+     },
+     "mode": "overwrite",
+     "op": "add"
+    }
+   ]
+  },
+  {
+   "description": "a heading over 120 characters: refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[0]: heading is at most 120 characters, text 8000"
+   },
+   "ops": [
+    {
+     "id": "sc1",
+     "op": "block",
+     "set": {
+      "request": {
+       "heading": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+       "kind": "scene"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "a scene with a prompt: refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[0]: a scene holds heading, text, refs and look_book"
+   },
+   "ops": [
+    {
+     "id": "sc1",
+     "op": "block",
+     "set": {
+      "request": {
+       "kind": "scene",
+       "prompt": "rain"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "a heading on a frame: refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[1]: request.heading and request.text are a scene's"
+   },
+   "ops": [
+    {
+     "block": {
+      "at": 0,
+      "effects": [],
+      "kind": "frame",
+      "lane": "story",
+      "length": 48,
+      "name": "Frame 1",
+      "request": {
+       "heading": "INT. TRAIN",
+       "kind": "frame"
+      },
+      "takes": []
+     },
+     "mode": "overwrite",
+     "op": "add"
+    }
+   ]
+  },
+  {
+   "description": "a scene's ref to a block: refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[0]: a scene's refs are assets"
+   },
+   "ops": [
+    {
+     "id": "sc1",
+     "op": "block",
+     "set": {
+      "request": {
+       "kind": "scene",
+       "refs": [
+        {
+         "block": "sc1",
+         "part": "take"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "a scene with a take: refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[1]: a scene has no takes"
+   },
+   "ops": [
+    {
+     "block": {
+      "at": 192,
+      "effects": [],
+      "kind": "scene",
+      "lane": "script",
+      "length": 48,
+      "name": "Scene 2",
+      "request": {
+       "kind": "scene"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ]
+     },
+     "mode": "overwrite",
+     "op": "add"
+    }
+   ]
+  }
+ ],
+ "description": "API 1.127 (plan 51 phase 4, contracts/README.md \"Magic: script\"): the Script lane (one, the first; a lane_add of one goes first), scene blocks (heading, text, refs: the breakdown) only there, a frame added under a scene starting with its refs; the board rules' refusals (a refusal is their 422's detail). Replayed by studio's api/magic and the web's lib/magic.ts tests.",
+ "documents": {
+  "board": {
+   "assets": [
+    {
+     "handle": "mara",
+     "id": "a1",
+     "kind": "character",
+     "name": "Mara",
+     "sheet": []
+    },
+    {
+     "handle": "ticket",
+     "id": "a2",
+     "kind": "prop",
+     "name": "Ticket",
+     "sheet": []
+    },
+    {
+     "handle": "stop",
+     "id": "a3",
+     "kind": "place",
+     "name": "Bus stop",
+     "sheet": []
+    }
+   ],
+   "blocks": [
+    {
+     "at": 0,
+     "effects": [],
+     "id": "sc1",
+     "kind": "scene",
+     "lane": "script",
+     "length": 192,
+     "name": "Scene 1 · EXT. BUS STOP",
+     "request": {
+      "heading": "EXT. BUS STOP – NIGHT",
+      "kind": "scene",
+      "refs": [
+       {
+        "asset": "a1"
+       },
+       {
+        "asset": "a3"
+       }
+      ],
+      "text": "Rain. MARA checks the empty road.\nMARA: Not again."
+     },
+     "takes": []
+    }
+   ],
+   "lanes": [
+    {
+     "id": "script",
+     "name": "Script",
+     "role": "script"
+    },
+    {
+     "id": "story",
+     "name": "Storyboard",
+     "role": "storyboard"
+    },
+    {
+     "id": "shots",
+     "name": "Shots",
+     "role": "shots"
+    }
+   ],
+   "links": [],
+   "notes": [],
+   "target": {
+    "fps": 24,
+    "height": 720,
+    "sample_rate": 48000,
+    "width": 1280
+   },
+   "transitions": []
+  },
+  "plain": {
+   "assets": [
+    {
+     "handle": "mara",
+     "id": "a1",
+     "kind": "character",
+     "name": "Mara",
+     "sheet": []
+    },
+    {
+     "handle": "ticket",
+     "id": "a2",
+     "kind": "prop",
+     "name": "Ticket",
+     "sheet": []
+    },
+    {
+     "handle": "stop",
+     "id": "a3",
+     "kind": "place",
+     "name": "Bus stop",
+     "sheet": []
+    }
+   ],
+   "blocks": [],
+   "lanes": [
+    {
+     "id": "story",
+     "name": "Storyboard",
+     "role": "storyboard"
+    },
+    {
+     "id": "shots",
+     "name": "Shots",
+     "role": "shots"
+    }
+   ],
+   "links": [],
+   "notes": [],
+   "target": {
+    "fps": 24,
+    "height": 720,
+    "sample_rate": 48000,
+    "width": 1280
+   },
+   "transitions": []
+  }
+ }
+}

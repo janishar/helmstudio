@@ -97,7 +97,7 @@ STEPS = {
     "shot_list": "Reading the shot lists…", "list_boards": "Finding boards…", "create_board": "Making the board…",
     "show_board": "Reading the board…", "magic_kinds": "Reading Magic's kinds…",
     "try_board_edit": "Trying the edits…", "plan_board": "Planning the runs…", "cancel_runs": "Stopping runs…",
-    "board_frame": "Looking at the board…",
+    "board_frame": "Looking at the board…", "make_views": "Making the sheet…",
 }  # fmt: skip
 
 

@@ -10,6 +10,7 @@ import {
   emptyMenu,
   joinMenu,
   laneMenu,
+  panelMenu,
   multiMenu,
   sectionMenu,
   soundMenu,
@@ -92,6 +93,7 @@ describe("a block's menu, by kind", () => {
       "Tie to",
       "Make sound from video",
       "Use as reference in",
+      "Look",
       "Use last frame in a new shot",
       "Turn off",
       "-",
@@ -215,19 +217,18 @@ describe("a block's menu, by kind", () => {
     expect(sa.run).toHaveBeenCalledWith(["x2"]);
   });
 
-  it("a storyboard frame: Redraw, Style ›, Generate from board (greyed once a shot is made from it)", () => {
+  it("a storyboard frame: Draw panels, Animatic, Look ›, Generate from board (greyed once a shot is made from it)", () => {
     const a = actOn();
     const f1 = blockMenu(a, block(a.doc, "f1"));
     expect(labels(f1.items)).toEqual([
       "Open",
-      "Redraw",
-      "Style",
-      "Replace with an image",
+      "Draw panels",
+      "Animatic",
+      "Look",
       "Use as reference in",
       "Fit",
       "-",
       "Generate from board",
-      "Rough cut from here",
       "-",
       "Duplicate",
       "Turn off",
@@ -238,18 +239,80 @@ describe("a block's menu, by kind", () => {
     // without the board's Generate from board (the fake mode's menus alone) it is greyed
     expect(item(blockMenu(a, block(a.doc, "f3")).items, "Generate from board").off).toBeTruthy();
     const fromBoard = vi.fn();
-    const rough = vi.fn();
-    const gallery = vi.fn();
-    const b = actOn({ fromBoard, rough, gallery });
+    const animatic = vi.fn();
+    const draw = vi.fn();
+    const b = actOn({ fromBoard, animatic, draw });
     const f3 = blockMenu(b, block(b.doc, "f3"));
     item(f3.items, "Generate from board").onPick!();
     expect(fromBoard).toHaveBeenCalledWith("f3");
-    item(f3.items, "Rough cut from here").onPick!();
-    expect(rough).toHaveBeenCalledWith("f3");
-    // Replace with an image: a Gallery picture joins the frame's takes, pinned
-    item(f3.items, "Replace with an image").onPick!();
-    gallery.mock.calls[0][0].onPick([{ id: "t-own", kind: "image" }]);
-    expect(b.edit).toHaveBeenCalledWith({ op: "take_add", id: "f3", take: "t-own" });
+    item(f3.items, "Animatic").onPick!();
+    expect(animatic).toHaveBeenCalledWith("f3");
+    item(f3.items, "Draw panels").onPick!();
+    expect(draw).toHaveBeenCalledWith("f3");
+    // Look › Sketch: the frame's look
+    const look = item(f3.items, "Look").items!;
+    // API 1.127 (Own Look): Film, Sketch, then Board / Own / Off after a divider
+    expect(look.map((x) => (x as { checked?: boolean }).checked)).toEqual([
+      true,
+      false,
+      undefined,
+      true,
+      false,
+      false,
+    ]);
+    (look[1] as { onPick: () => void }).onPick();
+    expect(b.edit).toHaveBeenCalledWith({
+      op: "block",
+      id: "f3",
+      set: { request: { ...block(b.doc, "f3").request, look: "sketch" } },
+    });
+  });
+
+  it("a panel: Open, Redraw, Move earlier / later, Use as first / last frame in ›, Delete (API 1.127)", () => {
+    const draw = vi.fn();
+    const a = actOn({ draw });
+    const f1 = block(a.doc, "f1");
+    const ps = f1.request.panels!;
+    const first = panelMenu(a, f1, "p1");
+    expect(first.title).toBe("Frame 1 · panel 1");
+    expect(labels(first.items)).toEqual([
+      "Open",
+      "Redraw",
+      "Move earlier",
+      "Move later",
+      "-",
+      "Use as first frame in",
+      "Use as last frame in",
+      "-",
+      "Delete",
+    ]);
+    expect(item(first.items, "Move earlier").off).toBe("It is the first");
+    expect(item(panelMenu(a, f1, "p6").items, "Move later").off).toBe("It is the last");
+    item(first.items, "Redraw").onPick!();
+    expect(draw).toHaveBeenCalledWith("f1", ["p1"]);
+    item(first.items, "Move later").onPick!();
+    expect(
+      a.edit.mock.calls[0][0].set.request.panels.map((p: { id: string }) => p.id).slice(0, 2),
+    ).toEqual(["p2", "p1"]);
+    // Delete: the next panel takes its length; greyed on the only panel
+    item(first.items, "Delete").onPick!();
+    const after = a.edit.mock.calls[1][0].set.request.panels;
+    expect(after).toHaveLength(5);
+    expect(after[0]).toMatchObject({ id: "p2", length: ps[0].length + ps[1].length });
+    const one = { ...f1, request: { ...f1.request, panels: [{ id: "p1", length: f1.length }] } };
+    expect(item(panelMenu(a, one, "p1").items, "Delete").off).toBe("A frame keeps one panel");
+    // Use as first frame in › a shot: its first is the panel (its Film take)
+    const shots = item(first.items, "Use as first frame in").items!;
+    (
+      shots.find((x) => (x as { label?: string }).label === "Shot 2 · umbrella") as {
+        onPick: () => void;
+      }
+    ).onPick();
+    expect(a.edit.mock.calls[2][0]).toMatchObject({
+      op: "block",
+      id: "s2",
+      set: { request: { first: { block: "f1", part: "panel", panel: "p1" } } },
+    });
   });
 
   it("several selected blocks get the several menu", () => {
@@ -387,7 +450,7 @@ describe("the other things on the board", () => {
 });
 
 describe("phase E: assets, views and the Gallery", () => {
-  it("an asset: Open, Make views of the missing ones, Import a view, Rename", () => {
+  it("an asset: Open, Make sheet (no views, API 1.127), Import a view, Rename", () => {
     const openAsset = vi.fn();
     const views = vi.fn();
     const importTo = vi.fn();
@@ -399,7 +462,7 @@ describe("phase E: assets, views and the Gallery", () => {
       "Use voice as reference in", // API 1.120: Mara has a voice
       "Show where used",
       "Copy @mara",
-      "Make views",
+      "Make sheet",
       "Voice",
       "Import a view",
       "Rename",
@@ -408,13 +471,13 @@ describe("phase E: assets, views and the Gallery", () => {
     ]);
     item(mara.items, "Open").onPick!();
     expect(openAsset).toHaveBeenCalledWith("mara");
-    expect(item(mara.items, "Make views").keys).toBeUndefined();
-    item(mara.items, "Make views").onPick!();
-    expect(views).toHaveBeenCalledWith("mara", ["Front", "Side", "Back", "Full figure"]);
+    expect(item(mara.items, "Make sheet").keys).toBeUndefined();
+    item(mara.items, "Make sheet").onPick!();
+    expect(views).toHaveBeenCalledWith("mara", []);
     item(mara.items, "Import a view").onPick!();
     expect(importTo).toHaveBeenCalledWith("mara");
-    // without runs Make views is greyed with why
-    expect(item(assetMenu(actOn(), a.doc.assets[0]).items, "Make views").off).toBe(
+    // without runs Make sheet is greyed with why
+    expect(item(assetMenu(actOn(), a.doc.assets[0]).items, "Make sheet").off).toBe(
       "Runs come with the standard request",
     );
   });
@@ -439,6 +502,29 @@ describe("phase E: assets, views and the Gallery", () => {
     expect(item(viewMenu(a, x, "mara-1").items, "Make it the first").off).toBe("It's the first");
     item(m.items, "Take off the sheet").onPick!();
     expect(a.edit.mock.lastCall![0].set.sheet).not.toContain("mara-2");
+  });
+
+  it("a sheet (API 1.127): Open, Make again, Make it the first, Take off; never renamed or a frame", () => {
+    const views = vi.fn();
+    const a = actOn({ views });
+    const x = { ...a.doc.assets[0], views: { "mara-1": "Turnaround" } };
+    const m = viewMenu(a, x, "mara-1", () => undefined);
+    expect(labels(m.items)).toEqual([
+      "Open full screen",
+      "-",
+      "Make again",
+      "Make it the first",
+      "-",
+      "Take off the sheet",
+    ]);
+    expect(m.items.flatMap((i) => (i && typeof i === "object" ? [i.id] : []))).toEqual([
+      "sheet.open",
+      "sheet.remake",
+      "sheet.first",
+      "sheet.remove",
+    ]);
+    item(m.items, "Make again").onPick!();
+    expect(views).toHaveBeenCalledWith("mara", [], { first: true });
   });
 
   it("the empty lane's From Gallery adds the take as a block at the point, pinned", () => {
@@ -533,7 +619,7 @@ describe('Stop runs (owner, 2026-11-27: "yes build it")', () => {
     // not running: Run as before
     expect(labels(blockMenu(a, block(a.doc, "s1")).items)[1]).toBe("Run");
   });
-  it("a running frame has Stop where Redraw was; with no way to stop, Run stays", () => {
+  it("a running frame has Stop where Draw panels was; with no way to stop, Run stays", () => {
     const a = actOn({ stop: vi.fn() });
     const f = a.doc.blocks.find((b) => b.kind === "frame")!;
     a.takes = {
@@ -541,7 +627,7 @@ describe('Stop runs (owner, 2026-11-27: "yes build it")', () => {
       fr: { id: "fr", block: f.id, status: "running", progress: 10, inputs: "" },
     };
     expect(labels(blockMenu(a, f).items)[1]).toBe("Stop");
-    expect(labels(blockMenu({ ...a, stop: undefined }, f).items)[1]).toBe("Redraw");
+    expect(labels(blockMenu({ ...a, stop: undefined }, f).items)[1]).toBe("Draw panels");
     expect(labels(blockMenu(actOn(), block(a.doc, "s2")).items)[1]).toBe("Run");
   });
 });
@@ -621,5 +707,71 @@ describe("sound and Turn off (API 1.115, SoundAndDisable frame 6)", () => {
     expect(labels(blockMenu(a, block(a.doc, "v1")).items)).toContain("Turn on lane");
     expect(item(laneMenu(a, lines).items, "Run lane").off).toBe("Turned off");
     expect(labels(laneMenu(a, lines).items)).toContain("Turn on lane");
+  });
+});
+
+describe("the script (API 1.127, plan 51 phase 4, Preproduction frame 8)", () => {
+  const scriptLane: Lane = { id: "script", name: "Script", role: "script" };
+  const scene: Block = {
+    id: "sc1",
+    lane: "script",
+    at: 0,
+    length: 96,
+    kind: "scene",
+    name: "Scene 1",
+    request: {
+      kind: "scene",
+      heading: "EXT. BUS STOP – NIGHT",
+      text: "Rain.",
+      refs: [{ asset: "mara" }],
+    },
+    takes: [],
+    effects: [],
+  };
+  const scripted = (over: Partial<Act> = {}) => {
+    const a = actOn();
+    return actOn({
+      doc: { ...a.doc, lanes: [scriptLane, ...a.doc.lanes], blocks: [scene, ...a.doc.blocks] },
+      ...over,
+    });
+  };
+
+  it("a scene: Break down (the Assistant), Make frames, Edit script, Delete", () => {
+    const breakDown = vi.fn();
+    const a = scripted({ breakDown });
+    const m = blockMenu(a, scene);
+    expect(labels(m.items)).toEqual([
+      "Break down",
+      "Make frames",
+      "Edit script",
+      "Look",
+      "-",
+      "Delete",
+    ]);
+    item(m.items, "Break down").onPick!();
+    expect(breakDown).toHaveBeenCalledWith("sc1");
+    expect(item(blockMenu(scripted(), scene).items, "Break down").off).toBe("Needs the Assistant");
+    // the sample's frames lie under it: Make frames says so
+    expect(item(m.items, "Make frames").off).toBe("It has frames already.");
+    item(m.items, "Edit script").onPick!();
+    expect(a.open).toHaveBeenCalledWith("sc1");
+  });
+
+  it("the Script lane: Rename, Import script, Hide, Delete; its empty space adds a scene", () => {
+    const importScript = vi.fn();
+    const a = scripted({ importScript });
+    expect(labels(laneMenu(a, scriptLane).items)).toEqual([
+      "Rename",
+      "Import script…",
+      "Hide",
+      "-",
+      "Delete lane",
+    ]);
+    const e = emptyMenu(a, scriptLane, 48);
+    expect(labels(e.items)).toEqual(["Add scene", "Import script…", "-", "Playhead here"]);
+    item(e.items, "Add scene").onPick!();
+    expect(a.add).toHaveBeenCalledWith("script", 48, "scene");
+    item(e.items, "Import script…").onPick!();
+    expect(importScript).toHaveBeenCalled();
   });
 });

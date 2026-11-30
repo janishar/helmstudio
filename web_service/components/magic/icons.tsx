@@ -8,6 +8,7 @@ import {
   Mic,
   Music,
   Pencil,
+  ScrollText,
   type LucideIcon,
 } from "lucide-react";
 import type { Kind, TransitionKind } from "@/lib/magic";
@@ -98,6 +99,7 @@ export const KIND_ICON: Record<Kind | "dialogue", LucideIcon> = {
   music: Music,
   sound: AudioLines,
   frame: Pencil,
+  scene: ScrollText, // API 1.127
 };
 
 /** A kind's name as the board writes it on a block's badge. */
@@ -108,6 +110,7 @@ export const KIND_NAME: Record<Kind, string> = {
   music: "Music",
   sound: "Sound",
   frame: "Board",
+  scene: "Scene",
 };
 
 const BARS = [

@@ -86,15 +86,19 @@ func checkTakes(ctx context.Context, tx pgx.Tx, ownerID string, before, doc magi
 	if len(fresh) == 0 {
 		return nil
 	}
-	type idRow struct{ ID string }
-	found, err := collect[idRow](ctx, tx, `SELECT id::text FROM takes WHERE id = ANY($1::uuid[]) AND owner_id = $2
+	type idRow struct{ ID, Kind string }
+	found, err := collect[idRow](ctx, tx, `SELECT id::text, kind FROM takes WHERE id = ANY($1::uuid[]) AND owner_id = $2
 		AND deleted_at IS NULL AND ready`, fresh, ownerID)
 	if err != nil {
 		return err
 	}
 	for _, t := range fresh {
-		if !slices.ContainsFunc(found, func(r idRow) bool { return r.ID == t }) {
+		i := slices.IndexFunc(found, func(r idRow) bool { return r.ID == t })
+		switch {
+		case i < 0:
 			return network.NewUnprocessableError("take "+t+" not found", nil)
+		case slices.Contains(doc.LookPictures(), t) && found[i].Kind != "image": // the board's Look or a block's own
+			return network.NewUnprocessableError("A look picture is an image.", nil) // API 1.127
 		}
 	}
 	return nil
@@ -260,6 +264,7 @@ func (s *Service) CreateMagicBoard(ctx context.Context, caller common.Caller, bo
 		if body.Doc != nil {
 			doc = body.Doc.Clone()
 			magic.SortBlocks(&doc)
+			magic.NormPanels(&doc) // API 1.127
 			if why := magic.Check(doc); why != "" {
 				return network.NewUnprocessableError("doc: "+why, nil)
 			}
@@ -328,6 +333,14 @@ func (s *Service) GetMagicAgent(ctx context.Context, caller common.Caller, id st
 			out.Blocks[i].Status, out.Blocks[i].Error, out.Blocks[i].Turns = st.Status, st.Error, st.Turns // API 1.93
 			out.Blocks[i].MadeAt = st.MadeAt                                                               // API 1.112
 			out.Blocks[i].Rate = magic.FillRate(d, d.Blocks[i], secs)                                      // API 1.113
+			for j := range out.Blocks[i].Panels {                                                          // API 1.127
+				if j < len(st.Panels) {
+					out.Blocks[i].Panels[j].Status = st.Panels[j].Status
+				}
+			}
+			if s.registry.Ready() {
+				out.Blocks[i].Reads = shotReads(s.registry.Workflows(), d, d.Blocks[i])
+			}
 		}
 		if err != nil {
 			return err

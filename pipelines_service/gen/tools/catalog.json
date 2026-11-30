@@ -4555,7 +4555,7 @@
       }
     },
     "show_board": {
-      "description": "One Magic board: revision, lanes, every block (times, status, takes, request, turns, ties, badges), transitions, assets, notes, the estimate. A big board comes short, without requests: before you change a block's request, read that block whole with blocks (or lane).",
+      "description": "One Magic board: revision, lanes, every block (times, status, takes, request, turns, a frame's panels, a shot from a frame's reads, a scene's heading, text, refs), assets, the Look, the estimate. A big board comes short, without requests: read blocks whole (blocks or lane) before editing.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -4894,7 +4894,7 @@
       }
     },
     "try_board_edit": {
-      "description": "Try edits on a board without saving: the diff, the warnings and a summary, or the op that fails and why. Then propose the same ops with edit_board.",
+      "description": "Try edits on a board without saving: the diff, the warnings and a summary, or the op that fails and why. Scenes go on the script lane (the first). Then propose the same ops with edit_board.",
       "mcp_description": "Try edits on a board without saving: the diff and the warnings, or the op that fails and why (the summary comes with edit_board). Then apply the same ops with edit_board.",
       "surfaces": [
         "assistant",
@@ -4983,7 +4983,8 @@
                             "video",
                             "voice",
                             "music",
-                            "sound"
+                            "sound",
+                            "scene"
                           ]
                         },
                         "name": {
@@ -4992,7 +4993,7 @@
                         },
                         "request": {
                           "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block)"
+                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: no Look on this block's runs; a Look {words, palette, pictures, key}: its own, in place of the board's there, only for a style change the story asks for, a dream or a flashback); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue), refs, its cast, props and places as {asset} picks, and look_book (its own Look, reaching the blocks under it that have none); never run"
                         },
                         "takes": {
                           "type": "array",
@@ -5311,7 +5312,7 @@
                     },
                     "request": {
                       "type": "object",
-                      "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block)"
+                      "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: no Look on this block's runs; a Look {words, palette, pictures, key}: its own, in place of the board's there, only for a style change the story asks for, a dream or a flashback); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue), refs, its cast, props and places as {asset} picks, and look_book (its own Look, reaching the blocks under it that have none); never run"
                     },
                     "pinned": {
                       "oneOf": [
@@ -5469,7 +5470,7 @@
                         },
                         "request": {
                           "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block)"
+                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: no Look on this block's runs; a Look {words, palette, pictures, key}: its own, in place of the board's there, only for a style change the story asks for, a dream or a flashback); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue), refs, its cast, props and places as {asset} picks, and look_book (its own Look, reaching the blocks under it that have none); never run"
                         },
                         "pinned": {
                           "oneOf": [
@@ -5677,7 +5678,8 @@
                             "voice",
                             "music",
                             "sound",
-                            "free"
+                            "free",
+                            "script"
                           ]
                         },
                         "hidden": {
@@ -5691,7 +5693,8 @@
                             "video",
                             "voice",
                             "music",
-                            "sound"
+                            "sound",
+                            "scene"
                           ]
                         },
                         "off": {
@@ -5740,7 +5743,8 @@
                             "voice",
                             "music",
                             "sound",
-                            "free"
+                            "free",
+                            "script"
                           ]
                         },
                         "hidden": {
@@ -5754,7 +5758,8 @@
                             "video",
                             "voice",
                             "music",
-                            "sound"
+                            "sound",
+                            "scene"
                           ]
                         },
                         "off": {
@@ -6085,6 +6090,78 @@
                         }
                       ],
                       "description": "from 1.124: the board's Draft, then upscale for its video shots (H3, LTX: about 11 min a shot, not 20): {height: 480, model: 3b} is the usual; null turns it off"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "op",
+                    "set"
+                  ],
+                  "additionalProperties": false,
+                  "description": "look_book: the board's Look, whole (null clears): style words (≤ 400: medium, era, lens, light, grain; no people, no story), palette (≤ 5 {hex #rrggbb, name}), pictures (≤ 6 image take ids), key (one of pictures; absent: the first). Put the film's style here, not in notes or prompts",
+                  "properties": {
+                    "op": {
+                      "const": "look_book"
+                    },
+                    "set": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "words",
+                            "palette",
+                            "pictures"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "words": {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            "palette": {
+                              "type": "array",
+                              "maxItems": 5,
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "hex",
+                                  "name"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "hex": {
+                                    "type": "string",
+                                    "pattern": "^#[0-9a-f]{6}$"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 24
+                                  }
+                                }
+                              }
+                            },
+                            "pictures": {
+                              "type": "array",
+                              "maxItems": 6,
+                              "uniqueItems": true,
+                              "items": {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            },
+                            "key": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   }
                 }
@@ -6220,7 +6297,8 @@
                             "video",
                             "voice",
                             "music",
-                            "sound"
+                            "sound",
+                            "scene"
                           ]
                         },
                         "name": {
@@ -6229,7 +6307,7 @@
                         },
                         "request": {
                           "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block)"
+                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: no Look on this block's runs; a Look {words, palette, pictures, key}: its own, in place of the board's there, only for a style change the story asks for, a dream or a flashback); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue), refs, its cast, props and places as {asset} picks, and look_book (its own Look, reaching the blocks under it that have none); never run"
                         },
                         "takes": {
                           "type": "array",
@@ -6548,7 +6626,7 @@
                     },
                     "request": {
                       "type": "object",
-                      "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block)"
+                      "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: no Look on this block's runs; a Look {words, palette, pictures, key}: its own, in place of the board's there, only for a style change the story asks for, a dream or a flashback); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue), refs, its cast, props and places as {asset} picks, and look_book (its own Look, reaching the blocks under it that have none); never run"
                     },
                     "pinned": {
                       "oneOf": [
@@ -6706,7 +6784,7 @@
                         },
                         "request": {
                           "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take}; in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), style (film: the film's own style, the default; sketch, rough, full), framing {size, angle, move}, shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block)"
+                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: no Look on this block's runs; a Look {words, palette, pictures, key}: its own, in place of the board's there, only for a style change the story asks for, a dream or a flashback); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue), refs, its cast, props and places as {asset} picks, and look_book (its own Look, reaching the blocks under it that have none); never run"
                         },
                         "pinned": {
                           "oneOf": [
@@ -6914,7 +6992,8 @@
                             "voice",
                             "music",
                             "sound",
-                            "free"
+                            "free",
+                            "script"
                           ]
                         },
                         "hidden": {
@@ -6928,7 +7007,8 @@
                             "video",
                             "voice",
                             "music",
-                            "sound"
+                            "sound",
+                            "scene"
                           ]
                         },
                         "off": {
@@ -6977,7 +7057,8 @@
                             "voice",
                             "music",
                             "sound",
-                            "free"
+                            "free",
+                            "script"
                           ]
                         },
                         "hidden": {
@@ -6991,7 +7072,8 @@
                             "video",
                             "voice",
                             "music",
-                            "sound"
+                            "sound",
+                            "scene"
                           ]
                         },
                         "off": {
@@ -7322,6 +7404,78 @@
                         }
                       ],
                       "description": "from 1.124: the board's Draft, then upscale for its video shots (H3, LTX: about 11 min a shot, not 20): {height: 480, model: 3b} is the usual; null turns it off"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "op",
+                    "set"
+                  ],
+                  "additionalProperties": false,
+                  "description": "look_book: the board's Look, whole (null clears): style words (≤ 400: medium, era, lens, light, grain; no people, no story), palette (≤ 5 {hex #rrggbb, name}), pictures (≤ 6 image take ids), key (one of pictures; absent: the first). Put the film's style here, not in notes or prompts",
+                  "properties": {
+                    "op": {
+                      "const": "look_book"
+                    },
+                    "set": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "words",
+                            "palette",
+                            "pictures"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "words": {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            "palette": {
+                              "type": "array",
+                              "maxItems": 5,
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "hex",
+                                  "name"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "hex": {
+                                    "type": "string",
+                                    "pattern": "^#[0-9a-f]{6}$"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 24
+                                  }
+                                }
+                              }
+                            },
+                            "pictures": {
+                              "type": "array",
+                              "maxItems": 6,
+                              "uniqueItems": true,
+                              "items": {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            },
+                            "key": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   }
                 }
@@ -7465,6 +7619,38 @@
             "type": "boolean",
             "const": true,
             "description": "every block that is not done"
+          },
+          "panels": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "block"
+              ],
+              "properties": {
+                "block": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                },
+                "panel": {
+                  "type": "string",
+                  "pattern": "^p[0-9]{1,3}$",
+                  "description": "one panel (Redraw); absent: the frame's panels with no current take in the look"
+                }
+              }
+            },
+            "description": "from 1.127: frames' panels to draw (in place of blocks, lane or stale)"
+          },
+          "look": {
+            "type": "string",
+            "enum": [
+              "film",
+              "sketch"
+            ],
+            "description": "from 1.127: the look frames draw in (absent: each frame's own)"
           }
         },
         "required": [
@@ -7476,8 +7662,8 @@
       }
     },
     "run_blocks": {
-      "description": "Run blocks: named ones, a lane's, or every block not done (exactly one of blocks, lane, stale). Storyboard frames and runs within the user's limit start at once; above it, or with no estimate, the user's Yes on the card first. Then await the runs.",
-      "mcp_description": "Run blocks: named ones, a lane's, or every block not done (exactly one of blocks, lane, stale). No card over MCP: they start at once, and the answer has the plan (GPU seconds, machine) with the runs; read plan_board first. Then show_board shows their status.",
+      "description": "Run blocks: named ones, a lane's, every block not done, or frames' panels [{block, panel?}] (exactly one; look: film or sketch). Scenes never run. Within the user's limit they start at once; above it, or with no estimate, the user's Yes on the card first. Then await the runs.",
+      "mcp_description": "Run blocks: named ones, a lane's, every block not done, or frames' panels [{block, panel?}] (exactly one; look: film or sketch). Scenes never run. No card over MCP: they start at once, and the answer has the plan with the runs; read plan_board first. Then show_board shows their status.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -7523,6 +7709,38 @@
             "type": "boolean",
             "const": true,
             "description": "every block that is not done"
+          },
+          "panels": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "block"
+              ],
+              "properties": {
+                "block": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                },
+                "panel": {
+                  "type": "string",
+                  "pattern": "^p[0-9]{1,3}$",
+                  "description": "one panel (Redraw); absent: the frame's panels with no current take in the look"
+                }
+              }
+            },
+            "description": "from 1.127: frames' panels to draw (in place of blocks, lane or stale)"
+          },
+          "look": {
+            "type": "string",
+            "enum": [
+              "film",
+              "sketch"
+            ],
+            "description": "from 1.127: the look frames draw in (absent: each frame's own)"
           }
         },
         "required": [
@@ -7662,8 +7880,8 @@
       }
     },
     "make_views": {
-      "description": "Make views of a board's asset, one image run each (\"Front\" or any name: \"smiling\"; up to 6), joining its sheet, at 1K: a character 3:4, a prop 1:1, a place the board's shape. Above the user's limit or unestimated, the user's Yes on the card first. Then await the runs; show_board has the sheet.",
-      "mcp_description": "Make views of a board's asset: one image run per view (\"Front\", or any name: \"smiling\"; up to 6), at 1K (a character 3:4, a prop 1:1, a place the board's shape); each take joins its sheet under its name. No card over MCP: they start at once. Then read the sheet in show_board.",
+      "description": "An asset's sheet (no views: one 2K picture of every angle), first on its sheet, a reference only, never a first or last frame; or named views (\"Front\" for a frame, up to 6, 1K). Look at each sheet; remake when views differ. Above the limit or unestimated: the card's Yes first. Then await the runs.",
+      "mcp_description": "A board asset's sheet: no views makes one 2K picture (a character Turnaround, a prop sheet, a place sheet), first on its sheet, a reference only; named views (\"Front\", up to 6, 1K) make single views. Starts at once. Then look at it via show_board.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -7695,7 +7913,7 @@
           },
           "views": {
             "type": "array",
-            "minItems": 1,
+            "minItems": 0,
             "maxItems": 6,
             "uniqueItems": true,
             "items": {
@@ -7703,7 +7921,16 @@
               "minLength": 1,
               "maxLength": 40
             },
-            "description": "the views to make, one run each"
+            "description": "absent or []: the asset's sheet; else named single views, one run each (\"Sheet\", \"Turnaround\", \"Prop sheet\", \"Place sheet\" = the sheet)"
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "a prop's key detail or a place's key area on its sheet (\"the brass clasp\"); absent: the model picks"
+          },
+          "first": {
+            "type": "boolean",
+            "description": "the sheet goes first on the asset's sheet (its picture everywhere); absent: true; named views are appended"
           },
           "model": {
             "type": "string",
@@ -7714,7 +7941,7 @@
             "type": "integer",
             "minimum": 16,
             "maximum": 8192,
-            "description": "every view's width; absent: the 1K size above (on the model's grid, under its max)"
+            "description": "every view's width; absent: a sheet 2048 (a place the board's shape at 2048 long side), a named view 1K (on the model's grid, under its max)"
           },
           "height": {
             "type": "integer",
@@ -7734,8 +7961,7 @@
         "required": [
           "board_id",
           "revision",
-          "asset",
-          "views"
+          "asset"
         ]
       },
       "output": {
@@ -7959,8 +8185,8 @@
       "mcp_description": "Keep the take of design_voice you picked: it becomes its voice's clip and the voice goes on the asset (voice_id), one board revision. Needs consent: true, your OK that you have the right to use this voice (refused without it)."
     },
     "board_frame": {
-      "description": "Look at a board at a time: what each picture lane shows there (the block, the take it shows and the second into it, its status), and the sound under it. Look at a take with look_at.",
-      "mcp_description": "Look at a board at a time: what each visible lane shows there (the block, the take it shows and the second into it, its status), the sound under it too. See a take with get_take.",
+      "description": "Look at a board at a time: what each picture lane shows there (the block, the take it shows and the second into it, its status; on a frame, the panel there), and the sound under it. Look at a take with look_at.",
+      "mcp_description": "Look at a board at a time: what each visible lane shows there (the block, the take it shows and the second into it, its status; on a frame, the panel there), the sound under it too. See a take with get_take.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -8052,6 +8278,53 @@
                 },
                 "status": {
                   "$ref": "../openapi.yaml#/components/schemas/MagicStatusName"
+                },
+                "panel": {
+                  "type": "object",
+                  "description": "from 1.127, a frame: the panel at that time",
+                  "required": [
+                    "id",
+                    "n",
+                    "look",
+                    "take",
+                    "seconds_in",
+                    "action",
+                    "line"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "n": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "look": {
+                      "type": "string",
+                      "enum": [
+                        "film",
+                        "sketch"
+                      ]
+                    },
+                    "take": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "seconds_in": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "action": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }

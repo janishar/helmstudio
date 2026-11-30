@@ -444,8 +444,12 @@ func whyNot(ws []registry.Workflow, d magic.Doc, b *magic.Block) string {
 	if why != "" {
 		return why
 	}
+	fp := frameShot(w, d, b) // API 1.127: a shot made from a frame sends its panels unless it picks its own
+	if fp != nil && !ownPicks(b) && fp.why != "" {
+		return fp.why
+	}
 	// a first frame on an image node that may not stay empty (MiniMax H3's), and a voice, are required
-	if path, ok := w.Standard.Fields["first"]; ok {
+	if path, ok := w.Standard.Fields["first"]; ok && (fp == nil || ownPicks(b)) {
 		nodeID, _, _ := strings.Cut(path, ".")
 		if n := w.Nodes[nodeID]; n.Kind == "image" && !n.Optional {
 			if first, _, _ := pickRefs(d, b); !picksSomething(d, first) {
@@ -575,33 +579,10 @@ type magicPics struct {
 	Videos, Audios []string
 	// API 1.120: the part each audio take is read from (an asset's voice clip), nil for the whole take
 	AudioCuts []*dto.VoiceClip
-}
-
-// magicStyle and magicFraming are the words a frame's style and framing add to its prompt (and a shot made from it).
-var magicStyle = map[string]string{
-	"film":   "", // the film's own style (the default): no style sentence, the frame's words carry the board's look
-	"sketch": "A storyboard sketch: loose pencil lines, black and white",
-	"rough":  "A rough storyboard drawing: simple shapes, grey shading",
-	"full":   "A finished storyboard frame: full colour, cinematic light",
-}
-
-var magicFraming = map[string]map[string]string{
-	"size":  {"wide": "wide shot", "medium": "medium shot", "close": "close-up", "over_shoulder": "over-the-shoulder shot"},
-	"angle": {"eye": "at eye level", "low": "from a low angle", "high": "from a high angle"},
-	"move":  {"still": "the camera holds still", "push_in": "the camera slowly pushes in", "pan": "the camera pans", "follow": "the camera follows the action"},
-}
-
-// framingWords are a request's framing parts as words ("wide shot, at eye level"), the move apart.
-func framingWords(req map[string]any) (shot, move string) {
-	fr, _ := req["framing"].(map[string]any)
-	word := func(k string) string { v, _ := fr[k].(string); return magicFraming[k][v] }
-	var parts []string
-	for _, k := range []string{"size", "angle"} {
-		if w := word(k); w != "" {
-			parts = append(parts, w)
-		}
-	}
-	return strings.Join(parts, ", "), word("move")
+	// API 1.127, a shot made from a frame: the prompt built from its panels ("" its own) and, on a keyframes model
+	// (LTX), the Film panels pinned at their starts
+	Prompt string
+	Keys   []keyframe
 }
 
 // sentences joins parts as sentences: each trimmed, empty ones left out, a capital first and one full stop each.
@@ -616,37 +597,13 @@ func sentences(parts ...string) string {
 	return strings.Join(out, " ")
 }
 
-// magicPrompt is the prompt block b's run sends: its own; a frame's after its style and framing, with who and where
-// it names; a shot made from a frame with no prompt of its own, the frame's framing, words and move. The board's
-// @handles become their names, with the row of the asset's picture when the model takes references (`mention`,
-// <image{n}>), so Create's resolver never reads them as elements.
+// magicPrompt is the prompt block b's run sends: its own; a frame's panel's (framePrompt) with who and where it
+// names. The board's @handles become their names, with the row of the asset's picture when the model takes
+// references (`mention`, <image{n}>), so Create's resolver never reads them as elements.
 func magicPrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string) string {
 	text := reqString(b.Request, "prompt")
-	switch {
-	case b.Kind == "frame":
-		shot, _ := framingWords(b.Request)
-		var with []string           // who and where the frame picks that its words don't name
-		picked := map[string]bool{} // every asset it picks, with a picture or not
-		for _, r := range reqRefs(b.Request) {
-			if id, ok := r["asset"].(string); ok {
-				picked[id] = true
-			}
-		}
-		for _, a := range d.Assets {
-			if picked[a.ID] && magic.ReplaceMention(text, a.Handle, "") == text {
-				with = append(with, "@"+a.Handle)
-			}
-		}
-		feat := ""
-		if len(with) > 0 {
-			feat = "With " + strings.Join(with, ", ")
-		}
-		text = sentences(magicStyle[cmp.Or(reqString(b.Request, "style"), "film")], shot, text, feat)
-	case strings.TrimSpace(text) == "" && b.FromFrame != nil:
-		if f := findBlock(d, *b.FromFrame); f != nil {
-			shot, move := framingWords(f.Request)
-			text = sentences(shot, reqString(f.Request, "prompt"), move)
-		}
+	if b.Kind == "frame" {
+		text = framePrompt(d, b)
 	}
 	for _, a := range d.Assets {
 		name := a.Name
@@ -655,7 +612,96 @@ func magicPrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string
 		}
 		text = magic.ReplaceMention(text, a.Handle, name)
 	}
+	// API 1.127: the Look's words and colours once at the end; its key's line when it went as a reference
+	if words, palette, _ := lookParts(d, b); words || palette {
+		text = strings.TrimSpace(endSentence(text) + " " + lookLine(d.LookFor(b), words, palette))
+	}
+	if i := slices.Index(refAssets, lookMark); i >= 0 && mention != "" {
+		text = strings.TrimSpace(endSentence(text) + " " + strings.ReplaceAll(mention, "{n}", strconv.Itoa(i+1)) +
+			" is a look reference for colour, light and texture only, not for people or places.")
+	}
 	return text
+}
+
+// The Look book (API 1.127, plan 51 phase 2; contracts/README.md "Magic: sheets and the Look book"): the board's
+// style words, colours and key picture, put on each run by its kind.
+
+// lookMark is the Look's key among a run's references (magicPics.RefAssets).
+const lookMark = "\x00look"
+
+// lookParts are the parts of block b's Look (d.LookFor: its own, its scene's or the board's) that its run takes: its
+// words and colours on a frame's Film panel, an image or a shot; its key picture too, except on a shot with a first or
+// last frame of its own (its frames carry the look; a shot made from a frame sends it only on a References model,
+// lookRef). None without a Look, with request.look_book false, on a sketch frame, a voice, music or sound.
+func lookParts(d magic.Doc, b *magic.Block) (words, palette, key bool) {
+	l := d.LookFor(b)
+	if l == nil {
+		return false, false, false
+	}
+	switch b.Kind {
+	case "frame":
+		if magic.LookOf(b) == "sketch" {
+			return false, false, false
+		}
+		key = true
+	case "image":
+		key = true
+	case "video":
+		first, last, _ := pickRefs(d, b)
+		key = first == nil && last == nil
+	default:
+		return false, false, false
+	}
+	return strings.TrimSpace(l.Words) != "", len(l.Palette) > 0, key && l.KeyOf() != ""
+}
+
+// lookLine is the Look's sentence: "Look: 35 mm film, soft grain. Palette: rust, deep navy."
+func lookLine(l *magic.LookBook, words, palette bool) string {
+	var parts []string
+	if words {
+		parts = append(parts, "Look: "+strings.TrimSpace(l.Words))
+	}
+	if palette {
+		parts = append(parts, "Palette: "+colourNames(l))
+	}
+	return sentences(parts...)
+}
+
+// colourNames are a Look's colours by name: "rust, deep navy, bone".
+func colourNames(l *magic.LookBook) string {
+	names := make([]string, 0, len(l.Palette))
+	for _, c := range l.Palette {
+		names = append(names, strings.TrimSpace(c.Name))
+	}
+	return strings.Join(names, ", ")
+}
+
+// endSentence is text ending in a full stop (or its own ! or ?); "" stays "".
+func endSentence(text string) string {
+	text = strings.TrimSpace(text)
+	if text != "" && !strings.ContainsAny(text[len(text)-1:], ".!?") {
+		text += "."
+	}
+	return text
+}
+
+// lookRef adds the Look's key to pics as the last reference when block b's run takes it and model w has a picture
+// slot free (the Look never pushes a run over its model's limit; it drops out first) and the key is still your image.
+func (s *Service) lookRef(ctx context.Context, tx pgx.Tx, ownerID string, d magic.Doc, b *magic.Block, w registry.Workflow, pics *magicPics) error {
+	if _, _, key := lookParts(d, b); !key {
+		return nil
+	}
+	lim := modelRefs(w)
+	if lim == nil || len(pics.Refs) >= lim.Images || len(pics.Refs)+len(pics.Videos)+len(pics.Audios) >= lim.Total {
+		return nil
+	}
+	t := d.LookFor(b).KeyOf()
+	_, rows, err := loadTakes(ctx, tx, ownerID, []string{t})
+	if row, ok := rows[t]; err != nil || !ok || row.Kind != "image" {
+		return err
+	}
+	pics.Refs, pics.RefAssets = append(pics.Refs, t), append(pics.RefAssets, lookMark)
+	return nil
 }
 
 // stillSize is a still's size in shape w:h at 1K (its long side 1024); fitSize then caps it and puts it on the grid.
@@ -741,7 +787,7 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 		if _, refs, ok := param("refs"); ok {
 			mention = refs.Mention
 		}
-		inputs[path] = magicPrompt(d, b, mention, pics.RefAssets)
+		inputs[path] = shotPrompt(d, b, mention, pics)
 	}
 	if path, _, ok := param("line"); ok {
 		inputs[path] = reqString(req, "line")
@@ -837,7 +883,27 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 		inputs[path] = rows
 	}
 	rowsOf := map[string][]any{}
-	for _, end := range []struct{ field, take string }{{"first", pics.First}, {"last", pics.Last}} {
+	ends := []struct{ field, take string }{{"first", pics.First}, {"last", pics.Last}}
+	if path, p, ok := param("first"); ok && len(pics.Keys) > 0 && p.Type != "image" { // API 1.127: panels as keyframes
+		rows, at := []any{}, rowField(p, "seconds")
+		end := math.Floor((frames-1)/fps*10) / 10 // the clip's last frame, on the 0.1 s grid
+		used := map[float64]bool{}
+		for _, k := range pics.Keys {
+			row := map[string]any{rowField(p, "Image"): map[string]any{"take_id": k.Take}}
+			if at != "" {
+				s := min(math.Floor(k.S*10)/10, max(end, 0))
+				if f := math.RoundToEven(s * fps); used[f] { // short panels or a short shot: one key per frame, the first kept
+					continue
+				} else {
+					used[f] = true
+				}
+				row[at] = s
+			}
+			rows = append(rows, row)
+		}
+		rowsOf[path], ends = rows, nil
+	}
+	for _, end := range ends {
 		path, p, ok := param(end.field)
 		switch {
 		case !ok:
@@ -883,13 +949,26 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 	return inputs
 }
 
-// shownTake is the take block b shows: its pinned one, else its latest ("" none).
+// shownTake is the take block b shows: a frame's first panel's in its look; its pinned one, else its latest ("" none).
 func shownTake(b *magic.Block) string {
+	if b.Kind == "frame" {
+		return magic.FrameTake(b)
+	}
 	if b.Pinned != nil {
 		return *b.Pinned
 	}
 	if len(b.Takes) > 0 {
 		return b.Takes[len(b.Takes)-1]
+	}
+	return ""
+}
+
+// panelPick is panel id's Film take on frame x ("" none).
+func panelPick(x *magic.Block, id string) string {
+	for _, p := range magic.Panels(x) {
+		if p.ID == id {
+			return p.Takes["film"]
+		}
 	}
 	return ""
 }
@@ -912,14 +991,11 @@ func findAsset(d magic.Doc, id string) *magic.Asset {
 	return nil
 }
 
-// pickRefs are a block's picture picks: first, last (from_frame's take when it has no first) and refs; missing
-// blocks and assets are left out.
+// pickRefs are a block's own picture picks: first, last and refs (a shot made from a frame with none gets its
+// panels', frameShot).
 func pickRefs(d magic.Doc, b *magic.Block) (first, last map[string]any, refs []map[string]any) {
 	first, _ = b.Request["first"].(map[string]any)
 	last, _ = b.Request["last"].(map[string]any)
-	if first == nil && b.FromFrame != nil {
-		first = map[string]any{"block": *b.FromFrame, "part": "take"}
-	}
 	return first, last, reqRefs(b.Request)
 }
 
@@ -955,6 +1031,9 @@ func hashInputs(d magic.Doc, b *magic.Block, wholeSheet bool) string {
 		}
 		id, _ := r["block"].(string)
 		if x := findBlock(d, id); x != nil {
+			if r["part"] == "panel" { // API 1.127: a panel's Film take
+				return []any{panelPick(x, reqString(r, "panel")), r["part"], r["panel"]}
+			}
 			return []any{shownTake(x), r["part"]}
 		}
 		return nil
@@ -978,14 +1057,28 @@ func hashInputs(d magic.Doc, b *magic.Block, wholeSheet bool) string {
 	// a shot made from a frame follows the frame's request too (its words make the shot's prompt)
 	// (appended only then, so a hash kept from before 1.83 still matches)
 	parts := []any{req, b.Length, pick(first), pick(last), picked, voice}
-	if b.FromFrame != nil {
+	if b.FromFrame != nil { // API 1.127: its frame's words, assets and panels in its look
 		if x := findBlock(d, *b.FromFrame); x != nil {
-			parts = append(parts, x.Request)
+			parts = append(parts, frameInputs(d, x, magic.PanelsLook(b)))
 		}
 	}
 	// API 1.85: a sound made from a shot's video follows the shot's take (appended only then, as above)
 	if from := reqString(b.Request, "from"); from != "" {
 		parts = append(parts, pick(map[string]any{"block": from}))
+	}
+	// API 1.127: the parts of the Look its run takes (appended only then, so a board with no Look keeps its hashes)
+	if words, palette, key := lookParts(d, b); words || palette || key {
+		look, l := map[string]any{}, d.LookFor(b) // its own, its scene's or the board's: an own Look's change reaches only its blocks
+		if words {
+			look["words"] = l.Words
+		}
+		if palette {
+			look["palette"] = l.Palette
+		}
+		if key {
+			look["key"] = l.KeyOf()
+		}
+		parts = append(parts, map[string]any{"look": look})
 	}
 	data, _ := json.Marshal(parts)
 	sum := sha256.Sum256(data)
@@ -994,15 +1087,21 @@ func hashInputs(d magic.Doc, b *magic.Block, wholeSheet bool) string {
 
 // magicPicture is the picture take of a pick: an asset's first sheet take; a block's shown take, or (a video) its
 // first or last frame take, made at once as POST /takes/{id}/frame does; "" for a pick of nothing.
-func (s *Service) magicPicture(ctx context.Context, tx pgx.Tx, ownerID string, d magic.Doc, r map[string]any, end string) (string, error) {
+// frame names a first or last frame pick ("first", "last"): an asset's sheet is never one (API 1.127, framePicture);
+// "" for a reference.
+func (s *Service) magicPicture(ctx context.Context, tx pgx.Tx, ownerID string, d magic.Doc, r map[string]any, end, frame string) (string, error) {
 	if r == nil {
 		return "", nil
 	}
 	if id, ok := r["asset"].(string); ok {
-		if a := findAsset(d, id); a != nil && len(a.Sheet) > 0 {
-			return a.Sheet[0], nil
+		a := findAsset(d, id)
+		switch {
+		case a == nil || len(a.Sheet) == 0:
+			return "", nil
+		case frame != "":
+			return framePicture(a, frame)
 		}
-		return "", nil
+		return a.Sheet[0], nil
 	}
 	id, _ := r["block"].(string)
 	x := findBlock(d, id)
@@ -1010,6 +1109,17 @@ func (s *Service) magicPicture(ctx context.Context, tx pgx.Tx, ownerID string, d
 		return "", nil
 	}
 	name := strings.Split(x.Name, " · ")[0]
+	if r["part"] == "panel" { // API 1.127: a frame's panel, its Film take
+		ps := magic.Panels(x)
+		i := slices.IndexFunc(ps, func(p magic.Panel) bool { return p.ID == reqString(r, "panel") })
+		switch {
+		case i < 0:
+			return "", network.NewUnprocessableError(name+" has no such panel", nil)
+		case ps[i].Takes["film"] == "":
+			return "", network.NewUnprocessableError(magic.PanelLabel(x, i)+" has no Film take yet", nil)
+		}
+		return ps[i].Takes["film"], nil
+	}
 	take := shownTake(x)
 	if take == "" {
 		return "", network.NewUnprocessableError(name+" has no take yet", nil)
@@ -1053,6 +1163,26 @@ func (s *Service) magicPicture(ctx context.Context, tx pgx.Tx, ownerID string, d
 // ref_videos or ref_audios (API 1.116) a block's take of that kind goes there as it is; every other pick is a picture
 // (magicPicture). frames false (the plan) leaves out a pick whose picture is a frame still to make.
 func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID, boardID string, d magic.Doc, b *magic.Block, w registry.Workflow, pics *magicPics, frames bool) error {
+	if fp := frameShot(w, d, b); fp != nil { // API 1.127: a shot made from a frame: its panels, unless it picks its own
+		pics.Prompt = fp.prompt
+		if !ownPicks(b) {
+			pics.First, pics.Last, pics.Keys = fp.pics.First, fp.pics.Last, fp.pics.Keys
+			pics.Refs, pics.RefAssets = fp.pics.Refs, fp.pics.RefAssets
+			if fp.mode != "references" {
+				return nil
+			}
+			sounds := *b // its voice picks (sounds) go with the panels, after them
+			sounds.Request = maps.Clone(b.Request)
+			var keep []any
+			for _, r := range reqRefs(b.Request) {
+				if soundPick(r) {
+					keep = append(keep, r)
+				}
+			}
+			sounds.Request["refs"] = keep
+			b = &sounds
+		}
+	}
 	if _, ok := w.Standard.Fields["refs"]; !ok {
 		return nil
 	}
@@ -1121,7 +1251,7 @@ func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID, boardID str
 				continue
 			}
 		}
-		t, err := s.magicPicture(ctx, tx, ownerID, d, r, "last")
+		t, err := s.magicPicture(ctx, tx, ownerID, d, r, "last", "")
 		if err != nil {
 			return err
 		}
@@ -1129,7 +1259,7 @@ func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID, boardID str
 			pics.Refs, pics.RefAssets = append(pics.Refs, t), append(pics.RefAssets, asset)
 		}
 	}
-	return nil
+	return s.lookRef(ctx, tx, ownerID, d, b, w, pics) // API 1.127: the Look's key, last
 }
 
 // voiceRef is an audio pick's take (API 1.120): an asset's voice clip ({asset, part: voice}) and its part, or line n
@@ -1220,6 +1350,7 @@ type magicRunRow struct {
 	UpscaleOf                *string     // API 1.124: an upscale run's source take
 	Draft                    bool        // API 1.124: a Draft, then upscale pair's draft run
 	Upscale                  *upscaleKey // API 1.124: an upscale run's key, or the upscale a draft run queues
+	Panel                    *string     // API 1.127: a frame's panel
 }
 
 // takeFits is whether a take of kind takeKind joins a block of kind (API 1.85): a voice, music or sound block takes
@@ -1257,8 +1388,8 @@ func boardRuns(ctx context.Context, tx pgx.Tx, boardID string, d magic.Doc) ([]m
 			ORDER BY n.key LIMIT 1), m.tail::float8,
 		coalesce((SELECT array_agg(coalesce((coalesce(t.video, t.audio)->>'duration_s')::float8, 0) ORDER BY o.idx)
 			FROM run_outputs o JOIN takes t ON t.id = o.take_id AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'),
-		m.width, m.height, m.fps, m.revoice_of::text, m.upscale_of::text, m.draft, m.upscale
-		FROM (SELECT *, row_number() OVER (PARTITION BY block, turn ORDER BY created_at DESC) AS n FROM magic_runs
+		m.width, m.height, m.fps, m.revoice_of::text, m.upscale_of::text, m.draft, m.upscale, m.panel
+		FROM (SELECT *, row_number() OVER (PARTITION BY block, turn, panel, label ORDER BY created_at DESC) AS n FROM magic_runs
 			WHERE board_id = $1 AND asset IS NULL) m
 		JOIN runs r ON r.id = m.run_id AND r.deleted_at IS NULL
 		WHERE m.n <= $2 ORDER BY m.created_at, m.run_id`, boardID, maxBlockRuns)
@@ -1274,7 +1405,7 @@ func boardRuns(ctx context.Context, tx pgx.Tx, boardID string, d magic.Doc) ([]m
 func atCanvas(d magic.Doc, runs []magicRunRow) {
 	for i, r := range runs {
 		b := runBlockOf(d, r.Block)
-		if r.FPS == nil || *r.FPS == d.Target.FPS || b == nil {
+		if r.FPS == nil || *r.FPS == d.Target.FPS || b == nil || r.Panel != nil { // a panel's inputs have no length
 			continue
 		}
 		n := magic.Rescale(b.Length, d.Target.FPS, *r.FPS)
@@ -1342,6 +1473,8 @@ func blockStatuses(d magic.Doc, runs []magicRunRow) map[string]dto.MagicStatus {
 		}
 		if isDialogue(b) {
 			out[b.ID] = dialogueStatus(d, b, mine)
+		} else if b.Kind == "frame" { // API 1.127: its panels' in its look
+			out[b.ID] = panelStatuses(d, b, mine, magic.LookOf(b))
 		} else {
 			out[b.ID] = runStatus(mine, shownTake(b), func(h string) bool { return sameInputs(d, b, h) })
 			if out[b.ID].Status == "done" && shortTail(d, b, mine) {
@@ -1526,13 +1659,18 @@ func (s *Service) boardExtras(ctx context.Context, tx pgx.Tx, row boardRow, out 
 			turn := runTurn(hashes[b.ID], r)
 			current = turn < len(hashes[b.ID]) && r.InputsHash == hashes[b.ID][turn]
 			r.Turn = &turn
+		case b != nil && r.Panel != nil: // API 1.127: against its panel in its look
+			if ps := magic.Panels(b); slices.ContainsFunc(ps, func(p magic.Panel) bool { return p.ID == *r.Panel }) {
+				p := ps[slices.IndexFunc(ps, func(p magic.Panel) bool { return p.ID == *r.Panel })]
+				current = r.InputsHash == panelHash(d, b, p, deref(r.Label))
+			}
 		case b != nil && r.Turn == nil:
 			current = sameInputs(d, b, r.InputsHash)
 		}
 		r.Takes = fitTakes(b, r) // API 1.85: a sound block's run lists its audio take
 		out.Runs = append(out.Runs, dto.MagicBlockRun{Block: r.Block, RunID: r.RunID, WorkflowID: r.WorkflowID,
 			Status: r.Status, Progress: runPercent(r.Progress), Error: r.Error, Takes: r.Takes, Seed: r.Seed,
-			Current: current, By: by, CreatedAt: r.CreatedAt, RenderS: r.RenderS, Style: r.Label, Turn: r.Turn,
+			Current: current, By: by, CreatedAt: r.CreatedAt, RenderS: r.RenderS, Style: r.Label, Turn: r.Turn, Panel: r.Panel,
 			Variant: s.variantTitle(r.ModelKind, r.Variant), Tail: r.Tail, RevoiceOf: r.RevoiceOf, UpscaleOf: r.UpscaleOf,
 			Draft: map[bool]*bool{true: new(true)}[r.Draft]})
 		for _, t := range r.Takes {
@@ -1603,12 +1741,34 @@ func boardSession(ctx context.Context, tx pgx.Tx, row *boardRow) (string, error)
 // blocks that do not exist and an unknown lane are 422s.
 func pickBlocks(d magic.Doc, pick dto.MagicPick, status map[string]dto.MagicStatus) ([]*magic.Block, error) {
 	var out []*magic.Block
+	if pick.Panels != nil { // API 1.127: frames, or panels of them
+		for _, pp := range pick.Panels {
+			b := findBlock(d, pp.Block)
+			switch {
+			case b == nil:
+				return nil, network.NewUnprocessableError("unknown block "+pp.Block, nil)
+			case b.Kind != "frame":
+				return nil, network.NewUnprocessableError(b.Name+" is not a frame: pick it in blocks", nil)
+			case pp.Panel != nil && !slices.ContainsFunc(magic.Panels(b), func(p magic.Panel) bool { return p.ID == *pp.Panel }):
+				return nil, network.NewUnprocessableError(b.Name+" has no panel "+*pp.Panel, nil)
+			case d.IsOff(b):
+				return nil, network.NewConflictError(b.Name+" is turned off: turn it on to run", nil)
+			}
+			if !slices.Contains(out, b) {
+				out = append(out, b)
+			}
+		}
+		return out, nil
+	}
 	switch {
 	case pick.Blocks != nil:
 		for _, id := range pick.Blocks {
 			b := runBlockOf(d, id) // API 1.82: or a morph
 			if b == nil {
 				return nil, network.NewUnprocessableError("unknown block "+id, nil)
+			}
+			if b.Kind == "scene" { // API 1.127
+				return nil, network.NewUnprocessableError(magic.NoSceneRun, nil)
 			}
 			if d.IsOff(b) { // API 1.115
 				return nil, network.NewConflictError(b.Name+" is turned off: turn it on to run", nil)
@@ -1620,13 +1780,13 @@ func pickBlocks(d magic.Doc, pick dto.MagicPick, status map[string]dto.MagicStat
 			return nil, network.NewUnprocessableError("unknown lane "+*pick.Lane, nil)
 		}
 		for _, b := range withMorphs(d) {
-			if b.Lane == *pick.Lane && !d.IsOff(b) { // API 1.115: off blocks run nothing
+			if b.Lane == *pick.Lane && !d.IsOff(b) && b.Kind != "scene" { // API 1.115: off blocks run nothing; 1.127 scenes
 				out = append(out, b)
 			}
 		}
 	default:
 		for _, b := range withMorphs(d) {
-			if st := status[b.ID].Status; st != "done" && st != "running" && !d.IsOff(b) {
+			if st := status[b.ID].Status; st != "done" && st != "running" && !d.IsOff(b) && b.Kind != "scene" {
 				out = append(out, b)
 			}
 		}
@@ -1640,6 +1800,26 @@ func pickBlocks(d magic.Doc, pick dto.MagicPick, status map[string]dto.MagicStat
 			cmp.Compare(a.At, b.At))
 	})
 	return out, nil
+}
+
+// panelDraws are each frame's Draw a pick asks: its named panels (nil: the rule, also when the frame is named whole
+// once) and the look ("" each frame's own).
+func panelDraws(pick dto.MagicPick) map[string]drawPick {
+	out := map[string]drawPick{}
+	whole := map[string]bool{}
+	for _, pp := range pick.Panels {
+		dp := out[pp.Block]
+		if pp.Panel == nil {
+			whole[pp.Block] = true
+		} else {
+			dp.only = append(dp.only, *pp.Panel)
+		}
+		out[pp.Block] = dp
+	}
+	for id := range whole {
+		out[id] = drawPick{}
+	}
+	return out
 }
 
 // RunMagicBoard answers POST …/run: each picked block's request as `count` runs in the board's session.
@@ -1667,12 +1847,13 @@ func (s *Service) RunMagicBoard(ctx context.Context, caller common.Caller, id st
 		if err != nil {
 			return err
 		}
-		named := body.Blocks != nil
+		draws := panelDraws(body.MagicPick)
+		named := body.Blocks != nil || body.Panels != nil
 		ws := s.registry.Workflows()
 		for _, b := range blocks {
 			name := strings.Split(b.Name, " · ")[0]
 			why := whyNot(ws, d, b)
-			if why == "" && status[b.ID].Status == "running" {
+			if why == "" && status[b.ID].Status == "running" && b.Kind != "frame" { // a frame: per panel (runPanels)
 				if named {
 					return network.NewConflictError(name+" is already running", nil)
 				}
@@ -1695,7 +1876,11 @@ func (s *Service) RunMagicBoard(ctx context.Context, caller common.Caller, id st
 			if err != nil {
 				return err
 			}
-			made, err := s.runBlock(ctx, sp, caller, &row, session, d, b)
+			draw := draws[b.ID]
+			if body.Look != nil {
+				draw.look = *body.Look
+			}
+			made, err := s.runBlock(ctx, sp, caller, &row, session, d, b, draw)
 			var refused *network.APIError
 			if errors.As(err, &refused) && refused.Code < 500 {
 				if err := sp.Rollback(ctx); err != nil {
@@ -1736,9 +1921,12 @@ func (s *Service) RunMagicBoard(ctx context.Context, caller common.Caller, id st
 
 // runBlock makes block b's runs (its count, seeds from its seed) in the board's session and indexes them; a
 // dialogue's are one run per turn (API 1.89).
-func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller, row *boardRow, session string, d magic.Doc, b *magic.Block) ([]dto.Run, error) {
+func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller, row *boardRow, session string, d magic.Doc, b *magic.Block, draw drawPick) ([]dto.Run, error) {
 	if isDialogue(b) {
 		return s.runTurns(ctx, tx, caller, row, session, d, b)
+	}
+	if b.Kind == "frame" { // API 1.127: one run per panel
+		return s.runPanels(ctx, tx, caller, row, session, d, b, draw)
 	}
 	// API 1.124: Draft, then upscale: a current draft is upscaled again when the canvas or the model changed, else
 	// the request runs at the draft size and its take is upscaled when it succeeds (ChainUpscale)
@@ -1755,12 +1943,12 @@ func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	var err error
 	// only the picks its model takes: a request keeps first, last and refs across a model switch (API 1.116)
 	if _, ok := w.Standard.Fields["first"]; ok {
-		if pics.First, err = s.magicPicture(ctx, tx, row.OwnerID, d, first, "last"); err != nil {
+		if pics.First, err = s.magicPicture(ctx, tx, row.OwnerID, d, first, "last", "first"); err != nil {
 			return nil, err
 		}
 	}
 	if _, ok := w.Standard.Fields["last"]; ok {
-		if pics.Last, err = s.magicPicture(ctx, tx, row.OwnerID, d, last, "first"); err != nil {
+		if pics.Last, err = s.magicPicture(ctx, tx, row.OwnerID, d, last, "first", "last"); err != nil {
 			return nil, err
 		}
 	}
@@ -1774,11 +1962,7 @@ func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller,
 		count = 1
 	}
 	hash, via := inputsHash(d, b), common.ViaOf(caller.Via)
-	var label *string // a frame keeps the style it is drawn in
-	if b.Kind == "frame" {
-		style := cmp.Or(reqString(b.Request, "style"), "film")
-		label = &style
-	}
+	var label *string
 	var tail *float64 // API 1.106: the seconds it runs past its block for a crossfade
 	if n := magic.Tail(d, b); n > 0 {
 		tail = new(float64(n) / float64(d.Target.FPS))
@@ -1872,9 +2056,10 @@ func (s *Service) runTurns(ctx context.Context, tx pgx.Tx, caller common.Caller,
 // block or board gone since leaves the take in the gallery.
 func magicFill(ctx context.Context, tx pgx.Tx, run model.Run, takeID string) error {
 	var boardID, block string
-	var asset, label *string
-	err := tx.QueryRow(ctx, `SELECT board_id::text, block, asset, label FROM magic_runs WHERE run_id = $1 AND owner_id = $2`,
-		run.ID, run.OwnerID).Scan(&boardID, &block, &asset, &label)
+	var asset, label, panel *string
+	var first bool
+	err := tx.QueryRow(ctx, `SELECT board_id::text, block, asset, label, first, panel FROM magic_runs WHERE run_id = $1
+		AND owner_id = $2`, run.ID, run.OwnerID).Scan(&boardID, &block, &asset, &label, &first, &panel)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	} else if err != nil {
@@ -1888,8 +2073,8 @@ func magicFill(ctx context.Context, tx pgx.Tx, run model.Run, takeID string) err
 		return err
 	}
 	doc := row.doc()
-	if asset != nil { // a view Make views made joins the asset's sheet, named
-		if !addView(doc, *asset, takeID, deref(label)) {
+	if asset != nil { // a view Make views made joins the asset's sheet, named (a sheet first, API 1.127)
+		if !addView(doc, *asset, takeID, deref(label), first) {
 			return nil
 		}
 	} else if b := findBlock(doc, block); b == nil || slices.Contains(b.Takes, takeID) || len(b.Takes) >= 200 {
@@ -1898,6 +2083,9 @@ func magicFill(ctx context.Context, tx pgx.Tx, run model.Run, takeID string) err
 		return err // API 1.85: MMAudio's video with the sound stays in the Gallery
 	} else {
 		b.Takes = append(b.Takes, takeID)
+		if panel != nil { // API 1.127: a panel shows its newest take in the look it was drawn in
+			setPanelTake(b, *panel, deref(label), takeID, true)
+		}
 	}
 	if why := magic.Check(doc); why != "" {
 		return fmt.Errorf("magic fill of %s: %s", block, why)
@@ -1948,6 +2136,23 @@ func magicTitle(ctx context.Context, tx pgx.Tx, run model.Run, takeID string) er
 	return err
 }
 
+// setPanelTake puts take on frame b's panel id as its take in look (over one it has only when replace).
+func setPanelTake(b *magic.Block, id, look, take string, replace bool) {
+	if !slices.Contains(magic.Looks, look) {
+		return
+	}
+	ps := magic.Panels(b)
+	for i := range ps {
+		if ps[i].ID == id && (replace || ps[i].Takes[look] == "") {
+			if ps[i].Takes == nil {
+				ps[i].Takes = map[string]string{}
+			}
+			ps[i].Takes[look] = take
+			magic.SetPanels(b, ps)
+		}
+	}
+}
+
 // takeFitsBlock is whether take id fits block b (takeFits).
 func takeFitsBlock(ctx context.Context, tx pgx.Tx, b *magic.Block, id string) (bool, error) {
 	var kind string
@@ -1964,8 +2169,10 @@ func withRunTakes(ctx context.Context, tx pgx.Tx, boardID string, doc magic.Doc)
 		Block, TakeID string
 		Asset, Label  *string
 		Kind          string
+		First         bool
+		Panel         *string
 	}
-	rows, err := collect[made](ctx, tx, `SELECT m.block, o.take_id::text, m.asset, m.label, t.kind::text FROM magic_runs m
+	rows, err := collect[made](ctx, tx, `SELECT m.block, o.take_id::text, m.asset, m.label, t.kind::text, m.first, m.panel FROM magic_runs m
 		JOIN run_outputs o ON o.run_id = m.run_id JOIN takes t ON t.id = o.take_id AND t.deleted_at IS NULL
 		WHERE m.board_id = $1 ORDER BY m.created_at, o.idx`, boardID)
 	if err != nil || len(rows) == 0 {
@@ -1974,10 +2181,13 @@ func withRunTakes(ctx context.Context, tx pgx.Tx, boardID string, doc magic.Doc)
 	doc = doc.Clone()
 	for _, r := range rows {
 		if r.Asset != nil {
-			addView(doc, *r.Asset, r.TakeID, deref(r.Label))
+			addView(doc, *r.Asset, r.TakeID, deref(r.Label), r.First)
 		} else if b := findBlock(doc, r.Block); b != nil && !slices.Contains(b.Takes, r.TakeID) && len(b.Takes) < 200 &&
 			takeFits(b.Kind, r.Kind) {
 			b.Takes = append(b.Takes, r.TakeID)
+			if r.Panel != nil { // API 1.127: a panel with no take in that look gets it back
+				setPanelTake(b, *r.Panel, deref(r.Label), r.TakeID, false)
+			}
 		}
 	}
 	return doc, nil
@@ -2095,17 +2305,56 @@ func (s *Service) PlanMagicBoard(ctx context.Context, caller common.Caller, id s
 		if err != nil {
 			return err
 		}
-		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, blocks, &out)
+		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, blocks, &out, body)
 	})
 	return out, err
 }
 
 // planBlocks fills out with blocks' estimates on document d (owner's rates), the totals, the run order and the ask
 // rule.
-func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Caller, ownerID, boardID string, d magic.Doc, blocks []*magic.Block, out *dto.MagicPlan) error {
+func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Caller, ownerID, boardID string, d magic.Doc, blocks []*magic.Block, out *dto.MagicPlan, pick *dto.MagicPick) error {
 	var err error
 	if out.LimitMinutes, err = askAbove(ctx, tx); err != nil {
 		return err
+	}
+	var frameStatus map[string]dto.MagicStatus // API 1.127: a frame's Draw makes a run per panel to draw
+	draws := map[string]drawPick{}
+	if pick != nil {
+		draws = panelDraws(*pick)
+	}
+	panelsOf := func(b *magic.Block) (*magic.Block, int, error) {
+		if frameStatus == nil {
+			runs, err := boardRuns(ctx, tx, boardID, d)
+			if err != nil {
+				return nil, 0, err
+			}
+			frameStatus = map[string]dto.MagicStatus{}
+			for _, x := range d.Blocks {
+				if x.Kind == "frame" {
+					var mine []magicRunRow
+					for _, r := range runs {
+						if r.Block == x.ID {
+							mine = append(mine, r)
+						}
+					}
+					look := magic.LookOf(x)
+					if pick != nil && pick.Look != nil {
+						look = *pick.Look
+					}
+					frameStatus[x.ID] = panelStatuses(d, x, mine, look)
+				}
+			}
+		}
+		draw := draws[b.ID]
+		look := magic.LookOf(b)
+		if pick != nil && pick.Look != nil {
+			look = *pick.Look
+		}
+		ps := panelsToDraw(frameStatus[b.ID], b, draw.only)
+		if len(ps) == 0 {
+			return panelBlock(b, magic.Panel{}, look), 0, nil
+		}
+		return panelBlock(b, ps[0], look), len(ps), nil
 	}
 	ws := s.registry.Workflows()
 	total, runs, known, unknownRun := 0.0, 0.0, true, false // runs: the total without board frames (they never ask)
@@ -2133,9 +2382,14 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 		}
 		// the host and peak as POST /runs/plan answers them, for the request without its pictures (a dialogue: its
 		// first turn's), on its Run on host when it has one
-		pb0 := b
+		pb0, panels := b, 1
 		if isDialogue(b) {
 			pb0 = turnBlock(b, 0)
+		}
+		if b.Kind == "frame" {
+			if pb0, panels, err = panelsOf(b); err != nil {
+				return err
+			}
 		}
 		// API 1.116: a video model's references are planned with the takes they send (its add-on, Turbo Ref, and the
 		// peak follow them; a frame still to make is left out), and the run's own refusal is the block's reason
@@ -2175,6 +2429,9 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 			count = 1
 		}
 		units := blockUnits(pd, b) * min(max(count, 1), 4)
+		if b.Kind == "frame" {
+			units = blockUnits(pd, b) * float64(panels) // one still per panel
+		}
 		// API 1.94: the estimate follows the variant: your runs of it there, else the pack's rate, which is its own
 		// variant's (another variant with no runs of yours is unknown)
 		variant := runVariant(w, b.Request)
@@ -2286,14 +2543,14 @@ func (s *Service) PlanMagicDoc(ctx context.Context, caller common.Caller, id str
 		}
 		var blocks []*magic.Block
 		for _, b := range ids {
-			if x := runBlockOf(d, b); x != nil && !d.IsOff(x) {
+			if x := runBlockOf(d, b); x != nil && !d.IsOff(x) && x.Kind != "scene" { // API 1.127: scenes never run
 				blocks = append(blocks, x)
 			}
 		}
 		if blocks, err = pickBlocks(d, dto.MagicPick{Blocks: idsOf(blocks)}, nil); err != nil || len(blocks) == 0 {
 			return err
 		}
-		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, blocks, &out)
+		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, blocks, &out, nil)
 	})
 	return out, err
 }

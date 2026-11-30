@@ -18,8 +18,8 @@ import (
 func (s *mcpServer) magicHandlers() map[string]toolFunc {
 	board := func(in args) string { return "/magic/boards/" + in.esc("board_id") }
 	pick := func(in args) map[string]any {
-		p := in.pick("blocks", "lane", "stale")
-		if len(p) == 0 {
+		p := in.pick("blocks", "lane", "stale", "panels", "look") // API 1.127: frames' panels, the look
+		if len(in.pick("blocks", "lane", "stale", "panels")) == 0 {
 			p["stale"] = true // plan_board's default: every block that is not done
 		}
 		return p
@@ -103,7 +103,7 @@ func (s *mcpServer) magicHandlers() map[string]toolFunc {
 		}),
 		"run_blocks": plain(func(ctx context.Context, in args) (any, error) {
 			// the plan first, so the answer carries the estimate (the in-app card's ask is the client's here)
-			p := in.pick("blocks", "lane", "stale")
+			p := in.pick("blocks", "lane", "stale", "panels", "look") // API 1.127: frames' panels, the look
 			plan, err := s.send(ctx, http.MethodPost, board(in)+"/plan", p, http.StatusOK)
 			if err != nil {
 				return nil, err
@@ -139,7 +139,7 @@ func (s *mcpServer) magicHandlers() map[string]toolFunc {
 				Started json.RawMessage `json:"started"`
 			}
 			if err := s.c.callCtx(ctx, http.MethodPost, "/v1/studio"+board(in)+"/assets/"+in.esc("asset")+"/views",
-				in.pick("revision", "views", "model", "width", "height", "advanced", "reference"), http.StatusAccepted, &r); err != nil {
+				in.pick("revision", "views", "model", "width", "height", "advanced", "reference", "detail", "first"), http.StatusAccepted, &r); err != nil {
 				return nil, err
 			}
 			// seconds null (unknown): studio plans views in process, no route answers that estimate
@@ -220,6 +220,20 @@ type agentView struct {
 		Length int     `json:"length"`
 		TakeID *string `json:"take_id"`
 		Status string  `json:"status"`
+		// API 1.127: a frame's look and panels
+		Request struct {
+			Look string `json:"look"`
+		} `json:"request"`
+		Panels []struct {
+			ID     string            `json:"id"`
+			N      int               `json:"n"`
+			Length int               `json:"length"`
+			AtS    float64           `json:"at_s"`
+			EndS   float64           `json:"end_s"`
+			Action string            `json:"action"`
+			Line   string            `json:"line"`
+			Takes  map[string]string `json:"takes"`
+		} `json:"panels"`
 	} `json:"blocks"`
 }
 
@@ -234,8 +248,26 @@ func (v agentView) frame(at float64) map[string]any {
 		}
 		for _, b := range v.Blocks {
 			if b.Lane == l.ID && b.At <= f && f < b.At+b.Length {
-				shown = append(shown, map[string]any{"lane": l.ID, "block": b.ID, "name": b.Name, "kind": b.Kind,
-					"take_id": b.TakeID, "offset_s": math.Round(float64(f-b.At)/fps*1000) / 1000, "status": b.Status})
+				one := map[string]any{"lane": l.ID, "block": b.ID, "name": b.Name, "kind": b.Kind,
+					"take_id": b.TakeID, "offset_s": math.Round(float64(f-b.At)/fps*1000) / 1000, "status": b.Status}
+				look, from := "film", 0 // API 1.127: the panel there, as studio's panelAt
+				if b.Request.Look == "sketch" {
+					look = "sketch"
+				}
+				for _, p := range b.Panels {
+					if f-b.At < from+p.Length {
+						var take *string
+						if t := p.Takes[look]; t != "" {
+							take = &t
+						}
+						one["panel"] = map[string]any{"id": p.ID, "n": p.N, "look": look, "take": take,
+							"seconds_in": math.Round((float64(f-b.At-from)/float64(p.Length))*(p.EndS-p.AtS)*1000) / 1000,
+							"action":     p.Action, "line": p.Line}
+						break
+					}
+					from += p.Length
+				}
+				shown = append(shown, one)
 			}
 		}
 	}

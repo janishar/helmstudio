@@ -122,7 +122,7 @@ func TestAssistantMagic(t *testing.T) {
 		t.Fatal(bad)
 	}
 	// asset pictures go on the asset's sheet: a lane named for them, or an image on one, is refused (try and edit alike)
-	sheet := "Asset pictures go on the asset's sheet: use make_views {asset, views}, not a lane or blocks of their own."
+	sheet := "Asset pictures go on the asset's sheet: use make_views {asset} (its sheet), not a lane or blocks of their own."
 	cast := []any{map[string]any{"op": "lane_add", "lane": map[string]any{"id": "cast", "name": "Characters", "role": "free"}},
 		map[string]any{"op": "add", "mode": "insert", "block": map[string]any{"id": "c1", "lane": "cast", "at": 0, "length": 24,
 			"kind": "image", "name": "Mara", "request": map[string]any{"kind": "image", "prompt": "@mara front view", "model": "echo-image"},
@@ -308,6 +308,10 @@ func TestAssistantMagic(t *testing.T) {
 	if p := preview(asks("make_views", map[string]any{"board_id": id, "revision": revision(), "asset": "mara", "views": []string{"Top"}})); fmt.Sprint(p["rest"].(map[string]any)["names"]) != "[Top]" {
 		t.Fatal(p)
 	}
+	// API 1.127: no views is the asset's sheet
+	if p := preview(asks("make_views", map[string]any{"board_id": id, "revision": revision(), "asset": "mara", "detail": "her scarf"})); fmt.Sprint(p["rest"].(map[string]any)["names"]) != "[Sheet]" {
+		t.Fatal(p)
+	}
 
 	// another user's board, bad args
 	other := e.call(userB, "POST", "/v1/studio/assistant/threads", map[string]any{"client_id": tabA}, 201)["id"].(string)
@@ -454,5 +458,30 @@ func TestAssistantEditToH3References(t *testing.T) {
 				t.Fatal(est)
 			}
 		}
+	}
+}
+
+// Plan 51 review: run_blocks with a panel pick that asks first (Ask) redraws only the panels picked, not the frame.
+func TestAssistantRunPanelsAsk(t *testing.T) {
+	e := setup(t)
+	e.assistantOn()
+	thread := e.call(userA, "POST", "/v1/studio/assistant/threads", map[string]any{"client_id": tabA}, 201)["id"].(string)
+	doc := magicRunBoard(e.clipTake(userA, 2, true, nil))
+	doc["lanes"] = append([]any{map[string]any{"id": "story", "name": "Storyboard", "role": "storyboard"}}, doc["lanes"].([]any)...)
+	doc["blocks"] = append(doc["blocks"].([]any), map[string]any{"id": "f1", "lane": "story", "at": 0, "length": 48,
+		"kind": "frame", "name": "Frame 1", "request": map[string]any{"kind": "frame", "prompt": "rain",
+			"panels": []any{map[string]any{"id": "p1", "length": 24, "action": "waits"}, map[string]any{"id": "p2", "length": 24, "action": "runs"}}},
+		"takes": []string{}, "effects": []any{}})
+	id := e.call(userA, "POST", "/v1/studio/magic/boards", map[string]any{"name": "Rain", "doc": doc}, 201)["id"].(string)
+	raw, _ := json.Marshal(map[string]any{"board_id": id, "revision": 1, "panels": []any{map[string]any{"block": "f1", "panel": "p2"}}})
+	r := e.service.Tool(context.Background(), &message.ToolsRequest{OwnerID: userA, ThreadID: thread,
+		CallID: thread + ":1:1", Tool: "run_blocks", Args: raw, Ask: true})
+	if r.Code != "" {
+		t.Fatal(r)
+	}
+	out, _ := json.Marshal(r)
+	b := e.call(userA, "GET", "/v1/studio/magic/boards/"+id, nil, 200)
+	if runs := b["runs"].([]any); len(runs) != 1 {
+		t.Fatal(string(out), runs)
 	}
 }

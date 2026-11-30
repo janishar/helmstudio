@@ -1,16 +1,8 @@
 // Magic's assets and storyboard in the web (plan 39 phase E; contracts/README.md "Magic: assets and the storyboard"):
-// the views Make views offers, an Element or takes imported as a copy, a free handle, the @ menu's matches and the
-// rough cut's order (the board's frames in time with their lines).
+// an asset's sheet (API 1.127, plan 51: "Magic: sheets and the Look book"), an Element or takes imported as a copy, a
+// free handle and the @ menu's matches.
 import type { S } from "@/lib/api";
-import {
-  HANDLE,
-  end,
-  type Asset,
-  type AssetKind,
-  type Block,
-  type Doc,
-  type Ref,
-} from "@/lib/magic";
+import { HANDLE, type Asset, type AssetKind, type Doc, type Ref } from "@/lib/magic";
 import { handleFrom } from "@/lib/mentions";
 
 export const ASSET_KIND_NAME: Record<AssetKind, string> = {
@@ -18,28 +10,27 @@ export const ASSET_KIND_NAME: Record<AssetKind, string> = {
   prop: "Prop",
   place: "Place",
 };
-/** The views Make views makes of each kind (MagicBoard frame 6's sheet). */
-export const VIEWS: Record<AssetKind, string[]> = {
-  character: ["Front", "Side", "Back", "Full figure"],
-  prop: ["Front", "Side", "Back"],
-  place: ["Wide", "Reverse angle"],
+/** The sheet's name on each kind (Preproduction frames 2-4): Make views with no views makes it. */
+export const SHEET_NAME: Record<AssetKind, string> = {
+  character: "Turnaround",
+  prop: "Prop sheet",
+  place: "Place sheet",
 };
 
-/** A view's size as studio makes it: 1K, a character 3:4, a prop square, a place the board's shape (studio then fits it
- * to the model's grid and max). */
-export function viewSize(kind: AssetKind, t: { width: number; height: number }) {
-  const [w, h] = kind === "character" ? [3, 4] : kind === "prop" ? [1, 1] : [t.width, t.height];
-  const k = 1024 / Math.max(w, h);
+/** Whether a view's name is a sheet ("Sheet", "Turnaround", "Prop sheet", "Place sheet", any case): a reference only. */
+export const isSheet = (view?: string) =>
+  !!view && ["sheet", "turnaround", "prop sheet", "place sheet"].includes(view.trim().toLowerCase());
+
+/** A sheet's size as studio makes it: 2K, a character or prop square, a place the board's shape at 2048 long side
+ * (studio then fits it to the model's grid and max). */
+export function sheetSize(kind: AssetKind, t: { width: number; height: number }) {
+  const [w, h] = kind === "place" ? [t.width, t.height] : [1, 1];
+  const k = 2048 / Math.max(w, h);
   return { width: Math.round(w * k), height: Math.round(h * k) };
 }
 
-/** The views of its kind not on the sheet yet (by name); all of them when every one is; never one still being made
- * (`making`: studio refuses those, 409). */
-export function missingViews(a: Asset, making: string[] = []): string[] {
-  const have = new Set(Object.values(a.views ?? {}));
-  const left = VIEWS[a.kind].filter((v) => !have.has(v));
-  return (left.length ? left : VIEWS[a.kind]).filter((v) => !making.includes(v));
-}
+/** The asset's sheet picture: its first take that is a sheet, else undefined. */
+export const sheetTake = (a: Asset) => a.sheet.find((t) => isSheet(a.views?.[t]));
 
 /** A view's name on the sheet: its own, else "View n". */
 export const viewName = (a: Asset, take: string) =>
@@ -126,27 +117,4 @@ export function mentionedRefs(d: Doc, prompt: string, refs: Ref[] = []): Ref[] {
   return d.assets
     .filter((a) => words.has(a.handle.toLowerCase()) && !have.has(a.id))
     .map((a) => ({ asset: a.id }));
-}
-
-/** One frame of the rough cut: its time on the board, its line, the voice blocks under it. */
-export type CutFrame = { block: Block; line: string; voices: Block[] };
-
-/** The rough cut (MagicBoard frame 7): the board's frames in time order (from `from`), each with its line: its own,
- * else the lines of the voice blocks under it. */
-export function roughCut(d: Doc, from?: string): CutFrame[] {
-  const lane = new Map(d.lanes.map((l, i) => [l.id, i]));
-  const frames = d.blocks
-    .filter((b) => b.kind === "frame" && !d.lanes.find((l) => l.id === b.lane)?.hidden)
-    .sort((a, b) => a.at - b.at || (lane.get(a.lane) ?? 0) - (lane.get(b.lane) ?? 0));
-  const i = Math.max(0, frames.findIndex((f) => f.id === from));
-  return frames.slice(i).map((f) => {
-    const voices = d.blocks.filter((v) => v.kind === "voice" && v.at < end(f) && end(v) > f.at);
-    const line =
-      f.request.line?.trim() ||
-      voices
-        .map((v) => v.request.line?.trim())
-        .filter(Boolean)
-        .join(" ");
-    return { block: f, line, voices };
-  });
 }

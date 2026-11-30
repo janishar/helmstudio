@@ -479,6 +479,10 @@ export const MEMORY_TABS = [
 
 /** Sent by the Assistant page (and Turn on) after a save, so the drawer follows without a reload. */
 export const ASSISTANT_CHANGED = "hs.assistant.changed";
+/** plan 51 phase 4: a screen asks the Assistant in the user's words (Magic's Break down): the drawer opens and sends it. */
+export const ASSISTANT_ASK = "hs.assistant.ask";
+export const askAssistant = (text: string) =>
+  window.dispatchEvent(new CustomEvent(ASSISTANT_ASK, { detail: text }));
 
 /** Turns the Assistant on or off for everyone with its saved settings as they are (Hub's switch, the drawer's Turn on);
  * web search only while remote is on (the server refuses a saved one after REMOTE_MODELS went off). Admin only. */

@@ -46,7 +46,7 @@
     "request": {
      "kind": "frame",
      "prompt": "a pier at dawn",
-     "style": "sketch"
+     "look": "sketch"
     },
     "takes": [],
     "effects": []

@@ -3,8 +3,8 @@
 alpha.10 row 2. Owner, 2026-12-01: "right now story board is single img it should be like a story board right with
 action and scene for that duration", then, after the industry standard and an example, "yes plan it, ask me one by
 one", "note make the assistant rich in using these" and "in character, inplace of front, side etc give an alternate
-option to use turnaround image". Board: docs/mock/StoryboardPanels.dc.html (frames 1-7). A plan; nothing is built until the owner
-OKs the board. Since 2026-12-01 this is the storyboard stage of the umbrella plan
+option to use turnaround image". Board: docs/mock/StoryboardPanels.dc.html (frames 1-7). **Built** (2026-12-01) as plan 51's phase
+3; the owner's go-ahead: "Yes, build it". Since 2026-12-01 this is the storyboard stage of the umbrella plan
 [51-magic-preproduction.md](51-magic-preproduction.md), which builds it in its phase 3, removes what it replaces and
 deletes old boards (no reading of old frames).
 

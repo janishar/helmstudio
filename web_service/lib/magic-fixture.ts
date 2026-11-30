@@ -1,6 +1,6 @@
 // The sample board of MagicBoard frame 1 ("The Last Tide"; plan 39 §45.11): the Sample board menu item makes it in
 // studio, and the tests draw its takes as pictures in CSS; a new board's empty document.
-import { inputsOf, type Block, type Doc, type Kind, type TakeInfo, type Takes } from "@/lib/magic";
+import { inputsOf, panelBlock, type Block, type Doc, type Kind, type TakeInfo, type Takes } from "@/lib/magic";
 
 const FPS = 24;
 const s = (x: number) => Math.round(x * FPS);
@@ -111,7 +111,28 @@ export function sampleBoard(): { name: string; doc: Doc; takes: Takes } {
       },
     }),
   );
-  frames.forEach((f) => take(f));
+  // API 1.127: each frame's panels (8 s: 6 of 1.33 s), each with its Film take
+  const beats: [string, string?][] = [
+    ["@mara waits under the shelter", "Wide, low, push in"],
+    ["Rain runs down the glass"],
+    ["She checks the road", "Medium"],
+    ["Bus lights far off", "Close, push in"],
+    ["She steps to the kerb"],
+    ["The umbrella opens", "Wide"],
+  ];
+  frames.forEach((f) => {
+    f.request.panels = beats.map(([action, camera], i) => ({
+      id: `p${i + 1}`,
+      length: f.length / 6,
+      action,
+      ...(camera ? { camera } : {}),
+    }));
+    for (const p of f.request.panels) {
+      const id = take(f, { panel: p.id, look: "film" });
+      p.takes = { film: id };
+      takes[id].inputs = inputsOf(doc, panelBlock(f, p, "film"), takes);
+    }
+  });
   const s1 = block({
     id: "s1",
     lane: "shots",

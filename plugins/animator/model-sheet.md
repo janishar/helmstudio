@@ -12,6 +12,10 @@
 - Write the design as one line and keep it: "@pip: a small fox, round head, big pointed ears, large round eyes,
   orange fur, cream belly, dark brown paws, red scarf". This line goes in the element's text.
 
+On a Magic board, the turnaround is the asset's sheet: make_views with no views (studio writes the prompt, at 2K,
+first on the sheet; a reference only). The style line goes in the board's Look book there (studio adds its words to the sheet), not in the note. The recipes below are for
+Create; an expression on a board is a named view ("smiling").
+
 ## Sheet 1: turnaround
 
 Qwen Image (recipes cartoon-sheet-draft, then cartoon-sheet), or MiniMax H3 Image (cartoon-sheet-h3) for more detail.

@@ -713,6 +713,14 @@ function Body({
                   req.turns ? turnStatuses(d, { ...b, request: req }, a.takes) : undefined
                 }
                 lineRef={(i) => lineReferenceItem(a, b, i)}
+                onEditLook={
+                  a.look
+                    ? () => {
+                        close();
+                        a.look?.(undefined, b.id);
+                      }
+                    : undefined
+                }
                 tie={
                   link && (b.kind === "voice" || b.kind === "music")
                     ? { to: link.to, onUnlink: () => a.edit({ op: "unlink", block: b.id }) }

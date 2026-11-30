@@ -3828,11 +3828,6 @@
       "block"
      ]
     },
-    "block.upscale": {
-     "on": [
-      "block"
-     ]
-    },
     "block.crossfade": {
      "on": [
       "block"
@@ -3874,6 +3869,26 @@
      ]
     },
     "block.go_to_tied": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.look_book": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.look_book.board": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.look_book.off": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.look_book.own": {
      "on": [
       "block"
      ]
@@ -3944,11 +3959,6 @@
       "block"
      ]
     },
-    "block.redraw": {
-     "on": [
-      "block"
-     ]
-    },
     "block.references": {
      "on": [
       "block"
@@ -3969,17 +3979,7 @@
       "block"
      ]
     },
-    "block.replace_with_image": {
-     "on": [
-      "block"
-     ]
-    },
     "block.reset_level": {
-     "on": [
-      "block"
-     ]
-    },
-    "block.rough_cut": {
      "on": [
       "block"
      ]
@@ -4005,31 +4005,6 @@
      ]
     },
     "block.stop": {
-     "on": [
-      "block"
-     ]
-    },
-    "block.style": {
-     "on": [
-      "block"
-     ]
-    },
-    "block.style.film": {
-     "on": [
-      "block"
-     ]
-    },
-    "block.style.full": {
-     "on": [
-      "block"
-     ]
-    },
-    "block.style.rough": {
-     "on": [
-      "block"
-     ]
-    },
-    "block.style.sketch": {
      "on": [
       "block"
      ]
@@ -4069,6 +4044,11 @@
       "block"
      ]
     },
+    "block.upscale": {
+     "on": [
+      "block"
+     ]
+    },
     "block.use_as_reference": {
      "on": [
       "block"
@@ -4095,6 +4075,11 @@
      ]
     },
     "board.add_lane": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.look": {
      "on": [
       "toolbar"
      ]
@@ -4204,6 +4189,11 @@
       "empty"
      ]
     },
+    "empty.add.scene": {
+     "on": [
+      "empty"
+     ]
+    },
     "empty.add.sound": {
      "on": [
       "empty"
@@ -4260,6 +4250,31 @@
      ]
     },
     "fit.fit_width": {
+     "on": [
+      "block"
+     ]
+    },
+    "frame.animatic": {
+     "on": [
+      "block"
+     ]
+    },
+    "frame.draw_panels": {
+     "on": [
+      "block"
+     ]
+    },
+    "frame.look": {
+     "on": [
+      "block"
+     ]
+    },
+    "frame.look.film": {
+     "on": [
+      "block"
+     ]
+    },
+    "frame.look.sketch": {
      "on": [
       "block"
      ]
@@ -4359,6 +4374,11 @@
       "lane"
      ]
     },
+    "lane.animatic": {
+     "on": [
+      "lane"
+     ]
+    },
     "lane.default_kind": {
      "on": [
       "lane"
@@ -4404,6 +4424,11 @@
       "lane"
      ]
     },
+    "lane.import_script": {
+     "on": [
+      "lane"
+     ]
+    },
     "lane.move_down": {
      "on": [
       "lane"
@@ -4434,6 +4459,31 @@
       "lane"
      ]
     },
+    "look.clear": {
+     "on": [
+      "look"
+     ]
+    },
+    "look.edit": {
+     "on": [
+      "look"
+     ]
+    },
+    "look.import": {
+     "on": [
+      "look"
+     ]
+    },
+    "look.key": {
+     "on": [
+      "mood"
+     ]
+    },
+    "look.remove_picture": {
+     "on": [
+      "mood"
+     ]
+    },
     "multi.add_effect": {
      "on": [
       "selection"
@@ -4462,6 +4512,51 @@
     "multi.run": {
      "on": [
       "selection"
+     ]
+    },
+    "panel.delete": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.move_earlier": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.move_later": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.open": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.redraw": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.use_first": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.use_first.*": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.use_last": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.use_last.*": {
+     "on": [
+      "panel"
      ]
     },
     "proposal.apply": {
@@ -4514,6 +4609,26 @@
       "run"
      ]
     },
+    "scene.break_down": {
+     "on": [
+      "block"
+     ]
+    },
+    "scene.delete": {
+     "on": [
+      "block"
+     ]
+    },
+    "scene.edit": {
+     "on": [
+      "block"
+     ]
+    },
+    "scene.make_frames": {
+     "on": [
+      "block"
+     ]
+    },
     "section.play_from_here": {
      "on": [
       "section"
@@ -4537,6 +4652,26 @@
     "send.restore_board": {
      "on": [
       "send"
+     ]
+    },
+    "sheet.first": {
+     "on": [
+      "view"
+     ]
+    },
+    "sheet.open": {
+     "on": [
+      "view"
+     ]
+    },
+    "sheet.remake": {
+     "on": [
+      "view"
+     ]
+    },
+    "sheet.remove": {
+     "on": [
+      "view"
      ]
     },
     "snapshot.compare": {

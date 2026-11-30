@@ -9,12 +9,15 @@ import { coverage } from "./coverage";
 import type { Item } from "@/components/context-menu";
 import {
   assetMenu,
+  lookMenu,
+  moodMenu,
   blockMenu,
   effectMenu,
   emptyMenu,
   historyMenu,
   joinMenu,
   laneMenu,
+  panelMenu,
   multiMenu,
   proposalMenu,
   runMenu,
@@ -64,7 +67,9 @@ export function actOn(over: Partial<Act> = {}): Act {
     openAsset: vi.fn(),
     importTo: vi.fn(),
     fromBoard: vi.fn(),
-    rough: vi.fn(),
+    animatic: vi.fn(),
+    draw: vi.fn(),
+    openPanel: vi.fn(),
     gallery: vi.fn(),
     views: vi.fn(),
     compare: vi.fn(),
@@ -73,6 +78,8 @@ export function actOn(over: Partial<Act> = {}): Act {
     ...over,
   };
 }
+
+const LOOK_PIC = "11111111-1111-4111-8111-111111111111";
 
 /** Every Magic menu over the sample board: each block (as is, off, its lane off, several), lane, empty lane, asset,
  * view, join, tie, effect, take, run, turn, section, snapshot, send, proposal, history. */
@@ -88,6 +95,10 @@ function magicMenus(): Item[][] {
       Object.entries(a.takes).map(([k, t]) => [k, { ...t, has_audio: true }]),
     ) as Act["takes"],
   });
+  const looked = actOn({
+    doc: { ...d, look_book: { words: "soft grain", palette: [], pictures: [LOOK_PIC] } },
+    look: vi.fn(),
+  });
   const send = {
     id: "x",
     name: "Rain · send 1",
@@ -95,6 +106,24 @@ function magicMenus(): Item[][] {
     timeline_id: "t",
   } as unknown as S<"MagicSend">;
   const rev = { revision: 2, by: "user", via: "assistant" } as unknown as S<"MagicRevisionItem">;
+  // API 1.127 (plan 51 phase 4): a Script lane with a scene
+  const scriptLane = { id: "script", name: "Script", role: "script" as const };
+  const scene = {
+    id: "sc1",
+    lane: "script",
+    at: 0,
+    length: 192,
+    kind: "scene" as const,
+    name: "Scene 1",
+    request: { kind: "scene" as const, heading: "EXT. BUS STOP – NIGHT", text: "Rain." },
+    takes: [],
+    effects: [],
+  };
+  const scripted = actOn({
+    doc: { ...d, lanes: [scriptLane, ...d.lanes], blocks: [scene, ...d.blocks] },
+    breakDown: vi.fn(),
+    importScript: vi.fn(),
+  });
   const out: { title: string; items: Item[] }[] = [
     ...d.blocks.flatMap((b) => [
       blockMenu(a, b),
@@ -110,11 +139,16 @@ function magicMenus(): Item[][] {
       ...b.takes.map((t, i) => takeMenu(a, { ...b, pinned: t }, t, i + 1, () => undefined)),
       runMenu(a, b, { run_id: "r1", seed: 7 }, 1),
       sectionMenu(a, b, "chorus", 48),
+      // API 1.127: a frame's panels
+      ...(b.request.panels ?? []).map((p) => panelMenu(a, b, p.id!)),
     ]),
     multiMenu(
       a,
       d.blocks.slice(0, 3).map((b) => b.id),
     ),
+    blockMenu(scripted, scene),
+    laneMenu(scripted, scriptLane),
+    emptyMenu(scripted, scriptLane, 0),
     ...d.lanes.flatMap((l) => [laneMenu(a, l), emptyMenu(a, l, 0)]),
     ...d.lanes.map((l) =>
       laneMenu(
@@ -125,7 +159,14 @@ function magicMenus(): Item[][] {
     ...d.assets.flatMap((x) => [
       assetMenu(a, x),
       ...x.sheet.map((t) => viewMenu(a, x, t, () => undefined)),
+      // API 1.127: a sheet take's own menu
+      ...x.sheet.map((t) =>
+        viewMenu(a, { ...x, views: { ...x.views, [t]: "Turnaround" } }, t, () => undefined),
+      ),
     ]),
+    // API 1.127: the Look chip and a mood picture
+    lookMenu(looked),
+    moodMenu(looked, LOOK_PIC),
     ...d.lanes.flatMap((l) => joins(d, l.id).map((j) => joinMenu(a, j))),
     ...d.links.map((l) => tieMenu(a, l)),
     turnMenu(0, 2, { up: vi.fn(), down: vi.fn(), remove: vi.fn() }),

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -635,7 +636,7 @@ func TestMCPMagicBoards(t *testing.T) {
 		{"restore_board", map[string]any{"board_id": id, "revision": 5, "to": 4}},
 		{"plan_board", map[string]any{"board_id": id}},
 		{"run_blocks", map[string]any{"board_id": id, "revision": 6, "lane": "shots"}},
-		{"make_views", map[string]any{"board_id": id, "revision": 6, "asset": "a1", "views": []any{"Front"}, "reference": false}},
+		{"make_views", map[string]any{"board_id": id, "revision": 6, "asset": "a1", "detail": "the clasp", "first": false, "reference": false}},
 		{"board_frame", map[string]any{"board_id": id, "at": 1.5}},
 		{"send_to_timeline", map[string]any{"board_id": id, "revision": 6}},
 		{"design_voice", map[string]any{"board_id": id, "revision": 6, "asset": "a1", "design": "low, warm", "line": "Hello there."}},
@@ -660,7 +661,7 @@ func TestMCPMagicBoards(t *testing.T) {
 		"POST " + base + "/plan? map[stale:true] mcp",
 		"POST " + base + "/plan? map[lane:shots] mcp",
 		"POST " + base + "/run? map[lane:shots revision:6] mcp",
-		"POST " + base + "/assets/a1/views? map[reference:false revision:6 views:[Front]] mcp",
+		"POST " + base + "/assets/a1/views? map[detail:the clasp first:false reference:false revision:6] mcp",
 		"GET " + base + "?view=agent map[] mcp",
 		"POST " + base + "/send? map[revision:6] mcp",
 		"POST " + base + "/assets/a1/voice/design? map[design:low, warm line:Hello there. revision:6] mcp",
@@ -696,6 +697,16 @@ func TestMCPMagicBoards(t *testing.T) {
 	}
 	if !slices.ContainsFunc(got, func(g string) bool { return strings.Contains(g, "set:map[gain_db:-6]") }) {
 		t.Errorf("edit, gain_db not sent: %v", got)
+	}
+	// API 1.127: the look_book op (the board's Look, whole; null clears) passes the tool's schema and goes as given
+	look := []any{map[string]any{"op": "look_book", "set": map[string]any{"words": "35 mm, soft grain",
+		"palette": []any{map[string]any{"hex": "#c8642e", "name": "rust"}}, "pictures": []any{}}},
+		map[string]any{"op": "look_book", "set": nil}}
+	if res, _ := call(t, cs, "edit_board", map[string]any{"board_id": id, "base_revision": 4, "ops": look}); res.IsError {
+		t.Fatalf("edit, look_book: %s", text(res))
+	}
+	if !slices.ContainsFunc(got, func(g string) bool { return strings.Contains(g, "op:look_book set:map[palette:[map[hex:#c8642e") }) {
+		t.Errorf("edit, look_book not sent: %v", got)
 	}
 	// API 1.114: blocks and lane read just those blocks whole, with no plan; one not on the board is an error
 	got = nil
@@ -902,5 +913,149 @@ func TestMCPListenWaitsForTheAnswerAndTranscript(t *testing.T) { // API 1.107; 1
 		out["transcript"] != "ECHO-TRANSCRIPT" || fmt.Sprint(body) != "map[question:abrupt? transcript:true]" ||
 		out["note"] != "Answered by the smaller listen model (Qwen2.5-Omni-3B): Qwen3-Omni is not on this Mac." {
 		t.Fatalf("listen %v %s (sent %v)", out, text(res), body)
+	}
+}
+
+// API 1.127: run_blocks and plan_board pass frames' panels and the look; board_frame on a frame names the panel there.
+func TestMCPPanels(t *testing.T) {
+	f, cs, _ := mcpSession(t, "")
+	const id = "bbbbbbbb-0000-4000-8000-000000000002"
+	base := "/v1/studio/magic/boards/" + id
+	var bodies []string
+	f.extra["POST "+base+"/plan"] = func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(b))
+		fmt.Fprint(w, `{"seconds":20,"ask":false}`)
+	}
+	f.extra["POST "+base+"/run"] = func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(b))
+		w.WriteHeader(202)
+		fmt.Fprint(w, `{"board":{"revision":3},"started":[{"block":"f1","run_id":"r1"}],"skipped":[]}`)
+	}
+	f.extra["GET "+base] = func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"target":{"fps":24},"lanes":[{"id":"story","hidden":false}],"blocks":[{"id":"f1","lane":"story",
+			"name":"Frame 1","kind":"frame","at":0,"length":48,"take_id":"t1","status":"done","request":{"kind":"frame"},
+			"panels":[{"id":"p1","n":1,"length":24,"at_s":0,"end_s":1,"action":"waits","takes":{"film":"t1"}},
+			{"id":"p2","n":2,"length":24,"at_s":1,"end_s":2,"action":"looks up","line":"Mara: Not again.","takes":{}}]}]}`)
+	}
+	pick := []any{map[string]any{"block": "f1", "panel": "p2"}}
+	if res, _ := call(t, cs, "run_blocks", map[string]any{"board_id": id, "revision": 2, "panels": pick, "look": "sketch"}); res.IsError {
+		t.Fatalf("run: %s", text(res))
+	}
+	if len(bodies) != 2 || !strings.Contains(bodies[1], `"panels":[{"block":"f1","panel":"p2"}]`) || !strings.Contains(bodies[1], `"look":"sketch"`) ||
+		strings.Contains(bodies[0], "stale") {
+		t.Fatal(bodies)
+	}
+	res, out := call(t, cs, "board_frame", map[string]any{"board_id": id, "at": 1.5})
+	p := out["shown"].([]any)[0].(map[string]any)["panel"]
+	if res.IsError || fmt.Sprint(p) != "map[action:looks up id:p2 line:Mara: Not again. look:film n:2 seconds_in:0.5 take:<nil>]" {
+		t.Fatalf("%v %s", p, text(res))
+	}
+}
+
+// TestMCPScenes: the instructions name the script lane's scenes and their breakdown (API 1.127, plan 51 phase 4), and
+// run_blocks on a scene answers studio's refusal.
+func TestMCPScenes(t *testing.T) {
+	f, cs, _ := mcpSession(t, "")
+	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "the script lane (the first) holds scenes") ||
+		!strings.Contains(in, "a new frame starts with its scene's refs") {
+		t.Fatal(in)
+	}
+	const id = "bbbbbbbb-0000-4000-8000-000000000003"
+	base := "/v1/studio/magic/boards/" + id
+	f.extra["POST "+base+"/plan"] = func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(422)
+		fmt.Fprint(w, `{"detail":"A scene doesn't run: break it down into frames."}`)
+	}
+	res, _ := call(t, cs, "run_blocks", map[string]any{"board_id": id, "revision": 2, "blocks": []any{"sc1"}})
+	if !res.IsError || !strings.Contains(text(res), "A scene doesn't run") {
+		t.Fatal(text(res))
+	}
+}
+
+// TestMCPStages: a film through every stage over helm mcp (plan 51 phase 5, owner 2026-12-01: "Yes, build it"): the
+// script, breakdown and Look in one edit (a scene with its own Look passes the tool's schema), each sheet made and
+// looked at, the panels drawn and looked at, then the shots; each call reaches studio as given.
+func TestMCPStages(t *testing.T) {
+	f, cs, _ := mcpSession(t, "")
+	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "Work like a film, each stage before the next") ||
+		!strings.Contains(in, "a block's or scene's own Look") {
+		t.Fatal(in)
+	}
+	const id = "bbbbbbbb-0000-4000-8000-000000000004"
+	base := "/v1/studio/magic/boards/" + id
+	var got []string
+	record := func(status int, answer string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			b, _ := io.ReadAll(r.Body)
+			got = append(got, r.Method+" "+strings.TrimPrefix(r.URL.Path, base)+" "+string(b))
+			w.WriteHeader(status)
+			fmt.Fprint(w, answer)
+		}
+	}
+	f.extra["POST /v1/studio/magic/boards"] = record(201, `{"id":"`+id+`","name":"Last bus","revision":1,"doc":{}}`)
+	f.extra["POST "+base+"/edits"] = record(200, `{"revision":2,"dry_run":false,"diff":{},"warnings":[]}`)
+	f.extra["GET "+base+"/revisions"] = record(200, `{"revisions":[{"revision":2,"ops_summary":"Added Scene 1"}]}`)
+	f.extra["POST "+base+"/assets/mara/views"] = record(202, `{"board":{"revision":3},"started":[{"view":"Turnaround","run_id":"r1"}]}`)
+	f.extra["POST "+base+"/plan"] = record(200, `{"seconds":20,"ask":false}`)
+	f.extra["POST "+base+"/run"] = record(202, `{"board":{"revision":4},"started":[{"block":"f1","run_id":"r2"}],"skipped":[]}`)
+	f.extra["GET "+base] = record(200, `{"target":{"fps":24},"lanes":[{"id":"story","hidden":false}],"blocks":[{"id":"f1",
+		"lane":"story","name":"Frame 1","kind":"frame","at":0,"length":48,"take_id":"t9","status":"done","request":{"kind":"frame"},
+		"panels":[{"id":"p1","n":1,"length":48,"at_s":0,"end_s":2,"action":"waits","takes":{"film":"t9"}}]}]}`)
+	f.extra["GET /v1/studio/takes/t9"] = func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"id":"t9","kind":"image","thumb_url":"/files/u/o1/runs/r1/0.png?exp=1&sig=ok"}`)
+	}
+	f.extra["GET /v1/studio/takes/t9/uses"] = func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, `{"uses":[]}`) }
+	f.extra["GET /v1/studio/takes/t9/decisions"] = func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, `{"decisions":[]}`) }
+	night := map[string]any{"words": "blue night", "palette": []any{}, "pictures": []any{}}
+	plan := []any{
+		map[string]any{"op": "lane_add", "lane": map[string]any{"id": "script", "name": "Script", "role": "script"}},
+		map[string]any{"op": "add", "mode": "overwrite", "block": map[string]any{"id": "sc1", "lane": "script", "at": 0,
+			"length": 48, "kind": "scene", "name": "Scene 1", "takes": []any{}, "effects": []any{},
+			"request": map[string]any{"kind": "scene", "heading": "EXT. BUS STOP – NIGHT", "look_book": night}}},
+		map[string]any{"op": "asset_add", "asset": map[string]any{"id": "mara", "kind": "character", "handle": "mara",
+			"name": "Mara", "note": "30s, yellow raincoat"}},
+		map[string]any{"op": "look_book", "set": map[string]any{"words": "35 mm film", "palette": []any{}, "pictures": []any{}}},
+	}
+	for _, c := range []struct {
+		tool string
+		in   map[string]any
+	}{
+		{"create_board", map[string]any{"name": "Last bus"}},
+		{"edit_board", map[string]any{"board_id": id, "base_revision": 1, "ops": plan}},
+		{"make_views", map[string]any{"board_id": id, "revision": 2, "asset": "mara"}},
+		{"get_take", map[string]any{"take_id": "t9"}}, // looks at the sheet
+		{"run_blocks", map[string]any{"board_id": id, "revision": 3, "panels": []any{map[string]any{"block": "f1"}}}},
+		{"board_frame", map[string]any{"board_id": id, "at": 1}}, // looks at the panel
+		{"run_blocks", map[string]any{"board_id": id, "revision": 4, "blocks": []any{"s1"}}},
+	} {
+		if res, _ := call(t, cs, c.tool, c.in); res.IsError {
+			t.Fatalf("%s: %s", c.tool, text(res))
+		}
+	}
+	want := []string{
+		"POST /v1/studio/magic/boards ",
+		"POST /edits ",
+		"GET /revisions ",
+		"POST /assets/mara/views ",
+		"POST /plan ",
+		"POST /run ",
+		"GET  ",
+		"POST /plan ",
+		"POST /run ",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("calls:\n%s", strings.Join(got, "\n"))
+	}
+	for i, w := range want {
+		if !strings.HasPrefix(got[i], w) {
+			t.Fatalf("call %d: %s, want %s", i, got[i], w)
+		}
+	}
+	if !strings.Contains(got[1], `"look_book":{"palette":[],"pictures":[],"words":"blue night"}`) ||
+		!strings.Contains(got[1], `"op":"look_book"`) || strings.Contains(got[3], `"views"`) ||
+		!strings.Contains(got[5], `"panels":[{"block":"f1"}]`) || !strings.Contains(got[8], `"blocks":["s1"]`) {
+		t.Fatalf("calls:\n%s", strings.Join(got, "\n"))
 	}
 }

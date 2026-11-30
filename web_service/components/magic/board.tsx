@@ -23,12 +23,22 @@ import { ItemButton, useItemKeys } from "@/components/item-button";
 import { ErrorNote } from "@/components/kit";
 import { AddDialog, type AddAt } from "@/components/magic/add";
 import { AssetDialog } from "@/components/magic/asset-dialog";
+import { LookChip, LookPanel } from "@/components/magic/look-book";
 import { BoardSwitcher, type BoardsMenu } from "@/components/magic/boards";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { BlockDialog, CompareDialog } from "@/components/magic/block-dialog";
 import { FrameDialog } from "@/components/magic/frame-dialog";
 import { ImportDialog } from "@/components/magic/import";
-import { RoughCut } from "@/components/magic/rough-cut";
+import { Animatic } from "@/components/magic/animatic";
+import {
+  ImportScriptDialog,
+  PipelineStrip,
+  SceneDialog,
+  ScenePanel,
+} from "@/components/magic/scene-dialog";
+import { breakDownText, scenesOf } from "@/lib/magic-script";
+import { sheetTake } from "@/lib/magic-assets";
+import { askAssistant } from "@/lib/assistant";
 import {
   MorphDialog,
   ExportButton,
@@ -88,7 +98,7 @@ import {
   takeSizeText,
 } from "@/lib/magic";
 import { MagicCanvasDialog } from "@/components/magic/canvas";
-import { FORM_KINDS, type Estimate } from "@/lib/magic-standard";
+import { FORM_KINDS, referencesModel, type Estimate } from "@/lib/magic-standard";
 import { detachOps, isOff, offOps, onOnly } from "@/lib/magic-off";
 import { LoadingBoard } from "@/components/magic/loading";
 import { OUTAGE_TEXT, retryNow } from "@/lib/health";
@@ -209,7 +219,15 @@ function Editor({ board }: { board: Board }) {
   // null closed), a Gallery pick
   const [assetOpen, setAssetOpen] = useState<string | null>(null);
   const [importing, setImporting] = useState<{ asset?: string } | null>(null);
-  const [rough, setRough] = useState<string | null | undefined>(null);
+  // API 1.127: the Look panel (and its From Looks)
+  const [lookOpen, setLookOpen] = useState(false);
+  const [lookImport, setLookImport] = useState(false);
+  const [lookBlock, setLookBlock] = useState<string | undefined>(); // API 1.127: a block's own Look in the panel
+  const [animatic, setAnimatic] = useState<string | null | undefined>(null);
+  // API 1.127 (plan 51 phase 4): Import script
+  const [importingScript, setImportingScript] = useState(false);
+  // API 1.127: the frame dialog opened on a panel
+  const [openedPanel, setOpenedPanel] = useState<string | undefined>();
   const [picking, setPicking] = useState<Pick | null>(null);
   // phase G: a morph opened, the board's sends, the toast of the newest one (it follows its send while it bakes)
   const [morph, setMorph] = useState<string | null>(null);
@@ -375,7 +393,30 @@ function Editor({ board }: { board: Board }) {
       },
       select: setSel,
       open,
-      add: (lane, at, kind) => setAdding({ lane, at, kind }),
+      add: (lane, at, kind) => {
+        // API 1.127: the Script lane takes a scene at once (8 s), its dialog open
+        if (doc.lanes.find((l) => l.id === lane)?.role !== "script")
+          return setAdding({ lane, at, kind });
+        const id = freshId(doc, "b");
+        const n = scenesOf(doc).length + 1;
+        const block = {
+          id,
+          lane,
+          at,
+          length: 8 * fps,
+          kind: "scene" as const,
+          name: `Scene ${n}`,
+          request: { kind: "scene" as const },
+          takes: [],
+          effects: [],
+        };
+        if (edit({ op: "add", block, mode })) open(id);
+      },
+      breakDown: (id) => {
+        const b = doc.blocks.find((x) => x.id === id);
+        if (b) askAssistant(breakDownText(doc, b));
+      },
+      importScript: () => setImportingScript(true),
       play: (from) => player.current?.play(from),
       seek,
       rename: setRenaming,
@@ -395,7 +436,20 @@ function Editor({ board }: { board: Board }) {
       copyText: (s) => void navigator.clipboard?.writeText(s).catch(() => undefined),
       openAsset: setAssetOpen,
       importTo: (asset) => setImporting({ asset }),
-      rough: setRough,
+      look: (part, block) => {
+        setLookImport(part === "import");
+        setLookBlock(block);
+        setLookOpen(true);
+      },
+      animatic: setAnimatic,
+      draw: (frame, panels, look) => {
+        board.draw(frame, panels, look);
+        setSaid(panels?.length === 1 ? "Redrawing a panel" : "Drawing panels");
+      },
+      openPanel: (frame, panel) => {
+        setOpenedPanel(panel);
+        open(frame);
+      },
       openMorph: setMorph,
       compare: setComparing,
       // API 1.123: Sound › Revoice… opens the dialog on the shot's shown take (read whole: its sound, length, title)
@@ -449,7 +503,8 @@ function Editor({ board }: { board: Board }) {
         }
         const f = d.blocks.find((b) => b.id === fid);
         if (!f) return;
-        const model = f.request.shot_model;
+        // API 1.127: a frame's shot defaults to References (MiniMax H3 References) when a host has it
+        const model = f.request.shot_model ?? referencesModel(board.kinds)?.workflow_id;
         const made = d.blocks.find((b) => b.from_frame === fid);
         if (made) {
           const ops = [
@@ -493,6 +548,7 @@ function Editor({ board }: { board: Board }) {
     }),
     [
       doc,
+      fps,
       takes,
       mode,
       frame,
@@ -525,6 +581,7 @@ function Editor({ board }: { board: Board }) {
   const zPct = Math.round((Math.log(pps / lo) / Math.log(MAX_PPS / lo)) * 100) || 0;
 
   const runnable = onOnly(doc, doc.blocks.filter(runsHere));
+  const storyFrames = doc.blocks.filter((b) => b.kind === "frame"); // API 1.127: the pipeline strip
   const todo = runnable.filter((b) => statusOf(doc, b, takes).s !== "done");
   const ests = (todo.length ? todo : runnable).map(estOf);
   const boardEst = ests.some((e) => e?.seconds == null)
@@ -624,6 +681,15 @@ function Editor({ board }: { board: Board }) {
         icon: SlidersHorizontal,
         checked: panel,
         onPick: () => setPanel(!panel),
+      },
+      // API 1.127: the Look chip opens the Look (its right-click: the Look menu)
+      {
+        id: "board.look",
+        label: "Look",
+        onPick: () => {
+          setLookBlock(undefined);
+          setLookOpen(true);
+        },
       },
       {
         id: "board.play",
@@ -808,6 +874,27 @@ function Editor({ board }: { board: Board }) {
           <ExportButton sends={board.sends} onSent={sendsList.reload} />
         </div>
 
+        {(scenesOf(doc).length > 0 || doc.assets.length > 0 || storyFrames.length > 0) && (
+          <PipelineStrip
+            act={act}
+            shotDone={(b) => statusOf(doc, b, takes).s === "done"}
+            onStage={(s) => {
+              const ids = (k: string) => doc.blocks.filter((b) => b.kind === k).map((b) => b.id);
+              if (s === "script")
+                return scenesOf(doc).length ? setSel(ids("scene")) : setImportingScript(true);
+              if (s === "breakdown" || s === "sheets")
+                return setAssetOpen(
+                  (doc.assets.find((x) => !sheetTake(x)) ?? doc.assets[0])?.id ?? "new",
+                );
+              if (s === "look") {
+                setLookBlock(undefined);
+                return setLookOpen(true);
+              }
+              if (s === "animatic") return setAnimatic(storyFrames[0]?.id);
+              setSel(ids(s === "storyboard" ? "frame" : "video"));
+            }}
+          />
+        )}
         {!doc.lanes.length ? (
           <>
             {error && <ErrorNote>{error}</ErrorNote>}
@@ -836,6 +923,7 @@ function Editor({ board }: { board: Board }) {
                 ))}
               </div>
               <ItemButton item={laneItem} size={13} className="chip bevel" />
+              <LookChip act={act} item={tool("board.look")} />
               {hiddenLanes.length > 0 && (
                 <button
                   type="button"
@@ -1185,12 +1273,16 @@ function Editor({ board }: { board: Board }) {
         <FrameDialog
           act={act}
           block={doc.blocks.find((b) => b.id === opened && b.kind === "frame") ?? null}
+          panel={openedPanel}
           kinds={board.kinds}
           runs={board.runs}
           estimate={opened ? board.estimate(opened) : undefined}
           shotEstimate={board.estimate}
           gallery
-          onClose={() => setOpened(null)}
+          onClose={() => {
+            setOpened(null);
+            setOpenedPanel(undefined);
+          }}
         />
         <AssetDialog
           act={act}
@@ -1205,6 +1297,14 @@ function Editor({ board }: { board: Board }) {
           }}
           onClose={() => setAssetOpen(null)}
         />
+        <LookPanel
+          act={act}
+          open={lookOpen}
+          block={lookBlock}
+          importing={lookImport}
+          onImporting={setLookImport}
+          onClose={() => setLookOpen(false)}
+        />
         <ImportDialog
           act={act}
           into={importing?.asset}
@@ -1212,7 +1312,17 @@ function Editor({ board }: { board: Board }) {
           onClose={() => setImporting(null)}
           onMade={setAssetOpen}
         />
-        <RoughCut doc={doc} takes={takes} from={rough} onClose={() => setRough(null)} />
+        <Animatic doc={doc} takes={takes} from={animatic} onClose={() => setAnimatic(null)} />
+        <SceneDialog
+          act={act}
+          block={doc.blocks.find((b) => b.id === opened && b.kind === "scene") ?? null}
+          onClose={() => setOpened(null)}
+        />
+        <ImportScriptDialog
+          act={act}
+          open={importingScript}
+          onClose={() => setImportingScript(false)}
+        />
         <MorphDialog
           act={act}
           id={morph}
@@ -1307,7 +1417,10 @@ function Editor({ board }: { board: Board }) {
         />
         <BlockDialog
           act={act}
-          block={doc.blocks.find((b) => b.id === opened && b.kind !== "frame") ?? null}
+          block={
+            doc.blocks.find((b) => b.id === opened && b.kind !== "frame" && b.kind !== "scene") ??
+            null
+          }
           kinds={board.kinds}
           runs={board.runs}
           estimate={opened ? board.estimate(opened) : undefined}
@@ -1355,7 +1468,11 @@ function Editor({ board }: { board: Board }) {
           className="mg-side aside m-3.5 flex flex-[1_1_320px] flex-col gap-3.5 px-[18px] pt-4 pb-6 max-md:hidden md:ml-0"
         >
           {one ? (
-            <BlockPanel key={one.id} d={doc} b={one} takes={takes} act={act} est={estOf(one)} />
+            one.kind === "scene" ? (
+              <ScenePanel key={one.id} act={act} block={one} />
+            ) : (
+              <BlockPanel key={one.id} d={doc} b={one} takes={takes} act={act} est={estOf(one)} />
+            )
           ) : sel.length > 1 ? (
             <div className="flex flex-col gap-2">
               <h2>{sel.length} blocks</h2>

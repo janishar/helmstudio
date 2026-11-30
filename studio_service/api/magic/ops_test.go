@@ -174,3 +174,31 @@ func checkedReplay(t *testing.T, name string) {
 		}
 	}
 }
+
+// TestMagicLookReplay checks fixtures/magic/edits.look.json (API 1.127: the Look book op and a block's Look switch)
+// as edits.clipfit.json is checked.
+func TestMagicLookReplay(t *testing.T) { checkedReplay(t, "edits.look.json") }
+
+// TestLookDescribe: History names the Look (API 1.127), and its pictures are the board's takes.
+func TestLookDescribe(t *testing.T) {
+	a := Empty(DefaultTarget)
+	b := a.Clone()
+	b.LookBook = &LookBook{Words: "soft grain", Palette: []Colour{}, Pictures: []string{"11111111-1111-4111-8111-111111111111"}}
+	c := b.Clone()
+	c.LookBook.Words = "hard light"
+	if Describe(a, b) != "Added the Look" || Describe(b, c) != "Changed the Look" || Describe(c, a) != "Removed the Look" ||
+		Describe(b, b.Clone()) != "No change" {
+		t.Fatal(Describe(a, b), Describe(b, c), Describe(c, a))
+	}
+	if ids := TakeIDs(b); len(ids) != 1 || ids[0] != b.LookBook.Pictures[0] {
+		t.Fatal(ids)
+	}
+}
+
+// TestMagicPanelsReplay checks fixtures/magic/edits.panels.json (API 1.127: a frame's panels after every op, a frame's
+// look, a shot's panel set, a panel pick and their refusals) as edits.clipfit.json is checked.
+func TestMagicPanelsReplay(t *testing.T) { checkedReplay(t, "edits.panels.json") }
+
+// TestMagicScriptReplay checks fixtures/magic/edits.script.json (API 1.127: the Script lane, scene blocks, a frame under
+// a scene starting with its refs, and their refusals) as edits.clipfit.json is checked.
+func TestMagicScriptReplay(t *testing.T) { checkedReplay(t, "edits.script.json") }

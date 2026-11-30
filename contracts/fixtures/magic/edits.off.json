@@ -52,7 +52,21 @@
      "request": {
       "kind": "frame",
       "prompt": "a pier at dawn",
-      "style": "sketch"
+      "look": "sketch",
+      "panels": [
+       {
+        "id": "p1",
+        "length": 32
+       },
+       {
+        "id": "p2",
+        "length": 32
+       },
+       {
+        "id": "p3",
+        "length": 32
+       }
+      ]
      },
      "takes": [],
      "effects": []
@@ -512,7 +526,21 @@
       "request": {
        "kind": "frame",
        "prompt": "a pier at dawn",
-       "style": "sketch"
+       "look": "sketch",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 32
+        },
+        {
+         "id": "p2",
+         "length": 32
+        },
+        {
+         "id": "p3",
+         "length": 32
+        }
+       ]
       },
       "takes": [],
       "effects": []
@@ -764,7 +792,21 @@
       "request": {
        "kind": "frame",
        "prompt": "a pier at dawn",
-       "style": "sketch"
+       "look": "sketch",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 32
+        },
+        {
+         "id": "p2",
+         "length": 32
+        },
+        {
+         "id": "p3",
+         "length": 32
+        }
+       ]
       },
       "takes": [],
       "effects": []
@@ -1037,7 +1079,21 @@
       "request": {
        "kind": "frame",
        "prompt": "a pier at dawn",
-       "style": "sketch"
+       "look": "sketch",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 32
+        },
+        {
+         "id": "p2",
+         "length": 32
+        },
+        {
+         "id": "p3",
+         "length": 32
+        }
+       ]
       },
       "takes": [],
       "effects": []
@@ -1305,7 +1361,21 @@
       "request": {
        "kind": "frame",
        "prompt": "a pier at dawn",
-       "style": "sketch"
+       "look": "sketch",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 32
+        },
+        {
+         "id": "p2",
+         "length": 32
+        },
+        {
+         "id": "p3",
+         "length": 32
+        }
+       ]
       },
       "takes": [],
       "effects": []
@@ -1558,7 +1628,21 @@
       "request": {
        "kind": "frame",
        "prompt": "a pier at dawn",
-       "style": "sketch"
+       "look": "sketch",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 32
+        },
+        {
+         "id": "p2",
+         "length": 32
+        },
+        {
+         "id": "p3",
+         "length": 32
+        }
+       ]
       },
       "takes": [],
       "effects": []
@@ -2668,7 +2752,21 @@
       "request": {
        "kind": "frame",
        "prompt": "a pier at dawn",
-       "style": "sketch"
+       "look": "sketch",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 32
+        },
+        {
+         "id": "p2",
+         "length": 32
+        },
+        {
+         "id": "p3",
+         "length": 32
+        }
+       ]
       },
       "takes": [],
       "effects": []

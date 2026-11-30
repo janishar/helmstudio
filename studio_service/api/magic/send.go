@@ -575,7 +575,7 @@ func (sb *sendBuild) sound(tracks []timeline.Track, turns map[string][]string, e
 		}
 	}
 	for _, l := range d.Lanes {
-		if l == shotsLane || l.Role == "storyboard" {
+		if l == shotsLane || l.Role == "storyboard" || l.Role == "script" { // API 1.127: scenes never go
 			continue
 		}
 		var clips []timeline.Clip

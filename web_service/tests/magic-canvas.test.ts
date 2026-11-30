@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import fx from "../../contracts/fixtures/magic/edits.canvas.json";
 import clipfit from "../../contracts/fixtures/magic/edits.clipfit.json";
 import off from "../../contracts/fixtures/magic/edits.off.json";
+import look from "../../contracts/fixtures/magic/edits.look.json";
+import panels from "../../contracts/fixtures/magic/edits.panels.json";
 import { fillSpan } from "@/lib/magic-play";
 import {
   apply,
@@ -72,6 +74,35 @@ describe("edits.clipfit.json", () => {
         doc = r.doc;
       }
       expect(got ?? doc, c.description).toEqual(c.expect);
+    }
+  });
+  it("edits.look.json (API 1.127: the Look book op, a block's Look switch) as studio replays it", () => {
+    const ldocs = look.documents as unknown as Record<string, Doc>;
+    for (const c of look.cases as unknown as Case[]) {
+      let doc = ldocs[c.document];
+      let got: unknown;
+      for (const op of c.ops) {
+        const r = apply(doc, op);
+        if ("error" in r) {
+          got = { error: r.error };
+          break;
+        }
+        doc = r.doc;
+      }
+      expect(got ?? doc, c.description).toEqual(c.expect);
+    }
+  });
+  it("edits.panels.json (API 1.127: a frame's panels filled after every op; the board rules' refusals are studio's) as studio replays it", () => {
+    const pdocs = panels.documents as unknown as Record<string, Doc>;
+    for (const c of panels.cases as unknown as Case[]) {
+      if ("error" in (c.expect as object)) continue; // the board rules (studio's Check) refuse those
+      let doc = pdocs[c.document];
+      for (const op of c.ops) {
+        const r = apply(doc, op);
+        if ("error" in r) throw new Error(`${c.description}: ${r.error}`);
+        doc = r.doc;
+      }
+      expect(doc, c.description).toEqual(c.expect);
     }
   });
   it("a fill block's rate and its warning", () => {

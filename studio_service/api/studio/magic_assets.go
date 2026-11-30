@@ -1,9 +1,11 @@
 package studio
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -43,26 +45,157 @@ var angleWords = map[string]string{
 	"reverse angle": "Reverse-angle view",
 }
 
-// viewPrompt is the prompt of one view of asset a ("Front", "Side").
-func viewPrompt(a *magic.Asset, view string) string {
-	who := a.Name
+// Sheets (API 1.127, plan 51 phase 1; contracts/README.md "Magic: sheets and the Look book"): one picture of an asset
+// with every angle the film needs, made by Make views with no views, first on the asset's sheet, a reference only.
+
+// sheetNames are the sheet's view name of each kind.
+var sheetNames = map[string]string{"character": "Turnaround", "prop": "Prop sheet", "place": "Place sheet"}
+
+// isSheet is whether view names a sheet ("Sheet", "Turnaround", "Prop sheet", "Place sheet", any case).
+func isSheet(view string) bool {
+	switch strings.ToLower(strings.TrimSpace(view)) {
+	case "sheet", "turnaround", "prop sheet", "place sheet":
+		return true
+	}
+	return false
+}
+
+// sheetViews are the views a Make views call makes of a kind: none is its sheet; a sheet's other names its kind's
+// name; each once.
+func sheetViews(kind string, views []string) []string {
+	if len(views) == 0 {
+		return []string{sheetNames[kind]}
+	}
+	out := []string{}
+	for _, v := range views {
+		if isSheet(v) {
+			v = sheetNames[kind]
+		}
+		if !slices.Contains(out, v) {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// sheetWords are the three sheets' prompts (plan 51 Sheets): who (name and note), the style words (the Look's, phase
+// 2; empty for now) and, for a prop and a place, the key detail.
+var sheetWords = map[string]string{
+	"character": "%s. %sA character turnaround sheet in one square image, two rows. Top row: the same character four times, full body, head to feet, neutral relaxed A-pose, same scale, feet on one floor line, evenly spaced: front view, left profile, right profile, back view. Bottom row: three equal panels of head-and-shoulders close-ups of the same character: front, three-quarter left, three-quarter right. Plain light grey or white studio background, soft even light, no scenery, no props, no text or labels. The same face, hair, outfit and colours in every view.",
+	"prop":      "%s. %sA prop design sheet in one square image, two rows. Top row: the same object four times at one scale on one base line, evenly spaced: front view, side view, back view, top view. Bottom row: a large close-up of its key detail%s, and beside it the object next to a plain grey human silhouette for scale. Plain light grey or white background, soft even light, no scenery, no hands, no text or labels. The same shape, materials and colours in every view.",
+	"place":     "%s. %sA location sheet in one image, four equal panels in a two by two grid. Top left: a wide establishing view of the place. Top right: the reverse angle, from the other side. Bottom left: a closer view of its key area%s. Bottom right: a simple top-down layout plan of the place, drawn as a clean line floor plan. The same place, light, weather and time of day in every panel, no people, no text or labels.",
+}
+
+// assetWho is an asset's name with its note ("Mara (a girl of 10, yellow raincoat)").
+func assetWho(a *magic.Asset) string {
 	if note := strings.TrimSpace(deref(a.Note)); note != "" {
-		who += " (" + note + ")"
+		return a.Name + " (" + note + ")"
+	}
+	return a.Name
+}
+
+// sheetStyle is the Look's words a sheet or named view of asset a takes (API 1.127): "Style: <words>." and, a place,
+// "Palette: <colours>." (a person's or a thing's sheet takes no colours: they would tint its plain background); ""
+// without a Look.
+func sheetStyle(l *magic.LookBook, a *magic.Asset) string {
+	if l == nil {
+		return ""
+	}
+	var parts []string
+	if w := strings.TrimSpace(l.Words); w != "" {
+		parts = append(parts, "Style: "+w)
+	}
+	if a.Kind == "place" && len(l.Palette) > 0 {
+		parts = append(parts, "Palette: "+colourNames(l))
+	}
+	return sentences(parts...)
+}
+
+// sheetPrompt is the prompt of asset a's sheet with the Look l's words (nil: none); detail is a prop's or place's
+// key part (" (the brass clasp)").
+func sheetPrompt(l *magic.LookBook, a *magic.Asset, detail string) string {
+	style := sheetStyle(l, a)
+	if style != "" {
+		style += " "
+	}
+	if a.Kind == "character" {
+		return fmt.Sprintf(sheetWords[a.Kind], assetWho(a), style)
+	}
+	if detail = strings.TrimSpace(detail); detail != "" {
+		detail = " (" + detail + ")"
+	}
+	return fmt.Sprintf(sheetWords[a.Kind], assetWho(a), style, detail)
+}
+
+// sheetSize is a sheet's size at 2K (owner, 2026-12-01: "2k"): a character or prop 2048 square, a place the board's
+// shape at 2048 long side.
+func sheetSize(kind string, t magic.Target) (float64, float64) {
+	w, h := 1.0, 1.0
+	if kind == "place" {
+		w, h = float64(t.Width), float64(t.Height)
+	}
+	k := 2048 / max(w, h)
+	return math.Round(w * k), math.Round(h * k)
+}
+
+// sheetRef is the reference of a run of view on asset a: a sheet remade keeps its latest sheet's face (a new sheet goes
+// in front, addView); anything else (or a first sheet) the asset's first sheet take; "" with an empty sheet.
+func sheetRef(a *magic.Asset, view string) string {
+	if isSheet(view) {
+		for _, t := range a.Sheet {
+			if isSheet(a.Views[t]) {
+				return t
+			}
+		}
+	}
+	if len(a.Sheet) > 0 {
+		return a.Sheet[0]
+	}
+	return ""
+}
+
+// framePicture is the take an asset picked as a first or last frame sends: its first sheet take that is not a sheet
+// (a sheet is a reference only); 422 when it has only sheets, "" with none.
+func framePicture(a *magic.Asset, end string) (string, error) {
+	for _, t := range a.Sheet {
+		if !isSheet(a.Views[t]) {
+			return t, nil
+		}
+	}
+	if len(a.Sheet) > 0 {
+		return "", network.NewUnprocessableError(cmp.Or(a.Name, "@"+a.Handle)+" has only a sheet: add a Front view for a "+end+" frame", nil)
+	}
+	return "", nil
+}
+
+// viewPrompt is the prompt of one view of asset a ("Front", "Side"), or its sheet, with the Look l's words.
+func viewPrompt(l *magic.LookBook, a *magic.Asset, view, detail string) string {
+	if isSheet(view) {
+		return sheetPrompt(l, a, detail)
 	}
 	angle, ok := angleWords[strings.ToLower(strings.TrimSpace(view))]
 	if !ok {
 		angle = view
 	}
-	return fmt.Sprintf(viewWords[a.Kind], who, angle)
+	out := fmt.Sprintf(viewWords[a.Kind], assetWho(a), angle)
+	if style := sheetStyle(l, &magic.Asset{Kind: "character"}); style != "" { // a named view: the words only
+		out = endSentence(out) + " " + style
+	}
+	return out
 }
 
-// addView puts take on asset id's sheet named view; false when the asset is gone, has it or its sheet is full.
-func addView(d magic.Doc, id, take, view string) bool {
+// addView puts take on asset id's sheet named view (first: at the front); false when the asset is gone, has it or its
+// sheet is full.
+func addView(d magic.Doc, id, take, view string, first bool) bool {
 	a := findAsset(d, id)
 	if a == nil || slices.Contains(a.Sheet, take) || len(a.Sheet) >= maxSheet {
 		return false
 	}
-	a.Sheet = append(a.Sheet, take)
+	if first {
+		a.Sheet = append([]string{take}, a.Sheet...)
+	} else {
+		a.Sheet = append(a.Sheet, take)
+	}
 	if view != "" {
 		if a.Views == nil {
 			a.Views = map[string]string{}
@@ -77,7 +210,7 @@ func assetRuns(ctx context.Context, tx pgx.Tx, boardID string) ([]dto.MagicAsset
 	rows, err := collect[magicRunRow](ctx, tx, `SELECT m.asset, m.run_id::text, m.inputs_hash, m.seed, m.via, m.label,
 		m.created_at, r.workflow_id, r.status, r.progress, r.error,
 		coalesce((SELECT array_agg(o.take_id::text ORDER BY o.idx) FROM run_outputs o JOIN takes t ON t.id = o.take_id
-			AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'), '{}'::text[], NULL::float8, NULL::int, NULL::text, NULL::text, NULL::float8, '{}'::float8[], NULL::int, NULL::int, NULL::int, NULL::text, NULL::text, false, NULL::jsonb
+			AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'), '{}'::text[], NULL::float8, NULL::int, NULL::text, NULL::text, NULL::float8, '{}'::float8[], NULL::int, NULL::int, NULL::int, NULL::text, NULL::text, false, NULL::jsonb, NULL::text
 		FROM (SELECT *, row_number() OVER (PARTITION BY asset ORDER BY created_at DESC) AS n FROM magic_runs
 			WHERE board_id = $1 AND asset IS NOT NULL) m
 		JOIN runs r ON r.id = m.run_id AND r.deleted_at IS NULL
@@ -90,21 +223,26 @@ func assetRuns(ctx context.Context, tx pgx.Tx, boardID string) ([]dto.MagicAsset
 	return out, err
 }
 
-// viewBlocks are Make views' runs of asset a as image blocks (one per view of v, model "" the kind's first), as they
-// run and as they are planned; v's size and advanced (API 1.98) go on every one, as a block's own.
-func viewBlocks(d magic.Doc, a *magic.Asset, v *dto.MagicViewsCreate, model string) []*magic.Block {
+// viewBlocks are Make views' runs of asset a as image blocks (one per view of views, model "" the kind's first), as
+// they run and as they are planned; v's size and advanced (API 1.98) go on every one, as a block's own.
+func viewBlocks(d magic.Doc, a *magic.Asset, v *dto.MagicViewsCreate, views []string, model string) []*magic.Block {
 	var out []*magic.Block
-	for _, view := range v.Views {
+	for _, view := range views {
 		b := &magic.Block{ID: a.ID, Kind: "image", Length: 1, Name: "@" + a.Handle,
-			Request: map[string]any{"kind": "image", "prompt": viewPrompt(a, view)}}
+			// its own prompt carries the Look's words (sheetStyle), so the run's own Look is off
+			Request: map[string]any{"kind": "image", "prompt": viewPrompt(d.LookBook, a, view, deref(v.Detail)),
+				"look_book": false}}
 		if model != "" {
 			b.Request["model"] = model
 		}
-		// a sheet view at 1K whatever the board's size: a character 3:4, a prop square, a place the board's shape
-		switch a.Kind {
-		case "character":
+		// a sheet at 2K; a named view at 1K whatever the board's size: a character 3:4, a prop square, a place the
+		// board's shape
+		switch {
+		case isSheet(view):
+			b.Request["width"], b.Request["height"] = sheetSize(a.Kind, d.Target)
+		case a.Kind == "character":
 			b.Request["width"], b.Request["height"] = stillSize(3, 4)
-		case "prop":
+		case a.Kind == "prop":
 			b.Request["width"], b.Request["height"] = stillSize(1, 1)
 		default:
 			b.Request["width"], b.Request["height"] = stillSize(float64(d.Target.Width), float64(d.Target.Height))
@@ -154,7 +292,8 @@ func (s *Service) PlanMagicViews(ctx context.Context, caller common.Caller, id, 
 		if a == nil {
 			return nil
 		}
-		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, viewBlocks(d, a, v, viewModel(s.registry.Workflows(), v.Model)), &out)
+		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, viewBlocks(d, a, v, sheetViews(a.Kind, v.Views),
+			viewModel(s.registry.Workflows(), v.Model)), &out, nil)
 	})
 	return out, err
 }
@@ -180,13 +319,14 @@ func (s *Service) MakeMagicViews(ctx context.Context, caller common.Caller, id, 
 		if a == nil {
 			return network.NewUnprocessableError("unknown asset "+assetID, nil)
 		}
-		if len(a.Sheet)+len(body.Views) > maxSheet {
+		views := sheetViews(a.Kind, body.Views)
+		if len(a.Sheet)+len(views) > maxSheet {
 			return network.NewUnprocessableError("@"+a.Handle+"'s sheet keeps at most 50 views", nil)
 		}
 		var busy string // a view still being made is not made twice (a double click, Make the missing twice)
 		err = tx.QueryRow(ctx, `SELECT coalesce(min(m.label), '') FROM magic_runs m JOIN runs r ON r.id = m.run_id
 			AND r.deleted_at IS NULL WHERE m.board_id = $1 AND m.asset = $2 AND m.label = ANY($3)
-			AND r.status IN ('queued', 'running')`, row.ID, a.ID, body.Views).Scan(&busy)
+			AND r.status IN ('queued', 'running')`, row.ID, a.ID, views).Scan(&busy)
 		if err != nil {
 			return err
 		}
@@ -201,13 +341,14 @@ func (s *Service) MakeMagicViews(ctx context.Context, caller common.Caller, id, 
 		if err != nil {
 			return err
 		}
-		var pics magicPics
-		if len(a.Sheet) > 0 && (body.Reference == nil || *body.Reference) { // the asset's first view keeps the others like it
-			pics.Refs, pics.RefAssets = []string{a.Sheet[0]}, []string{""}
-		}
 		via := common.ViaOf(caller.Via)
-		for i, b := range viewBlocks(d, a, body, "") {
-			view := body.Views[i]
+		first := body.First == nil || *body.First
+		for i, b := range viewBlocks(d, a, body, views, "") {
+			view := views[i]
+			var pics magicPics // the asset's first view (a remade sheet: its last sheet) keeps the others like it
+			if ref := sheetRef(a, view); ref != "" && (body.Reference == nil || *body.Reference) {
+				pics.Refs, pics.RefAssets = []string{ref}, []string{""}
+			}
 			run, err := s.createRun(ctx, tx, caller, session, &dto.RunRequest{WorkflowID: w.ID,
 				Inputs: standardInputs(w, d, b, pics, "", -1)})
 			if err != nil {
@@ -218,7 +359,8 @@ func (s *Service) MakeMagicViews(ctx context.Context, caller common.Caller, id, 
 				return err
 			}
 			if _, err := tx.Exec(ctx, `INSERT INTO magic_runs (run_id, owner_id, board_id, block, inputs_hash, seed, via,
-				asset, label) VALUES ($1, $2, $3, '', '', -1, $4, $5, $6)`, run.ID, row.OwnerID, row.ID, via, a.ID, view); err != nil {
+				asset, label, first) VALUES ($1, $2, $3, '', '', -1, $4, $5, $6, $7)`, run.ID, row.OwnerID, row.ID, via, a.ID,
+				view, first && isSheet(view)); err != nil {
 				return err
 			}
 			out.Started = append(out.Started, dto.MagicViewStarted{View: view, RunID: run.ID})

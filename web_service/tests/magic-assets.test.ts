@@ -1,6 +1,6 @@
 // Magic's assets and storyboard (plan 39 phase E; contracts/README.md "Magic: assets and the storyboard"): a free
 // handle, an Element and takes imported as a copy, the @ menu's matches, the handles typed in full, the views Make
-// views makes, the rough cut's frames and lines; a deleted asset's mentions in a prompt (lib/magic.ts).
+// views makes, the Animatic's panels; a deleted asset's mentions in a prompt (lib/magic.ts).
 import { describe, expect, it } from "vitest";
 import {
   atMatches,
@@ -8,10 +8,13 @@ import {
   fromElement,
   fromTakes,
   mentionedRefs,
-  missingViews,
-  roughCut,
+  SHEET_NAME,
+  isSheet,
+  sheetSize,
+  sheetTake,
   viewName,
 } from "@/lib/magic-assets";
+import { animaticCuts } from "@/lib/magic-play";
 import { apply, replaceMention, usedIn } from "@/lib/magic";
 import { sampleBoard } from "@/lib/magic-fixture";
 import type { S } from "@/lib/api";
@@ -72,14 +75,17 @@ describe("assets", () => {
     expect(mentionedRefs(doc, "@mara", [{ asset: "mara" }])).toEqual([]);
   });
 
-  it("Make views: the views of its kind not on the sheet, all when every one is", () => {
+  it("sheets (API 1.127): a sheet's names, its 2K size, the asset's sheet picture", () => {
     const { doc } = sampleBoard();
     const mara = doc.assets[0];
-    expect(missingViews(mara)).toEqual(["Front", "Side", "Back", "Full figure"]);
-    const named = { ...mara, views: { "mara-1": "Front", "mara-2": "Side" } };
-    expect(missingViews(named)).toEqual(["Back", "Full figure"]);
-    expect(missingViews(named, ["Back"])).toEqual(["Full figure"]);
-    expect(viewName(named, "mara-2")).toBe("Side");
+    expect(isSheet("TURNAROUND") && isSheet(" sheet") && isSheet("Place sheet") && !isSheet("Front")).toBe(true);
+    expect(sheetSize("character", { width: 1280, height: 720 })).toEqual({ width: 2048, height: 2048 });
+    expect(sheetSize("place", { width: 1280, height: 720 })).toEqual({ width: 2048, height: 1152 });
+    expect(SHEET_NAME.prop).toBe("Prop sheet");
+    const named = { ...mara, views: { "mara-1": "Front", "mara-2": "Turnaround" } };
+    expect(sheetTake(mara)).toBeUndefined();
+    expect(sheetTake(named)).toBe("mara-2");
+    expect(viewName(named, "mara-2")).toBe("Turnaround");
     expect(viewName(named, "mara-3")).toBe("View 3");
   });
 
@@ -104,15 +110,17 @@ describe("assets", () => {
   });
 });
 
-describe("the rough cut", () => {
-  it("frames in time order from a frame, each with its line, else the lines under it", () => {
+describe("the Animatic (API 1.127)", () => {
+  it("the Storyboard lane's panels in time, each at its place on the board; an off frame left out", () => {
     const { doc } = sampleBoard();
-    const cut = roughCut(doc);
-    expect(cut.map((c) => c.block.id)).toEqual(["f1", "f2", "f3"]);
-    expect(cut[0].line).toBe("Every night, the same bus.");
-    expect(cut[0].voices.map((v) => v.id)).toEqual(["v1"]);
-    const f2 = doc.blocks.find((b) => b.id === "f2")!;
-    f2.request.line = "Her own line.";
-    expect(roughCut(doc, "f2").map((c) => [c.block.id, c.line])[0]).toEqual(["f2", "Her own line."]);
+    const cuts = animaticCuts(doc);
+    expect(cuts).toHaveLength(18);
+    expect(cuts.slice(0, 2).map((c) => [c.block.id, c.n, c.at, c.length])).toEqual([
+      ["f1", 1, 0, 32],
+      ["f1", 2, 32, 32],
+    ]);
+    expect(cuts[6].block.id).toBe("f2");
+    doc.blocks.find((b) => b.id === "f2")!.off = true;
+    expect(animaticCuts(doc).map((c) => c.block.id)).not.toContain("f2");
   });
 });

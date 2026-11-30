@@ -63,6 +63,8 @@ export type Board = {
   redo: () => void;
   /** runs blocks (or `stale`: every block not done): how many asked for (-1: stale) */
   run: (ids: string[] | "stale") => number;
+  /** API 1.127: draws a frame's panels (none named: those with no current take in the look), in a look */
+  draw: (frame: string, panels?: string[], look?: "film" | "sketch") => void;
   /** the kinds studio serves (null until read) */
   kinds: Kinds | null;
   /** every block's runs, oldest first (the run history) */
@@ -469,6 +471,23 @@ export function useApiBoard():
       });
       return ids === "stale" ? -1 : ids.length;
     },
+    draw: (frame, panels, look) =>
+      queue(async () => {
+        const r = await fresh(() =>
+          ok(
+            api.POST("/v1/studio/magic/boards/{board_id}/run", {
+              ...board(id),
+              headers: web,
+              body: {
+                revision: rev.current,
+                panels: panels?.length ? panels.map((panel) => ({ block: frame, panel })) : [{ block: frame }],
+                ...(look ? { look } : {}),
+              },
+            }),
+          ),
+        );
+        if (current.current === id) show(r.board);
+      }),
     revoice: async (block, body) => {
       const r = await fresh(() =>
         ok(

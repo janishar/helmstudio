@@ -21,6 +21,7 @@ import {
   emptyMenu,
   joinMenu,
   laneMenu,
+  panelMenu,
   sectionMenu,
   tieMenu,
   type Act,
@@ -28,6 +29,7 @@ import {
 import {
   BOARD_DUCKING,
   apply,
+  ownLook,
   clock,
   type Role,
   end,
@@ -39,6 +41,7 @@ import {
   madeAtBadge,
   rateOf,
   sectionsOf,
+  panelTake,
   shown,
   snap,
   snapGroup,
@@ -75,6 +78,7 @@ const HEIGHT: Record<Lane["role"], number> = {
   music: 70,
   sound: 84,
   free: 84,
+  script: 70, // API 1.127: a scene's heading and first line
 };
 
 type Ptr = Pick<
@@ -126,6 +130,8 @@ export function refText(d: Doc, r: Ref): string {
   const b = d.blocks.find((x) => x.id === r.block);
   const name = b?.name.split(" · ")[0] ?? "gone";
   if (r.part === "turn") return `@${name} · line ${r.turn + 1}`;
+  if (r.part === "panel")
+    return `@${name} · panel ${(b?.request.panels ?? []).findIndex((p) => p.id === r.panel) + 1}`;
   return `@${name} · ${{ first: "first frame", last: "last frame", take: "take" }[r.part]}`;
 }
 
@@ -701,6 +707,7 @@ function countText(d: Doc, lane: Lane, bs: Block[], fps: number): string {
     music: "cue",
     sound: "sound",
     free: "block",
+    script: "scene",
   }[lane.role];
   const s = `${n} ${word}${n === 1 ? "" : "s"}`;
   const offs = bs.filter((b) => isOff(d, b)).length;
@@ -821,7 +828,8 @@ function BlockView({
       {e.name}
     </button>
   ));
-  const chips = refs.slice(0, 1).map(({ r, text }, i) => (
+  const scene = b.kind === "scene"; // API 1.127: its heading, first line and whole breakdown
+  const chips = refs.slice(0, scene ? refs.length : 1).map(({ r, text }, i) => (
     <span
       key={i}
       className={`rc ${"asset" in r ? (d.assets.find((a) => a.id === r.asset)?.kind === "character" ? "ch" : "") : "lk"}`}
@@ -838,7 +846,7 @@ function BlockView({
         {refs.length}
       </span>,
     );
-  else if (refs.length > 1)
+  else if (refs.length > 1 && !scene)
     chips.push(
       <span
         key="more"
@@ -915,7 +923,7 @@ function BlockView({
       >
         <div className="bh">
           <span className={`kb k-${b.kind}`}>{KIND_NAME[b.kind]}</span>
-          <b>{b.name}</b>
+          <b>{scene ? b.request.heading?.split(" – ")[0] || b.name : b.name}</b>
           {take?.revoiced && (
             // API 1.123: its shown take was made by Revoice (RevoiceDialog's Revoiced mark)
             <span className="rvtag" title="Revoiced" aria-label="Revoiced">
@@ -928,13 +936,56 @@ function BlockView({
               <UpscaleIcon size={10} />
             </span>
           )}
-          <span className="len">{secs(b.length, fps)}</span>
+          {ownLook(b) && (
+            // API 1.127 (Own Look): its Look is its own, the dot its first colour
+            <i
+              className="lkdot"
+              title="Own look"
+              aria-label="Own look"
+              style={{ background: ownLook(b)!.palette[0]?.hex }}
+            />
+          )}
+          <span className="len">{scene ? "" : secs(b.length, fps)}</span>
         </div>
+        {scene && (
+          <div className="scn">
+            <span className="hd2">{b.request.heading || b.name}</span>
+            <span className="l1">{b.request.text?.split("\n").find((l) => l.trim())}</span>
+          </div>
+        )}
         {b.kind === "frame" && (
-          <div
-            className={`art sk ${b.request.style === "rough" ? "rough" : ""} ${art ? "" : "none"}`}
-            style={{ backgroundImage: art }}
-          />
+          // API 1.127 (StoryboardPanels frame 1): its panels in its look, each as wide as it is long
+          <div className="pnls" role="group" aria-label={`${b.name} panels`}>
+            {(b.request.panels ?? []).map((p, i) => {
+              const t = panelTake(b, p, takes);
+              const title = [`Panel ${i + 1}`, secs(p.length, fps), p.camera]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <button
+                  key={p.id ?? i}
+                  type="button"
+                  className={`pnl ${t ? "" : "none"}`}
+                  style={{ flex: p.length, backgroundImage: t?.art }}
+                  title={title}
+                  aria-label={title}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (act.openPanel) act.openPanel(b.id, p.id ?? "");
+                    else act.open(b.id);
+                  }}
+                  onContextMenu={(e) => {
+                    e.stopPropagation();
+                    act.select([b.id]);
+                    openMenu(e, panelMenu({ ...act, sel: [b.id] }, b, p.id ?? ""));
+                  }}
+                >
+                  {!t && <i>{i + 1}</i>}
+                </button>
+              );
+            })}
+          </div>
         )}
         {(b.kind === "video" || b.kind === "image") && (
           <div className={`art fs ${art ? "" : "none"}`} style={{ backgroundImage: art }} />
@@ -1044,7 +1095,7 @@ function BlockView({
             </span>
           )}
           {blockOff(b) && <OffBadge />}
-          {status}
+          {!scene && status}
         </div>
         {sound && (
           <FadeCurve

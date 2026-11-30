@@ -5,10 +5,14 @@ import {
   BOARD_DUCKING,
   end,
   inLane,
+  panelStarts,
+  panelTake,
   shown,
   turnTakes,
   type Block,
   type Doc,
+  type Panel,
+  type PanelLook,
   type Takes,
 } from "@/lib/magic";
 import { isMuted, isOff, takeHasAudio } from "@/lib/magic-off";
@@ -230,4 +234,46 @@ export function playable(d: Doc, takes: Takes): { doc: Norm; facts: SeqTakes } |
     if ("document" in n) return { doc: n.document, facts: facts as SeqTakes };
   }
   return null;
+}
+
+/** One panel of the Animatic (API 1.127): its frame, its number, where it starts on the board and how long it is. */
+export type Cut = { block: Block; panel: Panel; n: number; at: number; length: number };
+
+/** The Animatic's panels (StoryboardPanels frame 5): the Storyboard lane's frames in time (off ones left out), each
+ * panel at its place on the board. */
+export function animaticCuts(d: Doc): Cut[] {
+  const lane = d.lanes.find((l) => l.role === "storyboard");
+  if (!lane) return [];
+  return inLane(d, lane.id)
+    .filter((b) => b.kind === "frame" && !isOff(d, b))
+    .flatMap((b) => {
+      const st = panelStarts(b);
+      return (b.request.panels ?? []).map((panel, i) => ({
+        block: b,
+        panel,
+        n: i + 1,
+        at: b.at + st[i],
+        length: panel.length,
+      }));
+    });
+}
+
+/** The Animatic as a sequence for the player: each panel's take in its frame's look (`look`: all in one) holding for
+ * its length on V1 (an empty panel and the gaps black), with the board's sound as Play has it (levels, fades, ducking,
+ * off blocks silent); null when it can't play. Nothing is stored. */
+export function animaticPlayable(d: Doc, takes: Takes, look?: PanelLook): { doc: Norm; facts: SeqTakes } | null {
+  const fps = d.target.fps;
+  const { doc, facts } = toSequence(d, takes, false);
+  const v1: Record<string, unknown>[] = [];
+  let t = 0;
+  for (const c of animaticCuts(d)) {
+    if (c.at > t) v1.push({ id: `gap${t}`, take_id: null, hold: (c.at - t) / fps });
+    const take = panelTake(c.block, c.panel, takes, look);
+    v1.push({ id: `${c.block.id}.${c.panel.id}`, take_id: take?.id ?? null, hold: c.length / fps });
+    if (take) facts[take.id] = { kind: "image", duration_s: c.length / fps, has_audio: false };
+    t = c.at + c.length;
+  }
+  doc.tracks[0] = { kind: "video" as const, clips: v1 };
+  const n = normalize(doc as unknown as SeqDoc, facts as SeqTakes);
+  return "document" in n ? { doc: n.document, facts: facts as SeqTakes } : null;
 }

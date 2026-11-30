@@ -111,6 +111,17 @@ The exact values are the recipes sent with this guide (model.yaml `recipes`); se
 
 - standard (4 MP), enhanced (a short prompt), hero-16mp, wide-16mp, portrait-16mp, wide-4mp (a sheet), edit.
 - Not settings: up to 16 references named `<Picture N>`; on a 64 GB Mac keep it under about 10 small ones [pack].
+- Magic sheets (studio writes the prompt; make_views with no views): a character Turnaround is one square picture,
+  top row the full body front, both profiles and back on one floor line, bottom row three head close-ups; a prop
+  sheet: front, side, back, top, a close-up of its key detail and a grey human silhouette for size; a place sheet: a
+  2 x 2 grid of wide, reverse angle, the key area closer and a top-down layout, one light. A good sheet has the same
+  face, outfit and colours in every view, the right count of figures, a plain background, no text. Sheets are 2K
+  and a reference only, never a video's first or last frame.
+- Magic's Look book: studio adds the board's Look to Film panels and image blocks (Sketch panels none) ("Look: <words>. Palette: <names>." at
+  the end) and its key picture as the last reference, after the assets' pictures, with the line "<Picture n> is a look
+  reference for colour, light and texture only"; a sheet takes the Look's words only (a place sheet its colours too).
+  Keep a panel's words on the action; the Look carries the style. Each storyboard panel is one run (API 1.127): the
+  frame's words, the panel's camera and action, its assets' sheets as references.
 
 ## Sources
 

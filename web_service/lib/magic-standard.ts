@@ -9,6 +9,7 @@ import { UPSCALE_WORKFLOWS } from "@/lib/upscale";
 import {
   inputsOf,
   turnBlock,
+  panelBlock,
   type Block,
   type Doc,
   type Kind,
@@ -171,6 +172,7 @@ export function takesOf(doc: Doc, runs: BlockRun[], takes: Record<string, S<"Mag
         inputs: r.current ? CURRENT : `old:${r.run_id}`,
         seed: r.seed ?? undefined,
         turn: r.turn ?? undefined,
+        ...(r.panel ? { panel: r.panel, look: r.style === "sketch" ? "sketch" : "film" } : {}),
         variant: r.variant,
         ...(r.tail ? { tail: r.tail } : {}),
         // API 1.123: a revoice run of the shot (the Revoiced mark)
@@ -193,6 +195,7 @@ export function takesOf(doc: Doc, runs: BlockRun[], takes: Record<string, S<"Mag
         progress: r.progress ?? 0,
         inputs: "",
         turn: r.turn ?? undefined,
+        ...(r.panel ? { panel: r.panel, look: r.style === "sketch" ? "sketch" : "film" } : {}),
       };
     else if (r.status === "failed")
       out[`run:${r.run_id}`] = {
@@ -202,6 +205,7 @@ export function takesOf(doc: Doc, runs: BlockRun[], takes: Record<string, S<"Mag
         error: r.error ?? "failed",
         inputs: "",
         turn: r.turn ?? undefined,
+        ...(r.panel ? { panel: r.panel, look: r.style === "sketch" ? "sketch" : "film" } : {}),
       };
   }
   const owner = new Map<string, string>();
@@ -235,11 +239,14 @@ export function takesOf(doc: Doc, runs: BlockRun[], takes: Record<string, S<"Mag
   for (const t of Object.values(out))
     if (t.inputs === CURRENT) {
       const b = doc.blocks.find((x) => x.id === t.block);
+      const p = t.panel ? b?.request.panels?.find((x) => x.id === t.panel) : undefined;
       t.inputs = !b
         ? ""
         : t.turn != null
           ? inputsOf(doc, turnBlock(b, t.turn), out)
-          : inputsOf(doc, b, out);
+          : p // API 1.127: a panel's: its panel block's in the look it drew in
+            ? inputsOf(doc, panelBlock(b, p, t.look ?? "film"), out)
+            : inputsOf(doc, b, out);
     }
   return out;
 }
@@ -417,3 +424,9 @@ export const FAKE_KINDS: Kinds = {
     },
   ],
 };
+
+/** API 1.127: the video model a shot from a frame takes by default: one with references and no first frame (MiniMax
+ * H3 References), else undefined (the kind's first). */
+export function referencesModel(kinds: Kinds | null): Model | undefined {
+  return kindOf(kinds, "video")?.models.find((m) => !!m.refs && !m.fields.includes("first"));
+}

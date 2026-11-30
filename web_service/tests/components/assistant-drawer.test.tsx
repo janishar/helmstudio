@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { useEffect, useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { api, type S } from "@/lib/api";
-import { done, type Handler } from "@/lib/assistant";
+import { askAssistant, done, type Handler } from "@/lib/assistant";
 import { closeMenu } from "@/components/context-menu";
 import { answer, take } from "./helpers";
 import { remember } from "@/lib/take-cache";
@@ -169,6 +169,16 @@ function park(list: { id: string; name: string; args: Record<string, unknown> }[
 }
 
 describe("the drawer", () => {
+  it("a screen's ask (Magic's Break down) opens the drawer and sends it as the user's message", async () => {
+    const posts = serve({ remote: true });
+    render(<AppShell user={user}>{null}</AppShell>);
+    await screen.findByRole("button", { name: /^Assistant/ });
+    act(() => askAssistant("Break down scene 1."));
+    await screen.findByRole("complementary", { name: "Assistant" });
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({ kind: "message", text: "Break down scene 1." });
+  });
+
   it("opens with ⌘J, then sends a message with the screen summary", async () => {
     const posts = serve({ remote: true });
     await openDrawer(<Screen actions={{ change: () => done("x") }} />);

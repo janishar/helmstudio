@@ -3,8 +3,8 @@
 alpha.10 row 3. Owner, 2026-12-01: "i want to think a magic creation with character sheet, prop sheet, story board like
 an actual high budget movie", then answers asked one by one (below), then "remove redundant features with coming of
 this new feature", "delete older boards no migration" and "also update the skills with these new changes and
-assistant instruction". Board: docs/mock/Preproduction.dc.html (frames 1-9). A plan;
-nothing is built until the owner OKs the board.
+assistant instruction". Board: docs/mock/Preproduction.dc.html (frames 1-9). **Built** (2026-12-01, owner: "Yes, build
+it"), phases 0 to 6 on branch feat/preproduction; the full suite and the release wait for the owner.
 
 This is the umbrella plan. Plan 50 ([50-storyboard-panels.md](50-storyboard-panels.md)) is its storyboard stage and is
 not repeated here; plan 50's Turnaround moved into this plan's Sheets section.
@@ -115,7 +115,11 @@ so each panel is 1024 × 576; the model's nearest under its max). A place's note
   sheet, 422 `Mara has only a sheet: add a Front view for a first frame`. "Use as first frame" is absent from a sheet
   take's menu.
 - Not cropped into views: the model's grid is not exact; a needed single view is made by name.
-- Cost: one image run per sheet (about 25 s on Qwen Image Turbo at 1024², so roughly 4× that at 2048² (to measure in phase 1)).
+- Cost: one image run per sheet. **Measured (phase 1, 2026-12-01)**: one 2048² Turnaround on Qwen Image Turbo int8
+  (tiled decode, this Mac, in-process through the pack): **169 s** (encode 9 s, sample 151 s, decode 8 s), **peak
+  30.9 GB** (decode; 21.9 GB while sampling). The layout came out right first time: four full bodies on one floor
+  line, three close-ups, the same face and outfit, a plain background. A place at 2048 × 1152 is about 56% of the
+  pixels: about 1 min 40 s.
 
 ## Look book (phase 2)
 
@@ -153,6 +157,14 @@ or thing.
   shot made from Sketch panels still gets the Look's words and key picture, so the film has the Look even when its
   storyboard is pencil.
 - **Off for one block**: `request.look_book: false` (the dialog's Look switch; on by default).
+- **Own Look** (owner, 2026-12-01: "own look option we can build"): a block (a frame, an image block, a shot) or,
+  from phase 4, a scene can have its own Look, for a dream, a flashback or another time of day. `request.look_book`
+  is `false` (off), absent (the board's) or a Look object (its own: same fields and limits as `MagicDoc.look_book`).
+  An own Look **replaces** the board's for that block, never mixes with it; a scene's own Look reaches the frames and
+  shots under it unless they have their own. The dialog's Look switch reads **Board · Own · Off**; Own opens the same
+  Look panel for that block ("Copy board's" fills it). Right-click: **Look › Board / Own / Off**. The block shows a
+  small Look dot when its Look is its own. Changing an own Look puts only its blocks out of date. The Assistant gives
+  a block or scene its own Look only for a change of style the story asks for; the film's style stays on the board.
 - **Change the Look**: every block it reaches goes out of date (its inputs include the Look), as a frame's change does
   today; the bar says "Look changed: 6 blocks out of date" with Run them.
 
@@ -291,6 +303,8 @@ The Assistant works the stages in order, the way a production does, and looks at
 - A scene block is the script (heading, action, NAME: lines); its refs are its cast, props and places. Break a scene
   down by adding the assets it lacks (notes say who or what and their look, never the film's style) and setting refs.
 - The Look book holds the film's style words, 5 colours and mood pictures; it is added to every picture and shot run.
+- A block or scene can have its own Look (it replaces the board's there): only for a style change the story asks for
+  (a dream, a flashback).
   Put style there, not in notes or prompts. Sketch panels skip it.
 - make_views with no views makes the asset's sheet (a character Turnaround, a prop sheet, a place sheet): one picture,
   first on the sheet. Look at it before using it; remake it when the face, outfit or object differs between views.
@@ -370,6 +384,106 @@ Owner: "delete older boards no migration". No code reads old boards or old field
   owner's Mac app only when that release is installed. During the build, old boards on the dev stack may show wrong
   (no back-compat code); that is expected.
 
+## Calls made
+
+- One API version, **1.127**, for all of plans 50 and 51 (sheets, the Look book, panels, the script): none is released,
+  so one bump covers the build; the README sections keep their names with 1.127 (decided while building, 2026-12-01).
+- Boards: sheet sizes and estimates at 2K (2048 × 2048 ≈ 1 min 40 s; a place 2048 × 1152 ≈ 1 min; measured in phase
+  1); StoryboardPanels frame 4's LTX shot reads Mode Keyframes and Panels Film with Sketch greyed "LTX: Film only";
+  its frame 1 "Old frames" line and frame 7 (Turnaround) marked gone or superseded; MagicBoard frames 6 and 7 marked
+  superseded; ContextMenus frames 21 (panels, frames) and 22 (sheet, Look, scene) (decided while building, 2026-12-01).
+- Design system: the new parts go in MagicBlockDialog and ContextMenu as "planned, built in phase N"; the removed
+  parts (view toggles, frame Style, Framing, Rough cut, `block.style.*`, `block.rough_cut`) leave the design system in
+  the phase that removes them from code; the claude.ai artifact is republished once the boards are OK'd, as for
+  earlier boards (decided while building, 2026-12-01).
+- Phase 1 (sheets) as built: `first` applies to a sheet only (default true); a named view is always appended, as
+  before. The "Make it the first" choice is not a toggle in the dialog (always on; the sheet menu's Make it the first
+  and the API's `first: false` cover the rest). The asset dialog's Make sheet sends the size chip's size; Add a view
+  sends none, so a named view stays at studio's 1K. A sheet's reference is the asset's last sheet picture (a remade
+  sheet keeps its face), else its first take. A sheet run's `first` is kept on `magic_runs.first` (migration 00076).
+  An asset's menu row keeps its id `asset.make_views`, labelled "Make sheet". The Look's words slot in the sheet
+  prompt stays empty until phase 2, and the knowledge's order leaves the Look out until it is built (decided while
+  building, 2026-12-01).
+- The measured sheet time (≈ 2 min 50 s at 2048², ≈ 1 min 40 s for a place) replaces the boards' guessed estimates
+  (Preproduction frames 2-4, the design system preview) (decided while building, 2026-12-01).
+- Phase 2 (Look book) as built: `look_book {set}` replaces the Look whole (no partial merge); extra refusals beside the
+  plan's three: `A look book keeps at most 5 colours.`, `A colour's name is 1-24 characters.`, `A look's words are at
+  most 400 characters.`, `A look's pictures are take ids, each once.`; a picture that is not your image take is 422 `A
+  look picture is an image.` Until panels exist (phase 3) the table's "Film panels" row applies to today's frames (all
+  but `sketch`), and "Shots, first and last frame" to any shot with a first or last pick or made from a frame. A named
+  view takes the Look's words only (as a character sheet), every kind. The inputs hash counts the key on every run
+  the table gives one, even when a full run leaves it out (no model is known when hashing): a key change then marks
+  such a shot out of date too. The Look panel is a dialog (Modal), not a fixed side panel; Clear lives in the Look
+  menu only; the colours fill from the pictures in the browser (a picture its host won't share leaves them to typing);
+  "Look changed · N out of date" counts the out-of-date blocks the Look reaches (whatever changed them) (decided while
+  building, 2026-12-01).
+- Phase 3 (storyboard, plan 50) as built: still API 1.127 (one version for all). A panel's takes live in the document:
+  a panel run's take becomes its look's take when it lands (the newest wins; an undo that brings runs' takes back gives
+  a panel without one its take); a block op may pick another. A frame's shown take is its first panel's in its look.
+  Studio fills panels after every op (NormPanels, the web's normPanels, fixtures/magic/edits.panels.json): a frame with
+  none gets ceil(s / 1.5) (1-6) even panels, remainder on the last; lengths that don't add up are scaled (floor, each
+  ≥ 1, the remainder on the last); a frame's Draw is `run` with `blocks` or the new `panels: [{block, panel?}]` and
+  `look`; magic_runs.panel (migration 00077), `label` the look; MagicBlockRun keeps the name `style` (film, sketch). A
+  panel's inputs are the frame's words and picks, the look and its own words, not its length. The mode is read from
+  the model's fields: refs and no first frame is References, a first frame of timed rows is Keyframes, else First and
+  last frame. A shot's own picture picks (a picture or video ref, a first or last) win whole; voice picks go with the
+  panels. Studio's built References prompt is the short form (Subject lines, storyboard lines, [reference generation],
+  [Shot N] / At MM:SS.mmm); a line's "Name:" speaks as its Subject when it names an asset the frame picks; no
+  `<Audio n>` voice-timbre line is written (the Assistant writes the full six sections). Keyframes pin every Film panel
+  at its start (not the last at the end). Sketch on a model without references is the run's reason, not an edit
+  refusal. A frame's Replace with an image and the dialog's Drop your own image go with the single frame picture (b);
+  `block.redraw` is now `frame.draw_panels`. The Assistant's press target for a panel is `<frame>/<panel id>`. The web's
+  new shot from a frame takes MiniMax H3 References when a host has it. The Animatic plays through the Timeline's
+  preview engine (levels, fades, ducking) with one Film | Sketch switch for all frames. Not built: the shot dialog's
+  "Model reads" box (show_board's `reads` carry it for the Assistant), the lane's "3 / 4" foot while drawing (the
+  status chip shows it running), and the real H3 run that checks a sheet as a reference (no H3 run here: the dev stack
+  and its runners are the owner's) (decided while building, 2026-12-01).
+- Phase 4 (script and breakdown) as built: still API 1.127 (one version for all; README "Magic: script (API 1.127)").
+  The board rules: one `script` lane, the first (a `lane_add` of one goes first, whatever its `after`), only scenes on
+  it and scenes only there; a scene's request holds `heading`, `text` and `refs` only, its refs `{asset}` only, no takes
+  (fixtures/magic/edits.script.json, replayed by Go and TS). "A frame under a scene starts with the scene's refs" is the
+  `add` op's: a frame with no refs whose start is inside a scene (studio and the web alike), never a later move. A scene
+  named in a run or plan is 422 `A scene doesn't run: break it down into frames.`; a lane's and stale picks leave scenes
+  out; Send skips the Script lane. Break down sends "Break down scene N." to the Assistant (the drawer opens; a screen's
+  ask, `askAssistant`), no new tool or route. Make frames is the web's: one frame over the scene on the Storyboard lane
+  (added after the script when there is none), its prompt the heading, its refs the scene's, a panel per action line
+  with the next `NAME: words` as its line (9 at most); greyed "It has frames already." where a frame overlaps it. Import
+  script (the Script lane's menu, its empty spot, the strip's Script with none): pasted or a .txt / .fountain file, one
+  scene per `INT.` / `EXT.` / `INT./EXT.` / `I/E.` / `EST.` heading or Fountain's `.HEADING`, a cue and its lines as
+  `NAME: words`, about a minute a page of 55 lines (at least 2 s), after the last scene. An empty spot on the Script lane
+  adds an 8 s scene and opens it (no Add dialog). The strip shows once a board has a scene, an asset or a frame; its
+  Animatic is done once shots exist (the web can't know it was played). Not built: a scene's own Look (phase 2's own
+  Look per block is not built either) (decided while building, 2026-12-01).
+- Phase 5 (the Assistant across the stages) as built: still API 1.127. The knowledge's "Work like a film" and "Build
+  from a brief" lines are one numbered flow (script, breakdown, Look, sheets, storyboard, animatic, shots, each looked
+  at before the next); "Before shots, read …" became "Looking at panels" (the how; the flow holds the when). The
+  magic-director's script section moved before the sheets (§2b) and the first edit holds the Script lane, its scenes
+  and their refs; the worked plan has the script. helm mcp's instructions say the same flow in one sentence (get_take
+  looks at a sheet, board_frame at a panel). Fake-mode end to end: the Assistant (test_assistant.py, brief → script,
+  breakdown and Look in one edit → sheets → a look at one and a remake → frames with a dream frame's own Look → panels
+  drawn, looked at, one redrawn → the Animatic line → a shot on a card) and helm mcp (TestMCPStages). **Own Look built
+  here** (left by phases 2 and 4): `request.look_book` is `false`, absent or a Look (MagicLookBook's fields and
+  refusals, each `blocks[<i>]: look_book: …`; unknown fields `… words, palette, pictures and key only`); a scene takes
+  only a Look (`a scene's look_book is a Look`), reaching the blocks whose start is under it and that have none (the
+  same rule as a new frame's refs: by start); its pictures are checked as the board's (your image takes, kept by
+  TakeIDs). Studio's LookFor and the web's lookFor pick it for every run part and the inputs hash. The dialog's Look
+  switch is a `seg` Board · Own · Off shown when the board has a Look or the block its own; Own copies the board's (no
+  separate "Copy board's" step needed there; the own Look panel still has Copy board's). On a frame the own-Look rows
+  sit after a divider in its existing Look › (Film, Sketch) rather than a second "Look" submenu. The Own Look's panel
+  has no out-of-date bar (decided while building, 2026-12-01).
+- Phase 6 (close) as built: migration **00078** (00076 and 00077 went to phases 1 and 3) as System: deletes every
+  row of `magic_snapshots`, `magic_board_revisions`, `magic_runs` and `magic_sends`, and sets every board row
+  `deleted_at` (kept if already set) and `doc` `{}`; name and `session_id` stay, so the session stays hidden, the
+  Gallery's From: Magic filter still finds its takes, and their Place is null (as for any deleted board). Takes,
+  sessions, runs and sent sequences are not touched; a run or bake finishing after it finds no row and is ignored (the
+  code already did that). Down is a no-op. Test: `TestMagicOldBoardsDeleted` (decided while building, 2026-12-01).
+- Review fixes: a remade sheet's reference is the asset's newest sheet (the first in its list, where a new sheet goes);
+  the Assistant's `run_blocks` with `panels` keeps the panel pick when it asks first; LTX keyframes that land on one
+  frame (1-frame panels, a shot shorter than its frame) keep the first and drop the rest, so the run is not refused.
+  Kept as is: the inputs hash of a First and last frame or Keyframes shot still counts the Look's key (the hash has no
+  model, as for every shot), so a key change can mark such a shot out of date though its run never sends the key
+  (decided while building, 2026-12-01).
+
 ## Phases (agent-hours; the owner's order, plan 50's phases folded in once)
 
 0. **Boards and design system** (≈ 5 h): Preproduction (this) and StoryboardPanels frames to the owner's picks;
@@ -380,7 +494,7 @@ Owner: "delete older boards no migration". No code reads old boards or old field
    skills (knowledge, catalog, mcp.md, magic-director §0/§1/§3, cinematic-filmmaker, animator, image pack guides)
    with their tests.
 2. **Look book** (≈ 10 h): 1.127 Look; the op; prompt and refs by the table, H3 count, out of date; Look chip and
-   panel, palette from pictures, Import from Looks; References' Look thumb and switch; remove (f) in the Note's
+   panel, palette from pictures, Import from Looks; References' Look thumb and switch; a block's own Look (Board · Own · Off, its menu, the dot; a scene's own Look in 4); remove (f) in the Note's
    placeholder; the phase-2 rows (knowledge, catalog, mcp.md, director, animator, image guides).
 3. **Storyboard** (≈ 23 h): plan 50's phases 1-3 (1.128, studio, web, Assistant) without its Turnaround (moved to 1)
    and old-frame reading; remove (b), (c), (d); the phase-3 rows (knowledge, catalog, mcp.md, director §4/§5,
@@ -403,7 +517,7 @@ About **64.5 h** (plan 50's 27.5 h is inside phases 0, 3 and 6).
   for sheets is the fallback (the user's pick).
 - **A sheet as a reference** shows many figures; H3 or an image model may copy several people into a shot. H3's
   `<Picture n> is Mara` line names one subject; checked in phase 3 with a real H3 run before the default is set.
-- **Run time and memory at 2K** (2048²): about 4× the pixels of 1024²; measure on the Mac in phase 1. Size is a setting (Make views' size chip).
+- **Run time and memory at 2K** (2048²): measured in phase 1: 169 s, peak 30.9 GB on Turbo int8 (Sheets, Cost). Size is a setting (Make views' size chip).
 - **9 pictures** fill faster with the Look; it drops out first and says so.
 - **Look out of date churn**: one Look change marks many blocks; the bar counts them and nothing reruns by itself.
 - **Deleted boards**: the owner's own boards go at install; the note says so before the release.
