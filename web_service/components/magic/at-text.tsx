@@ -12,7 +12,7 @@ import type { Doc, Ref } from "@/lib/magic";
 /** A request's text box (the board's .pr): a fixed 66px that scrolls, with Expand, as Create's prompt (owner,
  * 2026-11-27: "check all the prompt and text section") */
 export const BOX =
-  "in h-[66px] resize-none overflow-y-auto py-2 pr-9 pl-2.5 text-[13px] leading-[22px]";
+  "in h-[84px] resize-none overflow-y-auto py-2 pr-9 pl-2.5 text-[13px] leading-[22px]";
 
 export function AtText({
   doc,

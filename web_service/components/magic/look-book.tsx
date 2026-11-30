@@ -230,7 +230,7 @@ export function LookPanel({
             <TextArea
               expand="Style"
               aria-label="Style words"
-              className="in min-h-[72px] rounded-xl px-3 py-2 text-[13px] leading-[19px]"
+              className="in min-h-[77px] rounded-xl px-3 py-2 text-[13px] leading-[19px]"
               maxLength={400}
               placeholder="35 mm film, low-key light, soft grain"
               value={words}

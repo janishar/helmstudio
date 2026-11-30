@@ -172,10 +172,10 @@ describe("the board", () => {
     expect(modelName(dlg)).toBe("MiniMax Music 3");
     expect(within(dlg).getByText("or ACE-Step 1.5")).toBeTruthy();
     expect(within(dlg).getByRole("textbox", { name: "Style" })).toBeTruthy();
-    // the request's text boxes keep a fixed 66px and scroll, with Expand, as Create's prompt (owner, 2026-11-27)
+    // the request's text boxes keep a fixed 84px (3 lines; owner, 2026-12-01) and scroll, with Expand, as Create's prompt (owner, 2026-11-27)
     const lyrics = within(dlg).getByRole("textbox", { name: "Lyrics" }) as HTMLTextAreaElement;
     for (const box of [lyrics, within(dlg).getByRole("textbox", { name: "Style" })]) {
-      expect(box.className).toContain("h-[66px]");
+      expect(box.className).toContain("h-[84px]");
       expect(box.className).toContain("resize-none");
       expect(within(box.parentElement!).getByRole("button", { name: "Expand" })).toBeTruthy();
     }

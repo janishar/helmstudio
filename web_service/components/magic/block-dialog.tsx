@@ -680,7 +680,7 @@ function Body({
             <SavedTextArea
               expand="Notes"
               aria-label="Notes"
-              className="in min-h-14 px-2.5 py-2 text-[13px]"
+              className="in min-h-[77px] px-2.5 py-2 text-[13px] leading-[19px]"
               saved={b.note ?? ""}
               onSave={(note) => a.edit({ op: "block", id: b.id, set: { note } })}
             />

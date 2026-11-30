@@ -675,7 +675,7 @@ function Body({
             <SavedTextArea
               expand={`Note · @${x.handle}`}
               aria-label="Note"
-              className="in min-h-14 px-2.5 py-2 text-[13px]"
+              className="in min-h-[77px] px-2.5 py-2 text-[13px] leading-[19px]"
               saved={x.note ?? ""}
               placeholder="Who or what, and their look"
               onSave={(note) => set({ note })}

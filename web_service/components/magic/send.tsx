@@ -855,7 +855,7 @@ export function MorphDialog({
             <SavedTextArea
               expand="Prompt"
               aria-label="Prompt"
-              className="in min-h-12 px-2.5 py-2 text-[13px] text-t1"
+              className="in min-h-[77px] px-2.5 py-2 text-[13px] leading-[19px] text-t1"
               placeholder="How one becomes the other (optional)"
               saved={t.request?.prompt ?? ""}
               onSave={(text) => {
