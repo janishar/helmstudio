@@ -157,6 +157,14 @@ or thing.
   shot made from Sketch panels still gets the Look's words and key picture, so the film has the Look even when its
   storyboard is pencil.
 - **Off for one block**: `request.look_book: false` (the dialog's Look switch; on by default).
+- **Own Look** (owner, 2026-12-01: "own look option we can build"): a block (a frame, an image block, a shot) or,
+  from phase 4, a scene can have its own Look, for a dream, a flashback or another time of day. `request.look_book`
+  is `false` (off), absent (the board's) or a Look object (its own: same fields and limits as `MagicDoc.look_book`).
+  An own Look **replaces** the board's for that block, never mixes with it; a scene's own Look reaches the frames and
+  shots under it unless they have their own. The dialog's Look switch reads **Board · Own · Off**; Own opens the same
+  Look panel for that block ("Copy board's" fills it). Right-click: **Look › Board / Own / Off**. The block shows a
+  small Look dot when its Look is its own. Changing an own Look puts only its blocks out of date. The Assistant gives
+  a block or scene its own Look only for a change of style the story asks for; the film's style stays on the board.
 - **Change the Look**: every block it reaches goes out of date (its inputs include the Look), as a frame's change does
   today; the bar says "Look changed: 6 blocks out of date" with Run them.
 
@@ -295,6 +303,8 @@ The Assistant works the stages in order, the way a production does, and looks at
 - A scene block is the script (heading, action, NAME: lines); its refs are its cast, props and places. Break a scene
   down by adding the assets it lacks (notes say who or what and their look, never the film's style) and setting refs.
 - The Look book holds the film's style words, 5 colours and mood pictures; it is added to every picture and shot run.
+- A block or scene can have its own Look (it replaces the board's there): only for a style change the story asks for
+  (a dream, a flashback).
   Put style there, not in notes or prompts. Sketch panels skip it.
 - make_views with no views makes the asset's sheet (a character Turnaround, a prop sheet, a place sheet): one picture,
   first on the sheet. Look at it before using it; remake it when the face, outfit or object differs between views.
@@ -407,7 +417,7 @@ Owner: "delete older boards no migration". No code reads old boards or old field
    skills (knowledge, catalog, mcp.md, magic-director §0/§1/§3, cinematic-filmmaker, animator, image pack guides)
    with their tests.
 2. **Look book** (≈ 10 h): 1.127 Look; the op; prompt and refs by the table, H3 count, out of date; Look chip and
-   panel, palette from pictures, Import from Looks; References' Look thumb and switch; remove (f) in the Note's
+   panel, palette from pictures, Import from Looks; References' Look thumb and switch; a block's own Look (Board · Own · Off, its menu, the dot; a scene's own Look in 4); remove (f) in the Note's
    placeholder; the phase-2 rows (knowledge, catalog, mcp.md, director, animator, image guides).
 3. **Storyboard** (≈ 23 h): plan 50's phases 1-3 (1.128, studio, web, Assistant) without its Turnaround (moved to 1)
    and old-frame reading; remove (b), (c), (d); the phase-3 rows (knowledge, catalog, mcp.md, director §4/§5,
