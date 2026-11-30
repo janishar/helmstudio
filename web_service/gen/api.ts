@@ -10533,7 +10533,7 @@ export interface components {
             status: components["schemas"]["MagicStatusName"];
             /** @description running: its newest run's */
             progress?: number;
-            /** @description failed: why */
+            /** @description failed: why; from 1.124 also done with `Upscale: <why>` when a Draft, then upscale pair's upscale failed or was refused (the draft is the take) */
             error?: string;
             /** @description from 1.112: its shown take came from a run made for another canvas (absent: the board's, or no run); a neutral badge, not a status: the take plays fitted and retimed */
             made_at?: components["schemas"]["MagicMadeAt"];

@@ -9967,7 +9967,7 @@ components:
       properties:
         status: {$ref: '#/components/schemas/MagicStatusName'}
         progress: {type: integer, minimum: 0, maximum: 100, description: 'running: its newest run''s'}
-        error: {type: string, description: 'failed: why'}
+        error: {type: string, description: 'failed: why; from 1.124 also done with `Upscale: <why>` when a Draft, then upscale pair''s upscale failed or was refused (the draft is the take)'}
         made_at: {$ref: '#/components/schemas/MagicMadeAt', description: 'from 1.112: its shown take came from a run made for another canvas (absent: the board''s, or no run); a neutral badge, not a status: the take plays fitted and retimed'}
         step: {type: string, enum: [draft, upscale], description: 'from 1.124, running a Draft, then upscale pair: the draft run (`Draft 1 of 2`) or its upscale (`Upscaling 2 of 2`)'}
         steps: {const: 2, description: 'from 1.124: with `step`'}
