@@ -4169,6 +4169,11 @@
       "empty"
      ]
     },
+    "empty.add.scene": {
+     "on": [
+      "empty"
+     ]
+    },
     "empty.add.sound": {
      "on": [
       "empty"
@@ -4399,6 +4404,11 @@
       "lane"
      ]
     },
+    "lane.import_script": {
+     "on": [
+      "lane"
+     ]
+    },
     "lane.move_down": {
      "on": [
       "lane"
@@ -4577,6 +4587,26 @@
     "run.run_again": {
      "on": [
       "run"
+     ]
+    },
+    "scene.break_down": {
+     "on": [
+      "block"
+     ]
+    },
+    "scene.delete": {
+     "on": [
+      "block"
+     ]
+    },
+    "scene.edit": {
+     "on": [
+      "block"
+     ]
+    },
+    "scene.make_frames": {
+     "on": [
+      "block"
      ]
     },
     "section.play_from_here": {

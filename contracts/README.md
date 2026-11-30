@@ -4509,8 +4509,8 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
   409 `You have 100 boards; delete some first.` Every table is owner-scoped by `app_can_see`, so another user's
   board (and its snapshots) is 404 on every route. A board's name is 1-80 characters.
 - **The document** (`MagicDoc`): `target`; `lanes[]` in order (`role` storyboard, shots, voice, music, sound or free:
-  it only picks the kind Add offers first; any kind goes on any lane); `blocks[]` (`at`, `length` in frames at the
-  board's fps; `kind` frame, image, video, voice, music or sound; `request` = `MagicRequest`; `takes[]` and `pinned`,
+  it only picks the kind Add offers first; any kind goes on any lane; from 1.127 `script`, Magic: script); `blocks[]`
+  (`at`, `length` in frames at the board's fps; `kind` frame, image, video, voice, music or sound, from 1.127 scene; `request` = `MagicRequest`; `takes[]` and `pinned`,
   the caller's take ids; `note`; `effects[]` badges; `from_frame`); `links[]` (a block tied to one shot or a run of
   shots); `transitions[]` (dissolve, fade, wipe or morph `between` two blocks that meet, or at a lane's `start` or
   `end`; a cut is no transition); `assets[]` (the board's own characters, props and places; their `sheet` take ids);
@@ -4893,6 +4893,35 @@ later phase of the same version.
   `panel.move_earlier`, `panel.move_later`, `panel.use_first`, `panel.use_last`, `panel.delete`; a frame
   `frame.draw_panels`, `frame.animatic`, `frame.look.film`, `frame.look.sketch` (`menu`/`press` on
   `block/<id>/panel/<panel id>`).
+
+### Magic: script (API 1.127; alpha.10 row 3, plan 51 phase 4, board docs/mock/Preproduction.dc.html frames 1, 6 and 7; normative)
+
+- **The Script lane**: a lane of `role: script`, at most one, the **first** lane (a `lane_add` of one goes first,
+  whatever its `after`). It holds only **scene** blocks and a scene goes only there. Refusals (the board rules, 422):
+  `lanes[<i>]: a board has one script lane, the first`, `blocks[<i>]: a scene goes on the script lane`,
+  `blocks[<i>]: the script lane holds scenes`.
+- **A scene** (`kind: scene`): `request` `{kind, heading?, text?, refs?}` only: `heading` (≤ 120, `EXT. BUS STOP –
+  NIGHT`), `text` (≤ 8000, screenplay lines: action as plain lines, dialogue as `MARA: Not again.`), `refs` its
+  **breakdown**: its cast, props and places as asset picks (`{asset}` only). No takes, never pinned. Refusals:
+  `blocks[<i>]: a scene holds heading, text and refs`, `… heading is at most 120 characters, text 8000`, `… a scene's
+  refs are assets`, `… a scene has no takes`, and on another kind `blocks[<i>]: request.heading and request.text are a
+  scene's`. A scene sits in time over the frames it covers.
+- **A frame under a scene**: an `add` of a frame with no `refs` whose start is inside a scene starts with that
+  scene's refs (`fixtures/magic/edits.script.json`, replayed by Go and TS).
+- **Never run, never sent**: a scene named in `…/run` or `…/plan` is 422 `A scene doesn't run: break it down into
+  frames.`; a lane's and stale picks leave scenes out; the estimate, Play, the Animatic and Send skip the Script lane.
+  An asset a scene picks counts as used (`used_in`).
+- **The agent view and show_board** carry scenes as blocks (`kind: scene`, their `request`: heading, text, refs); the
+  short form keeps their names. The Assistant breaks a scene down with `edit_board`: the assets it lacks
+  (`asset_add` with notes: who or what and their look, never the film's style), the scene's `refs`, then frames under
+  it with panels from its beats and lines from its dialogue (Magic: storyboard panels).
+- **The web**: the Script lane's scene blocks (heading, first line, the refs as @ chips), the scene dialog (a plain
+  script editor, the Breakdown chips Cast · Props · Place, Break down, which asks the Assistant, and Make frames, which
+  adds one frame over the scene with its refs and a panel per beat), Import script (a pasted or uploaded .txt or
+  .fountain: one scene per heading line `INT.`/`EXT.`/`INT./EXT.`/`I/E.`, about 1 minute a page of 55 lines, at least
+  2 s, one after another from 0; the board grows to fit) and the pipeline strip over the board (Script · Breakdown ·
+  Look · Sheets · Storyboard · Animatic · Shots, counts only). Menus: a scene `scene.break_down`, `scene.make_frames`,
+  `scene.edit`, `scene.delete`; the Script lane `lane.import_script`.
 
 ### Magic: music and sound (API 1.85; plan 39 phase H; normative)
 

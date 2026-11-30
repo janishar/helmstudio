@@ -9958,13 +9958,16 @@ export interface components {
         MagicId: string;
         /** @description a time or length in frames at the board's fps */
         MagicFrames: number;
-        /** @enum {string} */
-        MagicKind: "frame" | "image" | "video" | "voice" | "music" | "sound";
         /**
-         * @description what a lane is for; it only picks the kind Add offers first (any kind goes on any lane)
+         * @description from 1.127 scene: a Script lane's scene, never run (contracts/README.md, Magic: script)
          * @enum {string}
          */
-        MagicRole: "storyboard" | "shots" | "voice" | "music" | "sound" | "free";
+        MagicKind: "frame" | "image" | "video" | "voice" | "music" | "sound" | "scene";
+        /**
+         * @description what a lane is for; it only picks the kind Add offers first (any kind goes on any lane); from 1.127 script: at most one, the first lane, holding only scenes (contracts/README.md, Magic: script)
+         * @enum {string}
+         */
+        MagicRole: "storyboard" | "shots" | "voice" | "music" | "sound" | "free" | "script";
         /**
          * @description from 1.106 crossfade: between two music or sound blocks only; between sound blocks every kind plays and sends as a crossfade (contracts/README.md, Audio fades, crossfades and ducking)
          * @enum {string}
@@ -10086,6 +10089,10 @@ export interface components {
              * @enum {string}
              */
             look?: "film" | "sketch";
+            /** @description from 1.127, a scene only: its heading (`EXT. BUS STOP – NIGHT`; contracts/README.md, Magic: script) */
+            heading?: string;
+            /** @description from 1.127, a scene only: its screenplay lines, action as plain lines, dialogue as `MARA: Not again.` */
+            text?: string;
             /**
              * @description from 1.127, a video block made from a frame only: the panel set its run sends; absent: film. Sketch needs MiniMax H3 References (another model: the run's reason `Sketch panels need References: pick Film or MiniMax H3 References`)
              * @enum {string}
@@ -10972,7 +10979,7 @@ export interface components {
             /** @description runs whose estimate is above this ask first (default 10, from 1.110; was 5; 0: always ask) */
             ask_above_gpu_minutes: number;
         };
-        /** @description which blocks: `blocks` (in this order), or a `lane`'s, or (`stale`) every block that is not done, or (from 1.127) `panels`; exactly one. From 1.82 a morph transition is picked as a block is: by its id in `blocks`, with its lane, and by `stale` */
+        /** @description which blocks: `blocks` (in this order), or a `lane`'s, or (`stale`) every block that is not done, or (from 1.127) `panels`; exactly one. From 1.127 a scene never runs: named, 422 `A scene doesn't run: break it down into frames.`; a lane's or stale leave scenes out. From 1.82 a morph transition is picked as a block is: by its id in `blocks`, with its lane, and by `stale` */
         MagicPick: {
             blocks?: components["schemas"]["MagicId"][];
             lane?: components["schemas"]["MagicId"];

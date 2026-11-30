@@ -77,6 +77,7 @@ const HEIGHT: Record<Lane["role"], number> = {
   music: 70,
   sound: 84,
   free: 84,
+  script: 70, // API 1.127: a scene's heading and first line
 };
 
 type Ptr = Pick<
@@ -705,6 +706,7 @@ function countText(d: Doc, lane: Lane, bs: Block[], fps: number): string {
     music: "cue",
     sound: "sound",
     free: "block",
+    script: "scene",
   }[lane.role];
   const s = `${n} ${word}${n === 1 ? "" : "s"}`;
   const offs = bs.filter((b) => isOff(d, b)).length;
@@ -825,7 +827,8 @@ function BlockView({
       {e.name}
     </button>
   ));
-  const chips = refs.slice(0, 1).map(({ r, text }, i) => (
+  const scene = b.kind === "scene"; // API 1.127: its heading, first line and whole breakdown
+  const chips = refs.slice(0, scene ? refs.length : 1).map(({ r, text }, i) => (
     <span
       key={i}
       className={`rc ${"asset" in r ? (d.assets.find((a) => a.id === r.asset)?.kind === "character" ? "ch" : "") : "lk"}`}
@@ -842,7 +845,7 @@ function BlockView({
         {refs.length}
       </span>,
     );
-  else if (refs.length > 1)
+  else if (refs.length > 1 && !scene)
     chips.push(
       <span
         key="more"
@@ -919,7 +922,7 @@ function BlockView({
       >
         <div className="bh">
           <span className={`kb k-${b.kind}`}>{KIND_NAME[b.kind]}</span>
-          <b>{b.name}</b>
+          <b>{scene ? b.request.heading?.split(" – ")[0] || b.name : b.name}</b>
           {take?.revoiced && (
             // API 1.123: its shown take was made by Revoice (RevoiceDialog's Revoiced mark)
             <span className="rvtag" title="Revoiced" aria-label="Revoiced">
@@ -932,14 +935,22 @@ function BlockView({
               <UpscaleIcon size={10} />
             </span>
           )}
-          <span className="len">{secs(b.length, fps)}</span>
+          <span className="len">{scene ? "" : secs(b.length, fps)}</span>
         </div>
+        {scene && (
+          <div className="scn">
+            <span className="hd2">{b.request.heading || b.name}</span>
+            <span className="l1">{b.request.text?.split("\n").find((l) => l.trim())}</span>
+          </div>
+        )}
         {b.kind === "frame" && (
           // API 1.127 (StoryboardPanels frame 1): its panels in its look, each as wide as it is long
           <div className="pnls" role="group" aria-label={`${b.name} panels`}>
             {(b.request.panels ?? []).map((p, i) => {
               const t = panelTake(b, p, takes);
-              const title = [`Panel ${i + 1}`, secs(p.length, fps), p.camera].filter(Boolean).join(" · ");
+              const title = [`Panel ${i + 1}`, secs(p.length, fps), p.camera]
+                .filter(Boolean)
+                .join(" · ");
               return (
                 <button
                   key={p.id ?? i}
@@ -1074,7 +1085,7 @@ function BlockView({
             </span>
           )}
           {blockOff(b) && <OffBadge />}
-          {status}
+          {!scene && status}
         </div>
         {sound && (
           <FadeCurve

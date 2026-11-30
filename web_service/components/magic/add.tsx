@@ -42,6 +42,7 @@ const NAMES: Record<Pick, string> = {
   music: "Cue",
   sound: "Sound",
   frame: "Frame",
+  scene: "Scene", // API 1.127: added on the Script lane, never from Add
 };
 
 export type AddAt = { lane: string; at: number; kind?: Kind };

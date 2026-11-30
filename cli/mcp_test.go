@@ -953,3 +953,23 @@ func TestMCPPanels(t *testing.T) {
 		t.Fatalf("%v %s", p, text(res))
 	}
 }
+
+// TestMCPScenes: the instructions name the script lane's scenes and their breakdown (API 1.127, plan 51 phase 4), and
+// run_blocks on a scene answers studio's refusal.
+func TestMCPScenes(t *testing.T) {
+	f, cs, _ := mcpSession(t, "")
+	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "the script lane (the first) holds scenes") ||
+		!strings.Contains(in, "a new frame starts with its scene's refs") {
+		t.Fatal(in)
+	}
+	const id = "bbbbbbbb-0000-4000-8000-000000000003"
+	base := "/v1/studio/magic/boards/" + id
+	f.extra["POST "+base+"/plan"] = func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(422)
+		fmt.Fprint(w, `{"detail":"A scene doesn't run: break it down into frames."}`)
+	}
+	res, _ := call(t, cs, "run_blocks", map[string]any{"board_id": id, "revision": 2, "blocks": []any{"sc1"}})
+	if !res.IsError || !strings.Contains(text(res), "A scene doesn't run") {
+		t.Fatal(text(res))
+	}
+}

@@ -198,3 +198,7 @@ func TestLookDescribe(t *testing.T) {
 // TestMagicPanelsReplay checks fixtures/magic/edits.panels.json (API 1.127: a frame's panels after every op, a frame's
 // look, a shot's panel set, a panel pick and their refusals) as edits.clipfit.json is checked.
 func TestMagicPanelsReplay(t *testing.T) { checkedReplay(t, "edits.panels.json") }
+
+// TestMagicScriptReplay checks fixtures/magic/edits.script.json (API 1.127: the Script lane, scene blocks, a frame under
+// a scene starting with its refs, and their refusals) as edits.clipfit.json is checked.
+func TestMagicScriptReplay(t *testing.T) { checkedReplay(t, "edits.script.json") }

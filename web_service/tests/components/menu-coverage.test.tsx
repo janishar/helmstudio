@@ -106,6 +106,24 @@ function magicMenus(): Item[][] {
     timeline_id: "t",
   } as unknown as S<"MagicSend">;
   const rev = { revision: 2, by: "user", via: "assistant" } as unknown as S<"MagicRevisionItem">;
+  // API 1.127 (plan 51 phase 4): a Script lane with a scene
+  const scriptLane = { id: "script", name: "Script", role: "script" as const };
+  const scene = {
+    id: "sc1",
+    lane: "script",
+    at: 0,
+    length: 192,
+    kind: "scene" as const,
+    name: "Scene 1",
+    request: { kind: "scene" as const, heading: "EXT. BUS STOP – NIGHT", text: "Rain." },
+    takes: [],
+    effects: [],
+  };
+  const scripted = actOn({
+    doc: { ...d, lanes: [scriptLane, ...d.lanes], blocks: [scene, ...d.blocks] },
+    breakDown: vi.fn(),
+    importScript: vi.fn(),
+  });
   const out: { title: string; items: Item[] }[] = [
     ...d.blocks.flatMap((b) => [
       blockMenu(a, b),
@@ -128,6 +146,9 @@ function magicMenus(): Item[][] {
       a,
       d.blocks.slice(0, 3).map((b) => b.id),
     ),
+    blockMenu(scripted, scene),
+    laneMenu(scripted, scriptLane),
+    emptyMenu(scripted, scriptLane, 0),
     ...d.lanes.flatMap((l) => [laneMenu(a, l), emptyMenu(a, l, 0)]),
     ...d.lanes.map((l) =>
       laneMenu(

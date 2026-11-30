@@ -1042,6 +1042,7 @@ func opAdd(d *Doc, f fields, before map[string]Block) Applied {
 	} else {
 		b.ID = d.FreshID("b")
 	}
+	sceneRefs(d, &b) // API 1.127: a frame under a scene starts with its refs
 	place(d, []*Block{&b}, b.Lane, b.At, f.Mode)
 	follow(d, before, []string{b.ID})
 	return done(d)
@@ -1463,7 +1464,9 @@ func opLaneAdd(d *Doc, f fields, before map[string]Block) Applied {
 		l.ID = d.FreshID("l")
 	}
 	i := len(d.Lanes)
-	if f.After != nil {
+	if l.Role == "script" { // API 1.127: the script lane is the first
+		i = 0
+	} else if f.After != nil {
 		if k := slices.IndexFunc(d.Lanes, func(x *Lane) bool { return x.ID == *f.After }); k >= 0 {
 			i = k + 1
 		}

@@ -77,6 +77,7 @@ import {
   elsewhere,
   capNoticeId,
   chatTime,
+  ASSISTANT_ASK,
   inlineParts,
   limitOf,
   mentionParts,
@@ -503,6 +504,16 @@ export function useAssistant(me: S<"User"> | null) {
     },
     [cid, post, reg, view?.thread.id],
   );
+
+  // plan 51 phase 4: a screen's ask (askAssistant) opens the drawer and sends it as the user's message
+  useEffect(() => {
+    const onAsk = (e: Event) => {
+      setOpen(true);
+      void send(String((e as CustomEvent).detail ?? ""));
+    };
+    window.addEventListener(ASSISTANT_ASK, onAsk);
+    return () => window.removeEventListener(ASSISTANT_ASK, onAsk);
+  }, [send, setOpen]);
 
   /** Leaves the chat on screen: a card it waits on is cancelled ("you left the screen"), the rest of its batch stops. */
   const leave = useCallback(() => {

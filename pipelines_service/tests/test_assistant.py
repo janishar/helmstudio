@@ -1040,6 +1040,10 @@ def test_the_system_prompt_keeps_the_rules_first_then_the_helmstudio_knowledge()
     assert "A filled\n  Camera is a cut" in director and "make_views with no views" in director
     assert "## 4. Storyboard: frames and panels" in director and "rough cut" not in director
     assert "asset -> sheet -> panel" in (root / "magic-director/consistency.md").read_text()
+    # plan 51 phase 4: the script: scene blocks on the Script lane, their refs the breakdown, Break down, never run
+    assert "Work like a film: script, breakdown, Look, sheets, storyboard, animatic, shots" in s
+    assert "A scene block (kind scene, the Script lane only)" in s and "a new frame starts with its scene's refs" in s
+    assert "run_blocks refuses it" in s and "## 3b. A script, scene by scene" in director
     # API 1.126: places, list_places and search_takes' place
     assert "list_places" in s and "search_takes with place" in s
 
@@ -1940,6 +1944,58 @@ async def test_a_characters_voice_asks_to_hear_it_then_to_save_it(pool, fake):
     assert card["board"] == {"board_id": BOARD, "base_revision": 2, "ops": VOICE_OPS}
     step = await c.answer(card["id"])
     assert step["lines"][0]["text"] == "Saved the voice · Changed Mara"
+
+
+SCENE = {"kind": "scene", "heading": "EXT. BUS STOP – NIGHT", "text": "Rain. MARA checks the road.\nMARA: Not again."}
+SCRIPT_OPS = [
+    {"op": "lane_add", "lane": {"id": "script", "name": "Script", "role": "script"}},
+    {"op": "add", "mode": "overwrite", "block": {"id": "sc1", "lane": "script", "at": 0, "length": 192, "kind": "scene",
+                                                 "name": "Scene 1 · EXT. BUS STOP", "request": SCENE, "takes": [],
+                                                 "effects": []}},
+]  # fmt: skip
+BREAKDOWN = [
+    {"op": "asset_add", "asset": {"id": "mara", "kind": "character", "handle": "mara", "name": "Mara",
+                                  "note": "30s, yellow raincoat, short dark hair"}},
+    {"op": "asset_add", "asset": {"id": "stop", "kind": "place", "handle": "stop", "name": "Bus stop",
+                                  "note": "a rainy night, sodium light"}},
+    {"op": "block", "id": "sc1", "set": {"request": SCENE | {"refs": [{"asset": "mara"}, {"asset": "stop"}]}}},
+]  # fmt: skip
+FRAMES = [{"op": "add", "mode": "overwrite", "block": {
+    "lane": "story", "at": 0, "length": 192, "kind": "frame", "name": "Frame 1 · waits", "takes": [], "effects": [],
+    "request": {"kind": "frame", "panels": [{"length": 96, "action": "Mara checks the empty road", "camera": "Wide"},
+                                            {"length": 96, "action": "She looks down", "line": "Mara: Not again.",
+                                             "camera": "Close"}]}}}]  # fmt: skip
+
+
+async def test_a_script_is_broken_down_scene_by_scene_in_fake_mode(pool, fake):
+    # plan 51 phase 4 (owner, 2026-12-01: "Yes, build it"): the scene on the Script lane, Break down's message, the
+    # breakdown (assets with notes, the scene's refs) on one card, the sheets, then frames under the scene on another;
+    # every op holds the tools' schema (kind scene, role script, heading and text)
+    c = magic_chat(pool, fake)
+    c.tools.ask_rule = False
+    c.tools.results["show_board"] = {"board": {"id": BOARD, "revision": 1, "blocks": [], "transitions": []}}
+    c.script(calls(("try_board_edit", {"board_id": BOARD, "base_revision": 1, "ops": SCRIPT_OPS})),
+             calls(("edit_board", {"board_id": BOARD, "base_revision": 1, "ops": SCRIPT_OPS})),
+             {"content": "Scene 1 is on the Script lane."})  # fmt: skip
+    (card,) = (await c.say("put this script on the board: EXT. BUS STOP – NIGHT …"))["cards"]
+    await c.answer(card["id"])
+    c.script(calls(("show_board", {"board_id": BOARD, "blocks": ["sc1"]})),
+             calls(("try_board_edit", {"board_id": BOARD, "base_revision": 2, "ops": BREAKDOWN})),
+             calls(("edit_board", {"board_id": BOARD, "base_revision": 2, "ops": BREAKDOWN})),
+             {"content": "Cast @mara, place @stop."})  # fmt: skip
+    step = await c.say("Break down scene 1.")
+    (card,) = step["cards"]
+    assert card["kind"] == "board_edit" and card["board"]["ops"] == BREAKDOWN
+    step = await c.answer(card["id"])
+    assert step["lines"][0]["text"].startswith("Changed the board")
+    c.script(calls(("make_views", {"board_id": BOARD, "revision": 3, "asset": "mara"}),
+                   ("make_views", {"board_id": BOARD, "revision": 3, "asset": "stop", "detail": "the shelter"})),
+             calls(("edit_board", {"board_id": BOARD, "base_revision": 3, "ops": FRAMES})),
+             {"content": "Frame 1 under the scene, 2 panels."})  # fmt: skip
+    step = await c.say("now the sheets and the frames")
+    assert [x["text"] for x in step["lines"]].count("Started 1 run") == 2 and step["cards"][0]["kind"] == "board_edit"
+    edits = [r["args"]["ops"] for r in c.tools.asked if r["tool"] == "edit_board" and r.get("confirmed")]
+    assert edits == [SCRIPT_OPS, BREAKDOWN]
 
 
 async def test_upscale_plans_without_a_card_then_asks_on_its_card(pool, fake):

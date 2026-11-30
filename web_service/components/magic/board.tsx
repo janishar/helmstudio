@@ -31,6 +31,15 @@ import { FrameDialog } from "@/components/magic/frame-dialog";
 import { ImportDialog } from "@/components/magic/import";
 import { Animatic } from "@/components/magic/animatic";
 import {
+  ImportScriptDialog,
+  PipelineStrip,
+  SceneDialog,
+  ScenePanel,
+} from "@/components/magic/scene-dialog";
+import { breakDownText, scenesOf } from "@/lib/magic-script";
+import { sheetTake } from "@/lib/magic-assets";
+import { askAssistant } from "@/lib/assistant";
+import {
   MorphDialog,
   ExportButton,
   SendButton,
@@ -214,6 +223,8 @@ function Editor({ board }: { board: Board }) {
   const [lookOpen, setLookOpen] = useState(false);
   const [lookImport, setLookImport] = useState(false);
   const [animatic, setAnimatic] = useState<string | null | undefined>(null);
+  // API 1.127 (plan 51 phase 4): Import script
+  const [importingScript, setImportingScript] = useState(false);
   // API 1.127: the frame dialog opened on a panel
   const [openedPanel, setOpenedPanel] = useState<string | undefined>();
   const [picking, setPicking] = useState<Pick | null>(null);
@@ -381,7 +392,30 @@ function Editor({ board }: { board: Board }) {
       },
       select: setSel,
       open,
-      add: (lane, at, kind) => setAdding({ lane, at, kind }),
+      add: (lane, at, kind) => {
+        // API 1.127: the Script lane takes a scene at once (8 s), its dialog open
+        if (doc.lanes.find((l) => l.id === lane)?.role !== "script")
+          return setAdding({ lane, at, kind });
+        const id = freshId(doc, "b");
+        const n = scenesOf(doc).length + 1;
+        const block = {
+          id,
+          lane,
+          at,
+          length: 8 * fps,
+          kind: "scene" as const,
+          name: `Scene ${n}`,
+          request: { kind: "scene" as const },
+          takes: [],
+          effects: [],
+        };
+        if (edit({ op: "add", block, mode })) open(id);
+      },
+      breakDown: (id) => {
+        const b = doc.blocks.find((x) => x.id === id);
+        if (b) askAssistant(breakDownText(doc, b));
+      },
+      importScript: () => setImportingScript(true),
       play: (from) => player.current?.play(from),
       seek,
       rename: setRenaming,
@@ -512,6 +546,7 @@ function Editor({ board }: { board: Board }) {
     }),
     [
       doc,
+      fps,
       takes,
       mode,
       frame,
@@ -544,6 +579,7 @@ function Editor({ board }: { board: Board }) {
   const zPct = Math.round((Math.log(pps / lo) / Math.log(MAX_PPS / lo)) * 100) || 0;
 
   const runnable = onOnly(doc, doc.blocks.filter(runsHere));
+  const storyFrames = doc.blocks.filter((b) => b.kind === "frame"); // API 1.127: the pipeline strip
   const todo = runnable.filter((b) => statusOf(doc, b, takes).s !== "done");
   const ests = (todo.length ? todo : runnable).map(estOf);
   const boardEst = ests.some((e) => e?.seconds == null)
@@ -829,6 +865,24 @@ function Editor({ board }: { board: Board }) {
           <ExportButton sends={board.sends} onSent={sendsList.reload} />
         </div>
 
+        {(scenesOf(doc).length > 0 || doc.assets.length > 0 || storyFrames.length > 0) && (
+          <PipelineStrip
+            act={act}
+            shotDone={(b) => statusOf(doc, b, takes).s === "done"}
+            onStage={(s) => {
+              const ids = (k: string) => doc.blocks.filter((b) => b.kind === k).map((b) => b.id);
+              if (s === "script")
+                return scenesOf(doc).length ? setSel(ids("scene")) : setImportingScript(true);
+              if (s === "breakdown" || s === "sheets")
+                return setAssetOpen(
+                  (doc.assets.find((x) => !sheetTake(x)) ?? doc.assets[0])?.id ?? "new",
+                );
+              if (s === "look") return setLookOpen(true);
+              if (s === "animatic") return setAnimatic(storyFrames[0]?.id);
+              setSel(ids(s === "storyboard" ? "frame" : "video"));
+            }}
+          />
+        )}
         {!doc.lanes.length ? (
           <>
             {error && <ErrorNote>{error}</ErrorNote>}
@@ -1246,6 +1300,16 @@ function Editor({ board }: { board: Board }) {
           onMade={setAssetOpen}
         />
         <Animatic doc={doc} takes={takes} from={animatic} onClose={() => setAnimatic(null)} />
+        <SceneDialog
+          act={act}
+          block={doc.blocks.find((b) => b.id === opened && b.kind === "scene") ?? null}
+          onClose={() => setOpened(null)}
+        />
+        <ImportScriptDialog
+          act={act}
+          open={importingScript}
+          onClose={() => setImportingScript(false)}
+        />
         <MorphDialog
           act={act}
           id={morph}
@@ -1340,7 +1404,10 @@ function Editor({ board }: { board: Board }) {
         />
         <BlockDialog
           act={act}
-          block={doc.blocks.find((b) => b.id === opened && b.kind !== "frame") ?? null}
+          block={
+            doc.blocks.find((b) => b.id === opened && b.kind !== "frame" && b.kind !== "scene") ??
+            null
+          }
           kinds={board.kinds}
           runs={board.runs}
           estimate={opened ? board.estimate(opened) : undefined}
@@ -1388,7 +1455,11 @@ function Editor({ board }: { board: Board }) {
           className="mg-side aside m-3.5 flex flex-[1_1_320px] flex-col gap-3.5 px-[18px] pt-4 pb-6 max-md:hidden md:ml-0"
         >
           {one ? (
-            <BlockPanel key={one.id} d={doc} b={one} takes={takes} act={act} est={estOf(one)} />
+            one.kind === "scene" ? (
+              <ScenePanel key={one.id} act={act} block={one} />
+            ) : (
+              <BlockPanel key={one.id} d={doc} b={one} takes={takes} act={act} est={estOf(one)} />
+            )
           ) : sel.length > 1 ? (
             <div className="flex flex-col gap-2">
               <h2>{sel.length} blocks</h2>

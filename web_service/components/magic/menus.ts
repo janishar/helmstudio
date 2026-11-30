@@ -25,6 +25,7 @@ import {
   EyeOff,
   FastForward,
   Film,
+  FileUp,
   GitCompare,
   ImagePlus,
   ImageUp,
@@ -104,6 +105,7 @@ import {
   estText,
 } from "@/lib/magic";
 import { isSheet, viewName } from "@/lib/magic-assets";
+import { makeFrameOps } from "@/lib/magic-script";
 import { modelOf, type Kinds } from "@/lib/magic-standard";
 import { referencesItem, asReferenceItem, voiceReferenceItem } from "@/components/magic/references";
 import { FADE_MAX, FADE_PICKS } from "@/lib/timeline";
@@ -232,6 +234,10 @@ export type Act = {
   revoice?: (id: string) => void;
   /** the revoice workflows studio answers (null while unknown) */
   revoiceFlows?: string[] | null;
+  /** API 1.127 (plan 51 phase 4): Break down asks the Assistant about a scene; Import script opens its dialog (absent:
+   * greyed) */
+  breakDown?: (scene: string) => void;
+  importScript?: () => void;
   /** API 1.127: the Look panel opened ("import": Import from Looks; absent: greyed) */
   look?: (part?: "import") => void;
   /** API 1.124: Upscale… opens the Upscale dialog on the shot's shown take (absent: greyed) */
@@ -491,6 +497,7 @@ function runLabel(a: Act, b: Block): { id: string; label: string; icon: LucideIc
 /** A block's menu, by its kind; several selected blocks get the several menu. */
 export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
   if (a.sel.length > 1 && a.sel.includes(b.id)) return multiMenu(a, a.sel);
+  if (b.kind === "scene") return sceneMenu(a, b);
   const d = a.doc;
   const link = linkOf(d, b.id);
   const tiedTo = link && blockById(d, link.to[0]);
@@ -1045,10 +1052,12 @@ const KIND_LABEL: Record<Kind, string> = {
   music: "Music",
   sound: "Sound",
   frame: "Board frame",
+  scene: "Scene",
 };
 
 /** A lane header's menu. */
 export function laneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
+  if (lane.role === "script") return scriptLaneMenu(a, lane);
   const d = a.doc;
   const bs = inLane(d, lane.id);
   const i = d.lanes.indexOf(lane);
@@ -1157,6 +1166,7 @@ export function defaultKind(lane: Lane): Kind {
       music: "music",
       sound: "sound",
       free: "video",
+      script: "scene",
     } as const
   )[lane.role];
 }
@@ -1205,6 +1215,26 @@ export function fromGallery(a: Act, lane: Lane, at: number, mode: Mode = a.mode)
 
 /** The empty lane at a time. */
 export function emptyMenu(a: Act, lane: Lane, at: number): { title: string; items: Item[] } {
+  if (lane.role === "script")
+    return {
+      title: `${lane.name} · at ${clock(at, a.doc.target.fps, true)}`,
+      items: [
+        {
+          id: "empty.add.scene",
+          label: "Add scene",
+          icon: kindIcon("scene"),
+          onPick: () => a.add(lane.id, at, "scene"),
+        },
+        importScriptItem(a),
+        "-",
+        {
+          id: "empty.playhead_here",
+          label: "Playhead here",
+          icon: LocateFixed,
+          onPick: () => a.seek(at),
+        },
+      ],
+    };
   return {
     title: `${lane.name} · at ${clock(at, a.doc.target.fps, true)}`,
     items: [
@@ -1829,7 +1859,8 @@ export function lookMenu(a: Act): { title: string; items: Item[] } {
 export function moodMenu(a: Act, take: string): { title: string; items: Item[] } {
   const l = a.doc.look_book;
   const isKey = !!l && (l.key ?? l.pictures[0]) === take;
-  const set = (next: NonNullable<Act["doc"]["look_book"]>) => a.edit({ op: "look_book", set: next });
+  const set = (next: NonNullable<Act["doc"]["look_book"]>) =>
+    a.edit({ op: "look_book", set: next });
   return {
     title: isKey ? "Look · key" : "Look · picture",
     items: [
@@ -1910,7 +1941,13 @@ export function panelMenu(a: Act, b: Block, id: string): { title: string; items:
   return {
     title,
     items: [
-      { id: "panel.open", label: "Open", icon: Eye, keys: "↵", onPick: () => (a.openPanel ? a.openPanel(b.id, id) : a.open(b.id)) },
+      {
+        id: "panel.open",
+        label: "Open",
+        icon: Eye,
+        keys: "↵",
+        onPick: () => (a.openPanel ? a.openPanel(b.id, id) : a.open(b.id)),
+      },
       gate(a, {
         id: "panel.redraw",
         label: "Redraw",
@@ -1946,6 +1983,84 @@ export function panelMenu(a: Act, b: Block, id: string): { title: string; items:
         danger: true,
         off: ps.length < 2 ? "A frame keeps one panel" : undefined,
         onPick: remove,
+      },
+    ],
+  };
+}
+
+// ------------------------------------------------------------------ the script (API 1.127, plan 51 phase 4)
+
+const importScriptItem = (a: Act): MenuItem => ({
+  id: "lane.import_script",
+  label: "Import script…",
+  icon: FileUp,
+  off: a.importScript ? undefined : "Comes with the board",
+  onPick: () => a.importScript?.(),
+});
+
+/** A scene (Preproduction frame 8): Break down (the Assistant), Make frames, Edit script, Delete. */
+export function sceneMenu(a: Act, b: Block): { title: string; items: Item[] } {
+  const frames = makeFrameOps(a.doc, b);
+  return {
+    title: b.name,
+    items: [
+      {
+        id: "scene.break_down",
+        label: "Break down",
+        icon: WandSparkles,
+        keys: "Assistant",
+        off: a.breakDown ? undefined : "Needs the Assistant",
+        onPick: () => a.breakDown?.(b.id),
+      },
+      {
+        id: "scene.make_frames",
+        label: "Make frames",
+        icon: kindIcon("frame"),
+        off: "error" in frames ? frames.error : undefined,
+        onPick: () => "error" in frames || a.edit(frames),
+      },
+      {
+        id: "scene.edit",
+        label: "Edit script",
+        icon: PencilLine,
+        keys: "↵",
+        onPick: () => a.open(b.id),
+      },
+      "-",
+      {
+        id: "scene.delete",
+        label: "Delete",
+        icon: Trash2,
+        keys: "⌫",
+        danger: true,
+        onPick: () => a.edit({ op: "delete", ids: [b.id], mode: a.mode }),
+      },
+    ],
+  };
+}
+
+/** The Script lane's header: Rename, Import script, Hide, Delete (it stays the first lane: no moves). */
+function scriptLaneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
+  const n = inLane(a.doc, lane.id).length;
+  return {
+    title: `Lane · ${lane.name}`,
+    items: [
+      { id: "lane.rename", label: "Rename", icon: PencilLine, onPick: () => a.rename(lane.id) },
+      importScriptItem(a),
+      {
+        id: "lane.hide",
+        label: "Hide",
+        icon: EyeOff,
+        onPick: () => a.edit({ op: "lane", id: lane.id, set: { hidden: true } }),
+      },
+      "-",
+      {
+        id: "lane.delete",
+        label: "Delete lane",
+        icon: Trash2,
+        keys: n ? `${n} scene${n === 1 ? "" : "s"}` : undefined,
+        danger: true,
+        onPick: () => a.edit({ op: "lane_delete", id: lane.id }),
       },
     ],
   };

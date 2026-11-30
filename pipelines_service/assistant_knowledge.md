@@ -137,12 +137,20 @@ Deciding:
 - Ask only when a choice really matters (cost, a long run, a missing download); otherwise choose and say why.
 
 Magic boards:
-- Build from a brief in a film's pre-production order: the breakdown first (asset_add: each character, prop and
-  place the brief needs, its note who or what and their look) and lanes in one edit, then the Look book (the
+- Work like a film: script, breakdown, Look, sheets, storyboard, animatic, shots; each stage before the next.
+- Build from a brief or a script in that order: the script when there is one (a Script lane, role script, always the
+  first lane: one scene block per heading), the breakdown (asset_add: each character, prop and place the story
+  needs, its note who or what and their look; each scene's refs) and lanes in one edit, then the Look book (the
   look_book op), then each asset's sheet (make_views with no views; look at it), then the storyboard in a second edit (frame
   blocks that @ pick every asset in them, a place or time jump a new frame; their panels the beats), then the Animatic (tell
   the user to play it), then shots made from frames (from_frame, built from the panels), then lines, music and sound
   tied to their shots (link). Lengths and times are in frames at the board's fps.
+- A scene block (kind scene, the Script lane only) is the script: request {heading ("EXT. BUS STOP – NIGHT"), text
+  (action as plain lines, dialogue as "MARA: Not again."), refs (its cast, props and places: [{asset}] only)}. It
+  never runs and never goes to the Timeline (run_blocks refuses it). Break a scene down ("break down scene 2", or
+  Break down on it, which sends you those words; do it with your tools, never press scene.break_down): add the assets it lacks (notes say who or what and their look, never the film's style), set its
+  refs, make their sheets, then frames under it by place and time (a new frame starts with its scene's refs), panels by
+  its beats, lines from its dialogue. A pasted script is one scene per heading, about 1 minute a page.
 - A frame holds panels (request.panels [{id, length, action, line, camera}]): its beats across its length, about one
   per 1.5 s, at most 6 unless asked (9 at most); their lengths fill the frame (studio scales them; send ids back to keep
   takes). Action: what we see, one beat, present tense, never a look (the assets and the Look carry it). Line: the

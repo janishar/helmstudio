@@ -4555,7 +4555,7 @@
       }
     },
     "show_board": {
-      "description": "One Magic board: revision, lanes, every block (times, status, takes, request, turns, a frame's panels, a shot from a frame's reads), transitions, assets, notes, the Look, the estimate. A big board comes short, without requests: read a block whole with blocks (or lane) before editing it.",
+      "description": "One Magic board: revision, lanes, every block (times, status, takes, request, turns, a frame's panels, a shot from a frame's reads, a scene's heading, text, refs), assets, the Look, the estimate. A big board comes short, without requests: read blocks whole (blocks or lane) before editing.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -4894,7 +4894,7 @@
       }
     },
     "try_board_edit": {
-      "description": "Try edits on a board without saving: the diff, the warnings and a summary, or the op that fails and why. Then propose the same ops with edit_board.",
+      "description": "Try edits on a board without saving: the diff, the warnings and a summary, or the op that fails and why. Scenes go on the script lane (the first). Then propose the same ops with edit_board.",
       "mcp_description": "Try edits on a board without saving: the diff and the warnings, or the op that fails and why (the summary comes with edit_board). Then apply the same ops with edit_board.",
       "surfaces": [
         "assistant",
@@ -4983,7 +4983,8 @@
                             "video",
                             "voice",
                             "music",
-                            "sound"
+                            "sound",
+                            "scene"
                           ]
                         },
                         "name": {
@@ -4992,7 +4993,7 @@
                         },
                         "request": {
                           "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs)"
+                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue) and refs, its cast, props and places as {asset} picks; never run"
                         },
                         "takes": {
                           "type": "array",
@@ -5311,7 +5312,7 @@
                     },
                     "request": {
                       "type": "object",
-                      "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs)"
+                      "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue) and refs, its cast, props and places as {asset} picks; never run"
                     },
                     "pinned": {
                       "oneOf": [
@@ -5469,7 +5470,7 @@
                         },
                         "request": {
                           "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs)"
+                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue) and refs, its cast, props and places as {asset} picks; never run"
                         },
                         "pinned": {
                           "oneOf": [
@@ -5677,7 +5678,8 @@
                             "voice",
                             "music",
                             "sound",
-                            "free"
+                            "free",
+                            "script"
                           ]
                         },
                         "hidden": {
@@ -5691,7 +5693,8 @@
                             "video",
                             "voice",
                             "music",
-                            "sound"
+                            "sound",
+                            "scene"
                           ]
                         },
                         "off": {
@@ -5740,7 +5743,8 @@
                             "voice",
                             "music",
                             "sound",
-                            "free"
+                            "free",
+                            "script"
                           ]
                         },
                         "hidden": {
@@ -5754,7 +5758,8 @@
                             "video",
                             "voice",
                             "music",
-                            "sound"
+                            "sound",
+                            "scene"
                           ]
                         },
                         "off": {
@@ -6292,7 +6297,8 @@
                             "video",
                             "voice",
                             "music",
-                            "sound"
+                            "sound",
+                            "scene"
                           ]
                         },
                         "name": {
@@ -6301,7 +6307,7 @@
                         },
                         "request": {
                           "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs)"
+                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue) and refs, its cast, props and places as {asset} picks; never run"
                         },
                         "takes": {
                           "type": "array",
@@ -6620,7 +6626,7 @@
                     },
                     "request": {
                       "type": "object",
-                      "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs)"
+                      "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue) and refs, its cast, props and places as {asset} picks; never run"
                     },
                     "pinned": {
                       "oneOf": [
@@ -6778,7 +6784,7 @@
                         },
                         "request": {
                           "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs)"
+                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: the board's Look left out of this block's runs); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue) and refs, its cast, props and places as {asset} picks; never run"
                         },
                         "pinned": {
                           "oneOf": [
@@ -6986,7 +6992,8 @@
                             "voice",
                             "music",
                             "sound",
-                            "free"
+                            "free",
+                            "script"
                           ]
                         },
                         "hidden": {
@@ -7000,7 +7007,8 @@
                             "video",
                             "voice",
                             "music",
-                            "sound"
+                            "sound",
+                            "scene"
                           ]
                         },
                         "off": {
@@ -7049,7 +7057,8 @@
                             "voice",
                             "music",
                             "sound",
-                            "free"
+                            "free",
+                            "script"
                           ]
                         },
                         "hidden": {
@@ -7063,7 +7072,8 @@
                             "video",
                             "voice",
                             "music",
-                            "sound"
+                            "sound",
+                            "scene"
                           ]
                         },
                         "off": {
@@ -7652,8 +7662,8 @@
       }
     },
     "run_blocks": {
-      "description": "Run blocks: named ones, a lane's, every block not done, or frames' panels [{block, panel?}] (exactly one; look: film or sketch). Frames and runs within the user's limit start at once; above it, or with no estimate, the user's Yes on the card first. Then await the runs.",
-      "mcp_description": "Run blocks: named ones, a lane's, every block not done, or frames' panels [{block, panel?}] (exactly one; look: film or sketch). No card over MCP: they start at once, and the answer has the plan with the runs; read plan_board first. Then show_board shows their status.",
+      "description": "Run blocks: named ones, a lane's, every block not done, or frames' panels [{block, panel?}] (exactly one; look: film or sketch). Scenes never run. Within the user's limit they start at once; above it, or with no estimate, the user's Yes on the card first. Then await the runs.",
+      "mcp_description": "Run blocks: named ones, a lane's, every block not done, or frames' panels [{block, panel?}] (exactly one; look: film or sketch). Scenes never run. No card over MCP: they start at once, and the answer has the plan with the runs; read plan_board first. Then show_board shows their status.",
       "surfaces": [
         "assistant",
         "mcp"

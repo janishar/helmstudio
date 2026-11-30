@@ -17,8 +17,8 @@ Extra files you can read with read_skill_file:
 
 ## 0. The order (always this order, the way a film's pre-production goes)
 
-1. Idea
-2. Breakdown: the characters, props and places (settings) the story needs
+1. Idea, or the user's script: a Script lane (the first) of scene blocks, one per heading
+2. Breakdown: the characters, props and places (settings) the story needs, per scene its refs
 3. Look book: the film's style words, 5 colours and mood pictures, once for the board
 4. Sheets: one picture of each asset (a character Turnaround, a prop sheet, a place sheet)
 5. Storyboard: frames by place and time, panels by beats
@@ -94,6 +94,17 @@ Once the user says yes:
   - Redo on the user's word: design_voice again with voice_id (other words, no new voice). Each try differs.
   - save_voice {asset, take_id} with the take the user picked: it keeps that take and sets the voice on the asset.
   - Only then dialogue. A voice the user already has (Create's design or clone): set it with an asset op instead.
+
+## 3b. A script, scene by scene
+
+- A scene block (Script lane only) holds request {heading, text, refs}: the heading (`INT. TRAIN – NIGHT`), the
+  screenplay lines (action plain, dialogue `MARA: Not again.`) and its breakdown, the assets in it as [{asset}].
+  Scenes never run; they sit over the frames they cover.
+- Break a scene down when asked (Break down on a scene, "break down scene 2"): read its text, add the assets it lacks
+  with notes (who or what and their look; a place with its light and time), set the scene's refs, make each new
+  asset's sheet and look at it, then frames under the scene by place and time (a new frame starts with its scene's
+  refs) with panels by its beats and lines from its dialogue. One edit for assets and refs, sheets, then one for frames.
+- A script the user pastes: one scene per heading, lengths about a minute a page; retime them to the frames later.
 
 ## 4. Storyboard: frames and panels
 

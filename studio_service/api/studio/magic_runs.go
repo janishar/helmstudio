@@ -1759,6 +1759,9 @@ func pickBlocks(d magic.Doc, pick dto.MagicPick, status map[string]dto.MagicStat
 			if b == nil {
 				return nil, network.NewUnprocessableError("unknown block "+id, nil)
 			}
+			if b.Kind == "scene" { // API 1.127
+				return nil, network.NewUnprocessableError(magic.NoSceneRun, nil)
+			}
 			if d.IsOff(b) { // API 1.115
 				return nil, network.NewConflictError(b.Name+" is turned off: turn it on to run", nil)
 			}
@@ -1769,13 +1772,13 @@ func pickBlocks(d magic.Doc, pick dto.MagicPick, status map[string]dto.MagicStat
 			return nil, network.NewUnprocessableError("unknown lane "+*pick.Lane, nil)
 		}
 		for _, b := range withMorphs(d) {
-			if b.Lane == *pick.Lane && !d.IsOff(b) { // API 1.115: off blocks run nothing
+			if b.Lane == *pick.Lane && !d.IsOff(b) && b.Kind != "scene" { // API 1.115: off blocks run nothing; 1.127 scenes
 				out = append(out, b)
 			}
 		}
 	default:
 		for _, b := range withMorphs(d) {
-			if st := status[b.ID].Status; st != "done" && st != "running" && !d.IsOff(b) {
+			if st := status[b.ID].Status; st != "done" && st != "running" && !d.IsOff(b) && b.Kind != "scene" {
 				out = append(out, b)
 			}
 		}
@@ -2532,7 +2535,7 @@ func (s *Service) PlanMagicDoc(ctx context.Context, caller common.Caller, id str
 		}
 		var blocks []*magic.Block
 		for _, b := range ids {
-			if x := runBlockOf(d, b); x != nil && !d.IsOff(x) {
+			if x := runBlockOf(d, b); x != nil && !d.IsOff(x) && x.Kind != "scene" { // API 1.127: scenes never run
 				blocks = append(blocks, x)
 			}
 		}

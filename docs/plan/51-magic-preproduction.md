@@ -438,6 +438,22 @@ Owner: "delete older boards no migration". No code reads old boards or old field
   "Model reads" box (show_board's `reads` carry it for the Assistant), the lane's "3 / 4" foot while drawing (the
   status chip shows it running), and the real H3 run that checks a sheet as a reference (no H3 run here: the dev stack
   and its runners are the owner's) (decided while building, 2026-12-01).
+- Phase 4 (script and breakdown) as built: still API 1.127 (one version for all; README "Magic: script (API 1.127)").
+  The board rules: one `script` lane, the first (a `lane_add` of one goes first, whatever its `after`), only scenes on
+  it and scenes only there; a scene's request holds `heading`, `text` and `refs` only, its refs `{asset}` only, no takes
+  (fixtures/magic/edits.script.json, replayed by Go and TS). "A frame under a scene starts with the scene's refs" is the
+  `add` op's: a frame with no refs whose start is inside a scene (studio and the web alike), never a later move. A scene
+  named in a run or plan is 422 `A scene doesn't run: break it down into frames.`; a lane's and stale picks leave scenes
+  out; Send skips the Script lane. Break down sends "Break down scene N." to the Assistant (the drawer opens; a screen's
+  ask, `askAssistant`), no new tool or route. Make frames is the web's: one frame over the scene on the Storyboard lane
+  (added after the script when there is none), its prompt the heading, its refs the scene's, a panel per action line
+  with the next `NAME: words` as its line (9 at most); greyed "It has frames already." where a frame overlaps it. Import
+  script (the Script lane's menu, its empty spot, the strip's Script with none): pasted or a .txt / .fountain file, one
+  scene per `INT.` / `EXT.` / `INT./EXT.` / `I/E.` / `EST.` heading or Fountain's `.HEADING`, a cue and its lines as
+  `NAME: words`, about a minute a page of 55 lines (at least 2 s), after the last scene. An empty spot on the Script lane
+  adds an 8 s scene and opens it (no Add dialog). The strip shows once a board has a scene, an asset or a frame; its
+  Animatic is done once shots exist (the web can't know it was played). Not built: a scene's own Look (phase 2's own
+  Look per block is not built either) (decided while building, 2026-12-01).
 
 ## Phases (agent-hours; the owner's order, plan 50's phases folded in once)
 

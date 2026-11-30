@@ -282,7 +282,9 @@ describe("a block's menu, by kind", () => {
     item(first.items, "Redraw").onPick!();
     expect(draw).toHaveBeenCalledWith("f1", ["p1"]);
     item(first.items, "Move later").onPick!();
-    expect(a.edit.mock.calls[0][0].set.request.panels.map((p: { id: string }) => p.id).slice(0, 2)).toEqual(["p2", "p1"]);
+    expect(
+      a.edit.mock.calls[0][0].set.request.panels.map((p: { id: string }) => p.id).slice(0, 2),
+    ).toEqual(["p2", "p1"]);
     // Delete: the next panel takes its length; greyed on the only panel
     item(first.items, "Delete").onPick!();
     const after = a.edit.mock.calls[1][0].set.request.panels;
@@ -292,7 +294,11 @@ describe("a block's menu, by kind", () => {
     expect(item(panelMenu(a, one, "p1").items, "Delete").off).toBe("A frame keeps one panel");
     // Use as first frame in › a shot: its first is the panel (its Film take)
     const shots = item(first.items, "Use as first frame in").items!;
-    (shots.find((x) => (x as { label?: string }).label === "Shot 2 · umbrella") as { onPick: () => void }).onPick();
+    (
+      shots.find((x) => (x as { label?: string }).label === "Shot 2 · umbrella") as {
+        onPick: () => void;
+      }
+    ).onPick();
     expect(a.edit.mock.calls[2][0]).toMatchObject({
       op: "block",
       id: "s2",
@@ -692,5 +698,64 @@ describe("sound and Turn off (API 1.115, SoundAndDisable frame 6)", () => {
     expect(labels(blockMenu(a, block(a.doc, "v1")).items)).toContain("Turn on lane");
     expect(item(laneMenu(a, lines).items, "Run lane").off).toBe("Turned off");
     expect(labels(laneMenu(a, lines).items)).toContain("Turn on lane");
+  });
+});
+
+describe("the script (API 1.127, plan 51 phase 4, Preproduction frame 8)", () => {
+  const scriptLane: Lane = { id: "script", name: "Script", role: "script" };
+  const scene: Block = {
+    id: "sc1",
+    lane: "script",
+    at: 0,
+    length: 96,
+    kind: "scene",
+    name: "Scene 1",
+    request: {
+      kind: "scene",
+      heading: "EXT. BUS STOP – NIGHT",
+      text: "Rain.",
+      refs: [{ asset: "mara" }],
+    },
+    takes: [],
+    effects: [],
+  };
+  const scripted = (over: Partial<Act> = {}) => {
+    const a = actOn();
+    return actOn({
+      doc: { ...a.doc, lanes: [scriptLane, ...a.doc.lanes], blocks: [scene, ...a.doc.blocks] },
+      ...over,
+    });
+  };
+
+  it("a scene: Break down (the Assistant), Make frames, Edit script, Delete", () => {
+    const breakDown = vi.fn();
+    const a = scripted({ breakDown });
+    const m = blockMenu(a, scene);
+    expect(labels(m.items)).toEqual(["Break down", "Make frames", "Edit script", "-", "Delete"]);
+    item(m.items, "Break down").onPick!();
+    expect(breakDown).toHaveBeenCalledWith("sc1");
+    expect(item(blockMenu(scripted(), scene).items, "Break down").off).toBe("Needs the Assistant");
+    // the sample's frames lie under it: Make frames says so
+    expect(item(m.items, "Make frames").off).toBe("It has frames already.");
+    item(m.items, "Edit script").onPick!();
+    expect(a.open).toHaveBeenCalledWith("sc1");
+  });
+
+  it("the Script lane: Rename, Import script, Hide, Delete; its empty space adds a scene", () => {
+    const importScript = vi.fn();
+    const a = scripted({ importScript });
+    expect(labels(laneMenu(a, scriptLane).items)).toEqual([
+      "Rename",
+      "Import script…",
+      "Hide",
+      "-",
+      "Delete lane",
+    ]);
+    const e = emptyMenu(a, scriptLane, 48);
+    expect(labels(e.items)).toEqual(["Add scene", "Import script…", "-", "Playhead here"]);
+    item(e.items, "Add scene").onPick!();
+    expect(a.add).toHaveBeenCalledWith("script", 48, "scene");
+    item(e.items, "Import script…").onPick!();
+    expect(importScript).toHaveBeenCalled();
   });
 });

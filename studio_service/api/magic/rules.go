@@ -28,10 +28,10 @@ var (
 	idPattern   = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
 	uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	// Kinds are a block's kinds; Roles a lane's.
-	Kinds = []string{"frame", "image", "video", "voice", "music", "sound"}
+	Kinds = []string{"frame", "image", "video", "voice", "music", "sound", "scene"} // API 1.127: scene
 	// AudioKinds are the kinds that may carry a level (gain_db, API 1.101)
 	AudioKinds = []string{"voice", "music", "sound"}
-	Roles      = []string{"storyboard", "shots", "voice", "music", "sound", "free"}
+	Roles      = []string{"storyboard", "shots", "voice", "music", "sound", "free", "script"} // API 1.127: script
 	// requestFields are a MagicRequest's
 	requestFields = []string{"kind", "model", "prompt", "line", "turns", "voice", "from", "refs", "advanced", "first",
 		"last", "width", "height", "seed", "count", "voice_id", // API 1.81: first … voice_id
@@ -39,7 +39,8 @@ var (
 		"lyrics", "key", "bpm", // API 1.85: a music block's
 		"host", "loop", // API 1.89: Run on, a sound's Loop
 		"look_book",                     // API 1.127: false leaves the board's Look out
-		"panels", "look", "panels_look"} // API 1.127: a frame's panels and look, a shot's panel set
+		"panels", "look", "panels_look", // API 1.127: a frame's panels and look, a shot's panel set
+		"heading", "text"} // API 1.127: a scene's
 )
 
 // CheckTarget is "" or why t is not a board's target.
@@ -187,6 +188,9 @@ func Check(d Doc) string {
 		if why := checkPanels(where, b); why != "" { // API 1.127
 			return why
 		}
+	}
+	if why := checkScript(&d); why != "" { // API 1.127
+		return why
 	}
 	for _, b := range sorted.Blocks {
 		if e, ok := lastEnd[b.Lane]; ok && b.At < e {
@@ -709,7 +713,7 @@ func UsedIn(d Doc, asset string) []string {
 
 // kindNouns name blocks by kind when an action counts them ("3 shots").
 var kindNouns = map[string]string{"frame": "frame", "image": "image", "video": "shot", "voice": "line", "music": "cue",
-	"sound": "sound"}
+	"sound": "sound", "scene": "scene"}
 
 // andList is "A", "A and B", "A, B and C".
 func andList(xs []string) string {
