@@ -74,7 +74,7 @@ character: front, three-quarter left, three-quarter right. Plain light grey or w
 light, no scenery, no props, no text or labels. The same face, hair, outfit and colours in every view.
 ```
 
-Size: square, **1024 × 1024** (the model's nearest on its grid, under its max).
+Size: square, **2048 × 2048** (owner, 2026-12-01: "2k"; the model's nearest on its grid, under its max).
 
 ### Prop sheet (`Prop sheet`)
 
@@ -87,7 +87,7 @@ view.
 ```
 
 The third `%s` is ` (<the user's words>)` when typed ("the brass clasp"), else empty: the model picks the detail.
-Size: square, **1024 × 1024**.
+Size: square, **2048 × 2048** (owner: "2k").
 
 ### Place sheet (`Place sheet`)
 
@@ -98,7 +98,7 @@ right: a simple top-down layout plan of the place, drawn as a clean line floor p
 and time of day in every panel, no people, no text or labels.
 ```
 
-The third `%s` as the prop's (" (the ticket window)"). Size: **the board's shape at 1536 long side** (16:9: 1536 × 864,
+The third `%s` as the prop's (" (the ticket window)"). Size: **the board's shape at 2048 long side** (owner: "2k") (16:9: 1536 × 864,
 so each panel is 768 × 432; the model's nearest under its max). A place's note says its light and time of day
 ("rainy night, sodium street lights"), so every panel shares them.
 
@@ -115,7 +115,7 @@ so each panel is 768 × 432; the model's nearest under its max). A place's note 
   sheet, 422 `Mara has only a sheet: add a Front view for a first frame`. "Use as first frame" is absent from a sheet
   take's menu.
 - Not cropped into views: the model's grid is not exact; a needed single view is made by name.
-- Cost: one image run per sheet (about 25 s on Qwen Image Turbo at 1024², about 40 s for a place at 1536).
+- Cost: one image run per sheet (about 25 s on Qwen Image Turbo at 1024², so roughly 4× that at 2048² (to measure in phase 1)).
 
 ## Look book (phase 2)
 
@@ -232,7 +232,7 @@ are rewritten to point to them (What goes away).
 ## Studio
 
 - `magic_assets.go`: `sheetWords` (the three prompts above) beside `viewWords`; `viewBlocks` picks the sheet's size
-  (1024² character and prop; the board's shape at 1536 for a place); a sheet takes the Look's words (place: palette).
+  (2048² character and prop; the board's shape at 2048 long side for a place); a sheet takes the Look's words (place: palette).
 - `magic_runs.go`: the Look's words and palette appended in the standard request's prompt build; the key picture added
   to refs by the table; the H3 count leaves it out first; inputs hash; `look_book: false`.
 - The first-frame refusal for a sheet; scene blocks never planned or run; Send skips the script lane.
@@ -403,15 +403,15 @@ About **64.5 h** (plan 50's 27.5 h is inside phases 0, 3 and 6).
   for sheets is the fallback (the user's pick).
 - **A sheet as a reference** shows many figures; H3 or an image model may copy several people into a shot. H3's
   `<Picture n> is Mara` line names one subject; checked in phase 3 with a real H3 run before the default is set.
-- **Small close-ups** at 1024²; a place's panels at 768 × 432. Size is a setting (Make views' size chip).
+- **Run time and memory at 2K** (2048²): about 4× the pixels of 1024²; measure on the Mac in phase 1. Size is a setting (Make views' size chip).
 - **9 pictures** fill faster with the Look; it drops out first and says so.
 - **Look out of date churn**: one Look change marks many blocks; the bar counts them and nothing reruns by itself.
 - **Deleted boards**: the owner's own boards go at install; the note says so before the release.
 
 ## Open questions
 
-1. Sheets at 1024² (agreed in plan 50), or larger (1328²) for sharper close-ups when the model allows? Planned
-   default: 1024², the size chip changes it.
+1. ~~Sheet size~~: answered 2026-12-01, "2k": 2048 × 2048 for characters and props, 2048 long side for a place;
+   the size chip still changes it. Stage order answered too: the Look book before the sheets (as written).
 2. Character expressions, outfits and a profile sheet: later items (decision 2).
 3. Shot list view (shot size, lens, move, length, who is in it, from the panels): later.
 4. Sheets on LTX: Ingredients IC-LoRA (LTX-2.3) or Licon MSR V2 (LTX-2.5), or neither: later, the owner's pick.
