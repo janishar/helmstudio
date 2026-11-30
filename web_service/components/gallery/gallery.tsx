@@ -461,7 +461,7 @@ function AudioRow({
         type="button"
         aria-label={`Play ${t.title}`}
         onClick={onPlay}
-        className="grid size-7 shrink-0 place-items-center rounded-full bg-t1 text-g"
+        className="grid size-7 shrink-0 place-items-center rounded-full bg-t1 text-ground"
       >
         <PlayIcon size={12} aria-hidden className="fill-current" />
       </button>
