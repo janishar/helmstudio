@@ -64,7 +64,7 @@ def test_upscale_refusals(api, api_b):
     assert api_b.post(path, json={"size": "2x"}).status_code == 404  # another user's take
     assert api.post(f"{STUDIO}/takes/not-a-uuid/upscale", json={"size": "2x"}).status_code == 404
     for body, detail in [
-        ({"size": "4k"}, "size must be 720p, 1080p, 2x or {width, height}"),
+        ({"size": "4k"}, "size must be canvas, 720p, 1080p, 2x or {width, height}"),
         (
             {"size": {"width": 1004, "height": 576}},
             "width and height must be 16-2048, multiples of 8",
