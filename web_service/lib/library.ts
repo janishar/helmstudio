@@ -89,6 +89,22 @@ export function useVoices(): Item[] | null {
   return voices;
 }
 
+// voice ids not in the list once: the list was read again for them (one read each)
+const missed = new Set<string>();
+
+/** One voice by id, or undefined: a voice saved since the list was read (the Assistant's save_voice, another tab) reads
+ * the list again once, so its name and sample show. */
+export function useVoice(id: string | null | undefined): Item | undefined {
+  const list = useVoices();
+  const voice = id ? list?.find((v) => v.id === id) : undefined;
+  useEffect(() => {
+    if (!id || !list || voice || missed.has(id)) return;
+    missed.add(id);
+    void reloadLibrary();
+  }, [id, list, voice]);
+  return voice;
+}
+
 /** Why the last read of the voices failed ("" when it did not): a voice tile says so instead of waiting. */
 export const voicesError = () => voicesFailed;
 

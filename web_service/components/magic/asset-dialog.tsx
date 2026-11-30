@@ -15,7 +15,7 @@ import { KIND_NAME } from "@/components/magic/icons";
 import { assetMenu, viewMenu, type Act } from "@/components/magic/menus";
 import { VariantField, useModelList, useVariant } from "@/components/magic/request";
 import { message } from "@/lib/api";
-import { useVoices } from "@/lib/library";
+import { useVoice, useVoices } from "@/lib/library";
 import {
   ASSET_KIND_NAME,
   SHEET_NAME,
@@ -220,7 +220,7 @@ function Body({
 }) {
   const d = a.doc;
   const voices = useVoices();
-  const voice = voices?.find((v) => v.id === x.voice_id);
+  const voice = useVoice(x.voice_id);
   const used = usedIn(d, x.id);
   const file = useRef<HTMLInputElement>(null);
   const [upload, setUpload] = useState<string | null>(null);
@@ -645,10 +645,13 @@ function Body({
                   className="chip h-7 rounded-[9px] bg-s4 px-2.5 text-[12px]"
                   disabled={!voice?.thumb_url}
                   title={voice?.thumb_url ? "Play its sample" : "No sample to play"}
-                  onClick={() =>
-                    voice?.thumb_url &&
-                    void new Audio(voice.thumb_url).play().catch(() => undefined)
-                  }
+                  onClick={() => {
+                    if (!voice?.thumb_url) return;
+                    // its clip only, as the voice picker plays it
+                    const c = voice.voice?.clip;
+                    const url = c ? `${voice.thumb_url}#t=${c.in},${c.out}` : voice.thumb_url;
+                    void new Audio(url).play().catch(() => undefined);
+                  }}
                 >
                   <Play size={11} aria-hidden />
                   Play
