@@ -89,6 +89,9 @@ describe("Gallery tiles (plan 49)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Audio" }));
     const list = screen.getByRole("list", { name: "Takes" });
     const play = await within(list).findByRole("button", { name: `Play ${v.title}` });
+    // the play disc is light: its icon is the dark ground colour, as every play disc (owner, 2026-11-30: "icon missing")
+    expect(play.className).toContain("text-ground");
+    expect(play.querySelector("svg")).toBeTruthy();
     const row = play.closest('[role="listitem"]')!;
     expect(row.textContent).toContain("voice");
     expect(row.textContent).toContain("0:03");
