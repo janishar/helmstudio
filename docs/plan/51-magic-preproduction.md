@@ -98,8 +98,8 @@ right: a simple top-down layout plan of the place, drawn as a clean line floor p
 and time of day in every panel, no people, no text or labels.
 ```
 
-The third `%s` as the prop's (" (the ticket window)"). Size: **the board's shape at 2048 long side** (owner: "2k") (16:9: 1536 × 864,
-so each panel is 768 × 432; the model's nearest under its max). A place's note says its light and time of day
+The third `%s` as the prop's (" (the ticket window)"). Size: **the board's shape at 2048 long side** (owner: "2k") (16:9: 2048 × 1152,
+so each panel is 1024 × 576; the model's nearest under its max). A place's note says its light and time of day
 ("rainy night, sodium street lights"), so every panel shares them.
 
 ### Common rules
