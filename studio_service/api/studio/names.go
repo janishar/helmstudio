@@ -337,10 +337,11 @@ func askTimelineName(ctx context.Context, tx pgx.Tx, reg *registry.Registry, rem
 }
 
 // boardPrompt is what a Magic board is named from (API 1.91): its first block (lane then time order) with a prompt,
-// else a line, else a dialogue's first line with words; "" when none has one.
+// else a line, else a dialogue's first line with words, else a scene's text (API 1.127: a board that starts from its
+// script); "" when none has one.
 func boardPrompt(d magic.Doc) string {
 	for _, b := range d.Blocks {
-		texts := []any{b.Request["prompt"], b.Request["line"]}
+		texts := []any{b.Request["prompt"], b.Request["line"], b.Request["text"]}
 		turns, _ := b.Request["turns"].([]any)
 		for _, t := range turns {
 			if m, ok := t.(map[string]any); ok {
