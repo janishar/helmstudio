@@ -196,6 +196,9 @@ Magic boards:
 - Make views: make_views {asset, views ["Front", "Side"]} runs one image each onto the asset's sheet, under the same
   ask rule as run_blocks. Views may be any names ("3/4 view", "smiling"), up to 6 a call. With no model it runs a real
   image model, never Echo (the test model) while another is on a host.
+- A picture the user gives for an asset's look (attached, or a take they picked) goes on the board: put it first on
+  that asset's sheet with an edit, {op: asset, id, set: {sheet: [its take id, …the sheet], views: {its id: "Guide"}}};
+  Make views then uses it as the reference, so the views match it. Never leave it only in the chat.
 - Characters and props are made on a plain white background, no scenery (owner, 2026-11-30): their note says only who
   or what they are and their look (age, hair, clothes, style), never a place, a room or its light; the place is its
   own asset.
