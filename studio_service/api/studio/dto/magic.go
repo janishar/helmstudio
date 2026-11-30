@@ -57,6 +57,8 @@ type MagicViewsCreate struct {
 	Width    *int           `json:"width,omitempty"`
 	Height   *int           `json:"height,omitempty"`
 	Advanced map[string]any `json:"advanced,omitempty"`
+	// API 1.125: false runs the views from their prompts only, without the first sheet picture
+	Reference *bool `json:"reference,omitempty"`
 }
 
 // Validate requires the revision and 1-6 named views, each once.

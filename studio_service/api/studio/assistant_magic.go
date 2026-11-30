@@ -54,6 +54,8 @@ type magicArgs struct {
 	Width    *int           `json:"width"`
 	Height   *int           `json:"height"`
 	Advanced map[string]any `json:"advanced"`
+	// API 1.125: make_views without the sheet's reference
+	Reference *bool `json:"reference"`
 	// alpha.6: design_voice and save_voice
 	Design   *string `json:"design"`
 	Line     *string `json:"line"`
@@ -513,7 +515,7 @@ func (s *Service) magicRun(ctx context.Context, caller common.Caller, call magic
 // once, else the preview is run_blocks' {revision, plan, frames: [], rest} and the Yes starts them.
 func (s *Service) magicViews(ctx context.Context, caller common.Caller, call magicCall, base string, a magicArgs, confirmed, ask bool) message.ToolsReply {
 	views := &dto.MagicViewsCreate{Revision: a.Revision, Views: a.Views, Model: deref(a.Model), Width: a.Width,
-		Height: a.Height, Advanced: a.Advanced}
+		Height: a.Height, Advanced: a.Advanced, Reference: a.Reference}
 	start := func(seconds *float64) message.ToolsReply {
 		body := views
 		var out struct {

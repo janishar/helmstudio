@@ -199,6 +199,7 @@ Magic boards:
 - A picture the user gives for an asset's look (attached, or a take they picked) goes on the board: put it first on
   that asset's sheet with an edit, {op: asset, id, set: {sheet: [its take id, …the sheet], views: {its id: "Guide"}}};
   Make views then uses it as the reference, so the views match it. Never leave it only in the chat.
+- make_views reference false makes a fresh look from the prompt only, not the first sheet picture; the sheet is kept.
 - Characters and props are made on a plain white background, no scenery (owner, 2026-11-30): their note says only who
   or what they are and their look (age, hair, clothes, style), never a place, a room or its light; the place is its
   own asset.

@@ -202,7 +202,7 @@ func (s *Service) MakeMagicViews(ctx context.Context, caller common.Caller, id, 
 			return err
 		}
 		var pics magicPics
-		if len(a.Sheet) > 0 { // the asset's first view keeps the others like it
+		if len(a.Sheet) > 0 && (body.Reference == nil || *body.Reference) { // the asset's first view keeps the others like it
 			pics.Refs, pics.RefAssets = []string{a.Sheet[0]}, []string{""}
 		}
 		via := common.ViaOf(caller.Via)

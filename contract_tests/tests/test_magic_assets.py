@@ -103,6 +103,16 @@ def test_frames_views_and_assets(api, api_b):
     asset = board["doc"]["assets"][0]
     front = asset["sheet"][0]
     assert asset["views"] == {front: "Front"} and board["takes"][front]["url"]
+    # API 1.125: reference false runs from the prompt only (no sheet picture in its inputs); the sheet is unchanged
+    v = ok(
+        api.post(
+            views, json={"revision": board["revision"], "views": ["Back"], "reference": False}
+        ),
+        202,
+    )
+    assert v["board"]["doc"]["assets"][0]["sheet"] == [front]
+    back_run = ok(api.get(f"{STUDIO}/runs/{v['started'][0]['run_id']}"))
+    assert front not in str(back_run["inputs"])
 
     # a shot made from the frame: the frame's words and move
     edited = ok(

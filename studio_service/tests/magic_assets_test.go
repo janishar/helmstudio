@@ -117,6 +117,19 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 		now["takes"].(map[string]any)[side] == nil {
 		t.Fatal(asset)
 	}
+	// the first sheet picture is the reference; API 1.125 reference false runs from the prompt only, the sheet kept
+	if refs := fmt.Sprint(sideRun["inputs"].(map[string]any)["echo.refs"]); refs != "[map[image:map[take_id:"+face+"]]]" {
+		t.Fatal(refs)
+	}
+	fresh := e.call(userA, "POST", views, map[string]any{"revision": now["revision"], "views": []string{"Top"}, "reference": false}, 202)
+	freshRun := e.call(userA, "GET", "/v1/studio/runs/"+fresh["started"].([]any)[0].(map[string]any)["run_id"].(string), nil, 200)
+	if refs, ok := freshRun["inputs"].(map[string]any)["echo.refs"]; ok && len(refs.([]any)) > 0 {
+		t.Fatal(refs)
+	}
+	if sheet := fresh["board"].(map[string]any)["doc"].(map[string]any)["assets"].([]any)[0].(map[string]any)["sheet"]; fmt.Sprint(sheet) != "["+face+" "+side+"]" {
+		t.Fatal(sheet)
+	}
+	now = fresh["board"].(map[string]any)
 	// block runs leave asset runs out
 	for _, x := range now["runs"].([]any) {
 		if x.(map[string]any)["block"] == "" {

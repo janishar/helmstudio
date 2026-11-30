@@ -245,6 +245,8 @@ function Body({
     savePick(a.board, p);
   };
   const [setup, setSetup] = useState(false);
+  // API 1.125: No reference: the views from their prompts only, not the first sheet picture (the sheet stays)
+  const [noRef, setNoRef] = useState(false);
   // a sheet view full screen (the media viewer: Esc closes, the arrows step through the sheet)
   const [full, setFull] = useState<number | null>(null);
   const sheetTake = useTakes(x.sheet);
@@ -447,6 +449,7 @@ function Body({
                   width: w,
                   height: h,
                   ...(Object.keys(advanced).length && { advanced }),
+                  ...(noRef && x.sheet.length && { reference: false }),
                 });
                 setChosen(null);
                 setExtra([]);
@@ -456,6 +459,20 @@ function Body({
               Make {sel.length}
               {est != null && sel.length ? ` · ${estText(est * sel.length)}` : ""}
             </button>
+            <label
+              className="flex items-center gap-1.5 text-[12px] text-t2"
+              title={x.sheet.length ? "Not from the first view" : "No views yet"}
+            >
+              <button
+                type="button"
+                role="switch"
+                aria-checked={noRef && !!x.sheet.length}
+                disabled={!x.sheet.length}
+                className="dk-tog"
+                onClick={() => setNoRef(!noRef)}
+              />
+              No reference
+            </label>
             <button
               type="button"
               className="chip bevel rounded-[10px] bg-s4 text-[12px]"

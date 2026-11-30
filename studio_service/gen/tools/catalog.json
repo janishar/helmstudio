@@ -7680,6 +7680,10 @@
           "advanced": {
             "type": "object",
             "description": "the model's own params for every view, as a block's: {\"model.variant\": \"base\", \"model.precision\": \"bf16\"}"
+          },
+          "reference": {
+            "type": "boolean",
+            "description": "false: from the prompt only, not the asset's first sheet picture (a fresh look; the sheet is kept); absent: true"
           }
         },
         "required": [

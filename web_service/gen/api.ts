@@ -10746,6 +10746,11 @@ export interface components {
             advanced?: {
                 [key: string]: unknown;
             };
+            /**
+             * @description from 1.125: false runs every view from its prompt only, without the asset's first sheet picture as the reference; the sheet is unchanged
+             * @default true
+             */
+            reference?: boolean;
         };
         MagicViewsStarted: {
             board: components["schemas"]["MagicBoard"];
