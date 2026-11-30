@@ -11,6 +11,10 @@ Extra files you can read with read_skill_file:
 - `camera-and-lighting.md`: shot sizes, camera moves, lens, light and colour words, coverage and the 180-degree rule.
 - `edit-checklist.md`: the Timeline pass, continuity checks and export.
 
+On a Magic board, follow the Magic director skill: characters, props and places are board assets, and their sheet
+is make_views with no views (a character Turnaround, a prop sheet, a place sheet; studio writes the prompt), never
+the `character-sheet` recipe. This guide's camera and light craft still holds there.
+
 ## The order of work
 
 Work in this order. Each stage feeds the next, and fixing something early is much cheaper than fixing it in a

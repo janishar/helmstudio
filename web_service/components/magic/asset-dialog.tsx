@@ -1,6 +1,7 @@
 "use client";
-// An asset opened (MagicBoard frame 6; plan 39 phase E): left, its sheet (views and expressions: made here with Make
-// views, imported from the Gallery as a copy, or a file), its voice as an orb to play or change, a note; right, where
+// An asset opened (MagicBoard frame 6; plan 39 phase E; Preproduction frames 2-4, plan 51 phase 1): left, its sheet
+// picture big (Make sheet: one 2K picture of every angle, API 1.127) with its other views as thumbs (Add a view by
+// name, imported from the Gallery as a copy, or a file), its voice as an orb to play or change, a note; right, where
 // it is used, lit on a small board. "new" makes one first (kind, name, handle). Each view has its right-click menu.
 import { SavedTextArea } from "@/components/expand-text";
 import { askName } from "@/components/name-dialog";
@@ -17,11 +18,12 @@ import { message } from "@/lib/api";
 import { useVoices } from "@/lib/library";
 import {
   ASSET_KIND_NAME,
-  VIEWS,
+  SHEET_NAME,
   freeHandle,
-  missingViews,
+  isSheet,
+  sheetSize,
+  sheetTake,
   viewName,
-  viewSize,
 } from "@/lib/magic-assets";
 import {
   ASSET_KINDS,
@@ -41,14 +43,14 @@ import { voiceLine } from "@/lib/voices";
 
 const KIND_CLS = { character: "k-char", prop: "k-prop", place: "k-place" } as const;
 
-// Make views' picks, remembered per board in this browser (API 1.98): a size per asset kind, the variant, the precision
+// Make sheet's picks, remembered per board in this browser (API 1.98): a size per asset kind, the variant, the precision
 type ViewsPick = {
   size?: Partial<Record<AssetKind, [number, number]>>;
   variant?: string;
   precision?: string;
 };
 const PRECISION = "model.precision";
-const pickKey = (board?: string) => `helm.magic.views.${board ?? "local"}`;
+const pickKey = (board?: string) => `helm.magic.sheets.${board ?? "local"}`;
 const readPick = (board?: string) => stored.json<ViewsPick>(pickKey(board)) ?? {};
 // a private window: kept for this dialog only
 const savePick = (board: string | undefined, p: ViewsPick) =>
@@ -227,10 +229,7 @@ function Body({
     (r) => (r.status === "queued" || r.status === "running") && !r.takes.length,
   );
   const failed = runs.findLast((r) => r.status === "failed" && !r.takes.length);
-  const want = missingViews(
-    x,
-    running.map((r) => r.view),
-  );
+  const making = running.some((r) => isSheet(r.view));
   // Make views' model (API 1.89)
   const images = kindOf(kinds, "image")?.models ?? [];
   const [pick, setPick] = useState("");
@@ -249,9 +248,15 @@ function Body({
   const [noRef, setNoRef] = useState(false);
   // a sheet view full screen (the media viewer: Esc closes, the arrows step through the sheet)
   const [full, setFull] = useState<number | null>(null);
-  const sheetTake = useTakes(x.sheet);
-  const fullTake = full != null ? sheetTake(x.sheet[full]) : null;
-  const def = viewSize(x.kind, d.target);
+  const takeOf = useTakes(x.sheet);
+  const fullTake = full != null ? takeOf(x.sheet[full]) : null;
+  // the big one: the picked thumb, else the sheet picture, else the first view
+  const [picked, setPicked] = useState<string | null>(null);
+  const big =
+    (picked && x.sheet.includes(picked) ? picked : undefined) ?? sheetTake(x) ?? x.sheet[0];
+  const [detail, setDetail] = useState("");
+  const [named, setNamed] = useState("");
+  const def = sheetSize(x.kind, d.target);
   const [w, h] = vp.size?.[x.kind] ?? [def.width, def.height];
   const vreq = {
     kind: "image" as const,
@@ -278,10 +283,22 @@ function Body({
     { kind: "image", length: 1, request: { kind: "image", width: w, height: h, advanced } },
     d,
   );
-  // the views to make: the missing ones until the user picks (at most 6, the API's), and their own names added
-  const [chosen, setChosen] = useState<string[] | null>(null);
-  const [extra, setExtra] = useState<string[]>([]);
-  const sel = (chosen ?? want).filter((v) => !running.some((r) => r.view === v)).slice(0, 6);
+  const runOff = !a.views
+    ? (a.runOff ?? "Runs come with the standard request")
+    : !image
+      ? "No image model on any host"
+      : undefined;
+  const common = {
+    model: image?.workflow_id,
+    ...(Object.keys(advanced).length && { advanced }),
+    ...(noRef && x.sheet.length && { reference: false }),
+  };
+  const addView = () => {
+    const v = named.trim();
+    if (!v || runOff) return;
+    a.views?.(x.id, [v], common); // a named view at studio's 1K
+    setNamed("");
+  };
   const set = (s: { voice_id?: string | null; note?: string; name?: string }) =>
     a.edit({ op: "asset", id: x.id, set: s });
   async function addFile(f: File) {
@@ -330,27 +347,50 @@ function Body({
       <div className="grid gap-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <section className="flex min-w-0 flex-col gap-3" aria-label="Sheet">
           <h3 className="m-0 text-[13px]">Sheet</h3>
-          <div
-            className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2"
-            role="list"
-            aria-label="Views"
-          >
-            {fullTake && full != null && (
-              <FullScreen
-                take={fullTake}
-                onClose={() => setFull(null)}
-                onStep={(d) => setFull((full + d + x.sheet.length) % x.sheet.length)}
-              />
-            )}
+          {fullTake && full != null && (
+            <FullScreen
+              take={fullTake}
+              onClose={() => setFull(null)}
+              onStep={(d) => setFull((full + d + x.sheet.length) % x.sheet.length)}
+            />
+          )}
+          {big ? (
+            <button
+              type="button"
+              aria-label={`${viewName(x, big)} full screen`}
+              className={`w-full rounded-xl bg-s3 bg-contain bg-center bg-no-repeat ${x.kind === "place" ? "aspect-video" : "aspect-square"}`}
+              style={{ backgroundImage: a.takes[big]?.art }}
+              title="Open full screen (right-click for more)"
+              onClick={() => setFull(x.sheet.indexOf(big))}
+              onContextMenu={(e) =>
+                openMenu(
+                  e,
+                  viewMenu(a, x, big, () => setFull(x.sheet.indexOf(big))),
+                )
+              }
+            />
+          ) : (
+            <div
+              className={`grid w-full place-items-center rounded-xl bg-s3 text-[12px] text-t2 ${x.kind === "place" ? "aspect-video" : "aspect-square"}`}
+            >
+              {making ? "Making…" : "No sheet"}
+            </div>
+          )}
+          <span className="mono text-[11px] text-t2">
+            {big ? viewName(x, big) : SHEET_NAME[x.kind]} · {w} × {h}
+          </span>
+          <div className="flex flex-wrap gap-1.5" role="list" aria-label="Views">
             {x.sheet.map((t, i) => (
               <button
                 key={t}
                 type="button"
                 role="listitem"
                 aria-label={viewName(x, t)}
-                className="flex flex-col gap-1 rounded-xl bg-s2 p-1.5 text-left text-[11px]"
-                title="Open full screen (right-click for more)"
-                onClick={() => setFull(i)}
+                aria-current={t === big || undefined}
+                className={`flex w-16 flex-col gap-0.5 rounded-lg p-1 text-left text-[10px] ${t === big ? "bg-s4 ring-1 ring-[var(--a1)]" : "bg-s2"}`}
+                title={i === 0 ? "First" : undefined}
+                onClick={() => setPicked(t)}
+                onDoubleClick={() => setFull(i)}
                 onContextMenu={(e) =>
                   openMenu(
                     e,
@@ -359,109 +399,54 @@ function Body({
                 }
               >
                 <span
-                  className="aspect-square w-full rounded-lg bg-s3 bg-cover bg-center"
+                  className="aspect-square w-full rounded-md bg-s3 bg-cover bg-center"
                   style={{ backgroundImage: a.takes[t]?.art }}
                 />
-                <span className="truncate">
-                  {viewName(x, t)}
-                  {i === 0 ? " · first" : ""}
-                </span>
+                <span className="truncate">{viewName(x, t)}</span>
               </button>
             ))}
             {running.map((r) => (
               <div
                 key={r.run_id}
-                className="flex flex-col gap-1 rounded-xl bg-s2 p-1.5 text-[11px]"
+                className="flex w-16 flex-col gap-0.5 rounded-lg bg-s2 p-1 text-[10px]"
                 role="listitem"
               >
-                <span className="grid aspect-square w-full place-items-center rounded-lg bg-s3">
+                <span className="grid aspect-square w-full place-items-center rounded-md bg-s3">
                   <span className="mst run">{r.progress ?? 0}%</span>
                 </span>
-                <span className="truncate">{r.view} · making</span>
+                <span className="truncate">{r.view}</span>
               </div>
             ))}
             {upload && (
               <div
-                className="grid aspect-square place-items-center rounded-xl bg-s2 text-[11px] text-t2"
+                className="grid aspect-square w-16 place-items-center rounded-lg bg-s2 text-[10px] text-t2"
                 role="status"
               >
                 {upload}
               </div>
             )}
           </div>
-          {!x.sheet.length && !running.length && (
-            <p className="m-0 text-[12px] text-t2">
-              No views yet: make them here, import a take or an Element, or add a file.
-            </p>
-          )}
           {failed && (
             <span className="text-[12px] text-bad">
               {failed.view} failed: {failed.error ?? "failed"}
             </span>
           )}
-          <div className="seg flex-wrap gap-1" role="group" aria-label="Views to make">
-            {[...VIEWS[x.kind], ...extra].map((v) => {
-              const busy = running.some((r) => r.view === v);
-              const on = sel.includes(v);
-              return (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={on}
-                  disabled={busy || (!on && sel.length >= 6)}
-                  title={busy ? "Being made" : undefined}
-                  onClick={() => setChosen(on ? sel.filter((y) => y !== v) : [...sel, v])}
-                >
-                  {v}
-                </button>
-              );
-            })}
-          </div>
+          {x.kind !== "character" && (
+            <label className="fld">
+              <span className="lb">Detail</span>
+              <input
+                className="in h-8 px-2 text-[12px]"
+                maxLength={120}
+                value={detail}
+                placeholder={x.kind === "prop" ? "the brass clasp" : "the ticket window"}
+                onChange={(e) => setDetail(e.target.value)}
+              />
+            </label>
+          )}
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              aria-label="Add a view"
-              placeholder="Add a view"
-              maxLength={40}
-              className="in h-8 w-32 px-2 text-[12px]"
-              onKeyDown={(e) => {
-                const v = e.currentTarget.value.trim();
-                if (e.key !== "Enter" || !v || sel.length >= 6) return;
-                e.preventDefault();
-                if (![...VIEWS[x.kind], ...extra].includes(v)) setExtra([...extra, v]);
-                if (!sel.includes(v)) setChosen([...sel, v]);
-                e.currentTarget.value = "";
-              }}
-            />
-            <button
-              type="button"
-              className="chip bevel rounded-[10px] bg-s4"
-              disabled={!a.views || !image || !sel.length}
-              title={
-                !a.views
-                  ? (a.runOff ?? "Runs come with the standard request")
-                  : !image
-                    ? "No image model on any host"
-                    : `Makes ${sel.join(", ")}`
-              }
-              onClick={() => {
-                a.views?.(x.id, sel, {
-                  model: image?.workflow_id,
-                  width: w,
-                  height: h,
-                  ...(Object.keys(advanced).length && { advanced }),
-                  ...(noRef && x.sheet.length && { reference: false }),
-                });
-                setChosen(null);
-                setExtra([]);
-              }}
-            >
-              <Images size={13} aria-hidden />
-              Make {sel.length}
-              {est != null && sel.length ? ` · ${estText(est * sel.length)}` : ""}
-            </button>
             <label
               className="flex items-center gap-1.5 text-[12px] text-t2"
-              title={x.sheet.length ? "Not from the first view" : "No views yet"}
+              title={x.sheet.length ? undefined : "No views yet"}
             >
               <button
                 type="button"
@@ -473,11 +458,12 @@ function Body({
               />
               No reference
             </label>
+            <span className="grow" />
             <button
               type="button"
               className="chip bevel rounded-[10px] bg-s4 text-[12px]"
               aria-expanded={setup}
-              title="Size, variant and precision of every view"
+              title="Size, variant and precision"
               onClick={() => setSetup(!setup)}
             >
               <SlidersHorizontal size={13} aria-hidden />
@@ -486,10 +472,57 @@ function Body({
               {precision ? ` · ${precision}` : ""}
               <ChevronDown size={13} aria-hidden className={setup ? "rotate-180" : ""} />
             </button>
+            <button
+              type="button"
+              className="key h-8 rounded-xl px-3 text-[12px]"
+              disabled={!!runOff || making}
+              title={runOff ?? (making ? "Being made" : undefined)}
+              onClick={() =>
+                a.views?.(x.id, [], {
+                  ...common,
+                  width: w,
+                  height: h,
+                  ...(x.kind !== "character" && detail.trim() && { detail: detail.trim() }),
+                })
+              }
+            >
+              <Images size={13} aria-hidden />
+              Make sheet
+              {est != null ? ` · ${estText(est)}` : ""}
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              aria-label="Add a view"
+              placeholder="Add a view"
+              maxLength={40}
+              className="in h-8 grow px-2 text-[12px]"
+              value={named}
+              onChange={(e) => setNamed(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                addView();
+              }}
+            />
+            <button
+              type="button"
+              className="chip bevel rounded-[10px] bg-s4"
+              disabled={
+                !named.trim() ||
+                !!runOff ||
+                isSheet(named) ||
+                running.some((r) => r.view === named.trim())
+              }
+              title={runOff}
+              onClick={addView}
+            >
+              Add
+            </button>
             {images.length > 1 && (
               <select
-                aria-label="Views model"
-                title="The model Make views runs"
+                aria-label="Sheet model"
+                title="The model Make sheet runs"
                 className="in h-8 px-2 text-[12px]"
                 value={image?.workflow_id}
                 onChange={(e) => setPick(e.target.value)}
@@ -536,7 +569,7 @@ function Body({
             <div
               className="flex flex-wrap items-start gap-3 rounded-xl bg-s2 p-2"
               role="group"
-              aria-label="Views setup"
+              aria-label="Sheet setup"
             >
               {(["Width", "Height"] as const).map((n, i) => (
                 <label key={`${n}${w}x${h}`} className="fld">
@@ -630,7 +663,7 @@ function Body({
               aria-label="Note"
               className="in min-h-14 px-2.5 py-2 text-[13px]"
               saved={x.note ?? ""}
-              placeholder="What it looks like: Make views and the Assistant read it"
+              placeholder="What it looks like"
               onSave={(note) => set({ note })}
             />
           </label>

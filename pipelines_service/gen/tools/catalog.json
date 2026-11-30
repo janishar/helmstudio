@@ -7662,8 +7662,8 @@
       }
     },
     "make_views": {
-      "description": "Make views of a board's asset, one image run each (\"Front\" or any name: \"smiling\"; up to 6), joining its sheet, at 1K: a character 3:4, a prop 1:1, a place the board's shape. Above the user's limit or unestimated, the user's Yes on the card first. Then await the runs; show_board has the sheet.",
-      "mcp_description": "Make views of a board's asset: one image run per view (\"Front\", or any name: \"smiling\"; up to 6), at 1K (a character 3:4, a prop 1:1, a place the board's shape); each take joins its sheet under its name. No card over MCP: they start at once. Then read the sheet in show_board.",
+      "description": "An asset's sheet (no views: one 2K picture of every angle), first on its sheet, a reference only, never a first or last frame; or named views (\"Front\" for a frame, up to 6, 1K). Look at each sheet; remake when views differ. Above the limit or unestimated: the card's Yes first. Then await the runs.",
+      "mcp_description": "A board asset's sheet: no views makes one 2K picture (a character Turnaround, a prop sheet, a place sheet), first on its sheet, a reference only; named views (\"Front\", up to 6, 1K) make single views. Starts at once. Then look at it via show_board.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -7695,7 +7695,7 @@
           },
           "views": {
             "type": "array",
-            "minItems": 1,
+            "minItems": 0,
             "maxItems": 6,
             "uniqueItems": true,
             "items": {
@@ -7703,7 +7703,16 @@
               "minLength": 1,
               "maxLength": 40
             },
-            "description": "the views to make, one run each"
+            "description": "absent or []: the asset's sheet; else named single views, one run each (\"Sheet\", \"Turnaround\", \"Prop sheet\", \"Place sheet\" = the sheet)"
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "a prop's key detail or a place's key area on its sheet (\"the brass clasp\"); absent: the model picks"
+          },
+          "first": {
+            "type": "boolean",
+            "description": "the sheet goes first on the asset's sheet (its picture everywhere); absent: true; named views are appended"
           },
           "model": {
             "type": "string",
@@ -7714,7 +7723,7 @@
             "type": "integer",
             "minimum": 16,
             "maximum": 8192,
-            "description": "every view's width; absent: the 1K size above (on the model's grid, under its max)"
+            "description": "every view's width; absent: a sheet 2048 (a place the board's shape at 2048 long side), a named view 1K (on the model's grid, under its max)"
           },
           "height": {
             "type": "integer",
@@ -7734,8 +7743,7 @@
         "required": [
           "board_id",
           "revision",
-          "asset",
-          "views"
+          "asset"
         ]
       },
       "output": {

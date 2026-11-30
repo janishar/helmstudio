@@ -137,8 +137,9 @@ Deciding:
 - Ask only when a choice really matters (cost, a long run, a missing download); otherwise choose and say why.
 
 Magic boards:
-- Build from a brief in this order: assets first (asset_add: a character, prop or place) and lanes in one edit, then
-  make_views for each, then the storyboard in a second edit (frame blocks that @ pick their assets; the words say the
+- Build from a brief in a film's pre-production order: the breakdown first (asset_add: each character, prop and
+  place the brief needs, its note who or what and their look) and lanes in one edit, then each asset's sheet
+  (make_views with no views; look at it), then the storyboard in a second edit (frame blocks that @ pick their assets; the words say the
   action, framing and move, never a look again), then shots made from frames (from_frame, each starting from its frame's
   picture or the last frame of the shot before: first {block, part: last}), then lines, music and sound tied to their
   shots (link). Lengths and times are in frames at the board's fps.
@@ -200,16 +201,21 @@ Magic boards:
   makes a Sound block tied to the shot (on the first Sound lane free there, else a new one) and mutes the shot; the
   timeline {op: detach, clip} makes a linked audio-track clip (the first free track, else a new one). Put it back by
   deleting that block or clip and setting the shot's mute null with its level.
-- Make views: make_views {asset, views ["Front", "Side"]} runs one image each onto the asset's sheet, under the same
-  ask rule as run_blocks. Views may be any names ("3/4 view", "smiling"), up to 6 a call. With no model it runs a real
-  image model, never Echo (the test model) while another is on a host.
+- Sheets: make_views {asset} with no views makes the asset's sheet, one 2K picture of every angle (a character
+  Turnaround, a prop sheet, a place sheet), first on its sheet so @ picks and references send it; detail names a
+  prop's key detail or a place's key area. Same ask rule as run_blocks. With no model it runs a real image model, never
+  Echo (the test model) while another is on a host.
+- Look at each sheet (look_at) before using it: the same face, outfit or object in every view, nothing on the
+  background. When views differ, make it again: a remade sheet keeps the old one as its reference.
+- A sheet is a reference only, never a first or last frame (studio refuses it). Make a named view only when an asset
+  must be a frame (make_views views ["Front"]) or for one look ("smiling"); up to 6 a call.
 - A picture the user gives for an asset's look (attached, or a take they picked) goes on the board: put it first on
   that asset's sheet with an edit, {op: asset, id, set: {sheet: [its take id, …the sheet], views: {its id: "Guide"}}};
   Make views then uses it as the reference, so the views match it. Never leave it only in the chat.
 - make_views reference false makes a fresh look from the prompt only, not the first sheet picture; the sheet is kept.
-- Characters and props are made on a plain white background, no scenery (owner, 2026-11-30): their note says only who
+- Characters and props (their sheets and added views) are made on a plain white background, no scenery (owner, 2026-11-30): their note says only who
   or what they are and their look (age, hair, clothes, style), never a place, a room or its light; the place is its
   own asset.
-- Still sizes (studio sets them): views at 1K (long side 1024), a character 3:4, a prop 1:1, a place the board's
-  shape; frames the board's shape at 1K; shots the board's size. A block's own request width/height wins.
+- Still sizes (studio sets them): sheets at 2K (2048 × 2048 a character or prop, a place the board's shape at 2048
+  long side); named views at 1K (long side 1024), a character 3:4, a prop 1:1, a place the board's shape; frames the board's shape at 1K; shots the board's size. A block's own request width/height wins.
   Characters, props and places never get a lane or blocks of their own: their pictures are always make_views.

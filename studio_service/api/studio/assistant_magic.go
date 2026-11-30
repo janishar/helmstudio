@@ -56,6 +56,9 @@ type magicArgs struct {
 	Advanced map[string]any `json:"advanced"`
 	// API 1.125: make_views without the sheet's reference
 	Reference *bool `json:"reference"`
+	// API 1.127: make_views' sheet (no views), a prop's or place's key detail, first on the sheet
+	Detail *string `json:"detail"`
+	First  *bool   `json:"first"`
 	// alpha.6: design_voice and save_voice
 	Design   *string `json:"design"`
 	Line     *string `json:"line"`
@@ -324,7 +327,7 @@ func (s *Service) magicEditPreview(ctx context.Context, caller common.Caller, ca
 		return nil, nil, &r
 	}
 	if assetLane(is, tried.Diff) {
-		r := toolErr("invalid", "Asset pictures go on the asset's sheet: use make_views {asset, views}, not a lane or blocks of their own.")
+		r := toolErr("invalid", "Asset pictures go on the asset's sheet: use make_views {asset} (its sheet), not a lane or blocks of their own.")
 		return nil, nil, &r
 	}
 	out := map[string]any{"revision": tried.Revision, "diff": tried.Diff, "warnings": tried.Warnings,
@@ -515,7 +518,7 @@ func (s *Service) magicRun(ctx context.Context, caller common.Caller, call magic
 // once, else the preview is run_blocks' {revision, plan, frames: [], rest} and the Yes starts them.
 func (s *Service) magicViews(ctx context.Context, caller common.Caller, call magicCall, base string, a magicArgs, confirmed, ask bool) message.ToolsReply {
 	views := &dto.MagicViewsCreate{Revision: a.Revision, Views: a.Views, Model: deref(a.Model), Width: a.Width,
-		Height: a.Height, Advanced: a.Advanced, Reference: a.Reference}
+		Height: a.Height, Advanced: a.Advanced, Reference: a.Reference, Detail: a.Detail, First: a.First}
 	start := func(seconds *float64) message.ToolsReply {
 		body := views
 		var out struct {
@@ -549,13 +552,17 @@ func (s *Service) magicViews(ctx context.Context, caller common.Caller, call mag
 	if len(plan.Blocks) > 0 {
 		host = plan.Blocks[0].Host
 	}
-	kinds := make([]string, len(a.Views))
+	names := a.Views
+	if len(names) == 0 { // API 1.127: the asset's sheet
+		names = []string{"Sheet"}
+	}
+	kinds := make([]string, len(names))
 	for i := range kinds {
 		kinds[i] = "view"
 	}
 	plan.AskText = askText(kinds, plan.Seconds)
 	return message.ToolsReply{Preview: map[string]any{"revision": a.Revision, "plan": plan, "frames": []any{},
-		"rest": map[string]any{"blocks": []string{}, "names": a.Views, "seconds": plan.Seconds, "host": host,
+		"rest": map[string]any{"blocks": []string{}, "names": names, "seconds": plan.Seconds, "host": host,
 			"ask_text": plan.AskText}}}
 }
 

@@ -2,6 +2,10 @@
 
 A character sheet is the reference every later shot leans on. Get it right once, before any shot.
 
+On a Magic board, the sheet is make_views with no views on the asset (studio writes the turnaround prompt, at 2K,
+first on the asset's sheet; a reference only, never a first frame): don't run the `character-sheet` recipe there.
+Create keeps the recipe below.
+
 ## The prompt
 Plain words, the same description you will reuse in shots. A template:
 

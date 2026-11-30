@@ -12,8 +12,9 @@ Extra files you can read with read_skill_file:
 - `edit-checklist.md`: Timeline assembly, sound and export.
 
 On a Magic board, follow the Magic director skill for where things live: characters, props and places are board
-assets (not Elements), the board is the shot list (not save_shots), and Send to Timeline assembles the cut. This
-guide's craft (style, model sheets, timing) still holds there.
+assets (not Elements), the board is the shot list (not save_shots), and Send to Timeline assembles the cut. Each
+asset's model sheet is its sheet there: make_views with no views (not the cartoon-sheet recipes). This guide's craft
+(style, design, timing) still holds there.
 
 ## 0. The order of work
 

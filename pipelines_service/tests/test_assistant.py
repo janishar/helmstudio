@@ -1019,6 +1019,10 @@ def test_the_system_prompt_keeps_the_rules_first_then_the_helmstudio_knowledge()
     assert "read_model_guide" in assistant.SYSTEM and "Qwen Image 2.1 (image" not in assistant.SYSTEM
     # API 1.126: stacks, and search_takes' stack_id (the catalog's arg)
     assert "search_takes with stack_id" in s
+    # plan 51 phase 1: Make views makes the asset's sheet; a sheet is a reference only; named views only when needed
+    assert "make_views {asset} with no views makes the asset's sheet" in s and "never a first or last frame" in s
+    assert "a remade sheet keeps the old one as its reference" in s and "sheets at 2K" in s
+    assert 'views ["Front", "Side"]' not in s and assistant.step_label("make_views") == "Making the sheet…"
     # API 1.126: places, list_places and search_takes' place
     assert "list_places" in s and "search_takes with place" in s
 

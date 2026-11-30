@@ -8,7 +8,10 @@ import {
   fromElement,
   fromTakes,
   mentionedRefs,
-  missingViews,
+  SHEET_NAME,
+  isSheet,
+  sheetSize,
+  sheetTake,
   roughCut,
   viewName,
 } from "@/lib/magic-assets";
@@ -72,14 +75,17 @@ describe("assets", () => {
     expect(mentionedRefs(doc, "@mara", [{ asset: "mara" }])).toEqual([]);
   });
 
-  it("Make views: the views of its kind not on the sheet, all when every one is", () => {
+  it("sheets (API 1.127): a sheet's names, its 2K size, the asset's sheet picture", () => {
     const { doc } = sampleBoard();
     const mara = doc.assets[0];
-    expect(missingViews(mara)).toEqual(["Front", "Side", "Back", "Full figure"]);
-    const named = { ...mara, views: { "mara-1": "Front", "mara-2": "Side" } };
-    expect(missingViews(named)).toEqual(["Back", "Full figure"]);
-    expect(missingViews(named, ["Back"])).toEqual(["Full figure"]);
-    expect(viewName(named, "mara-2")).toBe("Side");
+    expect(isSheet("TURNAROUND") && isSheet(" sheet") && isSheet("Place sheet") && !isSheet("Front")).toBe(true);
+    expect(sheetSize("character", { width: 1280, height: 720 })).toEqual({ width: 2048, height: 2048 });
+    expect(sheetSize("place", { width: 1280, height: 720 })).toEqual({ width: 2048, height: 1152 });
+    expect(SHEET_NAME.prop).toBe("Prop sheet");
+    const named = { ...mara, views: { "mara-1": "Front", "mara-2": "Turnaround" } };
+    expect(sheetTake(mara)).toBeUndefined();
+    expect(sheetTake(named)).toBe("mara-2");
+    expect(viewName(named, "mara-2")).toBe("Turnaround");
     expect(viewName(named, "mara-3")).toBe("View 3");
   });
 

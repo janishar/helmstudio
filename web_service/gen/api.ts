@@ -3741,7 +3741,9 @@ export interface paths {
          * @description contracts/README.md, Magic: assets and the storyboard. Each view ("Front", "Side") is a run of `model` (an image
          *     model GET /v1/studio/magic/kinds lists; absent: the first) with the asset's name, note and the view in words,
          *     its first sheet take as the reference when it has one; each take joins the asset's `sheet` named in `views` as a
-         *     studio revision (undo skips it). 202 with the board and the runs. 409 when `revision` is not the current one, or
+         *     studio revision (undo skips it). From 1.127 no views makes the kind's sheet (one picture at 2K; contracts/README.md,
+         *     Magic: sheets and the Look book), first on the asset's sheet unless `first: false`, its reference the asset's
+         *     sheet picture when it has one. 202 with the board and the runs. 409 when `revision` is not the current one, or
          *     (from 1.84) for a view of the asset still queued or running (`Front is already being made`);
          *     422 for an asset not on the board (`unknown asset a1`), a sheet that would pass 50, a model on no host, or the
          *     run's own refusal (`Front: …`).
@@ -10177,7 +10179,7 @@ export interface components {
             note?: string;
             /** @description the take or Element it was copied from, for the record only */
             imported_from?: string;
-            /** @description from 1.83: names of sheet takes by take id ("Front", "Side"); only takes on its sheet */
+            /** @description from 1.83: names of sheet takes by take id ("Front", "Side"); only takes on its sheet. From 1.127 a take named `Turnaround`, `Prop sheet` or `Place sheet` is a sheet: a reference only, never a first or last frame (contracts/README.md, Magic: sheets and the Look book) */
             views?: {
                 [key: string]: string;
             };
@@ -10803,9 +10805,16 @@ export interface components {
         MagicViewsCreate: {
             /** @description the board's current revision (409 when stale; from 1.111 not when every revision since only added a run's take) */
             revision: number;
-            /** @description the views to make, one run each ("Front", "Side", "Back") */
-            views: string[];
-            /** @description an image model's workflow id; absent: the image kind's first real one (Echo, env fake, only when nothing else is on a host); the size is studio's: 1K, a character 3:4, a prop 1:1, a place the board's shape */
+            /** @description the views to make, one run each ("Front", "smiling"); from 1.127 absent or [] makes the asset's sheet, and `Sheet`, `Turnaround`, `Prop sheet` or `Place sheet` (any case) is the kind's sheet, stored under its kind's name (contracts/README.md, Magic: sheets and the Look book) */
+            views?: string[];
+            /** @description from 1.127: a prop's key detail or a place's key area for its sheet ("the brass clasp"); absent: the model picks; ignored on a character and on named views */
+            detail?: string;
+            /**
+             * @description from 1.127: a sheet's take goes first on the asset's sheet (its picture for @ picks and references); false appends it. Named views are always appended
+             * @default true
+             */
+            first?: boolean;
+            /** @description an image model's workflow id; absent: the image kind's first real one (Echo, env fake, only when nothing else is on a host); the size is studio's: a named view 1K (a character 3:4, a prop 1:1, a place the board's shape); from 1.127 a sheet 2K (2048 × 2048 a character or prop, a place the board's shape at 2048 long side) */
             model?: string;
             /** @description from 1.98: every view's width; absent: studio's size above; snapped to the model's grid and capped by its max, as a block's */
             width?: number;

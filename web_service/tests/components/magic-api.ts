@@ -158,7 +158,11 @@ export function finishRuns() {
         ...d,
         assets: d.assets.map((a) =>
           a.id === r.asset
-            ? { ...a, sheet: [...a.sheet, id], views: { ...a.views, [id]: r.view } }
+            ? {
+                ...a,
+                sheet: / sheet$|^Turnaround$/.test(r.view) ? [id, ...a.sheet] : [...a.sheet, id],
+                views: { ...a.views, [id]: r.view },
+              }
             : a,
         ),
       }));
@@ -337,7 +341,15 @@ export const api = {
       case "/v1/studio/magic/boards/{board_id}/assets/{asset_id}/views": {
         const refused = stale(b, body.revision);
         if (refused) return refused;
-        for (const view of body.views as string[])
+        // API 1.127: no views is the kind's sheet (a sheet goes first on the sheet)
+        const kind = docOf(b).assets.find((a) => a.id === o.params!.path!.asset_id)?.kind;
+        const sheet = { character: "Turnaround", prop: "Prop sheet", place: "Place sheet" }[
+          kind ?? "character"
+        ];
+        const names = (body.views as string[] | undefined)?.length
+          ? (body.views as string[])
+          : [sheet];
+        for (const view of names)
           b.assetRuns.push({
             asset: o.params!.path!.asset_id,
             view,

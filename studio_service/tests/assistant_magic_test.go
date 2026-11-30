@@ -122,7 +122,7 @@ func TestAssistantMagic(t *testing.T) {
 		t.Fatal(bad)
 	}
 	// asset pictures go on the asset's sheet: a lane named for them, or an image on one, is refused (try and edit alike)
-	sheet := "Asset pictures go on the asset's sheet: use make_views {asset, views}, not a lane or blocks of their own."
+	sheet := "Asset pictures go on the asset's sheet: use make_views {asset} (its sheet), not a lane or blocks of their own."
 	cast := []any{map[string]any{"op": "lane_add", "lane": map[string]any{"id": "cast", "name": "Characters", "role": "free"}},
 		map[string]any{"op": "add", "mode": "insert", "block": map[string]any{"id": "c1", "lane": "cast", "at": 0, "length": 24,
 			"kind": "image", "name": "Mara", "request": map[string]any{"kind": "image", "prompt": "@mara front view", "model": "echo-image"},
@@ -306,6 +306,10 @@ func TestAssistantMagic(t *testing.T) {
 		t.Fatal(p)
 	}
 	if p := preview(asks("make_views", map[string]any{"board_id": id, "revision": revision(), "asset": "mara", "views": []string{"Top"}})); fmt.Sprint(p["rest"].(map[string]any)["names"]) != "[Top]" {
+		t.Fatal(p)
+	}
+	// API 1.127: no views is the asset's sheet
+	if p := preview(asks("make_views", map[string]any{"board_id": id, "revision": revision(), "asset": "mara", "detail": "her scarf"})); fmt.Sprint(p["rest"].(map[string]any)["names"]) != "[Sheet]" {
 		t.Fatal(p)
 	}
 

@@ -387,7 +387,7 @@ describe("the other things on the board", () => {
 });
 
 describe("phase E: assets, views and the Gallery", () => {
-  it("an asset: Open, Make views of the missing ones, Import a view, Rename", () => {
+  it("an asset: Open, Make sheet (no views, API 1.127), Import a view, Rename", () => {
     const openAsset = vi.fn();
     const views = vi.fn();
     const importTo = vi.fn();
@@ -399,7 +399,7 @@ describe("phase E: assets, views and the Gallery", () => {
       "Use voice as reference in", // API 1.120: Mara has a voice
       "Show where used",
       "Copy @mara",
-      "Make views",
+      "Make sheet",
       "Voice",
       "Import a view",
       "Rename",
@@ -408,13 +408,13 @@ describe("phase E: assets, views and the Gallery", () => {
     ]);
     item(mara.items, "Open").onPick!();
     expect(openAsset).toHaveBeenCalledWith("mara");
-    expect(item(mara.items, "Make views").keys).toBeUndefined();
-    item(mara.items, "Make views").onPick!();
-    expect(views).toHaveBeenCalledWith("mara", ["Front", "Side", "Back", "Full figure"]);
+    expect(item(mara.items, "Make sheet").keys).toBeUndefined();
+    item(mara.items, "Make sheet").onPick!();
+    expect(views).toHaveBeenCalledWith("mara", []);
     item(mara.items, "Import a view").onPick!();
     expect(importTo).toHaveBeenCalledWith("mara");
-    // without runs Make views is greyed with why
-    expect(item(assetMenu(actOn(), a.doc.assets[0]).items, "Make views").off).toBe(
+    // without runs Make sheet is greyed with why
+    expect(item(assetMenu(actOn(), a.doc.assets[0]).items, "Make sheet").off).toBe(
       "Runs come with the standard request",
     );
   });
@@ -439,6 +439,29 @@ describe("phase E: assets, views and the Gallery", () => {
     expect(item(viewMenu(a, x, "mara-1").items, "Make it the first").off).toBe("It's the first");
     item(m.items, "Take off the sheet").onPick!();
     expect(a.edit.mock.lastCall![0].set.sheet).not.toContain("mara-2");
+  });
+
+  it("a sheet (API 1.127): Open, Make again, Make it the first, Take off; never renamed or a frame", () => {
+    const views = vi.fn();
+    const a = actOn({ views });
+    const x = { ...a.doc.assets[0], views: { "mara-1": "Turnaround" } };
+    const m = viewMenu(a, x, "mara-1", () => undefined);
+    expect(labels(m.items)).toEqual([
+      "Open full screen",
+      "-",
+      "Make again",
+      "Make it the first",
+      "-",
+      "Take off the sheet",
+    ]);
+    expect(m.items.flatMap((i) => (i && typeof i === "object" ? [i.id] : []))).toEqual([
+      "sheet.open",
+      "sheet.remake",
+      "sheet.first",
+      "sheet.remove",
+    ]);
+    item(m.items, "Make again").onPick!();
+    expect(views).toHaveBeenCalledWith("mara", [], { first: true });
   });
 
   it("the empty lane's From Gallery adds the take as a block at the point, pinned", () => {

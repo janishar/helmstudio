@@ -93,6 +93,9 @@ Marked `destructiveHint` (the client asks before each one). The deletes cannot b
 The same board tools the in-app Assistant has. There is no card over MCP: a write does what it says when it is
 called, and your client's own ask is the Yes.
 
+Work in a film's pre-production order: the breakdown (each character, prop and place as an asset), each asset's
+sheet (`make_views` with no views; look at it), then frames and shots.
+
 | Tool | Does | Kind |
 |---|---|---|
 | `list_boards`, `show_board` | Your boards; one for an agent (block ids, revision, lanes, every block with its request and status, assets and their sheets, the estimate for what is not done) | read |
@@ -102,7 +105,7 @@ called, and your client's own ask is the Yes.
 | `create_board` | A new empty board (name, size and rates) | write |
 | `run_blocks` | Runs named blocks, a lane's or every block not done; plans first and answers the plan and its GPU `seconds` with the runs | write |
 | `cancel_runs` | Stops a board's runs still going: of named blocks, a lane, the runs named (`run_blocks`' started) or `all`; a queued run drops at once, a running one at its next safe point | write |
-| `make_views` | One image run per view of an asset ("Front", "Side"); each take joins its sheet (no estimate over MCP: `seconds` is null); `reference: false` skips the first sheet picture as the reference | write |
+| `make_views` | With no `views`: the asset's sheet, one 2K picture of every angle (a character Turnaround, a prop sheet, a place sheet; `detail` names a prop's detail or a place's area), first on its sheet (`first: false` appends it), a reference only, never a first or last frame. Named views ("Front", "smiling") make single views. No estimate over MCP (`seconds` is null); `reference: false` skips the sheet picture as the reference | write |
 | `design_voice` | Designs a character's voice from words (a designed voice named after the asset) and starts one run saying a line; `wait_run`, then `get_take` plays it | write |
 | `save_voice` | Keeps the take you picked as that voice's clip and sets the voice on the asset; needs `consent: true` (you have the right to use this voice) | write |
 | `send_to_timeline` | The board as a new sequence; the answer has the plan (what went, the bakes) | write |

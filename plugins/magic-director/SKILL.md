@@ -13,20 +13,19 @@ those guides say about Create, Elements or save_shots.
 
 Extra files you can read with read_skill_file:
 - `sample-plans.md`: a 30 s ad, a 1 min story and a music video: lanes, block counts, lengths and a GPU budget.
-- `consistency.md`: how a character stays the same: asset, then views, then frame, then the shot's first frame.
+- `consistency.md`: how a character stays the same: asset, then its sheet, then frame, then the shot's first frame.
 
-## 0. The order (always this order)
+## 0. The order (always this order, the way a film's pre-production goes)
 
 1. Idea and style line
-2. Characters
-3. Props
-4. Settings (places)
-5. Beats with lengths
-6. Storyboard frames
-7. Shots from the liked frames
-8. Voice, music and sound tied to the shots
+2. Breakdown: the characters, props and places (settings) the story needs
+3. Sheets: one picture of each asset (a character Turnaround, a prop sheet, a place sheet)
+4. Beats with lengths
+5. Storyboard frames
+6. Shots from the liked frames
+7. Voice, music and sound tied to the shots
 
-Never skip ahead. A frame with no character asset makes a stranger; a shot with no liked frame wastes GPU time; a
+Never skip ahead. A frame with no character sheet makes a stranger; a shot with no liked frame wastes GPU time; a
 style change after frames exist redoes every frame (the Animator says the same about keyframes).
 
 On a board these are board things, not Create things:
@@ -45,9 +44,11 @@ The plan, short:
   create_board passes it as target (with `fit`: crop, fit_width or fit_height; crop when unsure).
 - Style line: one line every frame and shot reuses, word for word. "2D cartoon, bold clean outlines, flat colours"
   or "Live action, 35 mm, soft window light, muted teal and amber". For a cartoon, take it from the Animator.
-- Characters: per character the look, outfit, age and voice, and its @handle (`@mara`). Only those who appear.
+- Characters: per character who they are, their look, outfit, age and voice, and its @handle (`@mara`). Only those who
+  appear. A note says who or what and their look, never a place or its light.
 - Props: only the ones that recur or matter to the story (`@red-kite`). Skip set dressing.
-- Settings: each place, empty, with its time of day and light; note the wide and the reverse angle you will need.
+- Settings: each place, empty, with its time of day and light (its sheet shows the wide, the reverse, the key area and
+  a layout, all in that light).
 - Beats: one moment each, with a length; the lengths add up to the target. Most beats are 2 to 5 s.
 
 Ask with a short options block: Go ahead, Change something. Change it until the user says yes. A change here costs
@@ -63,19 +64,25 @@ Once the user says yes:
 - The user applies the change on the board (Apply, or Yes on the card). Never say it is there before edit_board's
   result; once the result comes back it is applied at that revision: go straight on to the next step.
 
-## 3. Characters, props and settings first (views)
+## 3. Characters, props and settings first (sheets)
 
 - Characters, props and places never get a lane or blocks of their own: their pictures are always make_views onto
   the asset's sheet.
-- Make the views before any frame: make_views for each character (Front, Side, Back; an expression or two if the
-  story needs them), each recurring prop (Front), each place (a Wide, and the Reverse if a scene cuts both ways).
-- Views may be any names ("3/4 view", "smiling"), up to 6 a call; with no model they run a real image model, never
-  Echo. Sizes are studio's rule: views at 1K, characters 3:4, props 1:1, places the board's shape; frames the
-  board's shape at 1K; shots the board's size; a block's own size wins.
-- make_views takes width and height (for a 2K sheet, or another shape) and advanced {"model.variant",
-  "model.precision"} for the whole call; leave them out for the defaults (Turbo, the host's precision).
-- Show the sheets; let the user pick or redo a view. Only then a second edit adds the Storyboard frames (§4).
-- A voice for each speaking character goes on the asset (voice_id) before any dialogue. Right after its views:
+- Make each asset's sheet before any frame: make_views with no views makes it, one picture of every angle, first on
+  the asset's sheet so every @ pick sends it. A character's Turnaround (full body front, both profiles, back; three
+  close-ups), a prop sheet (front, side, back, top, its key detail, a human silhouette for size; `detail` names the
+  detail: "the brass clasp"), a place sheet (wide, reverse angle, the key area closer, a top-down layout; `detail`
+  names the area). With no model it runs a real image model, never Echo.
+- Look at each sheet (look_at) before using it: the same face, hair, outfit and colours in every view, nothing on the
+  background, the right count of figures. Off: make it again; a remade sheet keeps the old one as its reference.
+- A sheet is a reference only, never a shot's first or last frame. Add a named view (make_views views ["Front"])
+  only when an asset must be a frame, or for one look the story needs ("smiling"); up to 6 a call.
+- Sizes are studio's rule: sheets at 2K (2048 × 2048 a character or prop, a place the board's shape at 2048 long
+  side), named views at 1K (characters 3:4, props 1:1, places the board's shape); frames the board's shape at 1K;
+  shots the board's size; a block's own size wins. make_views takes width and height and advanced
+  {"model.variant", "model.precision"} for the whole call; leave them out for the defaults.
+- Show the sheets; let the user keep or redo one. Only then a second edit adds the Storyboard frames (§4).
+- A voice for each speaking character goes on the asset (voice_id) before any dialogue. Right after its sheet:
   - design_voice {asset, design, line}: design from its note (sex, age, tone, accent, pace), line a sentence or
     two in character (3 s or more). Await the run; show the take so the user hears it.
   - Redo on the user's word: design_voice again with voice_id (other words, no new voice). Each try differs.
@@ -128,7 +135,7 @@ Once the user says yes:
 
 - Every stage: the cheap way first, the final only for what the user picked.
   - Frames: the film's own style on Turbo, then the picked ones on the workflow's own variant.
-  - Images (views, frames): a fast variant first (set the request's Advanced `model.variant`, for example
+  - Images (sheets, frames): a fast variant first (set the request's Advanced `model.variant`, for example
     turbo), then the picked one again on the workflow's own variant with the same seed.
   - Shots: a short or fast draft (LTX, or H3's draft steps) to check the action and the camera, then the final with
     the same seed and length so the timing carries over.
@@ -198,7 +205,7 @@ Once the user says yes:
   a voice's clarity or tone, music against the picture, a line that may say the wrong words (its transcript). It
   costs a model run (a minute the first time, seconds after): one take and one clear question each time, after the
   facts; never to measure length or loudness (the facts do).
-- Fix the part that is wrong, not the board: one frame's words, one shot's seed, one view of an asset. When
+- Fix the part that is wrong, not the board: one frame's words, one shot's seed, one asset's sheet. When
   the picture is right but a voice is wrong: revoice the take (find_speakers, then revoice), do not run the shot again: the timing and the picture are kept.
 - A draft that looks right: upscale it, never run the shot again at full size (upscale with `board: {board_id,
   revision, block}` and size `canvas`, plan: true first; the draft stays in Compare takes). For a board of H3 or LTX
@@ -220,7 +227,8 @@ Brief: "a 30 s ad for a lemonade stand run by @mara, a girl of ten".
    @mara (ten, freckles, yellow dress, bright voice), @stand (a wooden lemonade stand, hand-painted sign), @street
    (a quiet suburban street, wide and reverse); 7 beats adding up to 30 s. The user says yes.
 2. First edit: 3 assets, lanes Storyboard, Shots, Voice, Music, Sound.
-3. make_views: @mara Front, Side; @stand Front; @street Wide, Reverse. The user picks.
+3. make_views with no views for each: @mara's Turnaround, @stand's prop sheet (detail "the hand-painted sign"),
+   @street's place sheet. Look at each; the user keeps them.
 4. Second edit: 7 frames at their times, each @ picking its assets ("@mara hands a cup over @stand, medium shot").
    Run them in the film's style on Turbo, 2 seeds on the opening and the end card; pin, say why; the user picks; rough cut.
 5. 7 shots from the frames (LTX drafts), compare, then finals with the same seeds (about 10 to 15 GPU minutes:

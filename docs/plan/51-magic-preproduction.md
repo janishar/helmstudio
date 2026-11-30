@@ -115,7 +115,11 @@ so each panel is 1024 × 576; the model's nearest under its max). A place's note
   sheet, 422 `Mara has only a sheet: add a Front view for a first frame`. "Use as first frame" is absent from a sheet
   take's menu.
 - Not cropped into views: the model's grid is not exact; a needed single view is made by name.
-- Cost: one image run per sheet (about 25 s on Qwen Image Turbo at 1024², so roughly 4× that at 2048² (to measure in phase 1)).
+- Cost: one image run per sheet. **Measured (phase 1, 2026-12-01)**: one 2048² Turnaround on Qwen Image Turbo int8
+  (tiled decode, this Mac, in-process through the pack): **169 s** (encode 9 s, sample 151 s, decode 8 s), **peak
+  30.9 GB** (decode; 21.9 GB while sampling). The layout came out right first time: four full bodies on one floor
+  line, three close-ups, the same face and outfit, a plain background. A place at 2048 × 1152 is about 56% of the
+  pixels: about 1 min 40 s.
 
 ## Look book (phase 2)
 
@@ -382,6 +386,16 @@ Owner: "delete older boards no migration". No code reads old boards or old field
   parts (view toggles, frame Style, Framing, Rough cut, `block.style.*`, `block.rough_cut`) leave the design system in
   the phase that removes them from code; the claude.ai artifact is republished once the boards are OK'd, as for
   earlier boards (decided while building, 2026-12-01).
+- Phase 1 (sheets) as built: `first` applies to a sheet only (default true); a named view is always appended, as
+  before. The "Make it the first" choice is not a toggle in the dialog (always on; the sheet menu's Make it the first
+  and the API's `first: false` cover the rest). The asset dialog's Make sheet sends the size chip's size; Add a view
+  sends none, so a named view stays at studio's 1K. A sheet's reference is the asset's last sheet picture (a remade
+  sheet keeps its face), else its first take. A sheet run's `first` is kept on `magic_runs.first` (migration 00076).
+  An asset's menu row keeps its id `asset.make_views`, labelled "Make sheet". The Look's words slot in the sheet
+  prompt stays empty until phase 2, and the knowledge's order leaves the Look out until it is built (decided while
+  building, 2026-12-01).
+- The measured sheet time (≈ 2 min 50 s at 2048², ≈ 1 min 40 s for a place) replaces the boards' guessed estimates
+  (Preproduction frames 2-4, the design system preview) (decided while building, 2026-12-01).
 
 ## Phases (agent-hours; the owner's order, plan 50's phases folded in once)
 
@@ -416,7 +430,7 @@ About **64.5 h** (plan 50's 27.5 h is inside phases 0, 3 and 6).
   for sheets is the fallback (the user's pick).
 - **A sheet as a reference** shows many figures; H3 or an image model may copy several people into a shot. H3's
   `<Picture n> is Mara` line names one subject; checked in phase 3 with a real H3 run before the default is set.
-- **Run time and memory at 2K** (2048²): about 4× the pixels of 1024²; measure on the Mac in phase 1. Size is a setting (Make views' size chip).
+- **Run time and memory at 2K** (2048²): measured in phase 1: 169 s, peak 30.9 GB on Turbo int8 (Sheets, Cost). Size is a setting (Make views' size chip).
 - **9 pictures** fill faster with the Look; it drops out first and says so.
 - **Look out of date churn**: one Look change marks many blocks; the bar counts them and nothing reruns by itself.
 - **Deleted boards**: the owner's own boards go at install; the note says so before the release.

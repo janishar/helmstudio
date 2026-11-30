@@ -994,15 +994,21 @@ func hashInputs(d magic.Doc, b *magic.Block, wholeSheet bool) string {
 
 // magicPicture is the picture take of a pick: an asset's first sheet take; a block's shown take, or (a video) its
 // first or last frame take, made at once as POST /takes/{id}/frame does; "" for a pick of nothing.
-func (s *Service) magicPicture(ctx context.Context, tx pgx.Tx, ownerID string, d magic.Doc, r map[string]any, end string) (string, error) {
+// frame names a first or last frame pick ("first", "last"): an asset's sheet is never one (API 1.127, framePicture);
+// "" for a reference.
+func (s *Service) magicPicture(ctx context.Context, tx pgx.Tx, ownerID string, d magic.Doc, r map[string]any, end, frame string) (string, error) {
 	if r == nil {
 		return "", nil
 	}
 	if id, ok := r["asset"].(string); ok {
-		if a := findAsset(d, id); a != nil && len(a.Sheet) > 0 {
-			return a.Sheet[0], nil
+		a := findAsset(d, id)
+		switch {
+		case a == nil || len(a.Sheet) == 0:
+			return "", nil
+		case frame != "":
+			return framePicture(a, frame)
 		}
-		return "", nil
+		return a.Sheet[0], nil
 	}
 	id, _ := r["block"].(string)
 	x := findBlock(d, id)
@@ -1121,7 +1127,7 @@ func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID, boardID str
 				continue
 			}
 		}
-		t, err := s.magicPicture(ctx, tx, ownerID, d, r, "last")
+		t, err := s.magicPicture(ctx, tx, ownerID, d, r, "last", "")
 		if err != nil {
 			return err
 		}
@@ -1755,12 +1761,12 @@ func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	var err error
 	// only the picks its model takes: a request keeps first, last and refs across a model switch (API 1.116)
 	if _, ok := w.Standard.Fields["first"]; ok {
-		if pics.First, err = s.magicPicture(ctx, tx, row.OwnerID, d, first, "last"); err != nil {
+		if pics.First, err = s.magicPicture(ctx, tx, row.OwnerID, d, first, "last", "first"); err != nil {
 			return nil, err
 		}
 	}
 	if _, ok := w.Standard.Fields["last"]; ok {
-		if pics.Last, err = s.magicPicture(ctx, tx, row.OwnerID, d, last, "first"); err != nil {
+		if pics.Last, err = s.magicPicture(ctx, tx, row.OwnerID, d, last, "first", "last"); err != nil {
 			return nil, err
 		}
 	}
@@ -1873,8 +1879,9 @@ func (s *Service) runTurns(ctx context.Context, tx pgx.Tx, caller common.Caller,
 func magicFill(ctx context.Context, tx pgx.Tx, run model.Run, takeID string) error {
 	var boardID, block string
 	var asset, label *string
-	err := tx.QueryRow(ctx, `SELECT board_id::text, block, asset, label FROM magic_runs WHERE run_id = $1 AND owner_id = $2`,
-		run.ID, run.OwnerID).Scan(&boardID, &block, &asset, &label)
+	var first bool
+	err := tx.QueryRow(ctx, `SELECT board_id::text, block, asset, label, first FROM magic_runs WHERE run_id = $1
+		AND owner_id = $2`, run.ID, run.OwnerID).Scan(&boardID, &block, &asset, &label, &first)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	} else if err != nil {
@@ -1888,8 +1895,8 @@ func magicFill(ctx context.Context, tx pgx.Tx, run model.Run, takeID string) err
 		return err
 	}
 	doc := row.doc()
-	if asset != nil { // a view Make views made joins the asset's sheet, named
-		if !addView(doc, *asset, takeID, deref(label)) {
+	if asset != nil { // a view Make views made joins the asset's sheet, named (a sheet first, API 1.127)
+		if !addView(doc, *asset, takeID, deref(label), first) {
 			return nil
 		}
 	} else if b := findBlock(doc, block); b == nil || slices.Contains(b.Takes, takeID) || len(b.Takes) >= 200 {
@@ -1964,8 +1971,9 @@ func withRunTakes(ctx context.Context, tx pgx.Tx, boardID string, doc magic.Doc)
 		Block, TakeID string
 		Asset, Label  *string
 		Kind          string
+		First         bool
 	}
-	rows, err := collect[made](ctx, tx, `SELECT m.block, o.take_id::text, m.asset, m.label, t.kind::text FROM magic_runs m
+	rows, err := collect[made](ctx, tx, `SELECT m.block, o.take_id::text, m.asset, m.label, t.kind::text, m.first FROM magic_runs m
 		JOIN run_outputs o ON o.run_id = m.run_id JOIN takes t ON t.id = o.take_id AND t.deleted_at IS NULL
 		WHERE m.board_id = $1 ORDER BY m.created_at, o.idx`, boardID)
 	if err != nil || len(rows) == 0 {
@@ -1974,7 +1982,7 @@ func withRunTakes(ctx context.Context, tx pgx.Tx, boardID string, doc magic.Doc)
 	doc = doc.Clone()
 	for _, r := range rows {
 		if r.Asset != nil {
-			addView(doc, *r.Asset, r.TakeID, deref(r.Label))
+			addView(doc, *r.Asset, r.TakeID, deref(r.Label), r.First)
 		} else if b := findBlock(doc, r.Block); b != nil && !slices.Contains(b.Takes, r.TakeID) && len(b.Takes) < 200 &&
 			takeFits(b.Kind, r.Kind) {
 			b.Takes = append(b.Takes, r.TakeID)

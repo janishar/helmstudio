@@ -100,7 +100,7 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 	views := base + "/assets/a1/views"
 	e.call(userA, "POST", views, map[string]any{"revision": 1, "views": []string{"Front"}}, 409)
 	e.call(userA, "POST", base+"/assets/nobody/views", map[string]any{"revision": rev, "views": []string{"Front"}}, 422)
-	e.call(userA, "POST", views, map[string]any{"revision": rev, "views": []string{}}, 422)
+	e.call(userA, "POST", views, map[string]any{"revision": rev, "views": []string{"a", "b", "c", "d", "e", "f", "g"}}, 422)
 	e.call(userB, "POST", views, map[string]any{"revision": rev, "views": []string{"Front"}}, 404)
 	v := e.call(userA, "POST", views, map[string]any{"revision": rev, "views": []string{"Side", "Back"}}, 202)
 	started := v["started"].([]any)
@@ -138,6 +138,69 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 		t.Fatal(sheet)
 	}
 	now = fresh["board"].(map[string]any)
+
+	// API 1.127: no views makes the kind's sheet, first on the sheet, named; a remade sheet keeps it as its reference
+	// (the fake host runs one at a time: Side, Back and Top end first)
+	e.emit(userA, session, sideRun["id"].(string), "status", 3, map[string]any{"status": "succeeded"})
+	var more []string
+	for _, id := range []string{started[1].(map[string]any)["run_id"].(string), freshRun["id"].(string)} {
+		e.relay()
+		more = append(more, e.takeOf(userA, session, id))
+		e.emit(userA, session, id, "status", 3, map[string]any{"status": "succeeded"})
+	}
+	now = e.call(userA, "GET", base, nil, 200)
+	sh := e.call(userA, "POST", views, map[string]any{"revision": now["revision"], "detail": "ignored on a character", "width": 512, "height": 512}, 202)
+	if st := sh["started"].([]any); len(st) != 1 || st[0].(map[string]any)["view"] != "Turnaround" {
+		t.Fatal(st)
+	}
+	sheetRun := e.call(userA, "GET", "/v1/studio/runs/"+sh["started"].([]any)[0].(map[string]any)["run_id"].(string), nil, 200)
+	if p := sheetRun["inputs"].(map[string]any)["prompt.text"].(string); !strings.HasPrefix(p,
+		"Mara (yellow raincoat). A character turnaround sheet in one square image, two rows.") || strings.Contains(p, "ignored") {
+		t.Fatal(p)
+	}
+	e.relay()
+	turn := e.takeOf(userA, session, sheetRun["id"].(string))
+	// its file, so a run can take it as a picture
+	if err := e.store.Put(context.Background(), "u/"+userA+"/runs/"+sheetRun["id"].(string)+"/1/0.png",
+		bytes.NewReader([]byte("0123456789")), 10, "image/png"); err != nil {
+		t.Fatal(err)
+	}
+	e.emit(userA, session, sheetRun["id"].(string), "status", 3, map[string]any{"status": "succeeded"})
+	now = e.call(userA, "GET", base, nil, 200)
+	asset = now["doc"].(map[string]any)["assets"].([]any)[0].(map[string]any)
+	if fmt.Sprint(asset["sheet"]) != "["+turn+" "+face+" "+side+" "+strings.Join(more, " ")+"]" || asset["views"].(map[string]any)[turn] != "Turnaround" {
+		t.Fatal(asset)
+	}
+	again := e.call(userA, "POST", views, map[string]any{"revision": now["revision"], "views": []string{"sheet"}, "first": false, "width": 512, "height": 512}, 202)
+	againRun := e.call(userA, "GET", "/v1/studio/runs/"+again["started"].([]any)[0].(map[string]any)["run_id"].(string), nil, 200)
+	if refs := fmt.Sprint(againRun["inputs"].(map[string]any)["echo.refs"]); refs != "[map[image:map[take_id:"+turn+"]]]" {
+		t.Fatal(refs)
+	}
+	// a sheet is never a first frame: an asset with only a sheet is refused, with a view its first view goes
+	ed = e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": again["board"].(map[string]any)["revision"], "ops": []any{
+		map[string]any{"op": "asset_add", "asset": map[string]any{"id": "a2", "kind": "character", "handle": "lily", "name": "Lily",
+			"sheet": []string{turn}, "views": map[string]any{turn: "Turnaround"}}},
+		map[string]any{"op": "add", "mode": "overwrite", "block": map[string]any{"lane": "shots", "at": 96, "length": 48,
+			"kind": "video", "name": "Shot 2", "request": map[string]any{"kind": "video", "model": "echo-image-to-video",
+				"prompt": "Lily waves", "first": map[string]any{"asset": "a2"}}, "takes": []string{}, "effects": []any{}}}}}, 200)
+	board = ed["board"].(map[string]any)
+	shot2 := ""
+	for _, x := range board["doc"].(map[string]any)["blocks"].([]any) {
+		if x.(map[string]any)["name"] == "Shot 2" {
+			shot2 = x.(map[string]any)["id"].(string)
+		}
+	}
+	if r := e.call(userA, "POST", base+"/run", map[string]any{"revision": board["revision"], "blocks": []string{shot2}}, 422); r["detail"] != "Shot 2: Lily has only a sheet: add a Front view for a first frame" {
+		t.Fatal(r)
+	}
+	ed = e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": board["revision"], "ops": []any{
+		map[string]any{"op": "asset", "id": "a2", "set": map[string]any{"sheet": []string{turn, face}, "views": map[string]any{turn: "Turnaround", face: "Front"}}}}}, 200)
+	r = e.call(userA, "POST", base+"/run", map[string]any{"revision": ed["board"].(map[string]any)["revision"], "blocks": []string{shot2}}, 202)
+	shot2Run := e.call(userA, "GET", "/v1/studio/runs/"+r["started"].([]any)[0].(map[string]any)["run_id"].(string), nil, 200)
+	if in := fmt.Sprint(shot2Run["inputs"]); !strings.Contains(in, face) || strings.Contains(in, turn) {
+		t.Fatal(in)
+	}
+	now = r["board"].(map[string]any)
 	// block runs leave asset runs out
 	for _, x := range now["runs"].([]any) {
 		if x.(map[string]any)["block"] == "" {

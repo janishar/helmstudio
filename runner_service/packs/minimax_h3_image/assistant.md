@@ -111,6 +111,12 @@ The exact values are the recipes sent with this guide (model.yaml `recipes`); se
 
 - standard (4 MP), enhanced (a short prompt), hero-16mp, wide-16mp, portrait-16mp, wide-4mp (a sheet), edit.
 - Not settings: up to 16 references named `<Picture N>`; on a 64 GB Mac keep it under about 10 small ones [pack].
+- Magic sheets (studio writes the prompt; make_views with no views): a character Turnaround is one square picture,
+  top row the full body front, both profiles and back on one floor line, bottom row three head close-ups; a prop
+  sheet: front, side, back, top, a close-up of its key detail and a grey human silhouette for size; a place sheet: a
+  2 x 2 grid of wide, reverse angle, the key area closer and a top-down layout, one light. A good sheet has the same
+  face, outfit and colours in every view, the right count of figures, a plain background, no text. Sheets are 2K
+  and a reference only, never a video's first or last frame.
 
 ## Sources
 

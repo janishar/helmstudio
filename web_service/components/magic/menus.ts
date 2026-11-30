@@ -98,7 +98,7 @@ import {
   EST_S,
   estText,
 } from "@/lib/magic";
-import { missingViews, viewName } from "@/lib/magic-assets";
+import { isSheet, viewName } from "@/lib/magic-assets";
 import type { Kinds } from "@/lib/magic-standard";
 import { referencesItem, asReferenceItem, voiceReferenceItem } from "@/components/magic/references";
 import { FADE_MAX, FADE_PICKS } from "@/lib/timeline";
@@ -1263,10 +1263,10 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
       },
       {
         id: "asset.make_views",
-        label: "Make views",
+        label: "Make sheet",
         icon: Images,
         off: a.views ? undefined : (a.runOff ?? RUNS_OFF),
-        onPick: () => a.views?.(x.id, missingViews(x)),
+        onPick: () => a.views?.(x.id, []),
       },
       {
         id: "asset.voice",
@@ -1307,7 +1307,8 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
 }
 
 /** A view on an asset's sheet (the asset dialog, frame 6): open it full screen, rename it, make it the first (the
- * picture @ picks send), take it off the sheet. */
+ * picture @ picks send), take it off the sheet. A sheet (API 1.127, Preproduction frame 2): open, make again, make it
+ * the first, take off; never renamed and never offered as a frame. */
 export function viewMenu(
   a: Act,
   x: Asset,
@@ -1315,13 +1316,15 @@ export function viewMenu(
   onOpen?: () => void,
 ): { title: string; items: Item[] } {
   const i = x.sheet.indexOf(take);
+  const sheet = isSheet(x.views?.[take]);
+  const p = sheet ? "sheet" : "view";
   return {
     title: `@${x.handle} · ${viewName(x, take)}`,
     items: [
       ...(onOpen
         ? [
             {
-              id: "view.full_screen",
+              id: sheet ? "sheet.open" : "view.full_screen",
               label: "Open full screen",
               icon: Maximize2,
               keys: "F",
@@ -1330,20 +1333,28 @@ export function viewMenu(
             "-" as const,
           ]
         : []),
+      sheet
+        ? {
+            id: "sheet.remake",
+            label: "Make again",
+            icon: RefreshCw,
+            off: a.views ? undefined : (a.runOff ?? RUNS_OFF),
+            onPick: () => a.views?.(x.id, [], { first: i === 0 }),
+          }
+        : {
+            id: "view.rename",
+            label: "Rename view",
+            icon: PencilLine,
+            onPick: () => {
+              void askName("View name", viewName(x, take), { max: 40 }).then(
+                (name) =>
+                  name &&
+                  a.edit({ op: "asset", id: x.id, set: { views: { ...x.views, [take]: name } } }),
+              );
+            },
+          },
       {
-        id: "view.rename",
-        label: "Rename view",
-        icon: PencilLine,
-        onPick: () => {
-          void askName("View name", viewName(x, take), { max: 40 }).then(
-            (name) =>
-              name &&
-              a.edit({ op: "asset", id: x.id, set: { views: { ...x.views, [take]: name } } }),
-          );
-        },
-      },
-      {
-        id: "view.make_first",
+        id: `${p}.${sheet ? "first" : "make_first"}`,
         label: "Make it the first",
         icon: ArrowUp,
         keys: i === 0 ? undefined : "@ picks send it",
@@ -1357,7 +1368,7 @@ export function viewMenu(
       },
       "-",
       {
-        id: "view.take_off",
+        id: `${p}.${sheet ? "remove" : "take_off"}`,
         label: "Take off the sheet",
         icon: Trash2,
         danger: true,

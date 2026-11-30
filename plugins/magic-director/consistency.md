@@ -2,12 +2,13 @@
 
 Only one chain keeps a character, a prop or a place the same from shot to shot:
 
-asset -> views -> frame -> the shot's first frame
+asset -> sheet -> frame -> the shot's first frame
 
 1. The asset: a board asset (Character, Prop or Place) with an @handle and a note that holds its look words (shape,
    colours, outfit, age) and the style line. One asset per thing; never two handles for one character.
-2. Its views: make_views makes the sheet (Front, Side, Back, an expression). The user picks; redo a view that is off
-   before any frame uses it. A view made later does not change frames made before.
+2. Its sheet: make_views with no views makes one picture of every angle (a character Turnaround, a prop sheet, a
+   place sheet), first on the asset's sheet. Look at it; remake it (it keeps the old one as reference) before any
+   frame uses it. A sheet is a reference only: an asset that must be a shot's first frame gets a named view ("Front").
 3. The frame: the storyboard frame @ picks the asset (refs), so the asset's sheet goes in as the reference. Name the
    asset with its @handle in the frame's words; the same handle, the same way, every time. The frame's words say the
    action, framing and move only, never the asset's look again: the asset carries it.
@@ -23,5 +24,5 @@ Also keep the same:
 - The board's size and fps (from its first shot): every shot at the board's target, so nothing is resized on Send.
 - The seed of a picked draft for its final.
 
-When something changes upstream (an asset's view, a frame's words or take), the blocks made from it go out of date.
+When something changes upstream (an asset's sheet, a frame's words or take), the blocks made from it go out of date.
 That is the chain telling you what to run again: run those, not the whole board.

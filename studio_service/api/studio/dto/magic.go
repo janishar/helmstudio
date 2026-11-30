@@ -59,15 +59,22 @@ type MagicViewsCreate struct {
 	Advanced map[string]any `json:"advanced,omitempty"`
 	// API 1.125: false runs the views from their prompts only, without the first sheet picture
 	Reference *bool `json:"reference,omitempty"`
+	// API 1.127 (plan 51 sheets): no views makes the kind's sheet; detail is a prop's or place's key part on it;
+	// first false appends a sheet instead of putting it first
+	Detail *string `json:"detail,omitempty"`
+	First  *bool   `json:"first,omitempty"`
 }
 
-// Validate requires the revision and 1-6 named views, each once.
+// Validate requires the revision and at most 6 named views, each once (none: the asset's sheet).
 func (b *MagicViewsCreate) Validate() string {
 	if b.Revision < 1 {
 		return "revision is required"
 	}
-	if len(b.Views) < 1 || len(b.Views) > 6 {
-		return "views must be 1 to 6 names"
+	if len(b.Views) > 6 {
+		return "views must be at most 6 names"
+	}
+	if b.Detail != nil && len([]rune(*b.Detail)) > 120 {
+		return "detail is at most 120 characters"
 	}
 	for i, v := range b.Views {
 		if strings.TrimSpace(v) == "" || len([]rune(v)) > 40 || slices.Contains(b.Views[:i], v) {

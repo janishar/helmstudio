@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Magic's assets and storyboard on the sample board (MagicBoard frames 6 and 7; plan 39 phase E), in a mock of studio
-// (./magic-api.ts): + Asset makes one with a free handle and Make views fills its sheet; a frame opened with its
+// (./magic-api.ts): + Asset makes one with a free handle and Make sheet fills its sheet; a frame opened with its
 // style, framing and Generate from board, which makes the shot under it and runs it; the rough cut plays the frames
 // with their lines; the @ menu in a prompt.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,7 +65,7 @@ afterEach(() => {
 });
 
 describe("assets", () => {
-  it("+ Asset makes one with a free handle; Make views puts the views on its sheet (frame 6)", async () => {
+  it("+ Asset makes one with a free handle; Make sheet puts its sheet first, Add a view after (Preproduction frame 2)", async () => {
     await board();
     fireEvent.click(screen.getByRole("button", { name: "+ Asset" }));
     let dlg = screen.getByRole("dialog", { name: /New asset/ });
@@ -78,49 +78,67 @@ describe("assets", () => {
     fireEvent.click(within(dlg).getByRole("button", { name: "Make asset" }));
     dlg = screen.getByRole("dialog", { name: /Character · @mara-2/ });
     expect(within(dlg).getByText(/Not used yet/)).toBeTruthy();
-    // the kind's views, the missing ones on; Back off, "Smiling" added
-    const pick = within(dlg).getByRole("group", { name: "Views to make" });
-    fireEvent.click(within(pick).getByRole("button", { name: "Back" }));
-    const add = within(dlg).getByRole("textbox", { name: "Add a view" });
-    fireEvent.change(add, { target: { value: "Smiling" } });
-    fireEvent.keyDown(add, { key: "Enter" });
-    expect(within(pick).getByRole("button", { name: "Smiling" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
-    // what it makes (API 1.98): studio's size, changed in the setup and kept for the board
-    const line = within(dlg).getByRole("button", { name: /^768 × 1024/ });
+    // Make sheet (API 1.127): the sheet's 2K size, changed in the setup and kept for the board
+    expect(within(dlg).getByText("No sheet")).toBeTruthy();
+    const line = within(dlg).getByRole("button", { name: /^2048 × 2048/ });
     fireEvent.click(line);
     const w = within(dlg).getByRole("spinbutton", { name: "Width" });
-    fireEvent.change(w, { target: { value: "640" } });
+    fireEvent.change(w, { target: { value: "1536" } });
     fireEvent.blur(w);
-    expect(within(dlg).getByRole("button", { name: /^640 × 1024/ })).toBeTruthy();
-    // No reference (API 1.125): greyed while the sheet is empty
+    expect(within(dlg).getByRole("button", { name: /^1536 × 2048/ })).toBeTruthy();
+    // No reference (API 1.125): greyed while the sheet is empty; a character has no Detail
     const noRef = within(dlg).getByRole("switch", { name: "No reference" }) as HTMLButtonElement;
     expect(noRef.disabled).toBe(true);
-    fireEvent.click(within(dlg).getByRole("button", { name: /^Make 4/ }));
-    // studio makes them (the size picked goes with them), then they are on the sheet
+    expect(within(dlg).queryByRole("textbox", { name: "Detail" })).toBeNull();
+    fireEvent.click(within(dlg).getByRole("button", { name: /^Make sheet/ }));
     const views = within(dlg).getByRole("list", { name: "Views" });
-    await waitFor(() => expect(within(views).getAllByText(/· making/)).toHaveLength(4));
+    await waitFor(() => expect(within(views).getAllByText("Turnaround")).toHaveLength(1));
     expect(studio.calls.find((c) => c.path.endsWith("/views"))?.body).toMatchObject({
-      views: ["Front", "Side", "Full figure", "Smiling"],
-      width: 640,
+      views: [],
+      width: 1536,
     });
+    // Add a view: a named single view, at studio's size
+    const add = within(dlg).getByRole("textbox", { name: "Add a view" });
+    fireEvent.change(add, { target: { value: "Front" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Add" }));
+    await waitFor(() =>
+      expect(studio.calls.filter((c) => c.path.endsWith("/views")).at(-1)?.body).toEqual(
+        expect.objectContaining({ views: ["Front"] }),
+      ),
+    );
+    expect(studio.calls.filter((c) => c.path.endsWith("/views")).at(-1)?.body).not.toHaveProperty(
+      "width",
+    );
     finishRuns();
+    // the sheet first, big; the view after it
     await waitFor(() =>
       expect(
         within(views)
           .getAllByRole("listitem")
           .map((x) => x.getAttribute("aria-label")),
-      ).toEqual(["Front", "Side", "Full figure", "Smiling"]),
+      ).toEqual(["Turnaround", "Front"]),
     );
+    expect(within(dlg).getByRole("button", { name: "Turnaround full screen" })).toBeTruthy();
+    // a sheet's menu: make again, never renamed or a frame
+    fireEvent.contextMenu(within(views).getAllByRole("listitem")[0], {
+      button: 2,
+      clientX: 40,
+      clientY: 40,
+    });
+    const rows = [...document.querySelectorAll<HTMLElement>(".cm [data-lv]")].map(
+      (b) => b.textContent,
+    );
+    expect(rows.some((t) => t?.startsWith("Make again"))).toBe(true);
+    expect(rows.some((t) => /Rename|first frame/.test(t ?? ""))).toBe(false);
+    act(closeMenu);
     // with a sheet, No reference sends reference false (a fresh look; the sheet stays)
     expect(noRef.disabled).toBe(false);
     fireEvent.click(noRef);
     expect(noRef.getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(within(dlg).getByRole("button", { name: /^Make 1/ }));
+    fireEvent.click(within(dlg).getByRole("button", { name: /^Make sheet/ }));
     await waitFor(() =>
       expect(studio.calls.filter((c) => c.path.endsWith("/views")).at(-1)?.body).toMatchObject({
-        views: ["Back"],
+        views: [],
         reference: false,
       }),
     );

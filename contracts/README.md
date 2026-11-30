@@ -4752,6 +4752,8 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
   every view of the batch; the size goes on the model's grid under its max, a key or value the model lacks is dropped.
   From 1.125: `reference: false` (default true) runs every view from its prompt only, without the first sheet take as
   the reference (a fresh look); the sheet is unchanged.
+  From 1.127 Make views makes the asset's **sheet** by default (Magic: sheets and the Look book); a named view is the
+  escape hatch for a single view.
 - **Board frames run** (`kind` frame) on the image kind's models: GET /magic/kinds lists them with the image fields.
   The prompt is the frame's style (from 1.99 `film`, also absent: the film's own style, no style sentence; `sketch`:
   `A storyboard sketch: loose pencil lines, black and white`; rough; full), its `framing` size and angle (`Wide shot, from a low angle`), its words, then `With @handle` for each asset
@@ -4763,6 +4765,30 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
   goes **out of date** when the frame changes (its take or its words).
 - **The rough cut** is the web's: the board's frames in time order, each for its length, with its `line` (else the
   lines of the voice blocks under it), and the voice takes under them played; nothing is stored.
+
+### Magic: sheets and the Look book (API 1.127; alpha.10 row 3, plan 51, board docs/mock/Preproduction.dc.html; normative)
+
+One API version, 1.127, covers plans 50 and 51 (none of it released before). Built so far: **sheets** (plan 51 phase
+1); the Look book, storyboard panels and the script follow in later phases of the same version.
+
+- **A sheet** is one picture of an asset showing every angle the film needs: a character's `Turnaround` (top row the
+  full body front, left profile, right profile, back; bottom row three head-and-shoulders close-ups), a `Prop sheet`
+  (front, side, back, top; a close-up of its key detail and the prop beside a grey human silhouette for scale), a
+  `Place sheet` (a 2 × 2 grid: wide establishing, reverse angle, the key area closer, a top-down layout plan; one
+  light and time of day). Plain light background, no text, for a character and a prop; no people for a place.
+- **Make views** (`POST …/assets/{asset_id}/views`): `views` absent or `[]` makes the asset's kind's sheet; a name
+  `Sheet`, `Turnaround`, `Prop sheet` or `Place sheet` (any case) is the kind's sheet too, stored under its kind's
+  name (`MagicAsset.views`). Other names are single views as before (1-40 characters, at most 6 a call). `detail`
+  (≤ 120): a prop's key detail or a place's key area (`the brass clasp`); absent, the model picks. Size: 2048 × 2048
+  for a character or a prop, the board's shape at 2048 long side for a place (16:9: 2048 × 1152), on the model's grid
+  under its max; `width` and `height` still win. The reference: the asset's latest sheet picture when it has one
+  (a remade sheet keeps the face), else its first sheet take; `reference: false` none.
+- **First**: a sheet's take goes first on the asset's sheet (`first`, default true; false appends it), so it is the
+  asset's picture for @ picks, references and panel draws. Named views are appended as before.
+- **A reference only**: a sheet is never a shot's first or last frame. An asset picked as `first` or `last` sends its
+  first sheet take that is not a sheet; with only sheets the run is refused, 422 `Shot 2: Mara has only a sheet: add a
+  Front view for a first frame` (`… for a last frame`). The web's view menu never offers a sheet as a frame.
+- The Assistant's and helm mcp's `make_views` take the same args (`views` optional, `detail`, `first`).
 
 ### Magic: music and sound (API 1.85; plan 39 phase H; normative)
 
