@@ -4256,3 +4256,27 @@ mark {
   line-height: 18px;
   white-space: nowrap;
 }
+
+/* API 1.124 (plan 48 phase 2; Upscale frame 4A): the Canvas dialog's Draft, then upscale: its switch row and the time
+   line */
+.upsw {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.upsave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--a1) 12%, var(--s3));
+  font-size: 12px;
+}
+.upsave b {
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 500;
+}

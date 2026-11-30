@@ -42,6 +42,7 @@ import { GalleryPicker } from "@/components/gallery/picker";
 import { useVoices } from "@/lib/library";
 import { api, message, ok, type S } from "@/lib/api";
 import { RevoiceDialog, useRevoiceFlows } from "@/components/gallery/revoice";
+import { UpscaleDialog, useUpscaleFlows } from "@/components/gallery/upscale";
 import { KIND_NAME, LinkGlyph } from "@/components/magic/icons";
 import { DipWarn, DuckRow } from "@/components/fades";
 import { SoundMark, soundLook } from "@/components/magic/sound-mark";
@@ -98,6 +99,14 @@ import "./magic.css";
 import { Range } from "@/components/range";
 
 const PANEL = "magic-side-panel";
+
+/** API 1.124 (Upscale frame 4A): the board's video model's pack rate (GPU seconds per unit), its first shot's model
+ * else the kind's first; null when it declares none. */
+function videoRate(d: Doc, kinds: Board["kinds"]): number | null {
+  const models = kinds?.kinds.find((k) => k.kind === "video")?.models ?? [];
+  const id = d.blocks.find((b) => b.kind === "video")?.request.model;
+  return (models.find((m) => m.workflow_id === id) ?? models[0])?.seconds ?? null;
+}
 /** What runs: image, video and voice blocks that are not dialogues (phase D), board frames (phase E), music and sound
  * (phase H). */
 const runsHere = (b: Block) =>
@@ -171,6 +180,9 @@ function Editor({ board }: { board: Board }) {
   /** API 1.123: Sound › Revoice… on a shot: its shown take, in the Revoice dialog; whether Revoice is installed */
   const [revoicing, setRevoicing] = useState<{ block: Block; take: S<"Take"> } | null>(null);
   const revoiceFlows = useRevoiceFlows();
+  /** API 1.124: Upscale… on a shot: its shown take, in the Upscale dialog; whether Upscale is installed */
+  const [upscaling, setUpscaling] = useState<{ block: Block; take: S<"Take"> } | null>(null);
+  const upscaleFlows = useUpscaleFlows();
   /** a block Generate made: it runs once the board has it */
   const toRun = useRef<string | null>(null);
   /** the ask card: a run of the board above the limit (plan 39 §45.8) */
@@ -343,6 +355,7 @@ function Editor({ board }: { board: Board }) {
       run,
       stop,
       madeAt: (id) => board.madeAt[id],
+      step: (id) => board.steps[id],
       runWhenAdded: (id) => (toRun.current = id),
       kinds: board.kinds, // API 1.116: which models take references
       // API 1.85: studio's models per kind (Music's Model ›, a sound from a shot's video) and their names
@@ -393,6 +406,17 @@ function Editor({ board }: { board: Board }) {
         if (!b || !t) return;
         ok(api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: t.id } } })).then(
           (take) => setRevoicing({ block: b, take }),
+          (e) => setError(message(e)),
+        );
+      },
+      // API 1.124: Upscale… opens the dialog on the shot's shown take (read whole: its size, frames, title)
+      upscaleFlows,
+      upscale: (id) => {
+        const b = doc.blocks.find((x) => x.id === id);
+        const t = b && shown(b, takes);
+        if (!b || !t) return;
+        ok(api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: t.id } } })).then(
+          (take) => setUpscaling({ block: b, take }),
           (e) => setError(message(e)),
         );
       },
@@ -467,7 +491,22 @@ function Editor({ board }: { board: Board }) {
         if (shot) toRun.current = shot.id;
       },
     }),
-    [doc, takes, mode, frame, sel, edit, run, stop, board, open, seek, clip, revoiceFlows],
+    [
+      doc,
+      takes,
+      mode,
+      frame,
+      sel,
+      edit,
+      run,
+      stop,
+      board,
+      open,
+      seek,
+      clip,
+      revoiceFlows,
+      upscaleFlows,
+    ],
   );
   useEffect(() => {
     actRef.current = act;
@@ -1189,6 +1228,7 @@ function Editor({ board }: { board: Board }) {
           onClose={() => setCanvasOpen(false)}
           onApply={applyCanvas}
           onTry={(op) => board.tryEdit([op])}
+          rate={videoRate(doc, board.kinds)}
         />
         {undoToast && !toast && canvasLatest(undoToast.rev, board.revision) && (
           <div
@@ -1242,6 +1282,20 @@ function Editor({ board }: { board: Board }) {
               start: (body) => board.revoice(revoicing.block.id, body),
             }}
             onClose={() => setRevoicing(null)}
+            // the take joins the block as any run's: the board read again
+            onMade={() => board.reload()}
+          />
+        )}
+        {upscaling && (
+          <UpscaleDialog
+            key={upscaling.take.id}
+            take={upscaling.take}
+            at={{
+              place: `${board.name} · ${upscaling.block.name.split(" · ")[0]}`,
+              plan: (body) => board.upscale(upscaling.block.id, body) as Promise<S<"UpscalePlan">>,
+              start: (body) => board.upscale(upscaling.block.id, body) as Promise<string>,
+            }}
+            onClose={() => setUpscaling(null)}
             // the take joins the block as any run's: the board read again
             onMade={() => board.reload()}
           />

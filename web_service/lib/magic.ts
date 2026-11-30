@@ -30,7 +30,9 @@ const draftWhy = (g: BlockDraft, block: boolean): string | null =>
   (
     "off" in g
       ? block && Object.keys(g).length === 1 && g.off === true
-      : DRAFT_HEIGHTS.includes(g.height) && ["3b", "7b"].includes(g.model) && Object.keys(g).length === 2
+      : DRAFT_HEIGHTS.includes(g.height) &&
+        ["3b", "7b"].includes(g.model) &&
+        Object.keys(g).length === 2
   )
     ? null
     : `draft is {height: 360, 480 or 576, model: 3b or 7b}${block ? " or {off: true}" : ""}`;
@@ -243,7 +245,14 @@ export type Op =
   /** a block's own picture (an upload, a Gallery take): added to its takes and pinned */
   | { op: "take_add"; id: string; take: string }
   /** API 1.112: the canvas (absent fields kept); a new fps rescales every frame so times in seconds stay */
-  | { op: "canvas"; width?: number; height?: number; fps?: number; fit?: Fit; draft?: Draft | null };
+  | {
+      op: "canvas";
+      width?: number;
+      height?: number;
+      fps?: number;
+      fit?: Fit;
+      draft?: Draft | null;
+    };
 
 export type Applied = { doc: Doc } | { error: string };
 
@@ -585,7 +594,8 @@ export function apply(doc: Doc, op: Op): Applied {
         return { error: `blocks[${bi}]: speed is for video and sound blocks` };
       if (op.set.mute && b.kind !== "video")
         return { error: `blocks[${bi}]: mute is for video blocks` };
-      if (op.set.draft && b.kind !== "video") // API 1.124
+      if (op.set.draft && b.kind !== "video")
+        // API 1.124
         return { error: `blocks[${bi}]: draft is for video blocks` };
       const why = op.set.draft ? draftWhy(op.set.draft, true) : null;
       if (why) return { error: `blocks[${bi}]: ${why}` };
@@ -1071,6 +1081,12 @@ export type TakeInfo = {
   has_audio?: boolean;
   /** API 1.123: made by a revoice run of the shot (its `revoice_of`, or a revoice workflow): the Revoiced mark */
   revoiced?: boolean;
+  /** API 1.124: made by an upscale run of the shot (its `upscale_of`): the Upscaled mark; or a Draft, then upscale
+   * pair's draft (Compare takes names each) */
+  upscaled?: boolean;
+  draft?: boolean;
+  /** API 1.124: an upscale's source take (its run's `upscale_of`) */
+  of?: string;
 };
 export type Takes = Record<string, TakeInfo>;
 
@@ -1250,6 +1266,9 @@ export function statusOf(d: Doc, b: Block, takes: Takes): Status {
       : { s: "draft" };
   }
   if (t.inputs !== inputsOf(d, b, takes)) return { s: "old" };
+  // API 1.124 (Upscale frame 6C): an upscale whose draft is no longer the block's newest draft
+  if (t.of && b.takes.slice(b.takes.indexOf(t.of) + 1).some((id) => takes[id]?.draft))
+    return { s: "old" };
   // API 1.106: a take made with a crossfade's tail is out of date once the join needs more than it has
   if (t.tail && t.duration !== undefined) {
     const need = xfadeAfter(d, b);

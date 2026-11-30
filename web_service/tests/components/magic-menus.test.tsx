@@ -81,6 +81,7 @@ describe("a block's menu, by kind", () => {
       "Run",
       "Run up to here",
       "Compare takes",
+      "Upscale…",
       "Pin take",
       "-",
       "Split at playhead",

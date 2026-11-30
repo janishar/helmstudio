@@ -25,7 +25,7 @@ import {
 type Take = S<"Take">;
 type Run = S<"Run">;
 type Plan = S<"UpscalePlan">;
-type Size = "720p" | "1080p" | "2x";
+type Size = "canvas" | "720p" | "1080p" | "2x";
 type Model = "3b" | "7b";
 type Tiles = "auto" | "on" | "off";
 
@@ -78,6 +78,21 @@ const SIZES: [Size, string][] = [
   ["1080p", "1080p"],
   ["2x", "2×"],
 ];
+/** From Magic (frame 1A): the canvas first, the default. */
+const BOARD_SIZES: [Size, string][] = [
+  ["canvas", "Canvas"],
+  ["1080p", "1080p"],
+  ["2x", "2×"],
+];
+
+type Body = { size: Size; model: Model; tiles: Tiles; plan?: boolean };
+/** API 1.124 (phase 2): opened from a Magic shot: its place ("The Lost Lamb · Shot 1"), the block route's plan and
+ * run (its id; "" when a match on the block was reused: nothing ran). */
+export type UpscaleAt = {
+  place: string;
+  plan: (body: Body) => Promise<Plan>;
+  start: (body: Body) => Promise<string>;
+};
 const MODELS: [Model, string][] = [
   ["3b", "SeedVR2 3B"],
   ["7b", "SeedVR2 7B"],
@@ -87,16 +102,18 @@ const MODELS: [Model, string][] = [
  * `onShow`: Show (selects it). */
 export function UpscaleDialog({
   take: t,
+  at,
   onClose,
   onMade,
   onShow,
 }: {
   take: Take;
+  at?: UpscaleAt;
   onClose: () => void;
   onMade: (made: Take) => void;
   onShow?: (made: Take) => void;
 }) {
-  const [size, setSize] = useState<Size>("1080p");
+  const [size, setSize] = useState<Size>(at ? "canvas" : "1080p");
   const [model, setModel] = useState<Model>("3b");
   const [tiles, setTiles] = useState<Tiles>("auto");
   const [more, setMore] = useState(false);
@@ -112,11 +129,14 @@ export function UpscaleDialog({
   const body = { size, model, tiles };
   useEffect(() => {
     let stop = false;
-    ok(
-      api.POST("/v1/studio/takes/{take_id}/upscale", {
-        params: { path: { take_id: t.id } },
-        body: { size, model, tiles, plan: true },
-      }),
+    (at
+      ? at.plan({ size, model, tiles, plan: true })
+      : ok(
+          api.POST("/v1/studio/takes/{take_id}/upscale", {
+            params: { path: { take_id: t.id } },
+            body: { size: size as Exclude<Size, "canvas">, model, tiles, plan: true },
+          }),
+        )
     ).then(
       (p) => {
         if (stop) return;
@@ -131,6 +151,7 @@ export function UpscaleDialog({
       (e) => !stop && setError(message(e)),
     );
     return () => void (stop = true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `at` is the opener's, made each render
   }, [t.id, size, model, tiles]);
 
   async function follow(run: Run) {
@@ -162,10 +183,19 @@ export function UpscaleDialog({
   async function go(over?: Partial<typeof body>) {
     setError("");
     try {
+      if (at) {
+        const id = await at.start({ ...body, ...over });
+        if (!id) return onClose(); // an upscale on the block with that key: pinned, nothing ran
+        const run = await ok(
+          api.GET("/v1/studio/runs/{run_id}", { params: { path: { run_id: id } } }),
+        );
+        return void follow(run);
+      }
+      const b = { ...body, ...over };
       const run = (await ok(
         api.POST("/v1/studio/takes/{take_id}/upscale", {
           params: { path: { take_id: t.id } },
-          body: { ...body, ...over },
+          body: { ...b, size: b.size as Exclude<Size, "canvas"> },
         }),
       )) as Run;
       void follow(run);
@@ -206,8 +236,10 @@ export function UpscaleDialog({
       <h2 className="heading m-0">{title}</h2>
       <span className="mono truncate text-[11px] text-t2">
         {stage.at === "running" && !failed
-          ? `${t.title} · → ${to}`
-          : `${t.title} · ${t.width}×${t.height}`}
+          ? `${at?.place ?? t.title} · → ${to}`
+          : at
+            ? `${at.place} · ${t.width}×${t.height} → ${to}`
+            : `${t.title} · ${t.width}×${t.height}`}
       </span>
     </span>
   );
@@ -243,6 +275,7 @@ export function UpscaleDialog({
         ) : (
           <Pick
             take={t}
+            sizes={at ? BOARD_SIZES : SIZES}
             plan={plan}
             size={size}
             model={model}
@@ -269,6 +302,7 @@ export function UpscaleDialog({
 /** Frame 1: Size, Model, Memory, More (Tiles), the estimate; frame 1C the ask; frame 6A when it does not fit. */
 function Pick({
   take: t,
+  sizes,
   plan,
   size,
   model,
@@ -285,6 +319,7 @@ function Pick({
   onClose,
 }: {
   take: Take;
+  sizes: [Size, string][];
   plan: Plan | null;
   size: Size;
   model: Model;
@@ -307,7 +342,7 @@ function Pick({
       <div className="uprow">
         <span className="lbx">Size</span>
         <div className="seg" role="group" aria-label="Size">
-          {SIZES.map(([v, label]) => {
+          {sizes.map(([v, label]) => {
             const off = plan?.sizes.find((s) => s.size === v)?.reason ?? undefined;
             return (
               <button

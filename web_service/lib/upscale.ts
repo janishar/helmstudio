@@ -81,3 +81,40 @@ export function resultLine(
   const size = `${from.width}×${from.height} → ${made.width}×${made.height}`;
   return seconds ? `${size} · ${took(seconds)}` : size;
 }
+
+// ------------------------------------------------------------------------------------------------ Magic (phase 2)
+
+/** API 1.124: a Magic shot's Upscale…: null on anything but a shot; else why it is greyed, or "" when it opens. */
+export function shotUpscaleOff(
+  o: {
+    video: boolean;
+    off: boolean;
+    take?: { width?: number; height?: number };
+    canvas: { width: number; height: number };
+  },
+  workflows: string[] | null,
+): string | null {
+  if (!o.video) return null;
+  if (o.off) return "Turned off";
+  if (!o.take) return "No take yet";
+  if (workflows && !workflows.length) return "No Upscale model: Models";
+  const { width = 0, height = 0 } = o.take;
+  return width >= o.canvas.width && height >= o.canvas.height ? "At canvas size" : "";
+}
+
+/** The Upscale time formula (studio's, README Upscale): 3B 20 + 2.4 × MP × frames s, 7B 25 + 2.8 × …; tiles × 1.3
+ * above the measured 1280×736 (Auto). */
+export function upscaleSeconds(model: "3b" | "7b", w: number, h: number, frames: number) {
+  const mp = (w * h) / 1e6;
+  const s = model === "7b" ? 25 + 2.8 * mp * frames : 20 + 2.4 * mp * frames;
+  return mp > 0.95 ? s * 1.3 : s;
+}
+
+/** A draft's size for the canvas (Draft, then upscale): the canvas's shape, its short side `short` on 16, the long
+ * side on 64 (the model's grid snaps what runs). */
+export function draftSize(t: { width: number; height: number }, short: number) {
+  const k = short / Math.min(t.width, t.height);
+  const s = Math.round(short / 16) * 16;
+  const l = Math.round((Math.max(t.width, t.height) * k) / 64) * 64;
+  return t.width >= t.height ? { width: l, height: s } : { width: s, height: l };
+}

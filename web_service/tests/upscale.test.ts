@@ -10,7 +10,12 @@ import {
   resultLine,
   stepStates,
   upscaleOff,
+  draftSize,
+  shotUpscaleOff,
+  upscaleSeconds,
 } from "@/lib/upscale";
+import { inputsOf, statusOf, type Block, type Doc, type TakeInfo } from "@/lib/magic";
+import { chainText } from "@/components/magic/block-dialog";
 
 const plan = (over: Partial<S<"UpscalePlan">> = {}): S<"UpscalePlan"> => ({
   width: 1280,
@@ -72,5 +77,78 @@ describe("upscale", () => {
     expect(resultLine({ width: 864, height: 480 }, { width: 1280, height: 736 }, 282)).toBe(
       "864×480 → 1280×736 · 4.7 min",
     );
+  });
+});
+
+// API 1.124 (plan 48 phase 2): Magic's Upscale… row, Draft, then upscale's sizes and time, Compare takes' names
+describe("upscale in Magic", () => {
+  const canvas = { width: 1280, height: 736 };
+  it("greys a shot's Upscale… with its reason", () => {
+    const o = { video: true, off: false, take: { width: 864, height: 480 }, canvas };
+    expect(shotUpscaleOff({ ...o, video: false }, null)).toBeNull();
+    expect(shotUpscaleOff(o, null)).toBe("");
+    expect(shotUpscaleOff({ ...o, off: true }, null)).toBe("Turned off");
+    expect(shotUpscaleOff({ ...o, take: undefined }, null)).toBe("No take yet");
+    expect(shotUpscaleOff(o, [])).toBe("No Upscale model: Models");
+    expect(shotUpscaleOff({ ...o, take: canvas }, null)).toBe("At canvas size");
+  });
+  it("sizes a draft from the canvas's shape", () => {
+    expect([360, 480, 576].map((s) => draftSize(canvas, s))).toEqual([
+      { width: 640, height: 368 },
+      { width: 832, height: 480 },
+      { width: 1024, height: 576 },
+    ]);
+    expect(draftSize({ width: 720, height: 1280 }, 480)).toEqual({ width: 480, height: 832 });
+  });
+  it("times an upscale as studio's plan does", () => {
+    expect(Math.round(upscaleSeconds("3b", 1280, 736, 124))).toBe(300); // 20 + 2.4 × 0.94 × 124
+    expect(upscaleSeconds("7b", 640, 360, 120)).toBeCloseTo(25 + 2.8 * 0.2304 * 120);
+    expect(upscaleSeconds("3b", 1920, 1080, 10)).toBeCloseTo((20 + 2.4 * 2.0736 * 10) * 1.3);
+  });
+  it("names an upscale and a draft in Compare takes", () => {
+    expect(chainText({ upscaled: true, width: 1280, height: 736 } as TakeInfo)).toBe(
+      " · upscaled 1280×736",
+    );
+    expect(chainText({ draft: true, width: 864, height: 480 } as TakeInfo)).toBe(
+      " · draft 864×480",
+    );
+    expect(chainText({} as TakeInfo)).toBe("");
+  });
+});
+
+describe("a shown upscale whose draft is not the newest (Upscale frame 6C)", () => {
+  it("is out of date", () => {
+    const b = {
+      id: "s1",
+      lane: "shots",
+      at: 0,
+      length: 24,
+      kind: "video",
+      name: "Shot 1",
+      request: { kind: "video" },
+      takes: ["d1", "u1", "d2"],
+      pinned: "u1",
+      effects: [],
+    } as Block;
+    const d = {
+      target: { width: 1280, height: 736, fps: 24, sample_rate: 48000 },
+      lanes: [],
+      blocks: [b],
+      links: [],
+      transitions: [],
+      assets: [],
+      notes: [],
+    } as unknown as Doc; // fmt: skip
+    const now = inputsOf(d, b, {});
+    const take = (id: string, more: Partial<TakeInfo>): TakeInfo => ({
+      id,
+      block: "s1",
+      status: "done",
+      inputs: now,
+      ...more,
+    });
+    const takes = { d1: take("d1", { draft: true }), u1: take("u1", { upscaled: true, of: "d1" }) };
+    expect(statusOf(d, b, takes).s).toBe("done");
+    expect(statusOf(d, b, { ...takes, d2: take("d2", { draft: true }) }).s).toBe("old");
   });
 });

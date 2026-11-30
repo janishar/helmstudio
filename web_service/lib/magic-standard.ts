@@ -5,6 +5,7 @@ import type { S } from "@/lib/api";
 import { drivesOf, misfit, type Machine } from "@/lib/run-on";
 import { coverFor } from "@/lib/takes";
 import { REVOICE_WORKFLOWS } from "@/lib/revoice";
+import { UPSCALE_WORKFLOWS } from "@/lib/upscale";
 import {
   inputsOf,
   turnBlock,
@@ -176,6 +177,12 @@ export function takesOf(doc: Doc, runs: BlockRun[], takes: Record<string, S<"Mag
         ...(r.revoice_of || REVOICE_WORKFLOWS.includes(r.workflow_id ?? "")
           ? { revoiced: true }
           : {}),
+        // API 1.124: an upscale of the shot's take (the Upscaled mark), or a Draft, then upscale pair's draft
+        ...(r.upscale_of || UPSCALE_WORKFLOWS.includes(r.workflow_id ?? "")
+          ? { upscaled: true }
+          : {}),
+        ...(r.draft ? { draft: true } : {}),
+        ...(r.upscale_of ? { of: r.upscale_of } : {}),
       };
     if (r.takes.length) continue;
     if (r.status === "queued" || r.status === "running")
