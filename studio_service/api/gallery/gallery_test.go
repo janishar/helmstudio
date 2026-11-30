@@ -822,7 +822,7 @@ func TestStacks(t *testing.T) {
 	}
 }
 
-// Migration 00074's backfill: takes stored before 1.126 get their stack by the same rule.
+// Migration 00075's backfill: takes stored before 1.126 get their stack by the same rule.
 func TestStacksBackfill(t *testing.T) {
 	base := os.Getenv("TEST_DATABASE_URL")
 	if base == "" {
@@ -843,7 +843,7 @@ func TestStacksBackfill(t *testing.T) {
 	goose.SetBaseFS(migrations.FS)
 	goose.SetLogger(goose.NopLogger())
 	_ = goose.SetDialect("postgres")
-	if err := goose.UpTo(db, ".", 73); err != nil {
+	if err := goose.UpTo(db, ".", 74); err != nil { // up to the Auto caps (74); the stacks migration (75) runs next
 		t.Fatal(err)
 	}
 	session, run, run2 := utility.NewID(), utility.NewID(), utility.NewID()
@@ -881,7 +881,7 @@ func TestStacksBackfill(t *testing.T) {
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
-	if err := goose.UpTo(db, ".", 74); err != nil {
+	if err := goose.UpTo(db, ".", 75); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`SET app.role = 'system'`); err != nil {
