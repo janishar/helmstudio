@@ -52,8 +52,8 @@ func TestUpscale(t *testing.T) {
 		plan["seconds"] != m3["seconds"] || plan["ask"] != false {
 		t.Fatal(plan)
 	}
-	// 2x stays untiled: 3B's floor of 30 GB, 20 + 2.4 × MP × frames seconds
-	if p := e.call(userA, "POST", path, map[string]any{"size": "2x", "plan": true}, 200); p["tiles"] != "off" || p["peak_gb"] != 30.0 || p["seconds"] != 58.0 {
+	// 2x stays untiled: echo/upscale's own peak_gb (SeedVR2's floor is seedvr2's), 20 + 2.4 × MP × frames seconds
+	if p := e.call(userA, "POST", path, map[string]any{"size": "2x", "plan": true}, 200); p["tiles"] != "off" || p["peak_gb"] != 0.01 || p["seconds"] != 58.0 {
 		t.Fatal(p)
 	}
 	for want, body := range map[string]map[string]any{

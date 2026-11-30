@@ -420,7 +420,8 @@
           "type": "Text"
         }
       ],
-      "help": "Fake upscale: a still clip of `upscaled to <w>x<h>` at the size asked, the source's frames and fps; the report as the real one's."
+      "help": "Fake upscale: a still clip of `upscaled to <w>x<h>` at the size asked, the source's frames and fps; the report as the real one's.",
+      "peak_gb": "0.01"
     },
     {
       "kind": "echo/model",

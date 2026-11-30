@@ -129,12 +129,29 @@ func upscaleCost(variant string, tiled bool, w, h, frames int) (float64, float64
 
 // upscaleTiles resolves Auto: on above the measured size or when the untiled peak is over the budget (hundredths, -1:
 // none reported).
-func upscaleTiles(asked, variant string, w, h, frames, budget int) bool {
+func upscaleTiles(asked string, untiled float64, w, h, budget int) bool {
 	if asked != "auto" {
 		return asked == "on"
 	}
-	peak, _ := upscaleCost(variant, false, w, h, frames)
-	return float64(w*h)/1e6 > untiledMaxMP || budget >= 0 && hundredths(peak) > budget
+	return float64(w*h)/1e6 > untiledMaxMP || budget >= 0 && hundredths(untiled) > budget
+}
+
+// upscalePeak is the planned peak of workflow's upscale node: seedvr2/upscale's is upscaleCost (its pack's peak_gb
+// cannot see the frames or the variant, so the long-take and 7B terms stay here); any other kind's (echo/upscale) is
+// its own pack's peak_gb at the size and tiles, plus 7B's weights (the variant is studio's). No workflow: upscaleCost.
+func (s *Service) upscalePeak(workflow registry.Workflow, node, variant string, tiled bool, w, h, frames int) float64 {
+	peak, _ := upscaleCost(variant, tiled, w, h, frames)
+	if node == "" || workflow.Nodes[node].Kind == "seedvr2/upscale" {
+		return peak
+	}
+	probe, _ := upscaleProbe(workflow, variant, w, h, map[bool]string{true: "on", false: "off"}[tiled])
+	var graph map[string]registry.Node
+	if json.Unmarshal(probe.Nodes, &graph) == nil {
+		if own, ok := runPeak(graph, s.registry.Schemas()); ok {
+			return own + map[bool]float64{true: upscale7bGB}[variant == "7b"]
+		}
+	}
+	return peak
 }
 
 // upscaleProbe is the run of workflow at the size and variant, for eligibility (its node id too).
@@ -212,8 +229,10 @@ func (s *Service) upscalePlan(ctx context.Context, tx pgx.Tx, ownerID string, t 
 		}
 	}
 	for _, v := range upscaleModels {
-		tiled := upscaleTiles(asked, v, out.Width, out.Height, out.Frames, budget)
-		peak, seconds := upscaleCost(v, tiled, out.Width, out.Height, out.Frames)
+		untiled := s.upscalePeak(workflow, node, v, false, out.Width, out.Height, out.Frames)
+		tiled := upscaleTiles(asked, untiled, out.Width, out.Height, budget)
+		_, seconds := upscaleCost(v, tiled, out.Width, out.Height, out.Frames)
+		peak := s.upscalePeak(workflow, node, v, tiled, out.Width, out.Height, out.Frames)
 		_, _, _, missing := s.upscalePick(v, out.Width, out.Height, "off")
 		out.Models = append(out.Models, dto.UpscaleCost{Model: v, Seconds: seconds, PeakGB: peak,
 			Tiles: map[bool]string{true: "on", false: "off"}[tiled], Present: missing == ""})

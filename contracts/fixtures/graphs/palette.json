@@ -1684,7 +1684,8 @@
           "help": "Fake upscale: a still clip of `upscaled to <w>x<h>` at the size asked, the source's frames and fps; the report as the real one's.",
           "envs": [
             "fake"
-          ]
+          ],
+          "peak_gb": "0.01"
         }
       ]
     },

@@ -59,7 +59,9 @@ def test_upscale_a_shot_on_the_board(api, api_b):
     assert any(r["run_id"] == run_id and r.get("upscale_of") == take for r in board["runs"])
     assert board["status"]["s1"]["status"] == "done" and "made_at" not in board["status"]["s1"]
 
-    # the same key again: nothing runs, its take is pinned
+    # the same key again (the take shown again): nothing runs, its take is pinned
+    pin = [{"op": "block", "id": "s1", "set": {"pinned": take}}]
+    ok(api.post(f"{base}/edits", json={"base_revision": revision(api, base), "ops": pin}))
     again = ok(api.post(path, json={"revision": revision(api, base)}), 202)
     assert again["started"] == [] and again["board"]["doc"]["blocks"][0]["pinned"] == upscaled
 

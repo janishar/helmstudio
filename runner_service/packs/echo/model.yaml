@@ -357,6 +357,8 @@ stages:
       height: {type: int, label: Height, default: 736, min: 16, max: 2048, step: 8}
       tiles: {type: enum, label: Tiles, default: "off", enum: ["off", "on"]}
       delay_ms: {type: int, label: Delay per step (ms), default: 300, min: 0, max: 10000}
+    uses: []                      # with peak_gb: published, so studio's Upscale plan uses it (SeedVR2's formula is seedvr2's)
+    peak_gb: "0.01"
 # The fake family takes LoRAs (registry models[].lora): exactly the modules the contract LoRA fixtures
 # (contracts/fixtures/loras) name, so they fit echo on a stack without a GPU. Family detection prefers a family a
 # non-fake env publishes, so a real Qwen LoRA is qwen-image wherever both are published. Model-free: no component is
