@@ -92,6 +92,19 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
 
 ## Product
 
+- **Group the Gallery with Qwen Omni** (owner, 2026-11-30: "can we use qwen omni to group the gallery, on button
+  after stack will trigger disabled from admin. the model will assign a description for the assets which will match
+  the similar items in group", then "add it to backlog"). A Group button after the Stack toggle, greyed "Off in admin"
+  until an admin turns it on; pressed, it runs in the background over the place in view, only on takes without a
+  description. The omni pack's existing step (Qwen3-Omni-30B, about 20 GB while running; Qwen2.5-Omni-3B the light
+  fallback; both on disk, no download) writes a short description per take: a picture from its thumbnail, a video from
+  its poster and a few frames, audio from its first ~10 s. Shown that place's names (Magic assets, earlier groups) and
+  told to reuse one that fits, so same subject and setting land in one group and anything new starts its own; the
+  description is kept on the take (also good for search and short names). Replaces the stopped DINO "group by look"
+  build (owner: "stop the development of model"); covers pictures, video and audio in one model. Open, ask one by one:
+  what "similar" means (same subject, or same shot), groups beside stacks or replacing them, the place in view or the
+  whole Gallery, and Omni 30B or 3B.
+
 - **Live preview clip while a video runs** (owner, 2026-11-20: backlog): 8 frames from the middle, refreshed each
   step, with sound and a scrubber, as the TextToVideo board draws. Needs the runner to send preview clips (contract and
   runner change) and costs a little GPU time per step.
