@@ -249,6 +249,8 @@ type Take struct {
 	FPS float64 `json:"fps,omitempty"`
 	// RevoiceOf is the take a revoiced take changed (1.123: replace takes it on a clip of that take)
 	RevoiceOf string `json:"revoice_of,omitempty"`
+	// UpscaleOf is the take an upscaled take upscaled (1.124: the same rule)
+	UpscaleOf string `json:"upscale_of,omitempty"`
 }
 
 // SourceMap is how a take made from a media take lines up with it (API 1.19, Take.source_map): output time = source

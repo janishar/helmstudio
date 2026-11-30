@@ -1214,7 +1214,7 @@ the lips still match, the picture copied (its stream is never re-encoded), the b
 
 A video take made bigger with SeedVR2 (one-step video restoration): a new take beside the original at the size
 picked, its aspect kept, its sound copied back as it is. Phase 1 is the Gallery; Magic is phase 2 (Upscale: Magic);
-the Timeline comes later.
+the Timeline and Export phase 3 (Upscale: the Timeline and Export).
 
 - **The seedvr2 family** (`fixtures/registry/seedvr2.{nodes,workflows,models}.valid.json`, the native runner's
   `packs/seedvr2`): `seedvr2/model` (variants `3b`, the default, and `7b`; precision `fp16`, as stored) and
@@ -1310,6 +1310,39 @@ canvas in the same Run (board docs/mock/Upscale.dc.html frame 4).
   sizes, Model 3B | 7B, the time line); a shot's dialog `Board's (on) | On | Off`.
 - **Tools**: `upscale`'s `board {board_id, revision, block}` posts the block route (size canvas by default), the
   same card; `edit_board`'s and `try_board_edit`'s canvas op `draft` and block op `draft`. helm mcp the same.
+
+## Upscale: the Timeline and Export (API 1.124; plan 48 phase 3; normative)
+
+A V1 clip's take upscaled to the sequence's canvas, put on the clip by Use on clip; and Export's **Upscale them
+first** (board docs/mock/Upscale.dc.html frames 3C and 5E).
+
+- **Upscale…** (`clip.upscale`, after Revoice… on a V1 video clip with a take; greyed `Turned off`, `No Upscale
+  model: Models`, `At canvas size` when the take is already the canvas's size or bigger on both sides) opens the
+  Upscale dialog with Size `canvas` first (`Canvas 1280×736`, the default), 1080p, 2×: the take route with
+  `timeline {timeline_id}` (UpscaleRequest.timeline: `canvas` is the sequence's canvas, the run made in the
+  sequence's session; another user's sequence is 404; without `timeline`, `canvas` stays refused). The new take's
+  toast `Upscaled · Shot n` has **Use on clip**: the `replace` op on the clip (in and out kept; Undo puts the old one
+  back), never a silent replace. `replace` takes, besides the slot's `alternatives` and a revoice of the clip's own
+  take, an upscale of it: a take whose `upscale_of` fact is the clip's `take_id` (`TimelineTake.upscale_of`: a take
+  made by an upscale workflow, `upscale` or `echo-upscale`, from that take; check_timeline.py `made_from`).
+- **The export plan's `below_canvas`** (always sent): each V1 clip, on and not offline, whose take is a video smaller
+  than the canvas on a side (not `Already … or bigger` at the canvas) and up to 20 s: `{clip, take_id, width,
+  height, seconds}` (the take's size; `seconds` the upscale's estimate to the canvas with the request's
+  `upscale.model`, else 3B). The plan itself is unchanged: those clips are still fitted when exported as they are.
+- **Upscale them first** (the export request's `upscale {model}`; the dialog's switch, on by default when
+  `below_canvas` is not empty, its time `~16 min` the sum): studio plans each clip's upscale at the canvas (a
+  refusal is 422 `Shot <n>: <why>`, 409 for no runner or no Upscale model), starts one run each in the sequence's
+  session and answers 202 the export's MediaJob, `queued`, with `upscale {model, waiting: true, runs: [{clip,
+  run_id}]}` (not sent to a runner; never swept as silent). When the last run succeeds (the projector, in its status
+  transaction) each clip still holding the take it was upscaled from gets its upscale by `replace` in one revision
+  (studio's write, Undo-able: undo goes back before it), then the job is planned and sent at that revision
+  (`waiting: false`). A run that fails or is stopped fails the job (`failure.detail` `Upscale of Shot <n>: <why>`);
+  cancelling a waiting job ends it at once (its runs go on and their takes stay). With `below_canvas` empty,
+  `upscale` changes nothing.
+- **Magic's Send, then Export** is that same dialog on the sent sequence.
+- **Tools**: `upscale`'s `timeline {timeline_id}` (size canvas the sequence's; then `edit_timeline`'s `replace
+  {clip, take_id}` is Use on clip); `export_timeline`'s `upscale {model}` (helm mcp). Menu id `clip.upscale`
+  (tools/actions.json, on clip).
 
 ## Video (API 1.11, M4 stage A; 1.12, M4 stage B)
 

@@ -2720,6 +2720,11 @@
       "clip"
      ]
     },
+    "clip.upscale": {
+     "on": [
+      "clip"
+     ]
+    },
     "clip.fade_in": {
      "on": [
       "clip"

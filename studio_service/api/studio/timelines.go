@@ -213,6 +213,7 @@ func ruleTake(row gallerymodel.Take) timeline.Take {
 		maps.Copy(inputs, made.Typed) // the reuse view: the prompt as typed
 		out.MadeWith = &timeline.MadeWith{WorkflowID: made.WorkflowID, Inputs: inputs}
 		out.RevoiceOf = timeline.RevoiceSource(made.WorkflowID, inputs) // API 1.123: Use on clip
+		out.UpscaleOf = timeline.UpscaleSource(made.WorkflowID, inputs) // API 1.124
 	}
 	_ = json.Unmarshal(row.FrameOf, &out.FrameOf)
 	_ = json.Unmarshal(row.SourceMap, &out.SourceMap)
@@ -237,6 +238,7 @@ func (s *Service) timelineTake(row gallerymodel.Take) dto.TimelineTake {
 	if m := t.MadeWith; m != nil {
 		out.Seed, out.WorkflowID, out.WorkflowTitle, out.RenderS = m.Seed, &m.WorkflowID, &m.WorkflowTitle, m.RenderS
 		out.RevoiceOf = timeline.RevoiceSource(m.WorkflowID, m.Inputs) // API 1.123: Use on clip
+		out.UpscaleOf = timeline.UpscaleSource(m.WorkflowID, m.Inputs) // API 1.124
 	}
 	return out
 }

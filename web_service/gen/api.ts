@@ -3264,6 +3264,8 @@ export interface paths {
          *     plan is `blocked` (the first reason's text: `Shot <n> is offline` (1.58, a V1 clip; before, and an audio clip:
          *     `clip <id> is offline`), `the sequence is empty`, `no live host can export (ffmpeg)`), `an export of this
          *     sequence is already running`, or `revision`. 422 `host <h> cannot export` for a named host with no media env.
+         *     From 1.124 (plan 48 phase 3) `upscale` upscales the plan's `below_canvas` clips first (the job waits queued,
+         *     MediaJob.upscale); a clip the upscale refuses is 422 `Shot <n>: <why>` (409 for no runner or no Upscale model).
          */
         post: operations["studioExportTimeline"];
         delete?: never;
@@ -5194,7 +5196,7 @@ export interface components {
          * @enum {string}
          */
         UpscaleModel: "3b" | "7b";
-        /** @description from 1.124: the size, the take's aspect kept and snapped to 8: 720p and 1080p the short side, 2x twice each side, or both sides given (16-2048, multiples of 8); `canvas` (phase 2) the board's canvas as it is, only on a shot's upscale (the take route: 422 `canvas is a board's size`) */
+        /** @description from 1.124: the size, the take's aspect kept and snapped to 8: 720p and 1080p the short side, 2x twice each side, or both sides given (16-2048, multiples of 8); `canvas` (phase 2) the board's canvas as it is, only on a shot's upscale or (phase 3) the take route with `timeline` (the sequence's canvas; without it: 422 `canvas is a board's size`) */
         UpscaleSize: ("canvas" | "720p" | "1080p" | "2x") | {
             width: number;
             height: number;
@@ -5214,6 +5216,11 @@ export interface components {
              * @default false
              */
             plan?: boolean;
+            /** @description from 1.124 (plan 48 phase 3): opened from a Timeline clip (`clip.upscale`): `canvas` is that sequence's canvas (listed first in the plan's sizes) and the run is made in the sequence's session; another user's sequence is 404 (contracts/README.md, Upscale: the Timeline and Export) */
+            timeline?: {
+                /** Format: uuid */
+                timeline_id: string;
+            };
         };
         /** @description from 1.124: POST …/magic/boards/{board_id}/blocks/{block}/upscale: UpscaleRequest with the board's revision; size absent: canvas */
         MagicUpscale: {
@@ -9054,6 +9061,11 @@ export interface components {
              * @description from 1.123, a take a revoice workflow made: the take it changed (replace takes it on a clip of that take: Use on clip; contracts/README.md Revoice: Magic and the Timeline)
              */
             revoice_of?: string;
+            /**
+             * Format: uuid
+             * @description from 1.124 (plan 48 phase 3), a take an upscale workflow made: the take it upscaled (replace takes it on a clip of that take: Use on clip; contracts/README.md Upscale: the Timeline and Export)
+             */
+            upscale_of?: string;
         };
         TimelineProblem: {
             /**
@@ -9579,6 +9591,10 @@ export interface components {
             revision?: number;
             /** @description run it on this host (one of its envs with `media`); absent = automatic */
             host?: string;
+            /** @description from 1.124 (plan 48 phase 3), Upscale them first: export only: each of the plan's `below_canvas` clips is upscaled to the canvas with `model` (a run each, in the sequence's session), their takes replaced in one revision (Undo-able) when the last succeeds, then the export starts (the job waits queued: MediaJob.upscale); plan: the `below_canvas` times are this model's. Absent: they are fitted as before (contracts/README.md, Upscale: the Timeline and Export) */
+            upscale?: {
+                model: components["schemas"]["UpscaleModel"];
+            };
         };
         ExportReason: {
             /**
@@ -9632,6 +9648,16 @@ export interface components {
             env: string | null;
             /** @description true: a hardware encoder (VideoToolbox or, from 1.18, NVENC); false: software (libx264); null without a host */
             hardware: boolean | null;
+            /** @description from 1.124 (plan 48 phase 3, always sent): the V1 clips (on, not offline) whose video take is smaller than the canvas on a side and could be upscaled to it (up to 20 s), in order, with the take's size and the upscale's time (`upscale.model`'s, else 3B; Upscale them first; contracts/README.md, Upscale: the Timeline and Export) */
+            below_canvas?: {
+                clip: components["schemas"]["TimelineClipId"];
+                /** Format: uuid */
+                take_id: string;
+                width: number;
+                height: number;
+                /** @description the upscale's estimate (UpscalePlan.seconds) */
+                seconds: number;
+            }[];
         };
         /**
          * @description from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send's baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline)
@@ -9669,6 +9695,16 @@ export interface components {
              * @description from 1.82, bake only (absent otherwise): the Magic send it bakes for
              */
             send_id?: string | null;
+            /** @description from 1.124 (plan 48 phase 3), an export with Upscale them first (absent otherwise): the clips' upscale runs. While `waiting` the job is queued and not sent: when the last run succeeds studio replaces those clips' takes (one revision) and sends the export at that revision; one that fails or stops fails the job (failure.detail `Upscale of Shot <n>: <why>`); cancelling the job leaves the runs */
+            upscale?: {
+                model: components["schemas"]["UpscaleModel"];
+                waiting: boolean;
+                runs: {
+                    clip: components["schemas"]["TimelineClipId"];
+                    /** Format: uuid */
+                    run_id: string;
+                }[];
+            };
             /**
              * @description export: what was planned (copy = picture stream copy); once it ended, what the runner did (copy can fall back to conform)
              * @enum {string|null}

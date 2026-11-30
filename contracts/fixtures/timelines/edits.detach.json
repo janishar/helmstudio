@@ -173,6 +173,37 @@
     "extradata_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
    },
    "revoice_of": "aaaaaaaa-0000-4000-8000-000000000003"
+  },
+  "eeeeeeee-0000-4000-8000-000000000002": {
+   "kind": "video",
+   "duration_s": 5.041666666666667,
+   "fps": 24,
+   "frames": 121,
+   "has_audio": true,
+   "width": 1408,
+   "height": 896,
+   "bytes": 400000,
+   "stream": {
+    "container": "mp4",
+    "codec": "h264",
+    "profile": "High",
+    "level": 30,
+    "pix_fmt": "yuv420p",
+    "width": 1408,
+    "height": 896,
+    "sar": "1:1",
+    "field_order": "progressive",
+    "frame_rate": "24/1",
+    "time_base": "1/12288",
+    "color": {
+     "range": null,
+     "space": null,
+     "primaries": null,
+     "transfer": null
+    },
+    "extradata_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+   },
+   "upscale_of": "aaaaaaaa-0000-4000-8000-000000000003"
   }
  },
  "cases": [
@@ -2454,6 +2485,295 @@
     "op": "replace",
     "clip": "s3",
     "take_id": "eeeeeeee-0000-4000-8000-000000000001"
+   },
+   "expect": {
+    "error": "not_alternative"
+   }
+  },
+  {
+   "description": "1.124 replace with an upscale of the clip's own take (Use on clip): its in and out kept, appended to alternatives",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "s1",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "at": 0.0
+       },
+       {
+        "id": "s2",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 1.0,
+        "out": 3.0,
+        "gain_db": -6,
+        "mute": false,
+        "fade_in": 0.5,
+        "fade_out": 0.5,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "at": 2.0
+       },
+       {
+        "id": "s3",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 1.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "at": 4.0
+       },
+       {
+        "id": "i1",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 1.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "at": 5.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "vo",
+        "take_id": "dddddddd-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 1.0,
+        "at": 2.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000003"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 6.0,
+    "frames": 144
+   },
+   "op": {
+    "op": "replace",
+    "clip": "s1",
+    "take_id": "eeeeeeee-0000-4000-8000-000000000002"
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "s1",
+         "take_id": "eeeeeeee-0000-4000-8000-000000000002",
+         "in": 0.0,
+         "out": 2.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003",
+          "eeeeeeee-0000-4000-8000-000000000002"
+         ],
+         "at": 0.0
+        },
+        {
+         "id": "s2",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+         "in": 1.0,
+         "out": 3.0,
+         "gain_db": -6,
+         "mute": false,
+         "fade_in": 0.5,
+         "fade_out": 0.5,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000003"
+         ],
+         "at": 2.0
+        },
+        {
+         "id": "s3",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 1.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "at": 4.0
+        },
+        {
+         "id": "i1",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 1.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "at": 5.0
+        }
+       ]
+      },
+      {
+       "name": "A2",
+       "kind": "audio",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "vo",
+         "take_id": "dddddddd-0000-4000-8000-000000000003",
+         "in": 0.0,
+         "out": 1.0,
+         "at": 2.5,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "dddddddd-0000-4000-8000-000000000003"
+         ]
+        }
+       ]
+      }
+     ],
+     "duration_s": 6.0,
+     "frames": 144
+    }
+   }
+  },
+  {
+   "description": "1.124 replace with an upscale of another take: not_alternative",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "s1",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 2.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "at": 0.0
+       },
+       {
+        "id": "s2",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 1.0,
+        "out": 3.0,
+        "gain_db": -6,
+        "mute": false,
+        "fade_in": 0.5,
+        "fade_out": 0.5,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "at": 2.0
+       },
+       {
+        "id": "s3",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 1.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "at": 4.0
+       },
+       {
+        "id": "i1",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 1.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "at": 5.0
+       }
+      ]
+     },
+     {
+      "name": "A2",
+      "kind": "audio",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "vo",
+        "take_id": "dddddddd-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 1.0,
+        "at": 2.5,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "dddddddd-0000-4000-8000-000000000003"
+        ]
+       }
+      ]
+     }
+    ],
+    "duration_s": 6.0,
+    "frames": 144
+   },
+   "op": {
+    "op": "replace",
+    "clip": "s3",
+    "take_id": "eeeeeeee-0000-4000-8000-000000000002"
    },
    "expect": {
     "error": "not_alternative"

@@ -1286,12 +1286,12 @@
       }
     },
     "upscale": {
-      "description": "Make a video take bigger with SeedVR2, its sound copied back: a new take. A draft that looks right but small: upscale it, never run the shot again at full size. On a board pass board (size canvas). 3B unless asked for 7B; plan: true first. Past your limit the card asks.",
+      "description": "Make a video take bigger with SeedVR2, its sound copied back: a new take. A small draft that looks right: upscale it, never rerun at full size. Board shot: board; sequence clip: timeline, then edit_timeline replace (size canvas). 3B unless asked; plan: true first. Past your limit the card asks.",
       "surfaces": [
         "assistant",
         "mcp"
       ],
-      "mcp_description": "Make a video take bigger with SeedVR2, its sound copied back (Upscale); board upscales a shot's take as its board run (size canvas); plan: true answers the estimate and runs nothing; otherwise returns the run (wait_run for its take).",
+      "mcp_description": "Make a video take bigger with SeedVR2, its sound copied back (Upscale); board: a shot's take as its board run; timeline: a sequence clip's (then edit_timeline replace); size canvas there; plan: true answers the estimate; else the run (wait_run).",
       "served_by": "studio",
       "read_only": false,
       "roles": [],
@@ -1392,6 +1392,20 @@
               "block": {
                 "type": "string",
                 "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              }
+            }
+          },
+          "timeline": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "timeline_id"
+            ],
+            "description": "from 1.124: a sequence's clip: canvas is the sequence's canvas and the take is made in its session; then edit_timeline's replace {clip, take_id} puts it on the clip (Use on clip)",
+            "properties": {
+              "timeline_id": {
+                "type": "string",
+                "format": "uuid"
               }
             }
           }
@@ -2310,7 +2324,7 @@
       }
     },
     "export_timeline": {
-      "description": "Export a sequence's current revision as an MP4 take. plan_only: only the plan. out: wait (up to 10 min, with progress) and save the MP4 there; else returns the job at once (show_timeline lists exports).",
+      "description": "Export a sequence's current revision as an MP4 take. plan_only: only the plan (below_canvas: the shots smaller than the canvas). upscale: upscale those first (then it exports). out: wait (up to 10 min, with progress) and save the MP4 there; else returns the job at once (show_timeline lists exports).",
       "surfaces": [
         "mcp"
       ],
@@ -2336,6 +2350,23 @@
             "type": "string",
             "pattern": "^[a-z0-9]{1,32}$",
             "description": "one machine (Run on); absent = Auto"
+          },
+          "upscale": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "model"
+            ],
+            "description": "from 1.124, Upscale them first: the plan's below_canvas clips upscaled to the canvas with model (3b or 7b), their takes replaced in one revision, then the export (the job waits queued meanwhile)",
+            "properties": {
+              "model": {
+                "type": "string",
+                "enum": [
+                  "3b",
+                  "7b"
+                ]
+              }
+            }
           },
           "plan_only": {
             "type": "boolean"

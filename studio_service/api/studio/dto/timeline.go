@@ -487,6 +487,7 @@ type TimelineTake struct {
 	RenderS       *float64              `json:"render_s,omitempty"`   // API 1.60: made_with.render_s
 	Sound         *string               `json:"sound,omitempty"`      // 1.106, an audio take: its class (ducking)
 	RevoiceOf     string                `json:"revoice_of,omitempty"` // 1.123: the take a revoiced take changed
+	UpscaleOf     string                `json:"upscale_of,omitempty"` // 1.124: the take an upscaled take upscaled
 }
 
 // TimelineProblem is one broken rule.
