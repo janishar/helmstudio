@@ -70,7 +70,7 @@ grey or white studio background.
 %s. %s. A character turnaround sheet in one square image, two rows. Top row: the same character four times, full
 body, head to feet, neutral relaxed A-pose, same scale, feet on one floor line, evenly spaced: front view, left
 profile, right profile, back view. Bottom row: three equal panels of head-and-shoulders close-ups of the same
-character: front, three-quarter left, three-quarter right. Plain light grey or white studio background, soft even
+character: facing the camera; head turned three-quarters toward the left edge of the picture; head turned three-quarters toward the right edge of the picture (the two turned heads face opposite ways). Plain light grey or white studio background, soft even
 light, no scenery, no props, no text or labels. The same face, hair, outfit and colours in every view.
 ```
 
