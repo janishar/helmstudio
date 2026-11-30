@@ -708,3 +708,14 @@ def test_qwens_enhancers_are_per_task_add_ons_named_as_the_boards(tmp_path, monk
         "text_enhancer": ("Text enhancer", "Enhancer", "PE-T2I", False),
         "edit_enhancer": ("Edit enhancer", "Enhancer", "PE-I2I", True),
     }
+
+
+def test_echo_plans_memory_for_every_workflow_once_its_model_is_present():
+    """A present echo/tiny plans every echo workflow (registry.memory_plans); echo-upscale's video source is planned at
+    model.yaml plan_media, so a restarted fake host with the model downloaded publishes instead of raising KeyError."""
+    loaded = pack.for_env("fake")
+    (echo,) = [p for p, _ in loaded]
+    nodes = {k: n for _, ns in loaded for k, n in ns.items()} | pack.core_nodes()
+    impls, schemas_ = {k: n for k, (_, n) in nodes.items()}, {k: s for k, (s, _) in nodes.items()}
+    for variant in echo.spec["variants"]:
+        assert registry.memory_plans(echo, variant, "bf16", impls, schemas_) is not None
