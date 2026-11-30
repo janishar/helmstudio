@@ -35,6 +35,7 @@ beforeAll(() => {
 });
 beforeEach(() => localStorage.clear());
 afterEach(() => {
+  history.replaceState(null, ""); // no stack history step leaks into the next test
   act(closeMenu);
   cleanup();
   vi.restoreAllMocks();
@@ -142,6 +143,12 @@ describe("Stacks (plan 49 phase 2)", () => {
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ stack_id: ref.id }));
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("button", { name: "Close stack" })).toBeNull());
+    // the browser's Back closes an opened stack and stays in the Gallery (owner, 2026-11-30)
+    fireEvent.click(within(await findTile(cover.title)).getByRole("img", { name: /Open stack/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Close stack" })).toBeTruthy());
+    history.back();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Close stack" })).toBeNull());
+    expect(queries.at(-1)).not.toHaveProperty("stack_id");
   });
 
   it("a stack's menu: the cover's, then Open stack, Star all, Add all to timeline, Delete 3 takes…", async () => {

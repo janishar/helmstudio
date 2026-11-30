@@ -379,12 +379,19 @@ export function TakeCard({
       title={t.title}
       className="group bevel flex w-full flex-col gap-1.5 rounded-[10px] bg-transparent text-left disabled:opacity-50"
     >
-      <span className={`relative block w-full ${count ? "mt-2" : ""}`}>
+      <span className={`relative block w-full ${count ? "mt-2.5" : ""}`}>
         {count > 0 && (
-          // two offset edges behind the cover (Gallery2 frame 1)
+          // two cards behind the cover, offset up, lighter and ringed so a stack reads as a pile (Gallery2 frame 1;
+          // owner, 2026-11-30: "stack is not visibly differentiable")
           <>
-            <span aria-hidden className="absolute inset-x-4 -top-2 h-2 rounded-t-[10px] bg-s2" />
-            <span aria-hidden className="absolute inset-x-2 -top-1 h-1 rounded-t-[10px] bg-s3" />
+            <span
+              aria-hidden
+              className="absolute inset-x-5 -top-[9px] h-6 rounded-t-[10px] bg-s4 ring-1 ring-s5"
+            />
+            <span
+              aria-hidden
+              className="absolute inset-x-2.5 -top-[5px] h-6 rounded-t-[10px] bg-s5 ring-1 ring-[color-mix(in_srgb,var(--t2)_40%,transparent)]"
+            />
           </>
         )}
         {sound === "voice" || sound === "sound" ? (
@@ -418,9 +425,9 @@ export function TakeCard({
               e.stopPropagation();
               onOpen?.();
             }}
-            className="mono absolute right-2 bottom-2 z-[4] cursor-pointer rounded-md bg-s3 px-1.5 text-[11px] font-semibold text-t1"
+            className="mono absolute right-2 bottom-2 z-[4] flex cursor-pointer items-center gap-1 rounded-md bg-a1 px-1.5 text-[11px] leading-[18px] font-semibold text-on1"
           >
-            ×{count}
+            <Layers size={11} strokeWidth={2.2} aria-hidden />×{count}
           </span>
         )}
         {selecting && on && (
@@ -553,8 +560,23 @@ export function Gallery({
     // the stack's name: the cover's before " · " (an upscale's size, a revoice's mark)
     setOpened({ name: shortName(t.title.split(" · ")[0]), cover: t.id });
     setFilter((f) => ({ ...f, stack_id: t.stack_id }));
+    // one history step, so the browser's Back closes the stack instead of leaving the Gallery (owner, 2026-11-30:
+    // "stack -> click -> list -> back then takes to login screen")
+    history.pushState({ galleryStack: t.stack_id }, "");
   };
-  const closeStack = () => setFilter((f) => ({ ...f, stack_id: undefined }));
+  // ×, Esc and Back close it the same way: back over the stack's history step when it is there
+  const closeStack = () => {
+    if ((history.state as { galleryStack?: string } | null)?.galleryStack) history.back();
+    else setFilter((f) => ({ ...f, stack_id: undefined }));
+  };
+  useEffect(() => {
+    const onPop = () => {
+      if (!(history.state as { galleryStack?: string } | null)?.galleryStack)
+        setFilter((f) => (f.stack_id ? { ...f, stack_id: undefined } : f));
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [setFilter]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -603,8 +625,7 @@ export function Gallery({
   // Esc closes an opened stack (Gallery2 frame 2)
   useEffect(() => {
     if (!filter.stack_id || modal || full) return;
-    const onKey = (e: KeyboardEvent) =>
-      e.key === "Escape" && setFilter((f) => ({ ...f, stack_id: undefined }));
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeStack();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [filter.stack_id, modal, full]);
