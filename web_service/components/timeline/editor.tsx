@@ -51,6 +51,9 @@ import {
 import { mod, openMenu, type Item } from "@/components/context-menu";
 import { RevoiceDialog, RevoiceIcon, useRevoiceFlows } from "@/components/gallery/revoice";
 import { clipRevoiceOff } from "@/lib/revoice";
+import { UpscaleDialog, UpscaleIcon, useUpscaleFlows } from "@/components/gallery/upscale";
+import { clipUpscaleOff } from "@/lib/upscale";
+import { FullScreen } from "@/components/media";
 import { DipWarn, DuckRow, clipFadeItems, sText } from "@/components/fades";
 import { ErrorNote, Info, Modal } from "@/components/kit";
 import { OffBadge } from "@/components/fit";
@@ -211,6 +214,17 @@ export function TimelineEditor({ id }: { id?: string }) {
   const [rvToast, setRvToast] = useState<{ clip: string; shot: string; take_id: string } | null>(
     null,
   );
+  // API 1.124 (Upscale frame 3C): Upscale… on a V1 clip (the sequence's canvas first); the toast's Use on clip and Show
+  const upscaleFlows = useUpscaleFlows();
+  const [upscaling, setUpscaling] = useState<{
+    clip: string;
+    shot: string;
+    take: S<"Take">;
+  } | null>(null);
+  const [upToast, setUpToast] = useState<{ clip: string; shot: string; take: S<"Take"> } | null>(
+    null,
+  );
+  const [upShown, setUpShown] = useState<S<"Take"> | null>(null);
   // Re-render at W × H: the clips made at another size (1.113, `size`)
   const [sizeClips, setSizeClips] = useState<string[] | null>(null);
   const [picker, setPicker] = useState<{ track: string } | null>(null);
@@ -1360,6 +1374,27 @@ export function TimelineEditor({ id }: { id?: string }) {
           off,
           onPick: () => (choose(), setDialog("rerender")),
         },
+        ti === 0 &&
+          kind === "video" &&
+          !c.offline &&
+          !!take && {
+            id: "clip.upscale",
+            label: "Upscale…",
+            icon: UpscaleIcon as unknown as LucideIcon,
+            off:
+              off ??
+              (clipUpscaleOff(
+                { video: true, off: !!c.off, take, canvas: doc.target },
+                upscaleFlows,
+              ) ||
+                undefined),
+            onPick: () =>
+              void ok(
+                api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: take.id } } }),
+              )
+                .then((t) => setUpscaling({ clip: c.id, shot: shotName(c, take.title), take: t }))
+                .catch((e) => setError(message(e))),
+          },
         "-",
         sounded && {
           id: "clip.mute_sound",
@@ -2176,6 +2211,70 @@ export function TimelineEditor({ id }: { id?: string }) {
           }
         />
       )}
+      {upscaling && (
+        <UpscaleDialog
+          key={upscaling.take.id}
+          take={upscaling.take}
+          at={{
+            place: `${tl.name} · ${upscaling.shot}`,
+            plan: (body) =>
+              ok(
+                api.POST("/v1/studio/takes/{take_id}/upscale", {
+                  params: { path: { take_id: upscaling.take.id } },
+                  body: { ...body, plan: true, timeline: { timeline_id: tl.id } },
+                }),
+              ) as Promise<S<"UpscalePlan">>,
+            start: (body) =>
+              ok(
+                api.POST("/v1/studio/takes/{take_id}/upscale", {
+                  params: { path: { take_id: upscaling.take.id } },
+                  body: { ...body, plan: false, timeline: { timeline_id: tl.id } },
+                }),
+              ).then((r) => (r as S<"Run">).id),
+          }}
+          onClose={() => setUpscaling(null)}
+          onMade={(made) => setUpToast({ clip: upscaling.clip, shot: upscaling.shot, take: made })}
+        />
+      )}
+      {upToast && !upscaling && (
+        <div
+          role="status"
+          className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
+        >
+          <span className="uptag">
+            <UpscaleIcon size={11} />
+          </span>
+          <span className="min-w-0 grow truncate">Upscaled · {upToast.shot}</span>
+          <button
+            type="button"
+            className="chip bevel h-7 text-[12px]"
+            onClick={() => {
+              // the replace edit on the clip, in and out kept; Undo puts the old take back (API 1.124: replace
+              // takes an upscale of the clip's take)
+              edits([{ op: "replace", clip: upToast.clip, take_id: upToast.take.id }]);
+              setUpToast(null);
+            }}
+          >
+            Use on clip
+          </button>
+          <button
+            type="button"
+            className="chip h-7 text-[12px]"
+            onClick={() => setUpShown(upToast.take)}
+          >
+            Show
+          </button>
+          <button
+            type="button"
+            className="text-t2"
+            aria-label="Close"
+            onClick={() => setUpToast(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+      {upShown && <FullScreen take={upShown} onClose={() => setUpShown(null)} onStep={() => {}} />}
       {rvToast && !revoicing && (
         <div
           role="status"

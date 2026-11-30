@@ -4668,3 +4668,15 @@
   font-family: "JetBrains Mono", monospace;
   font-weight: 500;
 }
+
+/* API 1.124 (plan 48 phase 3; Upscale frame 5E): Export's shots below the canvas, over Upscale them first */
+.upwarn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #e8c468 18%, var(--s2));
+  box-shadow: inset 0 0 0 1px #e8c468;
+  font-size: 12px;
+}

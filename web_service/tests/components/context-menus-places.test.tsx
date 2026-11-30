@@ -91,14 +91,19 @@ it("the lanes say what a right-click is on", () => {
 describe("Timeline", () => {
   const TL = fixture as unknown as S<"Timeline">;
   type Route = (init: { params?: unknown; body?: unknown }) => { data?: unknown; status?: number };
-  function start(more: { get?: Record<string, Route>; post?: Record<string, Route> } = {}) {
-    let cur: S<"Timeline"> = structuredClone(TL);
+  function start(
+    more: { get?: Record<string, Route>; post?: Record<string, Route>; tl?: S<"Timeline"> } = {},
+  ) {
+    let cur: S<"Timeline"> = structuredClone(more.tl ?? TL);
     const edits: Op[][] = [];
     answer("GET", {
       ...more.get,
       // API 1.122: the revoice workflows asked for one by one (Revoice… greyed without one)
       "/v1/studio/workflows/{workflow_id}": ({ params }) =>
-        (params as { path: { workflow_id: string } }).path.workflow_id === "echo-revoice"
+        // API 1.124: and the upscale ones
+        ["echo-revoice", "echo-upscale"].includes(
+          (params as { path: { workflow_id: string } }).path.workflow_id,
+        )
           ? { data: { id: "echo-revoice" } }
           : { status: 404 },
       "/v1/studio/timelines": () => ({ data: { timelines: [cur] } }),
@@ -153,6 +158,7 @@ describe("Timeline", () => {
       "Redo this shot",
       "Use in",
       "Re-render…",
+      "Upscale…", // API 1.124
       // API 1.115 (SoundAndDisable frame 6): its take has sound
       "Mute sound",
       "Detach sound",
@@ -234,6 +240,93 @@ describe("Timeline", () => {
     // never a silent replace: the toast asks
     expect(edits.flat().some((o) => o.op === "replace")).toBe(false);
     expect(await screen.findByText(/Revoiced · /)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Use on clip" }));
+    await waitFor(() =>
+      expect(edits.at(-1)).toEqual([{ op: "replace", clip: "c", take_id: made }]),
+    );
+  });
+
+  it("Upscale… (API 1.124) on a V1 clip: greyed At canvas size; else the dialog with Canvas first; the toast's Use on clip is the replace edit", async () => {
+    start();
+    await screen.findByRole("heading", { name: `Timeline: ${TL.name}` });
+    rightClick(clip("c"));
+    await waitFor(() => expect(item("Upscale…").getAttribute("aria-disabled")).toBe("true"));
+    expect(item("Upscale…").title).toBe("At canvas size");
+    act(closeMenu);
+    cleanup();
+
+    const made = "aaaaaaaa-0000-4000-8000-000000000003";
+    const src = take({
+      id: "aaaaaaaa-0000-4000-8000-000000000002",
+      kind: "video",
+      title: "Fox",
+      width: 256,
+      height: 128,
+      video: { duration_s: 2, fps: 24, frames: 48, has_audio: true, poster_url: "/p.png" },
+    });
+    const plan = {
+      width: 512,
+      height: 256,
+      model: "3b",
+      tiles: "off",
+      seconds: 40,
+      peak_gb: 30,
+      budget_gb: 60,
+      host: "fake",
+      fits: true,
+      reason: null,
+      ask: false,
+      frames: 48,
+      chunks: 1,
+      sizes: [
+        { size: "canvas", width: 512, height: 256, reason: null },
+        { size: "1080p", width: 2160, height: 1080, reason: "Over 2048 a side" },
+        { size: "2x", width: 512, height: 256, reason: null },
+      ],
+      models: [
+        { model: "3b", seconds: 40, peak_gb: 30, tiles: "off", present: true },
+        { model: "7b", seconds: 50, peak_gb: 39, tiles: "off", present: true },
+      ],
+    };
+    const run = {
+      id: "r1",
+      status: "succeeded",
+      outputs: [{ index: 0, take_id: made }],
+      progress: null,
+    };
+    const bodies: unknown[] = [];
+    const { edits } = start({
+      tl: { ...TL, target: { ...TL.target, width: 512, height: 256 } } as S<"Timeline">,
+      get: {
+        "/v1/studio/takes/{take_id}": ({ params }) => {
+          const id = (params as { path: { take_id: string } }).path.take_id;
+          return { data: id === made ? { ...src, id: made, width: 512, height: 256 } : src };
+        },
+        "/v1/studio/runs/{run_id}": () => ({ data: run }),
+      },
+      post: {
+        "/v1/studio/takes/{take_id}/upscale": ({ body }) => {
+          bodies.push(body);
+          return (body as { plan?: boolean }).plan
+            ? { data: plan }
+            : { data: { ...run, status: "queued" }, status: 202 };
+        },
+      },
+    });
+    await screen.findByRole("heading", { name: `Timeline: ${TL.name}` });
+    rightClick(clip("c"));
+    await waitFor(() => expect(item("Upscale…").getAttribute("aria-disabled")).toBeNull());
+    fireEvent.click(item("Upscale…"));
+    await waitFor(() => expect(bodies.length).toBeGreaterThan(0));
+    expect(bodies[0]).toMatchObject({
+      size: "canvas",
+      plan: true,
+      timeline: { timeline_id: TL.id },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Upscale" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep" }, { timeout: 3000 }));
+    expect(edits.flat().some((o) => o.op === "replace")).toBe(false);
+    expect(await screen.findByText(/Upscaled · /)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Use on clip" }));
     await waitFor(() =>
       expect(edits.at(-1)).toEqual([{ op: "replace", clip: "c", take_id: made }]),

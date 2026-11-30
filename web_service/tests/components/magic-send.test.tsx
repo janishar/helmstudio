@@ -229,4 +229,42 @@ describe("Export (one step)", () => {
     expect(lines).toEqual(["sending", "baking 0/1", "planning", "queued"]);
     vi.restoreAllMocks();
   }, 10_000);
+  it("API 1.124: shots below the canvas are upscaled first (Upscale them first)", async () => {
+    const sends = {
+      key: "b1",
+      send: async () => ({
+        id: "s1",
+        name: "B",
+        revision: 3,
+        bakes: 0,
+        failure: null,
+        status: "done",
+        timeline_id: T1,
+      }),
+      list: async () => [],
+    } as unknown as SendApi;
+    const reply = (data: unknown) =>
+      Promise.resolve({ data, error: undefined, response: new Response(null, { status: 200 }) });
+    const posts: [string, unknown][] = [];
+    vi.spyOn(api, "POST").mockImplementation(((path: string, init: { body: unknown }) => {
+      posts.push([path, init.body]);
+      return path.endsWith("/plan")
+        ? reply({ revision: 7, blocked: [], below_canvas: [{ clip: "a", seconds: 60 }] })
+        : reply({
+            id: "j1",
+            status: "queued",
+            upscale: { model: "3b", waiting: true, runs: [{ clip: "a", run_id: "r1" }] },
+          });
+    }) as never);
+    vi.spyOn(api, "GET").mockImplementation((() =>
+      reply({ id: "j1", status: "succeeded", take_id: T2 })) as never);
+    const lines: string[] = [];
+    await exportBoard(sends, (l) => lines.push(l));
+    expect(posts[1]).toEqual([
+      "/v1/studio/timelines/{timeline_id}/export",
+      { revision: 7, upscale: { model: "3b" } },
+    ]);
+    expect(lines).toContain("upscaling 1");
+    vi.restoreAllMocks();
+  }, 10_000);
 });

@@ -254,15 +254,23 @@ export async function exportBoard(
   const plan = await ok(
     api.POST("/v1/studio/timelines/{timeline_id}/export/plan", { ...path, body: {} }),
   );
-  // a blocked plan: the export's 409 says why (the plan's first reason)
+  // a blocked plan: the export's 409 says why (the plan's first reason); API 1.124: shots below the canvas are
+  // upscaled first (Upscale them first, on by default)
+  const up = (plan.below_canvas?.length ?? 0) > 0;
   let job = await ok(
     api.POST("/v1/studio/timelines/{timeline_id}/export", {
       ...path,
-      body: { revision: plan.revision },
+      body: { revision: plan.revision, ...(up ? { upscale: { model: "3b" as const } } : {}) },
     }),
   );
   while (job.status === "queued" || job.status === "running") {
-    say(job.progress ? `frame ${job.progress.frames} / ${job.progress.total}` : job.status);
+    say(
+      job.upscale?.waiting
+        ? `upscaling ${job.upscale.runs.length}`
+        : job.progress
+          ? `frame ${job.progress.frames} / ${job.progress.total}`
+          : job.status,
+    );
     await wait(1000);
     const jid = job.id;
     job = await ok(

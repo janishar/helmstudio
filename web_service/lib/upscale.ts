@@ -118,3 +118,42 @@ export function draftSize(t: { width: number; height: number }, short: number) {
   const l = Math.round((Math.max(t.width, t.height) * k) / 64) * 64;
   return t.width >= t.height ? { width: l, height: s } : { width: s, height: l };
 }
+
+// ------------------------------------------------------------------------------------- Timeline and Export (phase 3)
+
+/** API 1.124 (phase 3): a Timeline V1 clip's Upscale…: null on anything but a video clip with a take; else why it is
+ * greyed, or "" when it opens. */
+export function clipUpscaleOff(
+  o: {
+    video: boolean;
+    off: boolean;
+    take?: { width?: number | null; height?: number | null };
+    canvas: { width: number; height: number };
+  },
+  workflows: string[] | null,
+): string | null {
+  if (!o.video || !o.take) return null;
+  return shotUpscaleOff(
+    {
+      video: true,
+      off: o.off,
+      take: { width: o.take.width ?? 0, height: o.take.height ?? 0 },
+      canvas: o.canvas,
+    },
+    workflows,
+  );
+}
+
+/** Export's Upscale them first (frame 5E): "3 shots below canvas: 2, 4, 5" and the upscales' time, from the plan's
+ * below_canvas and each clip's shot number; null when none. */
+export function belowCanvas(
+  below: { clip: string; seconds: number }[] | undefined,
+  shot: (clip: string) => number,
+): { text: string; seconds: number } | null {
+  if (!below?.length) return null;
+  const n = below.length;
+  return {
+    text: `${n} ${n === 1 ? "shot" : "shots"} below canvas: ${below.map((b) => shot(b.clip)).join(", ")}`,
+    seconds: below.reduce((s, b) => s + b.seconds, 0),
+  };
+}

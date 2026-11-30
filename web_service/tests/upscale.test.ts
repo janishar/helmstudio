@@ -13,6 +13,8 @@ import {
   draftSize,
   shotUpscaleOff,
   upscaleSeconds,
+  clipUpscaleOff,
+  belowCanvas,
 } from "@/lib/upscale";
 import { inputsOf, statusOf, type Block, type Doc, type TakeInfo } from "@/lib/magic";
 import { chainText } from "@/components/magic/block-dialog";
@@ -150,5 +152,35 @@ describe("a shown upscale whose draft is not the newest (Upscale frame 6C)", () 
     const takes = { d1: take("d1", { draft: true }), u1: take("u1", { upscaled: true, of: "d1" }) };
     expect(statusOf(d, b, takes).s).toBe("done");
     expect(statusOf(d, b, { ...takes, d2: take("d2", { draft: true }) }).s).toBe("old");
+  });
+});
+
+describe("Timeline and Export (phase 3)", () => {
+  it("a V1 clip's Upscale…: only on a video with a take; greyed as a shot's", () => {
+    const o = {
+      video: true,
+      off: false,
+      take: { width: 864, height: 480 },
+      canvas: { width: 1280, height: 736 },
+    };
+    expect(clipUpscaleOff({ ...o, video: false }, null)).toBeNull();
+    expect(clipUpscaleOff({ ...o, take: undefined }, null)).toBeNull();
+    expect(clipUpscaleOff(o, ["upscale"])).toBe("");
+    expect(clipUpscaleOff({ ...o, off: true }, null)).toBe("Turned off");
+    expect(clipUpscaleOff(o, [])).toBe("No Upscale model: Models");
+    expect(clipUpscaleOff({ ...o, take: { width: 1280, height: 736 } }, null)).toBe(
+      "At canvas size",
+    );
+  });
+  it("Export's shots below the canvas: their shot numbers and the upscales' time", () => {
+    const shot = (c: string) => ({ a: 2, b: 4, c: 5 })[c] ?? 0;
+    expect(belowCanvas([], shot)).toBeNull();
+    expect(belowCanvas([{ clip: "a", seconds: 60 }], shot)?.text).toBe("1 shot below canvas: 2");
+    expect(
+      belowCanvas(
+        ["a", "b", "c"].map((clip) => ({ clip, seconds: 300 })),
+        shot,
+      ),
+    ).toEqual({ text: "3 shots below canvas: 2, 4, 5", seconds: 900 });
   });
 });

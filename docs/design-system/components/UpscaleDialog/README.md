@@ -2,8 +2,8 @@
 
 alpha.9 row 28, plan 48, API 1.124; docs/mock/Upscale.dc.html frames 1 to 4 and 6. Built for the Gallery in phase 1
 (web_service/components/gallery/upscale.tsx): opened by Upscale… on a Gallery video take; from phase 2 by Upscale… on
-a Magic shot (its `at`: the board's place, the block route's plan and run). The Timeline (a V1 clip) is planned
-(phase 3). The classes are in `bundle.css` (the Upscale block, the same rules
+a Magic shot (its `at`: the board's place, the block route's plan and run); from phase 3 by Upscale… on a Timeline
+V1 clip (its `at`: "<sequence> · Shot 2", the take route with the sequence's `timeline`). The classes are in `bundle.css` (the Upscale block, the same rules
 as web_service/app/globals.css); the steps, waiting and summary rows are RevoiceDialog's (`rvsteps`, `rvwait`,
 `rvsum`, `rvok`).
 
@@ -11,7 +11,7 @@ as web_service/app/globals.css); the steps, waiting and summary rows are Revoice
   gradient, the upscale glyph: two corners pulled apart), "Upscale" and the take's title and size in 11px mono `t2`.
   From Magic the head says "<board> · Shot 1 · 864×480 → 1280×736" (no poster on top, as the Gallery's).
 - **Size** (`uprow`, label `lbx`): a `seg` of 720p, 1080p (the Gallery's default), 2× (Magic: Canvas, the default,
-  1080p, 2×; the Timeline planned). The resulting size in mono `t2` beside it. A size not bigger than the take,
+  1080p, 2×; the Timeline the same, its canvas the sequence's). The resulting size in mono `t2` beside it. A size not bigger than the take,
   or over 2048 a side, is greyed (`aria-disabled`, 45 % opacity) with its reason on hover ("Already 1280×720 or
   bigger", "Over 2048 a side"); the dialog starts on the first size that is not.
 - **Model**: two option cards (`upms`, `upm`): "SeedVR2 3B" with a small `a1` DEFAULT tag (`df`), then its time and
@@ -43,3 +43,10 @@ as web_service/app/globals.css); the steps, waiting and summary rows are Revoice
   own setting in its dialog, "Draft, then upscale": a `seg` Board's (on) | On | Off ("Off: full size" under it when
   off). The block's status chip while the pair runs: "Draft 40%" then "Upscaling 40%". Compare takes names each take
   "Take 3 · upscaled 1280×736", "Take 2 · draft 832×480".
+- **The Timeline and Export** (built in phase 3): after the dialog, the toast (frame 3C) with the `uptag` glyph,
+  "Upscaled · Shot 2", **Use on clip** (`chip bevel`: the clip's replace edit, Undo-able; never a silent replace),
+  Show (the take full screen) and ×. Export (frame 5E): when shots are below the canvas, the amber `upwarn` line "3
+  shots below canvas: 2, 4, 5" (the `#e8c468` ring on `s2`, 12px), the `upsw` row with the `Switch` "Upscale them
+  first" (on by default), and the foot's estimate in mono ("~16 min", the upscales' sum) before Cancel and Export;
+  while the upscales run the export's line says "upscaling 3 first". Magic's Export key does the same (its line
+  "upscaling 3").
