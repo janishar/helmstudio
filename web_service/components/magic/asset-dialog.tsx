@@ -474,7 +474,7 @@ function Body({
             </button>
             <button
               type="button"
-              className="key h-8 rounded-xl px-3 text-[12px]"
+              className="key inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-[12px] whitespace-nowrap"
               disabled={!!runOff || making}
               title={runOff ?? (making ? "Being made" : undefined)}
               onClick={() =>
@@ -492,33 +492,35 @@ function Body({
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              aria-label="Add a view"
-              placeholder="Add a view"
-              maxLength={40}
-              className="in h-8 grow px-2 text-[12px]"
-              value={named}
-              onChange={(e) => setNamed(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter") return;
-                e.preventDefault();
-                addView();
-              }}
-            />
-            <button
-              type="button"
-              className="chip bevel rounded-[10px] bg-s4"
-              disabled={
-                !named.trim() ||
-                !!runOff ||
-                isSheet(named) ||
-                running.some((r) => r.view === named.trim())
-              }
-              title={runOff}
-              onClick={addView}
-            >
-              Add
-            </button>
+            <div className="flex min-w-[220px] grow items-center gap-2">
+              <input
+                aria-label="Add a view"
+                placeholder="Add a view"
+                maxLength={40}
+                className="in h-8 min-w-0 grow px-2 text-[12px]"
+                value={named}
+                onChange={(e) => setNamed(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  addView();
+                }}
+              />
+              <button
+                type="button"
+                className="chip bevel rounded-[10px] bg-s4"
+                disabled={
+                  !named.trim() ||
+                  !!runOff ||
+                  isSheet(named) ||
+                  running.some((r) => r.view === named.trim())
+                }
+                title={runOff}
+                onClick={addView}
+              >
+                Add
+              </button>
+            </div>
             {images.length > 1 && (
               <select
                 aria-label="Sheet model"

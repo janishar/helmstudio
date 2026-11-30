@@ -4,7 +4,7 @@
 // Break down (the Assistant) and Make frames), Import script (pasted, or a .txt or .fountain file: one scene per
 // heading) and the pipeline strip over the board.
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Bot, Plus, X } from "lucide-react";
 import { Modal } from "@/components/kit";
 import { openMenu } from "@/components/context-menu";
 import { KIND_NAME } from "@/components/magic/icons";
@@ -164,15 +164,16 @@ export function SceneDialog({
           <span className="grow" />
           <button
             type="button"
-            className="key h-9 rounded-xl px-3.5 text-[13px]"
+            className="key inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[13px] whitespace-nowrap"
             disabled={!a.breakDown}
-            title={a.breakDown ? undefined : "Needs the Assistant"}
+            title={a.breakDown ? "Assistant" : "Needs the Assistant"}
             onClick={() => {
               a.breakDown?.(b.id);
               onClose();
             }}
           >
-            Break down <small>Assistant</small>
+            <Bot size={14} aria-hidden />
+            Break down
           </button>
           <button
             type="button"

@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, Palette, Plus, X } from "lucide-react";
 import { Modal } from "@/components/kit";
+import { TextArea } from "@/components/expand-text";
 import { openMenu, type MenuItem } from "@/components/context-menu";
 import { ItemButton } from "@/components/item-button";
 import { lookMenu, lookTarget, moodMenu, type Act } from "@/components/magic/menus";
@@ -226,7 +227,8 @@ export function LookPanel({
           </section>
           <section className="flex flex-col gap-1.5" aria-label="Style">
             <h3 className="m-0 text-[12px] font-semibold text-t2">Style</h3>
-            <textarea
+            <TextArea
+              expand="Style"
               aria-label="Style words"
               className="in min-h-[72px] rounded-xl px-3 py-2 text-[13px] leading-[19px]"
               maxLength={400}

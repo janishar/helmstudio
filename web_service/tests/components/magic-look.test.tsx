@@ -74,6 +74,8 @@ describe("the Look book", () => {
     const words = within(dlg).getByRole("textbox", { name: "Style words" });
     fireEvent.change(words, { target: { value: "35 mm film, soft grain" } });
     expect(within(dlg).getByText("22 / 400")).toBeTruthy();
+    // the Style box opens full screen like the asset Note
+    expect(within(dlg).getByRole("button", { name: "Expand" })).toBeTruthy();
     fireEvent.blur(words);
     await waitFor(() => expect(doc().look_book?.words).toBe("35 mm film, soft grain"));
     fireEvent.click(within(dlg).getByRole("button", { name: "Add a colour" }));
