@@ -104,9 +104,9 @@ const KINDS: [NonNullable<Filter["kind"]>, string][] = [
 ];
 const CLASSES: readonly string[] = ["music", "sound", "voice"];
 const SOURCES: [S<"TakeSource">, string][] = [
-  ["create", "From Create"],
-  ["pipeline", "From Pipelines"],
-  ["export", "From Timeline"],
+  ["create", "Create"],
+  ["pipeline", "Pipelines"],
+  ["export", "Timeline"],
   ["upload", "Uploads"],
 ];
 
@@ -805,79 +805,92 @@ export function Gallery({
           </button>
         </div>
 
-        <div role="group" aria-label="Filters" className="flex flex-wrap gap-2">
-          <Chip
-            pressed={
-              !filter.kind &&
-              !filter.starred &&
-              !filter.source &&
-              !filter.session_id &&
-              !filter.batch_id
-            }
-            onClick={() => setFilter({})}
-          >
-            All
-          </Chip>
-          {KINDS.map(([k, label]) => (
-            <Chip
-              key={k}
-              pressed={filter.kind === k}
-              onClick={() => setFilter((f) => ({ ...f, kind: f.kind === k ? undefined : k }))}
-            >
-              {label}
-            </Chip>
-          ))}
-          <Chip
-            pressed={!!filter.starred}
-            onClick={() => setFilter((f) => ({ ...f, starred: !f.starred }))}
-          >
-            Starred
-          </Chip>
-          <span aria-hidden className="mx-1 my-1 w-px bg-s5" />
-          {SOURCES.map(([s, label]) => (
-            <Chip
-              key={s}
-              pressed={filter.source === s}
-              onClick={() => setFilter((f) => ({ ...f, source: f.source === s ? undefined : s }))}
-            >
-              {label}
-            </Chip>
-          ))}
-          <Chip
-            pressed={!!filter.session_id}
-            disabled={!project && !filter.session_id}
-            title={project ? undefined : "Open a project in Create first"}
-            onClick={() =>
-              setFilter((f) => ({
-                ...f,
-                session_id: f.session_id ? undefined : (project ?? undefined),
-              }))
-            }
-          >
-            This project only
-          </Chip>
-          {filter.order && filter.order !== "newest" && (
+        {/* the kind is one choice (a segment, one always lit); Starred, the sources and the project narrow it,
+            each on or off (owner, 2026-11-30: "starred is subfilter") */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="seg" role="group" aria-label="Kind">
             <button
               type="button"
-              aria-label={`Clear sort ${ORDERS[filter.order]}`}
-              onClick={() => setFilter((f) => ({ ...f, order: undefined }))}
-              className="chip bevel bg-t1 font-semibold text-panel"
+              aria-pressed={!filter.kind}
+              onClick={() => setFilter((f) => ({ ...f, kind: undefined }))}
             >
-              Sort · {ORDERS[filter.order]}
-              <X size={12} aria-hidden />
+              All
             </button>
-          )}
-          {filter.batch_id && (
+            {KINDS.map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={filter.kind === k}
+                onClick={() => setFilter((f) => ({ ...f, kind: k }))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="text-[12px] text-t2">From</span>
+          <div className="seg" role="group" aria-label="From">
             <button
               type="button"
-              aria-label={`Clear batch ${batch?.title || ""}`.trim()}
-              onClick={() => setFilter((f) => ({ ...f, batch_id: undefined }))}
-              className="chip bevel bg-t1 font-semibold text-panel"
+              aria-pressed={!filter.source}
+              onClick={() => setFilter((f) => ({ ...f, source: undefined }))}
             >
-              Batch · {batch?.title || filter.batch_id.slice(0, 8)}
-              <X size={12} aria-hidden />
+              Any
             </button>
-          )}
+            {SOURCES.map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={filter.source === v}
+                onClick={() => setFilter((f) => ({ ...f, source: v }))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div role="group" aria-label="Filters" className="flex flex-wrap items-center gap-2">
+            <Chip
+              pressed={!!filter.starred}
+              onClick={() => setFilter((f) => ({ ...f, starred: !f.starred }))}
+            >
+              <Star size={13} aria-hidden fill={filter.starred ? "currentColor" : "none"} />
+              Starred
+            </Chip>
+            <Chip
+              pressed={!!filter.session_id}
+              disabled={!project && !filter.session_id}
+              title={project ? undefined : "Open a project in Create first"}
+              onClick={() =>
+                setFilter((f) => ({
+                  ...f,
+                  session_id: f.session_id ? undefined : (project ?? undefined),
+                }))
+              }
+            >
+              This project
+            </Chip>
+            {filter.order && filter.order !== "newest" && (
+              <button
+                type="button"
+                aria-label={`Clear sort ${ORDERS[filter.order]}`}
+                onClick={() => setFilter((f) => ({ ...f, order: undefined }))}
+                className="chip bevel bg-t1 font-semibold text-panel"
+              >
+                Sort · {ORDERS[filter.order]}
+                <X size={12} aria-hidden />
+              </button>
+            )}
+            {filter.batch_id && (
+              <button
+                type="button"
+                aria-label={`Clear batch ${batch?.title || ""}`.trim()}
+                onClick={() => setFilter((f) => ({ ...f, batch_id: undefined }))}
+                className="chip bevel bg-t1 font-semibold text-panel"
+              >
+                Batch · {batch?.title || filter.batch_id.slice(0, 8)}
+                <X size={12} aria-hidden />
+              </button>
+            )}
+          </div>
         </div>
 
         {selecting && (

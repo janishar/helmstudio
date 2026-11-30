@@ -59,7 +59,7 @@ describe("Gallery filters", () => {
   it("This project only waits for a session opened in Create", () => {
     serve();
     render(<Gallery initial={page(take())} />);
-    const chip = screen.getByRole("button", { name: "This project only" }) as HTMLButtonElement;
+    const chip = screen.getByRole("button", { name: "This project" }) as HTMLButtonElement;
     expect(chip.disabled).toBe(true);
   });
 
@@ -67,12 +67,17 @@ describe("Gallery filters", () => {
     rememberProject(SESSION);
     const queries = serve();
     render(<Gallery initial={page(take())} />);
-    fireEvent.click(screen.getByRole("button", { name: "This project only" }));
+    fireEvent.click(screen.getByRole("button", { name: "This project" }));
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ session_id: SESSION }));
-    expect(
-      screen.getByRole("button", { name: "This project only" }).getAttribute("aria-pressed"),
-    ).toBe("true");
+    expect(screen.getByRole("button", { name: "This project" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    // All is every kind: the project stays on until its own chip is turned off
+    fireEvent.click(screen.getByRole("button", { name: "Video" }));
     fireEvent.click(screen.getByRole("button", { name: "All" }));
+    await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("kind"));
+    expect(queries.at(-1)).toMatchObject({ session_id: SESSION });
+    fireEvent.click(screen.getByRole("button", { name: "This project" }));
     await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("session_id"));
   });
 
@@ -81,7 +86,7 @@ describe("Gallery filters", () => {
     render(<Gallery initial={page(take())} batch={{ id: BATCH, title: "Shot list × 14" }} />);
     // the server's first page stands for the batch: no list call until the filter changes
     expect(queries).toHaveLength(0);
-    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
     const chip = screen.getByRole("button", { name: "Clear batch Shot list × 14" });
     expect(chip.textContent).toBe("Batch · Shot list × 14");
     fireEvent.click(screen.getByRole("button", { name: "Starred" }));
@@ -89,6 +94,26 @@ describe("Gallery filters", () => {
     fireEvent.click(chip);
     await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("batch_id"));
     expect(screen.queryByRole("button", { name: /Clear batch/ })).toBeNull();
+  });
+
+  it('kind and From are each one choice; Starred narrows either (owner: "starred is subfilter")', async () => {
+    const queries = serve();
+    render(<Gallery initial={page(take())} />);
+    const kind = screen.getByRole("group", { name: "Kind" });
+    const from = screen.getByRole("group", { name: "From" });
+    const lit = (g: HTMLElement) =>
+      [...g.querySelectorAll("button[aria-pressed=true]")].map((b) => b.textContent);
+    expect([lit(kind), lit(from)]).toEqual([["All"], ["Any"]]);
+    fireEvent.click(screen.getByRole("button", { name: "Voice" }));
+    fireEvent.click(screen.getByRole("button", { name: "Starred" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pipelines" }));
+    await waitFor(() =>
+      expect(queries.at(-1)).toMatchObject({ kind: "voice", starred: true, source: "pipeline" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Video" }));
+    fireEvent.click(screen.getByRole("button", { name: "Uploads" }));
+    expect([lit(kind), lit(from)]).toEqual([["Video"], ["Uploads"]]);
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ kind: "video", starred: true }));
   });
 
   it("Voice, Music and Sound in place of Audio send the class (API 1.79, CreateMusicSound frame 6)", async () => {

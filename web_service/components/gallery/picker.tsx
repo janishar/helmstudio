@@ -4,7 +4,7 @@
 // docs/mock/VideoSource.dc.html) narrows it further (`only`: audio takes and videos with sound), says each tile's
 // facts and may upload wav, mp3 or m4a (a wav becomes m4a: lib/optimise.ts).
 import { useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Star, X } from "lucide-react";
 import { ErrorNote, Modal, UploadStatus } from "@/components/kit";
 import { Chip, TakeCard, useTakePages } from "@/components/gallery/gallery";
 import { useGridWindow } from "@/components/gallery/window";
@@ -22,8 +22,8 @@ import {
 type Take = S<"Take">;
 
 const SOURCES: [S<"TakeSource">, string][] = [
-  ["create", "From Create"],
-  ["pipeline", "From Pipelines"],
+  ["create", "Create"],
+  ["pipeline", "Pipelines"],
   ["upload", "Uploads"],
 ];
 
@@ -221,22 +221,35 @@ export function Picker({
           autoFocus
           className="flex-[1_1_220px]"
         />
+        {/* as the Gallery's: From is one choice, Starred on or off */}
+        <span className="text-[12px] text-t2">From</span>
+        <div className="seg" role="group" aria-label="From">
+          <button
+            type="button"
+            aria-pressed={!filter.source}
+            onClick={() => setFilter((f) => ({ ...f, source: undefined }))}
+          >
+            Any
+          </button>
+          {SOURCES.map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={filter.source === v}
+              onClick={() => setFilter((f) => ({ ...f, source: v }))}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div role="group" aria-label="Filters" className="flex flex-wrap gap-1.5">
           <Chip
             pressed={!!filter.starred}
             onClick={() => setFilter((f) => ({ ...f, starred: !f.starred }))}
           >
+            <Star size={13} aria-hidden fill={filter.starred ? "currentColor" : "none"} />
             Starred
           </Chip>
-          {SOURCES.map(([s, label]) => (
-            <Chip
-              key={s}
-              pressed={filter.source === s}
-              onClick={() => setFilter((f) => ({ ...f, source: f.source === s ? undefined : s }))}
-            >
-              {label}
-            </Chip>
-          ))}
         </div>
       </div>
       {error && (
