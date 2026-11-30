@@ -3262,16 +3262,21 @@ function Drawer({ a }: { a: AssistantApi }) {
                     <Zap size={11} strokeWidth={2} aria-hidden />
                     Auto
                   </button>
+                  {a.status?.provider?.model && !phone && (
+                    <span
+                      className="min-w-0 truncate text-[11px]"
+                      style={{ color: "var(--t3)" }}
+                      title={a.status.provider.model}
+                    >
+                      {a.status.provider.model}
+                    </span>
+                  )}
                   <small>
                     {a.stopping ? null : atOpen ? (
                       <>
-                        <span className="kbd">↑↓</span> pick · <span className="kbd">Enter</span>
+                        <span className="kbd">↑↓</span> pick
                       </>
-                    ) : a.steering ? (
-                      <>
-                        <span className="kbd">Enter</span> steers
-                      </>
-                    ) : picks ? (
+                    ) : a.steering ? null : picks ? (
                       !phone && (
                         <>
                           <span className="kbd">1</span>–<span className="kbd">{picks.length}</span>{" "}

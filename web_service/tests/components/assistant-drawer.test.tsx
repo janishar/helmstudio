@@ -60,7 +60,7 @@ const ME = "tabA00000001";
 const T = "11111111-2222-4333-8444-555555555555";
 const id = (n: number, turn = 1) => `${T}:${turn}:${n}`;
 const user = { id: "u1", email: "u@x.test", name: "U", roles: ["user"] } as unknown as S<"User">;
-const status = (remote = false, thinks = false): S<"AssistantStatus"> => ({
+const status = (remote = false, thinks = false, model?: string): S<"AssistantStatus"> => ({
   enabled: true,
   set_up: true,
   can_set_up: false,
@@ -68,7 +68,7 @@ const status = (remote = false, thinks = false): S<"AssistantStatus"> => ({
   tools: [],
   thinks,
   sees: false,
-  provider: { title: "DeepSeek", remote },
+  provider: { title: "DeepSeek", remote, model },
   web_search: null,
   limits: {
     model_calls_per_day: 200,
@@ -101,18 +101,20 @@ const entry = (n: number, over: Partial<S<"AssistantEntry">>): S<"AssistantEntry
 function serve({
   remote = false,
   thinks = false,
+  model,
   existing,
   entries = [],
 }: {
   remote?: boolean;
   thinks?: boolean;
+  model?: string;
   existing?: S<"AssistantThread">;
   entries?: S<"AssistantEntry">[];
 } = {}) {
   const posts: S<"AssistantPost">[] = [];
   answer("GET", {
     "/v1/studio/assistant/threads": () => ({
-      data: { status: status(remote, thinks), threads: existing ? [existing] : [] },
+      data: { status: status(remote, thinks, model), threads: existing ? [existing] : [] },
     }),
     "/v1/studio/assistant/threads/{thread_id}": () => ({ data: { ...existing, entries } }),
   });
@@ -1353,12 +1355,22 @@ describe("steer while it answers (board frame 8)", () => {
     await screen.findByText(text);
   };
 
-  it("a · while it works the box stays open: Steer the answer…, Enter steers, and Stop", async () => {
+  it("the box row shows the model; a long local name truncates and keeps its full name on hover", async () => {
+    const name = "Qwen3-Coder-30B-A3B-Instruct-MLX-4bit";
+    serve({ model: name });
+    await openDrawer();
+    const el = await screen.findByText(name);
+    expect(el.className).toContain("truncate");
+    expect(el.className).toContain("min-w-0");
+    expect(el.getAttribute("title")).toBe(name);
+  });
+
+  it("a · while it works the box stays open: Steer the answer…, and Stop", async () => {
     serveSteer([entry(1, { kind: "user", text: "Make a rainy London still" })]);
     await openDrawer();
     await waitFor(() => expect(box().getAttribute("placeholder")).toBe("Steer the answer…"));
     expect((box() as HTMLTextAreaElement).disabled).toBe(false);
-    expect(screen.getByText("steers").textContent).toBe("Enter steers");
+    expect(screen.queryByText("steers")).toBeNull();
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
     // idle: as before
     act(() =>
