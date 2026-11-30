@@ -1236,7 +1236,9 @@ the Timeline and Export phase 3 (Upscale: the Timeline and Export).
   1296×720, 1944×1080), `2x` doubles both sides, `{width, height}` both given (multiples of 8). A size whose both
   sides are no bigger than the take's is `Already <w>×<h> or bigger`; a side above 2048 is `Over 2048 a side`.
 - **The memory plan and estimate** (MP = the new size's megapixels, f = the take's frames up to 125 a chunk):
-  3B untiled `max(30, 7 + 0.26 × MP × f)` GB, tiled `7 + 0.18 × MP × f`; 7B 9 GB more (39 GB the floor); time 3B
+  3B untiled `max(30, 7 + 0.26 × MP × f)` GB, tiled `7 + 0.18 × MP × f`, both plus `0.048 × MP × (frames − 125)`
+  past a chunk (the child's whole-take copies; frames with no count: duration × fps, 24 when unknown); 7B 9 GB more
+  (39 GB the floor); time 3B
   `20 + 2.4 × MP × frames` s, 7B `25 + 2.8 × MP × frames` s, tiles × 1.3. Tiles `auto` is on when the untiled peak
   is over the host's budget or the size is above the measured 1280×736 (MP 0.95); `off` above it is refused
   `Untiled is measured up to 1280×736: tiles on`; a peak over the budget even tiled is `Needs <n> GB · has <m>: a

@@ -108,7 +108,7 @@ The owner's question: "how will it fit in h3 workflow". The answer: one Run, two
    repo nor imported by the runner or any helmstudio service.
 2. No venv of its own (owner, 2026-11-30: "we should try to minimise the duplicate libraries for model code",
    "downloading comfyui in runner only"): ComfyUI's few extra libraries are a `seedvr2` extra of the runner's
-   pyproject (synced as `--extra torch --extra seedvr2`; a sync without it removes them), on the runner's one torch
+   pyproject (synced as `--extra torch --extra revoice --extra seedvr2`, always all three; a sync without it removes them), on the runner's one torch
    2.15 and Python 3.14. The child runs on the runner's own interpreter; the only download is ComfyUI's pinned source.
 3. Nothing stays resident after a run (the child exits: about 37 GB freed), and the run's memory is the child's.
 4. The pack gets the Models page, downloads, presence, the memory plan, placement on GPU hosts, progress and Stop.
@@ -412,6 +412,14 @@ The Timeline and Export, on API 1.124 extended (contracts/README.md "Upscale: th
     Revoice's (decided overnight, 2026-11-30).
 44. The Timeline's clip.upscale sits after Re-render… (the board's 5C), not beside Revoice… (decided overnight,
     2026-11-30).
+45. After review: past 125 frames the plan's peak adds the child's whole-take copies at the new size (about
+    0.048 GB a megapixel a frame; not measured, so it errs high and a long take at 1280×736 may be refused until one
+    is measured); a take with no frame count is planned at its length × fps (24 when unknown) (decided overnight,
+    2026-11-30).
+46. After review: a draft's upscale goes to the board's canvas as it is when the draft ends, and queues nothing when
+    the draft is already stale (its block off, its inputs changed, Draft, then upscale off, or a newer draft), the
+    reason kept as the block's error; Run on a block whose draft's upscale is refused makes a new draft instead of
+    refusing (decided overnight, 2026-11-30).
 
 ## Open questions
 

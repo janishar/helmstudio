@@ -55,7 +55,8 @@ type upscaleTake struct {
 func readUpscaleTake(ctx context.Context, tx pgx.Tx, ownerID, takeID string) (upscaleTake, error) {
 	var t upscaleTake
 	var w, h *int
-	err := tx.QueryRow(ctx, `SELECT kind, session_id::text, title, width, height, coalesce((video->>'frames')::int, 0),
+	err := tx.QueryRow(ctx, `SELECT kind, session_id::text, title, width, height, coalesce((video->>'frames')::int,
+		round((video->>'duration_s')::float8 * coalesce((video->>'fps')::float8, 24))::int, 0),
 		coalesce((video->>'duration_s')::float8, 0)
 		FROM takes WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL AND ready`, takeID, ownerID).
 		Scan(&t.Kind, &t.SessionID, &t.Title, &w, &h, &t.Frames, &t.Seconds)
@@ -109,9 +110,12 @@ func sizeReason(w, h int, t upscaleTake) *string {
 // upscaleCost is a model's planned peak (GB) and time (s) at w×h over frames, tiled or not (README Upscale).
 func upscaleCost(variant string, tiled bool, w, h, frames int) (float64, float64) {
 	mp, f := float64(w*h)/1e6, float64(min(frames, upscaleChunk))
-	peak := max(upscaleFloorGB, 7+0.26*mp*f)
+	// past a chunk, the child's whole-take float32 copies at the new size (about 4 of 12 bytes a pixel; only the DiT
+	// is chunked). ponytail: not measured past 124 frames, so it errs high; measure a long take and refit
+	long := 0.048 * mp * float64(max(0, frames-upscaleChunk))
+	peak := max(upscaleFloorGB, 7+0.26*mp*f) + long
 	if tiled {
-		peak = 7 + 0.18*mp*f
+		peak = 7 + 0.18*mp*f + long
 	}
 	seconds := 20 + 2.4*mp*float64(frames)
 	if variant == "7b" {
@@ -379,6 +383,9 @@ func (s *Service) upscaleTool(ctx context.Context, caller common.Caller, req *me
 	}
 	if !utility.IsUUID(a.TakeID) {
 		return toolErr("invalid", "args: take_id must be a uuid")
+	}
+	if a.Board != nil && a.Timeline != nil {
+		return toolErr("invalid", "args: board or timeline, not both")
 	}
 	body := &dto.UpscaleRequest{Size: a.Size, Model: a.Model, Tiles: a.Tiles, Plan: true, Timeline: a.Timeline}
 	var board *dto.MagicUpscale

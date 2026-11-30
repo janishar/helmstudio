@@ -480,6 +480,9 @@ func (s *mcpServer) upscale(ctx context.Context, in args) (any, error) {
 	path, body := "/takes/"+in.esc("take_id")+"/upscale", in.pick("size", "model", "tiles", "plan", "timeline")
 	plan, _ := in["plan"].(bool)
 	if board, ok := in["board"].(map[string]any); ok {
+		if _, both := in["timeline"]; both {
+			return nil, fmt.Errorf("upscale: board or timeline, not both")
+		}
 		on := args(board)
 		path = "/magic/boards/" + on.esc("board_id") + "/blocks/" + on.esc("block") + "/upscale"
 		body["revision"] = board["revision"]

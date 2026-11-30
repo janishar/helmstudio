@@ -96,3 +96,32 @@ def test_draft_then_upscale_in_one_run(api):
     blk = board["doc"]["blocks"][0]
     assert blk["takes"][-1] == final and board["takes"][final]["width"] == 1280
     assert "made_at" not in board["status"]["s1"]
+
+
+def test_a_stale_draft_queues_no_upscale(api):
+    doc = board_doc()
+    doc["blocks"][0]["request"]["advanced"] = {
+        "video.delay_ms": 3000
+    }  # time to edit while the draft runs
+    b = ok(api.post(BOARDS, json={"name": "Stale", "doc": doc}), 201)
+    base = f"{BOARDS}/{b['id']}"
+    ops = [{"op": "canvas", "draft": {"height": 480, "model": "3b"}}]
+    ok(api.post(f"{base}/edits", json={"base_revision": 1, "ops": ops}))
+    draft = ok(api.post(f"{base}/run", json={"revision": 2, "blocks": ["s1"]}), 202)["started"][0][
+        "run_id"
+    ]
+    ops = [
+        {
+            "op": "block",
+            "id": "s1",
+            "set": {"request": {**doc["blocks"][0]["request"], "prompt": "a lamb, sun"}},
+        }
+    ]
+    ok(api.post(f"{base}/edits", json={"base_revision": 2, "ops": ops}))
+    assert wait_run(api, draft)["status"] == "succeeded"
+
+    board = wait_for(
+        lambda: (x := ok(api.get(base)))["status"]["s1"].get("error") and x, what="the refusal"
+    )
+    assert board["status"]["s1"]["error"] == "Upscale: the inputs changed"
+    assert not any(r.get("upscale_of") for r in board["runs"])

@@ -31,7 +31,7 @@ torch = [
     "timm>=1.0.31",
 ]
 # the revoice pack's child (plan 47: htdemucs, DiariZen, Seed-VC v2) on the runner's own torch, so no second torch
-# venv: synced with `--extra torch --extra revoice` (uv sync is exact: a sync without it removes these). Seed-VC
+# venv: synced with `--extra torch --extra revoice --extra seedvr2` (uv sync is exact: a sync without one removes it). Seed-VC
 # (GPL-3.0) is NOT a dependency: packs/revoice/native.py fetches its pinned source and only the child adds it to
 # sys.path. DiariZen and its pyannote-audio 3.1.1 fork (MIT) come from the owner's fork (2026-11-30), pinned by the
 # commit (uv locks a git source by its commit; uv takes no fallback URL: GOTCHAS.md).

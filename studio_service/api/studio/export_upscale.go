@@ -1,11 +1,13 @@
 package studio
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"math"
 
 	"github.com/jackc/pgx/v5"
 
@@ -61,8 +63,12 @@ func upscaleTakeOf(row gallerymodel.Take) upscaleTake {
 	var v struct {
 		Frames    int     `json:"frames"`
 		DurationS float64 `json:"duration_s"`
+		FPS       float64 `json:"fps"`
 	}
 	_ = json.Unmarshal(row.Video, &v)
+	if v.Frames == 0 { // no frame count: its length at its fps (24 when unknown)
+		v.Frames = int(math.Round(v.DurationS * cmp.Or(v.FPS, 24)))
+	}
 	return upscaleTake{Kind: row.Kind, SessionID: row.SessionID, Title: row.Title, Width: deref(row.Width),
 		Height: deref(row.Height), Frames: v.Frames, Seconds: v.DurationS}
 }

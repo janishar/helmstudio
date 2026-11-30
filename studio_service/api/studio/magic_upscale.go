@@ -263,15 +263,15 @@ func (s *Service) upscaleDraft(ctx context.Context, tx pgx.Tx, caller common.Cal
 	if err != nil {
 		return nil, false, err
 	}
-	if err := planRefused(plan); err != nil {
-		return nil, false, err
+	if plan.Reason != nil {
+		return nil, false, nil // refused: Run makes a new draft (its upscale's refusal is then the block's error)
 	}
 	run, err := s.boardUpscaleRun(ctx, tx, caller, row, d, b, draft, takeHash(d, b, runs, draft), plan, workflow, node)
 	return []dto.Run{run}, true, err
 }
 
 // ChainUpscale queues a draft run's upscale when it succeeds (API 1.124; the projector calls it in the transaction
-// that made run terminal): the draft's first take to the canvas it was asked for, as a board run of its block, made
+// that made run terminal): the draft's first take to the board's canvas as it is then, as a board run of its block, made
 // as the run's owner. One that cannot be made leaves the draft as the block's take, the reason kept on the draft's
 // row (its block's status error).
 func (s *Service) ChainUpscale(ctx context.Context, tx pgx.Tx, run model.Run) error {
@@ -347,6 +347,23 @@ func (s *Service) chainIn(ctx context.Context, tx pgx.Tx, caller common.Caller, 
 	if b == nil {
 		return "", "", nil
 	}
+	// a draft already stale queues nothing: its block off, its inputs changed, Draft, then upscale turned off, or a
+	// newer draft asked for
+	var newer bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM magic_runs WHERE board_id = $1 AND block = $2 AND draft
+		AND created_at > (SELECT created_at FROM magic_runs WHERE run_id = $3))`, boardID, block, runID).Scan(&newer); err != nil {
+		return "", "", err
+	}
+	switch {
+	case d.IsOff(b):
+		return "", "the block is off", nil
+	case !sameInputs(d, b, hash):
+		return "", "the inputs changed", nil
+	case draftFor(s.registry.Workflows(), d, b) == nil:
+		return "", "Draft, then upscale is off", nil
+	case newer:
+		return "", "a newer draft", nil
+	}
 	t, err := readUpscaleTake(ctx, tx, caller.ID, take)
 	if err != nil {
 		return "", "", err
@@ -354,8 +371,9 @@ func (s *Service) chainIn(ctx context.Context, tx pgx.Tx, caller common.Caller, 
 	if why := upscaleCheck(t); why != "" {
 		return "", why, nil
 	}
+	// at the canvas as it is now (it may have changed while the draft ran), so magic_runs' size is the upscale's
 	plan, workflow, node, err := s.upscalePlan(ctx, tx, caller.ID, t, &dto.UpscaleRequest{
-		Size: &dto.UpscaleSize{Width: key.Width, Height: key.Height}, Model: &key.Model, Tiles: &key.Tiles}, nil)
+		Size: &dto.UpscaleSize{Named: "canvas"}, Model: &key.Model, Tiles: &key.Tiles}, &d.Target)
 	if err != nil {
 		return "", "", err
 	}
