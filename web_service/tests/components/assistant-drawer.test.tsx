@@ -10,7 +10,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { api, type S } from "@/lib/api";
 import { done, type Handler } from "@/lib/assistant";
 import { closeMenu } from "@/components/context-menu";
-import { answer } from "./helpers";
+import { answer, take } from "./helpers";
+import { remember } from "@/lib/take-cache";
 
 let path = "/";
 const push = vi.fn();
@@ -187,7 +188,14 @@ describe("the drawer", () => {
       hidden: false,
       fields: { screen: "create", prompt: "a rainy street" },
     });
-    expect(p.screen.actions).toEqual(["navigate", "await", "change"]);
+    expect(p.screen.actions).toEqual([
+      "navigate",
+      "await",
+      "readScreen",
+      "menu",
+      "press",
+      "change",
+    ]);
     expect(Date.parse(p.screen.as_of)).toBeGreaterThan(0);
     fireEvent.keyDown(window, { key: "j", ctrlKey: true });
     expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
@@ -510,6 +518,35 @@ describe("a turn's actions in this tab", () => {
     expect(yes).not.toHaveBeenCalled();
   });
 
+  it("Always allow on an Undo-able change's card: its Yes now, and that kind's next one in this chat runs without it", async () => {
+    // plan 46, owner 2026-11-29 ("Always allow" for Undo-able presses: yes)
+    const posts = serve({ existing: thread() });
+    const yes = vi.fn(async () => done("Applied · Shot 2 › Duplicate"));
+    const press = () => ({
+      card: {
+        kind: "board_edit",
+        title: "Assistant's change",
+        rows: [["Change", "Shot 2 › Duplicate"]] as [string, string][],
+        tags: ["changes the board"],
+        go: "APPLY",
+        fine: "",
+        always: true,
+      },
+      yes,
+    });
+    await openDrawer(<Screen actions={{ generate: press }} />);
+    await waitFor(() => expect(onEvent).not.toBeNull());
+    park([{ id: id(0), name: "generate", args: {} }]);
+    fireEvent.click(await screen.findByRole("button", { name: "Always allow" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(yes).toHaveBeenCalledTimes(1);
+    park([{ id: id(0, 2), name: "generate", args: {} }], 2);
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(yes).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("region", { name: "Confirm: Assistant's change" })).toBeNull();
+    expect(posts[1]).toMatchObject({ results: [{ status: "done" }] });
+  });
+
   it("an action the screen does not have, or with bad arguments, fails without running", async () => {
     const posts = serve({ existing: thread() });
     const seeds = vi.fn(() => done("Set seeds"));
@@ -732,6 +769,43 @@ describe("other tabs, server cards, limits, memory", () => {
     expect(screen.getByText("deepseek: the provider is busy or down (HTTP 429)")).toBeTruthy();
   });
 
+  it("the check lines (plan 46 §3): Checked, Doesn't match with its frame, Not checked by eye", async () => {
+    const t = "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d";
+    remember([take({ id: t, title: "Frame 3", thumb_url: "https://files.test/t.webp" })]);
+    const line = (n: number, check: S<"AssistantLine">["check"], text: string) =>
+      entry(n, { kind: "line", line: { id: id(n), status: "done", text, undo: false, check } });
+    serve({
+      existing: thread(),
+      entries: [
+        line(
+          1,
+          { state: "matched", text: "Shot 9 is now 9a and 9b" },
+          "Checked · Shot 9 is now 9a and 9b",
+        ),
+        line(
+          2,
+          { state: "differs", text: "a wide shot", frame: { take_id: t } },
+          "Doesn't match · a wide shot",
+        ),
+        line(
+          3,
+          { state: "not_checked", text: "no vision model on your machines" },
+          "Not checked by eye · …",
+        ),
+      ],
+    });
+    await openDrawer();
+    const ok = (await screen.findByText("Checked")).closest("li")!;
+    expect(ok.className).toBe("chk");
+    expect(ok.textContent).toBe("Checked · Shot 9 is now 9a and 9b");
+    const dif = screen.getByText("Doesn't match").closest("li")!;
+    expect(dif.className).toBe("chk dif");
+    expect(within(dif).getByRole("button", { name: "Open Frame 3" })).toBeTruthy();
+    const nc = screen.getByText(/^Not checked by eye · no vision model/).closest("li")!;
+    expect(nc.className).toBe("chk nc");
+    expect(within(ok).queryByRole("button")).toBeNull(); // no frame on Checked (owner, 2026-11-29)
+  });
+
   it("a Remembered line's Undo deletes the memory item", async () => {
     const mem = "99999999-2222-4333-8444-555555555555";
     serve({
@@ -895,7 +969,15 @@ describe("other tabs, server cards, limits, memory", () => {
     const s = reg!.summary();
     expect(s.fields).toMatchObject({ screen: "graph", node_count: 5, prompt: "a rainy street" });
     expect(s.ids).toEqual({ session_id: "s1", node: "lora" });
-    expect(s.actions).toEqual(["navigate", "await", "addNode", "view"]);
+    expect(s.actions).toEqual([
+      "navigate",
+      "await",
+      "readScreen",
+      "menu",
+      "press",
+      "addNode",
+      "view",
+    ]);
     const r = await reg!.run(
       { id: id(0), name: "view", args: { view: "studio" } as never },
       () => undefined,
@@ -1442,6 +1524,27 @@ describe("alpha.2: size, answers that read well, polish (board frames 9, 10, 14)
   const drawer = () => screen.queryByRole("complementary", { name: "Assistant" });
   const bar = (name: string | RegExp) => screen.getByRole("button", { name });
 
+  it("Relaxed only in full screen (owner, 2026-11-30): on by default, the icon says what a click does, remembered; the drawer is always Compact", async () => {
+    localStorage.removeItem("helm.assistant.relaxed");
+    serve();
+    await openDrawer();
+    expect(screen.queryByRole("button", { name: "Compact" })).toBeNull();
+    expect(drawer()!.className).not.toContain("relaxed");
+    fireEvent.click(screen.getByRole("button", { name: /^Full screen/ }));
+    expect(drawer()!.className).toContain("relaxed"); // the default in full screen
+    fireEvent.click(screen.getByRole("button", { name: "Compact" }));
+    expect(drawer()!.className).not.toContain("relaxed");
+    expect(screen.getByRole("button", { name: "Relaxed" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Back to the drawer/ }));
+    expect(screen.queryByRole("button", { name: "Relaxed" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Full screen/ }));
+    expect(drawer()!.className).not.toContain("relaxed"); // Compact remembered
+    fireEvent.click(screen.getByRole("button", { name: "Relaxed" }));
+    expect(drawer()!.className).toContain("relaxed");
+    fireEvent.click(screen.getByRole("button", { name: /^Back to the drawer/ }));
+    expect(drawer()!.className).not.toContain("relaxed"); // the drawer: Compact
+  });
+
   it("full screen, back with Esc or ⇧⌘J; Minimize to the bar, which opens it as left; Close ends both", async () => {
     serve();
     await openDrawer();
@@ -1889,7 +1992,7 @@ describe("Auto mode (API 1.68, board frame 13)", () => {
         }),
       }),
     );
-    expect(await screen.findByText("4 of 8 takes this hour")).toBeTruthy();
+    expect(await screen.findByText("4 of 40 takes this hour")).toBeTruthy();
   });
 });
 

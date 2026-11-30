@@ -192,6 +192,74 @@
        "id"
       ]
      }
+    },
+    "readScreen": {
+     "description": "Read a part of the screen summary that `more` names, whole (pages of 24000 characters: pass the answer's `next` as from for the rest).",
+     "effect": "line",
+     "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "part": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_]{1,64}$"
+       },
+       "from": {
+        "type": "integer",
+        "minimum": 0
+       }
+      },
+      "required": [
+       "part"
+      ]
+     }
+    },
+    "menu": {
+     "description": "The menu of a thing as the user would see it: its items by id, with label, keys, the greyed reason (off), ticks and submenus. on: the thing's id (a block, clip, lane, asset, track, marker…) or selection; the screen's summary names what its items hold.",
+     "effect": "line",
+     "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "on": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       }
+      },
+      "required": [
+       "on"
+      ]
+     }
+    },
+    "press": {
+     "description": "Press a menu item by its id, as the user would: built again now, refused with its own greyed reason; an edit or a run asks on its card where the screen spends (Magic), an edit has Undo (Timeline). value: a length for an item that takes one, or the name a rename asks for.",
+     "effect": "line",
+     "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "on": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       },
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z][A-Za-z0-9_.:-]{0,127}$"
+       },
+       "value": {
+        "type": [
+         "string",
+         "number"
+        ]
+       }
+      },
+      "required": [
+       "on",
+       "id"
+      ]
+     }
     }
    }
   },
@@ -662,6 +730,169 @@
      },
      "card": "delete"
     }
+   },
+   "items": {
+    "element.delete": {
+     "on": [
+      "element"
+     ]
+    },
+    "element.edit": {
+     "on": [
+      "element"
+     ]
+    },
+    "element.insert": {
+     "on": [
+      "element"
+     ]
+    },
+    "lora.add": {
+     "on": [
+      "lora"
+     ]
+    },
+    "lora.delete": {
+     "on": [
+      "lora"
+     ]
+    },
+    "lora.rename": {
+     "on": [
+      "lora"
+     ]
+    },
+    "run.copy_error": {
+     "on": [
+      "run"
+     ]
+    },
+    "run.delete": {
+     "on": [
+      "run"
+     ]
+    },
+    "run.retry": {
+     "on": [
+      "run"
+     ]
+    },
+    "run.show_details": {
+     "on": [
+      "run"
+     ]
+    },
+    "take.add_to_timeline": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.compare": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.cover": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.delete": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.download": {
+     "on": [
+      "take"
+     ],
+     "yours": true
+    },
+    "take.explain_run": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.extend": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.full_screen": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.play": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.repaint": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.save_with_video": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.show": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.sound_only": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.star": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.use_in": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.use_in.*": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.use_in.timeline": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.vary": {
+     "on": [
+      "take"
+     ]
+    },
+    "voice.delete": {
+     "on": [
+      "voice"
+     ]
+    },
+    "voice.play": {
+     "on": [
+      "voice"
+     ]
+    },
+    "voice.rename": {
+     "on": [
+      "voice"
+     ]
+    },
+    "voice.use": {
+     "on": [
+      "voice"
+     ]
+    }
    }
   },
   "graph": {
@@ -1102,6 +1333,43 @@
       ]
      }
     }
+   },
+   "items": {
+    "node.rename": {
+     "on": [
+      "node"
+     ]
+    },
+    "node.open_memory": {
+     "on": [
+      "node"
+     ]
+    },
+    "node.duplicate": {
+     "on": [
+      "node"
+     ]
+    },
+    "node.delete": {
+     "on": [
+      "node"
+     ]
+    },
+    "canvas.add_node": {
+     "on": [
+      "canvas"
+     ]
+    },
+    "canvas.undo": {
+     "on": [
+      "canvas"
+     ]
+    },
+    "canvas.redo": {
+     "on": [
+      "canvas"
+     ]
+    }
    }
   },
   "batches": {
@@ -1264,6 +1532,28 @@
        }
       }
      }
+    }
+   },
+   "items": {
+    "pipeline.open": {
+     "on": [
+      "pipeline"
+     ]
+    },
+    "pipeline.run": {
+     "on": [
+      "pipeline"
+     ]
+    },
+    "pipeline.rename": {
+     "on": [
+      "pipeline"
+     ]
+    },
+    "pipeline.delete": {
+     "on": [
+      "pipeline"
+     ]
     }
    }
   },
@@ -1498,6 +1788,13 @@
               "boolean",
               "null"
              ]
+            },
+            "off": {
+             "type": [
+              "boolean",
+              "null"
+             ],
+             "description": "from 1.115: turn the clip off (true) or on (false or null)"
             },
             "hold": {
              "type": [
@@ -2109,6 +2406,35 @@
            }
           },
           {
+           "title": "detach",
+           "description": "from 1.115: Detach sound: a V1 video clip's own sound becomes an audio-track clip `id` (the same take; in, out, hold and speed as the clip's; `at` the clip's start; its gain_db, mute, fade_in and fade_out move over; `link` the V1 clip, so it follows ripples), on `track` (absent: the first audio track free over its span, else a new track); the V1 clip gets `mute` true and loses gain_db and fades. Refused: not a V1 clip `detach_track`, no take with sound `no_audio`, the track not free there `overlap`, nine tracks already `too_many_tracks` (contracts/README.md, Sound of a video and Turn off)",
+           "type": "object",
+           "required": [
+            "op",
+            "clip"
+           ],
+           "additionalProperties": false,
+           "properties": {
+            "op": {
+             "const": "detach"
+            },
+            "clip": {
+             "type": "string",
+             "pattern": "^[a-z0-9]{1,16}$",
+             "description": "a slot's id, stable across edits and revisions; the editor makes new ones (unique in the document)"
+            },
+            "track": {
+             "type": "string",
+             "pattern": "^A[2-9]$"
+            },
+            "id": {
+             "type": "string",
+             "pattern": "^[a-z0-9]{1,16}$",
+             "description": "the new clip's id (absent: studio makes one)"
+            }
+           }
+          },
+          {
            "title": "canvas",
            "type": "object",
            "required": [
@@ -2377,6 +2703,431 @@
       ]
      }
     }
+   },
+   "items": {
+    "clip.crossfade": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.detach_sound": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.revoice": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.upscale": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.fade_in": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.fade_out": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.leave_gap": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.make_shot": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.mark_range": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.move_to_track": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.move_to_track.*": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.move_to_track.new": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.mute": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.mute_sound": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.new_shot": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.offer.*": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.offers_loading": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.put_sound_back": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.redo_shot": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.remove": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.remove_fades": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.replace": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.replace.*": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.rerender": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.rerender_at_size": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.save_as_voice": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.split": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.turn_off": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.unlink": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.use_in": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.use_in.first_frame": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.use_in.last_frame": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.use_in_audio": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clips.deselect": {
+     "on": [
+      "selection"
+     ]
+    },
+    "clips.leave_gaps": {
+     "on": [
+      "selection"
+     ]
+    },
+    "clips.remove": {
+     "on": [
+      "selection"
+     ]
+    },
+    "clips.replace": {
+     "on": [
+      "selection"
+     ]
+    },
+    "clips.rerender": {
+     "on": [
+      "selection"
+     ]
+    },
+    "clips.rerender_at_size": {
+     "on": [
+      "selection"
+     ]
+    },
+    "clips.turn_off": {
+     "on": [
+      "selection"
+     ]
+    },
+    "fit": {
+     "on": [
+      "clip"
+     ]
+    },
+    "fit.contain": {
+     "on": [
+      "clip"
+     ]
+    },
+    "fit.crop": {
+     "on": [
+      "clip"
+     ]
+    },
+    "fit.default": {
+     "on": [
+      "clip"
+     ]
+    },
+    "fit.fit_height": {
+     "on": [
+      "clip"
+     ]
+    },
+    "fit.fit_width": {
+     "on": [
+      "clip"
+     ]
+    },
+    "gap.add_clips": {
+     "on": [
+      "gap"
+     ]
+    },
+    "gap.add_marker": {
+     "on": [
+      "gap"
+     ]
+    },
+    "gap.close": {
+     "on": [
+      "gap"
+     ]
+    },
+    "gap.new_line": {
+     "on": [
+      "gap"
+     ]
+    },
+    "gap.new_shot": {
+     "on": [
+      "gap"
+     ]
+    },
+    "marker.remove": {
+     "on": [
+      "marker"
+     ]
+    },
+    "marker.rename": {
+     "on": [
+      "marker"
+     ]
+    },
+    "ruler.add_marker": {
+     "on": [
+      "ruler"
+     ]
+    },
+    "ruler.clear_range": {
+     "on": [
+      "ruler"
+     ]
+    },
+    "ruler.hover_scrub": {
+     "on": [
+      "ruler"
+     ]
+    },
+    "ruler.mark_in": {
+     "on": [
+      "ruler"
+     ]
+    },
+    "ruler.mark_out": {
+     "on": [
+      "ruler"
+     ]
+    },
+    "ruler.snapping": {
+     "on": [
+      "ruler"
+     ]
+    },
+    "sound.detach": {
+     "on": [
+      "sound"
+     ]
+    },
+    "sound.louder": {
+     "on": [
+      "sound"
+     ]
+    },
+    "sound.mute": {
+     "on": [
+      "sound"
+     ]
+    },
+    "sound.quieter": {
+     "on": [
+      "sound"
+     ]
+    },
+    "speed": {
+     "on": [
+      "clip"
+     ]
+    },
+    "speed.fill": {
+     "on": [
+      "clip"
+     ]
+    },
+    "speed.fill_to_next": {
+     "on": [
+      "clip"
+     ]
+    },
+    "speed.trim": {
+     "on": [
+      "clip"
+     ]
+    },
+    "tool.blade": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.hover_scrub": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.overwrite": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.panel": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.range": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.select": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.shortcuts": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.snapping": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.trim": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "track.add_clips": {
+     "on": [
+      "track"
+     ]
+    },
+    "track.add_track": {
+     "on": [
+      "track"
+     ]
+    },
+    "track.mute": {
+     "on": [
+      "track"
+     ]
+    },
+    "track.new_line": {
+     "on": [
+      "track"
+     ]
+    },
+    "track.remove": {
+     "on": [
+      "track"
+     ]
+    },
+    "zoom.fit": {
+     "on": [
+      "ruler",
+      "toolbar"
+     ]
+    },
+    "zoom.in": {
+     "on": [
+      "ruler",
+      "toolbar"
+     ]
+    },
+    "zoom.out": {
+     "on": [
+      "ruler",
+      "toolbar"
+     ]
+    }
    }
   },
   "gallery": {
@@ -2403,7 +3154,7 @@
      }
     },
     "filter": {
-     "description": "Filter takes.",
+     "description": "Filter takes; stack groups versions, stack_id opens one, place narrows to a project, board or batch.",
      "effect": "line",
      "input": {
       "type": "object",
@@ -2422,7 +3173,8 @@
        "source": {
         "type": "string",
         "minLength": 1,
-        "maxLength": 40
+        "maxLength": 40,
+        "description": "create, magic, pipeline, export, upload, import or frame"
        },
        "starred": {
         "type": "boolean"
@@ -2431,6 +3183,20 @@
         "type": "string",
         "format": "uuid",
         "description": "a batch's collection"
+       },
+       "stack": {
+        "type": "boolean",
+        "description": "the Stack toggle: a take's versions and seeds as one item"
+       },
+       "stack_id": {
+        "type": "string",
+        "format": "uuid",
+        "description": "open this stack: its members"
+       },
+       "place": {
+        "type": "string",
+        "format": "uuid",
+        "description": "a place's id (list_places): a project, a board or a batch"
        }
       }
      }
@@ -2611,6 +3377,174 @@
      },
      "card": "delete"
     }
+   },
+   "items": {
+    "take.add_to_timeline": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.delete": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.edit": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.revoice": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.upscale": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.export_file": {
+     "on": [
+      "take"
+     ],
+     "yours": true
+    },
+    "take.full_screen": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.offer.*": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.play": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.rename": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.reuse_settings": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.save_as_element": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.save_as_look": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.save_as_pipeline": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.sound_only": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.star": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.use_in": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.use_in.*": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.use_in.first_frame": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.use_in.last_frame": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.make_cover": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.show_in_stack": {
+     "on": [
+      "take"
+     ]
+    },
+    "stack.open": {
+     "on": [
+      "take"
+     ]
+    },
+    "stack.star_all": {
+     "on": [
+      "take"
+     ]
+    },
+    "stack.add_all_to_timeline": {
+     "on": [
+      "take"
+     ]
+    },
+    "stack.delete_all": {
+     "on": [
+      "take"
+     ]
+    },
+    "place.only": {
+     "on": [
+      "place"
+     ]
+    },
+    "place.open": {
+     "on": [
+      "place"
+     ]
+    },
+    "takes.add_to_timeline": {
+     "on": [
+      "selection"
+     ]
+    },
+    "takes.delete": {
+     "on": [
+      "selection"
+     ]
+    },
+    "takes.done": {
+     "on": [
+      "selection"
+     ]
+    },
+    "takes.save_as_element": {
+     "on": [
+      "selection"
+     ]
+    },
+    "takes.star": {
+     "on": [
+      "selection"
+     ]
+    }
    }
   },
   "models": {
@@ -2710,6 +3644,44 @@
      },
      "card": "delete"
     }
+   },
+   "items": {
+    "variant.cancel_download": {
+     "on": [
+      "variant"
+     ]
+    },
+    "variant.copy.*": {
+     "on": [
+      "variant"
+     ]
+    },
+    "variant.delete": {
+     "on": [
+      "variant"
+     ]
+    },
+    "variant.download": {
+     "on": [
+      "variant"
+     ]
+    },
+    "variant.licence": {
+     "on": [
+      "variant"
+     ]
+    },
+    "variant.open": {
+     "on": [
+      "variant"
+     ]
+    },
+    "variant.show_in_finder": {
+     "on": [
+      "variant"
+     ],
+     "yours": true
+    }
    }
   },
   "magic": {
@@ -2791,6 +3763,921 @@
        "at_s"
       ]
      }
+    }
+   },
+   "items": {
+    "asset.copy_handle": {
+     "on": [
+      "asset"
+     ]
+    },
+    "asset.delete": {
+     "on": [
+      "asset"
+     ]
+    },
+    "asset.import_view": {
+     "on": [
+      "asset"
+     ]
+    },
+    "asset.make_views": {
+     "on": [
+      "asset"
+     ]
+    },
+    "asset.open": {
+     "on": [
+      "asset"
+     ]
+    },
+    "asset.rename": {
+     "on": [
+      "asset"
+     ]
+    },
+    "asset.show_used": {
+     "on": [
+      "asset"
+     ]
+    },
+    "asset.voice": {
+     "on": [
+      "asset"
+     ]
+    },
+    "block.add_effect": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.add_effect.grade": {
+     "on": [
+      "block",
+      "selection"
+     ]
+    },
+    "block.add_effect.stabilize": {
+     "on": [
+      "block",
+      "selection"
+     ]
+    },
+    "block.compare_takes": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.upscale": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.crossfade": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.delete": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.duplicate": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.fade_in": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.fade_out": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.fit_to_shot": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.fit_to_shots": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.generate_from_board": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.go_to_tied": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.loop": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.louder": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.make_from_video": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.make_sound": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.model": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.model.*": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.move_to_lane": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.move_to_lane.*": {
+     "on": [
+      "block",
+      "selection"
+     ]
+    },
+    "block.open": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.pin": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.play": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.put_sound_back": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.quieter": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.redraw": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.references": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.references.add": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.references.clear": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.remove_fades": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.replace_with_image": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.reset_level": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.rough_cut": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.run": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.run_up_to_here": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.sound": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.split": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.stop": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.style": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.style.film": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.style.full": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.style.rough": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.style.sketch": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.tie_to": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.tie_to.*": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.tie_to.all_shots": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.turn_off": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.turn_on_lane": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.unlink": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.unpin": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.use_as_reference": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.use_as_reference.*": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.use_last_frame": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.voice": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.voice.*": {
+     "on": [
+      "block"
+     ]
+    },
+    "board.add_lane": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.mode.insert": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.mode.overwrite": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.play": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.redo": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.run": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.side_panel": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.snap": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.stop_runs": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.undo": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "boards.delete": {
+     "on": [
+      "board"
+     ]
+    },
+    "boards.new": {
+     "on": [
+      "board"
+     ]
+    },
+    "boards.open": {
+     "on": [
+      "board"
+     ]
+    },
+    "boards.rename": {
+     "on": [
+      "board"
+     ]
+    },
+    "boards.sample": {
+     "on": [
+      "board"
+     ]
+    },
+    "effect.copy_to_selected": {
+     "on": [
+      "effect"
+     ]
+    },
+    "effect.edit": {
+     "on": [
+      "effect"
+     ]
+    },
+    "effect.remove": {
+     "on": [
+      "effect"
+     ]
+    },
+    "effect.turn_off": {
+     "on": [
+      "effect"
+     ]
+    },
+    "empty.add.frame": {
+     "on": [
+      "empty"
+     ]
+    },
+    "empty.add.image": {
+     "on": [
+      "empty"
+     ]
+    },
+    "empty.add.music": {
+     "on": [
+      "empty"
+     ]
+    },
+    "empty.add.sound": {
+     "on": [
+      "empty"
+     ]
+    },
+    "empty.add.video": {
+     "on": [
+      "empty"
+     ]
+    },
+    "empty.add.voice": {
+     "on": [
+      "empty"
+     ]
+    },
+    "empty.from_gallery": {
+     "on": [
+      "empty"
+     ]
+    },
+    "empty.paste": {
+     "on": [
+      "empty"
+     ]
+    },
+    "empty.playhead_here": {
+     "on": [
+      "empty"
+     ]
+    },
+    "fit": {
+     "on": [
+      "block"
+     ]
+    },
+    "fit.contain": {
+     "on": [
+      "block"
+     ]
+    },
+    "fit.crop": {
+     "on": [
+      "block"
+     ]
+    },
+    "fit.default": {
+     "on": [
+      "block"
+     ]
+    },
+    "fit.fit_height": {
+     "on": [
+      "block"
+     ]
+    },
+    "fit.fit_width": {
+     "on": [
+      "block"
+     ]
+    },
+    "history.restore": {
+     "on": [
+      "history"
+     ]
+    },
+    "join.crossfade": {
+     "on": [
+      "join"
+     ]
+    },
+    "join.cut": {
+     "on": [
+      "join"
+     ]
+    },
+    "join.dissolve": {
+     "on": [
+      "join"
+     ]
+    },
+    "join.fade": {
+     "on": [
+      "join"
+     ]
+    },
+    "join.generate_morph": {
+     "on": [
+      "join"
+     ]
+    },
+    "join.length": {
+     "on": [
+      "join"
+     ]
+    },
+    "join.length.*": {
+     "on": [
+      "join"
+     ]
+    },
+    "join.morph": {
+     "on": [
+      "join"
+     ]
+    },
+    "join.open_morph": {
+     "on": [
+      "join"
+     ]
+    },
+    "join.remove": {
+     "on": [
+      "join"
+     ]
+    },
+    "join.wipe": {
+     "on": [
+      "join"
+     ]
+    },
+    "lane.add_here": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.add_here.frame": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.add_here.image": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.add_here.music": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.add_here.sound": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.add_here.video": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.add_here.voice": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.default_kind": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.default_kind.frame": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.default_kind.image": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.default_kind.music": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.default_kind.sound": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.default_kind.video": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.default_kind.voice": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.delete": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.hide": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.move_down": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.move_up": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.new_below": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.rename": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.run": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.turn_off": {
+     "on": [
+      "lane"
+     ]
+    },
+    "multi.add_effect": {
+     "on": [
+      "selection"
+     ]
+    },
+    "multi.delete": {
+     "on": [
+      "selection"
+     ]
+    },
+    "multi.detach_sound": {
+     "on": [
+      "selection"
+     ]
+    },
+    "multi.duplicate": {
+     "on": [
+      "selection"
+     ]
+    },
+    "multi.move_to_lane": {
+     "on": [
+      "selection"
+     ]
+    },
+    "multi.run": {
+     "on": [
+      "selection"
+     ]
+    },
+    "proposal.apply": {
+     "on": [
+      "proposal"
+     ]
+    },
+    "proposal.discard": {
+     "on": [
+      "proposal"
+     ]
+    },
+    "ref.*": {
+     "on": [
+      "ref"
+     ]
+    },
+    "ref.insert_tag": {
+     "on": [
+      "ref"
+     ]
+    },
+    "ref.move_earlier": {
+     "on": [
+      "ref"
+     ]
+    },
+    "ref.move_later": {
+     "on": [
+      "ref"
+     ]
+    },
+    "ref.remove": {
+     "on": [
+      "ref"
+     ]
+    },
+    "ref.show": {
+     "on": [
+      "ref"
+     ]
+    },
+    "run.copy_id": {
+     "on": [
+      "run"
+     ]
+    },
+    "run.run_again": {
+     "on": [
+      "run"
+     ]
+    },
+    "section.play_from_here": {
+     "on": [
+      "section"
+     ]
+    },
+    "section.playhead_here": {
+     "on": [
+      "section"
+     ]
+    },
+    "send.open_in_timeline": {
+     "on": [
+      "send"
+     ]
+    },
+    "send.remove": {
+     "on": [
+      "send"
+     ]
+    },
+    "send.restore_board": {
+     "on": [
+      "send"
+     ]
+    },
+    "snapshot.compare": {
+     "on": [
+      "snapshot"
+     ]
+    },
+    "snapshot.delete": {
+     "on": [
+      "snapshot"
+     ]
+    },
+    "snapshot.rename": {
+     "on": [
+      "snapshot"
+     ]
+    },
+    "snapshot.restore": {
+     "on": [
+      "snapshot"
+     ]
+    },
+    "sound.detach": {
+     "on": [
+      "block"
+     ]
+    },
+    "sound.louder": {
+     "on": [
+      "block"
+     ]
+    },
+    "sound.mute": {
+     "on": [
+      "block"
+     ]
+    },
+    "sound.quieter": {
+     "on": [
+      "block"
+     ]
+    },
+    "sound.reset_level": {
+     "on": [
+      "block"
+     ]
+    },
+    "sound.revoice": {
+     "on": [
+      "block"
+     ]
+    },
+    "take.copy_id": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.pin": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.show": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.unpin": {
+     "on": [
+      "take"
+     ]
+    },
+    "tie.fit": {
+     "on": [
+      "tie"
+     ]
+    },
+    "tie.go_to": {
+     "on": [
+      "tie"
+     ]
+    },
+    "tie.tie_to": {
+     "on": [
+      "tie"
+     ]
+    },
+    "tie.unlink": {
+     "on": [
+      "tie"
+     ]
+    },
+    "time": {
+     "on": [
+      "block"
+     ]
+    },
+    "time.fill": {
+     "on": [
+      "block"
+     ]
+    },
+    "time.trim": {
+     "on": [
+      "block"
+     ]
+    },
+    "turn.move_down": {
+     "on": [
+      "turn"
+     ]
+    },
+    "turn.move_up": {
+     "on": [
+      "turn"
+     ]
+    },
+    "turn.remove": {
+     "on": [
+      "turn"
+     ]
+    },
+    "view.full_screen": {
+     "on": [
+      "view"
+     ]
+    },
+    "view.make_first": {
+     "on": [
+      "view"
+     ]
+    },
+    "view.rename": {
+     "on": [
+      "view"
+     ]
+    },
+    "view.take_off": {
+     "on": [
+      "view"
+     ]
     }
    }
   }

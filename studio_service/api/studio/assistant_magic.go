@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"math"
 	"net/http"
 	"net/url"
@@ -55,6 +54,8 @@ type magicArgs struct {
 	Width    *int           `json:"width"`
 	Height   *int           `json:"height"`
 	Advanced map[string]any `json:"advanced"`
+	// API 1.125: make_views without the sheet's reference
+	Reference *bool `json:"reference"`
 	// alpha.6: design_voice and save_voice
 	Design   *string `json:"design"`
 	Line     *string `json:"line"`
@@ -127,15 +128,25 @@ func (s *Service) magicTool(ctx context.Context, caller common.Caller, req *mess
 			out.Kinds = slices.DeleteFunc(out.Kinds, func(k dto.MagicKindInfo) bool { return k.Kind != *a.Kind })
 		}
 		return message.ToolsReply{Result: out}
-	case "show_board":
-		var board, plan json.RawMessage
+	case "show_board": // API 1.114: blocks or lane read just those whole; a big board comes short
+		var board, plan map[string]any
+		if _, ok := top["blocks"]; ok && len(a.Blocks) == 0 {
+			return toolErr("invalid", "args: blocks must name a block")
+		}
 		if refused := call(http.MethodGet, base+"?view=agent", nil, &board); refused != nil {
 			return *refused
+		}
+		if a.Blocks != nil || a.Lane != nil {
+			out, missing := pickBoard(board, a.Blocks, a.Lane)
+			if missing != "" {
+				return toolErr("not_found", "no %s on the board (show_board lists them)", missing)
+			}
+			return message.ToolsReply{Result: map[string]any{"board": out}}
 		}
 		if refused := call(http.MethodPost, base+"/plan", map[string]any{"stale": true}, &plan); refused != nil {
 			return *refused
 		}
-		return message.ToolsReply{Result: map[string]any{"board": board, "plan": plan}}
+		return message.ToolsReply{Result: shortBoard(board, plan)}
 	case "plan_board":
 		if len(pick) == 0 {
 			pick["stale"] = true // the tool's own default: what is not done
@@ -236,7 +247,13 @@ func (s *Service) magicConfirmed(ctx context.Context, caller common.Caller, req 
 			out = asked
 			return nil
 		}
-		out = s.magicTool(ctx, caller, req, &asked)
+		if req.Tool == "revoice" { // API 1.122: the same card, the take's routes
+			out = s.revoiceTool(ctx, caller, req)
+		} else if req.Tool == "upscale" { // API 1.124: the same card, the take's route
+			out = s.upscaleTool(ctx, caller, req)
+		} else {
+			out = s.magicTool(ctx, caller, req, &asked)
+		}
 		if out.Code == "internal" {
 			return nil
 		}
@@ -247,8 +264,7 @@ func (s *Service) magicConfirmed(ctx context.Context, caller common.Caller, req 
 		return err
 	})
 	if err != nil {
-		log.Printf("studio.tools %s: %v", req.CallID, err)
-		return toolErr("internal", "internal error")
+		return internalErr(ctx, "keeping the answer", err)
 	}
 	return out
 }
@@ -269,7 +285,7 @@ func (s *Service) magicCaller(ctx context.Context, caller common.Caller) magicCa
 		got, refused := s.localCall(ctx, caller, method, path, body)
 		if refused == nil && out != nil {
 			if err := json.Unmarshal(got, out); err != nil {
-				r := toolErr("internal", "internal error")
+				r := internalErr(ctx, "reading "+method+" "+strings.SplitN(path, "?", 2)[0], err)
 				return &r
 			}
 		}
@@ -303,8 +319,8 @@ func (s *Service) magicEditPreview(ctx context.Context, caller common.Caller, ca
 	_ = json.Unmarshal(tried.Board, &after)
 	was, err1 := magic.Parse(before.Doc)
 	is, err2 := magic.Parse(after.Doc)
-	if err1 != nil || err2 != nil {
-		r := toolErr("internal", "internal error")
+	if err := errors.Join(err1, err2); err != nil {
+		r := internalErr(ctx, "reading the board", err)
 		return nil, nil, &r
 	}
 	if assetLane(is, tried.Diff) {
@@ -323,7 +339,7 @@ func (s *Service) magicEditPreview(ctx context.Context, caller common.Caller, ca
 	if len(ids) > 0 {
 		plan, err := s.PlanMagicDoc(ctx, caller, after.ID, is, ids)
 		if err != nil {
-			r := toolErr("internal", "internal error")
+			r := internalErr(ctx, "estimating the edit", err)
 			return nil, nil, &r
 		}
 		n := 0
@@ -499,7 +515,7 @@ func (s *Service) magicRun(ctx context.Context, caller common.Caller, call magic
 // once, else the preview is run_blocks' {revision, plan, frames: [], rest} and the Yes starts them.
 func (s *Service) magicViews(ctx context.Context, caller common.Caller, call magicCall, base string, a magicArgs, confirmed, ask bool) message.ToolsReply {
 	views := &dto.MagicViewsCreate{Revision: a.Revision, Views: a.Views, Model: deref(a.Model), Width: a.Width,
-		Height: a.Height, Advanced: a.Advanced}
+		Height: a.Height, Advanced: a.Advanced, Reference: a.Reference}
 	start := func(seconds *float64) message.ToolsReply {
 		body := views
 		var out struct {
@@ -519,7 +535,7 @@ func (s *Service) magicViews(ctx context.Context, caller common.Caller, call mag
 		if errors.As(err, &refused) && refused.Code == http.StatusNotFound {
 			return toolErr("not_found", "%s", refused.Message)
 		}
-		return toolErr("internal", "internal error")
+		return internalErr(ctx, "planning the views", err)
 	}
 	if confirmed || (!plan.Ask && !ask) || len(plan.Blocks) == 0 { // no asset: the route says why
 		return start(plan.Seconds)

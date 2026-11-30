@@ -25,8 +25,10 @@ import contextlib
 import logging
 import os
 import re
+import shutil
 import signal
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -275,3 +277,45 @@ def serve(
         raise
     finally:
         c.stop()
+
+
+OK = ".commit-ok"  # marks a whole checkout fetched by fetch_commit
+
+
+def git(*args: str, cwd: Path) -> str:
+    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=600, check=False)
+    if r.returncode:
+        raise OSError((r.stderr.strip().splitlines() or [f"git {args[0]} failed"])[-1])
+    return r.stdout.strip()
+
+
+def fetch_commit(dest: Path, urls, rev: str, app: str, what: str) -> None:
+    """A child's GPL source (Seed-VC, ComfyUI) at commit rev into dest: from each of urls in turn (the owner's fork,
+    then upstream), `git fetch --depth 1 <url> <rev>`, kept only when HEAD is exactly rev (git checks every object by
+    its hash; GitHub's generated tarballs are not byte-stable, so no tarball SHA-256). No .git is kept; dest/OK marks it
+    whole. None gives it: RunError naming each one's reason."""
+    if not shutil.which("git"):
+        raise RunError(f"{app}'s setup needs git to fetch {what} (on a Mac: xcode-select --install)")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    why = []
+    for url in urls:
+        with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".get-") as tmp:
+            tmp = Path(tmp)
+            try:
+                git("init", "-q", cwd=tmp)
+                git("fetch", "-q", "--depth", "1", url, rev, cwd=tmp)
+                git("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD", cwd=tmp)
+                head = git("rev-parse", "HEAD", cwd=tmp)
+            except OSError as e:
+                why.append(f"{url}: {e}")
+                continue
+            if head != rev:
+                why.append(f"{url}: gave commit {head}, not {rev}")
+                continue
+            shutil.rmtree(tmp / ".git")
+            shutil.rmtree(dest, ignore_errors=True)
+            tmp.rename(dest)
+            tmp.mkdir()  # for the context's own cleanup
+        (dest / OK).touch()
+        return
+    raise RunError(f"{app}'s setup could not fetch {what} at {rev[:12]}: " + "; ".join(why))

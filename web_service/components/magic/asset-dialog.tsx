@@ -2,6 +2,8 @@
 // An asset opened (MagicBoard frame 6; plan 39 phase E): left, its sheet (views and expressions: made here with Make
 // views, imported from the Gallery as a copy, or a file), its voice as an orb to play or change, a note; right, where
 // it is used, lit on a small board. "new" makes one first (kind, name, handle). Each view has its right-click menu.
+import { SavedTextArea } from "@/components/expand-text";
+import { askName } from "@/components/name-dialog";
 import { stored } from "@/lib/hydrated";
 import { useRef, useState } from "react";
 import { ChevronDown, Images, Mic, Play, SlidersHorizontal, Upload } from "lucide-react";
@@ -243,6 +245,8 @@ function Body({
     savePick(a.board, p);
   };
   const [setup, setSetup] = useState(false);
+  // API 1.125: No reference: the views from their prompts only, not the first sheet picture (the sheet stays)
+  const [noRef, setNoRef] = useState(false);
   // a sheet view full screen (the media viewer: Esc closes, the arrows step through the sheet)
   const [full, setFull] = useState<number | null>(null);
   const sheetTake = useTakes(x.sheet);
@@ -308,8 +312,7 @@ function Body({
           type="button"
           className="chip bevel rounded-[10px] bg-s4"
           onClick={() => {
-            const name = prompt("Asset name", x.name)?.trim();
-            if (name && name !== x.name) set({ name });
+            void askName("Asset name", x.name).then((name) => name && set({ name }));
           }}
         >
           Rename
@@ -446,6 +449,7 @@ function Body({
                   width: w,
                   height: h,
                   ...(Object.keys(advanced).length && { advanced }),
+                  ...(noRef && x.sheet.length && { reference: false }),
                 });
                 setChosen(null);
                 setExtra([]);
@@ -455,6 +459,20 @@ function Body({
               Make {sel.length}
               {est != null && sel.length ? ` · ${estText(est * sel.length)}` : ""}
             </button>
+            <label
+              className="flex items-center gap-1.5 text-[12px] text-t2"
+              title={x.sheet.length ? "Not from the first view" : "No views yet"}
+            >
+              <button
+                type="button"
+                role="switch"
+                aria-checked={noRef && !!x.sheet.length}
+                disabled={!x.sheet.length}
+                className="dk-tog"
+                onClick={() => setNoRef(!noRef)}
+              />
+              No reference
+            </label>
             <button
               type="button"
               className="chip bevel rounded-[10px] bg-s4 text-[12px]"
@@ -607,12 +625,13 @@ function Body({
           )}
           <label className="flex flex-col gap-1.5">
             <h3 className="m-0 text-[13px]">Note</h3>
-            <textarea
+            <SavedTextArea
+              expand={`Note · @${x.handle}`}
               aria-label="Note"
               className="in min-h-14 px-2.5 py-2 text-[13px]"
-              defaultValue={x.note ?? ""}
+              saved={x.note ?? ""}
               placeholder="What it looks like: Make views and the Assistant read it"
-              onBlur={(e) => e.target.value !== (x.note ?? "") && set({ note: e.target.value })}
+              onSave={(note) => set({ note })}
             />
           </label>
         </section>

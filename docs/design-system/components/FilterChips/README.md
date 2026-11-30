@@ -1,10 +1,12 @@
 # FilterChips
 
-The Gallery's filters: one chip per kind and per source, pressed is the light chip.
+The Gallery's filters (and the picker's): a one-of choice is a Segmented control, an on/off narrowing is a chip.
 
-- `chip bevel` with `aria-pressed`. Pressed: `t1` fill, `p0` text, weight 600. Not pressed: `s3`, `t1` text.
-- Kinds: Images, Video, Audio. Sources: From Create, From Pipelines, From Timeline, Uploads. A batch filter shows as a clearable "Batch · <title>" chip.
-- Voice, Music and Sound replace Audio (audio takes carry a sound class).
+- **Kind:** a Segmented (`seg`, `aria-label="Kind"`): All, Images, Video, Audio (plan 49). Exactly one is lit; All is every kind, and it never clears the chips. With Audio lit a second Segmented (`aria-label="Audio"`) follows: All, Voice, Music, Sound (the API 1.79 classes); Audio stays lit while a class is picked, and the grid shows TakeRows.
+- **Filter ▾:** a `chip bevel` with the list-filter glyph, "Filter" and the count of what is on (mono 11px). It opens a `pop` (popover, anchored `bottom span-right`, 6px under it) with From (a small `t2` label, then a Segmented: Any, Create, Magic, Pipelines, Timeline, Uploads), the chip ★ Starred (on or off, `aria-pressed`), Place (a `t2` label, a 32px SearchField "Search", then a list up to 192px tall of 32px rows: the title, its take count mono 11px `t2` at the right; the picked row `s3`, `aria-pressed`; right-click: the place menu) and Clear (right, greyed when nothing is on). Place replaces This project (plan 49 phase 3, API 1.126).
+- **Stack:** after Filter ▾, a `chip bevel` with only the Layers glyph (`aria-label` and `title` "Stack", `aria-pressed`, lit `t1` fill); on by default, its off remembered per viewer (plan 49 phase 2, API 1.126).
+- **On chips:** under the bar, each filter that is on is a `chip bevel` with `t1` fill, `panel` text, weight 600 and an ×: "Stack · <name>" (an opened stack, first; × or Esc goes back, `aria-label` "Close stack"), Create, Starred, the place's title ("Clear place <title>"), "Sort · <name>", "Batch · <title>"; a press clears it (`aria-label` "Clear <label>").
+- Never mix a one-of choice with on/off chips in one row of the same chips (owner, 2026-11-30: "starred is subfilter").
 - All batches' state chips (Pipelines, Search.dc.html frame 5) are FilterChips beside the SearchField, one pressed at a time: All, Running, Waiting for you, Paused, Done, Failed (Failed keeps the stopped ones too), 30px tall.
 
 The consumer provides the label and the pressed state; a filter that cannot apply now is disabled with a `title` saying why.

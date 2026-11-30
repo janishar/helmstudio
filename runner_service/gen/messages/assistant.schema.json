@@ -83,6 +83,108 @@
         "fields": {
           "type": "object",
           "description": "the screen's own summary fields (22.4 table)"
+        },
+        "errors": {
+          "type": "array",
+          "maxItems": 100,
+          "description": "from 1.118 (plan 46): every red line the screen shows, as the user sees it, never cut and never moved to more; the screen's own first (Create's per field and row, with key), then the lines shown on the page",
+          "items": {
+            "type": "object",
+            "required": [
+              "where",
+              "text"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "where": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "the screen or the open dialog's title"
+              },
+              "field": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "description": "the field's key for the screen's change action (Create: generate.audios)"
+              },
+              "row": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "a row's mention (<Audio 1>)"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            }
+          }
+        },
+        "more": {
+          "type": "array",
+          "maxItems": 32,
+          "description": "from 1.118 (plan 46): the parts of fields left out whole to keep the summary short (about 6000 characters); the shell action readScreen {part} reads one",
+          "items": {
+            "type": "object",
+            "required": [
+              "part",
+              "what",
+              "chars"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "part": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]{1,64}$",
+                "description": "a key of fields"
+              },
+              "what": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "description": "what it holds (14 items)"
+              },
+              "chars": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "items": {
+          "type": "object",
+          "required": [
+            "on",
+            "title",
+            "items"
+          ],
+          "additionalProperties": false,
+          "description": "from 1.118 (plan 46): what the selection can do: its menu's items, one level (a submenu says more), so the model rarely calls menu first; press {on, id} picks one",
+          "properties": {
+            "on": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "$ref": "#/$defs/menuItem"
+              }
+            }
+          }
         }
       }
     },
@@ -246,6 +348,83 @@
                 "type": "string",
                 "maxLength": 500
               }
+            }
+          }
+        },
+        "check": {
+          "type": "object",
+          "required": [
+            "state",
+            "text"
+          ],
+          "additionalProperties": false,
+          "description": "from 1.118 (plan 46 §3): the check line: matched (Checked), differs (Doesn't match, with the frame it looked at), not_checked (Not checked by eye, and why)",
+          "properties": {
+            "state": {
+              "enum": [
+                "matched",
+                "differs",
+                "not_checked"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "frame": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "take_id"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "take_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "board_id",
+                    "at_s"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "board_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "at_s": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "timeline_id",
+                    "at_s"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "timeline_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "at_s": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                }
+              ],
+              "description": "what it looked at: a take, or a board's or sequence's frame at a time"
             }
           }
         }
@@ -438,13 +617,13 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000,
-          "description": "from API 1.68: takes Auto mode may start for one user in an hour; absent = 8"
+          "description": "from API 1.68: takes Auto mode may start for one user in an hour; absent = 40"
         },
         "auto_gpu_minutes_per_hour": {
           "type": "integer",
           "minimum": 0,
           "maximum": 600,
-          "description": "from API 1.68: GPU minutes (the runs' estimates) Auto mode may start for one user in an hour; absent = 30"
+          "description": "from API 1.68: GPU minutes (the runs' estimates) Auto mode may start for one user in an hour; absent = 120"
         }
       }
     },
@@ -605,6 +784,89 @@
           "items": {
             "$ref": "#/$defs/shot"
           }
+        }
+      }
+    },
+    "menuItem": {
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "additionalProperties": false,
+      "description": "from 1.118 (plan 46): a menu item as the user sees it, by its hand-written id (never from the label)",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "keys": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "its shortcut, or a value shown on the right"
+        },
+        "off": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "greyed: the reason, as on hover"
+        },
+        "checked": {
+          "type": "boolean"
+        },
+        "danger": {
+          "type": "boolean"
+        },
+        "yours": {
+          "type": "boolean",
+          "description": "the user's only: press refuses it"
+        },
+        "value": {
+          "type": "object",
+          "required": [
+            "title",
+            "value",
+            "min",
+            "max",
+            "unit"
+          ],
+          "additionalProperties": false,
+          "description": "a length typed in its popover: press gives it as value",
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "value": {
+              "type": "number"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string",
+              "maxLength": 8
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/menuItem"
+          }
+        },
+        "more": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "a submenu not listed here: its item count"
         }
       }
     }

@@ -1,6 +1,6 @@
 """Model guides (API 1.71; contracts/README.md "Assistant: model guides") on the test stack: the fake runner publishes
-the echo pack's guide (runner_service/packs/echo/assistant.md, model.yaml recipes); every user reads it; an unknown
-family is 404; a turn's system part carries the cards of the held families only (echo's while a variant is present),
+the echo pack's guide (runner_service/packs/echo/assistant.md, model.yaml recipes, from 1.121 its guide/ file); every
+user reads it; an unknown family is 404; a turn's system part carries the cards of the held families only (echo's while a variant is present),
 right after the rules; read_model_guide is offered and makes its "Read the … guide" line."""
 
 import json
@@ -15,6 +15,9 @@ THREADS = f"{STUDIO}/assistant/threads"
 ECHO = (
     Path(__file__).parents[2] / "runner_service" / "packs" / "echo" / "assistant.md"
 ).read_text()
+ECHO_FILE = (
+    Path(__file__).parents[2] / "runner_service" / "packs" / "echo" / "guide" / "prompt-guide.txt"
+).read_text()
 
 
 def test_every_user_reads_a_guide_and_an_unknown_family_is_404(api):
@@ -24,6 +27,22 @@ def test_every_user_reads_a_guide_and_an_unknown_family_is_404(api):
     assert [r["name"] for r in g["recipes"]] == ["quick"] and isinstance(g["downloaded"], bool)
     r = api.get(f"{GUIDES}/nope")
     assert r.status_code == 404 and r.json() == {"detail": "no guide for nope"}
+
+
+def test_a_guide_lists_its_files_and_every_user_reads_one_whole(api):
+    """API 1.121: the echo pack's guide/prompt-guide.txt is listed and read whole; an unknown file or family is 404."""
+    assert ok(api.get(f"{GUIDES}/echo"))["files"] == ["prompt-guide.txt"]
+    f = ok(api.get(f"{GUIDES}/echo/files/prompt-guide.txt"))
+    assert f == {
+        "family": "echo",
+        "title": "Echo (fake)",
+        "file": "prompt-guide.txt",
+        "text": ECHO_FILE,
+    }
+    for path, detail in (("echo/files/nope.md", "no file nope.md in the echo guide"),
+                         ("nope/files/prompt-guide.txt", "no guide for nope")):  # fmt: skip
+        r = api.get(f"{GUIDES}/{path}")
+        assert r.status_code == 404 and r.json() == {"detail": detail}
 
 
 def test_a_turn_carries_the_held_families_cards_and_reads_a_guide(api, assistant):  # noqa: F811

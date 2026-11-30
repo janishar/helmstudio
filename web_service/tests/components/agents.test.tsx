@@ -92,6 +92,8 @@ describe("InPipelines", () => {
   it("Off by default; Local and Remote greyed with their reasons", async () => {
     serve(names(), [remote]);
     expect(await screen.findByText("titles stay as they are")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Session names" })).toBeNull(); // closed until Edit
+    edit("Session names");
     expect((radio(/Local LLM/) as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByText(/Qwen3\.8 27B not downloaded/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Models" }).getAttribute("href")).toBe("/models");
@@ -108,6 +110,7 @@ describe("InPipelines", () => {
     expect(screen.getAllByRole("row")).toHaveLength(3); // the head, Pipeline steps, Session names
     expect(within(row("Pipeline steps")).getByText(/Local LLM · Qwen3\.8 27B/)).toBeTruthy();
     expect(within(row("Pipeline steps")).getByText("nothing out")).toBeTruthy();
+    edit("Pipeline steps");
     expect((radio(/^Local LLM/, "Default model") as HTMLInputElement).checked).toBe(true);
     expect(within(section("Default model")).getByText("Sends nothing out.")).toBeTruthy();
     const same = radio(/Same as Assistant/, "Default model") as HTMLInputElement;
@@ -124,14 +127,17 @@ describe("InPipelines", () => {
     };
     serve(names({ remote_enabled: true }), [remote, server, mine]);
     await screen.findAllByText("Pipeline steps");
+    edit("Pipeline steps");
     const dm = section("Default model");
+    // the shared list never holds it; its own switch below does, for the caller's own steps only
     expect(
-      within(dm).getByText(
-        "Your Claude subscription is not offered here: it answers only for you.",
-      ),
+      await within(dm).findByText(/Your Claude subscription can run your own pipeline steps/),
     ).toBeTruthy();
-    fireEvent.click(radio(/Provider model/, "Default model"));
+    // picking a provider in the dropdown picks Provider model (owner 2026-11-29: "deepseek drop down is not working?")
     const prov = within(dm).getByLabelText("Provider") as HTMLSelectElement;
+    expect(prov.disabled).toBe(false);
+    fireEvent.change(prov, { target: { value: "fakeai" } });
+    expect((radio(/Provider model/, "Default model") as HTMLInputElement).checked).toBe(true);
     expect([...prov.options].map((o) => o.value)).toEqual(["fakeai", "ollama"]);
     expect(
       within(dm).getByText("Sends the step's prompt and text to fakeai. Never images."),
@@ -161,6 +167,7 @@ describe("InPipelines", () => {
       personal: false,
     });
     await screen.findAllByText("Pipeline steps");
+    edit("Pipeline steps");
     const same = radio(/Same as Assistant/, "Default model") as HTMLInputElement;
     expect(same.disabled).toBe(false);
     expect(
@@ -190,6 +197,7 @@ describe("InPipelines", () => {
   it("Session names, a provider model: says what is sent where, and saves the provider and model", async () => {
     serve(names({ remote_enabled: true, local_available: true }), [remote, server]);
     await screen.findAllByText("Session names");
+    edit("Session names");
     fireEvent.click(radio(/Provider model/));
     expect(
       screen.getByText("Sends the prompt to fakeai. Never images or references."),
@@ -224,6 +232,7 @@ describe("InPipelines", () => {
       await screen.findByText("the prompt to Ollama on the Mac, on this network"),
     ).toBeTruthy();
     expect(screen.getAllByText("on this network")).toHaveLength(1);
+    edit("Session names");
     expect((radio(/Local LLM/) as HTMLInputElement).disabled).toBe(false);
   });
 
@@ -251,5 +260,34 @@ describe("InPipelines", () => {
     await screen.findAllByText("Session names");
     edit("Session names");
     expect(document.activeElement).toBe(radio(/^Provider model/));
+  });
+
+  it("one editor at a time: Edit opens it under its row, the other closes; Cancel and Esc close it", async () => {
+    serve(names(), [server]);
+    await screen.findAllByText("Session names");
+    expect(screen.queryByRole("region", { name: "Default model" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Session names" })).toBeNull();
+    edit("Pipeline steps");
+    const dm = section("Default model");
+    // right under its row
+    expect(row("Pipeline steps").nextElementSibling?.contains(dm)).toBe(true);
+    expect(
+      await within(dm).findByText(/Your Claude subscription can run your own pipeline steps/),
+    ).toBeTruthy();
+    expect(row("Pipeline steps").getAttribute("aria-selected")).toBe("true");
+    edit("Session names");
+    expect(screen.queryByRole("region", { name: "Default model" })).toBeNull();
+    expect(row("Pipeline steps").getAttribute("aria-selected")).toBe("false");
+    const sn = section("Session names");
+    expect(row("Session names").nextElementSibling?.contains(sn)).toBe(true);
+    expect(
+      await within(sn).findByText(/Your Claude subscription can name your own sessions/),
+    ).toBeTruthy();
+    fireEvent.keyDown(radio(/^Off/), { key: "Escape" });
+    expect(screen.queryByRole("region", { name: "Session names" })).toBeNull();
+    expect(row("Session names").getAttribute("aria-selected")).toBe("false");
+    edit("Pipeline steps");
+    fireEvent.click(within(section("Default model")).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("region", { name: "Default model" })).toBeNull();
   });
 });

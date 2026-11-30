@@ -36,9 +36,10 @@ type SessionList struct {
 
 // SessionNaming is SessionList.naming: the session-names setting, redacted.
 type SessionNaming struct {
-	Mode    string  `json:"mode"`
-	NamedBy *string `json:"named_by"`
-	Remote  bool    `json:"remote"`
+	Mode     string  `json:"mode"`
+	NamedBy  *string `json:"named_by"`
+	Remote   bool    `json:"remote"`
+	Personal bool    `json:"personal"` // API 1.119: the caller's own subscription names their sessions
 }
 
 // SessionNames is GET/PUT /admin/session-names (API 1.43).

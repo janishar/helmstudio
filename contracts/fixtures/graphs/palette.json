@@ -170,6 +170,7 @@
           "envs": [
             "fake",
             "mlx",
+            "native",
             "torch"
           ]
         }
@@ -1466,6 +1467,225 @@
           "envs": [
             "fake"
           ]
+        },
+        {
+          "kind": "echo/revoice_scan",
+          "title": "Find speakers (fake)",
+          "family": "echo",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "video",
+                "audio"
+              ],
+              "max_s": 120,
+              "help": "The video or audio take; a video with no sound fails `No sound in this take`."
+            },
+            {
+              "name": "max_speakers",
+              "type": "int",
+              "label": "Speakers",
+              "default": 0,
+              "min": 0,
+              "max": 8,
+              "step": 1
+            },
+            {
+              "name": "delay_ms",
+              "type": "int",
+              "label": "Delay per step (ms)",
+              "default": 300,
+              "min": 0,
+              "max": 10000
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "answer",
+              "type": "Text"
+            }
+          ],
+          "help": "Fake scan: two speakers (S1 over the first 40 % of the take, S2 from 50 % to the end; one with max_speakers 1), no other sounds or overlaps, and two short stems uploaded, as the revoice scan's JSON.",
+          "envs": [
+            "fake"
+          ]
+        },
+        {
+          "kind": "echo/revoice",
+          "title": "Revoice (fake)",
+          "family": "echo",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "video",
+                "audio"
+              ],
+              "max_s": 120,
+              "help": "The video or audio take; a video with no sound fails `No sound in this take`."
+            },
+            {
+              "name": "spans",
+              "type": "rows",
+              "label": "Spans",
+              "default": [],
+              "min": 0,
+              "max": 64,
+              "item": {
+                "speaker": {
+                  "type": "string",
+                  "label": "Speaker",
+                  "default": "",
+                  "max": 80
+                },
+                "start": {
+                  "type": "float",
+                  "label": "Start",
+                  "default": 0,
+                  "min": 0,
+                  "max": 120,
+                  "step": 0.001,
+                  "position": "seconds"
+                },
+                "end": {
+                  "type": "float",
+                  "label": "End",
+                  "default": 0,
+                  "min": 0,
+                  "max": 120,
+                  "step": 0.001,
+                  "position": "seconds"
+                },
+                "target": {
+                  "type": "media",
+                  "label": "Voice",
+                  "default": null,
+                  "accepts": [
+                    "audio"
+                  ],
+                  "trim": true,
+                  "min_s": 1,
+                  "max_s": 30,
+                  "help": "The voice to give this span."
+                }
+              },
+              "help": "The spans to convert, each with its target voice."
+            },
+            {
+              "name": "background_db",
+              "type": "float",
+              "label": "Background",
+              "default": 0,
+              "min": -24,
+              "max": 6,
+              "step": 0.5
+            },
+            {
+              "name": "delay_ms",
+              "type": "int",
+              "label": "Delay per step (ms)",
+              "default": 300,
+              "min": 0,
+              "max": 10000
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "video",
+              "type": "Video"
+            },
+            {
+              "name": "audio",
+              "type": "Audio"
+            },
+            {
+              "name": "report",
+              "type": "Text"
+            }
+          ],
+          "help": "Fake revoice: a still clip of `revoiced <n> spans` as long as the source (its size and fps), with a tone as its sound, or that sound for an audio source; the report names each span's speaker.",
+          "envs": [
+            "fake"
+          ]
+        },
+        {
+          "kind": "echo/upscale",
+          "title": "Upscale (fake)",
+          "family": "echo",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "video"
+              ],
+              "max_s": 20,
+              "help": "The video take."
+            },
+            {
+              "name": "width",
+              "type": "int",
+              "label": "Width",
+              "default": 1280,
+              "min": 16,
+              "max": 2048,
+              "step": 8
+            },
+            {
+              "name": "height",
+              "type": "int",
+              "label": "Height",
+              "default": 736,
+              "min": 16,
+              "max": 2048,
+              "step": 8
+            },
+            {
+              "name": "tiles",
+              "type": "enum",
+              "label": "Tiles",
+              "default": "off",
+              "enum": [
+                "off",
+                "on"
+              ]
+            },
+            {
+              "name": "delay_ms",
+              "type": "int",
+              "label": "Delay per step (ms)",
+              "default": 300,
+              "min": 0,
+              "max": 10000
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "video",
+              "type": "Video"
+            },
+            {
+              "name": "report",
+              "type": "Text"
+            }
+          ],
+          "help": "Fake upscale: a still clip of `upscaled to <w>x<h>` at the size asked, the source's frames and fps; the report as the real one's.",
+          "envs": [
+            "fake"
+          ],
+          "peak_gb": "0.01"
         }
       ]
     },
@@ -3838,8 +4058,9 @@
                   ],
                   "trim": true,
                   "min_s": 2,
+                  "pad": true,
                   "max_s": 15,
-                  "help": "An audio take, or a video's sound; in and out pick the part it reads (2 to 15 s)."
+                  "help": "An audio take, or a video's sound; in and out pick the part it reads (up to 15 s; under 2 s it is padded with silence to 2 s)."
                 }
               },
               "mention": "<Audio {n}>",
@@ -3854,7 +4075,7 @@
                   "error": "audio references need an image or video reference"
                 }
               ],
-              "help": "Sounds the prompt names <Audio 1>, <Audio 2>, <Audio 3>: 2 to 15 s each, 15 s in all; needs an image or video reference too."
+              "help": "Sounds the prompt names <Audio 1>, <Audio 2>, <Audio 3>: up to 15 s each (a shorter one than 2 s is padded with silence to 2 s), 15 s in all; needs an image or video reference too."
             }
           ],
           "inputs": [
@@ -4533,6 +4754,409 @@
             "native"
           ],
           "peak_gb": "2.0"
+        }
+      ]
+    },
+    {
+      "family": "revoice",
+      "title": "Revoice",
+      "nodes": [
+        {
+          "kind": "revoice/model",
+          "title": "Revoice",
+          "family": "revoice",
+          "params": [
+            {
+              "name": "variant",
+              "type": "enum",
+              "enum": [
+                "v1"
+              ],
+              "default": "v1",
+              "label": "Variant"
+            },
+            {
+              "name": "precision",
+              "type": "enum",
+              "enum": [
+                "fp16"
+              ],
+              "default": "fp16",
+              "label": "Precision",
+              "help": "Loaded as stored by the child process; Seed-VC converts in fp16 on the GPU. Not a choice."
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "help": "htdemucs separates the dialogue, DiariZen finds the speakers, Seed-VC v2 changes each voice (timbre only, so the timing stays).",
+          "envs": [
+            "native"
+          ]
+        },
+        {
+          "kind": "revoice/scan",
+          "title": "Find speakers",
+          "family": "revoice",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "video",
+                "audio"
+              ],
+              "max_s": 120,
+              "help": "The video or audio take, up to 120 s; a video's sound is read."
+            },
+            {
+              "name": "separator",
+              "type": "enum",
+              "label": "Separator",
+              "default": "htdemucs",
+              "enum": [
+                "htdemucs"
+              ],
+              "help": "htdemucs: the vocals stem is the dialogue, the rest is the background."
+            },
+            {
+              "name": "max_speakers",
+              "type": "int",
+              "label": "Speakers",
+              "default": 0,
+              "min": 0,
+              "max": 8,
+              "step": 1,
+              "help": "0 finds the count; 1 to 8 is a hint when it got the count wrong."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "answer",
+              "type": "Text"
+            }
+          ],
+          "component": "whole model",
+          "help": "Separates the dialogue from the rest (htdemucs) and finds who speaks when (DiariZen): the speakers' spans, other sounds in the dialogue that are nobody's speech, where two speak at once, and the levels, as JSON. The stems are kept for the revoice run on this host and uploaded for listening.",
+          "phases": [
+            {
+              "id": "separate",
+              "label": "Separate"
+            },
+            {
+              "id": "diarize",
+              "label": "Find speakers"
+            }
+          ],
+          "peak_gb": "4.5",
+          "envs": [
+            "native"
+          ]
+        },
+        {
+          "kind": "revoice/revoice",
+          "title": "Revoice",
+          "family": "revoice",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "video",
+                "audio"
+              ],
+              "max_s": 120,
+              "help": "The video or audio take, up to 120 s; a video's sound is read."
+            },
+            {
+              "name": "spans",
+              "type": "rows",
+              "label": "Spans",
+              "default": [],
+              "min": 0,
+              "max": 64,
+              "item": {
+                "speaker": {
+                  "type": "string",
+                  "label": "Speaker",
+                  "default": "",
+                  "max": 80
+                },
+                "start": {
+                  "type": "float",
+                  "label": "Start",
+                  "default": 0,
+                  "min": 0,
+                  "max": 120,
+                  "step": 0.001,
+                  "position": "seconds"
+                },
+                "end": {
+                  "type": "float",
+                  "label": "End",
+                  "default": 0,
+                  "min": 0,
+                  "max": 120,
+                  "step": 0.001,
+                  "position": "seconds"
+                },
+                "target": {
+                  "type": "media",
+                  "label": "Voice",
+                  "default": null,
+                  "accepts": [
+                    "audio"
+                  ],
+                  "trim": true,
+                  "min_s": 1,
+                  "max_s": 30,
+                  "help": "The voice to give this span: an audio take or a video's sound, in..out its part."
+                }
+              },
+              "help": "The spans to convert, each with its target voice; nothing outside them is converted. Studio writes them from the speakers' picks."
+            },
+            {
+              "name": "separator",
+              "type": "enum",
+              "label": "Separator",
+              "default": "htdemucs",
+              "enum": [
+                "htdemucs"
+              ],
+              "help": "htdemucs: the vocals stem is the dialogue, the rest is the background."
+            },
+            {
+              "name": "converter",
+              "type": "enum",
+              "label": "Converter",
+              "default": "seedvc",
+              "enum": [
+                "seedvc"
+              ],
+              "help": "Seed-VC v2, timbre only: the voice changes, the timing and the words stay."
+            },
+            {
+              "name": "steps",
+              "type": "int",
+              "label": "Steps",
+              "default": 30,
+              "min": 10,
+              "max": 60,
+              "step": 1,
+              "help": "Diffusion steps per piece: more is slower, rarely better past 30."
+            },
+            {
+              "name": "background_db",
+              "type": "float",
+              "label": "Background",
+              "default": 0,
+              "min": -24,
+              "max": 6,
+              "step": 0.5,
+              "help": "The background's level against the original, in dB."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "video",
+              "type": "Video"
+            },
+            {
+              "name": "audio",
+              "type": "Audio"
+            },
+            {
+              "name": "report",
+              "type": "Text"
+            }
+          ],
+          "component": "whole model",
+          "help": "Gives each span its target voice (Seed-VC v2, timbre only: every span keeps its exact length), the original dialogue everywhere else, the background at its level, then the picture copied with the new sound (AAC 192k). A video take makes a video, an audio take an audio take.",
+          "phases": [
+            {
+              "id": "separate",
+              "label": "Separate"
+            },
+            {
+              "id": "convert",
+              "label": "Convert"
+            },
+            {
+              "id": "mix",
+              "label": "Mix"
+            }
+          ],
+          "peak_gb": "7",
+          "envs": [
+            "native"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "seedvr2",
+      "title": "SeedVR2 (Upscale)",
+      "nodes": [
+        {
+          "kind": "seedvr2/model",
+          "title": "SeedVR2 (Upscale)",
+          "family": "seedvr2",
+          "params": [
+            {
+              "name": "variant",
+              "type": "enum",
+              "enum": [
+                "3b",
+                "7b"
+              ],
+              "default": "3b",
+              "label": "Model"
+            },
+            {
+              "name": "precision",
+              "type": "enum",
+              "enum": [
+                "fp16"
+              ],
+              "default": "fp16",
+              "label": "Precision",
+              "help": "Loaded as stored by the child process (ComfyUI computes in bf16 where it can). Not a choice."
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "help": "SeedVR2 restores a video in one step at a bigger size. 3B is the default (sharpest on drawn art); 7B is softer on lines, with more detail on real footage.",
+          "envs": [
+            "native"
+          ]
+        },
+        {
+          "kind": "seedvr2/upscale",
+          "title": "Upscale",
+          "family": "seedvr2",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "video"
+              ],
+              "max_s": 20,
+              "help": "The video take, up to 20 s."
+            },
+            {
+              "name": "width",
+              "type": "int",
+              "label": "Width",
+              "default": 1280,
+              "min": 16,
+              "max": 2048,
+              "step": 8,
+              "help": "The new width (studio keeps the take's aspect)."
+            },
+            {
+              "name": "height",
+              "type": "int",
+              "label": "Height",
+              "default": 736,
+              "min": 16,
+              "max": 2048,
+              "step": 8,
+              "help": "The new height."
+            },
+            {
+              "name": "tiles",
+              "type": "enum",
+              "label": "Tiles",
+              "default": "off",
+              "enum": [
+                "off",
+                "on"
+              ],
+              "help": "On: the VAE in 512 px tiles, about 30 % slower, seams possible, much less memory. Studio's Auto turns it on when the untiled peak does not fit."
+            },
+            {
+              "name": "color",
+              "type": "enum",
+              "label": "Colour",
+              "default": "lab",
+              "enum": [
+                "lab"
+              ],
+              "help": "lab: the colours matched back to the take."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "video",
+              "type": "Video"
+            },
+            {
+              "name": "report",
+              "type": "Text"
+            }
+          ],
+          "component": "whole model",
+          "help": "Makes the video bigger in one step (SeedVR2 through core ComfyUI), its aspect kept; the sound is copied back as it is. Up to 20 s, in chunks of 125 frames.",
+          "phases": [
+            {
+              "id": "load",
+              "label": "Load model"
+            },
+            {
+              "id": "encode",
+              "label": "Encode"
+            },
+            {
+              "id": "dit",
+              "label": "Upscale"
+            },
+            {
+              "id": "decode",
+              "label": "Decode"
+            },
+            {
+              "id": "mux",
+              "label": "Sound"
+            }
+          ],
+          "peak_gb": "7 + 0.18 * width * height / 1e6 * 125 if tiles == 'on' else max(30, 7 + 0.26 * width * height / 1e6 * 125)",
+          "envs": [
+            "native"
+          ]
         }
       ]
     },

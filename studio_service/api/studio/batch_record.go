@@ -19,6 +19,9 @@ func runEnded(ctx context.Context, tx pgx.Tx, run model.Run) error {
 	if err := shotEnded(ctx, tx, run); err != nil { // API 1.17: a cancelled New shot leaves its slot
 		return err
 	}
+	if err := exportUpscaleEnded(ctx, tx, run); err != nil { // API 1.124: Upscale them first's failed upscale
+		return err
+	}
 	if run.Key == nil || (run.Purpose == nil && (run.BatchID == nil || run.BatchRow == nil)) {
 		return nil
 	}

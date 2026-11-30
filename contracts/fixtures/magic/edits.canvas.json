@@ -1113,6 +1113,425 @@
     "assets": [],
     "notes": []
    }
+  },
+  {
+   "description": "1.124 Draft, then upscale: the canvas op's draft on the board, a shot's own off and its own size and model",
+   "document": "canvas_board",
+   "ops": [
+    {
+     "op": "canvas",
+     "draft": {
+      "height": 480,
+      "model": "3b"
+     }
+    },
+    {
+     "op": "block",
+     "id": "s1",
+     "set": {
+      "draft": {
+       "off": true
+      }
+     }
+    },
+    {
+     "op": "block",
+     "id": "s2",
+     "set": {
+      "draft": {
+       "height": 360,
+       "model": "7b"
+      }
+     }
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 848,
+     "height": 480,
+     "fps": 24,
+     "sample_rate": 48000,
+     "draft": {
+      "height": 480,
+      "model": "3b"
+     }
+    },
+    "lanes": [
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "lines",
+      "name": "Lines",
+      "role": "voice"
+     },
+     {
+      "id": "music",
+      "name": "Music",
+      "role": "music"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 101,
+      "kind": "video",
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "prompt": "the pier"
+      },
+      "takes": [],
+      "effects": [],
+      "draft": {
+       "off": true
+      }
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 101,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 2",
+      "request": {
+       "kind": "video",
+       "prompt": "rain"
+      },
+      "takes": [],
+      "effects": [],
+      "draft": {
+       "height": 360,
+       "model": "7b"
+      }
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 197,
+      "length": 1,
+      "kind": "video",
+      "name": "Shot 3",
+      "request": {
+       "kind": "video",
+       "prompt": "a flash"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "v1",
+      "lane": "lines",
+      "at": 10,
+      "length": 60,
+      "kind": "voice",
+      "name": "Line 1",
+      "request": {
+       "kind": "voice",
+       "line": "Not again."
+      },
+      "takes": [],
+      "effects": [],
+      "fade_in": 0.5
+     },
+     {
+      "id": "m1",
+      "lane": "music",
+      "at": 0,
+      "length": 144,
+      "kind": "music",
+      "name": "Theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m2",
+      "lane": "music",
+      "at": 144,
+      "length": 144,
+      "kind": "music",
+      "name": "Rain theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "v1",
+      "to": [
+       "s1"
+      ]
+     }
+    ],
+    "transitions": [
+     {
+      "id": "t1",
+      "between": [
+       "s1",
+       "s2"
+      ],
+      "kind": "dissolve",
+      "length": 12
+     },
+     {
+      "id": "t2",
+      "between": [
+       "m1",
+       "m2"
+      ],
+      "kind": "crossfade",
+      "length": 48
+     },
+     {
+      "id": "t3",
+      "start": "shots",
+      "kind": "fade",
+      "length": 24
+     }
+    ],
+    "assets": [],
+    "notes": []
+   }
+  },
+  {
+   "description": "1.124 draft null: the canvas op's turns the board's off, a block op's goes back to the board's",
+   "document": "canvas_board",
+   "ops": [
+    {
+     "op": "canvas",
+     "draft": {
+      "height": 480,
+      "model": "3b"
+     }
+    },
+    {
+     "op": "block",
+     "id": "s1",
+     "set": {
+      "draft": {
+       "off": true
+      }
+     }
+    },
+    {
+     "op": "canvas",
+     "draft": null
+    },
+    {
+     "op": "block",
+     "id": "s1",
+     "set": {
+      "draft": null
+     }
+    },
+    {
+     "op": "block",
+     "id": "s2",
+     "set": {
+      "draft": {
+       "height": 576,
+       "model": "3b"
+      }
+     }
+    }
+   ],
+   "expect": {
+    "target": {
+     "width": 848,
+     "height": 480,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "lanes": [
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     },
+     {
+      "id": "lines",
+      "name": "Lines",
+      "role": "voice"
+     },
+     {
+      "id": "music",
+      "name": "Music",
+      "role": "music"
+     }
+    ],
+    "blocks": [
+     {
+      "id": "s1",
+      "lane": "shots",
+      "at": 0,
+      "length": 101,
+      "kind": "video",
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "prompt": "the pier"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "s2",
+      "lane": "shots",
+      "at": 101,
+      "length": 96,
+      "kind": "video",
+      "name": "Shot 2",
+      "request": {
+       "kind": "video",
+       "prompt": "rain"
+      },
+      "takes": [],
+      "effects": [],
+      "draft": {
+       "height": 576,
+       "model": "3b"
+      }
+     },
+     {
+      "id": "s3",
+      "lane": "shots",
+      "at": 197,
+      "length": 1,
+      "kind": "video",
+      "name": "Shot 3",
+      "request": {
+       "kind": "video",
+       "prompt": "a flash"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "v1",
+      "lane": "lines",
+      "at": 10,
+      "length": 60,
+      "kind": "voice",
+      "name": "Line 1",
+      "request": {
+       "kind": "voice",
+       "line": "Not again."
+      },
+      "takes": [],
+      "effects": [],
+      "fade_in": 0.5
+     },
+     {
+      "id": "m1",
+      "lane": "music",
+      "at": 0,
+      "length": 144,
+      "kind": "music",
+      "name": "Theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     },
+     {
+      "id": "m2",
+      "lane": "music",
+      "at": 144,
+      "length": 144,
+      "kind": "music",
+      "name": "Rain theme",
+      "request": {
+       "kind": "music"
+      },
+      "takes": [],
+      "effects": []
+     }
+    ],
+    "links": [
+     {
+      "block": "v1",
+      "to": [
+       "s1"
+      ]
+     }
+    ],
+    "transitions": [
+     {
+      "id": "t1",
+      "between": [
+       "s1",
+       "s2"
+      ],
+      "kind": "dissolve",
+      "length": 12
+     },
+     {
+      "id": "t2",
+      "between": [
+       "m1",
+       "m2"
+      ],
+      "kind": "crossfade",
+      "length": 48
+     },
+     {
+      "id": "t3",
+      "start": "shots",
+      "kind": "fade",
+      "length": 24
+     }
+    ],
+    "assets": [],
+    "notes": []
+   }
+  },
+  {
+   "description": "1.124 a draft is for video blocks",
+   "document": "canvas_board",
+   "ops": [
+    {
+     "op": "block",
+     "id": "m1",
+     "set": {
+      "draft": {
+       "height": 480,
+       "model": "3b"
+      }
+     }
+    }
+   ],
+   "expect": {
+    "error": "blocks[4]: draft is for video blocks",
+    "op_index": 0
+   }
+  },
+  {
+   "description": "1.124 a draft's height is 360, 480 or 576",
+   "document": "canvas_board",
+   "ops": [
+    {
+     "op": "canvas",
+     "draft": {
+      "height": 720,
+      "model": "3b"
+     }
+    }
+   ],
+   "expect": {
+    "error": "draft is {height: 360, 480 or 576, model: 3b or 7b}",
+    "op_index": 0
+   }
   }
  ]
 }

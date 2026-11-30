@@ -108,7 +108,7 @@ func applyOps(doc timeline.Doc, ops []timeline.Op, rules map[string]timeline.Tak
 			}
 		}
 		switch op.Op {
-		case "split", "insert", "place":
+		case "split", "insert", "place", "detach": // detach: 1.115
 			if op.ID == "" {
 				op.ID = made()
 			}
@@ -148,6 +148,10 @@ func applyOps(doc timeline.Doc, ops []timeline.Op, rules map[string]timeline.Tak
 				text = "unknown track " + op.Track
 			case "unknown_marker":
 				text = "unknown marker " + op.ID
+			case "detach_track": // 1.115
+				text = "detach is for a V1 clip's own sound"
+			case "no_audio":
+				text = "clip " + op.Clip + " has no sound to detach"
 			}
 			return doc, nil, &TimelineEditError{Detail: fmt.Sprintf("ops[%d]: %s", i, text), OpIndex: i, Code: r.Error,
 				Problems: []dto.TimelineProblem{}}

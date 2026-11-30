@@ -312,7 +312,8 @@ def media_fit(spec: dict, v: dict) -> str | None:
         return f"take {tid} is {v.get('width')} × {v.get('height')}; this input needs sides on a {g} px grid"
     if picture and (n := spec.get("max_frames")) and v.get("frames", 0) > n:
         return f"take {tid} has {v['frames']} frames; this input takes at most {n}"
-    if (m := spec.get("min_s")) and v["duration_s"] < m - 1e-6:  # API 1.22; a trim cannot make it longer
+    pad = spec.get("pad")  # API 1.117: under min_s is read padded with silence to it (the pack's cut), not refused
+    if (m := spec.get("min_s")) and not pad and v["duration_s"] < m - 1e-6:  # API 1.22; a trim cannot make it longer
         return f"take {tid} lasts {v['duration_s']:.1f} s; this input takes at least {m:.1f} s"
     if not spec.get("trim"):
         if "in" in v or "out" in v:
@@ -327,7 +328,7 @@ def media_fit(spec: dict, v: dict) -> str | None:
         return f"out {end:.1f} is past the take's end {v['duration_s']:.1f}"
     if (m := spec.get("max_s")) and end - start > m + 1e-6:
         return f"the part lasts {end - start:.1f} s; this input takes at most {m:.1f} s"
-    if (m := spec.get("min_s")) and end - start < m - 1e-6:
+    if (m := spec.get("min_s")) and not pad and end - start < m - 1e-6:
         return f"the part lasts {end - start:.1f} s; this input takes at least {m:.1f} s"
     return None
 

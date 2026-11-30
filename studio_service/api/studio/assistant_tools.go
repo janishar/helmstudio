@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -100,7 +101,21 @@ func (s *Service) GetModelGuide(family string) (dto.ModelGuide, error) {
 		return dto.ModelGuide{}, network.NewNotFoundError("no guide for "+family, nil)
 	}
 	g.Recipes = append([]registry.Recipe{}, g.Recipes...) // [] never null
-	return dto.ModelGuide{Guide: g, Downloaded: held[family]}, nil
+	return dto.ModelGuide{Guide: g, Files: slices.Sorted(maps.Keys(g.Files)), Downloaded: held[family]}, nil
+}
+
+// GetModelGuideFile answers GET /model-guides/{family}/files/{file} (API 1.121): one of the newest guide's files.
+func (s *Service) GetModelGuideFile(family, file string) (dto.ModelGuideFile, error) {
+	all, _ := s.registry.Guides()
+	g, ok := all[family]
+	if !ok {
+		return dto.ModelGuideFile{}, network.NewNotFoundError("no guide for "+family, nil)
+	}
+	text, ok := g.Files[file]
+	if !ok {
+		return dto.ModelGuideFile{}, network.NewNotFoundError("no file "+file+" in the "+family+" guide", nil)
+	}
+	return dto.ModelGuideFile{Family: family, Title: g.Title, File: file, Text: text}, nil
 }
 
 // askWorkflow is the ask workflow look_at runs now: a template answering text whose ask node takes media (Qwen Image's
@@ -157,7 +172,8 @@ func (s *Service) localCall(ctx context.Context, caller common.Caller, method, p
 	}
 	code := toolCodes[recorder.Code]
 	if code == "" {
-		code, failure.Detail = "internal", "internal error"
+		out := internalErr(ctx, method+" "+strings.SplitN(path, "?", 2)[0], fmt.Errorf("%d %s", recorder.Code, failure.Detail))
+		return nil, &out
 	}
 	out := toolErr(code, "%s", failure.Detail)
 	if out.Error == "" {
@@ -168,6 +184,7 @@ func (s *Service) localCall(ctx context.Context, caller common.Caller, method, p
 
 // assistantTool answers one assistant call (req.ThreadID set).
 func (s *Service) assistantTool(ctx context.Context, req *message.ToolsRequest) message.ToolsReply {
+	ctx = withCall(ctx, req.CallID)
 	tool, known := toolCatalog()[req.Tool]
 	switch {
 	case !utility.IsUUID(req.OwnerID) || !utility.IsUUID(req.ThreadID) || !assistantCallID.MatchString(req.CallID) ||
@@ -219,6 +236,12 @@ func (s *Service) assistantTool(ctx context.Context, req *message.ToolsRequest) 
 		return s.magicConfirmed(ctx, caller, req)
 	case req.Tool == "listen": // API 1.107: no card; it costs a model run, the director skill says when
 		out = s.listenTool(ctx, caller, req.Args)
+	case req.Tool == "find_speakers": // API 1.122: no card; seconds of GPU, it answers the scan
+		out = s.findSpeakersTool(ctx, caller, req.Args)
+	case req.Tool == "revoice": // API 1.122: the magic_run card's preview first (revoiceTool says when)
+		out = s.revoiceTool(ctx, caller, req)
+	case req.Tool == "upscale": // API 1.124: plan: true answers; otherwise the magic_run card's preview first
+		out = s.upscaleTool(ctx, caller, req)
 	case req.Tool == "cancel_runs": // no card: stopping needs no asking
 		out = s.cancelRunsTool(ctx, caller, req.Args)
 	case isMagicTool(req.Tool):
@@ -258,6 +281,8 @@ type toolArgs struct {
 	Kind       *string `json:"kind"`
 	Starred    *bool   `json:"starred"`
 	BatchID    *string `json:"batch_id"`
+	StackID    *string `json:"stack_id"` // search_takes (API 1.126)
+	Place      *string `json:"place"`    // search_takes (API 1.126)
 	Order      *string `json:"order"`
 	TakeID     *string `json:"take_id"`
 	PipelineID *string `json:"pipeline_id"`
@@ -368,7 +393,7 @@ func (s *Service) readTool(ctx context.Context, caller common.Caller, name strin
 	case "search_takes":
 		query := url.Values{"limit": {fmt.Sprint(limit)}}
 		for key, value := range map[string]*string{"q": args.Q, "kind": args.Kind, "session_id": args.SessionID,
-			"batch_id": args.BatchID, "order": args.Order} {
+			"batch_id": args.BatchID, "order": args.Order, "stack_id": args.StackID, "place": args.Place} {
 			if value != nil {
 				query.Set(key, *value)
 			}
@@ -377,6 +402,14 @@ func (s *Service) readTool(ctx context.Context, caller common.Caller, name strin
 			query.Set("starred", fmt.Sprint(*args.Starred))
 		}
 		return orRefused(refused, get("", "/takes?"+query.Encode()))
+	case "list_places": // API 1.126 (contracts/README.md, Places)
+		query := url.Values{}
+		for key, value := range map[string]*string{"kind": args.Kind, "q": args.Q} {
+			if value != nil {
+				query.Set(key, *value)
+			}
+		}
+		return orRefused(refused, get("", "/takes/places?"+query.Encode()))
 	case "get_take":
 		get("take", "/takes/"+esc(args.TakeID))
 		get("uses", "/takes/"+esc(args.TakeID)+"/uses")
@@ -436,7 +469,10 @@ func (s *Service) readTool(ctx context.Context, caller common.Caller, name strin
 		return orRefused(refused, get("", "/skills/"+esc(args.Skill)))
 	case "read_skill_file":
 		return orRefused(refused, get("", "/skills/"+esc(args.Skill)+"/files/"+esc(args.File)))
-	case "read_model_guide": // API 1.71
+	case "read_model_guide": // API 1.71; `file` from 1.121
+		if args.File != nil {
+			return orRefused(refused, get("", "/model-guides/"+esc(args.Family)+"/files/"+esc(args.File)))
+		}
 		return orRefused(refused, get("", "/model-guides/"+esc(args.Family)))
 	case "custom_nodes":
 		return orRefused(refused, get("", "/custom-nodes"))

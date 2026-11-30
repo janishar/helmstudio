@@ -208,3 +208,27 @@ func TestDuckExprShallow(t *testing.T) {
 		t.Fatalf("nested %d deep", most)
 	}
 }
+
+// TestExportOff: an off V1 clip is laid as black of its length and reads no take, the dissolve into the next clip goes,
+// an off audio clip is left out (API 1.115).
+func TestExportOff(t *testing.T) {
+	id := func(s string) *string { return &s }
+	takes := map[string]Take{"A": {Kind: "video", DurationS: 2, HasAudio: true}, "B": {Kind: "video", DurationS: 2, HasAudio: true}}
+	written := Doc{Target: Target{Width: 256, Height: 128, FPS: 24, SampleRate: 48000}, Tracks: []Track{{Kind: "video", Clips: []Clip{
+		{ID: "a", TakeID: id("A"), In: new(0.0), Out: new(1.0)},
+		{ID: "b", TakeID: id("B"), In: new(0.5), Out: new(1.5), Off: true},
+		{ID: "c", TakeID: id("A"), In: new(0.5), Out: new(1.5), TransitionIn: &Dissolve{"dissolve", 6}},
+	}}, {Kind: "audio", Clips: []Clip{{ID: "m", TakeID: id("B"), In: new(0.0), Out: new(1.0), At: new(0.0), Off: true}}}}}
+	doc, probs := Normalize(written, takes, nil)
+	if probs != nil {
+		t.Fatal(probs)
+	}
+	job, err := BuildExport(*doc, takes, map[string]string{"A": "u/o/a.mp4", "B": "u/o/b.mp4"}, ExportPlan(*doc, takes))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := strings.Join(job.Args, " ")
+	if len(job.Inputs) != 1 || !strings.Contains(all, "color=c=black:s=256x128:r=24/1:d=1") || strings.Contains(all, "xfade") {
+		t.Fatalf("inputs %v args %s", job.Inputs, all)
+	}
+}

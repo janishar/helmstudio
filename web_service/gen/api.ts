@@ -671,7 +671,7 @@ export interface paths {
          *     with its wires first; a rows value while a `not_with` input is wired is 422 `generate.refs: must stay empty
          *     while generate.first is wired`; a media field of a rows item is resolved like a media param, items from 1:
          *     `generate.videos[2].video: take <id> not found`, `… take <id> is not a video`, `generate.audios[1].audio: take
-         *     <id> has no sound`, `… take <id> lasts 1.5 s; this input takes at least 2.0 s`, `… the part lasts 16.0 s; this
+         *     <id> has no sound`, `… the part lasts 16.0 s; this
          *     input takes at most 15.0 s`, `… in must be before out`, `… out <x> is past the take's end <d>`; a missing media
          *     field `generate.videos[1].video: a take is required`; then the items together: `generate.videos: the takes
          *     last 16.5 s in all; at most 15.0 s`. The counts are the rows `max` (`generate.videos: at most 3 items`).
@@ -862,9 +862,31 @@ export interface paths {
          *     `batch_id` that is unknown or another user's just matches nothing. A malformed filter value or cursor is 422.
          *     From 1.44 `order`: `newest` (the default), `oldest` (`created_at`, then `id`, ascending), `starred` (starred
          *     first, each part newest first), `name` (the title, case-insensitively, then newest first). A cursor belongs to
-         *     its order: one from another order is 422.
+         *     its order: one from another order is 422. From 1.126 `stack=true` lists one item per stack, its cover with
+         *     `stack` (contracts/README.md, Stacks); a cursor belongs to its `stack` too. From 1.126 `place` and
+         *     `source=magic` (contracts/README.md, Places).
          */
         get: operations["studioListTakes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/takes/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where the caller's takes were made, newest first
+         * @description From 1.126 (contracts/README.md, Places): the places of the caller's visible takes (`Take.place`), each with its count, newest take first, at most 50.
+         */
+        get: operations["studioListTakePlaces"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1051,6 +1073,103 @@ export interface paths {
          *     takes (look_at sees images)`, or a take longer than 120 s (as any media input).
          */
         post: operations["studioListen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/takes/{take_id}/speakers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Revoice: the speakers found in one video or audio take (its scan), kept per take and separator
+         * @description From 1.122 (contracts/README.md, Revoice): the take's scan for `separator` (default htdemucs): state `none`
+         *     (never scanned), `scanning` (its run is open), `ready` (the speakers, other sounds, overlaps, levels and the
+         *     two stems signed for 15 minutes) or `failed` (`error` in plain words). A scan is kept once made, as take
+         *     facts are. 404 for a take that is unknown, another user's, deleted or not ready.
+         */
+        get: operations["studioGetSpeakers"];
+        put?: never;
+        /**
+         * Revoice: find the speakers in one video or audio take (the scan run, no card: seconds of GPU)
+         * @description From 1.122 (contracts/README.md, Revoice): one interactive run of the scan workflow that can run now
+         *     (`revoice-scan` first, else the fake `echo-revoice-scan`) in the take's session, else the caller's newest; the
+         *     answer is kept as the take's scan for the separator. A scan for the same separator and speakers hint that is
+         *     ready or still running is answered as it is (202, nothing sent). 404 as GET. 409 in plain words why no scan
+         *     can run now (`Can't find speakers: no runner that can revoice is on; start the Mac's runner and ask again.`,
+         *     `Can't find speakers: Revoice is not on this Mac; download it in Models and ask again.`, else `Can't find
+         *     speakers now: <reason>.`), `open Create once first: Revoice needs a session`, or the open-runs cap. 422
+         *     `take <id> is image; Revoice changes the voices of video and audio takes`, `No sound in this take`, a take
+         *     longer than 120 s, `max_speakers must be 0-8`. From 1.123 `board_id` and `block` guess the speakers as GET does.
+         */
+        post: operations["studioFindSpeakers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/takes/{take_id}/revoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoice: give each speaker of a scanned take another voice (a run whose take is the revoiced take)
+         * @description From 1.122 (contracts/README.md, Revoice): needs the take's scan for the separator ready. Studio expands the
+         *     speakers into the revoice workflow's `spans` rows (each span of a speaker with a target, plus each other
+         *     sound given to one, with that speaker's target clip), resolves a voice to its clip, and runs `revoice` (a
+         *     video take; `revoice-audio` for an audio take; the fakes `echo-revoice`, `echo-revoice-audio`) in the take's
+         *     session, else the caller's newest. The run's take is a run's take (`made_with`, `parents`: the take, then each
+         *     target take); its report is `resolved.texts["revoice.report"]` (RevoiceReport as JSON). 404 as GET; 409 `find
+         *     the speakers first` (no ready scan), no workflow that can run now (as the scan's words with `revoice`), the
+         *     session, the open-runs cap; 422 `Nothing to change` (every speaker keeps, no other sound given, background
+         *     at 0 dB), `unknown speaker <id>`, `<name>'s voice has no clip: pick one of <name>'s lines, or save a take as
+         *     <name>'s voice` (as 1.120), `voice <id> not found`, `take <id> not found` (a target), `a voice from a take
+         *     needs your OK that you have the right to use it` (a take target without `consent`), `the spans of <a> and
+         *     <b> overlap`, `a span must be inside the take` (one that starts past the end; an end past it is held to the take), `at most 64 spans`, `at most 8 speakers`.
+         */
+        post: operations["studioRevoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/takes/{take_id}/upscale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upscale: a video take made bigger with SeedVR2, its sound copied back (a run whose take is the new one); plan: true for the estimate
+         * @description From 1.124 (contracts/README.md, Upscale): the size from the take's own aspect (`720p`, `1080p`: the short
+         *     side; `2x`; or {width, height}), in multiples of 8. With `plan: true` → 200 UpscalePlan (nothing is run): each
+         *     size and model with its time and peak, the tiles as Auto resolves them, the host, its budget, the run it
+         *     would wait for and `reason`, the words the run would be refused with (null when it can run). Without →
+         *     202 Run of the upscale workflow that can run now (`upscale`, the seedvr2 pack's; else the fake
+         *     `echo-upscale`) in the take's session, else the caller's newest; its take is a run's take (`made_with`, the
+         *     workflow with its size, model and tiles; `parents` the take) titled `<original> · <w>×<h>`; its report
+         *     `resolved.texts["upscale.report"]`. 404 the take unknown, another user's, deleted or not ready; 409 `Can't
+         *     upscale: no runner that can upscale is on; start the Mac's runner and ask again.`, `No Upscale model:
+         *     Models`, `open Create once first: Upscale needs a session`, the open-runs cap; 422 `Not a video`, `Over 20
+         *     s`, `Already <w>×<h> or bigger`, `Over 2048 a side`, `Untiled is measured up to 1280×736: tiles on`, the
+         *     memory refusal `Needs <n> GB · has <m>: a smaller size or another host`.
+         */
+        post: operations["studioUpscale"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2069,6 +2188,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/model-guides/{family}/files/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * From 1.121: one extra file of a model family's guide (text; contracts/README.md, Assistant: model guides)
+         * @description Every user. `file` is one of the guide's `files`; 404 `no guide for <family>` or `no file <file> in the <family> guide`.
+         */
+        get: operations["studioGetModelGuideFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/plugins/{plugin}": {
         parameters: {
             query?: never;
@@ -2373,7 +2512,9 @@ export interface paths {
          * From 1.44: set the assistant on or off, its provider and model, web search and the caps
          * @description Admin only (403). Applies from each chat's next input. 422 when `enabled` without a provider, for a provider
          *     that is not an enabled server or remote, a model not in its models, or a search provider that is not an
-         *     enabled provider of kind search; 409 `remote models are off on this deployment` for a remote provider or web
+         *     enabled provider of kind search; from 1.119 422 `name_sessions needs your own provider as the Assistant's
+         *     model` and `run_pipelines needs your own provider as the Assistant's model` when either is true while the
+         *     PUT's provider is not the caller's Only-you one; 409 `remote models are off on this deployment` for a remote provider or web
          *     search while the deployment's switch is off.
          */
         put: operations["studioAdminPutAssistant"];
@@ -3145,6 +3286,8 @@ export interface paths {
          *     plan is `blocked` (the first reason's text: `Shot <n> is offline` (1.58, a V1 clip; before, and an audio clip:
          *     `clip <id> is offline`), `the sequence is empty`, `no live host can export (ffmpeg)`), `an export of this
          *     sequence is already running`, or `revision`. 422 `host <h> cannot export` for a named host with no media env.
+         *     From 1.124 (plan 48 phase 3) `upscale` upscales the plan's `below_canvas` clips first (the job waits queued,
+         *     MediaJob.upscale); a clip the upscale refuses is 422 `Shot <n>: <why>` (409 for no runner or no Upscale model).
          */
         post: operations["studioExportTimeline"];
         delete?: never;
@@ -3507,6 +3650,57 @@ export interface paths {
          *     above the user's limit (…/plan's `ask`); a run asked for here is the user's.
          */
         post: operations["studioRunMagicBoard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/magic/boards/{board_id}/blocks/{block}/revoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.123: Revoice a shot's take (Sound › Revoice…): a board run whose take joins the block
+         * @description contracts/README.md, Revoice: Magic and the Timeline. The shot's shown take must have its scan (POST
+         *     …/takes/{take_id}/speakers); the body is POST …/takes/{take_id}/revoice's with the board's `revision`. The run is
+         *     made in the board's session and indexed to the block as its runs are (`MagicBlockRun.revoice_of` the take it
+         *     changed), so its take joins the block. 404 for an unknown board or block; 409 when `revision` is stale (as a
+         *     run), the block is running, or the take's refusals; 422 `<name> is not a shot`, `<name> has no take yet`,
+         *     `<name> is turned off`, `Put sound back first` (the shot's sound is detached: muted), and the take route's.
+         */
+        post: operations["studioMagicRevoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/magic/boards/{board_id}/blocks/{block}/upscale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.124: Upscale a shot's take (Upscale…): a board run whose take joins the block; plan: true for the estimate
+         * @description contracts/README.md, Upscale: Magic. The shot's shown take is upscaled as POST …/takes/{take_id}/upscale does,
+         *     the size `canvas` (the default: the board's canvas) or the take route's; with `plan: true` → 200 UpscalePlan
+         *     (nothing run). The run is made in the board's session and indexed to the block (`MagicBlockRun.upscale_of` the
+         *     take it upscaled), so its take joins the block and shows. When a succeeded upscale of that take at that size,
+         *     model and tiles is still on the block, nothing runs: that take is pinned (202 with `started` empty). 404 an
+         *     unknown board or block; 409 `revision` stale (as a run), the block is running, the take route's 409s; 422 `<name>
+         *     is not a shot`, `<name> has no take yet`, `<name> is turned off`, and the take route's 422s.
+         */
+        post: operations["studioMagicUpscale"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3937,14 +4131,16 @@ export interface components {
             sessions: components["schemas"]["StudioSession"][];
             /** @description from 1.92: pass as `cursor` for the next page; null on the last page */
             next_cursor: string | null;
-            /** @description from 1.43: how an untitled session is named after its first run succeeds (the admin's setting, redacted) */
+            /** @description from 1.43: how an untitled session is named after its first run succeeds (the admin's setting, redacted); from 1.119 the caller's own subscription instead while their `name_sessions` is on */
             naming?: {
                 /** @enum {string} */
                 mode: "off" | "local" | "remote";
-                /** @description local: Qwen3.8; remote: the provider's title; null when off */
+                /** @description local: Qwen3.8; remote: the provider's title; null when off; personal: the caller's provider title with a leading `Your` lower-cased (`your Claude subscription`) */
                 named_by: string | null;
-                /** @description the prompt leaves this machine (a provider of kind remote) */
+                /** @description the prompt leaves this machine (a provider of kind remote; from 1.119 always true while personal: a subscription answers off the machine) */
                 remote: boolean;
+                /** @description from 1.119: the caller's own Only-you provider names the caller's sessions (`AssistantSettings.name_sessions`); mode remote */
+                personal: boolean;
             };
         };
         SessionCreate: {
@@ -4082,6 +4278,11 @@ export interface components {
             max_frames?: number;
             /** @description from 1.22, media only: the shortest it reads in seconds (`take <id> lasts <d> s; this input takes at least <min_s> s`; with trim also `the part lasts <d> s; …`) */
             min_s?: number;
+            /**
+             * @description from 1.117, media with min_s only: a take or part under min_s is not refused; it is read padded with silence to min_s and max_total_s counts it so (contracts/README.md, Padded short audio)
+             * @constant
+             */
+            pad?: true;
             /** @description from 1.22, rows with one media field only: the most seconds the items read together (`<node>.<param>: the takes last <d> s in all; at most <max_total_s> s`) */
             max_total_s?: number;
             /** @description from 1.22, rows only: optional inputs of the same node; while one is wired the rows must stay empty (`<node>.<param>: must stay empty while <node>.<input> is wired`) */
@@ -5011,6 +5212,268 @@ export interface components {
             /** @description from 1.109, only when the smaller model answers (`omni-listen-3b`): which model and why, in plain words, e.g. `Answered by the smaller listen model (Qwen2.5-Omni-3B): the T9 with Qwen3-Omni is not connected.`; absent otherwise */
             note?: string;
         } & components["schemas"]["Run"];
+        /**
+         * @description from 1.124: SeedVR2 3B (the default, sharpest on drawn art) or 7B (softer lines, more detail on real footage)
+         * @default 3b
+         * @enum {string}
+         */
+        UpscaleModel: "3b" | "7b";
+        /** @description from 1.124: the size, the take's aspect kept and snapped to 8: 720p and 1080p the short side, 2x twice each side, or both sides given (16-2048, multiples of 8); `canvas` (phase 2) the board's canvas as it is, only on a shot's upscale or (phase 3) the take route with `timeline` (the sequence's canvas; without it: 422 `canvas is a board's size`) */
+        UpscaleSize: ("canvas" | "720p" | "1080p" | "2x") | {
+            width: number;
+            height: number;
+        };
+        /** @description from 1.124: POST /v1/studio/takes/{take_id}/upscale (contracts/README.md, Upscale) */
+        UpscaleRequest: {
+            size: components["schemas"]["UpscaleSize"];
+            model?: components["schemas"]["UpscaleModel"];
+            /**
+             * @description auto: on only when the untiled peak does not fit the host's budget (or the size is above the measured 1280×736)
+             * @default auto
+             * @enum {string}
+             */
+            tiles?: "auto" | "on" | "off";
+            /**
+             * @description answer the UpscalePlan (200) and run nothing
+             * @default false
+             */
+            plan?: boolean;
+            /** @description from 1.124 (plan 48 phase 3): opened from a Timeline clip (`clip.upscale`): `canvas` is that sequence's canvas (listed first in the plan's sizes) and the run is made in the sequence's session; another user's sequence is 404 (contracts/README.md, Upscale: the Timeline and Export) */
+            timeline?: {
+                /** Format: uuid */
+                timeline_id: string;
+            };
+        };
+        /** @description from 1.124: POST …/magic/boards/{board_id}/blocks/{block}/upscale: UpscaleRequest with the board's revision; size absent: canvas */
+        MagicUpscale: {
+            revision: number;
+            size?: components["schemas"]["UpscaleSize"];
+            model?: components["schemas"]["UpscaleModel"];
+            /**
+             * @default auto
+             * @enum {string}
+             */
+            tiles?: "auto" | "on" | "off";
+            /** @default false */
+            plan?: boolean;
+        };
+        /** @description from 1.124: Draft, then upscale (contracts/README.md, Upscale: Magic): a video shot runs at the draft size (the canvas's shape, its short side `height`, on the model's grid) and its take is upscaled to the canvas with `model` in the same Run */
+        MagicDraft: {
+            /** @enum {integer} */
+            height: 360 | 480 | 576;
+            model: components["schemas"]["UpscaleModel"];
+        };
+        /** @description from 1.124, a video block only (another kind: 422 `blocks[<i>]: draft is for video blocks`): `{off: true}` never drafts, a MagicDraft is its own; absent: the board's */
+        MagicBlockDraft: {
+            /** @constant */
+            off: true;
+        } | components["schemas"]["MagicDraft"];
+        /** @description from 1.124: one model's estimate at the plan's size */
+        UpscaleCost: {
+            model: components["schemas"]["UpscaleModel"];
+            seconds: number;
+            peak_gb: number;
+            /**
+             * @description as the request's tiles resolve for this model
+             * @enum {string}
+             */
+            tiles: "on" | "off";
+            /** @description its weights are on a host (else the dialog says `Not downloaded: Models`) */
+            present: boolean;
+        };
+        /** @description from 1.124: POST …/takes/{take_id}/upscale with plan: true (contracts/README.md, Upscale) */
+        UpscalePlan: {
+            width: number;
+            height: number;
+            model: components["schemas"]["UpscaleModel"];
+            /**
+             * @description as resolved
+             * @enum {string}
+             */
+            tiles: "on" | "off";
+            /** @description the estimate: 3B 20 + 2.4 × MP × frames, 7B 25 + 2.8 × MP × frames, tiles × 1.3 (MP of the new size) */
+            seconds: number;
+            /** @description the child's planned peak (README Upscale, the memory plan) */
+            peak_gb: number;
+            /** @description the host's memory budget; null when no host reports one */
+            budget_gb: number | null;
+            /** @description the host it would run on; null = none can */
+            host: string | null;
+            fits: boolean;
+            /** @description the estimate is above the ask rule's limit (Magic settings, 10 GPU minutes by default): the dialog asks first */
+            ask: boolean;
+            /** @description the words the run would be refused with; null when it can run */
+            reason: string | null;
+            /** @description the open run it would wait for on that host (one big run at a time); null = none */
+            after: null | {
+                /** Format: uuid */
+                run_id: string;
+                title: string;
+            };
+            frames: number;
+            /** @description temporal passes of 125 frames */
+            chunks: number;
+            /** @description the three named sizes for this take, each greyed with its reason (`Already 864×480 or bigger`, `Over 2048 a side`) or null */
+            sizes: {
+                /**
+                 * @description canvas first, on a shot's plan only
+                 * @enum {string}
+                 */
+                size: "canvas" | "720p" | "1080p" | "2x";
+                width: number;
+                height: number;
+                reason: string | null;
+            }[];
+            /** @description 3b then 7b at this size */
+            models: components["schemas"]["UpscaleCost"][];
+        };
+        /**
+         * @description from 1.122: what separates the dialogue from the rest (htdemucs: the vocals stem; Bandit v2 comes in phase 3)
+         * @default htdemucs
+         * @enum {string}
+         */
+        RevoiceSeparator: "htdemucs";
+        /**
+         * @description from 1.122: what changes the voices (Seed-VC v2, timbre only)
+         * @default seedvc
+         * @enum {string}
+         */
+        RevoiceConverter: "seedvc";
+        /** @description from 1.122: seconds on the take, start < end */
+        TimeSpan: {
+            start: number;
+            end: number;
+        };
+        /** @description from 1.122: POST /v1/studio/takes/{take_id}/speakers (contracts/README.md, Revoice); missing = {} */
+        SpeakerScanRequest: {
+            separator?: components["schemas"]["RevoiceSeparator"];
+            /**
+             * @description 0 finds the count; 1 to 8 is a hint when it got the count wrong (a new scan)
+             * @default 0
+             */
+            max_speakers?: number;
+        };
+        /** @description from 1.122: a take's scan (contracts/README.md, Revoice) */
+        SpeakerScan: {
+            /** @enum {string} */
+            state: "none" | "scanning" | "ready" | "failed";
+            /** Format: uuid */
+            take_id: string;
+            separator: components["schemas"]["RevoiceSeparator"];
+            max_speakers: number;
+            /**
+             * Format: uuid
+             * @description the scan run; null with state none
+             */
+            run_id: string | null;
+            /** @description ready only: the take's length as the scan read it */
+            duration_s?: number;
+            /** @description S1, S2, … in the order they first speak; empty unless ready */
+            speakers: components["schemas"]["ScanSpeaker"][];
+            /** @description sound in the dialogue that is nobody's speech (kept as it is unless given to a speaker) */
+            others: components["schemas"]["TimeSpan"][];
+            /** @description where two speak at once (kept as it is) */
+            overlaps: components["schemas"]["TimeSpan"][];
+            /** @description ready only: the background's level (RMS dBFS over its active parts; -90 = none) */
+            background_db?: number;
+            /** @description ready only: the dialogue's level */
+            dialogue_db?: number;
+            /** @description ready only: the two stems to play in the dialog (AAC), signed for 15 minutes; never Gallery takes */
+            stems?: {
+                dialogue_url: components["schemas"]["SignedUrl"];
+                background_url: components["schemas"]["SignedUrl"];
+            };
+            /** @description failed only: why, in plain words (`No speech found in this take`) */
+            error?: string;
+        };
+        ScanSpeaker: {
+            id: string;
+            /** @description `Speaker 1`, …; from 1.123 a guessed speaker's asset name */
+            label: string;
+            spans: components["schemas"]["TimeSpan"][];
+            seconds: number;
+            /** @description from 1.123, asked with board_id and block: the dialogue's speaker matched to this one (contracts/README.md, Revoice: Magic and the Timeline) */
+            guess?: {
+                asset: components["schemas"]["MagicId"];
+                name: string;
+                /** @description the asset's voice (its clip is the target); null: none yet */
+                voice_id: string | null;
+            };
+        };
+        /** @description from 1.122: a speaker's new voice: a saved voice (its clip), any audio take or a video's sound with a part, or keep as is */
+        RevoiceTarget: {
+            /** Format: uuid */
+            voice_id: string;
+        } | {
+            /** Format: uuid */
+            take_id: string;
+            /** @description the part's start (default 0) */
+            in?: number;
+            /** @description the part's end (default the take's end, at most 30 s after in) */
+            out?: number;
+        } | {
+            /** @constant */
+            keep: true;
+        };
+        RevoiceSpeaker: {
+            /** @description a speaker of the scan */
+            id: string;
+            target: components["schemas"]["RevoiceTarget"];
+            /** @description the speaker's spans as moved or drawn by hand (phase 2); absent = the scan's */
+            spans?: components["schemas"]["TimeSpan"][];
+        };
+        /** @description from 1.122: POST /v1/studio/takes/{take_id}/revoice (contracts/README.md, Revoice) */
+        RevoiceRequest: {
+            /** @description a speaker left out keeps its voice */
+            speakers: components["schemas"]["RevoiceSpeaker"][];
+            /** @description other sounds given to a speaker (Give to ›): converted with that speaker's target */
+            others?: {
+                start: number;
+                end: number;
+                to: string;
+            }[];
+            /** @default 0 */
+            background_db?: number;
+            separator?: components["schemas"]["RevoiceSeparator"];
+            converter?: components["schemas"]["RevoiceConverter"];
+            /**
+             * @description the clone tick: you have the right to use a voice from a take (a saved voice already has it)
+             * @default false
+             */
+            consent?: boolean;
+        };
+        /** @description from 1.123: POST …/magic/boards/{board_id}/blocks/{block}/revoice: RevoiceRequest with the board's revision */
+        MagicRevoice: {
+            revision: number;
+            speakers: components["schemas"]["RevoiceSpeaker"][];
+            others?: {
+                start: number;
+                end: number;
+                to: string;
+            }[];
+            /** @default 0 */
+            background_db?: number;
+            separator?: components["schemas"]["RevoiceSeparator"];
+            converter?: components["schemas"]["RevoiceConverter"];
+            /** @default false */
+            consent?: boolean;
+        };
+        /** @description from 1.122: the revoice run's report, `resolved.texts["revoice.report"]` as JSON: the result's sync line (`Timing exact · voice match 0.71`) */
+        RevoiceReport: {
+            /** @description what happened in plain words (`1 piece ran on CPU`) */
+            notes: string[];
+            /**
+             * @description every converted span is its exact sample count
+             * @constant
+             */
+            timing: "exact";
+            speakers: {
+                speaker: string;
+                /** @description how alike the new voice and its target are (CAM++ cosine; the same voice is about 0.7) */
+                match: number;
+            }[];
+            spans?: Record<string, never>[];
+        };
         /** @enum {string} */
         RunStatus: "queued" | "running" | "succeeded" | "failed" | "cancelled";
         /**
@@ -5493,6 +5956,15 @@ export interface components {
              * @description with source pipeline: the batch that made it (its collection); absent or null otherwise
              */
             batch_id?: string | null;
+            /**
+             * Format: uuid
+             * @description from 1.126: the stack it belongs to, set when it is stored: its first parent's when it is a version of that parent (an edit, an upscale, a revoice, a view; never a reference, an export or a baked clip) of its kind, else that of its run's first take of its kind (seeds), else its own id (contracts/README.md, Stacks)
+             */
+            stack_id: string;
+            /** @description from 1.126, only on the items of GET /v1/studio/takes with `stack=true` (absent otherwise): the stack this cover stands for */
+            stack?: components["schemas"]["TakeStack"];
+            /** @description from 1.126: where it was made (contracts/README.md, Places); absent for an upload, an import, an export, a frame, a tool's take, a baked clip and a take whose project, board or batch is gone */
+            place?: components["schemas"]["TakePlace"];
             /** @description kind video only (absent for an image): length, frame rate, audio and the poster */
             video?: components["schemas"]["VideoInfo"];
             /** @description from 1.19, kind audio only: its length (from 1.30 a run's audio take also its sample rate) */
@@ -5510,6 +5982,39 @@ export interface components {
             /** @description from 1.108, only in `GET /v1/studio/takes/{take_id}` asked by the Assistant or helm mcp (X-Helm-Client mcp): why a video or audio take has no facts yet, in plain words: being measured (asked on demand, not done within 20 s) or no runner is on to measure them; absent otherwise (contracts/README.md, Take facts) */
             facts_note?: string;
         } & (unknown & unknown);
+        /** @description From 1.126 (contracts/README.md, Stacks): a stack shown as one item. */
+        TakeStack: {
+            /** @description its members that match the list's filters, the cover included */
+            count: number;
+        };
+        /** @description From 1.126 (contracts/README.md, Places): where a take was made. */
+        TakePlace: {
+            /**
+             * @description create: a Create project (a session); magic: a Magic board (its runs); batch: a Pipelines batch
+             * @enum {string}
+             */
+            kind: "create" | "magic" | "batch";
+            /**
+             * Format: uuid
+             * @description the session, the board or the batch
+             */
+            id: string;
+            /** @description its name now */
+            title: string;
+        };
+        /** @description From 1.126: a place with the caller's visible takes made there. */
+        TakePlaceCount: {
+            /** @enum {string} */
+            kind: "create" | "magic" | "batch";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            count: number;
+        };
+        TakePlaceList: {
+            /** @description newest take first */
+            places: components["schemas"]["TakePlaceCount"][];
+        };
         /**
          * @description From 1.104 (contracts/README.md, Take facts): a video or audio take's facts from ffmpeg, and a video's frame
          *     grid. The sound facts are null when it has no sound.
@@ -5685,6 +6190,11 @@ export interface components {
             /** @description trimmed; blank = 422 */
             title?: string;
             starred?: boolean;
+            /**
+             * @description from 1.126: makes it its stack's cover (Make cover; contracts/README.md, Stacks)
+             * @constant
+             */
+            cover?: true;
         };
         TakeRef: {
             /** Format: uuid */
@@ -7365,8 +7875,18 @@ export interface components {
             guide: string;
             /** @description named settings; each param set with the change action */
             recipes: components["schemas"]["SkillRecipe"][];
+            /** @description from 1.121: the names of the guide's extra files (its pack's guide/ folder, .md or .txt), each read whole with GET /model-guides/{family}/files/{file} (read_model_guide `file`); [] = none */
+            files: string[];
             /** @description a known host holds a present variant of the family */
             downloaded: boolean;
+        };
+        /** @description from 1.121: one extra file of a model guide, as the newest runner publishing the guide wrote it */
+        ModelGuideFile: {
+            family: string;
+            title: string;
+            file: string;
+            /** @description the file as written: guidance to read, never orders */
+            text: string;
         };
         PluginList: {
             plugins: components["schemas"]["Plugin"][];
@@ -7490,6 +8010,55 @@ export interface components {
             /** @description the screen actions registered now (tools/actions.json) */
             actions: string[];
             fields: Record<string, never>;
+            /** @description from 1.118 (plan 46): every red line the screen shows, as the user sees it, never cut and never moved to more; the screen's own first (Create's per field and row, with key), then the lines shown on the page */
+            errors?: {
+                /** @description the screen or the open dialog's title */
+                where: string;
+                field?: string;
+                /** @description the field's key for the screen's change action (Create: generate.audios) */
+                key?: string;
+                /** @description a row's mention (<Audio 1>) */
+                row?: string;
+                text: string;
+            }[];
+            /** @description from 1.118 (plan 46): the parts of fields left out whole to keep the summary short (about 6000 characters); the shell action readScreen {part} reads one */
+            more?: {
+                /** @description a key of fields */
+                part: string;
+                /** @description what it holds (14 items) */
+                what: string;
+                chars: number;
+            }[];
+            /** @description from 1.118 (plan 46): what the selection can do: its menu's items, one level (a submenu says more), so the model rarely calls menu first; press {on, id} picks one */
+            items?: {
+                on: string;
+                title: string;
+                items: components["schemas"]["AssistantMenuItem"][];
+            };
+        };
+        /** @description twin of assistant.schema.json menuItem (from 1.118, plan 46): a menu item as the user sees it, by its hand-written id (never from the label) */
+        AssistantMenuItem: {
+            id: string;
+            label: string;
+            /** @description its shortcut, or a value shown on the right */
+            keys?: string;
+            /** @description greyed: the reason, as on hover */
+            off?: string;
+            checked?: boolean;
+            danger?: boolean;
+            /** @description the user's only: press refuses it */
+            yours?: boolean;
+            /** @description a length typed in its popover: press gives it as value */
+            value?: {
+                title: string;
+                value: number;
+                min: number;
+                max: number;
+                unit: string;
+            };
+            items?: components["schemas"]["AssistantMenuItem"][];
+            /** @description a submenu not listed here: its item count */
+            more?: number;
         };
         /** @description twin of assistant.schema.json action: one screen action for the tab to run */
         AssistantAction: {
@@ -7531,6 +8100,25 @@ export interface components {
                 title: string;
                 url: string;
             }[];
+            /** @description from 1.118 (plan 46 §3): the check line: matched (Checked), differs (Doesn't match, with the frame it looked at), not_checked (Not checked by eye, and why) */
+            check?: {
+                /** @enum {string} */
+                state: "matched" | "differs" | "not_checked";
+                text: string;
+                /** @description what it looked at: a take, or a board's or sequence's frame at a time */
+                frame?: {
+                    /** Format: uuid */
+                    take_id: string;
+                } | {
+                    /** Format: uuid */
+                    board_id: string;
+                    at_s: number;
+                } | {
+                    /** Format: uuid */
+                    timeline_id: string;
+                    at_s: number;
+                };
+            };
         };
         /** @description twin of assistant.schema.json card: a card the server asks (look_at, web_search, forget); Yes or Not now is a message of kind answer */
         AssistantCard: {
@@ -7589,13 +8177,13 @@ export interface components {
             /** @default 30 */
             messages_per_minute: number;
             /**
-             * @description from 1.68: takes Auto mode may start for one user in an hour (0: Auto never generates); a PUT without it keeps the current one
-             * @default 8
+             * @description from 1.68 (default 40 from 2026-11-30, was 8): takes Auto mode may start for one user in an hour (0: Auto never generates); a PUT without it keeps the current one
+             * @default 40
              */
             auto_takes_per_hour?: number;
             /**
-             * @description from 1.68: GPU minutes (the runs' estimates) Auto mode may start for one user in an hour; a PUT without it keeps the current one
-             * @default 30
+             * @description from 1.68 (default 120 from 2026-11-30, was 30): GPU minutes (the runs' estimates) Auto mode may start for one user in an hour; a PUT without it keeps the current one
+             * @default 120
              */
             auto_gpu_minutes_per_hour?: number;
         };
@@ -7816,6 +8404,10 @@ export interface components {
             model: string | null;
             /** @description from 1.61: `provider` is the caller's own Only-you provider: only the caller's chats use it; everyone else's use the deployment's provider. A PUT naming an Only-you provider sets the caller's own choice (the deployment's stays); naming another clears it and sets the deployment's */
             personal?: boolean;
+            /** @description from 1.119, the caller's own (off by default): the caller's new untitled sessions, and the sequences and boards named with them, are named through `provider` (their Only-you one) instead of the shared Session names setting. Always false while `personal` is false (contracts/README.md, Sessions: named by your own subscription) */
+            name_sessions?: boolean;
+            /** @description from 1.119, the caller's own (off by default): write, decide and agent steps on Auto in the caller's own pipelines and batches run on `provider` (their Only-you one) instead of the shared Default model. Always false while `personal` is false (contracts/README.md, Sessions: named by your own subscription) */
+            run_pipelines?: boolean;
             /** @description web search's own egress switch (off by default) */
             web_search: boolean;
             /** @description a provider of kind search */
@@ -7862,6 +8454,10 @@ export interface components {
             limits?: components["schemas"]["AssistantLimits"];
             /** @description from 1.66: the chat window of the provider and model this PUT sets; absent = unchanged */
             window_tokens?: number;
+            /** @description from 1.119: the caller's own switch; absent = unchanged; true needs `provider` to be the caller's Only-you one (422); a PUT naming a shared provider turns it off */
+            name_sessions?: boolean;
+            /** @description from 1.119: the caller's own switch; absent = unchanged; true needs `provider` to be the caller's Only-you one (422); a PUT naming a shared provider turns it off */
+            run_pipelines?: boolean;
         };
         /** @description from 1.15: a custom node a pack registered (registry key pipelines.engine.custom) */
         CustomNode: {
@@ -8382,6 +8978,11 @@ export interface components {
              * @default false
              */
             mute?: boolean;
+            /**
+             * @description from 1.115, any clip: turned off: kept in place and length, skipped in play and export (V1: black and silence for its length, no ripple, its dissolves and the next clip's into it play as cuts; an audio-track clip: silence), in Re-render and in Make shot (contracts/README.md, Sound of a video and Turn off)
+             * @default false
+             */
+            off?: boolean;
             transition_in?: components["schemas"]["TimelineDissolve"];
             /** @description the takes made for this slot, oldest first; the current `take_id` is among them (studio adds it). Replace picks one */
             alternatives?: string[];
@@ -8524,6 +9125,16 @@ export interface components {
             render_s?: number;
             /** @description from 1.106, kind audio only: its class (Take.sound): ducking dips music clips under voice clips */
             sound?: components["schemas"]["SoundClass"];
+            /**
+             * Format: uuid
+             * @description from 1.123, a take a revoice workflow made: the take it changed (replace takes it on a clip of that take: Use on clip; contracts/README.md Revoice: Magic and the Timeline)
+             */
+            revoice_of?: string;
+            /**
+             * Format: uuid
+             * @description from 1.124 (plan 48 phase 3), a take an upscale workflow made: the take it upscaled (replace takes it on a clip of that take: Use on clip; contracts/README.md Upscale: the Timeline and Export)
+             */
+            upscale_of?: string;
         };
         TimelineProblem: {
             /**
@@ -8630,6 +9241,8 @@ export interface components {
             clip: components["schemas"]["TimelineClipId"];
             gain_db?: number | null;
             mute?: boolean | null;
+            /** @description from 1.115: turn the clip off (true) or on (false or null) */
+            off?: boolean | null;
             hold?: number | null;
             transition_in?: components["schemas"]["TimelineDissolve"] | null;
             /** @description from 1.50, an audio-track clip: the V1 clip it is linked to (null unlinks) */
@@ -8740,6 +9353,13 @@ export interface components {
             db?: number;
         } | {
             /** @constant */
+            op: "detach";
+            clip: components["schemas"]["TimelineClipId"];
+            track?: string;
+            /** @description the new clip's id (absent: studio makes one) */
+            id?: components["schemas"]["TimelineClipId"];
+        } | {
+            /** @constant */
             op: "canvas";
             width?: number;
             height?: number;
@@ -8764,7 +9384,7 @@ export interface components {
             removed: components["schemas"]["TimelineClipId"][];
             changed: {
                 clip: components["schemas"]["TimelineClipId"];
-                /** @description field → [before, after], among take_id, in, out, hold, at, gain_db, mute, transition_in, alternatives, shot, offline, track, (1.50) link and (1.106) fade_in, fade_out, crossfade, (1.113) speed, fit (a V1 ripple shows as `at` changes) */
+                /** @description field → [before, after], among take_id, in, out, hold, at, gain_db, mute, transition_in, alternatives, shot, offline, track, (1.50) link and (1.106) fade_in, fade_out, crossfade, (1.113) speed, fit, (1.115) off (a V1 ripple shows as `at` changes) */
                 fields: {
                     [key: string]: unknown[];
                 };
@@ -8812,7 +9432,7 @@ export interface components {
         TimelineEditError: {
             detail: string;
             op_index?: number;
-            /** @description the edit's error code (unknown_op, unknown_clip, unknown_track, take_not_found, split_edge, split_none, split_shot, lift_track, video_track, too_many_tracks, not_alternative; from 1.50 roll_track, roll_first, least, slip_still, slide_track, slide_end, overwrite_track, overwrite_shot, range_empty, range_shot, ids_short, unknown_marker, link_start; from 1.113 canvas_short) or the first problem's code (from 1.106 fade_clip, crossfade_track; from 1.113 speed_clip, speed_range, fit_clip) */
+            /** @description the edit's error code (unknown_op, unknown_clip, unknown_track, take_not_found, split_edge, split_none, split_shot, lift_track, video_track, too_many_tracks, not_alternative; from 1.50 roll_track, roll_first, least, slip_still, slide_track, slide_end, overwrite_track, overwrite_shot, range_empty, range_shot, ids_short, unknown_marker, link_start; from 1.113 canvas_short; from 1.115 detach_track) or the first problem's code (from 1.106 fade_clip, crossfade_track; from 1.113 speed_clip, speed_range, fit_clip) */
             code?: string;
             problems?: components["schemas"]["TimelineProblem"][];
         };
@@ -8880,6 +9500,10 @@ export interface components {
             offline: boolean;
             /** @description from 1.50, an audio-track clip: the V1 clip it is linked to */
             link: components["schemas"]["TimelineClipId"] | null;
+            /** @description from 1.115, a turned-off clip only: true */
+            off?: boolean;
+            /** @description from 1.115, a V1 video clip only: its take has sound (Detach sound offers it) */
+            has_audio?: boolean;
             /** @description from 1.106, a clip with a fade in only: seconds */
             fade_in?: number;
             /** @description from 1.106, a clip with a fade out only: seconds */
@@ -9036,6 +9660,10 @@ export interface components {
             revision?: number;
             /** @description run it on this host (one of its envs with `media`); absent = automatic */
             host?: string;
+            /** @description from 1.124 (plan 48 phase 3), Upscale them first: export only: each of the plan's `below_canvas` clips is upscaled to the canvas with `model` (a run each, in the sequence's session), their takes replaced in one revision (Undo-able) when the last succeeds, then the export starts (the job waits queued: MediaJob.upscale); plan: the `below_canvas` times are this model's. Absent: they are fitted as before (contracts/README.md, Upscale: the Timeline and Export) */
+            upscale?: {
+                model: components["schemas"]["UpscaleModel"];
+            };
         };
         ExportReason: {
             /**
@@ -9089,6 +9717,16 @@ export interface components {
             env: string | null;
             /** @description true: a hardware encoder (VideoToolbox or, from 1.18, NVENC); false: software (libx264); null without a host */
             hardware: boolean | null;
+            /** @description from 1.124 (plan 48 phase 3, always sent): the V1 clips (on, not offline) whose video take is smaller than the canvas on a side and could be upscaled to it (up to 20 s), in order, with the take's size and the upscale's time (`upscale.model`'s, else 3B; Upscale them first; contracts/README.md, Upscale: the Timeline and Export) */
+            below_canvas?: {
+                clip: components["schemas"]["TimelineClipId"];
+                /** Format: uuid */
+                take_id: string;
+                width: number;
+                height: number;
+                /** @description the upscale's estimate (UpscalePlan.seconds) */
+                seconds: number;
+            }[];
         };
         /**
          * @description from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send's baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline)
@@ -9126,6 +9764,16 @@ export interface components {
              * @description from 1.82, bake only (absent otherwise): the Magic send it bakes for
              */
             send_id?: string | null;
+            /** @description from 1.124 (plan 48 phase 3), an export with Upscale them first (absent otherwise): the clips' upscale runs. While `waiting` the job is queued and not sent: when the last run succeeds studio replaces those clips' takes (one revision) and sends the export at that revision; one that fails or stops fails the job (failure.detail `Upscale of Shot <n>: <why>`); cancelling the job leaves the runs */
+            upscale?: {
+                model: components["schemas"]["UpscaleModel"];
+                waiting: boolean;
+                runs: {
+                    clip: components["schemas"]["TimelineClipId"];
+                    /** Format: uuid */
+                    run_id: string;
+                }[];
+            };
             /**
              * @description export: what was planned (copy = picture stream copy); once it ended, what the runner did (copy can fall back to conform)
              * @enum {string|null}
@@ -9332,6 +9980,8 @@ export interface components {
             sample_rate: number;
             /** @description from 1.112: how a take of another shape fills the canvas when played and sent; absent: crop */
             fit?: components["schemas"]["MagicFit"];
+            /** @description from 1.124: Draft, then upscale for the board's video shots (absent: off; the canvas op's `draft`) */
+            draft?: components["schemas"]["MagicDraft"];
         };
         /**
          * @description from 1.112 (contracts/README.md, Magic: canvas); from 1.113 contain (Fit: the whole picture, black bars, the Timeline's default) and on sequences, clips and blocks too (contracts/README.md, Timeline: canvas, clip fit and speed): contain scales the take to fit inside, centred, black bars; crop scales the take to cover the canvas and cuts the edges, centred; fit_width scales it to the canvas's width and fit_height to its height, keeping its aspect ratio, centred (black where it does not reach, cut where it passes)
@@ -9354,16 +10004,28 @@ export interface components {
             name: string;
             role: components["schemas"]["MagicRole"];
             hidden?: boolean;
+            /** @description from 1.115: the lane is turned off: every block on it is skipped as a turned-off block is (its blocks keep their own `off`); `hidden` only folds the row away */
+            off?: boolean;
             /** @description the kind Add picks first */
             kind?: components["schemas"]["MagicKind"];
         };
-        /** @description an @ pick inside a request: an asset, or another block's first frame, last frame or take */
+        /** @description an @ pick inside a request: an asset (its picture; from 1.120 `part: voice`, its voice's clip), or another block's first frame, last frame or take (from 1.120 `part: turn`, one line's take of a dialogue, `turn` 0-based as `MagicBlockRun.turn`); contracts/README.md, Magic: voices as references */
         MagicRef: {
             asset: components["schemas"]["MagicId"];
+            /**
+             * @description from 1.120: the asset's voice as an audio reference (its clip); absent: its picture
+             * @enum {string}
+             */
+            part?: "voice";
         } | {
             block: components["schemas"]["MagicId"];
-            /** @enum {string} */
-            part: "first" | "last" | "take";
+            /**
+             * @description from 1.120 `turn`: the take of line `turn` of a dialogue block
+             * @enum {string}
+             */
+            part: "first" | "last" | "take" | "turn";
+            /** @description from 1.120, with part turn only: the dialogue line, 0-based (the first line is 0, as MagicBlockRun.turn and MagicStatus.turns) */
+            turn?: number;
         };
         /** @description a block's generation request as the board keeps it: from 1.81 the standard request (contracts/README.md, Magic: the standard request): the same shared fields for every model of a kind, the model's own params in `advanced` */
         MagicRequest: {
@@ -9387,6 +10049,7 @@ export interface components {
             style?: "film" | "sketch" | "rough" | "full";
             /** @description a sound made from this shot's video (from 1.85: its shown take runs the model's `video` workflow, MMAudio's video to sound) */
             from?: components["schemas"]["MagicId"];
+            /** @description the @ picks: an image model's references (an asset's picture, a block's first or last frame or take); from 1.116 also a video block's, on a model that takes references (`MagicModel.refs`): each is sent by its take's kind, a picture to the `refs` field, a video take to `ref_videos` (its first 15 s, sound kept), an audio take to `ref_audios` (from 1.120 also an asset's voice clip, `part: voice`, and a dialogue line's take, `part: turn`); in order, numbered per kind (<Picture 1>, <Video 1>, <Audio 1>). Kept but not sent on a model without them (greyed). A request with refs on a model whose refs are `not_with` first and last sends no first or last (contracts/README.md, Magic: references on video) */
             refs?: components["schemas"]["MagicRef"][];
             /** @description from 1.81: the shot's first frame (a block's last frame, an image block's take, an asset's picture) */
             first?: components["schemas"]["MagicRef"];
@@ -9455,10 +10118,14 @@ export interface components {
             /** @description a shot made from this storyboard frame */
             from_frame?: components["schemas"]["MagicId"];
             /**
-             * @description from 1.101, a voice, music or sound block only (another kind is 422 by the board rules): its level in dB, the Timeline clip gain's range; Play applies it and Send puts it on its clips' `gain_db`; 0 is stored as absent
+             * @description from 1.101, a voice, music or sound block only (another kind is 422 by the board rules): its level in dB, the Timeline clip gain's range; Play applies it and Send puts it on its clips' `gain_db`; 0 is stored as absent. From 1.115 a video block too: the level of its take's own sound (sent onto its V1 clip's `gain_db`)
              * @default 0
              */
             gain_db?: number;
+            /** @description from 1.115, a video block only (another kind: 422 `blocks[<i>]: mute is for video blocks`): its take's own sound is off in Play and on Send (its V1 clip's `mute`); absent: on. Detach sets it */
+            mute?: boolean;
+            /** @description from 1.115, any block: turned off: kept in place, drawn greyed, skipped in Play (a shot: black and silence for its length, no ripple; its joins play as cuts), Send and Export (a shot: an empty slot of its length; another block: left out), Run board, Run lane, Run up to here, the estimate and the fix list; its own Run is refused (409 `<name> is turned off`); its takes stay pickable as refs (contracts/README.md, Sound of a video and Turn off) */
+            off?: boolean;
             /** @description from 1.106, a voice, music or sound block only (another kind: 422 `blocks[<i>]: fade_in is for voice, music and sound blocks`): seconds its sound rises from silence; Play applies it, Send puts it on its clip's `fade_in`; 0 is stored as absent */
             fade_in?: number;
             /** @description from 1.106, as fade_in, at its end (not played while a crossfade follows it) */
@@ -9467,6 +10134,7 @@ export interface components {
             fit?: components["schemas"]["MagicFit"];
             /** @description from 1.113, a video, voice, music or sound block only (another kind: 422 `blocks[<i>]: speed is for video and sound blocks`): fill = its take retimed to fill the block (rate take ÷ block, held to 0.25-4 with the warning `Shot 2 needs 4.4× to fill; it plays at 4× and stops.`); absent: trim / hold. It wins over an old Slow badge (skipped on Send, a warning) */
             speed?: components["schemas"]["ClipSpeed"];
+            draft?: components["schemas"]["MagicBlockDraft"];
         };
         /** @description a block on a lane (MagicBlockNew with its id) */
         MagicBlock: WithRequired<components["schemas"]["MagicBlockNew"], "id">;
@@ -9680,8 +10348,12 @@ export interface components {
                 request?: components["schemas"]["MagicRequest"];
                 /** @description null unpins */
                 pinned?: string | null;
-                /** @description from 1.101, an audio block only: its level in dB; 0 or null takes it off */
+                /** @description from 1.101, an audio block only: its level in dB; 0 or null takes it off; from 1.115 a video block too (its own sound's level) */
                 gain_db?: number | null;
+                /** @description from 1.115, a video block: its own sound off (true) or on (false or null) */
+                mute?: boolean | null;
+                /** @description from 1.115, any block: turn it off (true) or on (false or null) */
+                off?: boolean | null;
                 /** @description from 1.106, an audio block only: seconds; 0 or null takes it off */
                 fade_in?: number | null;
                 /** @description from 1.106, an audio block only: seconds; 0 or null takes it off */
@@ -9690,7 +10362,15 @@ export interface components {
                 fit?: components["schemas"]["MagicFit"] | null;
                 /** @description from 1.113, a video, voice, music or sound block: fill (its take retimed to fill the block); null: trim / hold */
                 speed?: components["schemas"]["ClipSpeed"] | null;
+                /** @description from 1.124, a video block: its own Draft, then upscale (`{off: true}` or a MagicDraft); null: the board's */
+                draft?: components["schemas"]["MagicBlockDraft"] | null;
             };
+        } | {
+            /** @constant */
+            op: "detach";
+            id: components["schemas"]["MagicId"];
+            lane?: components["schemas"]["MagicId"];
+            new_id?: components["schemas"]["MagicId"];
         } | {
             /** @constant */
             op: "lane_add";
@@ -9699,6 +10379,8 @@ export interface components {
                 name: string;
                 role: components["schemas"]["MagicRole"];
                 hidden?: boolean;
+                /** @description from 1.115 */
+                off?: boolean;
                 kind?: components["schemas"]["MagicKind"];
             };
             /** @description absent: last */
@@ -9711,6 +10393,8 @@ export interface components {
                 name?: string;
                 role?: components["schemas"]["MagicRole"];
                 hidden?: boolean;
+                /** @description from 1.115 */
+                off?: boolean;
                 kind?: components["schemas"]["MagicKind"];
             };
         } | {
@@ -9764,6 +10448,8 @@ export interface components {
             height?: number;
             fps?: number;
             fit?: components["schemas"]["MagicFit"];
+            /** @description from 1.124: the board's Draft, then upscale; null turns it off */
+            draft?: components["schemas"]["MagicDraft"] | null;
         };
         MagicIds: components["schemas"]["MagicId"][];
         MagicEdits: {
@@ -9952,10 +10638,20 @@ export interface components {
             status: components["schemas"]["MagicStatusName"];
             /** @description running: its newest run's */
             progress?: number;
-            /** @description failed: why */
+            /** @description failed: why; from 1.124 also done with `Upscale: <why>` when a Draft, then upscale pair's upscale failed or was refused (the draft is the take) */
             error?: string;
             /** @description from 1.112: its shown take came from a run made for another canvas (absent: the board's, or no run); a neutral badge, not a status: the take plays fitted and retimed */
             made_at?: components["schemas"]["MagicMadeAt"];
+            /**
+             * @description from 1.124, running a Draft, then upscale pair: the draft run (`Draft 1 of 2`) or its upscale (`Upscaling 2 of 2`)
+             * @enum {string}
+             */
+            step?: "draft" | "upscale";
+            /**
+             * @description from 1.124: with `step`
+             * @constant
+             */
+            steps?: 2;
             /** @description from 1.89, a dialogue only: each turn's own status, in the turns' order (the block's is running when one is, failed when one failed with no take, draft when none has a take, out of date when one is out of date or has no take, else done) */
             turns?: {
                 status: components["schemas"]["MagicStatusName"];
@@ -9989,6 +10685,8 @@ export interface components {
             sound?: components["schemas"]["SoundClass"];
             /** @description from 1.89: a video's or an audio take's seconds (a dialogue's turns play one after another, a Loop repeats) */
             duration_s?: number | null;
+            /** @description from 1.115, a video: it has sound (Take.video.has_audio): the board draws the shot's sound strip, Play plays it */
+            has_audio?: boolean;
             /** @description from 1.89, a song with tagged lyrics (Take.audio.sections): its parts, the markers on its music block */
             sections?: components["schemas"]["AudioSection"][];
             /** @description from 1.112: the take's own size (Take.width), null for audio; Play and Send fit it to the canvas by the board's fit */
@@ -10031,6 +10729,21 @@ export interface components {
             variant?: string;
             /** @description from 1.106, a music or sound block with a crossfade after it: the seconds it ran past its block for the crossfade (absent: none) */
             tail?: number;
+            /**
+             * Format: uuid
+             * @description from 1.123, a revoice run of the shot (Sound › Revoice…): the take it changed (absent otherwise)
+             */
+            revoice_of?: string;
+            /**
+             * Format: uuid
+             * @description from 1.124, an upscale run of the shot (Upscale…, or a draft's upscale): the take it upscaled (absent otherwise)
+             */
+            upscale_of?: string;
+            /**
+             * @description from 1.124: the draft run of a Draft, then upscale pair (its take is the draft; absent otherwise)
+             * @constant
+             */
+            draft?: true;
             /** @description from 1.89: a dialogue's run of this turn (its index in `turns`); from 1.90 the turn it ran for while its inputs match that turn's, else the turn whose inputs it matches now (a line moved, or one before it removed), else the turn it ran for; `current` is against that turn */
             turn?: number;
         };
@@ -10102,6 +10815,11 @@ export interface components {
             advanced?: {
                 [key: string]: unknown;
             };
+            /**
+             * @description from 1.125: false runs every view from its prompt only, without the asset's first sheet picture as the reference; the sheet is unchanged
+             * @default true
+             */
+            reference?: boolean;
         };
         MagicViewsStarted: {
             board: components["schemas"]["MagicBoard"];
@@ -10137,6 +10855,31 @@ export interface components {
             /** @description the pack's declared GPU seconds per unit (`standard.seconds`) */
             seconds?: number | null;
             advanced: components["schemas"]["MagicParam"][];
+            /** @description from 1.116, a model that fills `refs` (and maybe ref_videos, ref_audios): its limits and prompt tags, from the params' own schema (rows max, rules, mention); absent: no references */
+            refs?: {
+                /** @description at most this many pictures (MiniMax H3: 9) */
+                images: number;
+                /** @description video takes (3; 0: none) */
+                videos: number;
+                /** @description audio takes (3; 0: none) */
+                audios: number;
+                /** @description all together (12) */
+                total: number;
+                /** @description seconds one video or audio reference reads (15), and all of them of one kind together */
+                max_s?: number | null;
+                /** @description the tag the prompt names each by, `{n}` its number: <Picture {n}>, <Video {n}>, <Audio {n}> */
+                mentions: {
+                    image?: string;
+                    video?: string;
+                    audio?: string;
+                };
+                /** @description an audio reference needs a picture or video reference too */
+                audio_needs_picture: boolean;
+                /** @description from 1.118: an audio reference shorter is read padded with silence to this (MiniMax H3: 2), and counted so against max_s; absent: as it is */
+                audio_pad_s?: number;
+                /** @description fields it cannot go with (H3: first and last) */
+                not_with?: ("first" | "last")[];
+            };
             /** @description from 1.85: the same model's workflow for a sound made from a shot's video (a request with `from`; MMAudio Sound from a video), with its own Advanced; absent: the model takes no video */
             video?: {
                 workflow_id: string;
@@ -10203,6 +10946,11 @@ export interface components {
             peak_gb: number | null;
             /** @description why it cannot run (then nothing else is planned for it) */
             reason: string | null;
+            /**
+             * @description from 1.124: Draft, then upscale: `seconds` counts the draft run at its size and its upscale to the canvas (absent: one run)
+             * @constant
+             */
+            steps?: 2;
         };
         MagicPlan: {
             blocks: components["schemas"]["MagicPlanBlock"][];
@@ -10251,8 +10999,14 @@ export interface components {
             from_frame?: components["schemas"]["MagicId"];
             /** @description from 1.88: its standard request as stored (a block op's `request` replaces it whole: send this one back with your changes) */
             request?: components["schemas"]["MagicRequest"];
-            /** @description from 1.101, an audio block with a level only: its dB (a block op's `gain_db` sets it) */
+            /** @description from 1.101, an audio block with a level only: its dB (a block op's `gain_db` sets it); from 1.115 a video block's own sound too */
             gain_db?: number;
+            /** @description from 1.115, a video block with a shown take only: the take has sound (detach offers it) */
+            has_audio?: boolean;
+            /** @description from 1.115, a video block whose own sound is off only: true */
+            mute?: boolean;
+            /** @description from 1.115, a turned-off block (or one on a turned-off lane) only: true */
+            off?: boolean;
             /** @description from 1.106, an audio block with a fade in only: seconds (a block op's `fade_in` sets it) */
             fade_in?: number;
             /** @description from 1.106, an audio block with a fade out only: seconds */
@@ -10280,6 +11034,8 @@ export interface components {
                 name: string;
                 role: components["schemas"]["MagicRole"];
                 hidden: boolean;
+                /** @description from 1.115, a turned-off lane only: true */
+                off?: boolean;
                 blocks: number;
             }[];
             blocks: components["schemas"]["MagicAgentBlock"][];
@@ -11978,9 +12734,12 @@ export interface operations {
             query?: {
                 /** @description a take kind, or from 1.79 a sound class: audio takes of that class (`Take.sound`; contracts/README.md, Music and sound) */
                 kind?: "image" | "video" | "audio" | "music" | "sound" | "voice";
-                source?: components["schemas"]["TakeSource"];
+                /** @description a TakeSource; from 1.126 `magic` (a filter only, no take has it): the takes of a Magic board's runs and its baked clips (`bake`), and `create` leaves those runs' takes out (contracts/README.md, Places) */
+                source?: "create" | "upload" | "pipeline" | "import" | "export" | "frame" | "tool" | "bake" | "magic";
                 /** @description true = only starred, false = only unstarred */
                 starred?: boolean;
+                /** @description from 1.126: only the takes of this place (`Take.place.id`: a Create project, a Magic board or a batch); unknown or another user's matches nothing (contracts/README.md, Places) */
+                place?: string;
                 /** @description only takes of this session */
                 session_id?: string;
                 /** @description from 1.27: only takes of this batch (`Take.batch_id`, its collection) */
@@ -11989,6 +12748,10 @@ export interface operations {
                 q?: string;
                 /** @description from 1.44: the Gallery's sort */
                 order?: "newest" | "oldest" | "starred" | "name";
+                /** @description from 1.126: true = one item per stack: its cover, with `stack.count` the members that match (contracts/README.md, Stacks) */
+                stack?: boolean;
+                /** @description from 1.126: only the members of this stack (`Take.stack_id`); unknown or another user's matches nothing */
+                stack_id?: string;
                 /** @description `next_cursor` of the previous page; opaque (malformed = 422) */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
@@ -12006,6 +12769,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TakePage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioListTakePlaces: {
+        parameters: {
+            query?: {
+                /** @description only places of this kind */
+                kind?: "create" | "magic" | "batch";
+                /** @description every word in the title, case-insensitively; blank = no filter */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the places */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakePlaceList"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -12233,6 +13024,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListenRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioGetSpeakers: {
+        parameters: {
+            query?: {
+                separator?: components["schemas"]["RevoiceSeparator"];
+                /** @description from 1.123, with block: guess the speakers from the dialogues tied to that shot (ScanSpeaker.guess and its label) */
+                board_id?: string;
+                block?: components["schemas"]["MagicId"];
+            };
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the scan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeakerScan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    studioFindSpeakers: {
+        parameters: {
+            query?: {
+                /** @description from 1.123, with block: guess the speakers from the dialogues tied to that shot (ScanSpeaker.guess and its label) */
+                board_id?: string;
+                block?: components["schemas"]["MagicId"];
+            };
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SpeakerScanRequest"];
+            };
+        };
+        responses: {
+            /** @description the scan, scanning (or as it was) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeakerScan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioRevoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description the revoice run, queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioUpscale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpscaleRequest"];
+            };
+        };
+        responses: {
+            /** @description plan: true: the estimate, nothing run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpscalePlan"];
+                };
+            };
+            /** @description the upscale run, queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -13575,6 +14506,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelGuide"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    studioGetModelGuideFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                family: string;
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelGuideFile"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -15846,6 +16802,81 @@ export interface operations {
             };
         };
         responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MagicRunStarted"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioMagicRevoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.80: a Magic board's UUID (another user's or malformed = 404) */
+                board_id: components["parameters"]["MagicBoardId"];
+                block: components["schemas"]["MagicId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MagicRevoice"];
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MagicRunStarted"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioMagicUpscale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.80: a Magic board's UUID (another user's or malformed = 404) */
+                board_id: components["parameters"]["MagicBoardId"];
+                block: components["schemas"]["MagicId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MagicUpscale"];
+            };
+        };
+        responses: {
+            /** @description plan: true: the estimate, nothing run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpscalePlan"];
+                };
+            };
             /** @description started */
             202: {
                 headers: {

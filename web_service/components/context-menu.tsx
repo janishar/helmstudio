@@ -10,8 +10,14 @@ import { createRoot, type Root } from "react-dom/client";
 import { AtSign, BookPlus, ClipboardPaste, Copy, Scissors, TextSelect } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { desktop } from "@/lib/desktop";
+import { matches, NoMatch, SearchField } from "@/components/search";
 
 export type MenuItem = {
+  /** a stable dotted name written in the builder ("block.turn_off", "clip.split"), never taken from the label: the
+   * Assistant presses it (plan 46, API 1.118) */
+  id?: string;
+  /** yours only (plan 18 decision 6: uploads, Export file, keys…): the Assistant may point at it, never press it */
+  yours?: boolean;
   label: string;
   icon?: LucideIcon;
   /** the shortcut shown on the right ("S", "⌘X") */
@@ -48,7 +54,15 @@ export type Seconds = {
 export type Item = MenuItem | "-" | false | null | undefined;
 /** `beside`: a click opens it to the right of the panel the button sits in, bottom-aligned with the button (the rail's
  * Setup gear), not under the button over its neighbours */
-export type Menu = { title?: string; items: Item[]; beside?: boolean };
+/** `find`: a SearchField at the top (the field focused); the items before the first "-" are a list of about 8 rows that
+ * scrolls and filters by label and keys (a head stays while a row under it matches), the rest stay put (Revoice's
+ * Voice for: the voices, then Any take… and Keep as is) */
+export type Menu = {
+  title?: string;
+  items: Item[];
+  beside?: boolean;
+  find?: { label: string; what: string };
+};
 export type MenuHandle = { update: (m: Menu) => void };
 
 type Open = {
@@ -155,9 +169,11 @@ function MenuRoot({ o }: { o: Open }) {
     const m = ref.current;
     if (!m) return;
     // the list takes focus (the outer div can't), so ↑ ↓, a letter and Esc work after a right-click too
+    // a find menu: its field (typing filters at once)
+    const field = m.querySelector<HTMLElement>(".cm-sf input");
     const first = m.querySelector<HTMLElement>('[data-lv="0"]');
     const list = m.querySelector<HTMLElement>('[role="menu"]');
-    (o.kbd && first ? first : (list ?? m)).focus({ preventScroll: true });
+    (field ?? (o.kbd && first ? first : (list ?? m))).focus({ preventScroll: true });
     const outside = (e: Event) => !o.el.contains(e.target as Node) && closeMenu();
     const gone = () => closeMenu();
     // a scroll queued before the menu opened (the strip scrolled to the tile right-clicked) is dispatched in the next
@@ -186,7 +202,7 @@ function MenuRoot({ o }: { o: Open }) {
       style={{ left: at.x, top: at.y }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <List items={o.menu.items} title={o.menu.title} lv={0} />
+      <List items={o.menu.items} title={o.menu.title} lv={0} find={o.menu.find} />
     </div>
   );
 }
@@ -197,20 +213,30 @@ function List({
   lv,
   onBack,
   focusFirst,
+  find,
 }: {
   items: Item[];
   title?: string;
   lv: number;
   onBack?: () => void;
   focusFirst?: boolean;
+  find?: Menu["find"];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [sub, setSub] = useState<{ i: number; focus: boolean } | null>(null);
   const [left, setLeft] = useState(false);
+  const [q, setQ] = useState("");
   // no separator first, last or twice
-  const list: (MenuItem | "-")[] = [];
-  for (const x of items) if (x && (x !== "-" || (list.length && list.at(-1) !== "-"))) list.push(x);
-  if (list.at(-1) === "-") list.pop();
+  const all: (MenuItem | "-")[] = [];
+  for (const x of items) if (x && (x !== "-" || (all.length && all.at(-1) !== "-"))) all.push(x);
+  if (all.at(-1) === "-") all.pop();
+  // find: the rows before the first separator filtered (a head kept while a row under it matches), then the rest
+  const cut = find ? (all.indexOf("-") + 1 || all.length + 1) - 1 : 0;
+  const found = all
+    .slice(0, cut)
+    .filter((x): x is MenuItem => x !== "-" && (!!x.heading || matches(q, [x.label, x.keys])));
+  const rows = found.filter((x, n) => !x.heading || (found[n + 1] && !found[n + 1].heading));
+  const list: (MenuItem | "-")[] = [...rows, ...all.slice(cut)];
   useLayoutEffect(() => {
     const m = ref.current;
     if (!m || !lv) return;
@@ -235,6 +261,11 @@ function List({
         const i = bs.indexOf(document.activeElement as HTMLElement);
         const go = (j: number) => bs[(j + bs.length) % bs.length]?.focus();
         const it = acts[i] as MenuItem | undefined;
+        // in the find field only ↑ ↓ leave it (Esc and Enter are the field's), the rest is typing
+        const field = find ? ref.current?.querySelector<HTMLElement>(".cm-sf input") : null;
+        if (e.target === field && !/^Arrow(Up|Down)$|^Tab$|^Escape$/.test(e.key)) return;
+        // a letter typed on a row goes to the find field
+        if (field && e.key.length === 1 && !e.metaKey && !e.ctrlKey) return field.focus();
         if (e.key === "ArrowDown") go(i + 1);
         else if (e.key === "ArrowUp") go(i < 0 ? -1 : i - 1);
         else if (e.key === "Home") go(0);
@@ -258,65 +289,94 @@ function List({
       }}
     >
       {title && <span className="hd">{title}</span>}
-      {list.map((x, n) => {
-        if (x === "-") return <span key={n} className="sep" role="separator" />;
-        if (x.heading)
+      {find && (
+        <SearchField
+          value={q}
+          onChange={setQ}
+          label={find.label}
+          count={rows.filter((x) => !x.heading).length}
+          onEnter={() => {
+            const x = rows.find((r) => !r.heading && !r.off);
+            if (x) pick(x);
+          }}
+          className="cm-sf"
+        />
+      )}
+      {find && q && !rows.length && <NoMatch what={find.what} onClear={() => setQ("")} />}
+      {split(
+        rows.length,
+        find,
+        list.map((x, n) => {
+          if (x === "-") return <span key={n} className="sep" role="separator" />;
+          if (x.heading)
+            return (
+              <span key={n} className="hd pt-0.5">
+                {x.label}
+              </span>
+            );
+          const Icon = x.icon;
+          const on = sub?.i === n;
+          const nest = !!(x.items || x.seconds);
           return (
-            <span key={n} className="hd pt-0.5">
-              {x.label}
-            </span>
-          );
-        const Icon = x.icon;
-        const on = sub?.i === n;
-        const nest = !!(x.items || x.seconds);
-        return (
-          <div key={n} className="relative">
-            <button
-              type="button"
-              role={x.checked === undefined ? "menuitem" : "menuitemcheckbox"}
-              aria-checked={x.checked}
-              aria-disabled={x.off ? true : undefined}
-              aria-haspopup={x.items ? "menu" : x.seconds ? "dialog" : undefined}
-              aria-expanded={nest ? on : undefined}
-              title={x.off}
-              tabIndex={-1}
-              data-lv={lv}
-              className={`mi ${x.danger ? "danger" : ""} ${x.bold ? "font-bold" : ""} ${on ? "on" : ""}`}
-              onMouseEnter={(e) => {
-                e.currentTarget.focus({ preventScroll: true });
-                setSub(nest && !x.off ? { i: n, focus: false } : null);
-              }}
-              onClick={() => {
-                if (x.off) return;
-                if (nest) setSub({ i: n, focus: true });
-                else pick(x);
-              }}
-            >
-              {Icon ? <Icon className="ic" aria-hidden /> : <span className="ic" aria-hidden />}
-              <span className="lb">{x.label}</span>
-              {x.checked && <span className="tick">✓</span>}
-              {x.keys && <kbd>{x.keys}</kbd>}
-              {x.items && <span className="chev">›</span>}
-            </button>
-            {on && x.seconds && <SecondsPanel s={x.seconds} focus={sub.focus} />}
-            {on && x.items && (
-              <List
-                items={x.items}
-                title={undefined}
-                lv={lv + 1}
-                focusFirst={sub.focus}
-                onBack={() => {
-                  setSub(null);
-                  buttons()[acts.indexOf(x)]?.focus();
+            <div key={n} className="relative">
+              <button
+                type="button"
+                role={x.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+                aria-checked={x.checked}
+                aria-disabled={x.off ? true : undefined}
+                aria-haspopup={x.items ? "menu" : x.seconds ? "dialog" : undefined}
+                aria-expanded={nest ? on : undefined}
+                title={x.off}
+                tabIndex={-1}
+                data-lv={lv}
+                className={`mi ${x.danger ? "danger" : ""} ${x.bold ? "font-bold" : ""} ${on ? "on" : ""}`}
+                onMouseEnter={(e) => {
+                  e.currentTarget.focus({ preventScroll: true });
+                  setSub(nest && !x.off ? { i: n, focus: false } : null);
                 }}
-              />
-            )}
-          </div>
-        );
-      })}
+                onClick={() => {
+                  if (x.off) return;
+                  if (nest) setSub({ i: n, focus: true });
+                  else pick(x);
+                }}
+              >
+                {Icon ? <Icon className="ic" aria-hidden /> : <span className="ic" aria-hidden />}
+                <span className="lb">{x.label}</span>
+                {x.checked && <span className="tick">✓</span>}
+                {x.keys && <kbd>{x.keys}</kbd>}
+                {x.items && <span className="chev">›</span>}
+              </button>
+              {on && x.seconds && <SecondsPanel s={x.seconds} focus={sub.focus} />}
+              {on && x.items && (
+                <List
+                  items={x.items}
+                  title={undefined}
+                  lv={lv + 1}
+                  focusFirst={sub.focus}
+                  onBack={() => {
+                    setSub(null);
+                    buttons()[acts.indexOf(x)]?.focus();
+                  }}
+                />
+              )}
+            </div>
+          );
+        }),
+      )}
     </div>
   );
 }
+
+/** find: the first `n` rows in the scrolling list (about 8 rows high), the rest under it. */
+const split = (n: number, find: Menu["find"], els: React.ReactNode[]) =>
+  find
+    ? [
+        <div key="find" className="cm-list">
+          {els.slice(0, n)}
+        </div>,
+        ...els.slice(n),
+      ]
+    : els;
 
 const dbWord = (v: number) => `${v < 0 ? "−" : ""}${Math.abs(v)} dB`;
 

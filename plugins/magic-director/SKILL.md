@@ -104,7 +104,21 @@ Once the user says yes:
   - LTX: fast, sound in the same pass, keyframes at set times. Lengths are 8k + 1 frames at 24 fps (49 = 2 s,
     97 = 4 s, 121 = 5 s). Good for drafts and for most shots.
   - MiniMax H3: higher quality, a first and a last frame to land a move exactly; slower. Lengths are 5 + 17k
-    (73 = 3 s, 124 = 5 s). References keep a look but take no first or last frame.
+    (73 = 3 s, 124 = 5 s).
+  - MiniMax H3 References (its own entry in the video models): pick it when a character or place must look like
+    its asset, or a shot should move or sound like another. The block's request.refs take assets' pictures, other
+    blocks' frames or takes ({block, part: take}: a shot's video, a voice, music or sound take); magic_kinds' `refs`
+    gives the limits (9 pictures, 3 videos, 3 sounds, 12 in all, 15 s of each kind; a sound needs a picture or a
+    video). An @asset among the refs reads "Mara <Picture 1>"; name a take in the prompt by its tag, numbered per
+    kind in the refs' order (<Video 1>, <Audio 1>). No first or last frame with it; the run picks the Turbo Ref LoRA.
+    Write its prompt as MiniMax's official References guide says: read it first with read_model_guide
+    {family: minimax-h3, file: ref-en.txt} and follow its six sections, labels, order and timing exactly (a plain
+    H3 shot: `base-en.txt`; an LTX shot: the ltx guide's `prompt-guide.md`).
+  - Voices on a shot: when a character speaks in it and has a voice (an asset voice, or a dialogue line already
+    made), send it in refs as a sound: {asset, part: voice} (its voice clip) or {block, part: turn, turn: N} (line
+    N of a dialogue, 0-based), and bind it to its subject as ref-en.txt section 2.4 says. Never describe a designed
+    voice in words instead; words only for a speaker with no voice yet. A designed voice that matters needs H3
+    References or LTX Audio to video (the line as its sound): a plain LTX shot can't keep a voice.
   - A last frame is for a shot that must end somewhere exact (a jump that lands, a door that closes).
 - Joins between shots: a cut by default; a dissolve for time passing; a fade at the start or the end; a morph when
   one picture should turn into the next (a morph is a block with its own prompt and runs with run_blocks). Fade and
@@ -164,6 +178,12 @@ Once the user says yes:
   "s2", "set": {"speed": "fill"}}`; null: trim as before): show_board's `rate` is take ÷ block (0.8 = slower). Keep it
   within 0.75-1.33 for faces and voices, so it reads natural; past 0.25-4 it plays at the bound and stops (a warning),
   so retake or resize the block instead. Prefer it to the old Slow effect, which Add effect no longer offers.
+- Turn off and a shot's own sound (API 1.115): to try a cut without a shot, or a scene without its music, turn it off
+  (`{"op": "block", "id": "s2", "set": {"off": true}}`, a lane: `{"op": "lane", "id": "music", "set": {"off": true}}`;
+  null turns it on) instead of deleting it: it stays in place, Play shows black and silence there, Send and runs skip
+  it. A shot whose take has sound (show_board's `has_audio`) plays it: set its level with `gain_db` or `mute: true`.
+  To fade, move or duck that sound, detach it (`{"op": "detach", "id": "s2"}`): a Sound block tied to the shot, the
+  shot muted.
 
 ## 9. Review like a director
 
@@ -178,9 +198,20 @@ Once the user says yes:
   a voice's clarity or tone, music against the picture, a line that may say the wrong words (its transcript). It
   costs a model run (a minute the first time, seconds after): one take and one clear question each time, after the
   facts; never to measure length or loudness (the facts do).
-- Fix the part that is wrong, not the board: one frame's words, one shot's seed, one view of an asset.
+- Fix the part that is wrong, not the board: one frame's words, one shot's seed, one view of an asset. When
+  the picture is right but a voice is wrong: revoice the take (find_speakers, then revoice), do not run the shot again: the timing and the picture are kept.
+- A draft that looks right: upscale it, never run the shot again at full size (upscale with `board: {board_id,
+  revision, block}` and size `canvas`, plan: true first; the draft stays in Compare takes). For a board of H3 or LTX
+  shots, Draft, then upscale makes each Run a small draft then its upscale to the canvas, about 11 min a shot instead
+  of 20: `{"op": "canvas", "draft": {"height": 480, "model": "3b"}}` (null turns it off; a shot's own `{"op":
+  "block", "id": "s2", "set": {"draft": {"off": true}}}`). Off by default: offer it, never turn it on unasked.
 - Before Send: read the board's statuses. List any block out of date (its frame, asset or request changed after its
   take) or with no take (it becomes a gap) and ask: run them, or send as is. Send only when the user asks.
+
+- The board's menus are actions: menu {on: a block, lane or asset id, or selection} lists what its right-click
+  holds, press {on, id} picks it (an edit waits on its Apply card, a run on its Run card; a greyed item says why).
+  After a change, read the board back (show_board, board_frame) and call check before you say done; look_at a frame
+  only when the ask was about how it looks; two fix rounds at most.
 
 ## 10. A worked plan
 

@@ -15,3 +15,7 @@ Extend). Never offer it for real work.
 ## Recipes
 
 The `quick` recipe in model.yaml: 2 steps, no delay.
+
+## Prompt guide
+
+Read `prompt-guide.txt` (read_model_guide with `file`) before you write an Echo prompt.

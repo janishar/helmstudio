@@ -119,6 +119,59 @@ func TestWhyNotNeeds(t *testing.T) {
 	}
 }
 
+// API 1.116: MiniMax H3 References beside MiniMax H3: its limits from the pack's rows, each greying the other's
+// fields; pictures, a video and a sound go to their own rows, an @asset among them reads "Mara <Picture 1>"; a
+// reference to a block with no take is why it cannot run.
+func TestMagicH3References(t *testing.T) {
+	ws := []registry.Workflow{canonical(t, "minimax-h3.", "mac.native", "minimax-h3-image-to-video"),
+		canonical(t, "minimax-h3.", "mac.native", "minimax-h3-references")}
+	video := magicKinds(ws).Kinds[0]
+	if len(video.Models) != 2 || video.Models[0].Name != "MiniMax H3" || video.Models[1].Name != "MiniMax H3 References" {
+		t.Fatal(video.Models)
+	}
+	plain, refs := video.Models[0], video.Models[1]
+	if plain.Refs != nil || plain.Greyed["refs"] != "MiniMax H3 can't take references: pick MiniMax H3 References" {
+		t.Fatal(plain.Greyed)
+	}
+	if refs.Greyed["first"] != "MiniMax H3 References can't go with a first or last frame" || refs.Greyed["last"] == "" ||
+		fmt.Sprint(refs.Fields) != "[prompt refs length size seed]" {
+		t.Fatal(refs.Fields, refs.Greyed)
+	}
+	r := refs.Refs
+	if r == nil || r.Images != 9 || r.Videos != 3 || r.Audios != 3 || r.Total != 12 || r.MaxS == nil || *r.MaxS != 15 ||
+		r.Mentions != (dto.MagicMentions{Image: "<Picture {n}>", Video: "<Video {n}>", Audio: "<Audio {n}>"}) ||
+		!r.AudioNeedsPicture || fmt.Sprint(r.NotWith) != "[first last]" || r.AudioPadS == nil || *r.AudioPadS != 2 {
+		t.Fatalf("%+v", r)
+	}
+
+	pic, vid, aud := "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"
+	d := magic.Doc{Target: board, Assets: []*magic.Asset{{ID: "a1", Handle: "mara", Name: "Mara", Sheet: []string{pic}}}}
+	shot := block("video", 120, `{"prompt":"@mara turns as in <Video 1>","model":"minimax-h3-references"}`)
+	pics := magicPics{Refs: []string{pic}, RefAssets: []string{"a1"}, Videos: []string{vid}, Audios: []string{aud}}
+	inputs := standardInputs(ws[1], d, shot, pics, "", 42)
+	want := `canvas.height=736 canvas.width=1280 duration.frames=124 generate.audios=[map[audio:map[take_id:` + aud +
+		`]]] generate.refs=[map[image:map[take_id:` + pic + `]]] generate.videos=[map[sound:keep video:map[take_id:` + vid +
+		`]]] prompt.text=Mara <Picture 1> turns as in <Video 1> seed.seed=42`
+	if got := flat(inputs); got != want {
+		t.Fatalf("\n got %s\nwant %s", got, want)
+	}
+	if _, detail := resolve(ws[1], inputs); detail != "" {
+		t.Fatal(detail)
+	}
+
+	other := block("video", 120, `{"prompt":"x"}`)
+	other.ID, other.Name = "b2", "Shot 3 · looks back"
+	shot.Request["refs"] = []any{map[string]any{"block": "b2", "part": "take"}}
+	d.Blocks = []*magic.Block{shot, other}
+	if got := whyNot(ws, d, shot); got != "Shot 3 has no take to use yet" {
+		t.Fatal(got)
+	}
+	other.Takes = []string{vid}
+	if got := whyNot(ws, d, shot); got != "" {
+		t.Fatal(got)
+	}
+}
+
 func flat(m map[string]any) string {
 	var parts []string
 	for _, k := range slices.Sorted(maps.Keys(m)) {
@@ -142,9 +195,9 @@ func TestMagicKindsGreying(t *testing.T) {
 		got[k.Kind] = strings.Join(models, "; ") + "|" + k.Off
 	}
 	want := map[string]string{
-		"video": "Echo keyframes[prompt first last length size]map[seed:Echo keyframes can't take a seed]; " +
-			"Echo video[prompt length size]map[first:Echo video can't take a first frame last:Echo video can't take a last frame seed:Echo video can't take a seed]; " +
-			"LTX 2.5[prompt first last length size seed]map[]|",
+		"video": "Echo keyframes[prompt first last length size]map[refs:Echo keyframes can't take references seed:Echo keyframes can't take a seed]; " +
+			"Echo video[prompt length size]map[first:Echo video can't take a first frame last:Echo video can't take a last frame refs:Echo video can't take references seed:Echo video can't take a seed]; " +
+			"LTX 2.5[prompt first last length size seed]map[refs:LTX 2.5 can't take references]|",
 		"image": "Echo[prompt refs]map[seed:Echo can't take a seed size:Echo can't take a size]|",
 		"voice": "|", "music": "|", "sound": "|",
 		"frame": "Echo[prompt refs]map[seed:Echo can't take a seed size:Echo can't take a size]|",

@@ -53,6 +53,8 @@ func CheckTarget(t Target) string {
 		return "target: sample_rate must be 8000 to 192000"
 	case t.Fit != nil && !slices.Contains(Fits, *t.Fit):
 		return "target: fit must be one of " + strings.Join(Fits, ", ")
+	case t.Draft != nil && checkDraft(t.Draft, false) != "": // API 1.124
+		return "target: " + checkDraft(t.Draft, false)
 	}
 	return ""
 }
@@ -132,10 +134,13 @@ func Check(d Doc) string {
 		if b.Pinned != nil && !slices.Contains(b.Takes, *b.Pinned) {
 			return where + ": pinned is one of its takes"
 		}
+		if b.Mute && b.Kind != "video" { // API 1.115
+			return where + ": mute is for video blocks"
+		}
 		if b.GainDB != nil {
 			switch {
-			case !slices.Contains(AudioKinds, b.Kind):
-				return where + ": gain_db is for voice, music and sound blocks"
+			case !slices.Contains(AudioKinds, b.Kind) && b.Kind != "video": // API 1.115: a video's own sound too
+				return where + ": gain_db is for video, voice, music and sound blocks"
 			case *b.GainDB < -60 || *b.GainDB > 12:
 				return where + ": gain_db is -60 to 12"
 			}
@@ -158,6 +163,10 @@ func Check(d Doc) string {
 			return where + ": speed is for video and sound blocks"
 		case b.Speed != nil && *b.Speed != "fill":
 			return where + ": speed must be fill"
+		case b.Draft != nil && b.Kind != "video": // API 1.124
+			return where + ": draft is for video blocks"
+		case b.Draft != nil && checkDraft(b.Draft, true) != "":
+			return where + ": " + checkDraft(b.Draft, true)
 		}
 		if k, _ := b.Request["kind"].(string); !slices.Contains(Kinds, k) {
 			return where + ": request.kind must be one of " + strings.Join(Kinds, ", ")
@@ -166,6 +175,9 @@ func Check(d Doc) string {
 			if !slices.Contains(requestFields, k) {
 				return where + ": request: unknown field " + k
 			}
+		}
+		if why := checkRefs(b.Request); why != "" { // API 1.120: a voice pick is an asset's, a line pick a block's
+			return where + ": " + why
 		}
 		if fr, ok := b.Request["framing"]; ok {
 			m, ok := fr.(map[string]any)
@@ -445,6 +457,11 @@ type AgentBlock struct {
 	Fit   *string `json:"fit,omitempty"`
 	Speed *string `json:"speed,omitempty"`
 	Rate  float64 `json:"rate,omitempty"`
+	// API 1.115: a video's take has sound (the caller fills it: it needs the take), its own sound off, turned off
+	// (itself or its lane)
+	HasAudio *bool `json:"has_audio,omitempty"`
+	Mute     bool  `json:"mute,omitempty"`
+	Off      bool  `json:"off,omitempty"`
 }
 
 // TurnStatus is one dialogue turn's status (API 1.89, MagicStatus.turns).
@@ -461,6 +478,7 @@ type AgentLane struct {
 	Name   string `json:"name"`
 	Role   string `json:"role"`
 	Hidden bool   `json:"hidden"`
+	Off    bool   `json:"off,omitempty"` // API 1.115
 	Blocks int    `json:"blocks"`
 }
 
@@ -518,7 +536,8 @@ func AgentView(d Doc) Agent {
 				n++
 			}
 		}
-		out.Lanes = append(out.Lanes, AgentLane{ID: l.ID, Name: l.Name, Role: l.Role, Hidden: l.Hidden != nil && *l.Hidden, Blocks: n})
+		out.Lanes = append(out.Lanes, AgentLane{ID: l.ID, Name: l.Name, Role: l.Role, Hidden: l.Hidden != nil && *l.Hidden, Off: l.Off,
+			Blocks: n})
 	}
 	for _, b := range d.Blocks {
 		ab := AgentBlock{ID: b.ID, Lane: b.Lane, Kind: b.Kind, Name: b.Name, At: b.At, Length: b.Length, AtS: s(b.At),
@@ -551,7 +570,8 @@ func AgentView(d Doc) Agent {
 		if b.FadeOut != nil {
 			ab.FadeOut = *b.FadeOut
 		}
-		ab.Fit, ab.Speed = b.Fit, b.Speed // API 1.113 (the caller fills Rate: it needs the take's seconds)
+		ab.Mute, ab.Off = b.Mute, d.IsOff(b) // API 1.115
+		ab.Fit, ab.Speed = b.Fit, b.Speed    // API 1.113 (the caller fills Rate: it needs the take's seconds)
 		for _, l := range d.Links {
 			if l.Block == b.ID {
 				ab.TiedTo = l.To
@@ -862,4 +882,26 @@ func DipWarnings(d Doc, dur func(take string) (float64, bool)) []string {
 		}
 	}
 	return out
+}
+
+// checkRefs is "" or why a request's refs break the 1.120 picks' rules: part voice only with an asset, part turn
+// with a block and a whole turn of 0 or more, turn only with part turn.
+func checkRefs(req map[string]any) string {
+	refs, _ := req["refs"].([]any)
+	for j, r := range refs {
+		m, _ := r.(map[string]any)
+		_, asset := m["asset"]
+		turn, hasTurn := m["turn"]
+		n, isNum := turn.(float64)
+		where := fmt.Sprintf("request.refs[%d]", j)
+		switch {
+		case m["part"] == "voice" && !asset:
+			return where + ": part voice is an asset's voice"
+		case m["part"] == "turn" && (asset || !isNum || n < 0 || n != float64(int(n))):
+			return where + ": part turn needs a block and turn, a line number from 0"
+		case hasTurn && m["part"] != "turn":
+			return where + ": turn goes with part turn"
+		}
+	}
+	return ""
 }

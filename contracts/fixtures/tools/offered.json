@@ -10,10 +10,12 @@
     "batch_status",
     "board_frame",
     "cancel_runs",
+    "check",
     "create_board",
     "custom_nodes",
     "design_voice",
     "edit_board",
+    "find_speakers",
     "forget",
     "get_run",
     "get_take",
@@ -21,6 +23,7 @@
     "hosts",
     "list_boards",
     "list_library",
+    "list_places",
     "list_timelines",
     "list_workflows",
     "listen",
@@ -34,6 +37,7 @@
     "recall",
     "remember",
     "restore_board",
+    "revoice",
     "run_blocks",
     "save_shots",
     "save_voice",
@@ -44,7 +48,8 @@
     "show_board",
     "show_timeline",
     "timeline_revisions",
-    "try_board_edit"
+    "try_board_edit",
+    "upscale"
    ]
   },
   {
@@ -57,10 +62,12 @@
     "batch_status",
     "board_frame",
     "cancel_runs",
+    "check",
     "create_board",
     "custom_nodes",
     "design_voice",
     "edit_board",
+    "find_speakers",
     "forget",
     "get_run",
     "get_take",
@@ -68,6 +75,7 @@
     "hosts",
     "list_boards",
     "list_library",
+    "list_places",
     "list_timelines",
     "list_workflows",
     "magic_kinds",
@@ -80,6 +88,7 @@
     "recall",
     "remember",
     "restore_board",
+    "revoice",
     "run_blocks",
     "save_shots",
     "save_voice",
@@ -90,7 +99,8 @@
     "show_board",
     "show_timeline",
     "timeline_revisions",
-    "try_board_edit"
+    "try_board_edit",
+    "upscale"
    ]
   },
   {
@@ -103,10 +113,12 @@
     "batch_status",
     "board_frame",
     "cancel_runs",
+    "check",
     "create_board",
     "custom_nodes",
     "design_voice",
     "edit_board",
+    "find_speakers",
     "forget",
     "get_run",
     "get_take",
@@ -114,6 +126,7 @@
     "hosts",
     "list_boards",
     "list_library",
+    "list_places",
     "list_timelines",
     "list_workflows",
     "listen",
@@ -128,6 +141,7 @@
     "recall",
     "remember",
     "restore_board",
+    "revoice",
     "run_blocks",
     "save_shots",
     "save_voice",
@@ -139,6 +153,7 @@
     "show_timeline",
     "timeline_revisions",
     "try_board_edit",
+    "upscale",
     "use_skill"
    ]
   },
@@ -152,10 +167,12 @@
     "batch_status",
     "board_frame",
     "cancel_runs",
+    "check",
     "create_board",
     "custom_nodes",
     "design_voice",
     "edit_board",
+    "find_speakers",
     "forget",
     "get_run",
     "get_take",
@@ -163,6 +180,7 @@
     "hosts",
     "list_boards",
     "list_library",
+    "list_places",
     "list_timelines",
     "list_workflows",
     "listen",
@@ -177,6 +195,7 @@
     "recall",
     "remember",
     "restore_board",
+    "revoice",
     "run_blocks",
     "save_shots",
     "save_voice",
@@ -187,7 +206,8 @@
     "show_board",
     "show_timeline",
     "timeline_revisions",
-    "try_board_edit"
+    "try_board_edit",
+    "upscale"
    ]
   },
   {
@@ -202,10 +222,12 @@
     "batch_status",
     "board_frame",
     "cancel_runs",
+    "check",
     "create_board",
     "custom_nodes",
     "design_voice",
     "edit_board",
+    "find_speakers",
     "forget",
     "get_run",
     "get_take",
@@ -213,6 +235,7 @@
     "hosts",
     "list_boards",
     "list_library",
+    "list_places",
     "list_timelines",
     "list_workflows",
     "listen",
@@ -228,6 +251,7 @@
     "recall",
     "remember",
     "restore_board",
+    "revoice",
     "run_blocks",
     "save_shots",
     "save_voice",
@@ -239,6 +263,7 @@
     "show_timeline",
     "timeline_revisions",
     "try_board_edit",
+    "upscale",
     "web_search"
    ]
   },
@@ -252,7 +277,10 @@
     "await",
     "delete",
     "filter",
+    "menu",
     "navigate",
+    "press",
+    "readScreen",
     "rename",
     "saveAsElement",
     "saveAsLook",
@@ -271,7 +299,10 @@
    ],
    "expect": [
     "await",
-    "navigate"
+    "menu",
+    "navigate",
+    "press",
+    "readScreen"
    ]
   },
   {
@@ -285,8 +316,11 @@
     "cancelJob",
     "delete",
     "download",
+    "menu",
     "navigate",
-    "openRow"
+    "openRow",
+    "press",
+    "readScreen"
    ]
   },
   {
@@ -297,9 +331,12 @@
    ],
    "expect": [
     "await",
+    "menu",
     "navigate",
     "openBlock",
     "play",
+    "press",
+    "readScreen",
     "scrub",
     "select"
    ]

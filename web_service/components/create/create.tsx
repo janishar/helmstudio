@@ -165,7 +165,7 @@ import {
   type RunTrack,
 } from "@/lib/runs";
 import { isDown, onBack, OUTAGE_TEXT, useHealth } from "@/lib/health";
-import { rememberProject, soundOf, soundTakeOf, stripItems } from "@/lib/takes";
+import { soundOf, soundTakeOf, stripItems } from "@/lib/takes";
 import { hostMemory } from "@/lib/hosts";
 import { estimateText, Memory, useHosts, usePlan } from "@/components/create/memory-chip";
 import { RunOnChip } from "@/components/create/run-on";
@@ -297,6 +297,9 @@ const DRAWER = "create-settings-drawer";
 /** The Create screen; `initialSession` comes from `?s=`, `reuse` (a take id whose settings fill the form) from
  * `?reuse=`, `use` (a take to use in a workflow: the gallery's "Use in…") from `?use=&w=`, `initial` from the server
  * (without it, Create loads everything itself). */
+
+/** A take's menu (takeMenuOf): what openMenu shows, the items again with the take's offers. */
+type TakeMenu = { title: string; items: Item[]; load?: () => Promise<Item[]> };
 export function Create({
   initialSession,
   reuse,
@@ -479,7 +482,6 @@ export function Create({
   useEffect(() => {
     if (!sessionId) return;
     history.replaceState(null, "", `/?s=${encodeURIComponent(sessionId)}`);
-    rememberProject(sessionId); // the Gallery's "This project only"
   }, [sessionId]);
 
   const loadRuns = useCallback(
@@ -1493,29 +1495,38 @@ export function Create({
     }
   }
   /** A failed run's right-click menu (ErrorStates c2): Retry, Show details, Copy error, then Delete. */
+  const failMenuOf = (r: Run, title: string): TakeMenu => ({
+    title,
+    items: [
+      { id: "run.retry", label: "Retry", icon: RefreshCw, onPick: () => void retryRun(r) },
+      {
+        id: "run.show_details",
+        label: "Show details",
+        icon: Eye,
+        onPick: () => {
+          setSelected(r.id);
+          setSourceView(false);
+          showDetails(r.id);
+        },
+      },
+      {
+        id: "run.copy_error",
+        label: "Copy error",
+        icon: Copy,
+        onPick: () => void navigator.clipboard?.writeText(failDetails(r)),
+      },
+      "-",
+      {
+        id: "run.delete",
+        label: "Delete",
+        icon: Trash2,
+        danger: true,
+        onPick: () => void removeRuns([r.id]),
+      },
+    ],
+  });
   const failMenu = (e: React.MouseEvent, r: Run, title: string) =>
-    openMenu(e, {
-      title,
-      items: [
-        { label: "Retry", icon: RefreshCw, onPick: () => void retryRun(r) },
-        {
-          label: "Show details",
-          icon: Eye,
-          onPick: () => {
-            setSelected(r.id);
-            setSourceView(false);
-            showDetails(r.id);
-          },
-        },
-        {
-          label: "Copy error",
-          icon: Copy,
-          onPick: () => void navigator.clipboard?.writeText(failDetails(r)),
-        },
-        "-",
-        { label: "Delete", icon: Trash2, danger: true, onPick: () => void removeRuns([r.id]) },
-      ],
-    });
+    openMenu(e, failMenuOf(r, title));
   // the studio is back (lib/health.ts, ErrorStates a2): read again what the page shows
   const reload = useRef<() => void>(() => undefined);
   useEffect(() => {
@@ -1647,6 +1658,8 @@ export function Create({
     }
   }
   const downloadItem = (t: Take): Item => ({
+    id: "take.download",
+    yours: true, // a file saved to your machine (plan 18 decision 6)
     label: "Download",
     icon: Download,
     onPick: () => {
@@ -1659,12 +1672,13 @@ export function Create({
   /** The right-click menu of a music or sound take, a variation, and a video made with its sound (3d, 4b, 5c, 5d):
    * Play, Use in › (Timeline and the offers that are not the strip's), Repaint…, Cover… or Vary…, Extend…, Save
    * with the video or Sound only, Download, Delete. */
-  function soundMenu(e: React.MouseEvent, t: Take, title: string) {
+  function soundMenuOf(t: Take, title: string): TakeMenu {
     const cls = classOf(t);
     // a video made with a sound (its run's other take, or Save with the video's audio parent): Sound only opens it
     const sib = soundTakeOf(t, takes);
     const video = cls === "sound" ? videoOf(t, takeWorkflow(t)) : undefined;
     const del: Item = {
+      id: "take.delete",
       label: "Delete",
       icon: Trash2,
       danger: true,
@@ -1678,6 +1692,7 @@ export function Create({
       const by = actionOffers(uses ?? [], acts, takeWorkflow(t)?.family);
       return [
         {
+          id: "take.play",
           label: "Play",
           icon: Play,
           keys: "Space",
@@ -1688,6 +1703,7 @@ export function Create({
           },
         },
         t.kind === "video" && {
+          id: "take.full_screen",
           label: "Full screen",
           icon: Maximize,
           keys: "F",
@@ -1695,17 +1711,20 @@ export function Create({
         },
         t.kind === "video" &&
           pictures.length > 1 && {
+            id: "take.compare",
             label: "Compare",
             icon: Columns2,
             onPick: () => (setSelected(t.id), setComparing(true)),
           },
         uses === null
-          ? { label: "Use in", icon: ArrowRight, off: "Reading what it fits" }
+          ? { id: "take.use_in", label: "Use in", icon: ArrowRight, off: "Reading what it fits" }
           : {
+              id: "take.use_in",
               label: "Use in",
               icon: ArrowRight,
               items: [
                 {
+                  id: "take.use_in.timeline",
                   label: "Timeline",
                   onPick: () =>
                     void addToTimeline([t.id], t.kind === "audio")
@@ -1714,7 +1733,11 @@ export function Create({
                 },
                 ...uses
                   .filter((o) => !o.action || !acts.includes(o.action))
-                  .map((o) => ({ label: offerLabel(o), onPick: () => applyOffer(o) })),
+                  .map((o) => ({
+                    id: `take.use_in.${o.workflow_id}.${o.param}`,
+                    label: offerLabel(o),
+                    onPick: () => applyOffer(o),
+                  })),
               ],
             },
         "-",
@@ -1722,6 +1745,7 @@ export function Create({
           const o = by[a];
           return o
             ? {
+                id: `take.${a.toLowerCase()}`,
                 label: `${a}…`,
                 onPick: () => {
                   if (a === "Repaint") return startRepaint(o);
@@ -1737,12 +1761,14 @@ export function Create({
                 },
               }
             : {
+                id: `take.${a.toLowerCase()}`,
                 label: `${a}…`,
                 off: uses === null ? "Reading what it fits" : `Not on ${takeModel(t)}`,
               };
         }),
         cls === "sound" &&
           !!video && {
+            id: "take.save_with_video",
             label: muxing === t.id ? "Saving with the video…" : "Save with the video",
             icon: Film,
             off: muxing === t.id ? "Saving" : undefined,
@@ -1750,6 +1776,7 @@ export function Create({
           },
         t.kind === "video" &&
           !!sib && {
+            id: "take.sound_only",
             label: "Sound only",
             icon: AudioLines,
             onPick: () => (setSelected(sib.id), setSourceView(false)),
@@ -1759,11 +1786,14 @@ export function Create({
         del,
       ];
     };
-    const h = openMenu(e, { title, items: build(null) });
-    if (!h) return;
-    ok(api.GET("/v1/studio/takes/{take_id}/uses", { params: { path: { take_id: t.id } } }))
-      .then((r) => h.update({ title, items: build(r.uses) }))
-      .catch(() => h.update({ title, items: build([]) }));
+    return {
+      title,
+      items: build(null),
+      load: () =>
+        ok(api.GET("/v1/studio/takes/{take_id}/uses", { params: { path: { take_id: t.id } } }))
+          .then((r) => build(r.uses))
+          .catch(() => build([])),
+    };
   }
   /** A take of music or sound, or a video with a sound sibling: the sound menu; the others keep theirs. */
   const soundy = (t?: Take) => !!t && (!!classOf(t) || !!classOf(soundTakeOf(t, takes)));
@@ -1773,16 +1803,10 @@ export function Create({
   const [added, setAdded] = useState<{ id: string; name: string; n: number } | null>(null);
   /** A take's right-click menu (ContextMenus frame 5): on the stage, its buttons and the row under it; on a strip
    * tile (`tile`), Show first and the take's actions for that tile's take. A text answer's tile: Show, Delete. */
-  function takeMenu(
-    e: React.MouseEvent,
-    it: { take?: Take; run?: Run },
-    title: string,
-    tile: boolean,
-  ) {
+  function takeMenuOf(it: { take?: Take; run?: Run }, title: string, tile: boolean): TakeMenu {
     const t = it.take;
     if (t && soundy(t))
-      return soundMenu(
-        e,
+      return soundMenuOf(
         t,
         [
           t.made_with?.seed != null ? `Seed ${t.made_with.seed}` : t.title,
@@ -1793,6 +1817,7 @@ export function Create({
       );
     const id = (t ?? it.run)!.id;
     const del: Item = {
+      id: "take.delete",
       label: "Delete",
       icon: Trash2,
       danger: true,
@@ -1800,8 +1825,14 @@ export function Create({
     };
     const stage = !tile && t?.id === shownTake?.id;
     const items = (uses: S<"TakeOffer">[] | null): Item[] => [
-      tile && { label: "Show", icon: Eye, onPick: () => (setSelected(id), setSourceView(false)) },
+      tile && {
+        id: "take.show",
+        label: "Show",
+        icon: Eye,
+        onPick: () => (setSelected(id), setSourceView(false)),
+      },
       t && {
+        id: "take.full_screen",
         label: "Full screen",
         icon: Maximize,
         keys: "F",
@@ -1810,6 +1841,7 @@ export function Create({
       stage &&
         pictures.length > 1 &&
         pictures.includes(t!) && {
+          id: "take.compare",
           label: "Compare",
           icon: Columns2,
           onPick: () => setComparing((c) => !c),
@@ -1817,12 +1849,14 @@ export function Create({
       stage &&
         shownWorkflow &&
         (t?.made_with || shown) && {
+          id: "take.explain_run",
           label: "Explain run",
           icon: MessageCircleQuestion,
           onPick: () => setExplaining(true),
         },
       t &&
         t.kind !== "audio" && {
+          id: "take.star",
           label: t.starred ? "Starred" : "Star",
           icon: Star,
           checked: t.starred,
@@ -1831,11 +1865,13 @@ export function Create({
       "-",
       stage &&
         extendOffer && {
+          id: "take.extend",
           label: "Extend",
           icon: StepForward,
           onPick: () => applyOffer(extendOffer),
         },
       t && {
+        id: "take.add_to_timeline",
         label: "Add to timeline",
         icon: Plus,
         onPick: () =>
@@ -1845,20 +1881,44 @@ export function Create({
       },
       t &&
         (uses === null
-          ? { label: "Use in", icon: ArrowRight, off: "Reading what it fits" }
+          ? { id: "take.use_in", label: "Use in", icon: ArrowRight, off: "Reading what it fits" }
           : uses.length > 0 && {
+              id: "take.use_in",
               label: "Use in",
               icon: ArrowRight,
-              items: uses.map((o) => ({ label: offerLabel(o), onPick: () => applyOffer(o) })),
+              items: uses.map((o) => ({
+                id: `take.use_in.${o.workflow_id}.${o.param}`,
+                label: offerLabel(o),
+                onPick: () => applyOffer(o),
+              })),
             }),
       "-",
       del,
     ];
-    const h = openMenu(e, { title, items: items(t ? (stage ? offers : null) : []) });
-    if (!h || !t || (stage && offers)) return;
-    ok(api.GET("/v1/studio/takes/{take_id}/uses", { params: { path: { take_id: t.id } } }))
-      .then((r) => h.update({ title, items: items(r.uses) }))
-      .catch(() => h.update({ title, items: items([]) }));
+    return {
+      title,
+      items: items(t ? (stage ? offers : null) : []),
+      load:
+        !t || (stage && offers)
+          ? undefined
+          : () =>
+              ok(
+                api.GET("/v1/studio/takes/{take_id}/uses", { params: { path: { take_id: t.id } } }),
+              )
+                .then((r) => items(r.uses))
+                .catch(() => items([])),
+    };
+  }
+  /** Opens a take's menu (as takeMenuOf builds it), then its offers once read. */
+  function takeMenu(
+    e: React.MouseEvent,
+    it: { take?: Take; run?: Run },
+    title: string,
+    tile: boolean,
+  ) {
+    const m = takeMenuOf(it, title, tile);
+    const h = openMenu(e, { title: m.title, items: m.items });
+    if (h) void m.load?.().then((items) => h.update({ title: m.title, items }));
   }
   // no run and no take yet: the title and the composer under it with the open look group's looks
   // (docs/mock/Direct.dc.html); the first run brings the Stage
@@ -2130,14 +2190,39 @@ export function Create({
     };
   });
   const lib = useLibraryDialog();
+  // the media rows' takes (the Inspector's MediaRows reads the same cache): the summary says each row's red line
+  const rowTake = useTakes(
+    fields.flatMap((f) => {
+      const k = mediaItem(f.param)?.[0];
+      const v = raws[f.key] ?? f.initial;
+      return k && Array.isArray(v)
+        ? (v as S<"RowItem">[]).flatMap((r) => {
+            const ref = r[k] as { take_id?: unknown } | undefined;
+            return typeof ref?.take_id === "string" ? [ref.take_id] : [];
+          })
+        : [];
+    }),
+  );
   const tools = createTools({
+    menu: (on) => {
+      const t = takes.find((x) => x.id === on);
+      if (t) return takeMenuOf({ take: t }, t.title, t.id !== shownTake?.id);
+      const r = runs?.find((x) => x.id === on && x.status === "failed");
+      return r ? failMenuOf(r, "Run") : null;
+    },
     workflow,
     workflows,
     all,
     fields,
     raws,
     held,
-    inputs: formInputs,
+    errors,
+    rules,
+    formLines: [error, settingErrors && "Some settings are not valid: see the Inspector."].filter(
+      (x): x is string => !!x,
+    ),
+    take: rowTake,
+    valueBlocks,
     change: (k, raw) => change(k, raw),
     restore: (k, old) =>
       setRaws((r) => {

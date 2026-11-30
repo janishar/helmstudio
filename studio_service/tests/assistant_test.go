@@ -68,7 +68,7 @@ func TestAssistantSettings(t *testing.T) {
 	e.call(userA, "PUT", path, map[string]any{"enabled": false}, 403)
 	got := e.call(admin, "GET", path, nil, 200)
 	if lim, _ := json.Marshal(got["limits"]); got["enabled"] != false || got["provider"] != nil || got["updated_at"] != nil ||
-		string(lim) != `{"auto_gpu_minutes_per_hour":30,"auto_takes_per_hour":8,"look_at_per_hour":200,"messages_per_minute":30,"model_calls_per_day":2000,"tokens_per_day":20000000}` {
+		string(lim) != `{"auto_gpu_minutes_per_hour":120,"auto_takes_per_hour":40,"look_at_per_hour":200,"messages_per_minute":30,"model_calls_per_day":2000,"tokens_per_day":20000000}` {
 		t.Fatal("the defaults are Generous (owner 2026-11-24)", got)
 	}
 	// off: the list is served with status off, New chat is 409
@@ -189,12 +189,26 @@ func TestAssistantChat(t *testing.T) {
 			s["fields"] = map[string]any{"big": strings.Repeat("x", 16001)}
 			return s
 		}()},
+		{"kind": "message", "client_id": tabA, "text": "hi", "screen": func() map[string]any { // API 1.118: an error needs text
+			s := screen("/")
+			s["errors"] = []any{map[string]any{"where": "Create", "field": "", "text": "x"}}
+			return s
+		}()},
+		{"kind": "message", "client_id": tabA, "text": "hi", "screen": func() map[string]any {
+			s := screen("/")
+			s["more"] = []any{map[string]any{"part": "a.b", "what": "3 items", "chars": 10}}
+			return s
+		}()},
 		{"kind": "shout", "client_id": tabA}} {
 		e.call(userA, "POST", msgs, bad, 422)
 	}
 
+	shown := screen("/gallery", "search")
+	shown["errors"] = []any{map[string]any{"where": "Gallery", "text": "Could not rename it"}} // API 1.118
+	shown["more"] = []any{map[string]any{"part": "takes", "what": "40 items", "chars": 9000}}
+	shown["items"] = map[string]any{"on": "selection", "title": "Shot 2", "items": []any{map[string]any{"id": "block.open", "label": "Open"}}}
 	accepted := e.call(userA, "POST", msgs, map[string]any{"kind": "message", "client_id": tabA,
-		"text": "  Make a portrait of @mara  ", "screen": screen("/gallery", "search")}, 202)
+		"text": "  Make a portrait of @mara  ", "screen": shown}, 202)
 	entry := accepted["entry"].(map[string]any)
 	if entry["kind"] != "user" || entry["text"] != "Make a portrait of @mara" || entry["turn"] != float64(1) ||
 		accepted["thread"].(map[string]any)["state"] != "working" || accepted["thread"].(map[string]any)["title"] != "Make a portrait of @mara" {
@@ -607,6 +621,23 @@ func TestAssistantTools(t *testing.T) {
 	if reply := ask(userA, id, "0", "search_takes", map[string]any{}); reply.Tool != "search_takes" {
 		t.Fatal(reply) // asked again: the first reply
 	}
+	// API 1.126: stack_id lists a take's stack (a lone take's is its own id)
+	if got := result(ask(userA, id, "90", "search_takes", map[string]any{"stack_id": take})); len(got["takes"].([]any)) != 1 {
+		t.Fatal(got)
+	}
+	if reply := ask(userA, id, "91", "search_takes", map[string]any{"stack_id": "x"}); reply.Code != "invalid" {
+		t.Fatal(reply)
+	}
+	// API 1.126: list_places and search_takes' place (an upload has no place)
+	if got := result(ask(userA, id, "92", "list_places", map[string]any{"q": "nothing like it"})); got["places"] == nil {
+		t.Fatal(got)
+	}
+	if reply := ask(userA, id, "93", "list_places", map[string]any{"kind": "upload"}); reply.Code != "invalid" {
+		t.Fatal(reply)
+	}
+	if got := result(ask(userA, id, "94", "search_takes", map[string]any{"place": sessionID})); len(got["takes"].([]any)) != 0 {
+		t.Fatal(got)
+	}
 	if got := result(ask(userA, id, "1", "get_take", map[string]any{"take_id": take})); got["take"] == nil || got["uses"] == nil {
 		t.Fatal(got)
 	}
@@ -859,7 +890,7 @@ func TestAssistantAuto(t *testing.T) {
 	}
 	var lim map[string]any
 	_ = json.Unmarshal(sent[0].Data.Settings.Limits, &lim)
-	if lim["auto_takes_per_hour"] != float64(8) || lim["auto_gpu_minutes_per_hour"] != float64(30) {
+	if lim["auto_takes_per_hour"] != float64(40) || lim["auto_gpu_minutes_per_hour"] != float64(120) {
 		t.Fatal("the default caps travel too", lim)
 	}
 	// the admin's caps: out of range is 422; a PUT without them keeps them
@@ -876,7 +907,7 @@ func TestAssistantAuto(t *testing.T) {
 	e.call(admin, "PUT", path, with("auto_gpu_minutes_per_hour", -1), 422)
 	e.call(admin, "PUT", path, with("auto_takes_per_hour", 2), 200)
 	got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "ollama", "limits": base}, 200)
-	if l := got["limits"].(map[string]any); l["auto_takes_per_hour"] != float64(2) || l["auto_gpu_minutes_per_hour"] != float64(30) {
+	if l := got["limits"].(map[string]any); l["auto_takes_per_hour"] != float64(2) || l["auto_gpu_minutes_per_hour"] != float64(120) {
 		t.Fatal(l)
 	}
 	if got := e.call(userA, "PATCH", threads+"/"+id, map[string]any{"auto": false}, 200); got["auto"] != false {

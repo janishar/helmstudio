@@ -11,6 +11,7 @@ import {
   type Doc,
   type Takes,
 } from "@/lib/magic";
+import { isMuted, isOff, takeHasAudio } from "@/lib/magic-off";
 
 /** API 1.106: a block's sound fades as played and sent: its own, a lane's start or end transition on its first or last
  * block (the longer), and the crossfade into the next block of its lane (any kind of join between two sound blocks). */
@@ -170,6 +171,10 @@ export function toSequence(d: Doc, takes: Takes, dissolves = true) {
           : { hold: s(b.length) }),
       ...(tr ? { transition_in: { type: "dissolve", frames: tr.length } } : {}),
       ...(take && b.fit ? { fit: b.fit } : {}),
+      // API 1.115: a shot's own sound at its level, muted; off plays black and silence in place (joins as cuts)
+      ...(take && b.kind === "video" && b.gain_db ? { gain_db: b.gain_db } : {}),
+      ...(take && isMuted(b) ? { mute: true } : {}),
+      ...(isOff(d, b) ? { off: true } : {}),
     });
     // below 0.25× the take stops short: the rest of the block is empty
     if (fill && fill.hold < s(b.length))
@@ -181,31 +186,31 @@ export function toSequence(d: Doc, takes: Takes, dissolves = true) {
     .slice(0, 8)
     .map((l) => ({
       kind: "audio" as const,
-      clips: inLane(d, l.id).flatMap((b) => soundClips(b, takes, fps, d)),
+      // API 1.115: off blocks (and an off lane's) are silence
+      clips: inLane(d, l.id)
+        .filter((b) => !isOff(d, b))
+        .flatMap((b) => soundClips(b, takes, fps, d)),
     }));
-  const facts = Object.fromEntries(
-    d.blocks.flatMap((b) => {
+  const facts: Record<string, Record<string, unknown>> = {};
+  for (const b of d.blocks)
+    for (const take of b.request.turns ? turnTakes(b, takes, d) : [shown(b, takes)]) {
+      if (!take) continue;
+      // API 1.115: a sound block may hold a video take (a detached sound): the take's own kind and sound
       const kind =
-        b.kind === "video" ? "video" : b.kind === "frame" || b.kind === "image" ? "image" : "audio";
-      const all = b.request.turns ? turnTakes(b, takes, d) : [shown(b, takes)];
-      return all.flatMap((take) =>
-        take
-          ? [
-              [
-                take.id,
-                {
-                  kind,
-                  duration_s: Math.max(s(b.length), take.duration ?? 0),
-                  has_audio: false,
-                  // API 1.106: what ducking reads (a dialogue is voice)
-                  ...(kind === "audio" ? { sound: b.kind } : {}),
-                },
-              ],
-            ]
-          : [],
-      );
-    }),
-  );
+        b.kind === "video" || take.kind === "video" || facts[take.id]?.kind === "video"
+          ? "video"
+          : b.kind === "frame" || b.kind === "image"
+            ? "image"
+            : "audio";
+      const was = facts[take.id]?.duration_s as number | undefined;
+      facts[take.id] = {
+        kind,
+        duration_s: Math.max(s(b.length), take.duration ?? 0, was ?? 0),
+        has_audio: kind === "video" ? takeHasAudio(take) : false,
+        // API 1.106: what ducking reads (a dialogue is voice)
+        ...(kind === "audio" ? { sound: b.kind } : {}),
+      };
+    }
   return {
     doc: {
       target: d.target,

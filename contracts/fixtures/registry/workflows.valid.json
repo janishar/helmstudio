@@ -255,6 +255,54 @@
       }
     },
     {
+      "id": "echo-revoice",
+      "title": "Revoice (fake)",
+      "family": "echo",
+      "env": "fake",
+      "media": "video",
+      "nodes": {
+        "revoice": {
+          "kind": "echo/revoice",
+          "params": {
+            "source": null,
+            "spans": [],
+            "background_db": 0,
+            "delay_ms": 300
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "revoice.video"
+          }
+        }
+      }
+    },
+    {
+      "id": "echo-revoice-audio",
+      "title": "Revoice (audio) (fake)",
+      "family": "echo",
+      "env": "fake",
+      "media": "audio",
+      "nodes": {
+        "revoice": {
+          "kind": "echo/revoice",
+          "params": {
+            "source": null,
+            "spans": [],
+            "background_db": 0,
+            "delay_ms": 300
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "revoice.audio"
+          }
+        }
+      }
+    },
+    {
       "id": "echo-sound",
       "title": "Echo sound",
       "family": "echo",
@@ -393,6 +441,31 @@
           "kind": "output",
           "in": {
             "media": "tiny.image"
+          }
+        }
+      }
+    },
+    {
+      "id": "echo-upscale",
+      "title": "Upscale (fake)",
+      "family": "echo",
+      "env": "fake",
+      "media": "video",
+      "nodes": {
+        "upscale": {
+          "kind": "echo/upscale",
+          "params": {
+            "source": null,
+            "width": 1280,
+            "height": 736,
+            "tiles": "off",
+            "delay_ms": 300
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "upscale.video"
           }
         }
       }
@@ -692,6 +765,29 @@
           "kind": "answer",
           "in": {
             "text": "listen.answer"
+          }
+        }
+      }
+    },
+    {
+      "id": "echo-revoice-scan",
+      "title": "Find speakers (fake)",
+      "family": "echo",
+      "env": "fake",
+      "media": "text",
+      "nodes": {
+        "scan": {
+          "kind": "echo/revoice_scan",
+          "params": {
+            "source": null,
+            "max_speakers": 0,
+            "delay_ms": 300
+          }
+        },
+        "answer": {
+          "kind": "answer",
+          "in": {
+            "text": "scan.answer"
           }
         }
       }

@@ -1,0 +1,24 @@
+{
+  "id": "echo-revoice",
+  "title": "Revoice (fake)",
+  "family": "echo",
+  "env": "fake",
+  "media": "video",
+  "nodes": {
+    "revoice": {
+      "kind": "echo/revoice",
+      "params": {
+        "source": null,
+        "spans": [],
+        "background_db": 0,
+        "delay_ms": 300
+      }
+    },
+    "output": {
+      "kind": "output",
+      "in": {
+        "media": "revoice.video"
+      }
+    }
+  }
+}

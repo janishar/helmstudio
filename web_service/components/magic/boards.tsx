@@ -3,7 +3,8 @@
 // popover with the SearchField (past 8 boards), New board and the boards; each row has its right-click menu (Open,
 // Rename, Delete). A right-click on the name keeps the board's own menu (New board, Sample board, Rename, Delete).
 // New board asks its size and fps first (MagicBoard frame 12); the header's chip changes them later (API 1.112, Canvas).
-import { useEffect, useRef, useState } from "react";
+import { askName } from "@/components/name-dialog";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { ChevronDown, FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
 import { Modal } from "@/components/kit";
@@ -12,7 +13,20 @@ import { Marked, NoMatch, SearchField, useSearch, useSlashOpens } from "@/compon
 import { when } from "@/lib/format";
 import { SIZES } from "@/components/magic/canvas";
 
-export function BoardSwitcher({ board }: { board: Board }) {
+/** The board name's menu for the Assistant (plan 46): its items, and Rename's save with a name. */
+export type BoardsMenu = {
+  menu: () => { title: string; items: Item[] };
+  /** "" once saved, else the refusal */
+  rename: (name: string) => Promise<string>;
+};
+
+export function BoardSwitcher({
+  board,
+  menus,
+}: {
+  board: Board;
+  menus?: React.RefObject<BoardsMenu | null>;
+}) {
   const pop = useRef<HTMLDivElement>(null);
   const hide = () => pop.current?.hidePopover?.();
   const pick = (b: BoardRow) => {
@@ -45,29 +59,33 @@ export function BoardSwitcher({ board }: { board: Board }) {
     }
   });
 
-  const rename = (b: BoardRow) => {
-    const name = prompt("Board name", b.name)?.trim();
-    if (name && name !== b.name) board.rename(name, b.id);
-  };
+  const rename = (b: BoardRow) =>
+    void askName("Board name", b.name).then((name) => name && board.rename(name, b.id));
   const only = board.boards.length > 1 ? undefined : "It's the only board";
-  // the name's own menu: the board rows moved to the popover
-  const boardMenu = (e: React.MouseEvent) =>
-    openMenu(e, {
-      title: board.name,
-      items: [
-        { label: "New board", icon: Plus, onPick: () => setMaking(true) },
-        { label: "Sample board", onPick: board.sampleBoard },
-        { label: "Rename", icon: Pencil, onPick: () => rename(board) },
-        "-",
-        {
-          label: "Delete board",
-          icon: Trash2,
-          danger: true,
-          off: only,
-          onPick: () => board.remove(),
-        },
-      ] as Item[],
-    });
+  // the name's own menu: the board rows moved to the popover (plan 46: the Assistant's `board`)
+  const boardMenuOf = () => ({
+    title: board.name,
+    items: [
+      { id: "boards.new", label: "New board", icon: Plus, onPick: () => setMaking(true) },
+      { id: "boards.sample", label: "Sample board", onPick: board.sampleBoard },
+      { id: "boards.rename", label: "Rename", icon: Pencil, onPick: () => rename(board) },
+      "-",
+      {
+        id: "boards.delete",
+        label: "Delete board",
+        icon: Trash2,
+        danger: true,
+        off: only,
+        onPick: () => board.remove(),
+      },
+    ] as Item[],
+  });
+  const boardMenu = (e: React.MouseEvent) => openMenu(e, boardMenuOf());
+  // the board's own menu as the Assistant's `board` (magicMenu): Rename with a value saves as the name dialog does
+  useImperativeHandle(menus, () => ({
+    menu: boardMenuOf,
+    rename: (name: string) => board.rename(name, board.id),
+  }));
   const row = (b: BoardRow) => (
     <button
       key={b.id}
@@ -80,10 +98,16 @@ export function BoardSwitcher({ board }: { board: Board }) {
         openMenu(e, {
           title: b.name,
           items: [
-            { label: "Open", icon: FolderOpen, onPick: () => pick(b) },
-            { label: "Rename", icon: Pencil, onPick: () => (hide(), rename(b)) },
+            { id: "boards.open", label: "Open", icon: FolderOpen, onPick: () => pick(b) },
+            {
+              id: "boards.rename",
+              label: "Rename",
+              icon: Pencil,
+              onPick: () => (hide(), rename(b)),
+            },
             "-",
             {
+              id: "boards.delete",
               label: "Delete",
               icon: Trash2,
               danger: true,

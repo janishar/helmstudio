@@ -403,6 +403,31 @@ func TestFadesFixtures(t *testing.T) {
 	}
 }
 
+// TestOffFixtures runs the API 1.115 files (Detach sound and Turn off; contracts/README.md, Sound of a video and Turn
+// off): edits.detach.json, frame-at.off.json and agent_view.off.json.
+func TestOffFixtures(t *testing.T) {
+	common, _, cases := load(t, "edits.detach.json")
+	for _, c := range cases {
+		r := Apply(c.Document, c.Op, takesOf(common, c.Takes))
+		var got any = map[string]any{"problems": r.Problems}
+		switch {
+		case r.Error != "":
+			got = map[string]any{"error": r.Error}
+		case r.Document != nil:
+			got = map[string]any{"document": r.Document}
+		}
+		check(t, "edits.detach", c, got)
+	}
+	common, _, cases = load(t, "frame-at.off.json")
+	for _, c := range cases {
+		check(t, "frame-at.off", c, FrameAt(c.Document, c.Frame, takesOf(common, c.Takes)))
+	}
+	common, _, cases = load(t, "agent_view.off.json")
+	for _, c := range cases {
+		check(t, "agent_view.off", c, Agent(c.Document, takesOf(common, c.Takes)))
+	}
+}
+
 // near is JSON equality with numbers within 1e-12.
 func near(a, b any) bool {
 	switch x := a.(type) {

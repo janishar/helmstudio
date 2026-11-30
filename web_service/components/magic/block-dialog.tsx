@@ -4,8 +4,22 @@
 // and Generate with its estimate; right, the take on stage, the takes (the picked one outlined, the pinned one
 // marked, a running one with its progress) and Pin. Takes and runs have their right-click menus. API 1.89: a
 // dialogue's lines with their statuses, Run on, the tie with Unlink, and Compare takes (two side by side).
+import { SavedTextArea } from "@/components/expand-text";
 import { useState } from "react";
-import { Columns2, Maximize2, Pin, TriangleAlert } from "lucide-react";
+import { AudioLines, Columns2, Maximize2, Pin, TriangleAlert } from "lucide-react";
+import { OffBadge } from "@/components/fit";
+import { Seg } from "@/components/gallery/revoice";
+import {
+  blockOff,
+  detachOps,
+  isMuted,
+  isOff,
+  laneOffOp,
+  levelOp,
+  muteOp,
+  offOps,
+  takeHasAudio,
+} from "@/lib/magic-off";
 import { FullScreen } from "@/components/media";
 import { useHosts } from "@/components/create/memory-chip";
 import { machines, pinnedMachine, runnerWhy } from "@/lib/run-on";
@@ -16,11 +30,13 @@ import { Modal } from "@/components/kit";
 import { KIND_NAME, LinkGlyph } from "@/components/magic/icons";
 import { StatusChip, refText } from "@/components/magic/lanes";
 import { runMenu, takeMenu, type Act } from "@/components/magic/menus";
+import { lineReferenceItem } from "@/components/magic/references";
 import { EstimateLine, RequestForm, useVariant } from "@/components/magic/request";
 import { SoundMark, soundLook } from "@/components/magic/sound-mark";
 import {
   AUDIO_KINDS,
   clock,
+  dbText,
   end,
   shown,
   rateOf,
@@ -32,6 +48,8 @@ import {
   type MagicRequest,
   type Ref,
   type TakeInfo,
+  type BlockDraft,
+  type Draft,
   estText,
   takeSizeText,
 } from "@/lib/magic";
@@ -44,6 +62,7 @@ import {
   type Estimate,
   type Kinds,
 } from "@/lib/magic-standard";
+import { refLimit, refsAddon } from "@/lib/magic-refs";
 import { Range } from "@/components/range";
 import { FitTiles, RateLine, TimeSeg } from "@/components/fit";
 
@@ -158,6 +177,12 @@ function Stage({ b, t, n }: { b: Block; t?: TakeInfo; n: number }) {
 
 /** Compare takes (MagicBoard frames 3 and 10, API 1.89): two of a block's takes side by side, each picked from its
  * takes, with Pin. */
+/** API 1.124 (Upscale frame 4C): " · upscaled 1280×736" or " · draft 864×480" (a Draft, then upscale pair's). */
+export const chainText = (t?: TakeInfo) =>
+  !t || !(t.upscaled || t.draft)
+    ? ""
+    : ` · ${t.upscaled ? "upscaled" : "draft"}${t.width && t.height ? ` ${t.width}×${t.height}` : ""}`;
+
 export function CompareDialog({
   act: a,
   block: b,
@@ -209,6 +234,7 @@ function CompareBody({ a, b }: { a: Act; b: Block }) {
               return (
                 <option key={t} value={t}>
                   Take {n(t)}
+                  {chainText(a.takes[t])}
                   {seed != null && seed >= 0 ? ` · seed ${seed}` : ""}
                   {b.pinned === t ? " · pinned" : ""}
                 </option>
@@ -284,6 +310,106 @@ function Level({ a, b }: { a: Act; b: Block }) {
   );
 }
 
+/** API 1.115 (SoundAndDisable frames 1b and 1c), a video block: its own sound's level and Mute, Detach sound; a take
+ * without sound says how to get one. */
+function ItsSound({ a, b }: { a: Act; b: Block }) {
+  const t = shown(b, a.takes);
+  if (b.kind !== "video" || !t) return null;
+  const db = b.gain_db ?? 0;
+  const set = (v: number) => a.edit(levelOp({ ...b, gain_db: 0 }, v));
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h3 className="m-0 text-[13px]">Its sound</h3>
+      {takeHasAudio(t) ? (
+        <>
+          <div className="srow">
+            <AudioLines size={16} aria-hidden />
+            <span className="grow">Level</span>
+            <button
+              type="button"
+              className="dbc"
+              aria-label={`Level ${dbText(db)}`}
+              onClick={(e) =>
+                openMenu(e, {
+                  title: "Level",
+                  items: [
+                    ...[-12, -6, -3, 0, 3].map((v) => ({
+                      label: dbText(v),
+                      checked: v === db,
+                      onPick: () => set(v),
+                    })),
+                    "-",
+                    {
+                      label: "Typed…",
+                      seconds: {
+                        title: "Level",
+                        value: db,
+                        picks: [-6, 0],
+                        min: -60,
+                        max: 12,
+                        unit: "dB",
+                        note: "−60 to +12 dB. Enter sets it.",
+                        onSet: (v: number) => set(Math.round(v)),
+                      },
+                    },
+                  ],
+                })
+              }
+            >
+              {dbText(db)}
+            </button>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!isMuted(b)}
+              aria-label="Sound on"
+              className="dk-tog"
+              onClick={() => a.edit(muteOp(b))}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="chip bevel h-7 rounded-[10px] bg-s4 text-[12px]"
+              onClick={() => (a.detach ? a.detach([b.id]) : a.edit(detachOps(a.doc, [b])))}
+            >
+              <AudioLines size={14} aria-hidden />
+              Detach sound
+            </button>
+            <span className="mono text-[11px] text-t2">puts it on a Sound lane</span>
+          </div>
+        </>
+      ) : (
+        <span className="text-[12px] text-t2">
+          This take has no sound. Make sound from video, or add a sound block.
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** API 1.115: an off block's row at the top of the left pane, with Turn on (its lane's when the lane is off). */
+function OffRow({ a, b }: { a: Act; b: Block }) {
+  if (!isOff(a.doc, b)) return null;
+  const lane = a.doc.lanes.find((l) => l.id === b.lane);
+  const own = blockOff(b) || !lane;
+  return (
+    <div className="flex items-center gap-2 rounded-[10px] bg-s2 px-2.5 py-1.5 text-[12px]">
+      <OffBadge />
+      <span className="grow text-t2">
+        {own ? "Skipped in Play, Send and runs" : `${lane.name} is off`}
+      </span>
+      <button
+        type="button"
+        className="chip bevel h-7 rounded-[10px] bg-s4 text-[12px]"
+        onClick={() => a.edit(own ? offOps(a.doc, [b.id]) : [laneOffOp(lane)])}
+      >
+        {own ? "Turn on" : "Turn on lane"}
+      </button>
+    </div>
+  );
+}
+
 /** API 1.113 (ClipFit frame 5): a frame, image or video block's own Picture (Board default first) and a video or
  * sound block's Time (Trim / hold, or Slow or fast to fill: its take retimed to the block, kept on a resize). */
 function PictureTime({ a, b }: { a: Act; b: Block }) {
@@ -341,6 +467,39 @@ function PictureTime({ a, b }: { a: Act; b: Block }) {
     </>
   );
 }
+
+/** API 1.124 (Upscale frame 4D): a shot's own Draft, then upscale: Board's (on or off), On (its own, from the board's
+ * or 480 · 3B), Off (never). */
+function DraftRow({ a, b }: { a: Act; b: Block }) {
+  if (b.kind !== "video" || b.request.turns) return null;
+  const board = a.doc.target.draft;
+  const v = !b.draft ? "board" : "off" in b.draft ? "off" : "on";
+  const set = (draft: BlockDraft | null) => a.edit({ op: "block", id: b.id, set: { draft } });
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h3 className="m-0 text-[13px]">Draft, then upscale</h3>
+      <Seg
+        label="Draft, then upscale"
+        value={v}
+        onChange={(x) =>
+          v !== x &&
+          set(x === "board" ? null : x === "off" ? { off: true } : { ...(board ?? DRAFT) })
+        }
+        options={[
+          ["board", `Board's (${board ? "on" : "off"})`],
+          ["on", "On"],
+          ["off", "Off"],
+        ]}
+      />
+      {(v === "off" || (v === "board" && !board)) && (
+        <p className="m-0 text-[12px] text-t2">Off: full size</p>
+      )}
+    </div>
+  );
+}
+
+/** A new draft's setting (Draft, then upscale): 480 tall, 3B. */
+const DRAFT: Draft = { height: 480, model: "3b" };
 
 /** API 1.106 (AudioFades frame 1): a sound block's fade in and out, typed in seconds (0 to 10; 0 removes), under
  * Level. */
@@ -415,6 +574,9 @@ function Body({
     : !model
       ? { key: "No model", line: "No model for this kind on any host. Download one in Models." }
       : runnerWhy(hosts, model.env, pinnedMachine(machines(hosts), req.host ?? ""));
+  // API 1.116 (MagicReferences 2): the pack's limits said before Run; the first greys it as its reason line
+  const refLim = model?.refs && b.kind === "video" ? model.refs : undefined;
+  const limit = refLim ? refLimit(d, a.takes, req.refs ?? [], refLim) : undefined;
   const form = FORM_KINDS.includes(b.kind);
   const refs: { r: Ref; why: string }[] = [
     ...(req.first ? [{ r: req.first, why: "first frame of this shot" }] : []),
@@ -443,7 +605,13 @@ function Body({
             {clock(b.at, fps)} – {clock(end(b), fps)}
           </span>
         </span>
-        <StatusChip d={d} b={b} takes={a.takes} onStop={a.stop && (() => a.stop!([b.id]))} />
+        <StatusChip
+          d={d}
+          b={b}
+          takes={a.takes}
+          step={a.step?.(b.id)}
+          onStop={a.stop && (() => a.stop!([b.id]))}
+        />
         <span className="grow" />
         {takes.length > 1 && a.compare && !b.request.turns && (
           <button
@@ -469,6 +637,7 @@ function Body({
           </button>
         )}
       </div>
+      <OffRow a={a} b={b} />
       <div className="grid gap-4 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
         <section className="flex min-w-0 flex-col gap-3" aria-label="About it">
           <div className="flex flex-col gap-1.5">
@@ -508,50 +677,20 @@ function Body({
           )}
           <div className="flex flex-col gap-1.5">
             <h3 className="m-0 text-[13px]">Notes</h3>
-            <textarea
+            <SavedTextArea
+              expand="Notes"
               aria-label="Notes"
               className="in min-h-14 px-2.5 py-2 text-[13px]"
-              defaultValue={b.note ?? ""}
-              onBlur={(e) =>
-                e.target.value !== (b.note ?? "") &&
-                a.edit({ op: "block", id: b.id, set: { note: e.target.value } })
-              }
+              saved={b.note ?? ""}
+              onSave={(note) => a.edit({ op: "block", id: b.id, set: { note } })}
             />
           </div>
           <PictureTime a={a} b={b} />
+          <DraftRow a={a} b={b} />
+          <ItsSound a={a} b={b} />
           {AUDIO_KINDS.includes(b.kind) && <Level a={a} b={b} />}
           {AUDIO_KINDS.includes(b.kind) && <Fades a={a} b={b} />}
-          <div className="flex flex-col gap-1.5">
-            <h3 className="m-0 text-[13px]">Run history</h3>
-            {runs.length ? (
-              runs
-                .map((r, i) => ({ r, i }))
-                .reverse()
-                .map(({ r, i }) => {
-                  const line = runLine(r, i + 1);
-                  return (
-                    <div
-                      key={r.run_id}
-                      className="flex flex-col rounded-[10px] bg-s2 px-2.5 py-1.5 text-[12px]"
-                      role="group"
-                      aria-label={line.title}
-                      // ErrorStates c2: a failed run's plain words (the raw text in its menu's details)
-                      title={
-                        r.status === "failed"
-                          ? `${failWords(r.error)} ${r.error ?? ""}`.trim()
-                          : undefined
-                      }
-                      onContextMenu={(e) => openMenu(e, runMenu(a, b, r, i + 1))}
-                    >
-                      <b className="text-t1">{line.title}</b>
-                      <span className="mono min-w-0 truncate text-[11px] text-t2">{line.sub}</span>
-                    </div>
-                  );
-                })
-            ) : (
-              <span className="text-[12px] text-t2">No runs yet</span>
-            )}
-          </div>
+          <RunHistory a={a} b={b} runs={runs} />
         </section>
         <section className="flex min-w-0 flex-col gap-3" aria-label="Request">
           {form ? (
@@ -564,9 +703,16 @@ function Body({
                 onChange={setReq}
                 advancedOpen
                 runOn={!!a.gallery} // in studio: hosts to run on
+                takes={a.takes}
+                onShowRef={(r) => {
+                  close();
+                  if ("asset" in r) a.openAsset?.(r.asset);
+                  else a.select([r.block]);
+                }}
                 turnStatuses={
                   req.turns ? turnStatuses(d, { ...b, request: req }, a.takes) : undefined
                 }
+                lineRef={(i) => lineReferenceItem(a, b, i)}
                 tie={
                   link && (b.kind === "voice" || b.kind === "music")
                     ? { to: link.to, onUnlink: () => a.edit({ op: "unlink", block: b.id }) }
@@ -580,13 +726,14 @@ function Body({
                   block={{ ...b, request: req }}
                   doc={d}
                   variant={variant}
+                  addon={refsAddon(model, req)}
                 />
                 <span className="grow" />
                 <button
                   type="button"
                   className="key h-9 rounded-xl px-3.5 text-[13px]"
-                  disabled={!!a.runOff || !model || !!why || down}
-                  title={a.runOff}
+                  disabled={!!a.runOff || !model || !!why || down || !!limit}
+                  title={a.runOff ?? limit}
                   onClick={generate}
                 >
                   Generate
@@ -604,6 +751,12 @@ function Body({
                   )}
                 </button>
               </div>
+              {limit && !why && !a.runOff && (
+                <p className="why" role="status">
+                  <TriangleAlert size={14} aria-hidden />
+                  {limit}
+                </p>
+              )}
               {why && !a.runOff && (
                 <p className="why" role="status">
                   <TriangleAlert size={14} aria-hidden />
@@ -684,6 +837,61 @@ function Body({
             Save and close
           </button>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** The newest SHOWN runs, then "Show all N runs": the rest in a scroll area of their own, so the dialog keeps its
+ * height (owner, 2026-11-29: "its making the whole ui scroll"). */
+const SHOWN = 3;
+export function RunHistory({ a, b, runs }: { a: Act; b: Block; runs: BlockRun[] }) {
+  const [all, setAll] = useState(false);
+  const row = (r: BlockRun, i: number) => {
+    const line = runLine(r, i + 1);
+    return (
+      <div
+        key={r.run_id}
+        className="flex flex-col rounded-[10px] bg-s2 px-2.5 py-1.5 text-[12px]"
+        role="group"
+        aria-label={line.title}
+        // ErrorStates c2: a failed run's plain words (the raw text in its menu's details)
+        title={r.status === "failed" ? `${failWords(r.error)} ${r.error ?? ""}`.trim() : undefined}
+        onContextMenu={(e) => openMenu(e, runMenu(a, b, r, i + 1))}
+      >
+        <b className="text-t1">{line.title}</b>
+        <span className="mono min-w-0 truncate text-[11px] text-t2">{line.sub}</span>
+      </div>
+    );
+  };
+  const newest = runs.map((r, i) => ({ r, i })).reverse();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h3 className="m-0 text-[13px]">Run history</h3>
+      {runs.length ? (
+        <>
+          {newest.slice(0, SHOWN).map(({ r, i }) => row(r, i))}
+          {all && (
+            <div
+              className="flex max-h-44 flex-col gap-1.5 overflow-y-auto"
+              role="list"
+              aria-label="Older runs"
+            >
+              {newest.slice(SHOWN).map(({ r, i }) => row(r, i))}
+            </div>
+          )}
+          {runs.length > SHOWN && (
+            <button
+              type="button"
+              className="self-start text-[12px] text-t2 underline"
+              onClick={() => setAll(!all)}
+            >
+              {all ? `Show the newest ${SHOWN}` : `Show all ${runs.length} runs`}
+            </button>
+          )}
+        </>
+      ) : (
+        <span className="text-[12px] text-t2">No runs yet</span>
       )}
     </div>
   );

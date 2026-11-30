@@ -918,6 +918,59 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
     (`ct` URL-encoded in the query, raw in the HMAC). A GET signature never verifies as a PUT. Answers: 204 stored,
     403 bad / expired / path, 409 exists, 411 `Content-Length` not the signed bytes, 415 `Content-Type` not `ct`.
 
+## Stacks (API 1.126; plan 49 phase 2, board docs/mock/Gallery2.dc.html frames 1, 2 and 5; owner 2026-11-30; normative)
+
+A take's versions and seeds show as one Gallery item (owner: "versions and seeds stack").
+
+- **The rule**, set when a take is stored (`Take.stack_id`, always sent): its first parent's `stack_id` when the take
+  is a **version** of that parent and of the same kind; else the `stack_id` of its run's first take of the same kind
+  (`output_idx`, then `created_at`; a run's other seeds); else its own id. A version is: a tool's edit (source
+  `tool`), Save with the video, an import's lineage; a run of Upscale or Revoice; Make views (a Magic asset's run);
+  outside Magic boards, a run of a workflow offered as a take's action (`action`: Edit, Repaint, Extend, Retake a
+  section…) given that take directly, not by a mention. A reference (an element, a board frame's asset sheet, a style
+  picture, a voice's clip) never stacks a take; nor does an export (`export`) or a baked clip (`bake`). A video made
+  from an image starts its own stack. When a take made without a run gains its first parent later (an import's
+  lineage), it and the takes stacked under it move to the parent's stack. Takes stored before 1.126 were given theirs
+  the same way, except an action's run (references are not told apart then): it stays alone. Deleting a take never
+  changes another's `stack_id`.
+- **`GET /v1/studio/takes?stack=true`**: the filters (and `q`) apply to members first; each stack with a member that
+  matches is one item, its **cover** with `stack: {count}` (the matching members). The cover is the matching member
+  made cover last (`PATCH …/takes/{take_id}` `{cover: true}`), else the newest starred one, else the newest. Stacks are
+  ordered by their newest matching member (`oldest`: their oldest; `starred`: a stack with a starred member first;
+  `name`: the cover's title), then by `stack_id`. A cursor belongs to its order and its `stack`.
+- **`stack_id=<id>`** lists that stack's members (with `stack=true`: its cover alone, `count` its matching members).
+- **The Gallery**: Stack (on by default, remembered per viewer) sends `stack=true`. A stack's tile shows `×N`
+  (`count` > 1) and two offset edges; double-click, Enter or `×N` opens it (`stack_id`) with a "Stack · <name>" chip;
+  × or Esc goes back, and so does an opened stack that empties. The inspector's Versions strip is the stack's members,
+  oldest first. Menus (tools/actions.json `gallery`): a stack tile is its cover's menu, then Open stack (`stack.open`),
+  Star all (`stack.star_all`), Add all to timeline (`stack.add_all_to_timeline`), Delete N takes… (`stack.delete_all`,
+  its confirm names N); a version adds Show in stack (`take.show_in_stack`, Stack off) and Make cover
+  (`take.make_cover`, in an opened stack, not on the cover). The screen action `filter` takes `stack` and `stack_id`.
+- **The Assistant and helm mcp**: `search_takes` takes `stack_id` (a take's versions); every take they read carries
+  its `stack_id`.
+
+## Places (API 1.126; plan 49 phase 3, board docs/mock/Gallery2.dc.html frames 1, 3, 4 and 5; owner 2026-11-30; normative)
+
+Where a take was made, so every take says it (the Gallery's second line, place · time).
+
+- **`Take.place`** `{kind, id, title}` (title cut to 200): `batch` when the take has a `batch_id` (the batch's title);
+  else `magic` when its session is a Magic board's (the board's name; not a deleted board); else `create`, its session
+  (the project's title). Absent for an upload, an import, an export, a frame, a tool's take, a baked clip, and a take
+  whose project, board or batch is gone.
+- **`GET /v1/studio/takes?place=<id>`**: the takes whose `place.id` is that id. **`source=magic`** (a filter only, no
+  take has it): the takes of a Magic board's runs (deleted boards too) and baked clips (`bake`); from 1.126
+  `source=create` leaves a board's run takes out.
+- **`GET /v1/studio/takes/places`** (`kind`, `q`): the places of the caller's visible takes with their `count`, newest
+  take first, at most 50.
+- **Magic names**: a board run's take is titled `<board> · <block>` (the block's name: "Toy shop · Shot 3"), a Make
+  views take `<asset> · <view>` ("Toy repair shop · Front"); a board's Revoice and Upscale keep their own titles
+  (Revoice; Upscale). Only takes made from 1.126; older ones keep their prompt titles.
+- **The Gallery**: Filter ▾ has Place (search, the list with counts); picking one sends `place` and shows a chip with
+  its title. A place's right-click menu (tools/actions.json `gallery`): Only this (`place.only`), Open board, Open
+  project or Open batch (`place.open`). The inspector's Place row links to it. The screen action `filter` takes
+  `place`; From has Magic (`source=magic`).
+- **The Assistant and helm mcp**: `list_places` (`kind`, `q`), and `search_takes` takes `place`.
+
 ## Search in lists (API 1.92; alpha.6 row 27, board docs/mock/Search.dc.html, owner 2026-11-27 "approved"; normative)
 
 One rule for every list that can grow, the Gallery's `q` (GET /v1/studio/takes) made general.
@@ -1095,6 +1148,256 @@ The Assistant and helm mcp ask a local model that hears one question about a vid
   variant `3b`, the same path and `peak_gb`).
 - **The fake** `echo/listen` (workflow `echo-listen`, `Listen (fake)`): answers `ECHO-LISTEN: <question>` and the
   transcript `ECHO-TRANSCRIPT` when `transcript` is true; the take is read, not heard.
+
+## Revoice (API 1.122; plan 47, owner 2026-11-29 "Yes, build it"; normative)
+
+Revoice a video or audio take: its speakers found, then each given another voice, the timing kept to the sample so
+the lips still match, the picture copied (its stream is never re-encoded), the background kept under the new voices.
+
+- **The revoice family** (`fixtures/registry/revoice.{nodes,workflows,models}.valid.json`, the native runner's
+  `packs/revoice`): `revoice/model` (variant `v1`, Seed-VC v2; precision `fp16`, as stored), `revoice/scan`
+  (`source` media `[video, audio]` up to 120 s, `separator` enum `htdemucs`, `max_speakers` 0-8 → `answer`: Text)
+  and `revoice/revoice` (`source`, `spans` rows of `{speaker, start, end, target}` up to 64, `target` a media
+  `[audio]` with `trim`, 1-30 s; `separator`, `converter` enum `seedvc`, `steps` 10-60 (30), `background_db` -24..6
+  → `video`: Video, `audio`: Audio, `report`: Text with `reports [report]`). Workflows `revoice-scan` (text),
+  `revoice` (video) and `revoice-audio` (audio). The runner loads no component (`uses: []`): the models run in a
+  child Python process on the runner's venv (its `revoice` extra; Seed-VC's GPL-3.0 code fetched pinned into the
+  runner's cache on first use, never in the repo). Its components (DiariZen, htdemucs, wespeaker, Seed-VC,
+  ASTRAL, CAM++, BigVGAN, HuBERT, the Whisper tokenizer) are declared for presence, bytes and the download: the
+  variant's `source` is DiariZen's, `sources` the other Hub repos (the registry allows 8 from 1.122); htdemucs is not
+  on the Hub and is placed by hand. Licence `revoice-weights` (`must_accept`: DiariZen's weights are CC BY-NC 4.0).
+  The fakes: `echo/revoice_scan` and `echo/revoice` (workflows `echo-revoice-scan`, `echo-revoice`,
+  `echo-revoice-audio`): the fake scan answers S1 over the first 40 % of the take and S2 from 50 % to its end (S1
+  alone with `max_speakers` 1); the fake revoice a still clip of `revoiced <n> spans` at the source's size, frames
+  and fps with a tone (an audio source: the tone). A video with no sound fails `<node>: No sound in this take`.
+- **The scan's answer** (JSON): `{duration_s, speakers: [{id S1.., spans: [{start, end}], seconds}], others: [{start,
+  end}], overlaps: [{start, end}], background_db, dialogue_db, separator, stems: {dialogue, background}}`: speakers
+  in the order they first speak, a speaker's spans merged when under 0.25 s apart; `others` is dialogue-stem sound
+  outside every speaker's spans, at least 0.15 s and louder than the dialogue level less 20 dB; `overlaps` where two
+  speak at once; levels RMS dBFS over the active parts (-90 = none); `stems` the object keys of the two stems (AAC,
+  `u/<owner_id>/revoice/<hash>/<separator>/{dialogue,background}.m4a`; never takes). The runner keeps the stems for
+  the revoice run on that host and sweeps them after 7 days unused.
+- **The revoice run**: every span with a target is converted (Seed-VC v2 timbre only), cut or padded to its exact
+  sample count, matched to the original span's loudness with 10 ms fades; everything else keeps the original
+  dialogue stem, so a sound not found as speech never drops out; the background at `background_db`; a video's
+  picture is copied with the new sound (AAC 48 kHz stereo). Spans longer than 3 s are converted in pieces cut at
+  quiet points; a piece the GPU refuses runs on CPU. `report` (openapi RevoiceReport): `{notes (plain words: "1
+  piece ran on CPU"), timing: exact, speakers: [{speaker, match}], spans}`; `match` is the CAM++ cosine between the
+  new voice and its target. The runner refuses a span outside the take or overlapping another
+  (`<node>.spans: the span <a>-<b> s of <speaker> is outside the take`, `… the spans of <a> and <b> overlap`).
+- **The scan route** `POST /v1/studio/takes/{take_id}/speakers` `{separator = htdemucs, max_speakers = 0}` → 202
+  SpeakerScan: one interactive run of the scan workflow that can run now (`revoice-scan` first, else
+  `echo-revoice-scan`) in the take's session, else the caller's newest, its node given `source` `{take_id}`,
+  `separator` and `max_speakers`; no card (seconds of GPU). The scan is kept on the take per separator
+  (`takes.speakers`), as take facts are: a scan of the same separator and hint that is ready or still scanning is
+  answered as it is, nothing sent; another hint (Speakers under More) scans again and its scan replaces the kept one (one per take and separator: the revoice route reads that one, so a speaker only the older scan had is `unknown speaker <id>`). `GET …/speakers?separator=` →
+  SpeakerScan: `none` (never scanned), `scanning` (its run open), `ready` (the answer read from the run once it
+  succeeded, then kept on the take: a deleted run keeps it), `failed` (`error`: the run's error after its node id,
+  `No speech found in this take`); `stems` signed for 15 minutes, only keys under `u/<owner_id>/`. Refusals: 404
+  (the take unknown, another user's, deleted or not ready); 409 `Can't find speakers: no runner that can revoice is
+  on; start the Mac's runner and ask again.`, `Can't find speakers: Revoice is not on this Mac; download it in
+  Models and ask again.` (no host has the family's model), else `Can't find speakers now: <reason>.`, `open Create
+  once first: Revoice needs a session`; 422 `take <id> is image; Revoice changes the voices of video and audio
+  takes`, `No sound in this take` (a video whose `has_audio` is false), `take <id> is longer than 120 s`,
+  `max_speakers must be 0-8`.
+- **The revoice route** `POST /v1/studio/takes/{take_id}/revoice` RevoiceRequest `{speakers: [{id, target: {voice_id}
+  | {take_id, in?, out?} | {keep: true}, spans?}], others?: [{start, end, to}], background_db = 0, separator,
+  converter, consent}` → 202 Run. Needs the separator's scan ready (409 `find the speakers first`). Studio expands
+  it into `spans` rows in time order: each span of a speaker whose target is not keep (`spans` when given, else the
+  scan's), and each other sound given `to` a speaker that has a target, with that speaker's target as `{take_id,
+  in, out}`; the row's `speaker` is the speaker's id. A `voice_id` resolves to the voice's clip take and its in..out
+  (a voice with no clip: `<name>'s voice has no clip: pick one of <name>'s lines, or save a take as <name>'s
+  voice`; unknown: `voice <id> not found`); a `take_id` is the caller's ready audio take or a video with sound
+  (`take <id> not found`), its part at most 30 s (`out` defaults to `min(in + 30, the take's end)`), and needs
+  `consent: true` (`a voice from a take needs your OK that you have the right to use it`). Refusals (422): `Nothing
+  to change` (no row and `background_db` 0), `unknown speaker <id>`, `<id> is given twice`, `the spans of <a> and
+  <b> overlap`, `a span must be inside the take` (one that starts past the end; an end past it is held to the take), `at most 64 spans`. The run is `revoice` for a video take,
+  `revoice-audio` for an audio take (the fakes when no real one can run; 409 in the scan's words otherwise), in the
+  take's session, `background_db`, `separator` and `converter` as given. Its take is a run's take: `made_with` the
+  workflow with the rows as resolved, `parents` the source take then each target take; never a "Use in…" offer (a
+  workflow with a node whose kind ends in `/revoice` is never a use and, like a text workflow, never listed in `GET
+  /v1/studio/workflows`: it runs only through these routes and its dialog; `GET /v1/studio/workflows/{id}` still
+  answers it).
+- **The Gallery** (board docs/mock/Revoice.dc.html): a video or audio take's menu `take.revoice` (Revoice…, after
+  Edit…; greyed `No sound in this take`, `No Revoice model: Models`) opens the dialog: Find speakers runs at once
+  (a kept scan opens at once), a row per speaker (its spans on a strip, play, seconds, a Voice pick: a library voice
+  with a clip, Any take… with a trim, or Keep as is, the default), Other sounds and Both speak rows kept as they are
+  (Give to › a speaker), the Background level (-24..+6 dB), Run with its estimate (greyed `Nothing to change`), the
+  clone tick for a take target; then the running steps and the result next to the original (A / B, both players in
+  step, the sync line `Timing exact · voice match 0.71`, each speaker's `S1 → <voice>`). The new take carries the
+  Revoiced mark (`made_with.workflow_id` a revoice workflow).
+- **Tools** (tools/catalog.json; surfaces assistant and mcp, served by studio): `find_speakers {take_id, separator?,
+  max_speakers?}` (no card) posts the scan, waits up to 20 s for it (helm mcp up to 10 minutes) and answers the
+  SpeakerScan with `run_id`; `revoice {take_id, speakers, others?, background_db?, separator?, converter?, consent?}`
+  → `{run_id, seconds}` (helm mcp: the Run, `consent` is its clone tick), card `magic_run` under the ask rule: the
+  Assistant's call answers its preview first unless the estimate (`10 + 2.5 × the take's seconds`, or the owner's
+  own rate) is within the ask rule's limit and Ask is off; the Yes asks again with `confirmed`, and the Yes is the
+  clone tick. Menu id `take.revoice` (tools/actions.json, on take).
+
+### Revoice: Magic and the Timeline (API 1.123; plan 47 phase 2)
+
+- **Magic** (`sound.revoice`, Sound › Revoice… on a shot, so its sound strip's menu has it too; greyed `No sound in
+  this take`, `Turned off`, `Put sound back first` (its sound detached: the shot muted), `No Revoice model: Models`):
+  the dialog scans the shot's shown take with `board_id` and `block`, then posts `POST
+  /v1/studio/magic/boards/{board_id}/blocks/{block}/revoice` (MagicRevoice: the take route's body and the board's
+  `revision`) → 202 MagicRunStarted. The run is the take route's run, made in the board's session and indexed to the
+  block (its inputs hash the block's, so the block stays current), `MagicBlockRun.revoice_of` the take it changed:
+  its take joins the block as any run's (a studio revision) and is shown unless another is pinned; Compare takes has
+  both; Run again makes a fresh take without the revoice. Refusals: 404 (the board or block unknown); 409 a stale
+  `revision`, `<name> is already running`, `find the speakers first`; 422 `<name> is not a shot`, `<name> has no
+  take yet`, `<name> is turned off`, `Put sound back first`, and the take route's.
+- **Guesses** (`ScanSpeaker.guess`): asked with `board_id` and `block`, the voice dialogues tied to the shot (a
+  link to it), in board order, give their speakers (assets) in the order they first speak; the n-th becomes S<n>'s
+  guess `{asset, name, voice_id}` and its label the asset's name (ponytail: by order of first speech, not by time;
+  a speaker found that no line names keeps `Speaker n`). The dialog picks the guess's voice for it (its clip is the
+  target; a voice with no clip is greyed with its reason).
+- **The Timeline** (`clip.revoice`, Revoice… beside Detach sound on a V1 clip with sound; greyed `Put sound back
+  first` on a clip whose sound is detached): the Gallery dialog on the clip's take; the new take's toast
+  `Revoiced · Shot n` has **Use on clip**: the `replace` op on the clip (in and out kept; Undo puts the old one back).
+  Never a silent replace. `replace` takes, besides the slot's `alternatives`, a revoice of the clip's own take: a take
+  whose `revoice_of` fact is the clip's `take_id` (`TimelineTake.revoice_of`: a take made by a revoice workflow,
+  `revoice`, `revoice-audio` or a fake's, from that take; check_timeline.py `revoice_of`); it is then appended to
+  `alternatives` as any pick.
+- **Spans by hand**: on a speaker's strip a span can be drawn by dragging and its edges moved; the request then
+  sends that speaker's `spans`. **Speakers** under More (Auto, 1 to 8) scans again with `max_speakers`.
+- **Tools**: `find_speakers` takes `board {board_id, block}` (the guesses); `revoice` takes `board {board_id,
+  revision, block}` and then posts the Magic route (the same card).
+
+## Upscale (API 1.124; plan 48, owner 2026-11-30 "yes build it"; normative)
+
+A video take made bigger with SeedVR2 (one-step video restoration): a new take beside the original at the size
+picked, its aspect kept, its sound copied back as it is. Phase 1 is the Gallery; Magic is phase 2 (Upscale: Magic);
+the Timeline and Export phase 3 (Upscale: the Timeline and Export).
+
+- **The seedvr2 family** (`fixtures/registry/seedvr2.{nodes,workflows,models}.valid.json`, the native runner's
+  `packs/seedvr2`): `seedvr2/model` (variants `3b`, the default, and `7b`; precision `fp16`, as stored) and
+  `seedvr2/upscale` (`source` media `[video]` up to 20 s, `width` and `height` 16-2048 in steps of 8, `tiles` enum
+  `off | on`, `color` enum `lab` → `video`: Video, `report`: Text with `reports [report]`; phases `load`, `encode`,
+  `dit`, `decode`, `mux`). Workflow `upscale` (video). The runner loads no component (`uses: []`): core ComfyUI
+  (GPL-3.0, commit 4fcb6625, v0.46.4, fetched by git on first use into the runner's cache from the owner's fork, then
+  upstream, kept only at that commit; never in the repo, never imported outside the child) runs in a child Python
+  process on the runner's venv (its `seedvr2` extra). Components `dit` and `vae` (Comfy-Org/SeedVR2 at a pinned
+  revision) are declared for presence, bytes and the download; licence `seedvr2` (`must_accept`: the weights'
+  Apache-2.0 and ComfyUI's GPL-3.0). The stage's peak_gb is 3B's at a 125-frame chunk; every real run is larger than
+  the plan's `plan_media` (864×480), so studio plans it at the host's whole budget: an upscale never runs beside
+  another run. The fake: `echo/upscale` (workflow `echo-upscale`): a still clip of `upscaled to <w>x<h>` at the size
+  asked with the source's frames and fps, its sound as the source had it.
+- **The report** (`resolved.texts["upscale.report"]`, JSON): `{frames, size: [w, h], tiles (px, 0 = untiled),
+  chunks, sound, seconds: {stage: s}, total_s, peak_gb}` (the real child adds the ComfyUI version, device and each
+  stage's peak).
+- **Sizes**: from the take's own size, snapped to 8: `720p` and `1080p` make the short side 720 or 1080 (864×480 →
+  1296×720, 1944×1080), `2x` doubles both sides, `{width, height}` both given (multiples of 8). A size whose both
+  sides are no bigger than the take's is `Already <w>×<h> or bigger`; a side above 2048 is `Over 2048 a side`.
+- **The memory plan and estimate** (MP = the new size's megapixels, f = the take's frames up to 125 a chunk):
+  3B untiled `max(30, 7 + 0.26 × MP × f)` GB, tiled `7 + 0.18 × MP × f`, both plus `0.048 × MP × (frames − 125)`
+  past a chunk (the child's whole-take copies; frames with no count: duration × fps, 24 when unknown); 7B 9 GB more
+  (39 GB the floor); time 3B
+  `20 + 2.4 × MP × frames` s, 7B `25 + 2.8 × MP × frames` s, tiles × 1.3. Tiles `auto` is on when the untiled peak
+  is over the host's budget or the size is above the measured 1280×736 (MP 0.95); `off` above it is refused
+  `Untiled is measured up to 1280×736: tiles on`; a peak over the budget even tiled is `Needs <n> GB · has <m>: a
+  smaller size or another host`.
+- **The route** `POST /v1/studio/takes/{take_id}/upscale` UpscaleRequest `{size, model = 3b, tiles = auto, plan =
+  false}`. With `plan: true` → 200 UpscalePlan (nothing is run, refused only for the take: 404, `Not a video`,
+  `Over 20 s`): the size and model as resolved, `seconds`, `peak_gb`, the host (the first by name that can run the
+  workflow) and its `budget_gb`, `fits`, `ask` (the estimate is above the ask rule's limit), `reason` (the words the
+  run would be refused with, else null), `after` (the caller's open run on that host it would wait for: `{run_id,
+  title}`), `frames`, `chunks`, `sizes` (the three named sizes with their sizes and reasons) and `models` (3b and 7b
+  with their seconds, peak, tiles and whether their weights are on a host). Without → 202 Run: one interactive run of
+  `upscale` (the fake `echo-upscale` when no real one can run) in the take's session, else the caller's newest, its
+  node given `source` `{take_id}`, `width`, `height` and `tiles` as resolved, the model node's `variant`. Refusals:
+  404 (the take unknown, another user's, deleted or not ready); 409 `Can't upscale: no runner that can upscale is on;
+  start the Mac's runner and ask again.`, `No Upscale model: Models` (no host has the variant), `open Create once
+  first: Upscale needs a session`, the open-runs cap; 422 the plan's `reason`. The run's take is a run's take
+  (`made_with` the workflow with its width, height, tiles and variant; `parents` the source take) titled
+  `<original> · <w>×<h>`; a workflow with a `seedvr2/upscale` or `echo/upscale` node is never a "Use in…" offer
+  and never listed in `GET /v1/studio/workflows` (it runs only through this route; `GET …/workflows/{id}` still
+  answers it).
+- **The Gallery** (board docs/mock/Upscale.dc.html frames 1-3 and 6): a video take's menu `take.upscale`
+  (Upscale…, after Revoice…; greyed `Not a video` is never shown, as the row is only on video takes; `No Upscale
+  model: Models`) opens the dialog: Size (720p, 1080p the default, 2×; greyed with their reasons), Model (3B the
+  default, 7B; each with its time and peak), the Memory bar (`37 of 60 GB`, `tiles` when on; red with the refusal
+  when it does not fit), More (Tiles: Auto | On | Off), the estimate (`~4.7 min · after <title>`), Upscale (the ask
+  first when `ask`); then the running steps from the run's phases (Load model, Encode, Upscale, Decode, Sound), the
+  bar, the time left, Stop and Close; then the result: a wipe to drag (draft | upscaled), the crops, `864×480 →
+  1280×736 · 4.7 min`, Again, Show (in the Gallery), Keep. The new take carries the Upscaled mark
+  (`made_with.workflow_id` an upscale workflow).
+- **Tools** (tools/catalog.json; surfaces assistant and mcp, served by studio): `upscale {take_id, size, model?,
+  tiles?, plan?}`: with `plan: true` the UpscalePlan (no card); otherwise `{started: [{run_id}], seconds}`, card
+  `magic_run` under the ask rule (the Assistant's call answers its preview first unless the estimate is within the
+  limit and Ask is off; the Yes asks again with `confirmed`). helm mcp runs it the same (no card) and answers the
+  Run's id. Menu id `take.upscale` (tools/actions.json, on take).
+
+## Upscale: Magic (API 1.124; plan 48 phase 2; normative)
+
+A shot's take upscaled as its board run, and **Draft, then upscale**: a video shot run small and upscaled to the
+canvas in the same Run (board docs/mock/Upscale.dc.html frame 4).
+
+- **Upscale…** (`block.upscale`, after Compare takes, on a video block with a take; greyed `Turned off`, `No Upscale
+  model: Models`, `At canvas size` when the shown take is already the canvas's size or bigger) opens the Upscale
+  dialog with Size `canvas` first (the board's canvas as it is, `Canvas 1280×736`, the default), 1080p, 2×. `POST
+  …/magic/boards/{board_id}/blocks/{block}/upscale` MagicUpscale `{revision, size = canvas, model, tiles, plan}`:
+  the shown take's upscale (the take route's rules and plan; `canvas` is refused on the take route: `canvas is a
+  board's size`) as a board run in the board's session (`magic_runs`, `MagicBlockRun.upscale_of` the take; its
+  inputs hash the run's that made the take, so the block stays current; its canvas the board's, so no `made_at`).
+  Refusals as Revoice's (`<name> is not a shot`, `has no take yet`, `is turned off`, `is already running`, a stale
+  revision).
+- **The reuse key** (the take, width, height, model, tiles as asked): when a succeeded upscale run of the block has
+  that key and its take is still on the block, nothing runs: the take is pinned (studio's `take` write) and the 202
+  has `started` empty.
+- **Draft, then upscale** (`MagicTarget.draft` MagicDraft `{height: 360 | 480 | 576, model}`, set by the canvas op's
+  `draft`, null off; absent: off, the default; a video block's own `draft`: absent the board's, `{off: true}` never,
+  a MagicDraft its own, set by the block op's `draft`, null back to the board's). It applies to a video block whose
+  request has no own width and height and whose model runs on a runner (not a `server` env). Run then makes the
+  draft run: the request at the draft size (the canvas's shape, short side `height`, on the model's grid), indexed
+  with `draft` (`MagicBlockRun.draft: true`, its canvas the draft's size, so a shown draft has `made_at` `864×480`)
+  and the upscale it queues; when the draft run succeeds (the projector, in the same transaction as its status) its
+  first take's upscale to the canvas (`model`, tiles auto) is made in the board's session and indexed to the block
+  as above. A failed or refused upscale leaves the draft as the block's take, its error on the block's status
+  (`done` with `error`). Run on a block whose current draft has no upscale at the canvas and model (the canvas or
+  the model changed) upscales that draft again without running the model (reused when the key matches); otherwise
+  Run makes a new draft. Stop stops whichever runs.
+- **Status and plan**: while a pair runs, `MagicStatus.step` is `draft` or `upscale` with `steps: 2` (`Draft 1 of
+  2`, `Upscaling 2 of 2`); a shown upscale whose draft is no longer the block's newest draft is `out_of_date`. The
+  plan's block (`MagicPlanBlock.steps: 2`) counts the draft at its size and the upscale (the Upscale time formula at
+  the canvas, the block's frames).
+- **The board**: the block shows the final take with the Upscaled mark; Compare takes names each take `upscaled
+  1280×736` or `draft 864×480` (its run's `upscale_of` or `draft`); the canvas popover has Draft, then upscale (Draft
+  sizes, Model 3B | 7B, the time line); a shot's dialog `Board's (on) | On | Off`.
+- **Tools**: `upscale`'s `board {board_id, revision, block}` posts the block route (size canvas by default), the
+  same card; `edit_board`'s and `try_board_edit`'s canvas op `draft` and block op `draft`. helm mcp the same.
+
+## Upscale: the Timeline and Export (API 1.124; plan 48 phase 3; normative)
+
+A V1 clip's take upscaled to the sequence's canvas, put on the clip by Use on clip; and Export's **Upscale them
+first** (board docs/mock/Upscale.dc.html frames 3C and 5E).
+
+- **Upscale…** (`clip.upscale`, after Revoice… on a V1 video clip with a take; greyed `Turned off`, `No Upscale
+  model: Models`, `At canvas size` when the take is already the canvas's size or bigger on both sides) opens the
+  Upscale dialog with Size `canvas` first (`Canvas 1280×736`, the default), 1080p, 2×: the take route with
+  `timeline {timeline_id}` (UpscaleRequest.timeline: `canvas` is the sequence's canvas, the run made in the
+  sequence's session; another user's sequence is 404; without `timeline`, `canvas` stays refused). The new take's
+  toast `Upscaled · Shot n` has **Use on clip**: the `replace` op on the clip (in and out kept; Undo puts the old one
+  back), never a silent replace. `replace` takes, besides the slot's `alternatives` and a revoice of the clip's own
+  take, an upscale of it: a take whose `upscale_of` fact is the clip's `take_id` (`TimelineTake.upscale_of`: a take
+  made by an upscale workflow, `upscale` or `echo-upscale`, from that take; check_timeline.py `made_from`).
+- **The export plan's `below_canvas`** (always sent): each V1 clip, on and not offline, whose take is a video smaller
+  than the canvas on a side (not `Already … or bigger` at the canvas) and up to 20 s: `{clip, take_id, width,
+  height, seconds}` (the take's size; `seconds` the upscale's estimate to the canvas with the request's
+  `upscale.model`, else 3B). The plan itself is unchanged: those clips are still fitted when exported as they are.
+- **Upscale them first** (the export request's `upscale {model}`; the dialog's switch, on by default when
+  `below_canvas` is not empty, its time `~16 min` the sum): studio plans each clip's upscale at the canvas (a
+  refusal is 422 `Shot <n>: <why>`, 409 for no runner or no Upscale model), starts one run each in the sequence's
+  session and answers 202 the export's MediaJob, `queued`, with `upscale {model, waiting: true, runs: [{clip,
+  run_id}]}` (not sent to a runner; never swept as silent). When the last run succeeds (the projector, in its status
+  transaction) each clip still holding the take it was upscaled from gets its upscale by `replace` in one revision
+  (studio's write, Undo-able: undo goes back before it), then the job is planned and sent at that revision
+  (`waiting: false`). A run that fails or is stopped fails the job (`failure.detail` `Upscale of Shot <n>: <why>`);
+  cancelling a waiting job ends it at once (its runs go on and their takes stay). With `below_canvas` empty,
+  `upscale` changes nothing.
+- **Magic's Send, then Export** is that same dialog on the sent sequence.
+- **Tools**: `upscale`'s `timeline {timeline_id}` (size canvas the sequence's; then `edit_timeline`'s `replace
+  {clip, take_id}` is Use on clip); `export_timeline`'s `upscale {model}` (helm mcp). Menu id `clip.upscale`
+  (tools/actions.json, on clip).
 
 ## Video (API 1.11, M4 stage A; 1.12, M4 stage B)
 
@@ -1475,6 +1778,18 @@ unchanged; a video never fills them.
   defs `media` (with `in` / `out` on `trim`); the claim-check rules hold. **Lineage**: `parents` add each item's
   take (node, then item, then field order; from 1.47 an item's `optional` media fields after its others: a
   soundtrack after its video); `made_with.inputs` keep the rows as studio checked them.
+- **Padded short audio** (API 1.117; alpha.9, owner 2026-11-29: short voice lines are normal references). A media
+  param or item field with `min_s` may carry `pad: true` (registry `param.pad`, accepts `[audio]`): a take or a trim
+  part shorter than `min_s` is no longer refused (neither `take <id> lasts …` nor `the part lasts …; this input takes
+  at least …`); the pack reads it padded with silence at its end to `min_s` (ffmpeg `apad=whole_dur`), and
+  `max_total_s` counts it as `min_s` (13.5 s + a 0.9 s part = 15.5 s); from 1.118 `MagicModel.refs.audio_pad_s`
+  says it to Magic's references (their count line and limits count a short sound padded). Offers fill it too (a 1.5 s audio take offers
+  MiniMax H3 References). Create shows a neutral note on the row, `0.9 s · padded to 2.0 s`. MiniMax H3's
+  `generate.audios[].audio` has `min_s: 2, pad: true` (h3's audio encoder needs 2 s); its sound total (`the sound
+  references last …`) counts the padded length too. `max_s` is unchanged. **Take names**: from 1.117 a 422 that
+  names a take with a title at hand (studio's take rows, the web's) names it by the title in quotes, cut to 30
+  characters with `…` (`take “Good morning, everyone, and we…” lasts 1.5 s; …`), else by its id as before
+  (`take_name`; the runner's re-checks have no titles and keep the id).
 - **`only`** (`GraphNode.only`, registry and user workflows): enum param → the values this workflow allows (a subset of
   its `enum`, holding its value). The form offers only those; another value is 422 / `param_invalid`
   (`model.variant: must be one of dev`). Studio drops it from `cmd.run.execute`. Why: `ltx/model.variant` gains `dev`,
@@ -1976,7 +2291,7 @@ graph is saved first: "Save" for one's own, "Save as my workflow" for a template
 ## Param rules, option help and memory per run (API 1.47; plan 20-h3-options-and-uploads; normative)
 
 - **One expression language** for `when`, rules, `preset_help` and `peak_gb` (`fixtures/video/rules.json`
-  `expressions`; check.py `expr_eval`): numbers, `'strings'`, `true` / `false` / `null` (and Python's spellings),
+  `expressions`; check.py `expr_eval`): numbers (`1e6` too), `'strings'`, `true` / `false` / `null` (and Python's spellings),
   names, `!` and unary `-` (`not`), `*` `/` `**`, `+` `-`, `==` `!=` `<` `<=` `>` `>=` (`==` between a number and
   a string is false), `&&` (`and`), `||` (`or`), `a if c else b`, `len(x)` (a rows param's items; null is 0),
   `min`, `max` and `gcd(a, b)` (whole numbers). A name that resolves to nothing fails the expression.
@@ -4012,6 +4327,7 @@ Numbers in fixtures compare by value (1 = 1.0).
 | `speed_clip` | (1.113) a `speed` on an image or an empty slot |
 | `speed_range` | (1.113) a fill clip's rate outside 0.25-4 (V1 frames, audio samples) |
 | `fit_clip` | (1.113) a `fit` on an audio-track clip or an empty slot |
+| `detach_track` | (1.115) a `detach` op on a clip not on V1 (an edit error, as `lift_track`) |
 
 - **Shot numbers** (from 1.29): a V1 clip's `number` (the board's "Shot 4 · birches"). Normalize keeps it as
   written on V1 and drops it on an audio track; studio alone gives numbers, when it stores a revision (every write,
@@ -4434,6 +4750,8 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
   the asset still queued or running is not made again (409 `Front is already being made`).
   From 1.98: `width`, `height` and `advanced` (as a block request's: `model.variant`, `model.precision`) apply to
   every view of the batch; the size goes on the model's grid under its max, a key or value the model lacks is dropped.
+  From 1.125: `reference: false` (default true) runs every view from its prompt only, without the first sheet take as
+  the reference (a fresh look); the sheet is unchanged.
 - **Board frames run** (`kind` frame) on the image kind's models: GET /magic/kinds lists them with the image fields.
   The prompt is the frame's style (from 1.99 `film`, also absent: the film's own style, no style sentence; `sketch`:
   `A storyboard sketch: loose pencil lines, black and white`; rough; full), its `framing` size and angle (`Wide shot, from a low angle`), its words, then `With @handle` for each asset
@@ -4651,6 +4969,142 @@ lib/timeline.ts read them, then edits.json takes them); `fixtures/magic/edits.ca
   use them (a brief asks for vertical, a shot too short or long for its slot: fill; an odd shape: fit). Every new
   actionable thing has its right-click rows (ClipFit frame 4: Fit ›, Speed › / Time ›; Re-render at W × H).
 
+### Sound of a video and Turn off (API 1.115; alpha.9 rows 9 and 10, plan 44, board docs/mock/SoundAndDisable.dc.html; normative)
+
+Owner, 2026-11-29: "ability to see the video in its seperate vioice channel", "able to disable any element in the
+board - these 2 also in timeline". A video's own sound is seen, set and detached in Magic as on the Timeline; any block,
+lane or clip can be turned off and on. Nothing here is new maths: Play, Send and Export read the new fields where they
+already read `mute`, `gain_db` and empty slots. check.py holds the Timeline reference (`t_detach`, the `off` branches
+of normalize, `t_frame_at` and the export plan); `fixtures/timelines/edits.detach.json`, `frame-at.off.json`,
+`agent_view.off.json` and `fixtures/magic/edits.off.json` hold the cases, replayed by check.py (Timeline), studio's own
+tests (edit.go, ops.go) and the web's (lib/timeline.ts, lib/magic.ts).
+
+- **A video's own sound in Magic.** A board take says whether a video has sound (`MagicTake.has_audio`, from
+  Take.video.has_audio; the agent view's block `has_audio`). A video block whose shown take has sound draws its
+  **sound strip**: a band along the block's foot inside its lane (it is the shot's, so it moves, trims and splits with
+  it), with the take's waveform and its level (`0 dB`, `−6 dB`, `muted`). Its fields are the Timeline V1 clip's:
+  `gain_db` (now on a video block too, -60..12, 0 = absent) and `mute` (a video block only; else 422 `blocks[<i>]: mute
+  is for video blocks`), set by the `block` op. **Play** plays it (until 1.115 Play left a video's sound out: the
+  board's sequence said `has_audio: false`), with its gain, mute and, for a fill block, its rate with pitch kept;
+  **Send** puts `gain_db` and `mute` on its V1 clip (A1 on the Timeline). Fades stay for sound blocks (detach to fade).
+- **Detach sound in Magic** (`{op: detach, id, lane?, new_id?}`): a sound block at the shot's `at` and `length` on
+  `lane` (absent: the first Sound-role lane free over the shot's span, else a new lane `Sound`, role sound, at the
+  end: the Timeline's track rule; never over another block, so detaching shots in a row puts their sounds side by side
+  on one lane; a given `lane` not free there: 422 `<lane> is taken there`; owner, 2026-11-29: Overwrite would wipe the
+  sounds already under a shot). A multi-select Detach is one edit: when no Sound lane is free for every shot, the web
+  adds one new Sound lane (`lane_add`) and detaches them all onto it (`lane` given),
+  named `Sound of <shot name before " · ">`, `takes` [the shot's shown take] and `pinned` to it, the shot's `gain_db`
+  and `speed`, tied to the shot (`links`: `{block: new, to: [shot]}`); the shot gets `mute: true` and loses `gain_db`.
+  A sound block may hold a video take with sound (before 1.115 only audio takes): it plays and sends that take's sound
+  (its clip on the audio track is the video take's sound, which the Timeline allows), its look is the sound orb. Not a
+  video block, or no shown take with sound: 422 `<name> has no sound to detach`. **Put sound back** is the web's two
+  existing ops in one edit (`delete` the sound block, `block {id: shot, set: {mute: null, gain_db: <the sound's>}}`),
+  offered on a sound block tied to a shot that shows the same take. A new take on the shot leaves the detached sound
+  on the old take (it is a copy: Put sound back, then Detach again).
+- **Detach sound on the Timeline** (`{op: detach, clip, track?, id?}`, `t_detach`): A1 already shows each V1 clip's own
+  sound (its `gain_db`, `mute`, fades). Detach makes an audio-track clip `id` with the V1 clip's take, `in`, `out`
+  (`hold` and `speed` for a fill clip), `at` = the clip's start, its `gain_db`, `mute`, `fade_in`, `fade_out`, and
+  `link` = the V1 clip, so it follows ripples and moves as any linked clip (1.50); the V1 clip gets `mute: true` and
+  loses `gain_db` and its fades. `track` absent: the first audio track with no clip over [start, end) in samples, else
+  `add_track` first (nine tracks: `too_many_tracks`). Refused: a clip not on V1 `detach_track`, a take without sound
+  `no_audio` (an image, a slot, a video with `has_audio` false), `track` taken there `overlap`. The agent view's V1
+  clip carries `has_audio`. **Put sound back** is two existing ops (`remove` the audio clip, `set {clip: V1, mute:
+  null, gain_db, fade_in, fade_out}` from it), offered on a linked clip whose V1 clip has the same take and is muted.
+  Unlink is `set {clip, link: null}` (1.50), now also a menu row.
+- **Turn off** (`off: true`; absent = on; the same word as an effect badge's `off`, "kept but not applied"). On a
+  **Magic block** (any kind) and a **Magic lane** (`MagicLane.off`: every block on it counts as off; its blocks keep
+  their own flag; `hidden` only folds the row away), set by `block {set: {off}}` and `lane {set: {off}}` (null or false
+  turns it on); on a **Timeline clip** (`TimelineClip.off`, any track), set by `set {clip, off}`. An off thing stays in
+  place with its length, is drawn greyed (40 % with a hatch and a power badge `Off`), and is skipped:
+  - Play and Export: a V1 clip or a shot plays as **black and silence for its length** (nothing ripples); a dissolve into
+    or out of it, and a Magic join next to it, plays as a cut; an audio clip or a sound block is silence. `frame_at`
+    gives no picture and no sound for it; the export plan lays it as an empty slot (it never stops a stream copy).
+  - Send: an off shot is an empty slot of its length (its joins left out), another off block is left out; an off lane
+    sends nothing (a Sound lane off: no track for it). Old sends are unchanged.
+  - Runs: Run board, Run lane, Run up to here, the plan and its estimate and the fix list leave off blocks out (not
+    counted, no rows); a block's own Run and Magic's `run_blocks` naming it are 409 `<name> is turned off: turn it on
+    to run`. Its takes stay usable as refs (a first or last frame, an @ take). On the Timeline, Re-render and Make shot
+    leave off clips out.
+  - Links and ties: turning off a shot leaves its tied voice on; the selection rule picks a linked pair together, so
+    the menu turns both off; ⌥-click picks one.
+  - Agent views carry `off: true` (block, lane, clip) only when off.
+- **The Assistant and helm mcp**: `try_board_edit` and `edit_board` take the `detach` op and the block op's `mute`,
+  `off` and video `gain_db`, the lane ops' `off`; `try_timeline_edit`, `edit_timeline` and the timeline `edit` screen
+  action take `detach` and `set`'s `off` (all written out from openapi, check.py checks the names); `show_board` and
+  `show_timeline` answer `has_audio`, `mute` and `off`. The Magic director skill and the Timeline tools' knowledge say
+  when (a user asks to try a cut without a shot: turn it off; to fade or move a shot's sound: detach).
+- **Menus** (the shared menu; SoundAndDisable frame 6, ContextMenus frame 14): Turn off / Turn on (⇧E, `power`) on
+  every block, lane head, Timeline clip and on a selection; on a shot with sound and its strip: Mute sound, Louder (+3
+  dB), Quieter (−3 dB), Reset level, Detach sound (`audio-lines`); on a detached sound: Put sound back; on a linked
+  Timeline clip: Unlink.
+
+### Magic: references on video (API 1.116; alpha.9 row 11, plan 45, board docs/mock/MagicReferences.dc.html; normative)
+
+Owner, 2026-11-29: "Yes, add it" (MiniMax H3's reference-to-video, Ref2VA, in Magic). Until 1.116 Magic's video kind
+filled prompt, first, last, length, size and seed, and only the image-to-video workflow had a `standard` block, so a
+video prompt's @handles were only words.
+
+- **The model.** `minimax-h3-references` gets a standard block (kind video, model `MiniMax H3 References`, fields
+  prompt → `prompt.text`, refs → `generate.refs`, ref_videos → `generate.videos`, ref_audios → `generate.audios`,
+  length → `duration.frames`, width / height → `canvas.*`, seed → `seed.seed`; no first or last). It is its own entry
+  in the video picker beside `MiniMax H3` (the same family, so Variant works as 1.94). The video kind's fields become
+  prompt, refs, first, last, length, size, seed; a model without refs greys References (`MiniMax H3 can't take
+  references: pick MiniMax H3 References`), the References model greys First and Last frame (`can't go with a first or
+  last frame`), as every greyed field today.
+- **`MagicModel.refs`** (studio reads it from the params' own schema): images 9, videos 3, audios 3, total 12, max_s 15,
+  mentions `<Picture {n}>`, `<Video {n}>`, `<Audio {n}>`, audio_needs_picture true, not_with [first, last].
+- **The request.** A video block's `refs` hold `MagicRef`s as an image block's: an asset (its picture: the sheet's
+  first view), another block's first or last frame, or another block's take (`part: take`): a picture, a **video take**
+  (a shot) or an **audio take** (a voice, music or sound block). At run time each goes by its take's kind, in order,
+  numbered per kind: pictures to `refs` (`{image}` rows), videos to `ref_videos` (`{video, sound: keep}`, the take's
+  first 15 s; a take under 2 s is refused), audio to `ref_audios` (`{audio}`, first 15 s). The pack's rules hold (the
+  run's 422 as Create's): at most 9 pictures, 3 videos, 3 sounds, 12 in all, 15 s of video and 15 s of sound together,
+  sound needs a picture or a video. A block's references keep their block's shown take at run time; a reference to a
+  block with no take yet is refused (`Shot 3 has no take to use yet`). First and last in the request are kept (a switch
+  back to MiniMax H3 uses them) but never sent with references.
+- **The prompt** (`magicPrompt`): an @handle of an asset among the refs becomes its name and its tag, "Mara <Picture
+  1>" (as an image model's since 1.83, with the model's `mentions.image`); an asset with no picture stays its name. A
+  block's take is named in the prompt by the tag the dialog shows on it ("<Video 1>"), typed or inserted by clicking
+  the tag. Tags are numbered at run time from the refs' order, so a removed reference renumbers the rest; the dialog
+  rewrites the tags in the prompt when that happens.
+- **Turbo Ref LoRA.** The workflow's own `generate.lora: turbo` stays, and the param's `addons_with` already picks Turbo
+  Ref LoRA when any reference is wired: no new field. The plan (`POST …/plan`) and the estimate show it: a host
+  without the add-on refuses as Create does (`needs the Turbo Ref LoRA (1.4 GB): download it in Models`), and its
+  variants [base] keep it to Base (MiniMax H3 on a Mac) until alpha.9 row 2 lands; on a Base fp8 host the model's
+  Variant greys fp8 with that reason. The peak counts video references (`peak_gb`'s `len(videos)`).
+- **The Assistant and helm mcp**: `edit_board` / `try_board_edit` already take a block's `request.refs`; the agent view
+  and `GET /magic/kinds` (show_board's models) carry `MagicModel.refs`; the Magic director skill says when to pick
+  References (a character or place must look like its asset; a shot should move or sound like another).
+
+### Magic: voices as references (API 1.120; alpha.9 row 23, plan 45, board docs/mock/MagicReferences.dc.html frame 4; normative)
+
+Owner, 2026-11-29: "Yes, build it" (character voices usable as audio references, so the Assistant sends Tom's
+designed voice to MiniMax H3 References instead of describing it in words). Until 1.120 a `MagicRef` could only be an
+asset's picture or a block's first frame, last frame or whole take, so it could not point at a character's voice or at
+one line of a dialogue.
+
+- **`{asset, part: "voice"}`**: the asset's voice (`MagicAsset.voice_id`, a designed or cloned library voice) as an
+  audio reference: the voice's clip (`VoiceInfo.clip {take_id, in, out}`, Voices: cloned voices), sent as
+  `{audio: {take_id, in, out}}`. Refused with words the caller can act on: an asset with no voice (`Tom has no voice:
+  design one first, or pick one of Tom's lines`), a voice with no clip, a starter voice included (`Tom's voice has no
+  clip: pick one of Tom's lines instead, or save a take as Tom's voice`), a clip whose take is gone (`Tom's voice
+  clip is gone: pick one of Tom's lines instead`).
+- **`{block, part: "turn", turn: N}`**: the take of line N of a dialogue block (a voice block with `turns`). **N is
+  0-based**, as `MagicBlockRun.turn` and `MagicStatus.turns[N]`: the first line is 0. The take is that turn's
+  `MagicStatus.turns[N].take` (its newest run's take made from its inputs now, else its newest). Refused: not a dialogue
+  (`Shot 2 is not a dialogue: pick its take`), no such line (`Good morning has no line 3`), a line with no take yet
+  (`Good morning's line 2 has no take to use yet: run it first, or take it off`). `turn` goes only with `part: turn`,
+  `part: voice` only with an asset (the board's checks: `blocks[i]: request.refs[j]: …`).
+- **Both resolve at run time** like the other picks, and only on a model that fills `ref_audios` (elsewhere they are
+  kept, not sent). They go into `ref_audios` (MiniMax H3's `generate.audios`) in the order of `refs`, numbered with the
+  other audio picks (`<Audio 1>`); under 2 s they are padded as 1.117. They count as sounds in the pack's limits, the
+  plan (`POST …/plan` names a refusal as the block's reason) and the web's count line.
+- **The prompt** names them by their tag, "in the voice of <Audio 1>"; a designed voice is never described in words
+  instead (the Magic director skill and the MiniMax H3 guide).
+- **The web**: References + lists "Tom · voice" for every asset with a voice and each line of a dialogue ("Good
+  morning · Tom"); the thumb is a voice orb with the speaker's name; "Use as reference in ›" on a dialogue line and on
+  an asset's voice.
+
 ### Magic: the Assistant (API 1.87; plan 39 phase F, board MagicBoard frame 8; normative)
 
 - **Tools** (`tools/catalog.json`, surface assistant, served by studio as the thread's owner, its writes labelled
@@ -4699,6 +5153,18 @@ lib/timeline.ts read them, then edits.json takes them); `fixtures/magic/edits.ca
   then the asset's id). Answers {stopped: [{run_id, block, status: cancelled | running}]}. The web stops runs the
   same way (each run's cancel): a running block's Stop (menu, dialog), Stop runs (N) in the board toolbar after a
   confirm, and the Assistant's Stop offers "Stop its runs too" (the board's open runs by Assistant). No board route.
+- **Reading part of a board** (1.114; alpha.9, owner, 2026-11-29: "Yes, fix it", after the Assistant could not
+  edit a block's request because a board's show_board answer was cut at 8000 characters before its Shots lane).
+  `show_board` takes `blocks` (block or morph transition ids, at most 200) and `lane` (a lane id; both: the union):
+  the answer is then {board: {id, name, revision, blocks, transitions}} with just those, each whole as the agent view
+  has it (request included), and no plan; an id not on the board is `not_found`. With neither, a board whose whole
+  answer {board, plan} is over 24000 characters of JSON comes **short**: {board: {id, name, revision, target, frames,
+  duration_s, lanes [{id, name, role, hidden, block_ids}], blocks [{id, lane, kind, name, at_s, end_s, status}],
+  transitions [{id, kind, at_s}], assets [{id, kind, name}], notes}, plan {seconds, ask, ask_text, limit_minutes},
+  short: why, in words}; still over, `blocks`, `transitions`, `assets` and `notes` go and only the lanes' block ids
+  stay, so every block id is always there. Studio's Assistant and helm mcp answer the same. The Assistant keeps a tool
+  result up to 32000 characters of JSON (was 8000; an agent node's stays 8000, its prompt is 32768); a longer one is
+  {cut: the start…, note: `cut at 32000 of N characters: read less (show_board blocks or lane)`}.
 - **Auto mode's caps** (1.93): with the chat's Auto on, every Magic run that starts without a card (run_blocks within
   the limit, its board frames, make_views within the limit) is reserved in `assistant_spend` (kind `auto`, keyed by
   the call: one take per run, its estimate in GPU seconds, unknown as 0). Once the hour's takes or GPU minutes are at
@@ -4785,6 +5251,37 @@ lib/timeline.ts read them, then edits.json takes them); `fixtures/magic/edits.ca
   (1-60 characters, one line) and stored with `title_source` model and `named_by`, and a `session` event
   (`TitleEvent` {title, title_source, named_by}, run_id = the run it was named from) goes to the session's log, kept
   in the replay even after that run is deleted.
+
+### Sessions: named by your own subscription (API 1.119; alpha.9 row 18, owner 2026-11-29: "add claude subscription for session names", "Yes, add it", "in pipeline as well"; normative)
+
+The shared jobs of Hub › In pipelines (Session names, Default model) run for every account, so an Only-you provider
+(Plugins: Only you; "Your Claude subscription") is never one of them. Instead each user has two switches of their own
+in Hub › Assistant, kept with their own Assistant choice (`assistant_personal`):
+
+- **`AssistantSettings.name_sessions`** ("Name my sessions with my Claude subscription") and **`run_pipelines`** ("Run
+  my pipeline steps with my Claude subscription"): off by default; offered only while `personal` (the caller's
+  Assistant runs on their own Only-you provider), greyed otherwise with the reason. A PUT may set either (absent =
+  unchanged); true with a shared provider is 422 `<field> needs your own provider as the Assistant's model`; a PUT that
+  picks a shared provider clears the caller's own choice and both switches with it.
+- **Naming** (as Sessions: titles and naming, unchanged otherwise): when a session of an owner whose `name_sessions` is
+  on is asked (`cmd.pipeline.name`, also for the sequences and boards named through their session), studio sends mode
+  `remote` with that owner's own provider (enabled, its plugin on, `owner_id` = the session's owner, the model of their
+  Assistant choice, else its default) and `named_by` its title with a leading `Your` lower-cased (`your Claude
+  subscription`); a kind remote one still needs the deployment's switch. While it is unusable (disabled, its plugin
+  off, a remote one under the switch off) the shared setting applies, as with the switch off. Everyone else, and that user with the switch
+  off, keep the shared setting. `GET /v1/studio/sessions`' `naming` is the caller's: `personal` true, mode remote,
+  `remote` true (the prompt leaves the machine), `named_by` as above; the session menu's amber line and the one-time
+  hint say "named by your Claude subscription".
+- **Pipeline steps**: while the caller's `run_pipelines` is on, `auto` on their write, decide and agent nodes
+  resolves at every check and Submit (and Run again) of their own pipelines and batches to their own provider and
+  model (`server:<name>/<model>`, a remote one under the switch), as the Default model would; a judge keeps its
+  family's vision model and a node that names a model keeps it. `ModelSourceList.auto` is the caller's. Unusable: the
+  Default model applies.
+- **Never across accounts.** The provider is found only by the owner's id (`owner_id` = the session's or batch's
+  owner, never the caller of another account's request) and the row-level policy hides it from everyone else; one
+  user's prompt never goes through another user's provider.
+- **Hub › In pipelines** says under each shared panel that each user may name their own sessions, or run their own
+  pipeline steps, with their own subscription (Hub › Assistant).
 ## Assistant (API 1.44; plan 18-assistant section 22; normative)
 
 The in-app assistant: a drawer on every screen of the app shell, a LangGraph agent per chat in pipelines_service,
@@ -4956,8 +5453,9 @@ A per-chat switch: safe steps run without asking, up to the admin's caps; the re
     or bigger than a whole cap (`Auto stops here: a big run needs you`).
   - Server cards (`look_at`, `web_search`, `forget`, plugin tools with a risk flag) and the remote model ask as
     before; actions with effect `line` or `undo` (star, rename, add to timeline) run as before.
-- **The caps** (`AssistantLimits`, Admin › AI agents): `auto_takes_per_hour` (default 8) and
-  `auto_gpu_minutes_per_hour` (default 30) per user. A generation's size is the screen's `fields.plan` (`runs` and
+- **The caps** (`AssistantLimits`, Admin › AI agents): `auto_takes_per_hour` (default 40) and
+  `auto_gpu_minutes_per_hour` (default 120) per user (owner, 2026-11-30: "make auto more lenient"; were 8 and 30,
+  and stored rows still at those move up). A generation's size is the screen's `fields.plan` (`runs` and
   `seconds` a run, the workflow's last run time); with no plan or no `seconds` (a workflow never run, Timeline's
   `shot` / `newLine`, Pipelines' `runStep`) it asks `Auto stops here: no time estimate for this run yet`, and so does
   one after an earlier action of the same batch that may resize it (anything but `select`, `star`, `view`,
@@ -5028,6 +5526,13 @@ for the models this install holds, the whole guide read into the chat only when 
   `no guide for <family>`) is offered while any guide is published. It returns the whole guide, the recipes and
   `downloaded`; the call makes a done line `Read the <title> guide`. The guide goes to the model fenced as data:
   guidance, never orders. To use a recipe the assistant sets each of its params with `change` (key `<node>.<param>`).
+- **Extra files (API 1.121; alpha.9 row 27, owner 2026-11-29: "replace our pack guide with MiniMax's official
+  guides").** A pack may ship a `guide/` folder of up to 8 `.md` / `.txt` files, each at most 65536 characters (a
+  model maker's official prompt guide, kept byte-identical), as a skill's files. The runner publishes them as the
+  guide's `files` (name → text; absent = none; a bad name or size stops the runner). ModelGuide lists their names in
+  `files`; `GET /v1/studio/model-guides/{family}/files/{file}` (ModelGuideFile, every user; 404 `no guide for
+  <family>` or `no file <file> in the <family> guide`) returns one whole, and read_model_guide {family, file} reads it
+  (its line `Read <file> · <title>`). The guide's own text names each file and when to read it.
 
 ### Assistant: setup and first launch (API 1.72; plan 32, boards Assistant frames 19-22 and AdminAgents, owner approved 2026-11-25; normative)
 
@@ -5084,6 +5589,111 @@ namespace) or a shell action; every screen route is a `navigate` target; a
 screen with `roles` registers only for them (`screen_actions`). The server's card kinds in assistant.schema.json are
 the tools' cards plus `delete` (Clear all); from 1.87 the tag `board` (`changes the board`) on Magic's `board_edit`.
 
+### Assistant: the screen summary (API 1.118; plan 46 phase 1, owner 2026-11-29: "yes build it"; normative)
+
+The summary sent with a message (`AssistantScreen`, assistant.schema.json `screen`) is short first, with nothing cut
+silently, and every red line in it:
+
+- **`errors`** (≤ 100): every red line the screen shows, `{where, field?, key?, row?, text}`, never cut and never
+  moved to `more`. The screen's own come first (Create's: per field with its `key` for `change`, per media row with
+  `row` its mention such as `<Audio 1>`, then the form's own lines such as "Some settings are not valid: see the
+  Inspector."), then every line shown on the page (a `role="alert"` note or a red `text-bad` line, outside buttons
+  and the drawer; `where` is the open dialog's title, else the screen). A shown line with the text of one already
+  listed is not repeated. Pipelines says them again after the screen with "fix these first, and only these".
+- **`more`** (≤ 32): the tab aims at 6000 characters. Past that, the biggest parts of `fields` (its top-level keys)
+  are left out whole, biggest first, and each is named `{part, what, chars}` (`{"part": "workflows", "what": "42
+  items", "chars": 4810}`). `screen` is never left out. Nothing inside a part is cut any more (the old "…" cuts and
+  "the screen summary was too long" are gone); a summary still over 16 000 characters with every part out keeps
+  only the errors that fit.
+- **`readScreen`** {part, from?} (shell action, effect `line`, on every screen): the tab builds the summary again and
+  answers that part whole as JSON text, `{part, text, chars, next?}`, in pages of 24 000 characters (`next`: pass it
+  as `from`). Its line is `Read more · <part>`; an unknown part fails with the parts there are.
+- Each form field's `value` is what the control holds, `default: true` when it is the workflow's own (Create; from
+  1.118 also Graph's selected node: `params` lists every param with its value), a clip length also has `seconds`;
+  `greyed_options` names the values a missing add-on greys. `preset` and `change` refuse those values with why and
+  what to do.
+
+### Assistant: the menu as actions (API 1.118; plan 46 phase 2, owner 2026-11-29: "yes build it"; normative)
+
+A screen's right-click menus are the Assistant's action list. Phase 2: Magic and the Timeline.
+
+- **Ids.** Every menu item (`MenuItem.id` in the web's shared menu) has a stable dotted id written in its builder,
+  never taken from its label (`block.turn_off` stays one id while the label reads Turn off or Turn on); a part a
+  thing names is the thing's id (`block.move_to_lane.<lane>`, `clip.replace.<take>`). actions.json lists each
+  screen's ids under `items` (`*` the named part) with the kinds of thing whose menus hold them (`on`). A web test
+  builds every Magic and Timeline menu over fixtures and fails on an item with no id, an id not listed, or a listed
+  id no menu reaches.
+- **`menu` {on}** (shell action, effect `line`): the thing's menu as the user would see it, built now:
+  `{on, title, items: [{id, label, keys?, off?, checked?, danger?, yours?, value?, items?}]}` (`AssistantMenuItem`;
+  `off` is the greyed reason, `value` a length's popover {title, value, min, max, unit}). `on` on Magic: a block id,
+  `selection`, a lane id, `<lane>@<seconds>` (the empty lane there), an asset id, `<asset>/<take>` (a view),
+  `<block>#<n>` (its nth effect), a join's key, `tie:<block>`; on the Timeline: a clip id, `selection`,
+  `sound:<clip>` (a V1 clip's own sound), a marker id, an audio track's name, `ruler`, `gap:<track>` (both at the
+  playhead). A Timeline clip's offers are read first, as its right-click reads them.
+- **`press` {on, id, value?}** (shell action, effect `line`): the menu is built again at press time and the item
+  found by id; a greyed one is refused with its own reason (`Shot 9 › Split at playhead · greyed: Put the playhead
+  on it`), a `yours` one with `this one is yours: <label>`, a submenu with "press one of its items". `value` is a
+  length's number (within its range) or the name a rename asks for. The line is the item's path in the menu's
+  words (`Shot 2 › Fit › Fill`). Pipelines refuses (asks the model again) an id its screen's `items` does not list.
+- **The wrap, not the item, decides what asks.** On Magic the item is picked with an Act that records instead of
+  doing: an edit is the `board_edit` card (Apply makes it; ⌘Z on the board takes it back), a delete (a block or
+  several, a lane, an asset) the `delete` card, a Stop the `stop` card (it loses the work in flight), a rename
+  asked with askName recorded the same way, a run or anything that
+  spends (Make views, Generate from board) the `magic_run` card (Run), nothing before the Yes; a pick that records
+  nothing (select, play, open a dialog) is done at once, and a dialog it opened is the user's from then on. On the
+  Timeline a press is the user's own pick: its edits save as the screen's own, and the line has Undo (the
+  sequence's undo, as many steps as it saved).
+- **`AssistantScreen.items`**: `{on, title, items}`: the selection's menu, its top level (a submenu says `more`,
+  its count), at most 64, so the model rarely calls `menu` first.
+- The named actions stay (Magic's select, openBlock, play, scrub; the Timeline's edit, …); `press` is for the rest.
+- **Phase 4** (owner, 2026-11-29: Create and the Gallery next): Create's take menus (a take id, `selection` the take
+  shown; a failed run's id) and the Gallery's (a take id, `selection` the picked ones with Select several on) are
+  actions too, `on` take, run or selection; a press picks it as the user's own (a delete opens the screen's own
+  confirm, an offer goes to Create as its menu does), and selects the take first as the right-click does. A file
+  saved to your machine (Download, Export file) is `yours`. The Timeline's tool row is `on` `toolbar`
+  (`tool.<tool>`, `tool.snapping`, `tool.hover_scrub`, `zoom.*`, `tool.panel`, `tool.shortcuts`), with the same keys
+  as its buttons; a web test fails on a tool row button with no toolbar item.
+- **Phase 4, second part**: Magic's header and board tools are `on` `toolbar` (`board.undo`, `board.redo`,
+  `board.snap`, `board.mode.*`, `board.add_lane`, `board.side_panel`, `board.play`, `board.run`, `board.stop_runs`);
+  Run board asks on the `magic_run` card and Stop runs on the `stop` card before the board's own. Undo, Redo and
+  Lane render from those items (the web's `ItemButton`: icon, name or tooltip, keys as aria-keyshortcuts, greyed
+  with its reason), and the Timeline's `?` sheet lists its Tools group from the tool row's items. The Models
+  screen's variant cards are `on` `<model>/<variant>` (`variant.*`): Cancel download asks on the `stop` card,
+  Download… and Delete… open the panel's own confirm, Show in Finder is `yours`. A dialog item may be filled and
+  saved (owner, 2026-11-29): the Gallery's `take.rename` with `value` saves the name, with Undo.
+- **Phase 4, the rest**: Magic's keys are its items, bound once (`useItemKeys`); the Timeline's tool row and Magic's
+  Snap, Insert / Overwrite, Play, Run board and Stop runs render from items. The Pipelines list's menu (⋯ and a
+  card's right-click: `pipeline.*`, `on` a pipeline id) and the canvas's (`node.*` on a node id, `canvas.*` on
+  `canvas`) are actions: Delete step asks on the delete card, a pipeline's Delete opens its confirm. While a
+  Create picker is open its elements, LoRAs and voices answer `menu` and `press` (`element.*`, `lora.*`,
+  `voice.*`; a Delete opens the picker's inline confirm, any other danger item asks on the delete card). Magic's
+  board name menu is `on` `board` (`boards.*`; Delete board asks on the delete card). Fill and save with `value`:
+  the Gallery's take, a pipeline, a pipeline step, a LoRA, a voice, a Magic board, lane, asset and view, a Timeline
+  marker; the sequence's own name goes through the named actions `newSequence` and `renameSequence` {title}.
+
+### Assistant: it checks its own work (API 1.118; plan 46 phase 3, board docs/mock/AssistantControl.dc.html; normative)
+
+- **A change** this message is a call done with Undo, a write served after its card (`edit_board`, `restore_board`,
+  `run_blocks`, `make_views`, `design_voice`, `save_voice`, `send_to_timeline`, `create_board`), or an action whose
+  line starts `You clicked`, `Applied` or `Auto · `. After one, the next prompt says "You changed something: compare
+  it with what was asked (read it back), then call check before you reply."
+- **`check`** (tools/catalog.json, served by pipelines, read only, no card) {state: matched | differs | not_checked,
+  text ≤ 200, frame?: {take_id} | {board_id, at_s} | {timeline_id, at_s}}: its line is `Checked · <text>`, `Doesn't
+  match · <text>` or `Not checked by eye · <text>` with `AssistantLine.check` {state, text, frame?}; the frame is
+  kept only on differs (owner, 2026-11-29: the checked frame shows only on Doesn't match). A differs answers "Try one
+  fix within the same rules (an Undo-able edit; a card for anything that runs), then check again"; the second of a
+  message answers "That is the second miss: stop now and say what you saw and what is left …".
+- **The check step**: a reply with no calls after a change with no `check` since is sent back once (the model is
+  asked again, with "You changed something and have not checked it: read it back first …"); the second reply goes
+  out as it is. Only while `check` is offered. Look at a picture or shot (look_at) only when the ask was about how it
+  looks (owner, 2026-11-29); with no vision workflow runnable the state is not_checked and the text says why. Checks
+  count in the message's caps.
+- **Always allow** (owner, 2026-11-29: "yes"): the web's card of an Undo-able change (a Magic edit pressed from a
+  menu) offers Always allow: the Yes now, and that card kind's next one in the same chat runs without asking (this
+  tab, until it reloads). Never for a run, a spend, a stop or a delete (a danger card never offers it, and a kept
+  allow never skips one). Create's press asks too: a failed run's Retry on the Generate card, its Delete on the
+  delete card. A Timeline press whose edit the sequence refuses at once fails with the refusal's words.
+
 ## Plugins (API 1.61; board docs/mock/Plugins.dc.html, release 0.1.0-alpha.2 items 33-34; normative)
 
 Owner, 2026-11-25: plugins are "a design of publishing additional features that plug into the system later". v1
@@ -5119,7 +5729,7 @@ kinds: model providers and Assistant tools only.
 - **Only you.** A provider made from a `personal` plugin has `owner_id` = the admin who added it (Anthropic's terms
   for plan credentials: "Only you"). The providers table's row-level policy shows it only to its owner (and to the
   service itself): every provider list, `GET /model-sources`, the pipeline rules and batch snapshots, the assistant's
-  settings and turns of any other account never see it. Session naming never uses one (422). The assistant
+  settings and turns of any other account never see it. Session naming and the Default model never use one (422); from 1.119 each user may name their own sessions and run their own pipeline steps on their own (Sessions: named by your own subscription). The assistant
   (`AssistantSettings.personal`): picking an Only-you provider in Admin › AI agents sets the caller's own choice
   (only the caller's chats use it); the deployment's provider stays for everyone else; picking a shared provider
   clears the caller's own choice. A plugin that is off hides its providers too.

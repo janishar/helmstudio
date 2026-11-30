@@ -583,6 +583,10 @@ voices in file order.
   (`<node>.bypass` sets a node's bypass). A recipe of a workflow the runner publishes is checked against its node
   schemas at start (a bad one stops the runner); `tests/test_guides.py` checks every one against the canonical node
   fixtures. Quote YAML values that look like numbers or hold commas (`note: "16:9."`, `title: "Final, enhanced"`).
+- `guide/` (API 1.121): up to 8 extra `.md` / `.txt` files of at most 65536 characters each, published as the
+  guide's `files` and read one at a time with read_model_guide `file`; a bad name or size stops the runner. Keep a
+  model maker's official prompt guide here as written (minimax_h3: MiniMax's base-en.txt and ref-en.txt; ltx:
+  Lightricks' prompt-guide.md), and in assistant.md name each file and when to read it instead of restating it.
 - The runner publishes `<host>.<env>.guides`; the echo pack's is `contracts/fixtures/registry/guides.valid.json`.
 
 ## MLX packs (`mlx.py`)
@@ -640,7 +644,7 @@ child's (`phys_footprint`), so the hosts key's `used_gb` shows the run's real us
 
 ## Checking a pack
 
-`cd runner_service && uv sync --extra torch && uv run pytest -q` (test_packs compares the generated values with
+`cd runner_service && uv sync --extra torch --extra revoice --extra seedvr2 && uv run pytest -q` (test_packs compares the generated values with
 the fixtures); `uv run pytest -m gpu` runs the tests that load real weights. The mlx env:
 `uv sync --project envs/mlx && uv run --project envs/mlx pytest -q`; the ltx goldens:
 `uv run --project envs/mlx python tests/test_ltx_golden.py [case ...] [--reseed]` (stop both runners first; the

@@ -43,6 +43,7 @@ var (
 	assistantCallID   = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[1-9][0-9]{0,5}:([0-9]|[1-9][0-9])$`)
 	screenRoute       = regexp.MustCompile(`^/[^\s]{0,199}$`)
 	screenIDKey       = regexp.MustCompile(`^[a-z][a-z_]{0,31}$`)
+	screenPart        = regexp.MustCompile(`^[A-Za-z0-9_]{1,64}$`)
 	roleNamePattern   = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
 	actionNamePattern = regexp.MustCompile(`^[a-z][A-Za-z0-9]{0,47}$`)
 	providerNameRe    = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
@@ -64,7 +65,7 @@ type AssistantLimits struct {
 
 // defaultLimits are the caps before the admin sets any.
 func defaultLimits() AssistantLimits {
-	return AssistantLimits{new(2000), new(20000000), new(200), new(30), new(8), new(30)}
+	return AssistantLimits{new(2000), new(20000000), new(200), new(30), new(40), new(120)}
 }
 
 // orAuto fills the Auto caps a row or PUT left out from `from`.
@@ -99,7 +100,9 @@ type AssistantSettings struct {
 	Enabled        bool            `json:"enabled"`
 	Provider       *string         `json:"provider"`
 	Model          *string         `json:"model"`
-	Personal       bool            `json:"personal"` // API 1.61: provider is the caller's own Only-you one
+	Personal       bool            `json:"personal"`      // API 1.61: provider is the caller's own Only-you one
+	NameSessions   bool            `json:"name_sessions"` // API 1.119: the caller's own: their sessions named by it
+	RunPipelines   bool            `json:"run_pipelines"` // API 1.119: the caller's own: their Auto steps run on it
 	WebSearch      bool            `json:"web_search"`
 	SearchProvider *string         `json:"search_provider"`
 	Limits         AssistantLimits `json:"limits"`
@@ -141,6 +144,8 @@ type AssistantSettingsPut struct {
 	SearchProvider *string          `json:"search_provider"`
 	Limits         *AssistantLimits `json:"limits"`
 	WindowTokens   *int             `json:"window_tokens"` // API 1.66: absent = unchanged
+	NameSessions   *bool            `json:"name_sessions"` // API 1.119: absent = unchanged
+	RunPipelines   *bool            `json:"run_pipelines"` // API 1.119: absent = unchanged
 }
 
 // Validate checks the shape; the providers are checked by the service.
@@ -185,12 +190,13 @@ func readAssistantSettings(ctx context.Context, tx pgx.Tx) (AssistantSettings, e
 func ownChoice(ctx context.Context, tx pgx.Tx, set *AssistantSettings) error {
 	var provider string
 	var model *string
-	err := tx.QueryRow(ctx, `SELECT provider, model FROM assistant_personal
-		WHERE owner_id::text = current_setting('app.user_id', true)`).Scan(&provider, &model)
+	var names, runs bool
+	err := tx.QueryRow(ctx, `SELECT provider, model, name_sessions, run_pipelines FROM assistant_personal
+		WHERE owner_id::text = current_setting('app.user_id', true)`).Scan(&provider, &model, &names, &runs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	} else if err == nil {
-		set.Provider, set.Model, set.Personal = &provider, model, true
+		set.Provider, set.Model, set.Personal, set.NameSessions, set.RunPipelines = &provider, model, true, names, runs
 	}
 	return err
 }
@@ -271,9 +277,13 @@ func (s *Service) PutAssistantSettings(ctx context.Context, caller common.Caller
 		// API 1.61: an Only-you provider is the caller's own choice; the deployment's stays for everyone else
 		provider, model := body.Provider, body.Model
 		if p, ok := find(body.Provider); ok && p.OwnerID != nil {
-			if _, err := tx.Exec(ctx, `INSERT INTO assistant_personal (owner_id, provider, model) VALUES ($1, $2, $3)
+			// API 1.119: the caller's own switches, absent = unchanged
+			if _, err := tx.Exec(ctx, `INSERT INTO assistant_personal (owner_id, provider, model, name_sessions, run_pipelines)
+				VALUES ($1, $2, $3, coalesce($4, false), coalesce($5, false))
 				ON CONFLICT (owner_id) DO UPDATE SET provider = excluded.provider, model = excluded.model,
-				updated_at = clock_timestamp()`, caller.ID, p.Name, body.Model); err != nil {
+				name_sessions = coalesce($4, assistant_personal.name_sessions),
+				run_pipelines = coalesce($5, assistant_personal.run_pipelines), updated_at = clock_timestamp()`,
+				caller.ID, p.Name, body.Model, body.NameSessions, body.RunPipelines); err != nil {
 				return err
 			}
 			provider, model = nil, nil
@@ -281,6 +291,10 @@ func (s *Service) PutAssistantSettings(ctx context.Context, caller common.Caller
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
+		} else if body.NameSessions != nil && *body.NameSessions {
+			return unprocessable("name_sessions needs your own provider as the Assistant's model")
+		} else if body.RunPipelines != nil && *body.RunPipelines {
+			return unprocessable("run_pipelines needs your own provider as the Assistant's model")
 		} else if _, err := tx.Exec(ctx, `DELETE FROM assistant_personal WHERE owner_id = $1`, caller.ID); err != nil {
 			return err
 		}
@@ -785,6 +799,25 @@ type AssistantScreen struct {
 	Hidden  *bool             `json:"hidden"`
 	Actions []string          `json:"actions"`
 	Fields  map[string]any    `json:"fields"`
+	// API 1.118 (plan 46): every red line shown, and the parts of fields left out whole (read with readScreen)
+	Errors []struct {
+		Where string  `json:"where"`
+		Field *string `json:"field"`
+		Key   *string `json:"key"`
+		Row   *string `json:"row"`
+		Text  string  `json:"text"`
+	} `json:"errors,omitempty"`
+	More []struct {
+		Part  string `json:"part"`
+		What  string `json:"what"`
+		Chars *int   `json:"chars"`
+	} `json:"more,omitempty"`
+	// the selection's menu items (plan 46 phase 2): pipelines checks each item against the schema
+	Items *struct {
+		On    string            `json:"on"`
+		Title string            `json:"title"`
+		Items []json.RawMessage `json:"items"`
+	} `json:"items,omitempty"`
 }
 
 // check is the 422 detail.
@@ -800,6 +833,24 @@ func (sc *AssistantScreen) check() string {
 		return "screen needs as_of, hidden and fields"
 	case sc.Actions == nil || len(sc.Actions) > 64 || len(slices.Compact(slices.Sorted(slices.Values(sc.Actions)))) < len(sc.Actions):
 		return "screen.actions: at most 64 actions, none twice"
+	}
+	if len(sc.Errors) > 100 || len(sc.More) > 32 {
+		return "screen: at most 100 errors and 32 more"
+	}
+	n := utf8.RuneCountInString
+	if it := sc.Items; it != nil && (n(it.On) < 1 || n(it.On) > 200 || n(it.Title) > 200 || it.Items == nil || len(it.Items) > 64) {
+		return "screen.items: on (1-200 characters), a title and at most 64 items"
+	}
+	in := func(s *string, most int) bool { return s == nil || (*s != "" && n(*s) <= most) }
+	for _, e := range sc.Errors {
+		if n(e.Where) < 1 || n(e.Where) > 80 || n(e.Text) < 1 || n(e.Text) > 500 || !in(e.Field, 80) || !in(e.Key, 120) || !in(e.Row, 40) {
+			return "screen.errors: each needs where (1-80 characters) and text (1-500)"
+		}
+	}
+	for _, m := range sc.More {
+		if !screenPart.MatchString(m.Part) || n(m.What) < 1 || n(m.What) > 120 || m.Chars == nil || *m.Chars < 0 {
+			return "screen.more: each needs part (a fields key), what (1-120 characters) and chars"
+		}
 	}
 	for key, value := range sc.IDs {
 		if !screenIDKey.MatchString(key) || utf8.RuneCountInString(value) > 80 {

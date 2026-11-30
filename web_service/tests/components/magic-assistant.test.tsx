@@ -4,11 +4,12 @@
 // and edits held meanwhile; the bar's and the blocks' menu; History's words and menu; the screen's actions and summary;
 // navigate to /magic with a board.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { sampleBoard } from "@/lib/magic-fixture";
 import type { Op } from "@/lib/magic";
 import type { S } from "@/lib/api";
 import { reset, seedSample } from "./magic-api";
+import { coverage } from "./coverage";
 
 vi.mock("@/components/magic/magic.css", () => ({}));
 // the page on the sample board in a mock of studio (./magic-api.ts)
@@ -266,5 +267,77 @@ describe("the screen's actions", () => {
     expect(routeUrl({ to: "/magic", query: { t: "x" } }, [])).toEqual({
       error: "/magic takes no t",
     });
+  });
+});
+
+// plan 46 phase 4: the header and the board tools are the Assistant's `toolbar`; Run board asks on its card
+describe("Magic's toolbar", () => {
+  it("every header and board-tools button has a toolbar item; Run board is a card that runs nothing first", async () => {
+    const reg = new Registry();
+    reg.setPath("/magic");
+    await openBoard(reg);
+    const spec = reg.current()!.spec;
+    const items = spec.menu!("toolbar")!.items.flatMap((x) => (x && x !== "-" ? [x] : []));
+    const labels = items.map((x) => x.label);
+    const tools = screen.getByRole("toolbar", { name: "Board tools" });
+    const names = [
+      ...[...tools.querySelectorAll(":scope > button, :scope > .seg > button")].map(
+        (b) => b.getAttribute("aria-label") ?? b.textContent!.trim(),
+      ),
+      "Undo",
+      "Redo",
+    ];
+    // a button's own words where the item's are shorter
+    const TWIN: Record<string, string> = { "Play the board": "Play", "Pause the board": "Pause" };
+    const missing = names.filter(
+      (n) => !labels.includes(TWIN[n] ?? n) && !/^\d+ hidden$/.test(n) && !/^Run board/.test(n),
+    );
+    expect(missing).toEqual([]);
+    expect(labels).toContain("Run board");
+    expect(coverage("magic", [items]).unlisted).toEqual([]);
+    // they render from their items: Snap, Insert / Overwrite, Play and Run board too
+    for (const b of tools.querySelectorAll(
+      ":scope > button:not([aria-label='Side panel']), :scope > .seg > button",
+    ))
+      if (!/^\d+ hidden$/.test(b.textContent!.trim()))
+        expect([b.textContent, b.getAttribute("data-item") ?? ""]).toEqual([
+          b.textContent,
+          expect.stringMatching(/^board\./),
+        ]);
+    // the header's Undo renders from its item
+    expect(screen.getByRole("button", { name: "Undo" }).getAttribute("data-item")).toBe(
+      "board.undo",
+    );
+    const run = await spec.press!("toolbar", "board.run");
+    expect("card" in run && run.card).toMatchObject({ kind: "magic_run", tags: ["uses the GPU"] });
+  });
+
+  it("the board name's menu: Delete board asks on the delete card; Rename with a value saves the name", async () => {
+    const reg = new Registry();
+    reg.setPath("/magic");
+    await openBoard(reg);
+    const spec = reg.current()!.spec;
+    const m = spec.menu!("board")!;
+    expect(coverage("magic", [m.items]).unlisted).toEqual([]);
+    // the sample is the only board: Delete board is greyed with why (the card itself: menu-coverage.test)
+    const del = await spec.press!("board", "boards.delete");
+    expect("card" in del ? del.card.kind : del.text).toMatch(
+      /^delete$|greyed: It's the only board$/,
+    );
+    const r = await act(async () => spec.press!("board", "boards.rename", "Rain at dusk"));
+    expect("card" in r ? r : r.text).toMatch(/ › Rename · Rain at dusk$/);
+    await waitFor(() => expect(screen.getAllByText("Rain at dusk").length).toBeGreaterThan(0));
+    // review of plan 46: never done when nothing was saved: the 80-character limit first, a refused save says why
+    const long = await spec.press!("board", "boards.rename", "x".repeat(81));
+    expect("card" in long ? long : long).toMatchObject({ status: "failed" });
+    const { api: studioApi } = await import("./magic-api");
+    vi.spyOn(studioApi, "PATCH").mockResolvedValueOnce({
+      data: undefined,
+      error: { detail: "Name taken" },
+      response: new Response(null, { status: 409 }),
+    } as never);
+    const no = await act(async () => spec.press!("board", "boards.rename", "Taken"));
+    expect("card" in no ? no : no).toMatchObject({ status: "failed" });
+    expect("card" in no ? "" : no.text).toMatch(/ › Rename · Name taken$/);
   });
 });

@@ -6,6 +6,8 @@
 import { useEffect, useRef } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Modal } from "@/components/kit";
+import { mod, type Item, type MenuItem } from "@/components/context-menu";
+import { ItemButton } from "@/components/item-button";
 import { TOOLS, type Tool } from "@/lib/timeline-tools";
 import { timecode } from "@/lib/timeline";
 
@@ -58,21 +60,7 @@ export const MagnetIcon = ({ size }: { size?: number }) => (
   </Svg>
 );
 
-export function ToolRow({
-  tool,
-  onTool,
-  snap,
-  onSnap,
-  scrub,
-  onScrub,
-  zoom,
-  onZoomOut,
-  onZoomIn,
-  onFit,
-  onSheet,
-  panel,
-  onPanel,
-}: {
+type RowProps = {
   tool: Tool;
   onTool: (t: Tool) => void;
   snap: boolean;
@@ -84,137 +72,150 @@ export function ToolRow({
   onZoomOut: () => void;
   onZoomIn: () => void;
   onFit: () => void;
+  /** the view is fitted (Fit ticked) */
+  fitted?: boolean;
   onSheet: () => void;
   /** the side panel on the right (alpha.5 item 11, docs/mock/Timeline.dc.html "Side panel toggle frames") */
   panel?: boolean;
   onPanel?: () => void;
-}) {
+};
+
+/** The tool row as items (plan 46 phase 4): one builder for its buttons and the Assistant's `toolbar`, so a button,
+ * its key and the Assistant's press are one item: the tools, Snapping, Hover scrub, the side panel, zoom and the
+ * shortcut sheet. */
+export function toolItems(p: RowProps): MenuItem[] {
+  return [
+    ...TOOLS.map((x) => ({
+      id: `tool.${x.id}`,
+      label: x.name,
+      keys: x.key,
+      checked: p.tool === x.id,
+      onPick: () => p.onTool(x.id),
+    })),
+    { id: "tool.snapping", label: "Snapping", keys: "N", checked: p.snap, onPick: p.onSnap },
+    {
+      id: "tool.hover_scrub",
+      label: "Hover scrub",
+      keys: "⇧S",
+      checked: p.scrub,
+      onPick: p.onScrub,
+    },
+    ...(p.onPanel
+      ? [{ id: "tool.panel", label: "Side panel", checked: !!p.panel, onPick: p.onPanel }]
+      : []),
+    { id: "zoom.out", label: "Zoom out", keys: mod("−"), onPick: p.onZoomOut },
+    { id: "zoom.in", label: "Zoom in", keys: mod("="), onPick: p.onZoomIn },
+    { id: "zoom.fit", label: "Fit", keys: "⇧Z", checked: p.fitted, onPick: p.onFit },
+    { id: "tool.shortcuts", label: "Shortcuts", keys: "?", onPick: p.onSheet },
+  ];
+}
+
+export function ToolRow(p: RowProps) {
+  const items = toolItems(p);
+  const it = (id: string) => items.find((x) => x.id === id)!;
   const group = useRef<HTMLDivElement>(null);
   const arrow = (e: React.KeyboardEvent) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!step) return;
     e.preventDefault();
     e.stopPropagation(); // the Timeline's own arrows step the playhead
-    const i = TOOLS.findIndex((t) => t.id === tool);
+    const i = TOOLS.findIndex((t) => t.id === p.tool);
     const next = TOOLS[(i + step + TOOLS.length) % TOOLS.length].id;
-    onTool(next);
+    p.onTool(next);
     group.current?.querySelector<HTMLElement>(`[data-tool="${next}"]`)?.focus();
   };
   return (
     <div className="tl-bar">
       <div ref={group} role="radiogroup" aria-label="Tool" className="tl-seg" onKeyDown={arrow}>
         {TOOLS.map((t) => (
-          <button
+          <ItemButton
             key={t.id}
-            type="button"
-            role="radio"
+            item={{ ...it(`tool.${t.id}`), keys: undefined }}
+            iconOnly
+            toggle="radio"
             data-tool={t.id}
-            aria-checked={tool === t.id}
-            aria-label={t.name}
             aria-keyshortcuts={t.key}
             title={`${t.name} (${t.key})`}
-            tabIndex={tool === t.id ? 0 : -1}
             className="tl-tb"
-            onClick={() => onTool(t.id)}
-          >
-            <ToolIcon tool={t.id} />
-            <span>{t.name}</span>
-            <kbd>{t.key}</kbd>
-          </button>
+            glyph={<ToolIcon tool={t.id} />}
+            after={
+              <>
+                <span>{t.name}</span>
+                <kbd>{t.key}</kbd>
+              </>
+            }
+          />
         ))}
       </div>
       <span className="tl-sep" />
-      <button
-        type="button"
+      <ItemButton item={it("tool.snapping")} iconOnly className="tl-tg" glyph={<MagnetIcon />} />
+      <ItemButton
+        item={it("tool.hover_scrub")}
+        iconOnly
         className="tl-tg"
-        aria-pressed={snap}
-        aria-label="Snapping"
-        aria-keyshortcuts="N"
-        title="Snapping (N)"
-        onClick={onSnap}
-      >
-        <MagnetIcon />
-      </button>
-      <button
-        type="button"
-        className="tl-tg"
-        aria-pressed={scrub}
-        aria-label="Hover scrub"
-        aria-keyshortcuts="Shift+S"
-        title="Hover scrub (⇧S)"
-        onClick={onScrub}
-      >
-        <Svg>
-          <path d="M12 3v18" />
-          <path d="M3 12c3-4 6-6 9-6s6 2 9 6c-3 4-6 6-9 6s-6-2-9-6z" opacity=".55" />
-        </Svg>
-      </button>
-      {onPanel && (
+        glyph={
+          <Svg>
+            <path d="M12 3v18" />
+            <path d="M3 12c3-4 6-6 9-6s6 2 9 6c-3 4-6 6-9 6s-6-2-9-6z" opacity=".55" />
+          </Svg>
+        }
+      />
+      {p.onPanel && (
         // Create's sliders button (its icon and pressed look), right after the two toggles
-        <button
-          type="button"
-          className="chip bevel grid w-9 place-items-center rounded-[10px] bg-s4 px-0 aria-expanded:bg-s5 aria-expanded:shadow-[inset_0_0_0_1px_var(--a2)]"
-          aria-label="Side panel"
-          title="Side panel"
-          aria-expanded={!!panel}
+        <ItemButton
+          item={it("tool.panel")}
+          iconOnly
+          toggle="expanded"
           aria-controls="timeline-side"
-          onClick={onPanel}
-        >
-          <SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden />
-        </button>
+          className="chip bevel grid w-9 place-items-center rounded-[10px] bg-s4 px-0 aria-expanded:bg-s5 aria-expanded:shadow-[inset_0_0_0_1px_var(--a2)]"
+          glyph={<SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden />}
+        />
       )}
       <span className="grow" />
       <div role="group" aria-label="Zoom" className="tl-zf">
-        <button
-          type="button"
-          aria-label="Zoom out"
-          aria-keyshortcuts="Meta+-"
-          title="Zoom out (⌘−)"
-          onClick={onZoomOut}
-        >
-          <Svg>
-            <path d="M5 12h14" />
-          </Svg>
-        </button>
+        <ItemButton
+          item={it("zoom.out")}
+          iconOnly
+          glyph={
+            <Svg>
+              <path d="M5 12h14" />
+            </Svg>
+          }
+        />
         <span className="tl-zv" aria-live="polite">
-          {zoom}
+          {p.zoom}
         </span>
-        <button
-          type="button"
-          aria-label="Zoom in"
-          aria-keyshortcuts="Meta+="
-          title="Zoom in (⌘=)"
-          onClick={onZoomIn}
-        >
-          <Svg>
-            <path d="M5 12h14M12 5v14" />
-          </Svg>
-        </button>
-        <button
-          type="button"
+        <ItemButton
+          item={it("zoom.in")}
+          iconOnly
+          glyph={
+            <Svg>
+              <path d="M5 12h14M12 5v14" />
+            </Svg>
+          }
+        />
+        <ItemButton
+          item={it("zoom.fit")}
+          iconOnly
+          toggle="none"
+          name="Zoom to fit"
           className="fit"
-          aria-label="Zoom to fit"
-          aria-keyshortcuts="Shift+Z"
-          title="Fit (⇧Z)"
-          onClick={onFit}
-        >
-          <Svg size={14}>
-            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-          </Svg>
-          <span>Fit</span>
-        </button>
+          glyph={
+            <Svg size={14}>
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </Svg>
+          }
+          after={<span>Fit</span>}
+        />
       </div>
-      <button
-        type="button"
-        className="tl-tg"
+      <ItemButton
+        item={it("tool.shortcuts")}
+        iconOnly
+        name="Keyboard shortcuts"
         aria-haspopup="dialog"
-        aria-label="Keyboard shortcuts"
-        aria-keyshortcuts="Shift+/"
-        title="Shortcuts (?)"
-        onClick={onSheet}
-      >
-        ?
-      </button>
+        className="tl-tg"
+        glyph="?"
+      />
     </div>
   );
 }
@@ -246,6 +247,7 @@ export const SHEET: [string, [string, string][]][] = [
       [", .", "Slip a frame"],
       ["⇧, ⇧.", "Slide a frame"],
       ["M", "Marker"],
+      ["⇧E", "Turn off · on"],
       ["⌘Z ⇧⌘Z", "Undo · Redo"],
     ],
   ],
@@ -275,22 +277,50 @@ export const SHEET: [string, [string, string][]][] = [
 ];
 
 /** The shortcut sheet (? or the ? button): a modal dialog, focus on Close, Esc closes, Tab stays inside. */
-export function ShortcutSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function ShortcutSheet({
+  open,
+  onClose,
+  tools,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** plan 46 phase 4: the tool row's items (the Assistant's `toolbar`): the Tools group is listed from them */
+  tools?: Item[];
+}) {
   return (
     <Modal open={open} onClose={onClose} title="Keyboard shortcuts" width="w-[min(94vw,940px)]">
-      <Sheet />
+      <Sheet groups={tools ? sheetOf(tools) : SHEET} />
     </Modal>
   );
 }
 
-function Sheet() {
+/** The sheet with its Tools group listed from the tool row's items (their keys, the board's words for a key it
+ * names), the other groups as they are; an item key no group names joins Tools. */
+export function sheetOf(tools: Item[]): [string, [string, string][]][] {
+  const words = new Map(SHEET.flatMap(([, rows]) => rows));
+  // each key of a combined row ("⌘= ⌘−") is listed; Ctrl+ off a Mac is the same key as ⌘
+  const canon = (k: string) => k.replace(/Ctrl\+/g, "⌘");
+  const listed = new Set(
+    SHEET.slice(1).flatMap(([, rows]) => rows.flatMap(([k]) => k.split(" ").map(canon))),
+  );
+  const rows: [string, string][] = tools.flatMap((i) =>
+    i && i !== "-" && i.keys && !listed.has(canon(i.keys))
+      ? [[i.keys, words.get(i.keys) ?? i.label] as [string, string]]
+      : [],
+  );
+  const own = new Set(rows.map(([k]) => k));
+  const rest = SHEET[0][1].filter(([k]) => !own.has(k)); // Esc: back to Select, no button
+  return [["Tools", [...rows, ...rest]], ...SHEET.slice(1)];
+}
+
+function Sheet({ groups }: { groups: [string, [string, string][]][] }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.closest("dialog")?.querySelector<HTMLElement>("[data-close]")?.focus();
   }, []);
   return (
     <div ref={ref} className="tl-ks">
-      {SHEET.map(([h, rows]) => (
+      {groups.map(([h, rows]) => (
         <div key={h}>
           <h3 className="heading">{h}</h3>
           <dl>

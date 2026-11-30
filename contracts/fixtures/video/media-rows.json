@@ -217,7 +217,7 @@
       }
     },
     {
-      "description": "an audio take of 1.5 s: shorter than a reference takes",
+      "description": "1.117: an audio take of 1.5 s, under min_s 2 with pad: taken (the runner pads it with silence to 2 s), its whole length as in / out",
       "workflow": "minimax-h3-references",
       "inputs": {
         "generate.refs": [
@@ -241,13 +241,39 @@
         ]
       },
       "expect": {
-        "error": "generate.audios[2].audio: take 11111111-0000-4000-8000-000000000026 lasts 1.5 s; this input takes at least 2.0 s"
+        "error": null,
+        "dropped": [],
+        "values": {
+          "generate.audios": [
+            {
+              "audio": {
+                "take_id": "11111111-0000-4000-8000-000000000024",
+                "in": 0,
+                "out": 3.0
+              }
+            },
+            {
+              "audio": {
+                "take_id": "11111111-0000-4000-8000-000000000026",
+                "in": 0,
+                "out": 1.5
+              }
+            }
+          ]
+        }
       }
     },
     {
-      "description": "a part of 1.0 s of a 3 s audio",
+      "description": "1.117: a part of 1.0 s of a 3 s audio: taken with pad (read padded to 2 s)",
       "workflow": "minimax-h3-references",
       "inputs": {
+        "generate.refs": [
+          {
+            "image": {
+              "take_id": "11111111-0000-4000-8000-000000000025"
+            }
+          }
+        ],
         "generate.audios": [
           {
             "audio": {
@@ -259,7 +285,44 @@
         ]
       },
       "expect": {
-        "error": "generate.audios[1].audio: the part lasts 1.0 s; this input takes at least 2.0 s"
+        "error": null,
+        "dropped": [],
+        "values": {
+          "generate.audios": [
+            {
+              "audio": {
+                "take_id": "11111111-0000-4000-8000-000000000024",
+                "in": 1,
+                "out": 2
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "description": "1.117: max_total_s counts a padded part as min_s: 13.5 s of a video's sound and 0.9 s of an audio read 13.5 + 2.0 = 15.5 s (14.4 s unpadded)",
+      "workflow": "minimax-h3-references",
+      "inputs": {
+        "generate.audios": [
+          {
+            "audio": {
+              "take_id": "11111111-0000-4000-8000-000000000023",
+              "in": 0,
+              "out": 13.5
+            }
+          },
+          {
+            "audio": {
+              "take_id": "11111111-0000-4000-8000-000000000026",
+              "in": 0,
+              "out": 0.9
+            }
+          }
+        ]
+      },
+      "expect": {
+        "error": "generate.audios: the takes last 15.5 s in all; at most 15.0 s"
       }
     },
     {

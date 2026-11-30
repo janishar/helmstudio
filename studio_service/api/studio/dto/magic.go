@@ -57,6 +57,8 @@ type MagicViewsCreate struct {
 	Width    *int           `json:"width,omitempty"`
 	Height   *int           `json:"height,omitempty"`
 	Advanced map[string]any `json:"advanced,omitempty"`
+	// API 1.125: false runs the views from their prompts only, without the first sheet picture
+	Reference *bool `json:"reference,omitempty"`
 }
 
 // Validate requires the revision and 1-6 named views, each once.
@@ -99,6 +101,9 @@ type MagicStatus struct {
 	Turns []MagicTurnStatus `json:"turns,omitempty"`
 	// MadeAt is the canvas its shown take was made for when that is not the board's (API 1.112); not a status
 	MadeAt *MagicMadeAt `json:"made_at,omitempty"`
+	// Step is the running run of a Draft, then upscale pair: draft or upscale, Steps 2 (API 1.124)
+	Step  *string `json:"step,omitempty"`
+	Steps *int    `json:"steps,omitempty"`
 }
 
 // MagicMadeAt is a canvas a take was made for (API 1.112).
@@ -124,6 +129,8 @@ type MagicTake struct {
 	Width  *int     `json:"width"`
 	Height *int     `json:"height"`
 	FPS    *float64 `json:"fps"`
+	// API 1.115: a video has sound (the shot's sound strip; Play plays it)
+	HasAudio bool `json:"has_audio,omitempty"`
 }
 
 // MagicBlockRun is one run of a block (its run history).
@@ -148,6 +155,11 @@ type MagicBlockRun struct {
 	Variant *string `json:"variant,omitempty"`
 	// Tail is the seconds a music or sound block's run went past its block for a crossfade (API 1.106)
 	Tail *float64 `json:"tail,omitempty"`
+	// RevoiceOf is a revoice run's source take (API 1.123)
+	RevoiceOf *string `json:"revoice_of,omitempty"`
+	// UpscaleOf is an upscale run's source take; Draft marks a Draft, then upscale pair's draft run (API 1.124)
+	UpscaleOf *string `json:"upscale_of,omitempty"`
+	Draft     *bool   `json:"draft,omitempty"`
 }
 
 // MagicParam is one Advanced field of a model.
@@ -168,6 +180,27 @@ type MagicModel struct {
 	Seconds    *float64          `json:"seconds"`
 	Advanced   []MagicParam      `json:"advanced"`
 	Video      *MagicVideo       `json:"video,omitempty"` // API 1.85: its workflow for a sound from a shot's video
+	Refs       *MagicRefs        `json:"refs,omitempty"`  // API 1.116: its reference limits and tags
+}
+
+// MagicRefs are a model's reference limits and prompt tags (API 1.116), from its rows params' schema.
+type MagicRefs struct {
+	Images            int           `json:"images"`
+	Videos            int           `json:"videos"`
+	Audios            int           `json:"audios"`
+	Total             int           `json:"total"`
+	MaxS              *float64      `json:"max_s"`
+	Mentions          MagicMentions `json:"mentions"`
+	AudioNeedsPicture bool          `json:"audio_needs_picture"`
+	AudioPadS         *float64      `json:"audio_pad_s,omitempty"` // an audio reference shorter is read padded to it (API 1.118)
+	NotWith           []string      `json:"not_with"`
+}
+
+// MagicMentions are the tags a prompt names each kind of reference by, `{n}` its number.
+type MagicMentions struct {
+	Image string `json:"image,omitempty"`
+	Video string `json:"video,omitempty"`
+	Audio string `json:"audio,omitempty"`
 }
 
 // MagicVideo is a model's workflow for a sound made from a shot's video (MMAudio Sound from a video).
@@ -268,6 +301,7 @@ type MagicPlanBlock struct {
 	Host    *string  `json:"host"`
 	PeakGB  *float64 `json:"peak_gb"`
 	Reason  *string  `json:"reason"`
+	Steps   *int     `json:"steps,omitempty"` // API 1.124: Draft, then upscale: the draft and its upscale
 }
 
 // MagicPlanLane is a lane's total.

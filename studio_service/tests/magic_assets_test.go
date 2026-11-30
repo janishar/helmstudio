@@ -76,7 +76,12 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 		t.Fatal(shotIn)
 	}
 	e.relay()
-	e.takeOf(userA, session, shotRun["id"].(string))
+	shotTake := e.takeOf(userA, session, shotRun["id"].(string))
+	// API 1.126: a board run's take is named "<board> · <block>" and placed on its board
+	if tk := e.call(userA, "GET", "/v1/studio/takes/"+shotTake, nil, 200); tk["title"] != "Story · Shot 1" ||
+		fmt.Sprint(tk["place"]) != "map[id:"+id+" kind:magic title:Story]" {
+		t.Fatal(tk["title"], tk["place"])
+	}
 	e.emit(userA, session, shotRun["id"].(string), "status", 3, map[string]any{"status": "succeeded"})
 	now = e.call(userA, "GET", base, nil, 200)
 	if statusOf(now, "b1") != "done" || statusOf(now, "f1") != "done" {
@@ -106,17 +111,33 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 	e.call(userA, "POST", views, map[string]any{"revision": rev, "views": []string{"Front", "Back"}}, 409)
 	sideRun := e.call(userA, "GET", "/v1/studio/runs/"+started[0].(map[string]any)["run_id"].(string), nil, 200)
 	if p := sideRun["inputs"].(map[string]any)["prompt.text"]; p != "Mara (yellow raincoat). Side view, in profile. "+
-		"A single full-body figure, one pose only, centred, full colour, plain light background. Not a character sheet, no other figures" {
+		"A single full-body figure, one pose only, centred, full colour, plain white background, no scenery. Not a character sheet, no other figures" {
 		t.Fatal(p)
 	}
 	e.relay()
 	side := e.takeOf(userA, session, sideRun["id"].(string))
+	if tk := e.call(userA, "GET", "/v1/studio/takes/"+side, nil, 200); tk["title"] != "Mara · Side" { // API 1.126
+		t.Fatal(tk["title"])
+	}
 	now = e.call(userA, "GET", base, nil, 200)
 	asset := now["doc"].(map[string]any)["assets"].([]any)[0].(map[string]any)
 	if fmt.Sprint(asset["sheet"]) != "["+face+" "+side+"]" || asset["views"].(map[string]any)[side] != "Side" ||
 		now["takes"].(map[string]any)[side] == nil {
 		t.Fatal(asset)
 	}
+	// the first sheet picture is the reference; API 1.125 reference false runs from the prompt only, the sheet kept
+	if refs := fmt.Sprint(sideRun["inputs"].(map[string]any)["echo.refs"]); refs != "[map[image:map[take_id:"+face+"]]]" {
+		t.Fatal(refs)
+	}
+	fresh := e.call(userA, "POST", views, map[string]any{"revision": now["revision"], "views": []string{"Top"}, "reference": false}, 202)
+	freshRun := e.call(userA, "GET", "/v1/studio/runs/"+fresh["started"].([]any)[0].(map[string]any)["run_id"].(string), nil, 200)
+	if refs, ok := freshRun["inputs"].(map[string]any)["echo.refs"]; ok && len(refs.([]any)) > 0 {
+		t.Fatal(refs)
+	}
+	if sheet := fresh["board"].(map[string]any)["doc"].(map[string]any)["assets"].([]any)[0].(map[string]any)["sheet"]; fmt.Sprint(sheet) != "["+face+" "+side+"]" {
+		t.Fatal(sheet)
+	}
+	now = fresh["board"].(map[string]any)
 	// block runs leave asset runs out
 	for _, x := range now["runs"].([]any) {
 		if x.(map[string]any)["block"] == "" {

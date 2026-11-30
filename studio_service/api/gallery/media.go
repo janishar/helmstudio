@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/helmstudio/studio_service/api/gallery/dto"
 	"github.com/helmstudio/studio_service/api/gallery/model"
@@ -31,6 +32,20 @@ type MediaTake struct {
 	DurationS float64 `json:"duration_s"`
 	HasAudio  bool    `json:"has_audio"`
 	Sound     string  `json:"sound,omitempty"` // API 1.79, an audio take's class (FactsOf; "" for Facts)
+	Title     string  `json:"title,omitempty"` // API 1.117: how a 422 names it (FactsOf; "" for Facts: its id)
+}
+
+// Name is how a 422 names the take (API 1.117, contracts check.py take_name): its title in quotes, cut to 30
+// characters with …, else its id.
+func (t MediaTake) Name() string {
+	title := []rune(strings.TrimSpace(t.Title))
+	switch {
+	case len(title) == 0:
+		return t.ID
+	case len(title) > 30:
+		return "“" + strings.TrimRightFunc(string(title[:30]), unicode.IsSpace) + "…”"
+	}
+	return "“" + string(title) + "”"
 }
 
 // Facts reads a take row's media facts: a video's from takes.video, an audio take's length from takes.audio.
@@ -52,6 +67,7 @@ func Facts(id, kind string, width, height *int, video, audio json.RawMessage) Me
 // FactsOf is Facts of a gallery row, with (API 1.79) an audio take's class (null: voice).
 func FactsOf(row model.Take) MediaTake {
 	out := Facts(row.ID, row.Kind, row.Width, row.Height, row.Video, row.Audio)
+	out.Title = row.Title
 	if row.Kind == "audio" {
 		out.Sound = cmp.Or(deref(row.Sound), "voice")
 	}
@@ -73,17 +89,17 @@ func MediaFit(p registry.Param, t MediaTake) string {
 	sound := slices.Contains(p.Accepts, "audio") && (t.Kind == "audio" || t.Kind == "video") && t.HasAudio
 	switch {
 	case !picture && !sound && slices.Equal(p.Accepts, []string{"audio"}):
-		return fmt.Sprintf("take %s has no sound", t.ID)
+		return fmt.Sprintf("take %s has no sound", t.Name())
 	case !picture && !sound:
-		return fmt.Sprintf("take %s is not a video", t.ID)
+		return fmt.Sprintf("take %s is not a video", t.Name())
 	case picture && p.Grid > 0 && (t.Width%p.Grid != 0 || t.Height%p.Grid != 0):
-		return fmt.Sprintf("take %s is %d × %d; this input needs sides on a %d px grid", t.ID, t.Width, t.Height, p.Grid)
+		return fmt.Sprintf("take %s is %d × %d; this input needs sides on a %d px grid", t.Name(), t.Width, t.Height, p.Grid)
 	case picture && p.MaxFrames > 0 && t.Frames > p.MaxFrames:
-		return fmt.Sprintf("take %s has %d frames; this input takes at most %d", t.ID, t.Frames, p.MaxFrames)
-	case p.MinS > 0 && t.DurationS < p.MinS: // API 1.22; a trim cannot make it longer
-		return fmt.Sprintf("take %s lasts %.1f s; this input takes at least %.1f s", t.ID, t.DurationS, p.MinS)
+		return fmt.Sprintf("take %s has %d frames; this input takes at most %d", t.Name(), t.Frames, p.MaxFrames)
+	case p.MinS > 0 && !p.Pad && t.DurationS < p.MinS: // API 1.22; a trim cannot make it longer (1.117: pad does)
+		return fmt.Sprintf("take %s lasts %.1f s; this input takes at least %.1f s", t.Name(), t.DurationS, p.MinS)
 	case p.MaxS > 0 && t.DurationS > p.MaxS && !p.Trim:
-		return fmt.Sprintf("take %s lasts %.1f s; this input takes at most %.1f s", t.ID, t.DurationS, p.MaxS)
+		return fmt.Sprintf("take %s lasts %.1f s; this input takes at most %.1f s", t.Name(), t.DurationS, p.MaxS)
 	}
 	return ""
 }
@@ -135,6 +151,9 @@ func Offers(t MediaTake, workflows []registry.Workflow, rng *[2]float64) []dto.T
 	out := []dto.TakeOffer{}
 	for _, wf := range workflows {
 		if wf.Media == "text" { // API 1.107: a text workflow (listen) answers, it makes no take: never a use
+			continue
+		}
+		if registry.IsRevoice(wf.Nodes) { // API 1.122: Revoice has its own dialog, never a use
 			continue
 		}
 		class := registry.WorkflowSound(wf.Nodes, wf.NodeSchemas)
@@ -269,7 +288,7 @@ func mediaInputs(t MediaTake, wf registry.Workflow, p registry.Param, path strin
 			ref["in"], ref["out"] = a, min(b, a+longest)
 			n = min(b, a+longest) - a
 		}
-		if n < spec.MinS-1e-9 || (spec.MaxS > 0 && n > spec.MaxS+1e-9) {
+		if (n < spec.MinS-1e-9 && !spec.Pad) || (spec.MaxS > 0 && n > spec.MaxS+1e-9) { // 1.117: pad takes it padded
 			return nil, false
 		}
 		return map[string]any{path: []any{map[string]any{name: ref}}}, true

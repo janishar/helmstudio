@@ -10,7 +10,7 @@
 // every other zoom (keys, the row's buttons) keeps the playhead still when it is on screen, else the centre; Fit
 // starts at 0. Only what meets the virtual window (the screen and one each side, §27.8) is drawn: clips, the ruler's
 // canvas, filmstrips and waveforms. The playhead brought off screen (playing, ↑ ↓, End) pages the view to it.
-import { Marks } from "@/components/fit";
+import { Marks, OffBadge } from "@/components/fit";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Ellipsis, Link2, X } from "lucide-react";
 import type { S } from "@/lib/api";
@@ -38,6 +38,7 @@ import {
   madeAt,
   madeAtBadge,
   rateOf,
+  detachedOf,
 } from "@/lib/timeline";
 import {
   clampFrames,
@@ -111,6 +112,11 @@ export function clipText(
   }
   if (!c.take_id) return { title: "Empty", line: `${len} · new shot here` };
   if (c.offline) return { title: "Offline", line: `take deleted · ${len}` };
+  if (c.off) {
+    // 1.115 (SoundAndDisable frame 5): "off · black 5.0 s" on V1, "off" on an audio track
+    const { title } = clipText({ ...c, off: undefined }, audio, takes, facts, g);
+    return { title, line: audio ? "off" : `off · black ${len}` };
+  }
   if (audio) {
     const db = c.gain_db ?? 0;
     return {
@@ -190,6 +196,8 @@ const ZONE_CURSOR = {
 /** What a right-click in the lanes is on (alpha.5 item 17). */
 export type LaneAt =
   | { kind: "clip"; id: string }
+  /** 1.115: a V1 clip's A1 strip (its own sound) */
+  | { kind: "a1"; id: string }
   | { kind: "gap"; track: string; t: number }
   | { kind: "track"; track: string }
   | { kind: "ruler"; t: number }
@@ -198,10 +206,11 @@ export type LaneAt =
 /** The thing under a right-click: a clip, a marker, the ruler, an audio track's header or an empty spot on it. */
 export function menuTarget(el: Element, t: number): LaneAt | null {
   const x = el.closest<HTMLElement>(
-    "[data-clip], [data-marker], [data-ruler], [data-head], [data-track]",
+    "[data-a1], [data-clip], [data-marker], [data-ruler], [data-head], [data-track]",
   );
   const d = x?.dataset;
   if (!d) return null;
+  if (d.a1) return { kind: "a1", id: d.a1 };
   if (d.clip) return { kind: "clip", id: d.clip };
   if (d.marker) return { kind: "marker", id: d.marker };
   if (d.ruler !== undefined) return { kind: "ruler", t };
@@ -647,7 +656,12 @@ export function Lanes({
     const wAll = g.s(lenOf(c, kindOf(c, facts), g, audio)) * pps;
     // virtualised (§27.8): off the window and not selected, not drawn
     if (!showing(x0, Math.max(wAll, 6)) && !sel.includes(c.id)) return null;
-    const { title, line } = clipText(c, audio, takes, facts, g, progress[c.id]);
+    const { title, line: line0 } = clipText(c, audio, takes, facts, g, progress[c.id]);
+    // 1.115: a dissolve next to an off clip plays as a cut; a V1 clip whose sound is on its own track says so
+    const v1i = audio ? -1 : doc.tracks[0].clips.indexOf(c);
+    const prevOff = v1i > 0 && !!doc.tracks[0].clips[v1i - 1].off;
+    let line = prevOff && !c.off ? line0.replace(/dissolve in \d+ f/, "dissolve in: a cut") : line0;
+    if (!audio && !c.off && c.mute && detachedOf(doc, c)) line += " · sound detached";
     const t = c.take_id ? takes[c.take_id] : undefined;
     const kind = kindOf(c, facts);
     const made = !audio && !c.offline ? madeAt(t, doc.target) : null;
@@ -666,7 +680,8 @@ export function Lanes({
               : "border border-a2 bg-[rgba(255,122,89,0.14)]";
     const pct = c.shot && progress[c.id]?.match(/(\d+) \/ (\d+)$/);
     // a V1 take's filmstrip at the clip's foot (§27.4), the poster its stand-in while frames load
-    const film = !audio && !!t && !c.shot && !c.offline && (kind === "video" || kind === "image");
+    const film =
+      !audio && !!t && !c.shot && !c.offline && !c.off && (kind === "video" || kind === "image");
     const tiny = w < TEXT_PX;
     // an audio take's clip: a waveform strip, its dialogue's cue ticks and the ⋯ menu (docs/mock/TimelineAudio.dc.html)
     const wave = audio && t?.kind === "audio" && !c.offline;
@@ -720,7 +735,7 @@ export function Lanes({
           if (tool === "blade") return blade(e, ti === 0 ? "V1" : doc.tracks[ti].name!);
           onSelect(c.id, e.shiftKey || e.metaKey || e.ctrlKey, e.altKey);
         }}
-        className={`tl-clip absolute top-0 ${fades ? "fhost" : ""} ${film ? "fs" : ""} ${wave ? "wv" : ""} ${failedLine ? "border border-bad bg-s2" : audio && c.shot && !c.take_id ? "border border-[#86cdea] bg-s2" : look} ${on ? "border-2! border-t1!" : ""} ${shift?.id === c.id ? "z-10 opacity-80" : ""}`}
+        className={`tl-clip absolute top-0 ${fades ? "fhost" : ""} ${film ? "fs" : ""} ${wave ? "wv" : ""} ${failedLine ? "border border-bad bg-s2" : audio && c.shot && !c.take_id ? "border border-[#86cdea] bg-s2" : look} ${on ? "border-2! border-t1!" : ""} ${shift?.id === c.id ? "z-10 opacity-80" : ""} ${c.off ? "is-off" : ""}`}
         style={{
           left: c.at! * pps,
           width: Math.max(w, 6),
@@ -784,9 +799,10 @@ export function Lanes({
             {madeAtBadge(made, doc.target)}
           </span>
         )}
-        {!tiny && (c.fit || c.speed) && (
-          <span className="absolute right-1.5 bottom-[3px] z-[1]">
+        {!tiny && (c.fit || c.speed || c.off) && (
+          <span className="absolute right-1.5 bottom-[3px] z-[1] flex gap-1">
             <Marks fit={c.fit} rate={rateOf(c)} />
+            {c.off && <OffBadge />}
           </span>
         )}
         {ticks.map((k) => (
@@ -1118,6 +1134,8 @@ export function Lanes({
                 const w = g.s(lenOf(c, "video", g)) * pps;
                 if (!showing(c.at! * pps, Math.max(w, 6))) return null;
                 const gain = (c.gain_db ?? 0) + (v1.gain_db ?? 0);
+                // 1.115 (SoundAndDisable frames 4 and 5): grey "muted · detached" when its sound is on a track
+                const detached = c.mute && !!detachedOf(doc, c);
                 return (
                   <button
                     key={c.id}
@@ -1125,10 +1143,11 @@ export function Lanes({
                     tabIndex={-1}
                     aria-hidden
                     data-clip={c.id}
+                    data-a1={c.id}
                     onClick={(e) =>
                       tool === "blade" ? blade(e, "V1") : onSelect(c.id, false, e.altKey)
                     }
-                    className={`tl-clip wv absolute top-0 h-9 justify-center border border-line bg-s2 ${c.mute ? "opacity-50" : ""}`}
+                    className={`tl-clip wv absolute top-0 h-9 justify-center border border-line bg-s2 ${c.off ? "is-off" : detached ? "opacity-55" : c.mute ? "opacity-50" : ""}`}
                     style={{ left: c.at! * pps, width: Math.max(w, 6), cursor: CURSOR[tool] }}
                   >
                     <Waveform
@@ -1144,8 +1163,11 @@ export function Lanes({
                     />
                     {w >= TEXT_PX && (
                       <small>
-                        {c.number ? `Shot ${c.number} sound` : "clip audio"} ·{" "}
-                        {c.mute ? "muted" : `${gain > 0 ? "+" : ""}${gain} dB`}
+                        {c.off
+                          ? "off"
+                          : detached
+                            ? "muted · detached"
+                            : `${c.number ? `Shot ${c.number} sound` : "clip audio"} · ${c.mute ? "muted" : `${gain > 0 ? "+" : ""}${gain} dB`}`}
                       </small>
                     )}
                   </button>

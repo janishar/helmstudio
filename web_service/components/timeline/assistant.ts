@@ -6,6 +6,8 @@
 import { api, editTimeline, editTimelineRetry, getTimeline, message, ok, type S } from "@/lib/api";
 import { done, failed, ordinal, placeInLine, type Asked, type Outcome } from "@/lib/assistant";
 import type { ScreenSpec } from "@/components/assistant/tools";
+import type { Item } from "@/components/context-menu";
+import { findItem, pick, refusal } from "@/lib/menu-press";
 import { hasSound, takeById, type LibraryAsk } from "@/components/assistant/library";
 import type { VoiceCtx } from "@/components/create/voices";
 import type { ShotSlot } from "@/components/timeline/shot";
@@ -60,6 +62,17 @@ export type TimelineCtx = {
   ) => Promise<FormSlot>;
   dialog: (a: LibraryAsk, progress: (text: string) => void) => Promise<Outcome>;
   voiceCtx: VoiceCtx;
+  /** plan 46: the lanes' right-click menu of a thing (editor's menuOf); `then` selects what it acts on */
+  /** a marker's name saved (its inline field's save), every other field kept; a reason when it can't */
+  renameMarker?: (id: string, name: string) => string | void;
+  /** the last notice an edit set (a refusal), so a press says why nothing was saved */
+  notices?: { current: string };
+  menu?: (on: string) => {
+    title: string;
+    items: Item[];
+    then?: () => void;
+    load?: () => Promise<Item[]>;
+  } | null;
 };
 
 const VERB: Record<Op["op"], [string, string]> = {
@@ -88,6 +101,7 @@ const VERB: Record<Op["op"], [string, string]> = {
   remove_marker: ["Removed", "marker"],
   ducking: ["Set", "music ducking"],
   canvas: ["Changed", "sequence setting"],
+  detach: ["Detached the sound of", "clip"],
 };
 
 /** The edits in words, like the board's "Placed shots 5, 6, 7 at 0:12": runs of one kind, joined by " · ". */
@@ -297,6 +311,43 @@ export function timelineTools(c: TimelineCtx): ScreenSpec {
               : null,
           }
         : { sequence: null },
+    // plan 46: the lanes' menus are its action list; a press is the user's pick, an edit with the sequence's Undo
+    menu: (on) => c.menu?.(on) ?? null,
+    selected: () => (c.sel.length ? "selection" : null),
+    press: (on, id, value) =>
+      need(async () => {
+        const m = c.menu?.(on);
+        if (!m) return failed(`Press · nothing called ${on} on the sequence: read it for its ids`);
+        const f = findItem(m.load ? await m.load() : m.items, id, [m.title]);
+        const no = refusal(f, id, value);
+        if (no) return no;
+        const before = c.get()!.revision;
+        m.then?.(); // selects what it acts on, as the right-click does
+        if (c.notices) c.notices.current = "";
+        // owner pick 5: a marker's Rename with a value saves the name (its inline field's save), with Undo
+        const name = typeof value === "string" ? value.trim() : "";
+        const line = f!.path.join(" › ");
+        if (id === "marker.rename" && name && c.renameMarker) {
+          // the name's own limit (1-80), said before anything is sent
+          if (name.length > 80) return failed(`${line} · A marker's name is at most 80 characters`);
+          const no = c.renameMarker(on, name);
+          if (no) return failed(`${line} · ${no}`);
+        } else pick(f!.item, value);
+        await c.inQueue(async () => undefined); // its edits saved
+        const n = c.get()!.revision - before;
+        let after = c.get()!.revision;
+        // an edit the sequence refused at once (its notice), nothing saved: say why, not done
+        const why = c.notices?.current;
+        if (!n && why) return failed(`${line} · ${why}`);
+        return n > 0
+          ? done(line, {
+              undo: {
+                undo: async () => (after = await history(c, n, false, () => after)),
+                redo: async () => (after = await history(c, n, true, () => after)),
+              },
+            })
+          : done(line);
+      }),
     actions: {
       edit: ({ ops }) =>
         need(async () => {

@@ -6,6 +6,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState }
 import { api, message, ok, okOr, type S } from "@/lib/api";
 import {
   SCREENS,
+  deleteCard,
   argsError,
   asked,
   done,
@@ -13,6 +14,7 @@ import {
   fitScreen,
   onRoute,
   ordinal,
+  readPart,
   routeUrl,
   screenLabel,
   type Action,
@@ -20,8 +22,11 @@ import {
   type Handler,
   type Outcome,
   type Screen,
+  type ScreenError,
 } from "@/lib/assistant";
 import { clock, sleep } from "@/lib/format";
+import { findItem, itemList, pick, pressItem, refusal } from "@/lib/menu-press";
+import type { Item } from "@/components/context-menu";
 
 /** What a screen registers: its actions (names from tools/actions.json), the "Sees" chips, the open ids, the
  * summary's fields (§22.4, built from values the screen already works out) and the empty drawer's examples. */
@@ -30,11 +35,25 @@ export type ScreenSpec = {
   sees: string[];
   ids?: Record<string, string>;
   summary: () => Record<string, unknown>;
+  /** the screen's own red lines (Create's per field and row, with `key`), before the ones read from the page */
+  errors?: () => Omit<ScreenError, "where">[];
+  /** plan 46 (API 1.118): the menu of a thing (its id, `selection`, …) as the user would see it, built now; `load`
+   * gives the items again with what it reads first (a Timeline clip's offers) */
+  menu?: (
+    on: string,
+  ) => { title: string; items: Item[]; load?: () => Promise<Item[]>; then?: () => void } | null;
+  /** press an item of that menu under the screen's wrap (Magic: a card for edits and runs; Timeline: Undo); absent:
+   * picked as is */
+  press?: (on: string, id: string, value?: unknown) => Outcome | Asked | Promise<Outcome | Asked>;
+  /** the thing whose menu the summary lists as `items` (the selection), null when nothing is selected */
+  selected?: () => string | null;
   actions: Record<string, Handler>;
   examples?: { text: string; sub: string }[];
   /** the Assistant's runs still going on this screen (Magic: its runs on the board) and how to stop them: its Stop
    * offers "Stop its runs too" */
   runs?: () => Promise<{ going: number; stop: () => void }>;
+  /** a picker stacked over its screen (useMenuTools): the screen under it keeps its selection's items and labels */
+  over?: boolean;
 };
 
 type Entry = { key: number; get: () => ScreenSpec };
@@ -107,22 +126,96 @@ export class Registry {
   }
   alive = (key: number) => this.entries.some((e) => e.key === key);
 
-  /** The summary sent with a message (§22.4): route, open ids, roles, as of now, hidden or not, the actions. */
+  /** The summary sent with a message (§22.4, API 1.118): short first, the left-out parts named in `more`. */
   summary(): Screen {
+    return fitScreen(this.whole());
+  }
+
+  /** readScreen: a part of the summary's fields, whole, built again now. */
+  read(part: string, from?: number): Outcome {
+    return readPart(this.whole().fields as Record<string, unknown>, part, from);
+  }
+
+  /** The screen that has menus (the newest on the path, under any picker stacked on it). */
+  private menus() {
+    return this.stack().find((x) => x.spec.menu && !x.spec.over)?.spec;
+  }
+
+  /** The screen whose menu holds `on`, newest first: a picker open over Create (its elements, LoRAs, voices) answers
+   * its own things, Create the rest. */
+  private menuFor(on: string) {
+    for (const x of this.stack()) {
+      const m = x.spec.menu?.(on);
+      if (m) return { s: x.spec, m };
+    }
+    return null;
+  }
+
+  /** The shell's `menu` (plan 46): a thing's menu by its items' ids, as the user would see it now. */
+  async menu(on: string): Promise<Outcome> {
+    const m = this.menuFor(on)?.m;
+    if (!m) return failed(`Menu · nothing called ${on} on this screen`);
+    const items = m.load ? await m.load() : m.items;
+    return done(`Menu · ${m.title}`, { result: { on, title: m.title, items: itemList(items) } });
+  }
+
+  /** The shell's `press`: the item found again in the menu built now, refused with its own greyed reason. */
+  async press(on: string, id: string, value?: unknown): Promise<Outcome | Asked> {
+    const found = this.menuFor(on);
+    if (found?.s.press) return found.s.press(on, id, value);
+    const m = found?.m;
+    if (!m) return failed(`Press · nothing called ${on} on this screen`);
+    const items = m.load ? await m.load() : m.items;
+    // what a right-click selects first (the take it acts on), as the user's own would
+    if (findItem(items, id) && !refusal(findItem(items, id), id, value)) m.then?.();
+    return pressItem(m.title, items, id, value);
+  }
+
+  /** The whole summary: route, open ids, roles, as of now, hidden or not, the actions, every red line, the fields. */
+  private whole(): Screen {
     const all = this.stack();
     const c = all[0]?.spec;
     let fields: Record<string, unknown> = {};
+    let own: ScreenError[] = [];
     try {
       fields = c
         ? Object.assign({}, ...[...all].reverse().map((x) => x.spec.summary()), {
             screen: c.screen,
           })
         : { screen: screenLabel(this.path) };
+      own = all.flatMap((x) =>
+        (x.spec.errors?.() ?? []).map((e) => ({ where: x.spec.sees[0] ?? x.spec.screen, ...e })),
+      );
     } catch (e) {
       fields = { screen: c?.screen, error: message(e) };
     }
+    // a line the screen named already is not repeated from the page
+    const seen = new Set(own.map((e) => e.text));
+    // the page's lines are the screen's, not a picker's open over it
+    const base = all.find((x) => !x.spec.over)?.spec ?? c;
+    const shown = shownErrors(base?.sees[0] ?? screenLabel(this.path)).filter(
+      (e) => !seen.has(e.text) && !!seen.add(e.text),
+    );
+    const errors = [...own, ...shown]
+      .slice(0, 100)
+      .map((e) => ({ ...e, where: e.where.slice(0, 80), text: e.text.slice(0, 500) }));
+    // what the selection can do (plan 46 §1): its menu's items, one level, so the model rarely calls menu first
+    let items: Screen["items"];
+    try {
+      const ms = this.menus();
+      const on = ms?.selected?.();
+      const m = on ? ms?.menu?.(on) : null;
+      if (on && m)
+        items = {
+          on: on.slice(0, 200),
+          title: m.title.slice(0, 200),
+          items: itemList(m.items, 0).slice(0, 64),
+        };
+    } catch {
+      /* a menu that can't be built now: none */
+    }
     const route = typeof location === "undefined" ? this.path : location.pathname + location.search;
-    return fitScreen({
+    return {
       route: route.slice(0, 200) || "/",
       ids: Object.fromEntries(
         Object.entries(Object.assign({}, ...[...all].reverse().map((x) => x.spec.ids ?? {})))
@@ -139,8 +232,10 @@ export class Registry {
           ...all.flatMap((x) => Object.keys(x.spec.actions)),
         ]),
       ],
+      ...(errors.length && { errors }),
+      ...(items && { items }),
       fields: fields as Screen["fields"],
-    });
+    };
   }
 
   /** Runs one action: the shell's or the screen's, its arguments checked first. `key` is the screen that owns it
@@ -162,6 +257,26 @@ export class Registry {
       return { out: failed(`${a.name} · ${message(e)}`), key: null };
     }
   }
+}
+
+/** The red lines the page shows (API 1.118; plan 46 §2): every `role="alert"` note and `text-bad` line, as the user
+ * sees it, outside buttons, links, menu items and the drawer; one inside another is read once. `where` is the open
+ * dialog's title, else the screen. Read from the page, not registered: the app draws its red lines by hand (about
+ * 48 of them), so a new form's errors reach the Assistant with no code of its own. */
+export function shownErrors(where: string, root: ParentNode | undefined = globalThis.document) {
+  const out: ScreenError[] = [];
+  const LINE = '[role="alert"], .text-bad';
+  for (const el of root?.querySelectorAll<HTMLElement>(LINE) ?? []) {
+    if (el.closest('button, a, [role="menuitem"], .ast') || el.parentElement?.closest(LINE))
+      continue;
+    if (el.checkVisibility && !el.checkVisibility()) continue;
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("button").forEach((b) => b.remove()); // ErrorNote's Retry
+    const text = copy.textContent?.replace(/\s+/g, " ").trim();
+    if (!text) continue;
+    out.push({ where: el.closest("dialog[open]")?.getAttribute("aria-label") || where, text });
+  }
+  return out;
 }
 
 /** An Auto generation's Undo (API 1.68): its runs still going stop, the takes they made are deleted. */
@@ -202,6 +317,78 @@ export function useScreenTools(spec: ScreenSpec) {
     const off = reg.register(() => ref.current);
     return () => off();
   }, [reg]);
+}
+
+/** A picker's menus as actions while it is open over its screen (plan 46: Create's elements, LoRAs and voices): its
+ * own things answer menu and press, the screen's own the rest. `rename(on, id, name)` saves a rename pressed with a
+ * value (owner pick 5: fill and save), returning null for an item it does not save; anything else is the user's own
+ * pick (a Delete opens the picker's inline confirm). */
+export function useMenuTools(
+  sees: string,
+  menu: (on: string) => { title: string; items: Item[] } | null,
+  rename?: (on: string, id: string, name: string) => Promise<string | null>,
+  /** `confirms`: the danger items that open their own confirm (an inline Delete?); any other danger item asks on the
+   * delete card first. `screen`: the screen it sits on (Create's by default) */
+  {
+    confirms = [],
+    screen = "create",
+    shown,
+  }: {
+    confirms?: string[];
+    screen?: keyof typeof SCREENS;
+    /** the ids of the things it shows, for its menu in the summary */
+    shown?: () => string[];
+  } = {},
+) {
+  useScreenTools({
+    screen,
+    sees: [sees],
+    over: true,
+    // the picker's own menu beside the screen's selection items: its things, and the first one's items
+    summary: () => {
+      const ids = shown?.() ?? [];
+      const first = ids.length ? menu(ids[0]) : null;
+      return {
+        picker: {
+          title: sees,
+          things: ids.slice(0, 40).map((on) => ({ on, title: menu(on)?.title ?? on })),
+          ...(first && { items: itemList(first.items, 0) }),
+        },
+      };
+    },
+    actions: {},
+    menu,
+    press: async (on, id, value) => {
+      const m = menu(on);
+      if (!m) return failed(`Press · nothing called ${on} here`);
+      const f = findItem(m.items, id, [m.title]);
+      const no = refusal(f, id, value);
+      if (no) return no;
+      const line = f!.path.join(" › ");
+      const name = typeof value === "string" ? value.trim() : "";
+      // a fill-and-save says done only once saved: the names' own limit first, a refused save says why
+      if (name && rename) {
+        if (name.length > 80) return failed(`${line} · A name is at most 80 characters`);
+        let saved: string | null;
+        try {
+          saved = await rename(on, id, name);
+        } catch (e) {
+          return failed(`${line} · ${message(e)}`);
+        }
+        if (saved) return done(`${line} · ${saved}`);
+      }
+      if (f!.item.danger && !confirms.includes(id))
+        return deleteCard(
+          `Delete · ${line}`,
+          m.title,
+          "Everything else",
+          "This can't be undone. The same as the menu item.",
+          async () => (pick(f!.item, value), done(`Deleted · ${line}`)),
+        );
+      pick(f!.item, value);
+      return done(line);
+    },
+  });
 }
 
 /** The assistant's edits of a document (Graph, the pipeline editor; plan 18 §22.5): each is an edit of the screen's

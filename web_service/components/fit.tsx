@@ -3,7 +3,7 @@
 // Timeline and Magic: the fit tiles (the Canvas / Sequence settings dialog, the clip inspector, the block dialog), the
 // Fit › and Speed / Time › menu rows, the Trim / Slow or fast to fill switch, the rate line and the marks on a clip or
 // block. The picture itself is the browser's object-fit and playbackRate (lib/timeline-preview.ts).
-import { Gauge, Scan } from "lucide-react";
+import { Gauge, Power, Scan } from "lucide-react";
 import type { Item } from "@/components/context-menu";
 import { FIT_LABEL, type Fit } from "@/lib/timeline";
 
@@ -146,12 +146,14 @@ export function fitRow(
   off?: string,
 ): Item {
   return {
+    id: "fit",
     label: "Fit",
     icon: Scan,
     off,
     items: [
-      { label: def, checked: !cur, onPick: () => cur && onSet(null) },
+      { id: "fit.default", label: def, checked: !cur, onPick: () => cur && onSet(null) },
       ...FITS.map((f) => ({
+        id: `fit.${f}`,
         label: FIT_LABEL[f],
         keys: FIT_HINT[f],
         checked: cur === f,
@@ -172,16 +174,19 @@ export function speedRow(
   extra?: Item,
 ): Item {
   return {
+    id: label.toLowerCase(),
     label,
     icon: Gauge,
     off,
     items: [
       {
+        id: `${label.toLowerCase()}.trim`,
         label: label === "Time" ? "Trim / hold" : "Trim",
         checked: !fill,
         onPick: () => fill && onSet(false),
       },
       {
+        id: `${label.toLowerCase()}.fill`,
         label: "Slow or fast to fill",
         keys: fill && rate ? rateText(rate) : undefined,
         checked: fill,
@@ -255,6 +260,14 @@ export function RateLine({
     </p>
   );
 }
+
+/** API 1.115 (SoundAndDisable frames 3 and 5): the small power badge on a turned-off block or clip. */
+export const OffBadge = () => (
+  <span className="offb" title="Turned off">
+    <Power size={10} aria-hidden />
+    Off
+  </span>
+);
 
 /** The marks at a clip's or block's bottom right: its own fit's name and its rate (hover says which). */
 export function Marks({ fit, rate }: { fit?: Fit; rate?: number | null }) {

@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "native",
+  "published_at": "2026-11-21T10:00:00Z",
+  "published_by": "runner native 0.3.0",
+  "workflows": [
+    {
+      "id": "revoice",
+      "title": "Revoice",
+      "family": "revoice",
+      "env": "native",
+      "media": "video",
+      "nodes": {
+        "model": {
+          "kind": "revoice/model",
+          "params": {
+            "variant": "v1",
+            "precision": "fp16"
+          }
+        },
+        "revoice": {
+          "kind": "revoice/revoice",
+          "in": {
+            "model": "model.model"
+          },
+          "params": {
+            "source": null,
+            "spans": [],
+            "separator": "htdemucs",
+            "converter": "seedvc",
+            "steps": 30,
+            "background_db": 0
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "revoice.video"
+          }
+        }
+      }
+    },
+    {
+      "id": "revoice-audio",
+      "title": "Revoice (audio)",
+      "family": "revoice",
+      "env": "native",
+      "media": "audio",
+      "nodes": {
+        "model": {
+          "kind": "revoice/model",
+          "params": {
+            "variant": "v1",
+            "precision": "fp16"
+          }
+        },
+        "revoice": {
+          "kind": "revoice/revoice",
+          "in": {
+            "model": "model.model"
+          },
+          "params": {
+            "source": null,
+            "spans": [],
+            "separator": "htdemucs",
+            "converter": "seedvc",
+            "steps": 30,
+            "background_db": 0
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "revoice.audio"
+          }
+        }
+      }
+    },
+    {
+      "id": "revoice-scan",
+      "title": "Find speakers",
+      "family": "revoice",
+      "env": "native",
+      "media": "text",
+      "nodes": {
+        "model": {
+          "kind": "revoice/model",
+          "params": {
+            "variant": "v1",
+            "precision": "fp16"
+          }
+        },
+        "scan": {
+          "kind": "revoice/scan",
+          "in": {
+            "model": "model.model"
+          },
+          "params": {
+            "source": null,
+            "separator": "htdemucs",
+            "max_speakers": 0
+          }
+        },
+        "answer": {
+          "kind": "answer",
+          "in": {
+            "text": "scan.answer"
+          }
+        }
+      }
+    }
+  ]
+}

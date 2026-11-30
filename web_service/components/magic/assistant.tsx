@@ -7,7 +7,8 @@ import { noSubscribe } from "@/lib/hydrated";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Clock3, History as HistoryIcon, RotateCcw } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
-import { historyMenu, proposalMenu } from "@/components/magic/menus";
+import { historyMenu, proposalMenu, type Act } from "@/components/magic/menus";
+import { magicMenu, magicPress } from "@/components/magic/press";
 import { ErrorNote, Modal } from "@/components/kit";
 import { useRegistry, type ScreenSpec, type ServerCards } from "@/components/assistant/tools";
 import { when } from "@/components/magic/send";
@@ -288,6 +289,8 @@ export function magicTools(c: {
   play: (from?: number) => void;
   pause: () => void;
   seek: (frame: number) => void;
+  /** the board's menus' Act (plan 46: menu and press), null before the board renders */
+  act?: () => Act | null;
 }): ScreenSpec {
   const fps = c.doc.target.fps;
   const name = (id: string) => c.doc.blocks.find((b) => b.id === id)?.name.split(" · ")[0];
@@ -309,6 +312,16 @@ export function magicTools(c: {
       selection: c.sel.map((id) => ({ id, name: name(id) ?? id })),
       playhead_s: Math.round((c.frame / fps) * 100) / 100,
     }),
+    // plan 46: the board's menus are its action list
+    menu: (on) => {
+      const a = c.act?.();
+      return a ? magicMenu(a, on) : null;
+    },
+    press: (on, id, value) => {
+      const a = c.act?.();
+      return a ? magicPress(a, on, id, value) : failed("Press · the board is still loading");
+    },
+    selected: () => (c.sel.length ? "selection" : null),
     actions: {
       select: (a) => {
         const ids = (a.ids as string[]).filter((id) => name(id));

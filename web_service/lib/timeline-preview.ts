@@ -240,7 +240,10 @@ export class Preview {
   /** Linear gain: a GainNode once Web Audio is up (so +dB is louder), else the element's volume (at most 1). */
   private setGain(e: Entry, g: number) {
     const m = e.el as HTMLMediaElement;
-    if (this.ctx && !e.gain) {
+    // Web Audio plays a media element from another origin as silence (no CORS): the app at 127.0.0.1 with file links
+    // signed for localhost silenced every clip (owner 2026-11-29: "the play not playing audio"). Such an element keeps
+    // its own volume (at most 1).
+    if (this.ctx && !e.gain && sameOrigin(m.currentSrc || m.src)) {
       try {
         e.gain = this.ctx.createGain();
         this.ctx.createMediaElementSource(m).connect(e.gain).connect(this.ctx.destination);
@@ -274,3 +277,13 @@ export class Preview {
 /** An element belongs to a clip's source window: a trim makes a fresh one parked on the new first frame. */
 const keyOf = (c: { id: string; take_id: string | null; in?: number; hold?: number }) =>
   `${c.id}:${c.take_id}:${c.in ?? ""}:${c.hold ?? ""}`;
+
+/** The page's own origin (a relative URL counts): only those play through Web Audio. */
+export function sameOrigin(url: string): boolean {
+  if (typeof location === "undefined" || !url) return true;
+  try {
+    return new URL(url, location.href).origin === location.origin;
+  } catch {
+    return false;
+  }
+}

@@ -4,6 +4,8 @@
 import type { S } from "@/lib/api";
 import { drivesOf, misfit, type Machine } from "@/lib/run-on";
 import { coverFor } from "@/lib/takes";
+import { REVOICE_WORKFLOWS } from "@/lib/revoice";
+import { UPSCALE_WORKFLOWS } from "@/lib/upscale";
 import {
   inputsOf,
   turnBlock,
@@ -68,6 +70,9 @@ export function variantOf(m: Model | undefined, req: MagicRequest): string | und
   return typeof v === "string" && p.enum?.includes(v) ? v : String(p.default ?? "");
 }
 
+export const REFS_FP8 =
+  "References needs the Turbo Ref LoRA, which is Base only for now: it runs on the Mac.";
+
 /** One value of the Variant choice: its title (GET /models's, the id without) and why it cannot run. */
 export type VariantChoice = { id: string; title: string; why?: string };
 
@@ -93,6 +98,8 @@ export function variantChoices(
     if (!fm || !v) return [{ id, title: id }];
     // only a variant that names its own devices (fp8: cuda) is left out: a CPU host (the fake one) has every other
     if (id !== cur && mcs.length && v.devices && !v.devices.some((d) => devices.has(d))) return [];
+    // API 1.116 (MagicReferences 2): Turbo Ref LoRA is Base only for now (alpha.9 row 2), so References greys fp8
+    if (m?.refs?.videos && id.endsWith("fp8")) return [{ id, title: v.title, why: REFS_FP8 }];
     const drives = drivesOf(list!, v);
     const miss = (mc: Machine) => misfit(mc, fm, v, drives);
     const off = pinned
@@ -166,6 +173,16 @@ export function takesOf(doc: Doc, runs: BlockRun[], takes: Record<string, S<"Mag
         turn: r.turn ?? undefined,
         variant: r.variant,
         ...(r.tail ? { tail: r.tail } : {}),
+        // API 1.123: a revoice run of the shot (the Revoiced mark)
+        ...(r.revoice_of || REVOICE_WORKFLOWS.includes(r.workflow_id ?? "")
+          ? { revoiced: true }
+          : {}),
+        // API 1.124: an upscale of the shot's take (the Upscaled mark), or a Draft, then upscale pair's draft
+        ...(r.upscale_of || UPSCALE_WORKFLOWS.includes(r.workflow_id ?? "")
+          ? { upscaled: true }
+          : {}),
+        ...(r.draft ? { draft: true } : {}),
+        ...(r.upscale_of ? { of: r.upscale_of } : {}),
       };
     if (r.takes.length) continue;
     if (r.status === "queued" || r.status === "running")
@@ -211,6 +228,7 @@ export function takesOf(doc: Doc, runs: BlockRun[], takes: Record<string, S<"Mag
       height: t.height ?? undefined,
       fps: t.fps ?? undefined,
     };
+    if (t.has_audio) out[id].has_audio = true; // API 1.115: a video with sound (its strip, Play plays it)
   }
   // made from the inputs studio has now: they are the block's inputs as studio's document has them (a dialogue
   // turn's: its line block's, API 1.89)

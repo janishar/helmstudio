@@ -443,3 +443,71 @@ def listen(ctx, params: dict, inputs: dict) -> dict:
         "seconds": 0,
     }
     return {"answer": answer, "transcript": "ECHO-TRANSCRIPT" if params["transcript"] else ""}
+
+
+def _no_sound(ctx, src: dict) -> None:
+    if src["kind"] == "video" and not src["has_audio"]:
+        raise RunError(f"{ctx.node}: No sound in this take")
+
+
+def revoice_scan(ctx, params: dict, inputs: dict) -> dict:
+    """The fake revoice scan (contracts/README.md, Revoice): S1 over the first 40 % of the take, S2 from 50 % to the
+    end (S1 alone with max_speakers 1), and two 0.5 s stems PUT under u/<owner>/revoice/<take_id>/htdemucs/."""
+    src = params["source"]
+    _no_sound(ctx, src)
+    _steps(ctx, params)
+    d = round(src["duration_s"], 3)
+    speakers = [{"id": "S1", "spans": [{"start": 0.0, "end": round(d * 0.4, 3)}], "seconds": round(d * 0.4, 3)}]
+    if params["max_speakers"] != 1:
+        speakers.append({"id": "S2", "spans": [{"start": round(d * 0.5, 3), "end": d}],
+                         "seconds": round(d - round(d * 0.5, 3), 3)})  # fmt: skip
+    stems = {}
+    for name, hz in (("dialogue", 220.0), ("background", 110.0)):
+        stems[name] = f"u/{ctx.owner}/revoice/{src['take_id']}/htdemucs/{name}.wav"
+        ctx.put(stems[name], media.wav(_stereo(0.5, 24000, hz), 24000, 2), "audio/wav")
+    text = json.dumps({"duration_s": d, "speakers": speakers, "others": [], "overlaps": [], "background_db": -60.0,
+                       "dialogue_db": -20.0, "separator": "htdemucs", "stems": stems})  # fmt: skip
+    answer = asks.Answer(text)
+    answer.record = {
+        "tries": [{"text": text, "error": None}],
+        "seen": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "seconds": 0,
+    }
+    return {"answer": answer}
+
+
+def revoice(ctx, params: dict, inputs: dict) -> dict:
+    """The fake revoice: a still clip of `revoiced <n> spans` at the source's size, frames and fps with a tone as its
+    sound (an audio source: that tone, as long as the source); the report as the real one's, voice match 0.8."""
+    src, spans = params["source"], params["spans"]
+    _no_sound(ctx, src)
+    _steps(ctx, params)
+    rate, seconds = 24000, src["duration_s"]
+    names = list(dict.fromkeys(s["speaker"] for s in spans))
+    report = {"notes": [], "pieces": len(spans), "cpu_pieces": 0, "timing": "exact",
+              "speakers": [{"speaker": n, "match": 0.8} for n in names],
+              "spans": [{"speaker": s["speaker"], "start": s["start"], "end": s["end"], "match": 0.8} for s in spans]}  # fmt: skip
+    out = {"report": json.dumps(report), **_audio(_stereo(seconds, rate, 330.0), rate)}
+    if src["kind"] == "video":
+        poster = draw(f"revoiced {len(spans)} spans", src["width"], src["height"])
+        fps = round(src["fps"])
+        out["video"] = {"mp4": mp4.mp4(poster, src["frames"], fps), "poster": poster, "last": poster,
+                        "frames": src["frames"], "fps": fps, "has_audio": True, "stream": mp4.stream(*poster.size, fps)}  # fmt: skip
+    return out
+
+
+def upscale(ctx, params: dict, inputs: dict) -> dict:
+    """The fake upscale (contracts/README.md, Upscale): a still clip of `upscaled to <w>x<h>` at the size asked, the
+    source's frames and fps, its sound kept as the source had it; the report as the real one's."""
+    src, w, h = params["source"], int(params["width"]), int(params["height"])
+    _steps(ctx, params)
+    fps = round(src["fps"])
+    report = {"frames": src["frames"], "size": [w, h], "tiles": 512 if params["tiles"] == "on" else 0, "chunks": 1,
+              "sound": bool(src["has_audio"]), "seconds": {}, "total_s": 0, "peak_gb": 0.01}  # fmt: skip
+    poster = draw(f"upscaled to {w}x{h}", w, h)
+    return {"report": json.dumps(report),
+            "video": {"mp4": mp4.mp4(poster, src["frames"], fps), "poster": poster, "last": poster,
+                      "frames": src["frames"], "fps": fps, "has_audio": bool(src["has_audio"]),
+                      "stream": mp4.stream(w, h, fps)}}  # fmt: skip

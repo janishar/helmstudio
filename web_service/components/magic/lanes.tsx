@@ -5,14 +5,18 @@
 // the board draws the op's result while dragging, with dashed outlines where things were.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Square, Pin } from "lucide-react";
-import { Marks } from "@/components/fit";
+import { Marks, OffBadge } from "@/components/fit";
 import { openMenu } from "@/components/context-menu";
+import { RevoiceIcon } from "@/components/gallery/revoice";
+import { UpscaleIcon } from "@/components/gallery/upscale";
 import { sectionColor } from "@/components/create/audio";
 import { JOIN_ICON, KIND_NAME, Wave } from "@/components/magic/icons";
+import { blockOff, hasSound, isMuted, isOff, laneOff, soundText } from "@/lib/magic-off";
 import { MorphBlocks } from "@/components/magic/send";
 import {
   assetMenu,
   blockMenu,
+  soundMenu,
   effectMenu,
   emptyMenu,
   joinMenu,
@@ -50,6 +54,7 @@ import {
 } from "@/lib/magic";
 import { wheelZoom, zoomAbout } from "@/lib/timeline-tools";
 import { blockFades, soundJoin, voiceSpans } from "@/lib/magic-play";
+import { modelOf } from "@/lib/magic-standard";
 import { DuckShades, FadeCurve, FadeHandles, XfadeBadge, sText, spansIn } from "@/components/fades";
 import { SoundMark, soundLook, type SoundLook } from "@/components/magic/sound-mark";
 
@@ -116,9 +121,11 @@ export type Preview = {
 
 /** "@mara", "@Shot 2 · last frame". */
 export function refText(d: Doc, r: Ref): string {
-  if ("asset" in r) return `@${d.assets.find((a) => a.id === r.asset)?.handle ?? "gone"}`;
+  if ("asset" in r)
+    return `@${d.assets.find((a) => a.id === r.asset)?.handle ?? "gone"}${r.part ? " · voice" : ""}`;
   const b = d.blocks.find((x) => x.id === r.block);
   const name = b?.name.split(" · ")[0] ?? "gone";
+  if (r.part === "turn") return `@${name} · line ${r.turn + 1}`;
   return `@${name} · ${{ first: "first frame", last: "last frame", take: "take" }[r.part]}`;
 }
 
@@ -135,18 +142,24 @@ export function StatusChip({
   d,
   b,
   takes,
+  step,
   onStop,
 }: {
   d: Doc;
   b: Block;
   takes: Takes;
+  /** API 1.124 (Upscale frame 4B): the running step of a Draft, then upscale pair */
+  step?: "draft" | "upscale";
   onStop?: () => void;
 }) {
   const st = statusOf(d, b, takes);
   if (st.s === "running")
     return (
       <>
-        <span className="mst run">{Math.round(st.progress)}%</span>
+        <span className="mst run">
+          {step && <>{step === "draft" ? "Draft" : "Upscaling"} </>}
+          {Math.round(st.progress)}%
+        </span>
         {onStop && (
           <button
             type="button"
@@ -457,8 +470,11 @@ export function Lanes({
         <div className="relative flex flex-col gap-1.5">
           {visible.map((lane) => {
             const bs = inLane(shownDoc, lane.id);
-            const h = bs.length || lane.role !== "free" ? HEIGHT[lane.role] : 46;
-            const count = countText(lane, bs, fps);
+            // API 1.115: a shot's sound strip takes 10 px more (SoundAndDisable frame 1)
+            const strip = bs.some((b) => hasSound(b, takes)) ? 10 : 0;
+            const h = bs.length || lane.role !== "free" ? HEIGHT[lane.role] + strip : 46;
+            const count = countText(shownDoc, lane, bs, fps);
+            const off = laneOff(lane);
             return (
               <div key={lane.id} className="ln" role="group" aria-label={`Lane ${lane.name}`}>
                 {renaming === lane.id ? (
@@ -477,8 +493,8 @@ export function Lanes({
                 ) : (
                   <button
                     type="button"
-                    className="lh"
-                    aria-label={`${lane.name}, lane menu`}
+                    className={`lh ${off ? "off" : ""}`}
+                    aria-label={`${lane.name}${off ? ", off" : ""}, lane menu`}
                     onClick={(e) => openMenu(e, laneMenu(act, lane))}
                     onContextMenu={(e) => openMenu(e, laneMenu(act, lane))}
                     onDoubleClick={() => act.rename(lane.id)}
@@ -488,7 +504,7 @@ export function Lanes({
                   </button>
                 )}
                 <div
-                  className={`lt ${bs.length ? "" : "empty"} ${pv?.op.op === "move" && pv.op.lane === lane.id ? "drop" : ""}`}
+                  className={`lt ${bs.length ? "" : "empty"} ${off ? "off" : ""} ${pv?.op.op === "move" && pv.op.lane === lane.id ? "drop" : ""}`}
                   data-lane={lane.id}
                   style={
                     {
@@ -672,8 +688,10 @@ export function Lanes({
   );
 }
 
-/** "3 frames", "3 shots · 0:24", "2 lines", "1 cue", "2 sounds", "empty". */
-function countText(lane: Lane, bs: Block[], fps: number): string {
+/** "3 frames", "3 shots · 0:24", "2 lines", "1 cue", "2 sounds", "empty"; API 1.115: "lane off", "4 shots · 1 off",
+ * "1 line · off". */
+function countText(d: Doc, lane: Lane, bs: Block[], fps: number): string {
+  if (laneOff(lane)) return "lane off";
   if (!bs.length) return "empty";
   const n = bs.length;
   const word = {
@@ -685,6 +703,8 @@ function countText(lane: Lane, bs: Block[], fps: number): string {
     free: "block",
   }[lane.role];
   const s = `${n} ${word}${n === 1 ? "" : "s"}`;
+  const offs = bs.filter((b) => isOff(d, b)).length;
+  if (offs) return `${s} · ${offs === n ? "off" : `${offs} off`}`;
   return lane.role === "shots" ? `${s} · ${clock(Math.max(...bs.map(end)), fps, true)}` : s;
 }
 
@@ -809,7 +829,16 @@ function BlockView({
       {text}
     </span>
   ));
-  if (refs.length > 1)
+  // API 1.116 (MagicReferences 3): a shot on a references model shows the count as its mark
+  if (b.kind === "video" && refs.length && modelOf(act.kinds ?? null, b.request)?.refs)
+    chips.splice(
+      0,
+      chips.length,
+      <span key="refs" className="rc lk" title={refs.map((x) => x.text).join(", ")}>
+        {refs.length}
+      </span>,
+    );
+  else if (refs.length > 1)
     chips.push(
       <span
         key="more"
@@ -822,7 +851,7 @@ function BlockView({
         +{refs.length - 1}
       </span>,
     );
-  const status = <StatusChip d={d} b={b} takes={takes} />;
+  const status = <StatusChip d={d} b={b} takes={takes} step={act.step?.(b.id)} />;
   const made = act.madeAt?.(b.id);
   // API 1.106 (AudioFades frame 1): a voice, music or sound block's fades: the curve, the handles, the ducked stretches
   const sound = b.kind === "voice" || b.kind === "music" || b.kind === "sound";
@@ -842,6 +871,9 @@ function BlockView({
   const pps = pf * fps;
   const art = take?.art;
   const look = soundLook(b, take);
+  // API 1.115 (SoundAndDisable frames 1 and 3): the shot's own sound strip; off in place
+  const strip = hasSound(b, takes);
+  const off = isOff(d, b);
   const audioRow = (orb: React.ReactNode, color: string) => (
     <div className="arow">
       {orb}
@@ -861,6 +893,7 @@ function BlockView({
           sound && "fhost",
           st.s === "old" && "old",
           st.s === "failed" && "fl",
+          off && "is-off",
           ...cls,
         ]
           .filter(Boolean)
@@ -883,6 +916,18 @@ function BlockView({
         <div className="bh">
           <span className={`kb k-${b.kind}`}>{KIND_NAME[b.kind]}</span>
           <b>{b.name}</b>
+          {take?.revoiced && (
+            // API 1.123: its shown take was made by Revoice (RevoiceDialog's Revoiced mark)
+            <span className="rvtag" title="Revoiced" aria-label="Revoiced">
+              <RevoiceIcon size={10} />
+            </span>
+          )}
+          {take?.upscaled && (
+            // API 1.124 (Upscale frame 4C): its shown take is an upscale (UpscaleDialog's Upscaled mark)
+            <span className="rvtag" title="Upscaled" aria-label="Upscaled">
+              <UpscaleIcon size={10} />
+            </span>
+          )}
           <span className="len">{secs(b.length, fps)}</span>
         </div>
         {b.kind === "frame" && (
@@ -893,6 +938,28 @@ function BlockView({
         )}
         {(b.kind === "video" || b.kind === "image") && (
           <div className={`art fs ${art ? "" : "none"}`} style={{ backgroundImage: art }} />
+        )}
+        {strip && (
+          <button
+            type="button"
+            className={`snd ${isMuted(b) ? "mu" : ""} ${cls.includes("sel") ? "on" : ""}`}
+            title="Its sound"
+            aria-label={`${b.name}'s sound, ${soundText(d, b, takes)}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              act.select([b.id]);
+            }}
+            onContextMenu={(e) => {
+              e.stopPropagation();
+              act.select([b.id]);
+              openMenu(e, soundMenu({ ...act, sel: [b.id] }, b));
+            }}
+          >
+            <Wave color="currentColor" width={width - 60} height={12} />
+            <span>{soundText(d, b, takes)}</span>
+          </button>
         )}
         {b.kind === "voice" && (
           <span className="scr">
@@ -976,6 +1043,7 @@ function BlockView({
               <Pin size={10} aria-hidden />
             </span>
           )}
+          {blockOff(b) && <OffBadge />}
           {status}
         </div>
         {sound && (

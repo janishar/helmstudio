@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,7 +37,7 @@ import (
 // magicKindFields are each kind's shared fields in form order (size = width and height).
 var magicKindFields = map[string][]string{
 	"image": {"prompt", "refs", "size", "seed"},
-	"video": {"prompt", "first", "last", "length", "size", "seed"},
+	"video": {"prompt", "refs", "first", "last", "length", "size", "seed"}, // API 1.116: refs on a model that takes them
 	"voice": {"line", "voice", "seed"},
 	"frame": {"prompt", "refs", "size", "seed"}, // API 1.83: a board frame is a still of an image model
 	// API 1.85 (plan 39 phase H): music's style is its prompt; a sound may be made from a shot's video
@@ -218,17 +219,124 @@ func magicKinds(ws []registry.Workflow) dto.MagicKinds {
 				fields = slices.DeleteFunc(slices.Clone(magicKindFields[kind]), func(f string) bool { return !slices.Contains(fields, f) })
 			}
 			greyed := map[string]string{}
+			refs := modelRefs(w)
 			for _, f := range magicKindFields[kind] {
-				if !slices.Contains(fields, f) {
+				switch {
+				case slices.Contains(fields, f):
+				case refs != nil && slices.Contains(refs.NotWith, f): // API 1.116: H3 References has no first or last
+					greyed[f] = w.Standard.Model + " can't go with a first or last frame"
+				case f == "refs" && kind == "video":
+					greyed[f] = w.Standard.Model + " can't take references" + refsPick(ws, w)
+				default:
 					greyed[f] = w.Standard.Model + " can't take " + magicFieldWords[f]
 				}
 			}
 			info.Models = append(info.Models, dto.MagicModel{WorkflowID: w.ID, Name: w.Standard.Model, Title: w.Title, Env: w.Env, Family: modelFamily(w),
-				Fields: fields, Greyed: greyed, Seconds: w.Standard.Seconds, Advanced: advancedParams(w), Video: video})
+				Fields: fields, Greyed: greyed, Seconds: w.Standard.Seconds, Advanced: advancedParams(w), Video: video, Refs: refs})
 		}
 		out.Kinds = append(out.Kinds, info)
 	}
 	return out
+}
+
+// refsPick is ": pick <model>" naming a video model of w's family that takes references, "" without one.
+func refsPick(ws []registry.Workflow, w registry.Workflow) string {
+	for _, x := range standardModels(ws, w.Standard.Kind) {
+		if _, ok := x.Standard.Fields["refs"]; ok && x.ID != w.ID && modelFamily(x) == modelFamily(w) {
+			return ": pick " + x.Standard.Model
+		}
+	}
+	return ""
+}
+
+// refsTotal reads a rule "len(a) + len(b) + … > N" (all of a model's references together) as N.
+var refsTotal = regexp.MustCompile(`^len\(\w+\)(?: \+ len\(\w+\))+ > (\d+)$`)
+
+// modelRefs are a model's reference limits and tags (API 1.116, MagicModel.refs) from its rows params' own schema:
+// refs (pictures), ref_videos and ref_audios (their max, rules, mention, not_with, max_s); nil when it fills no refs.
+func modelRefs(w registry.Workflow) *dto.MagicRefs {
+	rowsOf := func(field string) (registry.Param, bool) {
+		path, ok := w.Standard.Fields[field]
+		if !ok {
+			return registry.Param{}, false
+		}
+		return findParam(w, path)
+	}
+	pics, ok := rowsOf("refs")
+	if !ok {
+		return nil
+	}
+	vids, vok := rowsOf("ref_videos")
+	auds, aok := rowsOf("ref_audios")
+	count := func(p registry.Param, ok bool) int {
+		switch {
+		case !ok:
+			return 0
+		case p.Max == nil:
+			return 50 // MagicRequest.refs' own bound
+		}
+		return int(*p.Max)
+	}
+	out := &dto.MagicRefs{Images: count(pics, true), Videos: count(vids, vok), Audios: count(auds, aok),
+		Mentions: dto.MagicMentions{Image: pics.Mention}, NotWith: []string{}}
+	out.Total = max(1, out.Images+out.Videos+out.Audios)
+	for _, p := range []registry.Param{pics, vids, auds} {
+		for _, r := range p.Rules {
+			if m := refsTotal.FindStringSubmatch(r.When); m != nil {
+				n, _ := strconv.Atoi(m[1])
+				out.Total = max(1, min(out.Total, n))
+			}
+		}
+		for _, f := range p.NotWith {
+			if (f == "first" || f == "last") && !slices.Contains(out.NotWith, f) {
+				out.NotWith = append(out.NotWith, f)
+			}
+		}
+	}
+	for _, x := range []struct {
+		p    registry.Param
+		ok   bool
+		kind string
+	}{{vids, vok, "video"}, {auds, aok, "audio"}} {
+		if !x.ok {
+			continue
+		}
+		s := x.p.MaxTotalS // all of a kind together, else what one reads
+		if f := mediaItem(x.p, x.kind); s == 0 && f != nil {
+			s = f.MaxS
+		}
+		if s > 0 && (out.MaxS == nil || s < *out.MaxS) {
+			out.MaxS = &s
+		}
+	}
+	if vok {
+		out.Mentions.Video = vids.Mention
+	}
+	if aok {
+		out.Mentions.Audio = auds.Mention
+		// API 1.117: a short audio reference is read padded with silence to min_s; the web counts it so too
+		if f := mediaItem(auds, "audio"); f != nil && f.Pad && f.MinS > 0 {
+			out.AudioPadS = &f.MinS
+		}
+		_, picName, _ := strings.Cut(w.Standard.Fields["refs"], ".")
+		for _, r := range auds.Rules {
+			out.AudioNeedsPicture = out.AudioNeedsPicture || strings.Contains(r.When, "len("+picName+") == 0")
+		}
+	}
+	return out
+}
+
+// mediaItem is a rows param's item field that is a media param accepting kind, with its name; nil without one.
+func mediaItem(p registry.Param, kind string) *registry.Param {
+	for _, name := range slices.Sorted(maps.Keys(p.Item)) {
+		var item registry.Param
+		if json.Unmarshal(p.Item[name], &item) == nil && item.Type == "media" && !item.Optional &&
+			slices.Contains(item.Accepts, kind) {
+			item.Name = name
+			return &item
+		}
+	}
+	return nil
 }
 
 // MagicKinds answers GET /magic/kinds.
@@ -345,6 +453,15 @@ func whyNot(ws []registry.Workflow, d magic.Doc, b *magic.Block) string {
 			}
 		}
 	}
+	// API 1.116: a video model's reference to a block with no take yet
+	if _, ok := w.Standard.Fields["refs"]; ok && b.Kind == "video" {
+		for _, r := range reqRefs(b.Request) {
+			id, _ := r["block"].(string)
+			if x := findBlock(d, id); x != nil && shownTake(x) == "" {
+				return strings.Split(x.Name, " · ")[0] + " has no take to use yet"
+			}
+		}
+	}
 	if _, ok := w.Standard.Fields["voice"]; ok && blockVoice(d, b) == "" {
 		return w.Standard.Model + " needs a voice"
 	}
@@ -454,6 +571,10 @@ type magicPics struct {
 	First, Last string
 	Refs        []string
 	RefAssets   []string
+	// API 1.116: other blocks' video and audio takes, on a model that fills ref_videos / ref_audios
+	Videos, Audios []string
+	// API 1.120: the part each audio take is read from (an asset's voice clip), nil for the whole take
+	AudioCuts []*dto.VoiceClip
 }
 
 // magicStyle and magicFraming are the words a frame's style and framing add to its prompt (and a shot made from it).
@@ -680,10 +801,38 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 	if path, p, ok := param("refs"); ok {
 		image, rows := rowField(p, "Image"), []any{}
 		for _, t := range pics.Refs {
-			if p.Max != nil && float64(len(rows)) >= *p.Max {
+			// an image model keeps its first max; a video model's run refuses past it with the pack's words (1.116)
+			if p.Max != nil && float64(len(rows)) >= *p.Max && magicServes(b.Kind) == "image" {
 				break
 			}
 			rows = append(rows, map[string]any{image: map[string]any{"take_id": t}})
+		}
+		inputs[path] = rows
+	}
+	// API 1.116: video and audio takes as their rows, each read from its start (the media param's max_s: 15 s); a
+	// video keeps its sound
+	for _, x := range []struct {
+		field, kind string
+		takes       []string
+	}{{"ref_videos", "video", pics.Videos}, {"ref_audios", "audio", pics.Audios}} {
+		path, p, ok := param(x.field)
+		if !ok {
+			continue
+		}
+		item, rows := mediaItem(p, x.kind), []any{}
+		for i, t := range x.takes {
+			if item == nil {
+				break
+			}
+			media := map[string]any{"take_id": t}
+			if x.kind == "audio" && i < len(pics.AudioCuts) && pics.AudioCuts[i] != nil { // API 1.120: a voice's clip
+				media["in"], media["out"] = pics.AudioCuts[i].In, pics.AudioCuts[i].Out
+			}
+			row := map[string]any{item.Name: media}
+			if _, ok := p.Item["sound"]; ok && x.kind == "video" {
+				row["sound"] = "keep"
+			}
+			rows = append(rows, row)
 		}
 		inputs[path] = rows
 	}
@@ -900,6 +1049,155 @@ func (s *Service) magicPicture(ctx context.Context, tx pgx.Tx, ownerID string, d
 	return frameID, nil
 }
 
+// magicRefs puts block b's refs for model w into pics, in order (none when w fills no refs): on a model that fills
+// ref_videos or ref_audios (API 1.116) a block's take of that kind goes there as it is; every other pick is a picture
+// (magicPicture). frames false (the plan) leaves out a pick whose picture is a frame still to make.
+func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID, boardID string, d magic.Doc, b *magic.Block, w registry.Workflow, pics *magicPics, frames bool) error {
+	if _, ok := w.Standard.Fields["refs"]; !ok {
+		return nil
+	}
+	_, videos := w.Standard.Fields["ref_videos"]
+	_, audios := w.Standard.Fields["ref_audios"]
+	var runs []magicRunRow // read once, for a dialogue line's take
+	read := false
+	turnTake := func(x *magic.Block, n int) (string, error) {
+		if !read {
+			var err error
+			if runs, err = boardRuns(ctx, tx, boardID, d); err != nil {
+				return "", err
+			}
+			read = true
+		}
+		var mine []magicRunRow
+		for _, r := range runs {
+			if r.Block == x.ID {
+				mine = append(mine, r)
+			}
+		}
+		if ts := dialogueStatus(d, x, mine).Turns; n < len(ts) && ts[n].Take != nil {
+			return *ts[n].Take, nil
+		}
+		return "", nil
+	}
+	for _, r := range reqRefs(b.Request) {
+		asset, _ := r["asset"].(string)
+		if part := r["part"]; part == "voice" || part == "turn" { // API 1.120: a sound only, on a model that takes them
+			if !audios {
+				continue
+			}
+			take, cut, err := s.voiceRef(ctx, tx, ownerID, d, r, turnTake)
+			if err != nil {
+				return err
+			}
+			if take != "" {
+				pics.Audios, pics.AudioCuts = append(pics.Audios, take), append(pics.AudioCuts, cut)
+			}
+			continue
+		}
+		if x := findBlock(d, reqString(r, "block")); x != nil && (videos || audios || !frames) {
+			name, take := strings.Split(x.Name, " · ")[0], shownTake(x)
+			if take == "" {
+				return network.NewUnprocessableError(name+" has no take to use yet", nil)
+			}
+			_, rows, err := loadTakes(ctx, tx, ownerID, []string{take})
+			if err != nil {
+				return err
+			}
+			row, ok := rows[take]
+			whole := r["part"] == "take"
+			switch {
+			case !ok:
+				return network.NewUnprocessableError(name+"'s take is gone", nil)
+			case whole && row.Kind == "video" && videos:
+				pics.Videos = append(pics.Videos, take)
+				continue
+			case whole && row.Kind == "audio" && audios:
+				pics.Audios, pics.AudioCuts = append(pics.Audios, take), append(pics.AudioCuts, nil)
+				continue
+			case !frames:
+				if row.Kind == "image" {
+					pics.Refs, pics.RefAssets = append(pics.Refs, take), append(pics.RefAssets, "")
+				}
+				continue
+			}
+		}
+		t, err := s.magicPicture(ctx, tx, ownerID, d, r, "last")
+		if err != nil {
+			return err
+		}
+		if t != "" {
+			pics.Refs, pics.RefAssets = append(pics.Refs, t), append(pics.RefAssets, asset)
+		}
+	}
+	return nil
+}
+
+// voiceRef is an audio pick's take (API 1.120): an asset's voice clip ({asset, part: voice}) and its part, or line n
+// of a dialogue ({block, part: turn, turn: n}, 0-based) and its take; "" for a pick of nothing on the board, a 422 in
+// words the caller can act on when there is no sound to send.
+func (s *Service) voiceRef(ctx context.Context, tx pgx.Tx, ownerID string, d magic.Doc, r map[string]any,
+	turnTake func(*magic.Block, int) (string, error)) (string, *dto.VoiceClip, error) {
+	refuse := func(why string) (string, *dto.VoiceClip, error) {
+		return "", nil, network.NewUnprocessableError(why, nil)
+	}
+	if id, ok := r["asset"].(string); ok {
+		a := findAsset(d, id)
+		if a == nil {
+			return "", nil, nil
+		}
+		lines := "pick one of " + a.Name + "'s lines"
+		if a.VoiceID == nil {
+			return refuse(a.Name + " has no voice: design one first, or " + lines)
+		}
+		voices, err := readVoices(ctx, tx, s.registry, ownerID, []string{*a.VoiceID})
+		if err != nil {
+			return "", nil, err
+		}
+		v, ok := voices[strings.ToLower(*a.VoiceID)]
+		if !ok {
+			v, ok = voices[*a.VoiceID]
+		}
+		switch {
+		case !ok:
+			return refuse(a.Name + " has no voice: design one first, or " + lines)
+		case v.Voice.Clip == nil:
+			return refuse(a.Name + "'s voice has no clip: " + lines + " instead, or save a take as " + a.Name + "'s voice")
+		}
+		if _, rows, err := loadTakes(ctx, tx, ownerID, []string{v.Voice.Clip.TakeID}); err != nil {
+			return "", nil, err
+		} else if _, ok := rows[v.Voice.Clip.TakeID]; !ok {
+			return refuse(a.Name + "'s voice clip is gone: " + lines + " instead")
+		}
+		return v.Voice.Clip.TakeID, v.Voice.Clip, nil
+	}
+	x := findBlock(d, reqString(r, "block"))
+	if x == nil {
+		return "", nil, nil
+	}
+	name := strings.Split(x.Name, " · ")[0]
+	n, _ := reqNumber(r, "turn")
+	line := "line " + strconv.Itoa(int(n)+1)
+	switch {
+	case !isDialogue(x):
+		return refuse(name + " is not a dialogue: pick its take")
+	case n < 0 || int(n) >= len(dialogueTurns(x)):
+		return refuse(name + " has no " + line)
+	}
+	take, err := turnTake(x, int(n))
+	if err != nil {
+		return "", nil, err
+	}
+	if take == "" {
+		return refuse(name + "'s " + line + " has no take to use yet: run it first, or take it off")
+	}
+	if _, rows, err := loadTakes(ctx, tx, ownerID, []string{take}); err != nil {
+		return "", nil, err
+	} else if _, ok := rows[take]; !ok {
+		return refuse(name + "'s " + line + " take is gone")
+	}
+	return take, nil, nil
+}
+
 // ------------------------------------------------------------------ runs, takes and status
 
 type magicRunRow struct {
@@ -913,11 +1211,15 @@ type magicRunRow struct {
 	Takes                    []string
 	TakeKinds                []string // each take's kind, in Takes' order
 	RenderS                  *float64
-	Turn                     *int      // API 1.89: a dialogue's turn
-	ModelKind, Variant       *string   // API 1.94: its <family>/model node's kind and the variant it loaded
-	Tail                     *float64  // API 1.106: seconds it ran past its block for a crossfade
-	TakeSeconds              []float64 // API 1.106: each take's seconds, in Takes' order (0 unknown)
-	Width, Height, FPS       *int      // API 1.112: the canvas it was made for (nil: an asset's run)
+	Turn                     *int        // API 1.89: a dialogue's turn
+	ModelKind, Variant       *string     // API 1.94: its <family>/model node's kind and the variant it loaded
+	Tail                     *float64    // API 1.106: seconds it ran past its block for a crossfade
+	TakeSeconds              []float64   // API 1.106: each take's seconds, in Takes' order (0 unknown)
+	Width, Height, FPS       *int        // API 1.112: the canvas it was made for (nil: an asset's run)
+	RevoiceOf                *string     // API 1.123: a revoice run's source take
+	UpscaleOf                *string     // API 1.124: an upscale run's source take
+	Draft                    bool        // API 1.124: a Draft, then upscale pair's draft run
+	Upscale                  *upscaleKey // API 1.124: an upscale run's key, or the upscale a draft run queues
 }
 
 // takeFits is whether a take of kind takeKind joins a block of kind (API 1.85): a voice, music or sound block takes
@@ -955,7 +1257,7 @@ func boardRuns(ctx context.Context, tx pgx.Tx, boardID string, d magic.Doc) ([]m
 			ORDER BY n.key LIMIT 1), m.tail::float8,
 		coalesce((SELECT array_agg(coalesce((coalesce(t.video, t.audio)->>'duration_s')::float8, 0) ORDER BY o.idx)
 			FROM run_outputs o JOIN takes t ON t.id = o.take_id AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'),
-		m.width, m.height, m.fps
+		m.width, m.height, m.fps, m.revoice_of::text, m.upscale_of::text, m.draft, m.upscale
 		FROM (SELECT *, row_number() OVER (PARTITION BY block, turn ORDER BY created_at DESC) AS n FROM magic_runs
 			WHERE board_id = $1 AND asset IS NULL) m
 		JOIN runs r ON r.id = m.run_id AND r.deleted_at IS NULL
@@ -1048,11 +1350,62 @@ func blockStatuses(d magic.Doc, runs []magicRunRow) map[string]dto.MagicStatus {
 			if !slices.Contains(magic.AudioKinds, b.Kind) { // API 1.112: a picture's take made for another canvas
 				st := out[b.ID]
 				st.MadeAt = madeAt(d, b, mine)
+				upscaleStatus(&st, b, mine) // API 1.124
 				out[b.ID] = st
 			}
 		}
 	}
 	return out
+}
+
+// upscaleStatus adds Draft, then upscale to block b's status st from its runs mine (API 1.124): the running pair's
+// step, a failed or refused upscale's error on the draft it leaves, and out of date when the shown upscale's draft is
+// no longer the block's newest.
+func upscaleStatus(st *dto.MagicStatus, b *magic.Block, mine []magicRunRow) {
+	draftOf := func(take string) int { // the draft run that made take (-1 none)
+		return slices.IndexFunc(mine, func(r magicRunRow) bool { return r.Draft && slices.Contains(r.Takes, take) })
+	}
+	onBlock := func(r magicRunRow) bool {
+		return slices.ContainsFunc(r.Takes, func(t string) bool { return slices.Contains(b.Takes, t) })
+	}
+	n := len(mine)
+	switch {
+	case n == 0:
+		return
+	case st.Status == "running":
+		for i := n - 1; i >= 0; i-- {
+			r := mine[i]
+			if !openRun[r.Status] {
+				continue
+			}
+			if r.Draft {
+				st.Step = new("draft")
+			} else if r.UpscaleOf != nil && draftOf(*r.UpscaleOf) >= 0 {
+				st.Step = new("upscale")
+			}
+			if st.Step != nil {
+				st.Steps = new(2)
+			}
+			return
+		}
+	case mine[n-1].Status == "failed" && mine[n-1].UpscaleOf != nil:
+		st.Error = "Upscale: " + cmp.Or(deref(mine[n-1].Error), "failed")
+	case mine[n-1].Draft && mine[n-1].Upscale != nil && mine[n-1].Upscale.Error != "":
+		st.Error = "Upscale: " + mine[n-1].Upscale.Error
+	}
+	if st.Status != "done" {
+		return
+	}
+	for _, r := range mine {
+		if r.UpscaleOf == nil || !slices.Contains(r.Takes, shownTake(b)) {
+			continue
+		}
+		if q := draftOf(*r.UpscaleOf); q >= 0 && slices.ContainsFunc(mine[q+1:], func(o magicRunRow) bool {
+			return o.Draft && o.Status == "succeeded" && onBlock(o)
+		}) {
+			st.Status = "out_of_date"
+		}
+	}
 }
 
 // shortTail is whether block b's shown take came from a run made with a tail that is now too short for the
@@ -1180,7 +1533,8 @@ func (s *Service) boardExtras(ctx context.Context, tx pgx.Tx, row boardRow, out 
 		out.Runs = append(out.Runs, dto.MagicBlockRun{Block: r.Block, RunID: r.RunID, WorkflowID: r.WorkflowID,
 			Status: r.Status, Progress: runPercent(r.Progress), Error: r.Error, Takes: r.Takes, Seed: r.Seed,
 			Current: current, By: by, CreatedAt: r.CreatedAt, RenderS: r.RenderS, Style: r.Label, Turn: r.Turn,
-			Variant: s.variantTitle(r.ModelKind, r.Variant), Tail: r.Tail})
+			Variant: s.variantTitle(r.ModelKind, r.Variant), Tail: r.Tail, RevoiceOf: r.RevoiceOf, UpscaleOf: r.UpscaleOf,
+			Draft: map[bool]*bool{true: new(true)}[r.Draft]})
 		for _, t := range r.Takes {
 			byTake[t] = r.RunID
 		}
@@ -1200,7 +1554,7 @@ func (s *Service) boardExtras(ctx context.Context, tx pgx.Tx, row boardRow, out 
 			mt.Width, mt.Height = td.Width, td.Height
 		}
 		if td.Video != nil {
-			mt.PosterURL = &td.Video.PosterURL
+			mt.PosterURL, mt.HasAudio = &td.Video.PosterURL, td.Video.HasAudio // API 1.115: has_audio
 			if td.Video.FPS > 0 {
 				mt.FPS = &td.Video.FPS
 			}
@@ -1256,6 +1610,9 @@ func pickBlocks(d magic.Doc, pick dto.MagicPick, status map[string]dto.MagicStat
 			if b == nil {
 				return nil, network.NewUnprocessableError("unknown block "+id, nil)
 			}
+			if d.IsOff(b) { // API 1.115
+				return nil, network.NewConflictError(b.Name+" is turned off: turn it on to run", nil)
+			}
 			out = append(out, b)
 		}
 	case pick.Lane != nil:
@@ -1263,13 +1620,13 @@ func pickBlocks(d magic.Doc, pick dto.MagicPick, status map[string]dto.MagicStat
 			return nil, network.NewUnprocessableError("unknown lane "+*pick.Lane, nil)
 		}
 		for _, b := range withMorphs(d) {
-			if b.Lane == *pick.Lane {
+			if b.Lane == *pick.Lane && !d.IsOff(b) { // API 1.115: off blocks run nothing
 				out = append(out, b)
 			}
 		}
 	default:
 		for _, b := range withMorphs(d) {
-			if st := status[b.ID].Status; st != "done" && st != "running" {
+			if st := status[b.ID].Status; st != "done" && st != "running" && !d.IsOff(b) {
 				out = append(out, b)
 			}
 		}
@@ -1383,25 +1740,32 @@ func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	if isDialogue(b) {
 		return s.runTurns(ctx, tx, caller, row, session, d, b)
 	}
+	// API 1.124: Draft, then upscale: a current draft is upscaled again when the canvas or the model changed, else
+	// the request runs at the draft size and its take is upscaled when it succeeds (ChainUpscale)
+	target, draft := d, draftFor(s.registry.Workflows(), d, b)
+	if draft != nil {
+		if runs, done, err := s.upscaleDraft(ctx, tx, caller, row, d, b, draft); done || err != nil {
+			return runs, err
+		}
+		target = draftDoc(d, draft)
+	}
 	w, _ := magicModel(s.registry.Workflows(), b.Kind, b.Request)
-	first, last, refs := pickRefs(d, b)
+	first, last, _ := pickRefs(d, b)
 	var pics magicPics
 	var err error
-	if pics.First, err = s.magicPicture(ctx, tx, row.OwnerID, d, first, "last"); err != nil {
-		return nil, err
-	}
-	if pics.Last, err = s.magicPicture(ctx, tx, row.OwnerID, d, last, "first"); err != nil {
-		return nil, err
-	}
-	for _, r := range refs {
-		t, err := s.magicPicture(ctx, tx, row.OwnerID, d, r, "last")
-		if err != nil {
+	// only the picks its model takes: a request keeps first, last and refs across a model switch (API 1.116)
+	if _, ok := w.Standard.Fields["first"]; ok {
+		if pics.First, err = s.magicPicture(ctx, tx, row.OwnerID, d, first, "last"); err != nil {
 			return nil, err
 		}
-		if t != "" {
-			asset, _ := r["asset"].(string)
-			pics.Refs, pics.RefAssets = append(pics.Refs, t), append(pics.RefAssets, asset)
+	}
+	if _, ok := w.Standard.Fields["last"]; ok {
+		if pics.Last, err = s.magicPicture(ctx, tx, row.OwnerID, d, last, "first"); err != nil {
+			return nil, err
 		}
+	}
+	if err := s.magicRefs(ctx, tx, row.OwnerID, row.ID, d, b, w, &pics, true); err != nil {
+		return nil, err
 	}
 	voiceID := blockVoice(d, b)
 	seed, seeded := reqNumber(b.Request, "seed")
@@ -1419,25 +1783,44 @@ func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	if n := magic.Tail(d, b); n > 0 {
 		tail = new(float64(n) / float64(d.Target.FPS))
 	}
+	var then []byte // API 1.124: the upscale a draft queues
+	if draft != nil {
+		then, _ = json.Marshal(upscaleKey{Width: magic.Snap8(d.Target.Width), Height: magic.Snap8(d.Target.Height),
+			Model: draft.Model, Tiles: "auto"})
+	}
 	var out []dto.Run
 	for i := range int(min(max(count, 1), 4)) {
 		runSeed := int64(-1)
 		if seeded && seed >= 0 {
 			runSeed = int64(seed) + int64(i)
 		}
-		run, err := s.createRun(ctx, tx, caller, session, &dto.RunRequest{WorkflowID: w.ID,
-			Inputs: standardInputs(w, d, b, pics, voiceID, runSeed), Host: hostOf(b)})
+		inputs := standardInputs(w, target, b, pics, voiceID, runSeed)
+		madeW, madeH := d.Target.Width, d.Target.Height // the canvas it is made for; a draft's own size
+		if draft != nil {
+			madeW, madeH = sentSize(w, inputs, target)
+		}
+		run, err := s.createRun(ctx, tx, caller, session, &dto.RunRequest{WorkflowID: w.ID, Inputs: inputs, Host: hostOf(b)})
 		if err != nil {
 			return nil, err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO magic_runs (run_id, owner_id, board_id, block, inputs_hash, seed, via, label, tail,
-			width, height, fps) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`, run.ID, row.OwnerID, row.ID, b.ID,
-			hash, runSeed, via, label, tail, d.Target.Width, d.Target.Height, d.Target.FPS); err != nil {
+			width, height, fps, draft, upscale) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`, run.ID,
+			row.OwnerID, row.ID, b.ID, hash, runSeed, via, label, tail, madeW, madeH, d.Target.FPS, draft != nil, then); err != nil {
 			return nil, err
 		}
 		out = append(out, run)
 	}
 	return out, nil
+}
+
+// sentSize is the width and height inputs give w's standard fields (target's canvas when they are absent).
+func sentSize(w registry.Workflow, inputs map[string]any, target magic.Doc) (int, int) {
+	wd, okW := number(inputs[w.Standard.Fields["width"]])
+	ht, okH := number(inputs[w.Standard.Fields["height"]])
+	if !okW || !okH {
+		return target.Target.Width, target.Target.Height
+	}
+	return int(wd), int(ht)
 }
 
 // runTurns runs dialogue b's turns that are not done or running (every one that is not running when all are done),
@@ -1524,6 +1907,45 @@ func magicFill(ctx context.Context, tx pgx.Tx, run model.Run, takeID string) err
 		return err
 	}
 	return storeBoard(ctx, tx, &row, doc, write{by: "studio", ops: "take"}, undo, redo)
+}
+
+// magicTitle names a board run's take when it is stored (API 1.126; contracts/README.md, Places): "<board> · <block>"
+// ("Toy shop · Shot 3"), a Make views take "<asset> · <view>"; a board's Revoice and Upscale keep the titles
+// gallery.Record gives them, and a run of a deleted board or a gone block keeps its prompt's.
+func magicTitle(ctx context.Context, tx pgx.Tx, run model.Run, takeID string) error {
+	if slices.Contains(gallery.RevoiceWorkflows, run.WorkflowID) || slices.Contains(gallery.UpscaleWorkflows, run.WorkflowID) {
+		return nil
+	}
+	var boardID, block string
+	var asset, label *string
+	err := tx.QueryRow(ctx, `SELECT board_id::text, block, asset, label FROM magic_runs WHERE run_id = $1 AND owner_id = $2`,
+		run.ID, run.OwnerID).Scan(&boardID, &block, &asset, &label)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	row, err := one[boardRow](ctx, tx, `SELECT `+boardCols+` FROM magic_boards WHERE id = $1 AND owner_id = $2
+		AND deleted_at IS NULL`, boardID, run.OwnerID)
+	if errors.Is(err, errNotFound) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	parts := []string{}
+	if doc := row.doc(); asset != nil {
+		if a := findAsset(doc, *asset); a != nil {
+			parts = []string{cmp.Or(a.Name, a.Handle), deref(label)}
+		}
+	} else if b := findBlock(doc, block); b != nil {
+		parts = []string{row.Name, cmp.Or(b.Name, b.ID)}
+	}
+	title := []rune(strings.Join(slices.DeleteFunc(parts, func(p string) bool { return strings.TrimSpace(p) == "" }), " · "))
+	if len(title) == 0 {
+		return nil
+	}
+	_, err = tx.Exec(ctx, `UPDATE takes SET title = $2 WHERE id = $1`, takeID, string(title[:min(len(title), 200)]))
+	return err
 }
 
 // takeFitsBlock is whether take id fits block b (takeFits).
@@ -1673,14 +2095,14 @@ func (s *Service) PlanMagicBoard(ctx context.Context, caller common.Caller, id s
 		if err != nil {
 			return err
 		}
-		return s.planBlocks(ctx, tx, caller, row.OwnerID, d, blocks, &out)
+		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, blocks, &out)
 	})
 	return out, err
 }
 
 // planBlocks fills out with blocks' estimates on document d (owner's rates), the totals, the run order and the ask
 // rule.
-func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Caller, ownerID string, d magic.Doc, blocks []*magic.Block, out *dto.MagicPlan) error {
+func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Caller, ownerID, boardID string, d magic.Doc, blocks []*magic.Block, out *dto.MagicPlan) error {
 	var err error
 	if out.LimitMinutes, err = askAbove(ctx, tx); err != nil {
 		return err
@@ -1704,17 +2126,40 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 			out.Blocks = append(out.Blocks, pb)
 			continue
 		}
-		kinds = append(kinds, b.Kind)
-		anyRun = anyRun || b.Kind != "frame"
 		w, _ := magicModel(ws, b.Kind, b.Request)
+		pd, draft := d, draftFor(ws, d, b) // API 1.124: Draft, then upscale plans the draft at its size, then its upscale
+		if draft != nil {
+			pd = draftDoc(d, draft)
+		}
 		// the host and peak as POST /runs/plan answers them, for the request without its pictures (a dialogue: its
 		// first turn's), on its Run on host when it has one
 		pb0 := b
 		if isDialogue(b) {
 			pb0 = turnBlock(b, 0)
 		}
+		// API 1.116: a video model's references are planned with the takes they send (its add-on, Turbo Ref, and the
+		// peak follow them; a frame still to make is left out), and the run's own refusal is the block's reason
+		var pics magicPics
+		if b.Kind == "video" {
+			var refused *network.APIError
+			if err := s.magicRefs(ctx, tx, ownerID, boardID, d, b, w, &pics, false); errors.As(err, &refused) && refused.Code == 422 {
+				pb.Reason = &refused.Message // API 1.120: a voice with no clip, a line with no take: the run's own words
+				out.Blocks = append(out.Blocks, pb)
+				continue
+			} else if err != nil {
+				pics = magicPics{}
+			}
+		}
 		_, probe, _, perr := s.probeRun(ctx, tx, caller, &dto.RunRequest{WorkflowID: w.ID,
-			Inputs: standardInputs(w, d, pb0, magicPics{}, blockVoice(d, pb0), -1), Host: hostOf(b)})
+			Inputs: standardInputs(w, pd, pb0, pics, blockVoice(d, pb0), -1), Host: hostOf(b)})
+		var refused *network.APIError
+		if len(pics.Refs)+len(pics.Videos)+len(pics.Audios) > 0 && errors.As(perr, &refused) && refused.Code == 422 {
+			pb.Reason = &refused.Message
+			out.Blocks = append(out.Blocks, pb)
+			continue
+		}
+		kinds = append(kinds, b.Kind)
+		anyRun = anyRun || b.Kind != "frame"
 		if perr == nil {
 			if slots, _, reason := eligible(s.registry, s.registry.Hosts(), probe, time.Now()); reason == "" {
 				host := slices.Sorted(maps.Keys(slots))[0]
@@ -1729,7 +2174,7 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 		if !ok {
 			count = 1
 		}
-		units := blockUnits(d, b) * min(max(count, 1), 4)
+		units := blockUnits(pd, b) * min(max(count, 1), 4)
 		// API 1.94: the estimate follows the variant: your runs of it there, else the pack's rate, which is its own
 		// variant's (another variant with no runs of yours is unknown)
 		variant := runVariant(w, b.Request)
@@ -1747,6 +2192,11 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 		}
 		if rate != nil {
 			sec := math.Round(*rate*units*10) / 10
+			if draft != nil {
+				cw, ch := magic.Snap8(d.Target.Width), magic.Snap8(d.Target.Height)
+				_, up := upscaleCost(draft.Model, float64(cw*ch)/1e6 > untiledMaxMP, cw, ch, b.Length)
+				sec += up * min(max(count, 1), 4)
+			}
 			pb.Seconds = &sec
 			total += sec
 			if b.Kind != "frame" {
@@ -1760,6 +2210,9 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 			if b.Kind != "frame" {
 				unknownRun = true
 			}
+		}
+		if draft != nil {
+			pb.Steps = new(2)
 		}
 		out.Blocks = append(out.Blocks, pb)
 	}
@@ -1819,7 +2272,8 @@ func (s *Service) bigWarnings(ctx context.Context, tx pgx.Tx, caller common.Call
 }
 
 // PlanMagicDoc plans blocks ids of document d (an edit not stored yet, API 1.87: the Assistant's proposal) on board
-// id with the caller's rates; ids that are not blocks of d are left out.
+// id with the caller's rates; ids that are not blocks of d, or are turned off (an edit that turns one off runs nothing
+// there: alpha.9 row 21), are left out.
 func (s *Service) PlanMagicDoc(ctx context.Context, caller common.Caller, id string, d magic.Doc, ids []string) (dto.MagicPlan, error) {
 	if !s.registry.Ready() {
 		return dto.MagicPlan{}, network.NewServiceUnavailableError("studio is starting; try again", nil)
@@ -1832,14 +2286,14 @@ func (s *Service) PlanMagicDoc(ctx context.Context, caller common.Caller, id str
 		}
 		var blocks []*magic.Block
 		for _, b := range ids {
-			if x := runBlockOf(d, b); x != nil {
+			if x := runBlockOf(d, b); x != nil && !d.IsOff(x) {
 				blocks = append(blocks, x)
 			}
 		}
 		if blocks, err = pickBlocks(d, dto.MagicPick{Blocks: idsOf(blocks)}, nil); err != nil || len(blocks) == 0 {
 			return err
 		}
-		return s.planBlocks(ctx, tx, caller, row.OwnerID, d, blocks, &out)
+		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, blocks, &out)
 	})
 	return out, err
 }

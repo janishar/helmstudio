@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "native",
+  "published_at": "2026-11-21T10:00:00Z",
+  "published_by": "runner native 0.3.0",
+  "models": [
+    {
+      "id": "revoice-v1",
+      "family": "revoice",
+      "title": "Revoice",
+      "media": [
+        "video",
+        "audio"
+      ],
+      "runtimes": [
+        {
+          "runtime": "native",
+          "env": "native",
+          "devices": [
+            "mps",
+            "cuda"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "v1",
+          "presence": "present",
+          "bytes": 278339555,
+          "precisions": [
+            "fp16"
+          ],
+          "title": "Seed-VC v2",
+          "dir": "diarizen-wavlm-large-s80-md",
+          "source": {
+            "repo": "BUT-FIT/diarizen-wavlm-large-s80-md",
+            "revision": "6285693ddd5b38e8229acb93f864f3d04a82bee1",
+            "allow_patterns": [
+              "config.json",
+              "config.toml",
+              "pytorch_model.bin",
+              "plda/plda.npz",
+              "plda/xvec_transform.npz",
+              "plda/LICENSE"
+            ],
+            "licence": "revoice-weights",
+            "must_accept": true,
+            "gated": false,
+            "bytes": 278335761
+          },
+          "sources": [
+            {
+              "repo": "pyannote/wespeaker-voxceleb-resnet34-LM",
+              "revision": "837717ddb9ff5507820346191109dc79c958d614",
+              "dir": "wespeaker-voxceleb-resnet34-LM",
+              "allow_patterns": [
+                "config.yaml",
+                "pytorch_model.bin"
+              ],
+              "gated": false,
+              "bytes": 26645639
+            },
+            {
+              "repo": "Plachta/Seed-VC",
+              "revision": "257283f9f41585055e8f858fba4fd044e5caed6e",
+              "dir": "Seed-VC",
+              "allow_patterns": [
+                "v2/cfm_small.pth",
+                "v2/ar_base.pth"
+              ],
+              "gated": false,
+              "bytes": 712196587
+            },
+            {
+              "repo": "Plachta/ASTRAL-quantization",
+              "revision": "4a2e9679f76eb03753adc8c503e3c23bb9c22f26",
+              "dir": "ASTRAL-quantization",
+              "allow_patterns": [
+                "bsq32/bsq32_light.pth",
+                "bsq2048/bsq2048_light.pth"
+              ],
+              "gated": false,
+              "bytes": 156338292
+            },
+            {
+              "repo": "funasr/campplus",
+              "revision": "e4b6ede7ce16997aff4ae69fbca1f0175e2afede",
+              "dir": "campplus",
+              "allow_patterns": [
+                "campplus_cn_common.bin"
+              ],
+              "gated": false,
+              "bytes": 28036335
+            },
+            {
+              "repo": "nvidia/bigvgan_v2_22khz_80band_256x",
+              "revision": "633ff708ed5b74903e86ff1298cf4a98e921c513",
+              "dir": "bigvgan_v2_22khz_80band_256x",
+              "allow_patterns": [
+                "config.json",
+                "bigvgan_generator.pt"
+              ],
+              "gated": false,
+              "bytes": 449229576
+            },
+            {
+              "repo": "facebook/hubert-large-ll60k",
+              "revision": "ff022d095678a2995f3c49bab18a96a9e553f782",
+              "dir": "hubert-large-ll60k",
+              "allow_patterns": [
+                "config.json",
+                "preprocessor_config.json",
+                "pytorch_model.bin"
+              ],
+              "gated": false,
+              "bytes": 1261921881
+            },
+            {
+              "repo": "openai/whisper-small",
+              "revision": "973afd24965f72e36ca33b3055d56a652f456b4d",
+              "dir": "whisper-small-tokenizer",
+              "allow_patterns": [
+                "added_tokens.json",
+                "config.json",
+                "merges.txt",
+                "normalizer.json",
+                "preprocessor_config.json",
+                "special_tokens_map.json",
+                "tokenizer.json",
+                "tokenizer_config.json",
+                "vocab.json"
+              ],
+              "gated": false,
+              "bytes": 4368989
+            }
+          ],
+          "components": [
+            {
+              "component": "diarizen",
+              "from_variant": "v1",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 278066342
+            },
+            {
+              "component": "htdemucs",
+              "from_variant": "v1",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 84141911
+            },
+            {
+              "component": "wespeaker",
+              "from_variant": "v1",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 26645418
+            },
+            {
+              "component": "seedvc",
+              "from_variant": "v1",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 353349694
+            },
+            {
+              "component": "astral",
+              "from_variant": "v1",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 156338292
+            },
+            {
+              "component": "campplus",
+              "from_variant": "v1",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 28036335
+            },
+            {
+              "component": "bigvgan",
+              "from_variant": "v1",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 449228171
+            },
+            {
+              "component": "hubert",
+              "from_variant": "v1",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 1261920069
+            },
+            {
+              "component": "whisper_tokenizer",
+              "from_variant": "v1",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 2480466
+            }
+          ],
+          "files": [
+            {
+              "path": "README.md",
+              "bytes": 3794
+            },
+            {
+              "path": "config.json",
+              "bytes": 37
+            },
+            {
+              "path": "config.toml",
+              "bytes": 603
+            },
+            {
+              "path": "plda/LICENSE",
+              "bytes": 551
+            },
+            {
+              "path": "plda/plda.npz",
+              "bytes": 133852
+            },
+            {
+              "path": "plda/xvec_transform.npz",
+              "bytes": 134376
+            },
+            {
+              "path": "pytorch_model.bin",
+              "bytes": 278066342,
+              "component": "diarizen"
+            }
+          ],
+          "memory": [
+            {
+              "precision": "fp16",
+              "peak_gb": 7.0,
+              "components": [],
+              "planned_at": {
+                "mp": 0.9421,
+                "frames": 124
+              }
+            },
+            {
+              "precision": "fp16",
+              "peak_gb": 4.5,
+              "components": [],
+              "planned_at": {
+                "mp": 0.9421,
+                "frames": 124,
+                "images": 4
+              },
+              "workflow": "revoice-scan"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "licences": [
+    {
+      "id": "revoice-weights",
+      "title": "Revoice weights: CC BY-NC 4.0, GPL-3.0, CC BY 4.0, Apache-2.0 and MIT",
+      "url": "https://huggingface.co/BUT-FIT/diarizen-wavlm-large-s80-md",
+      "text": "Revoice downloads the weights of several models, each under its own licence. Read each before you accept:\n\n- DiariZen wavlm-large-s80-md (BUT-FIT): Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0),\n  https://creativecommons.org/licenses/by-nc/4.0/ : no commercial use of the weights.\n- Seed-VC v2 and ASTRAL quantization (Plachta): GNU General Public License v3.0, https://www.gnu.org/licenses/gpl-3.0.html.\n  Seed-VC's code (the same licence) is fetched by the runner into its own cache and run in its own process; it is\n  not part of helmstudio.\n- wespeaker voxceleb ResNet34-LM (pyannote): Creative Commons Attribution 4.0 (CC BY 4.0).\n- HuBERT large ll60k (Facebook), CAM++ (FunASR) and the Whisper small tokenizer (OpenAI): Apache License 2.0.\n- BigVGAN v2 22 kHz (NVIDIA) and htdemucs (Meta, demucs): MIT License.\n\nBy accepting you confirm that you have read these licences and will use the weights as they allow.\n"
+    }
+  ]
+}

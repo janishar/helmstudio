@@ -1,0 +1,23 @@
+{
+  "id": "echo-revoice-scan",
+  "title": "Find speakers (fake)",
+  "family": "echo",
+  "env": "fake",
+  "media": "text",
+  "nodes": {
+    "scan": {
+      "kind": "echo/revoice_scan",
+      "params": {
+        "source": null,
+        "max_speakers": 0,
+        "delay_ms": 300
+      }
+    },
+    "answer": {
+      "kind": "answer",
+      "in": {
+        "text": "scan.answer"
+      }
+    }
+  }
+}

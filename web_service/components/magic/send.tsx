@@ -2,6 +2,7 @@
 // Send to Timeline (MagicBoard frame 9; plan 39 phase G, API 1.82): the dialog (what goes, the joins kept or baked,
 // the effects, the warnings, the bake estimate), the sends list with each one's revision and its right-click menu, the
 // toast while a send bakes and once it is sent, and the morph (frame 4b): its block over its join and its dialog.
+import { SavedTextArea } from "@/components/expand-text";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Clapperboard, Clock, Download } from "lucide-react";
@@ -254,15 +255,23 @@ export async function exportBoard(
   const plan = await ok(
     api.POST("/v1/studio/timelines/{timeline_id}/export/plan", { ...path, body: {} }),
   );
-  // a blocked plan: the export's 409 says why (the plan's first reason)
+  // a blocked plan: the export's 409 says why (the plan's first reason); API 1.124: shots below the canvas are
+  // upscaled first (Upscale them first, on by default)
+  const up = (plan.below_canvas?.length ?? 0) > 0;
   let job = await ok(
     api.POST("/v1/studio/timelines/{timeline_id}/export", {
       ...path,
-      body: { revision: plan.revision },
+      body: { revision: plan.revision, ...(up ? { upscale: { model: "3b" as const } } : {}) },
     }),
   );
   while (job.status === "queued" || job.status === "running") {
-    say(job.progress ? `frame ${job.progress.frames} / ${job.progress.total}` : job.status);
+    say(
+      job.upscale?.waiting
+        ? `upscaling ${job.upscale.runs.length}`
+        : job.progress
+          ? `frame ${job.progress.frames} / ${job.progress.total}`
+          : job.status,
+    );
     await wait(1000);
     const jid = job.id;
     job = await ok(
@@ -843,13 +852,14 @@ export function MorphDialog({
           {/* API 1.89: the morph's own prompt (absent: the clip goes from one frame to the other with none) */}
           <label className="flex flex-col gap-1 text-[12px] text-t2">
             Prompt
-            <textarea
+            <SavedTextArea
+              expand="Prompt"
               aria-label="Prompt"
               className="in min-h-12 px-2.5 py-2 text-[13px] text-t1"
               placeholder="How one becomes the other (optional)"
-              defaultValue={t.request?.prompt ?? ""}
-              onBlur={(e) => {
-                const prompt = e.target.value.trim();
+              saved={t.request?.prompt ?? ""}
+              onSave={(text) => {
+                const prompt = text.trim();
                 if (prompt === (t.request?.prompt ?? "")) return;
                 const request: MagicRequest = {
                   ...(t.request ?? { kind: "video" }),

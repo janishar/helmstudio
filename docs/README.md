@@ -65,6 +65,8 @@ other sections point to it rather than restate it.
 | [Audio fades](plan/41-audio-fades.md) | §47 | alpha.6 row 82 (owner, 2026-11-28, decided one by one): fades in and out per audio clip and Magic sound block, crossfades by running cues longer (a dip for older takes), ducking music under voice (on in Magic, off on the Timeline); boards first |
 | [Listen and watch](plan/42-listen-and-watch.md) | §48 | alpha.6 row 83 (owner, 2026-11-28, decided one by one): the look tool gets a 12 to 16 frame grid and ffmpeg facts; a listen tool asks Qwen3-Omni (Q8 GGUF on the T9, llama.cpp; Qwen2.5-Omni-3B fallback) about a take, with a Qwen3-ASR transcript; small models moved to the T9 |
 | [Magic canvas](plan/43-magic-canvas.md) | §49 | alpha.8 row 6 (owner, 2026-11-29, decided): change a board's size and fps after it is made; fit by center crop, fit width or fit height; old shots stay, fitted and scaled up; any fps, takes retimed when placed |
+| [Revoice](plan/47-revoice.md) | §53 | alpha.9 row 26 (owner, 2026-11-29: "plan revoice as a feature in helmstudio"): new voices on a video take, timing kept; speakers found by DiariZen, voices changed by Seed-VC v2 in a `revoice` runner pack (native env, a child venv); Gallery first, then Magic and the Timeline; board docs/mock/Revoice.dc.html (a plan, not built) |
+| [Upscale](plan/48-upscale.md) | §54 | alpha.9 row 28 (owner, 2026-11-30: "plan to use 3b as default and 7b when choosen. but how will it fit in h3 workflow"; "use the comfyui then clone when installed"): Upscale… on any video take with SeedVR2 3B (default) or 7B, sound copied back; Magic's Draft, then upscale (H3 at 864×480, then upscaled to the canvas: about 11 min a shot instead of 20); a `seedvr2` runner pack (native env, a child venv running core ComfyUI cloned at install); board docs/mock/Upscale.dc.html (a plan, not built) |
 | [Production on this Mac](plan/26-production.md) | §36 | Compose project `helmstudio-prod` next to the dev stack: the base file plus `prod.yml` only (no fakes, no Echo), its own ports (Kong 8400), network, volumes, image tag and fresh secrets (`deploy/secrets-prod`), restarts, log caps, memory limits, the owner's admin; `make prod`, `make runners STACK=prod`; server deployment later (decided by the owner 2026-11-25) |
 
 ## Guides
@@ -75,6 +77,8 @@ other sections point to it rather than restate it.
 | [Mac app](guides/mac-app.md) | helmstudio for Mac: first open, the menu bar, Quit, the MCP with the app |
 | [NVIDIA on Linux](guides/nvidia-linux.md) | Linux or Windows (WSL2) with an NVIDIA card: the driver, uv, SGLang, make runners-nvidia |
 | [Release checklist](release/checklist.md) | The steps for every release, first for 0.1.0-alpha.1: gates, clean-room install, hygiene, versions, artifacts, README and docs site |
+
+Proofs of concept in the repo: [Revoice and Upscale, 2026-11](research/revoice-upscale-poc-2026-11.md) (the models tried for plans 47 and 48, their results on the Mac, licences, the owner's decisions).
 
 Research notes (`docs/reference-notes/`) stay on the owner's machine and are not published; links to them from the plan
 work only in a local checkout.

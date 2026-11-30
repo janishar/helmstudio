@@ -1,0 +1,78 @@
+# SeedVR2 (plan 48, API 1.124, contracts/README.md "Upscale"): a video take made bigger, its sound copied back.
+# The native runner runs core ComfyUI's SeedVR2 nodes in a child Python process (child/upscale.py on the runner's
+# venv with its seedvr2 extra; ComfyUI's GPL-3.0 source fetched on first use), so the runner loads no component
+# (`uses: []`) and peak_gb is the child's whole peak (GOTCHAS.md). Generates exactly the canonical seedvr2 fixtures
+# (contracts/fixtures/registry/seedvr2.*.valid.json; tests/test_seedvr2.py).
+id: seedvr2-v1
+family: seedvr2
+title: SeedVR2 (Upscale)
+media: [video]
+runtimes:
+  native: {env: native, devices: [mps, cuda]}   # MPS measured; CUDA untested (plan 48 phase 4, in the backlog)
+licences:
+  seedvr2: {title: "SeedVR2 weights: Apache-2.0; ComfyUI (fetched on first use): GPL-3.0",
+            url: https://huggingface.co/Comfy-Org/SeedVR2}
+model:
+  help: "SeedVR2 restores a video in one step at a bigger size. 3B is the default (sharpest on drawn art); 7B is softer on lines, with more detail on real footage."
+  variant: {label: Model}
+  precision:
+    label: Precision
+    default: fp16
+    help: "Loaded as stored by the child process (ComfyUI computes in bf16 where it can). Not a choice."
+variants:
+  # Comfy-Org/SeedVR2 at the Hub's main on 2026-11-30 (files in diffusion_models/ and vae/; a copy placed by hand
+  # may keep them at the top of its folder: both match). Byte counts from the files on disk.
+  3b:
+    dir: seedvr2-3b-comfy
+    title: SeedVR2 3B
+    source: {repo: Comfy-Org/SeedVR2, revision: a31b4bb015e3c4c5e0f518cfbe071c808e3929ce,
+             allow_patterns: [diffusion_models/seedvr2_3b_fp16.safetensors, vae/seedvr2_ema_vae_fp16.safetensors],
+             licence: seedvr2, must_accept: true, gated: false, bytes: 7285593150}
+  7b:
+    dir: seedvr2-7b-comfy
+    title: SeedVR2 7B
+    source: {repo: Comfy-Org/SeedVR2, revision: a31b4bb015e3c4c5e0f518cfbe071c808e3929ce,
+             allow_patterns: [diffusion_models/seedvr2_7b_fp16.safetensors, vae/seedvr2_ema_vae_fp16.safetensors],
+             licence: seedvr2, must_accept: true, gated: false, bytes: 16981908774}
+    files: {dit: [seedvr2_7b_fp16.safetensors, diffusion_models/seedvr2_7b_fp16.safetensors]}
+# memory plans (core/registry.py): the Lost Lamb shot 1 draft, as the proof of concept's
+plan_media:
+  video: {width: 864, height: 480, frames: 124, fps: 24, duration_s: 5.17, has_audio: true}
+# presence, bytes and downloads only: the child loads them (native.py hands it the files)
+components:
+  dit: {files: [seedvr2_3b_fp16.safetensors, diffusion_models/seedvr2_3b_fp16.safetensors], dtype: stored,
+        precision: [fp16]}
+  vae: {files: [seedvr2_ema_vae_fp16.safetensors, vae/seedvr2_ema_vae_fp16.safetensors], dtype: stored,
+        precision: [fp16]}
+stages:
+  upscale:
+    title: Upscale
+    component: whole model
+    help: "Makes the video bigger in one step (SeedVR2 through core ComfyUI), its aspect kept; the sound is copied back as it is. Up to 20 s, in chunks of 125 frames."
+    uses: []
+    inputs: {model: Model}
+    outputs: {video: Video, report: Text}
+    reports: [report]
+    params:
+      source: {type: media, label: Take, default: null, accepts: [video], max_s: 20,
+               help: "The video take, up to 20 s."}
+      width: {type: int, label: Width, default: 1280, min: 16, max: 2048, step: 8,
+              help: "The new width (studio keeps the take's aspect)."}
+      height: {type: int, label: Height, default: 736, min: 16, max: 2048, step: 8,
+               help: "The new height."}
+      tiles: {type: enum, label: Tiles, default: "off", enum: ["off", "on"],
+              help: "On: the VAE in 512 px tiles, about 30 % slower, seams possible, much less memory. Studio's Auto turns it on when the untiled peak does not fit."}
+      color: {type: enum, label: Colour, default: lab, enum: [lab],
+              help: "lab: the colours matched back to the take."}
+    phases: [{id: load, label: Load model}, {id: encode, label: Encode}, {id: dit, label: Upscale},
+             {id: decode, label: Decode}, {id: mux, label: Sound}]
+    # measured (GOTCHAS.md, plan 48): 3B at 1280x736 x 124 frames 37.4 GB untiled, 27.5 GB tiled; the VAE encode's
+    # working set is about 30 GB at 1280x736 whatever the length. Planned at a whole chunk (125 frames). ponytail: the
+    # stage cannot see the variant, so this is 3B's; 7B adds about 9 GB (studio's plan adds it); every real run is
+    # larger than plan_media, so studio plans it at the host's whole budget and it never runs beside another
+    peak_gb: "7 + 0.18 * width * height / 1e6 * 125 if tiles == 'on' else max(30, 7 + 0.26 * width * height / 1e6 * 125)"
+
+# The assistant's recipes (API 1.71): the Assistant uses the upscale tool, not this workflow
+recipes:
+  - {name: upscale-default, title: Upscale (defaults), workflow: upscale,
+     params: {upscale.tiles: "off"}, note: "Studio sets the size from the take's aspect (the upscale tool)."}

@@ -32,6 +32,7 @@ func TestMediaRows(t *testing.T) {
 	e.native()
 	video, foreign, long := e.clipTake(userA, 3, true, nil), e.clipTake(userB, 3, true, nil), e.clipTake(userA, 10, true, nil)
 	audio, short, picture := e.audioTake(userA, 3), e.audioTake(userA, 1.5), e.image(userA)
+	mid := e.audioTake(userA, 3.5)
 	e.exec(`UPDATE takes SET bytes = 5 WHERE kind = 'video'`) // clipTake's objects are 5 bytes ("0.mp4")
 	session := e.call(userA, "POST", "/v1/studio/sessions", nil, 201)["id"].(string)
 	run := func(user, workflow string, inputs map[string]any, want int) map[string]any {
@@ -57,12 +58,12 @@ func TestMediaRows(t *testing.T) {
 	}
 	images := rows("image", ref(picture))
 	for want, inputs := range map[string]map[string]any{
-		"generate.videos[1].video: take " + foreign + " not found":                                  {"generate.videos": rows("video", ref(foreign))},
-		"generate.audios[1].audio: take " + short + " lasts 1.5 s; this input takes at least 2.0 s": {"generate.refs": images, "generate.audios": rows("audio", ref(short))},
-		"generate.videos[1].video: take " + audio + " is not a video":                               {"generate.videos": rows("video", ref(audio))},
-		"generate.videos: the takes last 16.0 s in all; at most 15.0 s":                             {"generate.videos": rows("video", ref(long), ref(long, "in", 4.0))},
-		"generate.audios[1].audio: the part lasts 1.0 s; this input takes at least 2.0 s":           {"generate.refs": images, "generate.audios": rows("audio", ref(audio, "in", 1.0, "out", 2.0))},
-		"generate.videos[1].video: a take is required":                                              {"generate.videos": []any{map[string]any{"sound": "silent"}}},
+		"generate.videos[1].video: take " + foreign + " not found":      {"generate.videos": rows("video", ref(foreign))},
+		"generate.videos[1].video: take “tone” is not a video":          {"generate.videos": rows("video", ref(audio))},
+		"generate.videos: the takes last 16.0 s in all; at most 15.0 s": {"generate.videos": rows("video", ref(long), ref(long, "in", 4.0))},
+		// API 1.117: a 1.5 s audio is padded to 2 s, not refused, and counted so: 10 + 3.5 + 2 (15.0 s unpadded)
+		"generate.audios: the takes last 15.5 s in all; at most 15.0 s": {"generate.refs": images, "generate.audios": rows("audio", ref(long, "in", 0.0, "out", 10.0), ref(mid), ref(short))},
+		"generate.videos[1].video: a take is required":                  {"generate.videos": []any{map[string]any{"sound": "silent"}}},
 	} {
 		if got := run(userA, "minimax-h3-references", inputs, 422); got["detail"] != want {
 			t.Errorf("%s: %v", want, got["detail"])

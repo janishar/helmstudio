@@ -317,7 +317,12 @@ def test_a_file_two_components_read_counts_once(tmp_path, monkeypatch):
 
 def test_minimax_h3_pack_publishes_the_canonical_fixtures():
     values, _, packs = registry.build("native")
-    assert [p.name for p in packs] == ["minimax_h3", "zonos3"]  # zonos3: tests/test_zonos3.py
+    assert [p.name for p in packs] == [
+        "minimax_h3",
+        "revoice",
+        "seedvr2",
+        "zonos3",
+    ]  # zonos3, revoice, seedvr2: their own tests
     want_nodes = fixture("minimax-h3.nodes.valid.json")["nodes"]
     kinds = {n["kind"] for n in want_nodes}
     assert [n for n in values["nodes"]["nodes"] if n["kind"] in kinds] == want_nodes
@@ -532,6 +537,18 @@ def test_minimax_h3_generate_runs_the_binary_and_returns_a_video(tmp_path, monke
            for f, m in run["media"]]  # fmt: skip
     assert got == [("--ref-audio", ["audio"], 2.0), ("--ref-video", ["video", "audio"], 2.5),
                    ("--ref-silent-video", ["video"], 2.5), ("--ref-silent-video", ["video"], 2.5)]  # fmt: skip
+    # API 1.117: a 0.9 s audio part is padded with silence at its end to 2.0 s (apad), and counts 2.0 s in the total
+    short = params | {"refs": refs["refs"], "audios": [{"audio": take("audio", w, **{"in": 0.5, "out": 1.4})}]}
+    native.generate(ctx, short, {k: x for k, x in frames.items() if x is not None})
+    m = json.loads(log.read_text())["media"]
+    assert [(f, round(float(x["format"]["duration"]), 2)) for f, x in m] == [("--ref-audio", 2.0)]
+    long = sound.with_name("long.wav")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=sample_rate=32000:d=14", str(long)],
+                   check=True)  # fmt: skip
+    over = short | {"audios": [{"audio": take("audio", long.read_bytes(), duration_s=14.0, **{"in": 0, "out": 13.5})},
+                               *short["audios"]]}  # fmt: skip
+    with pytest.raises(RunError, match=r"^generate: the sound references last 15\.5 s in all; at most 15\.0 s$"):
+        native.generate(ctx, over, {k: x for k, x in frames.items() if x is not None})
     # refused before the child starts, with the contract's texts
     log.unlink()
     for change, why in [
@@ -691,3 +708,14 @@ def test_qwens_enhancers_are_per_task_add_ons_named_as_the_boards(tmp_path, monk
         "text_enhancer": ("Text enhancer", "Enhancer", "PE-T2I", False),
         "edit_enhancer": ("Edit enhancer", "Enhancer", "PE-I2I", True),
     }
+
+
+def test_echo_plans_memory_for_every_workflow_once_its_model_is_present():
+    """A present echo/tiny plans every echo workflow (registry.memory_plans); echo-upscale's video source is planned at
+    model.yaml plan_media, so a restarted fake host with the model downloaded publishes instead of raising KeyError."""
+    loaded = pack.for_env("fake")
+    (echo,) = [p for p, _ in loaded]
+    nodes = {k: n for _, ns in loaded for k, n in ns.items()} | pack.core_nodes()
+    impls, schemas_ = {k: n for k, (_, n) in nodes.items()}, {k: s for k, (s, _) in nodes.items()}
+    for variant in echo.spec["variants"]:
+        assert registry.memory_plans(echo, variant, "bf16", impls, schemas_) is not None

@@ -6,7 +6,8 @@
 // Generic: it reads the rows param's item schema (a `Lora` field, a float, an enum), nothing of one family.
 import { useEffect, useRef, useState } from "react";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
-import { openMenu } from "@/components/context-menu";
+import { openMenu, type Item } from "@/components/context-menu";
+import { useMenuTools } from "@/components/assistant/tools";
 import { ErrorNote, Modal } from "@/components/kit";
 import { Pic, Tile, VisualPicker } from "@/components/create/visual-picker";
 import { message, type S } from "@/lib/api";
@@ -298,6 +299,55 @@ function Picker({
       setError(message(e));
     }
   }
+  /** A LoRA's menu (ContextMenus frame 11; plan 46: the Assistant's too): Add onto the stack; yours Rename and
+   * Delete (its inline confirm). */
+  const loraMenu = (l: (typeof shown)[number]): { title: string; items: Item[] } => {
+    const why = fitReason(l, family);
+    return {
+      title: l.name,
+      items: [
+        {
+          id: "lora.add",
+          label: "Add",
+          icon: Plus,
+          off: why ?? undefined,
+          onPick: () => {
+            onPick([l.id]);
+            onClose();
+          },
+        },
+        l.source === "mine" && "-",
+        l.source === "mine" && {
+          id: "lora.rename",
+          label: "Rename",
+          icon: Pencil,
+          onPick: () => setRenaming({ id: l.id, name: l.name }),
+        },
+        l.source === "mine" && {
+          id: "lora.delete",
+          label: "Delete",
+          icon: Trash2,
+          danger: true,
+          onPick: () => setDeleting(l.id),
+        },
+      ],
+    };
+  };
+  // the picker's LoRAs are actions while it is open; Rename with a value saves the name (owner pick 5), Delete
+  // opens its inline confirm
+  useMenuTools(
+    "Create · Add LoRA",
+    (on) => {
+      const l = shown.find((x) => x.id === on);
+      return l ? loraMenu(l) : null;
+    },
+    async (on, id, name) => {
+      if (id !== "lora.rename") return null;
+      await renameLora(on, name);
+      return name;
+    },
+    { confirms: ["lora.delete"], shown: () => shown.map((l) => l.id) },
+  );
 
   const icon = "grid size-6 place-items-center rounded-lg bg-s3 text-t2 hover:text-t1";
   const small = "chip h-6 px-2 text-[11px]";
@@ -430,32 +480,7 @@ function Picker({
             onContextMenu={(e) =>
               renaming?.id !== l.id &&
               // docs/mock/ContextMenus.dc.html frame 11: Add onto the stack; yours Rename and Delete (its inline confirm)
-              openMenu(e, {
-                title: l.name,
-                items: [
-                  {
-                    label: "Add",
-                    icon: Plus,
-                    off: why ?? undefined,
-                    onPick: () => {
-                      onPick([l.id]);
-                      onClose();
-                    },
-                  },
-                  l.source === "mine" && "-",
-                  l.source === "mine" && {
-                    label: "Rename",
-                    icon: Pencil,
-                    onPick: () => setRenaming({ id: l.id, name: l.name }),
-                  },
-                  l.source === "mine" && {
-                    label: "Delete",
-                    icon: Trash2,
-                    danger: true,
-                    onPick: () => setDeleting(l.id),
-                  },
-                ],
-              })
+              openMenu(e, loraMenu(l))
             }
           >
             {renaming?.id === l.id ? (

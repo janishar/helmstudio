@@ -78,11 +78,11 @@ function useAdminHosts() {
   return { hosts, queued, now, error, reload };
 }
 
-export function HostsAdmin() {
+export function HostsAdmin({ host = "" }: { host?: string }) {
   const { hosts, queued, now, error, reload } = useAdminHosts();
   const [titles, setTitles] = useState<Record<string, string>>({});
   const [names, setNames] = useState<Record<string, string>>({});
-  const [picked, setPicked] = useState("");
+  const [picked, setPicked] = useState(host);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
@@ -241,6 +241,8 @@ function HostSection({
   return (
     <section
       aria-label={`${c.host} ${machineText(c.machine)}`}
+      // a click anywhere on the card picks its host (the name's button stays for the keyboard)
+      onClick={onSelect}
       // docs/mock/ContextMenus.dc.html frame 12: the card's Unload all and the settings' Evict all, with their cards
       onContextMenu={(ev) =>
         openMenu(ev, {
@@ -263,7 +265,7 @@ function HostSection({
           ],
         })
       }
-      className={`panel flex min-w-0 flex-col gap-3.5 p-4 ${selected ? "outline-2 outline-offset-3 outline-a1" : ""}`}
+      className={`panel flex min-w-0 cursor-pointer flex-col gap-3.5 p-4 ${selected ? "outline-2 outline-offset-3 outline-a1" : ""}`}
     >
       <div className="flex items-center gap-3">
         <span

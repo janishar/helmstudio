@@ -98,6 +98,10 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.GET("/judge-tests/:id", c.getJudgeTestHandler)
 	group.POST("/takes/:id/pipeline", c.saveTakeAsPipelineHandler)
 	group.POST("/takes/:id/listen", c.listenHandler)
+	group.GET("/takes/:id/speakers", c.getSpeakersHandler) // API 1.122: Revoice
+	group.POST("/takes/:id/speakers", c.findSpeakersHandler)
+	group.POST("/takes/:id/revoice", c.revoiceHandler)
+	group.POST("/takes/:id/upscale", c.upscaleHandler) // API 1.124: Upscale
 	group.GET("/batches/:id/chat", c.getChatHandler)
 	group.POST("/batches/:id/chat", c.postChatHandler)
 	group.GET("/model-sources", c.modelSourcesHandler)
@@ -119,6 +123,7 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.GET("/skills/:skill", c.getSkillHandler)                               // API 1.64
 	group.GET("/skills/:skill/files/:file", c.getSkillFileHandler)               // API 1.64
 	group.GET("/model-guides/:family", c.getModelGuideHandler)                   // API 1.71
+	group.GET("/model-guides/:family/files/:file", c.getModelGuideFileHandler)   // API 1.121
 	group.GET("/plugins/:plugin", c.getPluginUseHandler)                         // API 1.70
 	group.POST("/plugins/:plugin/tools/:tool", c.runPluginToolHandler)           // API 1.70
 	group.GET("/admin/plugins", c.listPluginsHandler)                            // API 1.61
@@ -820,6 +825,56 @@ func (c *controller) listenHandler(ctx *gin.Context) {
 	reply(ctx, http.StatusAccepted, out, err)
 }
 
+// getSpeakersHandler: GET /takes/{id}/speakers — the take's scan (API 1.122).
+func (c *controller) getSpeakersHandler(ctx *gin.Context) {
+	out, err := c.service.GetSpeakers(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), ctx.Query("separator"),
+		ctx.Query("board_id"), ctx.Query("block"))
+	reply(ctx, http.StatusOK, out, err)
+}
+
+// findSpeakersHandler: POST /takes/{id}/speakers — 202 with the scan (API 1.122); the body is optional.
+func (c *controller) findSpeakersHandler(ctx *gin.Context) {
+	body, err := optionalBody[dto.SpeakerScanRequest](ctx)
+	var out dto.SpeakerScan
+	if err == nil {
+		if body == nil {
+			body = &dto.SpeakerScanRequest{}
+		}
+		if detail := body.Validate(); detail != "" {
+			err = network.NewUnprocessableError(detail, nil)
+		} else {
+			out, err = c.service.FindSpeakers(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body,
+				ctx.Query("board_id"), ctx.Query("block"))
+		}
+	}
+	reply(ctx, http.StatusAccepted, out, err)
+}
+
+// revoiceHandler: POST /takes/{id}/revoice — 202 with the revoice run (API 1.122).
+func (c *controller) revoiceHandler(ctx *gin.Context) {
+	body, err := strictBody[dto.RevoiceRequest](ctx, false)
+	var out dto.Run
+	if err == nil {
+		out, err = c.service.Revoice(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
+	}
+	reply(ctx, http.StatusAccepted, out, err)
+}
+
+// upscaleHandler: POST /takes/{id}/upscale — 202 with the upscale run, or 200 with its plan (plan: true; API 1.124).
+func (c *controller) upscaleHandler(ctx *gin.Context) {
+	body, err := strictBody[dto.UpscaleRequest](ctx, false)
+	if err != nil {
+		sendError(ctx, err)
+		return
+	}
+	plan, run, err := c.service.Upscale(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
+	if plan != nil {
+		reply(ctx, http.StatusOK, plan, err)
+		return
+	}
+	reply(ctx, http.StatusAccepted, run, err)
+}
+
 // saveTakeAsPipelineHandler: POST /takes/{id}/pipeline — 201 with the new pipeline; the body is optional.
 func (c *controller) saveTakeAsPipelineHandler(ctx *gin.Context) {
 	body, err := optionalBody[dto.TakePipeline](ctx)
@@ -1128,6 +1183,12 @@ func (c *controller) getSkillFileHandler(ctx *gin.Context) {
 // getModelGuideHandler: GET /model-guides/{family} (API 1.71).
 func (c *controller) getModelGuideHandler(ctx *gin.Context) {
 	out, err := c.service.GetModelGuide(ctx.Param("family"))
+	reply(ctx, http.StatusOK, out, err)
+}
+
+// getModelGuideFileHandler: GET /model-guides/{family}/files/{file} (API 1.121).
+func (c *controller) getModelGuideFileHandler(ctx *gin.Context) {
+	out, err := c.service.GetModelGuideFile(ctx.Param("family"), ctx.Param("file"))
 	reply(ctx, http.StatusOK, out, err)
 }
 

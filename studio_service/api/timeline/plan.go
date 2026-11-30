@@ -100,13 +100,15 @@ func FrameAt(doc Doc, f int, takes map[string]Take) Frame {
 	v1t := doc.Tracks[0]
 	dins := make([]int, len(v1t.Clips)+1)
 	for k, c := range v1t.Clips {
-		dins[k] = c.din()
+		if !c.Off && (k == 0 || !v1t.Clips[k-1].Off) { // 1.115: a dissolve next to an off clip plays as a cut
+			dins[k] = c.din()
+		}
 	}
 	for k, c := range v1t.Clips {
 		kind, a := Kind(c, takes), g.F(val(c.At))
 		ln := Len(c, kind, g, false)
 		start, end := a-dins[k]/2, a+ln+dins[k+1]/2
-		if kind == "slot" || f < start || f >= end {
+		if kind == "slot" || c.Off || f < start || f >= end { // 1.115: off is black and silence
 			continue
 		}
 		mixIn, mixOut := 1.0, 0.0
@@ -140,7 +142,7 @@ func FrameAt(doc Doc, f int, takes map[string]Take) Frame {
 	for ti := 1; ti < len(doc.Tracks); ti++ {
 		t := doc.Tracks[ti]
 		for _, c := range t.Clips {
-			if c.Take() == "" || c.Offline || *c.Mute || *t.Mute {
+			if c.Take() == "" || c.Offline || c.Off || *c.Mute || *t.Mute {
 				continue
 			}
 			a := g.F(val(c.At))
@@ -220,7 +222,7 @@ func (x Crossfade) Mode() string {
 
 // Xfade is c's Crossfade into next, nil without one (an offline take dips).
 func Xfade(doc Doc, c Clip, takes map[string]Take) *Crossfade {
-	if c.Crossfade == nil || *c.Crossfade == 0 || c.Take() == "" || c.Hold != nil {
+	if c.Crossfade == nil || *c.Crossfade == 0 || c.Take() == "" || c.Hold != nil || c.Off { // 1.115: off is silence
 		return nil
 	}
 	g := NewGrid(doc.Target)
@@ -273,7 +275,7 @@ func Duck(doc Doc, takes map[string]Take) (*float64, [][2]float64) {
 	g, spans := NewGrid(doc.Target), [][2]float64{}
 	for _, t := range doc.Tracks[1:] {
 		for _, c := range t.Clips {
-			if val2(t.Mute) || val2(c.Mute) || c.Offline || c.Take() == "" || takes[c.Take()].Sound != "voice" {
+			if val2(t.Mute) || val2(c.Mute) || c.Offline || c.Off || c.Take() == "" || takes[c.Take()].Sound != "voice" {
 				continue
 			}
 			a, e := g.F(val(c.At)), g.F(val(c.At))+Len(c, "video", g, true)
@@ -337,7 +339,7 @@ func ExportPlan(doc Doc, takes map[string]Take) Plan {
 	p := Plan{Reasons: []Reason{}, Blocked: []Reason{}}
 	for _, t := range doc.Tracks {
 		for _, c := range t.Clips {
-			if c.Offline {
+			if c.Offline && !c.Off { // 1.115: an off clip is not read
 				p.Blocked = append(p.Blocked, Reason{"offline", c.ID})
 			}
 		}
@@ -349,7 +351,7 @@ func ExportPlan(doc Doc, takes map[string]Take) Plan {
 	why := func(code, cid string) { p.Reasons = append(p.Reasons, Reason{code, cid}) }
 	for _, c := range doc.Tracks[0].Clips {
 		cid := c.ID
-		if c.Take() == "" {
+		if c.Take() == "" || c.Off { // 1.115: an off clip is laid as an empty slot
 			why("gap", cid)
 			continue
 		}
@@ -422,7 +424,7 @@ func ExportPlan(doc Doc, takes map[string]Take) Plan {
 	inputs, seen := int64(0), map[string]bool{}
 	for _, t := range doc.Tracks {
 		for _, c := range t.Clips {
-			if tk, ok := takes[c.Take()]; ok && !seen[c.Take()] {
+			if tk, ok := takes[c.Take()]; ok && !c.Off && !seen[c.Take()] {
 				seen[c.Take()], inputs = true, inputs+tk.Bytes
 			}
 		}
@@ -434,7 +436,7 @@ func ExportPlan(doc Doc, takes map[string]Take) Plan {
 	for ti, t := range doc.Tracks {
 		for _, c := range t.Clips {
 			tk, ok := takes[c.Take()]
-			if !ok || c.Offline || *c.Mute || *t.Mute || (ti == 0 && !(tk.Kind == "video" && tk.HasAudio)) {
+			if !ok || c.Offline || c.Off || *c.Mute || *t.Mute || (ti == 0 && !(tk.Kind == "video" && tk.HasAudio)) {
 				continue
 			}
 			s := PlanSound{Clip: c.ID, Track: t.Name, SampleRate: tk.SampleRate}
@@ -582,7 +584,7 @@ func RerenderSteps(doc Doc, takes map[string]Take, clips []string, keyframes map
 	var v1 []Clip // 1.32: named audio-track clips (lines) too
 	for ti, t := range doc.Tracks {
 		for _, c := range t.Clips {
-			if (clips != nil && slices.Contains(clips, c.ID)) || (clips == nil && ti == 0 && c.Take() != "") {
+			if !c.Off && ((clips != nil && slices.Contains(clips, c.ID)) || (clips == nil && ti == 0 && c.Take() != "")) { // 1.115
 				v1 = append(v1, c)
 			}
 		}

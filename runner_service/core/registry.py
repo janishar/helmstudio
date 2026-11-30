@@ -24,6 +24,8 @@ log = logging.getLogger(__name__)
 MODELS_BUDGET = 768 * 1024  # bytes of the models value (NATS max_payload 1 MB)
 KINDS = ("nodes", "workflows", "models", "voices", "loras", "looks", "guides")
 CARD_MAX, GUIDE_MAX = 800, 24576  # characters of a guide's card and of the whole guide (API 1.71)
+GUIDE_FILES, FILE_MAX = 8, 65536  # a guide's guide/ files and the characters of each (API 1.121)
+FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,59}\.(md|txt)")
 
 
 def build(env: str = ENV) -> tuple[dict[str, dict], dict, list]:
@@ -140,6 +142,12 @@ def standard_errors(workflow: dict, node_schemas: dict) -> list[str]:
             ok = p["type"] in STANDARD_TYPES[field]
         elif field == "refs":
             ok = image_rows
+        elif field in ("ref_videos", "ref_audios"):  # API 1.116: rows with a media field taking video / audio
+            want = "video" if field == "ref_videos" else "audio"
+            ok = p["type"] == "rows" and any(
+                isinstance(v, dict) and v.get("type") == "media" and want in (v.get("accepts") or [])
+                for v in item.values()
+            )
         elif field == "from":  # a shot's video (MMAudio's video to sound)
             ok = p["type"] == "media" and "video" in (p.get("accepts") or [])
         else:  # first, last
@@ -190,9 +198,24 @@ def guides(loaded, workflows: list, node_schemas: dict) -> list[dict]:
                 raise ValueError(f"{p.name} recipe {r['name']}: no workflow {r['workflow']} in the pack")
             if r["workflow"] in here and (errs := recipe_errors(r, here[r["workflow"]], node_schemas)):
                 raise ValueError(f"{p.name} recipe {r['name']}: {'; '.join(errs[:3])}")
-        out.append({"family": p.family, "title": p.spec["title"], "card": c, "guide": text,
-                    "recipes": p.spec.get("recipes", [])})  # fmt: skip
+        g = {"family": p.family, "title": p.spec["title"], "card": c, "guide": text,
+             "recipes": p.spec.get("recipes", [])}  # fmt: skip
+        if files := guide_files(p):
+            g["files"] = files
+        out.append(g)
     return out
+
+
+def guide_files(p) -> dict[str, str]:
+    """The pack's guide/ files (API 1.121), name to text: at most GUIDE_FILES, .md or .txt, each FILE_MAX characters.
+    ValueError when one is off."""
+    d = p.dir / "guide"
+    files = {f.name: f.read_text() for f in sorted(d.iterdir()) if f.is_file()} if d.is_dir() else {}
+    if len(files) > GUIDE_FILES or any(
+        not FILE_NAME.fullmatch(n) or not 0 < len(t) <= FILE_MAX for n, t in files.items()
+    ):
+        raise ValueError(f"packs/{p.name}/guide: at most {GUIDE_FILES} .md or .txt files of 1-{FILE_MAX} characters")
+    return files
 
 
 def models_value(loaded, impls: dict, node_schemas: dict, env: str = ENV) -> dict:

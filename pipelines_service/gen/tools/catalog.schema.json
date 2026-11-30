@@ -312,6 +312,34 @@
                 "additionalProperties": {
                   "$ref": "#/$defs/action"
                 }
+              },
+              "items": {
+                "type": "object",
+                "description": "from 1.118 (plan 46): the screen's menu item ids (`*` a part named by the thing, such as a lane id) and the things whose menus hold them; the coverage test keeps them and the builders in step",
+                "propertyNames": {
+                  "pattern": "^[a-z][a-z0-9_.*-]{0,127}$"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "required": [
+                    "on"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "on": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z]{1,16}$"
+                      }
+                    },
+                    "yours": {
+                      "type": "boolean"
+                    }
+                  }
+                }
               }
             }
           }

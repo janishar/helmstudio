@@ -321,6 +321,19 @@ export const api = {
           skipped: [],
         });
       }
+      // API 1.123: Sound › Revoice… as a board run of the shot
+      case "/v1/studio/magic/boards/{board_id}/blocks/{block}/revoice": {
+        const refused = stale(b, body.revision);
+        if (refused) return refused;
+        const block = o.params!.path!.block;
+        start(b, [block]);
+        b.revision++;
+        return res(202, {
+          board: answer(b),
+          started: [{ block, run_id: b.runs.at(-1)!.run_id }],
+          skipped: [],
+        });
+      }
       case "/v1/studio/magic/boards/{board_id}/assets/{asset_id}/views": {
         const refused = stale(b, body.revision);
         if (refused) return refused;

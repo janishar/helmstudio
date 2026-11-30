@@ -1,4 +1,4 @@
-.PHONY: dev test test-torch lint gen image image-cuda h3 zonos3 zonos3-cuda zonos3-get
+.PHONY: dev test test-torch lint gen image image-cuda h3 zonos3 zonos3-cuda zonos3-get revoice seedvr2
 # uv 0.13.8 is required (pyproject [tool.uv] required-version); `uvx --from uv==0.13.8 uv` stands in for an older uv
 UV ?= $(shell uv --version 2>/dev/null | grep -q '^uv 0.13.8' && echo uv || echo 'uvx --from uv==0.13.8 uv')
 
@@ -10,10 +10,11 @@ dev:
 test:
 	$(UV) run pytest -q
 
-# the torch env: unit tests including the torch loader (CPU/MPS, tiny tensors); `-m gpu` loads real weights
+# the torch env: unit tests including the torch loader (CPU/MPS, tiny tensors); `-m gpu` loads real weights. The
+# revoice and seedvr2 extras go with it: uv sync is exact, a sync without them would remove their packages
 test-torch:
-	$(UV) sync --extra torch
-	$(UV) run --extra torch pytest -q
+	$(UV) sync --extra torch --extra revoice --extra seedvr2
+	$(UV) run --extra torch --extra revoice --extra seedvr2 pytest -q
 
 lint:
 	$(UV) run ruff check .
@@ -73,6 +74,21 @@ zonos3-get:
 	  { echo "$(ZONOS3_TAR) does not match the release's SHA256SUMS: refused"; rm -f $$d/$(ZONOS3_TAR); exit 1; }; \
 	tar -xzf $$d/$(ZONOS3_TAR) -C $(ZONOS3_BUILD) && rm -f $$d/$(ZONOS3_TAR) $$d/SHA256SUMS && \
 	echo "zonos3-server $(ZONOS3_RELEASE) in $(ZONOS3_BUILD)"
+
+# the revoice pack (packs/revoice, plan 47): its models' packages are the runner's revoice extra (synced with the torch
+# one); this fetches Seed-VC's pinned source into the runner's cache, checked by SHA-256 (GPL-3.0: only the child puts
+# it on sys.path; never in the repo, never imported by the runner). About 54 MB; the weights are the pack's components.
+# The runner fetches it on the first Revoice when it is missing (packs/revoice/native.py setup()).
+# REVOICE_HOME (default RUNNER_CACHE/revoice) moves it.
+revoice:
+	$(UV) run --extra torch --extra revoice --extra seedvr2 python -m packs.revoice.native
+
+# the seedvr2 pack (packs/seedvr2, plan 48): ComfyUI's few extra packages are the runner's seedvr2 extra; this only
+# fetches ComfyUI v0.46.4's pinned commit by git (the owner's fork, then upstream; GPL-3.0: only the child puts it on
+# sys.path, never in the repo, never imported by the runner) into the runner's cache. The runner fetches it on the first
+# Upscale when it is missing (packs/seedvr2/native.py setup()). SEEDVR2_HOME (default RUNNER_CACHE/seedvr2) moves it.
+seedvr2:
+	$(UV) run --extra torch --extra revoice --extra seedvr2 python -m packs.seedvr2.native
 
 image:
 	docker build -t helmstudio/runner:dev .

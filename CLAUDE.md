@@ -31,4 +31,7 @@
   or changed UI element updates it in the same piece of work (owner, 2026-11-27: "we will always refer to that system for
   ui element and keep it uptodate to new additoin or changes"). A copy of its files lives in
   [docs/design-system/](docs/design-system/) (owner: "yes keep it docs/"); change both together.
+- **Less words in the UI.** Every board, mock and screen uses as few words as possible: one thing per line, no helper
+  sentences or repeated context, only what the user needs to decide or act (owner, 2026-11-30: "make it a global rule to
+  be less verbose"; design system "Content fundamentals").
 - **Docs live under docs/**, organised by topic; never a loose plan or spec file at the root.

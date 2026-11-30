@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "provider": "claude-code-bridge-7d1e5c2a",
+  "model": "claude-sonnet",
+  "name_sessions": true,
+  "run_pipelines": true
+}

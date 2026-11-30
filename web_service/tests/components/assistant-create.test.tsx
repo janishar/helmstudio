@@ -18,6 +18,7 @@ import { leftForm } from "@/lib/workflow";
 import { asked, type Asked, type Outcome } from "@/lib/assistant";
 import { api, type S } from "@/lib/api";
 import { answer, take } from "./helpers";
+import { coverage } from "./coverage";
 
 vi.mock("@/lib/runs", async (orig) => ({
   ...(await orig<typeof import("@/lib/runs")>()),
@@ -261,6 +262,26 @@ describe("Create's actions", () => {
       text: "Length: the longest is 13.4 s",
       error: "Length: the longest is 13.4 s (321 frames at 24 fps)",
     });
+  });
+
+  it("the summary reads a field at its default as its value, marked default, never empty (alpha.9)", async () => {
+    // the owner's chat: Set Length 5.2 s, Steps 8, Seed "done", then the summary read them back empty (it read the
+    // run's inputs, which leave defaults out) and the model thought its sets had failed
+    const { reg, call } = start();
+    const at = (key: string) =>
+      (reg.summary().fields as unknown as { fields: Record<string, unknown>[] }).fields.find(
+        (x) => x.key === key,
+      )!;
+    await waitFor(() => expect(at("duration.frames")).toBeTruthy());
+    const first = at("duration.frames");
+    expect(first).toMatchObject({ default: true, seconds: expect.any(Number) });
+    expect(first).toMatchObject({ value: 49, seconds: 2 });
+    await call("change", { key: "duration.frames", value: 121 });
+    expect(at("duration.frames")).toMatchObject({ value: 121, seconds: 5 });
+    expect(at("duration.frames").default).toBeUndefined();
+    await call("change", { key: "duration.frames", value: 49 });
+    expect(at("duration.frames")).toMatchObject({ value: 49, default: true });
+    expect(reg.summary().errors).toBeUndefined(); // API 1.118: no red line, no errors part
   });
 
   it("an unknown workflow is not installed: get it in Models", async () => {
@@ -524,5 +545,43 @@ describe("Create's actions", () => {
       status: "failed",
       text: "Colour: not on this form",
     });
+  });
+});
+
+// plan 46 phase 4 (owner, 2026-11-29: Create and the Gallery first): a take's menu is Create's action list
+describe("menu and press in Create", () => {
+  it("every take and failed run menu item has an id listed under create in actions.json", async () => {
+    const t = take({ session_id: "s1", title: "Shot 2" });
+    const v = take({ session_id: "s1", title: "Clip", kind: "video" });
+    const failedRun = {
+      id: RUN,
+      session_id: "s1",
+      workflow_id: workflow.id,
+      inputs: {},
+      status: "failed",
+      progress: null,
+      error: "out of memory",
+      outputs: [],
+      host: "mac",
+    } as unknown as S<"Run">;
+    const { reg, posts } = start({ takes: [t, v], runs: [failedRun] });
+    await screen.findByRole("button", { name: "Take, Shot 2" });
+    const spec = reg.current()!.spec;
+    const menus = await Promise.all(
+      [t.id, v.id, RUN, "selection"].map(async (on) => {
+        const m = spec.menu!(on);
+        return m ? [...m.items, ...(m.load ? await m.load() : [])] : [];
+      }),
+    );
+    // review of alpha.9: a failed run's Retry (a GPU run) and Delete ask on their cards, nothing sent before Yes
+    const retry = await spec.press!(RUN, "run.retry");
+    expect(asked(retry) && retry.card).toMatchObject({ kind: "generate", tags: ["uses the GPU"] });
+    const del = await spec.press!(RUN, "run.delete");
+    expect(asked(del) && del.card).toMatchObject({ kind: "delete", danger: true });
+    expect(posts).toEqual([]);
+    const c = coverage("create", menus);
+    if (process.env.DUMP_IDS) console.log(JSON.stringify({ noId: c.noId, ids: c.ids.sort() }));
+    expect(c.noId).toEqual([]);
+    expect(c.unlisted).toEqual([]);
   });
 });

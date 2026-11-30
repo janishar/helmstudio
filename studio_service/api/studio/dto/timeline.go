@@ -421,8 +421,14 @@ func (b *TimelineRerender) Validate() string {
 
 // TimelineExportCreate is the export's and the plan's body.
 type TimelineExportCreate struct {
-	Revision *int    `json:"revision"`
-	Host     *string `json:"host"`
+	Revision *int           `json:"revision"`
+	Host     *string        `json:"host"`
+	Upscale  *ExportUpscale `json:"upscale"` // API 1.124: Upscale them first
+}
+
+// ExportUpscale is the export's Upscale them first (API 1.124, plan 48 phase 3).
+type ExportUpscale struct {
+	Model string `json:"model"`
 }
 
 // Validate checks the shapes.
@@ -432,6 +438,8 @@ func (b *TimelineExportCreate) Validate() string {
 		return "revision must be at least 1"
 	case b.Host != nil && !HostName.MatchString(*b.Host):
 		return "host must be a host name"
+	case b.Upscale != nil && b.Upscale.Model != "3b" && b.Upscale.Model != "7b":
+		return "upscale.model must be 3b or 7b"
 	}
 	return ""
 }
@@ -484,8 +492,10 @@ type TimelineTake struct {
 	Seed          *int64                `json:"seed"`
 	WorkflowID    *string               `json:"workflow_id"`
 	WorkflowTitle *string               `json:"workflow_title"`
-	RenderS       *float64              `json:"render_s,omitempty"` // API 1.60: made_with.render_s
-	Sound         *string               `json:"sound,omitempty"`    // 1.106, an audio take: its class (ducking)
+	RenderS       *float64              `json:"render_s,omitempty"`   // API 1.60: made_with.render_s
+	Sound         *string               `json:"sound,omitempty"`      // 1.106, an audio take: its class (ducking)
+	RevoiceOf     string                `json:"revoice_of,omitempty"` // 1.123: the take a revoiced take changed
+	UpscaleOf     string                `json:"upscale_of,omitempty"` // 1.124: the take an upscaled take upscaled
 }
 
 // TimelineProblem is one broken rule.
@@ -582,6 +592,16 @@ type ExportPlan struct {
 	Host           *string              `json:"host"`
 	Env            *string              `json:"env"`
 	Hardware       *bool                `json:"hardware"`
+	BelowCanvas    []BelowCanvas        `json:"below_canvas"` // API 1.124: always sent
+}
+
+// BelowCanvas is a V1 clip whose take is smaller than the canvas and could be upscaled to it (API 1.124).
+type BelowCanvas struct {
+	Clip    string  `json:"clip"`
+	TakeID  string  `json:"take_id"`
+	Width   int     `json:"width"`
+	Height  int     `json:"height"`
+	Seconds float64 `json:"seconds"`
 }
 
 // MediaJob is an export or frame job.
@@ -604,6 +624,7 @@ type MediaJob struct {
 	FinishedAt   *time.Time `json:"finished_at"`
 	VideoTakeID  *string    `json:"video_take_id,omitempty"` // API 1.79, mux only
 	SendID       *string    `json:"send_id,omitempty"`       // API 1.82, bake only
+	Upscale      any        `json:"upscale,omitempty"`       // API 1.124: an export's Upscale them first
 }
 
 // MediaJobList is GET …/exports.

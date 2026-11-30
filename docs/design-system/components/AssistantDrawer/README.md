@@ -2,7 +2,7 @@
 
 The Assistant drawer (assistant/assistant.tsx, `ast drw`): a 340px panel on the right, its header, what it sees, the thread and the composer. On a phone it is a bottom sheet (`ast sheet`).
 
-- Box: fixed 14px from the top, right and bottom, 340px, 16px padding, 34 / 14 corners, `s1` with a top sheen and a deep left shadow; parts 10px apart. Full screen (`full`) starts at 104px from the left and centres a 720px column. Its buttons carry the drawer's bevel (light top, dark bottom, small drop) except `x` and `un`.
+- Box: fixed 14px from the top, right and bottom, 340px, 16px padding, 34 / 14 corners, `s1` with a top sheen and a deep left shadow; parts 10px apart. Full screen (`full`) starts at 104px from the left and centres a 720px column. Full screen adds a size toggle (`ib`) before its Minimize-2 button, its icon and name what a click does: A↓ "Compact" while Relaxed, A↑ "Relaxed" while Compact. Relaxed, the default in full screen, makes the column's text and controls 1.2× (`full relaxed`, CSS zoom; the header stays). Remembered in the browser; the drawer is always Compact (owner, 2026-11-30). Its buttons carry the drawer's bevel (light top, dark bottom, small drop) except `x` and `un`.
 - Header `dh`: the Assistant mark (26px, 9px corners, the green gradient `#d8f58c` → `#3c9a2e`, white glyph), then 32px icon buttons `ib` (10px corners, `s3`, `t2`; open is `s5` with `t1`): Memory, Chats, Hub, Full screen, Minimize, and the 28px Close `x`. A Working or Waiting chip takes the title's place.
 - `where`: "Sees" and pills (`s3`, `t1b`, 11px). `rem`: one 11px line, amber `#f2c14e` for a remote model, `t2` with `local`.
 - Thread `thr`: a column 10px apart that fades in over its top 40px and sticks to the end. Its words `msg`: `s2`, 18 / 6 corners, 13/19, up to 94% wide. Yours `msg me`: right, `s4`, 18 18 6 18. A steer waits dimmed (`steer`). A notice `msg note`: amber text and 1px ring. Working `msg think`: `mono` 12px `t2` with a spinning `a2` loader.
@@ -15,3 +15,10 @@ The Assistant drawer (assistant/assistant.tsx, `ast drw`): a 340px panel on the 
 - The phone sheet: from 25% of the height to the bottom, 28px top corners, a 40×5 grab bar in `ln`, every tap target 44px.
 
 The amber, coral and green values are literals in the code, not tokens. The consumer provides the chat entries, the screen's name and the handlers; Enter sends, Shift+Enter breaks the line.
+- Check line (built, alpha.9 row 14, plan 46 phase 3; board docs/mock/AssistantControl.dc.html): a row of `al` after
+  a change, `chk`, 44px, 9px corners: a check in `ok` and "**Checked** · what it compared" on a 9% `a1` tint; `chk
+  dif` a triangle in amber, "**Doesn't match** · what differs" on an 11% amber tint and the frame it looked at (`fr`,
+  a 56 × 32 button, 6px corners, a 12% white ring; a tap opens it full screen); `chk nc` an eye-off in `t2`, "Not
+  checked by eye · why" in `t2`, no tint. The frame shows only on Doesn't match (owner, 2026-11-29). A press line
+  names the menu item in its words ("Shot 2 › Fit › Fill"); a read-more line has a book in `t2`, "Read more ·
+  <part>".

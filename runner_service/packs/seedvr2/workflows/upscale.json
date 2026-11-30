@@ -1,0 +1,35 @@
+{
+  "id": "upscale",
+  "title": "Upscale",
+  "family": "seedvr2",
+  "env": "native",
+  "media": "video",
+  "nodes": {
+    "model": {
+      "kind": "seedvr2/model",
+      "params": {
+        "variant": "3b",
+        "precision": "fp16"
+      }
+    },
+    "upscale": {
+      "kind": "seedvr2/upscale",
+      "in": {
+        "model": "model.model"
+      },
+      "params": {
+        "source": null,
+        "width": 1280,
+        "height": 736,
+        "tiles": "off",
+        "color": "lab"
+      }
+    },
+    "output": {
+      "kind": "output",
+      "in": {
+        "media": "upscale.video"
+      }
+    }
+  }
+}

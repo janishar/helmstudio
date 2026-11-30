@@ -132,10 +132,13 @@ class Chat:
         assert not schemas.message_errors(c), schemas.message_errors(c)
         return c
 
-    async def say(self, text: str, results: list | None = None, more: dict | None = None, **kw) -> dict:
+    async def say(
+        self, text: str, results: list | None = None, more: dict | None = None, top: dict | None = None, **kw
+    ) -> dict:
+        """`more`: fields of the screen; `top`: its own parts (API 1.118: errors, more)."""
         screen = {"route": self.route, "ids": {}, "roles": self.roles,
                   "as_of": now(), "hidden": False, "actions": ACTIONS,
-                  "fields": {"prompt": "@mara under a transparent umbrella"} | (more or {})}  # fmt: skip
+                  "fields": {"prompt": "@mara under a transparent umbrella"} | (more or {})} | (top or {})  # fmt: skip
         inp = {
             "kind": "message",
             "message_id": str(uuid.uuid4()),
@@ -262,6 +265,39 @@ async def test_a_repeated_action_that_already_took_answers_at_once_and_the_new_s
     assert "Already done: Switched to Image · Qwen Image" in c.asked()[2]["messages"][1]["content"]
 
 
+async def test_the_create_forms_errors_reach_the_model_first_and_a_default_reads_as_its_value(pool, fake):
+    """alpha.9 (owner, 2026-11-29: "assitant is failing"): the H3 References form showed both audio rows too short and
+    "Some settings are not valid"; the model saw none of it, set Length, LoRA, Steps and Seed, and read them back empty.
+    The tab's Create view now carries the errors per field and row, and each field's value marked default: the prompt
+    says the errors again after the screen, and the guide says to fix those first and only those."""
+    c = Chat(pool, fake)
+    c.script({"content": "Both audio references are too short."}, {"content": "Fine now."})
+    errors = [
+        {"where": "Create", "key": "generate.audios", "field": "Audio", "row": "<Audio 1>",
+         "text": "take 6a31aaaa-0000-4000-8000-000000000001 lasts 1.8 s; this input takes at least 2.0 s"},
+        {"where": "Create", "key": "generate.audios", "field": "Audio", "row": "<Audio 2>",
+         "text": "take 6a31aaaa-0000-4000-8000-000000000002 lasts 0.9 s; this input takes at least 2.0 s"},
+        {"where": "Create", "text": "Some settings are not valid: see the Inspector."},
+    ]  # fmt: skip
+    fields = {"fields": [
+        {"key": "duration.frames", "label": "Length", "type": "frames", "value": 125, "default": True, "seconds": 5.2},
+        {"key": "generate.steps", "label": "Steps", "type": "int", "value": 20, "default": True},
+    ]}  # fmt: skip
+    step = await c.say("check the error", more=fields, top={"errors": errors})
+    assert step["done"] and step["text"] == "Both audio references are too short."
+    content = c.asked()[0]["messages"][1]["content"]
+    tail = content.split("The form's errors now: fix these first, and only these")[1]
+    assert tail.index("<Audio 1>") < tail.index("<Audio 2>") < tail.index("Some settings are not valid")
+    assert "lasts 0.9 s; this input takes at least 2.0 s" in tail
+    assert '"value":125,"default":true' in content.split("The screen now")[1]
+    # the guide: read the errors first, fix what they name, never other fields; a default is set
+    assert "read them first and fix what each one names" in assistant.SYSTEM
+    assert "Never set other fields" in assistant.SYSTEM and "it is set, not empty" in assistant.SYSTEM
+    # a screen with no errors says nothing more
+    await c.say("and now?", top={"errors": []})
+    assert "The form's errors now" not in c.asked()[1]["messages"][1]["content"].split("User: and now?")[1]
+
+
 def test_the_repeat_guard_answers_only_a_repeat_of_the_last_action_that_holds():
     """Only the message's last action counts (a switchTo or preset between may have reset the field); adding a node
     or a clip again is a real ask; a third repeat keeps one "Already done"; another message never counts."""
@@ -285,6 +321,23 @@ def test_the_repeat_guard_answers_only_a_repeat_of_the_last_action_that_holds():
                                                    "done", line="Already done: switchTo line. The screen shows it; go on",
                                                    undo=True)]  # fmt: skip
     assert again(third, "switchTo", sw) == "Already done: switchTo line. The screen shows it; go on"
+
+
+def test_a_long_result_keeps_32000_characters_and_says_it_was_cut():
+    """API 1.114: a board up to 32000 characters of JSON stays whole (was cut at 8000); past that the cut says how to
+    read less, its text and note within the cap."""
+    c = {"id": "t:1:0", "name": "show_board", "args": {"board_id": "b"}}
+    board = {"board": {"blocks": [{"id": f"b{i}", "request": {"prompt": "rain " * 50}} for i in range(200)]}}
+    assert len(assistant.agents.compact(board)) > 32000
+    got = assistant._entry(c, "done", board)["result"]
+    assert set(got) == {"cut", "note"} and got["note"].startswith("cut at 32000 of ")
+    assert got["note"].endswith(": read less (show_board blocks or lane)")
+    assert len(got["cut"]) + len(got["note"]) < assistant.RESULT_MAX  # before JSON escapes its quotes
+    small = {"board": {"blocks": board["board"]["blocks"][:40]}}  # about 11500 characters: whole now
+    assert assistant._entry(c, "done", small)["result"] == small
+    other = assistant._entry(c | {"name": "search_takes"}, "done", board)["result"]
+    assert other["note"].endswith(": ask for less")
+    assert assistant.agents.cut_result(small)["note"].startswith("cut at 8000 of ")  # an agent node's cap stays
 
 
 async def test_admin_tools_are_never_offered_to_a_user(pool, fake):
@@ -960,10 +1013,14 @@ def test_tools_and_actions_never_share_a_name_and_actions_follow_the_route():
 def test_the_system_prompt_keeps_the_rules_first_then_the_helmstudio_knowledge():
     assert assistant.SYSTEM.startswith("You are the assistant inside helmstudio")
     s = assistant.SYSTEM
-    assert s.index("Answer in short plain text.") < s.index("How helmstudio works")
+    assert s.index("Keep every reply compact unless the user asks for more") < s.index("How helmstudio works")
     assert "switchTo takes a workflow id or title exactly as" in assistant.SYSTEM
     # API 1.71: the per-model facts live in the packs' guides; the knowledge points at them
     assert "read_model_guide" in assistant.SYSTEM and "Qwen Image 2.1 (image" not in assistant.SYSTEM
+    # API 1.126: stacks, and search_takes' stack_id (the catalog's arg)
+    assert "search_takes with stack_id" in s
+    # API 1.126: places, list_places and search_takes' place
+    assert "list_places" in s and "search_takes with place" in s
 
 
 # --- plugin tools (API 1.61)
@@ -1287,7 +1344,7 @@ CARDS = [{"family": "ltx", "title": "LTX-2.5", "card": "LTX-2.5 makes video with
 GUIDE = {"family": "qwen-image", "title": "Qwen Image 2.1", "card": CARDS[1]["card"], "downloaded": True,
          "guide": "## Card\n...\n## Pitfalls\n- Turbo ignores Steps.",
          "recipes": [{"name": "fast-draft", "title": "Fast draft", "workflow": "qwen-image",
-                      "params": {"model.variant": "turbo"}}]}  # fmt: skip
+                      "params": {"model.variant": "turbo"}}], "files": []}  # fmt: skip
 
 
 async def test_the_model_cards_follow_the_rules_before_skills_and_memories_and_never_change(pool, fake):
@@ -1333,6 +1390,19 @@ async def test_read_model_guide_returns_the_guide_and_makes_its_line(pool, fake)
                                 "undo": False}  # fmt: skip
     got = json.dumps(c.asked()[1]["messages"])
     assert "Turbo ignores Steps." in got and "fast-draft" in got  # the guide and its recipes reach the model
+
+
+async def test_read_model_guide_reads_one_file_whole_and_makes_its_line(pool, fake):
+    """API 1.121 (alpha.9 row 27): `file` reads one of the guide's files (an official prompt guide) whole."""
+    c = Chat(pool, fake)
+    c.guides, c.tool_names = CARDS, TOOLS + ["read_model_guide"]
+    c.tools.results = {"read_model_guide": {"family": "ltx", "title": "LTX-2.5", "file": "prompt-guide.md",
+                                            "text": "# LTX-2.5 prompt guide\nOne flowing paragraph."}}  # fmt: skip
+    c.script(calls(("read_model_guide", {"family": "ltx", "file": "prompt-guide.md"})), {"content": "Read."})
+    step = await c.say("write an ltx prompt")
+    assert step["lines"][0]["text"] == "Read prompt-guide.md · LTX-2.5"
+    assert "One flowing paragraph." in json.dumps(c.asked()[1]["messages"])
+    assert "read the prompt guide file its guide names" in assistant.SYSTEM.replace("\n", " ")
 
 
 async def test_an_unknown_family_is_a_plain_error_to_the_model(pool, fake):
@@ -1616,6 +1686,8 @@ MAGIC_TOOLS = TOOLS + [
     "make_views",
     "design_voice",
     "save_voice",
+    "revoice",
+    "upscale",
 ]
 ADD = [{"op": "add", "mode": "insert", "block": {"lane": "shots", "at": 96, "length": 48, "kind": "video",
                                                  "name": "Shot 3", "request": {"kind": "video"}, "takes": [],
@@ -1666,6 +1738,22 @@ class MagicTools(Tools):
                 "revision": 2, "plan": {"ask": True, "limit_minutes": 5, "ask_text": "1 line, no estimate yet"},
                 "frames": [], "rest": {"blocks": [], "names": ["Mara's voice"], "seconds": None, "host": None,
                                        "ask_text": "1 line, no estimate yet"}}}  # fmt: skip
+        if req["tool"] == "revoice":  # API 1.122: design_voice's preview shape
+            if req.get("confirmed"):
+                return {"tool": "revoice", "result": {"started": [{"run_id": str(uuid.uuid4())}], "seconds": 23}}
+            return {"tool": "revoice", "preview": {
+                "plan": {"ask": True, "limit_minutes": 5, "ask_text": "“Shot 1”, about 23 s", "seconds": 23},
+                "frames": [], "rest": {"blocks": [], "names": ["S1 → a voice from a take"], "seconds": 23, "host": None,
+                                       "ask_text": "“Shot 1”, about 23 s"}}}  # fmt: skip
+        if req["tool"] == "upscale":  # API 1.124: plan: true answers; otherwise revoice's preview shape
+            if req["args"].get("plan"):
+                return {"tool": "upscale", "result": {"model": "3b", "seconds": 282, "width": 1280, "height": 736}}
+            if req.get("confirmed"):
+                return {"tool": "upscale", "result": {"started": [{"run_id": str(uuid.uuid4())}], "seconds": 282}}
+            return {"tool": "upscale", "preview": {
+                "plan": {"ask": True, "limit_minutes": 2, "ask_text": "“Shot 1” to 1280×736", "seconds": 282},
+                "frames": [], "rest": {"blocks": [], "names": ["3B"], "seconds": 282, "host": "mac",
+                                       "ask_text": "“Shot 1” to 1280×736"}}}  # fmt: skip
         if req["tool"] == "save_voice":
             if not req.get("confirmed"):
                 return {"tool": "save_voice", "preview": {"revision": 2, "diff": {}, "warnings": [], "summary": "Changed Mara",
@@ -1833,6 +1921,34 @@ async def test_a_characters_voice_asks_to_hear_it_then_to_save_it(pool, fake):
     assert step["lines"][0]["text"] == "Saved the voice · Changed Mara"
 
 
+async def test_upscale_plans_without_a_card_then_asks_on_its_card(pool, fake):
+    # API 1.124 (plan 48, owner 2026-11-30: "yes build it"): plan: true answers at once; the run asks past the limit
+    c = magic_chat(pool, fake)
+    take = str(uuid.uuid4())
+    c.script(calls(("upscale", {"take_id": take, "size": "2x", "plan": True})),
+             calls(("upscale", {"take_id": take, "size": "2x"})), {"content": "Upscaling."})  # fmt: skip
+    (card,) = (await c.say("make shot 1 full size"))["cards"]
+    assert card["kind"] == "magic_run" and card["title"] == "Upscale “Shot 1” to 1280×736?"
+    assert card["rows"] == [{"label": "Runs", "value": "3B · about 5 min · mac"}]
+    step = await c.answer(card["id"])
+    assert step["lines"][0]["text"] == "Started 1 run"
+    assert c.tools.asked[-1]["confirmed"]
+    assert any(a["args"].get("plan") and not a.get("confirmed") for a in c.tools.asked)
+
+
+async def test_revoice_asks_on_its_card_and_the_yes_is_the_voice_ok(pool, fake):
+    # API 1.122 (plan 47, owner 2026-11-29: "Yes, build it"): revoice's magic_run card, its Yes the clone tick
+    c = magic_chat(pool, fake)
+    args = {"take_id": str(uuid.uuid4()), "speakers": [{"id": "S1", "take": {"take_id": str(uuid.uuid4())}}]}
+    c.script(calls(("revoice", args)), {"content": "Revoicing."})
+    (card,) = (await c.say("give speaker 1 that voice"))["cards"]
+    assert card["kind"] == "magic_run" and card["title"] == "Revoice “Shot 1”, about 23 s?"
+    assert card["note"] == "Yes means you have the right to use these voices."
+    step = await c.answer(card["id"])
+    assert step["lines"][0]["text"] == "Started 1 run"
+    assert c.tools.asked[-1]["confirmed"]
+
+
 async def test_auto_counts_magic_runs_and_asks_once_past_the_caps(pool, fake):
     # API 1.93: with Auto on, a Magic run within the limit counts in the hour; at a cap the next one asks (ask true)
     c = magic_chat(pool, fake)
@@ -1926,3 +2042,214 @@ async def test_a_call_that_runs_at_once_shows_its_line_running_then_done(pool, f
     assert [(x["status"], x["text"]) for x in steps[0]["lines"]] == [("running", "Checking the machines…")]
     assert [(x["status"], x["text"]) for x in steps[1]["lines"]] == [("done", "Checking the machines")]
     assert steps[2]["done"] and not steps[2]["lines"]
+
+
+# --- replays of the 2026-11-29 failures (plan 46 §5): a failed chat becomes a fixture before its fix is built
+
+H3_ROW = {"where": "Create", "key": "generate.audios", "field": "Audio", "row": "<Audio 1>",
+          "text": "take “Good morning, everyone” lasts 0.9 s; this input takes at least 2.0 s"}  # fmt: skip
+H3_FIELDS = {
+    "workflow": {"id": "minimax-h3-references", "title": "MiniMax H3 References", "family": "minimax-h3"},
+    "fields": [{"key": "generate.audios", "label": "Audio", "type": "rows",
+                "value": [{"audio": {"take_id": "6a31aaaa-0000-4000-8000-000000000002"}}]},
+               {"key": "generate.steps", "label": "Steps", "type": "int", "value": 20, "default": True}],
+}  # fmt: skip
+
+
+async def test_replay_check_the_error_in_create_gets_the_short_audio_line_first_and_whole(pool, fake):
+    """2026-11-29: "check the error" on Create's H3 References form missed the red line on an audio reference under
+    2 s (the summary had no errors). The screen as the tab builds it now: the line in `errors`, whole, and the big
+    workflow list left out whole in `more` (never the errors). The model gets the line uncut after the screen and
+    names it. With the H3 pad (1.117) the same form has no red line: no errors block, the answer says it is fine."""
+    c = Chat(pool, fake)
+    c.script({"content": "<Audio 1> lasts 0.9 s; this input takes at least 2.0 s. Pick a longer take."},
+             {"content": "No errors: <Audio 1> is padded to 2.0 s."})  # fmt: skip
+    form = [H3_ROW, {"where": "Create", "text": "Some settings are not valid: see the Inspector."}]
+    more = [{"part": "workflows", "what": "42 items", "chars": 4810}]
+    step = await c.say("check the error", more=H3_FIELDS, top={"errors": form, "more": more})
+    content = c.asked()[0]["messages"][1]["content"]
+    tail = content.split("The screen now")[1].split("The form's errors now: fix these first, and only these")[1]
+    assert H3_ROW["text"] in tail and tail.index("<Audio 1>") < tail.index("Some settings are not valid")
+    assert "readScreen {part} reads one whole" in tail and '"part":"workflows"' in tail
+    assert "<Audio 1>" in step["text"] and "0.9 s" in step["text"]
+    # padded: the same form, no red line
+    step = await c.say("check the error", more=H3_FIELDS, top={"errors": []})
+    assert "The form's errors now" not in c.asked()[1]["messages"][1]["content"].split("User: check the error")[-1]
+    assert step["text"].startswith("No errors")
+
+
+def _shot(i: int) -> dict:
+    prompt = f"Shot {i}: the fox crosses the field " + "at dusk, low sun, long shadows, " * 40
+    return {"id": f"s{i}", "lane": "shots", "kind": "video", "name": f"Shot {i}", "at_s": 5.0 * (i - 1),
+            "end_s": 5.0 * i, "status": "ready", "request": {"kind": "video", "model": "ltx-2.5", "prompt": prompt}}  # fmt: skip
+
+
+class BigBoard(MagicTools):
+    """studio's show_board on a board over 24 000 characters (API 1.114): short with neither blocks nor lane, the
+    lane whole when asked."""
+
+    def __init__(self, short: dict, lane: dict) -> None:
+        super().__init__()
+        self.short, self.lane = short, lane
+
+    async def __call__(self, req: dict) -> dict:
+        if req["tool"] != "show_board":
+            return await super().__call__(req)
+        assert not schemas.tools_errors("request", req), schemas.tools_errors("request", req)
+        self.asked.append(req)
+        return {"tool": "show_board", "result": self.lane if req["args"].get("lane") == "shots" else self.short}
+
+
+async def test_replay_a_big_board_comes_short_then_the_shots_lane_whole_then_the_edit_applies(pool, fake):
+    """2026-11-29: a board read was cut at 8000 characters before its Shots lane, so the Assistant could not edit a
+    shot's request. The board's whole answer is over 24 000 characters: show_board answers it short with every block
+    id and why (studio, API 1.114); the scripted show_board lane=shots gets the lane whole; the edit of Shot 9's
+    request goes through its board_edit card and applies on Yes."""
+    shots = [_shot(i) for i in range(1, 15)]
+    frames = [{"id": f"f{i}", "lane": "frames", "kind": "image", "name": f"Frame {i}", "at_s": 5.0 * (i - 1),
+               "end_s": 5.0 * i, "status": "ready", "request": {"kind": "image", "prompt": "a still " * 60}}
+              for i in range(1, 15)]  # fmt: skip
+    assert len(json.dumps({"board": {"blocks": frames + shots}})) > 24000
+    lanes = [{"id": "frames", "name": "Frames", "role": "story", "hidden": False, "block_ids": [b["id"] for b in frames]},
+             {"id": "shots", "name": "Shots", "role": "video", "hidden": False, "block_ids": [b["id"] for b in shots]}]  # fmt: skip
+    short = {"board": {"id": BOARD, "name": "Long film", "revision": 7, "duration_s": 70.0, "lanes": lanes,
+                       "blocks": [{k: b[k] for k in ("id", "lane", "kind", "name", "at_s", "end_s", "status")}
+                                  for b in frames + shots]},
+             "plan": {"seconds": 0, "ask": False, "ask_text": "nothing to run", "limit_minutes": 5},
+             "short": "the board is over 24000 characters: read blocks or a lane for their requests"}  # fmt: skip
+    lane = {"board": {"id": BOARD, "name": "Long film", "revision": 7, "blocks": shots, "transitions": []}}
+    assert 8000 < len(json.dumps(lane)) < assistant.RESULT_MAX
+    c = magic_chat(pool, fake)
+    c.tools = BigBoard(short, lane)
+    c.restart()
+    prompt = "Shot 9: the fox stops and looks back at the camera, golden light"
+    ops = [{"op": "block", "id": "s9", "set": {"request": {"kind": "video", "model": "ltx-2.5", "prompt": prompt}}}]
+    c.script(calls(("show_board", {"board_id": BOARD})),
+             calls(("show_board", {"board_id": BOARD, "lane": "shots"})),
+             calls(("edit_board", {"board_id": BOARD, "base_revision": 7, "ops": ops})),
+             {"content": "Shot 9 now has the fox looking back."})  # fmt: skip
+    step = await c.say("make shot 9 the fox looking back at the camera")
+    first = c.asked()[1]["messages"][1]["content"]
+    assert all(f'"s{i}"' in first for i in range(1, 15)) and "read blocks or a lane" in first
+    second = c.asked()[2]["messages"][1]["content"]
+    assert "cut at" not in second and second.count("long shadows, ") >= 14 * 40  # the lane whole, past the old 8000
+    (card,) = step["cards"]
+    assert card["kind"] == "board_edit" and card["board"]["ops"] == ops
+    step = await c.answer(card["id"])
+    yes = [r for r in c.tools.asked if r["tool"] == "edit_board"][-1]
+    assert yes["confirmed"] is True and yes["args"]["ops"][0]["set"]["request"]["prompt"] == prompt
+    assert step["done"] and step["text"] == "Shot 9 now has the fox looking back."
+
+
+# --- it checks its own work (plan 46 phase 3, API 1.118; board AssistantControl frames 1-3)
+
+
+async def test_a_done_after_a_change_goes_back_once_to_read_it_back_then_the_check_line(pool, fake):
+    c = Chat(pool, fake)
+    c.tool_names = TOOLS + ["check"]
+    take = "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
+    c.script(calls(("change", {"key": "prompt", "value": "@mara at dusk"})),
+             {"content": "Done."},  # no check since the change: sent back
+             calls(("check", {"state": "matched", "text": "the prompt reads @mara at dusk",
+                              "frame": {"take_id": take}})),
+             {"content": "Done: the prompt is set."})  # fmt: skip
+    step = await c.say("make it dusk")
+    undo = {"id": c.cid(1, 0), "status": "done", "line": {"text": "Set prompt", "undo": True}}
+    step = await c.results(undo)
+    asked = c.asked()
+    assert "You changed something: compare it with what was asked" in asked[1]["messages"][1]["content"]
+    assert assistant.CHECK_BACK in asked[2]["messages"][1]["content"]
+    assert step["done"] and step["text"] == "Done: the prompt is set."
+    (line,) = [x for x in step["lines"] if x.get("check")]
+    # the frame only on a mismatch (owner, 2026-11-29)
+    assert line["text"] == "Checked · the prompt reads @mara at dusk"
+    assert line["check"] == {"state": "matched", "text": "the prompt reads @mara at dusk"}
+    assert len(asked) == 4 and assistant.CHECK_BACK not in asked[3]["messages"][1]["content"]
+
+
+async def test_a_mismatch_keeps_its_frame_and_the_second_one_says_stop(pool, fake):
+    c = Chat(pool, fake)
+    c.tool_names = TOOLS + ["check"]
+    frame = {"take_id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"}
+    miss = ("check", {"state": "differs", "text": "a wide shot; the fox is small", "frame": frame})
+    c.script(calls(miss), calls(miss), {"content": "It came out wide twice; run it again with a close-up prompt?"})
+    step = await c.say("is frame 3 a close-up?")
+    lines = [x for x in step["lines"] if x.get("check")]
+    assert [x["check"] for x in lines] == [
+        {"state": "differs", "text": "a wide shot; the fox is small", "frame": frame}
+    ] * 2
+    assert lines[0]["text"] == "Doesn't match · a wide shot; the fox is small"
+    content = c.asked()[2]["messages"][1]["content"]
+    assert "That is the second miss: stop now" in content and "Try one fix within the same rules" in content
+    # nothing changed this message: a done needs no check
+    assert step["done"] and assistant.CHECK_BACK not in content
+
+
+def test_the_guide_says_use_the_menu_read_more_and_check_before_done():
+    """plan 46 phase 5: the guide (and the Magic director's) names menu then press, readScreen for `more`, check."""
+    for words in ("readScreen {part} reads it whole", "menu {on} lists", "press {on, id, value?} picks one",
+                  "Then call check", "Never say done over a mismatch"):  # fmt: skip
+        assert words in assistant.SYSTEM, words
+    skill = (assistant.Path(__file__).resolve().parents[2] / "plugins" / "magic-director" / "SKILL.md").read_text()
+    assert "press {on, id} picks it" in skill and "call check before you say done" in skill
+
+
+def test_the_skills_point_to_the_official_prompt_guides_and_send_voices_as_references():
+    """alpha.9 row 27 (owner, 2026-11-29: "replace our pack guide with MiniMax's official guides"; "same for ltx"):
+    the Magic director, Cinematic filmmaker and Animator read the official guide files (MiniMax H3 base-en.txt and
+    ref-en.txt, LTX-2.5 prompt-guide.md) instead of restating their formats, and still send a speaking character's
+    voice as an audio reference, never a designed voice in words (row 23)."""
+    root = assistant.Path(__file__).resolve().parents[2]
+    for f in ("minimax_h3/guide/base-en.txt", "minimax_h3/guide/ref-en.txt", "ltx/guide/prompt-guide.md"):
+        assert (root / "runner_service/packs" / f).is_file(), f
+    director = (root / "plugins/magic-director/SKILL.md").read_text()
+    for words in ("{family: minimax-h3, file: ref-en.txt}", "`base-en.txt`", "`prompt-guide.md`", "{asset, part: voice}",
+                  "{block, part: turn, turn: N}", "as ref-en.txt section 2.4 says", "Never describe a designed",
+                  "a plain LTX shot can't keep a voice"):  # fmt: skip
+        assert words in director, words
+    assert "subject_definitions, summary, retention_analysis" not in director  # the format lives in ref-en.txt
+    for skill in ("cinematic-filmmaker", "animator"):
+        text = (root / "plugins" / skill / "SKILL.md").read_text()
+        for words in (
+            "read_model_guide `file`",
+            "`base-en.txt`",
+            "`ref-en.txt`",
+            "`prompt-guide.md`",
+            "never only in words",
+        ):
+            assert words in text, (skill, words)
+        assert "the base three fields" not in text, skill
+
+
+# --- the menu as actions (plan 46 phase 2, API 1.118)
+
+
+def test_every_menu_item_in_actions_json_is_offered_on_its_screen():
+    """Each screen's actions.json `items` are pressable there: menu and press are offered on its routes, and every
+    listed id (a `*` part filled) passes the press check; an id from another screen does not."""
+    screens = assistant._files()[1]
+    with_items = {n: sc for n, sc in screens.items() if sc.get("items")}
+    assert {"magic", "timeline", "create", "gallery"} <= set(with_items)
+    for name, sc in with_items.items():
+        for route in sc["routes"]:
+            assert assistant.action_spec("press", route, {"user", "admin"})["effect"] == "line"
+            assert assistant.action_spec("menu", route, {"user", "admin"})
+            for k, v in sc["items"].items():
+                assert v["on"], (name, k)
+                assert assistant.press_unknown(route, k.replace("*", "x1")) is None, (name, k)
+    assert assistant.press_unknown("/magic", "clip.split").startswith("press: clip.split is not a menu item")
+    assert assistant.press_unknown("/hub", "anything") is None  # a screen with no items: the tab answers
+
+
+async def test_a_press_of_an_unknown_item_is_asked_again_and_a_known_one_reaches_the_tab(pool, fake):
+    c = magic_chat(pool, fake)
+    c.script(calls(("press", {"on": "s2", "id": "clip.split"})),
+             calls(("press", {"on": "s2", "id": "block.split"})))  # fmt: skip
+    global ACTIONS
+    keep, ACTIONS = ACTIONS, [*ACTIONS, "menu", "press"]
+    try:
+        step = await c.say("split shot 2")
+    finally:
+        ACTIONS = keep
+    assert "press: clip.split is not a menu item on this screen" in c.asked()[1]["messages"][1]["content"]
+    assert [(a["name"], a["args"]) for a in step["actions"]] == [("press", {"on": "s2", "id": "block.split"})]

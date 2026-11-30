@@ -55,13 +55,14 @@ type inputTake struct {
 	Width, Height              *int
 	Video, Audio               json.RawMessage
 	Sound                      *string // API 1.79: an audio take's class
+	Title                      string  // API 1.117: how a 422 names it
 }
 
 // inputTakes reads the owner's ready, undeleted takes among ids (an explicit owner check: the caller's transaction or
 // System).
 func inputTakes(ctx context.Context, tx pgx.Tx, ownerID string, ids []string) (map[string]inputTake, error) {
 	rows, err := collect[inputTake](ctx, tx, `SELECT id::text, kind, key, content_type, bytes, etag, width, height, video, audio,
-		sound FROM takes WHERE id = ANY($1::uuid[]) AND owner_id = $2 AND deleted_at IS NULL AND ready`, uuids(ids), ownerID)
+		sound, title FROM takes WHERE id = ANY($1::uuid[]) AND owner_id = $2 AND deleted_at IS NULL AND ready`, uuids(ids), ownerID)
 	out := map[string]inputTake{}
 	for _, row := range rows {
 		out[row.ID] = row
@@ -180,7 +181,7 @@ func checkMedia(ctx context.Context, tx pgx.Tx, store storage.Store, ownerID str
 			}
 		}
 		takes[row.ID] = gallery.FactsOf(gallerymodel.Take{ID: row.ID, Kind: row.Kind, Width: row.Width, Height: row.Height,
-			Video: row.Video, Audio: row.Audio, Sound: row.Sound})
+			Video: row.Video, Audio: row.Audio, Sound: row.Sound, Title: row.Title})
 	}
 	return mediaRules(nodes, schemas, takes), nil
 }
@@ -224,11 +225,14 @@ func mediaRules(nodes map[string]registry.Node, schemas map[string]registry.Node
 		if slot.Rows == "" || slot.Extra {
 			continue
 		}
+		n := take.DurationS
 		if out, trimmed := value["out"].(float64); trimmed {
-			total += out - value["in"].(float64)
-		} else {
-			total += take.DurationS
+			n = out - value["in"].(float64)
 		}
+		if slot.Param.Pad { // API 1.117: counted as read, padded to min_s
+			n = max(n, slot.Param.MinS)
+		}
+		total += n
 		if i+1 < len(slots) && slots[i+1].Rows == slot.Rows && !slots[i+1].Extra {
 			continue // the rows param's last item adds up its items
 		}
@@ -298,7 +302,7 @@ func snapMedia(p registry.Param, take gallery.MediaTake, v map[string]any) (map[
 		return nil, "in must be before out"
 	case p.MaxS > 0 && out-in > p.MaxS+1e-9:
 		return nil, fmt.Sprintf("the part lasts %.1f s; this input takes at most %.1f s", out-in, p.MaxS)
-	case p.MinS > 0 && out-in < p.MinS-1e-9:
+	case p.MinS > 0 && !p.Pad && out-in < p.MinS-1e-9: // API 1.117: pad reads it padded
 		return nil, fmt.Sprintf("the part lasts %.1f s; this input takes at least %.1f s", out-in, p.MinS)
 	}
 	return map[string]any{"take_id": v["take_id"], "in": in, "out": out}, ""

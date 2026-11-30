@@ -1,0 +1,36 @@
+{
+  "id": "revoice-audio",
+  "title": "Revoice (audio)",
+  "family": "revoice",
+  "env": "native",
+  "media": "audio",
+  "nodes": {
+    "model": {
+      "kind": "revoice/model",
+      "params": {
+        "variant": "v1",
+        "precision": "fp16"
+      }
+    },
+    "revoice": {
+      "kind": "revoice/revoice",
+      "in": {
+        "model": "model.model"
+      },
+      "params": {
+        "source": null,
+        "spans": [],
+        "separator": "htdemucs",
+        "converter": "seedvc",
+        "steps": 30,
+        "background_db": 0
+      }
+    },
+    "output": {
+      "kind": "output",
+      "in": {
+        "media": "revoice.audio"
+      }
+    }
+  }
+}

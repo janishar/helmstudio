@@ -27,8 +27,10 @@ import {
   mediaRowsError,
   mediaValueError,
   optionalMedia,
+  partNote,
   partOf,
   pickable,
+  readS,
   rangeText,
   retakeMap,
   soundCount,
@@ -1027,7 +1029,7 @@ export function MediaRows({
     const t = v && get(v.take_id);
     if (!v || !t) return n;
     const [a, b] = partOf(v, factsOf(t).duration_s ?? 0, spec);
-    return n + b - a;
+    return n + readS(spec, b - a); // API 1.117: a padded part counts as padded
   }, 0);
   const picker = (
     <GalleryPicker
@@ -1197,7 +1199,7 @@ export function MediaRows({
                     <Row label="In · Out" value={`${msCode(part[0])} – ${msCode(part[1])}`} />
                     <Row
                       label="Part"
-                      value={`${(part[1] - part[0]).toFixed(1)} s${spec.min_s || spec.max_s ? ` · ${spec.min_s ?? 0} to ${spec.max_s ?? "∞"} s` : ""}`}
+                      value={partNote(spec, part[1] - part[0])}
                     />
                   </>
                 )}

@@ -10,3 +10,6 @@ A card in the Assistant's thread that waits for your OK (assistant/assistant.tsx
 - Pick one `opts`: 8px apart; each `opt` at least 44px, 14 / 6 corners, its number `kbd`, a 600 title and an 11px `t2` line; the recommended one has a 1px `a1` ring and an `a1` tag; picked is a 16% `a2` tint with a 2px `a2` ring; the others fade to 0.4 after a pick.
 
 The consumer provides the title, rows, estimate, go label and handlers. Cards only run what they name; anything that uses the GPU always gets one.
+- Always allow (built, alpha.9 row 14, plan 46; owner, 2026-11-29: "yes"): an Undo-able change's card (a Magic edit
+  pressed from a menu: `board_edit`, Apply) has a third button `no` "Always allow" after Not now: it is the Yes, and
+  that kind's next card in this chat runs without asking. Never on a run, a spend or a delete.

@@ -119,7 +119,7 @@ func newMCPServer(c *client) *mcp.Server {
 	c.app = "mcp" // its timeline edits are labelled via mcp
 	s := &mcpServer{c: c, runs: map[string]bool{}}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "helmstudio", Version: "1"}, &mcp.ServerOptions{
-		Instructions: "helmstudio: find a workflow (list_workflows, get_workflow), run_workflow, wait_run, then get_take to see a take. Inputs are take ids; upload turns a local image into one. To edit a sequence: show_timeline (clip ids, revision), try_timeline_edit, then edit_timeline with the same ops and base_revision; timeline_frame to look at a time; restore_timeline goes back; a canvas op changes a sequence's size, fps or fit, set {clip, fit} or {clip, speed: \"fill\"} a clip's own fit or slow-or-fast to fill. Magic boards: list_boards or create_board, show_board (block ids, revision), try_board_edit then edit_board; plan_board shows the cost before run_blocks (no card here: plan first); board_frame looks at a time; send_to_timeline makes a sequence.",
+		Instructions: "helmstudio: find a workflow (list_workflows, get_workflow), run_workflow, wait_run, then get_take to see a take. Inputs are take ids; upload turns a local image into one. To edit a sequence: show_timeline (clip ids, revision), try_timeline_edit, then edit_timeline with the same ops and base_revision; timeline_frame to look at a time; restore_timeline goes back; a canvas op changes a sequence's size, fps or fit, set {clip, fit} or {clip, speed: \"fill\"} a clip's own fit or slow-or-fast to fill; set {clip, off: true} turns a clip off (kept in place, black and silence; null turns it on); detach {clip} puts a V1 clip's own sound on an audio track as a linked clip (to fade or move it). Magic boards: list_boards or create_board, show_board (block ids, revision), try_board_edit then edit_board; plan_board shows the cost before run_blocks (no card here: plan first); board_frame looks at a time; send_to_timeline makes a sequence; a block op's set {off: true} (or a lane op's) turns it off, skipped in Play, Send and runs; set {mute, gain_db} on a shot is its own sound; detach {id} puts a shot's sound on a Sound block tied to it.",
 	})
 	handlers := s.handlers()
 	for name, t := range mcpCatalog() {
@@ -220,8 +220,19 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 			}
 			return s.get(ctx, "/takes?"+q.Encode())
 		}),
+		"list_places": plain(func(ctx context.Context, in args) (any, error) { // API 1.126 (contracts/README.md, Places)
+			q := url.Values{}
+			for k, v := range in {
+				q.Set(k, fmt.Sprint(v))
+			}
+			return s.get(ctx, "/takes/places?"+q.Encode())
+		}),
 		"get_take": s.getTake,
 		"listen":   s.listen,
+		// API 1.122 (contracts/README.md, Revoice)
+		"find_speakers": plain(s.findSpeakers),
+		"revoice":       plain(s.revoice),
+		"upscale":       plain(s.upscale), // API 1.124 (contracts/README.md, Upscale)
 		"list_library": plain(func(ctx context.Context, in args) (any, error) {
 			switch k := in.str("kind"); {
 			case in.str("pipeline_id") != "":
@@ -384,6 +395,133 @@ func (s *mcpServer) getWorkflow(ctx context.Context, in args) (any, error) {
 		}
 	}
 	return map[string]any{"workflow": wf, "nodes": nodes}, nil
+}
+
+// scanPoll is how often find_speakers asks again while the scan runs; scanWait at most how long.
+var scanPoll, scanWait = time.Second, 10 * time.Minute
+
+// findSpeakers (API 1.122) posts the take's scan and waits for it (a kept scan answers at once).
+func (s *mcpServer) findSpeakers(ctx context.Context, in args) (any, error) {
+	path, q := "/takes/"+in.esc("take_id")+"/speakers", ""
+	if b, ok := in["board"].(map[string]any); ok { // API 1.123: the guesses from the shot's tied dialogue
+		q = fmt.Sprintf("board_id=%s&block=%s", url.QueryEscape(fmt.Sprint(b["board_id"])), url.QueryEscape(fmt.Sprint(b["block"])))
+	}
+	raw, err := s.send(ctx, http.MethodPost, path+"?"+q, in.pick("separator", "max_speakers"), http.StatusAccepted)
+	until := time.Now().Add(scanWait)
+	for err == nil {
+		var scan struct {
+			State     string `json:"state"`
+			Separator string `json:"separator"`
+		}
+		if err := json.Unmarshal(raw, &scan); err != nil {
+			return nil, err
+		}
+		if scan.State != "scanning" || time.Now().After(until) {
+			return raw, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(scanPoll):
+		}
+		raw, err = s.get(ctx, path+"?separator="+url.QueryEscape(scan.Separator)+"&"+q)
+	}
+	return nil, err
+}
+
+// revoice (API 1.122) posts the take's revoice run: each speaker's voice_id, take or keep as the route's target;
+// consent is the clone tick (the MCP client's own ask). It answers at once (wait_run for the take).
+func (s *mcpServer) revoice(ctx context.Context, in args) (any, error) {
+	body := in.pick("others", "background_db", "separator", "converter", "consent")
+	speakers := []map[string]any{}
+	list, _ := in["speakers"].([]any)
+	for _, x := range list {
+		sp, _ := x.(map[string]any)
+		target := map[string]any{"keep": true}
+		switch {
+		case sp["voice_id"] != nil:
+			target = map[string]any{"voice_id": sp["voice_id"]}
+		case sp["take"] != nil:
+			target = sp["take"].(map[string]any)
+		}
+		row := map[string]any{"id": sp["id"], "target": target}
+		if sp["spans"] != nil {
+			row["spans"] = sp["spans"]
+		}
+		speakers = append(speakers, row)
+	}
+	body["speakers"] = speakers
+	if b, ok := in["board"].(map[string]any); ok { // API 1.123: a Magic shot's take, its run the block's
+		body["revision"] = b["revision"]
+		raw, err := s.send(ctx, http.MethodPost, "/magic/boards/"+url.PathEscape(fmt.Sprint(b["board_id"]))+"/blocks/"+
+			url.PathEscape(fmt.Sprint(b["block"]))+"/revoice", body, http.StatusAccepted)
+		if err != nil {
+			return nil, err
+		}
+		var started struct {
+			Started []struct {
+				RunID string `json:"run_id"`
+			} `json:"started"`
+		}
+		if err := json.Unmarshal(raw, &started); err != nil || len(started.Started) == 0 {
+			return nil, fmt.Errorf("revoice: no run started")
+		}
+		return map[string]any{"started": []map[string]any{{"run_id": started.Started[0].RunID}}, "seconds": nil}, nil
+	}
+	raw, err := s.send(ctx, http.MethodPost, "/takes/"+in.esc("take_id")+"/revoice", body, http.StatusAccepted)
+	if err != nil {
+		return nil, err
+	}
+	var run struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(raw, &run); err != nil {
+		return nil, err
+	}
+	return map[string]any{"started": []map[string]any{{"run_id": run.ID}}, "seconds": nil}, nil
+}
+
+// upscale (API 1.124) posts the take's upscale: with plan: true its UpscalePlan, else the run at once (wait_run for
+// its take); with board, the shot's upscale as its board run (its shown take; started empty when one was reused).
+func (s *mcpServer) upscale(ctx context.Context, in args) (any, error) {
+	path, body := "/takes/"+in.esc("take_id")+"/upscale", in.pick("size", "model", "tiles", "plan", "timeline")
+	plan, _ := in["plan"].(bool)
+	if board, ok := in["board"].(map[string]any); ok {
+		if _, both := in["timeline"]; both {
+			return nil, fmt.Errorf("upscale: board or timeline, not both")
+		}
+		on := args(board)
+		path = "/magic/boards/" + on.esc("board_id") + "/blocks/" + on.esc("block") + "/upscale"
+		body["revision"] = board["revision"]
+		if plan {
+			return s.send(ctx, http.MethodPost, path, body, http.StatusOK)
+		}
+		raw, err := s.send(ctx, http.MethodPost, path, body, http.StatusAccepted)
+		if err != nil {
+			return nil, err
+		}
+		var out struct {
+			Started []map[string]any `json:"started"`
+		}
+		if err := json.Unmarshal(raw, &out); err != nil {
+			return nil, err
+		}
+		return map[string]any{"started": out.Started, "seconds": nil}, nil
+	}
+	if plan {
+		return s.send(ctx, http.MethodPost, path, body, http.StatusOK)
+	}
+	raw, err := s.send(ctx, http.MethodPost, path, body, http.StatusAccepted)
+	if err != nil {
+		return nil, err
+	}
+	var run struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(raw, &run); err != nil {
+		return nil, err
+	}
+	return map[string]any{"started": []map[string]any{{"run_id": run.ID}}, "seconds": nil}, nil
 }
 
 // listen (API 1.107) posts the take's listen run, waits for it as wait_run does, and adds its answer and transcript
@@ -708,7 +846,7 @@ func (s *mcpServer) exportTimeline(ctx context.Context, req *mcp.CallToolRequest
 		return nil, nil, err
 	}
 	base := "/timelines/" + in.esc("timeline_id")
-	body := in.pick("host")
+	body := in.pick("host", "upscale") // API 1.124: Upscale them first
 	plan, err := s.send(ctx, http.MethodPost, base+"/export/plan", body, http.StatusOK)
 	if err != nil {
 		return nil, nil, err

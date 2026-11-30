@@ -210,7 +210,8 @@ func (s *Service) ListWorkflows(ctx context.Context, caller common.Caller, sourc
 		return false
 	}
 	keep := func(workflow dto.Workflow) {
-		if workflow.Media != "text" && fits(workflow) { // text workflows are internal
+		// text workflows are internal; from API 1.122 so are Revoice's (their own routes and dialog)
+		if workflow.Media != "text" && !registry.IsRevoice(workflow.Nodes) && fits(workflow) {
 			out.Workflows = append(out.Workflows, workflow)
 		}
 	}

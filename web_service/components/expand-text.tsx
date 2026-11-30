@@ -155,3 +155,24 @@ export function TextArea({
     </div>
   );
 }
+
+/** A TextArea that keeps its own text and gives it to `onSave` when the box loses the focus, if it changed from
+ * `saved` (a note saved on leaving it: Magic's asset Note, a block's Notes, a morph's Prompt). */
+export function SavedTextArea({
+  saved,
+  onSave,
+  ...rest
+}: Omit<Parameters<typeof TextArea>[0], "value" | "onChange" | "onBlur" | "defaultValue"> & {
+  saved: string;
+  onSave: (text: string) => void;
+}) {
+  const [text, setText] = useState(saved);
+  return (
+    <TextArea
+      {...rest}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => text !== saved && onSave(text)}
+    />
+  );
+}

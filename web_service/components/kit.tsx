@@ -209,8 +209,9 @@ export function Modal({
             <ChevronLeft size={16} aria-hidden />
           </button>
         )}
-        <div className="mr-auto flex items-baseline gap-2">
-          <h2 className="m-0 font-display text-base font-bold">{heading ?? title}</h2>
+        {/* min-w-0: a long heading (a take's title) truncates instead of widening the dialog, which then scrolled sideways */}
+        <div className="mr-auto flex min-w-0 items-baseline gap-2">
+          <h2 className="m-0 min-w-0 font-display text-base font-bold">{heading ?? title}</h2>
           {aside && <span className="text-[11px] text-t2">{aside}</span>}
         </div>
         <button

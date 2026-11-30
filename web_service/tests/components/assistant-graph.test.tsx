@@ -112,6 +112,24 @@ describe("Graph's actions", () => {
     expect(f.workflow.version).toBe(4);
   });
 
+  it("the selected node lists every param with its value, default: true when left at the node's own (API 1.118)", async () => {
+    const { reg, call } = start();
+    await waitFor(() => expect(card("encode")).toBeTruthy());
+    const params = () => JSON.parse((reg.read("selected").result as { text: string }).text)?.params;
+    fireEvent.click(card("encode")!);
+    // neither is set on the template: before, `params` was {} and they read as missing
+    await waitFor(() =>
+      expect(params()).toEqual([
+        { name: "transparent", value: false, default: true },
+        { name: "refs", value: [], default: true },
+      ]),
+    );
+    fireEvent.click(card("sample")!);
+    await waitFor(() => expect(params()).toEqual([{ name: "steps", value: 40, default: true }]));
+    await call("setParam", { node: "sample", key: "steps", value: 8 });
+    expect(params()).toEqual([{ name: "steps", value: 8 }]);
+  });
+
   it("checks each edit first, answers with the problems, rings what it added, and one Undo takes all back", async () => {
     const { call } = start();
     await waitFor(() => expect(card("sample")).toBeTruthy());

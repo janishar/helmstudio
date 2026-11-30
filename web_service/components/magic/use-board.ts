@@ -57,6 +57,8 @@ export type Board = {
   tryEdit: (ops: Op[]) => Promise<string[]>;
   /** API 1.112: the canvas each block's shown take was made for, when it is not the board's (studio's status) */
   madeAt: Record<string, MadeAt>;
+  /** API 1.124: the running step of each Draft, then upscale pair (studio's status) */
+  steps: Record<string, "draft" | "upscale">;
   undo: () => void;
   redo: () => void;
   /** runs blocks (or `stale`: every block not done): how many asked for (-1: stale) */
@@ -80,6 +82,13 @@ export type Board = {
     views: string[],
     more?: Omit<S<"MagicViewsCreate">, "revision" | "views">,
   ) => void;
+  /** API 1.123: Sound › Revoice… on a shot: the board run (the take route's body and the board's revision), its id */
+  revoice: (block: string, body: S<"RevoiceRequest">) => Promise<string>;
+  /** API 1.124: Upscale… on a shot: its plan (plan: true), else the board run's id ("" when a match was reused) */
+  upscale: (
+    block: string,
+    body: Omit<S<"MagicUpscale">, "revision">,
+  ) => Promise<S<"UpscalePlan"> | string>;
   /** a block's GPU-time estimate (studio's plan), undefined while unknown here */
   estimate: (id: string) => Estimate | undefined;
   /** studio's plan of a pick (the ask rule) */
@@ -96,7 +105,7 @@ export type Board = {
   newBoard: (target?: S<"MagicTarget">, name?: string) => void;
   sampleBoard: () => void;
   /** renames a board (absent: the open one) */
-  rename: (name: string, id?: string) => void;
+  rename: (name: string, id?: string) => Promise<string>;
   /** deletes a board (absent: the open one; then the next opens) */
   remove: (id?: string) => void;
   /** Send to Timeline (phase G): studio's sends of this board */
@@ -203,16 +212,20 @@ export function useApiBoard():
           return held(n + 1);
         }
       };
-      chain.current = chain.current
+      // its outcome: "" saved, else the refusal (what a press reports in place of done)
+      const p = chain.current
         .then(() => held())
         .then(
-          () => setError(""),
+          () => (setError(""), ""),
           async (e) => {
             setError(message(e));
             pending.current = 0;
             if (current.current) await open(current.current).catch(() => undefined);
+            return message(e);
           },
         );
+      chain.current = p.then(() => undefined);
+      return p;
     },
     [open],
   );
@@ -331,7 +344,7 @@ export function useApiBoard():
       }),
     [queue, open, create],
   );
-  useEffect(start, [start]);
+  useEffect(() => void start(), [start]);
 
   const takes = useMemo(
     () => (wire ? takesOf(wire.doc as Doc, wire.runs ?? [], wire.takes ?? {}) : {}),
@@ -404,6 +417,9 @@ export function useApiBoard():
     madeAt: Object.fromEntries(
       Object.entries(wire.status ?? {}).flatMap(([b, st]) => (st.made_at ? [[b, st.made_at]] : [])),
     ),
+    steps: Object.fromEntries(
+      Object.entries(wire.status ?? {}).flatMap(([b, st]) => (st.step ? [[b, st.step]] : [])),
+    ),
     // nothing to go to is nothing to do (a key press)
     undo: () =>
       (wire.can_undo || pending.current > 0) &&
@@ -452,6 +468,41 @@ export function useApiBoard():
         if (current.current === id) show(r.board);
       });
       return ids === "stale" ? -1 : ids.length;
+    },
+    revoice: async (block, body) => {
+      const r = await fresh(() =>
+        ok(
+          api.POST("/v1/studio/magic/boards/{board_id}/blocks/{block}/revoice", {
+            params: { path: { board_id: id, block } },
+            headers: web,
+            body: { ...body, revision: rev.current },
+          }),
+        ),
+      );
+      if (current.current === id) show(r.board);
+      const s = r.started.find((x) => x.block === block);
+      if (!s) throw new Error(r.skipped[0]?.reason ?? "The revoice run did not start.");
+      return s.run_id;
+    },
+    upscale: async (block, body) => {
+      const path = { params: { path: { board_id: id, block } }, headers: web };
+      if (body.plan)
+        return (await ok(
+          api.POST("/v1/studio/magic/boards/{board_id}/blocks/{block}/upscale", {
+            ...path,
+            body: { ...body, revision: rev.current },
+          }),
+        )) as S<"UpscalePlan">;
+      const r = (await fresh(() =>
+        ok(
+          api.POST("/v1/studio/magic/boards/{board_id}/blocks/{block}/upscale", {
+            ...path,
+            body: { ...body, revision: rev.current },
+          }),
+        ),
+      )) as S<"MagicRunStarted">;
+      if (current.current === id) show(r.board);
+      return r.started.find((x) => x.block === block)?.run_id ?? "";
     },
     kinds,
     runs: wire.runs ?? [],

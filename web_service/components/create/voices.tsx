@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Mic, MoreVertical, Pause, Play, Scissors, Wand2 } from "lucide-react";
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import { openMenu, type Item as Entry } from "@/components/context-menu";
+import { useMenuTools } from "@/components/assistant/tools";
 import { ErrorNote, Info, Modal, UploadStatus } from "@/components/kit";
 import { Mark, VisualPicker } from "@/components/create/visual-picker";
 import { TileWords, tileClass } from "@/components/create/elements";
@@ -487,22 +488,30 @@ function VoiceList({
     return file && c ? `${file}#t=${c.in},${c.out}` : file;
   };
   // docs/mock/ContextMenus.dc.html frame 11: Play, Use (the click); yours also Rename and Delete (the ⋮ menu's)
-  const voiceMenu = (e: React.MouseEvent, x: Item) => {
+  const voiceMenuOf = (x: Item): { title: string; items: Entry[] } => {
     const url = urlOf(x);
     const r = reason(x);
     const items: Entry[] = [
       {
+        id: "voice.play",
         label: playing === x.id ? "Pause" : "Play",
         icon: playing === x.id ? Pause : Play,
         off: url ? undefined : "No sample",
         onPick: () => url && toggle(x.id, url),
       },
-      { label: "Use", icon: Check, off: r ?? undefined, onPick: () => onUse(x.id) },
+      {
+        id: "voice.use",
+        label: "Use",
+        icon: Check,
+        off: r ?? undefined,
+        onPick: () => onUse(x.id),
+      },
     ];
     if (x.source === "mine")
       items.push(
         "-",
         {
+          id: "voice.rename",
           label: "Rename",
           icon: Pencil,
           onPick: () => {
@@ -513,6 +522,7 @@ function VoiceList({
           },
         },
         {
+          id: "voice.delete",
           label: "Delete",
           icon: Trash2,
           danger: true,
@@ -523,7 +533,27 @@ function VoiceList({
           },
         },
       );
-    if (renaming !== x.id && openMenu(e, { title: x.name, items }) && !r) setPicked(x.id);
+    return { title: x.name, items };
+  };
+  // the list's voices are actions while it shows (plan 46): Rename with a value saves the name (owner pick 5), Delete
+  // opens its inline confirm, Use and Play as the user's own
+  useMenuTools(
+    "Create · Voices",
+    (on) => {
+      const x = all.find((v) => v.id === on);
+      return x ? voiceMenuOf(x) : null;
+    },
+    async (on, id, name) => {
+      const x = all.find((v) => v.id === on);
+      if (id !== "voice.rename" || !x) return null;
+      const no = await rename(x, name);
+      if (no) throw new Error(no);
+      return name;
+    },
+    { confirms: ["voice.delete"], shown: () => all.map((v) => v.id) },
+  );
+  const voiceMenu = (e: React.MouseEvent, x: Item) => {
+    if (renaming !== x.id && openMenu(e, voiceMenuOf(x)) && !reason(x)) setPicked(x.id);
   };
   const preview = (x: Item, label: string) => {
     const url = urlOf(x);
@@ -572,14 +602,16 @@ function VoiceList({
     );
   };
 
-  async function rename(x: Item) {
+  /** the voice's name saved; the reason when it was refused */
+  async function rename(x: Item, name = draft): Promise<string | null> {
+    let no: string | null = null;
     try {
       await ok(
         api.PUT("/v1/studio/library/{item_id}", {
           params: { path: { item_id: x.id } },
           body: {
             group: x.group,
-            name: draft,
+            name,
             text: "",
             images: [],
             version: x.version,
@@ -590,9 +622,11 @@ function VoiceList({
       setRenaming(null);
     } catch (e) {
       fail(e);
+      no = message(e);
     }
     await load();
     void reloadLibrary();
+    return no;
   }
   async function remove(x: Item) {
     try {

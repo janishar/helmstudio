@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { useState } from "react";
 import template from "../../../runner_service/packs/qwen_image/workflows/qwen-image.json";
 import paletteFixture from "../../../contracts/fixtures/graphs/palette.json";
-import { TextArea } from "@/components/expand-text";
+import { SavedTextArea, TextArea } from "@/components/expand-text";
 import { ScriptEditor } from "@/components/create/dialogue";
 import { MemoryPanel } from "@/components/pipelines/memory";
 import { Panel } from "@/components/graph/panel";
@@ -89,6 +89,33 @@ describe("TextArea: Expand", () => {
   it("has no Expand while the box is disabled", () => {
     render(<TextArea aria-label="Box" expand="Message" disabled value="" onChange={() => {}} />);
     expect(screen.queryByRole("button", { name: "Expand" })).toBeNull();
+  });
+});
+
+describe("SavedTextArea: Magic's Note, Notes and a morph's Prompt (owner, 2026-11-30: some boxes had no Expand)", () => {
+  it("has Expand, edits its own text there, and saves once on leaving the box if it changed", async () => {
+    const onSave = vi.fn();
+    render(
+      <SavedTextArea
+        expand="Note · @nia"
+        aria-label="Note"
+        className="in"
+        saved="A girl"
+        onSave={onSave}
+      />,
+    );
+    const box = screen.getByRole("textbox", { name: "Note" });
+    fireEvent.focus(box);
+    fireEvent.blur(box);
+    expect(onSave).not.toHaveBeenCalled(); // unchanged
+    fireEvent.click(screen.getByRole("button", { name: "Expand" }));
+    const big = within(await screen.findByRole("dialog", { name: "Note · @nia" })).getByRole(
+      "textbox",
+    );
+    fireEvent.change(big, { target: { value: "A girl of about 6" } });
+    expect((box as HTMLTextAreaElement).value).toBe("A girl of about 6");
+    fireEvent.blur(box);
+    expect(onSave).toHaveBeenCalledWith("A girl of about 6");
   });
 });
 

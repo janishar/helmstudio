@@ -32,6 +32,14 @@ func readPipelineModel(ctx context.Context, tx pgx.Tx) (namesRow, error) {
 // for the local LLM (local, or a setting that names nothing usable now: a disabled, deleted, Only-you or plugin-off
 // provider, a model it no longer lists, a remote one while the deployment's switch is off).
 func (s *Service) pipelineAuto(ctx context.Context, tx pgx.Tx) (providerRow, string, bool, error) {
+	// API 1.119: the tx user's own provider while their run_pipelines is on (another account's never: by owner id)
+	var me string
+	if err := tx.QueryRow(ctx, `SELECT coalesce(current_setting('app.user_id', true), '')`).Scan(&me); err != nil {
+		return providerRow{}, "", false, err
+	}
+	if p, model, ok, err := ownProvider(ctx, tx, me, "run_pipelines"); err != nil || (ok && (p.Kind != "remote" || s.remoteOn)) {
+		return p, model, ok, err
+	}
 	set, err := readPipelineModel(ctx, tx)
 	if err != nil || set.Mode == "local" {
 		return providerRow{}, "", false, err
@@ -58,6 +66,36 @@ func (s *Service) pipelineAuto(ctx context.Context, tx pgx.Tx) (providerRow, str
 		return providerRow{}, "", false, nil
 	}
 	return p, model, true, nil
+}
+
+// ownProvider is ownerID's own Only-you provider and model (their Assistant choice) while their switch (the
+// assistant_personal column name_sessions or run_pipelines) is on and it is usable: enabled, its plugin on, owned by
+// ownerID, a server or remote one listing that model. A remote one's deployment switch is the caller's to check.
+func ownProvider(ctx context.Context, tx pgx.Tx, ownerID, switchCol string) (providerRow, string, bool, error) {
+	if ownerID == "" {
+		return providerRow{}, "", false, nil
+	}
+	var name string
+	var model *string
+	err := tx.QueryRow(ctx, `SELECT provider, model FROM assistant_personal WHERE owner_id::text = $1 AND `+switchCol,
+		ownerID).Scan(&name, &model)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return providerRow{}, "", false, nil
+	} else if err != nil {
+		return providerRow{}, "", false, err
+	}
+	p, err := one[providerRow](ctx, tx, `SELECT `+providerCols+` FROM providers WHERE name = $1 AND owner_id::text = $2
+		AND enabled AND `+pluginOn, name, ownerID)
+	if errors.Is(err, errNotFound) {
+		return providerRow{}, "", false, nil
+	} else if err != nil {
+		return providerRow{}, "", false, err
+	}
+	m := cmp.Or(deref(model), p.DefaultModel)
+	if (p.Kind != "server" && p.Kind != "remote") || !slices.Contains(p.Models, m) {
+		return providerRow{}, "", false, nil
+	}
+	return p, m, true, nil
 }
 
 // pipelineAutoWid is pipelineAuto as a resolved model (`server:<name>/<model>`, `remote:<name>/<model>`), "" for local.

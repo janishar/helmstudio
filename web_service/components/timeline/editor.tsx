@@ -11,6 +11,12 @@ import { useStoredFlag } from "@/lib/hydrated";
 import {
   ArrowRight,
   ArrowUpDown,
+  AudioLines,
+  Power,
+  Undo2,
+  Unlink,
+  Volume1,
+  Volume2,
   Brackets,
   ChevronLeft,
   ChevronRight,
@@ -40,10 +46,17 @@ import {
   X,
   ZoomIn,
   ZoomOut,
+  type LucideIcon,
 } from "lucide-react";
 import { mod, openMenu, type Item } from "@/components/context-menu";
+import { RevoiceDialog, RevoiceIcon, useRevoiceFlows } from "@/components/gallery/revoice";
+import { clipRevoiceOff } from "@/lib/revoice";
+import { UpscaleDialog, UpscaleIcon, useUpscaleFlows } from "@/components/gallery/upscale";
+import { clipUpscaleOff } from "@/lib/upscale";
+import { FullScreen } from "@/components/media";
 import { DipWarn, DuckRow, clipFadeItems, sText } from "@/components/fades";
 import { ErrorNote, Info, Modal } from "@/components/kit";
+import { OffBadge } from "@/components/fit";
 import { ActionsNote, ClipActions } from "@/components/timeline/actions";
 import { timelineTools } from "@/components/timeline/assistant";
 import { useTimelineEdits } from "@/components/timeline/use-timeline-edits";
@@ -54,7 +67,7 @@ import { ElementsPicker } from "@/components/create/elements";
 import { LooksPicker } from "@/components/create/looks";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { Lanes, MARKER_COLORS, clipText, shotName, type LaneAt } from "@/components/timeline/lanes";
-import { ShortcutSheet, SlipSource, ToolRow } from "@/components/timeline/tools";
+import { ShortcutSheet, SlipSource, ToolRow, toolItems } from "@/components/timeline/tools";
 import { ShotComposer, type ShotSlot } from "@/components/timeline/shot";
 import { FitTime, SequenceSettings, fitSpeedRows } from "@/components/timeline/sequence";
 import { FrameIn } from "@/components/create/frame-in";
@@ -88,9 +101,11 @@ import {
   apply,
   clipAt,
   cuts,
+  detachedOf,
   factsOf,
   frameAt,
   kindOf,
+  lenOf,
   madeAt,
   newId,
   sizeText,
@@ -148,6 +163,9 @@ const PANEL = "timeline-side-panel";
 type Opened = string | null;
 
 /** The editor; `id` is the sequence to open (else the one opened last, else the newest). */
+
+/** A lane thing's menu (menuFor): what openMenu shows, what runs once it is open, the items with offers. */
+type LaneMenu = { title: string; items: Item[]; then?: () => void; load?: () => Promise<Item[]> };
 export function TimelineEditor({ id }: { id?: string }) {
   const router = useRouter();
   const [tl, setTl] = useState<Timeline | null>(null);
@@ -185,6 +203,28 @@ export function TimelineEditor({ id }: { id?: string }) {
   // 1.113 (ClipFit frame 2b): the toast after Sequence settings' Apply; its Undo is the canvas edit's only while that
   // edit is still the latest (rev: the revision it was made on)
   const [setToast, setSetToast] = useState<{ now: string; rev: number } | null>(null);
+  // API 1.123 (Revoice frame 3d): Revoice… on a V1 clip opens the dialog on its take; the new take's toast offers
+  // Use on clip (the replace edit, never a silent one)
+  const revoiceFlows = useRevoiceFlows();
+  const [revoicing, setRevoicing] = useState<{
+    clip: string;
+    shot: string;
+    take: S<"Take">;
+  } | null>(null);
+  const [rvToast, setRvToast] = useState<{ clip: string; shot: string; take_id: string } | null>(
+    null,
+  );
+  // API 1.124 (Upscale frame 3C): Upscale… on a V1 clip (the sequence's canvas first); the toast's Use on clip and Show
+  const upscaleFlows = useUpscaleFlows();
+  const [upscaling, setUpscaling] = useState<{
+    clip: string;
+    shot: string;
+    take: S<"Take">;
+  } | null>(null);
+  const [upToast, setUpToast] = useState<{ clip: string; shot: string; take: S<"Take"> } | null>(
+    null,
+  );
+  const [upShown, setUpShown] = useState<S<"Take"> | null>(null);
   // Re-render at W × H: the clips made at another size (1.113, `size`)
   const [sizeClips, setSizeClips] = useState<string[] | null>(null);
   const [picker, setPicker] = useState<{ track: string } | null>(null);
@@ -301,13 +341,19 @@ export function TimelineEditor({ id }: { id?: string }) {
   }, []);
 
   // ------------------------------------------------------------------ edits
+  // the last notice an edit set (a refusal: "The clip would overlap…"), read by the Assistant's press (plan 46)
+  const noticeRef = useRef("");
+  const editNotice = useCallback((n: React.SetStateAction<React.ReactNode>) => {
+    noticeRef.current = typeof n === "string" ? n : "";
+    setNotice(n);
+  }, []);
   const { queueRef, reload, commit, server } = useTimelineEdits({
     tlRef,
     setTl,
     draft,
     setDraft,
     facts,
-    setNotice,
+    setNotice: editNotice,
     setError,
     setSaid,
   });
@@ -460,6 +506,33 @@ export function TimelineEditor({ id }: { id?: string }) {
       const index = Math.max(0, Math.min(v1.length - 1, i + dir));
       if (index !== i) commit({ op: "move", clip: one.c.id, index });
     } else commit({ op: "move", clip: one.c.id, at: Math.max(0, g.s(g.f(one.c.at!) + dir)) });
+  }
+  /** Several ops as one edit (one revision, one ⌘Z): Close gap, a move onto a new track. */
+  const edits = (ops: Op[]) => server((t) => editTimeline(t, ops));
+  /** 1.115 Turn off / on (⇧E): every clip in the list off when any is on, else all on; one edit. */
+  function toggleOff(list = selected) {
+    if (!list.length) return;
+    const on = list.some((x) => !x.c.off);
+    edits(list.map((x) => ({ op: "set", clip: x.c.id, off: on ? true : null })));
+  }
+  /** 1.115: the muted V1 clip a detached sound clip can go back to (linked, the same take), else undefined. */
+  const backTo = (c: Clip) => {
+    const v = c.link ? v1.find((x) => x.id === c.link) : undefined;
+    return v && v.mute && detachedOf(doc!, v) === c ? v : undefined;
+  };
+  /** Put sound back: remove the detached clip, then the V1 clip's sound on with its level and fades; one edit. */
+  function putBack(c: Clip, v: Clip) {
+    edits([
+      { op: "remove", clip: c.id },
+      {
+        op: "set",
+        clip: v.id,
+        mute: null,
+        gain_db: c.gain_db || null,
+        fade_in: c.fade_in ?? null,
+        fade_out: c.fade_out ?? null,
+      },
+    ]);
   }
   /** Delete: ripple delete (V1 closes the gap; an audio track's later clips move left); `lift`: ⇧Delete, V1 leaves
    * an empty slot, an audio clip a gap. A linked sound clip goes with its V1 clip. */
@@ -710,6 +783,8 @@ export function TimelineEditor({ id }: { id?: string }) {
       }
       case "sheet":
         return setSheet(true);
+      case "off":
+        return toggleOff();
     }
   };
   const onKeyUp = (e: KeyboardEvent) => {
@@ -736,37 +811,65 @@ export function TimelineEditor({ id }: { id?: string }) {
   }, []);
 
   // ------------------------------------------------------------------ right-click menus (alpha.5 item 17, ContextMenus frames 1-3)
-  /** Several ops as one edit (one revision, one ⌘Z): Close gap, a move onto a new track. */
-  const edits = (ops: Op[]) => server((t) => editTimeline(t, ops));
-  function laneMenu(e: React.MouseEvent, on: LaneAt) {
+  /** The menu of a thing on the lanes, as its right-click opens it; `alt`: ⌥ (the one clip, not its linked ones).
+   * `then` runs once it is open (it selects what it acts on), `load` gives the items again with the clip's offers. */
+  function menuFor(on: LaneAt, alt = false): LaneMenu | undefined {
     if (!doc || !g || !tl) return;
     const busyWhy = "The shot is still running";
     const audioTracks = doc.tracks.slice(1);
     const zoomItems: Item[] = [
-      { label: "Zoom in", icon: ZoomIn, keys: mod("="), onPick: () => zoomTo(pps * 1.25) },
-      { label: "Zoom out", icon: ZoomOut, keys: mod("−"), onPick: () => zoomTo(pps * 0.8) },
-      { label: "Fit", icon: Maximize2, keys: "⇧Z", checked: atFit, onPick: () => void fit() },
+      {
+        id: "zoom.in",
+        label: "Zoom in",
+        icon: ZoomIn,
+        keys: mod("="),
+        onPick: () => zoomTo(pps * 1.25),
+      },
+      {
+        id: "zoom.out",
+        label: "Zoom out",
+        icon: ZoomOut,
+        keys: mod("−"),
+        onPick: () => zoomTo(pps * 0.8),
+      },
+      {
+        id: "zoom.fit",
+        label: "Fit",
+        icon: Maximize2,
+        keys: "⇧Z",
+        checked: atFit,
+        onPick: () => void fit(),
+      },
     ];
     const markerAt = (t: number) =>
       commit({ op: "marker", id: "", at: Math.min(t, doc.duration_s) });
     if (on.kind === "ruler")
-      return openMenu(e, {
+      return {
         title: `Ruler at ${shortTime(on.t)}`,
         items: [
-          { label: "Add marker", icon: Flag, keys: "M", onPick: () => markerAt(on.t) },
           {
+            id: "ruler.add_marker",
+            label: "Add marker",
+            icon: Flag,
+            keys: "M",
+            onPick: () => markerAt(on.t),
+          },
+          {
+            id: "ruler.mark_in",
             label: "Mark in",
             icon: ChevronsRight,
             keys: "I",
             onPick: () => setRange((r) => markRange(r, "in", on.t, doc.duration_s)),
           },
           {
+            id: "ruler.mark_out",
             label: "Mark out",
             icon: ChevronsLeft,
             keys: "O",
             onPick: () => setRange((r) => markRange(r, "out", on.t, doc.duration_s)),
           },
           {
+            id: "ruler.clear_range",
             label: "Clear range",
             icon: X,
             keys: "⌥X",
@@ -777,6 +880,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           ...zoomItems,
           "-",
           {
+            id: "ruler.snapping",
             label: "Snapping",
             icon: Magnet,
             keys: "N",
@@ -784,6 +888,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             onPick: () => setSnap((x) => !x),
           },
           {
+            id: "ruler.hover_scrub",
             label: "Hover scrub",
             icon: MousePointer2,
             keys: "⇧S",
@@ -791,19 +896,21 @@ export function TimelineEditor({ id }: { id?: string }) {
             onPick: () => setScrub((x) => !x),
           },
         ],
-      });
+      };
     if (on.kind === "marker") {
       const m = doc.markers?.find((x) => x.id === on.id);
-      return openMenu(e, {
+      return {
         title: m?.name || `Marker at ${shortTime(m?.at ?? 0)}`,
         items: [
           {
+            id: "marker.rename",
             label: "Rename",
             icon: Pencil,
             onPick: () => (setSel([]), setTrack(null), setMarker(on.id)),
           },
           "-",
           {
+            id: "marker.remove",
             label: "Remove marker",
             icon: Trash2,
             keys: "Delete",
@@ -811,36 +918,50 @@ export function TimelineEditor({ id }: { id?: string }) {
             onPick: () => commit({ op: "remove_marker", id: on.id }),
           },
         ],
-      });
+      };
     }
     if (on.kind === "track") {
       const t = audioTracks.find((x) => x.name === on.track);
       if (!t) return;
-      return openMenu(e, {
+      return {
         title: on.track,
         items: [
           {
+            id: "track.mute",
             label: "Mute",
             icon: VolumeX,
             checked: !!t.mute,
             onPick: () => commit({ op: "track", track: on.track, mute: !t.mute }),
           },
           {
+            id: "track.add_clips",
             label: `Add clips to ${on.track}`,
             icon: ListPlus,
             onPick: () => setPicker({ track: on.track }),
           },
-          { label: "New line", icon: Mic, onPick: () => openLine(at, on.track) },
           {
+            id: "track.new_line",
+            label: "New line",
+            icon: Mic,
+            onPick: () => openLine(at, on.track),
+          },
+          {
+            id: "track.add_track",
             label: "Add audio track",
             icon: Plus,
             off: doc.tracks.length >= 9 ? "Eight audio tracks at most" : undefined,
             onPick: () => commit({ op: "add_track" }),
           },
           "-",
-          { label: "Remove track", icon: Trash2, danger: true, onPick: () => askRemove(on.track) },
+          {
+            id: "track.remove",
+            label: "Remove track",
+            icon: Trash2,
+            danger: true,
+            onPick: () => askRemove(on.track),
+          },
         ],
-      });
+      };
     }
     if (on.kind === "gap") {
       const t = audioTracks.find((x) => x.name === on.track);
@@ -849,23 +970,37 @@ export function TimelineEditor({ id }: { id?: string }) {
       const before = Math.max(0, ...spans.filter((x) => x.s[1] <= on.t).map((x) => x.s[1]));
       const after = spans.filter((x) => x.s[0] >= on.t).sort((a, b) => a.s[0] - b.s[0]);
       const gap = after.length ? after[0].s[0] - before : 0;
-      return openMenu(e, {
+      return {
         title: `${on.track} at ${shortTime(on.t)}`,
         items: [
           {
+            id: "gap.new_shot",
             label: "New shot",
             icon: Clapperboard,
             onPick: () => (setLine(false), setShot({ at: on.t })),
           },
-          { label: "New line", icon: Mic, onPick: () => openLine(on.t, on.track) },
           {
+            id: "gap.new_line",
+            label: "New line",
+            icon: Mic,
+            onPick: () => openLine(on.t, on.track),
+          },
+          {
+            id: "gap.add_clips",
             label: `Add clips to ${on.track}`,
             icon: ListPlus,
             onPick: () => setPicker({ track: on.track }),
           },
-          { label: "Add marker", icon: Flag, keys: "M", onPick: () => markerAt(on.t) },
+          {
+            id: "gap.add_marker",
+            label: "Add marker",
+            icon: Flag,
+            keys: "M",
+            onPick: () => markerAt(on.t),
+          },
           "-",
           {
+            id: "gap.close",
             label: "Close gap",
             icon: FoldHorizontal,
             off: gap > 0 ? undefined : "Nothing after it to move",
@@ -873,12 +1008,64 @@ export function TimelineEditor({ id }: { id?: string }) {
               edits(after.map((x) => ({ op: "move", clip: x.c.id, at: x.c.at! - gap }))),
           },
         ],
-      });
+      };
+    }
+    if (on.kind === "a1") {
+      // 1.115 (SoundAndDisable frame 6): a V1 clip's own sound: its level, fades and Detach sound
+      const c = v1.find((x) => x.id === on.id);
+      if (!c) return;
+      const db = c.gain_db ?? 0;
+      const off = shotBusy(c) ? busyWhy : undefined;
+      const level = (by: number) =>
+        commit({ op: "set", clip: c.id, gain_db: Math.max(-60, Math.min(12, db + by)) || null });
+      const items: Item[] = [
+        {
+          id: "sound.mute",
+          label: "Mute",
+          icon: VolumeX,
+          checked: !!c.mute,
+          onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
+        },
+        {
+          id: "sound.louder",
+          label: "Louder (+3 dB)",
+          icon: Volume2,
+          off: off ?? (db >= 12 ? "At +12 dB" : undefined),
+          onPick: () => level(3),
+        },
+        {
+          id: "sound.quieter",
+          label: "Quieter (−3 dB)",
+          icon: Volume1,
+          off: off ?? (db <= -60 ? "At −60 dB" : undefined),
+          onPick: () => level(-3),
+        },
+        // Fade in… and Fade out… only (A1 has no crossfade)
+        ...clipFadeItems(doc, 0, c, commit, off).slice(0, 3),
+        "-",
+        {
+          id: "sound.detach",
+          label: "Detach sound",
+          icon: AudioLines,
+          off,
+          onPick: () => commit({ op: "detach", clip: c.id, id: "" }),
+        },
+      ];
+      const title = `${shotName(c, c.take_id ? tl.takes[c.take_id]?.title : undefined)} sound`;
+      return {
+        title,
+        items,
+        then: () => {
+          setTrack(null);
+          setMarker(null);
+          setSel([c.id]);
+        },
+      };
     }
     // a clip: on the selection it acts on all of it, else it selects that clip (and its linked one; ⌥ the one) first
     const hit = all.find((x) => x.c.id === on.id);
     if (!hit) return;
-    const ids = e.altKey ? [on.id] : linkedTo(doc, on.id);
+    const ids = alt ? [on.id] : linkedTo(doc, on.id);
     const inSel = sel.includes(on.id);
     const group = inSel ? selected : all.filter((x) => ids.includes(x.c.id));
     const many = inSel && !sameSet(sel, linkedTo(doc, sel[0])) && selected.length > 1;
@@ -891,11 +1078,17 @@ export function TimelineEditor({ id }: { id?: string }) {
     };
     if (many) {
       const shots = selected.every((x) => x.ti === 0);
-      return openMenu(e, {
+      return {
         title: `${selected.length} clips`,
         items: [
-          { label: "Replace with another take", icon: Repeat, off: "One clip at a time" },
           {
+            id: "clips.replace",
+            label: "Replace with another take",
+            icon: Repeat,
+            off: "One clip at a time",
+          },
+          {
+            id: "clips.rerender",
             label: "Re-render…",
             icon: RotateCcw,
             off: shots ? undefined : "Shots on V1 only",
@@ -908,6 +1101,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             );
             return (
               at.length > 0 && {
+                id: "clips.rerender_at_size",
                 label: `Re-render ${at.length} at ${doc.target.width} × ${doc.target.height}`,
                 icon: RefreshCw,
                 onPick: () => (setSizeClips(at.map((x) => x.c.id)), setDialog("rerender")),
@@ -915,14 +1109,29 @@ export function TimelineEditor({ id }: { id?: string }) {
             );
           })(),
           {
+            id: "clips.leave_gaps",
             label: "Leave gaps",
             icon: Space,
             keys: "⇧Delete",
             onPick: () => remove(true, selected),
           },
-          { label: "Deselect", icon: X, keys: "Esc", onPick: () => setSel([]) },
+          {
+            id: "clips.deselect",
+            label: "Deselect",
+            icon: X,
+            keys: "Esc",
+            onPick: () => setSel([]),
+          },
+          {
+            id: "clips.turn_off",
+            label: selected.every((x) => x.c.off) ? "Turn on" : "Turn off",
+            icon: Power,
+            keys: "⇧E",
+            onPick: () => toggleOff(selected),
+          },
           "-",
           {
+            id: "clips.remove",
             label: `Remove ${selected.length} clips`,
             icon: Trash2,
             keys: "Delete",
@@ -930,7 +1139,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             onPick: () => remove(false, selected),
           },
         ],
-      });
+      };
     }
     const { c, ti } = hit;
     const busy = shotBusy(c);
@@ -941,12 +1150,14 @@ export function TimelineEditor({ id }: { id?: string }) {
     const [a, b] = span(c, ti, facts, g);
     const title = clipText(c, ti > 0, tl.takes, facts, g).title;
     const replaceItem: Item = alts.some((x) => x !== c.take_id) && {
+      id: "clip.replace",
       label: "Replace with another take",
       icon: Repeat,
       off,
       items: alts.map((x) => {
         const t = tl.takes[x];
         return {
+          id: `clip.replace.${x}`,
           label: t.seed != null ? `seed ${t.seed}` : t.title,
           checked: x === c.take_id,
           onPick: () => x !== c.take_id && commit({ op: "replace", clip: c.id, take_id: x }),
@@ -954,8 +1165,19 @@ export function TimelineEditor({ id }: { id?: string }) {
       }),
     };
     const inspect = (o: Opened) => () => (choose(), setOpened(o));
+    // 1.115: Turn off / on the clip with its linked ones (⌥: this one), as the menu's selection
+    const offItem: Item = {
+      id: "clip.turn_off",
+      label: c.off ? "Turn on" : "Turn off",
+      icon: Power,
+      keys: "⇧E",
+      onPick: () => toggleOff(group),
+    };
+    const sounded = ti === 0 && kind === "video" && !c.offline && !!take?.video?.has_audio;
+    const back = ti > 0 ? backTo(c) : undefined;
     const edit: Item[] = [
       {
+        id: "clip.split",
         label: "Split at playhead",
         icon: Scissors,
         keys: "S",
@@ -964,12 +1186,14 @@ export function TimelineEditor({ id }: { id?: string }) {
           commit({ op: "split", track: ti ? doc.tracks[ti].name! : "V1", at, id: newId(doc) }),
       },
       ti === 0 && {
+        id: "clip.mark_range",
         label: "Mark clip as range",
         icon: Brackets,
         keys: "X",
         onPick: () => setRange([a, b]),
       },
       {
+        id: "clip.leave_gap",
         label: "Leave a gap",
         icon: Space,
         keys: "⇧Delete",
@@ -978,6 +1202,7 @@ export function TimelineEditor({ id }: { id?: string }) {
       },
       "-",
       {
+        id: "clip.remove",
         label: "Remove clip",
         icon: Trash2,
         keys: "Delete",
@@ -987,29 +1212,49 @@ export function TimelineEditor({ id }: { id?: string }) {
       },
     ];
     let items: Item[];
-    if (ti > 0) {
+    if (c.off) {
+      // SoundAndDisable frame 6: an off clip's menu
+      items = [offItem, "-", edit[0], "-", edit[edit.length - 1]];
+    } else if (ti > 0) {
       const others = audioTracks.filter((t) => t.name !== doc.tracks[ti].name);
       const newName = `A${doc.tracks.length + 1}`;
       items = [
         take &&
-          !c.offline && { label: "Make shot", icon: Clapperboard, off, onPick: inspect("make") },
+          !c.offline && {
+            id: "clip.make_shot",
+            label: "Make shot",
+            icon: Clapperboard,
+            off,
+            onPick: inspect("make"),
+          },
         replaceItem,
-        take && !c.offline && { label: "Use in…", icon: ArrowRight, off, onPick: inspect("use") },
+        take &&
+          !c.offline && {
+            id: "clip.use_in_audio",
+            label: "Use in…",
+            icon: ArrowRight,
+            off,
+            onPick: inspect("use"),
+          },
         take?.kind === "audio" && {
+          id: "clip.save_as_voice",
           label: "Save as voice…",
           icon: Mic,
           onPick: () => setVoiceTake(c.take_id!),
         },
         {
+          id: "clip.move_to_track",
           label: "Move to track",
           icon: ArrowUpDown,
           off,
           items: [
             ...others.map((t) => ({
+              id: `clip.move_to_track.${t.name}`,
               label: t.name!,
               onPick: () => commit({ op: "move", clip: c.id, at: c.at!, track: t.name! }),
             })),
             doc.tracks.length < 9 && {
+              id: "clip.move_to_track.new",
               label: "New audio track",
               icon: Plus,
               onPick: () =>
@@ -1018,11 +1263,27 @@ export function TimelineEditor({ id }: { id?: string }) {
           ],
         },
         {
+          id: "clip.mute",
           label: "Mute",
           icon: VolumeX,
           checked: !!c.mute,
           onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
         },
+        back && {
+          id: "clip.put_sound_back",
+          label: "Put sound back",
+          icon: Undo2,
+          off,
+          onPick: () => putBack(c, back),
+        },
+        c.link !== undefined && {
+          id: "clip.unlink",
+          label: "Unlink",
+          icon: Unlink,
+          off,
+          onPick: () => commit({ op: "set", clip: c.id, link: null }),
+        },
+        offItem,
         ...(take && !c.offline ? fitSpeedRows(doc, c, ti, facts, commit, inspect(null), off) : []),
         ...(take && !c.offline ? clipFadeItems(doc, ti, c, commit, off) : []),
         "-",
@@ -1031,6 +1292,7 @@ export function TimelineEditor({ id }: { id?: string }) {
     } else if (!c.take_id) {
       items = [
         {
+          id: "clip.new_shot",
           label: c.shot?.status === "failed" ? "Try this shot again" : "New shot here",
           icon: Clapperboard,
           off,
@@ -1038,6 +1300,7 @@ export function TimelineEditor({ id }: { id?: string }) {
         },
         "-",
         {
+          id: "clip.remove",
           label: "Remove clip",
           icon: Trash2,
           keys: "Delete",
@@ -1053,8 +1316,15 @@ export function TimelineEditor({ id }: { id?: string }) {
         ...(c.offline
           ? []
           : offers === null
-            ? [{ label: "Reading the clip's actions…", off: "Reading the clip's actions" }]
+            ? [
+                {
+                  id: "clip.offers_loading",
+                  label: "Reading the clip's actions…",
+                  off: "Reading the clip's actions",
+                },
+              ]
             : offers.map((o) => ({
+                id: `clip.offer.${offerKey(o).replace(" ", ".")}`,
                 label: o.action ?? o.title,
                 icon: Sparkles,
                 off,
@@ -1062,6 +1332,7 @@ export function TimelineEditor({ id }: { id?: string }) {
               }))),
         replaceItem,
         made && {
+          id: "clip.redo_shot",
           label: "Redo this shot",
           icon: RotateCcw,
           off,
@@ -1069,46 +1340,163 @@ export function TimelineEditor({ id }: { id?: string }) {
         },
         kind === "video" &&
           !c.offline && {
+            id: "clip.use_in",
             label: "Use in",
             icon: ArrowRight,
             items: [
-              { label: "Last frame in…", icon: Film, onPick: inspect("last") },
-              { label: "First frame in…", icon: Film, onPick: inspect("first") },
+              {
+                id: "clip.use_in.last_frame",
+                label: "Last frame in…",
+                icon: Film,
+                onPick: inspect("last"),
+              },
+              {
+                id: "clip.use_in.first_frame",
+                label: "First frame in…",
+                icon: Film,
+                onPick: inspect("first"),
+              },
             ],
           },
         // 1.113 (ClipFit frame 2): made at another size or fps: Re-render with the sequence's size
         made &&
           madeAt(take, doc.target) && {
+            id: "clip.rerender_at_size",
             label: `Re-render at ${doc.target.width} × ${doc.target.height}`,
             icon: RefreshCw,
             off,
             onPick: () => (choose(), setSizeClips([c.id]), setDialog("rerender")),
           },
         made && {
+          id: "clip.rerender",
           label: "Re-render…",
           icon: RotateCcw,
           off,
           onPick: () => (choose(), setDialog("rerender")),
         },
+        ti === 0 &&
+          kind === "video" &&
+          !c.offline &&
+          !!take && {
+            id: "clip.upscale",
+            label: "Upscale…",
+            icon: UpscaleIcon as unknown as LucideIcon,
+            off:
+              off ??
+              (clipUpscaleOff(
+                { video: true, off: !!c.off, take, canvas: doc.target },
+                upscaleFlows,
+              ) ||
+                undefined),
+            onPick: () =>
+              void ok(
+                api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: take.id } } }),
+              )
+                .then((t) => setUpscaling({ clip: c.id, shot: shotName(c, take.title), take: t }))
+                .catch((e) => setError(message(e))),
+          },
+        "-",
+        sounded && {
+          id: "clip.mute_sound",
+          label: "Mute sound",
+          icon: VolumeX,
+          checked: !!c.mute,
+          onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
+        },
+        sounded && {
+          id: "clip.detach_sound",
+          label: "Detach sound",
+          icon: AudioLines,
+          off,
+          onPick: () => commit({ op: "detach", clip: c.id, id: "" }),
+        },
+        ti === 0 &&
+          kind === "video" &&
+          !c.offline &&
+          !!take && {
+            id: "clip.revoice",
+            label: "Revoice…",
+            icon: RevoiceIcon as unknown as LucideIcon,
+            off:
+              off ??
+              (clipRevoiceOff(
+                { sound: !!take.video?.has_audio, detached: !!detachedOf(doc, c) },
+                revoiceFlows,
+              ) ||
+                undefined),
+            onPick: () =>
+              void ok(
+                api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: take.id } } }),
+              )
+                .then((t) => setRevoicing({ clip: c.id, shot: shotName(c, take.title), take: t }))
+                .catch((e) => setError(message(e))),
+          },
+        offItem,
         "-",
         ...(c.offline ? [] : fitSpeedRows(doc, c, ti, facts, commit, inspect(null), off)),
         "-",
         ...edit,
       ];
-      const h = openMenu(e, { title, items: build(null) });
-      if (!h) return;
-      choose();
-      if (c.offline) return;
-      ok(
-        api.GET("/v1/studio/timelines/{timeline_id}/clips/{clip_id}/actions", {
-          params: { path: { timeline_id: tl.id, clip_id: c.id } },
-        }),
-      )
-        .then((r) => h.update({ title, items: build(r.actions.filter((o) => !o.slot)) }))
-        .catch(() => h.update({ title, items: build([]) }));
-      return;
+      return {
+        title,
+        items: build(null),
+        then: choose,
+        load: c.offline
+          ? undefined
+          : () =>
+              ok(
+                api.GET("/v1/studio/timelines/{timeline_id}/clips/{clip_id}/actions", {
+                  params: { path: { timeline_id: tl.id, clip_id: c.id } },
+                }),
+              )
+                .then((r) => build(r.actions.filter((o) => !o.slot)))
+                .catch(() => build([])),
+      };
     }
-    if (openMenu(e, { title, items })) choose();
+    return { title, items, then: choose };
+  }
+  /** plan 46 phase 4: the tool row as items, with the same callbacks and keys as its buttons (ToolRow): the tools,
+   * Snapping, Hover scrub, zoom, the side panel and the shortcut sheet */
+  // the tool row's buttons and the Assistant's toolbar: one builder (toolItems), these callbacks
+  const rowProps = {
+    tool,
+    onTool: setTool,
+    snap,
+    onSnap: () => setSnap((x) => !x),
+    scrub,
+    onScrub: () => setScrub((x) => !x),
+    zoom: doc ? spanText(viewW / pps, doc.target.fps, atFit ? doc.duration_s : null) : "",
+    onZoomOut: () => zoomTo(pps * 0.8),
+    onZoomIn: () => zoomTo(pps * 1.25),
+    onFit: () => void fit(),
+    fitted: atFit,
+    onSheet: () => setSheet(true),
+    panel,
+    onPanel: () => setPanel(!panel),
+  };
+  function toolbarMenu(): LaneMenu {
+    return { title: "Tools", items: toolItems(rowProps) };
+  }
+  /** plan 46: the Assistant's `on`: a clip id, `selection`, `sound:<clip>` (its A1 strip), a marker id, an audio
+   * track's name, `ruler` or `gap:<track>` (both at the playhead) */
+  function menuOf(on: string): LaneMenu | undefined {
+    if (!doc) return;
+    if (on === "toolbar") return toolbarMenu();
+    if (on === "selection") return sel[0] ? menuFor({ kind: "clip", id: sel[0] }) : undefined;
+    if (on === "ruler") return menuFor({ kind: "ruler", t: at });
+    if (on.startsWith("gap:")) return menuFor({ kind: "gap", track: on.slice(4), t: at });
+    if (on.startsWith("sound:")) return menuFor({ kind: "a1", id: on.slice(6) });
+    if (doc.markers?.some((m) => m.id === on)) return menuFor({ kind: "marker", id: on });
+    if (doc.tracks.slice(1).some((t) => t.name === on))
+      return menuFor({ kind: "track", track: on });
+    return menuFor({ kind: "clip", id: on });
+  }
+  function laneMenu(e: React.MouseEvent, on: LaneAt) {
+    const m = menuFor(on, e.altKey);
+    const h = m && openMenu(e, { title: m.title, items: m.items });
+    if (!m || !h) return;
+    m.then?.();
+    void m.load?.().then((items) => h.update({ title: m.title, items }));
   }
   const openLine = (t: number, name: string) => {
     setShot(null);
@@ -1176,6 +1564,13 @@ export function TimelineEditor({ id }: { id?: string }) {
       },
       dialog: lib.ask,
       voiceCtx: ANY,
+      menu: (on) => menuOf(on) ?? null,
+      renameMarker: (id, name) => {
+        const m = doc?.markers?.find((x) => x.id === id);
+        if (!m) return "No such marker";
+        commit({ op: "marker", ...m, name }); // the op replaces the marker whole: keep its colour
+      },
+      notices: noticeRef,
     }),
   );
 
@@ -1592,29 +1987,13 @@ export function TimelineEditor({ id }: { id?: string }) {
             setMarker(mid);
           }}
           onView={setViewW}
-          toolbar={
-            <ToolRow
-              tool={tool}
-              onTool={setTool}
-              snap={snap}
-              onSnap={() => setSnap((x) => !x)}
-              scrub={scrub}
-              onScrub={() => setScrub((x) => !x)}
-              zoom={spanText(viewW / pps, t.fps, atFit ? doc.duration_s : null)}
-              onZoomOut={() => zoomTo(pps * 0.8)}
-              onZoomIn={() => zoomTo(pps * 1.25)}
-              onFit={fit}
-              onSheet={() => setSheet(true)}
-              panel={panel}
-              onPanel={() => setPanel(!panel)}
-            />
-          }
+          toolbar={<ToolRow {...rowProps} />}
         />
         {/* the live region: each edit said (plan 23 §27.9) */}
         <p role="status" className="m-0 -mt-2 min-h-4 px-1 text-[12px] text-t2">
           {said}
         </p>
-        <ShortcutSheet open={sheet} onClose={() => setSheet(false)} />
+        <ShortcutSheet open={sheet} onClose={() => setSheet(false)} tools={toolbarMenu().items} />
       </main>
 
       {panel && (
@@ -1649,6 +2028,10 @@ export function TimelineEditor({ id }: { id?: string }) {
               opened={opened}
               onOpened={setOpened}
               onSaveVoice={setVoiceTake}
+              onPutBack={(() => {
+                const v = one.ti > 0 ? backTo(one.c) : undefined;
+                return v && (() => putBack(one.c, v));
+              })()}
             />
           ) : selected.length > 1 ? (
             <div className="flex flex-col gap-2">
@@ -1817,6 +2200,112 @@ export function TimelineEditor({ id }: { id?: string }) {
           if (warnings.length) setNotice(warnings.join(" "));
         }}
       />
+      {revoicing && (
+        <RevoiceDialog
+          key={revoicing.take.id}
+          take={revoicing.take}
+          at={{ place: `Timeline · ${revoicing.shot}` }}
+          onClose={() => setRevoicing(null)}
+          onMade={(made) =>
+            setRvToast({ clip: revoicing.clip, shot: revoicing.shot, take_id: made.id })
+          }
+        />
+      )}
+      {upscaling && (
+        <UpscaleDialog
+          key={upscaling.take.id}
+          take={upscaling.take}
+          at={{
+            place: `${tl.name} · ${upscaling.shot}`,
+            plan: (body) =>
+              ok(
+                api.POST("/v1/studio/takes/{take_id}/upscale", {
+                  params: { path: { take_id: upscaling.take.id } },
+                  body: { ...body, plan: true, timeline: { timeline_id: tl.id } },
+                }),
+              ) as Promise<S<"UpscalePlan">>,
+            start: (body) =>
+              ok(
+                api.POST("/v1/studio/takes/{take_id}/upscale", {
+                  params: { path: { take_id: upscaling.take.id } },
+                  body: { ...body, plan: false, timeline: { timeline_id: tl.id } },
+                }),
+              ).then((r) => (r as S<"Run">).id),
+          }}
+          onClose={() => setUpscaling(null)}
+          onMade={(made) => setUpToast({ clip: upscaling.clip, shot: upscaling.shot, take: made })}
+        />
+      )}
+      {upToast && !upscaling && (
+        <div
+          role="status"
+          className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
+        >
+          <span className="uptag">
+            <UpscaleIcon size={11} />
+          </span>
+          <span className="min-w-0 grow truncate">Upscaled · {upToast.shot}</span>
+          <button
+            type="button"
+            className="chip bevel h-7 text-[12px]"
+            onClick={() => {
+              // the replace edit on the clip, in and out kept; Undo puts the old take back (API 1.124: replace
+              // takes an upscale of the clip's take)
+              edits([{ op: "replace", clip: upToast.clip, take_id: upToast.take.id }]);
+              setUpToast(null);
+            }}
+          >
+            Use on clip
+          </button>
+          <button
+            type="button"
+            className="chip h-7 text-[12px]"
+            onClick={() => setUpShown(upToast.take)}
+          >
+            Show
+          </button>
+          <button
+            type="button"
+            className="text-t2"
+            aria-label="Close"
+            onClick={() => setUpToast(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+      {upShown && <FullScreen take={upShown} onClose={() => setUpShown(null)} onStep={() => {}} />}
+      {rvToast && !revoicing && (
+        <div
+          role="status"
+          className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
+        >
+          <span className="rvtag">
+            <RevoiceIcon size={11} />
+          </span>
+          <span className="min-w-0 grow truncate">Revoiced · {rvToast.shot}</span>
+          <button
+            type="button"
+            className="chip bevel h-7 text-[12px]"
+            onClick={() => {
+              // the replace edit on the clip, in and out kept; Undo puts the old take back. Studio applies it: the
+              // new take is not among the sequence's takes yet (API 1.123: replace takes a revoice of the clip's take)
+              edits([{ op: "replace", clip: rvToast.clip, take_id: rvToast.take_id }]);
+              setRvToast(null);
+            }}
+          >
+            Use on clip
+          </button>
+          <button
+            type="button"
+            className="text-t2"
+            aria-label="Close"
+            onClick={() => setRvToast(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
       {setToast && setToast.rev + 1 >= tl.revision && (
         <div
           role="status"
@@ -1927,7 +2416,10 @@ function ClipPanel({
   onSaveVoice,
   ask,
   onForm,
+  onPutBack,
 }: {
+  /** 1.115: a detached sound clip's Put sound back (absent: it cannot go back) */
+  onPutBack?: () => void;
   ask?: Want;
   onForm?: (f: FormSlot) => void;
   tl: Timeline;
@@ -1992,6 +2484,23 @@ function ClipPanel({
         <h2 className="m-0 font-display text-base font-bold tracking-[0.03em]">{title}</h2>
         <span className="text-[12px] text-t2">{sub}</span>
       </div>
+
+      {c.off && (
+        // 1.115 (SoundAndDisable frame 5b): off, with Turn on
+        <div className="flex items-center gap-2 rounded-xl bg-s2 px-3 py-2.5">
+          <OffBadge />
+          <span className="grow text-[12px] text-t2">
+            plays black and silence for {g.s(lenOf(c, kind, g, ti > 0)).toFixed(1)} s
+          </span>
+          <button
+            type="button"
+            className="chip h-7 rounded-lg px-2 text-[12px]"
+            onClick={() => onCommit({ op: "set", clip: c.id, off: null })}
+          >
+            Turn on
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-2">
         {kind === "audio" ? (
@@ -2171,6 +2680,29 @@ function ClipPanel({
           </Cell>
         )}
       </div>
+
+      {ti > 0 && c.link !== undefined && (
+        // 1.115 (SoundAndDisable frame 4b): a detached sound goes back, or is unlinked
+        <div className="flex gap-2">
+          {onPutBack && (
+            <button
+              type="button"
+              className="chip h-8 rounded-lg px-3 text-[12px]"
+              onClick={onPutBack}
+            >
+              Put sound back
+            </button>
+          )}
+          <button
+            type="button"
+            className="chip h-8 rounded-lg px-3 text-[12px]"
+            disabled={busy}
+            onClick={() => onCommit({ op: "set", clip: c.id, link: null })}
+          >
+            Unlink
+          </button>
+        </div>
+      )}
 
       {(() => {
         // 1.106 (AudioFades frame 2): a crossfade with no sound past the cut dips

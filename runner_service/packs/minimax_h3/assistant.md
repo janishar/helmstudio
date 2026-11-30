@@ -44,6 +44,11 @@ Workflows (id, title):
   `last.image` (FL2VA). First only: start from it; both: land on the last. [pack] [card]
 - `minimax-h3-references`, "MiniMax H3 References": `generate.refs`, `generate.videos`, `generate.audios` (Ref2VA
   weights). [pack]
+- In Magic both are video models: "MiniMax H3" (first and last frame) and "MiniMax H3 References" (a block's
+  request.refs: pictures, other shots' video takes, voice, music or sound takes, each sent by its take's kind and
+  read from its first 15 s). Tags are numbered per kind in the refs' order; an @asset among them reads
+  "Mara <Picture 1>". From API 1.120 a character's voice is a sound too: `{asset, part: voice}` (the asset's voice
+  clip) and `{block, part: turn, turn: N}` (line N of a dialogue, 0-based). [pack]
 
 How to choose:
 - The mode follows the inputs: any reference row switches to Ref2VA; references never go with a first or last
@@ -83,33 +88,24 @@ How to choose:
   video whose sound is used needs a part of at least 56 frames (about 2.34 s) and a clip of at least 56 frames.
   [pack]
 
-## Prompt style
+## Prompt guide (MiniMax's official files)
 
-- MiniMax's guides use a structured prompt; follow it, since no Context-IR rewrites prompts here. [card]
-- Text and image to video: three parts after any instruction line [card]:
-  - `integrated_multimodal_description`: the timeline of picture, actions, shots, speech and sound in the scene.
-  - `overall_soundscape`: 1-4 English sentences of ambience, physical sounds, breathing; no dialogue. N/A only for
-    total silence.
-  - `non_diegetic_music`: 1-3 sentences on instruments, tempo, rhythm, dynamics (no mood words), or N/A.
-- Open Shot 1 with a visual style (live-action, cinematic, 3D CG, claymation, watercolor). [card]
-- Shots: Shot 1 has no time; later cuts as `[Shot 2] At 00:03.500,` with times rising inside the clip. Use a cut
-  only for new information; small reframes are camera moves. [card]
-- Camera: move type (push in, pull out, pan, truck, tilt, pedestal, arc, tracking, static, shake, POV, roll, zoom),
-  with `small` / `large` amplitude and `slow` / `fast` speed only when not medium / normal; write it into the
-  sentence. [card]
-- Dialogue: speaker ids `(S1)`, `(S2)`; describe the voice on first appearance; only the language tag and the exact
-  words inside the tag: `<d>[English] Where were you?</d>`. Voiceover: "says in an off-screen voiceover" and the
-  on-screen lips stay closed. `<scenetrans>` for speech across a cut, `<cutoff>` for speech cut at the end. [card]
-- On-screen text: in English double quotes, verbatim. [card]
-- First and last frame: one continuous move from the first frame to the last, one shot unless asked; keep identity,
-  clothes and layout of the frames. The guide's instruction line mapping `<Picture N>` to times (0.00 and the end in
-  seconds) is for MiniMax's pipeline; whether h3 here needs it is not known yet (the pack passes the frames as
-  flags). [card] [pack]
-- References: the composer inserts `<Picture n>`, `<Video n>`, `<Audio n>`; numbering is per kind. [pack] The ref
-  guide defines what appears as `<Subject N>` lines that cite the files (a character "from <Picture 1>"), uses a
-  standalone `<Picture N>` only for a frame anchor, binds a voice as `<Subject N> (S1)`, and aims at 350-500 English
-  words for a generation task. [card]
-- Use the same `<Picture n>` / `@element` words in every shot of a character. [pack: plugins]
+MiniMax's own prompt guides are this guide's files (owner, 2026-11-29: "replace our pack guide with MiniMax's
+official guides"). Read the right one whole with read_model_guide `file` before you write or fix an H3 prompt:
+- `base-en.txt`: the base modes, Text to video, first frame, first and last frame, last frame (T2VA, I2VA, FL2VA,
+  L2VA): the frame instruction line and `integrated_multimodal_description`, `overall_soundscape`,
+  `non_diegetic_music`.
+- `ref-en.txt`: References (Ref2VA): `subject_definitions`, `summary`, `retention_analysis`,
+  `detailed_description`, `overall_soundscape`, `non_diegetic_music`.
+Follow its field names, section order, labels and timing exactly; no Context-IR rewrites the prompt here. [card]
+
+In helmstudio [pack]:
+- A speaking character's voice clip is an `<Audio n>` reference bound to its subject as ref-en 2.4 says, sent
+  through Magic's voice picks: the asset's voice (`{asset, part: voice}`) or a dialogue line already made
+  (`{block, part: turn, turn: N}`, 0-based); never a designed voice described in words instead.
+- A sound clip under 2 s is padded with silence to 2 s.
+
+Source: github.com/MiniMax-AI/MiniMax-H3 skills/h3-prompt-writing (base-en.txt, ref-en.txt), byte-identical.
 
 ## Speed and memory
 
@@ -129,6 +125,9 @@ NVIDIA (RTX PRO 6000 96 GB, Base fp8, 864 x 480 x 124, including the server star
 without the LoRA. Host RAM peak and per-step times: not known yet.
 
 ## Pitfalls
+- A finished shot whose picture is right but a voice is wrong: revoice the take (find_speakers, then revoice), do not run the shot again. [Revoice]
+- A take that looks right but is small: upscale it (upscale, 3B; plan: true first), never run the shot again at full size. [Upscale]
+- In Magic, Draft, then upscale (the canvas op's `draft`, e.g. {height: 480, model: 3b}) runs each shot as a small draft and upscales it to the canvas in the same Run: about 11 min a 5 s shot instead of 20. [Upscale]
 
 - References and first / last frames cannot be mixed. Audio references need an image or video reference. [pack]
 - At most 12 references, and all reference sound together at most 15 s with at most 3 sound inputs. [pack]
@@ -150,8 +149,9 @@ The exact values are the recipes sent with this guide (model.yaml `recipes`); se
 
 - draft, fast, turbo (the Turbo LoRA add-on), default, reference: the presets; quick-preview (62.5% render).
 - film-shot (References or first-last), cartoon-shot, portrait (9:16), long-clip (about 15 s).
-- Not settings: a talking character is References with the character's image as `<Picture 1>` and the voice line as
-  `<Audio 1>` (2-15 s), dialogue in `<d>[English] ...</d>` [pack] [card].
+- Not settings: a talking character is References with the character's image and the character's voice as
+  `<Audio 1>` (its voice clip or a line already made; up to 15 s, padded under 2 s), bound in subject_definitions,
+  dialogue in `<d>[English] ...</d>` [pack] [card].
 
 ## Sources
 
@@ -160,6 +160,6 @@ The exact values are the recipes sent with this guide (model.yaml `recipes`); se
 - plugins/cinematic-filmmaker/SKILL.md, plugins/animator/SKILL.md and their plugin.json recipes.
 - Model card: https://huggingface.co/MiniMaxAI/MiniMax-H3 (pinned revision 1cc7549f2cf0af8ff2f09b24f3c57303c8aa6317;
   read at main, 2026-11-25).
-- Prompt guides: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md and
-  https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_ref_en.md
+- Prompt guides: guide/base-en.txt and guide/ref-en.txt, from github.com/MiniMax-AI/MiniMax-H3
+  skills/h3-prompt-writing (also docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md and _ref_en.md on the model card).
 - Turbo LoRA: https://huggingface.co/lightx2v/Minimax-h3-Turbo (not read; facts from the pack).

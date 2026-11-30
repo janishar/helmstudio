@@ -485,13 +485,20 @@ export function RefThumbs({ ids, onPick }: { ids: string[]; onPick: (t: S<"Take"
             onClick={() => onPick(t)}
             className="bevel size-10 overflow-hidden rounded-md bg-s1"
           >
-            <img
-              loading="lazy"
-              decoding="async"
-              src={safeUrl(t.thumb_url)}
-              alt=""
-              className="size-full object-cover"
-            />
+            {t.kind === "audio" ? (
+              // a sound has no picture (Revoice's voice clips): its icon, not a broken image
+              <span className="grid size-full place-items-center text-t2">
+                <AudioLines size={16} aria-hidden />
+              </span>
+            ) : (
+              <img
+                loading="lazy"
+                decoding="async"
+                src={safeUrl(t.thumb_url)}
+                alt=""
+                className="size-full object-cover"
+              />
+            )}
           </button>
         ) : (
           <span

@@ -2,6 +2,7 @@
 // The Magic page (plan 39 phase B, MagicBoard frames 1, 2, 4, 5, 10, 11): the board name and its tools, the Assets
 // row, the lanes, the floating player and the side panel. Boards live in studio (phase C, components/magic/use-board.ts).
 // Every edit is a named op (lib/magic.ts).
+import { askName } from "@/components/name-dialog";
 import { useStoredFlag } from "@/lib/hydrated";
 import { readView, saveView } from "@/lib/magic-view";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -17,11 +18,12 @@ import {
   Undo2,
   Redo2,
 } from "lucide-react";
-import { mod, openMenu } from "@/components/context-menu";
+import { mod, openMenu, type MenuItem } from "@/components/context-menu";
+import { ItemButton, useItemKeys } from "@/components/item-button";
 import { ErrorNote } from "@/components/kit";
 import { AddDialog, type AddAt } from "@/components/magic/add";
 import { AssetDialog } from "@/components/magic/asset-dialog";
-import { BoardSwitcher } from "@/components/magic/boards";
+import { BoardSwitcher, type BoardsMenu } from "@/components/magic/boards";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { BlockDialog, CompareDialog } from "@/components/magic/block-dialog";
 import { FrameDialog } from "@/components/magic/frame-dialog";
@@ -38,6 +40,9 @@ import {
 } from "@/components/magic/send";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { useVoices } from "@/lib/library";
+import { api, message, ok, type S } from "@/lib/api";
+import { RevoiceDialog, useRevoiceFlows } from "@/components/gallery/revoice";
+import { UpscaleDialog, useUpscaleFlows } from "@/components/gallery/upscale";
 import { KIND_NAME, LinkGlyph } from "@/components/magic/icons";
 import { DipWarn, DuckRow } from "@/components/fades";
 import { SoundMark, soundLook } from "@/components/magic/sound-mark";
@@ -84,6 +89,7 @@ import {
 } from "@/lib/magic";
 import { MagicCanvasDialog } from "@/components/magic/canvas";
 import { FORM_KINDS, type Estimate } from "@/lib/magic-standard";
+import { detachOps, isOff, offOps, onOnly } from "@/lib/magic-off";
 import { LoadingBoard } from "@/components/magic/loading";
 import { OUTAGE_TEXT, retryNow } from "@/lib/health";
 import { useScreenTools } from "@/components/assistant/tools";
@@ -93,6 +99,14 @@ import "./magic.css";
 import { Range } from "@/components/range";
 
 const PANEL = "magic-side-panel";
+
+/** API 1.124 (Upscale frame 4A): the board's video model's pack rate (GPU seconds per unit), its first shot's model
+ * else the kind's first; null when it declares none. */
+function videoRate(d: Doc, kinds: Board["kinds"]): number | null {
+  const models = kinds?.kinds.find((k) => k.kind === "video")?.models ?? [];
+  const id = d.blocks.find((b) => b.kind === "video")?.request.model;
+  return (models.find((m) => m.workflow_id === id) ?? models[0])?.seconds ?? null;
+}
 /** What runs: image, video and voice blocks that are not dialogues (phase D), board frames (phase E), music and sound
  * (phase H). */
 const runsHere = (b: Block) =>
@@ -163,6 +177,12 @@ function Editor({ board }: { board: Board }) {
   const [opened, setOpened] = useState<string | null>(null);
   /** a block whose takes are compared side by side (API 1.89) */
   const [comparing, setComparing] = useState<string | null>(null);
+  /** API 1.123: Sound › Revoice… on a shot: its shown take, in the Revoice dialog; whether Revoice is installed */
+  const [revoicing, setRevoicing] = useState<{ block: Block; take: S<"Take"> } | null>(null);
+  const revoiceFlows = useRevoiceFlows();
+  /** API 1.124: Upscale… on a shot: its shown take, in the Upscale dialog; whether Upscale is installed */
+  const [upscaling, setUpscaling] = useState<{ block: Block; take: S<"Take"> } | null>(null);
+  const upscaleFlows = useUpscaleFlows();
   /** a block Generate made: it runs once the board has it */
   const toRun = useRef<string | null>(null);
   /** the ask card: a run of the board above the limit (plan 39 §45.8) */
@@ -170,18 +190,18 @@ function Editor({ board }: { board: Board }) {
   /** Stop runs (N) asks first */
   const [stopAsk, setStopAsk] = useState(false);
   // API 1.112 (MagicCanvas): the Canvas dialog, the toast after Apply (its new canvas; Undo puts it back), and the ask
-  // before running shots made at another canvas again above the limit
+  // before running shots made at another canvas again above the limit; API 1.115: Detach sound's toast too
   const [canvasOpen, setCanvasOpen] = useState(false);
-  // rev: the board's revision before the canvas edit; the toast's Undo is the canvas edit's only while that edit is
-  // still the latest (rev + 1, or rev while it is on its way), else the toast goes
-  const [canvasToast, setCanvasToast] = useState<{ now: string; was: string; rev: number } | null>(
+  // rev: the board's revision before the edit; the toast's Undo is the edit's only while that edit is still the latest
+  // (rev + 1, or rev while it is on its way), else the toast goes; `back`: what the live line says after Undo
+  const [undoToast, setUndoToast] = useState<{ text: string; back: string; rev: number } | null>(
     null,
   );
   useEffect(() => {
-    if (!canvasToast) return;
-    const t = setTimeout(() => setCanvasToast(null), 10_000);
+    if (!undoToast) return;
+    const t = setTimeout(() => setUndoToast(null), 10_000);
     return () => clearTimeout(t);
-  }, [canvasToast]);
+  }, [undoToast]);
   const [againAsk, setAgainAsk] = useState<{ ids: string[]; text: string } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [usedAsset, setUsedAsset] = useState<string | null>(null);
@@ -291,7 +311,10 @@ function Editor({ board }: { board: Board }) {
     setSel([id]);
     setOpened(id);
   }, []);
-  // the Assistant's screen actions and summary (tools/actions.json `magic`)
+  // the Assistant's screen actions and summary (tools/actions.json `magic`); its menu and press act through `act`
+  const actRef = useRef<Act | null>(null);
+  const toolbarRef = useRef<MenuItem[]>([]);
+  const boardsMenu = useRef<BoardsMenu | null>(null);
   useScreenTools({
     // eslint-disable-next-line react-hooks/refs -- the player is read when an action runs, after render
     ...magicTools({
@@ -311,6 +334,7 @@ function Editor({ board }: { board: Board }) {
       play: (f) => player.current?.play(f),
       pause: () => player.current?.pause(),
       seek,
+      act: () => actRef.current,
     }),
     // the Assistant's Stop offers to stop its runs on this board too
     // (read again: a run the Assistant started may not have reached the board yet)
@@ -331,7 +355,9 @@ function Editor({ board }: { board: Board }) {
       run,
       stop,
       madeAt: (id) => board.madeAt[id],
+      step: (id) => board.steps[id],
       runWhenAdded: (id) => (toRun.current = id),
+      kinds: board.kinds, // API 1.116: which models take references
       // API 1.85: studio's models per kind (Music's Model ›, a sound from a shot's video) and their names
       models: (k) =>
         (board.kinds?.kinds.find((x) => x.kind === k)?.models ?? []).map((m) => ({
@@ -372,7 +398,45 @@ function Editor({ board }: { board: Board }) {
       rough: setRough,
       openMorph: setMorph,
       compare: setComparing,
+      // API 1.123: Sound › Revoice… opens the dialog on the shot's shown take (read whole: its sound, length, title)
+      revoiceFlows,
+      revoice: (id) => {
+        const b = doc.blocks.find((x) => x.id === id);
+        const t = b && shown(b, takes);
+        if (!b || !t) return;
+        ok(api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: t.id } } })).then(
+          (take) => setRevoicing({ block: b, take }),
+          (e) => setError(message(e)),
+        );
+      },
+      // API 1.124: Upscale… opens the dialog on the shot's shown take (read whole: its size, frames, title)
+      upscaleFlows,
+      upscale: (id) => {
+        const b = doc.blocks.find((x) => x.id === id);
+        const t = b && shown(b, takes);
+        if (!b || !t) return;
+        ok(api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: t.id } } })).then(
+          (take) => setUpscaling({ block: b, take }),
+          (e) => setError(message(e)),
+        );
+      },
+      // API 1.115: Detach sound, one edit; the toast with Undo (SoundAndDisable frame 2)
+      detach: (ids) => {
+        const shots = doc.blocks.filter((b) => ids.includes(b.id));
+        const rev = board.revision;
+        if (!shots.length || !edit(detachOps(doc, shots))) return;
+        setUndoToast({
+          text:
+            shots.length > 1
+              ? `${shots.length} shots' sounds are on the Sound lane`
+              : `${shots[0].name.split(" · ")[0]}'s sound is on the Sound lane`,
+          back: "Sound put back",
+          rev,
+        });
+      },
       gallery: setPicking,
+      toolbar: () => toolbarRef.current,
+      boards: () => boardsMenu.current,
       views: board.makeViews,
       board: board.id,
       fromBoard: (fid, before = []) => {
@@ -427,8 +491,26 @@ function Editor({ board }: { board: Board }) {
         if (shot) toRun.current = shot.id;
       },
     }),
-    [doc, takes, mode, frame, sel, edit, run, stop, board, open, seek, clip],
+    [
+      doc,
+      takes,
+      mode,
+      frame,
+      sel,
+      edit,
+      run,
+      stop,
+      board,
+      open,
+      seek,
+      clip,
+      revoiceFlows,
+      upscaleFlows,
+    ],
   );
+  useEffect(() => {
+    actRef.current = act;
+  });
 
   // zoom: fit (the whole board across) up to 240 px a second, ×1.25 a step
   const total = duration(doc);
@@ -439,46 +521,10 @@ function Editor({ board }: { board: Board }) {
   const zoomIn = (p: number) => clampZ(p * 1.25);
   const zoomOut = (p: number) => clampZ(p * 0.8);
   const fit = () => setPps(clampZ(fitPps));
-  // the keys (frame 1; the Timeline's where they mean the same)
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      const t = e.target instanceof Element ? e.target : null;
-      if (t?.closest("input, textarea, select, [contenteditable], dialog[open], [popover]")) return;
-      const cmd = e.metaKey || e.ctrlKey;
-      const k = e.key.toLowerCase();
-      if (k === "escape" && openPopover()) return; // Esc closes the boards popover, not the selection
-      let done = true;
-      if (cmd && k === "z") (e.shiftKey ? board.redo : board.undo)();
-      else if (cmd && k === "y") board.redo();
-      else if (cmd && k === "d" && sel.length) edit({ op: "duplicate", ids: sel });
-      else if (cmd && (k === "=" || k === "+")) setPps((p) => zoomIn(p));
-      else if (cmd && k === "-") setPps((p) => zoomOut(p));
-      else if (cmd && k === "c" && sel.length && !getSelection()?.toString())
-        setClip(doc.blocks.filter((b) => sel.includes(b.id)));
-      else if (cmd && k === "v" && clip) {
-        const lane = doc.blocks.find((b) => b.id === sel[0])?.lane ?? clip[0].lane;
-        act.paste?.(lane, frame);
-      } else if (cmd) done = false;
-      else if (e.shiftKey && k === "z") fit();
-      else if ((k === "delete" || k === "backspace") && sel.length)
-        edit({ op: "delete", ids: sel, mode });
-      else if (k === "s" && sel.length === 1) edit({ op: "split", id: sel[0], at: frame });
-      else if (k === " " && !t?.closest("button, [role=button]")) {
-        if (playing) player.current?.pause();
-        else player.current?.play();
-      } else if (k === "escape") {
-        setSel([]);
-        setUsedAsset(null);
-      } else done = false;
-      if (done) e.preventDefault();
-    };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  });
 
   const zPct = Math.round((Math.log(pps / lo) / Math.log(MAX_PPS / lo)) * 100) || 0;
 
-  const runnable = doc.blocks.filter(runsHere);
+  const runnable = onOnly(doc, doc.blocks.filter(runsHere));
   const todo = runnable.filter((b) => statusOf(doc, b, takes).s !== "done");
   const ests = (todo.length ? todo : runnable).map(estOf);
   const boardEst = ests.some((e) => e?.seconds == null)
@@ -510,17 +556,19 @@ function Editor({ board }: { board: Board }) {
   const applyCanvas = (op: Op) => {
     const r = apply(doc, op);
     if ("error" in r || !edit(op)) return false;
-    setCanvasToast({
-      now: canvasText(r.doc.target),
-      was: canvasText(doc.target),
+    setUndoToast({
+      text: `Canvas · ${canvasText(r.doc.target)}`,
+      back: `Back to ${canvasText(doc.target)}`,
       rev: board.revision,
     });
     return true;
   };
   const hiddenLanes = doc.lanes.filter((l) => l.hidden);
-  const over = overruns(doc).filter((o) => !kept.includes(o.block));
+  // API 1.115: the fix list leaves off blocks out
+  const offIds = new Set(doc.blocks.filter((b) => isOff(doc, b)).map((b) => b.id));
+  const over = overruns(doc).filter((o) => !kept.includes(o.block) && !offIds.has(o.block));
   // API 1.106 (AudioFades frame 2): a crossfade whose outgoing take was made before it dips (Keep dip hides it)
-  const dips = doc.blocks.filter(
+  const dips = onOnly(doc, doc.blocks).filter(
     (b) => !kept.includes(`dip:${b.id}`) && xfadeMode(doc, b, takes) === "dip",
   );
   const one = sel.length === 1 ? doc.blocks.find((b) => b.id === sel[0]) : undefined;
@@ -535,6 +583,155 @@ function Editor({ board }: { board: Board }) {
         role: doc.lanes.length ? "free" : "shots",
       },
     });
+  // plan 46 phase 4: the header's and the board tools' buttons as items, one id each (the Assistant's `toolbar`);
+  // Undo, Redo, Lane and Side panel render from them (ItemButton)
+  /* eslint-disable react-hooks/refs -- the player is read when an item is picked, after render */
+  const toolbar = (
+    [
+      {
+        id: "board.undo",
+        label: "Undo",
+        icon: Undo2,
+        keys: mod("Z"),
+        off: board.canUndo ? undefined : "Nothing to undo",
+        onPick: board.undo,
+      },
+      {
+        id: "board.redo",
+        label: "Redo",
+        icon: Redo2,
+        keys: `⇧${mod("Z")}`,
+        off: board.canRedo ? undefined : "Nothing to redo",
+        onPick: board.redo,
+      },
+      { id: "board.snap", label: "Snap", checked: snapOn, onPick: () => setSnapOn((x) => !x) },
+      {
+        id: "board.mode.insert",
+        label: "Insert",
+        checked: mode === "insert",
+        onPick: () => setMode("insert"),
+      },
+      {
+        id: "board.mode.overwrite",
+        label: "Overwrite",
+        checked: mode === "overwrite",
+        onPick: () => setMode("overwrite"),
+      },
+      { id: "board.add_lane", label: "Lane", icon: Plus, onPick: addLane },
+      {
+        id: "board.side_panel",
+        label: "Side panel",
+        icon: SlidersHorizontal,
+        checked: panel,
+        onPick: () => setPanel(!panel),
+      },
+      {
+        id: "board.play",
+        label: playing ? "Pause" : "Play",
+        keys: "Space",
+        onPick: () => (playing ? player.current?.pause() : player.current?.play()),
+      },
+      {
+        id: "board.run",
+        label: "Run board",
+        off: runnable.length ? undefined : "Nothing to run",
+        onPick: () => void runBoard(),
+      },
+      board.going.length > 0 && {
+        id: "board.stop_runs",
+        label: `Stop runs (${board.going.length})`,
+        onPick: () => setStopAsk(true),
+      },
+    ] as (MenuItem | false)[]
+  ).filter((x): x is MenuItem => !!x);
+  /* eslint-enable react-hooks/refs */
+  // the keys (frame 1; the Timeline's where they mean the same), as items (plan 46): the toolbar's Undo, Redo and
+  // Play with their keys, and the board's shortcuts, bound once by useItemKeys
+  const one1 = sel.length === 1 ? sel[0] : null;
+  const keyItems: MenuItem[] = [
+    toolbar[0],
+    toolbar[1],
+    { id: "key.redo", label: "Redo", keys: mod("Y"), onPick: board.redo },
+    {
+      id: "key.duplicate",
+      label: "Duplicate",
+      keys: mod("D"),
+      off: sel.length ? undefined : "Nothing selected",
+      onPick: () => edit({ op: "duplicate", ids: sel }),
+    },
+    { id: "key.zoom_in", label: "Zoom in", keys: mod("="), onPick: () => setPps((x) => zoomIn(x)) },
+    {
+      id: "key.zoom_in_plus",
+      label: "Zoom in",
+      keys: `⇧${mod("=")}`,
+      onPick: () => setPps((x) => zoomIn(x)),
+    },
+    {
+      id: "key.zoom_out",
+      label: "Zoom out",
+      keys: mod("−"),
+      onPick: () => setPps((x) => zoomOut(x)),
+    },
+    {
+      id: "key.copy",
+      label: "Copy",
+      keys: mod("C"),
+      off: sel.length ? undefined : "Nothing selected",
+      // text selected on the page: the browser's own copy
+      onPick: () =>
+        getSelection()?.toString()
+          ? false
+          : void setClip(doc.blocks.filter((b) => sel.includes(b.id))),
+    },
+    {
+      id: "key.paste",
+      label: "Paste",
+      keys: mod("V"),
+      off: clip ? undefined : "Nothing copied",
+      onPick: () =>
+        act.paste?.(doc.blocks.find((b) => b.id === sel[0])?.lane ?? clip![0].lane, frame),
+    },
+    { id: "key.fit", label: "Fit", keys: "⇧Z", onPick: fit },
+    {
+      id: "key.turn_off",
+      label: "Turn off",
+      keys: "⇧E",
+      off: sel.length ? undefined : "Nothing selected",
+      onPick: () => edit(offOps(doc, sel)),
+    },
+    {
+      id: "key.delete",
+      label: "Delete",
+      keys: "⌫",
+      off: sel.length ? undefined : "Nothing selected",
+      onPick: () => edit({ op: "delete", ids: sel, mode }),
+    },
+    {
+      id: "key.split",
+      label: "Split at playhead",
+      keys: "S",
+      off: one1 ? undefined : "Select one block",
+      onPick: () => edit({ op: "split", id: one1!, at: frame }),
+    },
+    toolbar.find((x) => x.id === "board.play")!,
+    {
+      id: "key.escape",
+      label: "Clear the selection",
+      keys: "Esc",
+      // Esc closes the boards popover, not the selection
+      onPick: () => (openPopover() ? false : void (setSel([]), setUsedAsset(null))),
+    },
+  ];
+  useItemKeys(
+    keyItems,
+    true,
+    "input, textarea, select, [contenteditable], dialog[open], [popover]",
+  );
+  const [undoItem, redoItem, , , , laneItem] = toolbar;
+  const tool = (id: string) => toolbar.find((x) => x.id === id)!;
+  useEffect(() => {
+    toolbarRef.current = toolbar;
+  });
 
   return (
     <>
@@ -545,7 +742,7 @@ function Editor({ board }: { board: Board }) {
         <h1 className="sr-only">Magic: {board.name}</h1>
         {/* a long name (a board named from its prompt is up to 5 words) cuts short before the bar wraps (walk) */}
         <div className="flex flex-wrap items-center gap-3 md:flex-nowrap md:[&>*:not(:first-child)]:shrink-0">
-          <BoardSwitcher board={board} />
+          <BoardSwitcher board={board} menus={boardsMenu} />
           {board.namedBy && (
             <span
               role="status"
@@ -590,28 +787,16 @@ function Editor({ board }: { board: Board }) {
             onRestore={(rev) => board.restoreSnapshot({ id: "", name: "", at: "", rev })}
             onChanged={sendsList.reload}
           />
-          <button
-            type="button"
+          <ItemButton
+            item={undoItem}
+            iconOnly
             className="chip bevel rounded-[10px] bg-s4 px-0 w-9 justify-center max-md:hidden"
-            disabled={!board.canUndo}
-            aria-label="Undo"
-            title="Undo (⌘Z)"
-            aria-keyshortcuts="Meta+Z Control+Z"
-            onClick={board.undo}
-          >
-            <Undo2 size={16} aria-hidden />
-          </button>
-          <button
-            type="button"
+          />
+          <ItemButton
+            item={redoItem}
+            iconOnly
             className="chip bevel rounded-[10px] bg-s4 px-0 w-9 justify-center max-md:hidden"
-            disabled={!board.canRedo}
-            aria-label="Redo"
-            title="Redo (⇧⌘Z)"
-            aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
-            onClick={board.redo}
-          >
-            <Redo2 size={16} aria-hidden />
-          </button>
+          />
           <SendButton
             doc={doc}
             sends={board.sends}
@@ -631,37 +816,26 @@ function Editor({ board }: { board: Board }) {
         ) : (
           <div className="mb">
             <div className="btools" role="toolbar" aria-label="Board tools">
-              <button
-                type="button"
+              <ItemButton
+                item={tool("board.snap")}
                 className={`chip bevel ${snapOn ? "on" : ""}`}
-                aria-pressed={snapOn}
                 title="Snap to edges, the playhead and the ruler"
-                onClick={() => setSnapOn((x) => !x)}
-              >
-                <MagnetGlyph />
-                Snap
-              </button>
+                glyph={<MagnetGlyph />}
+              />
               <div className="seg" role="group" aria-label="Place">
                 {(["insert", "overwrite"] as const).map((m) => (
-                  <button
+                  <ItemButton
                     key={m}
-                    type="button"
-                    aria-pressed={mode === m}
+                    item={tool(`board.mode.${m}`)}
                     title={
                       m === "insert"
                         ? "Insert pushes what's after along"
                         : "Overwrite covers what's there (or hold Alt while dragging)"
                     }
-                    onClick={() => setMode(m)}
-                  >
-                    {m === "insert" ? "Insert" : "Overwrite"}
-                  </button>
+                  />
                 ))}
               </div>
-              <button type="button" className="chip bevel" onClick={addLane}>
-                <Plus size={13} aria-hidden />
-                Lane
-              </button>
+              <ItemButton item={laneItem} size={13} className="chip bevel" />
               {hiddenLanes.length > 0 && (
                 <button
                   type="button"
@@ -692,36 +866,33 @@ function Editor({ board }: { board: Board }) {
               </button>
               <span className="bsep" />
               {/* Play the board from the playhead (MagicBoard frame 1; owner, 2026-11-27: "keep it run add play button") */}
-              <button
-                type="button"
+              <ItemButton
+                item={tool("board.play")}
                 className="chip bevel max-md:hidden"
-                aria-label={playing ? "Pause the board" : "Play the board"}
-                aria-keyshortcuts="Space"
+                name={playing ? "Pause the board" : "Play the board"}
                 title={playing ? "Pause (Space)" : "Play the board from the playhead (Space)"}
-                onClick={() => (playing ? player.current?.pause() : player.current?.play())}
-              >
-                {playing ? <Pause10 /> : <Play10 />}
-                {playing ? "Pause" : "Play"}
-              </button>
+                glyph={playing ? <Pause10 /> : <Play10 />}
+                after={playing ? "Pause" : "Play"}
+                iconOnly
+              />
               {/* the board's estimate is the key's short suffix, its words in the tooltip (owner, 2026-11-28) */}
-              <button
-                type="button"
+              <ItemButton
+                item={tool("board.run")}
                 className="chip bevel"
-                disabled={!runnable.length}
-                onClick={() => void runBoard()}
                 style={{ anchorName: "--magic-runboard" } as React.CSSProperties}
                 title={
                   boardEst != null && runnable.length
                     ? `About ${estText(boardEst)}${boardHost ? ` on ${boardHost}` : ""}, from your own recent runs of these models`
                     : "Runs every block that isn't done"
                 }
-              >
-                <Play10 />
-                Run board
-                {boardEst != null && runnable.length > 0 && (
-                  <span className="mono text-t2">· ≈ {clockEst(boardEst)}</span>
-                )}
-              </button>
+                glyph={<Play10 />}
+                after={
+                  boardEst != null &&
+                  runnable.length > 0 && (
+                    <span className="mono text-t2">· ≈ {clockEst(boardEst)}</span>
+                  )
+                }
+              />
               {asking && (
                 <AskPop
                   anchor="--magic-runboard"
@@ -748,16 +919,13 @@ function Editor({ board }: { board: Board }) {
                 </AskPop>
               )}
               {board.going.length > 0 && (
-                <button
-                  type="button"
+                <ItemButton
+                  item={tool("board.stop_runs")}
                   className="chip bevel"
                   title="Stops the board's queued and running runs (asks first)"
                   style={{ anchorName: "--magic-stopruns" } as React.CSSProperties}
-                  onClick={() => setStopAsk(true)}
-                >
-                  <Square size={13} aria-hidden />
-                  Stop runs ({board.going.length})
-                </button>
+                  glyph={<Square size={13} aria-hidden />}
+                />
               )}
               {stopAsk && board.going.length > 0 && (
                 <AskPop
@@ -1060,22 +1228,23 @@ function Editor({ board }: { board: Board }) {
           onClose={() => setCanvasOpen(false)}
           onApply={applyCanvas}
           onTry={(op) => board.tryEdit([op])}
+          rate={videoRate(doc, board.kinds)}
         />
-        {canvasToast && !toast && canvasLatest(canvasToast.rev, board.revision) && (
+        {undoToast && !toast && canvasLatest(undoToast.rev, board.revision) && (
           <div
             role="status"
             className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
           >
-            <span className="min-w-0 grow truncate">Canvas · {canvasToast.now}</span>
+            <span className="min-w-0 grow truncate">{undoToast.text}</span>
             <button
               type="button"
               className="chip bevel h-7 text-[12px]"
               onClick={() => {
-                if (canvasLatest(canvasToast.rev, board.revision)) {
+                if (canvasLatest(undoToast.rev, board.revision)) {
                   board.undo();
-                  setSaid(`Back to ${canvasToast.was}`);
+                  setSaid(undoToast.back);
                 }
-                setCanvasToast(null);
+                setUndoToast(null);
               }}
             >
               Undo
@@ -1099,6 +1268,38 @@ function Editor({ board }: { board: Board }) {
             )
           }
         />
+        {revoicing && (
+          <RevoiceDialog
+            key={revoicing.take.id}
+            take={revoicing.take}
+            at={{
+              board: { board_id: board.id, block: revoicing.block.id },
+              place: `${board.name} · ${revoicing.block.name.split(" · ")[0]}`,
+              // the board's characters' voices, listed first
+              characters: doc.assets.flatMap((x) =>
+                x.kind === "character" && x.voice_id ? [x.voice_id] : [],
+              ),
+              start: (body) => board.revoice(revoicing.block.id, body),
+            }}
+            onClose={() => setRevoicing(null)}
+            // the take joins the block as any run's: the board read again
+            onMade={() => board.reload()}
+          />
+        )}
+        {upscaling && (
+          <UpscaleDialog
+            key={upscaling.take.id}
+            take={upscaling.take}
+            at={{
+              place: `${board.name} · ${upscaling.block.name.split(" · ")[0]}`,
+              plan: (body) => board.upscale(upscaling.block.id, body) as Promise<S<"UpscalePlan">>,
+              start: (body) => board.upscale(upscaling.block.id, body) as Promise<string>,
+            }}
+            onClose={() => setUpscaling(null)}
+            // the take joins the block as any run's: the board read again
+            onMade={() => board.reload()}
+          />
+        )}
         <CompareDialog
           act={act}
           block={doc.blocks.find((b) => b.id === comparing) ?? null}
@@ -1197,8 +1398,9 @@ function Editor({ board }: { board: Board }) {
                 setSaid(`Restored ${s.name}`);
               }}
               onRename={(s) => {
-                const name = prompt("Snapshot name", s.name)?.trim();
-                if (name) board.renameSnapshot(s, name);
+                void askName("Snapshot name", s.name).then(
+                  (name) => name && board.renameSnapshot(s, name),
+                );
               }}
               onDelete={board.deleteSnapshot}
               askAbove={board.askAbove}
@@ -1429,13 +1631,14 @@ function FixButton({
     return () => el?.removeEventListener("toggle", onToggle);
   }, []);
   const fps = doc.target.fps;
-  const rows = doc.blocks
+  const live = onOnly(doc, doc.blocks); // API 1.115: off blocks are left out
+  const rows = live
     .map((b) => ({ b, st: statusOf(doc, b, takes) }))
     .filter((x) => x.st.s === "failed" || x.st.s === "old")
     .sort((x, y) => Number(y.st.s === "failed") - Number(x.st.s === "failed"));
   const failed = rows.filter((x) => x.st.s === "failed").length;
   // API 1.113: a fill block whose take needs more than 4× or less than 0.25×: it plays at the bound and stops
-  const speeds = doc.blocks.flatMap((b) => {
+  const speeds = live.flatMap((b) => {
     const r = rateOf(b, shown(b, takes), fps);
     const w = r === null ? null : speedWarning(b, r);
     return w ? [{ b, w }] : [];
@@ -1443,7 +1646,7 @@ function FixButton({
   const n = rows.length + over.length + dips.length + speeds.length;
   // made at another canvas: shown fitted, so not a warning (a block already listed, or running, is left out)
   const listed = new Set(rows.map((x) => x.b.id));
-  const elsewhere = doc.blocks.filter(
+  const elsewhere = live.filter(
     (b) => madeAt[b.id] && !listed.has(b.id) && statusOf(doc, b, takes).s !== "running",
   );
   const visible = n || elsewhere.length;
@@ -1889,11 +2092,11 @@ function BlockPanel({
         <button
           type="button"
           className="chip bevel flex-1 justify-center rounded-[10px] bg-s4"
-          disabled={!!act.runOff}
-          title={act.runOff}
+          disabled={!!act.runOff || isOff(d, b)}
+          title={act.runOff ?? (isOff(d, b) ? "Turned off" : undefined)}
           onClick={() => act.run([b.id])}
         >
-          Run
+          {isOff(d, b) ? "Turned off" : "Run"}
         </button>
         <button
           type="button"
@@ -1902,7 +2105,7 @@ function BlockPanel({
           title={act.runOff}
           onClick={() =>
             act.run(
-              inLane(d, b.lane)
+              onOnly(d, inLane(d, b.lane))
                 .filter((x) => x.at <= b.at)
                 .map((x) => x.id),
             )

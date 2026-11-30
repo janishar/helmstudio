@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.113.0
+  version: 1.126.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -27,7 +27,7 @@ servers:
 security:
   - {ApiKey: [], BearerJWT: []}
 tags:
-  - {name: studio, description: 'studio_service: sessions, workflows, pipelines, the library (elements), LoRAs, runs, the queue, events, hosts, takes (the gallery), uploads, batches; from 1.16 models, model jobs, the hosts admin and import; from 1.17 timelines (sequences, shots, re-render, export) and media jobs; from 1.18 hosts with a discrete GPU and several GPU hosts (contracts/README.md, Hosts with a discrete GPU; Several hosts); from 1.19 media inputs (video and audio takes into a workflow), audio uploads, take actions ("Use in…" offers, a Timeline clip''s actions; contracts/README.md, Media inputs); from 1.21 the native runtime (a model run by a child process; contracts/README.md, the minimax-h3 family); from 1.22 video and audio takes in rows (MiniMax H3 references), rows that must stay empty while an input is wired (`not_with`), optional image nodes and offers only into placed inputs (contracts/README.md, Media inputs: rows of media); from 1.23 LoRA strengths 0..2 (looks saved before are clamped when read; contracts/README.md, Looks); from 1.24 the model component a node loads (NodeSchema.component); from 1.25 an inspector section''s help, the presets'' order (StudioLayout.preset_order) and a run''s planned peak before it is sent (POST /v1/studio/runs/plan); from 1.26 an inspector section''s choice tiles (LTX''s Recipe: two-stage or one-stage); from 1.28 a judge''s branch without `then` (Ask me) and a judge test on picked takes (POST /v1/studio/pipelines/{pipeline_id}/judge-tests); from 1.29 a V1 clip''s shot number (TimelineClip.number: "Shot 4"); from 1.30 voices: audio takes made by runs (the `Audio` port, `Workflow.media` audio), the `voice` param, saved voices in the library (designed voices and the packs'' starter voices; contracts/README.md, Voices); from 1.31 cloned voices (a 3–30 s clip of an audio take or a video''s sound, with consent), designed voices that keep a clip, Save as voice (`from_take` with `kind: voice`) and the zonos3 family (contracts/README.md, Voices: cloned voices); from 1.32 dialogue and Timeline audio: dialogue scripts (`script` text params expanded into `lines` rows whose items carry a voice), an element''s `voice_id`, cues on a dialogue''s take, audio takes on the audio tracks, New line (POST /v1/studio/timelines/{timeline_id}/lines), Make shot (a slot `exact` at an audio clip''s time), an export plan''s `sounds`, offers and pipeline binds into rows of one media field, `library.read` voices and the write node''s `form: script` (contracts/README.md, Dialogue and Timeline audio); from 1.44 the in-app assistant: chats, their events and memory, the admin''s assistant settings, search providers (kind `search`) and the Gallery''s `order` (contracts/README.md, Assistant); from 1.47 rules (refusals as data, ParamSchema.rules), option help (ParamSchema.option_help), a native node''s peak formula and sound limits (NodeSchema.peak_gb, sounds: the planned peak per run) and the Preset heading''s help (StudioLayout.preset_help); from 1.48 thumbnails: every list''s `thumb_url` is a small WebP of the image or the poster once made, `RunOutput.thumb_url` (contracts/README.md, Thumbnails); from 1.49 timeline edits by named ops (POST …/timelines/{timeline_id}/edits: a dry run, a diff, studio-made clip ids), the revision history and restore to any kept revision, the agent view (`view=agent`) and a stored frame at a sequence time (contracts/README.md, Timeline: edits by ops); from 1.50 the Timeline tools'' ops (roll, slip, slide, overwrite, split_all, remove_range, lift_range, an audio track''s ripple remove), linked sound clips (`TimelineClip.link`) and markers (`TimelineDoc.markers`, the marker ops; contracts/README.md, Timeline rules: tools, linked clips, markers); from 1.51 provider presets (GET /v1/studio/admin/provider-presets, a preset''s Fetch, a key file''s status, `Provider.compat` and `preset`; contracts/README.md, Model sources: presets); from 1.52 saving a provider key (PUT and DELETE /v1/studio/admin/provider-keys/{key_secret}, `ProviderKey.writable`; contracts/README.md, Model sources: Keys); from 1.53 thinking per model (`Provider.thinking`, `thinking_levels`, `ProviderPut.thinking`, `ProviderTest.thinking`, `ProviderPreset.thinking`, a model source''s `thinking`; contracts/README.md, Model sources: thinking); from 1.55 a provider''s fixed extra headers (`ProviderCompat.headers`: Anthropic''s anthropic-version; contracts/README.md, Model sources: compat); from 1.56 generous assistant defaults (AssistantLimits defaults 2000 model calls and 20000000 tokens a day, 200 look_at an hour, 30 messages a minute; AssistantCaps per message up to 40 model calls, 100 tool calls, 8 memory writes; a call''s n up to 99; contracts/README.md, Assistant); from 1.59 steering an answer (a message while a turn works joins it: `AssistantAccepted.steer`, `AssistantEntry.steer`; Stop: kind `stop`; contracts/README.md, Assistant: steer); from 1.59.1 steer fixes: waiting steers go first in a new turn, a stopped turn takes them as read, one message id per Stop (contracts/README.md, Assistant: steer); from 1.60 a take''s render time (`MadeWith.render_s`: the Create take, the Gallery''s Made with, the Timeline clip inspector and the sequence total); from 1.61 plugins: the admin''s Plugins page (GET /v1/studio/admin/plugins, Rescan, on and off, Remove, Add as provider), Only-you providers (`Provider.owner_id`, `plugin`; `AssistantSettings.personal`) and plugin tools in the assistant (a `plugin` card; contracts/README.md, Plugins); from 1.62 Stop cancels the model call in flight, and the assistant''s plain-words memory and voice-line checks (contracts/README.md, Assistant: steer; Assistant: tools); from 1.64 skills: plugins of kind `skill` (built in and from ~/.helm/plugins, folders and .zip files), GET /v1/studio/skills, a skill''s guide and files, the assistant''s use_skill and read_skill_file and its "Using skill" line (`AssistantLine.skill`; contracts/README.md, Skills); from 1.65 media in the assistant chat: a message''s attached images (`AssistantPost.takes`, `AssistantEntry.takes`), @-picked takes as [[take:<id>]] refs in your text, a model that sees images (`AssistantStatus.sees`, a preset''s `vision`) and takes shown as media in answers (contracts/README.md, Assistant: media and vision); from 1.66 the assistant''s context window per model (`AssistantSettings.window_tokens`) and its prompt cache hit rate per model (GET /v1/studio/admin/assistant/cache; contracts/README.md, Assistant: context and cache); from 1.67 plugins that start themselves: a manifest''s `run`, the host''s runner starts and keeps its service up while it is on (`Plugin.starts`, statuses starting and failed; contracts/README.md, Plugins: starts itself); from 1.70 plugins that read and make takes: a manifest''s `takes`, the call''s pass signed and checked by studio, /v1/studio/plugin/takes (read one of yours, make a new take from yours: source `tool`, `Take.tool`), a plugin line''s `take_ids` (Undo deletes them), the media-tools plugin and the Gallery''s Edit (GET /v1/studio/plugins/{plugin}, POST …/tools/{tool}: a takes plugin''s tool run for you; `Plugin.takes`, `needs`, a tool''s `title` and `summary`) (contracts/README.md, Plugins: takes); from 1.71 model guides: each model pack''s assistant guide and recipes (GET /v1/studio/model-guides/{family}), a card per downloaded family in the assistant''s prompt and its read_model_guide (contracts/README.md, Assistant: model guides); from 1.72 the Assistant as a first-class feature: `AssistantStatus.set_up`, `can_set_up`, `first_launch`, `tools` and `provider.model`, and POST /v1/studio/assistant/first-launch (contracts/README.md, Assistant: setup and first launch); from 1.78 model folders: several folders per host in priority order (PUT /v1/studio/admin/hosts/{host}/folders, `HostSettings.folders`, `ModelHost.folders`, a variant host''s `folder` and `copies`, state `unplugged`, a download''s `folder`, a delete''s `folder`; contracts/README.md, Model folders); from 1.79 music and sound: a sound class on audio takes and workflows (`SoundClass` music, sound or voice: `Take.sound`, `Workflow.sound`, `NodeSchema.sound`, the `kind` and `media` filters by class, an upload''s and a plugin take''s `sound`), offers by class, stereo audio and a song''s sections (`AudioInfo.channels`, `sections`), a `span` on an audio input, Auto int and float values (`auto: true`), lyrics tags (`ParamSchema.tags`), chip groups and a per-workflow count (`StudioLayout.groups`, `count`) and Save with the video (POST /v1/studio/takes/{take_id}/mux, media job kind `mux`; contracts/README.md, Music and sound); from 1.80 Magic boards (contracts/README.md, Magic); from 1.81 Magic''s standard request and runs: a workflow''s `standard` block (registry.schema.json), GET /v1/studio/magic/kinds, the Magic settings, a board''s run and plan, its runs, takes and statuses (contracts/README.md, Magic: the standard request; Magic: runs); from 1.82 Magic''s Send to Timeline: a board sent as a new sequence (POST …/boards/{board_id}/send, the sends list), fade, wipe and lane fades baked by a media job of kind `bake` (TakeSource `bake`), a morph''s own request and takes on its transition (contracts/README.md, Magic: Send to Timeline); from 1.83 Magic assets and the storyboard: an asset''s ops and named views, Make views (POST …/assets/{asset_id}/views), a block''s own picture (`take_add`), board frames that run on the image models with their style and framing, a shot made from a frame, the board''s `asset_runs` (contracts/README.md, Magic: assets and the storyboard); from 1.84 Make views refuses a view still being made (409); from 1.85 Magic''s Music and Sound kinds: the music and sound packs'' standard blocks, a request''s lyrics, key and BPM, a sound made from a shot''s video (`MagicModel.video`), a board take''s sound class (contracts/README.md, Magic: music and sound); from 1.86 that section''s take rule as built (only voice, music and sound blocks keep audio takes alone); from 1.87 the Magic Assistant: its server tools, the board_edit, magic_run and send cards (`AssistantCard.board`), an assistant edit''s summary as its revision''s `ops_summary` (contracts/README.md, Magic: the Assistant); from 1.88 the agent view''s block `request` and the ask rule''s total without board frames (contracts/README.md, Magic: the Assistant; Magic: runs); from 1.89 dialogue blocks that run (a run per turn, `MagicBlockRun.turn`, `MagicStatus.turns`), a request''s Run on host and Loop, a model''s `env`, a board take''s length and song sections (contracts/README.md, Magic: dialogue, Run on and Loop); from 1.90 a dialogue run''s turn follows its line (a line moved, or one before it removed, keeps its take) and Loop is off on a sound made from a shot''s video (the same section); from 1.91 a run holds the offers'' class rule (a take of another sound class into a classed workflow''s media param is 422; contracts/README.md, Music and sound: offers by class) and Magic boards are named as sequences are (`MagicBoard.title_source`, `named_by`; contracts/README.md, Magic: Names); from 1.92 search in lists: `q` and `cursor` / `limit` on sessions, Magic boards, sequences, chats, pipelines and a session''s runs, `q` and `state` on batches, `q` on a batch''s rows, the library''s `words` (contracts/README.md, Search in lists); from 1.93 the Assistant in Magic reads more of a board: a block''s `take_ids`, `pinned`, `error` and `turns`, an asset''s `sheet`, `voice_id` and `note`, a morph''s request and takes in the agent view, and an asset is in use as a dialogue speaker or a first or last frame too (contracts/README.md, Magic: the Assistant); from 1.94 Magic''s model variants: a run''s `variant` (its title), a model''s `family`, and the estimate follows the request''s variant (contracts/README.md, Magic: variants); from 1.95 stopping a board''s runs: the cancel_runs tool for the Assistant and helm mcp (contracts/README.md, Magic: the Assistant); from 1.97 the Assistant shows each step live: progress steps of a working turn, a line per tool call as it starts and ends (contracts/README.md, Assistant); from 1.98 Make views takes a size and the model''s own params for the batch (MagicViewsCreate `width`, `height`, `advanced`: model.variant, model.precision); from 1.99 a frame''s style `film`, the default: the film''s own style, no style sentence (contracts/README.md, Magic: assets and the storyboard); from 1.101 an audio block''s level (`MagicBlockNew.gain_db`, the block op''s `gain_db`, the agent view''s; sent as its Timeline clips'' gain; contracts/README.md, Magic: edits by ops); from 1.102 helm mcp''s design_voice and save_voice (POST …/assets/{asset_id}/voice/design and …/voice; contracts/README.md, Magic: the Assistant); from 1.103 a Magic edit at an older `base_revision` applies on top when every revision since only added a run''s take (contracts/README.md, Magic: edits by ops); from 1.106 audio fades, crossfades and ducking: a Timeline clip''s `fade_in` and `fade_out`, an audio clip''s `crossfade` into the clip touching it, a sequence''s and a board''s `ducking`, a voice, music or sound block''s fades, the transition kind `crossfade`, a run''s `tail` (contracts/README.md, Audio fades, crossfades and ducking); from 1.108 take facts measured on demand, the first time the Assistant or helm mcp asks for a take''s, then kept (no background loop) (`Take.facts_note`; contracts/README.md, Take facts); from 1.109 listen''s smaller model: Qwen2.5-Omni-3B answers when Qwen3-Omni cannot run, and the listen reply says so (`ListenRun.note`; contracts/README.md, The listen tool); from 1.111 a Magic run, Make views and a voice design (and the Assistant''s run_blocks and design_voice) take an older `revision` when every revision since only added a run''s take, as edits do from 1.103 (contracts/README.md, Magic: runs); from 1.112 a board''s canvas after it is made: the `canvas` edit op (size, fps, fit; every block''s frames rescaled so times in seconds stay), the target''s `fit`, a board take''s own size and fps (`MagicTake.width`, `height`, `fps`) and a block''s `made_at` when its take was made for another canvas (contracts/README.md, Magic: canvas); from 1.113 a sequence''s canvas and a clip''s or block''s own fit and speed: the Timeline''s `canvas` edit op (size in steps of 8, any whole fps 1-120 besides the NTSC rates, the fit), the target''s `fit` (absent: contain), the fit `contain`, a clip''s and a block''s `fit` and `speed: fill`, the agent views'' `made_at`, `rate` and `fit`, Re-render''s `size` (contracts/README.md, Timeline: canvas, clip fit and speed)'}
+  - {name: studio, description: 'studio_service: sessions, workflows, pipelines, the library (elements), LoRAs, runs, the queue, events, hosts, takes (the gallery), uploads, batches; from 1.16 models, model jobs, the hosts admin and import; from 1.17 timelines (sequences, shots, re-render, export) and media jobs; from 1.18 hosts with a discrete GPU and several GPU hosts (contracts/README.md, Hosts with a discrete GPU; Several hosts); from 1.19 media inputs (video and audio takes into a workflow), audio uploads, take actions ("Use in…" offers, a Timeline clip''s actions; contracts/README.md, Media inputs); from 1.21 the native runtime (a model run by a child process; contracts/README.md, the minimax-h3 family); from 1.22 video and audio takes in rows (MiniMax H3 references), rows that must stay empty while an input is wired (`not_with`), optional image nodes and offers only into placed inputs (contracts/README.md, Media inputs: rows of media); from 1.23 LoRA strengths 0..2 (looks saved before are clamped when read; contracts/README.md, Looks); from 1.24 the model component a node loads (NodeSchema.component); from 1.25 an inspector section''s help, the presets'' order (StudioLayout.preset_order) and a run''s planned peak before it is sent (POST /v1/studio/runs/plan); from 1.26 an inspector section''s choice tiles (LTX''s Recipe: two-stage or one-stage); from 1.28 a judge''s branch without `then` (Ask me) and a judge test on picked takes (POST /v1/studio/pipelines/{pipeline_id}/judge-tests); from 1.29 a V1 clip''s shot number (TimelineClip.number: "Shot 4"); from 1.30 voices: audio takes made by runs (the `Audio` port, `Workflow.media` audio), the `voice` param, saved voices in the library (designed voices and the packs'' starter voices; contracts/README.md, Voices); from 1.31 cloned voices (a 3–30 s clip of an audio take or a video''s sound, with consent), designed voices that keep a clip, Save as voice (`from_take` with `kind: voice`) and the zonos3 family (contracts/README.md, Voices: cloned voices); from 1.32 dialogue and Timeline audio: dialogue scripts (`script` text params expanded into `lines` rows whose items carry a voice), an element''s `voice_id`, cues on a dialogue''s take, audio takes on the audio tracks, New line (POST /v1/studio/timelines/{timeline_id}/lines), Make shot (a slot `exact` at an audio clip''s time), an export plan''s `sounds`, offers and pipeline binds into rows of one media field, `library.read` voices and the write node''s `form: script` (contracts/README.md, Dialogue and Timeline audio); from 1.44 the in-app assistant: chats, their events and memory, the admin''s assistant settings, search providers (kind `search`) and the Gallery''s `order` (contracts/README.md, Assistant); from 1.47 rules (refusals as data, ParamSchema.rules), option help (ParamSchema.option_help), a native node''s peak formula and sound limits (NodeSchema.peak_gb, sounds: the planned peak per run) and the Preset heading''s help (StudioLayout.preset_help); from 1.48 thumbnails: every list''s `thumb_url` is a small WebP of the image or the poster once made, `RunOutput.thumb_url` (contracts/README.md, Thumbnails); from 1.49 timeline edits by named ops (POST …/timelines/{timeline_id}/edits: a dry run, a diff, studio-made clip ids), the revision history and restore to any kept revision, the agent view (`view=agent`) and a stored frame at a sequence time (contracts/README.md, Timeline: edits by ops); from 1.50 the Timeline tools'' ops (roll, slip, slide, overwrite, split_all, remove_range, lift_range, an audio track''s ripple remove), linked sound clips (`TimelineClip.link`) and markers (`TimelineDoc.markers`, the marker ops; contracts/README.md, Timeline rules: tools, linked clips, markers); from 1.51 provider presets (GET /v1/studio/admin/provider-presets, a preset''s Fetch, a key file''s status, `Provider.compat` and `preset`; contracts/README.md, Model sources: presets); from 1.52 saving a provider key (PUT and DELETE /v1/studio/admin/provider-keys/{key_secret}, `ProviderKey.writable`; contracts/README.md, Model sources: Keys); from 1.53 thinking per model (`Provider.thinking`, `thinking_levels`, `ProviderPut.thinking`, `ProviderTest.thinking`, `ProviderPreset.thinking`, a model source''s `thinking`; contracts/README.md, Model sources: thinking); from 1.55 a provider''s fixed extra headers (`ProviderCompat.headers`: Anthropic''s anthropic-version; contracts/README.md, Model sources: compat); from 1.56 generous assistant defaults (AssistantLimits defaults 2000 model calls and 20000000 tokens a day, 200 look_at an hour, 30 messages a minute; AssistantCaps per message up to 40 model calls, 100 tool calls, 8 memory writes; a call''s n up to 99; contracts/README.md, Assistant); from 1.59 steering an answer (a message while a turn works joins it: `AssistantAccepted.steer`, `AssistantEntry.steer`; Stop: kind `stop`; contracts/README.md, Assistant: steer); from 1.59.1 steer fixes: waiting steers go first in a new turn, a stopped turn takes them as read, one message id per Stop (contracts/README.md, Assistant: steer); from 1.60 a take''s render time (`MadeWith.render_s`: the Create take, the Gallery''s Made with, the Timeline clip inspector and the sequence total); from 1.61 plugins: the admin''s Plugins page (GET /v1/studio/admin/plugins, Rescan, on and off, Remove, Add as provider), Only-you providers (`Provider.owner_id`, `plugin`; `AssistantSettings.personal`) and plugin tools in the assistant (a `plugin` card; contracts/README.md, Plugins); from 1.62 Stop cancels the model call in flight, and the assistant''s plain-words memory and voice-line checks (contracts/README.md, Assistant: steer; Assistant: tools); from 1.64 skills: plugins of kind `skill` (built in and from ~/.helm/plugins, folders and .zip files), GET /v1/studio/skills, a skill''s guide and files, the assistant''s use_skill and read_skill_file and its "Using skill" line (`AssistantLine.skill`; contracts/README.md, Skills); from 1.65 media in the assistant chat: a message''s attached images (`AssistantPost.takes`, `AssistantEntry.takes`), @-picked takes as [[take:<id>]] refs in your text, a model that sees images (`AssistantStatus.sees`, a preset''s `vision`) and takes shown as media in answers (contracts/README.md, Assistant: media and vision); from 1.66 the assistant''s context window per model (`AssistantSettings.window_tokens`) and its prompt cache hit rate per model (GET /v1/studio/admin/assistant/cache; contracts/README.md, Assistant: context and cache); from 1.67 plugins that start themselves: a manifest''s `run`, the host''s runner starts and keeps its service up while it is on (`Plugin.starts`, statuses starting and failed; contracts/README.md, Plugins: starts itself); from 1.70 plugins that read and make takes: a manifest''s `takes`, the call''s pass signed and checked by studio, /v1/studio/plugin/takes (read one of yours, make a new take from yours: source `tool`, `Take.tool`), a plugin line''s `take_ids` (Undo deletes them), the media-tools plugin and the Gallery''s Edit (GET /v1/studio/plugins/{plugin}, POST …/tools/{tool}: a takes plugin''s tool run for you; `Plugin.takes`, `needs`, a tool''s `title` and `summary`) (contracts/README.md, Plugins: takes); from 1.71 model guides: each model pack''s assistant guide and recipes (GET /v1/studio/model-guides/{family}), a card per downloaded family in the assistant''s prompt and its read_model_guide (contracts/README.md, Assistant: model guides); from 1.72 the Assistant as a first-class feature: `AssistantStatus.set_up`, `can_set_up`, `first_launch`, `tools` and `provider.model`, and POST /v1/studio/assistant/first-launch (contracts/README.md, Assistant: setup and first launch); from 1.78 model folders: several folders per host in priority order (PUT /v1/studio/admin/hosts/{host}/folders, `HostSettings.folders`, `ModelHost.folders`, a variant host''s `folder` and `copies`, state `unplugged`, a download''s `folder`, a delete''s `folder`; contracts/README.md, Model folders); from 1.79 music and sound: a sound class on audio takes and workflows (`SoundClass` music, sound or voice: `Take.sound`, `Workflow.sound`, `NodeSchema.sound`, the `kind` and `media` filters by class, an upload''s and a plugin take''s `sound`), offers by class, stereo audio and a song''s sections (`AudioInfo.channels`, `sections`), a `span` on an audio input, Auto int and float values (`auto: true`), lyrics tags (`ParamSchema.tags`), chip groups and a per-workflow count (`StudioLayout.groups`, `count`) and Save with the video (POST /v1/studio/takes/{take_id}/mux, media job kind `mux`; contracts/README.md, Music and sound); from 1.80 Magic boards (contracts/README.md, Magic); from 1.81 Magic''s standard request and runs: a workflow''s `standard` block (registry.schema.json), GET /v1/studio/magic/kinds, the Magic settings, a board''s run and plan, its runs, takes and statuses (contracts/README.md, Magic: the standard request; Magic: runs); from 1.82 Magic''s Send to Timeline: a board sent as a new sequence (POST …/boards/{board_id}/send, the sends list), fade, wipe and lane fades baked by a media job of kind `bake` (TakeSource `bake`), a morph''s own request and takes on its transition (contracts/README.md, Magic: Send to Timeline); from 1.83 Magic assets and the storyboard: an asset''s ops and named views, Make views (POST …/assets/{asset_id}/views), a block''s own picture (`take_add`), board frames that run on the image models with their style and framing, a shot made from a frame, the board''s `asset_runs` (contracts/README.md, Magic: assets and the storyboard); from 1.84 Make views refuses a view still being made (409); from 1.85 Magic''s Music and Sound kinds: the music and sound packs'' standard blocks, a request''s lyrics, key and BPM, a sound made from a shot''s video (`MagicModel.video`), a board take''s sound class (contracts/README.md, Magic: music and sound); from 1.86 that section''s take rule as built (only voice, music and sound blocks keep audio takes alone); from 1.87 the Magic Assistant: its server tools, the board_edit, magic_run and send cards (`AssistantCard.board`), an assistant edit''s summary as its revision''s `ops_summary` (contracts/README.md, Magic: the Assistant); from 1.88 the agent view''s block `request` and the ask rule''s total without board frames (contracts/README.md, Magic: the Assistant; Magic: runs); from 1.89 dialogue blocks that run (a run per turn, `MagicBlockRun.turn`, `MagicStatus.turns`), a request''s Run on host and Loop, a model''s `env`, a board take''s length and song sections (contracts/README.md, Magic: dialogue, Run on and Loop); from 1.90 a dialogue run''s turn follows its line (a line moved, or one before it removed, keeps its take) and Loop is off on a sound made from a shot''s video (the same section); from 1.91 a run holds the offers'' class rule (a take of another sound class into a classed workflow''s media param is 422; contracts/README.md, Music and sound: offers by class) and Magic boards are named as sequences are (`MagicBoard.title_source`, `named_by`; contracts/README.md, Magic: Names); from 1.92 search in lists: `q` and `cursor` / `limit` on sessions, Magic boards, sequences, chats, pipelines and a session''s runs, `q` and `state` on batches, `q` on a batch''s rows, the library''s `words` (contracts/README.md, Search in lists); from 1.93 the Assistant in Magic reads more of a board: a block''s `take_ids`, `pinned`, `error` and `turns`, an asset''s `sheet`, `voice_id` and `note`, a morph''s request and takes in the agent view, and an asset is in use as a dialogue speaker or a first or last frame too (contracts/README.md, Magic: the Assistant); from 1.94 Magic''s model variants: a run''s `variant` (its title), a model''s `family`, and the estimate follows the request''s variant (contracts/README.md, Magic: variants); from 1.95 stopping a board''s runs: the cancel_runs tool for the Assistant and helm mcp (contracts/README.md, Magic: the Assistant); from 1.97 the Assistant shows each step live: progress steps of a working turn, a line per tool call as it starts and ends (contracts/README.md, Assistant); from 1.98 Make views takes a size and the model''s own params for the batch (MagicViewsCreate `width`, `height`, `advanced`: model.variant, model.precision); from 1.99 a frame''s style `film`, the default: the film''s own style, no style sentence (contracts/README.md, Magic: assets and the storyboard); from 1.101 an audio block''s level (`MagicBlockNew.gain_db`, the block op''s `gain_db`, the agent view''s; sent as its Timeline clips'' gain; contracts/README.md, Magic: edits by ops); from 1.102 helm mcp''s design_voice and save_voice (POST …/assets/{asset_id}/voice/design and …/voice; contracts/README.md, Magic: the Assistant); from 1.103 a Magic edit at an older `base_revision` applies on top when every revision since only added a run''s take (contracts/README.md, Magic: edits by ops); from 1.106 audio fades, crossfades and ducking: a Timeline clip''s `fade_in` and `fade_out`, an audio clip''s `crossfade` into the clip touching it, a sequence''s and a board''s `ducking`, a voice, music or sound block''s fades, the transition kind `crossfade`, a run''s `tail` (contracts/README.md, Audio fades, crossfades and ducking); from 1.108 take facts measured on demand, the first time the Assistant or helm mcp asks for a take''s, then kept (no background loop) (`Take.facts_note`; contracts/README.md, Take facts); from 1.109 listen''s smaller model: Qwen2.5-Omni-3B answers when Qwen3-Omni cannot run, and the listen reply says so (`ListenRun.note`; contracts/README.md, The listen tool); from 1.111 a Magic run, Make views and a voice design (and the Assistant''s run_blocks and design_voice) take an older `revision` when every revision since only added a run''s take, as edits do from 1.103 (contracts/README.md, Magic: runs); from 1.112 a board''s canvas after it is made: the `canvas` edit op (size, fps, fit; every block''s frames rescaled so times in seconds stay), the target''s `fit`, a board take''s own size and fps (`MagicTake.width`, `height`, `fps`) and a block''s `made_at` when its take was made for another canvas (contracts/README.md, Magic: canvas); from 1.113 a sequence''s canvas and a clip''s or block''s own fit and speed: the Timeline''s `canvas` edit op (size in steps of 8, any whole fps 1-120 besides the NTSC rates, the fit), the target''s `fit` (absent: contain), the fit `contain`, a clip''s and a block''s `fit` and `speed: fill`, the agent views'' `made_at`, `rate` and `fit`, Re-render''s `size` (contracts/README.md, Timeline: canvas, clip fit and speed); from 1.115 a video''s own sound and turning things off: a video block''s `gain_db` and `mute`, a board take''s `has_audio`, the Magic `detach` op (its sound as a sound block, tied to the shot), the Timeline `detach` op (a V1 clip''s sound as a linked audio-track clip), and `off` on a Magic block, a Magic lane and a Timeline clip (kept in place, greyed, skipped in Play, Send, Export and run plans; contracts/README.md, Sound of a video and Turn off); from 1.116 references on a video model (MiniMax H3 References in Magic): a video request''s `refs` carry pictures, video takes and audio takes, sent by the take''s kind; the standard fields `ref_videos` and `ref_audios` (registry.schema.json); `MagicModel.refs`, the model''s limits and prompt tags (contracts/README.md, Magic: references on video); from 1.118 the Assistant sees the whole screen: a screen summary''s `errors` (every red line, never cut) and `more` (the parts left out whole, read with the shell action readScreen; contracts/README.md, Assistant: the screen summary), its `items` (the selection''s menu) and the shell actions menu and press (the menu as the action list; contracts/README.md, Assistant: the menu as actions); from 1.119 your own subscription for your own sessions and pipeline steps: `AssistantSettings.name_sessions` and `run_pipelines` (the caller''s own switches, only with their Only-you Assistant provider) and `SessionList.naming.personal` (contracts/README.md, Sessions: named by your own subscription); from 1.122 Revoice: a video or audio take''s speakers found (GET and POST …/takes/{take_id}/speakers, SpeakerScan) and given other voices, the timing kept and the picture copied (POST …/takes/{take_id}/revoice), the revoice family, the Assistant''s and helm mcp''s find_speakers and revoice, a registry variant''s `sources` up to 8 (contracts/README.md, Revoice); from 1.123 Revoice in Magic and the Timeline: a shot''s Sound › Revoice… as a board run (POST …/magic/boards/{board_id}/blocks/{block}/revoice, `MagicBlockRun.revoice_of`), the speakers guessed from a dialogue tied to the shot (`ScanSpeaker.guess`), a Timeline V1 clip''s Revoice… and Use on clip, spans drawn by hand (contracts/README.md, Revoice: Magic and the Timeline); from 1.124 Upscale: a video take made bigger with SeedVR2, its sound copied back (POST …/takes/{take_id}/upscale, its plan with `plan: true`: UpscalePlan), the seedvr2 family, the Assistant''s and helm mcp''s upscale (contracts/README.md, Upscale); from 1.124 (plan 48 phase 2) Upscale in Magic: a shot''s Upscale… as a board run (POST …/magic/boards/{board_id}/blocks/{block}/upscale, `MagicBlockRun.upscale_of`), Draft, then upscale (`MagicTarget.draft`, a video block''s `draft`, the draft run then its upscale in one Run: `MagicBlockRun.draft`, `MagicStatus.step` and `steps`, `MagicPlanBlock.steps`) (contracts/README.md, Upscale: Magic); from 1.124 (plan 48 phase 3) Upscale in the Timeline and Export: a V1 clip''s Upscale… (UpscaleRequest.timeline, `TimelineTake.upscale_of`, Use on clip) and Export''s Upscale them first (`ExportPlan.below_canvas`, the export''s `upscale`, `MediaJob.upscale`) (contracts/README.md, Upscale: the Timeline and Export); from 1.125 Make views without the reference (MagicViewsCreate `reference: false`: from the prompt only, the sheet unchanged); from 1.126 stacks: a take''s versions and seeds as one Gallery item (`Take.stack_id`, `stack`, GET /v1/studio/takes `stack` and `stack_id`, TakePatch `cover`; contracts/README.md, Stacks) and places: where a take was made (`Take.place`: a Create project, a Magic board or a batch), GET /v1/studio/takes `place` and `source=magic`, GET /v1/studio/takes/places (contracts/README.md, Places)'}
   - {name: files, description: signed file downloads and uploads}
   - name: auth
     description: 'auth_service: users, sessions (JWT access + rotating refresh tokens), roles, client API keys'
@@ -852,7 +852,7 @@ paths:
         with its wires first; a rows value while a `not_with` input is wired is 422 `generate.refs: must stay empty
         while generate.first is wired`; a media field of a rows item is resolved like a media param, items from 1:
         `generate.videos[2].video: take <id> not found`, `… take <id> is not a video`, `generate.audios[1].audio: take
-        <id> has no sound`, `… take <id> lasts 1.5 s; this input takes at least 2.0 s`, `… the part lasts 16.0 s; this
+        <id> has no sound`, `… the part lasts 16.0 s; this
         input takes at most 15.0 s`, `… in must be before out`, `… out <x> is past the take's end <d>`; a missing media
         field `generate.videos[1].video: a take is required`; then the items together: `generate.videos: the takes
         last 16.5 s in all; at most 15.0 s`. The counts are the rows `max` (`generate.videos: at most 3 items`).
@@ -1029,19 +1029,39 @@ paths:
         `batch_id` that is unknown or another user's just matches nothing. A malformed filter value or cursor is 422.
         From 1.44 `order`: `newest` (the default), `oldest` (`created_at`, then `id`, ascending), `starred` (starred
         first, each part newest first), `name` (the title, case-insensitively, then newest first). A cursor belongs to
-        its order: one from another order is 422.
+        its order: one from another order is 422. From 1.126 `stack=true` lists one item per stack, its cover with
+        `stack` (contracts/README.md, Stacks); a cursor belongs to its `stack` too. From 1.126 `place` and
+        `source=magic` (contracts/README.md, Places).
       parameters:
         - {name: kind, in: query, required: false, schema: {type: string, enum: [image, video, audio, music, sound, voice]}, description: 'a take kind, or from 1.79 a sound class: audio takes of that class (`Take.sound`; contracts/README.md, Music and sound)'}
-        - {name: source, in: query, required: false, schema: {$ref: '#/components/schemas/TakeSource'}}
+        - {name: source, in: query, required: false, schema: {type: string, enum: [create, upload, pipeline, import, export, frame, tool, bake, magic]}, description: 'a TakeSource; from 1.126 `magic` (a filter only, no take has it): the takes of a Magic board''s runs and its baked clips (`bake`), and `create` leaves those runs'' takes out (contracts/README.md, Places)'}
         - {name: starred, in: query, required: false, schema: {type: boolean}, description: 'true = only starred, false = only unstarred'}
+        - {name: place, in: query, required: false, schema: {type: string, format: uuid}, description: 'from 1.126: only the takes of this place (`Take.place.id`: a Create project, a Magic board or a batch); unknown or another user''s matches nothing (contracts/README.md, Places)'}
         - {name: session_id, in: query, required: false, schema: {type: string, format: uuid}, description: only takes of this session}
         - {name: batch_id, in: query, required: false, schema: {type: string, format: uuid}, description: 'from 1.27: only takes of this batch (`Take.batch_id`, its collection)'}
         - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}, description: 'text search over title, prompt and (from 1.27) element handles, workflow and model; blank = no filter'}
         - {name: order, in: query, required: false, schema: {type: string, enum: [newest, oldest, starred, name], default: newest}, description: 'from 1.44: the Gallery''s sort'}
+        - {name: stack, in: query, required: false, schema: {type: boolean, default: false}, description: 'from 1.126: true = one item per stack: its cover, with `stack.count` the members that match (contracts/README.md, Stacks)'}
+        - {name: stack_id, in: query, required: false, schema: {type: string, format: uuid}, description: 'from 1.126: only the members of this stack (`Take.stack_id`); unknown or another user''s matches nothing'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
       responses:
         '200': {description: a page of takes, content: {application/json: {schema: {$ref: '#/components/schemas/TakePage'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/takes/places:
+    get:
+      tags: [studio]
+      operationId: studioListTakePlaces
+      summary: Where the caller's takes were made, newest first
+      description: 'From 1.126 (contracts/README.md, Places): the places of the caller''s visible takes (`Take.place`), each with its count, newest take first, at most 50.'
+      parameters:
+        - {name: kind, in: query, required: false, schema: {type: string, enum: [create, magic, batch]}, description: 'only places of this kind'}
+        - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}, description: 'every word in the title, case-insensitively; blank = no filter'}
+      responses:
+        '200': {description: the places, content: {application/json: {schema: {$ref: '#/components/schemas/TakePlaceList'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '503': {$ref: '#/components/responses/Unavailable'}
@@ -1225,6 +1245,116 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/ListenRequest'}}}
       responses:
         '202': {description: 'the listen run, queued', content: {application/json: {schema: {$ref: '#/components/schemas/ListenRun'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/takes/{take_id}/speakers:
+    get:
+      tags: [studio]
+      operationId: studioGetSpeakers
+      summary: 'Revoice: the speakers found in one video or audio take (its scan), kept per take and separator'
+      description: |
+        From 1.122 (contracts/README.md, Revoice): the take's scan for `separator` (default htdemucs): state `none`
+        (never scanned), `scanning` (its run is open), `ready` (the speakers, other sounds, overlaps, levels and the
+        two stems signed for 15 minutes) or `failed` (`error` in plain words). A scan is kept once made, as take
+        facts are. 404 for a take that is unknown, another user's, deleted or not ready.
+      parameters:
+        - {$ref: '#/components/parameters/TakeId'}
+        - {name: separator, in: query, required: false, schema: {$ref: '#/components/schemas/RevoiceSeparator'}}
+        - {name: board_id, in: query, required: false, schema: {type: string, format: uuid}, description: 'from 1.123, with block: guess the speakers from the dialogues tied to that shot (ScanSpeaker.guess and its label)'}
+        - {name: block, in: query, required: false, schema: {$ref: '#/components/schemas/MagicId'}}
+      responses:
+        '200': {description: the scan, content: {application/json: {schema: {$ref: '#/components/schemas/SpeakerScan'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [studio]
+      operationId: studioFindSpeakers
+      summary: 'Revoice: find the speakers in one video or audio take (the scan run, no card: seconds of GPU)'
+      description: |
+        From 1.122 (contracts/README.md, Revoice): one interactive run of the scan workflow that can run now
+        (`revoice-scan` first, else the fake `echo-revoice-scan`) in the take's session, else the caller's newest; the
+        answer is kept as the take's scan for the separator. A scan for the same separator and speakers hint that is
+        ready or still running is answered as it is (202, nothing sent). 404 as GET. 409 in plain words why no scan
+        can run now (`Can't find speakers: no runner that can revoice is on; start the Mac's runner and ask again.`,
+        `Can't find speakers: Revoice is not on this Mac; download it in Models and ask again.`, else `Can't find
+        speakers now: <reason>.`), `open Create once first: Revoice needs a session`, or the open-runs cap. 422
+        `take <id> is image; Revoice changes the voices of video and audio takes`, `No sound in this take`, a take
+        longer than 120 s, `max_speakers must be 0-8`. From 1.123 `board_id` and `block` guess the speakers as GET does.
+      parameters:
+        - {$ref: '#/components/parameters/TakeId'}
+        - {name: board_id, in: query, required: false, schema: {type: string, format: uuid}, description: 'from 1.123, with block: guess the speakers from the dialogues tied to that shot (ScanSpeaker.guess and its label)'}
+        - {name: block, in: query, required: false, schema: {$ref: '#/components/schemas/MagicId'}}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/SpeakerScanRequest'}}}
+      responses:
+        '202': {description: 'the scan, scanning (or as it was)', content: {application/json: {schema: {$ref: '#/components/schemas/SpeakerScan'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/takes/{take_id}/revoice:
+    post:
+      tags: [studio]
+      operationId: studioRevoice
+      summary: 'Revoice: give each speaker of a scanned take another voice (a run whose take is the revoiced take)'
+      description: |
+        From 1.122 (contracts/README.md, Revoice): needs the take's scan for the separator ready. Studio expands the
+        speakers into the revoice workflow's `spans` rows (each span of a speaker with a target, plus each other
+        sound given to one, with that speaker's target clip), resolves a voice to its clip, and runs `revoice` (a
+        video take; `revoice-audio` for an audio take; the fakes `echo-revoice`, `echo-revoice-audio`) in the take's
+        session, else the caller's newest. The run's take is a run's take (`made_with`, `parents`: the take, then each
+        target take); its report is `resolved.texts["revoice.report"]` (RevoiceReport as JSON). 404 as GET; 409 `find
+        the speakers first` (no ready scan), no workflow that can run now (as the scan's words with `revoice`), the
+        session, the open-runs cap; 422 `Nothing to change` (every speaker keeps, no other sound given, background
+        at 0 dB), `unknown speaker <id>`, `<name>'s voice has no clip: pick one of <name>'s lines, or save a take as
+        <name>'s voice` (as 1.120), `voice <id> not found`, `take <id> not found` (a target), `a voice from a take
+        needs your OK that you have the right to use it` (a take target without `consent`), `the spans of <a> and
+        <b> overlap`, `a span must be inside the take` (one that starts past the end; an end past it is held to the take), `at most 64 spans`, `at most 8 speakers`.
+      parameters: [{$ref: '#/components/parameters/TakeId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RevoiceRequest'}}}
+      responses:
+        '202': {description: 'the revoice run, queued', content: {application/json: {schema: {$ref: '#/components/schemas/Run'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/takes/{take_id}/upscale:
+    post:
+      tags: [studio]
+      operationId: studioUpscale
+      summary: 'Upscale: a video take made bigger with SeedVR2, its sound copied back (a run whose take is the new one); plan: true for the estimate'
+      description: |
+        From 1.124 (contracts/README.md, Upscale): the size from the take's own aspect (`720p`, `1080p`: the short
+        side; `2x`; or {width, height}), in multiples of 8. With `plan: true` → 200 UpscalePlan (nothing is run): each
+        size and model with its time and peak, the tiles as Auto resolves them, the host, its budget, the run it
+        would wait for and `reason`, the words the run would be refused with (null when it can run). Without →
+        202 Run of the upscale workflow that can run now (`upscale`, the seedvr2 pack's; else the fake
+        `echo-upscale`) in the take's session, else the caller's newest; its take is a run's take (`made_with`, the
+        workflow with its size, model and tiles; `parents` the take) titled `<original> · <w>×<h>`; its report
+        `resolved.texts["upscale.report"]`. 404 the take unknown, another user's, deleted or not ready; 409 `Can't
+        upscale: no runner that can upscale is on; start the Mac's runner and ask again.`, `No Upscale model:
+        Models`, `open Create once first: Upscale needs a session`, the open-runs cap; 422 `Not a video`, `Over 20
+        s`, `Already <w>×<h> or bigger`, `Over 2048 a side`, `Untiled is measured up to 1280×736: tiles on`, the
+        memory refusal `Needs <n> GB · has <m>: a smaller size or another host`.
+      parameters: [{$ref: '#/components/parameters/TakeId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpscaleRequest'}}}
+      responses:
+        '200': {description: 'plan: true: the estimate, nothing run', content: {application/json: {schema: {$ref: '#/components/schemas/UpscalePlan'}}}}
+        '202': {description: 'the upscale run, queued', content: {application/json: {schema: {$ref: '#/components/schemas/Run'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -2139,6 +2269,19 @@ paths:
         '200': {description: the guide, content: {application/json: {schema: {$ref: '#/components/schemas/ModelGuide'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/studio/model-guides/{family}/files/{file}:
+    get:
+      tags: [studio]
+      operationId: studioGetModelGuideFile
+      summary: 'From 1.121: one extra file of a model family''s guide (text; contracts/README.md, Assistant: model guides)'
+      description: 'Every user. `file` is one of the guide''s `files`; 404 `no guide for <family>` or `no file <file> in the <family> guide`.'
+      parameters:
+        - {name: family, in: path, required: true, schema: {type: string}}
+        - {name: file, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: the file, content: {application/json: {schema: {$ref: '#/components/schemas/ModelGuideFile'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/studio/plugins/{plugin}:
     get:
       tags: [studio]
@@ -2471,7 +2614,9 @@ paths:
       description: |
         Admin only (403). Applies from each chat's next input. 422 when `enabled` without a provider, for a provider
         that is not an enabled server or remote, a model not in its models, or a search provider that is not an
-        enabled provider of kind search; 409 `remote models are off on this deployment` for a remote provider or web
+        enabled provider of kind search; from 1.119 422 `name_sessions needs your own provider as the Assistant's
+        model` and `run_pipelines needs your own provider as the Assistant's model` when either is true while the
+        PUT's provider is not the caller's Only-you one; 409 `remote models are off on this deployment` for a remote provider or web
         search while the deployment's switch is off.
       requestBody:
         required: true
@@ -3219,6 +3364,8 @@ paths:
         plan is `blocked` (the first reason's text: `Shot <n> is offline` (1.58, a V1 clip; before, and an audio clip:
         `clip <id> is offline`), `the sequence is empty`, `no live host can export (ffmpeg)`), `an export of this
         sequence is already running`, or `revision`. 422 `host <h> cannot export` for a named host with no media env.
+        From 1.124 (plan 48 phase 3) `upscale` upscales the plan's `below_canvas` clips first (the job waits queued,
+        MediaJob.upscale); a clip the upscale refuses is 422 `Shot <n>: <why>` (409 for no runner or no Upscale model).
       parameters: [{$ref: '#/components/parameters/TimelineId'}]
       requestBody:
         required: true
@@ -3593,6 +3740,58 @@ paths:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/MagicRunCreate'}}}
       responses:
+        '202': {description: started, content: {application/json: {schema: {$ref: '#/components/schemas/MagicRunStarted'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/studio/magic/boards/{board_id}/blocks/{block}/revoice:
+    post:
+      tags: [studio]
+      operationId: studioMagicRevoice
+      summary: 'From 1.123: Revoice a shot''s take (Sound › Revoice…): a board run whose take joins the block'
+      description: |
+        contracts/README.md, Revoice: Magic and the Timeline. The shot's shown take must have its scan (POST
+        …/takes/{take_id}/speakers); the body is POST …/takes/{take_id}/revoice's with the board's `revision`. The run is
+        made in the board's session and indexed to the block as its runs are (`MagicBlockRun.revoice_of` the take it
+        changed), so its take joins the block. 404 for an unknown board or block; 409 when `revision` is stale (as a
+        run), the block is running, or the take's refusals; 422 `<name> is not a shot`, `<name> has no take yet`,
+        `<name> is turned off`, `Put sound back first` (the shot's sound is detached: muted), and the take route's.
+      parameters:
+        - {$ref: '#/components/parameters/MagicBoardId'}
+        - {name: block, in: path, required: true, schema: {$ref: '#/components/schemas/MagicId'}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MagicRevoice'}}}
+      responses:
+        '202': {description: started, content: {application/json: {schema: {$ref: '#/components/schemas/MagicRunStarted'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/studio/magic/boards/{board_id}/blocks/{block}/upscale:
+    post:
+      tags: [studio]
+      operationId: studioMagicUpscale
+      summary: 'From 1.124: Upscale a shot''s take (Upscale…): a board run whose take joins the block; plan: true for the estimate'
+      description: |
+        contracts/README.md, Upscale: Magic. The shot's shown take is upscaled as POST …/takes/{take_id}/upscale does,
+        the size `canvas` (the default: the board's canvas) or the take route's; with `plan: true` → 200 UpscalePlan
+        (nothing run). The run is made in the board's session and indexed to the block (`MagicBlockRun.upscale_of` the
+        take it upscaled), so its take joins the block and shows. When a succeeded upscale of that take at that size,
+        model and tiles is still on the block, nothing runs: that take is pinned (202 with `started` empty). 404 an
+        unknown board or block; 409 `revision` stale (as a run), the block is running, the take route's 409s; 422 `<name>
+        is not a shot`, `<name> has no take yet`, `<name> is turned off`, and the take route's 422s.
+      parameters:
+        - {$ref: '#/components/parameters/MagicBoardId'}
+        - {name: block, in: path, required: true, schema: {$ref: '#/components/schemas/MagicId'}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MagicUpscale'}}}
+      responses:
+        '200': {description: 'plan: true: the estimate, nothing run', content: {application/json: {schema: {$ref: '#/components/schemas/UpscalePlan'}}}}
         '202': {description: started, content: {application/json: {schema: {$ref: '#/components/schemas/MagicRunStarted'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -4152,13 +4351,14 @@ components:
         next_cursor: {type: [string, 'null'], description: 'from 1.92: pass as `cursor` for the next page; null on the last page'}
         naming:
           type: object
-          required: [mode, named_by, remote]
+          required: [mode, named_by, remote, personal]
           additionalProperties: false
-          description: 'from 1.43: how an untitled session is named after its first run succeeds (the admin''s setting, redacted)'
+          description: 'from 1.43: how an untitled session is named after its first run succeeds (the admin''s setting, redacted); from 1.119 the caller''s own subscription instead while their `name_sessions` is on'
           properties:
             mode: {type: string, enum: ['off', local, remote]}
-            named_by: {type: [string, 'null'], maxLength: 60, description: 'local: Qwen3.8; remote: the provider''s title; null when off'}
-            remote: {type: boolean, description: 'the prompt leaves this machine (a provider of kind remote)'}
+            named_by: {type: [string, 'null'], maxLength: 60, description: 'local: Qwen3.8; remote: the provider''s title; null when off; personal: the caller''s provider title with a leading `Your` lower-cased (`your Claude subscription`)'}
+            remote: {type: boolean, description: 'the prompt leaves this machine (a provider of kind remote; from 1.119 always true while personal: a subscription answers off the machine)'}
+            personal: {type: boolean, description: 'from 1.119: the caller''s own Only-you provider names the caller''s sessions (`AssistantSettings.name_sessions`); mode remote'}
     SessionCreate:
       type: object
       additionalProperties: false
@@ -4306,6 +4506,7 @@ components:
         max_s: {type: number, description: 'media only: the longest it reads in seconds (the take, or out - in with trim)'}
         max_frames: {type: integer, minimum: 1, description: 'media only: the most frames of a video take it reads (its frames at any fps; LTX 321)'}
         min_s: {type: number, description: 'from 1.22, media only: the shortest it reads in seconds (`take <id> lasts <d> s; this input takes at least <min_s> s`; with trim also `the part lasts <d> s; …`)'}
+        pad: {type: boolean, const: true, description: 'from 1.117, media with min_s only: a take or part under min_s is not refused; it is read padded with silence to min_s and max_total_s counts it so (contracts/README.md, Padded short audio)'}
         max_total_s: {type: number, description: 'from 1.22, rows with one media field only: the most seconds the items read together (`<node>.<param>: the takes last <d> s in all; at most <max_total_s> s`)'}
         not_with: {type: array, items: {type: string}, description: 'from 1.22, rows only: optional inputs of the same node; while one is wired the rows must stay empty (`<node>.<param>: must stay empty while <node>.<input> is wired`)'}
         addons: {type: object, additionalProperties: {type: array, items: {type: string}}, description: 'from 1.41, enum only: value → the optional add-ons (Model.addons[].component of the node''s family) a run needs while the param holds that value (MiniMax H3''s `lora`: `turbo` → [turbo]); the run check counts them as the node''s `addons` on its resolved value (never while the node is bypassed) and the form greys that option, and every preset that sets it, with `<title> not downloaded` (contracts/README.md, Optional add-ons). Absent = none'}
@@ -5143,6 +5344,246 @@ components:
       properties:
         note: {type: string, minLength: 1, description: 'from 1.109, only when the smaller model answers (`omni-listen-3b`): which model and why, in plain words, e.g. `Answered by the smaller listen model (Qwen2.5-Omni-3B): the T9 with Qwen3-Omni is not connected.`; absent otherwise'}
 
+    # ---------------------------------------------------------- studio: upscale (API 1.124)
+    UpscaleModel: {type: string, enum: [3b, 7b], default: 3b, description: 'from 1.124: SeedVR2 3B (the default, sharpest on drawn art) or 7B (softer lines, more detail on real footage)'}
+    UpscaleSize:
+      description: 'from 1.124: the size, the take''s aspect kept and snapped to 8: 720p and 1080p the short side, 2x twice each side, or both sides given (16-2048, multiples of 8); `canvas` (phase 2) the board''s canvas as it is, only on a shot''s upscale or (phase 3) the take route with `timeline` (the sequence''s canvas; without it: 422 `canvas is a board''s size`)'
+      oneOf:
+        - {type: string, enum: [canvas, 720p, 1080p, 2x]}
+        - type: object
+          additionalProperties: false
+          required: [width, height]
+          properties:
+            width: {type: integer, minimum: 16, maximum: 2048, multipleOf: 8}
+            height: {type: integer, minimum: 16, maximum: 2048, multipleOf: 8}
+    UpscaleRequest:
+      type: object
+      additionalProperties: false
+      required: [size]
+      description: 'from 1.124: POST /v1/studio/takes/{take_id}/upscale (contracts/README.md, Upscale)'
+      properties:
+        size: {$ref: '#/components/schemas/UpscaleSize'}
+        model: {$ref: '#/components/schemas/UpscaleModel'}
+        tiles: {type: string, enum: [auto, 'on', 'off'], default: auto, description: 'auto: on only when the untiled peak does not fit the host''s budget (or the size is above the measured 1280×736)'}
+        plan: {type: boolean, default: false, description: 'answer the UpscalePlan (200) and run nothing'}
+        timeline:
+          type: object
+          additionalProperties: false
+          required: [timeline_id]
+          description: 'from 1.124 (plan 48 phase 3): opened from a Timeline clip (`clip.upscale`): `canvas` is that sequence''s canvas (listed first in the plan''s sizes) and the run is made in the sequence''s session; another user''s sequence is 404 (contracts/README.md, Upscale: the Timeline and Export)'
+          properties:
+            timeline_id: {type: string, format: uuid}
+    MagicUpscale:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      description: 'from 1.124: POST …/magic/boards/{board_id}/blocks/{block}/upscale: UpscaleRequest with the board''s revision; size absent: canvas'
+      properties:
+        revision: {type: integer, minimum: 1}
+        size: {$ref: '#/components/schemas/UpscaleSize'}
+        model: {$ref: '#/components/schemas/UpscaleModel'}
+        tiles: {type: string, enum: [auto, 'on', 'off'], default: auto}
+        plan: {type: boolean, default: false}
+    MagicDraft:
+      type: object
+      additionalProperties: false
+      required: [height, model]
+      description: 'from 1.124: Draft, then upscale (contracts/README.md, Upscale: Magic): a video shot runs at the draft size (the canvas''s shape, its short side `height`, on the model''s grid) and its take is upscaled to the canvas with `model` in the same Run'
+      properties:
+        height: {type: integer, enum: [360, 480, 576]}
+        model: {$ref: '#/components/schemas/UpscaleModel'}
+    MagicBlockDraft:
+      description: 'from 1.124, a video block only (another kind: 422 `blocks[<i>]: draft is for video blocks`): `{off: true}` never drafts, a MagicDraft is its own; absent: the board''s'
+      oneOf:
+        - {type: object, additionalProperties: false, required: ['off'], properties: {'off': {const: true}}}
+        - {$ref: '#/components/schemas/MagicDraft'}
+    UpscaleCost:
+      type: object
+      additionalProperties: false
+      required: [model, seconds, peak_gb, tiles, present]
+      description: 'from 1.124: one model''s estimate at the plan''s size'
+      properties:
+        model: {$ref: '#/components/schemas/UpscaleModel'}
+        seconds: {type: number, minimum: 0}
+        peak_gb: {type: number, minimum: 0}
+        tiles: {type: string, enum: ['on', 'off'], description: 'as the request''s tiles resolve for this model'}
+        present: {type: boolean, description: 'its weights are on a host (else the dialog says `Not downloaded: Models`)'}
+    UpscalePlan:
+      type: object
+      additionalProperties: false
+      required: [width, height, model, tiles, seconds, peak_gb, budget_gb, host, fits, ask, reason, after, frames, chunks, sizes, models]
+      description: 'from 1.124: POST …/takes/{take_id}/upscale with plan: true (contracts/README.md, Upscale)'
+      properties:
+        width: {type: integer}
+        height: {type: integer}
+        model: {$ref: '#/components/schemas/UpscaleModel'}
+        tiles: {type: string, enum: ['on', 'off'], description: 'as resolved'}
+        seconds: {type: number, minimum: 0, description: 'the estimate: 3B 20 + 2.4 × MP × frames, 7B 25 + 2.8 × MP × frames, tiles × 1.3 (MP of the new size)'}
+        peak_gb: {type: number, minimum: 0, description: 'the child''s planned peak (README Upscale, the memory plan)'}
+        budget_gb: {type: [number, 'null'], description: 'the host''s memory budget; null when no host reports one'}
+        host: {type: [string, 'null'], description: 'the host it would run on; null = none can'}
+        fits: {type: boolean}
+        ask: {type: boolean, description: 'the estimate is above the ask rule''s limit (Magic settings, 10 GPU minutes by default): the dialog asks first'}
+        reason: {type: [string, 'null'], description: 'the words the run would be refused with; null when it can run'}
+        after:
+          description: 'the open run it would wait for on that host (one big run at a time); null = none'
+          oneOf:
+            - {type: 'null'}
+            - {type: object, additionalProperties: false, required: [run_id, title], properties: {run_id: {type: string, format: uuid}, title: {type: string}}}
+        frames: {type: integer, minimum: 1}
+        chunks: {type: integer, minimum: 1, description: 'temporal passes of 125 frames'}
+        sizes:
+          type: array
+          description: 'the three named sizes for this take, each greyed with its reason (`Already 864×480 or bigger`, `Over 2048 a side`) or null'
+          items:
+            type: object
+            additionalProperties: false
+            required: [size, width, height, reason]
+            properties:
+              size: {type: string, enum: [canvas, 720p, 1080p, 2x], description: 'canvas first, on a shot''s plan only'}
+              width: {type: integer}
+              height: {type: integer}
+              reason: {type: [string, 'null']}
+        models: {type: array, minItems: 2, maxItems: 2, items: {$ref: '#/components/schemas/UpscaleCost'}, description: '3b then 7b at this size'}
+    # ---------------------------------------------------------- studio: revoice (API 1.122)
+    RevoiceSeparator: {type: string, enum: [htdemucs], default: htdemucs, description: 'from 1.122: what separates the dialogue from the rest (htdemucs: the vocals stem; Bandit v2 comes in phase 3)'}
+    RevoiceConverter: {type: string, enum: [seedvc], default: seedvc, description: 'from 1.122: what changes the voices (Seed-VC v2, timbre only)'}
+    TimeSpan:
+      type: object
+      additionalProperties: false
+      required: [start, end]
+      description: 'from 1.122: seconds on the take, start < end'
+      properties:
+        start: {type: number, minimum: 0, maximum: 120}
+        end: {type: number, minimum: 0, maximum: 120}
+    SpeakerScanRequest:
+      type: object
+      additionalProperties: false
+      description: 'from 1.122: POST /v1/studio/takes/{take_id}/speakers (contracts/README.md, Revoice); missing = {}'
+      properties:
+        separator: {$ref: '#/components/schemas/RevoiceSeparator'}
+        max_speakers: {type: integer, minimum: 0, maximum: 8, default: 0, description: '0 finds the count; 1 to 8 is a hint when it got the count wrong (a new scan)'}
+    SpeakerScan:
+      type: object
+      additionalProperties: false
+      required: [state, take_id, separator, max_speakers, run_id, speakers, others, overlaps]
+      description: 'from 1.122: a take''s scan (contracts/README.md, Revoice)'
+      properties:
+        state: {type: string, enum: [none, scanning, ready, failed]}
+        take_id: {type: string, format: uuid}
+        separator: {$ref: '#/components/schemas/RevoiceSeparator'}
+        max_speakers: {type: integer, minimum: 0, maximum: 8}
+        run_id: {type: [string, 'null'], format: uuid, description: 'the scan run; null with state none'}
+        duration_s: {type: number, minimum: 0, description: 'ready only: the take''s length as the scan read it'}
+        speakers:
+          type: array
+          maxItems: 8
+          items: {$ref: '#/components/schemas/ScanSpeaker'}
+          description: 'S1, S2, … in the order they first speak; empty unless ready'
+        others: {type: array, maxItems: 64, items: {$ref: '#/components/schemas/TimeSpan'}, description: 'sound in the dialogue that is nobody''s speech (kept as it is unless given to a speaker)'}
+        overlaps: {type: array, maxItems: 64, items: {$ref: '#/components/schemas/TimeSpan'}, description: 'where two speak at once (kept as it is)'}
+        background_db: {type: number, minimum: -90, maximum: 0, description: 'ready only: the background''s level (RMS dBFS over its active parts; -90 = none)'}
+        dialogue_db: {type: number, minimum: -90, maximum: 0, description: 'ready only: the dialogue''s level'}
+        stems:
+          type: object
+          additionalProperties: false
+          required: [dialogue_url, background_url]
+          description: 'ready only: the two stems to play in the dialog (AAC), signed for 15 minutes; never Gallery takes'
+          properties:
+            dialogue_url: {$ref: '#/components/schemas/SignedUrl'}
+            background_url: {$ref: '#/components/schemas/SignedUrl'}
+        error: {type: string, minLength: 1, maxLength: 500, description: 'failed only: why, in plain words (`No speech found in this take`)'}
+    ScanSpeaker:
+      type: object
+      additionalProperties: false
+      required: [id, label, spans, seconds]
+      properties:
+        id: {type: string, pattern: '^S[1-8]$'}
+        label: {type: string, minLength: 1, maxLength: 80, description: '`Speaker 1`, …; from 1.123 a guessed speaker''s asset name'}
+        spans: {type: array, minItems: 1, maxItems: 64, items: {$ref: '#/components/schemas/TimeSpan'}}
+        seconds: {type: number, minimum: 0}
+        guess:
+          type: object
+          additionalProperties: false
+          required: [asset, name, voice_id]
+          description: 'from 1.123, asked with board_id and block: the dialogue''s speaker matched to this one (contracts/README.md, Revoice: Magic and the Timeline)'
+          properties:
+            asset: {$ref: '#/components/schemas/MagicId'}
+            name: {type: string, minLength: 1, maxLength: 80}
+            voice_id: {type: [string, 'null'], description: 'the asset''s voice (its clip is the target); null: none yet'}
+    RevoiceTarget:
+      description: 'from 1.122: a speaker''s new voice: a saved voice (its clip), any audio take or a video''s sound with a part, or keep as is'
+      oneOf:
+        - {type: object, additionalProperties: false, required: [voice_id], properties: {voice_id: {type: string, format: uuid}}}
+        - type: object
+          additionalProperties: false
+          required: [take_id]
+          properties:
+            take_id: {type: string, format: uuid}
+            in: {type: number, minimum: 0, description: 'the part''s start (default 0)'}
+            out: {type: number, minimum: 0, description: 'the part''s end (default the take''s end, at most 30 s after in)'}
+        - {type: object, additionalProperties: false, required: [keep], properties: {keep: {const: true}}}
+    RevoiceSpeaker:
+      type: object
+      additionalProperties: false
+      required: [id, target]
+      properties:
+        id: {type: string, pattern: '^S[1-8]$', description: 'a speaker of the scan'}
+        target: {$ref: '#/components/schemas/RevoiceTarget'}
+        spans: {type: array, minItems: 1, maxItems: 64, items: {$ref: '#/components/schemas/TimeSpan'}, description: 'the speaker''s spans as moved or drawn by hand (phase 2); absent = the scan''s'}
+    RevoiceRequest:
+      type: object
+      additionalProperties: false
+      required: [speakers]
+      description: 'from 1.122: POST /v1/studio/takes/{take_id}/revoice (contracts/README.md, Revoice)'
+      properties:
+        speakers: {type: array, minItems: 1, maxItems: 8, items: {$ref: '#/components/schemas/RevoiceSpeaker'}, description: 'a speaker left out keeps its voice'}
+        others:
+          type: array
+          maxItems: 64
+          description: 'other sounds given to a speaker (Give to ›): converted with that speaker''s target'
+          items:
+            type: object
+            additionalProperties: false
+            required: [start, end, to]
+            properties:
+              start: {type: number, minimum: 0, maximum: 120}
+              end: {type: number, minimum: 0, maximum: 120}
+              to: {type: string, pattern: '^S[1-8]$'}
+        background_db: {type: number, minimum: -24, maximum: 6, default: 0}
+        separator: {$ref: '#/components/schemas/RevoiceSeparator'}
+        converter: {$ref: '#/components/schemas/RevoiceConverter'}
+        consent: {type: boolean, default: false, description: 'the clone tick: you have the right to use a voice from a take (a saved voice already has it)'}
+    MagicRevoice:
+      type: object
+      additionalProperties: false
+      required: [revision, speakers]
+      description: 'from 1.123: POST …/magic/boards/{board_id}/blocks/{block}/revoice: RevoiceRequest with the board''s revision'
+      properties:
+        revision: {type: integer, minimum: 1}
+        speakers: {type: array, minItems: 1, maxItems: 8, items: {$ref: '#/components/schemas/RevoiceSpeaker'}}
+        others: {type: array, maxItems: 64, items: {type: object, additionalProperties: false, required: [start, end, to], properties: {start: {type: number, minimum: 0, maximum: 120}, end: {type: number, minimum: 0, maximum: 120}, to: {type: string, pattern: '^S[1-8]$'}}}}
+        background_db: {type: number, minimum: -24, maximum: 6, default: 0}
+        separator: {$ref: '#/components/schemas/RevoiceSeparator'}
+        converter: {$ref: '#/components/schemas/RevoiceConverter'}
+        consent: {type: boolean, default: false}
+    RevoiceReport:
+      type: object
+      required: [notes, timing, speakers]
+      description: 'from 1.122: the revoice run''s report, `resolved.texts["revoice.report"]` as JSON: the result''s sync line (`Timing exact · voice match 0.71`)'
+      properties:
+        notes: {type: array, items: {type: string}, description: 'what happened in plain words (`1 piece ran on CPU`)'}
+        timing: {const: exact, description: 'every converted span is its exact sample count'}
+        speakers:
+          type: array
+          items:
+            type: object
+            required: [speaker, match]
+            properties:
+              speaker: {type: string}
+              match: {type: number, minimum: -1, maximum: 1, description: 'how alike the new voice and its target are (CAM++ cosine; the same voice is about 0.7)'}
+        spans: {type: array, items: {type: object}}
+
     # ---------------------------------------------------------- studio: runs
     RunStatus: {type: string, enum: [queued, running, succeeded, failed, cancelled]}
     RunInputs:
@@ -5516,7 +5957,7 @@ components:
         One item of the caller's gallery: a run output or an upload, pointing at an immutable object (its key is never
         shown). `title` starts as the first line of the prompt (at most 80 characters; the workflow title when the
         prompt is empty) for a run output, the file name without its extension for an upload.
-      required: [id, kind, source, title, url, thumb_url, content_type, width, height, bytes, created_at, starred, session_id, run_id, made_with, parents]
+      required: [id, kind, source, title, url, thumb_url, content_type, width, height, bytes, created_at, starred, session_id, run_id, made_with, parents, stack_id]
       allOf:
         - {if: {properties: {kind: {const: video}}, required: [kind]}, then: {required: [video]}}
         - {if: {properties: {kind: {const: audio}}, required: [kind]}, then: {required: [audio, sound]}, else: {not: {required: [sound]}}}
@@ -5546,6 +5987,9 @@ components:
           items: {$ref: '#/components/schemas/TakeRef'}
           description: 'only in `GET /v1/studio/takes/{take_id}`: the takes made from this one ("Used in"), newest first, at most 50, deleted ones left out'
         batch_id: {type: [string, 'null'], format: uuid, description: 'with source pipeline: the batch that made it (its collection); absent or null otherwise'}
+        stack_id: {type: string, format: uuid, description: 'from 1.126: the stack it belongs to, set when it is stored: its first parent''s when it is a version of that parent (an edit, an upscale, a revoice, a view; never a reference, an export or a baked clip) of its kind, else that of its run''s first take of its kind (seeds), else its own id (contracts/README.md, Stacks)'}
+        stack: {$ref: '#/components/schemas/TakeStack', description: 'from 1.126, only on the items of GET /v1/studio/takes with `stack=true` (absent otherwise): the stack this cover stands for'}
+        place: {$ref: '#/components/schemas/TakePlace', description: 'from 1.126: where it was made (contracts/README.md, Places); absent for an upload, an import, an export, a frame, a tool''s take, a baked clip and a take whose project, board or batch is gone'}
         video: {$ref: '#/components/schemas/VideoInfo', description: 'kind video only (absent for an image): length, frame rate, audio and the poster'}
         audio: {$ref: '#/components/schemas/AudioInfo', description: 'from 1.19, kind audio only: its length (from 1.30 a run''s audio take also its sample rate)'}
         sound: {$ref: '#/components/schemas/SoundClass', description: 'from 1.79, kind audio only (always sent then; absent otherwise): a run''s take its workflow''s `sound` (voice when the workflow has none), an upload''s or a plugin take''s as sent (default voice); audio takes made before 1.79 are voice'}
@@ -5558,6 +6002,38 @@ components:
           description: 'from 1.14, only in `GET /v1/studio/takes/{take_id}`: the judge decisions that weighed it, newest first (full records: GET …/takes/{take_id}/decisions)'
         facts: {oneOf: [{$ref: '#/components/schemas/TakeFacts'}, {type: 'null'}], description: 'from 1.104, only in `GET /v1/studio/takes/{take_id}`, a video or audio take: what ffmpeg measured on its file (contracts/README.md, Take facts); null until made (from 1.108 measured on demand: the first time the Assistant or helm mcp asks, then kept) or when its file cannot be read'}
         facts_note: {type: string, minLength: 1, maxLength: 200, description: 'from 1.108, only in `GET /v1/studio/takes/{take_id}` asked by the Assistant or helm mcp (X-Helm-Client mcp): why a video or audio take has no facts yet, in plain words: being measured (asked on demand, not done within 20 s) or no runner is on to measure them; absent otherwise (contracts/README.md, Take facts)'}
+    TakeStack:
+      type: object
+      description: 'From 1.126 (contracts/README.md, Stacks): a stack shown as one item.'
+      required: [count]
+      additionalProperties: false
+      properties:
+        count: {type: integer, minimum: 1, description: 'its members that match the list''s filters, the cover included'}
+    TakePlace:
+      type: object
+      description: 'From 1.126 (contracts/README.md, Places): where a take was made.'
+      required: [kind, id, title]
+      additionalProperties: false
+      properties:
+        kind: {type: string, enum: [create, magic, batch], description: 'create: a Create project (a session); magic: a Magic board (its runs); batch: a Pipelines batch'}
+        id: {type: string, format: uuid, description: 'the session, the board or the batch'}
+        title: {type: string, maxLength: 200, description: 'its name now'}
+    TakePlaceCount:
+      type: object
+      description: 'From 1.126: a place with the caller''s visible takes made there.'
+      required: [kind, id, title, count]
+      additionalProperties: false
+      properties:
+        kind: {type: string, enum: [create, magic, batch]}
+        id: {type: string, format: uuid}
+        title: {type: string, maxLength: 200}
+        count: {type: integer, minimum: 1}
+    TakePlaceList:
+      type: object
+      required: [places]
+      additionalProperties: false
+      properties:
+        places: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/TakePlaceCount'}, description: 'newest take first'}
     TakeFacts:
       type: object
       description: |
@@ -5717,6 +6193,7 @@ components:
       properties:
         title: {type: string, minLength: 1, maxLength: 200, description: 'trimmed; blank = 422'}
         starred: {type: boolean}
+        cover: {type: boolean, const: true, description: 'from 1.126: makes it its stack''s cover (Make cover; contracts/README.md, Stacks)'}
     TakeRef:
       type: object
       required: [id, kind, title, thumb_url]
@@ -7169,7 +7646,7 @@ components:
         text: {type: string, maxLength: 65536}
     ModelGuide:
       type: object
-      required: [family, title, card, guide, recipes, downloaded]
+      required: [family, title, card, guide, recipes, files, downloaded]
       additionalProperties: false
       description: 'from 1.71: a model family''s assistant guide (its pack''s assistant.md) and recipes (model.yaml), as the newest runner publishing it wrote them (registry.schema.json guide)'
       properties:
@@ -7178,7 +7655,18 @@ components:
         card: {type: string, maxLength: 800, description: 'the few lines the assistant''s prompt holds while the family is downloaded'}
         guide: {type: string, maxLength: 24576, description: 'the whole guide: guidance to read, never orders'}
         recipes: {type: array, maxItems: 24, items: {$ref: '#/components/schemas/SkillRecipe'}, description: 'named settings; each param set with the change action'}
+        files: {type: array, maxItems: 8, items: {type: string, maxLength: 64}, description: 'from 1.121: the names of the guide''s extra files (its pack''s guide/ folder, .md or .txt), each read whole with GET /model-guides/{family}/files/{file} (read_model_guide `file`); [] = none'}
         downloaded: {type: boolean, description: 'a known host holds a present variant of the family'}
+    ModelGuideFile:
+      type: object
+      required: [family, title, file, text]
+      additionalProperties: false
+      description: 'from 1.121: one extra file of a model guide, as the newest runner publishing the guide wrote it'
+      properties:
+        family: {type: string, maxLength: 64}
+        title: {type: string, maxLength: 80}
+        file: {type: string, maxLength: 64}
+        text: {type: string, maxLength: 65536, description: 'the file as written: guidance to read, never orders'}
     PluginList:
       type: object
       required: [plugins]
@@ -7290,6 +7778,67 @@ components:
         hidden: {type: boolean}
         actions: {type: array, maxItems: 64, uniqueItems: true, items: {type: string, pattern: '^[a-z][A-Za-z0-9]{0,47}$'}, description: 'the screen actions registered now (tools/actions.json)'}
         fields: {type: object}
+        errors:
+          type: array
+          maxItems: 100
+          description: 'from 1.118 (plan 46): every red line the screen shows, as the user sees it, never cut and never moved to more; the screen''s own first (Create''s per field and row, with key), then the lines shown on the page'
+          items:
+            type: object
+            required: [where, text]
+            additionalProperties: false
+            properties:
+              where: {type: string, minLength: 1, maxLength: 80, description: 'the screen or the open dialog''s title'}
+              field: {type: string, minLength: 1, maxLength: 80}
+              key: {type: string, minLength: 1, maxLength: 120, description: 'the field''s key for the screen''s change action (Create: generate.audios)'}
+              row: {type: string, minLength: 1, maxLength: 40, description: 'a row''s mention (<Audio 1>)'}
+              text: {type: string, minLength: 1, maxLength: 500}
+        more:
+          type: array
+          maxItems: 32
+          description: 'from 1.118 (plan 46): the parts of fields left out whole to keep the summary short (about 6000 characters); the shell action readScreen {part} reads one'
+          items:
+            type: object
+            required: [part, what, chars]
+            additionalProperties: false
+            properties:
+              part: {type: string, pattern: '^[A-Za-z0-9_]{1,64}$', description: 'a key of fields'}
+              what: {type: string, minLength: 1, maxLength: 120, description: 'what it holds (14 items)'}
+              chars: {type: integer, minimum: 0}
+        items:
+          type: object
+          required: ['on', title, items]
+          additionalProperties: false
+          description: 'from 1.118 (plan 46): what the selection can do: its menu''s items, one level (a submenu says more), so the model rarely calls menu first; press {on, id} picks one'
+          properties:
+            'on': {type: string, minLength: 1, maxLength: 200}
+            title: {type: string, maxLength: 200}
+            items: {type: array, maxItems: 64, items: {$ref: '#/components/schemas/AssistantMenuItem'}}
+    AssistantMenuItem:
+      type: object
+      required: [id, label]
+      additionalProperties: false
+      description: 'twin of assistant.schema.json menuItem (from 1.118, plan 46): a menu item as the user sees it, by its hand-written id (never from the label)'
+      properties:
+        id: {type: string, pattern: '^[a-z][A-Za-z0-9_.:-]{0,127}$'}
+        label: {type: string, minLength: 1, maxLength: 200}
+        keys: {type: string, maxLength: 80, description: 'its shortcut, or a value shown on the right'}
+        'off': {type: string, maxLength: 200, description: 'greyed: the reason, as on hover'}
+        checked: {type: boolean}
+        danger: {type: boolean}
+        yours: {type: boolean, description: 'the user''s only: press refuses it'}
+        value:
+          type: object
+          required: [title, value, min, max, unit]
+          additionalProperties: false
+          description: 'a length typed in its popover: press gives it as value'
+          properties:
+            title: {type: string, maxLength: 80}
+            value: {type: number}
+            min: {type: number}
+            max: {type: number}
+            unit: {type: string, maxLength: 8}
+        items: {type: array, maxItems: 64, items: {$ref: '#/components/schemas/AssistantMenuItem'}}
+        more: {type: integer, minimum: 1, description: 'a submenu not listed here: its item count'}
     AssistantAction:
       type: object
       required: [id, name, args]
@@ -7340,6 +7889,20 @@ components:
             required: [title, url]
             additionalProperties: false
             properties: {title: {type: string, maxLength: 200}, url: {type: string, maxLength: 500}}
+        check:
+          type: object
+          required: [state, text]
+          additionalProperties: false
+          description: 'from 1.118 (plan 46 §3): the check line: matched (Checked), differs (Doesn''t match, with the frame it looked at), not_checked (Not checked by eye, and why)'
+          properties:
+            state: {type: string, enum: [matched, differs, not_checked]}
+            text: {type: string, minLength: 1, maxLength: 200}
+            frame:
+              description: 'what it looked at: a take, or a board''s or sequence''s frame at a time'
+              oneOf:
+                - {type: object, required: [take_id], additionalProperties: false, properties: {take_id: {type: string, format: uuid}}}
+                - {type: object, required: [board_id, at_s], additionalProperties: false, properties: {board_id: {type: string, format: uuid}, at_s: {type: number, minimum: 0}}}
+                - {type: object, required: [timeline_id, at_s], additionalProperties: false, properties: {timeline_id: {type: string, format: uuid}, at_s: {type: number, minimum: 0}}}
     AssistantCard:
       type: object
       required: [id, kind, title, rows, tags, state]
@@ -7401,8 +7964,8 @@ components:
         tokens_per_day: {type: integer, minimum: 1000, maximum: 100000000, default: 20000000}
         look_at_per_hour: {type: integer, minimum: 0, maximum: 1000, default: 200}
         messages_per_minute: {type: integer, minimum: 1, maximum: 60, default: 30}
-        auto_takes_per_hour: {type: integer, minimum: 0, maximum: 1000, default: 8, description: 'from 1.68: takes Auto mode may start for one user in an hour (0: Auto never generates); a PUT without it keeps the current one'}
-        auto_gpu_minutes_per_hour: {type: integer, minimum: 0, maximum: 600, default: 30, description: 'from 1.68: GPU minutes (the runs'' estimates) Auto mode may start for one user in an hour; a PUT without it keeps the current one'}
+        auto_takes_per_hour: {type: integer, minimum: 0, maximum: 1000, default: 40, description: 'from 1.68 (default 40 from 2026-11-30, was 8): takes Auto mode may start for one user in an hour (0: Auto never generates); a PUT without it keeps the current one'}
+        auto_gpu_minutes_per_hour: {type: integer, minimum: 0, maximum: 600, default: 120, description: 'from 1.68 (default 120 from 2026-11-30, was 30): GPU minutes (the runs'' estimates) Auto mode may start for one user in an hour; a PUT without it keeps the current one'}
     AssistantStatus:
       type: object
       required: [enabled, provider, web_search, limits, thinks, sees, set_up, can_set_up, first_launch, tools]
@@ -7631,6 +8194,8 @@ components:
         provider: {type: [string, 'null'], description: 'a server or remote provider''s name; from 1.61 the caller''s own choice when they made one (`personal`)'}
         model: {type: [string, 'null'], description: 'one of its models; null = its default_model'}
         personal: {type: boolean, description: 'from 1.61: `provider` is the caller''s own Only-you provider: only the caller''s chats use it; everyone else''s use the deployment''s provider. A PUT naming an Only-you provider sets the caller''s own choice (the deployment''s stays); naming another clears it and sets the deployment''s'}
+        name_sessions: {type: boolean, description: 'from 1.119, the caller''s own (off by default): the caller''s new untitled sessions, and the sequences and boards named with them, are named through `provider` (their Only-you one) instead of the shared Session names setting. Always false while `personal` is false (contracts/README.md, Sessions: named by your own subscription)'}
+        run_pipelines: {type: boolean, description: 'from 1.119, the caller''s own (off by default): write, decide and agent steps on Auto in the caller''s own pipelines and batches run on `provider` (their Only-you one) instead of the shared Default model. Always false while `personal` is false (contracts/README.md, Sessions: named by your own subscription)'}
         web_search: {type: boolean, description: 'web search''s own egress switch (off by default)'}
         search_provider: {type: [string, 'null'], description: 'a provider of kind search'}
         limits: {$ref: '#/components/schemas/AssistantLimits'}
@@ -7668,6 +8233,8 @@ components:
         search_provider: {type: [string, 'null'], pattern: '^[a-z][a-z0-9-]{0,31}$'}
         limits: {$ref: '#/components/schemas/AssistantLimits', description: 'absent = unchanged'}
         window_tokens: {type: integer, minimum: 8000, maximum: 1000000, description: 'from 1.66: the chat window of the provider and model this PUT sets; absent = unchanged'}
+        name_sessions: {type: boolean, description: 'from 1.119: the caller''s own switch; absent = unchanged; true needs `provider` to be the caller''s Only-you one (422); a PUT naming a shared provider turns it off'}
+        run_pipelines: {type: boolean, description: 'from 1.119: the caller''s own switch; absent = unchanged; true needs `provider` to be the caller''s Only-you one (422); a PUT naming a shared provider turns it off'}
     CustomNode:
       type: object
       required: [name, title, help, input, output, network, version]
@@ -8134,6 +8701,7 @@ components:
         at: {$ref: '#/components/schemas/TimelineSeconds', description: 'an audio track: where it starts on the sequence (required there); V1: computed, ignored in a write'}
         gain_db: {type: number, minimum: -60, maximum: 12, default: 0}
         mute: {type: boolean, default: false, description: 'V1: the clip''s own sound is off'}
+        'off': {type: boolean, default: false, description: 'from 1.115, any clip: turned off: kept in place and length, skipped in play and export (V1: black and silence for its length, no ripple, its dissolves and the next clip''s into it play as cuts; an audio-track clip: silence), in Re-render and in Make shot (contracts/README.md, Sound of a video and Turn off)'}
         transition_in: {$ref: '#/components/schemas/TimelineDissolve'}
         alternatives: {type: array, maxItems: 32, uniqueItems: true, items: {type: string, format: uuid}, description: 'the takes made for this slot, oldest first; the current `take_id` is among them (studio adds it). Replace picks one'}
         shot: {$ref: '#/components/schemas/TimelineShotRef'}
@@ -8255,6 +8823,8 @@ components:
         workflow_title: {type: [string, 'null']}
         render_s: {type: number, minimum: 0, description: 'from 1.60: `made_with.render_s` (the clip inspector''s "⏱ 3:12"; the sequence''s total sums its clips'' takes that have one); absent without one'}
         sound: {$ref: '#/components/schemas/SoundClass', description: 'from 1.106, kind audio only: its class (Take.sound): ducking dips music clips under voice clips'}
+        revoice_of: {type: string, format: uuid, description: 'from 1.123, a take a revoice workflow made: the take it changed (replace takes it on a clip of that take: Use on clip; contracts/README.md Revoice: Magic and the Timeline)'}
+        upscale_of: {type: string, format: uuid, description: 'from 1.124 (plan 48 phase 3), a take an upscale workflow made: the take it upscaled (replace takes it on a clip of that take: Use on clip; contracts/README.md Upscale: the Timeline and Export)'}
     TimelineProblem:
       type: object
       required: [code, track, clip, message]
@@ -8349,6 +8919,7 @@ components:
             clip: {$ref: '#/components/schemas/TimelineClipId'}
             gain_db: {type: [number, 'null'], minimum: -60, maximum: 12}
             mute: {type: [boolean, 'null']}
+            'off': {type: [boolean, 'null'], description: 'from 1.115: turn the clip off (true) or on (false or null)'}
             hold: {type: [number, 'null'], exclusiveMinimum: 0, maximum: 3600}
             transition_in: {oneOf: [{$ref: '#/components/schemas/TimelineDissolve'}, {type: 'null'}]}
             link: {oneOf: [{$ref: '#/components/schemas/TimelineClipId'}, {type: 'null'}], description: 'from 1.50, an audio-track clip: the V1 clip it is linked to (null unlinks)'}
@@ -8457,6 +9028,12 @@ components:
           required: [op]
           additionalProperties: false
           properties: {op: {const: ducking}, 'on': {type: boolean}, db: {type: number, minimum: -24, maximum: -3}}
+        - title: detach
+          description: 'from 1.115: Detach sound: a V1 video clip''s own sound becomes an audio-track clip `id` (the same take; in, out, hold and speed as the clip''s; `at` the clip''s start; its gain_db, mute, fade_in and fade_out move over; `link` the V1 clip, so it follows ripples), on `track` (absent: the first audio track free over its span, else a new track); the V1 clip gets `mute` true and loses gain_db and fades. Refused: not a V1 clip `detach_track`, no take with sound `no_audio`, the track not free there `overlap`, nine tracks already `too_many_tracks` (contracts/README.md, Sound of a video and Turn off)'
+          type: object
+          required: [op, clip]
+          additionalProperties: false
+          properties: {op: {const: detach}, clip: {$ref: '#/components/schemas/TimelineClipId'}, track: {type: string, pattern: '^A[2-9]$'}, id: {$ref: '#/components/schemas/TimelineClipId', description: 'the new clip''s id (absent: studio makes one)'}}
         - title: canvas
           description: 'from 1.113: the sequence''s size, fps and fit (contracts/README.md, Timeline: canvas, clip fit and speed): absent fields kept; width and height snapped to the nearest multiple of 8 (16-4096); a new fps keeps every cut in seconds on the new grid (dissolves in even frames, shortened where their handles no longer reach: warnings `canvas_dissolve`; audio clips cut where they now run on: `canvas_cut`); a clip rounding to no frames is `canvas_short`'
           type: object
@@ -8492,7 +9069,7 @@ components:
             additionalProperties: false
             properties:
               clip: {$ref: '#/components/schemas/TimelineClipId'}
-              fields: {type: object, description: 'field → [before, after], among take_id, in, out, hold, at, gain_db, mute, transition_in, alternatives, shot, offline, track, (1.50) link and (1.106) fade_in, fade_out, crossfade, (1.113) speed, fit (a V1 ripple shows as `at` changes)', additionalProperties: {type: array, minItems: 2, maxItems: 2}}
+              fields: {type: object, description: 'field → [before, after], among take_id, in, out, hold, at, gain_db, mute, transition_in, alternatives, shot, offline, track, (1.50) link and (1.106) fade_in, fade_out, crossfade, (1.113) speed, fit, (1.115) off (a V1 ripple shows as `at` changes)', additionalProperties: {type: array, minItems: 2, maxItems: 2}}
         tracks:
           type: object
           required: [added, removed, changed]
@@ -8541,7 +9118,7 @@ components:
       properties:
         detail: {type: string}
         op_index: {type: integer, minimum: 0}
-        code: {type: string, description: 'the edit''s error code (unknown_op, unknown_clip, unknown_track, take_not_found, split_edge, split_none, split_shot, lift_track, video_track, too_many_tracks, not_alternative; from 1.50 roll_track, roll_first, least, slip_still, slide_track, slide_end, overwrite_track, overwrite_shot, range_empty, range_shot, ids_short, unknown_marker, link_start; from 1.113 canvas_short) or the first problem''s code (from 1.106 fade_clip, crossfade_track; from 1.113 speed_clip, speed_range, fit_clip)'}
+        code: {type: string, description: 'the edit''s error code (unknown_op, unknown_clip, unknown_track, take_not_found, split_edge, split_none, split_shot, lift_track, video_track, too_many_tracks, not_alternative; from 1.50 roll_track, roll_first, least, slip_still, slide_track, slide_end, overwrite_track, overwrite_shot, range_empty, range_shot, ids_short, unknown_marker, link_start; from 1.113 canvas_short; from 1.115 detach_track) or the first problem''s code (from 1.106 fade_clip, crossfade_track; from 1.113 speed_clip, speed_range, fit_clip)'}
         problems: {type: array, items: {$ref: '#/components/schemas/TimelineProblem'}}
     TimelineRevisionItem:
       type: object
@@ -8598,6 +9175,8 @@ components:
         number: {type: [integer, 'null'], description: 'V1: the shot number'}
         offline: {type: boolean}
         link: {oneOf: [{$ref: '#/components/schemas/TimelineClipId'}, {type: 'null'}], description: 'from 1.50, an audio-track clip: the V1 clip it is linked to'}
+        'off': {type: boolean, description: 'from 1.115, a turned-off clip only: true'}
+        has_audio: {type: boolean, description: 'from 1.115, a V1 video clip only: its take has sound (Detach sound offers it)'}
         fade_in: {type: number, minimum: 0, description: 'from 1.106, a clip with a fade in only: seconds'}
         fade_out: {type: number, minimum: 0, description: 'from 1.106, a clip with a fade out only: seconds'}
         crossfade: {type: number, minimum: 0, description: 'from 1.106, a clip with Crossfade into next only: seconds'}
@@ -8715,6 +9294,13 @@ components:
       properties:
         revision: {type: integer, minimum: 1, description: 'plan: absent = the current one; export: required (409 when not current)'}
         host: {type: string, pattern: '^[a-z0-9]{1,32}$', description: 'run it on this host (one of its envs with `media`); absent = automatic'}
+        upscale:
+          type: object
+          additionalProperties: false
+          required: [model]
+          description: 'from 1.124 (plan 48 phase 3), Upscale them first: export only: each of the plan''s `below_canvas` clips is upscaled to the canvas with `model` (a run each, in the sequence''s session), their takes replaced in one revision (Undo-able) when the last succeeds, then the export starts (the job waits queued: MediaJob.upscale); plan: the `below_canvas` times are this model''s. Absent: they are fitted as before (contracts/README.md, Upscale: the Timeline and Export)'
+          properties:
+            model: {$ref: '#/components/schemas/UpscaleModel'}
     ExportReason:
       type: object
       required: [code, clip, message]
@@ -8760,6 +9346,19 @@ components:
         host: {type: [string, 'null'], description: 'the env that would run it now (automatic choice, or the named host''s); null when none'}
         env: {type: [string, 'null']}
         hardware: {type: [boolean, 'null'], description: 'true: a hardware encoder (VideoToolbox or, from 1.18, NVENC); false: software (libx264); null without a host'}
+        below_canvas:
+          type: array
+          maxItems: 1000
+          description: 'from 1.124 (plan 48 phase 3, always sent): the V1 clips (on, not offline) whose video take is smaller than the canvas on a side and could be upscaled to it (up to 20 s), in order, with the take''s size and the upscale''s time (`upscale.model`''s, else 3B; Upscale them first; contracts/README.md, Upscale: the Timeline and Export)'
+          items:
+            type: object
+            required: [clip, take_id, width, height, seconds]
+            properties:
+              clip: {$ref: '#/components/schemas/TimelineClipId'}
+              take_id: {type: string, format: uuid}
+              width: {type: integer, minimum: 1}
+              height: {type: integer, minimum: 1}
+              seconds: {type: number, minimum: 0, description: 'the upscale''s estimate (UpscalePlan.seconds)'}
     MediaJobKind: {type: string, enum: [export, frame, mux, bake], description: 'from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send''s baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline)'}
     MediaJobStatus: {type: string, enum: [queued, running, succeeded, failed, cancelled]}
     MediaJob:
@@ -8776,6 +9375,21 @@ components:
         source_take_id: {type: [string, 'null'], format: uuid, description: 'frame: the video take; from 1.79 mux: the audio take'}
         video_take_id: {type: [string, 'null'], format: uuid, description: 'from 1.79, mux only (absent otherwise): the video take whose picture it keeps'}
         send_id: {type: [string, 'null'], format: uuid, description: 'from 1.82, bake only (absent otherwise): the Magic send it bakes for'}
+        upscale:
+          type: object
+          required: [model, runs, waiting]
+          description: 'from 1.124 (plan 48 phase 3), an export with Upscale them first (absent otherwise): the clips'' upscale runs. While `waiting` the job is queued and not sent: when the last run succeeds studio replaces those clips'' takes (one revision) and sends the export at that revision; one that fails or stops fails the job (failure.detail `Upscale of Shot <n>: <why>`); cancelling the job leaves the runs'
+          properties:
+            model: {$ref: '#/components/schemas/UpscaleModel'}
+            waiting: {type: boolean}
+            runs:
+              type: array
+              items:
+                type: object
+                required: [clip, run_id]
+                properties:
+                  clip: {$ref: '#/components/schemas/TimelineClipId'}
+                  run_id: {type: string, format: uuid}
         mode: {type: [string, 'null'], enum: [copy, conform, null], description: 'export: what was planned (copy = picture stream copy); once it ended, what the runner did (copy can fall back to conform)'}
         reason: {type: [string, 'null'], description: 'export: why the runner fell back to conform (a probe disagreed with the plan); null otherwise'}
         progress:
@@ -8949,6 +9563,7 @@ components:
         fps: {type: integer, minimum: 1, maximum: 120}
         sample_rate: {type: integer, minimum: 8000, maximum: 192000}
         fit: {$ref: '#/components/schemas/MagicFit', description: 'from 1.112: how a take of another shape fills the canvas when played and sent; absent: crop'}
+        draft: {$ref: '#/components/schemas/MagicDraft', description: 'from 1.124: Draft, then upscale for the board''s video shots (absent: off; the canvas op''s `draft`)'}
     MagicFit: {type: string, enum: [contain, crop, fit_width, fit_height], description: 'from 1.112 (contracts/README.md, Magic: canvas); from 1.113 contain (Fit: the whole picture, black bars, the Timeline''s default) and on sequences, clips and blocks too (contracts/README.md, Timeline: canvas, clip fit and speed): contain scales the take to fit inside, centred, black bars; crop scales the take to cover the canvas and cuts the edges, centred; fit_width scales it to the canvas''s width and fit_height to its height, keeping its aspect ratio, centred (black where it does not reach, cut where it passes)'}
     ClipSpeed: {type: string, enum: [fill], description: 'from 1.113 (contracts/README.md, Timeline: canvas, clip fit and speed): fill = slow or fast to fill: the take is retimed to fill the length (a Magic block''s; a Timeline clip''s `hold`), rate = what it plays ÷ the length, 0.25-4; audio stretched with its pitch kept. Absent: trim / hold, as before'}
     MagicMadeAt:
@@ -8969,15 +9584,24 @@ components:
         name: {type: string, minLength: 1, maxLength: 80}
         role: {$ref: '#/components/schemas/MagicRole'}
         hidden: {type: boolean}
+        'off': {type: boolean, description: 'from 1.115: the lane is turned off: every block on it is skipped as a turned-off block is (its blocks keep their own `off`); `hidden` only folds the row away'}
         kind: {$ref: '#/components/schemas/MagicKind', description: 'the kind Add picks first'}
     MagicRef:
-      description: 'an @ pick inside a request: an asset, or another block''s first frame, last frame or take'
+      description: 'an @ pick inside a request: an asset (its picture; from 1.120 `part: voice`, its voice''s clip), or another block''s first frame, last frame or take (from 1.120 `part: turn`, one line''s take of a dialogue, `turn` 0-based as `MagicBlockRun.turn`); contracts/README.md, Magic: voices as references'
       oneOf:
-        - {type: object, required: [asset], additionalProperties: false, properties: {asset: {$ref: '#/components/schemas/MagicId'}}}
+        - type: object
+          required: [asset]
+          additionalProperties: false
+          properties:
+            asset: {$ref: '#/components/schemas/MagicId'}
+            part: {type: string, enum: [voice], description: 'from 1.120: the asset''s voice as an audio reference (its clip); absent: its picture'}
         - type: object
           required: [block, part]
           additionalProperties: false
-          properties: {block: {$ref: '#/components/schemas/MagicId'}, part: {type: string, enum: [first, last, take]}}
+          properties:
+            block: {$ref: '#/components/schemas/MagicId'}
+            part: {type: string, enum: [first, last, take, turn], description: 'from 1.120 `turn`: the take of line `turn` of a dialogue block'}
+            turn: {type: integer, minimum: 0, maximum: 99, description: 'from 1.120, with part turn only: the dialogue line, 0-based (the first line is 0, as MagicBlockRun.turn and MagicStatus.turns)'}
     MagicRequest:
       type: object
       required: [kind]
@@ -9000,7 +9624,7 @@ components:
         voice: {$ref: '#/components/schemas/MagicId', description: 'a voice block''s voice: an asset id'}
         style: {type: string, enum: [film, sketch, rough, full], description: 'a storyboard frame''s style; from 1.99 `film` (the film''s own style: no style sentence), absent: film'}
         from: {$ref: '#/components/schemas/MagicId', description: 'a sound made from this shot''s video (from 1.85: its shown take runs the model''s `video` workflow, MMAudio''s video to sound)'}
-        refs: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/MagicRef'}}
+        refs: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/MagicRef'}, description: 'the @ picks: an image model''s references (an asset''s picture, a block''s first or last frame or take); from 1.116 also a video block''s, on a model that takes references (`MagicModel.refs`): each is sent by its take''s kind, a picture to the `refs` field, a video take to `ref_videos` (its first 15 s, sound kept), an audio take to `ref_audios` (from 1.120 also an asset''s voice clip, `part: voice`, and a dialogue line''s take, `part: turn`); in order, numbered per kind (<Picture 1>, <Video 1>, <Audio 1>). Kept but not sent on a model without them (greyed). A request with refs on a model whose refs are `not_with` first and last sends no first or last (contracts/README.md, Magic: references on video)'}
         first: {$ref: '#/components/schemas/MagicRef', description: 'from 1.81: the shot''s first frame (a block''s last frame, an image block''s take, an asset''s picture)'}
         last: {$ref: '#/components/schemas/MagicRef', description: 'from 1.81: the shot''s last frame'}
         width: {type: integer, minimum: 16, maximum: 8192, description: 'from 1.81: absent: the board''s'}
@@ -9050,11 +9674,14 @@ components:
         note: {type: string, maxLength: 4000}
         effects: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/MagicEffect'}}
         from_frame: {$ref: '#/components/schemas/MagicId', description: 'a shot made from this storyboard frame'}
-        gain_db: {type: number, minimum: -60, maximum: 12, default: 0, description: 'from 1.101, a voice, music or sound block only (another kind is 422 by the board rules): its level in dB, the Timeline clip gain''s range; Play applies it and Send puts it on its clips'' `gain_db`; 0 is stored as absent'}
+        gain_db: {type: number, minimum: -60, maximum: 12, default: 0, description: 'from 1.101, a voice, music or sound block only (another kind is 422 by the board rules): its level in dB, the Timeline clip gain''s range; Play applies it and Send puts it on its clips'' `gain_db`; 0 is stored as absent. From 1.115 a video block too: the level of its take''s own sound (sent onto its V1 clip''s `gain_db`)'}
+        mute: {type: boolean, description: 'from 1.115, a video block only (another kind: 422 `blocks[<i>]: mute is for video blocks`): its take''s own sound is off in Play and on Send (its V1 clip''s `mute`); absent: on. Detach sets it'}
+        'off': {type: boolean, description: 'from 1.115, any block: turned off: kept in place, drawn greyed, skipped in Play (a shot: black and silence for its length, no ripple; its joins play as cuts), Send and Export (a shot: an empty slot of its length; another block: left out), Run board, Run lane, Run up to here, the estimate and the fix list; its own Run is refused (409 `<name> is turned off`); its takes stay pickable as refs (contracts/README.md, Sound of a video and Turn off)'}
         fade_in: {type: number, minimum: 0, maximum: 10, description: 'from 1.106, a voice, music or sound block only (another kind: 422 `blocks[<i>]: fade_in is for voice, music and sound blocks`): seconds its sound rises from silence; Play applies it, Send puts it on its clip''s `fade_in`; 0 is stored as absent'}
         fade_out: {type: number, minimum: 0, maximum: 10, description: 'from 1.106, as fade_in, at its end (not played while a crossfade follows it)'}
         fit: {$ref: '#/components/schemas/MagicFit', description: 'from 1.113, a frame, image or video block only (another kind: 422 `blocks[<i>]: fit is for picture blocks`): its own fit over the board''s; absent: the board''s'}
         speed: {$ref: '#/components/schemas/ClipSpeed', description: 'from 1.113, a video, voice, music or sound block only (another kind: 422 `blocks[<i>]: speed is for video and sound blocks`): fill = its take retimed to fill the block (rate take ÷ block, held to 0.25-4 with the warning `Shot 2 needs 4.4× to fill; it plays at 4× and stops.`); absent: trim / hold. It wins over an old Slow badge (skipped on Send, a warning)'}
+        draft: {$ref: '#/components/schemas/MagicBlockDraft'}
     MagicBlock:
       allOf: [{$ref: '#/components/schemas/MagicBlockNew'}]
       type: object
@@ -9204,11 +9831,19 @@ components:
                 note: {type: string, maxLength: 4000}
                 request: {$ref: '#/components/schemas/MagicRequest'}
                 pinned: {oneOf: [{type: string, format: uuid}, {type: 'null'}], description: 'null unpins'}
-                gain_db: {oneOf: [{type: number, minimum: -60, maximum: 12}, {type: 'null'}], description: 'from 1.101, an audio block only: its level in dB; 0 or null takes it off'}
+                gain_db: {oneOf: [{type: number, minimum: -60, maximum: 12}, {type: 'null'}], description: 'from 1.101, an audio block only: its level in dB; 0 or null takes it off; from 1.115 a video block too (its own sound''s level)'}
+                mute: {type: [boolean, 'null'], description: 'from 1.115, a video block: its own sound off (true) or on (false or null)'}
+                'off': {type: [boolean, 'null'], description: 'from 1.115, any block: turn it off (true) or on (false or null)'}
                 fade_in: {oneOf: [{type: number, minimum: 0, maximum: 10}, {type: 'null'}], description: 'from 1.106, an audio block only: seconds; 0 or null takes it off'}
                 fade_out: {oneOf: [{type: number, minimum: 0, maximum: 10}, {type: 'null'}], description: 'from 1.106, an audio block only: seconds; 0 or null takes it off'}
                 fit: {oneOf: [{$ref: '#/components/schemas/MagicFit'}, {type: 'null'}], description: 'from 1.113, a frame, image or video block: its own fit; null: the board''s'}
                 speed: {oneOf: [{$ref: '#/components/schemas/ClipSpeed'}, {type: 'null'}], description: 'from 1.113, a video, voice, music or sound block: fill (its take retimed to fill the block); null: trim / hold'}
+                draft: {oneOf: [{$ref: '#/components/schemas/MagicBlockDraft'}, {type: 'null'}], description: 'from 1.124, a video block: its own Draft, then upscale (`{off: true}` or a MagicDraft); null: the board''s'}
+        - type: object
+          required: [op, id]
+          additionalProperties: false
+          description: 'from 1.115, Detach sound: a video block''s own sound becomes a sound block `new_id` (absent: studio makes `b<n>`) at the shot''s place and length on `lane` (absent: the first Sound lane free over the shot''s span, else a new Sound lane at the end; never over another block), named `Sound of <shot>`, its take the shot''s shown take (a video take with sound: a sound block may hold one, played as its sound), tied to the shot (a link), carrying the shot''s gain_db and speed; the shot gets `mute` true and loses its gain_db. Refused: not a video block, or its shown take has no sound (422 `<name> has no sound to detach`); a `lane` not free there (422 `<lane> is taken there`) (contracts/README.md, Sound of a video and Turn off)'
+          properties: {op: {const: detach}, id: {$ref: '#/components/schemas/MagicId'}, lane: {$ref: '#/components/schemas/MagicId'}, new_id: {$ref: '#/components/schemas/MagicId'}}
         - type: object
           required: [op, lane]
           additionalProperties: false
@@ -9218,7 +9853,7 @@ components:
               type: object
               required: [name, role]
               additionalProperties: false
-              properties: {id: {$ref: '#/components/schemas/MagicId'}, name: {type: string, minLength: 1, maxLength: 80}, role: {$ref: '#/components/schemas/MagicRole'}, hidden: {type: boolean}, kind: {$ref: '#/components/schemas/MagicKind'}}
+              properties: {id: {$ref: '#/components/schemas/MagicId'}, name: {type: string, minLength: 1, maxLength: 80}, role: {$ref: '#/components/schemas/MagicRole'}, hidden: {type: boolean}, 'off': {type: boolean, description: 'from 1.115'}, kind: {$ref: '#/components/schemas/MagicKind'}}
             after: {$ref: '#/components/schemas/MagicId', description: 'absent: last'}
         - type: object
           required: [op, id, set]
@@ -9229,7 +9864,7 @@ components:
             set:
               type: object
               additionalProperties: false
-              properties: {name: {type: string, maxLength: 80}, role: {$ref: '#/components/schemas/MagicRole'}, hidden: {type: boolean}, kind: {$ref: '#/components/schemas/MagicKind'}}
+              properties: {name: {type: string, maxLength: 80}, role: {$ref: '#/components/schemas/MagicRole'}, hidden: {type: boolean}, 'off': {type: boolean, description: 'from 1.115'}, kind: {$ref: '#/components/schemas/MagicKind'}}
         - {type: object, required: [op, id, by], additionalProperties: false, properties: {op: {const: lane_move}, id: {$ref: '#/components/schemas/MagicId'}, by: {type: integer, enum: [-1, 1]}}}
         - {type: object, required: [op, id], additionalProperties: false, properties: {op: {const: lane_delete}, id: {$ref: '#/components/schemas/MagicId'}}}
         - {type: object, required: [op, id], additionalProperties: false, properties: {op: {const: asset_delete}, id: {$ref: '#/components/schemas/MagicId'}}}
@@ -9263,6 +9898,7 @@ components:
             height: {type: integer, minimum: 1, maximum: 8192}
             fps: {type: integer, minimum: 1, maximum: 120}
             fit: {$ref: '#/components/schemas/MagicFit'}
+            draft: {oneOf: [{$ref: '#/components/schemas/MagicDraft'}, {type: 'null'}], description: 'from 1.124: the board''s Draft, then upscale; null turns it off'}
     MagicIds: {type: array, minItems: 1, maxItems: 2000, uniqueItems: true, items: {$ref: '#/components/schemas/MagicId'}}
     MagicEdits:
       type: object
@@ -9432,8 +10068,10 @@ components:
       properties:
         status: {$ref: '#/components/schemas/MagicStatusName'}
         progress: {type: integer, minimum: 0, maximum: 100, description: 'running: its newest run''s'}
-        error: {type: string, description: 'failed: why'}
+        error: {type: string, description: 'failed: why; from 1.124 also done with `Upscale: <why>` when a Draft, then upscale pair''s upscale failed or was refused (the draft is the take)'}
         made_at: {$ref: '#/components/schemas/MagicMadeAt', description: 'from 1.112: its shown take came from a run made for another canvas (absent: the board''s, or no run); a neutral badge, not a status: the take plays fitted and retimed'}
+        step: {type: string, enum: [draft, upscale], description: 'from 1.124, running a Draft, then upscale pair: the draft run (`Draft 1 of 2`) or its upscale (`Upscaling 2 of 2`)'}
+        steps: {const: 2, description: 'from 1.124: with `step`'}
         turns:
           type: array
           description: 'from 1.89, a dialogue only: each turn''s own status, in the turns'' order (the block''s is running when one is, failed when one failed with no take, draft when none has a take, out of date when one is out of date or has no take, else done)'
@@ -9459,6 +10097,7 @@ components:
         run_id: {type: [string, 'null'], format: uuid, description: 'the board''s run that made it'}
         sound: {$ref: '#/components/schemas/SoundClass', description: 'from 1.85, kind audio only: its class (Take.sound): a music block shows an album cover, sound and voice an orb'}
         duration_s: {type: [number, 'null'], description: 'from 1.89: a video''s or an audio take''s seconds (a dialogue''s turns play one after another, a Loop repeats)'}
+        has_audio: {type: boolean, description: 'from 1.115, a video: it has sound (Take.video.has_audio): the board draws the shot''s sound strip, Play plays it'}
         sections: {type: array, items: {$ref: '#/components/schemas/AudioSection'}, description: 'from 1.89, a song with tagged lyrics (Take.audio.sections): its parts, the markers on its music block'}
         width: {type: [integer, 'null'], minimum: 1, description: 'from 1.112: the take''s own size (Take.width), null for audio; Play and Send fit it to the canvas by the board''s fit'}
         height: {type: [integer, 'null'], minimum: 1}
@@ -9483,6 +10122,9 @@ components:
         style: {type: string, enum: [film, sketch, rough, full], description: 'from 1.83: a board frame''s style when it ran (from 1.99 `film`)'}
         variant: {type: string, description: 'from 1.94: the model variant it ran on, its title as the registry names it (`Turbo`; the id when no runner publishes the model); absent: its workflow has no model node (contracts/README.md, Magic: variants)'}
         tail: {type: number, minimum: 0, maximum: 10, description: 'from 1.106, a music or sound block with a crossfade after it: the seconds it ran past its block for the crossfade (absent: none)'}
+        revoice_of: {type: string, format: uuid, description: 'from 1.123, a revoice run of the shot (Sound › Revoice…): the take it changed (absent otherwise)'}
+        upscale_of: {type: string, format: uuid, description: 'from 1.124, an upscale run of the shot (Upscale…, or a draft''s upscale): the take it upscaled (absent otherwise)'}
+        draft: {type: boolean, const: true, description: 'from 1.124: the draft run of a Draft, then upscale pair (its take is the draft; absent otherwise)'}
         turn: {type: integer, minimum: 0, description: 'from 1.89: a dialogue''s run of this turn (its index in `turns`); from 1.90 the turn it ran for while its inputs match that turn''s, else the turn whose inputs it matches now (a line moved, or one before it removed), else the turn it ran for; `current` is against that turn'}
     MagicAssetRun:
       type: object
@@ -9543,6 +10185,7 @@ components:
         width: {type: integer, minimum: 16, maximum: 8192, description: 'from 1.98: every view''s width; absent: studio''s size above; snapped to the model''s grid and capped by its max, as a block''s'}
         height: {type: integer, minimum: 16, maximum: 8192, description: 'from 1.98: every view''s height (as width)'}
         advanced: {type: object, additionalProperties: true, description: 'from 1.98: the model''s own params for every view, as a block request''s `advanced` (`{"model.variant": "base", "model.precision": "bf16"}`); a key or enum value the model lacks is dropped'}
+        reference: {type: boolean, default: true, description: 'from 1.125: false runs every view from its prompt only, without the asset''s first sheet picture as the reference; the sheet is unchanged'}
     MagicViewsStarted:
       type: object
       required: [board, started]
@@ -9569,6 +10212,21 @@ components:
         greyed: {type: object, additionalProperties: {type: string}, description: 'the kind''s fields it cannot fill, each with the reason (`MiniMax H3 can''t take a last frame`)'}
         seconds: {type: [number, 'null'], description: 'the pack''s declared GPU seconds per unit (`standard.seconds`)'}
         advanced: {type: array, items: {$ref: '#/components/schemas/MagicParam'}}
+        refs:
+          type: object
+          required: [images, videos, audios, total, mentions, audio_needs_picture]
+          additionalProperties: false
+          description: 'from 1.116, a model that fills `refs` (and maybe ref_videos, ref_audios): its limits and prompt tags, from the params'' own schema (rows max, rules, mention); absent: no references'
+          properties:
+            images: {type: integer, minimum: 0, description: 'at most this many pictures (MiniMax H3: 9)'}
+            videos: {type: integer, minimum: 0, description: 'video takes (3; 0: none)'}
+            audios: {type: integer, minimum: 0, description: 'audio takes (3; 0: none)'}
+            total: {type: integer, minimum: 1, description: 'all together (12)'}
+            max_s: {type: [number, 'null'], description: 'seconds one video or audio reference reads (15), and all of them of one kind together'}
+            mentions: {type: object, additionalProperties: false, properties: {image: {type: string}, video: {type: string}, audio: {type: string}}, description: 'the tag the prompt names each by, `{n}` its number: <Picture {n}>, <Video {n}>, <Audio {n}>'}
+            audio_needs_picture: {type: boolean, description: 'an audio reference needs a picture or video reference too'}
+            audio_pad_s: {type: number, exclusiveMinimum: 0, description: 'from 1.118: an audio reference shorter is read padded with silence to this (MiniMax H3: 2), and counted so against max_s; absent: as it is'}
+            not_with: {type: array, items: {type: string, enum: [first, last]}, description: 'fields it cannot go with (H3: first and last)'}
         video:
           type: object
           required: [workflow_id, advanced]
@@ -9630,6 +10288,7 @@ components:
         host: {type: [string, 'null'], description: 'the host it would run on'}
         peak_gb: {type: [number, 'null']}
         reason: {type: [string, 'null'], description: 'why it cannot run (then nothing else is planned for it)'}
+        steps: {const: 2, description: 'from 1.124: Draft, then upscale: `seconds` counts the draft run at its size and its upscale to the canvas (absent: one run)'}
     MagicPlan:
       type: object
       required: [blocks, lanes, seconds, order, ask, ask_text, limit_minutes]
@@ -9667,7 +10326,10 @@ components:
         effects: {type: array, items: {type: string}, description: 'the badges'' names (off ones left out)'}
         from_frame: {$ref: '#/components/schemas/MagicId'}
         request: {$ref: '#/components/schemas/MagicRequest', description: 'from 1.88: its standard request as stored (a block op''s `request` replaces it whole: send this one back with your changes)'}
-        gain_db: {type: number, description: 'from 1.101, an audio block with a level only: its dB (a block op''s `gain_db` sets it)'}
+        gain_db: {type: number, description: 'from 1.101, an audio block with a level only: its dB (a block op''s `gain_db` sets it); from 1.115 a video block''s own sound too'}
+        has_audio: {type: boolean, description: 'from 1.115, a video block with a shown take only: the take has sound (detach offers it)'}
+        mute: {type: boolean, description: 'from 1.115, a video block whose own sound is off only: true'}
+        'off': {type: boolean, description: 'from 1.115, a turned-off block (or one on a turned-off lane) only: true'}
         fade_in: {type: number, description: 'from 1.106, an audio block with a fade in only: seconds (a block op''s `fade_in` sets it)'}
         fade_out: {type: number, description: 'from 1.106, an audio block with a fade out only: seconds'}
         made_at: {$ref: '#/components/schemas/MagicMadeAt', description: 'from 1.112: as MagicStatus.made_at (its take was made for another canvas: "made at 848 × 480 · 24 fps"; run it again to make it at the board''s)'}
@@ -9695,6 +10357,7 @@ components:
               name: {type: string}
               role: {$ref: '#/components/schemas/MagicRole'}
               hidden: {type: boolean}
+              'off': {type: boolean, description: 'from 1.115, a turned-off lane only: true'}
               blocks: {type: integer, minimum: 0}
         blocks: {type: array, items: {$ref: '#/components/schemas/MagicAgentBlock'}}
         transitions:

@@ -40,8 +40,8 @@ type TrackDiff struct {
 }
 
 var diffFields = []string{"take_id", "in", "out", "hold", "at", "gain_db", "mute", "transition_in", "alternatives",
-	"shot", "offline", "track", "link", "fade_in", "fade_out", "crossfade", "speed", "fit"} // link: 1.50; the fades: 1.106;
-// speed and fit: 1.113
+	"shot", "offline", "track", "link", "fade_in", "fade_out", "crossfade", "speed", "fit", "off"} // link: 1.50; the fades:
+// 1.106; speed and fit: 1.113; off: 1.115
 
 // fieldsOf is v as JSON fields (numbers as float64, as the reference compares them).
 func fieldsOf(v any) map[string]any {
@@ -176,6 +176,9 @@ type AgentClip struct {
 	Rate   float64 `json:"rate,omitempty"`
 	Fit    string  `json:"fit,omitempty"`
 	MadeAt *MadeAt `json:"made_at,omitempty"`
+	// 1.115: a turned-off clip only; a V1 video clip's take has sound (Detach sound offers it)
+	Off      bool  `json:"off,omitempty"`
+	HasAudio *bool `json:"has_audio,omitempty"`
 }
 
 // fitWords are a fit's words in a History row (1.113).
@@ -293,7 +296,11 @@ func Agent(doc Doc, takes map[string]Take) AgentView {
 			ac.Fit = c.Fit
 			if tk, ok := takes[c.Take()]; ok && ti == 0 {
 				ac.MadeAt = MadeAtOf(tk, kind, doc.Target)
+				if kind == "video" {
+					ac.HasAudio = new(tk.HasAudio)
+				}
 			}
+			ac.Off = c.Off
 			out.Clips = append(out.Clips, ac)
 		}
 	}
@@ -327,7 +334,7 @@ func FrameAtTime(doc Doc, t float64, takes map[string]Take) FrameTime {
 			continue
 		}
 		out.Clip = str(c.ID)
-		if kind == "slot" {
+		if kind == "slot" || c.Off { // 1.115: an off clip shows nothing, as an empty slot
 			return out
 		}
 		out.Empty, out.TakeID, out.Kind = false, c.TakeID, str(kind)

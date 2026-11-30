@@ -5,6 +5,8 @@
 import { api, ok, type S } from "@/lib/api";
 import { done, failed } from "@/lib/assistant";
 import type { ScreenSpec } from "@/components/assistant/tools";
+import type { Item as MenuEntry } from "@/components/context-menu";
+import { findItem, pick, refusal } from "@/lib/menu-press";
 import { bytesText, canDelete, downloadPlan, folderOf } from "@/lib/models";
 
 type List = S<"ModelList">;
@@ -25,6 +27,15 @@ export type ModelsCtx = {
   /** the row shown now (its target host when one is set), for the Sees chips and ids */
   shown: { m: Model; v: Variant; host: string } | null;
   row: () => Row | null;
+  /** plan 46 phase 4: a variant card's right-click menu (`<model>/<variant>`); `then` opens it */
+  menu?: (
+    model: string,
+    variant: string,
+  ) => {
+    title: string;
+    items: MenuEntry[];
+    then: () => void;
+  } | null;
   /** opens the variant on `host` (the row's target); resolves once the panel shows it */
   openRow: (model: string, variant: string, host: string) => Promise<boolean>;
   reload: () => void;
@@ -84,6 +95,37 @@ export function modelsTools(c: ModelsCtx): ScreenSpec {
         sub: admin ? "opens the row, asks first" : "asks an admin",
       },
     ],
+    // plan 46 phase 4: a variant card's menu, `<model>/<variant>` (`selection`: the one shown). Cancel download stops a
+    // download in flight: its card first; Download… and Delete… open the panel's own confirm
+    menu: (on) => {
+      const [m, v] = on === "selection" ? [r?.m.id, r?.v.id] : on.split("/");
+      return m && v ? (c.menu?.(m, v) ?? null) : null;
+    },
+    selected: () => (r ? "selection" : null),
+    press: async (on, id, value) => {
+      const [mid, vid] = on === "selection" ? [r?.m.id, r?.v.id] : on.split("/");
+      const m = mid && vid ? c.menu?.(mid, vid) : null;
+      if (!m) return failed(`Press · no model ${on} here`);
+      const f = findItem(m.items, id, [m.title]);
+      const no = refusal(f, id, value);
+      if (no) return no;
+      const line = f!.path.join(" › ");
+      m.then();
+      if (id === "variant.cancel_download")
+        return {
+          card: {
+            kind: "stop",
+            title: "Cancel the download?",
+            rows: [["Stops", line]],
+            tags: ["can't be undone"],
+            go: "STOP",
+            fine: "The same as Cancel download: what came down so far is dropped.",
+          },
+          yes: async () => (pick(f!.item), done(`You clicked STOP · ${line}`)),
+        };
+      pick(f!.item, value);
+      return done(line);
+    },
     summary: () => ({
       tab: c.tab,
       admin,

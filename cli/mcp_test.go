@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -206,6 +207,24 @@ func TestMCPSearchTakesByClass(t *testing.T) {
 	}
 	if res, _ := call(t, cs, "search_takes", map[string]any{"kind": "song"}); !res.IsError {
 		t.Fatal("a kind outside the catalog's enum was sent")
+	}
+	// API 1.126: list_places sends kind and q; search_takes sends place
+	var places url.Values
+	f.extra["GET /v1/studio/takes/places"] = func(w http.ResponseWriter, r *http.Request) {
+		places = r.URL.Query()
+		fmt.Fprint(w, `{"places":[]}`)
+	}
+	if res, _ := call(t, cs, "list_places", map[string]any{"kind": "magic", "q": "toy"}); res.IsError ||
+		places.Get("kind") != "magic" || places.Get("q") != "toy" {
+		t.Fatalf("list_places %s, %v", text(res), places)
+	}
+	place := "aaaaaaaa-0000-4000-8000-000000000000"
+	f.extra["GET /v1/studio/takes"] = func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Query().Get("place")
+		fmt.Fprint(w, `{"takes":[],"next_cursor":null}`)
+	}
+	if res, _ := call(t, cs, "search_takes", map[string]any{"place": place}); res.IsError || got != place {
+		t.Fatalf("search_takes %s, place %q", text(res), got)
 	}
 	line := take{ID: "t1", Kind: "audio", Source: "create", Sound: "music", CreatedAt: "now", Title: "a song"}.line()
 	if !strings.Contains(line, " music create ") {
@@ -616,7 +635,7 @@ func TestMCPMagicBoards(t *testing.T) {
 		{"restore_board", map[string]any{"board_id": id, "revision": 5, "to": 4}},
 		{"plan_board", map[string]any{"board_id": id}},
 		{"run_blocks", map[string]any{"board_id": id, "revision": 6, "lane": "shots"}},
-		{"make_views", map[string]any{"board_id": id, "revision": 6, "asset": "a1", "views": []any{"Front"}}},
+		{"make_views", map[string]any{"board_id": id, "revision": 6, "asset": "a1", "views": []any{"Front"}, "reference": false}},
 		{"board_frame", map[string]any{"board_id": id, "at": 1.5}},
 		{"send_to_timeline", map[string]any{"board_id": id, "revision": 6}},
 		{"design_voice", map[string]any{"board_id": id, "revision": 6, "asset": "a1", "design": "low, warm", "line": "Hello there."}},
@@ -641,7 +660,7 @@ func TestMCPMagicBoards(t *testing.T) {
 		"POST " + base + "/plan? map[stale:true] mcp",
 		"POST " + base + "/plan? map[lane:shots] mcp",
 		"POST " + base + "/run? map[lane:shots revision:6] mcp",
-		"POST " + base + "/assets/a1/views? map[revision:6 views:[Front]] mcp",
+		"POST " + base + "/assets/a1/views? map[reference:false revision:6 views:[Front]] mcp",
 		"GET " + base + "?view=agent map[] mcp",
 		"POST " + base + "/send? map[revision:6] mcp",
 		"POST " + base + "/assets/a1/voice/design? map[design:low, warm line:Hello there. revision:6] mcp",
@@ -677,6 +696,22 @@ func TestMCPMagicBoards(t *testing.T) {
 	}
 	if !slices.ContainsFunc(got, func(g string) bool { return strings.Contains(g, "set:map[gain_db:-6]") }) {
 		t.Errorf("edit, gain_db not sent: %v", got)
+	}
+	// API 1.114: blocks and lane read just those blocks whole, with no plan; one not on the board is an error
+	got = nil
+	_, o := call(t, cs, "show_board", map[string]any{"board_id": id, "blocks": []any{"s2"}, "lane": "x"})
+	if b := o["board"].(map[string]any); o["plan"] != nil || b["revision"] != float64(4) || fmt.Sprint(len(b["blocks"].([]any))) != "2" ||
+		len(got) != 1 {
+		t.Errorf("show_board blocks: %v %v", o, got)
+	}
+	if res, _ := call(t, cs, "show_board", map[string]any{"board_id": id, "blocks": []any{"zz"}}); !res.IsError ||
+		!strings.Contains(text(res), "no block zz") {
+		t.Errorf("show_board unknown: %s", text(res))
+	}
+	// review of alpha.9: an empty blocks list is refused, as studio's show_board refuses it
+	if res, _ := call(t, cs, "show_board", map[string]any{"board_id": id, "blocks": []any{}}); !res.IsError ||
+		!strings.Contains(text(res), "minItems") && !strings.Contains(text(res), "blocks must name a block") {
+		t.Errorf("show_board empty: %s", text(res))
 	}
 	if o := outs["run_blocks"]; o["revision"] != float64(6) || o["plan"].(map[string]any)["ask"] != true || len(o["started"].([]any)) != 1 || o["seconds"] != float64(12) {
 		t.Errorf("run: %v", o)
@@ -747,6 +782,104 @@ func TestMCPCancelRuns(t *testing.T) {
 		if res, _ := call(t, cs, "cancel_runs", in); !res.IsError {
 			t.Errorf("%v: want an error", in)
 		}
+	}
+}
+
+func TestMCPRevoice(t *testing.T) { // API 1.122: find_speakers waits for the scan; revoice sends the targets
+	f, cs, _ := mcpSession(t, "succeeded")
+	scanPoll = time.Millisecond
+	gets := 0
+	f.extra["POST /v1/studio/takes/t7/speakers"] = func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"state":"scanning","take_id":"t7","separator":"htdemucs","max_speakers":0,"run_id":"r1","speakers":[],"others":[],"overlaps":[]}`)
+	}
+	f.extra["GET /v1/studio/takes/t7/speakers"] = func(w http.ResponseWriter, _ *http.Request) {
+		gets++
+		fmt.Fprint(w, `{"state":"ready","take_id":"t7","separator":"htdemucs","max_speakers":0,"run_id":"r1","others":[],"overlaps":[],
+			"speakers":[{"id":"S1","label":"Speaker 1","spans":[{"start":0,"end":2}],"seconds":2}]}`)
+	}
+	res, out := call(t, cs, "find_speakers", map[string]any{"take_id": "t7"})
+	if res.IsError || out["state"] != "ready" || gets != 1 {
+		t.Fatalf("find_speakers %v %s", out, text(res))
+	}
+	var body map[string]any
+	f.extra["POST /v1/studio/takes/t7/revoice"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"id":"r2","session_id":"s1","workflow_id":"echo-revoice","status":"queued"}`)
+	}
+	res, out = call(t, cs, "revoice", map[string]any{"take_id": "t7", "consent": true, "speakers": []any{
+		map[string]any{"id": "S1", "take": map[string]any{"take_id": "3f1e2d3c-4b5a-4678-9abc-def012345678", "in": 1}},
+		map[string]any{"id": "S2", "keep": true}}})
+	if res.IsError || fmt.Sprint(out["started"]) != "[map[run_id:r2]]" ||
+		fmt.Sprint(body) != "map[consent:true speakers:[map[id:S1 target:map[in:1 take_id:3f1e2d3c-4b5a-4678-9abc-def012345678]] map[id:S2 target:map[keep:true]]]]" {
+		t.Fatalf("revoice %v %s (sent %v)", out, text(res), body)
+	}
+}
+
+func TestMCPUpscale(t *testing.T) { // API 1.124: plan: true answers the plan; otherwise the run
+	f, cs, _ := mcpSession(t, "succeeded")
+	var body map[string]any
+	f.extra["POST /v1/studio/takes/t7/upscale"] = func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if body["plan"] == true {
+			fmt.Fprint(w, `{"width":1280,"height":736,"model":"3b","tiles":"off","seconds":282}`)
+			return
+		}
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"id":"r2","session_id":"s1","workflow_id":"echo-upscale","status":"queued"}`)
+	}
+	res, out := call(t, cs, "upscale", map[string]any{"take_id": "t7", "size": "2x", "plan": true})
+	if res.IsError || out["width"] != 1280.0 {
+		t.Fatalf("plan %v %s", out, text(res))
+	}
+	res, out = call(t, cs, "upscale", map[string]any{"take_id": "t7", "size": map[string]any{"width": 1280, "height": 736}, "model": "7b"})
+	if res.IsError || fmt.Sprint(out["started"]) != "[map[run_id:r2]]" || fmt.Sprint(body) != "map[model:7b size:map[height:736 width:1280]]" {
+		t.Fatalf("upscale %v %s (sent %v)", out, text(res), body)
+	}
+}
+
+func TestMCPUpscaleOnBoard(t *testing.T) { // API 1.124: board posts the shot's upscale (the board run)
+	f, cs, _ := mcpSession(t, "succeeded")
+	var body map[string]any
+	f.extra["POST /v1/studio/magic/boards/b1/blocks/s1/upscale"] = func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"board":{},"started":[{"block":"s1","run_id":"r3"}],"skipped":[]}`)
+	}
+	res, out := call(t, cs, "upscale", map[string]any{"take_id": "t7", "size": "canvas",
+		"board": map[string]any{"board_id": "b1", "revision": 4, "block": "s1"}})
+	if res.IsError || fmt.Sprint(out["started"]) != "[map[block:s1 run_id:r3]]" || fmt.Sprint(body) != "map[revision:4 size:canvas]" {
+		t.Fatalf("upscale %v %s (sent %v)", out, text(res), body)
+	}
+}
+
+func TestMCPUpscaleOnTimelineAndExportUpscale(t *testing.T) { // API 1.124 (phase 3): timeline; export's upscale
+	f, cs, _ := mcpSession(t, "succeeded")
+	var body, plan, export map[string]any
+	f.extra["POST /v1/studio/takes/t7/upscale"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"id":"r2","session_id":"s1","workflow_id":"echo-upscale","status":"queued"}`)
+	}
+	f.extra["POST /v1/studio/timelines/tl1/export/plan"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&plan)
+		fmt.Fprint(w, `{"revision":3,"below_canvas":[]}`)
+	}
+	f.extra["POST /v1/studio/timelines/tl1/export"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&export)
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"id":"j1","status":"queued"}`)
+	}
+	res, _ := call(t, cs, "upscale", map[string]any{"take_id": "t7", "size": "canvas", "timeline": map[string]any{"timeline_id": "tl1"}})
+	if res.IsError || fmt.Sprint(body) != "map[size:canvas timeline:map[timeline_id:tl1]]" {
+		t.Fatalf("upscale %s (sent %v)", text(res), body)
+	}
+	res, _ = call(t, cs, "export_timeline", map[string]any{"timeline_id": "tl1", "upscale": map[string]any{"model": "3b"}})
+	if res.IsError || fmt.Sprint(plan) != "map[upscale:map[model:3b]]" || fmt.Sprint(export) != "map[revision:3 upscale:map[model:3b]]" {
+		t.Fatalf("export %s (sent %v %v)", text(res), plan, export)
 	}
 }
 

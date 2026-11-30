@@ -28,8 +28,8 @@ const maxSheet = 50
 // turnaround sheet ("character sheet", "in every view" made the models draw a grid of poses in each view; the
 // reference then copied that grid into the others).
 var viewWords = map[string]string{
-	"character": "%s. %s. A single full-body figure, one pose only, centred, full colour, plain light background. Not a character sheet, no other figures",
-	"prop":      "%s. %s. The single object alone, centred, plain light background. No other objects",
+	"character": "%s. %s. A single full-body figure, one pose only, centred, full colour, plain white background, no scenery. Not a character sheet, no other figures",
+	"prop":      "%s. %s. The single object alone, centred, plain white background, no scenery. No other objects",
 	"place":     "%s. %s. An establishing view of the place, no people",
 }
 
@@ -77,7 +77,7 @@ func assetRuns(ctx context.Context, tx pgx.Tx, boardID string) ([]dto.MagicAsset
 	rows, err := collect[magicRunRow](ctx, tx, `SELECT m.asset, m.run_id::text, m.inputs_hash, m.seed, m.via, m.label,
 		m.created_at, r.workflow_id, r.status, r.progress, r.error,
 		coalesce((SELECT array_agg(o.take_id::text ORDER BY o.idx) FROM run_outputs o JOIN takes t ON t.id = o.take_id
-			AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'), '{}'::text[], NULL::float8, NULL::int, NULL::text, NULL::text, NULL::float8, '{}'::float8[], NULL::int, NULL::int, NULL::int
+			AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'), '{}'::text[], NULL::float8, NULL::int, NULL::text, NULL::text, NULL::float8, '{}'::float8[], NULL::int, NULL::int, NULL::int, NULL::text, NULL::text, false, NULL::jsonb
 		FROM (SELECT *, row_number() OVER (PARTITION BY asset ORDER BY created_at DESC) AS n FROM magic_runs
 			WHERE board_id = $1 AND asset IS NOT NULL) m
 		JOIN runs r ON r.id = m.run_id AND r.deleted_at IS NULL
@@ -154,7 +154,7 @@ func (s *Service) PlanMagicViews(ctx context.Context, caller common.Caller, id, 
 		if a == nil {
 			return nil
 		}
-		return s.planBlocks(ctx, tx, caller, row.OwnerID, d, viewBlocks(d, a, v, viewModel(s.registry.Workflows(), v.Model)), &out)
+		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, viewBlocks(d, a, v, viewModel(s.registry.Workflows(), v.Model)), &out)
 	})
 	return out, err
 }
@@ -202,7 +202,7 @@ func (s *Service) MakeMagicViews(ctx context.Context, caller common.Caller, id, 
 			return err
 		}
 		var pics magicPics
-		if len(a.Sheet) > 0 { // the asset's first view keeps the others like it
+		if len(a.Sheet) > 0 && (body.Reference == nil || *body.Reference) { // the asset's first view keeps the others like it
 			pics.Refs, pics.RefAssets = []string{a.Sheet[0]}, []string{""}
 		}
 		via := common.ViaOf(caller.Via)

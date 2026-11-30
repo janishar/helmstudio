@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "native",
+  "published_at": "2026-11-21T10:00:00Z",
+  "published_by": "runner native 0.3.0",
+  "nodes": [
+    {
+      "kind": "seedvr2/model",
+      "title": "SeedVR2 (Upscale)",
+      "family": "seedvr2",
+      "params": [
+        {
+          "name": "variant",
+          "type": "enum",
+          "enum": [
+            "3b",
+            "7b"
+          ],
+          "default": "3b",
+          "label": "Model"
+        },
+        {
+          "name": "precision",
+          "type": "enum",
+          "enum": [
+            "fp16"
+          ],
+          "default": "fp16",
+          "label": "Precision",
+          "help": "Loaded as stored by the child process (ComfyUI computes in bf16 where it can). Not a choice."
+        }
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "Model"
+        }
+      ],
+      "help": "SeedVR2 restores a video in one step at a bigger size. 3B is the default (sharpest on drawn art); 7B is softer on lines, with more detail on real footage."
+    },
+    {
+      "kind": "seedvr2/upscale",
+      "title": "Upscale",
+      "family": "seedvr2",
+      "params": [
+        {
+          "name": "source",
+          "type": "media",
+          "label": "Take",
+          "default": null,
+          "accepts": [
+            "video"
+          ],
+          "max_s": 20,
+          "help": "The video take, up to 20 s."
+        },
+        {
+          "name": "width",
+          "type": "int",
+          "label": "Width",
+          "default": 1280,
+          "min": 16,
+          "max": 2048,
+          "step": 8,
+          "help": "The new width (studio keeps the take's aspect)."
+        },
+        {
+          "name": "height",
+          "type": "int",
+          "label": "Height",
+          "default": 736,
+          "min": 16,
+          "max": 2048,
+          "step": 8,
+          "help": "The new height."
+        },
+        {
+          "name": "tiles",
+          "type": "enum",
+          "label": "Tiles",
+          "default": "off",
+          "enum": [
+            "off",
+            "on"
+          ],
+          "help": "On: the VAE in 512 px tiles, about 30 % slower, seams possible, much less memory. Studio's Auto turns it on when the untiled peak does not fit."
+        },
+        {
+          "name": "color",
+          "type": "enum",
+          "label": "Colour",
+          "default": "lab",
+          "enum": [
+            "lab"
+          ],
+          "help": "lab: the colours matched back to the take."
+        }
+      ],
+      "inputs": [
+        {
+          "name": "model",
+          "type": "Model"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "Video"
+        },
+        {
+          "name": "report",
+          "type": "Text"
+        }
+      ],
+      "component": "whole model",
+      "help": "Makes the video bigger in one step (SeedVR2 through core ComfyUI), its aspect kept; the sound is copied back as it is. Up to 20 s, in chunks of 125 frames.",
+      "phases": [
+        {
+          "id": "load",
+          "label": "Load model"
+        },
+        {
+          "id": "encode",
+          "label": "Encode"
+        },
+        {
+          "id": "dit",
+          "label": "Upscale"
+        },
+        {
+          "id": "decode",
+          "label": "Decode"
+        },
+        {
+          "id": "mux",
+          "label": "Sound"
+        }
+      ],
+      "peak_gb": "7 + 0.18 * width * height / 1e6 * 125 if tiles == 'on' else max(30, 7 + 0.26 * width * height / 1e6 * 125)"
+    },
+    {
+      "kind": "output",
+      "title": "Output",
+      "family": null,
+      "params": [],
+      "inputs": [
+        {
+          "name": "media",
+          "type": "Media"
+        }
+      ],
+      "outputs": [],
+      "help": "Stores its input as a run output: an image, a video or (from API 1.30) an audio take."
+    }
+  ]
+}

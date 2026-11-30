@@ -4,7 +4,7 @@
 // fill greyed with the reason, the model's own params under Advanced, and the GPU-time estimate before Generate.
 import { useEffect, useState } from "react";
 import { Clock3, Plus, X } from "lucide-react";
-import { openMenu } from "@/components/context-menu";
+import { openMenu, type Item } from "@/components/context-menu";
 import { RunOnChip } from "@/components/create/run-on";
 import { useHosts } from "@/components/create/memory-chip";
 import { TextArea } from "@/components/expand-text";
@@ -23,7 +23,9 @@ import {
   type MagicRequest,
   type Ref,
   type Status,
+  type Takes,
 } from "@/lib/magic";
+import { ReferencesField } from "@/components/magic/references";
 import {
   FIELD_LABEL,
   KEYS,
@@ -68,7 +70,10 @@ export function EstimateLine({
   block,
   doc,
   variant,
+  addon,
 }: {
+  /** API 1.116: the add-on the run picks by itself ("Turbo Ref LoRA") */
+  addon?: string;
   est?: Estimate;
   model?: Model;
   block: Pick<Block, "kind" | "length" | "request">;
@@ -91,6 +96,7 @@ export function EstimateLine({
       <Clock3 size={13} aria-hidden />
       <b>{seconds == null ? "Time unknown" : estText(seconds)}</b>
       {est?.host ? ` · ${est.host}` : ""}
+      {addon ? ` · ${addon}` : ""}
       {variant ? ` · ${variant}` : ""}
     </span>
   );
@@ -227,11 +233,13 @@ function Turns({
   req,
   set,
   statuses,
+  lineRef,
 }: {
   doc: Doc;
   req: MagicRequest;
   set: (p: Partial<MagicRequest>) => void;
   statuses?: Status[];
+  lineRef?: (i: number) => Item;
 }) {
   const turns = req.turns ?? [];
   const speakers = doc.assets.filter((a) => a.voice_id);
@@ -257,11 +265,16 @@ function Turns({
               onContextMenu={(e) =>
                 openMenu(
                   e,
-                  turnMenu(i, turns.length, {
-                    up: () => move(i, -1),
-                    down: () => move(i, 1),
-                    remove: () => put(turns.filter((_, j) => j !== i)),
-                  }),
+                  turnMenu(
+                    i,
+                    turns.length,
+                    {
+                      up: () => move(i, -1),
+                      down: () => move(i, 1),
+                      remove: () => put(turns.filter((_, j) => j !== i)),
+                    },
+                    lineRef?.(i),
+                  ),
                 )
               }
             >
@@ -340,7 +353,13 @@ export function RequestForm({
   tie,
   runOn = false,
   turnStatuses,
+  lineRef,
+  takes,
+  onShowRef,
 }: {
+  /** API 1.116: the board's takes (a reference's kind, picture and seconds) and Show it on a reference */
+  takes?: Takes;
+  onShowRef?: (r: Ref) => void;
   doc: Doc;
   /** the block it is for (its id, kind and length; a draft in Add) */
   block: Pick<Block, "id" | "kind" | "length">;
@@ -354,6 +373,8 @@ export function RequestForm({
   runOn?: boolean;
   /** a dialogue's turn statuses (the block dialog) */
   turnStatuses?: Status[];
+  /** API 1.120: a line's Use as reference in › (the block dialog) */
+  lineRef?: (i: number) => Item;
 }) {
   const voices = useVoices();
   const kind = kindOf(kinds, block.kind);
@@ -367,7 +388,13 @@ export function RequestForm({
   // music's prompt is its style (MagicBoard 2f)
   const label = (f: Field) => (f === "prompt" && block.kind === "music" ? "Style" : FIELD_LABEL[f]);
   const field = (f: Field, body: React.ReactNode) => {
-    const why = greyed(f);
+    // API 1.116 (MagicReferences 1): a references model's First and Last frame say why in the board's words
+    const notWith = !!model?.refs?.not_with?.includes(f as "first" | "last");
+    const why = notWith
+      ? f === "first"
+        ? `Not with references: ${model!.name} makes the shot from them`
+        : "Not with references"
+      : greyed(f);
     return (
       <div
         key={f}
@@ -424,36 +451,51 @@ export function RequestForm({
           onChange={(e) => set({ line: e.target.value })}
         />,
       ),
+    // API 1.116: a video block's References (thumbnails, tags, +, the count), greyed and kept on a model without
     refs: () =>
-      field(
-        "refs",
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Refs">
-          {choices
-            .filter((r) => "asset" in r || r.part !== "first")
-            .map((r) => {
-              const on = (req.refs ?? []).some((x) => keyOf(x) === keyOf(r));
-              return (
-                <button
-                  key={keyOf(r)}
-                  type="button"
-                  className={`rc big ${on ? "lk" : ""}`}
-                  aria-pressed={on}
-                  onClick={() =>
-                    set({
-                      refs: on
-                        ? (req.refs ?? []).filter((x) => keyOf(x) !== keyOf(r))
-                        : [...(req.refs ?? []), r],
-                    })
-                  }
-                >
-                  {refText(doc, r)}
-                </button>
-              );
-            })}
-          {!choices.length && (
-            <span className="text-[12px] text-t2">Nothing on the board to pick yet</span>
-          )}
-        </div>,
+      block.kind === "video" ? (
+        <ReferencesField
+          key="refs"
+          doc={doc}
+          self={block.id}
+          takes={takes ?? {}}
+          kinds={kinds}
+          req={req}
+          model={model}
+          set={onChange}
+          onShow={onShowRef}
+        />
+      ) : (
+        field(
+          "refs",
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Refs">
+            {choices
+              .filter((r) => "asset" in r || r.part !== "first")
+              .map((r) => {
+                const on = (req.refs ?? []).some((x) => keyOf(x) === keyOf(r));
+                return (
+                  <button
+                    key={keyOf(r)}
+                    type="button"
+                    className={`rc big ${on ? "lk" : ""}`}
+                    aria-pressed={on}
+                    onClick={() =>
+                      set({
+                        refs: on
+                          ? (req.refs ?? []).filter((x) => keyOf(x) !== keyOf(r))
+                          : [...(req.refs ?? []), r],
+                      })
+                    }
+                  >
+                    {refText(doc, r)}
+                  </button>
+                );
+              })}
+            {!choices.length && (
+              <span className="text-[12px] text-t2">Nothing on the board to pick yet</span>
+            )}
+          </div>,
+        )
       ),
     first: () => framePick("first"),
     last: () => framePick("last"),
@@ -683,7 +725,9 @@ export function RequestForm({
         {runOn && <RunOnField req={req} env={model?.env} set={set} />}
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
-        {req.turns && <Turns doc={doc} req={req} set={set} statuses={turnStatuses} />}
+        {req.turns && (
+          <Turns doc={doc} req={req} set={set} statuses={turnStatuses} lineRef={lineRef} />
+        )}
         {fields.map((f) => body[f]())}
         {/* a still's place on the board (MagicBoard 2h) */}
         {block.kind === "image" && (

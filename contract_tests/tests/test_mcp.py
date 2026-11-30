@@ -171,6 +171,11 @@ def test_mcp_magic_board_from_empty_to_a_sequence(mcp):
 
     shown = structured(mcp.tool("show_board", {"board_id": bid}))
     assert [x["id"] for x in shown["board"]["blocks"]] == ["s1"] and shown["plan"]["blocks"]
+    # API 1.114: blocks reads just those whole (request included), no plan; one not on the board is an error
+    part = structured(mcp.tool("show_board", {"board_id": bid, "blocks": ["s1"]}))
+    assert "plan" not in part and part["board"]["blocks"] == shown["board"]["blocks"], part
+    gone = mcp.tool("show_board", {"board_id": bid, "blocks": ["zz"]})
+    assert gone.get("isError") and "no block zz" in gone["content"][0]["text"], gone
     plan = structured(mcp.tool("plan_board", {"board_id": bid}))
     assert [x["block"] for x in plan["blocks"]] == ["s1"]
     ran = structured(mcp.tool("run_blocks", {"board_id": bid, "revision": 2, "blocks": ["s1"]}))
@@ -193,6 +198,21 @@ def test_mcp_magic_board_from_empty_to_a_sequence(mcp):
         return v if ready else None
 
     v = wait_for(board, what="the shot and the view done")
+    # API 1.126 (contracts/README.md, Places): Magic names, the board as the takes' place, list_places, place
+    shot_take = structured(mcp.tool("get_take", {"take_id": v["blocks"][0]["take_ids"][0]}))["take"]
+    view_id = next(a for a in v["assets"] if a["id"] == "a1")["sheet"][0][
+        "take_id"
+    ]  # the agent view: {take_id, view}
+    view_take = structured(mcp.tool("get_take", {"take_id": view_id}))["take"]
+    assert shot_take["title"] == "Mcp board · Shot 1" and view_take["title"] == "Fox · Front", (
+        shot_take["title"],
+        view_take["title"],
+    )
+    assert shot_take["place"] == {"kind": "magic", "id": bid, "title": "Mcp board"}, shot_take
+    places = structured(mcp.tool("list_places", {"kind": "magic", "q": "Mcp board"}))["places"]
+    assert {"kind": "magic", "id": bid, "title": "Mcp board", "count": 2} in places, places
+    found = structured(mcp.tool("search_takes", {"place": bid, "limit": 20}))["takes"]
+    assert sorted(t["id"] for t in found) == sorted([shot_take["id"], view_id]), found
     frame = structured(mcp.tool("board_frame", {"board_id": bid, "at": 0.5}))
     assert (
         frame["frame"] == 12 and frame["shown"][0]["block"] == "s1" and frame["shown"][0]["take_id"]

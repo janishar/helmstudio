@@ -30,7 +30,7 @@
         }
       },
       "up": {
-        "kind": "echo/upscale",
+        "kind": "echo/enlarge",
         "params": {
           "factor": 99
         },

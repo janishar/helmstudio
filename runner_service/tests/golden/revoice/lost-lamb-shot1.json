@@ -1,0 +1,45 @@
+{
+ "scan": {
+  "duration_s": 5.175,
+  "speakers": [
+   {
+    "id": "S1",
+    "spans": [
+     {
+      "start": 0.013,
+      "end": 1.752
+     }
+    ],
+    "seconds": 1.739
+   },
+   {
+    "id": "S2",
+    "spans": [
+     {
+      "start": 2.312,
+      "end": 4.793
+     }
+    ],
+    "seconds": 2.481
+   }
+  ],
+  "others": [],
+  "overlaps": [],
+  "background_db": -57.2,
+  "dialogue_db": -22.0
+ },
+ "run_spans": [
+  {
+   "speaker": "S1",
+   "start": 0.013,
+   "end": 1.752,
+   "samples": 83472
+  },
+  {
+   "speaker": "S2",
+   "start": 2.312,
+   "end": 4.793,
+   "samples": 119088
+  }
+ ]
+}

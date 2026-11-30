@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // Op is one edit (contracts/README.md, Timeline rules: edits). Set holds the raw fields of a set or track op, so an
@@ -541,6 +543,12 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 	if t == nil {
 		return d, "unknown_clip"
 	}
+	if op.Op == "detach" { // 1.115: Detach sound (t_detach)
+		if at != 0 {
+			return d, "detach_track"
+		}
+		return d, detach(&d, i, op, takes, g)
+	}
 	c, onV1 := &t.Clips[i], t == &d.Tracks[0]
 	kind := Kind(*c, takes)
 	switch op.Op {
@@ -686,7 +694,10 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 	case "overwrite":
 		return d, overwrite(&d, at, i, op, takes, g)
 	case "replace":
-		if !slices.Contains(c.Alternatives, op.TakeID) {
+		// 1.123: a revoice of the clip's own take is a pick too, 1.124 an upscale of it (Use on clip; contracts/README.md
+		// Revoice, Upscale)
+		if from := takes[op.TakeID]; !slices.Contains(c.Alternatives, op.TakeID) && (c.TakeID == nil ||
+			from.RevoiceOf != *c.TakeID && from.UpscaleOf != *c.TakeID) {
 			return d, "not_alternative"
 		}
 		tk, ok := takes[op.TakeID]
@@ -742,6 +753,11 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 				c.Mute = nil
 				if !null {
 					_ = json.Unmarshal(raw, &c.Mute)
+				}
+			case "off": // 1.115: false or null turns it on
+				c.Off = false
+				if !null {
+					_ = json.Unmarshal(raw, &c.Off)
 				}
 			case "hold":
 				c.Hold = nil
@@ -803,6 +819,54 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 		return d, "unknown_op"
 	}
 	return d, ""
+}
+
+// detach is t_detach (1.115, Detach sound): V1 clip i's own sound as an audio-track clip op.ID (its take, in, out, hold
+// and speed, at its start, its gain_db, mute and fades, linked to it) on op.Track (absent: the first audio track with
+// no clip over its span in samples, else a new track); the V1 clip is muted and loses gain_db and fades.
+func detach(d *Doc, i int, op Op, takes map[string]Take, g Grid) string {
+	c := &d.Tracks[0].Clips[i]
+	var tk Take
+	ok := c.TakeID != nil
+	if ok {
+		tk, ok = takes[*c.TakeID]
+	}
+	if !ok || c.Offline || tk.Kind != "video" || !tk.HasAudio {
+		return "no_audio"
+	}
+	starts, _ := v1Starts(d.Tracks[0].Clips, takes, g)
+	tid := *c.TakeID
+	n := Clip{ID: op.ID, TakeID: &tid, In: new(val(c.In)), Out: new(val(c.Out)), At: new(g.S(starts[i])),
+		Speed: c.Speed, GainDB: new(val(c.GainDB)), Mute: new(c.Mute != nil && *c.Mute), FadeIn: c.FadeIn,
+		FadeOut: c.FadeOut, Link: new(c.ID)}
+	if c.Hold != nil {
+		n.Hold = new(*c.Hold)
+	}
+	lo := g.Smp(*n.At)
+	hi := lo + aLen(n, g)
+	free := func(t Track) bool {
+		return !slices.ContainsFunc(t.Clips, func(x Clip) bool { a := g.Smp(val(x.At)); return a < hi && a+aLen(x, g) > lo })
+	}
+	k := -1
+	for ti := 1; ti < len(d.Tracks); ti++ {
+		if op.Track != "" && d.Tracks[ti].Name == op.Track || op.Track == "" && free(d.Tracks[ti]) {
+			k = ti
+			break
+		}
+	}
+	switch {
+	case k < 0 && op.Track != "":
+		return "unknown_track"
+	case k < 0 && len(d.Tracks) > MaxAudioTracks:
+		return "too_many_tracks"
+	case k < 0:
+		d.Tracks = append(d.Tracks, Track{Kind: "audio", GainDB: new(0.0), Mute: new(false), Clips: []Clip{}})
+		k = len(d.Tracks) - 1
+	}
+	c = &d.Tracks[0].Clips[i]
+	c.Mute, c.GainDB, c.FadeIn, c.FadeOut = new(true), nil, nil, nil
+	d.Tracks[k].Clips = append(d.Tracks[k].Clips, n)
+	return ""
 }
 
 // ClipName is how a warning names a V1 clip: "Shot 3", else "clip <id>".
@@ -1234,3 +1298,33 @@ func Apply(doc Doc, op Op, takes map[string]Take) Result {
 }
 
 func abs(x int) int { return max(x, -x) }
+
+// RevoiceWorkflows make revoiced takes (API 1.122, contracts/README.md Revoice).
+var RevoiceWorkflows = []string{"revoice", "revoice-audio", "echo-revoice", "echo-revoice-audio"}
+
+// UpscaleWorkflows make upscaled takes (API 1.124, contracts/README.md Upscale).
+var UpscaleWorkflows = []string{"upscale", "echo-upscale"}
+
+// RevoiceSource is the take a revoice run's take changed (its workflow's <node>.source), "" for any other run.
+func RevoiceSource(workflowID string, inputs map[string]any) string {
+	return sourceOf(RevoiceWorkflows, workflowID, inputs)
+}
+
+// UpscaleSource is the take an upscale run's take upscaled (API 1.124), "" for any other run.
+func UpscaleSource(workflowID string, inputs map[string]any) string {
+	return sourceOf(UpscaleWorkflows, workflowID, inputs)
+}
+
+// sourceOf is the <node>.source take of a run of one of workflows, "" otherwise.
+func sourceOf(workflows []string, workflowID string, inputs map[string]any) string {
+	if !slices.Contains(workflows, workflowID) {
+		return ""
+	}
+	for _, k := range slices.Sorted(maps.Keys(inputs)) {
+		if v, ok := inputs[k].(map[string]any); ok && strings.HasSuffix(k, ".source") {
+			id, _ := v["take_id"].(string)
+			return id
+		}
+	}
+	return ""
+}

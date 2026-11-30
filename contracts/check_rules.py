@@ -9,7 +9,7 @@ import re
 from check_core import HERE, fail
 
 # ---------------------------------------------------------------- expressions, rules, memory per run (API 1.47)
-EXPR_TOKEN = re.compile(r"\s*(\d+(?:\.\d+)?|'[^']*'|\"[^\"]*\"|==|!=|<=|>=|&&|\|\||\*\*|[-+*/<>!(),]"
+EXPR_TOKEN = re.compile(r"\s*(\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|'[^']*'|\"[^\"]*\"|==|!=|<=|>=|&&|\|\||\*\*|[-+*/<>!(),]"
                         r"|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)")
 EXPR_WORDS = {"true": True, "false": False, "null": None, "True": True, "False": False, "None": None}
 
@@ -71,7 +71,7 @@ def expr_eval(text: str, get):
         if t[0] in "'\"":
             return t[1:-1]
         if t[0].isdigit():
-            return float(t) if "." in t else int(t)
+            return float(t) if any(c in t for c in ".eE") else int(t)
         if t in EXPR_WORDS:
             return EXPR_WORDS[t]
         if re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)?", t):

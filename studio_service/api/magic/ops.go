@@ -25,6 +25,45 @@ type Target struct {
 	// Fit is how a take of another shape fills the canvas (API 1.112: crop, fit_width, fit_height; 1.113 contain;
 	// absent = crop)
 	Fit *string `json:"fit,omitempty"`
+	// Draft is the board's Draft, then upscale (API 1.124; absent: off)
+	Draft *Draft `json:"draft,omitempty"`
+}
+
+// Draft is Draft, then upscale (API 1.124, MagicDraft): a video shot run with its short side Height, its take then
+// upscaled to the canvas with Model. A block's own has Off (never) or its own size and model.
+type Draft struct {
+	Off    bool   `json:"off,omitempty"`
+	Height int    `json:"height,omitempty"`
+	Model  string `json:"model,omitempty"`
+}
+
+// DraftHeights and DraftModels are MagicDraft's values (API 1.124).
+var (
+	DraftHeights = []int{360, 480, 576}
+	DraftModels  = []string{"3b", "7b"}
+)
+
+// checkDraft is "" or why a draft is not one ({off: true} only when block).
+func checkDraft(g *Draft, block bool) string {
+	switch {
+	case g.Off && block && g.Height == 0 && g.Model == "":
+		return ""
+	case g.Off || !slices.Contains(DraftHeights, g.Height) || !slices.Contains(DraftModels, g.Model):
+		return "draft is {height: 360, 480 or 576, model: 3b or 7b}" + map[bool]string{true: " or {off: true}"}[block]
+	}
+	return ""
+}
+
+// DraftOf is block b's Draft, then upscale on board d (API 1.124): its own, else the board's; nil when off.
+func (d Doc) DraftOf(b *Block) *Draft {
+	g := d.Target.Draft
+	if b.Draft != nil {
+		g = b.Draft
+	}
+	if b.Kind != "video" || g == nil || g.Off {
+		return nil
+	}
+	return g
 }
 
 // Fits are MagicFit's values (API 1.112; 1.113: contain, the whole picture with black bars).
@@ -57,11 +96,13 @@ func (t Target) FitOf() string {
 
 // Lane is one lane; its place in Doc.Lanes is its order.
 type Lane struct {
-	ID     string  `json:"id"`
-	Name   string  `json:"name"`
-	Role   string  `json:"role"`
-	Hidden *bool   `json:"hidden,omitempty"`
-	Kind   *string `json:"kind,omitempty"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Role   string `json:"role"`
+	Hidden *bool  `json:"hidden,omitempty"`
+	// Off turns the whole lane off (API 1.115): every block on it is skipped as an off block is
+	Off  bool    `json:"off,omitempty"`
+	Kind *string `json:"kind,omitempty"`
 }
 
 // Effect is an effect badge.
@@ -93,6 +134,11 @@ type Block struct {
 	// Fit (a picture block's own, over the board's) and Speed (fill: its take retimed to the block) are API 1.113's
 	Fit   *string `json:"fit,omitempty"`
 	Speed *string `json:"speed,omitempty"`
+	// API 1.115: a video block's own sound off (Mute), and any block turned off (Off: kept, skipped)
+	Mute bool `json:"mute,omitempty"`
+	Off  bool `json:"off,omitempty"`
+	// Draft is a video block's own Draft, then upscale (API 1.124; absent: the board's)
+	Draft *Draft `json:"draft,omitempty"`
 }
 
 func (b *Block) end() int { return b.At + b.Length }
@@ -546,6 +592,8 @@ type BlockNew struct {
 	FadeOut   *float64       `json:"fade_out"` // API 1.106
 	Fit       *string        `json:"fit"`      // API 1.113
 	Speed     *string        `json:"speed"`    // API 1.113
+	Mute      *bool          `json:"mute"`     // API 1.115
+	Off       *bool          `json:"off"`      // API 1.115
 }
 
 // LaneNew is a lane as lane_add gives it.
@@ -554,6 +602,7 @@ type LaneNew struct {
 	Name   string  `json:"name"`
 	Role   string  `json:"role"`
 	Hidden *bool   `json:"hidden"`
+	Off    *bool   `json:"off"` // API 1.115
 	Kind   *string `json:"kind"`
 }
 
@@ -588,6 +637,8 @@ type fields struct {
 	Height  *int            `json:"height"`
 	FPS     *int            `json:"fps"`
 	Fit     *string         `json:"fit"`
+	NewID   *string         `json:"new_id"` // API 1.115: detach's
+	Draft   json.RawMessage `json:"draft"`  // API 1.124: canvas's (null: off)
 }
 
 // opFields is each op's fields (MagicOp): the ones it takes, then the required ones.
@@ -612,8 +663,9 @@ var opFields = map[string][2][]string{
 	"asset_add":    {{"asset"}, {"asset"}}, // API 1.83: assets, a block's own picture
 	"asset":        {{"id", "set"}, {"id", "set"}},
 	"take_add":     {{"id", "take"}, {"id", "take"}},
-	"ducking":      {{"on", "db"}, {}},                      // API 1.106: the board's Duck music
-	"canvas":       {{"width", "height", "fps", "fit"}, {}}, // API 1.112: the board's size, fps and fit
+	"ducking":      {{"on", "db"}, {}},                               // API 1.106: the board's Duck music
+	"canvas":       {{"width", "height", "fps", "fit", "draft"}, {}}, // API 1.112: the board's size, fps and fit; 1.124 draft
+	"detach":       {{"id", "lane", "new_id"}, {"id"}},               // API 1.115: Detach sound
 }
 
 // AssetNew is an asset as asset_add gives it (its id optional).
@@ -888,6 +940,7 @@ var opApply = map[string]func(d *Doc, f fields, before map[string]Block) Applied
 	"take_add":     opTakeAdd,
 	"ducking":      opDucking, // API 1.106
 	"canvas":       opCanvas,  // API 1.112
+	"detach":       opDetach,  // API 1.115
 }
 
 // picked is the blocks of ids still on d.
@@ -921,7 +974,8 @@ func opAdd(d *Doc, f fields, before map[string]Block) Applied {
 	}
 	b := Block{Lane: nb.Lane, At: nb.At, Length: nb.Length, Kind: nb.Kind, Name: nb.Name, Request: nb.Request,
 		Takes: nb.Takes, Pinned: nb.Pinned, Note: nb.Note, Effects: nb.Effects, FromFrame: nb.FromFrame, GainDB: nb.GainDB,
-		FadeIn: nonZero(nb.FadeIn), FadeOut: nonZero(nb.FadeOut), Fit: nb.Fit, Speed: nb.Speed}
+		FadeIn: nonZero(nb.FadeIn), FadeOut: nonZero(nb.FadeOut), Fit: nb.Fit, Speed: nb.Speed, Mute: val2(nb.Mute),
+		Off: val2(nb.Off)}
 	if nb.ID != nil {
 		b.ID = *nb.ID
 	} else {
@@ -1207,12 +1261,24 @@ func opBlock(d *Doc, f fields, before map[string]Block) Applied {
 		FadeOut *float64        `json:"fade_out"` // API 1.106
 		Fit     *string         `json:"fit"`      // API 1.113: null removes; the board rules check kind and value
 		Speed   *string         `json:"speed"`    // API 1.113
+		Mute    *bool           `json:"mute"`     // API 1.115: false or null turns it on; the board rules check kind
+		Off     *bool           `json:"off"`      // API 1.115: false or null turns it on
+		Draft   *Draft          `json:"draft"`    // API 1.124: null: the board's; the board rules check kind and values
 	}
 	if err := strict(f.Set, &set); err != nil {
 		return refused("set: " + err.Error())
 	}
 	var keys map[string]json.RawMessage
 	_ = json.Unmarshal(f.Set, &keys)
+	if _, ok := keys["draft"]; ok { // API 1.124: as the board rules say it, by the block's index
+		where := fmt.Sprintf("blocks[%d]: ", slices.Index(d.Blocks, b))
+		if set.Draft != nil && b.Kind != "video" {
+			return refused(where + "draft is for video blocks")
+		} else if set.Draft != nil && checkDraft(set.Draft, true) != "" {
+			return refused(where + checkDraft(set.Draft, true))
+		}
+		b.Draft = set.Draft
+	}
 	if set.Name != nil {
 		b.Name = *set.Name
 	}
@@ -1246,6 +1312,12 @@ func opBlock(d *Doc, f fields, before map[string]Block) Applied {
 	}
 	if _, ok := keys["speed"]; ok {
 		b.Speed = set.Speed
+	}
+	if _, ok := keys["mute"]; ok {
+		b.Mute = val2(set.Mute)
+	}
+	if _, ok := keys["off"]; ok {
+		b.Off = val2(set.Off)
 	}
 	if _, ok := keys["pinned"]; ok { // null or "" unpins
 		b.Pinned = set.Pinned
@@ -1300,7 +1372,7 @@ func opLaneAdd(d *Doc, f fields, before map[string]Block) Applied {
 	if nl.ID != nil && slices.Contains(d.ids(), *nl.ID) {
 		return refused("That id is taken.")
 	}
-	l := &Lane{Name: nl.Name, Role: nl.Role, Hidden: nl.Hidden, Kind: nl.Kind}
+	l := &Lane{Name: nl.Name, Role: nl.Role, Hidden: nl.Hidden, Kind: nl.Kind, Off: val2(nl.Off)}
 	if nl.ID != nil {
 		l.ID = *nl.ID
 	} else {
@@ -1326,10 +1398,16 @@ func opLane(d *Doc, f fields, before map[string]Block) Applied {
 		Name   *string `json:"name"`
 		Role   *string `json:"role"`
 		Hidden *bool   `json:"hidden"`
+		Off    *bool   `json:"off"` // API 1.115: false or null turns it on
 		Kind   *string `json:"kind"`
 	}
 	if err := strict(f.Set, &set); err != nil {
 		return refused("set: " + err.Error())
+	}
+	var keys map[string]json.RawMessage
+	_ = json.Unmarshal(f.Set, &keys)
+	if _, ok := keys["off"]; ok {
+		l.Off = val2(set.Off)
 	}
 	if set.Name != nil && strings.TrimSpace(*set.Name) == "" {
 		return refused("Give the lane a name.")
@@ -1515,6 +1593,18 @@ func opCanvas(d *Doc, f fields, before map[string]Block) Applied {
 	}
 	if f.Fit != nil {
 		d.Target.Fit = new(*f.Fit)
+	}
+	if len(f.Draft) > 0 { // API 1.124: null turns it off
+		var g *Draft
+		if err := strict(f.Draft, &g); err != nil {
+			return refused("draft: " + err.Error())
+		}
+		if g != nil {
+			if why := checkDraft(g, false); why != "" {
+				return refused(why)
+			}
+		}
+		d.Target.Draft = g
 	}
 	if old := d.Target.FPS; f.FPS != nil && *f.FPS != old {
 		nw := *f.FPS

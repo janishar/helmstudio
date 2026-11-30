@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 import { ErrorNote, Modal } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { FullScreen } from "@/components/media";
+import { Switch } from "@/components/hub";
+import { about, belowCanvas } from "@/lib/upscale";
 import { api, message, ok, type S } from "@/lib/api";
 import { mb } from "@/lib/format";
 import { presetNames } from "@/lib/studio";
@@ -486,6 +488,8 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
   const [take, setTake] = useState<S<"Take"> | null>(null);
   const [full, setFull] = useState(false);
   const [error, setError] = useState("");
+  // API 1.124 (Upscale frame 5E): Upscale them first, on by default when shots are below the canvas
+  const [upFirst, setUpFirst] = useState(true);
   const id = tl.id;
 
   useEffect(() => {
@@ -536,7 +540,11 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
                 />
               </span>
               <small className="mono text-[12px] text-t2">
-                {pr ? `frame ${pr.frames} / ${pr.total}` : job.status}
+                {job.upscale?.waiting
+                  ? `upscaling ${job.upscale.runs.length} first`
+                  : pr
+                    ? `frame ${pr.frames} / ${pr.total}`
+                    : job.status}
               </small>
             </span>
             <p className="m-0 text-[12px] text-t2">
@@ -617,6 +625,12 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
   const host = plan.host
     ? `${plan.host} · ${plan.hardware ? "VideoToolbox" : "software (libx264)"}`
     : "no host can run it now";
+  const below = belowCanvas(plan.below_canvas, (clip) => {
+    // its shot number, else its place (as studio says it)
+    const i = tl.tracks[0]?.clips.findIndex((c) => c.id === clip) ?? -1;
+    return tl.tracks[0]?.clips[i]?.number ?? i + 1;
+  });
+  const upscale = !!below && upFirst;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-s3 px-3 py-2.5 text-[13px]">
@@ -641,6 +655,15 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
           ))}
         </ul>
       )}
+      {below && (
+        <>
+          <div className="upwarn">{below.text}</div>
+          <label className="upsw">
+            <Switch on={upFirst} label="Upscale them first" onClick={() => setUpFirst((v) => !v)} />
+            <span>Upscale them first</span>
+          </label>
+        </>
+      )}
       <p className="m-0 text-[12px] text-t2">Sound is always re-encoded, so cuts stay in sync.</p>
       <div className="flex justify-between gap-2.5 text-[13px]">
         <span>Length · size</span>
@@ -653,7 +676,8 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
         <span className="mono text-[12px] text-t2">{host}</span>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
-      <div className="flex justify-end gap-2">
+      <div className="flex items-center justify-end gap-2">
+        {upscale && <b className="mono mr-auto text-[12px] font-medium">{about(below.seconds)}</b>}
         <button type="button" className="chip bevel rounded-[10px]" onClick={onClose}>
           Cancel
         </button>
@@ -666,7 +690,7 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
             ok(
               api.POST("/v1/studio/timelines/{timeline_id}/export", {
                 params: { path: { timeline_id: id } },
-                body: { revision: plan.revision },
+                body: { revision: plan.revision, ...(upscale ? { upscale: { model: "3b" } } : {}) },
               }),
             )
               .then(setJob)

@@ -4,6 +4,8 @@
 import { api, ok, type S } from "@/lib/api";
 import { done, failed } from "@/lib/assistant";
 import type { ScreenSpec } from "@/components/assistant/tools";
+import type { Item } from "@/components/context-menu";
+import { findItem, pick, refusal } from "@/lib/menu-press";
 import { takeById, type LibraryAsk } from "@/components/assistant/library";
 import type { Outcome } from "@/lib/assistant";
 import { safeUrl } from "@/lib/format";
@@ -29,6 +31,7 @@ const KIND: Record<string, string> = {
 };
 const SOURCE: Record<string, string> = {
   create: "From Create",
+  magic: "From Magic",
   pipeline: "From Pipelines",
   export: "From Timeline",
   upload: "Uploads",
@@ -37,13 +40,15 @@ const SOURCE: Record<string, string> = {
 };
 
 /** The filter in words: "Images · Starred". */
-export const filterWords = (f: Filter, batch?: string) =>
+export const filterWords = (f: Filter, batch?: string, place?: (id: string) => string) =>
   [
     f.kind && KIND[f.kind],
     f.starred && "Starred",
     f.source && SOURCE[f.source],
-    f.session_id && "This project only",
+    f.session_id && "Project",
+    f.place && `Place · ${place?.(f.place) ?? f.place.slice(0, 8)}`,
     f.batch_id && `Batch · ${batch || f.batch_id.slice(0, 8)}`,
+    f.stack_id && "Stack opened",
   ].filter(Boolean) as string[];
 
 export type GalleryCtx = {
@@ -51,7 +56,12 @@ export type GalleryCtx = {
   setQ: (q: string) => void;
   filter: Filter;
   setFilter: (f: Filter) => void;
+  /** API 1.126: the Stack toggle */
+  stacked?: boolean;
+  setStacked?: (on: boolean) => void;
   batchTitle?: string;
+  /** API 1.126: a place's title by its id */
+  placeTitle?: (id: string) => string;
   takes: Take[] | null;
   current?: Take | null;
   setCurrent: (id: string | null) => void;
@@ -63,6 +73,13 @@ export type GalleryCtx = {
   push: (url: string) => void;
   /** opens Save as element or Save as look prefilled; resolves on its close */
   dialog: (a: LibraryAsk, progress: (text: string) => void) => Promise<Outcome>;
+  /** plan 46: a take's right-click menu (gallery takeMenuOf); `then` selects it, `load` reads its offers */
+  menu?: (t: Take) => {
+    title: string;
+    items: Item[];
+    then?: () => void;
+    load?: () => Promise<Item[]>;
+  };
 };
 
 const patch = (id: string, body: S<"TakePatch">) =>
@@ -71,7 +88,7 @@ const patch = (id: string, body: S<"TakePatch">) =>
 export function galleryTools(c: GalleryCtx): ScreenSpec {
   const shown = c.takes ?? [];
   const name = (id: unknown) => shown.find((t) => t.id === id)?.title || "the take";
-  const words = filterWords(c.filter, c.batchTitle);
+  const words = filterWords(c.filter, c.batchTitle, c.placeTitle);
   return {
     screen: "gallery",
     sees: [
@@ -87,9 +104,40 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
       { text: "Find the takes of the rainy street", sub: "searches prompts" },
       { text: "Which of these four is sharpest?", sub: "looks at the takes" },
     ],
+    // plan 46 phase 4 (owner: Create and the Gallery first): a take's menu by its id, `selection` the picked ones
+    menu: (on) => {
+      const id = on === "selection" ? ([...c.picked][0] ?? c.current?.id) : on;
+      const t = c.takes?.find((x) => x.id === id) ?? (c.current?.id === id ? c.current : null);
+      return t && c.menu ? c.menu(t) : null;
+    },
+    selected: () => (c.selecting && c.picked.size ? "selection" : (c.current?.id ?? null)),
+    // owner pick 5 (2026-11-29): a dialog item may be filled and saved: Rename with value saves the name, as the
+    // Rename dialog's Save does, with Undo; without value it opens the dialog. Delete opens the screen's confirm.
+    press: async (on, id, value) => {
+      const tid = on === "selection" ? ([...c.picked][0] ?? c.current?.id) : on;
+      const t = c.takes?.find((x) => x.id === tid) ?? (c.current?.id === tid ? c.current : null);
+      const m = t && c.menu ? c.menu(t) : null;
+      if (!t || !m) return failed(`Press · no take ${on} here`);
+      const items = m.load ? await m.load() : m.items;
+      const f = findItem(items, id, [m.title]);
+      const no = refusal(f, id, value);
+      if (no) return no;
+      const line = f!.path.join(" › ");
+      if (id === "take.rename" && typeof value === "string" && value.trim()) {
+        const was = t.title;
+        c.replace(await patch(t.id, { title: value.trim() }));
+        return done(`${line} · ${value.trim()}`, {
+          undo: { undo: async () => c.replace(await patch(t.id, { title: was })) },
+        });
+      }
+      m.then?.();
+      pick(f!.item, value);
+      return done(line);
+    },
     summary: () => ({
       search: c.q,
       filters: { ...c.filter, order: undefined },
+      stack: !!c.stacked,
       sort: c.filter.order ?? "newest",
       selecting: c.selecting,
       selection: [...c.picked],
@@ -114,7 +162,7 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
           undo: { undo: () => c.setQ(prev), redo: () => c.setQ(text) },
         });
       },
-      filter: ({ kind, source, starred, batch_id }) => {
+      filter: ({ kind, source, starred, batch_id, stack, stack_id, place }) => {
         if (source !== undefined && !(String(source) in SOURCE))
           return failed(`Filter · source must be one of ${Object.keys(SOURCE).join(", ")}`);
         const f: Filter = {
@@ -122,13 +170,24 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
           ...(source ? { source: source as Filter["source"] } : {}),
           ...(starred ? { starred: true } : {}),
           ...(batch_id ? { batch_id: String(batch_id) } : {}),
+          ...(stack_id ? { stack_id: String(stack_id) } : {}),
+          ...(place ? { place: String(place) } : {}),
           ...(c.filter.order && { order: c.filter.order }),
         };
         const prev = c.filter;
+        const wasStacked = !!c.stacked;
+        const on = stack === undefined ? wasStacked : !!stack;
         c.setFilter(f);
-        const w = filterWords(f);
+        if (on !== wasStacked) c.setStacked?.(on);
+        const w = [
+          ...filterWords(f, c.batchTitle, c.placeTitle),
+          ...(on !== wasStacked ? [on ? "Stacks on" : "Stacks off"] : []),
+        ];
         return done(w.length ? `Filtered: ${w.join(" · ")}` : "Showing every take", {
-          undo: { undo: () => c.setFilter(prev), redo: () => c.setFilter(f) },
+          undo: {
+            undo: () => (c.setFilter(prev), c.setStacked?.(wasStacked)),
+            redo: () => (c.setFilter(f), c.setStacked?.(on)),
+          },
         });
       },
       sort: ({ order }) => {

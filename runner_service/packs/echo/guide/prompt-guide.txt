@@ -1,0 +1,1 @@
+Echo prompt guide (fake, for tests): write the words you want drawn, one short line.

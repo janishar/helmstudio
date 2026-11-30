@@ -464,6 +464,7 @@ export function clipFadeItems(
   const endF = g.f(c.at!) + lenOf(c, "video", g, true);
   const next = t.clips.find((x) => x !== c && g.f(x.at!) === endF && x.take_id);
   const fade = (k: "fade_in" | "fade_out", label: string, icon: LucideIcon): MenuItem => ({
+    id: `clip.${k}`,
     label,
     icon,
     off,
@@ -483,6 +484,7 @@ export function clipFadeItems(
     fade("fade_in", "Fade in…", FadeInIcon as unknown as LucideIcon),
     fade("fade_out", "Fade out…", FadeOutIcon as unknown as LucideIcon),
     {
+      id: "clip.crossfade",
       label: c.crossfade ? `Crossfade ${sText(c.crossfade)}…` : "Crossfade into next",
       icon: CrossfadeIcon as unknown as LucideIcon,
       off: off ?? (next ? undefined : "No clip after"),
@@ -501,6 +503,7 @@ export function clipFadeItems(
         : { onPick: () => commit({ op: "set", clip: c.id, crossfade: XFADE_S }) }),
     },
     {
+      id: "clip.remove_fades",
       label: "Remove fades",
       icon: NoFadeIcon as unknown as LucideIcon,
       off: off ?? (any ? undefined : "No fades"),

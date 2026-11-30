@@ -92,23 +92,21 @@ How to choose:
   Each step runs the model 4 times over the whole clip, so time grows with steps and clip length. [pack]
 - Audio to video: `audio.source` up to 13.375 s (321 frames at 24 fps), trimmed by in / out; fps 24 only. [pack]
 
-## Prompt style
+## Prompt guide (Lightricks' official guide)
 
-- One flowing paragraph, present tense, about 4-8 descriptive sentences for a single shot. [card]
-- Order: the shot (framing, genre), the scene (light, palette, textures, atmosphere), the action as a sequence, the
-  characters, the camera move, then the sound. [card] Camera move first plainly is the plugins' house style. [pack]
-- Every sentence has a verb that does something. Keep motion simple and plausible. [card]
-- Camera: say how and when it moves relative to the subject, and what the frame looks like after. [card]
-- Sound: describe ambience, effects, music; dialogue in quotation marks, with language or accent if needed. [card]
-- Emotion through physical cues, not labels ("her shoulders drop", not "sad"). [card]
-- Timing: with Auto length the clip is timed to the action as written; it adds no pauses you did not write. Write
-  holds ("holds still, then ...") or set a length. [card] For exact timing use `encode.beats`. [pack]
-- Multishot: 2-4 shots in one chronological paragraph; name each cut (hard cut, match cut), re-establish framing,
-  reuse the same names, say whether the sound continues. No shot lists or numbered beats. [card]
-- Image to video: describe one continuous take from the first frame unless you deliberately write a cut. [card]
-- Do not paste prompts written for other models (tag syntax, shot lists, `<Picture n>`): rewrite as prose. [card]
-- Names: @element handles are plain words to LTX (no reference images); describe the look in words too. [pack]
-- The prompt and all beats together must fit 1024 tokens or the run is refused. [pack]
+Lightricks' own LTX-2.5 prompt guide is this guide's file `prompt-guide.md` (owner, 2026-11-29, on MiniMax's guides
+and then "same for ltx"). Read it whole with read_model_guide `file` before you write or fix an LTX prompt, and
+follow it: one flowing present-tense paragraph, multi-shot cuts named, the screenplay form for dialogue. [card]
+
+In helmstudio [pack]:
+- The prompt and all beats together must fit 1024 tokens or the run is refused.
+- For exact timing use `encode.beats`.
+- @element handles are plain words to LTX (no reference images); describe the look in words too.
+- No voice reference: LTX can't take a character's voice clip. When a designed voice matters, use MiniMax H3
+  References (the voice as `<Audio n>`) or Audio to video (the voice line as `audio.source`).
+
+Source: https://ltx.io/blog/ltx-2-5-prompt-guide (Lightricks, 2026-08-10), as text: layout fixed, wording unchanged;
+Lightricks publishes no file of it in its Hugging Face or GitHub repos.
 
 ## Speed and memory
 
@@ -129,6 +127,9 @@ plan's formula; measured 10.6 GB at 448x256x49 and 23.4 at 704x448x97). At 1344 
 NVIDIA (distilled-fp8, dev-int8): times and peaks not known yet. [pack]
 
 ## Pitfalls
+- A finished shot whose picture is right but a voice is wrong: revoice the take (find_speakers, then revoice), do not run the shot again. [Revoice]
+- A take that looks right but is small: upscale it (upscale, 3B; plan: true first), never run the shot again at full size. [Upscale]
+- In Magic, Draft, then upscale (the canvas op's `draft`, e.g. {height: 480, model: 3b}) runs each shot as a small draft and upscales it to the canvas in the same Run: about 11 min a 5 s shot instead of 20. [Upscale]
 
 - Never change stage steps (8 and 3): fewer leave noise in the clip. [pack]
 - Keep 24 fps: other rates change the motion and drift. Audio to video takes 24 only. [pack]
@@ -165,6 +166,7 @@ The exact values are the recipes sent with this guide (model.yaml `recipes`); se
 - plugins/cinematic-filmmaker/SKILL.md, plugins/animator/SKILL.md and their plugin.json recipes.
 - Model card: https://huggingface.co/Lightricks/LTX-2.5 (pinned revision 5e6e71018ee1756ed329b697a7b4aedc934dfce9;
   the card was read at main, 2026-11-25).
-- Prompting guide: https://docs.ltx.io/open-source-model/usage-guides/prompting-guide
+- Prompting guide: https://docs.ltx.io/open-source-model/usage-guides/prompting-guide; the LTX-2.5 prompt guide
+  https://ltx.io/blog/ltx-2-5-prompt-guide (guide/prompt-guide.md).
 - Detailer: https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Pixel-Spatial-Upscaler (not read; facts from the
   pack).

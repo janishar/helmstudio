@@ -50,7 +50,7 @@ TWINS = {
 }
 # openapi.yaml components/schemas with body fixtures in fixtures/http/<name>.*
 HTTP_SCHEMAS = [
-    "Run", "RunRequest", "RunPlan", "Queue", "Take", "TakePage", "TakePatch", "TakeReuse", "TakeUse", "UploadCreate", "Upload", "UploadLimits",
+    "Run", "RunRequest", "RunPlan", "Queue", "Take", "TakePage", "TakePlaceList", "TakePatch", "TakeReuse", "TakeUse", "UploadCreate", "Upload", "UploadLimits",
     "Batch", "BatchCreate", "BatchRow", "BatchEvent",
     "Workflow", "WorkflowCreate", "WorkflowUpdate", "WorkflowPatch", "WorkflowValidation", "WorkflowError", "NodePalette",
     "Pipeline", "PipelineCreate", "PipelineUpdate", "PipelinePatch", "PipelineValidation", "PipelineError", "TakePipeline",
@@ -73,6 +73,7 @@ HTTP_SCHEMAS = [
     "AssistantSettings", "AssistantSettingsPut", "AssistantCacheStats", *TWINS,
     "PluginList", "PluginRescan", "PluginPut", "PluginProviderCreate",  # 1.61
     "Skill", "SkillList", "SkillFile",  # 1.64
+    "ModelGuideFile",  # 1.121
     "MagicDoc", "MagicBoard", "MagicBoardList", "MagicBoardCreate", "MagicEdits", "MagicEditResult", "MagicAgentView",
     "MagicRevisionList", "MagicSnapshot", "MagicSnapshotList",  # 1.80
     "MagicKinds", "MagicSettings", "MagicPick", "MagicRunCreate", "MagicRunStarted", "MagicPlan",  # 1.81
@@ -397,8 +398,11 @@ def standard_errors(wf: dict, kinds: dict) -> list[str]:
         item = p.get("item") or {}
         image_rows = p["type"] == "rows" and "Image" in item.values()
         timed = any(isinstance(v, dict) and v.get("position") == "seconds" for v in item.values())
+        want = {"ref_videos": "video", "ref_audios": "audio"}.get(field)  # API 1.116: rows with a media field
         ok = (p["type"] in STANDARD_TYPES[field] if field in STANDARD_TYPES
               else image_rows if field == "refs"
+              else p["type"] == "rows" and any(isinstance(v, dict) and v.get("type") == "media"
+                                               and want in (v.get("accepts") or []) for v in item.values()) if want
               else p["type"] == "media" and "video" in (p.get("accepts") or []) if field == "from"
               else p["type"] == "image" or (image_rows and timed))
         if not ok:

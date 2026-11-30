@@ -1729,22 +1729,21 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 </div>
 <div class="pgc">
 <section aria-label="Auto mode" style="border-radius: 16px; background: var(--s1); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
-<div class="pgh"><h2>Auto mode</h2></div>
-<div class="g4"><div class="fl"><label for="c-at">Auto takes, an hour</label><input id="c-at" class="in" value="8"></div><div class="fl"><label for="c-ag">Auto GPU minutes, an hour</label><input id="c-ag" class="in" value="20"></div></div>
+<div class="pgh"><h2>Auto mode</h2><button class="chip" style="height: 30px" aria-label="Edit Auto mode">Edit</button></div>
+<span style="font-size: 12px; color: var(--t2)">8 takes · 20 GPU minutes an hour</span>
 <span class="sub">Caps per user</span>
-<div class="g4"><div class="fl"><label for="c-mc">Model calls a day</label><input id="c-mc" class="in" value="200"></div><div class="fl"><label for="c-tk">Tokens a day</label><input id="c-tk" class="in" value="2000000"></div><div class="fl"><label for="c-la">Look at, an hour</label><input id="c-la" class="in" value="20"></div><div class="fl"><label for="c-mm">Messages a minute</label><input id="c-mm" class="in" value="6"></div></div>
-<div class="sv"><p class="fine" style="flex: 1 1 auto">Auto still asks for deletes, overwrites and anything sent off the machine.</p><button class="chip" style="height: 34px">Cancel</button><button class="key">Save</button></div>
+<span style="font-size: 12px; color: var(--t2)">Model calls a day: 200 · Tokens a day: 2000000 · Look at, an hour: 20 · Messages a minute: 6</span>
+<p class="fine">Auto still asks for deletes, overwrites and anything sent off the machine.</p>
 </section>
 <section aria-label="Context" style="border-radius: 16px; background: var(--s1); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
-<div class="pgh"><h2>Context</h2></div>
-<div class="g2" style="align-items: end"><div class="fl"><label for="c-win">Chat window, tokens</label><input id="c-win" class="in" value="60000"></div><span style="font-size: 12px; color: var(--t2); padding-bottom: 9px">for deepseek-chat · 60000 until set</span></div>
+<div class="pgh"><h2>Context</h2><button class="chip" style="height: 30px" aria-label="Edit Context">Edit</button></div>
+<span style="font-size: 12px; color: var(--t2)">Chat window: 60000 tokens for deepseek-chat</span>
 <span style="font-size: 12px; color: var(--t2)">Each model keeps its own. Past 70% the oldest half folds into a summary.</span>
 <span class="sub">Prompt cache, last 30 days</span>
 <table class="tb"><thead><tr><th>Model</th><th>Calls</th><th>Cache hits</th></tr></thead><tbody>
 <tr><td class="m">DeepSeek · deepseek-chat</td><td class="m">1,284</td><td><span style="display: flex; align-items: center; gap: 8px"><span style="flex: 0 0 96px; height: 6px; border-radius: 999px; background: var(--s4); overflow: hidden"><span style="display: block; width: 85%; height: 100%; background: var(--a1)"></span></span><b style="font-weight: 600">85%</b></span></td></tr>
 <tr><td class="m">OpenAI · gpt-5-mini</td><td class="m">12</td><td><span style="display: flex; align-items: center; gap: 8px"><span style="flex: 0 0 96px; height: 6px; border-radius: 999px; background: var(--s4); overflow: hidden"><span style="display: block; width: 41%; height: 100%; background: var(--a1)"></span></span><b style="font-weight: 600">41%</b></span></td></tr>
 </tbody></table>
-<div class="sv"><span style="flex: 1 1 auto"></span><button class="chip" style="height: 34px">Cancel</button><button class="key">Save</button></div>
 </section>
 <section aria-label="Memory" style="border-radius: 16px; background: var(--s1); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
 <div class="pgh"><h2>Memory</h2><span style="font-size: 12px; color: var(--t2)">12 chats · 9 likes · 2 projects</span></div>
@@ -1755,7 +1754,7 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 </div>
 </div>
 </main>
-<span class="lbl" style="top: auto; bottom: -1px; border-radius: 10px 10px 0 0">19 · Hub, admin · its own item in the navigation, admins only; Assistant (⌘J) opens the drawer · the switch turns it off for everyone (plan 32, draft)</span>
+<span class="lbl" style="top: auto; bottom: -1px; border-radius: 10px 10px 0 0">19 · Hub, admin · every card read-only with Edit (Model: Change) until opened, one at a time (alpha.9 row 18) · its own item in the navigation, admins only; Assistant (⌘J) opens the drawer · the switch turns it off for everyone (plan 32, draft)</span>
 </section>
 <!-- ============ 20 · The setup form (plan 32) ============ -->
 <section class="board" aria-label="The setup form" style="min-height: 960px">
@@ -2028,6 +2027,10 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 <div class="who"><i class="lg" style="background: linear-gradient(155deg,#7aa8ff,#2f4fd0)">D</i><div><b>DeepSeek</b><small>deepseek-chat · thinking off</small></div><span class="tag adm">remote</span></div>
 <span style="font-size: 12px; color: var(--t2)">Thinking is set per model in <a href="#">Providers</a>.</span>
 <span class="warn">Sends your messages, the screen summary and tool results to DeepSeek; never images.</span>
+<span class="sub">With your Claude subscription</span>
+<div class="trow"><div><b>Name my sessions</b><small>Your new sessions, from their first prompt</small></div><button role="switch" aria-checked="false" aria-label="Name my sessions on" disabled class="sw" style="opacity: .55; background: var(--s1); justify-content: flex-start; box-shadow: inset 0 0 0 1px var(--ln)!important"><span style="background: var(--t2)"></span></button></div>
+<div class="trow"><div><b>Run my pipeline steps</b><small>Write, decide and agent steps on Auto</small></div><button role="switch" aria-checked="false" aria-label="Run my pipeline steps on" disabled class="sw" style="opacity: .55; background: var(--s1); justify-content: flex-start; box-shadow: inset 0 0 0 1px var(--ln)!important"><span style="background: var(--t2)"></span></button></div>
+<p class="fine">Pick Your Claude subscription as the Model to use these.</p>
 </section>
 <section aria-label="Tools" style="border-radius: 16px; background: var(--s1); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
 <div class="pgh"><h2>Tools</h2><a href="#" style="font-size: 12px">Plugins</a></div>
@@ -2048,18 +2051,17 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 <div class="g4"><div class="fl"><label for="c-at">Auto takes, an hour</label><input id="c-at" class="in" value="8"></div><div class="fl"><label for="c-ag">Auto GPU minutes, an hour</label><input id="c-ag" class="in" value="20"></div></div>
 <span class="sub">Caps per user</span>
 <div class="g4"><div class="fl"><label for="c-mc">Model calls a day</label><input id="c-mc" class="in" value="200"></div><div class="fl"><label for="c-tk">Tokens a day</label><input id="c-tk" class="in" value="2000000"></div><div class="fl"><label for="c-la">Look at, an hour</label><input id="c-la" class="in" value="20"></div><div class="fl"><label for="c-mm">Messages a minute</label><input id="c-mm" class="in" value="6"></div></div>
-<div class="sv"><p class="fine" style="flex: 1 1 auto">Auto still asks for deletes, overwrites and anything sent off the machine.</p><button class="chip" style="height: 34px">Cancel</button><button class="key">Save</button></div>
+<div class="sv"><p class="fine" style="flex: 1 1 auto">Auto still asks for deletes, overwrites and anything sent off the machine. Esc closes.</p><button class="chip" style="height: 34px">Cancel</button><button class="key">Save</button></div>
 </section>
 <section aria-label="Context" style="border-radius: 16px; background: var(--s1); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
-<div class="pgh"><h2>Context</h2></div>
-<div class="g2" style="align-items: end"><div class="fl"><label for="c-win">Chat window, tokens</label><input id="c-win" class="in" value="60000"></div><span style="font-size: 12px; color: var(--t2); padding-bottom: 9px">for deepseek-chat · 60000 until set</span></div>
+<div class="pgh"><h2>Context</h2><button class="chip" style="height: 30px" aria-label="Edit Context">Edit</button></div>
+<span style="font-size: 12px; color: var(--t2)">Chat window: 60000 tokens for deepseek-chat</span>
 <span style="font-size: 12px; color: var(--t2)">Each model keeps its own. Past 70% the oldest half folds into a summary.</span>
 <span class="sub">Prompt cache, last 30 days</span>
 <table class="tb"><thead><tr><th>Model</th><th>Calls</th><th>Cache hits</th></tr></thead><tbody>
 <tr><td class="m">DeepSeek · deepseek-chat</td><td class="m">1,284</td><td><span style="display: flex; align-items: center; gap: 8px"><span style="flex: 0 0 96px; height: 6px; border-radius: 999px; background: var(--s4); overflow: hidden"><span style="display: block; width: 85%; height: 100%; background: var(--a1)"></span></span><b style="font-weight: 600">85%</b></span></td></tr>
 <tr><td class="m">OpenAI · gpt-5-mini</td><td class="m">12</td><td><span style="display: flex; align-items: center; gap: 8px"><span style="flex: 0 0 96px; height: 6px; border-radius: 999px; background: var(--s4); overflow: hidden"><span style="display: block; width: 41%; height: 100%; background: var(--a1)"></span></span><b style="font-weight: 600">41%</b></span></td></tr>
 </tbody></table>
-<div class="sv"><span style="flex: 1 1 auto"></span><button class="chip" style="height: 34px">Cancel</button><button class="key">Save</button></div>
 </section>
 <section aria-label="Memory" style="border-radius: 16px; background: var(--s1); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
 <div class="pgh"><h2>Memory</h2><span style="font-size: 12px; color: var(--t2)">12 chats · 9 likes · 2 projects</span></div>
@@ -2070,7 +2072,7 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 </div>
 </div>
 </main>
-<span class="lbl" style="top: auto; bottom: -1px; border-radius: 10px 10px 0 0">23 · Hub, as tabs · Assistant · In pipelines · Providers · Plugins, like System's · Assistant holds frame 19 as it is · tools and skills switch on and off only here · the rail groups Hub and System, admins only · Assistant (⌘J) opens the drawer (plan 33, draft)</span>
+<span class="lbl" style="top: auto; bottom: -1px; border-radius: 10px 10px 0 0">23 · Hub, as tabs · Assistant · In pipelines · Providers · Plugins, like System's · Assistant holds frame 19 as it is · one editor at a time: each card shows its values with Edit (Model: Change), opening one closes any other, Cancel, Save or Esc closes it and drops what was not saved; here Auto mode is open · With your Claude subscription: Name my sessions, Run my pipeline steps, the caller's own, greyed until Your Claude subscription is the Model (alpha.9 row 18) · tools and skills switch on and off only here · the rail groups Hub and System, admins only · Assistant (⌘J) opens the drawer (plan 33, draft)</span>
 </section>
 <!-- ============ 24 · In pipelines, the silent assistant (plan 33) ============ -->
 <section class="board a5" aria-label="Hub, In pipelines tab" style="min-height: 960px">
@@ -2109,14 +2111,9 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 <table style="border-collapse: collapse; width: 100%; min-width: 760px">
 <thead><tr><th>Job</th><th>Model</th><th>Sends</th><th>Status</th><th>Actions</th></tr></thead>
 <tbody>
-<tr aria-selected="true" style="background: var(--s3)"><td style="font-weight: 600; white-space: normal">Pipeline steps<br><span class="m" style="font-weight: 400">write, decide, agent and judge, on Runs on · Auto</span></td><td class="m">Local LLM · Qwen3.8 27B<br>judge: its family's vision model</td><td><span class="tag">local</span><br><span style="font-size: 12px; color: var(--t2)">nothing out</span></td><td>On<br><span style="font-size: 12px; color: var(--t2)">a step that names a model keeps it</span></td><td><button class="chip" style="height: 30px">Edit</button></td></tr>
-<tr><td style="font-weight: 600; white-space: normal">Session names<br><span class="m" style="font-weight: 400">names an untitled session after its first run</span></td><td class="m">DeepSeek · deepseek-chat</td><td><span class="tag adm">remote</span><br><span style="font-size: 12px; color: #f2c14e">the prompt to DeepSeek</span></td><td>On<br><span style="font-size: 12px; color: var(--t2)">never over your titles</span></td><td><button class="chip" style="height: 30px">Edit</button></td></tr>
-</tbody>
-</table>
-</div>
-<div class="pgg">
-<div class="pgc">
-<section aria-label="Default model" style="border-radius: 16px; background: var(--s1); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+<tr aria-selected="true" style="background: var(--s3)"><td style="font-weight: 600; white-space: normal">Pipeline steps<br><span class="m" style="font-weight: 400">write, decide, agent and judge, on Runs on · Auto</span></td><td class="m">Local LLM · Qwen3.8 27B<br>judge: its family's vision model</td><td><span class="tag">local</span><br><span style="font-size: 12px; color: var(--t2)">nothing out</span></td><td>On<br><span style="font-size: 12px; color: var(--t2)">a step that names a model keeps it</span></td><td><button class="chip" style="height: 30px" aria-expanded="true">Edit</button></td></tr>
+<tr><td colspan="5" style="padding: 10px; border-bottom: 1px solid var(--s3); white-space: normal">
+<section aria-label="Default model" style="border-radius: 16px; background: var(--s2); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
 <div class="pgh"><h2>Default model</h2></div>
 <span style="font-size: 12px; color: var(--t2)">What Runs on · Auto means for write, decide, agent and judge steps.</span>
 <div role="radiogroup" aria-label="Default model" style="display: flex; flex-direction: column; gap: 8px">
@@ -2127,10 +2124,17 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 <div class="g2"><div class="fl"><label for="pd-prov">Provider</label><select id="pd-prov" class="in" disabled><option>DeepSeek</option><option>Ollama on the Mac</option></select></div><div class="fl"><label for="pd-model">Model</label><select id="pd-model" class="in" disabled><option>deepseek-chat</option></select></div></div>
 <span style="font-size: 12px; color: var(--t2)">Sends nothing out.</span>
 <p class="fine">Your Claude subscription is not offered here: it answers only for you.</p>
+<p class="fine">Each user may run their own pipeline steps on their own subscription, in <a href="#">Assistant</a>.</p>
 <div class="sv"><span style="flex: 1 1 auto"></span><button class="chip" style="height: 34px">Cancel</button><button class="key">Save</button></div>
 </section>
+</td></tr>
+<tr><td style="font-weight: 600; white-space: normal">Session names<br><span class="m" style="font-weight: 400">names an untitled session after its first run</span></td><td class="m">DeepSeek · deepseek-chat</td><td><span class="tag adm">remote</span><br><span style="font-size: 12px; color: #f2c14e">the prompt to DeepSeek</span></td><td>On<br><span style="font-size: 12px; color: var(--t2)">never over your titles</span></td><td><button class="chip" style="height: 30px">Edit</button></td></tr>
+</tbody>
+</table>
 </div>
+<div class="pgg">
 <div class="pgc">
+<span style="font-size: 12px; color: var(--t2)">Session names' Edit instead: Default model closes, this opens under its row</span>
 <section aria-label="Session names" style="border-radius: 16px; background: var(--s1); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
 <div class="pgh"><h2>Session names<button class="i" aria-label="More information" title="When a session nobody titled finishes its first run, this model writes a 2-5 word title from that run's prompt. A title you typed is never replaced. Off until you turn it on.">i</button></h2></div>
 <span style="font-size: 12px; color: var(--t2)">Names an untitled session from its first prompt.</span>
@@ -2142,6 +2146,7 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 <div class="g2"><div class="fl"><label for="sn-prov">Provider</label><select id="sn-prov" class="in"><option>DeepSeek</option></select></div><div class="fl"><label for="sn-model">Model</label><select id="sn-model" class="in"><option>deepseek-chat</option></select></div></div>
 <span style="padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, #f2c14e 14%, transparent); color: #f2c14e; font-size: 12px">Sends the prompt to DeepSeek. Never images or references.</span>
 <span style="font-size: 12px; color: var(--t2)">Users see "named by DeepSeek" once, and a line in the session menu.</span>
+<p class="fine">Each user may name their own sessions with their own subscription, in <a href="#">Assistant</a>.</p>
 <div class="sv"><span style="flex: 1 1 auto"></span><button class="chip" style="height: 34px">Cancel</button><button class="key">Save</button></div>
 </section>
 <section aria-label="Remote models off" style="display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--p0); border: 1px solid var(--s3)">
@@ -2155,7 +2160,7 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 </div>
 </div>
 </main>
-<span class="lbl" style="top: auto; bottom: -1px; border-radius: 10px 10px 0 0">24 · In pipelines · the silent assistant · Default model: what a step's Runs on · Auto means · Session names moved from Admin › AI agents · what leaves the machine per row</span>
+<span class="lbl" style="top: auto; bottom: -1px; border-radius: 10px 10px 0 0">24 · In pipelines · the silent assistant · Edit opens that job's editor right under its row, one at a time (opening one closes the other; Cancel, Save or Esc closes it); the edited row is marked · each editor notes that each user may use their own subscription, in Assistant (alpha.9 row 18) · Default model: what a step's Runs on · Auto means · Session names moved from Admin › AI agents · what leaves the machine per row</span>
 </section>
 <!-- ============ 25 · Providers (plan 33) ============ -->
 <section class="board a5" aria-label="Hub, Providers tab" style="min-height: 960px">

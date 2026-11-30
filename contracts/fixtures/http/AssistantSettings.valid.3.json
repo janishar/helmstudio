@@ -3,6 +3,8 @@
   "provider": "claude-code-bridge-7d1e5c2a",
   "model": "claude-sonnet",
   "personal": true,
+  "name_sessions": true,
+  "run_pipelines": false,
   "web_search": false,
   "search_provider": null,
   "limits": {

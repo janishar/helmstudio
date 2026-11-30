@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Assistant control: the menu as actions, read more, checked work</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Bricolage+Grotesque:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* themes */
+[data-theme="forest"]{--g:#0e1512;--in:#090e0c;--p0:#131c17;--s1:#16201b;--s2:#1e2a24;--s3:#26342d;--s4:#2c3b33;--s5:#32433a;--ln:#3d5146;--dash:#5a7265;--t2:#a9b8ab;--t1:#f0f2e8;--t1b:#dfe5d8;--ib:#354a3f;--it:#cfdacb;--a1:#b9e37a;--on1:#17200a;--a2:#ff8552;--on2:#2b0c02;--shd:#000000}
+[data-theme="ocean"]{--g:#0c1320;--in:#080d17;--p0:#101a2a;--s1:#131d2e;--s2:#1c2940;--s3:#24344f;--s4:#2b3d5c;--s5:#33486b;--ln:#40587f;--dash:#5e779e;--t2:#9fb0c6;--t1:#eaf0f7;--t1b:#d6dfeb;--ib:#33486b;--it:#cdd8e6;--a1:#ff8a6b;--on1:#2b0d05;--a2:#7cc7f2;--on2:#06202e;--shd:#000000}
+[data-theme="aubergine"]{--g:#15101a;--in:#0f0b13;--p0:#1a1421;--s1:#1f1826;--s2:#2b2135;--s3:#352a41;--s4:#3f324d;--s5:#4a3b5a;--ln:#5c4a6e;--dash:#7a678c;--t2:#b3a6b8;--t1:#f3ecf2;--t1b:#e2d8e3;--ib:#4a3b5a;--it:#d9cedc;--a1:#ffb36b;--on1:#2b1500;--a2:#d59bf6;--on2:#230a33;--shd:#000000}
+[data-theme="espresso"]{--g:#17110d;--in:#0f0b08;--p0:#1c1510;--s1:#211914;--s2:#2e231c;--s3:#3a2d24;--s4:#45362b;--s5:#514033;--ln:#655141;--dash:#84705e;--t2:#b8a896;--t1:#f5ece0;--t1b:#e5d9c9;--ib:#514033;--it:#dccfbd;--a1:#f2b84b;--on1:#2a1c00;--a2:#ff8552;--on2:#2b0c02;--shd:#000000}
+[data-theme="oxblood"]{--g:#170e10;--in:#0f0809;--p0:#1c1113;--s1:#221517;--s2:#301d20;--s3:#3c2529;--s4:#472d31;--s5:#54363a;--ln:#694549;--dash:#896266;--t2:#bfa8a6;--t1:#f6ecea;--t1b:#e6d8d6;--ib:#54363a;--it:#dccccb;--a1:#f6c177;--on1:#2b1a00;--a2:#ff7d96;--on2:#33060f;--shd:#000000}
+[data-theme="indigo"]{--g:#0e0f22;--in:#090a18;--p0:#12142b;--s1:#161832;--s2:#20234a;--s3:#292d5c;--s4:#32376c;--s5:#3c417d;--ln:#4b5194;--dash:#6a70b0;--t2:#a5a9cf;--t1:#eceefc;--t1b:#d9dcf3;--ib:#3c417d;--it:#d0d3ee;--a1:#ffc145;--on1:#2b1d00;--a2:#ff7fa8;--on2:#33061a;--shd:#000000}
+[data-theme="parchment"]{--g:#f3ede2;--in:#e9e1d3;--p0:#f8f3ea;--s1:#fbf7ef;--s2:#ffffff;--s3:#efe7d9;--s4:#e6ddcd;--s5:#dcd1be;--ln:#cdbfa8;--dash:#a8987f;--t2:#6e6455;--t1:#1f1a14;--t1b:#3a3228;--ib:#dcd1be;--it:#3a3228;--a1:#c8553d;--on1:#ffffff;--a2:#2f5d8a;--on2:#ffffff;--shd:#b8a688}
+body{margin:0}
+nav button{flex-direction:column!important;width:58px!important;height:54px!important;gap:3px;font-size:10px;font-weight:500}
+nav button::after{content:attr(aria-label)}
+*{text-transform:none!important}
+nav button{height:64px!important;gap:5px!important;background:transparent!important}
+nav button svg{width:36px;height:36px;padding:8px;box-sizing:border-box;border-radius:12px;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -4px 6px color-mix(in srgb, var(--shd) 35%, transparent),0 8px 14px -4px color-mix(in srgb, var(--shd) 70%, transparent)}
+nav button[aria-label="Create"] svg{background:linear-gradient(155deg,#a393ff,#4a2fe0)}
+nav button[aria-label="Pipelines"] svg{background:linear-gradient(155deg,#6cc4ff,#1f5fe0)}
+nav button[aria-label="Gallery"] svg{background:linear-gradient(155deg,#ffb07a,#e0457a)}
+nav button[aria-label="Timeline"] svg{background:linear-gradient(155deg,#ffe07a,#f08a1c)}
+nav button[aria-label="Models"] svg{background:linear-gradient(155deg,#7af5d6,#12967f)}
+/* the shipped alpha.4 rail (shell.tsx): Hub and System grouped for admins, then a divider, Assistant (the drawer) and Settings */
+nav button[aria-label="Hub"] svg{background:linear-gradient(155deg,#d8f58c,#3c9a2e)}
+nav button[aria-label="System"] svg{background:linear-gradient(155deg,#c9ced9,#5b6478)}
+nav button[aria-label="Assistant"] svg{background:linear-gradient(155deg,#b9f0d0,#2f8f6a)}
+nav button[aria-label="Assistant"][aria-expanded="true"]{color:var(--t1)!important}
+nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
+.rsep{width:32px;height:1px;background:var(--s4);display:block}
+.rgrp{display:flex;flex-direction:column;align-items:center;gap:8px;width:56px;padding:6px 0;box-sizing:border-box;border-radius:16px;background:color-mix(in srgb,var(--s3) 55%,transparent)}
+nav button:not([aria-current]) svg{filter:saturate(.55) brightness(.8)}
+nav button[aria-current]{color:var(--t1)!important}
+nav button[aria-current] svg{outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
+main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 -2px 0 color-mix(in srgb, var(--shd) 30%, transparent),0 2px 5px color-mix(in srgb, var(--shd) 45%, transparent)}
+[style*="border-radius: 16px"],[style*="border-radius: 18px"],[style*="border-radius: 14px"]{box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 28px 48px -18px color-mix(in srgb, var(--shd) 85%, transparent),0 10px 18px -10px color-mix(in srgb, var(--shd) 60%, transparent)}
+aside{box-shadow:-28px 0 48px -28px color-mix(in srgb, var(--shd) 80%, transparent)}
+.n{background:linear-gradient(180deg,var(--s3),var(--s1))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 20px 34px -12px color-mix(in srgb, var(--shd) 85%, transparent)!important}
+.pi,.po{box-shadow:0 0 8px currentColor}
+input[type=range]{filter:drop-shadow(0 2px 3px color-mix(in srgb, var(--shd) 60%, transparent))}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--t2)}a:hover{color:var(--t1)}
+nav{gap:14px!important}
+.i{width:18px;height:18px;margin-left:6px;border-radius:50%;border:0;background:var(--ib);color:var(--it);font:600 11px/18px Inter,sans-serif;padding:0;vertical-align:middle;flex:0 0 auto}
+[style*="border-radius: 16px"],[style*="border-radius: 18px"],.set,.crit,.tile{background-image:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 46%)}
+.chip{height:36px;padding:0 12px;border-radius:10px;border:0;background:var(--s4);font-size:13px;font-weight:500}
+.lane{display:flex;align-items:stretch;height:56px}
+.lane>span:first-child{flex:0 0 72px;display:flex;align-items:center;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2)}
+.clip{outline:3px solid var(--s1);outline-offset:-1px;flex:0 0 auto;box-sizing:border-box;height:56px;border-radius:8px;padding:6px 8px;text-align:left;font-size:11px;line-height:14px;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
+.clip b{font-weight:600;font-size:12px;white-space:nowrap}
+.clip small{font-family:'JetBrains Mono',monospace;font-size:10px;white-space:nowrap}
+.act{height:40px;border-radius:10px;border:0;background:var(--s3);font-size:13px;font-weight:500;text-align:left;padding:0 12px}
+/* organic layer */
+[style*="min-height: 960px"]{background-image:radial-gradient(1100px 620px at 14% -12%,rgba(255,196,120,.11),transparent 62%),radial-gradient(900px 640px at 108% 112%,color-mix(in srgb, var(--a1) 7%, transparent),transparent 60%),repeating-linear-gradient(118deg,rgba(255,255,255,.014) 0 1px,transparent 1px 4px)}
+nav{margin:14px 0 14px 14px;border:0!important;border-radius:30px;background:var(--s1);align-self:flex-start;padding:14px 4px!important;flex:0 0 68px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 40px -18px color-mix(in srgb, var(--shd) 80%, transparent)}
+aside{margin:14px 14px 14px 0;border:0!important;border-radius:34px 34px 34px 14px;background:var(--p0)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 28px 48px -20px color-mix(in srgb, var(--shd) 85%, transparent)!important}
+main [style*="border-radius: 16px"]{border-radius:28px 28px 28px 12px!important;border-color:transparent!important}
+main [style*="border-radius: 18px"]{border-radius:32px!important;border-color:transparent!important}
+aside [style*="border-radius: 14px"],aside [style*="border-radius: 12px"],.set,.crit{border-radius:18px 18px 18px 8px!important;border-color:transparent!important}
+.n{border-radius:20px 20px 20px 8px!important;border-color:rgba(255,255,255,.08)}
+button[style*="border-radius: 14px"]{border-radius:20px 20px 20px 8px!important}
+main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 color-mix(in srgb, var(--shd) 28%, transparent),0 3px 6px color-mix(in srgb, var(--shd) 35%, transparent)}
+.pic{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.9)}.pic.pnb{border-color:transparent!important}
+.sbt{width:36px;padding:0}
+.sbt[aria-expanded="true"]{background:var(--s5);box-shadow:inset 0 0 0 1px var(--a2)!important}
+.note{font-size:12px;color:var(--t2);margin:0}</style>
+<style>
+/* Logo A in its own panel above the rail: same form as the rail (width, background, radius, shadow), 14 px apart */
+.rail{flex:0 0 68px;align-self:flex-start;display:flex;flex-direction:column;gap:14px;margin:14px 0 14px 14px}
+.rail>nav,.rail-logo{margin:0!important;flex:none!important;box-sizing:border-box;width:68px;border-radius:30px;background:var(--s1);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 40px -18px color-mix(in srgb, var(--shd) 80%, transparent)}
+.rail-logo{display:flex;justify-content:center;padding:14px 4px}
+.brand{width:36px;height:36px;border-radius:12px 12px 12px 5px;display:flex;align-items:center;justify-content:center;color:var(--on1);background:linear-gradient(155deg,var(--a1),var(--a2));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -4px 6px color-mix(in srgb, var(--shd) 35%, transparent),0 8px 14px -4px color-mix(in srgb, var(--shd) 70%, transparent)}
+</style>
+<style>
+nav button[aria-label="Magic"] svg{background:linear-gradient(155deg,#f2a8ff,#8a3fd6)}
+.frames{display:flex;flex-direction:column;gap:64px;padding:40px 32px 72px}
+.top{display:flex;flex-direction:column;gap:6px}
+.top h1{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:28px;font-weight:700}
+.frame{display:flex;flex-direction:column;gap:12px;min-width:0}
+.frame .note{max-width:1180px;font-size:13px;line-height:19px}
+.fh{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:20px;font-weight:700;display:flex;align-items:center;gap:10px}
+.fn{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--s4);font-size:14px}
+.q{color:var(--t1)}
+.mono{font-family:'JetBrains Mono',monospace}
+.row{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.stp{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2);text-transform:uppercase}
+/* the drawer, as AssistantDrawer (ast drw) */
+.drw{box-sizing:border-box;width:360px;padding:16px;border-radius:34px 34px 34px 14px;background:var(--s1);background-image:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 30%);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 30px 60px -24px color-mix(in srgb,var(--shd) 90%,transparent);display:flex;flex-direction:column;gap:10px}
+.dh{display:flex;align-items:center;gap:8px}
+.dh h2{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:16px;font-weight:700;flex:1 1 auto;display:flex;align-items:center;gap:8px}
+.dh h2 i{width:26px;height:26px;border-radius:9px;background:linear-gradient(155deg,#d8f58c,#3c9a2e);display:block}
+.where{display:flex;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--t2);align-items:center}
+.where span{padding:0 8px;border-radius:999px;background:var(--s3);color:var(--t1b);line-height:20px}
+.thr{display:flex;flex-direction:column;gap:10px}
+.msg{align-self:flex-start;max-width:94%;box-sizing:border-box;padding:8px 12px;border-radius:18px 18px 18px 6px;background:var(--s2);font-size:13px;line-height:19px}
+.msg.me{align-self:flex-end;border-radius:18px 18px 6px 18px;background:var(--s4)}
+.msg p{margin:0}
+.mn{padding:0 3px;border-radius:5px;background:var(--s5);font-family:'JetBrains Mono',monospace;font-size:12px}
+.al{list-style:none;margin:0;padding:4px;border-radius:12px;background:var(--s1);display:flex;flex-direction:column;gap:1px;align-self:stretch;box-shadow:inset 0 0 0 1px var(--s3)}
+.al li{display:flex;align-items:center;gap:8px;min-height:28px;padding:0 4px 0 6px;font-size:12px;line-height:16px;color:var(--t1b)}
+.al li>span{flex:1 1 auto;min-width:0}
+.al svg{flex:0 0 auto}
+.ok{color:#7fd88f}.wait{color:#f2c14e}.skip{color:var(--t2)}.bad{color:#ff8a80}
+.un{height:24px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--t2);font-size:11px;font-weight:500;box-shadow:none!important}
+/* new: the check line (plan 46 §3) */
+.al li.chk{min-height:44px;padding:4px 4px 4px 6px;border-radius:9px;background:color-mix(in srgb,#7fd88f 9%,transparent)}
+.al li.chk.dif{background:color-mix(in srgb,#f2c14e 11%,transparent)}
+.al li.chk.nc{background:transparent}
+.al li.chk b{font-weight:600;color:var(--t1)}
+.al li .fr{flex:0 0 auto;width:56px;height:32px;border-radius:6px;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.al li .fr small{display:block;margin-top:34px}
+.al li.more span{color:var(--t2)}
+.opts{display:flex;flex-direction:column;gap:6px;align-self:stretch}
+.opts button{height:34px;border:0;border-radius:10px;background:var(--s3);font-size:12px;font-weight:500;text-align:left;padding:0 12px}
+.nl{margin:0;padding-left:18px;max-width:700px;font-size:13px;line-height:19px;color:var(--t1b);display:flex;flex-direction:column;gap:8px}
+.nl b{color:var(--t1)}
+.new{padding:0 5px;border-radius:5px;background:color-mix(in srgb,var(--a1) 25%,var(--s4));font-size:10px;font-weight:600;line-height:15px;vertical-align:1px}
+</style>
+</helmet>
+<div data-theme="{{theme}}" style="background: var(--g); color: var(--t1); font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; width: 1440px; min-height: 960px"><div class="frames" style="border-top:0;padding-top:28px">
+<div class="top"><h1>Assistant control</h1><span class="note">plan 46 · alpha.9 row 14 · owner 2026-11-29: <span class="q">"how can we make assitant have more control over the app"</span>, then <span class="q">"Yes, write the plan"</span>. Only the drawer's action list changes: a check line, a read-more line, and a menu item's own words. Drawn without a board OK, for the owner's morning review.</span></div>
+
+<section class="frame" aria-label="Checked: it read the screen back and looked"><h2 class="fh"><span class="fn">1</span>Checked: it read the screen back and looked</h2>
+<p class="note">After a change it reads the screen back, and for a picture or a shot looks at a frame, before it says done. The <b>check line</b> <span class="new">new</span> ends the action list: green tint, an eye, "Checked · " and what it compared, and the frame it looked at (56 × 32, tap opens it in the viewer). The lines above name the menu item it used, in the menu's own words, so you learn where it is.</p>
+<div class="row">
+<div class="drw"><div class="dh"><h2><i></i>Assistant</h2></div>
+<div class="where">Sees <span>Magic · Fox at dusk</span><span>Shot 2 selected</span></div>
+<div class="thr">
+<div class="msg me"><p>Make shot 2 fill the frame, no black bars</p></div>
+<ul class="al" aria-label="What it did">
+<li><svg class="ok" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg><span>Shot 2 › Fit › Fill</span><button class="un">Undo</button></li>
+<li><svg class="ok" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg><span>Applied the change</span></li>
+<li><svg class="ok" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg><span>Read the board back</span></li>
+<li class="chk"><svg class="ok" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span><b>Checked</b> · Shot 2 is set to Fill; at 0:06 the fox fills the frame, no bars</span><span class="fr" style="background-image:url(img/fox-trots-in.jpg)"></span></li>
+</ul>
+<div class="msg"><p>Done: shot 2 fills the frame now (its edges are cropped a little).</p></div>
+</div></div>
+<ol class="nl">
+<li><b>Each press is a line in the menu's words</b>: "Shot 2 › Fit › Fill" is the block menu's Fit submenu and its item. It is the same line whether the user would have used the menu, the key or the toolbar.</li>
+<li><b>Magic edits still come as the board's proposal</b> (Apply / Discard, MagicBoard frame 8); "Applied the change" is your Apply. Timeline edits have Undo, as today.</li>
+<li><b>Read the board back</b> is the screen as the actions left it; <b>Checked</b> compares it with your words. The frame shows only when it looked (pictures and video); sound is checked by its facts.</li>
+</ol></div></section>
+
+<section class="frame" aria-label="Doesn't match: it says so and stops"><h2 class="fh"><span class="fn">2</span>Doesn't match: it says so and stops</h2>
+<p class="note">When what it sees differs, the check line is amber, "Doesn't match · " and what differs. It tries a fix within the same rules (an Undo-able edit; a card for anything that runs), at most twice, then says what is left. It never says done over an amber line.</p>
+<div class="row">
+<div class="drw"><div class="dh"><h2><i></i>Assistant</h2></div>
+<div class="where">Sees <span>Magic · Fox at dusk</span><span>Frame 3 selected</span></div>
+<div class="thr">
+<div class="msg me"><p>Make frame 3 a close-up of the fox</p></div>
+<ul class="al" aria-label="What it did">
+<li><svg class="ok" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg><span>Frame 3 › Framing › Close-up</span><button class="un">Undo</button></li>
+<li><svg class="ok" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg><span>Ran frame 3 · 12 s</span></li>
+<li class="chk dif"><svg class="wait" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg><span><b>Doesn't match</b> · the new frame is a wide shot; the fox is small at the left</span><span class="fr" style="background-image:url(img/fox-dusk-43.jpg)"></span></li>
+</ul>
+<div class="msg"><p>Frame 3 came out wide, not a close-up. I can run it again with "close-up, the fox's face fills the frame" in its prompt. Run it?</p></div>
+<div class="opts"><button>Run it again</button><button>Leave it</button></div>
+</div></div>
+<ol class="nl">
+<li><b>A second run asks</b>: running again spends the GPU, so it is a card or a pick, never automatic (Auto mode's caps still apply when Auto is on).</li>
+<li><b>Two rounds at most</b>: after the second miss it stops with what it saw and what it would try.</li>
+</ol></div></section>
+
+<section class="frame" aria-label="Read more, greyed items, not checked by eye"><h2 class="fh"><span class="fn">3</span>Read more, greyed items, not checked by eye</h2>
+<p class="note">Nothing is cut silently. A part of the screen that does not fit the short summary is named, and reading it is a quiet line. A greyed item is refused with the menu's own reason. With no vision model on your machines the check line is grey and says so.</p>
+<div class="row">
+<div class="drw"><div class="dh"><h2><i></i>Assistant</h2></div>
+<div class="where">Sees <span>Magic · Long film</span><span>Nothing selected</span></div>
+<div class="thr">
+<div class="msg me"><p>Split shot 9 at the playhead and check it</p></div>
+<ul class="al" aria-label="What it did">
+<li class="more"><svg class="skip" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2"/><path d="M8 7h7M8 11h5"/></svg><span>Read more · the Shots lane, 14 blocks</span></li>
+<li><svg class="skip" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><path d="M3 3l18 18"/></svg><span style="color:var(--t2)">Shot 9 › Split at playhead · greyed: Put the playhead on it</span></li>
+<li><svg class="ok" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg><span>Moved the playhead to 0:41.0</span></li>
+<li><svg class="ok" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg><span>Shot 9 › Split at playhead <span class="mono" style="color:var(--t2)">S</span></span><button class="un">Undo</button></li>
+<li class="chk"><svg class="ok" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg><span><b>Checked</b> · Shot 9 is now 9a (2.0 s) and 9b (3.0 s)</span></li>
+<li class="chk nc"><svg class="skip" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><path d="M3 3l18 18"/></svg><span style="color:var(--t2)">Not checked by eye · no vision model on your machines</span></li>
+</ul>
+<div class="msg"><p>Split shot 9 at 0:41. I could not look at the frames: no vision model is set up.</p></div>
+</div></div>
+<ol class="nl">
+<li><b>Read more</b>: the summary listed "Shots lane: 14 blocks" under more, and it read that part whole (pages of 24 000 characters). Today's cut at 8000 characters is gone.</li>
+<li><b>Greyed</b>: the item's own hover reason, in grey with the no-eye mark; then it does what the reason asks (moves the playhead) and presses again.</li>
+<li><b>Checked without a frame</b>: a split is checked by reading the board (lengths, names); the grey line says the picture was not looked at, and why.</li>
+<li><b>Errors first</b>: on a form with red lines (Create's "audio under 2 s" before the pad), the errors are always in the summary, never in read more.</li>
+</ol></div></section>
+
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":5000}}'>
+class Component extends DCLogic {
+state = { theme: null };
+renderVals() {
+return {
+theme: this.state.theme ?? this.props.theme ?? 'forest',
+setTheme: (e) => this.setState({ theme: e.target.value })
+};
+}
+}
+</script>
+</body>
+</html>

@@ -94,6 +94,9 @@ describe("assets", () => {
     fireEvent.change(w, { target: { value: "640" } });
     fireEvent.blur(w);
     expect(within(dlg).getByRole("button", { name: /^640 × 1024/ })).toBeTruthy();
+    // No reference (API 1.125): greyed while the sheet is empty
+    const noRef = within(dlg).getByRole("switch", { name: "No reference" }) as HTMLButtonElement;
+    expect(noRef.disabled).toBe(true);
     fireEvent.click(within(dlg).getByRole("button", { name: /^Make 4/ }));
     // studio makes them (the size picked goes with them), then they are on the sheet
     const views = within(dlg).getByRole("list", { name: "Views" });
@@ -109,6 +112,17 @@ describe("assets", () => {
           .getAllByRole("listitem")
           .map((x) => x.getAttribute("aria-label")),
       ).toEqual(["Front", "Side", "Full figure", "Smiling"]),
+    );
+    // with a sheet, No reference sends reference false (a fresh look; the sheet stays)
+    expect(noRef.disabled).toBe(false);
+    fireEvent.click(noRef);
+    expect(noRef.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(dlg).getByRole("button", { name: /^Make 1/ }));
+    await waitFor(() =>
+      expect(studio.calls.filter((c) => c.path.endsWith("/views")).at(-1)?.body).toMatchObject({
+        views: ["Back"],
+        reference: false,
+      }),
     );
     // the Assets row has it, and Import is the studio's
     expect(screen.getByRole("button", { name: "Asset @mara-2, Character" })).toBeTruthy();

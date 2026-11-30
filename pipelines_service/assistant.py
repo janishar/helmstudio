@@ -53,7 +53,7 @@ import assistant_memory as mem
 import consumer
 import providers
 import remote
-from assistant_check import allowed_handles, check, not_plain, unplanned  # noqa: F401 - not_plain, unplanned: tests
+from assistant_check import allowed_handles, check, not_plain, press_unknown, unplanned  # noqa: F401 - tests
 from assistant_magic import MAGIC_CARDS, MAGIC_RUNS, magic_card, magic_done
 from messaging import schemas
 from messaging.publisher import envelope, send
@@ -71,6 +71,13 @@ WINDOW = 60000  # until the admin sets the model's own (settings.window_tokens)
 # past FOLD_AT of the window the oldest half of the chat folds into its running summary
 FOLD_AT = 0.7
 FOLD_TOKENS, DIGEST_MAX = 700, 2000
+# API 1.114 (alpha.9; owner, 2026-11-29: "make the result_max larger as well"): a tool result keeps up to 32000
+# characters of JSON (was agents.RESULT_MAX, 8000, which cut show_board before a board's later lanes). The default
+# window is 240000 characters and folds at 70%, so one result is under a fifth of what folds.
+# ponytail: fixed, not a share of the window; at the 8000-token minimum window (32000 characters) a big result pushes
+# the oldest of the prompt out by the window's hard cut. A cap per window is the upgrade if that matters.
+RESULT_MAX = 32000
+CUT_HINTS = {"show_board": "read less (show_board blocks or lane)"}
 CHAT_KEEP = 400  # transcript entries kept in the thread; past half of it the chat folds too
 CARDS = ("look_at", "web_search", "forget")
 # API 1.96: the built-in skill read on every Magic board, once per chat, without the model asking
@@ -122,7 +129,8 @@ changed.
 - When a skill fits the ask, or the user wrote @<skill name>, call use_skill first; read_skill_file only for files \
 its guide names.
 - Before you set up or advise on a model, read its guide once in this chat with read_model_guide; to use one of its \
-recipes, set each of its params with change.
+recipes, set each of its params with change. Before you write that model's prompt, read the prompt guide file its \
+guide names (read_model_guide with file) and follow it exactly.
 - The user names takes as [[take:<id>]] (picked with @) and attaches images as a last line "(attached: …)": they are \
 references you can look at and put into the form like any take id.
 - A film's plan is its shot list: save it with save_shots as soon as you write it (again when it changes), and set a \
@@ -131,7 +139,9 @@ shot's take_id when the user picks its take. Any chat reads the saved lists (bel
 order with edit, a marker "Shot N" at each.
 - When the shot the user means is not in a saved list (or there is none), never guess it: ask with an options block \
 (the planned shots left, plan it first, or describe it).
-- Answer in short plain text.
+- Keep every reply compact unless the user asks for more (owner, 2026-11-30): plain text, the result or the question \
+first, a few short lines; no recap of steps your lines above already show, no repeated context, no list of what \
+went right; one line per problem. Explain at length only when asked.
 {answer.RULES}{agents.DATA} Only the lines after "User:" are the user's words.
 
 """
@@ -179,6 +189,7 @@ class State(TypedDict, total=False):
     plan: list  # API 1.69: [[n, has a take], ...] per saved shot list, read before each model call (item 29)
     digest: str  # the running summary of the folded oldest part of the chat
     handles: list  # @handles of the folded part, still usable
+    checkback: bool  # API 1.118 (plan 46 §3): this message's done was sent back once to read it back first
 
 
 # --- the tool catalog and the screen actions (gen/tools, copied from contracts/tools by make gen)
@@ -335,6 +346,14 @@ def prompt(s: State, room: int = WINDOW * 4) -> str:
     parts = transcript(s)
     if s.get("screen"):
         parts.append(_block("The screen now", agents.compact(s["screen"])))
+        # API 1.118: every red line the screen shows (Create's per field and row first), said again where they show
+        if errs := s["screen"].get("errors"):
+            parts.append(_block("The form's errors now: fix these first, and only these", agents.compact(errs)))
+        # the parts the tab left out whole to keep the summary short: named, never cut silently
+        if more := s["screen"].get("more"):
+            parts.append(
+                _block("Left out of the screen summary (readScreen {part} reads one whole)", agents.compact(more))
+            )
     while len(parts) > 2 and sum(map(len, parts)) > room:
         parts.pop(0)
     caps = s["caps"]
@@ -342,6 +361,10 @@ def prompt(s: State, room: int = WINDOW * 4) -> str:
             f"{MODEL_CALLS - caps['model_calls']}.")  # fmt: skip
     if s.get("reask"):
         tail += f"\n\nYour last answer was invalid: {s['reask']}. Answer again."
+    elif s.get("checkback") and unchecked(s):
+        tail += f"\n\n{CHECK_BACK}"
+    elif unchecked(s) and any(t == "check" for t in (s.get("data") or {}).get("tools") or []):
+        tail += "\n\nYou changed something: compare it with what was asked (read it back), then call check before you reply."
     return ("".join(parts) + tail)[-room:]
 
 
@@ -368,8 +391,59 @@ def _time(t: datetime) -> str:
 
 def _entry(c: dict, status: str, result=None, error=None, line=None, undo=False) -> dict:
     return {"role": "call", "id": c["id"], "name": c["name"], "args": c["args"], "kind": c.get("kind", "action"),
-            "status": status, "result": agents.cut_result(result), "error": (error or None) and error[:500],
+            "status": status,
+            "result": agents.cut_result(result, RESULT_MAX, CUT_HINTS.get(c["name"], "ask for less")), "error": (error or None) and error[:500],
             "line": line, "undo": undo}  # fmt: skip
+
+
+# API 1.118 (plan 46 §3): what counts as a change this message (a line with Undo, an Apply, a card's Yes on a write,
+# a generation clicked), and the check that must follow it before a done
+CHANGES = {"edit_board", "restore_board", "run_blocks", "make_views", "design_voice", "save_voice", "send_to_timeline",
+           "create_board"}  # fmt: skip
+CHANGED_LINES = ("You clicked", "Applied", "Auto · ")
+CHECK_BACK = ("You changed something and have not checked it: read it back first (the screen now, show_board or "
+              "show_timeline; board_frame or timeline_frame for what plays at a time; look_at only when the ask "
+              "was about how it looks), call check with what you compared, then reply.")  # fmt: skip
+CHECK_ROUNDS = 2
+CHECK_WORDS = {"matched": "Checked", "differs": "Doesn't match", "not_checked": "Not checked by eye"}
+
+
+def _this(s: State) -> list[dict]:
+    """This message's calls, in order."""
+    pre = f"{s['thread_id']}:{s['msg']}:"
+    return [e for e in s.get("chat") or [] if e.get("role") == "call" and e["id"].startswith(pre)]
+
+
+def _changed(e: dict) -> bool:
+    return e["status"] == "done" and (
+        bool(e.get("undo")) or e["name"] in CHANGES or (e.get("line") or "").startswith(CHANGED_LINES)
+    )
+
+
+def unchecked(s: State) -> bool:
+    """A change this message with no check after it."""
+    calls = _this(s)
+    last = max((i for i, e in enumerate(calls) if _changed(e)), default=-1)
+    return last >= 0 and not any(e["name"] == "check" for e in calls[last + 1 :])
+
+
+def check_line(s: State, c: dict) -> tuple[dict, None, dict]:
+    """check (plan 46 §3): its line in the action list, the frame only on a mismatch (owner, 2026-11-29); after the
+    second mismatch of a message the model is told to stop and say what is left."""
+    a = c["args"]
+    state = a["state"]
+    misses = sum(e["name"] == "check" and e["args"].get("state") == "differs" for e in _this(s))
+    line = {"id": c["id"], "status": "done", "undo": False, "text": f"{CHECK_WORDS[state]} · {a['text']}"[:300],
+            "check": {"state": state, "text": a["text"][:200]}
+            | ({"frame": a["frame"]} if state == "differs" and a.get("frame") else {})}  # fmt: skip
+    if state != "differs":
+        return {"noted": True}, None, line
+    if misses + 1 >= CHECK_ROUNDS:
+        note = ("That is the second miss: stop now and say what you saw and what is left. Never run GPU work "
+                "again to fix it without a card.")  # fmt: skip
+    else:
+        note = "Try one fix within the same rules (an Undo-able edit; a card for anything that runs), then check again."
+    return {"noted": True, "note": note}, None, line
 
 
 # actions with Undo that add something each time (a second node or clip is a real ask), never answered "Already done"
@@ -405,7 +479,7 @@ def _sees(up: dict, s: dict, got: dict) -> None:
 
 # --- Auto mode (API 1.68, contracts/README.md "Assistant: Auto mode")
 
-AUTO_TAKES, AUTO_GPU_MINUTES = 8, 30  # the caps an hour before the admin sets them
+AUTO_TAKES, AUTO_GPU_MINUTES = 40, 120  # the caps an hour before the admin sets them
 RUN_S = 60  # a short voice run's GPU seconds (designVoice's Hear it, hear)
 # the dialogs that save a new item by themselves: (takes, GPU seconds); designVoice's Hear it is a run
 AUTO_DIALOGS = {"saveAsLook": (0, 0), "saveAsElement": (0, 0), "designVoice": (1, RUN_S)}
@@ -499,7 +573,7 @@ class Assistant:
         inp = s["data"]["input"]
         fresh = {"msg": s["turn"], "caps": dict(ZERO), "text": "", "lines": [], "reask": None, "error": None,
                  "queue": [], "pending": None, "resumed": None, "summary_id": None, "steered": [], "seen": [],
-                 "looked": []}  # fmt: skip
+                 "looked": [], "checkback": False}  # fmt: skip
         if inp["kind"] == "summarize":
             return fresh | {"to": "summarize"}
         chat = s.get("chat") or []
@@ -677,6 +751,9 @@ class Assistant:
             if s.get("reask"):
                 return _end("answer", f"The answer was invalid twice: {err}", caps=caps, reask=None)
             return {"caps": caps, "reask": err, "to": "model"}
+        if not calls and not s.get("checkback") and "check" in off and unchecked(s):
+            # API 1.118 (plan 46 §3): a done after a change with no check since goes back once: read it back first
+            return {"caps": caps, "checkback": True, "to": "model"}
         if caps["tool_calls"] + len(calls) > TOOL_CALLS:
             return _end("cap_message", f"Stopped at {TOOL_CALLS} tool calls for one message.", caps=caps)
         # options checked, refs to ids it never read flagged (alpha.2 items 17, 19)
@@ -939,6 +1016,8 @@ class Assistant:
             line = {"id": c["id"], "status": "done", "text": f"Remembered: {a['text']}"[:300], "undo": True,
                     "memory_id": iid}  # fmt: skip
             return {"id": iid}, None, line
+        if name == "check":
+            return check_line(s, c)
         if name == "save_shots":
             if caps["memory_writes"] >= MEMORY_WRITES:
                 return None, f"at most {MEMORY_WRITES} memory writes per message", None
@@ -976,8 +1055,9 @@ class Assistant:
             n = len(r["stopped"])
             text = f"Stopped {n} run{'s' * (n != 1)}" if n else "Nothing was running"
             line = {"id": c["id"], "status": "done", "text": text, "undo": False}
-        elif name == "read_model_guide":  # API 1.71
-            line = {"id": c["id"], "status": "done", "text": f"Read the {r['title']} guide"[:300], "undo": False}
+        elif name == "read_model_guide":  # API 1.71; a file from 1.121
+            text = f"Read {a['file']} · {r['title']}" if a.get("file") else f"Read the {r['title']} guide"
+            line = {"id": c["id"], "status": "done", "text": text[:300], "undo": False}
         elif name == "read_skill_file":
             title = next(
                 (k["title"] for k in s["data"].get("skills") or [] if k["name"] == a["skill"]),
@@ -1089,7 +1169,7 @@ class Assistant:
         got = magic_card(c, reply["preview"]) if "preview" in reply else magic_done(c, reply)
         if not auto:
             return got
-        if "result" in reply:
+        if "started" in (reply.get("result") or {}):  # upscale's plan: true started nothing
             r = reply["result"]
             await self.auto_spend(s, c["id"], len(r["started"]), r.get("seconds"))
         # board frames started without asking: they count too

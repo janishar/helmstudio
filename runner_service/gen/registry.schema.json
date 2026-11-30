@@ -362,7 +362,11 @@
         "min_s": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "media only (API 1.22): the shortest it reads, in seconds: a take shorter is refused (`take <id> lasts <d> s; this input takes at least <min_s> s`), and with trim so is a shorter part (`the part lasts <d> s; …`)"
+          "description": "media only (API 1.22): the shortest it reads, in seconds: a take shorter is refused (`take <id> lasts <d> s; this input takes at least <min_s> s`), and with trim so is a shorter part (`the part lasts <d> s; …`); with `pad` neither is refused"
+        },
+        "pad": {
+          "const": true,
+          "description": "media only (API 1.117), with min_s and accepts [audio]: a take or part shorter than min_s is not refused; the pack reads it padded with silence at its end to min_s (ffmpeg apad), and max_total_s counts it as min_s (MiniMax H3's audio references; Create shows `0.9 s · padded to 2.0 s`). Absent = refused"
         },
         "script": {
           "type": "boolean",
@@ -1127,7 +1131,11 @@
         "min_s": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "media only (API 1.22): the shortest it reads, in seconds: a take shorter is refused (`take <id> lasts <d> s; this input takes at least <min_s> s`), and with trim so is a shorter part (`the part lasts <d> s; …`)"
+          "description": "media only (API 1.22): the shortest it reads, in seconds: a take shorter is refused (`take <id> lasts <d> s; this input takes at least <min_s> s`), and with trim so is a shorter part (`the part lasts <d> s; …`); with `pad` neither is refused"
+        },
+        "pad": {
+          "const": true,
+          "description": "media only (API 1.117), with min_s and accepts [audio]: a take or part shorter than min_s is not refused; the pack reads it padded with silence at its end to min_s (ffmpeg apad), and max_total_s counts it as min_s (MiniMax H3's audio references; Create shows `0.9 s · padded to 2.0 s`). Absent = refused"
         },
         "optional": {
           "const": true,
@@ -2058,8 +2066,8 @@
                         "sources": {
                           "type": "array",
                           "minItems": 1,
-                          "maxItems": 4,
-                          "description": "from API 1.33: more repos a download fetches after `source`, into the same folder (`dir`), in order (a community pre-quantized variant: configs from the official repo, weights from the community one). Each is planned as `source` is; a path two of them list fails the plan. The licence, must_accept and gated of the whole download are `source`'s. Absent: `source` alone",
+                          "maxItems": 8,
+                          "description": "from API 1.33 (at most 8 from API 1.122: Revoice's helpers): more repos a download fetches after `source`, into the same folder (`dir`), in order (a community pre-quantized variant: configs from the official repo, weights from the community one). Each is planned as `source` is; a path two of them list fails the plan. The licence, must_accept and gated of the whole download are `source`'s. Absent: `source` alone",
                           "items": {
                             "type": "object",
                             "required": [
@@ -4119,6 +4127,19 @@
           "maxLength": 24576,
           "description": "assistant.md as written; read into a chat by read_model_guide"
         },
+        "files": {
+          "type": "object",
+          "maxProperties": 8,
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,59}\\.(md|txt)$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536
+          },
+          "description": "from API 1.121: the pack's guide/ folder, file name to text (.md or .txt, each at most 65536 characters); read one whole with read_model_guide `file`. Absent = none"
+        },
         "recipes": {
           "type": "array",
           "maxItems": 24,
@@ -4176,7 +4197,7 @@
         "fields"
       ],
       "additionalProperties": false,
-      "description": "API 1.81: what Magic's standard request (MagicRequest) fills in this workflow. `fields` maps each shared field the workflow supports to the param it fills; a field it leaves out is greyed in Magic for this model; every other param is its Advanced. The fields: prompt and line (a text or string param), refs (a rows param whose items have an Image field: the @ picks' pictures, in order), first and last (an image param, or a rows param whose items have an Image field and a `position: seconds` field: a row at the clip's first or last frame; such a rows param left empty bypasses its node), length (a frames param: the block's length on the param's grid; from 1.85 also a float param: the block's seconds, music and sound), width and height (int params: the board's size, or the request's), seed (a seed param), voice (a voice param); from 1.85 (plan 39 phase H) lyrics (a text or string param), instrumental (a bool param: true when the lyrics are empty), key (an enum param: the request's key when it is one of its values), bpm (an int param) and from (a media param that accepts video: the shot's video take, MMAudio's video to sound). The kind must fit the workflow's media (image: image; video: video; voice, music and sound: audio). Checked by the runner at start and by contracts-check.",
+      "description": "API 1.81: what Magic's standard request (MagicRequest) fills in this workflow. `fields` maps each shared field the workflow supports to the param it fills; a field it leaves out is greyed in Magic for this model; every other param is its Advanced. The fields: prompt and line (a text or string param), refs (a rows param whose items have an Image field: the @ picks' pictures, in order), first and last (an image param, or a rows param whose items have an Image field and a `position: seconds` field: a row at the clip's first or last frame; such a rows param left empty bypasses its node), length (a frames param: the block's length on the param's grid; from 1.85 also a float param: the block's seconds, music and sound), width and height (int params: the board's size, or the request's), seed (a seed param), voice (a voice param); from 1.85 (plan 39 phase H) lyrics (a text or string param), instrumental (a bool param: true when the lyrics are empty), key (an enum param: the request's key when it is one of its values), bpm (an int param) and from (a media param that accepts video: the shot's video take, MMAudio's video to sound); from 1.116 refs on a video workflow too, with ref_videos and ref_audios (rows params whose items have a media field accepting video, audio: the request's video and audio takes; MiniMax H3 References). The kind must fit the workflow's media (image: image; video: video; voice, music and sound: audio). Checked by the runner at start and by contracts-check.",
       "properties": {
         "kind": {
           "enum": [
@@ -4272,6 +4293,16 @@
               "type": "string",
               "pattern": "^[a-z][a-z0-9_]{0,63}\\.[a-z][a-z0-9_]{0,63}$",
               "description": "<node id>.<param> of this workflow"
+            },
+            "ref_videos": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}\\.[a-z][a-z0-9_]{0,63}$",
+              "description": "API 1.116: <node id>.<param>, a rows param whose items have a media field accepting video: the request's video-take refs"
+            },
+            "ref_audios": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}\\.[a-z][a-z0-9_]{0,63}$",
+              "description": "API 1.116: <node id>.<param>, a rows param whose items have a media field accepting audio: the request's audio-take refs"
             }
           }
         },

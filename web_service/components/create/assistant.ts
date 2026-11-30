@@ -14,7 +14,9 @@ import {
   type Outcome,
 } from "@/lib/assistant";
 import type { ScreenSpec } from "@/components/assistant/tools";
+import type { Item as MenuEntry } from "@/components/context-menu";
 import { hasSound, takeById, type LibraryAsk } from "@/components/assistant/library";
+import { findItem, pick, refusal } from "@/lib/menu-press";
 import type { VoiceCtx } from "@/components/create/voices";
 import { canvasOf } from "@/components/create/form";
 import { frameTake } from "@/components/create/frame-in";
@@ -28,13 +30,17 @@ import { clipOf } from "@/lib/video";
 import {
   aspectOf,
   display,
+  isRef,
   optionBlocked,
   readValue,
+  same,
   toRaw,
   type Field,
   type Raw,
 } from "@/lib/workflow";
 import { mentioned } from "@/lib/mentions";
+import { factsOf, mediaItem, mediaValueError } from "@/lib/source";
+import { mentionOf } from "@/lib/refs";
 
 type Workflow = S<"Workflow">;
 type Take = S<"Take">;
@@ -50,7 +56,16 @@ export type CreateCtx = {
   fields: Field[];
   raws: Record<string, Raw>;
   held: Record<string, Raw>;
-  inputs: Record<string, unknown>;
+  /** the red lines the Inspector shows under its fields, by field key (studio's 422s, the param rules) */
+  errors: Record<string, string>;
+  /** every param rule the form breaks (an item field's text starts `<key>[n].`: its row's red line) */
+  rules: { key: string; text: string }[];
+  /** the form's own error lines as shown ("Some settings are not valid: see the Inspector.") */
+  formLines: string[];
+  /** a take of a media row, from the tab's cache: undefined while it loads, null when it is gone */
+  take: (id: string) => Take | null | undefined;
+  /** an enum's options a missing add-on greys, with why (useAddonGates; the option chips and presets show it) */
+  valueBlocks: Record<string, Record<string, string>>;
   change: (key: string, raw: Raw) => void;
   restore: (key: string, raw: Raw | undefined) => void;
   switchTo: (id: string) => void;
@@ -68,6 +83,10 @@ export type CreateCtx = {
   modelList: S<"ModelList"> | null;
   hosts: S<"Host">[] | null;
   view: "studio" | "graph";
+  /** plan 46: a take's or a failed run's right-click menu by its id (create.tsx takeMenuOf, failMenuOf) */
+  menu?: (
+    on: string,
+  ) => { title: string; items: MenuEntry[]; load?: () => Promise<MenuEntry[]> } | null;
   setView: (v: "studio" | "graph") => void;
   newSession: () => Promise<string>;
   session?: S<"StudioSession">;
@@ -119,12 +138,70 @@ const takeName = (t?: Take) => t?.title || "the take";
 const modelText = (c: CreateCtx) =>
   [c.family ?? c.workflow?.title, c.picks[0]?.v.title].filter(Boolean).join(" · ");
 
-/** Why the preset is greyed (it switches on a node whose add-on is missing), as the Preset chips say. */
-const presetBlock = (values: Record<string, Value>, blocks: Record<string, string>) =>
+/** What to do about a greyed value, for the model: get the add-on, or pick another version. */
+const fixOf = (why: string) =>
+  / not downloaded/.test(why)
+    ? `${why}: get it in Models, or pick another value`
+    : / does not run on /.test(why)
+      ? `${why}: pick another version, or another value`
+      : why;
+
+/** Why the preset is greyed, as the Preset chips say: it switches on a node whose add-on is missing, or sets a value
+ * a missing add-on greys (MiniMax H3's Turbo with references needs the Turbo Ref LoRA). */
+const presetBlock = (
+  values: Record<string, Value>,
+  blocks: Record<string, string>,
+  valueBlocks: Record<string, Record<string, string>> = {},
+) =>
   Object.entries(values).flatMap(([k, v]) => {
     const [node, param] = k.split(".");
-    return param === "bypass" && v === false && blocks[node] ? [blocks[node]] : [];
+    if (param === "bypass" && v === false && blocks[node]) return [blocks[node]];
+    const why = valueBlocks[k]?.[String(v)];
+    return why ? [fixOf(why)] : [];
   })[0];
+
+type FormError = { key?: string; field?: string; row?: string; text: string };
+
+/** The form's errors as the user sees them (plan 18 §22.4): each field's red line, each media row's (`<Audio 1>`),
+ * each row a param rule names, then the form's own lines. The model reads these first. */
+export function formErrors(c: CreateCtx): FormError[] {
+  const out: FormError[] = [];
+  for (const f of c.fields) {
+    const field = label(f);
+    if (c.errors?.[f.key]) out.push({ key: f.key, field, text: c.errors[f.key] });
+    const m = mediaItem(f.param);
+    const raw = c.raws[f.key] ?? f.initial;
+    if (!m || !Array.isArray(raw)) continue;
+    (raw as S<"RowItem">[]).forEach((r, i) => {
+      const v = r[m[0]];
+      const t = isRef(v) ? c.take(v.take_id) : undefined;
+      const e = t !== undefined && mediaValueError(m[1], v as S<"MediaRef">, t && factsOf(t));
+      if (e) out.push({ key: f.key, field, row: mentionOf(f.param, i + 1), text: e });
+    });
+  }
+  for (const r of c.rules ?? []) {
+    const f = c.fields.find((x) => x.key === r.key);
+    const m = f && r.text.slice(r.key.length).match(/^\[(\d+)\]\.\w+: (.*)$/);
+    if (f && m)
+      out.push({ key: f.key, field: label(f), row: mentionOf(f.param, Number(m[1])), text: m[2] });
+  }
+  return [...out, ...(c.formLines ?? []).map((text) => ({ text }))];
+}
+
+/** A field as the summary shows it: its value even when it is the workflow's own (`default`), a clip length also in
+ * seconds. Before alpha.9 it read the run's inputs, which leave defaults out: a set to the default read back empty. */
+function fieldValue(c: CreateCtx, f: Field) {
+  const raw = c.raws[f.key] ?? toRaw(f.initial, f.param);
+  const r = f.optional && raw === "" ? { value: null } : readValue(f.param, raw);
+  if (!("value" in r)) return { value: raw ?? null };
+  const v = r.value;
+  const fps = f.param.type === "frames" ? clipOf(c.fields, c.raws)?.fps : undefined;
+  return {
+    value: v ?? null,
+    ...((same(v, f.initial) || (v === -1 && f.initial === null)) && { default: true }),
+    ...(fps && typeof v === "number" && { seconds: Math.round((v / fps) * 10) / 10 }),
+  };
+}
 
 function setLook(c: CreateCtx, g: string, value: unknown): Outcome {
   const name = lookGroupLabel(g);
@@ -166,8 +243,10 @@ function change(c: CreateCtx, key: string, value: unknown): Outcome {
   const opts = f.param.enum;
   if (opts && !opts.includes(String(raw)))
     return failed(`${label(f)}: ${String(raw)} is not one of ${opts.join(", ")}`);
-  const blocked = opts && optionBlocked(f, String(raw), c.fields, c.raws);
-  if (blocked) return failed(`${label(f)}: ${blocked}`);
+  const blocked =
+    opts &&
+    (optionBlocked(f, String(raw), c.fields, c.raws) || c.valueBlocks?.[key]?.[String(raw)]);
+  if (blocked) return failed(`${label(f)}: ${String(raw)} · ${fixOf(blocked)}`);
   const read = readValue(f.param, raw);
   // a clip's length reads in seconds (owner, 2026-11-25); the model is also told the frames
   const fps = f.param.type === "frames" ? clipOf(c.fields, c.raws)?.fps : undefined;
@@ -303,6 +382,43 @@ export function createTools(c: CreateCtx): ScreenSpec {
       { text: "Turn my last take into a 5 s clip", sub: "switches to Video" },
       { text: "Why did my last run fail?", sub: "reads the run and explains" },
     ],
+    // the screen's `errors` (API 1.118): the model fixes these first; never cut, never left out
+    errors: () => formErrors(c),
+    // plan 46 phase 4 (owner: Create and the Gallery first): a take's menu by its id (the shown one: `selection`)
+    menu: (on) => c.menu?.(on === "selection" ? (c.shownTake?.id ?? "") : on) ?? null,
+    selected: () => (c.shownTake ? "selection" : null),
+    // plan 46: nothing that spends or deletes without a card. A failed run's Retry posts a new GPU run: the Generate
+    // card; its Delete removes the run at once: the delete card. A take's Delete opens the screen's own confirm.
+    press: async (on, id, value) => {
+      const m = c.menu?.(on === "selection" ? (c.shownTake?.id ?? "") : on);
+      if (!m) return failed(`Press · nothing called ${on} on Create`);
+      const f = findItem(m.load ? await m.load() : m.items, id, [m.title]);
+      const no = refusal(f, id, value);
+      if (no) return no;
+      const line = f!.path.join(" › ");
+      if (id === "run.retry")
+        return {
+          card: {
+            kind: "generate",
+            title: "Run it again?",
+            rows: [["Run", line]],
+            tags: ["uses the GPU"],
+            go: "GENERATE",
+            fine: "The same as Retry on the failed run: a new run, and the failed one goes.",
+          },
+          yes: async () => (pick(f!.item), done(`You clicked GENERATE · ${line}`)),
+        };
+      if (id === "run.delete")
+        return deleteCard(
+          `Delete · ${line}`,
+          "The failed run",
+          "The session and its other runs and takes",
+          "This can't be undone. The same as Delete on the failed run.",
+          async () => (pick(f!.item), done(`Deleted · ${line}`)),
+        );
+      pick(f!.item, value);
+      return done(line);
+    },
     summary: () => ({
       view: c.view,
       session: c.session ? { id: c.session.id, title: c.session.title } : null,
@@ -327,9 +443,10 @@ export function createTools(c: CreateCtx): ScreenSpec {
         key: f.key,
         label: label(f),
         type: f.param.type,
-        value: c.inputs[f.key] ?? null,
+        ...fieldValue(c, f),
         ...(f.param.enum && { options: f.param.enum }),
         ...(c.blocks[f.node] && { greyed: c.blocks[f.node] }),
+        ...(c.valueBlocks?.[f.key] && { greyed_options: c.valueBlocks[f.key] }),
       })),
       looks: c.tiles
         .filter((t) => t.startsWith("look:"))
@@ -354,10 +471,10 @@ export function createTools(c: CreateCtx): ScreenSpec {
             on: v.hosts.filter((h) => h.state === "present").map((h) => h.host),
           })),
         ),
-      presets: Object.entries(w?.studio?.presets ?? {}).map(([name, values]) => ({
-        name,
-        ...(presetBlock(values, c.blocks) && { greyed: presetBlock(values, c.blocks) }),
-      })),
+      presets: Object.entries(w?.studio?.presets ?? {}).map(([name, values]) => {
+        const why = presetBlock(values, c.blocks, c.valueBlocks);
+        return { name, ...(why && { greyed: why }) };
+      }),
       run_on: {
         chosen: c.runOn?.host ?? "auto",
         machines: c.machines.map((m) => {
@@ -410,7 +527,7 @@ export function createTools(c: CreateCtx): ScreenSpec {
         const all = w?.studio?.presets ?? {};
         const key = Object.keys(all).find((k) => k.toLowerCase() === String(name).toLowerCase());
         if (!key) return failed(`Preset · no preset ${String(name)}`);
-        const why = presetBlock(all[key], c.blocks);
+        const why = presetBlock(all[key], c.blocks, c.valueBlocks);
         if (why) return failed(`Preset ${key}: ${why}`);
         const set = Object.entries(all[key]).flatMap(([k, v]) => {
           const f = c.all.find((x) => x.key === k);

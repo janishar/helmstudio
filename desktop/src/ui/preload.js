@@ -15,4 +15,7 @@ contextBridge.exposeInMainWorld('helm', {
   onUpd: (cb) => ipcRenderer.on('upd', (_e, u) => cb(u)),
   updHello: () => ipcRenderer.invoke('upd-hello'),
   upd: (action) => ipcRenderer.send('upd', action),
+  // the settings window: the VM's size now, stack.json's and this Mac's limits; Save -> {error} | {later} | {restart}
+  vmHello: () => ipcRenderer.invoke('vm-hello'),
+  vmSave: (vm) => ipcRenderer.invoke('vm-save', vm),
 });

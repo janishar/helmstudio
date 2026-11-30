@@ -42,6 +42,21 @@ var inputName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 // callID is a tool call's id: <the turn's idempotency key>:<call index> (req.studio.tools call_id).
 var callID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:(0|[1-9][0-9]{0,2}):[1-9][0-9]{0,3}:[a-z][a-z0-9_]{0,63}:(0|[1-9][0-9]{0,4}):t[0-9]{1,2}r?:[0-3]$`)
 
+type callKey struct{}
+
+// withCall is ctx naming the tool call it answers, for internalErr's log line.
+func withCall(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, callKey{}, id)
+}
+
+// internalErr logs an internal error's real cause with its call id and tells the model only what failed ("internal
+// error: <what>"), so a failure never hides: what is a fixed phrase, never the cause (it may name tables or paths).
+func internalErr(ctx context.Context, what string, err error) message.ToolsReply {
+	id, _ := ctx.Value(callKey{}).(string)
+	log.Printf("studio.tools %s: %s: %v", id, what, err)
+	return toolErr("internal", "internal error: %s", what)
+}
+
 // toolErr is a refusal told to the model: {error, code}.
 func toolErr(code, format string, args ...any) message.ToolsReply {
 	text := fmt.Sprintf(format, args...)

@@ -46,6 +46,9 @@ type Param struct {
 	MinS      float64  `json:"min_s,omitempty"`
 	MaxTotalS float64  `json:"max_total_s,omitempty"`
 	NotWith   []string `json:"not_with,omitempty"`
+	// API 1.117, media with min_s: a take or part under min_s is read padded with silence to it, not refused, and
+	// max_total_s counts it as min_s (MiniMax H3's audio references)
+	Pad bool `json:"pad,omitempty"`
 	// API 1.37: a rows item's media field that may be left empty (MiniMax H3's soundtrack); not the item's media field
 	Optional bool `json:"optional,omitempty"`
 	// text only (API 1.32, contracts/README.md "Dialogue and Timeline audio"): a dialogue script, expanded into the
@@ -727,6 +730,19 @@ func (m Model) Plan(variant, precision, workflow string) (MemoryPlan, bool) {
 
 // IsText reports whether a graph answers text (API 1.14): an answer node with its text wired. Such a workflow makes
 // no take; only a pipeline's judge, write and decide nodes run it.
+// IsRevoice: a Revoice workflow (API 1.122, contracts/README.md Revoice), a node whose kind ends in /revoice or
+// /revoice_scan or is revoice/scan; from API 1.124 an Upscale workflow too (a seedvr2/upscale or echo/upscale node,
+// never ltx/upscale). It runs only through its own routes and dialog: never listed, never a use.
+func IsRevoice(nodes map[string]Node) bool {
+	for _, node := range nodes {
+		if strings.HasSuffix(node.Kind, "/revoice") || strings.HasSuffix(node.Kind, "/revoice_scan") || node.Kind == "revoice/scan" ||
+			node.Kind == "seedvr2/upscale" || node.Kind == "echo/upscale" {
+			return true
+		}
+	}
+	return false
+}
+
 func IsText(nodes map[string]Node) bool {
 	for _, node := range nodes {
 		if _, ok := node.In["text"]; ok && node.Kind == "answer" {

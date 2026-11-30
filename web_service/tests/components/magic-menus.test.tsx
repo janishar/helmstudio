@@ -12,13 +12,14 @@ import {
   laneMenu,
   multiMenu,
   sectionMenu,
+  soundMenu,
   tieMenu,
   turnMenu,
   effectMenu,
   viewMenu,
   type Act,
 } from "@/components/magic/menus";
-import { joins, type Doc } from "@/lib/magic";
+import { joins, type Block, type Doc, type Lane } from "@/lib/magic";
 import { sampleBoard } from "@/lib/magic-fixture";
 
 afterEach(() => {
@@ -80,6 +81,7 @@ describe("a block's menu, by kind", () => {
       "Run",
       "Run up to here",
       "Compare takes",
+      "Upscale…",
       "Pin take",
       "-",
       "Split at playhead",
@@ -89,7 +91,9 @@ describe("a block's menu, by kind", () => {
       "Add effect",
       "Tie to",
       "Make sound from video",
+      "Use as reference in",
       "Use last frame in a new shot",
+      "Turn off",
       "-",
       "Delete",
     ]);
@@ -148,6 +152,7 @@ describe("a block's menu, by kind", () => {
       "-",
       "Duplicate",
       "Move to lane",
+      "Turn off",
       "-",
       "Delete",
     ]);
@@ -166,6 +171,7 @@ describe("a block's menu, by kind", () => {
       "Run",
       "Play",
       "Model",
+      "Use as reference in",
       "-",
       "Louder (+3 dB)",
       "Quieter (−3 dB)",
@@ -183,6 +189,7 @@ describe("a block's menu, by kind", () => {
       "-",
       "Duplicate",
       "Move to lane",
+      "Turn off",
       "-",
       "Delete",
     ]);
@@ -216,12 +223,14 @@ describe("a block's menu, by kind", () => {
       "Redraw",
       "Style",
       "Replace with an image",
+      "Use as reference in",
       "Fit",
       "-",
       "Generate from board",
       "Rough cut from here",
       "-",
       "Duplicate",
+      "Turn off",
       "-",
       "Delete",
     ]);
@@ -254,6 +263,7 @@ describe("a block's menu, by kind", () => {
       "Time",
       "Add effect",
       "Duplicate",
+      "Turn off",
       "-",
       "Delete 3",
     ]);
@@ -283,6 +293,7 @@ describe("the other things on the board", () => {
       "Move up",
       "Move down",
       "Hide",
+      "Turn off lane",
       "New lane below",
       "-",
       "Delete lane",
@@ -384,6 +395,8 @@ describe("phase E: assets, views and the Gallery", () => {
     const mara = assetMenu(a, a.doc.assets[0]);
     expect(labels(mara.items)).toEqual([
       "Open",
+      "Use as reference in",
+      "Use voice as reference in", // API 1.120: Mara has a voice
       "Show where used",
       "Copy @mara",
       "Make views",
@@ -530,5 +543,83 @@ describe('Stop runs (owner, 2026-11-27: "yes build it")', () => {
     expect(labels(blockMenu(a, f).items)[1]).toBe("Stop");
     expect(labels(blockMenu({ ...a, stop: undefined }, f).items)[1]).toBe("Redraw");
     expect(labels(blockMenu(actOn(), block(a.doc, "s2")).items)[1]).toBe("Run");
+  });
+});
+
+describe("sound and Turn off (API 1.115, SoundAndDisable frame 6)", () => {
+  it("a shot with sound: Sound › with Mute, the level and Detach sound", () => {
+    const a = actOn();
+    const s1 = block(a.doc, "s1");
+    (a.takes[s1.pinned!] as { has_audio?: boolean }).has_audio = true;
+    const m = blockMenu(a, s1);
+    const sound = item(m.items, "Sound");
+    expect(labels(sound.items!)).toEqual([
+      "Mute sound",
+      "Louder (+3 dB)",
+      "Quieter (−3 dB)",
+      "Reset level",
+      "-",
+      "Detach sound",
+      "Revoice…",
+    ]);
+    item(sound.items!, "Mute sound").onPick!();
+    expect(a.edit).toHaveBeenCalledWith({ op: "block", id: "s1", set: { mute: true } });
+    item(sound.items!, "Detach sound").onPick!();
+    expect(a.edit).toHaveBeenCalledWith([{ op: "detach", id: "s1" }]);
+    // a take without sound has no Sound ›
+    expect(labels(blockMenu(a, block(a.doc, "s3")).items)).not.toContain("Sound");
+  });
+  it("Sound › Revoice… (API 1.123): opens the dialog; greyed No sound, Turned off, Put sound back first, No Revoice model", () => {
+    const revoice = vi.fn();
+    const a = actOn({ revoice, revoiceFlows: ["echo-revoice"] });
+    const s1 = block(a.doc, "s1") as Block & { off?: boolean };
+    const t = a.takes[s1.pinned!] as { has_audio?: boolean };
+    t.has_audio = true;
+    const row = () => item(soundMenu(a, s1).items, "Revoice…");
+    expect(row().off).toBeUndefined();
+    row().onPick!();
+    expect(revoice).toHaveBeenCalledWith("s1");
+    // the strip's own menu has the same row
+    expect(labels(soundMenu(a, s1).items)).toContain("Revoice…");
+    expect(item(soundMenu({ ...a, revoiceFlows: ["ltx-video"] }, s1).items, "Revoice…").off).toBe(
+      "No Revoice model: Models",
+    );
+    // unknown yet: not greyed (the scan's 409 says why)
+    expect(item(soundMenu({ ...a, revoiceFlows: null }, s1).items, "Revoice…").off).toBeUndefined();
+    t.has_audio = false;
+    expect(row().off).toBe("No sound in this take");
+    t.has_audio = true;
+    // detached: muted, a sound block tied to it shows its take
+    a.doc.blocks.push({
+      ...s1,
+      id: "snd",
+      kind: "sound",
+      lane: s1.lane,
+      name: "Shot 1 · sound",
+      takes: [s1.pinned!],
+      pinned: s1.pinned,
+      mute: undefined,
+    } as Block);
+    a.doc.links.push({ block: "snd", to: ["s1"] } as Doc["links"][number]);
+    const muted = { ...s1, mute: true } as Block;
+    expect(item(soundMenu(a, muted).items, "Revoice…").off).toBe("Put sound back first");
+    s1.off = true;
+    expect(row().off).toBe("Turned off");
+    expect(row().onPick).toBeUndefined();
+  });
+  it("an off shot: Run greyed Turned off, Turn on; an off lane's block turns its lane on", () => {
+    const a = actOn();
+    const s2 = block(a.doc, "s2") as Block & { off?: boolean };
+    s2.off = true;
+    const m = blockMenu(a, s2);
+    expect(labels(m.items)).toEqual(["Open", "Run", "Play", "Turn on", "-", "Delete"]);
+    expect(item(m.items, "Run").off).toBe("Turned off");
+    item(m.items, "Turn on").onPick!();
+    expect(a.edit).toHaveBeenCalledWith([{ op: "block", id: "s2", set: { off: null } }]);
+    const lines = a.doc.lanes.find((l) => l.id === "lines") as Lane & { off?: boolean };
+    lines.off = true;
+    expect(labels(blockMenu(a, block(a.doc, "v1")).items)).toContain("Turn on lane");
+    expect(item(laneMenu(a, lines).items, "Run lane").off).toBe("Turned off");
+    expect(labels(laneMenu(a, lines).items)).toContain("Turn on lane");
   });
 });

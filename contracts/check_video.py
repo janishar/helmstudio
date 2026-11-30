@@ -69,6 +69,7 @@ def position_errors(nodes: dict, palette: dict) -> list[str]:
 
 
 # ---------------------------------------------------------------- media inputs (README, "Media inputs")
+UPSCALE_KINDS = ("seedvr2/upscale", "echo/upscale")  # API 1.124: Upscale runs only through its route (never ltx/upscale)
 LTX_MAX_FRAMES = 321  # ltx/duration's max: the longest clip retake, extend and audio to video make
 
 
@@ -114,10 +115,17 @@ def audio_map(in_s: float, out_s: float, fps: float) -> dict:
     return {"frames": f, "map": {"offset_s": -in_s, "new_in_s": 0, "new_out_s": f / fps}}
 
 
+def take_name(take: dict) -> str:
+    """How a 422 names a take (API 1.117): its title in quotes (30 characters, then …), else its id."""
+    t = (take.get("title") or "").strip()
+    return f"“{t[:30].rstrip()}…”" if len(t) > 30 else f"“{t}”" if t else take["id"]
+
+
 def media_fit(p: dict, take: dict) -> str | None:
     """Why a take does not fit a `media` param (the 422 text after `<node>.<param>: `), else None. A trim part longer
-    than max_s is the value's own 422 (README, Media inputs); an offer caps it instead."""
-    tid, kinds = take["id"], p["accepts"]
+    than max_s is the value's own 422 (README, Media inputs); an offer caps it instead. API 1.117: with `pad` a take
+    under min_s fits (read padded with silence to min_s); a take is named by take_name."""
+    tid, kinds = take_name(take), p["accepts"]
     picture = take["kind"] == "video" and "video" in kinds
     if not picture and not ("audio" in kinds and take["kind"] in ("audio", "video") and take.get("has_audio", True)):
         return f"take {tid} has no sound" if kinds == ["audio"] else f"take {tid} is not a video"
@@ -125,7 +133,7 @@ def media_fit(p: dict, take: dict) -> str | None:
         return f"take {tid} is {take['width']} × {take['height']}; this input needs sides on a {p['grid']} px grid"
     if picture and p.get("max_frames") and take["frames"] > p["max_frames"]:
         return f"take {tid} has {take['frames']} frames; this input takes at most {p['max_frames']}"
-    if p.get("min_s") and take["duration_s"] < p["min_s"]:  # API 1.22; a trim cannot make it longer
+    if p.get("min_s") and not p.get("pad") and take["duration_s"] < p["min_s"]:  # API 1.22; a trim cannot make it longer
         return f"take {tid} lasts {take['duration_s']:.1f} s; this input takes at least {p['min_s']:.1f} s"
     if p.get("max_s") and take["duration_s"] > p["max_s"] and not p.get("trim"):
         return f"take {tid} lasts {take['duration_s']:.1f} s; this input takes at most {p['max_s']:.1f} s"
@@ -159,7 +167,7 @@ def media_value(spec: dict, ref: dict, take: dict | None) -> tuple[str | None, d
         return f"out {b:.1f} is past the take's end {d:.1f}", ref
     if spec.get("max_s") and b - a > spec["max_s"]:
         return f"the part lasts {b - a:.1f} s; this input takes at most {spec['max_s']:.1f} s", ref
-    if spec.get("min_s") and b - a < spec["min_s"]:
+    if spec.get("min_s") and not spec.get("pad") and b - a < spec["min_s"]:  # 1.117: pad reads it padded
         return f"the part lasts {b - a:.1f} s; this input takes at least {spec['min_s']:.1f} s", ref
     return None, ref | {"in": a, "out": b}
 
@@ -192,7 +200,8 @@ def media_rows(nodes: dict, palette: dict, takes: dict) -> dict:
                 if err:
                     return {"error": f"{path}[{i}].{f}: {err}"}
                 rows.append(row | {f: ref})
-                total += ref["out"] - ref["in"] if "in" in ref else take["duration_s"]
+                secs = ref["out"] - ref["in"] if "in" in ref else take["duration_s"]
+                total += max(secs, p["item"][f]["min_s"]) if p["item"][f].get("pad") else secs  # 1.117: as padded
             if "max_total_s" in p and total > p["max_total_s"] + 1e-9:
                 return {"error": f"{path}: the takes last {total:.1f} s in all; at most {p['max_total_s']:.1f} s"}
             for i, row in enumerate(rows, 1):  # API 1.37: an optional media field, empty or checked like the other
@@ -259,6 +268,8 @@ def take_uses(take: dict, workflows: list[dict], palette: dict, rng: tuple | Non
     for wf in workflows:
         if wf.get("media") == "text":  # API 1.107: a text workflow (listen) answers, it makes no take: never a use
             continue
+        if any(n["kind"].endswith("/revoice") or n["kind"] in UPSCALE_KINDS for n in wf["nodes"].values()):  # API 1.122 Revoice, 1.124 Upscale: their dialogs
+            continue
         found, shown = [], placed_paths(wf)
         cls = workflow_sound(wf["nodes"], palette)
         for nid in sorted(wf["nodes"]):
@@ -288,7 +299,7 @@ def take_uses(take: dict, workflows: list[dict], palette: dict, rng: tuple | Non
             longest = min(spec.get("max_s", math.inf), p.get("max_total_s", math.inf))
             part = {"in": a, "out": min(b, a + longest)} if spec.get("trim") else {}
             n = part["out"] - a if part else b - a  # the part offered (a Timeline range) holds the field's limits
-            if n < spec.get("min_s", 0) - 1e-9 or n > spec.get("max_s", math.inf) + 1e-9:
+            if (n < spec.get("min_s", 0) - 1e-9 and not spec.get("pad")) or n > spec.get("max_s", math.inf) + 1e-9:
                 continue
             inputs = {path: [{media_field(p): {"take_id": take["id"]} | part}]}
         else:
