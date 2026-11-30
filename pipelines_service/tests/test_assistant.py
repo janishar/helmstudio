@@ -1587,6 +1587,18 @@ async def test_cache_hits_are_stored_with_the_spend_rows_and_summed_per_model(po
     assert (await assistant.cache_stats(pool, b'{"days": 0}'))["code"] == "invalid"
 
 
+async def test_the_daily_token_cap_counts_a_cache_read_as_a_tenth(pool, fake):
+    c = Chat(pool, fake)
+    c.script({"content": "One.", "usage": {"prompt_tokens": 1000, "prompt_tokens_details": {"cached_tokens": 900}}},
+             {"content": "Two."})  # fmt: skip
+    for text in ("one", "two"):
+        await c.say(text)
+    async with pool.connection() as conn:
+        cur = await conn.execute("SELECT tokens, prompt_tokens, hit_tokens FROM assistant_spend ORDER BY at")
+        rows = [tuple(r.values()) for r in await cur.fetchall()]
+    assert rows == [(100 + 90 + 5, 1000, 900), (10 + 5, None, None)]  # out 5, the fake's default
+
+
 async def test_skills_and_pictures_keep_the_system_part_byte_identical(pool, fake):
     """Merged 1.64-1.66: the skills follow the rules in the system part, before the memories; a message's pictures go
     with the user part, so a call with pictures and one without send the same system part."""

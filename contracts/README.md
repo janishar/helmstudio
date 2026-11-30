@@ -5596,7 +5596,8 @@ The prompt is laid out so the provider's prompt cache hits (DeepSeek and OpenAI 
 - **Hits.** Each model call's row in `assistant_spend` keeps its provider, model, prompt tokens and the hits the
   reply reported (DeepSeek `prompt_cache_hit_tokens` with `prompt_cache_miss_tokens`, OpenAI
   `prompt_tokens_details.cached_tokens`, Anthropic `cache_read_input_tokens`); a reply that reports none is not
-  counted. GET `/v1/studio/admin/assistant/cache` (admin) answers the last 30 days per provider and model through
+  counted. Its `tokens` (what `tokens_per_day` counts) take a cache-read token as a tenth: prompt minus hits, plus
+  hits / 10, plus output (owner 2026-12-01). GET `/v1/studio/admin/assistant/cache` (admin) answers the last 30 days per provider and model through
   `pipelines.assistant.cache`: calls, prompt tokens, hit tokens and `hit_rate`.
 - **Later.** Anthropic `cache_control` markers (none sent today) and KV reuse on the local MLX runner.
 

@@ -39,5 +39,15 @@ class Effort(unittest.TestCase):
         self.assertEqual(e.exception.code, 400)
 
 
+class Usage(unittest.TestCase):
+    def test_cache_reads_are_reported_as_cached_tokens(self):
+        out = json.dumps({"subtype": "success", "result": "ok", "usage": {
+            "input_tokens": 5, "cache_read_input_tokens": 900, "cache_creation_input_tokens": 95, "output_tokens": 7}})
+        with mock.patch.object(subprocess, "run", return_value=mock.Mock(stdout=out, stderr="", returncode=0)):
+            u = bridge.complete({"messages": [{"role": "user", "content": "hi"}]})["usage"]
+        self.assertEqual(u, {"prompt_tokens": 1000, "completion_tokens": 7, "total_tokens": 1007,
+                             "prompt_tokens_details": {"cached_tokens": 900}})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -184,7 +184,8 @@ def complete(body):
         msg["content"] = json.dumps(so) if so is not None else msg["content"]
     return {"id": "chatcmpl-" + uuid.uuid4().hex, "object": "chat.completion", "created": int(time.time()),
             "model": model, "choices": [{"index": 0, "message": msg, "finish_reason": finish}],
-            "usage": {"prompt_tokens": tin, "completion_tokens": tout, "total_tokens": tin + tout}}
+            "usage": {"prompt_tokens": tin, "completion_tokens": tout, "total_tokens": tin + tout,
+                      "prompt_tokens_details": {"cached_tokens": u.get("cache_read_input_tokens", 0)}}}
 
 
 class Handler(BaseHTTPRequestHandler):

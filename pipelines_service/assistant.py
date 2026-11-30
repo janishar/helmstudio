@@ -712,7 +712,10 @@ class Assistant:
             # Stop (API 1.62): the call is gone, no answer kept; what was sent stays spent
             await self._spent(key, pics + providers.estimate(req["system"] + req["prompt"]))
             return None, "stop"
-        await self._spent(key, got["tokens_in"] + got["tokens_out"], src, got.get("cache"))
+        used, cache = got["tokens_in"] + got["tokens_out"], got.get("cache")
+        if cache:  # the daily cap counts a cache read as a tenth (its price); prompt and hits stay as reported
+            used = cache[0] - cache[1] + cache[1] // 10 + got["tokens_out"]
+        await self._spent(key, used, src, cache)
         return got, None
 
     async def ask(self, s: State, caps, src, p, off, system, tools, room) -> State:
