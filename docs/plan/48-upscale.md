@@ -301,6 +301,30 @@ Magic's Upscale… and Draft, then upscale, on API 1.124 extended (contracts/REA
 - **Not done**: Magic's toast "Shot 1 upscaled · Undo" (board frame 3D): the dialog's result shows instead; not
   checked in a browser; no real H3 → SeedVR2 pair run.
 
+## Phase 3 as built (2026-11-30, overnight)
+
+The Timeline and Export, on API 1.124 extended (contracts/README.md "Upscale: the Timeline and Export"):
+
+- **Upscale…** (`clip.upscale`, a V1 video clip's row after Re-render…; greyed Turned off, No Upscale model: Models, At
+  canvas size) opens the dialog on the clip's take with Canvas first: the take route with `timeline {timeline_id}`
+  (the sequence's canvas, listed first in the plan's sizes; the run in the sequence's session). The toast "Upscaled ·
+  Shot 2" has Use on clip (the replace op; Undo puts the old take back), Show (full screen) and ×.
+- **Use on clip**: `replace` takes an upscale of the clip's own take (`TimelineTake.upscale_of`, from the run's
+  `<node>.source` as Revoice's `revoice_of`), in edit.go, lib/timeline.ts and check_timeline.py (`made_from`), with
+  two edits.detach.json cases.
+- **Export**: the plan's `below_canvas` ({clip, take_id, width, height, seconds}); the export's `upscale {model}`
+  starts a run per clip and stores the job queued with `MediaJob.upscale {model, waiting, runs}`, not sent (migration
+  00073, `media_jobs.upscale`; the sweep skips it). When the last run succeeds the projector's `Chain` (ChainUpscale,
+  then chainExport, as the owner in a savepoint) replaces the clips still on their old take in one revision
+  (studio's write, Undo-able) and plans and sends the job at it; a failed or stopped run fails it ("Upscale of Shot
+  2: <why>", from runEnded); cancelling a waiting job ends it at once. The dialog (board frame 5E): the amber line "3
+  shots below canvas: 2, 4, 5", Upscale them first (on by default) and its time in the foot; Magic's Export key does
+  the same.
+- **The Assistant and helm mcp**: `upscale`'s `timeline`, then `edit_timeline`'s replace; helm mcp's
+  `export_timeline` `upscale`; the knowledge's and the seedvr2 guide's lines.
+- **Not done**: not checked in a browser; no real run; Magic's Export key has no switch (it always upscales the shots
+  below the canvas first, 3B).
+
 ## Calls made for the owner (2026-11-30, review on the board)
 
 1. SeedVR2 3B is the default and 7B the choice (owner); 7B is shown with its time and peak, never picked by itself.
@@ -372,6 +396,22 @@ Magic's Upscale… and Draft, then upscale, on API 1.124 extended (contracts/REA
     without one; the shot's setting shows "Off: full size" without a time (decided overnight, 2026-11-30).
 37. The block chip reads "Draft 40%" and "Upscaling 40%" (the board's 4B words with the progress) (decided overnight,
     2026-11-30).
+38. Export's Upscale them first is on by default when shots are below the canvas (the board's frame 5E switch is on;
+    open question 5), 3B; Magic's one-step Export key does the same, with no switch (decided overnight, 2026-11-30).
+39. `below_canvas` lists the V1 clips, on and online, whose video take is under the canvas on either side (not
+    "Already … or bigger" at the canvas) and up to 20 s; its `seconds` use Auto tiles without the host's budget (the
+    run's own plan resolves them) (decided overnight, 2026-11-30).
+40. The export waits as one media job, queued with `upscale.waiting` and not sent, rather than a second object; its
+    revision is the one it planned until it is sent, then the replace's (decided overnight, 2026-11-30).
+41. When the upscales end, only clips still holding the take they were upscaled from are replaced (a clip changed
+    meanwhile keeps its own); the replace is studio's write with an undo pointer, so one Undo puts all of them back
+    (decided overnight, 2026-11-30).
+42. A failed or stopped upscale fails the whole export ("Upscale of Shot n: <why>"); cancelling the waiting export
+    leaves its runs going (their takes stay in the Gallery) (decided overnight, 2026-11-30).
+43. The Timeline's toast has Use on clip, Show (the take full screen; the Timeline has no Gallery link) and ×, as
+    Revoice's (decided overnight, 2026-11-30).
+44. The Timeline's clip.upscale sits after Re-render… (the board's 5C), not beside Revoice… (decided overnight,
+    2026-11-30).
 
 ## Open questions
 
@@ -381,6 +421,6 @@ Magic's Upscale… and Draft, then upscale, on API 1.124 extended (contracts/REA
 3. **Tiles when memory is tight**: automatic (planned), or ask each time ("Turn tiles on? About 30 % slower")?
 4. **The draft size**: 864×480 for a 1280×736 canvas (planned), or smaller (640×368, faster H3, more for SeedVR2 to
    invent)?
-5. **Export's Upscale them first**: ticked by default when shots are below the canvas, or unticked?
+5. **Export's Upscale them first**: ticked by default when shots are below the canvas, or unticked? (Built ticked, as board frame 5E; call 38.)
 6. **The drafts' takes**: kept like any take (planned), or swept after the upscale is kept, to save disk?
 7. **Upscale on images** (SeedVR2 restores single frames too): add it now as a Gallery image's Upscale…, or later?
