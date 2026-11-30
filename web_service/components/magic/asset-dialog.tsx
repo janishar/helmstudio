@@ -7,7 +7,7 @@ import { SavedTextArea } from "@/components/expand-text";
 import { askName } from "@/components/name-dialog";
 import { stored } from "@/lib/hydrated";
 import { useRef, useState } from "react";
-import { ChevronDown, Images, Mic, Play, SlidersHorizontal, Upload } from "lucide-react";
+import { ChevronDown, Images, Maximize2, Mic, Play, SlidersHorizontal, Upload } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
 import { ErrorNote, Modal } from "@/components/kit";
 import { FullScreen } from "@/components/media";
@@ -344,7 +344,9 @@ function Body({
         </button>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      {/* two columns, so the dialog does not scroll at a laptop's height (owner, 2026-12-01): the sheet left, sized to
+          the window; every control and Used in right; one column on a narrow window */}
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section className="flex min-w-0 flex-col gap-3" aria-label="Sheet">
           <h3 className="m-0 text-[13px]">Sheet</h3>
           {fullTake && full != null && (
@@ -355,23 +357,34 @@ function Body({
             />
           )}
           {big ? (
-            <button
-              type="button"
-              aria-label={`${viewName(x, big)} full screen`}
-              className={`w-full rounded-xl bg-s3 bg-contain bg-center bg-no-repeat ${x.kind === "place" ? "aspect-video" : "aspect-square"}`}
-              style={{ backgroundImage: a.takes[big]?.art }}
-              title="Open full screen (right-click for more)"
-              onClick={() => setFull(x.sheet.indexOf(big))}
-              onContextMenu={(e) =>
-                openMenu(
-                  e,
-                  viewMenu(a, x, big, () => setFull(x.sheet.indexOf(big))),
-                )
-              }
-            />
+            <div className="relative">
+              <button
+                type="button"
+                aria-label={`${viewName(x, big)} full screen`}
+                className={`w-full rounded-xl bg-s3 bg-contain bg-center bg-no-repeat md:max-h-[calc(100dvh-22rem)] ${x.kind === "place" ? "aspect-video" : "aspect-square"}`}
+                style={{ backgroundImage: a.takes[big]?.art }}
+                title="Open full screen (right-click for more)"
+                onClick={() => setFull(x.sheet.indexOf(big))}
+                onContextMenu={(e) =>
+                  openMenu(
+                    e,
+                    viewMenu(a, x, big, () => setFull(x.sheet.indexOf(big))),
+                  )
+                }
+              />
+              <button
+                type="button"
+                aria-label="Full screen"
+                title="Full screen"
+                className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-lg bg-s3 text-t2 hover:text-t1"
+                onClick={() => setFull(x.sheet.indexOf(big))}
+              >
+                <Maximize2 size={16} aria-hidden />
+              </button>
+            </div>
           ) : (
             <div
-              className={`grid w-full place-items-center rounded-xl bg-s3 text-[12px] text-t2 ${x.kind === "place" ? "aspect-video" : "aspect-square"}`}
+              className={`grid w-full place-items-center rounded-xl bg-s3 text-[12px] text-t2 md:max-h-[calc(100dvh-22rem)] ${x.kind === "place" ? "aspect-video" : "aspect-square"}`}
             >
               {making ? "Making…" : "No sheet"}
             </div>
@@ -431,6 +444,8 @@ function Body({
               {failed.view} failed: {failed.error ?? "failed"}
             </span>
           )}
+        </section>
+        <div className="flex min-w-0 flex-col gap-3">
           {x.kind !== "character" && (
             <label className="fld">
               <span className="lb">Detail</span>
@@ -669,66 +684,66 @@ function Body({
               onSave={(note) => set({ note })}
             />
           </label>
-        </section>
-        <section className="flex min-w-0 flex-col gap-2.5" aria-label="Used in">
-          <h3 className="m-0 text-[13px]">
-            Used in · <span className="mono">{used.length}</span>
-          </h3>
-          <div className="flex flex-wrap gap-1.5">
-            {used.map((b) => (
-              <button key={b.id} type="button" className="rc big lk" onClick={() => onOpen(b.id)}>
-                {b.name.split(" · ")[0]}
-              </button>
-            ))}
-            {!used.length && (
-              <span className="text-[12px] text-t2">
-                Not used yet: pick @{x.handle} in a prompt.
-              </span>
-            )}
-          </div>
-          <MiniBoard act={a} lit={new Set(used.map((b) => b.id))} />
-          <p className="m-0 text-[11px] text-t2">
-            Only the asset → frame → first frame chain keeps @{x.handle} looking the same.
-          </p>
-        </section>
+          <section className="flex min-w-0 flex-col gap-2.5" aria-label="Used in">
+            <h3 className="m-0 text-[13px]">
+              Used in · <span className="mono">{used.length}</span>
+            </h3>
+            <div className="flex flex-wrap gap-1.5">
+              {used.map((b) => (
+                <button key={b.id} type="button" className="rc big lk" onClick={() => onOpen(b.id)}>
+                  {b.name.split(" · ")[0]}
+                </button>
+              ))}
+              {!used.length && (
+                <span className="text-[12px] text-t2">
+                  Not used yet: pick @{x.handle} in a prompt.
+                </span>
+              )}
+            </div>
+            <MiniBoard act={a} lit={new Set(used.map((b) => b.id))} />
+          </section>
+        </div>
       </div>
     </div>
   );
 }
 
-/** The board small (frame 6, right): its lanes with the blocks it is used in lit. */
+/** The board small (frame 6, right): the lanes it is used in, with its blocks lit. */
 function MiniBoard({ act: a, lit }: { act: Act; lit: Set<string> }) {
   const d = a.doc;
   const total = Math.max(1, duration(d));
+  // only the lanes it is used in (owner, 2026-12-01); none, no bars
+  const lanes = d.lanes.filter(
+    (l) => !l.hidden && d.blocks.some((b) => b.lane === l.id && lit.has(b.id)),
+  );
+  if (!lanes.length) return null;
   return (
     <div
       className="flex flex-col gap-1 rounded-xl bg-s2 p-2"
       aria-label="Where it is used, on the board"
       role="img"
     >
-      {d.lanes
-        .filter((l) => !l.hidden)
-        .map((l) => (
-          <div key={l.id} className="flex items-center gap-2">
-            <span className="w-16 shrink-0 truncate text-[10px] text-t2">{l.name}</span>
-            <span className="relative h-3.5 grow rounded bg-s3">
-              {d.blocks
-                .filter((b) => b.lane === l.id)
-                .map((b) => (
-                  <span
-                    key={b.id}
-                    title={`${KIND_NAME[b.kind]} · ${b.name}`}
-                    className="absolute top-0.5 bottom-0.5 rounded-sm"
-                    style={{
-                      left: `${(b.at / total) * 100}%`,
-                      width: `max(3px, ${((end(b) - b.at) / total) * 100}%)`,
-                      background: lit.has(b.id) ? "var(--a1)" : "var(--s5)",
-                    }}
-                  />
-                ))}
-            </span>
-          </div>
-        ))}
+      {lanes.map((l) => (
+        <div key={l.id} className="flex items-center gap-2">
+          <span className="w-16 shrink-0 truncate text-[10px] text-t2">{l.name}</span>
+          <span className="relative h-3.5 grow rounded bg-s3">
+            {d.blocks
+              .filter((b) => b.lane === l.id)
+              .map((b) => (
+                <span
+                  key={b.id}
+                  title={`${KIND_NAME[b.kind]} · ${b.name}`}
+                  className="absolute top-0.5 bottom-0.5 rounded-sm"
+                  style={{
+                    left: `${(b.at / total) * 100}%`,
+                    width: `max(3px, ${((end(b) - b.at) / total) * 100}%)`,
+                    background: lit.has(b.id) ? "var(--a1)" : "var(--s5)",
+                  }}
+                />
+              ))}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

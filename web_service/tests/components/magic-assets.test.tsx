@@ -119,6 +119,8 @@ describe("assets", () => {
       ).toEqual(["Turnaround", "Front"]),
     );
     expect(within(dlg).getByRole("button", { name: "Turnaround full screen" })).toBeTruthy();
+    // and a corner icon, like the Note's expand (owner, 2026-12-01)
+    expect(within(dlg).getByRole("button", { name: "Full screen" })).toBeTruthy();
     // a sheet's menu: make again, never renamed or a frame
     fireEvent.contextMenu(within(views).getAllByRole("listitem")[0], {
       button: 2,
@@ -155,7 +157,10 @@ describe("assets", () => {
     const dlg = screen.getByRole("dialog", { name: /Character · @mara/ });
     expect(within(dlg).getByRole("heading", { name: /Used in · 7/ })).toBeTruthy();
     expect(within(dlg).getByRole("img", { name: "Where it is used, on the board" })).toBeTruthy();
-    expect(within(dlg).getByText(/asset → frame → first frame chain/)).toBeTruthy();
+    // only the lanes it is used in; no chain line (owner, 2026-12-01)
+    const bars = within(dlg).getByRole("img", { name: "Where it is used, on the board" });
+    for (const row of bars.children) expect(row.querySelector('[style*="var(--a1)"]')).toBeTruthy();
+    expect(within(dlg).queryByText(/first frame chain/)).toBeNull();
   });
 });
 
@@ -166,19 +171,33 @@ describe("the storyboard", () => {
       key: "Enter",
     });
     const dlg = screen.getByRole("dialog", { name: /Board · Frame 3/ });
-    expect(within(within(dlg).getByRole("list", { name: "Panel list" })).getAllByRole("listitem")).toHaveLength(6);
+    expect(
+      within(within(dlg).getByRole("list", { name: "Panel list" })).getAllByRole("listitem"),
+    ).toHaveLength(6);
     // Sketch: no panel has a Sketch take yet, Draw makes all six in it
-    fireEvent.click(within(within(dlg).getByRole("group", { name: "Look" })).getByRole("button", { name: "Sketch" }));
+    fireEvent.click(
+      within(within(dlg).getByRole("group", { name: "Look" })).getByRole("button", {
+        name: "Sketch",
+      }),
+    );
     fireEvent.click(within(dlg).getByRole("button", { name: "Draw 6" }));
     await waitFor(() =>
-      expect(studio.calls.some((c) => c.path.endsWith("/run") && JSON.stringify(c.body).includes('"look":"sketch"'))).toBe(true),
+      expect(
+        studio.calls.some(
+          (c) => c.path.endsWith("/run") && JSON.stringify(c.body).includes('"look":"sketch"'),
+        ),
+      ).toBe(true),
     );
     // a panel's fields: Line and Camera behind their chips
     fireEvent.click(within(dlg).getAllByRole("listitem")[2]);
     const panel = within(dlg).getByRole("group", { name: "Panel 3" });
-    fireEvent.change(within(panel).getByRole("textbox", { name: "Action" }), { target: { value: "She looks up" } });
+    fireEvent.change(within(panel).getByRole("textbox", { name: "Action" }), {
+      target: { value: "She looks up" },
+    });
     fireEvent.click(within(panel).getByRole("button", { name: "Line" }));
-    fireEvent.change(within(panel).getByRole("textbox", { name: "Line" }), { target: { value: "Mara: Not again." } });
+    fireEvent.change(within(panel).getByRole("textbox", { name: "Line" }), {
+      target: { value: "Mara: Not again." },
+    });
     fireEvent.click(within(dlg).getByRole("button", { name: "Generate from board" }));
     // the frame's changes and the new shot, made from it, running
     const shot = screen.getByRole("button", { name: /Video block Shot 4/ });

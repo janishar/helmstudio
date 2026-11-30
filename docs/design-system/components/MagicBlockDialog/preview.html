@@ -34,13 +34,21 @@
   <div style="display:flex;flex-direction:column;gap:5px"><span style="font-size:12px;color:var(--t2)">fps</span><div class="seg" style="align-self:flex-start"><button aria-pressed="true">24</button><button aria-pressed="false">25</button><button aria-pressed="false">30</button></div><span style="font-size:11px;color:var(--t2)">Can't change later</span></div>
   <div style="display:flex"><span style="flex:1"></span><button class="key" type="button">Create</button></div>
 </div>
-<div class="pop" style="width:380px;padding:16px;margin-top:12px;display:flex;flex-direction:column;gap:8px">
+<div class="pop" style="width:680px;padding:16px;margin-top:12px;display:flex;flex-direction:column;gap:8px">
   <b class="modal-title">@lantern · Prop</b>
-  <div style="aspect-ratio:1;border-radius:10px;background:#ececec" role="img" aria-label="Prop sheet"></div>
-  <span class="mono" style="font-size:12px;color:var(--t2)">Prop sheet · 2048 × 2048</span>
-  <label style="display:flex;flex-direction:column;gap:5px"><span style="font-size:12px;color:var(--t2)">Detail</span><input class="in" style="height:32px;font-size:12px" value="the brass clasp"></label>
-  <div style="display:flex;align-items:center;gap:8px"><span style="font-size:12px">No reference</span><span style="flex:1"></span><button class="chip bevel" type="button">2048 × 2048 · Turbo ›</button><button class="key" type="button">Make sheet<span class="mono" style="font-size:11px"> ≈ 2:50</span></button></div>
-  <div style="display:flex;gap:8px"><input class="in" style="height:32px;flex:1;font-size:12px" placeholder="Add a view" aria-label="Add a view"><button class="chip bevel" type="button">Add</button></div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+      <div style="position:relative"><div style="aspect-ratio:1;border-radius:10px;background:#ececec" role="img" aria-label="Prop sheet"></div><button class="chip bevel" type="button" aria-label="Full screen" style="position:absolute;top:6px;right:6px;width:28px;height:28px;padding:0;justify-content:center"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button></div>
+      <span class="mono" style="font-size:12px;color:var(--t2)">Prop sheet · 2048 × 2048</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+      <label style="display:flex;flex-direction:column;gap:5px"><span style="font-size:12px;color:var(--t2)">Detail</span><input class="in" style="height:32px;font-size:12px" value="the brass clasp"></label>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:12px">No reference</span><span style="flex:1"></span><button class="chip bevel" type="button">2048 × 2048 · Turbo ›</button><button class="key" type="button">Make sheet<span class="mono" style="font-size:11px"> ≈ 2:50</span></button></div>
+      <div style="display:flex;gap:8px"><input class="in" style="height:32px;flex:1;font-size:12px" placeholder="Add a view" aria-label="Add a view"><button class="chip bevel" type="button">Add</button></div>
+      <span style="font-size:13px">Used in · <span class="mono">1</span></span>
+      <div style="display:flex;flex-direction:column;gap:4px;background:var(--s2);border-radius:12px;padding:8px"><div style="display:flex;align-items:center;gap:8px"><span style="width:64px;font-size:10px;color:var(--t2)">Storyboard</span><span style="position:relative;flex:1;height:14px;border-radius:4px;background:var(--s3)"><i style="position:absolute;top:2px;bottom:2px;left:30%;width:30%;border-radius:2px;background:var(--a1)"></i></span></div></div>
+    </div>
+  </div>
 </div>
 <div class="pop" style="width:440px;padding:16px;margin-top:12px;display:flex;flex-direction:column;gap:8px">
   <b class="modal-title">Frame 1 · waits</b>
