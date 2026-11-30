@@ -29,7 +29,7 @@ import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { BlockDialog, CompareDialog } from "@/components/magic/block-dialog";
 import { FrameDialog } from "@/components/magic/frame-dialog";
 import { ImportDialog } from "@/components/magic/import";
-import { RoughCut } from "@/components/magic/rough-cut";
+import { Animatic } from "@/components/magic/animatic";
 import {
   MorphDialog,
   ExportButton,
@@ -89,7 +89,7 @@ import {
   takeSizeText,
 } from "@/lib/magic";
 import { MagicCanvasDialog } from "@/components/magic/canvas";
-import { FORM_KINDS, type Estimate } from "@/lib/magic-standard";
+import { FORM_KINDS, referencesModel, type Estimate } from "@/lib/magic-standard";
 import { detachOps, isOff, offOps, onOnly } from "@/lib/magic-off";
 import { LoadingBoard } from "@/components/magic/loading";
 import { OUTAGE_TEXT, retryNow } from "@/lib/health";
@@ -213,7 +213,9 @@ function Editor({ board }: { board: Board }) {
   // API 1.127: the Look panel (and its From Looks)
   const [lookOpen, setLookOpen] = useState(false);
   const [lookImport, setLookImport] = useState(false);
-  const [rough, setRough] = useState<string | null | undefined>(null);
+  const [animatic, setAnimatic] = useState<string | null | undefined>(null);
+  // API 1.127: the frame dialog opened on a panel
+  const [openedPanel, setOpenedPanel] = useState<string | undefined>();
   const [picking, setPicking] = useState<Pick | null>(null);
   // phase G: a morph opened, the board's sends, the toast of the newest one (it follows its send while it bakes)
   const [morph, setMorph] = useState<string | null>(null);
@@ -403,7 +405,15 @@ function Editor({ board }: { board: Board }) {
         setLookImport(part === "import");
         setLookOpen(true);
       },
-      rough: setRough,
+      animatic: setAnimatic,
+      draw: (frame, panels, look) => {
+        board.draw(frame, panels, look);
+        setSaid(panels?.length === 1 ? "Redrawing a panel" : "Drawing panels");
+      },
+      openPanel: (frame, panel) => {
+        setOpenedPanel(panel);
+        open(frame);
+      },
       openMorph: setMorph,
       compare: setComparing,
       // API 1.123: Sound › Revoice… opens the dialog on the shot's shown take (read whole: its sound, length, title)
@@ -457,7 +467,8 @@ function Editor({ board }: { board: Board }) {
         }
         const f = d.blocks.find((b) => b.id === fid);
         if (!f) return;
-        const model = f.request.shot_model;
+        // API 1.127: a frame's shot defaults to References (MiniMax H3 References) when a host has it
+        const model = f.request.shot_model ?? referencesModel(board.kinds)?.workflow_id;
         const made = d.blocks.find((b) => b.from_frame === fid);
         if (made) {
           const ops = [
@@ -1196,12 +1207,16 @@ function Editor({ board }: { board: Board }) {
         <FrameDialog
           act={act}
           block={doc.blocks.find((b) => b.id === opened && b.kind === "frame") ?? null}
+          panel={openedPanel}
           kinds={board.kinds}
           runs={board.runs}
           estimate={opened ? board.estimate(opened) : undefined}
           shotEstimate={board.estimate}
           gallery
-          onClose={() => setOpened(null)}
+          onClose={() => {
+            setOpened(null);
+            setOpenedPanel(undefined);
+          }}
         />
         <AssetDialog
           act={act}
@@ -1230,7 +1245,7 @@ function Editor({ board }: { board: Board }) {
           onClose={() => setImporting(null)}
           onMade={setAssetOpen}
         />
-        <RoughCut doc={doc} takes={takes} from={rough} onClose={() => setRough(null)} />
+        <Animatic doc={doc} takes={takes} from={animatic} onClose={() => setAnimatic(null)} />
         <MorphDialog
           act={act}
           id={morph}

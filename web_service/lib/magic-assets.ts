@@ -1,16 +1,8 @@
 // Magic's assets and storyboard in the web (plan 39 phase E; contracts/README.md "Magic: assets and the storyboard"):
-// an asset's sheet (API 1.127, plan 51: "Magic: sheets and the Look book"), an Element or takes imported as a copy, a free handle, the @ menu's matches and the
-// rough cut's order (the board's frames in time with their lines).
+// an asset's sheet (API 1.127, plan 51: "Magic: sheets and the Look book"), an Element or takes imported as a copy, a
+// free handle and the @ menu's matches.
 import type { S } from "@/lib/api";
-import {
-  HANDLE,
-  end,
-  type Asset,
-  type AssetKind,
-  type Block,
-  type Doc,
-  type Ref,
-} from "@/lib/magic";
+import { HANDLE, type Asset, type AssetKind, type Doc, type Ref } from "@/lib/magic";
 import { handleFrom } from "@/lib/mentions";
 
 export const ASSET_KIND_NAME: Record<AssetKind, string> = {
@@ -125,27 +117,4 @@ export function mentionedRefs(d: Doc, prompt: string, refs: Ref[] = []): Ref[] {
   return d.assets
     .filter((a) => words.has(a.handle.toLowerCase()) && !have.has(a.id))
     .map((a) => ({ asset: a.id }));
-}
-
-/** One frame of the rough cut: its time on the board, its line, the voice blocks under it. */
-export type CutFrame = { block: Block; line: string; voices: Block[] };
-
-/** The rough cut (MagicBoard frame 7): the board's frames in time order (from `from`), each with its line: its own,
- * else the lines of the voice blocks under it. */
-export function roughCut(d: Doc, from?: string): CutFrame[] {
-  const lane = new Map(d.lanes.map((l, i) => [l.id, i]));
-  const frames = d.blocks
-    .filter((b) => b.kind === "frame" && !d.lanes.find((l) => l.id === b.lane)?.hidden)
-    .sort((a, b) => a.at - b.at || (lane.get(a.lane) ?? 0) - (lane.get(b.lane) ?? 0));
-  const i = Math.max(0, frames.findIndex((f) => f.id === from));
-  return frames.slice(i).map((f) => {
-    const voices = d.blocks.filter((v) => v.kind === "voice" && v.at < end(f) && end(v) > f.at);
-    const line =
-      f.request.line?.trim() ||
-      voices
-        .map((v) => v.request.line?.trim())
-        .filter(Boolean)
-        .join(" ");
-    return { block: f, line, voices };
-  });
 }

@@ -4,7 +4,7 @@
 //   vi.mock("@/lib/api", async (orig) => ({ ...(await orig()), api: (await import("./magic-api")).api }));
 //   vi.mock("@/lib/runs", async (orig) => ({ ...(await orig()), followSession: (await import("./magic-api")).followSession }));
 // Only lib/magic and the fixture are imported here (they import no lib/api), so the mock never waits on itself.
-import { apply, EST_S, inputsOf, type Doc, type Kind } from "@/lib/magic";
+import { apply, EST_S, inputsOf, panelBlock, type Doc, type Kind } from "@/lib/magic";
 import { emptyDoc, sampleBoard } from "@/lib/magic-fixture";
 
 type Run = {
@@ -19,6 +19,9 @@ type Run = {
   created_at: string;
   render_s: number | null;
   turn?: number;
+  /** API 1.127: a frame's panel run and its look */
+  panel?: string;
+  style?: "film" | "sketch";
 };
 type AssetRun = {
   asset: string;
@@ -116,13 +119,15 @@ export function seedSample(change?: (d: Doc) => void): Wire {
       by: "user",
       created_at: AT,
       render_s: null,
+      ...(t.panel ? { panel: t.panel, style: t.look ?? "film" } : {}),
     };
+    const p = t.panel ? block.request.panels?.find((x) => x.id === t.panel) : undefined;
     if (t.status === "running") {
       run.progress = t.progress;
       block.takes = block.takes.filter((x) => x !== t.id);
     } else {
       run.takes = [t.id];
-      run.current = t.inputs === inputsOf(doc, block, s.takes);
+      run.current = t.inputs === inputsOf(doc, p ? panelBlock(block, p, t.look ?? "film") : block, s.takes);
       b.takes[t.id] = takeOf(t.id, block.kind);
     }
     b.runs.push(run);
@@ -143,9 +148,27 @@ export function finishRuns() {
       r.progress = 100;
       r.takes = [id];
       b.takes[id] = takeOf(id, kind);
+      // API 1.127: a panel's run's take becomes its look's take
       b.docs = b.docs.map((d) => ({
         ...d,
-        blocks: d.blocks.map((x) => (x.id === r.block ? { ...x, takes: [...x.takes, id] } : x)),
+        blocks: d.blocks.map((x) =>
+          x.id !== r.block
+            ? x
+            : {
+                ...x,
+                takes: [...x.takes, id],
+                ...(r.panel && x.request.panels
+                  ? {
+                      request: {
+                        ...x.request,
+                        panels: x.request.panels.map((p) =>
+                          p.id === r.panel ? { ...p, takes: { ...p.takes, [r.style ?? "film"]: id } } : p,
+                        ),
+                      },
+                    }
+                  : {}),
+              },
+        ),
       }));
       b.revision++;
     }
@@ -216,11 +239,30 @@ const stale = (b: Wire, rev: unknown) =>
     ? res(409, { detail: `board changed since you opened it (now revision ${b.revision})` })
     : null;
 
-/** starts runs of these blocks: a dialogue's one per line */
-function start(b: Wire, ids: string[]) {
+/** starts runs of these blocks: a dialogue's one per line, a frame's one per panel (API 1.127: `only` those, in `look`) */
+function start(b: Wire, ids: string[], only?: string[], look?: "film" | "sketch") {
   for (const id of ids) {
     const x = docOf(b).blocks.find((y) => y.id === id);
     if (!x) continue;
+    if (x.kind === "frame" && x.request.panels) {
+      const l = look ?? x.request.look ?? "film";
+      for (const p of x.request.panels.filter((q) => (only ? only.includes(q.id!) : !q.takes?.[l])))
+        b.runs.push({
+          block: id,
+          run_id: `r${++n}`,
+          status: "running",
+          progress: 40,
+          takes: [],
+          seed: 7,
+          current: true,
+          by: "user",
+          created_at: AT,
+          render_s: null,
+          panel: p.id,
+          style: l,
+        });
+      continue;
+    }
     const turns = x.request.turns?.map((_, i) => i) ?? [undefined];
     for (const turn of turns)
       b.runs.push({
@@ -312,12 +354,16 @@ export const api = {
       case "/v1/studio/magic/boards/{board_id}/run": {
         const refused = stale(b, body.revision);
         if (refused) return refused;
-        const ids = body.stale
-          ? docOf(b)
-              .blocks.filter((x) => !b.runs.some((r) => r.block === x.id && r.current))
-              .map((x) => x.id)
-          : (body.blocks as string[]);
-        start(b, ids);
+        const picks = body.panels as { block: string; panel?: string }[] | undefined;
+        const ids = picks
+          ? [...new Set(picks.map((p) => p.block))]
+          : body.stale
+            ? docOf(b)
+                .blocks.filter((x) => !b.runs.some((r) => r.block === x.id && r.current))
+                .map((x) => x.id)
+            : (body.blocks as string[]);
+        const only = picks?.some((p) => p.panel) ? picks.flatMap((p) => (p.panel ? [p.panel] : [])) : undefined;
+        start(b, ids, only, body.look as "film" | "sketch" | undefined);
         b.revision++;
         return res(202, {
           board: answer(b),

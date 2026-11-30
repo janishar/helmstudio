@@ -106,6 +106,8 @@ type MagicStatus struct {
 	Error    string `json:"error,omitempty"`
 	// API 1.89, a dialogue only: each turn's own status and the take it plays
 	Turns []MagicTurnStatus `json:"turns,omitempty"`
+	// API 1.127, a frame only: each panel's own status in the frame's look and the take it shows
+	Panels []MagicPanelStatus `json:"panels,omitempty"`
 	// MadeAt is the canvas its shown take was made for when that is not the board's (API 1.112); not a status
 	MadeAt *MagicMadeAt `json:"made_at,omitempty"`
 	// Step is the running run of a Draft, then upscale pair: draft or upscale, Steps 2 (API 1.124)
@@ -118,6 +120,9 @@ type MagicMadeAt = magic.MadeAt
 
 // MagicTurnStatus is one dialogue turn's status (API 1.89; the agent view's too, API 1.93).
 type MagicTurnStatus = magic.TurnStatus
+
+// MagicPanelStatus is one storyboard panel's status (API 1.127).
+type MagicPanelStatus = magic.PanelStatus
 
 // MagicTake is a take the document names, as the board shows it.
 type MagicTake struct {
@@ -154,8 +159,10 @@ type MagicBlockRun struct {
 	By         string    `json:"by"` // user | assistant
 	CreatedAt  time.Time `json:"created_at"`
 	RenderS    *float64  `json:"render_s"`
-	// API 1.83: a board frame's style when it ran
+	// API 1.83: a board frame's style when it ran; from 1.127 a panel run's look (film, sketch)
 	Style *string `json:"style,omitempty"`
+	// API 1.127: a frame's run of this panel (its id)
+	Panel *string `json:"panel,omitempty"`
 	// API 1.89: a dialogue's run of this turn
 	Turn *int `json:"turn,omitempty"`
 	// API 1.94: the model variant it ran on, its title ("Turbo")
@@ -248,19 +255,34 @@ type MagicPick struct {
 	Blocks []string `json:"blocks"`
 	Lane   *string  `json:"lane"`
 	Stale  *bool    `json:"stale"`
+	// API 1.127: frames' panels (panel absent: the frame's panels with no current take in the look), and the look
+	// frames draw in (absent: each frame's own)
+	Panels []MagicPanelPick `json:"panels"`
+	Look   *string          `json:"look"`
+}
+
+// MagicPanelPick is one frame, or one panel of it, to draw (API 1.127).
+type MagicPanelPick struct {
+	Block string  `json:"block"`
+	Panel *string `json:"panel,omitempty"`
 }
 
 // Validate wants exactly one way to pick.
 func (b *MagicPick) Validate() string {
 	n := 0
-	for _, set := range []bool{b.Blocks != nil, b.Lane != nil, b.Stale != nil} {
+	if b.Look != nil && *b.Look != "film" && *b.Look != "sketch" {
+		return "look is film or sketch"
+	}
+	for _, set := range []bool{b.Blocks != nil, b.Lane != nil, b.Stale != nil, b.Panels != nil} {
 		if set {
 			n++
 		}
 	}
 	switch {
 	case n != 1:
-		return "give exactly one of blocks, lane, stale"
+		return "give exactly one of blocks, lane, stale, panels"
+	case b.Panels != nil && (len(b.Panels) < 1 || len(b.Panels) > 200):
+		return "panels: 1 to 200 picks"
 	case b.Blocks != nil && (len(b.Blocks) < 1 || len(b.Blocks) > 200):
 		return "blocks: 1 to 200 ids"
 	case b.Stale != nil && !*b.Stale:

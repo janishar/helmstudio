@@ -1030,6 +1030,16 @@ def test_the_system_prompt_keeps_the_rules_first_then_the_helmstudio_knowledge()
     director = (root / "magic-director/SKILL.md").read_text()
     assert "3. Look book" in director and "the look_book op" in director and "Style line:" not in director
     assert "The Look book" in (root / "magic-director/consistency.md").read_text()
+    # plan 51 phase 3 (plan 50): panels (Action / Line / Camera, a filled Camera a cut), References by default, first
+    # and last, LTX keyframes, the Animatic; the old frame lines are gone
+    assert "A frame holds panels (request.panels" in s and "a filled Camera is a cut" in s
+    assert "MiniMax H3 References by default" in s and "LTX takes the Film panels as timed keyframes" in s
+    assert "run_blocks {panels: [{block}], look?}" in s and "the Animatic" in s
+    for gone in ("action, framing and move", "starting from its frame's", "sketch frames"):
+        assert gone not in s, gone
+    assert "A filled\n  Camera is a cut" in director and "make_views with no views" in director
+    assert "## 4. Storyboard: frames and panels" in director and "rough cut" not in director
+    assert "asset -> sheet -> panel" in (root / "magic-director/consistency.md").read_text()
     # API 1.126: places, list_places and search_takes' place
     assert "list_places" in s and "search_takes with place" in s
 

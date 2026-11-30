@@ -337,32 +337,28 @@ func TestEstimateParts(t *testing.T) {
 	}
 }
 
-// API 1.83: a frame's prompt is its style, framing and words with who and where; a shot made from a frame with none
-// of its own takes the frame's; the board's @handles become their names, with their picture's row.
+// API 1.127: a panel's prompt is the sketch sentence (Sketch only), the frame's words, the panel's camera and action,
+// then who and where the frame picks that its words don't name; the board's @handles become their names, with their
+// picture's row.
 func TestMagicPrompt(t *testing.T) {
 	d := magic.Doc{Target: board, Assets: []*magic.Asset{{ID: "a1", Handle: "mara", Name: "Mara"},
 		{ID: "a2", Handle: "bus-stop", Name: "Bus stop"}}}
-	frame := block("frame", 96, `{"style":"rough","framing":{"size":"wide","angle":"low","move":"push_in"},
-		"prompt":"@mara waits in the rain.","refs":[{"asset":"a1"},{"asset":"a2"}]}`)
-	frame.ID = "f1"
-	shot := block("video", 96, `{}`)
-	shot.FromFrame = &frame.ID
-	d.Blocks = []*magic.Block{frame, shot}
+	frame := block("frame", 96, `{"prompt":"Night, rain.","refs":[{"asset":"a1"},{"asset":"a2"}]}`)
+	p := magic.Panel{ID: "p1", Length: 96, Action: "@mara checks the road", Camera: "Wide, low, push in"}
 	cases := []struct {
 		b       *magic.Block
 		mention string
 		refs    []string
 		want    string
 	}{
-		{frame, "<image{n}>", []string{"a1", "a2"}, "A rough storyboard drawing: simple shapes, grey shading. Wide shot, from a low angle. " +
-			"Mara <image1> waits in the rain. With Bus stop <image2>."},
-		{frame, "", []string{"a1"}, "A rough storyboard drawing: simple shapes, grey shading. Wide shot, from a low angle. Mara waits in the rain. " +
-			"With Bus stop."}, // a pick with no picture yet is still named
-		{shot, "", nil, "Wide shot, from a low angle. Mara waits in the rain. The camera slowly pushes in."},
+		{panelBlock(frame, p, "film"), "<image{n}>", []string{"a1", "a2"},
+			"Night, rain. Wide, low, push in. Mara <image1> checks the road. With Bus stop <image2>."},
+		{panelBlock(frame, p, "sketch"), "", []string{"a1"},
+			"A storyboard sketch: loose pencil lines, black and white. Night, rain. Wide, low, push in. Mara checks the road. " +
+				"With Bus stop."}, // a pick with no picture yet is still named
+		{panelBlock(frame, magic.Panel{ID: "p2", Length: 96, Action: "Rain on the glass"}, "film"), "", nil,
+			"Night, rain. Rain on the glass. With Mara, Bus stop."},
 		{block("video", 96, `{"prompt":"@mara runs, @fox follows"}`), "", nil, "Mara runs, @fox follows"},
-		// API 1.99: no style is film, the film's own style: no style sentence
-		{block("frame", 96, `{"framing":{"size":"close"},"prompt":"@mara smiles. Flat warm colours."}`), "", nil,
-			"Close-up. Mara smiles. Flat warm colours."},
 	}
 	for i, c := range cases {
 		if got := magicPrompt(d, c.b, c.mention, c.refs); got != c.want {

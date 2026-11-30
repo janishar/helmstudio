@@ -16,7 +16,21 @@
       "name": "Frame 1",
       "request": {
        "kind": "frame",
-       "prompt": "a bus stop at night"
+       "prompt": "a bus stop at night",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 32
+        },
+        {
+         "id": "p2",
+         "length": 32
+        },
+        {
+         "id": "p3",
+         "length": 32
+        }
+       ]
       },
       "takes": []
      },
@@ -115,7 +129,21 @@
       "name": "Frame 1",
       "request": {
        "kind": "frame",
-       "prompt": "a bus stop at night"
+       "prompt": "a bus stop at night",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 32
+        },
+        {
+         "id": "p2",
+         "length": 32
+        },
+        {
+         "id": "p3",
+         "length": 32
+        }
+       ]
       },
       "takes": []
      },
@@ -192,7 +220,21 @@
       "name": "Frame 1",
       "request": {
        "kind": "frame",
-       "prompt": "a bus stop at night"
+       "prompt": "a bus stop at night",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 32
+        },
+        {
+         "id": "p2",
+         "length": 32
+        },
+        {
+         "id": "p3",
+         "length": 32
+        }
+       ]
       },
       "takes": []
      },
@@ -256,7 +298,21 @@
       "name": "Frame 1",
       "request": {
        "kind": "frame",
-       "prompt": "a bus stop at night"
+       "prompt": "a bus stop at night",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 32
+        },
+        {
+         "id": "p2",
+         "length": 32
+        },
+        {
+         "id": "p3",
+         "length": 32
+        }
+       ]
       },
       "takes": []
      },
@@ -470,7 +526,21 @@
       "name": "Frame 1",
       "request": {
        "kind": "frame",
-       "prompt": "a bus stop at night"
+       "prompt": "a bus stop at night",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 32
+        },
+        {
+         "id": "p2",
+         "length": 32
+        },
+        {
+         "id": "p3",
+         "length": 32
+        }
+       ]
       },
       "takes": []
      },
@@ -560,7 +630,21 @@
      "name": "Frame 1",
      "request": {
       "kind": "frame",
-      "prompt": "a bus stop at night"
+      "prompt": "a bus stop at night",
+      "panels": [
+       {
+        "id": "p1",
+        "length": 32
+       },
+       {
+        "id": "p2",
+        "length": 32
+       },
+       {
+        "id": "p3",
+        "length": 32
+       }
+      ]
      },
      "takes": []
     },
@@ -614,7 +698,21 @@
      "name": "Frame 1",
      "request": {
       "kind": "frame",
-      "prompt": "a bus stop at night"
+      "prompt": "a bus stop at night",
+      "panels": [
+       {
+        "id": "p1",
+        "length": 32
+       },
+       {
+        "id": "p2",
+        "length": 32
+       },
+       {
+        "id": "p3",
+        "length": 32
+       }
+      ]
      },
      "takes": []
     },

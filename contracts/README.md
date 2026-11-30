@@ -4755,21 +4755,16 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
   From 1.127 Make views makes the asset's **sheet** by default (Magic: sheets and the Look book); a named view is the
   escape hatch for a single view.
 - **Board frames run** (`kind` frame) on the image kind's models: GET /magic/kinds lists them with the image fields.
-  The prompt is the frame's style (from 1.99 `film`, also absent: the film's own style, no style sentence; `sketch`:
-  `A storyboard sketch: loose pencil lines, black and white`; rough; full), its `framing` size and angle (`Wide shot, from a low angle`), its words, then `With @handle` for each asset
-  it picks that its words don't name. `magic_runs.label` keeps the style it ran in (`MagicBlockRun.style`). Frames
-  never go to the Timeline.
-- **A shot made from a frame** (`from_frame`): its first frame is the frame's take unless it picks one; with no prompt
-  of its own its prompt is the frame's framing, words and `move` (`The camera slowly pushes in`). Generate from board
-  adds it under the frame (the frame's `shot_model`) and runs it. Its inputs include the frame's request, so the shot
-  goes **out of date** when the frame changes (its take or its words).
-- **The rough cut** is the web's: the board's frames in time order, each for its length, with its `line` (else the
-  lines of the voice blocks under it), and the voice takes under them played; nothing is stored.
+  From 1.127 a frame holds **panels** and each panel is its own image run (Magic: storyboard panels); a frame's
+  `style`, `framing` and `line` are gone. Frames never go to the Timeline.
+- **A shot made from a frame** (`from_frame`): from 1.127 built from the frame's panels by its model (Magic:
+  storyboard panels). Generate from board adds it under the frame (the frame's `shot_model`) and runs it.
 
 ### Magic: sheets and the Look book (API 1.127; alpha.10 row 3, plan 51, board docs/mock/Preproduction.dc.html; normative)
 
 One API version, 1.127, covers plans 50 and 51 (none of it released before). Built so far: **sheets** (plan 51 phase
-1) and **the Look book** (phase 2); storyboard panels and the script follow in later phases of the same version.
+1), **the Look book** (phase 2) and **storyboard panels** (phase 3, its own section below); the script follows in a
+later phase of the same version.
 
 - **A sheet** is one picture of an asset showing every angle the film needs: a character's `Turnaround` (top row the
   full body front, left profile, right profile, back; bottom row three head-and-shoulders close-ups), a `Prop sheet`
@@ -4802,10 +4797,10 @@ One API version, 1.127, covers plans 50 and 51 (none of it released before). Bui
   |---|---|---|---|
   | a character or prop sheet, a named view | `Style: <words>.` in the sheet's words | no | no |
   | a place sheet | `Style: <words>.` | `Palette: …` | no |
-  | a frame (not `sketch`), an image block | yes | yes | after its own references, when the model takes them and one is free |
-  | a `sketch` frame | no | no | no |
-  | a shot (video) with no first or last frame | yes | yes | last, at most 1, only when a picture slot is free (H3: 9) |
-  | a shot with a first or last frame (also one made from a frame) | yes | yes | no |
+  | a frame's Film panel, an image block | yes | yes | after its own references, when the model takes them and one is free |
+  | a Sketch panel | no | no | no |
+  | a shot (video) with no first or last frame of its own (a shot made from a frame on References too) | yes | yes | last, at most 1, only when a picture slot is free (H3: 9) |
+  | a shot with a first or last frame (also one made from a frame on First and last frame or Keyframes) | yes | yes | no |
   | voice, music, sound | no | no | no |
 
   The key's line in the prompt, on a model with tags: `<Picture 9> is a look reference for colour, light and texture
@@ -4818,6 +4813,86 @@ One API version, 1.127, covers plans 50 and 51 (none of it released before). Bui
 - The agent view and `show_board` carry `look_book`; History says `changed the Look`. The Assistant and helm mcp set it
   with the `look_book` op (try_board_edit, edit_board); on the board the Look chip and its panel, the menus `look.*`
   (`menu`/`press` on `look`, a mood picture `look/<take>`).
+
+### Magic: storyboard panels (API 1.127; alpha.10 row 2, plan 50 as plan 51 phase 3, board docs/mock/StoryboardPanels.dc.html; normative)
+
+- **Panels**: a frame's `request.panels` (`MagicPanel`, 1 to 9): its beats in order, each `{id, length, action?,
+  line?, camera?, takes?: {film?, sketch?}}`. `length` in board frames; the panels fill the frame. `action` (≤ 500)
+  is what we see, `line` (≤ 500) what is said, the speaker first (`Mara: Every night, the same bus.`), `camera`
+  (≤ 120) size, angle and move in words (`Close, low, push in`): **empty, the same shot goes on; filled, a cut**.
+- **Studio fills them after every edit** (`magic.NormPanels`, the web's `normPanels`, `fixtures/magic/edits.panels.json`):
+  a frame with none gets `ceil(seconds / 1.5)` panels, 1 to 6, each `length ÷ n` frames and the remainder on the last;
+  a panel with no id the first unused `p<n>`; lengths that don't add up to the frame (a resize, a trim, a split) are
+  scaled (`floor(l × L ÷ sum)`, each at least 1), the remainder on the last; panels past the frame's frames are
+  dropped. A whole request replaces as today: send the panels back with their ids to keep their takes. Deleting an
+  asset writes its mentions in panels' words as its name.
+- **Refusals** (the board rules, 422): `blocks[<i>]: a frame has 1 to 9 panels`, `… request.panels[<j>]: ids are p<n>,
+  each once`, `… action and line are at most 500 characters`, `… camera is at most 120 characters`, `… takes are
+  {film, sketch} take ids`, `blocks[<i>]: its panels fill the frame`, `blocks[<i>]: request.panels are a frame's`,
+  `request.look is a frame's`, `request.panels_look is a shot's`, `a frame's lines are its panels'`; `style` and
+  `framing` are unknown fields.
+- **Looks**: a frame's `look` (`film`, absent, or `sketch`) is the set the lane and dialog show and Draw makes; each
+  panel keeps one take per look (`takes.film`, `takes.sketch`). A panel run's take becomes its look's take when it
+  lands (the newest; an undo that brings runs' takes back gives a panel without one its take); a block op may pick
+  another. A frame's shown take (agent view `take_id`) is its first panel's in its look.
+- **A panel's run**: one run of the frame's image model, `magic_runs.panel` its id (migration 00077) and `label` its
+  look (`MagicBlockRun.panel`, `style`). The prompt: the sketch sentence for Sketch (`A storyboard sketch: loose pencil
+  lines, black and white`; none for Film), the frame's words, the panel's camera and action, then `With @handle` for
+  each asset the frame picks that the words don't name; `refs` the frame's picks (an asset's first sheet take); the
+  Look book by the table above (Film panels; Sketch none). Size: the board's shape at 1K, as frames. A panel's inputs
+  are those, not its length: a retime keeps its picture current.
+- **Draw and Redraw**: `POST …/run` with `blocks` (or a lane, or stale) draws each frame's panels with no current take
+  in its look (all current: every one); `panels: [{block, panel?}]` draws a frame (no `panel`) or one panel of it
+  (Redraw), `look` draws in that look instead of the frame's. A panel being drawn is 409 `Frame 1's panel 2 is
+  already being drawn`; a pick of a block that is not a frame 422 `<name> is not a frame: pick it in blocks`. Frames
+  never ask (the ask rule leaves board frames out); the estimate counts one still per panel drawn. The same pick in
+  `…/plan`.
+- **Status**: a frame's `MagicStatus.panels` (each panel's in the frame's look: `{id, status, progress?, error?,
+  take?}`), the frame's derived as a dialogue's turns (running, failed with no take, draft when none has a take, out of
+  date when one is or has no take, else done).
+- **A shot made from a frame** (`from_frame`) with no picks of its own is built from the panels by its **model**,
+  which is the mode: **References** (a model with `refs` and no frames: MiniMax H3 References), **First and last
+  frame** (MiniMax H3) or **Keyframes** (a model whose first frame is timed rows: LTX). Its `panels_look` (absent:
+  film) picks the set; Sketch on any mode but References is refused, `Sketch panels need References: pick Film or
+  MiniMax H3 References`. A panel with no take in the set stops it: `Panels 2 and 3 have no Film take: draw them
+  first.` Its own prompt, refs, first or last still win (an own pick: none of the panels' pictures go).
+  - **References**: pictures in order: the frame's assets (each one's first sheet take), then every panel; the Look's
+    key last when a slot is free. Over the model's limit: `10 pictures: at most 9. Take a panel or an asset off.`
+    With no prompt of its own, its prompt (ref-en's short form):
+
+    ```
+    <Subject 1> is Mara from <Picture 1>, <her note>.
+    <Picture 2> is a storyboard reference for [Shot 1], defining its viewpoint, subject placement and shot order.
+    <Picture 3> is a storyboard reference for [Shot 1] at 00:01.500.
+    [reference generation] <the frame's words>.
+    [Shot 1] Wide, low, push in. Mara waits under the shelter.
+    At 00:01.500, rain runs down the glass.
+    [Shot 2] At 00:03.000, medium. She checks the road. <Subject 1> (S1) says, <d>[English] Every night.</d>.
+    ```
+
+    Times are each panel's start in the shot (MM:SS.mmm); a filled camera opens a new `[Shot N]`. A line's `Name:`
+    that is an asset the frame picks speaks as `<Subject n> (S<k>)`, the speakers counted in order; another name as
+    itself.
+  - **First and last frame**: `first` panel 1's Film take, `last` the last panel's (none with one panel); the prompt
+    the frame's words, panel 1's camera and action, then each later panel as timed words (`At 1.5 s, close: the bus
+    lights fill the glass.`).
+  - **Keyframes**: every Film panel a keyframe row at its start (the 0.1 s grid, at most the clip's last frame), the
+    prompt as First and last frame's. Sheets never reach it.
+  - Its inputs hash includes the frame's words, its assets' first sheet takes and notes, and each panel's length,
+    words and take in its set (not the other set's), so a redraw or a retime turns it out of date.
+- **A panel as a frame**: a pick `{block, part: "panel", panel: "p3"}` (refs, `first`, `last`) is that panel's Film
+  take (Use as first / last frame in ›); one with none is 422 `Frame 1's panel 3 has no Film take yet`.
+- **The agent view** (`?view=agent`, show_board): a frame's `panels` (`{id, n, length, at_s, end_s, action, line,
+  camera, takes, status}`); a shot made from a frame its `reads` (`{prompt, refs: [{tag, what}], why?}`: what its
+  model will read: `<Picture 3>` · `Panel 2 · Film`, LTX `At 1.5 s`, `First`, `Last`, the Look last). board_frame on
+  a frame adds `panel {id, n, look, take, seconds_in, action, line}`. run_blocks and plan_board take `panels` and
+  `look`. The short form drops both, as it drops requests.
+- **The Animatic** is the web's (it replaces 1.83's rough cut): the Storyboard lane in time, each panel for its
+  length in its frame's look (an empty one a numbered card), its line as a caption, with the board's voice, music and
+  sound as Play plays them; Space plays, ← → step panels; nothing is stored. Menus: a panel `panel.redraw`,
+  `panel.move_earlier`, `panel.move_later`, `panel.use_first`, `panel.use_last`, `panel.delete`; a frame
+  `frame.draw_panels`, `frame.animatic`, `frame.look.film`, `frame.look.sketch` (`menu`/`press` on
+  `block/<id>/panel/<panel id>`).
 
 ### Magic: music and sound (API 1.85; plan 39 phase H; normative)
 

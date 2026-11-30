@@ -417,6 +417,27 @@ Owner: "delete older boards no migration". No code reads old boards or old field
   menu only; the colours fill from the pictures in the browser (a picture its host won't share leaves them to typing);
   "Look changed · N out of date" counts the out-of-date blocks the Look reaches (whatever changed them) (decided while
   building, 2026-12-01).
+- Phase 3 (storyboard, plan 50) as built: still API 1.127 (one version for all). A panel's takes live in the document:
+  a panel run's take becomes its look's take when it lands (the newest wins; an undo that brings runs' takes back gives
+  a panel without one its take); a block op may pick another. A frame's shown take is its first panel's in its look.
+  Studio fills panels after every op (NormPanels, the web's normPanels, fixtures/magic/edits.panels.json): a frame with
+  none gets ceil(s / 1.5) (1-6) even panels, remainder on the last; lengths that don't add up are scaled (floor, each
+  ≥ 1, the remainder on the last); a frame's Draw is `run` with `blocks` or the new `panels: [{block, panel?}]` and
+  `look`; magic_runs.panel (migration 00077), `label` the look; MagicBlockRun keeps the name `style` (film, sketch). A
+  panel's inputs are the frame's words and picks, the look and its own words, not its length. The mode is read from
+  the model's fields: refs and no first frame is References, a first frame of timed rows is Keyframes, else First and
+  last frame. A shot's own picture picks (a picture or video ref, a first or last) win whole; voice picks go with the
+  panels. Studio's built References prompt is the short form (Subject lines, storyboard lines, [reference generation],
+  [Shot N] / At MM:SS.mmm); a line's "Name:" speaks as its Subject when it names an asset the frame picks; no
+  `<Audio n>` voice-timbre line is written (the Assistant writes the full six sections). Keyframes pin every Film panel
+  at its start (not the last at the end). Sketch on a model without references is the run's reason, not an edit
+  refusal. A frame's Replace with an image and the dialog's Drop your own image go with the single frame picture (b);
+  `block.redraw` is now `frame.draw_panels`. The Assistant's press target for a panel is `<frame>/<panel id>`. The web's
+  new shot from a frame takes MiniMax H3 References when a host has it. The Animatic plays through the Timeline's
+  preview engine (levels, fades, ducking) with one Film | Sketch switch for all frames. Not built: the shot dialog's
+  "Model reads" box (show_board's `reads` carry it for the Assistant), the lane's "3 / 4" foot while drawing (the
+  status chip shows it running), and the real H3 run that checks a sheet as a reference (no H3 run here: the dev stack
+  and its runners are the owner's) (decided while building, 2026-12-01).
 
 ## Phases (agent-hours; the owner's order, plan 50's phases folded in once)
 

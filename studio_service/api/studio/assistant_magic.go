@@ -59,6 +59,9 @@ type magicArgs struct {
 	// API 1.127: make_views' sheet (no views), a prop's or place's key detail, first on the sheet
 	Detail *string `json:"detail"`
 	First  *bool   `json:"first"`
+	// API 1.127: run_blocks' frames' panels and the look they draw in
+	Panels []dto.MagicPanelPick `json:"panels"`
+	Look   *string              `json:"look"`
 	// alpha.6: design_voice and save_voice
 	Design   *string `json:"design"`
 	Line     *string `json:"line"`
@@ -94,7 +97,7 @@ func (s *Service) magicTool(ctx context.Context, caller common.Caller, req *mess
 	base := magicBase(a.BoardID)
 	call := s.magicCaller(ctx, caller)
 	pick := map[string]any{}
-	for key, v := range map[string]any{"blocks": a.Blocks, "lane": a.Lane, "stale": a.Stale} {
+	for key, v := range map[string]any{"blocks": a.Blocks, "lane": a.Lane, "stale": a.Stale, "panels": a.Panels, "look": a.Look} {
 		if _, ok := top[key]; ok {
 			pick[key] = v
 		}
@@ -486,7 +489,11 @@ func (s *Service) magicRun(ctx context.Context, caller common.Caller, call magic
 	}
 	var started []dto.MagicStarted
 	if len(ids) > 0 { // board frames never ask (plan 39 §45.8)
-		got, refused := run(map[string]any{"blocks": ids})
+		framesPick := map[string]any{"blocks": ids}
+		if a.Look != nil {
+			framesPick["look"] = *a.Look
+		}
+		got, refused := run(framesPick)
 		if refused != nil {
 			return *refused
 		}
@@ -572,6 +579,29 @@ func shortName(name string) string {
 	return short
 }
 
+// panelAt is frame b's panel offset frames into it as board_frame reads it: {id, n, look, take, seconds_in, action,
+// line} (nil for no panel).
+func panelAt(b magic.AgentBlock, offset int) map[string]any {
+	at := 0
+	look := "film"
+	if l, _ := b.Request["look"].(string); l == "sketch" {
+		look = l
+	}
+	for _, p := range b.Panels {
+		if offset < at+p.Length {
+			var take *string
+			if t := p.Takes[look]; t != "" {
+				take = &t
+			}
+			return map[string]any{"id": p.ID, "n": p.N, "look": look, "take": take,
+				"seconds_in": math.Round((float64(offset-at)/float64(p.Length))*(p.EndS-p.AtS)*1000) / 1000,
+				"action":     p.Action, "line": p.Line}
+		}
+		at += p.Length
+	}
+	return nil
+}
+
 // boardFrame is what each visible lane shows at board second at: the block there, its take and the second into it.
 func boardFrame(v dto.MagicAgentView, at float64) map[string]any {
 	fps := float64(max(v.Target.FPS, 1))
@@ -583,8 +613,12 @@ func boardFrame(v dto.MagicAgentView, at float64) map[string]any {
 		}
 		for _, b := range v.Blocks {
 			if b.Lane == l.ID && b.At <= frame && frame < b.At+b.Length {
-				shown = append(shown, map[string]any{"lane": l.ID, "block": b.ID, "name": b.Name, "kind": b.Kind,
-					"take_id": b.TakeID, "offset_s": math.Round(float64(frame-b.At)/fps*1000) / 1000, "status": b.Status})
+				at := map[string]any{"lane": l.ID, "block": b.ID, "name": b.Name, "kind": b.Kind,
+					"take_id": b.TakeID, "offset_s": math.Round(float64(frame-b.At)/fps*1000) / 1000, "status": b.Status}
+				if p := panelAt(b, frame-b.At); p != nil { // API 1.127: the panel there
+					at["panel"] = p
+				}
+				shown = append(shown, at)
 			}
 		}
 	}

@@ -33,15 +33,13 @@ var (
 	AudioKinds = []string{"voice", "music", "sound"}
 	Roles      = []string{"storyboard", "shots", "voice", "music", "sound", "free"}
 	// requestFields are a MagicRequest's
-	requestFields = []string{"kind", "model", "prompt", "line", "turns", "voice", "style", "from", "refs", "advanced", "first",
+	requestFields = []string{"kind", "model", "prompt", "line", "turns", "voice", "from", "refs", "advanced", "first",
 		"last", "width", "height", "seed", "count", "voice_id", // API 1.81: first … voice_id
-		"framing", "shot_model", // API 1.83: a storyboard frame's framing and the model of the shot made from it
+		"shot_model",           // API 1.83: the model of the shot made from a storyboard frame
 		"lyrics", "key", "bpm", // API 1.85: a music block's
 		"host", "loop", // API 1.89: Run on, a sound's Loop
-		"look_book"} // API 1.127: false leaves the board's Look out
-	// Framing is a frame's shot size, angle and move, each one's values.
-	Framing = map[string][]string{"size": {"wide", "medium", "close", "over_shoulder"}, "angle": {"eye", "low", "high"},
-		"move": {"still", "push_in", "pan", "follow"}}
+		"look_book",                     // API 1.127: false leaves the board's Look out
+		"panels", "look", "panels_look"} // API 1.127: a frame's panels and look, a shot's panel set
 )
 
 // CheckTarget is "" or why t is not a board's target.
@@ -186,16 +184,8 @@ func Check(d Doc) string {
 		if why := checkRefs(b.Request); why != "" { // API 1.120: a voice pick is an asset's, a line pick a block's
 			return where + ": " + why
 		}
-		if fr, ok := b.Request["framing"]; ok {
-			m, ok := fr.(map[string]any)
-			if !ok {
-				return where + ": request.framing is an object"
-			}
-			for k, v := range m {
-				if s, _ := v.(string); !slices.Contains(Framing[k], s) {
-					return where + ": request.framing: " + k + " is not a framing"
-				}
-			}
+		if why := checkPanels(where, b); why != "" { // API 1.127
+			return why
 		}
 	}
 	for _, b := range sorted.Blocks {
@@ -337,6 +327,7 @@ func TakeIDs(d Doc) []string {
 		if b.Pinned != nil {
 			add(*b.Pinned)
 		}
+		add(PanelTakes(b)...) // API 1.127
 	}
 	for _, a := range d.Assets {
 		add(a.Sheet...)
@@ -477,6 +468,47 @@ type AgentBlock struct {
 	HasAudio *bool `json:"has_audio,omitempty"`
 	Mute     bool  `json:"mute,omitempty"`
 	Off      bool  `json:"off,omitempty"`
+	// API 1.127: a frame's panels; a shot made from a frame, what its model reads (the caller fills it: it needs the
+	// models)
+	Panels []AgentPanel `json:"panels,omitempty"`
+	Reads  *Reads       `json:"reads,omitempty"`
+}
+
+// PanelStatus is one storyboard panel's status in its frame's look (API 1.127, MagicStatus.panels).
+type PanelStatus struct {
+	ID       string  `json:"id"`
+	Status   string  `json:"status"`
+	Progress *int    `json:"progress,omitempty"`
+	Error    string  `json:"error,omitempty"`
+	Take     *string `json:"take,omitempty"`
+}
+
+// AgentPanel is one panel of a frame in the agent view (API 1.127): its number, times, words, takes per look and
+// status in the frame's look (the caller fills it: it needs the runs).
+type AgentPanel struct {
+	ID     string            `json:"id"`
+	N      int               `json:"n"`
+	Length int               `json:"length"`
+	AtS    float64           `json:"at_s"`
+	EndS   float64           `json:"end_s"`
+	Action string            `json:"action,omitempty"`
+	Line   string            `json:"line,omitempty"`
+	Camera string            `json:"camera,omitempty"`
+	Takes  map[string]string `json:"takes"`
+	Status string            `json:"status"`
+}
+
+// Reads is what a shot made from a frame sends its model (API 1.127): the prompt and each picture's tag and what it is.
+type Reads struct {
+	Prompt string     `json:"prompt"`
+	Refs   []ReadsRef `json:"refs"`
+	Why    string     `json:"why,omitempty"`
+}
+
+// ReadsRef is one picture a shot sends: its tag ("<Picture 3>") and what it is ("Panel 2 · Film").
+type ReadsRef struct {
+	Tag  string `json:"tag"`
+	What string `json:"what"`
 }
 
 // TurnStatus is one dialogue turn's status (API 1.89, MagicStatus.turns).
@@ -565,6 +597,8 @@ func AgentView(d Doc) Agent {
 			ab.TakeIDs = []string{}
 		}
 		switch {
+		case b.Kind == "frame" && FrameTake(b) != "": // API 1.127: its first panel's
+			ab.TakeID = new(FrameTake(b))
 		case b.Pinned != nil:
 			ab.TakeID = b.Pinned
 		case len(b.Takes) > 0:
@@ -575,6 +609,19 @@ func AgentView(d Doc) Agent {
 		}
 		ab.Prompt, _ = b.Request["prompt"].(string)
 		ab.Line, _ = b.Request["line"].(string)
+		at := b.At
+		for i, p := range Panels(b) { // API 1.127
+			takes := map[string]string{}
+			for k, v := range p.Takes {
+				takes[k] = v
+			}
+			ab.Panels = append(ab.Panels, AgentPanel{ID: p.ID, N: i + 1, Length: p.Length, AtS: s(at), EndS: s(at + p.Length),
+				Action: p.Action, Line: p.Line, Camera: p.Camera, Takes: takes, Status: "draft"})
+			if p.Takes[LookOf(b)] != "" {
+				ab.Panels[i].Status = "done"
+			}
+			at += p.Length
+		}
 		if b.Note != nil {
 			ab.Note = *b.Note
 		}
@@ -909,15 +956,30 @@ func DipWarnings(d Doc, dur func(take string) (float64, bool)) []string {
 }
 
 // checkRefs is "" or why a request's refs break the 1.120 picks' rules: part voice only with an asset, part turn
-// with a block and a whole turn of 0 or more, turn only with part turn.
+// with a block and a whole turn of 0 or more, turn only with part turn; from 1.127 part panel with a block and a
+// panel id (refs, first and last), panel only with part panel.
 func checkRefs(req map[string]any) string {
 	refs, _ := req["refs"].([]any)
+	type pick struct {
+		where string
+		r     any
+	}
+	var all []pick
 	for j, r := range refs {
-		m, _ := r.(map[string]any)
+		all = append(all, pick{fmt.Sprintf("request.refs[%d]", j), r})
+	}
+	for _, end := range []string{"first", "last"} {
+		if r, ok := req[end]; ok {
+			all = append(all, pick{"request." + end, r})
+		}
+	}
+	for _, p := range all {
+		m, _ := p.r.(map[string]any)
 		_, asset := m["asset"]
 		turn, hasTurn := m["turn"]
 		n, isNum := turn.(float64)
-		where := fmt.Sprintf("request.refs[%d]", j)
+		panel, hasPanel := m["panel"].(string)
+		where := p.where
 		switch {
 		case m["part"] == "voice" && !asset:
 			return where + ": part voice is an asset's voice"
@@ -925,6 +987,10 @@ func checkRefs(req map[string]any) string {
 			return where + ": part turn needs a block and turn, a line number from 0"
 		case hasTurn && m["part"] != "turn":
 			return where + ": turn goes with part turn"
+		case m["part"] == "panel" && (asset || !panelID.MatchString(panel)):
+			return where + ": part panel needs a block and a panel id"
+		case hasPanel && m["part"] != "panel":
+			return where + ": panel goes with part panel"
 		}
 	}
 	return ""

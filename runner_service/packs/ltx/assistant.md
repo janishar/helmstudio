@@ -47,6 +47,10 @@ Workflows (id, title):
 - `ltx-audio-to-video`, "LTX-2.5 Audio to video": a sound (`audio.source`) sets the length; optional keyframes
   (`keyframes.bypass` true by default: set it false, then add a frame at 0 s); Distilled or Dev. [pack]
 
+- Magic panels (API 1.127): a shot made from a storyboard frame on LTX takes its Film panels as timed keyframes,
+  each pinned at its start in the shot, and the panels' words timed ("At 1.5 s, close: …"). Film only (a Sketch panel
+  would become a pencil frame); never a sheet: plain LTX has no reference mode, any picture is a frame. [helmstudio]
+
 How to choose:
 - No input media: Text to video. A keyframe or several poses: Image to video. [pack]
 - A good clip with one bad stretch: Retake that span. Too short: Extend. Before the clip: Extend with Dev. [pack]

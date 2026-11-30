@@ -21,6 +21,7 @@ import {
   emptyMenu,
   joinMenu,
   laneMenu,
+  panelMenu,
   sectionMenu,
   tieMenu,
   type Act,
@@ -39,6 +40,7 @@ import {
   madeAtBadge,
   rateOf,
   sectionsOf,
+  panelTake,
   shown,
   snap,
   snapGroup,
@@ -126,6 +128,8 @@ export function refText(d: Doc, r: Ref): string {
   const b = d.blocks.find((x) => x.id === r.block);
   const name = b?.name.split(" · ")[0] ?? "gone";
   if (r.part === "turn") return `@${name} · line ${r.turn + 1}`;
+  if (r.part === "panel")
+    return `@${name} · panel ${(b?.request.panels ?? []).findIndex((p) => p.id === r.panel) + 1}`;
   return `@${name} · ${{ first: "first frame", last: "last frame", take: "take" }[r.part]}`;
 }
 
@@ -931,10 +935,36 @@ function BlockView({
           <span className="len">{secs(b.length, fps)}</span>
         </div>
         {b.kind === "frame" && (
-          <div
-            className={`art sk ${b.request.style === "rough" ? "rough" : ""} ${art ? "" : "none"}`}
-            style={{ backgroundImage: art }}
-          />
+          // API 1.127 (StoryboardPanels frame 1): its panels in its look, each as wide as it is long
+          <div className="pnls" role="group" aria-label={`${b.name} panels`}>
+            {(b.request.panels ?? []).map((p, i) => {
+              const t = panelTake(b, p, takes);
+              const title = [`Panel ${i + 1}`, secs(p.length, fps), p.camera].filter(Boolean).join(" · ");
+              return (
+                <button
+                  key={p.id ?? i}
+                  type="button"
+                  className={`pnl ${t ? "" : "none"}`}
+                  style={{ flex: p.length, backgroundImage: t?.art }}
+                  title={title}
+                  aria-label={title}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (act.openPanel) act.openPanel(b.id, p.id ?? "");
+                    else act.open(b.id);
+                  }}
+                  onContextMenu={(e) => {
+                    e.stopPropagation();
+                    act.select([b.id]);
+                    openMenu(e, panelMenu({ ...act, sel: [b.id] }, b, p.id ?? ""));
+                  }}
+                >
+                  {!t && <i>{i + 1}</i>}
+                </button>
+              );
+            })}
+          </div>
         )}
         {(b.kind === "video" || b.kind === "image") && (
           <div className={`art fs ${art ? "" : "none"}`} style={{ backgroundImage: art }} />

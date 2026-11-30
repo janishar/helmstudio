@@ -49,10 +49,11 @@ describe("the Look book", () => {
     const all = { words: true, palette: true, key: true };
     const none = { words: false, palette: false, key: false };
     expect(lookParts(d, blk("frame"))).toEqual(all);
-    expect(lookParts(d, blk("frame", { style: "sketch" }))).toEqual(none);
+    expect(lookParts(d, blk("frame", { look: "sketch" }))).toEqual(none);
     expect(lookParts(d, blk("image"))).toEqual(all);
     expect(lookParts(d, blk("video"))).toEqual(all);
-    expect(lookParts(d, blk("video", {}, { from_frame: "f1" }))).toEqual({ ...all, key: false });
+    // API 1.127: a shot made from a frame takes the key (References sends it; studio leaves it out elsewhere)
+    expect(lookParts(d, blk("video", {}, { from_frame: "f1" }))).toEqual(all);
     expect(lookParts(d, blk("video", { first: { asset: "a1" } }))).toEqual({ ...all, key: false });
     expect(lookParts(d, blk("voice"))).toEqual(none);
     expect(lookParts(d, blk("image", { look_book: false }))).toEqual(none);

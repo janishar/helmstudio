@@ -17,6 +17,7 @@ import {
   historyMenu,
   joinMenu,
   laneMenu,
+  panelMenu,
   multiMenu,
   proposalMenu,
   runMenu,
@@ -66,7 +67,9 @@ export function actOn(over: Partial<Act> = {}): Act {
     openAsset: vi.fn(),
     importTo: vi.fn(),
     fromBoard: vi.fn(),
-    rough: vi.fn(),
+    animatic: vi.fn(),
+    draw: vi.fn(),
+    openPanel: vi.fn(),
     gallery: vi.fn(),
     views: vi.fn(),
     compare: vi.fn(),
@@ -118,6 +121,8 @@ function magicMenus(): Item[][] {
       ...b.takes.map((t, i) => takeMenu(a, { ...b, pinned: t }, t, i + 1, () => undefined)),
       runMenu(a, b, { run_id: "r1", seed: 7 }, 1),
       sectionMenu(a, b, "chorus", 48),
+      // API 1.127: a frame's panels
+      ...(b.request.panels ?? []).map((p) => panelMenu(a, b, p.id!)),
     ]),
     multiMenu(
       a,

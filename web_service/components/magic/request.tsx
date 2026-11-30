@@ -343,6 +343,126 @@ function Turns({
   );
 }
 
+/** How a model takes a frame's panels (studio's shotMode): References (a model with references and no first frame),
+ * Keyframes (LTX's timed frames) or First and last frame. */
+export function shotMode(m?: Model): "references" | "keyframes" | "first_last" | null {
+  if (!m) return null;
+  if (m.refs && !m.fields.includes("first")) return "references";
+  if (!m.fields.includes("first")) return null;
+  return /ltx|keyframe/i.test(`${m.workflow_id} ${m.name}`) ? "keyframes" : "first_last";
+}
+
+/** A shot made from a frame (API 1.127, StoryboardPanels frame 4): From Frame 2, its Mode (the model: References or
+ * First and last frame; LTX Keyframes), its Panels set (Sketch only with References) and the count or why not yet. */
+function FromFrame({
+  doc,
+  id,
+  req,
+  kinds,
+  model,
+  takes,
+  set,
+}: {
+  doc: Doc;
+  id: string;
+  req: MagicRequest;
+  kinds: Kinds | null;
+  model?: Model;
+  takes?: Takes;
+  set: (p: Partial<MagicRequest>) => void;
+}) {
+  const shot = doc.blocks.find((b) => b.id === id);
+  const frame = shot?.from_frame ? doc.blocks.find((b) => b.id === shot.from_frame) : undefined;
+  if (!frame) return null;
+  const mode = shotMode(model);
+  const models = kindOf(kinds, "video")?.models ?? [];
+  const refsModel = models.find((m) => shotMode(m) === "references");
+  const pairModel = models.find((m) => shotMode(m) === "first_last");
+  const set_ = req.panels_look ?? "film";
+  const ps = frame.request.panels ?? [];
+  const sketchWhy =
+    mode === "references" ? undefined : mode === "keyframes" ? "LTX: Film only" : "Only with References";
+  const send = mode === "first_last" ? [0, ps.length - 1].filter((v, i, a) => a.indexOf(v) === i) : ps.map((_, i) => i);
+  const missing = send.filter((i) => !(ps[i]?.takes?.[set_] && takes?.[ps[i].takes![set_]!]));
+  const assets = (frame.request.refs ?? []).filter(
+    (r) => "asset" in r && (doc.assets.find((a) => a.id === r.asset)?.sheet.length ?? 0) > 0,
+  ).length;
+  const max = model?.refs?.images ?? 9;
+  const n = assets + ps.length;
+  const lookIn = !!doc.look_book?.pictures.length && req.look_book !== false;
+  const name = frame.name.split(" · ")[0];
+  const why = missing.length
+    ? `${missing.length > 1 ? `Panels ${missing.map((i) => i + 1).join(", ").replace(/, (\d+)$/, " and $1")} have` : `Panel ${missing[0] + 1} has`} no ${set_ === "film" ? "Film" : "Sketch"} take: draw ${missing.length > 1 ? "them" : "it"} first.`
+    : mode === "references" && n > max
+      ? `${n} pictures: at most ${max}. Take a panel or an asset off.`
+      : "";
+  return (
+    <div className="flex flex-col gap-2 rounded-xl bg-s2 p-2.5" role="group" aria-label={`From ${name}`}>
+      <div className="flex flex-wrap items-center gap-3">
+        <b className="text-[12px]">From {name}</b>
+        <div className="fld">
+          <span className="lb">Mode</span>
+          {mode === "keyframes" ? (
+            <span className="seg" role="group" aria-label="Mode">
+              <button type="button" aria-pressed>
+                Keyframes
+              </button>
+            </span>
+          ) : (
+            <span className="seg" role="group" aria-label="Mode">
+              {(
+                [
+                  ["references", "References", refsModel],
+                  ["first_last", "First and last frame", pairModel],
+                ] as const
+              ).map(([k, label, m]) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={mode === k}
+                  disabled={!m}
+                  title={m ? m.name : "Not on any host"}
+                  onClick={() =>
+                    m && set({ model: m.workflow_id, advanced: undefined, ...(k === "first_last" ? { panels_look: undefined } : {}) })
+                  }
+                >
+                  {label}
+                </button>
+              ))}
+            </span>
+          )}
+        </div>
+        <div className="fld">
+          <span className="lb">Panels</span>
+          <span className="seg" role="group" aria-label="Panels">
+            {(["film", "sketch"] as const).map((l) => (
+              <button
+                key={l}
+                type="button"
+                aria-pressed={set_ === l}
+                disabled={l === "sketch" && !!sketchWhy}
+                title={l === "sketch" ? sketchWhy : undefined}
+                onClick={() => set({ panels_look: l === "film" ? undefined : l })}
+              >
+                {l === "film" ? "Film" : "Sketch"}
+              </button>
+            ))}
+          </span>
+          {sketchWhy && <span className="text-[11px] text-t2">{sketchWhy}</span>}
+        </div>
+      </div>
+      <span className={`text-[12px] ${why ? "text-[var(--bad,#e0736a)]" : "text-t2"}`}>
+        {why ||
+          (mode === "references"
+            ? `${n} pictures (of ${max}): ${assets} assets, ${ps.length} panels${lookIn ? (n < max ? " · Look" : " · Look left out") : ""}`
+            : mode === "first_last"
+              ? `First: panel 1 · Last: panel ${ps.length}${ps.length > 2 ? ` · Panels 2–${ps.length - 1} as words` : ""}`
+              : `${ps.length} keyframes`)}
+      </span>
+    </div>
+  );
+}
+
 export function RequestForm({
   doc,
   block,
@@ -724,6 +844,9 @@ export function RequestForm({
         <VariantField model={model} req={req} set={set} />
         {runOn && <RunOnField req={req} env={model?.env} set={set} />}
       </div>
+      {block.kind === "video" && (
+        <FromFrame doc={doc} id={block.id} req={req} kinds={kinds} model={model} takes={takes} set={set} />
+      )}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
         {req.turns && (
           <Turns doc={doc} req={req} set={set} statuses={turnStatuses} lineRef={lineRef} />

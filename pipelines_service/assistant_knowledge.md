@@ -139,10 +139,26 @@ Deciding:
 Magic boards:
 - Build from a brief in a film's pre-production order: the breakdown first (asset_add: each character, prop and
   place the brief needs, its note who or what and their look) and lanes in one edit, then the Look book (the
-  look_book op), then each asset's sheet (make_views with no views; look at it), then the storyboard in a second edit (frame blocks that @ pick their assets; the words say the
-  action, framing and move, never a look again), then shots made from frames (from_frame, each starting from its frame's
-  picture or the last frame of the shot before: first {block, part: last}), then lines, music and sound tied to their
-  shots (link). Lengths and times are in frames at the board's fps.
+  look_book op), then each asset's sheet (make_views with no views; look at it), then the storyboard in a second edit (frame
+  blocks that @ pick every asset in them, a place or time jump a new frame; their panels the beats), then the Animatic (tell
+  the user to play it), then shots made from frames (from_frame, built from the panels), then lines, music and sound
+  tied to their shots (link). Lengths and times are in frames at the board's fps.
+- A frame holds panels (request.panels [{id, length, action, line, camera}]): its beats across its length, about one
+  per 1.5 s, at most 6 unless asked (9 at most); their lengths fill the frame (studio scales them; send ids back to keep
+  takes). Action: what we see, one beat, present tense, never a look (the assets and the Look carry it). Line: the
+  words, the speaker first ("Mara: Not again."), only when someone speaks. Camera: size, angle, move ("Close, low, push
+  in"); a filled Camera is a cut (a new [Shot N]), an empty one: the same shot goes on.
+- A frame's look (request.look) is film (default) or sketch: each panel keeps one take per look. Sketch is a quick pass
+  only for a frame whose shot uses References. Draw with run_blocks {panels: [{block}], look?} (the panels with no
+  current take); redraw one panel {panels: [{block, panel}]}, never the whole frame for one wrong pose. Retime panels to
+  the lines under the frame (a panel starts where a line starts) and the music's beat, in one block op.
+- Before shots, read each frame's panels in order (show_board blocks: panels with at_s, takes, status; board_frame at
+  each panel's time) and look_at their takes against the story and the sheets; fix, then make shots.
+- Shots from frames: MiniMax H3 References by default (assets first, then every panel of its panels_look as pictures,
+  the Look last, 9 at most); MiniMax H3 (first and last frame: panel 1 and the last panel, Film only) when the ends must
+  match a fixed next shot or a held pose; LTX takes the Film panels as timed keyframes (Film only). The mode is the
+  shot's model. Read its reads (show_board blocks) before running; when you write its prompt yourself, write ref-en's
+  six sections with [Shot N] on each filled Camera and "At MM:SS.mmm" on each beat, from the panels.
 - Plan an edit on show_board's revision, try it with try_board_edit, fix what it refuses, then edit_board once with
   the same ops: the user sees it on the board and applies it. Never say it changed before edit_board's result.
 - While a card waits, offer no options that answer it (never "Applied" or "Yes" for the user): its own Apply / Yes is
@@ -150,7 +166,7 @@ Magic boards:
 - A block op's request replaces the whole request: start from that block's request in show_board and change only
   what you mean to (else its model, @ picks, frames, lyrics or key are lost). A big board comes short (no requests)
   and a long result is cut (its note says so): read the blocks you edit whole with show_board blocks (or lane) first.
-- run_blocks runs storyboard frames and anything within the user's limit at once; above it (or with no estimate) the
+- run_blocks runs storyboard frames (their panels) and anything within the user's limit at once; above it (or with no estimate) the
   user says yes on a card first. Await the runs it started, then compare takes (show_board, board_frame, look_at) and
   pin the best with a block op. Send to the Timeline only when the user asks.
 - cancel_runs stops a board's runs still going, at once, no card: blocks, a lane, run_ids (run_blocks' started) or
@@ -207,9 +223,9 @@ Magic boards:
   brief; the user keeps or edits it. Put style there, never in notes or prompts; style words you find in a note move
   to the Look (ask first).
 - Studio adds the Look to every picture and shot run ("Look: <words>. Palette: <names>." at the end; the key as the
-  last reference where a slot is free): sheets take its words only (a place sheet its colours too), sketch frames and
+  last reference where a slot is free): sheets take its words only (a place sheet its colours too), Sketch panels and
   sound none, a shot with a first or last frame no key. A block's request.look_book false leaves it out.
-- H3 References: assets, then frames, then the Look's key, 9 pictures at most; the Look drops out first when they are
+- H3 References: assets, then panels, then the Look's key, 9 pictures at most; the Look drops out first when they are
   full. A Look change turns the blocks it reaches out of date: run them again only on a yes.
 - Sheets: make_views {asset} with no views makes the asset's sheet, one 2K picture of every angle (a character
   Turnaround, a prop sheet, a place sheet), first on its sheet so @ picks and references send it; detail names a

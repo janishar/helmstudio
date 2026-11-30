@@ -264,6 +264,7 @@ func (s *Service) CreateMagicBoard(ctx context.Context, caller common.Caller, bo
 		if body.Doc != nil {
 			doc = body.Doc.Clone()
 			magic.SortBlocks(&doc)
+			magic.NormPanels(&doc) // API 1.127
 			if why := magic.Check(doc); why != "" {
 				return network.NewUnprocessableError("doc: "+why, nil)
 			}
@@ -332,6 +333,14 @@ func (s *Service) GetMagicAgent(ctx context.Context, caller common.Caller, id st
 			out.Blocks[i].Status, out.Blocks[i].Error, out.Blocks[i].Turns = st.Status, st.Error, st.Turns // API 1.93
 			out.Blocks[i].MadeAt = st.MadeAt                                                               // API 1.112
 			out.Blocks[i].Rate = magic.FillRate(d, d.Blocks[i], secs)                                      // API 1.113
+			for j := range out.Blocks[i].Panels {                                                          // API 1.127
+				if j < len(st.Panels) {
+					out.Blocks[i].Panels[j].Status = st.Panels[j].Status
+				}
+			}
+			if s.registry.Ready() {
+				out.Blocks[i].Reads = shotReads(s.registry.Workflows(), d, d.Blocks[i])
+			}
 		}
 		if err != nil {
 			return err

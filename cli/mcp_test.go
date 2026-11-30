@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -912,5 +913,43 @@ func TestMCPListenWaitsForTheAnswerAndTranscript(t *testing.T) { // API 1.107; 1
 		out["transcript"] != "ECHO-TRANSCRIPT" || fmt.Sprint(body) != "map[question:abrupt? transcript:true]" ||
 		out["note"] != "Answered by the smaller listen model (Qwen2.5-Omni-3B): Qwen3-Omni is not on this Mac." {
 		t.Fatalf("listen %v %s (sent %v)", out, text(res), body)
+	}
+}
+
+// API 1.127: run_blocks and plan_board pass frames' panels and the look; board_frame on a frame names the panel there.
+func TestMCPPanels(t *testing.T) {
+	f, cs, _ := mcpSession(t, "")
+	const id = "bbbbbbbb-0000-4000-8000-000000000002"
+	base := "/v1/studio/magic/boards/" + id
+	var bodies []string
+	f.extra["POST "+base+"/plan"] = func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(b))
+		fmt.Fprint(w, `{"seconds":20,"ask":false}`)
+	}
+	f.extra["POST "+base+"/run"] = func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(b))
+		w.WriteHeader(202)
+		fmt.Fprint(w, `{"board":{"revision":3},"started":[{"block":"f1","run_id":"r1"}],"skipped":[]}`)
+	}
+	f.extra["GET "+base] = func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"target":{"fps":24},"lanes":[{"id":"story","hidden":false}],"blocks":[{"id":"f1","lane":"story",
+			"name":"Frame 1","kind":"frame","at":0,"length":48,"take_id":"t1","status":"done","request":{"kind":"frame"},
+			"panels":[{"id":"p1","n":1,"length":24,"at_s":0,"end_s":1,"action":"waits","takes":{"film":"t1"}},
+			{"id":"p2","n":2,"length":24,"at_s":1,"end_s":2,"action":"looks up","line":"Mara: Not again.","takes":{}}]}]}`)
+	}
+	pick := []any{map[string]any{"block": "f1", "panel": "p2"}}
+	if res, _ := call(t, cs, "run_blocks", map[string]any{"board_id": id, "revision": 2, "panels": pick, "look": "sketch"}); res.IsError {
+		t.Fatalf("run: %s", text(res))
+	}
+	if len(bodies) != 2 || !strings.Contains(bodies[1], `"panels":[{"block":"f1","panel":"p2"}]`) || !strings.Contains(bodies[1], `"look":"sketch"`) ||
+		strings.Contains(bodies[0], "stale") {
+		t.Fatal(bodies)
+	}
+	res, out := call(t, cs, "board_frame", map[string]any{"board_id": id, "at": 1.5})
+	p := out["shown"].([]any)[0].(map[string]any)["panel"]
+	if res.IsError || fmt.Sprint(p) != "map[action:looks up id:p2 line:Mara: Not again. look:film n:2 seconds_in:0.5 take:<nil>]" {
+		t.Fatalf("%v %s", p, text(res))
 	}
 }

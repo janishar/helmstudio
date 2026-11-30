@@ -1,0 +1,1370 @@
+{
+ "cases": [
+  {
+   "description": "a new frame of 6 s gets 4 panels, one per 1.5 s, ids p1-p4, filling it",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": []
+     }
+    ],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1 · waits",
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "action": "Mara waits",
+         "camera": "Wide, low",
+         "id": "p1",
+         "length": 48,
+         "takes": {
+          "film": "11111111-1111-4111-8111-111111111111"
+         }
+        },
+        {
+         "action": "Rain on the glass",
+         "id": "p2",
+         "length": 48
+        }
+       ],
+       "prompt": "Night bus stop",
+       "refs": [
+        {
+         "asset": "a1"
+        }
+       ]
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ]
+     },
+     {
+      "at": 96,
+      "effects": [],
+      "id": "b1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 144,
+      "name": "Frame 2",
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 36
+        },
+        {
+         "id": "p2",
+         "length": 36
+        },
+        {
+         "id": "p3",
+         "length": 36
+        },
+        {
+         "id": "p4",
+         "length": 36
+        }
+       ]
+      },
+      "takes": []
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "from_frame": "f1",
+      "id": "s1",
+      "kind": "video",
+      "lane": "shots",
+      "length": 96,
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "model": "minimax-h3-references"
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "block": {
+      "at": 96,
+      "effects": [],
+      "kind": "frame",
+      "lane": "story",
+      "length": 144,
+      "name": "Frame 2",
+      "request": {
+       "kind": "frame"
+      },
+      "takes": []
+     },
+     "mode": "overwrite",
+     "op": "add"
+    }
+   ]
+  },
+  {
+   "description": "a new frame of 10 s gets 6 panels at most",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": []
+     }
+    ],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1 · waits",
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "action": "Mara waits",
+         "camera": "Wide, low",
+         "id": "p1",
+         "length": 48,
+         "takes": {
+          "film": "11111111-1111-4111-8111-111111111111"
+         }
+        },
+        {
+         "action": "Rain on the glass",
+         "id": "p2",
+         "length": 48
+        }
+       ],
+       "prompt": "Night bus stop",
+       "refs": [
+        {
+         "asset": "a1"
+        }
+       ]
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ]
+     },
+     {
+      "at": 96,
+      "effects": [],
+      "id": "b1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 240,
+      "name": "Frame 2",
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 40
+        },
+        {
+         "id": "p2",
+         "length": 40
+        },
+        {
+         "id": "p3",
+         "length": 40
+        },
+        {
+         "id": "p4",
+         "length": 40
+        },
+        {
+         "id": "p5",
+         "length": 40
+        },
+        {
+         "id": "p6",
+         "length": 40
+        }
+       ]
+      },
+      "takes": []
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "from_frame": "f1",
+      "id": "s1",
+      "kind": "video",
+      "lane": "shots",
+      "length": 96,
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "model": "minimax-h3-references"
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "block": {
+      "at": 96,
+      "effects": [],
+      "kind": "frame",
+      "lane": "story",
+      "length": 240,
+      "name": "Frame 2",
+      "request": {
+       "kind": "frame"
+      },
+      "takes": []
+     },
+     "mode": "overwrite",
+     "op": "add"
+    }
+   ]
+  },
+  {
+   "description": "a new frame of 1 s gets one panel",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": []
+     }
+    ],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1 · waits",
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "action": "Mara waits",
+         "camera": "Wide, low",
+         "id": "p1",
+         "length": 48,
+         "takes": {
+          "film": "11111111-1111-4111-8111-111111111111"
+         }
+        },
+        {
+         "action": "Rain on the glass",
+         "id": "p2",
+         "length": 48
+        }
+       ],
+       "prompt": "Night bus stop",
+       "refs": [
+        {
+         "asset": "a1"
+        }
+       ]
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ]
+     },
+     {
+      "at": 96,
+      "effects": [],
+      "id": "b1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 24,
+      "name": "Frame 2",
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "id": "p1",
+         "length": 24
+        }
+       ]
+      },
+      "takes": []
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "from_frame": "f1",
+      "id": "s1",
+      "kind": "video",
+      "lane": "shots",
+      "length": 96,
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "model": "minimax-h3-references"
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "block": {
+      "at": 96,
+      "effects": [],
+      "kind": "frame",
+      "lane": "story",
+      "length": 24,
+      "name": "Frame 2",
+      "request": {
+       "kind": "frame"
+      },
+      "takes": []
+     },
+     "mode": "overwrite",
+     "op": "add"
+    }
+   ]
+  },
+  {
+   "description": "panels with no ids get the first unused p\u003cn\u003e; lengths that don't add up are scaled, the remainder on the last",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": []
+     }
+    ],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1 · waits",
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "action": "Rain",
+         "id": "p2",
+         "length": 29
+        },
+        {
+         "action": "Bus lights",
+         "id": "p1",
+         "length": 29
+        },
+        {
+         "id": "p3",
+         "length": 38
+        }
+       ],
+       "prompt": "Night bus stop"
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ]
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "from_frame": "f1",
+      "id": "s1",
+      "kind": "video",
+      "lane": "shots",
+      "length": 96,
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "model": "minimax-h3-references"
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "id": "f1",
+     "op": "block",
+     "set": {
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "action": "Rain",
+         "id": "p2",
+         "length": 10
+        },
+        {
+         "action": "Bus lights",
+         "length": 10
+        },
+        {
+         "length": 13
+        }
+       ],
+       "prompt": "Night bus stop"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "a trim scales the panels to the new length",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": []
+     }
+    ],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 60,
+      "name": "Frame 1 · waits",
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "action": "Mara waits",
+         "camera": "Wide, low",
+         "id": "p1",
+         "length": 30,
+         "takes": {
+          "film": "11111111-1111-4111-8111-111111111111"
+         }
+        },
+        {
+         "action": "Rain on the glass",
+         "id": "p2",
+         "length": 30
+        }
+       ],
+       "prompt": "Night bus stop",
+       "refs": [
+        {
+         "asset": "a1"
+        }
+       ]
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ]
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "from_frame": "f1",
+      "id": "s1",
+      "kind": "video",
+      "lane": "shots",
+      "length": 96,
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "model": "minimax-h3-references"
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "id": "f1",
+     "length": 60,
+     "op": "trim"
+    }
+   ]
+  },
+  {
+   "description": "a panel moved earlier keeps its id and its takes",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": []
+     }
+    ],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1 · waits",
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "action": "Rain on the glass",
+         "id": "p2",
+         "length": 48
+        },
+        {
+         "action": "Mara waits",
+         "camera": "Wide, low",
+         "id": "p1",
+         "length": 48,
+         "takes": {
+          "film": "11111111-1111-4111-8111-111111111111"
+         }
+        }
+       ],
+       "prompt": "Night bus stop",
+       "refs": [
+        {
+         "asset": "a1"
+        }
+       ]
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ]
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "from_frame": "f1",
+      "id": "s1",
+      "kind": "video",
+      "lane": "shots",
+      "length": 96,
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "model": "minimax-h3-references"
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "id": "f1",
+     "op": "block",
+     "set": {
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "action": "Rain on the glass",
+         "id": "p2",
+         "length": 48
+        },
+        {
+         "action": "Mara waits",
+         "camera": "Wide, low",
+         "id": "p1",
+         "length": 48,
+         "takes": {
+          "film": "11111111-1111-4111-8111-111111111111"
+         }
+        }
+       ],
+       "prompt": "Night bus stop",
+       "refs": [
+        {
+         "asset": "a1"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "a frame's look: sketch",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": []
+     }
+    ],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1 · waits",
+      "request": {
+       "kind": "frame",
+       "look": "sketch",
+       "panels": [
+        {
+         "action": "Mara waits",
+         "camera": "Wide, low",
+         "id": "p1",
+         "length": 48,
+         "takes": {
+          "film": "11111111-1111-4111-8111-111111111111"
+         }
+        },
+        {
+         "action": "Rain on the glass",
+         "id": "p2",
+         "length": 48
+        }
+       ]
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ]
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "from_frame": "f1",
+      "id": "s1",
+      "kind": "video",
+      "lane": "shots",
+      "length": 96,
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "model": "minimax-h3-references"
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "id": "f1",
+     "op": "block",
+     "set": {
+      "request": {
+       "kind": "frame",
+       "look": "sketch",
+       "panels": [
+        {
+         "action": "Mara waits",
+         "camera": "Wide, low",
+         "id": "p1",
+         "length": 48,
+         "takes": {
+          "film": "11111111-1111-4111-8111-111111111111"
+         }
+        },
+        {
+         "action": "Rain on the glass",
+         "id": "p2",
+         "length": 48
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "a shot's panel set and a pick of one panel as its first frame",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": []
+     }
+    ],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1 · waits",
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "action": "Mara waits",
+         "camera": "Wide, low",
+         "id": "p1",
+         "length": 48,
+         "takes": {
+          "film": "11111111-1111-4111-8111-111111111111"
+         }
+        },
+        {
+         "action": "Rain on the glass",
+         "id": "p2",
+         "length": 48
+        }
+       ],
+       "prompt": "Night bus stop",
+       "refs": [
+        {
+         "asset": "a1"
+        }
+       ]
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ]
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "from_frame": "f1",
+      "id": "s1",
+      "kind": "video",
+      "lane": "shots",
+      "length": 96,
+      "name": "Shot 1",
+      "request": {
+       "first": {
+        "block": "f1",
+        "panel": "p2",
+        "part": "panel"
+       },
+       "kind": "video",
+       "model": "minimax-h3-image-to-video",
+       "panels_look": "film"
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "id": "s1",
+     "op": "block",
+     "set": {
+      "request": {
+       "first": {
+        "block": "f1",
+        "panel": "p2",
+        "part": "panel"
+       },
+       "kind": "video",
+       "model": "minimax-h3-image-to-video",
+       "panels_look": "film"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "10 panels: refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[0]: a frame has 1 to 9 panels"
+   },
+   "ops": [
+    {
+     "id": "f1",
+     "op": "block",
+     "set": {
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "length": 9
+        },
+        {
+         "length": 9
+        },
+        {
+         "length": 9
+        },
+        {
+         "length": 9
+        },
+        {
+         "length": 9
+        },
+        {
+         "length": 9
+        },
+        {
+         "length": 9
+        },
+        {
+         "length": 9
+        },
+        {
+         "length": 9
+        },
+        {
+         "length": 9
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "a panel's camera over 120 characters: refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[0]: request.panels[0]: camera is at most 120 characters"
+   },
+   "ops": [
+    {
+     "id": "f1",
+     "op": "block",
+     "set": {
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "camera": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+         "length": 96
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "a look on a shot: refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[1]: request.look is a frame's"
+   },
+   "ops": [
+    {
+     "id": "s1",
+     "op": "block",
+     "set": {
+      "request": {
+       "kind": "video",
+       "look": "sketch"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "panels on a shot: refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[1]: request.panels are a frame's"
+   },
+   "ops": [
+    {
+     "id": "s1",
+     "op": "block",
+     "set": {
+      "request": {
+       "kind": "video",
+       "panels": [
+        {
+         "length": 96
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "a frame's style (removed): refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[0]: request: unknown field style"
+   },
+   "ops": [
+    {
+     "id": "f1",
+     "op": "block",
+     "set": {
+      "request": {
+       "kind": "frame",
+       "style": "rough"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "a frame's line (removed): refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[0]: a frame's lines are its panels'"
+   },
+   "ops": [
+    {
+     "id": "f1",
+     "op": "block",
+     "set": {
+      "request": {
+       "kind": "frame",
+       "line": "Not again."
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "a panel's take that is not a take id: refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[0]: request.panels[0]: takes are {film, sketch} take ids"
+   },
+   "ops": [
+    {
+     "id": "f1",
+     "op": "block",
+     "set": {
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "length": 96,
+         "takes": {
+          "film": "x"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "part panel without a panel id: refused",
+   "document": "board",
+   "expect": {
+    "error": "blocks[1]: request.first: part panel needs a block and a panel id"
+   },
+   "ops": [
+    {
+     "id": "s1",
+     "op": "block",
+     "set": {
+      "request": {
+       "first": {
+        "block": "f1",
+        "part": "panel"
+       },
+       "kind": "video"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "Sketch panels on a shot are kept (the run says why on a model that can't take them)",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": []
+     }
+    ],
+    "blocks": [
+     {
+      "at": 0,
+      "effects": [],
+      "id": "f1",
+      "kind": "frame",
+      "lane": "story",
+      "length": 96,
+      "name": "Frame 1 · waits",
+      "request": {
+       "kind": "frame",
+       "panels": [
+        {
+         "action": "Mara waits",
+         "camera": "Wide, low",
+         "id": "p1",
+         "length": 48,
+         "takes": {
+          "film": "11111111-1111-4111-8111-111111111111"
+         }
+        },
+        {
+         "action": "Rain on the glass",
+         "id": "p2",
+         "length": 48
+        }
+       ],
+       "prompt": "Night bus stop",
+       "refs": [
+        {
+         "asset": "a1"
+        }
+       ]
+      },
+      "takes": [
+       "11111111-1111-4111-8111-111111111111"
+      ]
+     },
+     {
+      "at": 0,
+      "effects": [],
+      "from_frame": "f1",
+      "id": "s1",
+      "kind": "video",
+      "lane": "shots",
+      "length": 96,
+      "name": "Shot 1",
+      "request": {
+       "kind": "video",
+       "model": "minimax-h3-image-to-video",
+       "panels_look": "sketch"
+      },
+      "takes": []
+     }
+    ],
+    "lanes": [
+     {
+      "id": "story",
+      "name": "Storyboard",
+      "role": "storyboard"
+     },
+     {
+      "id": "shots",
+      "name": "Shots",
+      "role": "shots"
+     }
+    ],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "id": "s1",
+     "op": "block",
+     "set": {
+      "request": {
+       "kind": "video",
+       "model": "minimax-h3-image-to-video",
+       "panels_look": "sketch"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "description": "API 1.127 (plan 50 as plan 51 phase 3, contracts/README.md \"Magic: storyboard panels\"): a frame's panels after every op: a new frame's (one per about 1.5 s, 1 to 6, even, the remainder on the last), ids p\u003cn\u003e kept and made, lengths that fill the frame (scaled on a trim or when they don't add up), a frame's look and a shot's panels_look, a part panel pick; the board rules' refusals (a refusal is their 422's detail). Replayed by studio's api/magic and the web's lib/magic.ts tests.",
+ "documents": {
+  "board": {
+   "assets": [
+    {
+     "handle": "mara",
+     "id": "a1",
+     "kind": "character",
+     "name": "Mara",
+     "sheet": []
+    }
+   ],
+   "blocks": [
+    {
+     "at": 0,
+     "effects": [],
+     "id": "f1",
+     "kind": "frame",
+     "lane": "story",
+     "length": 96,
+     "name": "Frame 1 · waits",
+     "request": {
+      "kind": "frame",
+      "panels": [
+       {
+        "action": "Mara waits",
+        "camera": "Wide, low",
+        "id": "p1",
+        "length": 48,
+        "takes": {
+         "film": "11111111-1111-4111-8111-111111111111"
+        }
+       },
+       {
+        "action": "Rain on the glass",
+        "id": "p2",
+        "length": 48
+       }
+      ],
+      "prompt": "Night bus stop",
+      "refs": [
+       {
+        "asset": "a1"
+       }
+      ]
+     },
+     "takes": [
+      "11111111-1111-4111-8111-111111111111"
+     ]
+    },
+    {
+     "at": 0,
+     "effects": [],
+     "from_frame": "f1",
+     "id": "s1",
+     "kind": "video",
+     "lane": "shots",
+     "length": 96,
+     "name": "Shot 1",
+     "request": {
+      "kind": "video",
+      "model": "minimax-h3-references"
+     },
+     "takes": []
+    }
+   ],
+   "lanes": [
+    {
+     "id": "story",
+     "name": "Storyboard",
+     "role": "storyboard"
+    },
+    {
+     "id": "shots",
+     "name": "Shots",
+     "role": "shots"
+    }
+   ],
+   "links": [],
+   "notes": [],
+   "target": {
+    "fps": 24,
+    "height": 720,
+    "sample_rate": 48000,
+    "width": 1280
+   },
+   "transitions": []
+  }
+ }
+}

@@ -3939,11 +3939,6 @@
       "block"
      ]
     },
-    "block.redraw": {
-     "on": [
-      "block"
-     ]
-    },
     "block.references": {
      "on": [
       "block"
@@ -3964,17 +3959,7 @@
       "block"
      ]
     },
-    "block.replace_with_image": {
-     "on": [
-      "block"
-     ]
-    },
     "block.reset_level": {
-     "on": [
-      "block"
-     ]
-    },
-    "block.rough_cut": {
      "on": [
       "block"
      ]
@@ -4000,31 +3985,6 @@
      ]
     },
     "block.stop": {
-     "on": [
-      "block"
-     ]
-    },
-    "block.style": {
-     "on": [
-      "block"
-     ]
-    },
-    "block.style.film": {
-     "on": [
-      "block"
-     ]
-    },
-    "block.style.full": {
-     "on": [
-      "block"
-     ]
-    },
-    "block.style.rough": {
-     "on": [
-      "block"
-     ]
-    },
-    "block.style.sketch": {
      "on": [
       "block"
      ]
@@ -4269,6 +4229,31 @@
       "block"
      ]
     },
+    "frame.animatic": {
+     "on": [
+      "block"
+     ]
+    },
+    "frame.draw_panels": {
+     "on": [
+      "block"
+     ]
+    },
+    "frame.look": {
+     "on": [
+      "block"
+     ]
+    },
+    "frame.look.film": {
+     "on": [
+      "block"
+     ]
+    },
+    "frame.look.sketch": {
+     "on": [
+      "block"
+     ]
+    },
     "history.restore": {
      "on": [
       "history"
@@ -4360,6 +4345,11 @@
      ]
     },
     "lane.add_here.voice": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.animatic": {
      "on": [
       "lane"
      ]
@@ -4492,6 +4482,51 @@
     "multi.run": {
      "on": [
       "selection"
+     ]
+    },
+    "panel.delete": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.move_earlier": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.move_later": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.open": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.redraw": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.use_first": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.use_first.*": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.use_last": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.use_last.*": {
+     "on": [
+      "panel"
      ]
     },
     "proposal.apply": {

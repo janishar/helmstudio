@@ -1,82 +1,68 @@
 "use client";
-// A storyboard frame opened (MagicBoard frame 7; plan 39 phase E): left, the picture on stage, its style (Film, the
-// default: the film's own style; Sketch, Rough or Full) and its takes by style, Redraw, or drop your own; right, who and where (assets: their pictures feed
-// it), the framing (shot size, angle, move), what happens, the length, the line, the model and the shot's model, and
-// the shot made from it with Generate from board. Rough cut plays the frames in order with their lines. Frames never
-// go to the Timeline. Every change is kept when the dialog closes.
+// A storyboard frame opened (API 1.127, StoryboardPanels frame 2; plan 50 as plan 51 phase 3): left, the picked panel
+// big, the look (Film, the default, or Sketch: each panel keeps one take per look) and Draw (the panels with no take
+// in the look), then the panel list (thumb, number, length, action, line, camera; Redraw, ⋯) and + Panel; right, who
+// and where (assets: their pictures feed every panel), what happens, the model and the shot's model, the picked
+// panel's fields, and the shot made from it with Generate from board. Animatic plays the panels in time with the
+// sound. Frames never go to the Timeline. Every change is kept when the dialog closes.
 import { useEffect, useRef, useState } from "react";
-import { Film, Pin, Plus, RefreshCw, Upload, X } from "lucide-react";
+import { Film, MoreHorizontal, Plus, RefreshCw, X } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
-import { ErrorNote, Modal } from "@/components/kit";
+import { Modal } from "@/components/kit";
 import { AtText } from "@/components/magic/at-text";
 import { StatusChip } from "@/components/magic/lanes";
-import { takeMenu, type Act } from "@/components/magic/menus";
+import { panelMenu, type Act } from "@/components/magic/menus";
 import { EstimateLine, VariantField, useVariant } from "@/components/magic/request";
-import { message } from "@/lib/api";
 import {
   clock,
   end,
+  panelStarts,
+  panelStatuses,
+  panelTake,
   secs,
-  shown,
   type Block,
-  type Framing,
   type MagicRequest,
   type Op,
+  type Panel,
+  type PanelLook,
   type Ref,
-  takeSizeText,
 } from "@/lib/magic";
 import {
   kindOf,
   madeBy,
   modelOf,
+  referencesModel,
   type BlockRun,
   type Estimate,
   type Kinds,
 } from "@/lib/magic-standard";
-import { UPLOAD_TYPES, uploadFile } from "@/lib/takes";
 
-const STYLES = [
+const LOOKS: [PanelLook, string][] = [
   ["film", "Film"],
   ["sketch", "Sketch"],
-  ["rough", "Rough"],
-  ["full", "Full"],
-] as const;
-const SIZES: [NonNullable<Framing["size"]>, string][] = [
-  ["wide", "Wide"],
-  ["medium", "Medium"],
-  ["close", "Close"],
-  ["over_shoulder", "Over the shoulder"],
 ];
-const ANGLES: [NonNullable<Framing["angle"]>, string][] = [
-  ["eye", "Eye level"],
-  ["low", "Low"],
-  ["high", "High"],
-];
-const MOVES: [NonNullable<Framing["move"]>, string][] = [
-  ["still", "Still"],
-  ["push_in", "Push in"],
-  ["pan", "Pan"],
-  ["follow", "Follow"],
-];
+const MAX_PANELS = 9;
 
 export function FrameDialog({
   act,
   block,
+  panel,
   kinds,
   runs,
   estimate,
   shotEstimate,
-  gallery,
   onClose,
 }: {
   act: Act;
   block: Block | null;
+  /** the panel it opens on (absent: the first) */
+  panel?: string;
   kinds: Kinds | null;
   runs: BlockRun[];
   estimate?: Estimate;
   /** the estimate of the shot made from it */
   shotEstimate: (id: string) => Estimate | undefined;
-  gallery: boolean;
+  gallery?: boolean;
   onClose: () => void;
 }) {
   const save = useRef<() => void>(() => undefined);
@@ -95,11 +81,11 @@ export function FrameDialog({
           key={block.id}
           act={act}
           b={block}
+          first={panel}
           kinds={kinds}
           runs={runs.filter((r) => r.block === block.id)}
           estimate={estimate}
           shotEstimate={shotEstimate}
-          gallery={gallery}
           saveRef={save}
         />
       )}
@@ -110,20 +96,20 @@ export function FrameDialog({
 function Body({
   act: a,
   b,
+  first,
   kinds,
   runs,
   estimate,
   shotEstimate,
-  gallery,
   saveRef,
 }: {
   act: Act;
   b: Block;
+  first?: string;
   kinds: Kinds | null;
   runs: BlockRun[];
   estimate?: Estimate;
   shotEstimate: (id: string) => Estimate | undefined;
-  gallery: boolean;
   saveRef: React.RefObject<() => void>;
 }) {
   const d = a.doc;
@@ -145,88 +131,72 @@ function Body({
     saveRef.current = save;
   });
   const set = (p: Partial<MagicRequest>) => setReq((r) => ({ ...r, ...p }));
-  const setFraming = (p: Partial<Framing>) => set({ framing: { ...req.framing, ...p } });
-  // the take on stage: the one clicked, else the one it shows (a take that came in since too)
-  const [clicked, setPicked] = useState<string | undefined>();
-  const picked = clicked && a.takes[clicked] ? clicked : shown(b, a.takes)?.id;
-  const stage = picked ? a.takes[picked] : undefined;
-  const n = (id?: string) => (id ? b.takes.indexOf(id) + 1 : 0);
-  const done = b.takes.filter((id) => a.takes[id]?.status === "done");
-  const running = Object.values(a.takes).filter((t) => t.block === b.id && t.status === "running");
-  // each take by the style it was drawn in; a picture of your own is yours
-  const styleOf = new Map(runs.flatMap((r) => r.takes.map((t) => [t, r.style ?? "film"] as const)));
-  // API 1.94: and by the variant it ran on ("Film · 2 · Turbo")
-  const variantOfTake = (t: string) => a.takes[t]?.variant ?? "";
-  const groups = [...STYLES, ["yours", "Yours"] as const].flatMap(([k, label]) => {
-    const ids = done.filter((t) => (styleOf.get(t) ?? "yours") === k);
-    return [...new Set(ids.map(variantOfTake))].map((variant) => ({
-      k: `${k}:${variant}`,
-      label,
-      variant,
-      ids: ids.filter((t) => variantOfTake(t) === variant),
-    }));
-  });
+  const ps = req.panels ?? [];
+  const setPanels = (panels: Panel[]) => set({ panels });
+  const look = req.look ?? "film";
+  const frame: Block = { ...b, request: req };
+  const starts = panelStarts(frame);
+  const [picked, setPicked] = useState(first ?? ps[0]?.id);
+  const pi = Math.max(0, ps.findIndex((p) => p.id === picked));
+  const p = ps[pi];
+  const stage = p ? panelTake(frame, p, a.takes, look) : undefined;
+  const status = panelStatuses(d, frame, a.takes, look);
+  const toDraw = status.filter((s) => s.s !== "done" && s.s !== "running").length;
+  const [extra, setExtra] = useState<Set<"line" | "camera">>(new Set());
   const models = kindOf(kinds, "frame")?.models ?? [];
   const model = modelOf(kinds, req);
   const variant = useVariant(model, req).title;
-  // the model line under the picture: "Film 2 · Qwen Image 2.1 · Turbo · seed 42"
-  const stageLine =
-    picked && stage
-      ? [
-          `${[...STYLES, ["yours", "Yours"] as const].find(([k]) => k === (styleOf.get(picked) ?? "yours"))?.[1]} ${n(picked)}`,
-          madeBy(kinds, runs, picked),
-          stage.seed != null && stage.seed >= 0 ? `seed ${stage.seed}` : "",
-          takeSizeText(stage),
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : "";
   const shotModels = kindOf(kinds, "video")?.models ?? [];
-  const shotModel = shotModels.find((m) => m.workflow_id === req.shot_model) ?? shotModels[0];
+  const shotModel =
+    shotModels.find((m) => m.workflow_id === req.shot_model) ?? referencesModel(kinds) ?? shotModels[0];
   const made = d.blocks.find((x) => x.from_frame === b.id);
   const shots = d.lanes.find((l) => l.role === "shots");
   const who = (req.refs ?? []).flatMap((r) =>
     "asset" in r ? d.assets.filter((x) => x.id === r.asset) : [],
   );
-  const [error, setError] = useState("");
-  const [upload, setUpload] = useState("");
-  const file = useRef<HTMLInputElement>(null);
-  async function own(f: File) {
-    setError("");
-    setUpload("Uploading…");
-    try {
-      const t = await uploadFile(f, () => undefined);
-      a.edit({ op: "take_add", id: b.id, take: t.id });
-      setPicked(t.id);
-    } catch (e) {
-      setError(message(e));
-    } finally {
-      setUpload("");
-    }
-  }
-  const redraw = () => {
+  // a panel's menu here edits the dialog's panels (saved on close); everything else acts on the board
+  const local: Act = {
+    ...a,
+    doc: { ...d, blocks: d.blocks.map((x) => (x.id === b.id ? frame : x)) },
+    edit: (op) => {
+      const ops = Array.isArray(op) ? op : [op];
+      const mine = ops.find((o) => o.op === "block" && o.id === b.id && o.set.request);
+      if (mine && mine.op === "block") return setReq(mine.set.request!);
+      return a.edit(op);
+    },
+    openPanel: (_, id) => setPicked(id),
+    draw: (f, panels, l) => {
+      save();
+      a.draw?.(f, panels, l ?? look);
+    },
+  };
+  const setPanel = (patch: Partial<Panel>) =>
+    setPanels(ps.map((x, i) => (i === pi ? { ...x, ...patch } : x)));
+  /** a panel's new length: the next panel gives or takes (the last: the one before), each at least a frame */
+  const setLength = (frames: number) => {
+    const j = pi < ps.length - 1 ? pi + 1 : pi - 1;
+    if (j < 0) return;
+    const room = ps[pi].length + ps[j].length - 1;
+    const n = Math.max(1, Math.min(room, Math.round(frames)));
+    setPanels(ps.map((x, i) => (i === pi ? { ...x, length: n } : i === j ? { ...x, length: room + 1 - n } : x)));
+  };
+  /** + Panel: the picked one split in half, the new one after it */
+  const split = () => {
+    if (!p || ps.length >= MAX_PANELS || p.length < 2) return;
+    const half = Math.floor(p.length / 2);
+    const taken = new Set(ps.map((x) => x.id));
+    let k = 1;
+    while (taken.has(`p${k}`)) k++;
+    const add: Panel = { id: `p${k}`, length: p.length - half };
+    setPanels([...ps.slice(0, pi), { ...p, length: half }, add, ...ps.slice(pi + 1)]);
+    setPicked(add.id);
+  };
+  const draw = (only?: string[]) => {
     save();
-    a.run([b.id]);
+    a.draw?.(b.id, only, look);
   };
   // the frame's changes and the shot go in one edit
   const generate = () => a.fromBoard?.(b.id, changes());
-  const seg = <T extends string>(
-    label: string,
-    opts: [T, string][],
-    value: T | undefined,
-    pick: (v: T) => void,
-  ) => (
-    <div className="fld">
-      <span className="lb">{label}</span>
-      <div className="seg flex-wrap" role="group" aria-label={label}>
-        {opts.map(([v, text]) => (
-          <button key={v} type="button" aria-pressed={value === v} onClick={() => pick(v)}>
-            {text}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
   const addWho = (e: React.MouseEvent) =>
     openMenu(e, {
       title: "Who and where",
@@ -247,6 +217,9 @@ function Body({
         },
       ],
     });
+  const runOff = a.runOff ?? (model ? undefined : "No image model on any host");
+  const s = (f: number) => (f / fps).toFixed(1);
+  const shows = (k: "line" | "camera") => !!p?.[k] || extra.has(k);
   return (
     <div className="mg-add flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 text-[12px] text-t2">
@@ -254,63 +227,38 @@ function Body({
           {d.lanes.find((l) => l.id === b.lane)?.name} ·{" "}
           <span className="mono">
             {clock(b.at, fps)} – {clock(end(b), fps)}
-          </span>
+          </span>{" "}
+          · {ps.length} panels
         </span>
         <StatusChip d={d} b={b} takes={a.takes} onStop={a.stop && (() => a.stop!([b.id]))} />
         <span className="grow" />
-        {picked && b.pinned !== picked && (
-          <button
-            type="button"
-            className="chip bevel rounded-[10px] bg-s4"
-            onClick={() => a.edit({ op: "block", id: b.id, set: { pinned: picked } })}
-          >
-            <Pin size={13} aria-hidden />
-            Pin take {n(picked)}
-          </button>
-        )}
         <button
           type="button"
           className="chip bevel rounded-[10px] bg-s4"
-          disabled={!a.rough}
+          disabled={!a.animatic}
           onClick={() => {
             save();
-            a.rough?.(b.id);
+            a.animatic?.(b.id);
           }}
         >
           <Film size={13} aria-hidden />
-          Rough cut
+          Animatic
         </button>
       </div>
-      {error && <ErrorNote>{error}</ErrorNote>}
       <div className="grid gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <section className="flex min-w-0 flex-col gap-2.5" aria-label="The frame">
+        <section className="flex min-w-0 flex-col gap-2.5" aria-label="Panels">
           <div
             className="flex aspect-video items-center justify-center rounded-xl bg-cover bg-center p-2 text-center"
             style={{ backgroundColor: "var(--s3)", backgroundImage: stage?.art }}
             role="img"
-            aria-label={stage ? `Take ${n(picked)}` : "No picture yet"}
-            onDragOver={(e) => gallery && e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              const f = e.dataTransfer.files?.[0];
-              if (gallery && f) void own(f);
-            }}
+            aria-label={stage ? `Panel ${pi + 1}` : `Panel ${pi + 1}, no picture yet`}
           >
-            {!stage && (
-              <span className="text-[12px] text-t2">
-                {upload || "No picture yet: Redraw, or drop your own"}
-              </span>
-            )}
+            {!stage && <span className="mono text-[28px] text-t2">{pi + 1}</span>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="seg" role="group" aria-label="Style">
-              {STYLES.map(([v, text]) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={(req.style ?? "film") === v}
-                  onClick={() => set({ style: v })}
-                >
+            <div className="seg" role="group" aria-label="Look">
+              {LOOKS.map(([v, text]) => (
+                <button key={v} type="button" aria-pressed={look === v} onClick={() => set({ look: v })}>
                   {text}
                 </button>
               ))}
@@ -322,107 +270,101 @@ function Body({
               doc={d}
               variant={variant}
             />
+            <span className="grow" />
+            <button
+              type="button"
+              className="key h-9 rounded-xl px-3.5 text-[13px]"
+              disabled={!!runOff || !a.draw}
+              title={runOff}
+              onClick={() => draw()}
+            >
+              Draw {toDraw || ps.length}
+            </button>
           </div>
-          {stageLine && <span className="mono text-[11px] text-t2">{stageLine}</span>}
-          {running.map((t) => (
-            <span key={t.id} className="mst run self-start">
-              Drawing · {Math.round(t.progress ?? 0)}%
+          {p && (
+            <span className="mono text-[11px] text-t2">
+              {[
+                `Panel ${pi + 1} · ${s(starts[pi])} – ${s(starts[pi] + p.length)} s`,
+                stage ? madeBy(kinds, runs, stage.id) : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
-          ))}
-          {groups.map((g) => (
-            <div key={g.k} className="flex flex-col gap-1">
-              <span className="text-[11px] text-t2">
-                {g.label} · <span className="mono">{g.ids.length}</span>
-                {g.variant && ` · ${g.variant}`}
-              </span>
-              <div
-                className="flex flex-wrap gap-1.5"
-                role="list"
-                aria-label={`${g.label}${g.variant && ` ${g.variant}`} takes`}
-              >
-                {g.ids.map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="listitem"
-                    aria-label={`Take ${n(id)}${b.pinned === id ? ", pinned" : ""}`}
-                    aria-current={picked === id}
-                    className={`relative h-12 w-20 rounded-lg bg-s3 bg-cover bg-center ${picked === id ? "shadow-[inset_0_0_0_2px_var(--a1)]" : ""}`}
-                    style={{ backgroundImage: a.takes[id]?.art }}
-                    onClick={() => setPicked(id)}
-                    onContextMenu={(e) =>
-                      openMenu(
-                        e,
-                        takeMenu(a, b, id, n(id), () => setPicked(id)),
-                      )
-                    }
+          )}
+          <div className="flex flex-col gap-1" role="list" aria-label="Panel list">
+            {ps.map((x, i) => {
+              const t = panelTake(frame, x, a.takes, look);
+              const st = status[i]?.s;
+              const menu = (e: React.MouseEvent) => openMenu(e, panelMenu(local, frame, x.id ?? ""));
+              return (
+                <div
+                  key={x.id ?? i}
+                  role="listitem"
+                  aria-current={i === pi}
+                  className={`flex items-center gap-2 rounded-lg p-1 ${i === pi ? "bg-s3" : ""}`}
+                  onClick={() => setPicked(x.id)}
+                  onContextMenu={menu}
+                >
+                  <span
+                    className={`grid h-9 w-14 shrink-0 place-items-center rounded-md bg-cover bg-center ${t ? "" : "border border-dashed border-t3"}`}
+                    style={{ backgroundImage: t?.art }}
+                    aria-hidden
                   >
-                    {b.pinned === id && (
-                      <Pin size={11} className="absolute top-1 right-1" aria-hidden />
-                    )}
+                    {!t && <span className="mono text-[11px] text-t2">{i + 1}</span>}
+                  </span>
+                  <span className="mono w-4 text-[11px] text-t2">{i + 1}</span>
+                  <span className="min-w-0 grow truncate text-[12px]">
+                    {x.action || <span className="text-t2">No action yet</span>}
+                    {x.line && <span className="text-t2"> · “{x.line}”</span>}
+                    {x.camera && <span className="text-t2"> · {x.camera}</span>}
+                  </span>
+                  <span className="mono text-[11px] text-t2">{secs(x.length, fps)}</span>
+                  {st === "running" && <span className="mst run">Drawing</span>}
+                  <button
+                    type="button"
+                    className="chip h-7 rounded-[9px] bg-s4 px-2"
+                    aria-label={`Redraw panel ${i + 1}`}
+                    title={runOff ?? "Redraw"}
+                    disabled={!!runOff || !a.draw}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      draw([x.id ?? ""]);
+                    }}
+                  >
+                    <RefreshCw size={12} aria-hidden />
                   </button>
-                ))}
-              </div>
-            </div>
-          ))}
-          <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="chip h-7 rounded-[9px] bg-s4 px-2"
+                    aria-label={`Panel ${i + 1} menu`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      menu(e);
+                    }}
+                  >
+                    <MoreHorizontal size={12} aria-hidden />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-2">
             <button
               type="button"
               className="chip bevel rounded-[10px] bg-s4"
-              disabled={!!a.runOff || !model}
-              title={a.runOff ?? (model ? undefined : "No image model on any host")}
-              onClick={redraw}
+              disabled={ps.length >= MAX_PANELS || !p || p.length < 2}
+              title={ps.length >= MAX_PANELS ? `At most ${MAX_PANELS}` : undefined}
+              onClick={split}
             >
-              <RefreshCw size={13} aria-hidden />
-              Redraw
+              <Plus size={13} aria-hidden />
+              Panel
             </button>
-            <button
-              type="button"
-              className="chip bevel rounded-[10px] bg-s4"
-              disabled={!gallery || !!upload}
-              title={gallery ? "A file, or drop one on the picture" : "Uploads are in studio"}
-              onClick={(e) =>
-                openMenu(e, {
-                  title: "Your own image",
-                  items: [
-                    { label: "A file…", icon: Upload, onPick: () => file.current?.click() },
-                    {
-                      label: "From Gallery…",
-                      off: a.gallery ? undefined : "The Gallery is in studio",
-                      onPick: () =>
-                        a.gallery?.({
-                          kind: "image",
-                          max: 1,
-                          title: `A picture for ${b.name}`,
-                          onPick: ([t]) => {
-                            if (!t) return;
-                            a.edit({ op: "take_add", id: b.id, take: t.id });
-                            setPicked(t.id);
-                          },
-                        }),
-                    },
-                  ],
-                })
-              }
-            >
-              <Upload size={13} aria-hidden />
-              Drop your own image
-            </button>
-            <input
-              ref={file}
-              type="file"
-              hidden
-              accept={UPLOAD_TYPES.join(",")}
-              aria-label="Your own image"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                e.target.value = "";
-                if (f) void own(f);
-              }}
-            />
+            <span className="mono text-[11px] text-t2">
+              {ps.length} of {MAX_PANELS}
+            </span>
           </div>
         </section>
-        <section className="flex min-w-0 flex-col gap-3" aria-label="What it shows">
+        <section className="flex min-w-0 flex-col gap-3" aria-label="The frame">
           <div className="fld">
             <span className="lb">Who and where</span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -445,20 +387,12 @@ function Body({
                   </button>
                 </span>
               ))}
-              <button
-                type="button"
-                className="chip h-7 rounded-[9px] bg-s4 px-2.5 text-[12px]"
-                onClick={addWho}
-              >
+              <button type="button" className="chip h-7 rounded-[9px] bg-s4 px-2.5 text-[12px]" onClick={addWho}>
                 <Plus size={12} aria-hidden />
                 Add
               </button>
             </div>
-            <span className="text-[11px] text-t2">Their pictures feed the frame.</span>
           </div>
-          {seg("Framing", SIZES, req.framing?.size, (v) => setFraming({ size: v }))}
-          {seg("Angle", ANGLES, req.framing?.angle, (v) => setFraming({ angle: v }))}
-          {seg("Move", MOVES, req.framing?.move, (v) => setFraming({ move: v }))}
           <div className="fld">
             <span className="lb">What happens</span>
             <AtText
@@ -469,30 +403,6 @@ function Body({
               refs={req.refs ?? []}
               onChange={(prompt, refs) => set({ prompt, refs })}
             />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="fld">
-              <span className="lb">Length</span>
-              <input
-                type="number"
-                aria-label="Length in seconds"
-                className="in h-8 px-2 text-[13px]"
-                min={0.5}
-                step={0.5}
-                value={+(len / fps).toFixed(2)}
-                onChange={(e) => setLen(Math.max(1, Math.round(+e.target.value * fps)))}
-              />
-            </label>
-            <label className="fld">
-              <span className="lb">Line</span>
-              <input
-                aria-label="Line"
-                className="in h-8 px-2 text-[13px]"
-                placeholder="What is said over it"
-                value={req.line ?? ""}
-                onChange={(e) => set({ line: e.target.value })}
-              />
-            </label>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="fld">
@@ -507,8 +417,7 @@ function Body({
                       title={m.title}
                       // its variant is the model's own (API 1.94): another's Advanced goes (the picked one keeps it)
                       onClick={() =>
-                        m.workflow_id !== model?.workflow_id &&
-                        set({ model: m.workflow_id, advanced: undefined })
+                        m.workflow_id !== model?.workflow_id && set({ model: m.workflow_id, advanced: undefined })
                       }
                     >
                       {m.name}
@@ -541,20 +450,85 @@ function Body({
               <span className="text-[12px] text-t2">No video model on any host</span>
             )}
           </div>
+          {p && (
+            <div className="flex flex-col gap-2 rounded-xl bg-s2 p-2.5" aria-label={`Panel ${pi + 1}`} role="group">
+              <div className="flex items-center gap-2">
+                <b className="text-[12px]">Panel {pi + 1}</b>
+                <span className="grow" />
+                <label className="flex items-center gap-1.5 text-[12px] text-t2">
+                  Length
+                  <input
+                    type="number"
+                    aria-label="Panel length in seconds"
+                    className="in mono h-7 w-16 px-2 text-[12px]"
+                    min={0.1}
+                    step={0.1}
+                    disabled={ps.length < 2}
+                    value={+(p.length / fps).toFixed(2)}
+                    onChange={(e) => setLength(+e.target.value * fps)}
+                  />
+                </label>
+              </div>
+              <label className="fld">
+                <span className="lb">Action</span>
+                <input
+                  aria-label="Action"
+                  className="in h-8 px-2 text-[13px]"
+                  maxLength={500}
+                  value={p.action ?? ""}
+                  onChange={(e) => setPanel({ action: e.target.value })}
+                />
+              </label>
+              {shows("camera") && (
+                <label className="fld">
+                  <span className="lb">Camera</span>
+                  <input
+                    aria-label="Camera"
+                    className="in h-8 px-2 text-[13px]"
+                    maxLength={120}
+                    placeholder="Same shot"
+                    value={p.camera ?? ""}
+                    onChange={(e) => setPanel({ camera: e.target.value })}
+                  />
+                </label>
+              )}
+              {shows("line") && (
+                <label className="fld">
+                  <span className="lb">Line</span>
+                  <input
+                    aria-label="Line"
+                    className="in h-8 px-2 text-[13px]"
+                    maxLength={500}
+                    placeholder="Mara: …"
+                    value={p.line ?? ""}
+                    onChange={(e) => setPanel({ line: e.target.value })}
+                  />
+                </label>
+              )}
+              <div className="flex gap-1.5">
+                {(["line", "camera"] as const)
+                  .filter((k) => !shows(k))
+                  .map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className="chip h-7 rounded-[9px] bg-s4 px-2.5 text-[12px]"
+                      onClick={() => setExtra((x) => new Set(x).add(k))}
+                    >
+                      <Plus size={12} aria-hidden />
+                      {k === "line" ? "Line" : "Camera"}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          )}
           <div className="flex flex-col gap-2 rounded-xl bg-s2 p-2.5">
-            {made ? (
+            {made && (
               <div className="flex flex-wrap items-center gap-2 text-[12px]">
                 <span className="kb k-video">Video</span>
                 <b>{made.name}</b>
-                <span className="text-t2">was made from this frame</span>
                 <StatusChip d={d} b={made} takes={a.takes} />
               </div>
-            ) : (
-              <span className="text-[12px] text-t2">
-                {shots
-                  ? "No shot from it yet: Generate from board makes one under it."
-                  : "Add a Shots lane to make a shot from it."}
-              </span>
             )}
             <div className="flex items-center gap-2">
               <EstimateLine
@@ -580,13 +554,22 @@ function Body({
                 Generate from board
               </button>
             </div>
-            <span className="text-[11px] text-t2">
-              The shot stays tied to the frame: it goes out of date when the frame changes (
-              {secs(len, fps)}).
-            </span>
           </div>
+          <label className="fld">
+            <span className="lb">Frame length</span>
+            <input
+              type="number"
+              aria-label="Length in seconds"
+              className="in mono h-8 w-24 px-2 text-[13px]"
+              min={0.5}
+              step={0.5}
+              value={+(len / fps).toFixed(2)}
+              onChange={(e) => setLen(Math.max(1, Math.round(+e.target.value * fps)))}
+            />
+          </label>
         </section>
       </div>
     </div>
   );
 }
+

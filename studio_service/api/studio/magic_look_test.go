@@ -15,7 +15,7 @@ func TestMagicLookBook(t *testing.T) {
 	look := &magic.LookBook{Words: "35 mm film, soft grain", Palette: []magic.Colour{{Hex: "#c8642e", Name: "rust"},
 		{Hex: "#1d2a3a", Name: "deep navy"}}, Pictures: []string{"11111111-1111-4111-8111-111111111111", key}, Key: &key}
 	frame := &magic.Block{ID: "f1", Kind: "frame", Request: map[string]any{"kind": "frame", "prompt": "a bus stop"}}
-	sketch := &magic.Block{ID: "f2", Kind: "frame", Request: map[string]any{"kind": "frame", "style": "sketch"}}
+	sketch := &magic.Block{ID: "f2", Kind: "frame", Request: map[string]any{"kind": "frame", "look": "sketch"}}
 	shot := &magic.Block{ID: "s1", Kind: "video", Request: map[string]any{"kind": "video", "prompt": "Mara waits"}}
 	framed := &magic.Block{ID: "s2", Kind: "video", Request: map[string]any{"kind": "video",
 		"first": map[string]any{"block": "f1", "part": "take"}}}

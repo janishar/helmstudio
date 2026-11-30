@@ -17,7 +17,7 @@ func TestMagicLookBook(t *testing.T) {
 		"lanes":  []any{map[string]any{"id": "story", "name": "Storyboard", "role": "storyboard"}},
 		"blocks": []any{map[string]any{"id": "f1", "lane": "story", "at": 0, "length": 48, "kind": "frame",
 			"name": "Frame 1", "request": map[string]any{"kind": "frame", "prompt": "@mara waits",
-				"refs": []any{map[string]any{"asset": "a1"}}}, "takes": []string{}, "effects": []any{}}},
+				"refs": []any{map[string]any{"asset": "a1"}}, "panels": []any{map[string]any{"id": "p1", "length": 48}}}, "takes": []string{}, "effects": []any{}}},
 		"links": []any{}, "transitions": []any{}, "notes": []string{},
 		"assets": []any{map[string]any{"id": "a1", "kind": "character", "handle": "mara", "name": "Mara",
 			"sheet": []string{face}}},

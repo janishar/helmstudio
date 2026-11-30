@@ -954,6 +954,7 @@ func Apply(doc Doc, op Op) Applied {
 	r := apply(doc, op)
 	if r.Error == "" {
 		r.Doc = r.Doc.filled()
+		NormPanels(&r.Doc) // API 1.127: every frame's panels fill it
 	}
 	return r
 }
@@ -1552,6 +1553,13 @@ func opAssetDelete(d *Doc, f fields, before map[string]Block) Applied {
 		}
 		if p, ok := b.Request["prompt"].(string); ok && gone != nil {
 			b.Request["prompt"] = ReplaceMention(p, gone.Handle, gone.Name)
+		}
+		if ps := Panels(b); len(ps) > 0 && gone != nil { // API 1.127: and in its panels' words
+			for i := range ps {
+				ps[i].Action = ReplaceMention(ps[i].Action, gone.Handle, gone.Name)
+				ps[i].Line = ReplaceMention(ps[i].Line, gone.Handle, gone.Name)
+			}
+			SetPanels(b, ps)
 		}
 	}
 	return Applied{Doc: *d}

@@ -94,16 +94,17 @@ The same board tools the in-app Assistant has. There is no card over MCP: a writ
 called, and your client's own ask is the Yes.
 
 Work in a film's pre-production order: the breakdown (each character, prop and place as an asset), the Look book (the
-`look_book` op), each asset's sheet (`make_views` with no views; look at it), then frames and shots.
+`look_book` op), each asset's sheet (`make_views` with no views; look at it), then frames with their panels (the
+beats: action, line, camera; a filled camera is a cut), then shots made from the frames.
 
 | Tool | Does | Kind |
 |---|---|---|
-| `list_boards`, `show_board` | Your boards; one for an agent (block ids, revision, lanes, every block with its request and status, assets and their sheets, the Look, the estimate for what is not done) | read |
-| `try_board_edit` | Tries edit ops without saving: the diff and warnings, or the op that fails and why. `look_book {set}` sets the board's Look whole (style words, up to 5 colours, up to 6 mood pictures and the key; null clears it): studio adds it to every picture and shot run | read |
+| `list_boards`, `show_board` | Your boards; one for an agent (block ids, revision, lanes, every block with its request and status, a frame's panels with their times, takes and status, a shot made from a frame's `reads` (what its model reads), assets and their sheets, the Look, the estimate for what is not done) | read |
+| `try_board_edit` | Tries edit ops without saving: the diff and warnings, or the op that fails and why. `look_book {set}` sets the board's Look whole (style words, up to 5 colours, up to 6 mood pictures and the key; null clears it): studio adds it to every picture and shot run. A frame's `request.panels` [{id, length, action, line, camera}] are its beats (studio fills lengths and ids; send ids back to keep takes), `request.look` film or sketch; a shot's `panels_look` | read |
 | `plan_board` | What running blocks would cost: GPU seconds per block, lane and in all, the machine, the run order | read |
-| `board_frame` | What each visible lane shows at a time (the block, its take and the second into it); `get_take` shows the picture | read |
+| `board_frame` | What each visible lane shows at a time (the block, its take and the second into it; on a frame, the panel there); `get_take` shows the picture | read |
 | `create_board` | A new empty board (name, size and rates) | write |
-| `run_blocks` | Runs named blocks, a lane's or every block not done; plans first and answers the plan and its GPU `seconds` with the runs | write |
+| `run_blocks` | Runs named blocks, a lane's, every block not done, or frames' `panels` (`[{block, panel?}]`: a frame's panels with no take in the look, or one panel; `look` film or sketch); plans first and answers the plan and its GPU `seconds` with the runs | write |
 | `cancel_runs` | Stops a board's runs still going: of named blocks, a lane, the runs named (`run_blocks`' started) or `all`; a queued run drops at once, a running one at its next safe point | write |
 | `make_views` | With no `views`: the asset's sheet, one 2K picture of every angle (a character Turnaround, a prop sheet, a place sheet; `detail` names a prop's detail or a place's area), first on its sheet (`first: false` appends it), a reference only, never a first or last frame. Named views ("Front", "smiling") make single views. No estimate over MCP (`seconds` is null); `reference: false` skips the sheet picture as the reference | write |
 | `design_voice` | Designs a character's voice from words (a designed voice named after the asset) and starts one run saying a line; `wait_run`, then `get_take` plays it | write |

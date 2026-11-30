@@ -10,6 +10,7 @@ import {
   emptyMenu,
   joinMenu,
   laneMenu,
+  panelMenu,
   multiMenu,
   sectionMenu,
   soundMenu,
@@ -215,19 +216,18 @@ describe("a block's menu, by kind", () => {
     expect(sa.run).toHaveBeenCalledWith(["x2"]);
   });
 
-  it("a storyboard frame: Redraw, Style ›, Generate from board (greyed once a shot is made from it)", () => {
+  it("a storyboard frame: Draw panels, Animatic, Look ›, Generate from board (greyed once a shot is made from it)", () => {
     const a = actOn();
     const f1 = blockMenu(a, block(a.doc, "f1"));
     expect(labels(f1.items)).toEqual([
       "Open",
-      "Redraw",
-      "Style",
-      "Replace with an image",
+      "Draw panels",
+      "Animatic",
+      "Look",
       "Use as reference in",
       "Fit",
       "-",
       "Generate from board",
-      "Rough cut from here",
       "-",
       "Duplicate",
       "Turn off",
@@ -238,18 +238,66 @@ describe("a block's menu, by kind", () => {
     // without the board's Generate from board (the fake mode's menus alone) it is greyed
     expect(item(blockMenu(a, block(a.doc, "f3")).items, "Generate from board").off).toBeTruthy();
     const fromBoard = vi.fn();
-    const rough = vi.fn();
-    const gallery = vi.fn();
-    const b = actOn({ fromBoard, rough, gallery });
+    const animatic = vi.fn();
+    const draw = vi.fn();
+    const b = actOn({ fromBoard, animatic, draw });
     const f3 = blockMenu(b, block(b.doc, "f3"));
     item(f3.items, "Generate from board").onPick!();
     expect(fromBoard).toHaveBeenCalledWith("f3");
-    item(f3.items, "Rough cut from here").onPick!();
-    expect(rough).toHaveBeenCalledWith("f3");
-    // Replace with an image: a Gallery picture joins the frame's takes, pinned
-    item(f3.items, "Replace with an image").onPick!();
-    gallery.mock.calls[0][0].onPick([{ id: "t-own", kind: "image" }]);
-    expect(b.edit).toHaveBeenCalledWith({ op: "take_add", id: "f3", take: "t-own" });
+    item(f3.items, "Animatic").onPick!();
+    expect(animatic).toHaveBeenCalledWith("f3");
+    item(f3.items, "Draw panels").onPick!();
+    expect(draw).toHaveBeenCalledWith("f3");
+    // Look › Sketch: the frame's look
+    const look = item(f3.items, "Look").items!;
+    expect(look.map((x) => (x as { checked?: boolean }).checked)).toEqual([true, false]);
+    (look[1] as { onPick: () => void }).onPick();
+    expect(b.edit).toHaveBeenCalledWith({
+      op: "block",
+      id: "f3",
+      set: { request: { ...block(b.doc, "f3").request, look: "sketch" } },
+    });
+  });
+
+  it("a panel: Open, Redraw, Move earlier / later, Use as first / last frame in ›, Delete (API 1.127)", () => {
+    const draw = vi.fn();
+    const a = actOn({ draw });
+    const f1 = block(a.doc, "f1");
+    const ps = f1.request.panels!;
+    const first = panelMenu(a, f1, "p1");
+    expect(first.title).toBe("Frame 1 · panel 1");
+    expect(labels(first.items)).toEqual([
+      "Open",
+      "Redraw",
+      "Move earlier",
+      "Move later",
+      "-",
+      "Use as first frame in",
+      "Use as last frame in",
+      "-",
+      "Delete",
+    ]);
+    expect(item(first.items, "Move earlier").off).toBe("It is the first");
+    expect(item(panelMenu(a, f1, "p6").items, "Move later").off).toBe("It is the last");
+    item(first.items, "Redraw").onPick!();
+    expect(draw).toHaveBeenCalledWith("f1", ["p1"]);
+    item(first.items, "Move later").onPick!();
+    expect(a.edit.mock.calls[0][0].set.request.panels.map((p: { id: string }) => p.id).slice(0, 2)).toEqual(["p2", "p1"]);
+    // Delete: the next panel takes its length; greyed on the only panel
+    item(first.items, "Delete").onPick!();
+    const after = a.edit.mock.calls[1][0].set.request.panels;
+    expect(after).toHaveLength(5);
+    expect(after[0]).toMatchObject({ id: "p2", length: ps[0].length + ps[1].length });
+    const one = { ...f1, request: { ...f1.request, panels: [{ id: "p1", length: f1.length }] } };
+    expect(item(panelMenu(a, one, "p1").items, "Delete").off).toBe("A frame keeps one panel");
+    // Use as first frame in › a shot: its first is the panel (its Film take)
+    const shots = item(first.items, "Use as first frame in").items!;
+    (shots.find((x) => (x as { label?: string }).label === "Shot 2 · umbrella") as { onPick: () => void }).onPick();
+    expect(a.edit.mock.calls[2][0]).toMatchObject({
+      op: "block",
+      id: "s2",
+      set: { request: { first: { block: "f1", part: "panel", panel: "p1" } } },
+    });
   });
 
   it("several selected blocks get the several menu", () => {
@@ -556,7 +604,7 @@ describe('Stop runs (owner, 2026-11-27: "yes build it")', () => {
     // not running: Run as before
     expect(labels(blockMenu(a, block(a.doc, "s1")).items)[1]).toBe("Run");
   });
-  it("a running frame has Stop where Redraw was; with no way to stop, Run stays", () => {
+  it("a running frame has Stop where Draw panels was; with no way to stop, Run stays", () => {
     const a = actOn({ stop: vi.fn() });
     const f = a.doc.blocks.find((b) => b.kind === "frame")!;
     a.takes = {
@@ -564,7 +612,7 @@ describe('Stop runs (owner, 2026-11-27: "yes build it")', () => {
       fr: { id: "fr", block: f.id, status: "running", progress: 10, inputs: "" },
     };
     expect(labels(blockMenu(a, f).items)[1]).toBe("Stop");
-    expect(labels(blockMenu({ ...a, stop: undefined }, f).items)[1]).toBe("Redraw");
+    expect(labels(blockMenu({ ...a, stop: undefined }, f).items)[1]).toBe("Draw panels");
     expect(labels(blockMenu(actOn(), block(a.doc, "s2")).items)[1]).toBe("Run");
   });
 });

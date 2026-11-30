@@ -3601,7 +3601,7 @@ export interface paths {
         };
         /**
          * From 1.81: per kind, its shared fields and the models that serve it (what each fills, the greyed reasons, its Advanced)
-         * @description contracts/README.md, Magic: the standard request. Every kind is listed; Music and Sound carry `off` until their packs declare `standard` blocks. From 1.83 a board frame is served by the image models (its fields are the image ones; its style and framing are words of its prompt).
+         * @description contracts/README.md, Magic: the standard request. Every kind is listed; Music and Sound carry `off` until their packs declare `standard` blocks. From 1.83 a board frame is served by the image models (its fields are the image ones); from 1.127 each of its panels is one image run (contracts/README.md, Magic: storyboard panels).
          */
         get: operations["studioMagicKinds"];
         put?: never;
@@ -10022,12 +10022,14 @@ export interface components {
         } | {
             block: components["schemas"]["MagicId"];
             /**
-             * @description from 1.120 `turn`: the take of line `turn` of a dialogue block
+             * @description from 1.120 `turn`: the take of line `turn` of a dialogue block; from 1.127 `panel`: a frame's panel's Film take (Use as first / last frame)
              * @enum {string}
              */
-            part: "first" | "last" | "take" | "turn";
+            part: "first" | "last" | "take" | "turn" | "panel";
             /** @description from 1.120, with part turn only: the dialogue line, 0-based (the first line is 0, as MagicBlockRun.turn and MagicStatus.turns) */
             turn?: number;
+            /** @description from 1.127, with part panel only: the panel's id (MagicPanel.id) */
+            panel?: string;
         };
         /** @description a block's generation request as the board keeps it: from 1.81 the standard request (contracts/README.md, Magic: the standard request): the same shared fields for every model of a kind, the model's own params in `advanced` */
         MagicRequest: {
@@ -10035,7 +10037,7 @@ export interface components {
             /** @description from 1.81: the workflow id of a model GET /v1/studio/magic/kinds lists for the kind; absent: the first one */
             model?: string;
             prompt?: string;
-            /** @description a voice block's line */
+            /** @description a voice block's line (from 1.127 a frame has none: 422 `blocks[<i>]: a frame's lines are its panels'`) */
             line?: string;
             /** @description a dialogue's turns (a Voice block with turns, owner 2026-11-27); from 1.89 each turn is its own run of the voice model, its line the text, its voice the speaker asset's (contracts/README.md, Magic: dialogue, Run on and Loop) */
             turns?: {
@@ -10044,11 +10046,6 @@ export interface components {
             }[];
             /** @description a voice block's voice: an asset id */
             voice?: components["schemas"]["MagicId"];
-            /**
-             * @description a storyboard frame's style; from 1.99 `film` (the film's own style: no style sentence), absent: film
-             * @enum {string}
-             */
-            style?: "film" | "sketch" | "rough" | "full";
             /** @description a sound made from this shot's video (from 1.85: its shown take runs the model's `video` workflow, MMAudio's video to sound) */
             from?: components["schemas"]["MagicId"];
             /** @description the @ picks: an image model's references (an asset's picture, a block's first or last frame or take); from 1.116 also a video block's, on a model that takes references (`MagicModel.refs`): each is sent by its take's kind, a picture to the `refs` field, a video take to `ref_videos` (its first 15 s, sound kept), an audio take to `ref_audios` (from 1.120 also an asset's voice clip, `part: voice`, and a dialogue line's take, `part: turn`); in order, numbered per kind (<Picture 1>, <Video 1>, <Audio 1>). Kept but not sent on a model without them (greyed). A request with refs on a model whose refs are `not_with` first and last sends no first or last (contracts/README.md, Magic: references on video) */
@@ -10074,15 +10071,6 @@ export interface components {
             bpm?: number;
             /** @description the model's own params, `<node>.<param>` → value as a run's inputs (the shared fields win) */
             advanced?: Record<string, never>;
-            /** @description from 1.83: a storyboard frame's shot size and angle (words of its prompt) and the move of the shot made from it */
-            framing?: {
-                /** @enum {string} */
-                size?: "wide" | "medium" | "close" | "over_shoulder";
-                /** @enum {string} */
-                angle?: "eye" | "low" | "high";
-                /** @enum {string} */
-                move?: "still" | "push_in" | "pan" | "follow";
-            };
             /** @description from 1.83: a storyboard frame's pick of the video model Generate from board makes its shot with */
             shot_model?: string;
             /** @description from 1.89: Run on: its runs go to this host only (RunRequest.host); absent: Auto. Not one of its inputs: a change leaves its takes current */
@@ -10091,6 +10079,38 @@ export interface components {
             loop?: boolean;
             /** @description from 1.127, a frame, image or video block: false leaves the board's Look out of its runs (the dialog's Look switch); absent: on */
             look_book?: boolean;
+            /** @description from 1.127, a frame only (another kind: 422 `blocks[<i>]: request.panels are a frame's`): its beats in order, filling it (contracts/README.md, Magic: storyboard panels). Studio fills them after every edit: a frame with none gets one per about 1.5 s (1 to 6, even, the remainder on the last), a panel with no id the first unused p<n>, lengths that don't add up to the frame (a block resize, a trim) are scaled, each at least a frame, the remainder on the last */
+            panels?: components["schemas"]["MagicPanel"][];
+            /**
+             * @description from 1.127, a frame only: the panel set the lane and the dialog show and Draw makes; absent: film. Replaces 1.83's `style` (removed with `framing` and a frame's `line`)
+             * @enum {string}
+             */
+            look?: "film" | "sketch";
+            /**
+             * @description from 1.127, a video block made from a frame only: the panel set its run sends; absent: film. Sketch needs MiniMax H3 References (another model: the run's reason `Sketch panels need References: pick Film or MiniMax H3 References`)
+             * @enum {string}
+             */
+            panels_look?: "film" | "sketch";
+        };
+        /** @description from 1.127: one beat of a frame (contracts/README.md, Magic: storyboard panels): its length, what we see, what is said and the camera (empty: the same shot goes on; filled: a cut, a new [Shot N]); its take per look */
+        MagicPanel: {
+            /** @description unique in its frame; absent in an edit: studio makes the first unused p<n>; kept across edits, so a moved panel keeps its takes and runs */
+            id?: string;
+            /** @description board frames; the panels fill the frame */
+            length: number;
+            /** @description what we see, one beat */
+            action?: string;
+            /** @description what is said, the speaker first: `Mara: Every night, the same bus.` */
+            line?: string;
+            /** @description size, angle, move in words: `Close, low, push in`; empty: the same shot goes on */
+            camera?: string;
+            /** @description the take it shows per look: a run of the panel sets its look's when it lands (the newest); a block op may pick another */
+            takes?: {
+                /** Format: uuid */
+                film?: string;
+                /** Format: uuid */
+                sketch?: string;
+            };
         };
         /** @description an effect badge (baked when sent) */
         MagicEffect: {
@@ -10680,6 +10700,18 @@ export interface components {
              * @constant
              */
             steps?: 2;
+            /** @description from 1.127, a frame only: each panel's own status in the frame's look, in its panels' order (the frame's is running when one is, failed when one failed with no take, draft when none has a take, out of date when one is out of date or has no take, else done); a panel is out of date when the run that made its take ran on other inputs (its words, the frame's words and picks, the look, the Look book's parts; not its length) */
+            panels?: {
+                id: string;
+                status: components["schemas"]["MagicStatusName"];
+                progress?: number;
+                error?: string;
+                /**
+                 * Format: uuid
+                 * @description the take it shows in the look
+                 */
+                take?: string;
+            }[];
             /** @description from 1.89, a dialogue only: each turn's own status, in the turns' order (the block's is running when one is, failed when one failed with no take, draft when none has a take, out of date when one is out of date or has no take, else done) */
             turns?: {
                 status: components["schemas"]["MagicStatusName"];
@@ -10749,10 +10781,12 @@ export interface components {
             /** @description its first take's render time */
             render_s?: number | null;
             /**
-             * @description from 1.83: a board frame's style when it ran (from 1.99 `film`)
+             * @description from 1.127: a frame's panel run's look (film or sketch)
              * @enum {string}
              */
-            style?: "film" | "sketch" | "rough" | "full";
+            style?: "film" | "sketch";
+            /** @description from 1.127: a frame's run of this panel (MagicPanel.id); a run follows its panel by id (moved, it keeps it) */
+            panel?: string;
             /** @description from 1.94: the model variant it ran on, its title as the registry names it (`Turbo`; the id when no runner publishes the model); absent: its workflow has no model node (contracts/README.md, Magic: variants) */
             variant?: string;
             /** @description from 1.106, a music or sound block with a crossfade after it: the seconds it ran past its block for the crossfade (absent: none) */
@@ -10938,13 +10972,24 @@ export interface components {
             /** @description runs whose estimate is above this ask first (default 10, from 1.110; was 5; 0: always ask) */
             ask_above_gpu_minutes: number;
         };
-        /** @description which blocks: `blocks` (in this order), or a `lane`'s, or (`stale`) every block that is not done; exactly one. From 1.82 a morph transition is picked as a block is: by its id in `blocks`, with its lane, and by `stale` */
+        /** @description which blocks: `blocks` (in this order), or a `lane`'s, or (`stale`) every block that is not done, or (from 1.127) `panels`; exactly one. From 1.82 a morph transition is picked as a block is: by its id in `blocks`, with its lane, and by `stale` */
         MagicPick: {
             blocks?: components["schemas"]["MagicId"][];
             lane?: components["schemas"]["MagicId"];
             /** @constant */
             stale?: true;
+            panels?: components["schemas"]["MagicPanelPicks"];
+            /**
+             * @description from 1.127: the look frames draw in (absent: each frame's own)
+             * @enum {string}
+             */
+            look?: "film" | "sketch";
         };
+        /** @description from 1.127: frames to draw (Draw: its panels with no current take in the look, else, all current, every one) or one panel of a frame each (Redraw); a block that is not a frame 422 `<name> is not a frame: pick it in blocks`, an unknown panel 422 `<name> has no panel p9`, a panel being drawn 409 `Frame 1's panel 2 is already being drawn` */
+        MagicPanelPicks: {
+            block: components["schemas"]["MagicId"];
+            panel?: string;
+        }[];
         /** @description MagicPick with the revision it was made on */
         MagicRunCreate: {
             /** @description the board's current revision, as the caller has it (409 when stale; from 1.111 not when every revision since only added a run's take) */
@@ -10953,6 +10998,9 @@ export interface components {
             lane?: components["schemas"]["MagicId"];
             /** @constant */
             stale?: true;
+            panels?: components["schemas"]["MagicPanelPicks"];
+            /** @enum {string} */
+            look?: "film" | "sketch";
         };
         MagicRunStarted: {
             board: components["schemas"]["MagicBoard"];
@@ -11014,7 +11062,7 @@ export interface components {
             at_s: number;
             end_s: number;
             status: components["schemas"]["MagicStatusName"];
-            /** @description the take it shows: pinned, else its latest */
+            /** @description the take it shows: pinned, else its latest; from 1.127 a frame's first panel's in its look */
             take_id: string | null;
             takes: number;
             /** @description from 1.93: its takes, newest first (pin one with a block op's `pinned`; look at them with look_at) */
@@ -11054,6 +11102,33 @@ export interface components {
             speed?: components["schemas"]["ClipSpeed"];
             /** @description from 1.113, with speed fill and a shown take: take ÷ block seconds, before the 0.25-4 hold */
             rate?: number;
+            /** @description from 1.127, a frame only: its panels in order with their times on the board, words, takes per look and status in the frame's look */
+            panels?: {
+                id: string;
+                n: number;
+                length: number;
+                at_s: number;
+                end_s: number;
+                action?: string;
+                line?: string;
+                camera?: string;
+                takes: {
+                    /** Format: uuid */
+                    film?: string;
+                    /** Format: uuid */
+                    sketch?: string;
+                };
+                status: components["schemas"]["MagicStatusName"];
+            }[];
+            /** @description from 1.127, a shot made from a frame only: what its model will read: the prompt (its own, else built from the panels) and each picture's tag and what it is (`<Picture 3>` · `Panel 2 · Film`; LTX: `At 1.5 s`; `First`, `Last`; the Look's key last); `why` when it can't run yet */
+            reads?: {
+                prompt: string;
+                refs: {
+                    tag: string;
+                    what: string;
+                }[];
+                why?: string;
+            };
         };
         /** @description GET …/{board_id}?view=agent: what an agent reads to plan edits; no signed links */
         MagicAgentView: {

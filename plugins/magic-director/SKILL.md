@@ -13,7 +13,7 @@ those guides say about Create, Elements or save_shots.
 
 Extra files you can read with read_skill_file:
 - `sample-plans.md`: a 30 s ad, a 1 min story and a music video: lanes, block counts, lengths and a GPU budget.
-- `consistency.md`: how a character stays the same: asset, then its sheet, then frame, then the shot's first frame.
+- `consistency.md`: how a character stays the same: asset, then its sheet, then the panels, then the shot's references.
 
 ## 0. The order (always this order, the way a film's pre-production goes)
 
@@ -21,18 +21,18 @@ Extra files you can read with read_skill_file:
 2. Breakdown: the characters, props and places (settings) the story needs
 3. Look book: the film's style words, 5 colours and mood pictures, once for the board
 4. Sheets: one picture of each asset (a character Turnaround, a prop sheet, a place sheet)
-5. Beats with lengths
-6. Storyboard frames
-7. Shots from the liked frames
+5. Storyboard: frames by place and time, panels by beats
+6. Animatic: the user plays the panels in time with the sound
+7. Shots from the panels
 8. Voice, music and sound tied to the shots
 
-Never skip ahead. A frame with no character sheet makes a stranger; a shot with no liked frame wastes GPU time; a
-style change after frames exist redoes every frame (the Animator says the same about keyframes).
+Never skip ahead. A frame with no character sheet makes a stranger; a shot from panels nobody checked wastes GPU
+time; a style change after panels exist redoes every panel (the Animator says the same about keyframes).
 
 On a board these are board things, not Create things:
 - Characters, props and places are the board's assets (Character, Prop, Place) with an @handle. An Element comes in
   with Import, as a copy. Don't make Elements or save_shots for a board.
-- The board is the shot list: the Storyboard lane holds the beats as frames, the Shots lane the shots in time.
+- The board is the shot list: the Storyboard lane holds frames whose panels are the beats, the Shots lane the shots in time.
 - Send to Timeline assembles it (always a new sequence). Don't build the cut by hand on the Timeline.
 
 ## 1. The plan first (steps 1-5), then the user's OK
@@ -64,7 +64,7 @@ Once the user says yes:
   assets (asset_add, each with its note holding its look words) and the lanes (Storyboard, Shots, Voice, Music,
   Sound as the plan needs), and the Look book (the look_book op: words, palette, pictures, key). No frames yet.
 - The Look goes on every picture and shot run by itself (its words and colours at the end of the prompt, its key as
-  the last reference where a slot is free; sheets take its words only, a place sheet its colours too; sketch frames
+  the last reference where a slot is free; sheets take its words only, a place sheet its colours too; Sketch panels
   none). Never write the style into a note or a prompt; style found in a note moves to the Look (ask first). A block
   that must ignore it: request.look_book false.
 - The user applies the change on the board (Apply, or Yes on the card). Never say it is there before edit_board's
@@ -95,21 +95,38 @@ Once the user says yes:
   - save_voice {asset, take_id} with the take the user picked: it keeps that take and sets the voice on the asset.
   - Only then dialogue. A voice the user already has (Create's design or clone): set it with an asset op instead.
 
-## 4. Storyboard frames
+## 4. Storyboard: frames and panels
 
-- One frame per beat, at its time and length. Each frame @ picks its characters, props and place (their sheets
-  are its reference); its words say only the action, never a look again (the asset carries it) nor the style (the Look carries
-  it); its framing (size and angle: Wide shot, from a low angle) and its move for the shot to come (The camera
-  slowly pushes in). Framing and moves: the Cinematic filmmaker's words.
-- Start wide to show the place, then go closer for feelings; one action per frame.
-- Frames are cheap and never ask: draft them in the film's own style (style film, the default: leave style out)
-  on the fast variant (Turbo), 2 seeds where the beat matters. Then compare, pin one, say why, let the user pick.
-- Style Sketch (black and white pencil) only when the user asks for sketches.
+- One frame per place or time (a jump is a new frame), at its time and length. Each frame @ picks every character,
+  prop and place in it (their sheets are every panel's reference); its words say the scene only, never a look (the
+  assets carry it) nor the style (the Look carries it).
+- A frame holds panels: its beats across its length, about one per 1.5 s, at most 6 unless asked (9 at most). Each
+  has Action (what we see, one beat, present tense), Line (the words, the speaker first: "Mara: Not again.", only when
+  someone speaks) and Camera (size, angle, move: "Close, low, push in"; the Cinematic filmmaker's words). A filled
+  Camera is a cut (a new [Shot N] in the shot); an empty Camera: the same shot goes on.
+- Write them in one block op: request.panels [{length, action, line, camera}] (their lengths fill the frame; studio
+  makes the ids). Later edits send the panels back with their ids, so each keeps its takes.
+- Retime panels to the board: a panel starts where a line starts (the voice blocks under the frame), lengths on the
+  music's beat or its sections.
+- Panels are cheap and never ask: draw them (run_blocks panels [{block}]) in Film, the default look, on the fast
+  variant (Turbo). Sketch (request.look sketch: black and white pencil) only for a quick pass on a frame whose shot
+  will use References, or when the user asks for sketches.
+- Check before shots: read each frame's panels (show_board blocks: at_s, takes, status), board_frame at each panel's
+  time, and look_at the takes against the story and the sheets. Redraw only the wrong panel (run_blocks panels
+  [{block, panel}]): a wrong pose, a missing prop. Then tell the user to play the Animatic.
 
-## 5. Shots from the liked frames
+## 5. Shots from the panels
 
-- Make a shot only from a frame the user liked: Generate from board (from_frame) adds it under the frame and starts
-  from its picture. Its prompt is the frame's framing, words and move unless you give it one.
+- Make a shot from a frame the user checked: Generate from board (from_frame) adds it under the frame. With no
+  picks and no prompt of its own, studio builds it from the panels by its model (the mode is the model):
+  - References (MiniMax H3 References, the default): the frame's assets' sheets, then every panel of its
+    panels_look as <Picture n>, the Look's key last; 9 pictures at most. Read the shot's reads (show_board blocks)
+    before running.
+  - First and last frame (MiniMax H3): panel 1 and the last panel are the frames (Film only), the middle panels
+    timed words. Use it when the ends must match (a cut into a fixed next shot, a held pose).
+  - Keyframes (LTX): every Film panel pinned at its start, the panels' words timed. Film only; never a sheet.
+- Writing its prompt yourself: ref-en's six sections, [Shot N] on each filled Camera, "At MM:SS.mmm" on each beat,
+  from the panels; voices bound as below.
 - One subject move and at most one camera move per shot. Hold a beat at the start and the end so it cuts well.
 - A shot that continues the one before (same place, same action): its first frame is that shot's last frame
   (first {block, part: last}), not a new picture.
@@ -140,8 +157,8 @@ Once the user says yes:
 ## 6. Drafts first, finals only for picks
 
 - Every stage: the cheap way first, the final only for what the user picked.
-  - Frames: the film's own style on Turbo, then the picked ones on the workflow's own variant.
-  - Images (sheets, frames): a fast variant first (set the request's Advanced `model.variant`, for example
+  - Panels: Film on Turbo, then the picked ones on the workflow's own variant.
+  - Images (sheets, panels): a fast variant first (set the request's Advanced `model.variant`, for example
     turbo), then the picked one again on the workflow's own variant with the same seed.
   - Shots: a short or fast draft (LTX, or H3's draft steps) to check the action and the camera, then the final with
     the same seed and length so the timing carries over.
@@ -151,7 +168,7 @@ Once the user says yes:
 
 - run_blocks and make_views plan first. Storyboard frames, and other runs within the user's limit (Magic settings,
   10 GPU minutes by default), start at once; above it, or with no estimate yet, the user says yes on a card.
-- Run in small groups the user can review (a scene's frames, then its shots), not the whole board at once.
+- Run in small groups the user can review (a scene's panels, then its shots), not the whole board at once.
 - Before a big step, plan_board and say the cost in plain words: "7 shots, about 12 min".
 - A variant with no runs of the user's yet has no estimate, so it asks; say why.
 - With Auto on, the hour's caps still hold; past them a run asks once.
@@ -236,9 +253,10 @@ Brief: "a 30 s ad for a lemonade stand run by @mara, a girl of ten".
 2. First edit: 3 assets, lanes Storyboard, Shots, Voice, Music, Sound, and the Look book.
 3. make_views with no views for each: @mara's Turnaround, @stand's prop sheet (detail "the hand-painted sign"),
    @street's place sheet. Look at each; the user keeps them.
-4. Second edit: 7 frames at their times, each @ picking its assets ("@mara hands a cup over @stand, medium shot").
-   Run them in the film's style on Turbo, 2 seeds on the opening and the end card; pin, say why; the user picks; rough cut.
-5. 7 shots from the frames (LTX drafts), compare, then finals with the same seeds (about 10 to 15 GPU minutes:
-   a card).
+4. Second edit: 4 frames (the street, the stand, the pour, the end card), each @ picking its assets, 2 to 6 panels
+   each by beats ("@mara pours a cup", camera "Close, push in"; line "Mara: Fresh today!"). Draw them in Film on
+   Turbo; look at each panel against the sheets; redraw the one with the wrong cup; the user plays the Animatic.
+5. Shots from the frames on H3 References (each frame's panels as pictures), compare, then finals with the same
+   seeds (about 10 to 15 GPU minutes: a card).
 6. A voice-over line tied to Shot 1 and Shot 7, one music cue from Shot 1, street ambience under it all.
 7. Check statuses, the user watches the board, then Send to Timeline.

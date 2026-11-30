@@ -12,6 +12,7 @@ import {
   lookMenu,
   moodMenu,
   multiMenu,
+  panelMenu,
   tieMenu,
   viewMenu,
   type Act,
@@ -34,11 +35,13 @@ export type MagicOn =
   | "view"
   | "look"
   | "mood"
+  | "panel"
   | "toolbar"
   | "board";
 
 /** The menu of a thing on the board: a block id, `selection`, a lane id, `<lane>@<seconds>` (the empty lane there),
- * an asset id, a join's key, `tie:<block>`, `look` and `look/<take>` (API 1.127); null when there is none. */
+ * an asset id, a join's key, `tie:<block>`, `look` and `look/<take>`, a frame's panel `<block>/<panel id>` (API 1.127);
+ * null when there is none. */
 export function magicMenu(
   a: Act,
   on: string,
@@ -66,6 +69,11 @@ export function magicMenu(
   const fx = nth && d.blocks.find((x) => x.id === bid);
   if (fx && fx.effects[Number(nth) - 1])
     return { ...effectMenu(a, fx, Number(nth) - 1), kind: "effect" };
+  // API 1.127: `<frame>/<panel id>` a frame's panel
+  const [fid, pid] = id.split("/");
+  const frame = pid && d.blocks.find((x) => x.id === fid && x.kind === "frame");
+  if (frame && frame.request.panels?.some((p) => p.id === pid))
+    return { ...panelMenu({ ...a, sel: [frame.id] }, frame, pid), kind: "panel" };
   const [aid, take] = id.split("/");
   const sheet = take && d.assets.find((x) => x.id === aid);
   if (sheet && sheet.sheet.includes(take)) return { ...viewMenu(a, sheet, take), kind: "view" };
@@ -122,6 +130,10 @@ export async function magicPress(
     fromBoard:
       real.fromBoard &&
       ((...x) => (live ? real.fromBoard!(...x) : void spends.push(() => real.fromBoard!(...x)))),
+    // API 1.127: drawing panels spends
+    draw:
+      real.draw &&
+      ((...x) => (live ? real.draw!(...x) : void spends.push(() => real.draw!(...x)))),
     paste:
       real.paste &&
       ((...x) => (live ? real.paste!(...x) : void edits.push(() => real.paste!(...x)))),

@@ -49,6 +49,11 @@ Workflows (id, title):
   read from its first 15 s). Tags are numbered per kind in the refs' order; an @asset among them reads
   "Mara <Picture 1>". From API 1.120 a character's voice is a sound too: `{asset, part: voice}` (the asset's voice
   clip) and `{block, part: turn, turn: N}` (line N of a dialogue, 0-based). [pack]
+- Magic panels (API 1.127): a shot made from a storyboard frame is built from its panels. In References (the
+  default), the assets' sheets first as subject references (`<Subject 1> is Mara from <Picture 1>`), then each
+  panel as `<Picture n> is a storyboard reference for [Shot N]` per ref-en 2.x, the Look's key last; a filled Camera
+  is a new [Shot N], each beat `At MM:SS.mmm`. A sheet is a subject reference, never a frame. In First and last frame
+  (MiniMax H3) panel 1 and the last panel are the frames (Film only), the middle panels timed words. [helmstudio]
 
 How to choose:
 - The mode follows the inputs: any reference row switches to Ref2VA; references never go with a first or last

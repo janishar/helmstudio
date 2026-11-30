@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // Magic's assets and storyboard on the sample board (MagicBoard frames 6 and 7; plan 39 phase E), in a mock of studio
 // (./magic-api.ts): + Asset makes one with a free handle and Make sheet fills its sheet; a frame opened with its
-// style, framing and Generate from board, which makes the shot under it and runs it; the rough cut plays the frames
-// with their lines; the @ menu in a prompt.
+// panels, look, Draw and Generate from board, which makes the shot under it and runs it (API 1.127); the Animatic
+// plays the panels; the @ menu in a prompt.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { finishRuns, reset, seedSample, studio } from "./magic-api";
@@ -160,40 +160,48 @@ describe("assets", () => {
 });
 
 describe("the storyboard", () => {
-  it("a frame opened: style, framing; Generate from board makes the shot under it and runs it (frame 7)", async () => {
+  it("a frame opened: its panels and look; Draw makes the panels with no take in the look; a panel's words; Generate from board makes the shot under it and runs it", async () => {
     await board();
     fireEvent.keyDown(screen.getByRole("button", { name: /Board block Frame 3/ }), {
       key: "Enter",
     });
     const dlg = screen.getByRole("dialog", { name: /Board · Frame 3/ });
-    fireEvent.click(within(dlg).getByRole("button", { name: "Rough" }));
-    fireEvent.click(
-      within(within(dlg).getByRole("group", { name: "Framing" })).getByRole("button", {
-        name: "Close",
-      }),
+    expect(within(within(dlg).getByRole("list", { name: "Panel list" })).getAllByRole("listitem")).toHaveLength(6);
+    // Sketch: no panel has a Sketch take yet, Draw makes all six in it
+    fireEvent.click(within(within(dlg).getByRole("group", { name: "Look" })).getByRole("button", { name: "Sketch" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Draw 6" }));
+    await waitFor(() =>
+      expect(studio.calls.some((c) => c.path.endsWith("/run") && JSON.stringify(c.body).includes('"look":"sketch"'))).toBe(true),
     );
+    // a panel's fields: Line and Camera behind their chips
+    fireEvent.click(within(dlg).getAllByRole("listitem")[2]);
+    const panel = within(dlg).getByRole("group", { name: "Panel 3" });
+    fireEvent.change(within(panel).getByRole("textbox", { name: "Action" }), { target: { value: "She looks up" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Line" }));
+    fireEvent.change(within(panel).getByRole("textbox", { name: "Line" }), { target: { value: "Mara: Not again." } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Generate from board" }));
     // the frame's changes and the new shot, made from it, running
     const shot = screen.getByRole("button", { name: /Video block Shot 4/ });
     expect(await within(shot).findByText(/%/)).toBeTruthy();
-    expect(within(dlg).getByText("was made from this frame")).toBeTruthy();
+    const edit = studio.calls.filter((c) => c.path.endsWith("/edits")).at(-1);
+    expect(JSON.stringify(edit?.body)).toContain("Mara: Not again.");
   });
 
-  it("the rough cut plays the frames in order with their lines", async () => {
+  it("the Animatic plays the panels in time; the arrows step a panel", async () => {
     await board();
     fireEvent.keyDown(screen.getByRole("button", { name: /Board block Frame 1/ }), {
       key: "Enter",
     });
     fireEvent.click(
       within(screen.getByRole("dialog", { name: /Board · Frame 1/ })).getByRole("button", {
-        name: "Rough cut",
+        name: "Animatic",
       }),
     );
-    const cut = screen.getByRole("dialog", { name: /Rough cut/ });
-    expect(within(cut).getByText("Every night, the same bus.")).toBeTruthy();
-    expect(within(cut).getAllByRole("listitem")).toHaveLength(3);
-    fireEvent.click(within(cut).getByRole("button", { name: "Next frame" }));
-    expect(within(cut).getByText(/2 of 3/)).toBeTruthy();
+    const cut = screen.getByRole("dialog", { name: /Animatic/ });
+    expect(within(cut).getAllByRole("listitem")).toHaveLength(18);
+    expect(within(cut).getByText("Frame 1 · panel 1")).toBeTruthy();
+    fireEvent.click(within(cut).getByRole("button", { name: "Next panel" }));
+    expect(await within(cut).findByText("Frame 1 · panel 2")).toBeTruthy();
   });
 
   it("@ in a prompt offers the board's assets; a pick writes the handle and joins the refs", async () => {

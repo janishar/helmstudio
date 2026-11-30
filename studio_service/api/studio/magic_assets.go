@@ -210,7 +210,7 @@ func assetRuns(ctx context.Context, tx pgx.Tx, boardID string) ([]dto.MagicAsset
 	rows, err := collect[magicRunRow](ctx, tx, `SELECT m.asset, m.run_id::text, m.inputs_hash, m.seed, m.via, m.label,
 		m.created_at, r.workflow_id, r.status, r.progress, r.error,
 		coalesce((SELECT array_agg(o.take_id::text ORDER BY o.idx) FROM run_outputs o JOIN takes t ON t.id = o.take_id
-			AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'), '{}'::text[], NULL::float8, NULL::int, NULL::text, NULL::text, NULL::float8, '{}'::float8[], NULL::int, NULL::int, NULL::int, NULL::text, NULL::text, false, NULL::jsonb
+			AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'), '{}'::text[], NULL::float8, NULL::int, NULL::text, NULL::text, NULL::float8, '{}'::float8[], NULL::int, NULL::int, NULL::int, NULL::text, NULL::text, false, NULL::jsonb, NULL::text
 		FROM (SELECT *, row_number() OVER (PARTITION BY asset ORDER BY created_at DESC) AS n FROM magic_runs
 			WHERE board_id = $1 AND asset IS NOT NULL) m
 		JOIN runs r ON r.id = m.run_id AND r.deleted_at IS NULL
@@ -293,7 +293,7 @@ func (s *Service) PlanMagicViews(ctx context.Context, caller common.Caller, id, 
 			return nil
 		}
 		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, viewBlocks(d, a, v, sheetViews(a.Kind, v.Views),
-			viewModel(s.registry.Workflows(), v.Model)), &out)
+			viewModel(s.registry.Workflows(), v.Model)), &out, nil)
 	})
 	return out, err
 }

@@ -58,7 +58,19 @@ export type Lane = {
 export type Ref =
   | { asset: string; part?: "voice" }
   | { block: string; part: "first" | "last" | "take" }
-  | { block: string; part: "turn"; turn: number };
+  | { block: string; part: "turn"; turn: number }
+  | { block: string; part: "panel"; panel: string };
+/** API 1.127 (plan 50, contracts/README.md "Magic: storyboard panels"): one beat of a frame: its length (frames),
+ * what we see, what is said ("Mara: …"), the camera (empty: the same shot goes on; filled: a cut), its take per look. */
+export type Panel = {
+  id?: string;
+  length: number;
+  action?: string;
+  line?: string;
+  camera?: string;
+  takes?: { film?: string; sketch?: string };
+};
+export type PanelLook = "film" | "sketch";
 /** The standard generation request (API 1.81, contracts/README.md "Magic: the standard request"): the same shared
  * fields for every model of a kind; `model` is a workflow id from GET /magic/kinds; Advanced is the model's own params. */
 export type MagicRequest = {
@@ -77,17 +89,19 @@ export type MagicRequest = {
   /** a voice block's line; a dialogue's turns (owner: Dialogue is a Voice block with turns) */
   line?: string;
   turns?: { speaker: string; text: string }[];
-  /** a voice block's voice (an asset id), a frame's style */
+  /** a voice block's voice (an asset id) */
   voice?: string;
-  style?: "film" | "sketch" | "rough" | "full";
+  /** API 1.127: a frame's panels and the set it shows (absent: film); a shot from a frame's set */
+  panels?: Panel[];
+  look?: PanelLook;
+  panels_look?: PanelLook;
   /** a sound made from a shot's video (its shown take; API 1.85: the model's video workflow runs) */
   from?: string;
   /** a music block's lyrics (empty: an instrumental), key ("D minor", absent: Auto) and BPM (absent: Auto) (API 1.85) */
   lyrics?: string;
   key?: string;
   bpm?: number;
-  /** a storyboard frame's shot size, angle and move (API 1.83), and the model of the shot made from it */
-  framing?: Framing;
+  /** the model of the shot made from a storyboard frame (API 1.83) */
   shot_model?: string;
   /** Run on: its runs go to this host only (absent: Auto), and a sound's Loop (its take repeats to fill the block);
    * neither is one of its inputs (API 1.89) */
@@ -97,11 +111,6 @@ export type MagicRequest = {
   look_book?: boolean;
   refs?: Ref[];
   advanced?: Record<string, unknown>;
-};
-export type Framing = {
-  size?: "wide" | "medium" | "close" | "over_shoulder";
-  angle?: "eye" | "low" | "high";
-  move?: "still" | "push_in" | "pan" | "follow";
 };
 /** The kinds that carry a level (gain_db, API 1.101). */
 export const AUDIO_KINDS: readonly Kind[] = ["voice", "music", "sound"];
@@ -205,16 +214,16 @@ export function lookWhy(l: LookBook): string | null {
   return null;
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** The parts of the board's Look block b's run takes (studio's lookParts): words and colours on a frame (not a
- * sketch), an image or a shot; the key too, except on a shot with a first or last frame; none with the switch off. */
+/** The parts of the board's Look block b's run takes (studio's lookParts): words and colours on a frame's Film panel,
+ * an image or a shot; the key too, except on a shot with a first or last frame of its own; none with the switch off. */
 export function lookParts(d: Doc, b: Block) {
   const l = d.look_book;
   const none = { words: false, palette: false, key: false };
   if (!l || b.request.look_book === false) return none;
   let key = true;
   if (b.kind === "frame") {
-    if (b.request.style === "sketch") return none;
-  } else if (b.kind === "video") key = !b.request.first && !b.from_frame && !b.request.last;
+    if (b.request.look === "sketch") return none;
+  } else if (b.kind === "video") key = !b.request.first && !b.request.last;
   else if (b.kind !== "image") return none;
   return { words: !!l.words.trim(), palette: l.palette.length > 0, key: key && !!lookKey(l) };
 }
@@ -476,6 +485,12 @@ function morphSet(
 }
 
 export function apply(doc: Doc, op: Op): Applied {
+  const r = applyOp(doc, op);
+  if ("doc" in r) normPanels(r.doc); // API 1.127: every frame's panels fill it (studio's NormPanels)
+  return r;
+}
+
+function applyOp(doc: Doc, op: Op): Applied {
   const d = clone(doc);
   const before = new Map(doc.blocks.map((b) => [b.id, b]));
   const get = (id: string) => d.blocks.find((b) => b.id === id);
@@ -717,6 +732,12 @@ export function apply(doc: Doc, op: Op): Applied {
         if (picks(q.last)) delete q.last;
         if (gone && q.prompt !== undefined)
           q.prompt = replaceMention(q.prompt, gone.handle, gone.name);
+        // API 1.127: and in its panels' words
+        if (gone && b.kind === "frame" && q.panels)
+          for (const p of q.panels) {
+            if (p.action !== undefined) p.action = replaceMention(p.action, gone.handle, gone.name);
+            if (p.line !== undefined) p.line = replaceMention(p.line, gone.handle, gone.name);
+          }
       }
       return { doc: d };
     }
@@ -1127,6 +1148,9 @@ export type TakeInfo = {
   duration?: number;
   sections?: { label: string; start_s: number; end_s: number }[];
   turn?: number;
+  /** API 1.127: the frame's panel its run drew (its id) and the look it drew in */
+  panel?: string;
+  look?: PanelLook;
   /** API 1.94: the model variant its run loaded, its title ("Turbo") */
   variant?: string;
   /** API 1.106: seconds its run went past its block for a crossfade */
@@ -1151,6 +1175,11 @@ export type Takes = Record<string, TakeInfo>;
 /** The take a block shows: its pinned one, else its latest done one. */
 export function shown(b: Block, takes: Takes): TakeInfo | undefined {
   if (b.request.turns) return turnTakes(b, takes).find(Boolean); // a dialogue shows its first line's
+  if (b.kind === "frame" && b.request.panels?.length) {
+    // API 1.127: a frame shows its first panel's take in its look
+    const t = b.request.panels[0].takes?.[lookOf(b)];
+    return t && takes[t]?.status === "done" ? takes[t] : undefined;
+  }
   if (b.pinned && takes[b.pinned]?.status === "done") return takes[b.pinned];
   return [...b.takes]
     .reverse()
@@ -1180,18 +1209,26 @@ export function inputsOf(d: Doc, b: Block, takes: Takes): string {
         ? asset(r.asset)
         : r.part === "turn" // a dialogue's line: that line's take (API 1.120)
           ? (byId.has(r.block) && turnTakes(byId.get(r.block)!, takes)[r.turn]?.id) || null
-          : take(r.block);
+          : r.part === "panel" // API 1.127: a frame's panel's Film take
+            ? (byId.get(r.block)?.request.panels?.find((p) => p.id === r.panel)?.takes?.film ?? null)
+            : take(r.block);
   const picks = (b.request.refs ?? []).map(pick);
-  // a shot made from a frame follows the frame's request too (its words make the shot's prompt)
+  // API 1.127: a shot made from a frame follows the frame's words, assets and panels in its set (studio's frameInputs)
   const frame = b.from_frame ? byId.get(b.from_frame) : undefined;
+  const set = b.request.panels_look ?? "film";
   return JSON.stringify([
     request,
-    take(b.from_frame),
     picks,
     pick(b.request.first),
     pick(b.request.last),
     b.request.voice ? asset(b.request.voice) : null,
-    frame?.request ?? null,
+    frame
+      ? [
+          frame.request.prompt ?? null,
+          (frame.request.refs ?? []).map((r) => ("asset" in r ? asset(r.asset) : null)),
+          (frame.request.panels ?? []).map((p) => [p.length, p.action, p.line, p.camera, p.takes?.[set]]),
+        ]
+      : null,
     // API 1.127: the parts of the Look its run takes (only then, as studio's hash)
     ...lookInputs(d, b),
   ]);
@@ -1265,13 +1302,18 @@ export function turnStatuses(d: Doc, b: Block, takes: Takes): Status[] {
 /** A dialogue's status from its turns': running when one is, failed when one failed with no take, draft when none has
  * a take, out of date when one is out of date or has no take yet, else done (studio's rule). */
 function dialogueStatus(turns: Status[]): Status {
+  return panelsStatus(turns, "Line");
+}
+
+/** A dialogue's or a frame's status from its parts' (turns, panels), each named "Line 2" or "Panel 2" in an error. */
+function panelsStatus(turns: Status[], noun: string): Status {
   const running = turns.find((t) => t.s === "running");
   if (running) return running;
   const failed = turns.findIndex((t) => t.s === "failed");
   if (failed >= 0)
     return {
       s: "failed",
-      error: `Line ${failed + 1}: ${(turns[failed] as { error: string }).error}`,
+      error: `${noun} ${failed + 1}: ${(turns[failed] as { error: string }).error}`,
     };
   if (turns.every((t) => t.s === "draft")) return { s: "draft" };
   return turns.some((t) => t.s !== "done") ? { s: "old" } : { s: "done" };
@@ -1326,6 +1368,8 @@ export function xfadeMode(d: Doc, b: Block, takes: Takes): "blend" | "dip" | nul
  * dialogue's from its turns' (API 1.89). */
 export function statusOf(d: Doc, b: Block, takes: Takes): Status {
   if (b.request.turns) return dialogueStatus(turnStatuses(d, b, takes));
+  if (b.kind === "frame" && b.request.panels?.length)
+    return panelsStatus(panelStatuses(d, b, takes), "Panel");
   // a block's takes, then its runs that have none yet (in studio: running or failed, `run:<id>`)
   const ts = [
     ...b.takes.map((id) => takes[id]).filter(Boolean),
@@ -1395,4 +1439,112 @@ export function estText(sec: number, short = false): string {
   const x = r % 60;
   if (short && m < 5) return x ? `≈ ${m}:${String(x).padStart(2, "0")}` : `≈ ${m} min`;
   return x && m < 5 ? `≈ ${m} min ${x} s` : `≈ ${Math.round(r / 60)} min`;
+}
+
+// ------------------------------------------------------------------------------------------------ panels (API 1.127)
+
+/** A frame's shown look (absent: film). */
+export const lookOf = (b: Block): PanelLook => (b.request.look === "sketch" ? "sketch" : "film");
+
+/** How many panels a new frame of `length` frames gets: one per about 1.5 s, 1 to 6, never more than its frames. */
+export function defaultPanels(length: number, fps: number): number {
+  return Math.max(1, Math.min(Math.ceil(length / Math.max(fps, 1) / 1.5 - 1e-9), 6, length));
+}
+
+/** A panel as studio stores it: its known fields, empty words and takes left out (Go's omitempty). */
+function cleanPanel(p: Panel): Panel {
+  const out: Panel = { ...(p.id ? { id: p.id } : {}), length: p.length };
+  for (const k of ["action", "line", "camera"] as const) if (p[k]) out[k] = p[k];
+  const t = { ...(p.takes?.film ? { film: p.takes.film } : {}), ...(p.takes?.sketch ? { sketch: p.takes.sketch } : {}) };
+  if (Object.keys(t).length) out.takes = t;
+  return out;
+}
+
+/** Panels made to fill `length` frames: each at least 1, scaled when they don't add up (floor(l × L ÷ sum)), the
+ * longest giving back what the floors took over, the remainder on the last; past `length` panels dropped. */
+export function fitPanels(ps: Panel[], length: number): Panel[] {
+  ps = ps.slice(0, length).map((p) => ({ ...p, length: Math.max(p.length, 1) }));
+  const sum = ps.reduce((n, p) => n + p.length, 0);
+  if (sum === length || !ps.length) return ps;
+  let used = 0;
+  for (const p of ps.slice(0, -1)) {
+    p.length = Math.max(1, Math.floor((p.length * length) / sum));
+    used += p.length;
+  }
+  while (used > length - 1) {
+    let k = 0;
+    for (let i = 0; i < ps.length - 1; i++) if (ps[i].length > ps[k].length) k = i;
+    ps[k].length--;
+    used--;
+  }
+  ps[ps.length - 1].length = length - used;
+  return ps;
+}
+
+/** Every frame's panels after an edit (studio's NormPanels): a frame with none gets defaultPanels evenly (the
+ * remainder on the last), a panel with no id the first unused p<n>, lengths that fill the frame. */
+export function normPanels(d: Doc) {
+  for (const b of d.blocks) {
+    if (b.kind !== "frame") continue;
+    const raw = b.request.panels;
+    if (raw !== undefined && !Array.isArray(raw)) continue;
+    let ps = (raw ?? []).map(cleanPanel);
+    if (!ps.length) {
+      const n = defaultPanels(b.length, d.target.fps);
+      const each = Math.floor(b.length / n);
+      ps = Array.from({ length: n }, (_, i) => ({ length: i < n - 1 ? each : b.length - (n - 1) * each }));
+    }
+    const taken = ps.map((p) => p.id).filter(Boolean) as string[];
+    for (const p of ps)
+      for (let k = 1; !p.id; k++)
+        if (!taken.includes(`p${k}`)) {
+          p.id = `p${k}`;
+          taken.push(p.id);
+        }
+    b.request.panels = fitPanels(ps, b.length);
+  }
+}
+
+/** Panel p of frame b in `look` as the image block its run is made from (studio's panelBlock): its inputs are the
+ * frame's words and picks, the look and the panel's words; not its length (a retime keeps its picture). */
+export function panelBlock(b: Block, p: Panel, look: PanelLook): Block {
+  const request = { ...b.request, look } as MagicRequest & { panel?: unknown };
+  delete request.panels;
+  delete request.shot_model;
+  delete request.count;
+  request.panel = { action: p.action ?? "", camera: p.camera ?? "" };
+  return { ...b, length: 1, request };
+}
+
+/** Each panel's start in its frame (frames). */
+export function panelStarts(b: Block): number[] {
+  let at = 0;
+  return (b.request.panels ?? []).map((p) => {
+    const s = at;
+    at += p.length;
+    return s;
+  });
+}
+
+/** Each panel's status in `look` (absent: the frame's): its take is the one it picks; out of date when the run that
+ * made it ran on other inputs; running or failed from its runs. */
+export function panelStatuses(d: Doc, b: Block, takes: Takes, look = lookOf(b)): Status[] {
+  return (b.request.panels ?? []).map((p) => {
+    const mine = Object.values(takes).filter((t) => t.block === b.id && t.panel === p.id && (t.look ?? "film") === look);
+    const run = mine.findLast((t) => t.status === "running");
+    if (run) return { s: "running", progress: run.progress ?? 0 };
+    const id = p.takes?.[look];
+    const t = id ? takes[id] : undefined;
+    if (!id || !t || t.status !== "done") {
+      const last = mine.at(-1);
+      return last?.status === "failed" ? { s: "failed", error: last.error ?? "failed" } : { s: "draft" };
+    }
+    return t.inputs === inputsOf(d, panelBlock(b, p, look), takes) ? { s: "done" } : { s: "old" };
+  });
+}
+
+/** A panel's picked take in `look` as the board draws it (done), else undefined. */
+export function panelTake(b: Block, p: Panel, takes: Takes, look = lookOf(b)): TakeInfo | undefined {
+  const id = p.takes?.[look];
+  return id && takes[id]?.status === "done" ? takes[id] : undefined;
 }

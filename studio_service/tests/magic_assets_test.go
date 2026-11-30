@@ -1,7 +1,7 @@
 // Integration tests of Magic's assets and storyboard (API 1.83, contracts/README.md "Magic: assets and the
-// storyboard"; plan 39 phase E): a board frame runs on the image model with its style, framing and who and where in
-// the prompt (the board's @handles as names with their picture's row) and keeps its style on the run; a shot made
-// from a frame takes the frame's words and goes out of date when the frame changes; Make views runs one image per
+// storyboard"; from 1.127 "Magic: storyboard panels"): a board frame draws one image run per panel with its words,
+// camera and who and where in the prompt (the board's @handles as names with their picture's row), each take its
+// panel's; a shot made from a frame is built from the panels and goes out of date when a panel changes; Make views runs one image per
 // view whose takes join the asset's sheet, named, as studio revisions; a picture of your own joins a block, pinned;
 // another user's board is 404.
 package tests
@@ -27,9 +27,9 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 		"lanes": []any{map[string]any{"id": "story", "name": "Storyboard", "role": "storyboard"},
 			map[string]any{"id": "shots", "name": "Shots", "role": "shots"}},
 		"blocks": []any{
-			block("f1", "story", "frame", "Frame 1", map[string]any{"style": "rough", "prompt": "@mara waits",
-				"framing": map[string]any{"size": "wide", "angle": "low", "move": "push_in"},
-				"refs":    []any{map[string]any{"asset": "a1"}}}),
+			block("f1", "story", "frame", "Frame 1", map[string]any{"prompt": "Night, rain", "refs": []any{map[string]any{"asset": "a1"}},
+				"panels": []any{map[string]any{"id": "p1", "length": 24, "action": "@mara waits", "camera": "Wide, low"},
+					map[string]any{"id": "p2", "length": 24, "action": "Rain on the glass"}}}),
 		},
 		"links": []any{}, "transitions": []any{}, "notes": []string{},
 		"assets": []any{map[string]any{"id": "a1", "kind": "character", "handle": "mara", "name": "Mara",
@@ -39,30 +39,52 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 	id := b["id"].(string)
 	base := "/v1/studio/magic/boards/" + id
 
-	// the frame runs on the image model: its style, framing and words, @mara as her name and picture's row
+	// API 1.127: Draw runs one image run per panel: the frame's words, the panel's camera and action, @mara as her
+	// name and picture's row; each run keeps its panel and look
 	r := e.call(userA, "POST", base+"/run", map[string]any{"revision": 1, "blocks": []string{"f1"}}, 202)
+	if len(r["started"].([]any)) != 2 {
+		t.Fatal(r["started"])
+	}
 	runID := r["started"].([]any)[0].(map[string]any)["run_id"].(string)
+	run2 := r["started"].([]any)[1].(map[string]any)["run_id"].(string)
 	run := e.call(userA, "GET", "/v1/studio/runs/"+runID, nil, 200)
 	inputs := run["inputs"].(map[string]any)
-	if run["workflow_id"] != "echo" || inputs["prompt.text"] != "A rough storyboard drawing: simple shapes, grey shading. "+
-		"Wide shot, from a low angle. Mara <image1> waits." || fmt.Sprint(inputs["echo.refs"]) != "[map[image:map[take_id:"+face+"]]]" {
+	if run["workflow_id"] != "echo" || inputs["prompt.text"] != "Night, rain. Wide, low. Mara <image1> waits." ||
+		fmt.Sprint(inputs["echo.refs"]) != "[map[image:map[take_id:"+face+"]]]" {
 		t.Fatal(run)
 	}
-	if runs := r["board"].(map[string]any)["runs"].([]any); runs[0].(map[string]any)["style"] != "rough" {
+	if runs := r["board"].(map[string]any)["runs"].([]any); runs[0].(map[string]any)["style"] != "film" ||
+		runs[0].(map[string]any)["panel"] != "p1" || runs[1].(map[string]any)["panel"] != "p2" {
 		t.Fatal(runs)
 	}
+	// a panel being drawn is not drawn twice
+	e.call(userA, "POST", base+"/run", map[string]any{"revision": 1, "panels": []any{map[string]any{"block": "f1", "panel": "p1"}}}, 409)
 	session := r["board"].(map[string]any)["session_id"].(string)
-	e.relay()
-	frameTake := e.takeOf(userA, session, runID)
-	// its file, so a run can take it as a picture
-	key := "u/" + userA + "/runs/" + runID + "/1/0.png"
-	if err := e.store.Put(context.Background(), key, bytes.NewReader([]byte("0123456789")), 10, "image/png"); err != nil {
-		t.Fatal(err)
+	var panelTakes []string
+	for _, id := range []string{runID, run2} {
+		e.relay()
+		take := e.takeOf(userA, session, id)
+		panelTakes = append(panelTakes, take)
+		// its file, so a run can take it as a picture
+		key := "u/" + userA + "/runs/" + id + "/1/0.png"
+		if err := e.store.Put(context.Background(), key, bytes.NewReader([]byte("0123456789")), 10, "image/png"); err != nil {
+			t.Fatal(err)
+		}
+		e.emit(userA, session, id, "status", 3, map[string]any{"status": "succeeded"})
 	}
-	e.emit(userA, session, runID, "status", 3, map[string]any{"status": "succeeded"})
-
-	// Generate from board: a shot under the frame with no prompt takes the frame's words and move
 	now := e.call(userA, "GET", base, nil, 200)
+	panels := now["doc"].(map[string]any)["blocks"].([]any)[0].(map[string]any)["request"].(map[string]any)["panels"].([]any)
+	if fmt.Sprint(panels[0].(map[string]any)["takes"]) != "map[film:"+panelTakes[0]+"]" ||
+		fmt.Sprint(panels[1].(map[string]any)["takes"]) != "map[film:"+panelTakes[1]+"]" || statusOf(now, "f1") != "done" {
+		t.Fatal(panels, now["status"])
+	}
+	if ps := now["status"].(map[string]any)["f1"].(map[string]any)["panels"].([]any); len(ps) != 2 ||
+		ps[1].(map[string]any)["take"] != panelTakes[1] {
+		t.Fatal(ps)
+	}
+
+	// Generate from board: a shot under the frame with no prompt is built from the panels: on a keyframes model each
+	// Film panel at its start, the panels' words timed
 	ed := e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": now["revision"], "ops": []any{
 		map[string]any{"op": "add", "mode": "overwrite", "block": map[string]any{"lane": "shots", "at": 0, "length": 48,
 			"kind": "video", "name": "Shot 1", "from_frame": "f1", "request": map[string]any{"kind": "video", "model": "echo-image-to-video"},
@@ -71,9 +93,24 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 	r = e.call(userA, "POST", base+"/run", map[string]any{"revision": board["revision"], "blocks": []string{"b1"}}, 202)
 	shotRun := e.call(userA, "GET", "/v1/studio/runs/"+r["started"].([]any)[0].(map[string]any)["run_id"].(string), nil, 200)
 	shotIn := shotRun["inputs"].(map[string]any)
-	if shotIn["prompt.text"] != "Wide shot, from a low angle. Mara waits. The camera slowly pushes in." ||
-		!strings.Contains(fmt.Sprint(shotIn), frameTake) {
+	if shotIn["prompt.text"] != "Night, rain. Wide, low. Mara waits.\nAt 1 s, rain on the glass." ||
+		!strings.Contains(fmt.Sprint(shotIn), panelTakes[0]) || !strings.Contains(fmt.Sprint(shotIn), panelTakes[1]) {
 		t.Fatal(shotIn)
+	}
+	// the agent view: the frame's panels and what the shot reads
+	agent := e.call(userA, "GET", base+"?view=agent", nil, 200)
+	for _, x := range agent["blocks"].([]any) {
+		blk := x.(map[string]any)
+		switch blk["id"] {
+		case "f1":
+			if ps := blk["panels"].([]any); len(ps) != 2 || ps[1].(map[string]any)["at_s"] != 1.0 || ps[1].(map[string]any)["status"] != "done" {
+				t.Fatal(ps)
+			}
+		case "b1":
+			if reads := blk["reads"].(map[string]any); !strings.Contains(reads["prompt"].(string), "At 1 s") || len(reads["refs"].([]any)) != 2 {
+				t.Fatal(reads)
+			}
+		}
 	}
 	e.relay()
 	shotTake := e.takeOf(userA, session, shotRun["id"].(string))
@@ -87,13 +124,27 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 	if statusOf(now, "b1") != "done" || statusOf(now, "f1") != "done" {
 		t.Fatal(now["status"])
 	}
-	// the frame's words change: the frame and the shot made from it are out of date
+	// a panel's words change: that panel, the frame and the shot made from it are out of date; a retime is not
+	p0, p1 := panels[0].(map[string]any), panels[1].(map[string]any)
+	p0["action"] = "@mara runs"
 	ed = e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": now["revision"], "ops": []any{
 		map[string]any{"op": "block", "id": "f1", "set": map[string]any{"request": map[string]any{"kind": "frame",
-			"style": "rough", "prompt": "@mara runs"}}}}}, 200)
+			"prompt": "Night, rain", "refs": []any{map[string]any{"asset": "a1"}}, "panels": []any{p0, p1}}}}}}, 200)
 	if b := ed["board"].(map[string]any); statusOf(b, "f1") != "out_of_date" || statusOf(b, "b1") != "out_of_date" {
 		t.Fatal(b["status"])
 	}
+	// Redraw one panel: only that panel runs, in the look asked
+	re := e.call(userA, "POST", base+"/run", map[string]any{"revision": ed["board"].(map[string]any)["revision"],
+		"panels": []any{map[string]any{"block": "f1", "panel": "p2"}}, "look": "sketch"}, 202)
+	if st := re["started"].([]any); len(st) != 1 {
+		t.Fatal(st)
+	}
+	reRun := e.call(userA, "GET", "/v1/studio/runs/"+re["started"].([]any)[0].(map[string]any)["run_id"].(string), nil, 200)
+	if p := reRun["inputs"].(map[string]any)["prompt.text"]; p != "A storyboard sketch: loose pencil lines, black and white. Night, rain. Rain on the glass. With Mara <image1>." {
+		t.Fatal(p)
+	}
+	e.relay()
+	e.emit(userA, session, reRun["id"].(string), "status", 3, map[string]any{"status": "failed", "error": "stopped"})
 
 	// Make views: one image run per view, each take on the sheet, named
 	rev := ed["board"].(map[string]any)["revision"]
@@ -214,7 +265,7 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 		map[string]any{"op": "take_add", "id": "f1", "take": own},
 		map[string]any{"op": "asset_delete", "id": "a1"}}}, 200)
 	f1 := blockOf(ed["board"].(map[string]any), "f1")
-	if f1["pinned"] != own || f1["request"].(map[string]any)["prompt"] != "Mara runs" {
+	if f1["pinned"] != own || fmt.Sprint(f1["request"].(map[string]any)["panels"].([]any)[0].(map[string]any)["action"]) != "Mara runs" {
 		t.Fatal(f1)
 	}
 	e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": ed["board"].(map[string]any)["revision"], "ops": []any{
