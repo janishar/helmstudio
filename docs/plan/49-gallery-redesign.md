@@ -135,3 +135,23 @@ About 26 h. Phases 2 and 3 wait for the other agent's contract and studio work (
 upscales, revoices, views; and a run's other seeds). 4. **Four kinds**: All, Images, Video, Audio (Voice, Music, Sound
 inside Audio). 5. **Starred inside Filter**, shown as a chip on the bar while on. 6. **Skip** day sections, tile sizes
 and the board tile. 7. **Build it all at once** (phases 1-3 together, shown when done), not phase 1 first.
+
+## Calls made
+
+- Phase 1's place is what made the take (Create, Pipeline, Timeline, Upload, Import, Frame, Tools, Magic for a bake)
+  until `Take.place` lands; the time is 24 h `14:02` today, the weekday this week, `3 Nov` this year, else with the
+  year (decided while building, 2026-11-30).
+- Short name: cut at the first `(` `:` `,`, then 6 words, no "…"; a title that starts with one of them stays whole
+  (decided while building, 2026-11-30).
+- Audio's second segment starts with All (label "All audio" for screen readers); Audio stays lit while a class is
+  picked; Upload under a class still gives that class (decided while building, 2026-11-30).
+- Voice and sound faces show their words; music keeps its album cover, which already carries its title (decided while
+  building, 2026-11-30).
+- Versions strip in phase 1: same-kind parents, the take, same-kind children (from `GET /takes/{id}`), labelled Up,
+  Edit, Voice or the short name; hidden with fewer than two. Stacks replace it with the whole stack in phase 2
+  (decided while building, 2026-11-30).
+- The prompt in the inspector is three lines; a click shows it whole (decided while building, 2026-11-30).
+- "Select several" is now "Select"; the empty inspector says "Pick a take" / "Pick takes" (decided while building,
+  2026-11-30).
+- The audio row's menu is the take menu cut to Play, Revoice…, Add to timeline, Star, Delete, so the Assistant
+  presses the same ids; no new menu ids in phase 1 (decided while building, 2026-11-30).

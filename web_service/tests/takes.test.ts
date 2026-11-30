@@ -16,7 +16,10 @@ import {
   soundTakeOf,
   splitOffers,
   stripItems,
-  subLine,
+  placeLine,
+  shortName,
+  shortTime,
+  wordsOf,
   takeQuery,
   templateLine,
   uploadFile,
@@ -112,10 +115,36 @@ describe("appendPage", () => {
   });
 });
 
+describe("plan 49 tile lines", () => {
+  it("a short name cuts at ( : , and keeps 6 words", () => {
+    expect(shortName("Toy repair shop (The cozy to…")).toBe("Toy repair shop");
+    expect(shortName("Mara: in the alley")).toBe("Mara");
+    expect(shortName("Hand me the small screwdriver, please")).toBe(
+      "Hand me the small screwdriver",
+    );
+    expect(shortName("one two three four five six seven eight")).toBe(
+      "one two three four five six",
+    );
+    expect(shortName("(only brackets)")).toBe("(only brackets)");
+  });
+  it("place · time: the time today, the weekday this week, else the date", () => {
+    const now = new Date(2026, 10, 30, 15, 0);
+    const at = (d: Date) => take({ created_at: d.toISOString() });
+    expect(placeLine(at(new Date(2026, 10, 30, 14, 2)), now)).toBe("Create · 14:02");
+    expect(shortTime(new Date(2026, 10, 27, 9, 0).toISOString(), now)).toBe("Fri");
+    expect(shortTime(new Date(2026, 10, 3, 9, 0).toISOString(), now)).toBe("3 Nov");
+    expect(shortTime(new Date(2025, 10, 3, 9, 0).toISOString(), now)).toBe("3 Nov 2025");
+    expect(shortTime("nope", now)).toBe("");
+    expect(placeLine(take({ source: "upload", created_at: "nope" }))).toBe("Upload");
+  });
+  it("an audio face's words: the prompt's first line, else the title", () => {
+    expect(wordsOf(take({ made_with: { ...madeWith, prompt: "Hand me\nthat" } }))).toBe("Hand me");
+    expect(wordsOf(take({ title: "Bell", made_with: null }))).toBe("Bell");
+  });
+});
+
 describe("labels", () => {
   it("names the source and the template", () => {
-    expect(subLine(take())).toBe("Qwen Image · Create");
-    expect(subLine(take({ source: "upload", made_with: null }))).toBe("Upload");
     expect(templateLine(madeWith)).toBe("Qwen Image · Base · int8");
     expect(templateLine({ ...madeWith, workflow_title: "Echo", model: null })).toBe("Echo");
     const fp8 = {
@@ -381,7 +410,6 @@ describe("music and sound (API 1.79, docs/mock/CreateMusicSound.dc.html frames 6
   });
 
   it("a run's audio take says what made it and its length; the Song row and the lyrics", () => {
-    expect(subLine(song)).toBe("ACE-Step 1.5 · 2:10");
     expect(songLine(song)).toBe("2:10 · 90 BPM · A minor");
     const auto = {
       ...song,

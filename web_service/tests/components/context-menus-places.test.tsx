@@ -454,7 +454,7 @@ describe("Gallery", () => {
 
   it("Select several: a card outside the picked ones is picked alone; the selection bar's actions", async () => {
     start();
-    fireEvent.click(screen.getByRole("button", { name: "Select several" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
     rightClick(card("Snow owl"));
     expect(header()).toBe("1 take");
     expect(labels()).toEqual([

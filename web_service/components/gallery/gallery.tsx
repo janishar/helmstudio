@@ -13,6 +13,9 @@ import {
   Download,
   FileText,
   Film,
+  ListFilter,
+  Loader2,
+  Mic,
   Maximize,
   Palette,
   Pencil,
@@ -41,7 +44,7 @@ import { offerLabel } from "@/lib/source";
 import { remember, useTakes, useUses } from "@/lib/take-cache";
 import { api, message, ok, type S } from "@/lib/api";
 import { SearchField } from "@/components/search";
-import { mb, safeUrl } from "@/lib/format";
+import { clock, mb, safeUrl } from "@/lib/format";
 import { useLoras } from "@/lib/lora-library";
 import { madeWithLine } from "@/lib/loras";
 import { FrameIn } from "@/components/create/frame-in";
@@ -74,10 +77,12 @@ import {
   soundOf,
   soundTakeOf,
   splitOffers,
-  subLine,
+  placeLine,
+  shortName,
   takeQuery,
   templateLine,
   uploadFile,
+  wordsOf,
   type Filter,
   type UploadProgress,
 } from "@/lib/takes";
@@ -94,15 +99,22 @@ type Upload = {
 /** A page of the grid. */
 export const PAGE = 60;
 
-/** API 1.79 (docs/mock/CreateMusicSound.dc.html frame 6): Voice, Music and Sound in place of Audio. */
+/** Plan 49: four kinds; Audio holds Voice, Music and Sound (API 1.79 classes) as a second segment. */
 const KINDS: [NonNullable<Filter["kind"]>, string][] = [
   ["image", "Images"],
   ["video", "Video"],
+  ["audio", "Audio"],
+];
+const CLASSES: readonly string[] = ["music", "sound", "voice"];
+const AUDIO_CLASSES: [S<"SoundClass">, string][] = [
   ["voice", "Voice"],
   ["music", "Music"],
   ["sound", "Sound"],
 ];
-const CLASSES: readonly string[] = ["music", "sound", "voice"];
+/** Audio or one of its classes: the grid shows rows. */
+export const isAudioKind = (k?: Filter["kind"]) => k === "audio" || CLASSES.includes(k ?? "");
+/** The audio row's menu (Gallery2 frame 5C): these of the take menu. */
+const ROW_ITEMS = ["take.play", "take.revoice", "take.star", "take.add_to_timeline", "take.delete"];
 const SOURCES: [S<"TakeSource">, string][] = [
   ["create", "Create"],
   ["pipeline", "Pipelines"],
@@ -137,6 +149,21 @@ export function Chip({
       className="chip bevel aria-pressed:bg-t1 aria-pressed:font-semibold aria-pressed:text-panel"
     >
       {children}
+    </button>
+  );
+}
+
+/** An active filter under the bar (plan 49): its label and ×, which clears it. */
+function OnChip({ label, name, onClear }: { label: string; name?: string; onClear: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={name ?? `Clear ${label}`}
+      onClick={onClear}
+      className="chip bevel bg-t1 font-semibold text-panel"
+    >
+      {label}
+      <X size={12} aria-hidden />
     </button>
   );
 }
@@ -253,7 +280,53 @@ export function useTakePages(filter: Filter, q: string, initial?: S<"TakePage">,
   return { takes, setTakes, next, loading, error, query, fetchPage, sentinel };
 }
 
-/** One take in a grid: its picture (or kind), star, the selection tick, title and sub line. */
+/** A take's marks as icons (plan 49): upscaled, edited, revoiced; the tooltip names each. */
+export function Marks({ take: t, className = "" }: { take: Take; className?: string }) {
+  const marks: [string, React.ReactNode][] = [
+    ...(isUpscaled(t)
+      ? [["Upscaled", <UpscaleIcon key="u" size={10} />] as [string, React.ReactNode]]
+      : []),
+    ...(t.source === "tool"
+      ? [["Edited", <Pencil key="e" size={10} aria-hidden />] as [string, React.ReactNode]]
+      : []),
+    ...(isRevoiced(t)
+      ? [["Revoiced", <RevoiceIcon key="r" size={10} />] as [string, React.ReactNode]]
+      : []),
+  ];
+  if (!marks.length) return null;
+  return (
+    <span className={`flex gap-1 ${className}`}>
+      {marks.map(([label, icon]) => (
+        <span key={label} className="rvtag" title={label} aria-label={label} role="img">
+          {icon}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** A voice or sound take's face in a mixed grid (plan 49): its words, two lines, with its mic or wave glyph. */
+function WordsFace({ take: t, on }: { take: Take; on: boolean }) {
+  const voice = soundOf(t) === "voice";
+  const Icon = voice ? Mic : AudioLines;
+  return (
+    <span
+      data-sound={soundOf(t)}
+      className={`relative flex aspect-[16/10] w-full flex-col justify-between rounded-[10px] bg-s1 p-2.5 ${on ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
+    >
+      <span className="line-clamp-2 text-[13px] leading-[17px] font-semibold text-t1">
+        {wordsOf(t)}
+      </span>
+      <span className="flex items-center justify-between text-t2">
+        <Icon size={14} aria-label={voice ? "Voice" : "Sound"} />
+        {t.audio && <span className="mono text-[10px]">{clock(t.audio.duration_s)}</span>}
+      </span>
+    </span>
+  );
+}
+
+/** One take in a grid: its picture (voice and sound: their words), star, marks, the selection tick, its short name
+ * and place · time (plan 49). */
 export function TakeCard({
   take: t,
   on,
@@ -270,9 +343,10 @@ export function TakeCard({
   onClick: () => void;
   /** a double-click (the Gallery: its full preview) */
   onDoubleClick?: () => void;
-  /** the mono line, else subLine */
+  /** the mono line, else place · time */
   sub?: string;
 }) {
+  const sound = soundOf(t);
   return (
     <button
       type="button"
@@ -280,10 +354,13 @@ export function TakeCard({
       disabled={disabled}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      title={t.title}
       className="group bevel flex w-full flex-col gap-1.5 rounded-[10px] bg-transparent text-left disabled:opacity-50"
     >
       <span className="relative block w-full">
-        {t.kind === "image" || t.kind === "video" || t.kind === "audio" ? (
+        {sound === "voice" || sound === "sound" ? (
+          <WordsFace take={t} on={on} />
+        ) : t.kind === "image" || t.kind === "video" || t.kind === "audio" ? (
           <Thumb
             take={t}
             imgClassName={`block aspect-[16/10] w-full rounded-[10px] bg-s1 object-cover ${on ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
@@ -303,6 +380,7 @@ export function TakeCard({
             className="absolute top-2 right-2 fill-a1 text-a1 drop-shadow"
           />
         )}
+        <Marks take={t} className="absolute bottom-2 left-2 z-[4]" />
         {selecting && on && (
           <Check
             size={14}
@@ -312,23 +390,68 @@ export function TakeCard({
           />
         )}
       </span>
-      <b className="truncate px-2 text-[12px] font-semibold">{t.title}</b>
-      <small className="mono flex min-w-0 items-center gap-1.5 px-2 pb-2 text-[10px] text-t2">
-        {isRevoiced(t) && (
-          <span className="rvtag">
-            <RevoiceIcon size={11} />
-            Revoiced
-          </span>
-        )}
-        {isUpscaled(t) && (
-          <span className="uptag">
-            <UpscaleIcon size={10} />
-            Upscaled
-          </span>
-        )}
-        <span className="truncate">{sub ?? subLine(t)}</span>
-      </small>
+      <b className="truncate px-2 text-[12px] font-semibold">{shortName(t.title)}</b>
+      <small className="mono truncate px-2 pb-2 text-[10px] text-t2">{sub ?? placeLine(t)}</small>
     </button>
+  );
+}
+
+/** An audio take as a 44 px row (plan 49, Gallery2 frame 3): ▶ · name · class · length · place · time · ★. */
+function AudioRow({
+  take: t,
+  on,
+  selecting,
+  onClick,
+  onPlay,
+}: {
+  take: Take;
+  on: boolean;
+  selecting: boolean;
+  onClick: () => void;
+  onPlay: () => void;
+}) {
+  const sound = soundOf(t) ?? "voice";
+  return (
+    <div
+      className={`flex h-11 items-center gap-3 rounded-[10px] px-2 ${on ? "bg-s3" : "hover:bg-s2"}`}
+    >
+      <button
+        type="button"
+        aria-label={`Play ${t.title}`}
+        onClick={onPlay}
+        className="grid size-7 shrink-0 place-items-center rounded-full bg-t1 text-g"
+      >
+        <PlayIcon size={12} aria-hidden className="fill-current" />
+      </button>
+      <button
+        type="button"
+        aria-pressed={on}
+        title={t.title}
+        onClick={onClick}
+        className="flex h-full min-w-0 flex-1 items-center gap-3 bg-transparent text-left"
+      >
+        {selecting && on && (
+          <Check
+            size={14}
+            strokeWidth={3}
+            aria-hidden
+            className="shrink-0 rounded-full bg-a1 p-0.5 text-on1"
+          />
+        )}
+        <b className="min-w-0 flex-1 truncate text-[13px] font-semibold">{shortName(t.title)}</b>
+        <Marks take={t} />
+        <span className="w-12 shrink-0 text-[12px] text-t2 capitalize">{sound}</span>
+        <span className="mono w-10 shrink-0 text-right text-[11px] text-t2">
+          {t.audio ? clock(t.audio.duration_s) : ""}
+        </span>
+        <span className="mono w-36 shrink-0 truncate text-[11px] text-t2 max-md:hidden">
+          {placeLine(t)}
+        </span>
+        <span className="w-4 shrink-0">
+          {t.starred && <Star size={13} aria-label="starred" className="fill-a1 text-a1" />}
+        </span>
+      </button>
+    </div>
   );
 }
 
@@ -731,11 +854,19 @@ export function Gallery({
     };
   }
   function takeMenu(e: React.MouseEvent, t: Take) {
-    const m = takeMenuOf(t);
+    const m = rowMenu(t, takeMenuOf(t));
     const h = openMenu(e, { title: m.title, items: m.items });
     if (!h) return;
     m.then?.();
     void m.load?.().then((items) => h.update({ title: m.title, items }));
+  }
+
+  /** Under Audio a take is a row: its menu is the row's (Gallery2 frame 5C); selecting keeps the selection's. */
+  function rowMenu(t: Take, m: TakeMenu): TakeMenu {
+    if (!rows || selecting || t.kind !== "audio") return m;
+    const keep = (items: Item[]) =>
+      items.filter((x) => x === "-" || (!!x && ROW_ITEMS.includes(x.id ?? "")));
+    return { ...m, items: keep(m.items), load: m.load && (() => m.load!().then(keep)) };
   }
 
   const toggle = (id: string) =>
@@ -766,9 +897,11 @@ export function Gallery({
       remove,
       push: (url) => router.push(url),
       dialog: lib.ask,
-      menu: takeMenuOf,
+      menu: (t) => rowMenu(t, takeMenuOf(t)),
     }),
   );
+  const narrowed = [filter.source, filter.starred, filter.session_id].filter(Boolean).length;
+  const rows = isAudioKind(filter.kind);
   const filtered = !!(
     filter.kind ||
     filter.starred ||
@@ -837,12 +970,12 @@ export function Gallery({
                 setPicked(new Set());
               }}
             >
-              {selecting ? "Done" : "Select several"}
+              {selecting ? "Done" : "Select"}
             </button>
           </div>
 
-          {/* the kind is one choice (a segment, one always lit); Starred, the sources and the project narrow it,
-              each on or off (owner, 2026-11-30: "starred is subfilter") */}
+          {/* plan 49: Kind is one choice (All, Images, Video, Audio; Audio's classes under it); From, Starred and
+              This project sit in Filter ▾, each on one shows as a clearable chip */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="seg" role="group" aria-label="Kind">
               <button
@@ -856,78 +989,158 @@ export function Gallery({
                 <button
                   key={k}
                   type="button"
-                  aria-pressed={filter.kind === k}
+                  aria-pressed={k === "audio" ? isAudioKind(filter.kind) : filter.kind === k}
                   onClick={() => setFilter((f) => ({ ...f, kind: k }))}
                 >
                   {label}
                 </button>
               ))}
             </div>
-            <span className="text-[12px] text-t2">From</span>
-            <div className="seg" role="group" aria-label="From">
-              <button
-                type="button"
-                aria-pressed={!filter.source}
-                onClick={() => setFilter((f) => ({ ...f, source: undefined }))}
-              >
-                Any
-              </button>
-              {SOURCES.map(([v, label]) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={filter.source === v}
-                  onClick={() => setFilter((f) => ({ ...f, source: v }))}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div role="group" aria-label="Filters" className="flex flex-wrap items-center gap-2">
-              <Chip
-                pressed={!!filter.starred}
-                onClick={() => setFilter((f) => ({ ...f, starred: !f.starred }))}
-              >
-                <Star size={13} aria-hidden fill={filter.starred ? "currentColor" : "none"} />
-                Starred
-              </Chip>
-              <Chip
-                pressed={!!filter.session_id}
-                disabled={!project && !filter.session_id}
-                title={project ? undefined : "Open a project in Create first"}
-                onClick={() =>
-                  setFilter((f) => ({
-                    ...f,
-                    session_id: f.session_id ? undefined : (project ?? undefined),
-                  }))
-                }
-              >
-                This project
-              </Chip>
-              {filter.order && filter.order !== "newest" && (
+            {isAudioKind(filter.kind) && (
+              <div className="seg" role="group" aria-label="Audio">
                 <button
                   type="button"
-                  aria-label={`Clear sort ${ORDERS[filter.order]}`}
-                  onClick={() => setFilter((f) => ({ ...f, order: undefined }))}
-                  className="chip bevel bg-t1 font-semibold text-panel"
+                  aria-label="All audio"
+                  aria-pressed={filter.kind === "audio"}
+                  onClick={() => setFilter((f) => ({ ...f, kind: "audio" }))}
                 >
-                  Sort · {ORDERS[filter.order]}
-                  <X size={12} aria-hidden />
+                  All
                 </button>
-              )}
-              {filter.batch_id && (
+                {AUDIO_CLASSES.map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={filter.kind === k}
+                    onClick={() => setFilter((f) => ({ ...f, kind: k }))}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              popoverTarget="gallery-filter"
+              style={{ anchorName: "--gallery-filter" } as React.CSSProperties}
+              className="chip bevel"
+            >
+              <ListFilter size={13} aria-hidden />
+              Filter
+              {narrowed > 0 && <span className="mono text-[11px]">{narrowed}</span>}
+            </button>
+            <div
+              id="gallery-filter"
+              popover="auto"
+              role="dialog"
+              aria-label="Filter"
+              className="pop w-max max-w-[min(92vw,420px)] text-[13px]"
+              style={
+                {
+                  positionAnchor: "--gallery-filter",
+                  positionArea: "bottom span-right",
+                  marginTop: 6,
+                } as React.CSSProperties
+              }
+            >
+              <div className="flex flex-col gap-3">
+                <span className="text-[12px] text-t2">From</span>
+                <div className="seg" role="group" aria-label="From">
+                  <button
+                    type="button"
+                    aria-pressed={!filter.source}
+                    onClick={() => setFilter((f) => ({ ...f, source: undefined }))}
+                  >
+                    Any
+                  </button>
+                  {SOURCES.map(([v, label]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={filter.source === v}
+                      onClick={() => setFilter((f) => ({ ...f, source: v }))}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Chip
+                    pressed={!!filter.starred}
+                    onClick={() => setFilter((f) => ({ ...f, starred: !f.starred }))}
+                  >
+                    <Star size={13} aria-hidden fill={filter.starred ? "currentColor" : "none"} />
+                    Starred
+                  </Chip>
+                  <Chip
+                    pressed={!!filter.session_id}
+                    disabled={!project && !filter.session_id}
+                    title={project ? undefined : "Open a project in Create first"}
+                    onClick={() =>
+                      setFilter((f) => ({
+                        ...f,
+                        session_id: f.session_id ? undefined : (project ?? undefined),
+                      }))
+                    }
+                  >
+                    This project
+                  </Chip>
+                </div>
                 <button
                   type="button"
-                  aria-label={`Clear batch ${batch?.title || ""}`.trim()}
-                  onClick={() => setFilter((f) => ({ ...f, batch_id: undefined }))}
-                  className="chip bevel bg-t1 font-semibold text-panel"
+                  className="chip bevel self-end"
+                  disabled={!narrowed}
+                  onClick={() =>
+                    setFilter((f) => ({
+                      ...f,
+                      source: undefined,
+                      starred: undefined,
+                      session_id: undefined,
+                    }))
+                  }
                 >
-                  Batch · {batch?.title || filter.batch_id.slice(0, 8)}
-                  <X size={12} aria-hidden />
+                  Clear
                 </button>
-              )}
+              </div>
             </div>
           </div>
+
+          {(narrowed > 0 || (filter.order && filter.order !== "newest") || filter.batch_id) && (
+            <div role="group" aria-label="Filters on" className="flex flex-wrap items-center gap-2">
+              {filter.source && (
+                <OnChip
+                  label={SOURCES.find(([v]) => v === filter.source)?.[1] ?? filter.source}
+                  onClear={() => setFilter((f) => ({ ...f, source: undefined }))}
+                />
+              )}
+              {filter.starred && (
+                <OnChip
+                  label="Starred"
+                  onClear={() => setFilter((f) => ({ ...f, starred: undefined }))}
+                />
+              )}
+              {filter.session_id && (
+                <OnChip
+                  label="This project"
+                  onClear={() => setFilter((f) => ({ ...f, session_id: undefined }))}
+                />
+              )}
+              {filter.order && filter.order !== "newest" && (
+                <OnChip
+                  label={`Sort · ${ORDERS[filter.order]}`}
+                  name={`Clear sort ${ORDERS[filter.order]}`}
+                  onClear={() => setFilter((f) => ({ ...f, order: undefined }))}
+                />
+              )}
+              {filter.batch_id && (
+                <OnChip
+                  label={`Batch · ${batch?.title || filter.batch_id.slice(0, 8)}`}
+                  name={`Clear batch ${batch?.title || ""}`.trim()}
+                  onClear={() => setFilter((f) => ({ ...f, batch_id: undefined }))}
+                />
+              )}
+            </div>
+          )}
 
           {selecting && (
             <div role="group" aria-label="Selection" className="flex flex-wrap items-center gap-2">
@@ -986,7 +1199,11 @@ export function Gallery({
           aria-busy={loading}
           ref={grid}
           style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }}
-          className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5"
+          className={
+            rows
+              ? "grid grid-cols-1 gap-1"
+              : "grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5"
+          }
         >
           {uploads.slice(win.start, win.end).map((u) => (
             <div key={u.id} role="listitem" className="flex flex-col gap-1.5">
@@ -1025,41 +1242,76 @@ export function Gallery({
                 className="min-w-0"
                 onContextMenu={(e) => takeMenu(e, t)}
               >
-                <TakeCard
-                  take={t}
-                  on={on}
-                  selecting={selecting}
-                  onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
-                  // a double-click opens the full preview, as the expand button (item 31)
-                  onDoubleClick={
-                    selecting
-                      ? undefined
-                      : () => {
-                          setCurrentId(t.id);
-                          setFull(true);
-                        }
-                  }
-                />
+                {rows && t.kind === "audio" ? (
+                  <AudioRow
+                    take={t}
+                    on={on}
+                    selecting={selecting}
+                    onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
+                    onPlay={() => {
+                      setCurrentId(t.id);
+                      setPlay(t.id);
+                    }}
+                  />
+                ) : (
+                  <TakeCard
+                    take={t}
+                    on={on}
+                    selecting={selecting}
+                    onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
+                    // a double-click opens the full preview, as the expand button (item 31)
+                    onDoubleClick={
+                      selecting
+                        ? undefined
+                        : () => {
+                            setCurrentId(t.id);
+                            setFull(true);
+                          }
+                    }
+                  />
+                )}
               </div>
             );
           })}
         </div>
 
         {takes === null && !error && (
-          <p role="status" className="text-t2">
-            Loading…
-          </p>
+          // plan 49: skeleton tiles, no text (the status is for screen readers)
+          <div
+            role="status"
+            aria-label="Loading"
+            className={
+              rows ? "grid gap-1" : "grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5"
+            }
+          >
+            {Array.from({ length: rows ? 8 : 12 }, (_, i) => (
+              <span
+                key={i}
+                aria-hidden
+                className={`block animate-pulse rounded-[10px] bg-s1 ${rows ? "h-11" : "aspect-[16/10]"}`}
+              />
+            ))}
+          </div>
         )}
         {takes?.length === 0 && !uploads.length && !error && (
-          <p className="py-10 text-center text-t2">
-            {filtered
-              ? "No takes match."
-              : "Nothing here yet. What you make in Create lands here; you can also upload images or drop them here."}
-          </p>
+          <div className="flex flex-col items-center gap-3 py-10 text-t2">
+            {filtered ? "No match" : "Nothing yet"}
+            <button
+              type="button"
+              className="chip bevel"
+              onClick={() => {
+                if (!filtered) return fileInput.current?.click();
+                setFilter({});
+                setQ("");
+              }}
+            >
+              {filtered ? "Clear" : "Upload"}
+            </button>
+          </div>
         )}
         {takes !== null && next && loading && (
-          <p role="status" className="text-center text-[13px] text-t2">
-            Loading more…
+          <p role="status" aria-label="Loading more" className="grid place-items-center text-t2">
+            <Loader2 size={16} aria-hidden className="animate-spin" />
           </p>
         )}
         <div ref={sentinel} aria-hidden className="h-px shrink-0" />
@@ -1106,11 +1358,7 @@ export function Gallery({
             }}
           />
         ) : (
-          <p className="text-[13px] text-t2">
-            {selecting
-              ? "Pick takes to star or delete them together."
-              : "Pick a take to see how it was made."}
-          </p>
+          <p className="text-[13px] text-t2">{selecting ? "Pick takes" : "Pick a take"}</p>
         )}
       </aside>
       {saved && (
@@ -1310,6 +1558,7 @@ function TakePanel({
   const lyrics = sound === "music" ? lyricsOf(t) : "";
   const plain = sound === "music" || sound === "sound";
   const media = useRef<HTMLMediaElement>(null);
+  const [long, setLong] = useState<string | null>(null);
   // Play from the menu, and Space while the grid (or nothing) has the focus: plays or pauses the take shown
   useEffect(() => {
     if (!play) return;
@@ -1365,9 +1614,19 @@ function TakePanel({
         </div>
       )}
 
+      <Versions take={t} refs={used} onPick={onPick} />
+
       <div className="flex flex-col gap-1.5">
         <h2 className="heading">{m ? "Made with" : t.source === "tool" ? "Edited" : "Uploaded"}</h2>
-        {m?.prompt && <p className="m-0 text-[13px] break-words">{m.prompt}</p>}
+        {m?.prompt && (
+          // plan 49: three lines; a click shows it whole
+          <p
+            className={`m-0 cursor-pointer text-[13px] break-words ${long === t.id ? "" : "line-clamp-3"}`}
+            onClick={() => setLong((x) => (x === t.id ? null : t.id))}
+          >
+            {m.prompt}
+          </p>
+        )}
         {m && <Row label="Template" value={templateLine(m)} />}
         {m?.host && <Row label="Host" value={m.host} />}
         {!!m?.looks?.length && (
@@ -1546,6 +1805,58 @@ function TakePanel({
       </div>
       {saveError && <ErrorNote>{saveError}</ErrorNote>}
     </>
+  );
+}
+
+/** A version's label in the strip: its mark ("Up", "Edit", "Voice"), else its short name. */
+export const versionLabel = (t: Take) =>
+  isUpscaled(t)
+    ? "Up"
+    : t.source === "tool"
+      ? "Edit"
+      : isRevoiced(t)
+        ? "Voice"
+        : shortName(t.title);
+
+/** The Versions strip (plan 49): the take's same-kind parents, itself and its same-kind children, in lineage order;
+ * a click shows that version. Hidden when it has none. */
+function Versions({
+  take: t,
+  refs,
+  onPick,
+}: {
+  take: Take;
+  refs: S<"TakeRef">[];
+  onPick: (t: Take) => void;
+}) {
+  const kids = refs.filter((c) => c.kind === t.kind).map((c) => c.id);
+  const get = useTakes([...t.parents, ...kids]);
+  const parents = t.parents.map(get).filter((p): p is Take => !!p && p.kind === t.kind);
+  const list = [...parents, t, ...kids.map(get).filter((c): c is Take => !!c)];
+  if (list.length < 2) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h2 className="heading">Versions</h2>
+      <div role="group" aria-label="Versions" className="flex gap-2 overflow-x-auto pb-1">
+        {list.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            title={v.title}
+            aria-pressed={v.id === t.id}
+            onClick={() => onPick(v)}
+            className="flex w-14 shrink-0 flex-col gap-1 bg-transparent text-left"
+          >
+            <Thumb
+              take={v}
+              badge={false}
+              imgClassName={`block aspect-square w-14 rounded-md bg-s1 object-cover ${v.id === t.id ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
+            />
+            <span className="truncate text-[10px] text-t2">{versionLabel(v)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

@@ -2,7 +2,7 @@
 import { stored } from "@/lib/hydrated";
 import { api, ApiError, errorText, ok, type S } from "@/lib/api";
 import { clock, safeUrl } from "@/lib/format";
-import { audioFormat, secondsText } from "@/lib/media";
+import { audioFormat } from "@/lib/media";
 import { optimise, type Limits, type Optimised, type Step } from "@/lib/optimise";
 import { prettyModel } from "@/lib/workflow";
 
@@ -63,20 +63,47 @@ export function appendPage(list: Take[], page: Take[]): Take[] {
   return [...list, ...page.filter((t) => !ids.has(t.id))];
 }
 
-/** The tile's mono line: what made it and where ("Qwen Image · Create", "Qwen Image · Pipeline", "Upload"); a run's
- * audio take: what made it and its length ("ACE-Step 1.5 · 2:10", docs/mock/CreateMusicSound.dc.html frame 7). */
-export const subLine = (t: Take) =>
-  t.audio && t.made_with?.workflow_title && t.source !== "upload"
-    ? `${t.made_with.workflow_title} · ${clock(t.audio.duration_s)}`
-    : t.source === "upload"
-      ? t.audio
-        ? `Upload · ${audioFormat(t.content_type)} · ${secondsText(t.audio.duration_s)}`
-        : "Upload"
-      : t.source === "tool"
-        ? "Edited" // API 1.70: made by a plugin tool (Media tools)
-        : [t.made_with?.workflow_title, t.source === "pipeline" ? "Pipeline" : "Create"]
-            .filter(Boolean)
-            .join(" · ");
+/** A tile's name (plan 49): the title up to its first "(", ":" or ",", at most 6 words; the whole title on hover. */
+export function shortName(title: string): string {
+  const cut = title.split(/[(:,]/)[0].replace(/…$/, "").trim();
+  return (cut || title).split(/\s+/).slice(0, 6).join(" ");
+}
+
+/** Where a take came from, until Take.place (plan 49 phase 3) names the board or project: what made it. */
+const PLACE: Record<S<"TakeSource">, string> = {
+  create: "Create",
+  pipeline: "Pipeline",
+  export: "Timeline",
+  upload: "Upload",
+  import: "Import",
+  frame: "Frame",
+  tool: "Tools",
+  bake: "Magic",
+};
+export const placeOf = (t: Take) => PLACE[t.source] ?? "";
+
+/** "14:02" today, "Mon" this week, "3 Nov" this year, else "3 Nov 2025"; "" when unreadable. */
+export function shortTime(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  if (d.toDateString() === now.toDateString()) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const days = (now.getTime() - d.getTime()) / 864e5;
+  if (days > 0 && days < 6) return d.toLocaleDateString("en-GB", { weekday: "short" });
+  return d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(d.getFullYear() !== now.getFullYear() && { year: "numeric" }),
+  });
+}
+
+/** A tile's second line (plan 49): place · time. */
+export const placeLine = (t: Take, now?: Date) =>
+  [placeOf(t), shortTime(t.created_at, now)].filter(Boolean).join(" · ");
+
+/** A voice or sound take's words for its face (plan 49): the first line of its prompt, else its title. */
+export const wordsOf = (t: Take) =>
+  (t.made_with?.prompt ?? "").trim().split("\n")[0].trim() || t.title;
 
 /** "Qwen Image · Base · int8": the workflow and the weights it used. */
 export const templateLine = (m: S<"MadeWith">) =>
