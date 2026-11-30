@@ -205,6 +205,40 @@ export function useTakePages(filter: Filter, q: string, initial?: S<"TakePage">,
     if (fetchPage !== serverPage.current) fetchPage(null);
   }, [fetchPage]);
 
+  // new takes join on top by themselves (owner, 2026-11-30: "on new item the gallery did not update"): no stream spans
+  // every session, so the first page is read again every 5 s while the tab shows, and at once when it shows again.
+  // Newest first only (another order would move tiles); quiet: no spinner, a failure waits for the next try.
+  // ponytail: a 5 s poll of one page; a user-wide event stream if this ever costs too much
+  const newest = !filter.order || filter.order === "newest";
+  useEffect(() => {
+    if (!newest) return;
+    const check = () => {
+      if (document.hidden) return;
+      const n = seq.current;
+      ok(
+        api.GET("/v1/studio/takes", {
+          params: { query: { ...takeQuery(filter, query, null), limit } },
+        }),
+      )
+        .then((p) => {
+          if (n !== seq.current) return; // the filter or search changed meanwhile
+          setTakes((old) => {
+            if (!old) return old;
+            const seen = new Set(old.map((t) => t.id));
+            const added = p.takes.filter((t) => !seen.has(t.id));
+            return added.length ? [...added, ...old] : old;
+          });
+        })
+        .catch(() => undefined);
+    };
+    const timer = setInterval(check, 5_000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [newest, filter, query, limit]);
+
   // the next page once the end of the grid comes near; again after each page while the end is still in view
   useEffect(() => {
     const el = sentinel.current;
