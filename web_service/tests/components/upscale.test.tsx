@@ -9,6 +9,16 @@ import { UpscaleDialog } from "@/components/gallery/upscale";
 import type { S } from "@/lib/api";
 import { answer, video } from "./helpers";
 
+let me: { roles: string[] } | null = null; // the signed-in user: an admin sees the Memory budget link
+vi.mock("@/components/shell", () => ({ useUser: () => me }));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...p}>
+      {children}
+    </a>
+  ),
+}));
+
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
     this.open = true;
@@ -150,5 +160,12 @@ describe("UpscaleDialog", () => {
     expect((screen.getByRole("button", { name: "Upscale" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+    expect(screen.queryByRole("link", { name: "Memory budget" })).toBeNull(); // not an admin
+    cleanup();
+    me = { roles: ["admin"] };
+    render(<UpscaleDialog take={src} onClose={() => {}} onMade={() => {}} />);
+    const link = await screen.findByRole("link", { name: "Memory budget" });
+    expect(link.getAttribute("href")).toBe("/system?tab=hosts&host=mac-studio");
+    me = null;
   });
 });

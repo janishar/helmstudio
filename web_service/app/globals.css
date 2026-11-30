@@ -621,6 +621,7 @@
   /* a take action in a side panel (docs/mock/Gallery .act) */
   .act {
     display: flex;
+    flex-shrink: 0; /* straight in a full side panel's column (Gallery's Edit) it was squashed below 40px */
     align-items: center;
     height: 40px;
     padding: 0 12px;

@@ -338,6 +338,37 @@ describe("Hub and System", () => {
     expect(labels()).toEqual(["Pin", "Unload…"]);
   });
 
+  it("a host card: a click anywhere picks its host; ?host= opens with it picked", async () => {
+    const two = {
+      ...hostList,
+      hosts: [...hostList.hosts, { ...hostList.hosts[0], host: "gpu1" }],
+    };
+    answer("GET", {
+      "/v1/studio/hosts": () => ({ data: two }),
+      "/v1/studio/queue": () => ({ data: { runs: [] } }),
+      "/v1/studio/models": () => ({ data: list }),
+      "/auth/admin/users": () => ({ data: { users: [] } }),
+    });
+    const picked = () =>
+      screen
+        .getAllByRole("button", { pressed: true })
+        .map((b) => b.textContent)
+        .filter((t) => t === "mac" || t === "gpu1");
+    const card = async (host: string) =>
+      (await screen.findAllByRole("region")).find((r) =>
+        r.getAttribute("aria-label")!.startsWith(`${host} `),
+      )!;
+    const { unmount } = render(<HostsAdmin />);
+    const mac = await card("mac");
+    expect(picked()).toEqual(["gpu1"]); // the first card by default
+    fireEvent.click(mac.querySelector("span")!); // not the name: anywhere on the card
+    expect(picked()).toEqual(["mac"]);
+    unmount();
+    render(<HostsAdmin host="mac" />);
+    await card("mac");
+    expect(picked()).toEqual(["mac"]);
+  });
+
   it("an API key: Copy prefix, Revoke…; a revoked key has none", async () => {
     const key = (id: string, client: string, revoked_at: string | null) => ({
       id,

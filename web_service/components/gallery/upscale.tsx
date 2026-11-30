@@ -6,8 +6,10 @@
 // waits for; failed, why (Run tiled when it ran untiled). The result: a wipe to drag over the take and the new one,
 // four crops, the size line; Again, Show, Keep.
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Check, Square } from "lucide-react";
 import { ErrorNote, Modal } from "@/components/kit";
+import { useUser } from "@/components/shell";
 import { Controls, Seg, Step, useLinked } from "@/components/gallery/revoice";
 import { api, message, ok, type S } from "@/lib/api";
 import { safeUrl, sleep } from "@/lib/format";
@@ -336,6 +338,7 @@ function Pick({
   onClose: () => void;
 }) {
   const mem = plan ? memoryLine(plan) : null;
+  const admin = !!useUser()?.roles.includes("admin"); // System is admins' (the Memory budget link)
   const why = plan?.reason ?? "";
   return (
     <>
@@ -403,7 +406,22 @@ function Pick({
           <div className={`upbar ${mem.look === "bad" ? "over" : ""}`} aria-hidden>
             <i style={{ width: `${mem.width}%` }} />
           </div>
-          {mem.look === "bad" && <span className="text-[11px] text-t1b">Try a smaller size</span>}
+          {mem.look === "bad" && (
+            <span className="text-[11px] text-t1b">
+              Try a smaller size
+              {admin && plan.host && (
+                <>
+                  {" · "}
+                  <Link
+                    href={`/system?tab=hosts&host=${encodeURIComponent(plan.host)}`}
+                    className="underline"
+                  >
+                    Memory budget
+                  </Link>
+                </>
+              )}
+            </span>
+          )}
         </div>
       )}
       {more && (
