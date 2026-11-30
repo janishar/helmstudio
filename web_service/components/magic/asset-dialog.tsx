@@ -668,9 +668,6 @@ function Body({
                   ))}
                 </select>
               </div>
-              <span className="text-[11px] text-t2">
-                Voice blocks that pick @{x.handle} speak in it.
-              </span>
             </div>
           )}
           <label className="flex flex-col gap-1.5">
