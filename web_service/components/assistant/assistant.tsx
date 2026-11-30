@@ -3082,7 +3082,7 @@ function Drawer({ a }: { a: AssistantApi }) {
               <div className="est">
                 <Zap size={12} strokeWidth={2} aria-hidden />
                 <span>
-                  {t.caps.auto_takes_hour} of {st?.limits.auto_takes_per_hour ?? 8} takes this hour
+                  {t.caps.auto_takes_hour} of {st?.limits.auto_takes_per_hour ?? 40} takes this hour
                 </span>
               </div>
             )}

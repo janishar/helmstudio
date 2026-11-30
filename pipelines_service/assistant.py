@@ -479,7 +479,7 @@ def _sees(up: dict, s: dict, got: dict) -> None:
 
 # --- Auto mode (API 1.68, contracts/README.md "Assistant: Auto mode")
 
-AUTO_TAKES, AUTO_GPU_MINUTES = 8, 30  # the caps an hour before the admin sets them
+AUTO_TAKES, AUTO_GPU_MINUTES = 40, 120  # the caps an hour before the admin sets them
 RUN_S = 60  # a short voice run's GPU seconds (designVoice's Hear it, hear)
 # the dialogs that save a new item by themselves: (takes, GPU seconds); designVoice's Hear it is a run
 AUTO_DIALOGS = {"saveAsLook": (0, 0), "saveAsElement": (0, 0), "designVoice": (1, RUN_S)}

@@ -617,13 +617,13 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000,
-          "description": "from API 1.68: takes Auto mode may start for one user in an hour; absent = 8"
+          "description": "from API 1.68: takes Auto mode may start for one user in an hour; absent = 40"
         },
         "auto_gpu_minutes_per_hour": {
           "type": "integer",
           "minimum": 0,
           "maximum": 600,
-          "description": "from API 1.68: GPU minutes (the runs' estimates) Auto mode may start for one user in an hour; absent = 30"
+          "description": "from API 1.68: GPU minutes (the runs' estimates) Auto mode may start for one user in an hour; absent = 120"
         }
       }
     },

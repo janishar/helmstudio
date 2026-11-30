@@ -235,11 +235,11 @@ describe("the admin's page", () => {
     serve(settings(), [deepseek, brave]);
     render(<AssistantScreen setup={false} />);
     const shown = await screen.findByRole("region", { name: "Auto mode" });
-    expect(within(shown).getByText("8 takes · 30 GPU minutes an hour")).toBeTruthy();
+    expect(within(shown).getByText("40 takes · 120 GPU minutes an hour")).toBeTruthy();
     fireEvent.click(within(shown).getByRole("button", { name: "Edit Auto mode" }));
     const auto = screen.getByRole("form", { name: "Auto mode" });
     expect((within(auto).getByLabelText("Auto takes, an hour") as HTMLInputElement).value).toBe(
-      "8",
+      "40",
     );
     fireEvent.change(within(auto).getByLabelText("Messages a minute"), { target: { value: "3" } });
     const put = echo();
@@ -253,8 +253,8 @@ describe("the admin's page", () => {
         limits: {
           ...assistantOn.limits,
           messages_per_minute: 3,
-          auto_takes_per_hour: 8,
-          auto_gpu_minutes_per_hour: 30,
+          auto_takes_per_hour: 40,
+          auto_gpu_minutes_per_hour: 120,
         },
       },
     });

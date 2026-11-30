@@ -65,7 +65,7 @@ type AssistantLimits struct {
 
 // defaultLimits are the caps before the admin sets any.
 func defaultLimits() AssistantLimits {
-	return AssistantLimits{new(2000), new(20000000), new(200), new(30), new(8), new(30)}
+	return AssistantLimits{new(2000), new(20000000), new(200), new(30), new(40), new(120)}
 }
 
 // orAuto fills the Auto caps a row or PUT left out from `from`.

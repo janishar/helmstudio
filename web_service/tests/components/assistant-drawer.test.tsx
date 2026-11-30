@@ -1992,7 +1992,7 @@ describe("Auto mode (API 1.68, board frame 13)", () => {
         }),
       }),
     );
-    expect(await screen.findByText("4 of 8 takes this hour")).toBeTruthy();
+    expect(await screen.findByText("4 of 40 takes this hour")).toBeTruthy();
   });
 });
 

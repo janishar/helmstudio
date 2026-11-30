@@ -7908,8 +7908,8 @@ components:
         tokens_per_day: {type: integer, minimum: 1000, maximum: 100000000, default: 20000000}
         look_at_per_hour: {type: integer, minimum: 0, maximum: 1000, default: 200}
         messages_per_minute: {type: integer, minimum: 1, maximum: 60, default: 30}
-        auto_takes_per_hour: {type: integer, minimum: 0, maximum: 1000, default: 8, description: 'from 1.68: takes Auto mode may start for one user in an hour (0: Auto never generates); a PUT without it keeps the current one'}
-        auto_gpu_minutes_per_hour: {type: integer, minimum: 0, maximum: 600, default: 30, description: 'from 1.68: GPU minutes (the runs'' estimates) Auto mode may start for one user in an hour; a PUT without it keeps the current one'}
+        auto_takes_per_hour: {type: integer, minimum: 0, maximum: 1000, default: 40, description: 'from 1.68 (default 40 from 2026-11-30, was 8): takes Auto mode may start for one user in an hour (0: Auto never generates); a PUT without it keeps the current one'}
+        auto_gpu_minutes_per_hour: {type: integer, minimum: 0, maximum: 600, default: 120, description: 'from 1.68 (default 120 from 2026-11-30, was 30): GPU minutes (the runs'' estimates) Auto mode may start for one user in an hour; a PUT without it keeps the current one'}
     AssistantStatus:
       type: object
       required: [enabled, provider, web_search, limits, thinks, sees, set_up, can_set_up, first_launch, tools]

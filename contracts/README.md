@@ -5400,8 +5400,9 @@ A per-chat switch: safe steps run without asking, up to the admin's caps; the re
     or bigger than a whole cap (`Auto stops here: a big run needs you`).
   - Server cards (`look_at`, `web_search`, `forget`, plugin tools with a risk flag) and the remote model ask as
     before; actions with effect `line` or `undo` (star, rename, add to timeline) run as before.
-- **The caps** (`AssistantLimits`, Admin › AI agents): `auto_takes_per_hour` (default 8) and
-  `auto_gpu_minutes_per_hour` (default 30) per user. A generation's size is the screen's `fields.plan` (`runs` and
+- **The caps** (`AssistantLimits`, Admin › AI agents): `auto_takes_per_hour` (default 40) and
+  `auto_gpu_minutes_per_hour` (default 120) per user (owner, 2026-11-30: "make auto more lenient"; were 8 and 30,
+  and stored rows still at those move up). A generation's size is the screen's `fields.plan` (`runs` and
   `seconds` a run, the workflow's last run time); with no plan or no `seconds` (a workflow never run, Timeline's
   `shot` / `newLine`, Pipelines' `runStep`) it asks `Auto stops here: no time estimate for this run yet`, and so does
   one after an earlier action of the same batch that may resize it (anything but `select`, `star`, `view`,

@@ -68,7 +68,7 @@ func TestAssistantSettings(t *testing.T) {
 	e.call(userA, "PUT", path, map[string]any{"enabled": false}, 403)
 	got := e.call(admin, "GET", path, nil, 200)
 	if lim, _ := json.Marshal(got["limits"]); got["enabled"] != false || got["provider"] != nil || got["updated_at"] != nil ||
-		string(lim) != `{"auto_gpu_minutes_per_hour":30,"auto_takes_per_hour":8,"look_at_per_hour":200,"messages_per_minute":30,"model_calls_per_day":2000,"tokens_per_day":20000000}` {
+		string(lim) != `{"auto_gpu_minutes_per_hour":120,"auto_takes_per_hour":40,"look_at_per_hour":200,"messages_per_minute":30,"model_calls_per_day":2000,"tokens_per_day":20000000}` {
 		t.Fatal("the defaults are Generous (owner 2026-11-24)", got)
 	}
 	// off: the list is served with status off, New chat is 409
@@ -873,7 +873,7 @@ func TestAssistantAuto(t *testing.T) {
 	}
 	var lim map[string]any
 	_ = json.Unmarshal(sent[0].Data.Settings.Limits, &lim)
-	if lim["auto_takes_per_hour"] != float64(8) || lim["auto_gpu_minutes_per_hour"] != float64(30) {
+	if lim["auto_takes_per_hour"] != float64(40) || lim["auto_gpu_minutes_per_hour"] != float64(120) {
 		t.Fatal("the default caps travel too", lim)
 	}
 	// the admin's caps: out of range is 422; a PUT without them keeps them
@@ -890,7 +890,7 @@ func TestAssistantAuto(t *testing.T) {
 	e.call(admin, "PUT", path, with("auto_gpu_minutes_per_hour", -1), 422)
 	e.call(admin, "PUT", path, with("auto_takes_per_hour", 2), 200)
 	got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "ollama", "limits": base}, 200)
-	if l := got["limits"].(map[string]any); l["auto_takes_per_hour"] != float64(2) || l["auto_gpu_minutes_per_hour"] != float64(30) {
+	if l := got["limits"].(map[string]any); l["auto_takes_per_hour"] != float64(2) || l["auto_gpu_minutes_per_hour"] != float64(120) {
 		t.Fatal(l)
 	}
 	if got := e.call(userA, "PATCH", threads+"/"+id, map[string]any{"auto": false}, 200); got["auto"] != false {

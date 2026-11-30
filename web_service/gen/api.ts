@@ -8108,13 +8108,13 @@ export interface components {
             /** @default 30 */
             messages_per_minute: number;
             /**
-             * @description from 1.68: takes Auto mode may start for one user in an hour (0: Auto never generates); a PUT without it keeps the current one
-             * @default 8
+             * @description from 1.68 (default 40 from 2026-11-30, was 8): takes Auto mode may start for one user in an hour (0: Auto never generates); a PUT without it keeps the current one
+             * @default 40
              */
             auto_takes_per_hour?: number;
             /**
-             * @description from 1.68: GPU minutes (the runs' estimates) Auto mode may start for one user in an hour; a PUT without it keeps the current one
-             * @default 30
+             * @description from 1.68 (default 120 from 2026-11-30, was 30): GPU minutes (the runs' estimates) Auto mode may start for one user in an hour; a PUT without it keeps the current one
+             * @default 120
              */
             auto_gpu_minutes_per_hour?: number;
         };

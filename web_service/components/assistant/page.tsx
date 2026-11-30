@@ -107,8 +107,8 @@ const PER_USER: [keyof Limits, string][] = [
 ];
 const CAPS = [...AUTO, ...PER_USER];
 const AUTO_CAPS: Partial<Record<keyof Limits, number>> = {
-  auto_takes_per_hour: 8,
-  auto_gpu_minutes_per_hour: 30,
+  auto_takes_per_hour: 40,
+  auto_gpu_minutes_per_hour: 120,
 };
 const capOf = (l: Limits, k: keyof Limits) => l[k] ?? AUTO_CAPS[k];
 const capsText = (l: Limits) =>
