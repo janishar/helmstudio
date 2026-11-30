@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -206,6 +207,24 @@ func TestMCPSearchTakesByClass(t *testing.T) {
 	}
 	if res, _ := call(t, cs, "search_takes", map[string]any{"kind": "song"}); !res.IsError {
 		t.Fatal("a kind outside the catalog's enum was sent")
+	}
+	// API 1.126: list_places sends kind and q; search_takes sends place
+	var places url.Values
+	f.extra["GET /v1/studio/takes/places"] = func(w http.ResponseWriter, r *http.Request) {
+		places = r.URL.Query()
+		fmt.Fprint(w, `{"places":[]}`)
+	}
+	if res, _ := call(t, cs, "list_places", map[string]any{"kind": "magic", "q": "toy"}); res.IsError ||
+		places.Get("kind") != "magic" || places.Get("q") != "toy" {
+		t.Fatalf("list_places %s, %v", text(res), places)
+	}
+	place := "aaaaaaaa-0000-4000-8000-000000000000"
+	f.extra["GET /v1/studio/takes"] = func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Query().Get("place")
+		fmt.Fprint(w, `{"takes":[],"next_cursor":null}`)
+	}
+	if res, _ := call(t, cs, "search_takes", map[string]any{"place": place}); res.IsError || got != place {
+		t.Fatalf("search_takes %s, place %q", text(res), got)
 	}
 	line := take{ID: "t1", Kind: "audio", Source: "create", Sound: "music", CreatedAt: "now", Title: "a song"}.line()
 	if !strings.Contains(line, " music create ") {

@@ -194,7 +194,7 @@ describe("the Gallery take menu and tile", () => {
     const { Gallery: G } = await import("@/components/gallery/gallery");
     answer("GET", {});
     render(<G initial={{ takes: [made], next_cursor: null }} />);
-    expect((await screen.findAllByText("Revoiced")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByLabelText("Revoiced")).length).toBeGreaterThan(0);
   });
 });
 

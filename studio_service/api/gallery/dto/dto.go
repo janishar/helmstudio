@@ -131,6 +131,9 @@ type Take struct {
 	Parents     []string   `json:"parents"`
 	Children    *[]TakeRef `json:"children,omitempty"` // only GET /takes/{id}
 	BatchID     *string    `json:"batch_id,omitempty"`
+	StackID     string     `json:"stack_id"`        // API 1.126 (contracts/README.md, Stacks)
+	Stack       *TakeStack `json:"stack,omitempty"` // API 1.126: only on the items of GET /takes?stack=true
+	Place       *TakePlace `json:"place,omitempty"` // API 1.126 (contracts/README.md, Places)
 	Video       *VideoInfo `json:"video,omitempty"` // kind video only
 	// only GET /takes/{id}: the judge decisions that weighed it, newest first (API 1.14)
 	Decisions *[]TakeDecision `json:"decisions,omitempty"`
@@ -149,6 +152,29 @@ type Take struct {
 	SourceMap *SourceMap `json:"source_map,omitempty"`
 	// API 1.70, source tool: the plugin tool that made it {plugin, tool, input}
 	Tool json.RawMessage `json:"tool,omitempty"`
+}
+
+// TakeStack is the stack a cover stands for in GET /takes?stack=true (API 1.126): its matching members.
+type TakeStack struct {
+	Count int `json:"count"`
+}
+
+// TakePlace is where a take was made (API 1.126): a Create project, a Magic board or a batch.
+type TakePlace struct {
+	Kind  string `json:"kind"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// TakePlaceCount is a place with the caller's visible takes made there (GET /takes/places, API 1.126).
+type TakePlaceCount struct {
+	TakePlace
+	Count int `json:"count"`
+}
+
+// TakePlaceList is GET /takes/places's reply, newest take first, at most 50.
+type TakePlaceList struct {
+	Places []TakePlaceCount `json:"places"`
 }
 
 // AudioInfo is an audio take's length as the client declared it at upload, or (API 1.30) a run's WAV's length and
@@ -322,6 +348,7 @@ type TakeReuse struct {
 type TakePatch struct {
 	Title   *string `json:"title"`
 	Starred *bool   `json:"starred"`
+	Cover   *bool   `json:"cover"` // API 1.126: true makes it its stack's cover
 	unknown string  // the first field the schema does not allow
 }
 
@@ -331,17 +358,19 @@ func (b *TakePatch) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, (*plain)(b)); err != nil {
 		return err
 	}
-	b.unknown = unknownField(data, "title", "starred")
+	b.unknown = unknownField(data, "title", "starred", "cover")
 	return nil
 }
 
-// Validate wants title or starred, and a title of 1-200 characters after trimming.
+// Validate wants title, starred or cover (only true, API 1.126), and a title of 1-200 characters after trimming.
 func (b *TakePatch) Validate() string {
 	switch {
 	case b.unknown != "":
 		return b.unknown + ": not a field of TakePatch"
-	case b.Title == nil && b.Starred == nil:
-		return "title or starred is required"
+	case b.Title == nil && b.Starred == nil && b.Cover == nil:
+		return "title, starred or cover is required"
+	case b.Cover != nil && !*b.Cover:
+		return "cover can only be true"
 	case b.Title != nil && (strings.TrimSpace(*b.Title) == "" || utf8.RuneCountInString(strings.TrimSpace(*b.Title)) > 200):
 		return "title must be 1-200 characters"
 	}

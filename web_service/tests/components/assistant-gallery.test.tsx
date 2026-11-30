@@ -204,7 +204,11 @@ describe("menu and press in the Gallery", () => {
         (k) =>
           !k.startsWith("takes.") &&
           !/\*/.test(k) &&
+          !k.startsWith("stack.") && // a stack's and a version's: gallery-stacks.test.tsx
+          !k.startsWith("place.") && // a place's (in Filter): gallery-filters.test.tsx
           ![
+            "take.make_cover",
+            "take.show_in_stack",
             "take.edit",
             "take.sound_only",
             "take.reuse_settings",

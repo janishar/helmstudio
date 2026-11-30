@@ -3154,7 +3154,7 @@
      }
     },
     "filter": {
-     "description": "Filter takes.",
+     "description": "Filter takes; stack groups versions, stack_id opens one, place narrows to a project, board or batch.",
      "effect": "line",
      "input": {
       "type": "object",
@@ -3173,7 +3173,8 @@
        "source": {
         "type": "string",
         "minLength": 1,
-        "maxLength": 40
+        "maxLength": 40,
+        "description": "create, magic, pipeline, export, upload, import or frame"
        },
        "starred": {
         "type": "boolean"
@@ -3182,6 +3183,20 @@
         "type": "string",
         "format": "uuid",
         "description": "a batch's collection"
+       },
+       "stack": {
+        "type": "boolean",
+        "description": "the Stack toggle: a take's versions and seeds as one item"
+       },
+       "stack_id": {
+        "type": "string",
+        "format": "uuid",
+        "description": "open this stack: its members"
+       },
+       "place": {
+        "type": "string",
+        "format": "uuid",
+        "description": "a place's id (list_places): a project, a board or a batch"
        }
       }
      }
@@ -3463,6 +3478,46 @@
     "take.use_in.last_frame": {
      "on": [
       "take"
+     ]
+    },
+    "take.make_cover": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.show_in_stack": {
+     "on": [
+      "take"
+     ]
+    },
+    "stack.open": {
+     "on": [
+      "take"
+     ]
+    },
+    "stack.star_all": {
+     "on": [
+      "take"
+     ]
+    },
+    "stack.add_all_to_timeline": {
+     "on": [
+      "take"
+     ]
+    },
+    "stack.delete_all": {
+     "on": [
+      "take"
+     ]
+    },
+    "place.only": {
+     "on": [
+      "place"
+     ]
+    },
+    "place.open": {
+     "on": [
+      "place"
      ]
     },
     "takes.add_to_timeline": {

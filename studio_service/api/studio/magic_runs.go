@@ -1909,6 +1909,45 @@ func magicFill(ctx context.Context, tx pgx.Tx, run model.Run, takeID string) err
 	return storeBoard(ctx, tx, &row, doc, write{by: "studio", ops: "take"}, undo, redo)
 }
 
+// magicTitle names a board run's take when it is stored (API 1.126; contracts/README.md, Places): "<board> · <block>"
+// ("Toy shop · Shot 3"), a Make views take "<asset> · <view>"; a board's Revoice and Upscale keep the titles
+// gallery.Record gives them, and a run of a deleted board or a gone block keeps its prompt's.
+func magicTitle(ctx context.Context, tx pgx.Tx, run model.Run, takeID string) error {
+	if slices.Contains(gallery.RevoiceWorkflows, run.WorkflowID) || slices.Contains(gallery.UpscaleWorkflows, run.WorkflowID) {
+		return nil
+	}
+	var boardID, block string
+	var asset, label *string
+	err := tx.QueryRow(ctx, `SELECT board_id::text, block, asset, label FROM magic_runs WHERE run_id = $1 AND owner_id = $2`,
+		run.ID, run.OwnerID).Scan(&boardID, &block, &asset, &label)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	row, err := one[boardRow](ctx, tx, `SELECT `+boardCols+` FROM magic_boards WHERE id = $1 AND owner_id = $2
+		AND deleted_at IS NULL`, boardID, run.OwnerID)
+	if errors.Is(err, errNotFound) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	parts := []string{}
+	if doc := row.doc(); asset != nil {
+		if a := findAsset(doc, *asset); a != nil {
+			parts = []string{cmp.Or(a.Name, a.Handle), deref(label)}
+		}
+	} else if b := findBlock(doc, block); b != nil {
+		parts = []string{row.Name, cmp.Or(b.Name, b.ID)}
+	}
+	title := []rune(strings.Join(slices.DeleteFunc(parts, func(p string) bool { return strings.TrimSpace(p) == "" }), " · "))
+	if len(title) == 0 {
+		return nil
+	}
+	_, err = tx.Exec(ctx, `UPDATE takes SET title = $2 WHERE id = $1`, takeID, string(title[:min(len(title), 200)]))
+	return err
+}
+
 // takeFitsBlock is whether take id fits block b (takeFits).
 func takeFitsBlock(ctx context.Context, tx pgx.Tx, b *magic.Block, id string) (bool, error) {
 	var kind string

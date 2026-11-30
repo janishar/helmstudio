@@ -621,6 +621,23 @@ func TestAssistantTools(t *testing.T) {
 	if reply := ask(userA, id, "0", "search_takes", map[string]any{}); reply.Tool != "search_takes" {
 		t.Fatal(reply) // asked again: the first reply
 	}
+	// API 1.126: stack_id lists a take's stack (a lone take's is its own id)
+	if got := result(ask(userA, id, "90", "search_takes", map[string]any{"stack_id": take})); len(got["takes"].([]any)) != 1 {
+		t.Fatal(got)
+	}
+	if reply := ask(userA, id, "91", "search_takes", map[string]any{"stack_id": "x"}); reply.Code != "invalid" {
+		t.Fatal(reply)
+	}
+	// API 1.126: list_places and search_takes' place (an upload has no place)
+	if got := result(ask(userA, id, "92", "list_places", map[string]any{"q": "nothing like it"})); got["places"] == nil {
+		t.Fatal(got)
+	}
+	if reply := ask(userA, id, "93", "list_places", map[string]any{"kind": "upload"}); reply.Code != "invalid" {
+		t.Fatal(reply)
+	}
+	if got := result(ask(userA, id, "94", "search_takes", map[string]any{"place": sessionID})); len(got["takes"].([]any)) != 0 {
+		t.Fatal(got)
+	}
 	if got := result(ask(userA, id, "1", "get_take", map[string]any{"take_id": take})); got["take"] == nil || got["uses"] == nil {
 		t.Fatal(got)
 	}

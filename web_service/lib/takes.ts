@@ -1,33 +1,35 @@
 // Takes: the gallery's filters, labels and the upload flow (contracts/README.md "Takes, the gallery and uploads").
-import { stored } from "@/lib/hydrated";
 import { api, ApiError, errorText, ok, type S } from "@/lib/api";
 import { clock, safeUrl } from "@/lib/format";
-import { audioFormat, secondsText } from "@/lib/media";
+import { audioFormat } from "@/lib/media";
 import { optimise, type Limits, type Optimised, type Step } from "@/lib/optimise";
 import { prettyModel } from "@/lib/workflow";
 
 type Take = S<"Take">;
 type Run = S<"Run">;
 
-/** The gallery's chips: a kind, starred, a source, the project (a session) and a batch combine (the API ANDs them);
- * none set is "All". */
+/** The gallery's chips: a kind, starred, a source, a place and a batch combine (the API ANDs them); none set is
+ * "All". */
 export type Filter = {
   /** a take kind, or from API 1.79 a sound class (the audio takes of that class) */
   kind?: S<"TakeKind"> | S<"SoundClass">;
   starred?: boolean;
-  source?: S<"TakeSource">;
+  /** a TakeSource, or from API 1.126 magic (a filter only: a board's takes and baked clips) */
+  source?: S<"TakeSource"> | "magic";
   session_id?: string;
+  /** API 1.126: a place's id (Take.place.id: a project, a board or a batch) */
+  place?: string;
   batch_id?: string;
   /** API 1.44: the Gallery's sort (absent = newest) */
   order?: "newest" | "oldest" | "starred" | "name";
+  /** API 1.126: one item per stack (the Stack toggle) */
+  stack?: boolean;
+  /** API 1.126: an opened stack, its members */
+  stack_id?: string;
 };
 
-const PROJECT = "helm.project";
-
-/** The session last opened in Create in this browser: the Gallery's "This project only" (a convenience: gone when
- * the store is cleared). */
-export const lastProject = () => stored.get(PROJECT);
-export const rememberProject = (id: string) => stored.set(PROJECT, id);
+/** The Stack toggle's key (plan 49: on by default, remembered per viewer). */
+export const STACK_KEY = "helm.gallery.stack";
 
 /** The list query for a filter, a search text and a page cursor: only what is set (a blank search is none). */
 export function takeQuery(f: Filter, q: string, cursor?: string | null) {
@@ -38,7 +40,10 @@ export function takeQuery(f: Filter, q: string, cursor?: string | null) {
     ...(f.source && { source: f.source }),
     ...(f.session_id && { session_id: f.session_id }),
     ...(f.batch_id && { batch_id: f.batch_id }),
+    ...(f.place && { place: f.place }),
     ...(f.order && f.order !== "newest" && { order: f.order }),
+    ...(f.stack && { stack: true }),
+    ...(f.stack_id && { stack_id: f.stack_id }),
     ...(text && { q: text }),
     ...(cursor && { cursor }),
   };
@@ -53,9 +58,14 @@ export const soundOf = (t: Take | S<"RunOutput">): S<"SoundClass"> | undefined =
 export const fits = (t: Take, f: Filter) =>
   (!f.kind || t.kind === f.kind || soundOf(t) === f.kind) &&
   (!f.starred || t.starred) &&
-  (!f.source || t.source === f.source) &&
+  (!f.source ||
+    (f.source === "magic"
+      ? t.source === "bake" || t.place?.kind === "magic"
+      : t.source === f.source && (f.source !== "create" || t.place?.kind !== "magic"))) &&
+  (!f.place || t.place?.id === f.place) &&
   (!f.session_id || t.session_id === f.session_id) &&
-  (!f.batch_id || t.batch_id === f.batch_id);
+  (!f.batch_id || t.batch_id === f.batch_id) &&
+  (!f.stack_id || t.stack_id === f.stack_id);
 
 /** A page appended to the list; a take already there (it moved while paging) is not repeated. */
 export function appendPage(list: Take[], page: Take[]): Take[] {
@@ -63,20 +73,91 @@ export function appendPage(list: Take[], page: Take[]): Take[] {
   return [...list, ...page.filter((t) => !ids.has(t.id))];
 }
 
-/** The tile's mono line: what made it and where ("Qwen Image · Create", "Qwen Image · Pipeline", "Upload"); a run's
- * audio take: what made it and its length ("ACE-Step 1.5 · 2:10", docs/mock/CreateMusicSound.dc.html frame 7). */
-export const subLine = (t: Take) =>
-  t.audio && t.made_with?.workflow_title && t.source !== "upload"
-    ? `${t.made_with.workflow_title} · ${clock(t.audio.duration_s)}`
-    : t.source === "upload"
-      ? t.audio
-        ? `Upload · ${audioFormat(t.content_type)} · ${secondsText(t.audio.duration_s)}`
-        : "Upload"
-      : t.source === "tool"
-        ? "Edited" // API 1.70: made by a plugin tool (Media tools)
-        : [t.made_with?.workflow_title, t.source === "pipeline" ? "Pipeline" : "Create"]
-            .filter(Boolean)
-            .join(" · ");
+/** A stack's tile when it stands for more than one take (API 1.126). */
+export const stackCount = (t: Take) => (t.stack && t.stack.count > 1 ? t.stack.count : 0);
+
+/** A new version (an edit, an upscale, a revoice) into the list: when its stack's tile shows, the tile stays for the
+ * caller to read again (the server knows a made cover and the filters' count); else it goes next to its original. */
+export function joinStack(list: Take[], made: Take, from: string): Take[] {
+  const rest = list.filter((x) => x.id !== made.id);
+  if (rest.some((x) => x.stack && x.stack_id === made.stack_id)) return rest;
+  const j = rest.findIndex((x) => x.id === from) + 1;
+  return [...rest.slice(0, j), made, ...rest.slice(j)];
+}
+
+/** The live refresh's first page into the list: new takes and stacks that grew go on top, in the server's order; a
+ * stack whose cover changed shows once (its old tile goes); a tile whose count changed takes the new one. The same
+ * list when nothing changed. */
+export function mergeFresh(old: Take[], fresh: Take[]): Take[] {
+  const was = new Map(old.map((t) => [t.id, t]));
+  const byId = new Map(fresh.map((t) => [t.id, t]));
+  const n = (t?: Take) => t?.stack?.count ?? 0;
+  const top = fresh.filter((t) => !was.has(t.id) || n(t) > n(was.get(t.id)));
+  const up = new Set(top.map((t) => t.id));
+  const moved = new Set(top.filter((t) => t.stack && !was.has(t.id)).map((t) => t.stack_id));
+  let changed = top.length > 0;
+  const kept = old.flatMap((t) => {
+    const f = byId.get(t.id);
+    if (up.has(t.id) || (t.stack && moved.has(t.stack_id))) return ((changed = true), []);
+    if (f && n(f) !== n(t)) return ((changed = true), [f]);
+    return [t];
+  });
+  return changed ? [...top, ...kept] : old;
+}
+
+/** A tile's name (plan 49): the title up to its first "(", ":" or ",", at most 6 words; the whole title on hover. */
+export function shortName(title: string): string {
+  const cut = title.split(/[(:,]/)[0].replace(/…$/, "").trim();
+  return (cut || title).split(/\s+/).slice(0, 6).join(" ");
+}
+
+/** What made a take, its place when Take.place (API 1.126) names none. */
+const PLACE: Record<S<"TakeSource">, string> = {
+  create: "Create",
+  pipeline: "Pipeline",
+  export: "Timeline",
+  upload: "Upload",
+  import: "Import",
+  frame: "Frame",
+  tool: "Tools",
+  bake: "Magic",
+};
+export const placeOf = (t: Take) => t.place?.title || (PLACE[t.source] ?? "");
+
+/** Where a place opens: its board, its project in Create or its batch. */
+export const placeHref = (p: S<"TakePlace">) =>
+  p.kind === "magic"
+    ? `/magic?b=${encodeURIComponent(p.id)}`
+    : p.kind === "batch"
+      ? `/pipelines/batches/${encodeURIComponent(p.id)}`
+      : `/?s=${encodeURIComponent(p.id)}`;
+
+/** A place's Open item: "Open board", "Open project" or "Open batch". */
+export const placeOpen = (p: S<"TakePlace">) =>
+  `Open ${p.kind === "magic" ? "board" : p.kind === "batch" ? "batch" : "project"}`;
+
+/** "14:02" today, "Mon" this week, "3 Nov" this year, else "3 Nov 2025"; "" when unreadable. */
+export function shortTime(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  if (d.toDateString() === now.toDateString()) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const days = (now.getTime() - d.getTime()) / 864e5;
+  if (days > 0 && days < 6) return d.toLocaleDateString("en-GB", { weekday: "short" });
+  return d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(d.getFullYear() !== now.getFullYear() && { year: "numeric" }),
+  });
+}
+
+/** A tile's second line (plan 49): place · time. */
+export const placeLine = (t: Take, now?: Date) =>
+  [placeOf(t), shortTime(t.created_at, now)].filter(Boolean).join(" · ");
+
+/** A voice or sound take's words for its face (plan 49): the first line of its prompt, else its title. */
+export const wordsOf = (t: Take) =>
+  (t.made_with?.prompt ?? "").trim().split("\n")[0].trim() || t.title;
 
 /** "Qwen Image · Base · int8": the workflow and the weights it used. */
 export const templateLine = (m: S<"MadeWith">) =>

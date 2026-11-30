@@ -918,6 +918,59 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
     (`ct` URL-encoded in the query, raw in the HMAC). A GET signature never verifies as a PUT. Answers: 204 stored,
     403 bad / expired / path, 409 exists, 411 `Content-Length` not the signed bytes, 415 `Content-Type` not `ct`.
 
+## Stacks (API 1.126; plan 49 phase 2, board docs/mock/Gallery2.dc.html frames 1, 2 and 5; owner 2026-11-30; normative)
+
+A take's versions and seeds show as one Gallery item (owner: "versions and seeds stack").
+
+- **The rule**, set when a take is stored (`Take.stack_id`, always sent): its first parent's `stack_id` when the take
+  is a **version** of that parent and of the same kind; else the `stack_id` of its run's first take of the same kind
+  (`output_idx`, then `created_at`; a run's other seeds); else its own id. A version is: a tool's edit (source
+  `tool`), Save with the video, an import's lineage; a run of Upscale or Revoice; Make views (a Magic asset's run);
+  outside Magic boards, a run of a workflow offered as a take's action (`action`: Edit, Repaint, Extend, Retake a
+  section…) given that take directly, not by a mention. A reference (an element, a board frame's asset sheet, a style
+  picture, a voice's clip) never stacks a take; nor does an export (`export`) or a baked clip (`bake`). A video made
+  from an image starts its own stack. When a take made without a run gains its first parent later (an import's
+  lineage), it and the takes stacked under it move to the parent's stack. Takes stored before 1.126 were given theirs
+  the same way, except an action's run (references are not told apart then): it stays alone. Deleting a take never
+  changes another's `stack_id`.
+- **`GET /v1/studio/takes?stack=true`**: the filters (and `q`) apply to members first; each stack with a member that
+  matches is one item, its **cover** with `stack: {count}` (the matching members). The cover is the matching member
+  made cover last (`PATCH …/takes/{take_id}` `{cover: true}`), else the newest starred one, else the newest. Stacks are
+  ordered by their newest matching member (`oldest`: their oldest; `starred`: a stack with a starred member first;
+  `name`: the cover's title), then by `stack_id`. A cursor belongs to its order and its `stack`.
+- **`stack_id=<id>`** lists that stack's members (with `stack=true`: its cover alone, `count` its matching members).
+- **The Gallery**: Stack (on by default, remembered per viewer) sends `stack=true`. A stack's tile shows `×N`
+  (`count` > 1) and two offset edges; double-click, Enter or `×N` opens it (`stack_id`) with a "Stack · <name>" chip;
+  × or Esc goes back, and so does an opened stack that empties. The inspector's Versions strip is the stack's members,
+  oldest first. Menus (tools/actions.json `gallery`): a stack tile is its cover's menu, then Open stack (`stack.open`),
+  Star all (`stack.star_all`), Add all to timeline (`stack.add_all_to_timeline`), Delete N takes… (`stack.delete_all`,
+  its confirm names N); a version adds Show in stack (`take.show_in_stack`, Stack off) and Make cover
+  (`take.make_cover`, in an opened stack, not on the cover). The screen action `filter` takes `stack` and `stack_id`.
+- **The Assistant and helm mcp**: `search_takes` takes `stack_id` (a take's versions); every take they read carries
+  its `stack_id`.
+
+## Places (API 1.126; plan 49 phase 3, board docs/mock/Gallery2.dc.html frames 1, 3, 4 and 5; owner 2026-11-30; normative)
+
+Where a take was made, so every take says it (the Gallery's second line, place · time).
+
+- **`Take.place`** `{kind, id, title}` (title cut to 200): `batch` when the take has a `batch_id` (the batch's title);
+  else `magic` when its session is a Magic board's (the board's name; not a deleted board); else `create`, its session
+  (the project's title). Absent for an upload, an import, an export, a frame, a tool's take, a baked clip, and a take
+  whose project, board or batch is gone.
+- **`GET /v1/studio/takes?place=<id>`**: the takes whose `place.id` is that id. **`source=magic`** (a filter only, no
+  take has it): the takes of a Magic board's runs (deleted boards too) and baked clips (`bake`); from 1.126
+  `source=create` leaves a board's run takes out.
+- **`GET /v1/studio/takes/places`** (`kind`, `q`): the places of the caller's visible takes with their `count`, newest
+  take first, at most 50.
+- **Magic names**: a board run's take is titled `<board> · <block>` (the block's name: "Toy shop · Shot 3"), a Make
+  views take `<asset> · <view>` ("Toy repair shop · Front"); a board's Revoice and Upscale keep their own titles
+  (Revoice; Upscale). Only takes made from 1.126; older ones keep their prompt titles.
+- **The Gallery**: Filter ▾ has Place (search, the list with counts); picking one sends `place` and shows a chip with
+  its title. A place's right-click menu (tools/actions.json `gallery`): Only this (`place.only`), Open board, Open
+  project or Open batch (`place.open`). The inspector's Place row links to it. The screen action `filter` takes
+  `place`; From has Magic (`source=magic`).
+- **The Assistant and helm mcp**: `list_places` (`kind`, `q`), and `search_takes` takes `place`.
+
 ## Search in lists (API 1.92; alpha.6 row 27, board docs/mock/Search.dc.html, owner 2026-11-27 "approved"; normative)
 
 One rule for every list that can grow, the Gallery's `q` (GET /v1/studio/takes) made general.

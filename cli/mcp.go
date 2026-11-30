@@ -220,6 +220,13 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 			}
 			return s.get(ctx, "/takes?"+q.Encode())
 		}),
+		"list_places": plain(func(ctx context.Context, in args) (any, error) { // API 1.126 (contracts/README.md, Places)
+			q := url.Values{}
+			for k, v := range in {
+				q.Set(k, fmt.Sprint(v))
+			}
+			return s.get(ctx, "/takes/places?"+q.Encode())
+		}),
 		"get_take": s.getTake,
 		"listen":   s.listen,
 		// API 1.122 (contracts/README.md, Revoice)

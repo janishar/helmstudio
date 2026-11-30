@@ -16,7 +16,15 @@ import {
   soundTakeOf,
   splitOffers,
   stripItems,
-  subLine,
+  placeLine,
+  placeHref,
+  placeOf,
+  joinStack,
+  mergeFresh,
+  shortName,
+  stackCount,
+  shortTime,
+  wordsOf,
   takeQuery,
   templateLine,
   uploadFile,
@@ -50,6 +58,7 @@ const take = (over: Partial<S<"Take">> = {}): S<"Take"> => ({
   run_id: "r1",
   made_with: madeWith,
   parents: [],
+  stack_id: over.id ?? "t1",
   ...over,
 });
 
@@ -112,10 +121,36 @@ describe("appendPage", () => {
   });
 });
 
+describe("plan 49 tile lines", () => {
+  it("a short name cuts at ( : , and keeps 6 words", () => {
+    expect(shortName("Toy repair shop (The cozy to…")).toBe("Toy repair shop");
+    expect(shortName("Mara: in the alley")).toBe("Mara");
+    expect(shortName("Hand me the small screwdriver, please")).toBe(
+      "Hand me the small screwdriver",
+    );
+    expect(shortName("one two three four five six seven eight")).toBe(
+      "one two three four five six",
+    );
+    expect(shortName("(only brackets)")).toBe("(only brackets)");
+  });
+  it("place · time: the time today, the weekday this week, else the date", () => {
+    const now = new Date(2026, 10, 30, 15, 0);
+    const at = (d: Date) => take({ created_at: d.toISOString() });
+    expect(placeLine(at(new Date(2026, 10, 30, 14, 2)), now)).toBe("Create · 14:02");
+    expect(shortTime(new Date(2026, 10, 27, 9, 0).toISOString(), now)).toBe("Fri");
+    expect(shortTime(new Date(2026, 10, 3, 9, 0).toISOString(), now)).toBe("3 Nov");
+    expect(shortTime(new Date(2025, 10, 3, 9, 0).toISOString(), now)).toBe("3 Nov 2025");
+    expect(shortTime("nope", now)).toBe("");
+    expect(placeLine(take({ source: "upload", created_at: "nope" }))).toBe("Upload");
+  });
+  it("an audio face's words: the prompt's first line, else the title", () => {
+    expect(wordsOf(take({ made_with: { ...madeWith, prompt: "Hand me\nthat" } }))).toBe("Hand me");
+    expect(wordsOf(take({ title: "Bell", made_with: null }))).toBe("Bell");
+  });
+});
+
 describe("labels", () => {
   it("names the source and the template", () => {
-    expect(subLine(take())).toBe("Qwen Image · Create");
-    expect(subLine(take({ source: "upload", made_with: null }))).toBe("Upload");
     expect(templateLine(madeWith)).toBe("Qwen Image · Base · int8");
     expect(templateLine({ ...madeWith, workflow_title: "Echo", model: null })).toBe("Echo");
     const fp8 = {
@@ -381,7 +416,6 @@ describe("music and sound (API 1.79, docs/mock/CreateMusicSound.dc.html frames 6
   });
 
   it("a run's audio take says what made it and its length; the Song row and the lyrics", () => {
-    expect(subLine(song)).toBe("ACE-Step 1.5 · 2:10");
     expect(songLine(song)).toBe("2:10 · 90 BPM · A minor");
     const auto = {
       ...song,
@@ -459,5 +493,74 @@ describe("music and sound (API 1.79, docs/mock/CreateMusicSound.dc.html frames 6
       sound: "sound",
     });
     expect(io.create).toHaveBeenLastCalledWith(expect.not.objectContaining({ sound: "sound" }));
+  });
+});
+
+describe("stacks (API 1.126)", () => {
+  const a = take({ id: "a", stack_id: "s", stack: { count: 2 } });
+  const b = take({ id: "b", stack_id: "b", stack: { count: 1 } });
+  it("the query sends stack and stack_id; a tile counts only above one", () => {
+    expect(takeQuery({ stack: true, stack_id: "s" }, "")).toEqual({ stack: true, stack_id: "s" });
+    expect([stackCount(a), stackCount(b), stackCount(take())]).toEqual([2, 0, 0]);
+  });
+  it("a new version leaves its stack's tile to be read again, else goes after its original", () => {
+    const made = take({ id: "m", stack_id: "s" });
+    expect(joinStack([b, a], made, "a")).toEqual([b, a]);
+    const plain = take({ id: "p", stack_id: "p" });
+    expect(joinStack([plain, b], take({ id: "n", stack_id: "p" }), "p").map((t) => t.id)).toEqual([
+      "p",
+      "n",
+      "b",
+    ]);
+  });
+  it("the live page: new and grown stacks on top, a stack whose cover changed shows once", () => {
+    const old = [a, b];
+    expect(mergeFresh(old, [a, b])).toBe(old);
+    const cover = take({ id: "c", stack_id: "s", stack: { count: 3 } });
+    expect(mergeFresh(old, [cover, b]).map((t) => t.id)).toEqual(["c", "b"]);
+    // a stack that grew under the same (starred) cover moves to the top
+    const grown = { ...b, stack: { count: 2 } };
+    expect(mergeFresh(old, [grown, a])).toEqual([grown, a]);
+    // a count that fell redraws in place
+    const fell = { ...a, stack: { count: 1 } };
+    expect(mergeFresh([b, a], [b, fell])).toEqual([b, fell]);
+    // an unstacked list keeps every take
+    const x = take({ id: "x", stack_id: "s" });
+    expect(mergeFresh([take({ id: "y", stack_id: "s" })], [x]).map((t) => t.id)).toEqual([
+      "x",
+      "y",
+    ]);
+  });
+});
+
+describe("places (API 1.126)", () => {
+  const board = { kind: "magic" as const, id: "b1", title: "Toy shop board" };
+  const shot = take({ title: "Toy shop · Shot 3", place: board });
+  const made = take({ place: { kind: "create", id: "s1", title: "Lost Lamb" } });
+  const baked = take({ source: "bake" });
+  it("place · time names the place, else what made it; a place opens its board, project or batch", () => {
+    expect([placeOf(shot), placeOf(made), placeOf(baked)]).toEqual([
+      "Toy shop board",
+      "Lost Lamb",
+      "Magic",
+    ]);
+    expect([
+      placeHref(board),
+      placeHref({ kind: "create", id: "s1", title: "" }),
+      placeHref({ kind: "batch", id: "x", title: "" }),
+    ]).toEqual(["/magic?b=b1", "/?s=s1", "/pipelines/batches/x"]);
+  });
+  it("the query sends place; a take fits its place and source magic, and Create leaves a board's out", () => {
+    expect(takeQuery({ place: "b1", source: "magic" }, "")).toEqual({
+      place: "b1",
+      source: "magic",
+    });
+    expect([shot, made, baked].map((t) => fits(t, { source: "magic" }))).toEqual([
+      true,
+      false,
+      true,
+    ]);
+    expect([shot, made].map((t) => fits(t, { source: "create" }))).toEqual([false, true]);
+    expect([shot, made].map((t) => fits(t, { place: "b1" }))).toEqual([true, false]);
   });
 });

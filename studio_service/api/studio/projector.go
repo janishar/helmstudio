@@ -223,6 +223,10 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 		th.Width < 1 || th.Height < 1 || th.Bytes < 1) {
 		data.Thumb = nil // API 1.48: only <prefix><index>.thumb.webp of an image or a video (README, Thumbnails)
 	}
+	version, err := isVersion(ctx, tx, p.Workflows, run, lineage)
+	if err != nil {
+		return nil, err
+	}
 	var sound string // API 1.79: an audio take's class is its workflow's (contracts/README.md, Music and sound)
 	if data.Kind == "audio" {
 		var graph map[string]registry.Node
@@ -232,7 +236,10 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 	takeID, err := gallery.Record(ctx, tx, gallery.Output{OwnerID: run.OwnerID, SessionID: run.SessionID, RunID: run.ID,
 		Index: data.Index, Key: data.Key, Kind: data.Kind, Width: data.Width, Height: data.Height, Bytes: data.Bytes,
 		Etag: data.Etag, MadeWith: made, BatchID: run.BatchID, Parents: lineage, Video: data.Video, SourceMap: data.SourceMap,
-		Audio: data.Audio, Thumb: data.Thumb, Sound: sound})
+		Audio: data.Audio, Thumb: data.Thumb, Sound: sound, Version: version})
+	if err == nil {
+		err = magicTitle(ctx, tx, run, takeID) // API 1.126: "<board> · <block>", "<asset> · <view>"
+	}
 	if err == nil && data.Index == 0 {
 		err = fillShot(ctx, tx, run, takeID) // API 1.17: the run's first take fills its slot
 		if err == nil {

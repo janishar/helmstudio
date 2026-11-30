@@ -18,6 +18,39 @@ import (
 	"github.com/helmstudio/studio_service/registry"
 )
 
+// isVersion is whether a run's takes are versions of their first parent, to join its stack (API 1.126, plan 49 "Calls
+// made"): versionRule, with the run's Magic row read.
+func isVersion(ctx context.Context, tx pgx.Tx, workflows *registry.Registry, run model.Run, lineage []string) (bool, error) {
+	if len(lineage) == 0 {
+		return false, nil
+	}
+	var asset *string
+	err := tx.QueryRow(ctx, `SELECT asset FROM magic_runs WHERE run_id = $1 AND owner_id = $2`, run.ID, run.OwnerID).Scan(&asset)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, err
+	}
+	return versionRule(workflows, run, lineage, err == nil, asset != nil), nil
+}
+
+// versionRule: Upscale and Revoice; on a Magic board only Make views (an asset's run); elsewhere a workflow offered as
+// a take's action (Edit, Repaint, Extend, Retake a section…) given that take directly, not by a mention. A reference
+// (an element, a board frame's asset sheet, a style picture, a voice's clip) never stacks a take under it.
+func versionRule(workflows *registry.Registry, run model.Run, lineage []string, magic, asset bool) bool {
+	switch {
+	case len(lineage) == 0:
+		return false
+	case slices.Contains(gallery.UpscaleWorkflows, run.WorkflowID) || slices.Contains(gallery.RevoiceWorkflows, run.WorkflowID):
+		return true
+	case magic:
+		return asset
+	case workflows == nil:
+		return false
+	}
+	workflow, found := workflows.Workflow(run.WorkflowID)
+	direct := parents(run.Nodes, workflows.Schemas())
+	return found && workflow.Action != "" && len(direct) > 0 && direct[0] == lineage[0]
+}
+
 // madeWith snapshots what made an output of run (Take.made_with): the workflow (a user workflow's title and version as
 // the run stored them), every settable param of every node of the graph the run was sent with (resolved again from
 // the registry for a run stored before it kept its graph; a wired param is not settable) with seed in place of a
@@ -192,10 +225,15 @@ func (p *Projector) Backfill(ctx context.Context) (int, error) {
 			if err != nil {
 				return err
 			}
+			lineage := runParents(run.Nodes, run.Mentions, p.Workflows.Schemas())
+			version, err := isVersion(ctx, tx, p.Workflows, run, lineage)
+			if err != nil {
+				return err
+			}
 			takeID, err := gallery.Record(ctx, tx, gallery.Output{OwnerID: run.OwnerID, SessionID: run.SessionID, RunID: run.ID,
 				Index: o.Index, Key: o.Key, Kind: o.Kind, Width: o.Width, Height: o.Height, Bytes: o.Bytes,
 				MadeWith: with, CreatedAt: cmp.Or(run.FinishedAt, &run.CreatedAt),
-				BatchID: run.BatchID, Parents: runParents(run.Nodes, run.Mentions, p.Workflows.Schemas())})
+				BatchID: run.BatchID, Parents: lineage, Version: version})
 			if err != nil {
 				return err
 			}

@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-// The Gallery's search and chips (components/gallery/gallery.tsx; docs/mock/Gallery.dc.html): the placeholder of the
-// wider search (API 1.27), "This project only" (the session Create opened last, kept in the browser) and the Pipelines
-// list's Open collection: a clearable "Batch · <title>" chip that sends batch_id.
+// The Gallery's search and filters (components/gallery/gallery.tsx; plan 49, docs/mock/Gallery2.dc.html frames 1, 3, 4):
+// the placeholder of the wider search (API 1.27), Kind as four (Audio holds its classes), Filter ▾ (From, Starred,
+// Place: API 1.126) with its count, chips and the place's menu, and the Pipelines list's Open collection:
+// a clearable "Batch · <title>" chip that sends batch_id.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { closeMenu } from "@/components/context-menu";
 import type { S } from "@/lib/api";
-import { rememberProject } from "@/lib/takes";
+import actions from "@/gen/actions.json";
 import { answer, take } from "./helpers";
 
 vi.mock("next/navigation", () => ({
@@ -23,7 +25,11 @@ vi.mock("next/link", () => ({
 
 const { Gallery } = await import("@/components/gallery/gallery");
 
-const SESSION = "11111111-2222-4333-8444-555555555555";
+const BOARD = {
+  kind: "magic" as const,
+  id: "11111111-2222-4333-8444-555555555555",
+  title: "Toy shop board",
+};
 const BATCH = "22222222-3333-4444-8555-666666666666";
 const page = (...takes: S<"Take">[]): S<"TakePage"> => ({ takes, next_cursor: null });
 
@@ -32,17 +38,24 @@ function serve() {
   const queries: Record<string, unknown>[] = [];
   answer("GET", {
     "/v1/studio/takes": (init) => {
-      queries.push((init.params as { query: Record<string, unknown> }).query);
+      const q = (init.params as { query: Record<string, unknown> }).query;
+      if (!q.stack_id) queries.push(q); // the inspector's Versions strip reads the take's stack
       return { data: page() };
     },
     "/v1/studio/takes/{take_id}": () => ({ data: take() }),
     "/v1/studio/takes/{take_id}/uses": () => ({ data: { uses: [] } }),
+    "/v1/studio/takes/places": () => ({ data: { places: [{ ...BOARD, count: 42 }] } }),
   });
   return queries;
 }
 
+/** A button in the Filter popover (jsdom draws a popover as hidden: read by its id). */
+const inFilter = (name: string | RegExp) =>
+  within(document.getElementById("gallery-filter")!).getByRole("button", { name, hidden: true });
+
 beforeEach(() => localStorage.clear());
 afterEach(() => {
+  act(closeMenu);
   cleanup();
   vi.restoreAllMocks();
 });
@@ -56,29 +69,45 @@ describe("Gallery filters", () => {
     );
   });
 
-  it("This project only waits for a session opened in Create", () => {
-    serve();
-    render(<Gallery initial={page(take())} />);
-    const chip = screen.getByRole("button", { name: "This project" }) as HTMLButtonElement;
-    expect(chip.disabled).toBe(true);
+  it("Place lists where takes were made; a pick sends place and shows its chip (API 1.126)", async () => {
+    const queries = serve();
+    render(<Gallery initial={page(take({ place: BOARD }))} />);
+    // the inspector's Place row links to the board
+    expect(screen.getByRole("link", { name: "Toy shop board" }).getAttribute("href")).toBe(
+      `/magic?b=${BOARD.id}`,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+    const place = await waitFor(() => inFilter(/Toy shop board/));
+    expect(place.textContent).toBe("Toy shop board42");
+    fireEvent.click(place);
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ place: BOARD.id }));
+    expect(screen.getByRole("button", { name: /^Filter/ }).textContent).toBe("Filter1");
+    expect(screen.getByRole("button", { name: "Clear place Toy shop board" }).textContent).toBe(
+      "Toy shop board",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Clear place Toy shop board" }));
+    await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("place"));
+    // From has Magic: a board's takes
+    fireEvent.click(inFilter("Magic"));
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ source: "magic" }));
   });
 
-  it("This project only filters to the session Create opened last", async () => {
-    rememberProject(SESSION);
+  it("a place's menu: Only this, Open board (ContextMenus frame 20)", async () => {
     const queries = serve();
     render(<Gallery initial={page(take())} />);
-    fireEvent.click(screen.getByRole("button", { name: "This project" }));
-    await waitFor(() => expect(queries.at(-1)).toMatchObject({ session_id: SESSION }));
-    expect(screen.getByRole("button", { name: "This project" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
-    // All is every kind: the project stays on until its own chip is turned off
-    fireEvent.click(screen.getByRole("button", { name: "Video" }));
-    fireEvent.click(screen.getByRole("button", { name: "All" }));
-    await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("kind"));
-    expect(queries.at(-1)).toMatchObject({ session_id: SESSION });
-    fireEvent.click(screen.getByRole("button", { name: "This project" }));
-    await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("session_id"));
+    fireEvent.click(inFilter("Starred"));
+    fireEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+    fireEvent.contextMenu(await waitFor(() => inFilter(/Toy shop board/)));
+    expect(screen.getAllByRole("menuitem", { hidden: true }).map((m) => m.textContent)).toEqual([
+      "Only this",
+      "Open board",
+    ]);
+    fireEvent.click(screen.getByRole("menuitem", { name: /Only this/, hidden: true }));
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ place: BOARD.id }));
+    expect(queries.at(-1)).not.toHaveProperty("starred");
+    const items = (actions as { screens: { gallery: { items: Record<string, unknown> } } }).screens
+      .gallery.items;
+    expect(["place.only", "place.open"].every((id) => id in items)).toBe(true);
   });
 
   it("a batch's collection shows a clearable chip and clearing it lists everything", async () => {
@@ -89,45 +118,57 @@ describe("Gallery filters", () => {
     expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
     const chip = screen.getByRole("button", { name: "Clear batch Shot list × 14" });
     expect(chip.textContent).toBe("Batch · Shot list × 14");
-    fireEvent.click(screen.getByRole("button", { name: "Starred" }));
+    fireEvent.click(inFilter("Starred"));
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ batch_id: BATCH, starred: true }));
     fireEvent.click(chip);
     await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("batch_id"));
     expect(screen.queryByRole("button", { name: /Clear batch/ })).toBeNull();
   });
 
-  it('kind and From are each one choice; Starred narrows either (owner: "starred is subfilter")', async () => {
+  it("kind is one of four; From and Starred sit in Filter, each on shows as a chip (plan 49)", async () => {
     const queries = serve();
     render(<Gallery initial={page(take())} />);
     const kind = screen.getByRole("group", { name: "Kind" });
-    const from = screen.getByRole("group", { name: "From" });
+    const from = within(document.getElementById("gallery-filter")!).getByRole("group", {
+      name: "From",
+      hidden: true,
+    });
     const lit = (g: HTMLElement) =>
       [...g.querySelectorAll("button[aria-pressed=true]")].map((b) => b.textContent);
+    expect([...kind.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "All",
+      "Images",
+      "Video",
+      "Audio",
+    ]);
     expect([lit(kind), lit(from)]).toEqual([["All"], ["Any"]]);
-    fireEvent.click(screen.getByRole("button", { name: "Voice" }));
-    fireEvent.click(screen.getByRole("button", { name: "Starred" }));
-    fireEvent.click(screen.getByRole("button", { name: "Pipelines" }));
-    await waitFor(() =>
-      expect(queries.at(-1)).toMatchObject({ kind: "voice", starred: true, source: "pipeline" }),
-    );
     fireEvent.click(screen.getByRole("button", { name: "Video" }));
-    fireEvent.click(screen.getByRole("button", { name: "Uploads" }));
-    expect([lit(kind), lit(from)]).toEqual([["Video"], ["Uploads"]]);
-    await waitFor(() => expect(queries.at(-1)).toMatchObject({ kind: "video", starred: true }));
+    fireEvent.click(inFilter("Starred"));
+    fireEvent.click(inFilter("Pipelines"));
+    await waitFor(() =>
+      expect(queries.at(-1)).toMatchObject({ kind: "video", starred: true, source: "pipeline" }),
+    );
+    expect(lit(from)).toEqual(["Pipelines"]);
+    expect(screen.getByRole("button", { name: /^Filter/ }).textContent).toBe("Filter2");
+    fireEvent.click(screen.getByRole("button", { name: "Clear Starred" }));
+    await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("starred"));
+    fireEvent.click(inFilter("Clear"));
+    await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("source"));
+    expect(screen.queryByRole("group", { name: "Filters on" })).toBeNull();
   });
 
-  it("Voice, Music and Sound in place of Audio send the class (API 1.79, CreateMusicSound frame 6)", async () => {
+  it("Audio holds Voice, Music and Sound (API 1.79 classes) and shows rows", async () => {
     const queries = serve();
     render(<Gallery initial={page(take())} />);
-    const chips = screen.getAllByRole("button").map((b) => b.textContent);
-    expect(chips).toEqual(expect.arrayContaining(["Images", "Video", "Voice", "Music", "Sound"]));
-    expect(chips).not.toContain("Audio");
-    fireEvent.click(screen.getByRole("button", { name: "Music" }));
+    expect(screen.queryByRole("group", { name: "Audio" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Audio" }));
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ kind: "audio" }));
+    const audio = screen.getByRole("group", { name: "Audio" });
+    fireEvent.click(within(audio).getByRole("button", { name: "Music" }));
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ kind: "music" }));
-    fireEvent.click(screen.getByRole("button", { name: "Sound" }));
-    await waitFor(() => expect(queries.at(-1)).toMatchObject({ kind: "sound" }));
-    expect(screen.getByRole("button", { name: "Music" }).getAttribute("aria-pressed")).toBe(
-      "false",
-    );
+    // Audio stays lit while one of its classes is picked
+    expect(screen.getByRole("button", { name: "Audio" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(within(audio).getByRole("button", { name: "All audio" }));
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ kind: "audio" }));
   });
 });

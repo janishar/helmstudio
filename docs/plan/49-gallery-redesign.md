@@ -137,3 +137,82 @@ inside Audio). 5. **Starred inside Filter**, shown as a chip on the bar while on
 and the board tile. 7. **Build it all at once** (phases 1-3 together, shown when done), not phase 1 first.
 8. **Audio keeps the current icons** (owner, on the board's audio row: "use current icon"): the voice orb (mic) and
 the sound orb (wave) the Gallery's tiles use today, not the board's small waveform circle.
+
+## Calls made
+
+- Phase 1's place is what made the take (Create, Pipeline, Timeline, Upload, Import, Frame, Tools, Magic for a bake)
+  until `Take.place` lands; the time is 24 h `14:02` today, the weekday this week, `3 Nov` this year, else with the
+  year (decided while building, 2026-11-30).
+- Short name: cut at the first `(` `:` `,`, then 6 words, no "…"; a title that starts with one of them stays whole
+  (decided while building, 2026-11-30).
+- Audio's second segment starts with All (label "All audio" for screen readers); Audio stays lit while a class is
+  picked; Upload under a class still gives that class (decided while building, 2026-11-30).
+- Voice and sound faces show their words; music keeps its album cover, which already carries its title (decided while
+  building, 2026-11-30).
+- Versions strip in phase 1: same-kind parents, the take, same-kind children (from `GET /takes/{id}`), labelled Up,
+  Edit, Voice or the short name; hidden with fewer than two. Stacks replace it with the whole stack in phase 2
+  (decided while building, 2026-11-30).
+- The prompt in the inspector is three lines; a click shows it whole (decided while building, 2026-11-30).
+- "Select several" is now "Select"; the empty inspector says "Pick a take" / "Pick takes" (decided while building,
+  2026-11-30).
+- The audio row's menu is the take menu cut to Play, Revoice…, Add to timeline, Star, Delete, so the Assistant
+  presses the same ids; no new menu ids in phase 1 (decided while building, 2026-11-30).
+- Phase 2, the stack rule lives in two database triggers (a new take: its run's first take of its kind, else itself;
+  a first-parent edge to a same-kind parent from a take made without a run: a tool's edit, Save with the video, an
+  import's lineage) and gallery.Record (a run's take joins its first parent's stack only as a version); migration
+  00075 backfills the same way (decided while building, 2026-11-30; narrowed after review, same day).
+- Only versions stack under a parent: Upscale, Revoice, Make views, a tool's edit, Save with the video, and outside
+  Magic boards a workflow offered as a take's action (Edit, Repaint, Extend, Retake a section…) given that take
+  directly, not by a mention. References (an element, a board frame's asset sheet, a style picture, a voice's clip),
+  exports and baked clips never do: an export or a bake used to become its first clip's cover, and one reference used
+  for 40 shots made one tile ×40. The backfill cannot tell an action's run from a reference run, so those old takes
+  stay alone (decided while building, 2026-11-30).
+- `stack` and `stack_id` are separate params: `stack_id` is a filter like any other (an opened stack, the Versions
+  strip, the Assistant's `search_takes`); with `stack=true` too it gives that stack's cover alone (how a tile is read
+  again after its cover is deleted). Both only on `GET /v1/studio/takes`, not on a session's takes (decided while
+  building, 2026-11-30).
+- Stacks are ordered by their newest matching member, so a new edit brings its stack to the top; the cursor carries
+  that stack's sort keys and `stack_id` (decided while building, 2026-11-30).
+- Make cover is `PATCH …/takes/{take_id}` `{cover: true}` (a `cover_at` stamp; the latest wins), so a star is not
+  overloaded; the cover is then the starred newest, else the newest (decided while building, 2026-11-30).
+- The Stack toggle is a Layers icon chip after Filter ▾; an opened stack's chip reads "Stack · <name>", the cover's
+  short name before " · " (an upscale's size, a revoice's mark) (decided while building, 2026-11-30).
+- Enter on a stack's tile opens it (a click selects, as before); a double-click opens a stack and still opens a single
+  take's full preview (decided while building, 2026-11-30).
+- An opened stack's members show their mark · time on line 2 (Up, Edit, Voice); the view names (Ref, Front, Side)
+  come with phase 3's Magic names (decided while building, 2026-11-30).
+- The bulk bar does not count a stack's members: a closed stack selects its cover only; Star all, Add all to timeline
+  and Delete N takes… on the stack's menu act on the members that match the list's filters and search, the same N
+  as the tile's ×N (at most 200) (decided while building, 2026-11-30).
+- A new version made in the Gallery (Edit, Upscale, Revoice) joins its stack's tile, read again at once (the server
+  knows a made cover and the filters' count); the 5 s refresh replaces a stack's tile when its cover changed and
+  moves a stack that grew to the top (decided while building, 2026-11-30).
+- The Versions strip reads the whole stack (up to 200, oldest first) for every take and hides when it is the take
+  alone; the tile's ×N counts only the filtered members, so it cannot decide that (decided while building,
+  2026-11-30).
+- The Assistant's screen action `filter` takes `stack` (the toggle) and `stack_id` (open a stack); `search_takes` and
+  helm mcp take `stack_id` (decided while building, 2026-11-30).
+- Phase 3 stays in API 1.126 (unreleased, the same branch as stacks): `Take.place`, `place`, `source=magic` and
+  GET /v1/studio/takes/places are additive there (decided while building, 2026-11-30).
+- `Take.place` is computed when read (one subquery in the take columns), not stored: a pipeline take's batch, else a
+  Create take's session as its board's or as a project; absent for uploads, imports, exports, frames, tools' takes and
+  baked clips, and for a deleted board's takes (its link would be dead) (decided while building, 2026-11-30).
+- Picking a place sends one `place=<id>` (the board, project or batch id), not `session_id`: a board's id stands for
+  its hidden session on the server, so the client never needs that session (decided while building, 2026-11-30).
+- `source=magic` is a board's run takes and baked clips (deleted boards too); `source=create` now leaves a board's run
+  takes out, so From: Create is the Create screen's; `source` also accepts `tool` and `bake`, which the server
+  refused before (decided while building, 2026-11-30).
+- Magic names: a board run's take is "<board> · <block name>", a Make views take "<asset> · <view>", set by the
+  projector for every output; a board's Revoice and Upscale keep their own titles (decided while building,
+  2026-11-30).
+- An opened stack's member and a Versions thumb show a Magic name's last part (Front, Side, Shot 3) when it has no
+  mark (decided while building, 2026-11-30).
+- Place in Filter ▾ is read when Filter is first opened, again 200 ms after its search changes; a plain click toggles
+  that place with the other filters kept; the menu's Only this keeps only Kind and the sort (decided while building,
+  2026-11-30).
+- The place chip is the place's title alone ("Toy shop board", as the board's frame 4A); This project and the
+  "last project" memory are gone (Place covers it) (decided while building, 2026-11-30).
+- The inspector's Place row sits after the prompt, a link to the board, project or batch, with the place menu on
+  right-click (decided while building, 2026-11-30).
+- Place menu ids `place.only` and `place.open` ("on": place); the Assistant reaches the same through the screen
+  action `filter`'s `place` and `list_places`, so press has no place target (decided while building, 2026-11-30).

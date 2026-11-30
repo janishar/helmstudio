@@ -2,10 +2,10 @@
 // Gallery: every take of the user (docs/mock/Gallery.dc.html, plan 9.1). Search and chips filter the list (the API
 // ANDs them), pages load as the grid scrolls, images (and wav, mp3 or m4a audio) upload from the picker or by dropping them
 // on the grid, and the side panel shows the selected take with the actions that exist so far.
-import { noSubscribe } from "@/lib/hydrated";
+import { useStoredFlag } from "@/lib/hydrated";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   AudioLines,
@@ -13,6 +13,11 @@ import {
   Download,
   FileText,
   Film,
+  Layers,
+  ListFilter,
+  Loader2,
+  MapPin,
+  Mic,
   Maximize,
   Palette,
   Pencil,
@@ -41,7 +46,7 @@ import { offerLabel } from "@/lib/source";
 import { remember, useTakes, useUses } from "@/lib/take-cache";
 import { api, message, ok, type S } from "@/lib/api";
 import { SearchField } from "@/components/search";
-import { mb, safeUrl } from "@/lib/format";
+import { clock, mb, safeUrl } from "@/lib/format";
 import { useLoras } from "@/lib/lora-library";
 import { madeWithLine } from "@/lib/loras";
 import { FrameIn } from "@/components/create/frame-in";
@@ -67,17 +72,25 @@ import {
   UPLOAD_TYPES,
   appendPage,
   fits,
-  lastProject,
+  joinStack,
+  mergeFresh,
+  shortTime,
+  stackCount,
+  STACK_KEY,
   lyricsOf,
   sizeSeed,
   songLine,
   soundOf,
   soundTakeOf,
   splitOffers,
-  subLine,
+  placeHref,
+  placeLine,
+  placeOpen,
+  shortName,
   takeQuery,
   templateLine,
   uploadFile,
+  wordsOf,
   type Filter,
   type UploadProgress,
 } from "@/lib/takes";
@@ -94,17 +107,25 @@ type Upload = {
 /** A page of the grid. */
 export const PAGE = 60;
 
-/** API 1.79 (docs/mock/CreateMusicSound.dc.html frame 6): Voice, Music and Sound in place of Audio. */
+/** Plan 49: four kinds; Audio holds Voice, Music and Sound (API 1.79 classes) as a second segment. */
 const KINDS: [NonNullable<Filter["kind"]>, string][] = [
   ["image", "Images"],
   ["video", "Video"],
+  ["audio", "Audio"],
+];
+const CLASSES: readonly string[] = ["music", "sound", "voice"];
+const AUDIO_CLASSES: [S<"SoundClass">, string][] = [
   ["voice", "Voice"],
   ["music", "Music"],
   ["sound", "Sound"],
 ];
-const CLASSES: readonly string[] = ["music", "sound", "voice"];
-const SOURCES: [S<"TakeSource">, string][] = [
+/** Audio or one of its classes: the grid shows rows. */
+export const isAudioKind = (k?: Filter["kind"]) => k === "audio" || CLASSES.includes(k ?? "");
+/** The audio row's menu (Gallery2 frame 5C): these of the take menu. */
+const ROW_ITEMS = ["take.play", "take.revoice", "take.star", "take.add_to_timeline", "take.delete"];
+const SOURCES: [NonNullable<Filter["source"]>, string][] = [
   ["create", "Create"],
+  ["magic", "Magic"],
   ["pipeline", "Pipelines"],
   ["export", "Timeline"],
   ["upload", "Uploads"],
@@ -141,6 +162,21 @@ export function Chip({
   );
 }
 
+/** An active filter under the bar (plan 49): its label and ×, which clears it. */
+function OnChip({ label, name, onClear }: { label: string; name?: string; onClear: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={name ?? `Clear ${label}`}
+      onClick={onClear}
+      className="chip bevel bg-t1 font-semibold text-panel"
+    >
+      {label}
+      <X size={12} aria-hidden />
+    </button>
+  );
+}
+
 /** Save as pipeline: the take's lineage as a chain of steps (the new pipeline, or the 422 says why not). */
 const pipelineOf = (id: string) =>
   ok(
@@ -154,6 +190,14 @@ const usesOf = (id: string) =>
     (r) => r.uses,
   );
 
+/** A stack's members that match the list's filters and search, as its tile counts them (API 1.126). ponytail: one
+ * page of 200; a stack larger than that is not expected. */
+const membersOf = (stackId: string, f: Filter, q: string) =>
+  ok(
+    api.GET("/v1/studio/takes", {
+      params: { query: { ...takeQuery({ ...f, stack: false, stack_id: stackId }, q), limit: 200 } },
+    }),
+  ).then((p) => p.takes.map((t) => t.id));
 const del = (id: string) =>
   ok(api.DELETE("/v1/studio/takes/{take_id}", { params: { path: { take_id: id } } }));
 const patch = (id: string, body: S<"TakePatch">) =>
@@ -222,12 +266,8 @@ export function useTakePages(filter: Filter, q: string, initial?: S<"TakePage">,
       )
         .then((p) => {
           if (n !== seq.current) return; // the filter or search changed meanwhile
-          setTakes((old) => {
-            if (!old) return old;
-            const seen = new Set(old.map((t) => t.id));
-            const added = p.takes.filter((t) => !seen.has(t.id));
-            return added.length ? [...added, ...old] : old;
-          });
+          // a stack whose cover changed shows once; a count that changed is redrawn (API 1.126)
+          setTakes((old) => old && mergeFresh(old, p.takes));
         })
         .catch(() => undefined);
     };
@@ -253,7 +293,53 @@ export function useTakePages(filter: Filter, q: string, initial?: S<"TakePage">,
   return { takes, setTakes, next, loading, error, query, fetchPage, sentinel };
 }
 
-/** One take in a grid: its picture (or kind), star, the selection tick, title and sub line. */
+/** A take's marks as icons (plan 49): upscaled, edited, revoiced; the tooltip names each. */
+export function Marks({ take: t, className = "" }: { take: Take; className?: string }) {
+  const marks: [string, React.ReactNode][] = [
+    ...(isUpscaled(t)
+      ? [["Upscaled", <UpscaleIcon key="u" size={10} />] as [string, React.ReactNode]]
+      : []),
+    ...(t.source === "tool"
+      ? [["Edited", <Pencil key="e" size={10} aria-hidden />] as [string, React.ReactNode]]
+      : []),
+    ...(isRevoiced(t)
+      ? [["Revoiced", <RevoiceIcon key="r" size={10} />] as [string, React.ReactNode]]
+      : []),
+  ];
+  if (!marks.length) return null;
+  return (
+    <span className={`flex gap-1 ${className}`}>
+      {marks.map(([label, icon]) => (
+        <span key={label} className="rvtag" title={label} aria-label={label} role="img">
+          {icon}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** A voice or sound take's face in a mixed grid (plan 49): its words, two lines, with its mic or wave glyph. */
+function WordsFace({ take: t, on }: { take: Take; on: boolean }) {
+  const voice = soundOf(t) === "voice";
+  const Icon = voice ? Mic : AudioLines;
+  return (
+    <span
+      data-sound={soundOf(t)}
+      className={`relative flex aspect-[16/10] w-full flex-col justify-between rounded-[10px] bg-s1 p-2.5 ${on ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
+    >
+      <span className="line-clamp-2 text-[13px] leading-[17px] font-semibold text-t1">
+        {wordsOf(t)}
+      </span>
+      <span className="flex items-center justify-between text-t2">
+        <Icon size={14} aria-label={voice ? "Voice" : "Sound"} />
+        {t.audio && <span className="mono text-[10px]">{clock(t.audio.duration_s)}</span>}
+      </span>
+    </span>
+  );
+}
+
+/** One take in a grid: its picture (voice and sound: their words), star, marks, the selection tick, its short name
+ * and place · time (plan 49); a stack (API 1.126) shows ×N and two offset edges, and Enter or ×N opens it. */
 export function TakeCard({
   take: t,
   on,
@@ -262,6 +348,7 @@ export function TakeCard({
   onClick,
   onDoubleClick,
   sub,
+  onOpen,
 }: {
   take: Take;
   on: boolean;
@@ -270,9 +357,13 @@ export function TakeCard({
   onClick: () => void;
   /** a double-click (the Gallery: its full preview) */
   onDoubleClick?: () => void;
-  /** the mono line, else subLine */
+  /** the mono line, else place · time */
   sub?: string;
+  /** a stack's tile: opens it (Enter, ×N) */
+  onOpen?: () => void;
 }) {
+  const sound = soundOf(t);
+  const count = onOpen ? stackCount(t) : 0;
   return (
     <button
       type="button"
@@ -280,10 +371,25 @@ export function TakeCard({
       disabled={disabled}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      onKeyDown={(e) => {
+        if (!count || e.key !== "Enter") return;
+        e.preventDefault();
+        onOpen?.();
+      }}
+      title={t.title}
       className="group bevel flex w-full flex-col gap-1.5 rounded-[10px] bg-transparent text-left disabled:opacity-50"
     >
-      <span className="relative block w-full">
-        {t.kind === "image" || t.kind === "video" || t.kind === "audio" ? (
+      <span className={`relative block w-full ${count ? "mt-2" : ""}`}>
+        {count > 0 && (
+          // two offset edges behind the cover (Gallery2 frame 1)
+          <>
+            <span aria-hidden className="absolute inset-x-4 -top-2 h-2 rounded-t-[10px] bg-s2" />
+            <span aria-hidden className="absolute inset-x-2 -top-1 h-1 rounded-t-[10px] bg-s3" />
+          </>
+        )}
+        {sound === "voice" || sound === "sound" ? (
+          <WordsFace take={t} on={on} />
+        ) : t.kind === "image" || t.kind === "video" || t.kind === "audio" ? (
           <Thumb
             take={t}
             imgClassName={`block aspect-[16/10] w-full rounded-[10px] bg-s1 object-cover ${on ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
@@ -303,6 +409,20 @@ export function TakeCard({
             className="absolute top-2 right-2 fill-a1 text-a1 drop-shadow"
           />
         )}
+        <Marks take={t} className="absolute bottom-2 left-2 z-[4]" />
+        {count > 0 && (
+          <span
+            aria-label={`Open stack of ${count}`}
+            role="img"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen?.();
+            }}
+            className="mono absolute right-2 bottom-2 z-[4] cursor-pointer rounded-md bg-s3 px-1.5 text-[11px] font-semibold text-t1"
+          >
+            ×{count}
+          </span>
+        )}
         {selecting && on && (
           <Check
             size={14}
@@ -312,23 +432,68 @@ export function TakeCard({
           />
         )}
       </span>
-      <b className="truncate px-2 text-[12px] font-semibold">{t.title}</b>
-      <small className="mono flex min-w-0 items-center gap-1.5 px-2 pb-2 text-[10px] text-t2">
-        {isRevoiced(t) && (
-          <span className="rvtag">
-            <RevoiceIcon size={11} />
-            Revoiced
-          </span>
-        )}
-        {isUpscaled(t) && (
-          <span className="uptag">
-            <UpscaleIcon size={10} />
-            Upscaled
-          </span>
-        )}
-        <span className="truncate">{sub ?? subLine(t)}</span>
-      </small>
+      <b className="truncate px-2 text-[12px] font-semibold">{shortName(t.title)}</b>
+      <small className="mono truncate px-2 pb-2 text-[10px] text-t2">{sub ?? placeLine(t)}</small>
     </button>
+  );
+}
+
+/** An audio take as a 44 px row (plan 49, Gallery2 frame 3): ▶ · name · class · length · place · time · ★. */
+function AudioRow({
+  take: t,
+  on,
+  selecting,
+  onClick,
+  onPlay,
+}: {
+  take: Take;
+  on: boolean;
+  selecting: boolean;
+  onClick: () => void;
+  onPlay: () => void;
+}) {
+  const sound = soundOf(t) ?? "voice";
+  return (
+    <div
+      className={`flex h-11 items-center gap-3 rounded-[10px] px-2 ${on ? "bg-s3" : "hover:bg-s2"}`}
+    >
+      <button
+        type="button"
+        aria-label={`Play ${t.title}`}
+        onClick={onPlay}
+        className="grid size-7 shrink-0 place-items-center rounded-full bg-t1 text-g"
+      >
+        <PlayIcon size={12} aria-hidden className="fill-current" />
+      </button>
+      <button
+        type="button"
+        aria-pressed={on}
+        title={t.title}
+        onClick={onClick}
+        className="flex h-full min-w-0 flex-1 items-center gap-3 bg-transparent text-left"
+      >
+        {selecting && on && (
+          <Check
+            size={14}
+            strokeWidth={3}
+            aria-hidden
+            className="shrink-0 rounded-full bg-a1 p-0.5 text-on1"
+          />
+        )}
+        <b className="min-w-0 flex-1 truncate text-[13px] font-semibold">{shortName(t.title)}</b>
+        <Marks take={t} />
+        <span className="w-12 shrink-0 text-[12px] text-t2 capitalize">{sound}</span>
+        <span className="mono w-10 shrink-0 text-right text-[11px] text-t2">
+          {t.audio ? clock(t.audio.duration_s) : ""}
+        </span>
+        <span className="mono w-36 shrink-0 truncate text-[11px] text-t2 max-md:hidden">
+          {placeLine(t)}
+        </span>
+        <span className="w-4 shrink-0">
+          {t.starred && <Star size={13} aria-label="starred" className="fill-a1 text-a1" />}
+        </span>
+      </button>
+    </div>
   );
 }
 
@@ -342,25 +507,62 @@ export function Gallery({
   batch?: { id: string; title: string };
 }) {
   const [filter, setFilter] = useState<Filter>(batch ? { batch_id: batch.id } : {});
-  // "This project only": the session last opened in Create in this browser (none on the server)
-  const project = useSyncExternalStore(noSubscribe, lastProject, () => null);
+  // Place in Filter ▾ (API 1.126): read once Filter opens, again as its search changes; titles seen name the chip
+  const [placeQ, setPlaceQ] = useState("");
+  const [places, setPlaces] = useState<S<"TakePlaceCount">[] | null>(null);
+  const [placesOn, setPlacesOn] = useState(false);
+  const [placeNames, setPlaceNames] = useState<Record<string, string>>({});
+  const named = (list: S<"TakePlace">[]) =>
+    setPlaceNames((n) => ({ ...n, ...Object.fromEntries(list.map((x) => [x.id, x.title])) }));
+  useEffect(() => {
+    if (!placesOn) return;
+    const text = placeQ.trim().slice(0, 200);
+    const t = setTimeout(
+      () =>
+        void ok(api.GET("/v1/studio/takes/places", { params: { query: text ? { q: text } : {} } }))
+          .then((p) => {
+            named(p.places);
+            setPlaces(p.places);
+          })
+          .catch(() => setPlaces([])),
+      text ? 200 : 0,
+    );
+    return () => clearTimeout(t);
+  }, [placesOn, placeQ]);
+  const placeTitle = (id: string) =>
+    placeNames[id] ?? takes?.find((t) => t.place?.id === id)?.place?.title ?? "Place";
   // a cleared batch leaves the URL too, so a reload shows the whole gallery
   useEffect(() => {
     if (!filter.batch_id && new URLSearchParams(location.search).has("batch"))
       history.replaceState(null, "", "/gallery");
   }, [filter.batch_id]);
   const [q, setQ] = useState("");
+  // Stack (plan 49, API 1.126): on by default, remembered per viewer; an opened stack lists its members
+  const [stacked, setStacked] = useStoredFlag(STACK_KEY);
+  const [opened, setOpened] = useState<{ name: string; cover: string } | null>(null);
+  const listFilter = useMemo(
+    () => (stacked && !filter.stack_id ? { ...filter, stack: true } : filter),
+    [filter, stacked],
+  );
   const { takes, setTakes, next, loading, error, query, fetchPage, sentinel } = useTakePages(
-    filter,
+    listFilter,
     q,
     initial,
   );
+  const openStack = (t: Take) => {
+    // the stack's name: the cover's before " · " (an upscale's size, a revoice's mark)
+    setOpened({ name: shortName(t.title.split(" · ")[0]), cover: t.id });
+    setFilter((f) => ({ ...f, stack_id: t.stack_id }));
+  };
+  const closeStack = () => setFilter((f) => ({ ...f, stack_id: undefined }));
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [dragging, setDragging] = useState(false);
   const [modal, setModal] = useState<"rename" | "delete" | "bulk-delete" | null>(null);
+  // Delete N takes… on a stack's tile: the tile it was asked on
+  const [stackDel, setStackDel] = useState<Take | null>(null);
   const [actionError, setActionError] = useState("");
   // the takes a new element is being made from (Save as element)
   const [making, setMaking] = useState<Take[] | null>(null);
@@ -398,10 +600,54 @@ export function Gallery({
     (currentId ? lookup(currentId) : null) ??
     (selecting ? undefined : takes?.[0]);
   useFullScreenKey(!!current && !modal && !full, () => setFull(true));
+  // Esc closes an opened stack (Gallery2 frame 2)
+  useEffect(() => {
+    if (!filter.stack_id || modal || full) return;
+    const onKey = (e: KeyboardEvent) =>
+      e.key === "Escape" && setFilter((f) => ({ ...f, stack_id: undefined }));
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [filter.stack_id, modal, full]);
   const madeFrom = takes?.filter((t) => picked.has(t.id) && t.kind === "image");
   const replace = (t: Take) => setTakes((list) => list && list.map((x) => (x.id === t.id ? t : x)));
-  const remove = (ids: string[]) =>
-    setTakes((list) => list && list.filter((x) => !ids.includes(x.id)));
+  /** Deleted takes leave the list; a stack's tile whose cover went is read again (its next cover, or gone); an opened
+   * stack whose last take went goes back by itself. */
+  const remove = (ids: string[]) => {
+    const covers = (takes ?? []).filter((x) => ids.includes(x.id) && stackCount(x));
+    covers.forEach((x) => void refreshStack(x));
+    const keep = (x: Take) => !ids.includes(x.id) || covers.includes(x);
+    if (filter.stack_id && !(takes ?? []).some(keep)) closeStack();
+    setTakes((list) => list && list.filter(keep));
+  };
+  /** A stack's tile read again with the list's filters: its cover now, else it goes. */
+  const refreshStack = (old: Take) =>
+    ok(
+      api.GET("/v1/studio/takes", {
+        params: {
+          query: {
+            ...takeQuery({ ...filter, stack: true, stack_id: old.stack_id }, query),
+            limit: 1,
+          },
+        },
+      }),
+    )
+      .then((p) =>
+        setTakes(
+          (list) =>
+            list &&
+            (p.takes[0]
+              ? list.map((x) => (x.id === old.id ? p.takes[0] : x))
+              : list.filter((x) => x.id !== old.id)),
+        ),
+      )
+      .catch((e) => setActionError(message(e)));
+
+  /** A new version into the list (joinStack); its stack's tile read again. */
+  const joined = (made: Take, from: string) => {
+    const tile = takes?.find((x) => x.stack && x.stack_id === made.stack_id && x.id !== made.id);
+    setTakes((list) => list && joinStack(list, made, from));
+    if (tile) void refreshStack(tile);
+  };
 
   /** Save as new: the new take goes next to the original and is selected, with the toast. */
   async function saveNew(from: Take, tool: string, input: Record<string, unknown>) {
@@ -410,12 +656,7 @@ export function Gallery({
     try {
       const t = await saveAsNew(tool, input);
       remember([t]);
-      setTakes((list) => {
-        if (!list) return list;
-        const rest = list.filter((x) => x.id !== t.id);
-        const i = rest.findIndex((x) => x.id === from.id) + 1;
-        return [...rest.slice(0, i), t, ...rest.slice(i)];
-      });
+      joined(t, from.id);
       setEditing(null);
       setCurrentId(t.id);
       setSaved({ saving: false, take: t, from: from.id });
@@ -709,8 +950,10 @@ export function Gallery({
       ] as Item[],
     });
     const near = soundTakeOf(t, takes ?? []);
+    const first = menu(null, near);
     return {
-      ...menu(null, near),
+      title: stackCount(t) && !filter.stack_id ? `${t.title} ×${stackCount(t)}` : first.title,
+      items: withStack(t, first.items),
       then: () => setCurrentId(t.id),
       load: () => {
         // a video's sound take may not be in the list loaded: its session's sound takes are looked through once
@@ -724,18 +967,86 @@ export function Gallery({
               )
                 .then((p) => soundTakeOf(t, p.takes))
                 .catch(() => undefined);
-        return Promise.all([usesOf(t.id).catch(() => []), alone]).then(
-          ([o, a]) => menu(o, a).items,
+        return Promise.all([usesOf(t.id).catch(() => []), alone]).then(([o, a]) =>
+          withStack(t, menu(o, a).items),
         );
       },
     };
   }
+  /** Plan 49 menus (Gallery2 frame 5, ContextMenus frame 19): a stack's tile adds Open stack, Star all, Add all to
+   * timeline and Delete N takes… (for Delete); a version adds Show in stack (Stack off) and Make cover (in an opened
+   * stack, not on its cover). Before the last group. */
+  function withStack(t: Take, items: Item[]): Item[] {
+    const n = filter.stack_id ? 0 : stackCount(t);
+    const all = (f: (ids: string[]) => void) => () =>
+      void act(async () => f(await membersOf(t.stack_id, filter, query)));
+    const extra = (
+      n
+        ? [
+            {
+              id: "stack.open",
+              label: "Open stack",
+              icon: Layers,
+              keys: "Enter",
+              onPick: () => openStack(t),
+            },
+            { id: "stack.star_all", label: "Star all", icon: Star, onPick: all(starAll) },
+            {
+              id: "stack.add_all_to_timeline",
+              label: "Add all to timeline",
+              icon: Plus,
+              onPick: all((ids) => addTo(ids, t.kind === "audio")),
+            },
+          ]
+        : [
+            !stacked &&
+              !filter.stack_id && {
+                id: "take.show_in_stack",
+                label: "Show in stack",
+                icon: Layers,
+                onPick: () => openStack(t),
+              },
+            filter.stack_id &&
+              opened?.cover !== t.id && {
+                id: "take.make_cover",
+                label: "Make cover",
+                icon: Check,
+                onPick: () =>
+                  void act(async () => {
+                    replace(await patch(t.id, { cover: true }));
+                    setOpened((o) => o && { ...o, cover: t.id });
+                  }),
+              },
+          ]
+    ).filter(Boolean) as Item[];
+    const i = items.lastIndexOf("-");
+    const tail = items.slice(i).map((x) =>
+      n && x && x !== "-" && x.id === "take.delete"
+        ? {
+            id: "stack.delete_all",
+            label: `Delete ${n} takes…`,
+            icon: Trash2,
+            danger: true,
+            onPick: () => setStackDel(t),
+          }
+        : x,
+    );
+    return [...items.slice(0, i), ...extra, ...tail];
+  }
   function takeMenu(e: React.MouseEvent, t: Take) {
-    const m = takeMenuOf(t);
+    const m = rowMenu(t, takeMenuOf(t));
     const h = openMenu(e, { title: m.title, items: m.items });
     if (!h) return;
     m.then?.();
     void m.load?.().then((items) => h.update({ title: m.title, items }));
+  }
+
+  /** Under Audio a take is a row: its menu is the row's (Gallery2 frame 5C); selecting keeps the selection's. */
+  function rowMenu(t: Take, m: TakeMenu): TakeMenu {
+    if (!rows || selecting || t.kind !== "audio") return m;
+    const keep = (items: Item[]) =>
+      items.filter((x) => x === "-" || (!!x && ROW_ITEMS.includes(x.id ?? "")));
+    return { ...m, items: keep(m.items), load: m.load && (() => m.load!().then(keep)) };
   }
 
   const toggle = (id: string) =>
@@ -752,7 +1063,10 @@ export function Gallery({
       setQ,
       filter,
       setFilter,
+      stacked,
+      setStacked,
       batchTitle: batch?.title,
+      placeTitle,
       takes,
       current,
       setCurrent: setCurrentId,
@@ -766,15 +1080,42 @@ export function Gallery({
       remove,
       push: (url) => router.push(url),
       dialog: lib.ask,
-      menu: takeMenuOf,
+      menu: (t) => rowMenu(t, takeMenuOf(t)),
     }),
   );
+  const narrowed = [filter.source, filter.starred, filter.session_id, filter.place].filter(
+    Boolean,
+  ).length;
+  /** A place's menu (Gallery2 frame 5D, ContextMenus frame 20): Only this, Open board, project or batch. */
+  const placeMenu = (e: React.MouseEvent, p: S<"TakePlace">) =>
+    openMenu(e, {
+      title: p.title,
+      items: [
+        {
+          id: "place.only",
+          label: "Only this",
+          icon: MapPin,
+          onPick: () => {
+            named([p]);
+            setFilter((f) => ({ kind: f.kind, order: f.order, place: p.id }));
+          },
+        },
+        {
+          id: "place.open",
+          label: placeOpen(p),
+          icon: ArrowRight,
+          onPick: () => router.push(placeHref(p)),
+        },
+      ],
+    });
+  const rows = isAudioKind(filter.kind);
   const filtered = !!(
     filter.kind ||
     filter.starred ||
     filter.source ||
     filter.session_id ||
     filter.batch_id ||
+    filter.stack_id ||
     query.trim()
   );
 
@@ -837,12 +1178,12 @@ export function Gallery({
                 setPicked(new Set());
               }}
             >
-              {selecting ? "Done" : "Select several"}
+              {selecting ? "Done" : "Select"}
             </button>
           </div>
 
-          {/* the kind is one choice (a segment, one always lit); Starred, the sources and the project narrow it,
-              each on or off (owner, 2026-11-30: "starred is subfilter") */}
+          {/* plan 49: Kind is one choice (All, Images, Video, Audio; Audio's classes under it); From, Starred and
+              Place sit in Filter ▾, each on one shows as a clearable chip */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="seg" role="group" aria-label="Kind">
               <button
@@ -856,78 +1197,198 @@ export function Gallery({
                 <button
                   key={k}
                   type="button"
-                  aria-pressed={filter.kind === k}
+                  aria-pressed={k === "audio" ? isAudioKind(filter.kind) : filter.kind === k}
                   onClick={() => setFilter((f) => ({ ...f, kind: k }))}
                 >
                   {label}
                 </button>
               ))}
             </div>
-            <span className="text-[12px] text-t2">From</span>
-            <div className="seg" role="group" aria-label="From">
-              <button
-                type="button"
-                aria-pressed={!filter.source}
-                onClick={() => setFilter((f) => ({ ...f, source: undefined }))}
-              >
-                Any
-              </button>
-              {SOURCES.map(([v, label]) => (
+            {isAudioKind(filter.kind) && (
+              <div className="seg" role="group" aria-label="Audio">
                 <button
-                  key={v}
                   type="button"
-                  aria-pressed={filter.source === v}
-                  onClick={() => setFilter((f) => ({ ...f, source: v }))}
+                  aria-label="All audio"
+                  aria-pressed={filter.kind === "audio"}
+                  onClick={() => setFilter((f) => ({ ...f, kind: "audio" }))}
                 >
-                  {label}
+                  All
                 </button>
-              ))}
+                {AUDIO_CLASSES.map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={filter.kind === k}
+                    onClick={() => setFilter((f) => ({ ...f, kind: k }))}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              popoverTarget="gallery-filter"
+              style={{ anchorName: "--gallery-filter" } as React.CSSProperties}
+              className="chip bevel"
+              onClick={() => setPlacesOn(true)}
+            >
+              <ListFilter size={13} aria-hidden />
+              Filter
+              {narrowed > 0 && <span className="mono text-[11px]">{narrowed}</span>}
+            </button>
+            <div
+              id="gallery-filter"
+              popover="auto"
+              role="dialog"
+              aria-label="Filter"
+              className="pop w-max max-w-[min(92vw,420px)] text-[13px]"
+              style={
+                {
+                  positionAnchor: "--gallery-filter",
+                  positionArea: "bottom span-right",
+                  marginTop: 6,
+                } as React.CSSProperties
+              }
+            >
+              <div className="flex flex-col gap-3">
+                <span className="text-[12px] text-t2">From</span>
+                <div className="seg" role="group" aria-label="From">
+                  <button
+                    type="button"
+                    aria-pressed={!filter.source}
+                    onClick={() => setFilter((f) => ({ ...f, source: undefined }))}
+                  >
+                    Any
+                  </button>
+                  {SOURCES.map(([v, label]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={filter.source === v}
+                      onClick={() => setFilter((f) => ({ ...f, source: v }))}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Chip
+                    pressed={!!filter.starred}
+                    onClick={() => setFilter((f) => ({ ...f, starred: !f.starred }))}
+                  >
+                    <Star size={13} aria-hidden fill={filter.starred ? "currentColor" : "none"} />
+                    Starred
+                  </Chip>
+                </div>
+                <span className="text-[12px] text-t2">Place</span>
+                <SearchField value={placeQ} onChange={setPlaceQ} label="Search" className="h-8" />
+                <ul
+                  role="list"
+                  aria-label="Places"
+                  className="m-0 flex max-h-48 list-none flex-col overflow-y-auto p-0"
+                >
+                  {places?.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        aria-pressed={filter.place === p.id}
+                        onClick={() =>
+                          setFilter((f) => ({ ...f, place: f.place === p.id ? undefined : p.id }))
+                        }
+                        onContextMenu={(e) => placeMenu(e, p)}
+                        className="flex h-8 w-full items-center gap-2 rounded-lg bg-transparent px-2 text-left aria-pressed:bg-s3 hover:bg-s2"
+                      >
+                        <span className="min-w-0 flex-1 truncate">{p.title}</span>
+                        <span className="mono text-[11px] text-t2">{p.count}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className="chip bevel self-end"
+                  disabled={!narrowed}
+                  onClick={() =>
+                    setFilter((f) => ({
+                      ...f,
+                      source: undefined,
+                      starred: undefined,
+                      session_id: undefined,
+                      place: undefined,
+                    }))
+                  }
+                >
+                  Clear
+                </button>
+              </div>
             </div>
-            <div role="group" aria-label="Filters" className="flex flex-wrap items-center gap-2">
-              <Chip
-                pressed={!!filter.starred}
-                onClick={() => setFilter((f) => ({ ...f, starred: !f.starred }))}
-              >
-                <Star size={13} aria-hidden fill={filter.starred ? "currentColor" : "none"} />
-                Starred
-              </Chip>
-              <Chip
-                pressed={!!filter.session_id}
-                disabled={!project && !filter.session_id}
-                title={project ? undefined : "Open a project in Create first"}
-                onClick={() =>
-                  setFilter((f) => ({
-                    ...f,
-                    session_id: f.session_id ? undefined : (project ?? undefined),
-                  }))
-                }
-              >
-                This project
-              </Chip>
+            <button
+              type="button"
+              aria-label="Stack"
+              title="Stack"
+              aria-pressed={stacked}
+              onClick={() => setStacked(!stacked)}
+              className="chip bevel aria-pressed:bg-t1 aria-pressed:text-panel"
+            >
+              <Layers size={13} aria-hidden />
+            </button>
+          </div>
+
+          {(narrowed > 0 ||
+            (filter.order && filter.order !== "newest") ||
+            filter.batch_id ||
+            filter.stack_id) && (
+            <div role="group" aria-label="Filters on" className="flex flex-wrap items-center gap-2">
+              {filter.stack_id && (
+                <OnChip
+                  label={`Stack · ${opened?.name || "Versions"}`}
+                  name="Close stack"
+                  onClear={closeStack}
+                />
+              )}
+              {filter.source && (
+                <OnChip
+                  label={SOURCES.find(([v]) => v === filter.source)?.[1] ?? filter.source}
+                  onClear={() => setFilter((f) => ({ ...f, source: undefined }))}
+                />
+              )}
+              {filter.starred && (
+                <OnChip
+                  label="Starred"
+                  onClear={() => setFilter((f) => ({ ...f, starred: undefined }))}
+                />
+              )}
+              {filter.session_id && (
+                <OnChip
+                  label="Project"
+                  onClear={() => setFilter((f) => ({ ...f, session_id: undefined }))}
+                />
+              )}
+              {filter.place && (
+                <OnChip
+                  label={placeTitle(filter.place)}
+                  name={`Clear place ${placeTitle(filter.place)}`}
+                  onClear={() => setFilter((f) => ({ ...f, place: undefined }))}
+                />
+              )}
               {filter.order && filter.order !== "newest" && (
-                <button
-                  type="button"
-                  aria-label={`Clear sort ${ORDERS[filter.order]}`}
-                  onClick={() => setFilter((f) => ({ ...f, order: undefined }))}
-                  className="chip bevel bg-t1 font-semibold text-panel"
-                >
-                  Sort · {ORDERS[filter.order]}
-                  <X size={12} aria-hidden />
-                </button>
+                <OnChip
+                  label={`Sort · ${ORDERS[filter.order]}`}
+                  name={`Clear sort ${ORDERS[filter.order]}`}
+                  onClear={() => setFilter((f) => ({ ...f, order: undefined }))}
+                />
               )}
               {filter.batch_id && (
-                <button
-                  type="button"
-                  aria-label={`Clear batch ${batch?.title || ""}`.trim()}
-                  onClick={() => setFilter((f) => ({ ...f, batch_id: undefined }))}
-                  className="chip bevel bg-t1 font-semibold text-panel"
-                >
-                  Batch · {batch?.title || filter.batch_id.slice(0, 8)}
-                  <X size={12} aria-hidden />
-                </button>
+                <OnChip
+                  label={`Batch · ${batch?.title || filter.batch_id.slice(0, 8)}`}
+                  name={`Clear batch ${batch?.title || ""}`.trim()}
+                  onClear={() => setFilter((f) => ({ ...f, batch_id: undefined }))}
+                />
               )}
             </div>
-          </div>
+          )}
 
           {selecting && (
             <div role="group" aria-label="Selection" className="flex flex-wrap items-center gap-2">
@@ -986,7 +1447,11 @@ export function Gallery({
           aria-busy={loading}
           ref={grid}
           style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }}
-          className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5"
+          className={
+            rows
+              ? "grid grid-cols-1 gap-1"
+              : "grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5"
+          }
         >
           {uploads.slice(win.start, win.end).map((u) => (
             <div key={u.id} role="listitem" className="flex flex-col gap-1.5">
@@ -1025,41 +1490,80 @@ export function Gallery({
                 className="min-w-0"
                 onContextMenu={(e) => takeMenu(e, t)}
               >
-                <TakeCard
-                  take={t}
-                  on={on}
-                  selecting={selecting}
-                  onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
-                  // a double-click opens the full preview, as the expand button (item 31)
-                  onDoubleClick={
-                    selecting
-                      ? undefined
-                      : () => {
-                          setCurrentId(t.id);
-                          setFull(true);
-                        }
-                  }
-                />
+                {rows && t.kind === "audio" ? (
+                  <AudioRow
+                    take={t}
+                    on={on}
+                    selecting={selecting}
+                    onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
+                    onPlay={() => {
+                      setCurrentId(t.id);
+                      setPlay(t.id);
+                    }}
+                  />
+                ) : (
+                  <TakeCard
+                    take={t}
+                    on={on}
+                    selecting={selecting}
+                    onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
+                    // a double-click opens a stack, else the full preview, as the expand button (item 31)
+                    onDoubleClick={
+                      selecting
+                        ? undefined
+                        : stackCount(t)
+                          ? () => openStack(t)
+                          : () => {
+                              setCurrentId(t.id);
+                              setFull(true);
+                            }
+                    }
+                    onOpen={selecting ? undefined : () => openStack(t)}
+                    sub={filter.stack_id ? memberLine(t) : undefined}
+                  />
+                )}
               </div>
             );
           })}
         </div>
 
         {takes === null && !error && (
-          <p role="status" className="text-t2">
-            Loading…
-          </p>
+          // plan 49: skeleton tiles, no text (the status is for screen readers)
+          <div
+            role="status"
+            aria-label="Loading"
+            className={
+              rows ? "grid gap-1" : "grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5"
+            }
+          >
+            {Array.from({ length: rows ? 8 : 12 }, (_, i) => (
+              <span
+                key={i}
+                aria-hidden
+                className={`block animate-pulse rounded-[10px] bg-s1 ${rows ? "h-11" : "aspect-[16/10]"}`}
+              />
+            ))}
+          </div>
         )}
         {takes?.length === 0 && !uploads.length && !error && (
-          <p className="py-10 text-center text-t2">
-            {filtered
-              ? "No takes match."
-              : "Nothing here yet. What you make in Create lands here; you can also upload images or drop them here."}
-          </p>
+          <div className="flex flex-col items-center gap-3 py-10 text-t2">
+            {filtered ? "No match" : "Nothing yet"}
+            <button
+              type="button"
+              className="chip bevel"
+              onClick={() => {
+                if (!filtered) return fileInput.current?.click();
+                setFilter({});
+                setQ("");
+              }}
+            >
+              {filtered ? "Clear" : "Upload"}
+            </button>
+          </div>
         )}
         {takes !== null && next && loading && (
-          <p role="status" className="text-center text-[13px] text-t2">
-            Loading more…
+          <p role="status" aria-label="Loading more" className="grid place-items-center text-t2">
+            <Loader2 size={16} aria-hidden className="animate-spin" />
           </p>
         )}
         <div ref={sentinel} aria-hidden className="h-px shrink-0" />
@@ -1088,6 +1592,7 @@ export function Gallery({
             onDelete={() => setModal("delete")}
             onFull={() => setFull(true)}
             onMakeElement={() => setMaking([current])}
+            onPlace={placeMenu}
             frameStart={frameAt?.id === current.id ? frameAt.at : undefined}
             play={play === current.id}
             onPlayed={() => setPlay(null)}
@@ -1106,11 +1611,7 @@ export function Gallery({
             }}
           />
         ) : (
-          <p className="text-[13px] text-t2">
-            {selecting
-              ? "Pick takes to star or delete them together."
-              : "Pick a take to see how it was made."}
-          </p>
+          <p className="text-[13px] text-t2">{selecting ? "Pick takes" : "Pick a take"}</p>
         )}
       </aside>
       {saved && (
@@ -1146,12 +1647,7 @@ export function Gallery({
           onMade={(made) => {
             const from = upscaling;
             remember([made]);
-            setTakes((list) => {
-              if (!list) return list;
-              const rest = list.filter((x) => x.id !== made.id);
-              const i = rest.findIndex((x) => x.id === from.id) + 1;
-              return [...rest.slice(0, i), made, ...rest.slice(i)];
-            });
+            joined(made, from.id);
           }}
           onShow={(made) => {
             setUpscaling(null);
@@ -1168,12 +1664,7 @@ export function Gallery({
           onMade={(made) => {
             const from = revoicing;
             remember([made]);
-            setTakes((list) => {
-              if (!list) return list;
-              const rest = list.filter((x) => x.id !== made.id);
-              const i = rest.findIndex((x) => x.id === from.id) + 1;
-              return [...rest.slice(0, i), made, ...rest.slice(i)];
-            });
+            joined(made, from.id);
           }}
           onShow={(made) => {
             setRevoicing(null);
@@ -1184,6 +1675,29 @@ export function Gallery({
       <ElementEditor open={!!making} onClose={() => setMaking(null)} takes={making ?? undefined} />
       <SaveAsLook take={lookOf} onClose={() => setLookOf(null)} />
       {lib.node}
+      <Modal
+        open={!!stackDel}
+        onClose={() => setStackDel(null)}
+        title={`Delete ${stackDel?.stack?.count ?? ""} takes?`}
+      >
+        <p className="mb-4 text-[13px] text-t2">They leave the gallery and Create for good.</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="chip bevel" onClick={() => setStackDel(null)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="chip bevel bg-a1 font-semibold text-on1"
+            onClick={() => {
+              const t = stackDel;
+              setStackDel(null);
+              if (t) void act(async () => bulk(del, remove, await membersOf(t.stack_id, filter, query)));
+            }}
+          >
+            Delete
+          </button>
+        </div>
+      </Modal>
       <Modal
         open={modal === "rename" && !!current}
         onClose={() => setModal(null)}
@@ -1249,10 +1763,13 @@ function TakePanel({
   onSaveLook,
   onEdit,
   onPick,
+  onPlace,
   frameStart,
   play,
   onPlayed,
 }: {
+  /** a place's right-click menu (API 1.126) */
+  onPlace?: (e: React.MouseEvent, p: S<"TakePlace">) => void;
   /** a menu's Last / First frame in…: opens it */
   frameStart?: "first" | "last";
   /** a menu's Play: plays the take now (then onPlayed) */
@@ -1310,6 +1827,7 @@ function TakePanel({
   const lyrics = sound === "music" ? lyricsOf(t) : "";
   const plain = sound === "music" || sound === "sound";
   const media = useRef<HTMLMediaElement>(null);
+  const [long, setLong] = useState<string | null>(null);
   // Play from the menu, and Space while the grid (or nothing) has the focus: plays or pauses the take shown
   useEffect(() => {
     if (!play) return;
@@ -1365,9 +1883,32 @@ function TakePanel({
         </div>
       )}
 
+      <Versions take={t} onPick={onPick} />
+
       <div className="flex flex-col gap-1.5">
         <h2 className="heading">{m ? "Made with" : t.source === "tool" ? "Edited" : "Uploaded"}</h2>
-        {m?.prompt && <p className="m-0 text-[13px] break-words">{m.prompt}</p>}
+        {m?.prompt && (
+          // plan 49: three lines; a click shows it whole
+          <p
+            className={`m-0 cursor-pointer text-[13px] break-words ${long === t.id ? "" : "line-clamp-3"}`}
+            onClick={() => setLong((x) => (x === t.id ? null : t.id))}
+          >
+            {m.prompt}
+          </p>
+        )}
+        {t.place && (
+          // API 1.126: where it was made, a link to it
+          <div className="flex justify-between gap-2.5 text-[13px]">
+            <span>Place</span>
+            <Link
+              href={placeHref(t.place)}
+              onContextMenu={(e) => onPlace?.(e, t.place!)}
+              className="mono truncate text-right text-[12px] text-t2 underline-offset-2 hover:text-t1 hover:underline"
+            >
+              {t.place.title}
+            </Link>
+          </div>
+        )}
         {m && <Row label="Template" value={templateLine(m)} />}
         {m?.host && <Row label="Host" value={m.host} />}
         {!!m?.looks?.length && (
@@ -1546,6 +2087,68 @@ function TakePanel({
       </div>
       {saveError && <ErrorNote>{saveError}</ErrorNote>}
     </>
+  );
+}
+
+/** A version's mark: "Up", "Edit" or "Voice"; "" for none. */
+const markOf = (t: Take) =>
+  isUpscaled(t) ? "Up" : t.source === "tool" ? "Edit" : isRevoiced(t) ? "Voice" : "";
+
+/** A version's own label: its mark, else a Magic name's last part ("Toy shop · Front": "Front"; API 1.126). */
+const labelOf = (t: Take) =>
+  markOf(t) ||
+  (t.place?.kind === "magic" && t.title.includes(" · ") ? t.title.split(" · ").at(-1)! : "");
+
+/** A version's label in the strip: its label, else its short name. */
+export const versionLabel = (t: Take) => labelOf(t) || shortName(t.title);
+
+/** A member's second line in an opened stack: its label · time, else place · time. */
+export const memberLine = (t: Take) =>
+  labelOf(t) ? `${labelOf(t)} · ${shortTime(t.created_at)}` : placeLine(t);
+
+/** The Versions strip (plan 49, API 1.126): the take's stack, oldest first; a click shows that version. Hidden when
+ * the stack is the take alone. */
+function Versions({ take: t, onPick }: { take: Take; onPick: (t: Take) => void }) {
+  const [stack, setStack] = useState<{ id: string; list: Take[] } | null>(null);
+  useEffect(() => {
+    let stop = false;
+    // the whole stack, not the filtered count: a tile's count is only its matching members
+    ok(
+      api.GET("/v1/studio/takes", {
+        params: { query: { stack_id: t.stack_id, order: "oldest", limit: 200 } },
+      }),
+    )
+      .then((p) => !stop && setStack({ id: t.stack_id, list: p.takes }))
+      .catch(() => undefined);
+    return () => {
+      stop = true;
+    };
+  }, [t.stack_id, t.id]);
+  const list = stack?.id === t.stack_id ? stack.list : [];
+  if (list.length < 2) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h2 className="heading">Versions</h2>
+      <div role="group" aria-label="Versions" className="flex gap-2 overflow-x-auto pb-1">
+        {list.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            title={v.title}
+            aria-pressed={v.id === t.id}
+            onClick={() => onPick(v)}
+            className="flex w-14 shrink-0 flex-col gap-1 bg-transparent text-left"
+          >
+            <Thumb
+              take={v}
+              badge={false}
+              imgClassName={`block aspect-square w-14 rounded-md bg-s1 object-cover ${v.id === t.id ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
+            />
+            <span className="truncate text-[10px] text-t2">{versionLabel(v)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

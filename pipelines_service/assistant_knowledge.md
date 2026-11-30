@@ -94,6 +94,13 @@ Studio objects:
 - Take: one output (image, video, audio) in the Gallery with the exact settings and inputs that made it.
   Use in... puts a take into a workflow's input (an image to Edit or Animate, a video to Extend or Retake, a sound
   to Audio to video or an audio reference). Reuse settings loads a take's settings into Create.
+- Stack: a take's versions (edits, upscales, revoices, views) and its run's other seeds, one Gallery tile with ×N
+  (Stack on by default). Every take has a stack_id; search_takes with stack_id lists the versions; the Gallery's filter
+  action takes stack (the toggle) and stack_id (opens one).
+- Place: where a take was made, take.place {kind create (a Create project), magic (a Magic board) or batch, id,
+  title}. list_places lists them with counts; search_takes with place lists one place's takes; the Gallery's filter
+  action takes place, and source magic (a board's takes). A board's takes are named "<board> · <block>", a view
+  "<asset> · <view>".
 - Presets: named sets of values a workflow offers (Draft, Turbo, Quality...); greyed when they cannot apply.
 - Looks (film, camera, colour, lighting): words, sometimes a LoRA, added to the prompt; they nudge, not guarantee.
 - Elements (@name: character, location, prop): text and reference images; a character can carry a voice.

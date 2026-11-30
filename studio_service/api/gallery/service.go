@@ -107,23 +107,28 @@ type Filter struct {
 	Starred                          *bool
 	Words                            []string // q split on whitespace
 	Order                            string   // API 1.44: newest (default), oldest, starred, name
+	Stack                            bool     // API 1.126: one item per stack, its cover
+	StackID                          string   // API 1.126: only this stack's members
+	Place                            string   // API 1.126: only this place's takes (a session, a board or a batch)
 	After                            *cursor
 	Limit                            int
 }
 
 // cursor is the last take of a page: the next page starts after it. Order is the page's order (a newest cursor keeps
-// the format of before 1.44); Starred and Name are the sort keys of starred and name.
+// the format of before 1.44); Starred and Name are the sort keys of starred and name. Stack (API 1.126): a page of
+// stacks, whose ID is the last stack_id and CreatedAt, Starred and Name that stack's sort keys.
 type cursor struct {
 	CreatedAt time.Time `json:"at"`
 	ID        string    `json:"id"`
 	Order     string    `json:"order"`
 	Starred   bool      `json:"starred,omitempty"`
 	Name      string    `json:"name,omitempty"`
+	Stack     bool      `json:"stack,omitempty"`
 }
 
 // encode makes the opaque next_cursor.
 func (c cursor) encode() string {
-	if c.Order == "newest" {
+	if c.Order == "newest" && !c.Stack {
 		return base64.RawURLEncoding.EncodeToString([]byte(c.CreatedAt.UTC().Format(time.RFC3339Nano) + "|" + c.ID))
 	}
 	data, _ := json.Marshal(c)
@@ -135,7 +140,8 @@ func decodeCursor(text string) (*cursor, bool) {
 	raw, err := base64.RawURLEncoding.DecodeString(text)
 	if err == nil && strings.HasPrefix(string(raw), "{") {
 		var c cursor
-		ok := json.Unmarshal(raw, &c) == nil && utility.IsUUID(c.ID) && slices.Contains(takeOrders[1:], c.Order)
+		ok := json.Unmarshal(raw, &c) == nil && utility.IsUUID(c.ID) && (slices.Contains(takeOrders[1:], c.Order) ||
+			c.Stack && c.Order == "newest")
 		return &c, ok
 	}
 	stamp, id, found := strings.Cut(string(raw), "|")
@@ -152,11 +158,16 @@ var takeOrders = []string{"newest", "oldest", "starred", "name"}
 // takeKinds are GET /takes's `kind` values: a take kind, or (API 1.79) a sound class (audio takes of that class).
 var takeKinds = []string{"", "image", "video", "audio", "music", "sound", "voice"}
 
-// takeSources are TakeSource's values (contracts/openapi.yaml): import from 1.16, export and frame from 1.17.
-var takeSources = []string{"create", "upload", "pipeline", "import", "export", "frame"}
+// takeSources are GET /takes's `source` values: TakeSource's (import from 1.16, export and frame from 1.17, tool from
+// 1.70, bake from 1.82) and magic, a filter only (API 1.126; contracts/README.md, Places).
+var takeSources = []string{"create", "upload", "pipeline", "import", "export", "frame", "tool", "bake", "magic"}
 
-// ParseFilter reads kind, source, starred, session_id, batch_id, q, cursor and limit; the second result is the 422
-// detail. sessionParam false ignores session_id and batch_id (GET /sessions/{id}/takes sets the session from the path).
+// boardSession is whether takes aliased t ran in a Magic board's session (API 1.126).
+const boardSession = `EXISTS (SELECT 1 FROM magic_boards m WHERE m.session_id = t.session_id)`
+
+// ParseFilter reads kind, source, starred, session_id, batch_id, place, q, order, stack, stack_id, cursor and limit;
+// the second result is the 422 detail. sessionParam false ignores session_id, batch_id, place, order, stack and
+// stack_id (GET /sessions/{id}/takes sets the session from the path).
 func ParseFilter(query url.Values, sessionParam bool) (Filter, string) {
 	filter := Filter{Limit: 60, Kind: query.Get("kind"), Source: query.Get("source")}
 	if !slices.Contains(takeKinds, filter.Kind) {
@@ -182,6 +193,11 @@ func ParseFilter(query url.Values, sessionParam bool) (Filter, string) {
 			return filter, "batch_id must be a uuid"
 		}
 	}
+	if sessionParam && query.Has("place") { // API 1.126
+		if filter.Place = query.Get("place"); !utility.IsUUID(filter.Place) {
+			return filter, "place must be a uuid"
+		}
+	}
 	q := query.Get("q")
 	if utf8.RuneCountInString(q) > 200 {
 		return filter, "q must be at most 200 characters"
@@ -200,11 +216,22 @@ func ParseFilter(query url.Values, sessionParam bool) (Filter, string) {
 			return filter, "order must be newest, oldest, starred or name"
 		}
 	}
+	if text := query.Get("stack"); sessionParam && text != "" { // API 1.126
+		if text != "true" && text != "false" {
+			return filter, "stack must be true or false"
+		}
+		filter.Stack = text == "true"
+	}
+	if sessionParam && query.Has("stack_id") {
+		if filter.StackID = query.Get("stack_id"); !utility.IsUUID(filter.StackID) {
+			return filter, "stack_id must be a uuid"
+		}
+	}
 	if text := query.Get("cursor"); text != "" {
 		var ok bool
 		if filter.After, ok = decodeCursor(text); !ok {
 			return filter, "cursor is not a next_cursor"
-		} else if filter.After.Order != filter.Order {
+		} else if filter.After.Order != filter.Order || filter.After.Stack != filter.Stack {
 			return filter, "cursor belongs to another order"
 		}
 	}
@@ -234,8 +261,20 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 	default:
 		where(`t.kind = $?`, filter.Kind)
 	}
-	if filter.Source != "" {
+	switch filter.Source { // API 1.126: magic is a board's run takes and baked clips; create leaves the board's out
+	case "":
+	case "magic":
+		where(`(t.source = 'bake' OR (t.source = 'create' AND ` + boardSession + `))`)
+	case "create":
+		where(`t.source = 'create' AND NOT ` + boardSession)
+	default:
 		where(`t.source = $?`, filter.Source)
+	}
+	if filter.Place != "" { // API 1.126: Take.place.id (model.PlaceCol)
+		where(`(t.source = 'pipeline' AND t.batch_id = $? OR t.source = 'create' AND
+			(t.session_id = (SELECT m.session_id FROM magic_boards m WHERE m.id = $? AND m.deleted_at IS NULL)
+			OR t.session_id = $? AND NOT EXISTS (SELECT 1 FROM magic_boards m WHERE m.session_id = $?)))`,
+			filter.Place, filter.Place, filter.Place, filter.Place)
 	}
 	if filter.Starred != nil {
 		where(`t.starred = $?`, *filter.Starred)
@@ -246,6 +285,9 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 	if filter.BatchID != "" {
 		where(`t.batch_id = $?`, filter.BatchID)
 	}
+	if filter.StackID != "" {
+		where(`t.stack_id = $?`, filter.StackID)
+	}
 	for _, word := range filter.Words {
 		pattern := "%" + likeEscaper.Replace(word) + "%"
 		handle := "%" + likeEscaper.Replace(strings.TrimPrefix(word, "@")) + "%"
@@ -253,6 +295,9 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 			OR t.made_with->>'workflow_id' ILIKE $? OR t.made_with->'model'->>'id' ILIKE $?
 			OR EXISTS (SELECT 1 FROM jsonb_array_elements(t.made_with->'elements') e WHERE e->>'handle' ILIKE $?))`,
 			pattern, pattern, pattern, pattern, pattern, handle)
+	}
+	if filter.Stack {
+		return s.stacks(ctx, caller, filter, conds, args)
 	}
 	order := `t.created_at DESC, t.id DESC`
 	if after := filter.After; after != nil {
@@ -294,6 +339,117 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 		for _, row := range rows {
 			out.Takes = append(out.Takes, s.takeDTO(row))
 		}
+		return err
+	})
+	return out, err
+}
+
+// stacks is List with stack=true (API 1.126; contracts/README.md, Stacks): the takes matching conds grouped by
+// stack_id, each group its cover (the latest made cover, else the newest starred, else the newest) with its count, the
+// groups by their newest member (oldest: their oldest; starred: one with a starred member first; name: the cover's
+// title), then stack_id. ponytail: the window runs over every matching take per page; fine for galleries of
+// thousands, a stacks table kept by trigger if they grow far past that.
+func (s *Service) stacks(ctx context.Context, caller common.Caller, filter Filter, conds []string, args []any) (dto.TakePage, error) {
+	var page []string
+	add := func(cond string, values ...any) {
+		for _, value := range values {
+			args = append(args, value)
+			cond = strings.Replace(cond, "$?", "$"+strconv.Itoa(len(args)), 1)
+		}
+		page = append(page, cond)
+	}
+	at, order := `g.newest`, `g.newest DESC, g.stack_id DESC`
+	if after := filter.After; after != nil {
+		switch filter.Order {
+		case "oldest":
+			add(`(g.oldest, g.stack_id) > ($?, $?::uuid)`, after.CreatedAt, after.ID)
+		case "starred":
+			add(`(g.starred::int, g.newest, g.stack_id) < ($?::int, $?, $?::uuid)`, map[bool]int{true: 1}[after.Starred],
+				after.CreatedAt, after.ID)
+		case "name":
+			add(`(lower(t.title) > lower($?) OR (lower(t.title) = lower($?) AND (g.newest, g.stack_id) < ($?, $?::uuid)))`,
+				after.Name, after.Name, after.CreatedAt, after.ID)
+		default:
+			add(`(g.newest, g.stack_id) < ($?, $?::uuid)`, after.CreatedAt, after.ID)
+		}
+	}
+	switch filter.Order {
+	case "oldest":
+		at, order = `g.oldest`, `g.oldest, g.stack_id`
+	case "starred":
+		order = `g.starred DESC, ` + order
+	case "name":
+		order = `lower(t.title), ` + order
+	}
+	paged := ""
+	if len(page) > 0 {
+		paged = ` WHERE ` + strings.Join(page, " AND ")
+	}
+	args = append(args, filter.Limit+1)
+	query := `SELECT ` + model.TakeCols + `, g.n::int, ` + at + `, g.starred FROM (
+		SELECT DISTINCT ON (t.stack_id) t.id AS cover, t.stack_id, count(*) OVER w AS n, max(t.created_at) OVER w AS newest,
+			min(t.created_at) OVER w AS oldest, bool_or(t.starred) OVER w AS starred
+		FROM takes t WHERE ` + strings.Join(conds, " AND ") + `
+		WINDOW w AS (PARTITION BY t.stack_id)
+		ORDER BY t.stack_id, t.cover_at DESC NULLS LAST, t.starred DESC, t.created_at DESC, t.id DESC
+	) g JOIN takes t ON t.id = g.cover` + paged + ` ORDER BY ` + order + ` LIMIT $` + strconv.Itoa(len(args))
+
+	type cover struct {
+		model.Take
+		Count   int
+		At      time.Time
+		Starred bool
+	}
+	out := dto.TakePage{Takes: []dto.Take{}}
+	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
+		rows, _ := tx.Query(ctx, query, args...)
+		list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[cover])
+		if len(list) > filter.Limit {
+			list = list[:filter.Limit]
+			last := list[len(list)-1]
+			next := cursor{CreatedAt: last.At, ID: last.StackID, Order: cmp.Or(filter.Order, "newest"), Starred: last.Starred, Name: last.Title,
+				Stack: true}.encode()
+			out.NextCursor = &next
+		}
+		for _, row := range list {
+			take := s.takeDTO(row.Take)
+			take.Stack = &dto.TakeStack{Count: row.Count}
+			out.Takes = append(out.Takes, take)
+		}
+		return err
+	})
+	return out, err
+}
+
+// Places lists where the caller's visible takes were made (GET /takes/places, API 1.126; contracts/README.md, Places):
+// model.PlaceCol's places of kind (blank: any) whose title has every word, each with its count, newest take first, at
+// most 50.
+func (s *Service) Places(ctx context.Context, caller common.Caller, kind string, words []string) (dto.TakePlaceList, error) {
+	args, title := []any{kind}, ""
+	for _, word := range words {
+		args = append(args, "%"+likeEscaper.Replace(word)+"%")
+		title += ` AND p.title ILIKE $` + strconv.Itoa(len(args))
+	}
+	out := dto.TakePlaceList{Places: []dto.TakePlaceCount{}}
+	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
+		rows, _ := tx.Query(ctx, `WITH g AS (
+			SELECT CASE WHEN t.source = 'pipeline' THEN t.batch_id ELSE t.session_id END AS id, t.source = 'pipeline' AS batch,
+				count(*) AS n, max(t.created_at) AS at
+			FROM takes t WHERE `+visible+` AND (t.source = 'pipeline' AND t.batch_id IS NOT NULL
+				OR t.source = 'create' AND t.session_id IS NOT NULL)
+			GROUP BY 1, 2)
+		SELECT p.kind, p.id::text, p.title, g.n::int FROM g CROSS JOIN LATERAL (
+			SELECT 'batch' AS kind, b.id, left(b.title, 200) AS title FROM batches b WHERE g.batch AND b.id = g.id
+			UNION ALL
+			SELECT CASE WHEN m.id IS NULL THEN 'create' ELSE 'magic' END, coalesce(m.id, s.id), left(coalesce(m.name, s.title), 200)
+			FROM sessions s LEFT JOIN magic_boards m ON m.session_id = s.id
+			WHERE NOT g.batch AND s.id = g.id AND m.deleted_at IS NULL) p
+		WHERE ($1 = '' OR p.kind = $1)`+title+` ORDER BY g.at DESC, p.id DESC LIMIT 50`, args...)
+		list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (dto.TakePlaceCount, error) {
+			var p dto.TakePlaceCount
+			return p, row.Scan(&p.Kind, &p.ID, &p.Title, &p.Count)
+		})
+		out.Places = append(out.Places, list...)
 		return err
 	})
 	return out, err
@@ -444,7 +600,7 @@ func (s *Service) get(ctx context.Context, caller common.Caller, id string) (mod
 	return row, err
 }
 
-// Update renames or stars a visible take.
+// Update renames, stars or (API 1.126) makes cover a visible take.
 func (s *Service) Update(ctx context.Context, caller common.Caller, id string, body *dto.TakePatch) (dto.Take, error) {
 	if !utility.IsUUID(id) {
 		return dto.Take{}, errNotFound
@@ -456,8 +612,9 @@ func (s *Service) Update(ctx context.Context, caller common.Caller, id string, b
 	}
 	var row model.Take
 	err := s.tx(ctx, caller, func(tx pgx.Tx) (err error) {
-		row, err = take(ctx, tx, `UPDATE takes t SET title = coalesce($2, t.title), starred = coalesce($3, t.starred)
-			WHERE t.id = $1 AND `+visible+` RETURNING `+model.TakeCols, id, title, body.Starred)
+		row, err = take(ctx, tx, `UPDATE takes t SET title = coalesce($2, t.title), starred = coalesce($3, t.starred),
+			cover_at = CASE WHEN $4 THEN clock_timestamp() ELSE t.cover_at END
+			WHERE t.id = $1 AND `+visible+` RETURNING `+model.TakeCols, id, title, body.Starred, body.Cover != nil)
 		return err
 	})
 	return s.takeDTO(row), err
@@ -824,7 +981,8 @@ func TakeDTO(signer *common.Signer, row model.Take) dto.Take {
 	}
 	out := dto.Take{ID: row.ID, Kind: row.Kind, Source: row.Source, Title: row.Title, URL: link, ThumbURL: thumb, Video: video,
 		ContentType: row.ContentType, Width: row.Width, Height: row.Height, Bytes: row.Bytes, CreatedAt: row.CreatedAt,
-		Starred: row.Starred, SessionID: row.SessionID, RunID: row.RunID, Parents: row.Parents, BatchID: row.BatchID}
+		Starred: row.Starred, SessionID: row.SessionID, RunID: row.RunID, Parents: row.Parents, BatchID: row.BatchID,
+		StackID: row.StackID}
 	for _, raw := range []struct {
 		to   *json.RawMessage
 		from json.RawMessage
@@ -843,6 +1001,7 @@ func TakeDTO(signer *common.Signer, row model.Take) dto.Take {
 		}
 	}
 	_ = json.Unmarshal(row.SourceMap, &out.SourceMap)
+	_ = json.Unmarshal(row.Place, &out.Place) // API 1.126: null leaves it nil
 	if out.Parents == nil {
 		out.Parents = []string{}
 	}

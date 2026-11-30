@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
@@ -29,6 +31,7 @@ func NewController(service *Service) micro.Controller {
 // wildcard name the studio controller uses at that position.
 func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.GET("/takes", c.listHandler)
+	group.GET("/takes/places", c.placesHandler) // API 1.126
 	group.GET("/takes/:id", c.getHandler)
 	group.PATCH("/takes/:id", c.updateHandler)
 	group.DELETE("/takes/:id", c.deleteHandler)
@@ -136,6 +139,22 @@ func (c *controller) listHandler(ctx *gin.Context) {
 		return
 	}
 	out, err := c.service.List(ctx.Request.Context(), common.MustCaller(ctx), filter)
+	reply(ctx, http.StatusOK, out, err)
+}
+
+// placesHandler: GET /takes/places (API 1.126) — kind and q.
+func (c *controller) placesHandler(ctx *gin.Context) {
+	query := ctx.Request.URL.Query()
+	kind, q := query.Get("kind"), query.Get("q")
+	switch {
+	case kind != "" && kind != "create" && kind != "magic" && kind != "batch":
+		network.SendError(ctx, http.StatusUnprocessableEntity, "kind must be create, magic or batch")
+		return
+	case utf8.RuneCountInString(q) > 200:
+		network.SendError(ctx, http.StatusUnprocessableEntity, "q must be at most 200 characters")
+		return
+	}
+	out, err := c.service.Places(ctx.Request.Context(), common.MustCaller(ctx), kind, strings.Fields(q))
 	reply(ctx, http.StatusOK, out, err)
 }
 
