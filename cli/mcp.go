@@ -477,7 +477,7 @@ func (s *mcpServer) revoice(ctx context.Context, in args) (any, error) {
 // upscale (API 1.124) posts the take's upscale: with plan: true its UpscalePlan, else the run at once (wait_run for
 // its take); with board, the shot's upscale as its board run (its shown take; started empty when one was reused).
 func (s *mcpServer) upscale(ctx context.Context, in args) (any, error) {
-	path, body := "/takes/"+in.esc("take_id")+"/upscale", in.pick("size", "model", "tiles", "plan")
+	path, body := "/takes/"+in.esc("take_id")+"/upscale", in.pick("size", "model", "tiles", "plan", "timeline")
 	plan, _ := in["plan"].(bool)
 	if board, ok := in["board"].(map[string]any); ok {
 		on := args(board)
@@ -836,7 +836,7 @@ func (s *mcpServer) exportTimeline(ctx context.Context, req *mcp.CallToolRequest
 		return nil, nil, err
 	}
 	base := "/timelines/" + in.esc("timeline_id")
-	body := in.pick("host")
+	body := in.pick("host", "upscale") // API 1.124: Upscale them first
 	plan, err := s.send(ctx, http.MethodPost, base+"/export/plan", body, http.StatusOK)
 	if err != nil {
 		return nil, nil, err
