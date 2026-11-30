@@ -2,6 +2,7 @@
 // An asset opened (MagicBoard frame 6; plan 39 phase E): left, its sheet (views and expressions: made here with Make
 // views, imported from the Gallery as a copy, or a file), its voice as an orb to play or change, a note; right, where
 // it is used, lit on a small board. "new" makes one first (kind, name, handle). Each view has its right-click menu.
+import { SavedTextArea } from "@/components/expand-text";
 import { askName } from "@/components/name-dialog";
 import { stored } from "@/lib/hydrated";
 import { useRef, useState } from "react";
@@ -607,12 +608,13 @@ function Body({
           )}
           <label className="flex flex-col gap-1.5">
             <h3 className="m-0 text-[13px]">Note</h3>
-            <textarea
+            <SavedTextArea
+              expand={`Note · @${x.handle}`}
               aria-label="Note"
               className="in min-h-14 px-2.5 py-2 text-[13px]"
-              defaultValue={x.note ?? ""}
+              saved={x.note ?? ""}
               placeholder="What it looks like: Make views and the Assistant read it"
-              onBlur={(e) => e.target.value !== (x.note ?? "") && set({ note: e.target.value })}
+              onSave={(note) => set({ note })}
             />
           </label>
         </section>

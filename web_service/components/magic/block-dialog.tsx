@@ -4,6 +4,7 @@
 // and Generate with its estimate; right, the take on stage, the takes (the picked one outlined, the pinned one
 // marked, a running one with its progress) and Pin. Takes and runs have their right-click menus. API 1.89: a
 // dialogue's lines with their statuses, Run on, the tie with Unlink, and Compare takes (two side by side).
+import { SavedTextArea } from "@/components/expand-text";
 import { useState } from "react";
 import { AudioLines, Columns2, Maximize2, Pin, TriangleAlert } from "lucide-react";
 import { OffBadge } from "@/components/fit";
@@ -676,14 +677,12 @@ function Body({
           )}
           <div className="flex flex-col gap-1.5">
             <h3 className="m-0 text-[13px]">Notes</h3>
-            <textarea
+            <SavedTextArea
+              expand="Notes"
               aria-label="Notes"
               className="in min-h-14 px-2.5 py-2 text-[13px]"
-              defaultValue={b.note ?? ""}
-              onBlur={(e) =>
-                e.target.value !== (b.note ?? "") &&
-                a.edit({ op: "block", id: b.id, set: { note: e.target.value } })
-              }
+              saved={b.note ?? ""}
+              onSave={(note) => a.edit({ op: "block", id: b.id, set: { note } })}
             />
           </div>
           <PictureTime a={a} b={b} />
