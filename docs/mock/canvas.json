@@ -621,6 +621,66 @@
       "x": 4560,
       "y": 10480,
       "page": "timeline"
+    },
+    "Gallery2.dc.html": {
+      "expand": "fill",
+      "h": 4642,
+      "is_interactive": true,
+      "title": "Gallery 2 \u00b7 each thing once, found faster: stacks, short names, place \u00b7 time, the Filter menu, audio rows (plan 49, the merge; frames 6-7 A and B only)",
+      "w": 1440,
+      "x": 3040,
+      "y": 0,
+      "page": "gallery"
+    },
+    "AssistantControl.dc.html": {
+      "expand": "fill",
+      "h": 1850,
+      "is_interactive": true,
+      "title": "Assistant control \u00b7 the menu as actions, read more, checked work (plan 46)",
+      "w": 1440,
+      "x": 1520,
+      "y": 0,
+      "page": "assistant"
+    },
+    "MagicReferences.dc.html": {
+      "expand": "fill",
+      "h": 3924,
+      "is_interactive": true,
+      "title": "Magic \u00b7 references on a video model: pictures, video and audio takes, voices (plan 45)",
+      "w": 1440,
+      "x": 6080,
+      "y": 0,
+      "page": "timeline"
+    },
+    "SoundAndDisable.dc.html": {
+      "expand": "fill",
+      "h": 5028,
+      "is_interactive": true,
+      "title": "Magic and Timeline \u00b7 a video's own sound, detach, and Turn off (plan 44)",
+      "w": 1440,
+      "x": 6080,
+      "y": 4004,
+      "page": "timeline"
+    },
+    "Revoice.dc.html": {
+      "expand": "fill",
+      "h": 5203,
+      "is_interactive": true,
+      "title": "Revoice \u00b7 new voices on a take, timing kept (plan 47)",
+      "w": 1440,
+      "x": 6080,
+      "y": 9112,
+      "page": "timeline"
+    },
+    "Upscale.dc.html": {
+      "expand": "fill",
+      "h": 4729,
+      "is_interactive": true,
+      "title": "Upscale \u00b7 a take made bigger with SeedVR2, sound kept (plan 48)",
+      "w": 1440,
+      "x": 6080,
+      "y": 14395,
+      "page": "timeline"
     }
   },
   "createdOnFiles": {
@@ -776,7 +836,13 @@
     "Desktop.dc.html",
     "ErrorStates.dc.html",
     "Plugins.dc.html",
-    "Rail.dc.html"
+    "Rail.dc.html",
+    "Gallery2.dc.html",
+    "AssistantControl.dc.html",
+    "MagicReferences.dc.html",
+    "SoundAndDisable.dc.html",
+    "Revoice.dc.html",
+    "Upscale.dc.html"
   ],
   "pages": [
     {
