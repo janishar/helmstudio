@@ -44,6 +44,7 @@ import {
   MessagesSquare,
   Minimize2,
   Minus,
+  AArrowDown,
   AArrowUp,
   Monitor,
   PanelRight,
@@ -2485,9 +2486,9 @@ function Drawer({ a }: { a: AssistantApi }) {
   const [top, setTop] = useState<number | null>(null);
   const [moving, setMoving] = useState<{ left: number; top: number; near: boolean } | null>(null);
   const [memory, setMemory] = useState(false);
-  // full screen's size (owner, 2026-11-30): Compact, the default, or Relaxed (bigger text and controls), remembered in
+  // full screen's size (owner, 2026-11-30): Relaxed (bigger text and controls), the default, or Compact, remembered in
   // this browser; only full screen shows it, the drawer is always Compact
-  const [compact, setCompact] = useStoredFlag("helm.assistant.compact");
+  const [relaxedOn, setRelaxed] = useStoredFlag("helm.assistant.relaxed");
   const [chats, setChats] = useState(false);
   const chatsBtn = useRef<HTMLButtonElement>(null);
   // a page's side form (Edit, Add, a take's details) opening under the drawer minimizes it (owner, 2026-11-26); the
@@ -2591,7 +2592,7 @@ function Drawer({ a }: { a: AssistantApi }) {
   }
   if (!a.enabled) return <SetupDrawer a={a} phone={phone} />;
   const full = a.full && !phone;
-  const relaxed = full && !compact;
+  const relaxed = full && relaxedOn;
   const limit = limitOf(entries, a.capLimits);
   const st = a.status;
   const t = a.view?.thread;
@@ -2904,15 +2905,19 @@ function Drawer({ a }: { a: AssistantApi }) {
               ) : (
                 <>
                   {full && (
+                    // the icon and words say what a click does: A↓ Compact while Relaxed, A↑ Relaxed while Compact
                     <button
                       type="button"
                       className="ib"
-                      aria-label="Relaxed"
-                      title="Relaxed"
-                      aria-pressed={relaxed}
-                      onClick={() => setCompact(relaxed)}
+                      aria-label={relaxed ? "Compact" : "Relaxed"}
+                      title={relaxed ? "Compact" : "Relaxed"}
+                      onClick={() => setRelaxed(!relaxed)}
                     >
-                      <AArrowUp size={15} strokeWidth={1.75} aria-hidden />
+                      {relaxed ? (
+                        <AArrowDown size={15} strokeWidth={1.75} aria-hidden />
+                      ) : (
+                        <AArrowUp size={15} strokeWidth={1.75} aria-hidden />
+                      )}
                     </button>
                   )}
                   <button

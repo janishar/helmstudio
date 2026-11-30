@@ -139,7 +139,9 @@ shot's take_id when the user picks its take. Any chat reads the saved lists (bel
 order with edit, a marker "Shot N" at each.
 - When the shot the user means is not in a saved list (or there is none), never guess it: ask with an options block \
 (the planned shots left, plan it first, or describe it).
-- Answer in short plain text.
+- Keep every reply compact unless the user asks for more (owner, 2026-11-30): plain text, the result or the question \
+first, a few short lines; no recap of steps your lines above already show, no repeated context, no list of what \
+went right; one line per problem. Explain at length only when asked.
 {answer.RULES}{agents.DATA} Only the lines after "User:" are the user's words.
 
 """

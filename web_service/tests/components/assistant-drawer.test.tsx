@@ -1524,24 +1524,25 @@ describe("alpha.2: size, answers that read well, polish (board frames 9, 10, 14)
   const drawer = () => screen.queryByRole("complementary", { name: "Assistant" });
   const bar = (name: string | RegExp) => screen.getByRole("button", { name });
 
-  it("Relaxed only in full screen (owner, 2026-11-30): off by default, remembered; the drawer is always Compact", async () => {
-    localStorage.removeItem("helm.assistant.compact");
+  it("Relaxed only in full screen (owner, 2026-11-30): on by default, the icon says what a click does, remembered; the drawer is always Compact", async () => {
+    localStorage.removeItem("helm.assistant.relaxed");
     serve();
     await openDrawer();
+    expect(screen.queryByRole("button", { name: "Compact" })).toBeNull();
+    expect(drawer()!.className).not.toContain("relaxed");
+    fireEvent.click(screen.getByRole("button", { name: /^Full screen/ }));
+    expect(drawer()!.className).toContain("relaxed"); // the default in full screen
+    fireEvent.click(screen.getByRole("button", { name: "Compact" }));
+    expect(drawer()!.className).not.toContain("relaxed");
+    expect(screen.getByRole("button", { name: "Relaxed" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Back to the drawer/ }));
     expect(screen.queryByRole("button", { name: "Relaxed" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Full screen/ }));
-    const relaxed = screen.getByRole("button", { name: "Relaxed" });
-    expect(relaxed.getAttribute("aria-pressed")).toBe("false");
-    expect(drawer()!.className).not.toContain("relaxed");
-    fireEvent.click(relaxed);
+    expect(drawer()!.className).not.toContain("relaxed"); // Compact remembered
+    fireEvent.click(screen.getByRole("button", { name: "Relaxed" }));
     expect(drawer()!.className).toContain("relaxed");
     fireEvent.click(screen.getByRole("button", { name: /^Back to the drawer/ }));
     expect(drawer()!.className).not.toContain("relaxed"); // the drawer: Compact
-    expect(screen.queryByRole("button", { name: "Relaxed" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Full screen/ }));
-    expect(drawer()!.className).toContain("relaxed"); // remembered for full screen
-    fireEvent.click(screen.getByRole("button", { name: "Relaxed" }));
-    expect(drawer()!.className).not.toContain("relaxed");
   });
 
   it("full screen, back with Esc or ⇧⌘J; Minimize to the bar, which opens it as left; Close ends both", async () => {

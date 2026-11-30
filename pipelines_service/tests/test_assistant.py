@@ -1013,7 +1013,7 @@ def test_tools_and_actions_never_share_a_name_and_actions_follow_the_route():
 def test_the_system_prompt_keeps_the_rules_first_then_the_helmstudio_knowledge():
     assert assistant.SYSTEM.startswith("You are the assistant inside helmstudio")
     s = assistant.SYSTEM
-    assert s.index("Answer in short plain text.") < s.index("How helmstudio works")
+    assert s.index("Keep every reply compact unless the user asks for more") < s.index("How helmstudio works")
     assert "switchTo takes a workflow id or title exactly as" in assistant.SYSTEM
     # API 1.71: the per-model facts live in the packs' guides; the knowledge points at them
     assert "read_model_guide" in assistant.SYSTEM and "Qwen Image 2.1 (image" not in assistant.SYSTEM
