@@ -408,11 +408,15 @@ func (p *Projector) nameTimelinesOf(ctx context.Context, tx pgx.Tx, run model.Ru
 	return nil
 }
 
-// applyStatusNamed is applyStatus, then askName when the run succeeded.
+// applyStatusNamed is applyStatus, then askName and Chain when the run succeeded.
 func (p *Projector) applyStatusNamed(ctx context.Context, tx pgx.Tx, run model.Run, event *gen.Message[message.Status]) (any, error) {
 	stored, err := applyStatus(ctx, tx, run, event)
 	if err == nil && stored != nil && event.Data.Status == "succeeded" {
 		err = p.askName(ctx, tx, run)
+		if err == nil && p.Chain != nil { // API 1.124: a draft's upscale
+			run.Status = "succeeded"
+			err = p.Chain(ctx, tx, run)
+		}
 	}
 	return stored, err
 }

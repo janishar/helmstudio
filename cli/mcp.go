@@ -475,10 +475,30 @@ func (s *mcpServer) revoice(ctx context.Context, in args) (any, error) {
 }
 
 // upscale (API 1.124) posts the take's upscale: with plan: true its UpscalePlan, else the run at once (wait_run for
-// its take).
+// its take); with board, the shot's upscale as its board run (its shown take; started empty when one was reused).
 func (s *mcpServer) upscale(ctx context.Context, in args) (any, error) {
 	path, body := "/takes/"+in.esc("take_id")+"/upscale", in.pick("size", "model", "tiles", "plan")
-	if plan, _ := in["plan"].(bool); plan {
+	plan, _ := in["plan"].(bool)
+	if board, ok := in["board"].(map[string]any); ok {
+		on := args(board)
+		path = "/magic/boards/" + on.esc("board_id") + "/blocks/" + on.esc("block") + "/upscale"
+		body["revision"] = board["revision"]
+		if plan {
+			return s.send(ctx, http.MethodPost, path, body, http.StatusOK)
+		}
+		raw, err := s.send(ctx, http.MethodPost, path, body, http.StatusAccepted)
+		if err != nil {
+			return nil, err
+		}
+		var out struct {
+			Started []map[string]any `json:"started"`
+		}
+		if err := json.Unmarshal(raw, &out); err != nil {
+			return nil, err
+		}
+		return map[string]any{"started": out.Started, "seconds": nil}, nil
+	}
+	if plan {
 		return s.send(ctx, http.MethodPost, path, body, http.StatusOK)
 	}
 	raw, err := s.send(ctx, http.MethodPost, path, body, http.StatusAccepted)

@@ -101,7 +101,8 @@ func setup(t *testing.T) *env {
 		}
 	}
 	e.host(0)
-	studio.NewProjector(pool).MountNatsJetStream(e.events)
+	projector := studio.NewProjector(pool)
+	projector.MountNatsJetStream(e.events)
 	studio.NewProjector(pool).MountPipeline(e.events)
 	studio.NewProjector(pool).MountModels(e.events)
 	signer := common.NewSigner("test-secret-0123456789", "http://kong", time.Hour)
@@ -127,6 +128,7 @@ func setup(t *testing.T) *env {
 		return nil
 	}
 	e.service = studio.NewService(pool, signer, e.registry, cancel, e.store)
+	projector.Chain = e.service.ChainUpscale // API 1.124: a draft's upscale
 	e.gallery = gallery.NewService(pool, signer, e.store, e.registry, e.service.FindWorkflow)
 	e.gallery.SetOffers(e.service.Offerable)
 	e.gallery.SetMeasure(func(ctx context.Context, owner string, ids []string) string {

@@ -821,6 +821,22 @@ func TestMCPUpscale(t *testing.T) { // API 1.124: plan: true answers the plan; o
 	}
 }
 
+func TestMCPUpscaleOnBoard(t *testing.T) { // API 1.124: board posts the shot's upscale (the board run)
+	f, cs, _ := mcpSession(t, "succeeded")
+	var body map[string]any
+	f.extra["POST /v1/studio/magic/boards/b1/blocks/s1/upscale"] = func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"board":{},"started":[{"block":"s1","run_id":"r3"}],"skipped":[]}`)
+	}
+	res, out := call(t, cs, "upscale", map[string]any{"take_id": "t7", "size": "canvas",
+		"board": map[string]any{"board_id": "b1", "revision": 4, "block": "s1"}})
+	if res.IsError || fmt.Sprint(out["started"]) != "[map[block:s1 run_id:r3]]" || fmt.Sprint(body) != "map[revision:4 size:canvas]" {
+		t.Fatalf("upscale %v %s (sent %v)", out, text(res), body)
+	}
+}
+
 func TestMCPListenWaitsForTheAnswerAndTranscript(t *testing.T) { // API 1.107; 1.109: the smaller model's note
 	f, cs, _ := mcpSession(t, "succeeded")
 	var body map[string]any

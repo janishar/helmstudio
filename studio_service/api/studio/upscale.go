@@ -17,6 +17,7 @@ import (
 	"github.com/helmstudio/helmgo/network"
 	"github.com/helmstudio/helmgo/utility"
 	"github.com/helmstudio/studio_service/api/gallery"
+	"github.com/helmstudio/studio_service/api/magic"
 	"github.com/helmstudio/studio_service/api/studio/dto"
 	"github.com/helmstudio/studio_service/api/studio/message"
 	"github.com/helmstudio/studio_service/api/studio/model"
@@ -177,15 +178,22 @@ func (s *Service) upscalePick(variant string, width, height int, tiles string) (
 	return registry.Workflow{}, "", "", "Can't upscale now: " + reasons[0] + "."
 }
 
-// upscalePlan answers the plan for take t (its reason the words a run would be refused with).
-func (s *Service) upscalePlan(ctx context.Context, tx pgx.Tx, t upscaleTake, body *dto.UpscaleRequest) (dto.UpscalePlan, registry.Workflow, string, error) {
+// upscalePlan answers the plan for take t (its reason the words a run would be refused with); canvas is a board's
+// (API 1.124, phase 2: the size `canvas`, listed first), nil elsewhere.
+func (s *Service) upscalePlan(ctx context.Context, tx pgx.Tx, ownerID string, t upscaleTake, body *dto.UpscaleRequest, canvas *magic.Target) (dto.UpscalePlan, registry.Workflow, string, error) {
 	variant, asked := cmp.Or(deref(body.Model), "3b"), cmp.Or(deref(body.Tiles), "auto")
 	out := dto.UpscalePlan{Model: variant, Frames: max(t.Frames, 1), Chunks: max(1, int(math.Ceil(float64(t.Frames)/upscaleChunk)))}
+	if canvas != nil {
+		w, h := magic.Snap8(canvas.Width), magic.Snap8(canvas.Height)
+		out.Sizes = append(out.Sizes, dto.UpscaleNamed{Size: "canvas", Width: w, Height: h, Reason: sizeReason(w, h, t)})
+	}
 	for _, named := range []string{"720p", "1080p", "2x"} {
 		w, h := upscaleSize(named, t.Width, t.Height)
 		out.Sizes = append(out.Sizes, dto.UpscaleNamed{Size: named, Width: w, Height: h, Reason: sizeReason(w, h, t)})
 	}
-	if body.Size.Named != "" {
+	if body.Size.Named == "canvas" && canvas != nil {
+		out.Width, out.Height = out.Sizes[0].Width, out.Sizes[0].Height
+	} else if body.Size.Named != "" {
 		out.Width, out.Height = upscaleSize(body.Size.Named, t.Width, t.Height)
 	} else {
 		out.Width, out.Height = body.Size.Width, body.Size.Height
@@ -219,8 +227,8 @@ func (s *Service) upscalePlan(ctx context.Context, tx pgx.Tx, t upscaleTake, bod
 		var wid string
 		var title *string
 		err := tx.QueryRow(ctx, `SELECT id::text, workflow_id, workflow_title FROM runs WHERE deleted_at IS NULL
-			AND status IN ('queued', 'running') AND (host = $1 OR host IS NULL AND env = $2)
-			ORDER BY status = 'running' DESC, created_at LIMIT 1`, host, workflow.Env).Scan(&after.RunID, &wid, &title)
+			AND owner_id = $3 AND status IN ('queued', 'running') AND (host = $1 OR host IS NULL AND env = $2)
+			ORDER BY status = 'running' DESC, created_at LIMIT 1`, host, workflow.Env, ownerID).Scan(&after.RunID, &wid, &title)
 		if err == nil {
 			after.Title = cmp.Or(deref(title), s.workflowTitle(wid), wid)
 			out.After = &after
@@ -272,27 +280,23 @@ func (s *Service) Upscale(ctx context.Context, caller common.Caller, takeID stri
 		if why := upscaleCheck(t); why != "" {
 			return network.NewUnprocessableError(why, nil)
 		}
+		if body.Size.Named == "canvas" {
+			return network.NewUnprocessableError("canvas is a board's size", nil)
+		}
 		var workflow registry.Workflow
 		var node string
-		if plan, workflow, node, err = s.upscalePlan(ctx, tx, t, body); err != nil || body.Plan {
+		if plan, workflow, node, err = s.upscalePlan(ctx, tx, caller.ID, t, body, nil); err != nil || body.Plan {
 			return err
 		}
-		if plan.Reason != nil {
-			if plan.Host == nil { // no runner or no model: the state, not the request
-				return network.NewConflictError(*plan.Reason, nil)
-			}
-			return network.NewUnprocessableError(*plan.Reason, nil)
+		if err := planRefused(plan); err != nil {
+			return err
 		}
 		sid, err := upscaleSession(ctx, tx, caller.ID, t.SessionID)
 		if err != nil {
 			return err
 		}
-		inputs := map[string]any{node + ".source": map[string]any{"take_id": takeID}, node + ".width": plan.Width,
-			node + ".height": plan.Height, node + ".tiles": plan.Tiles}
-		if _, ok := workflow.Nodes["model"]; ok {
-			inputs["model.variant"] = plan.Model
-		}
-		out, err := s.createRun(ctx, tx, caller, sid, &dto.RunRequest{WorkflowID: workflow.ID, Inputs: jsonInputs(inputs)})
+		out, err := s.createRun(ctx, tx, caller, sid, &dto.RunRequest{WorkflowID: workflow.ID,
+			Inputs: upscaleInputs(workflow, node, takeID, plan)})
 		run = &out
 		return err
 	})
@@ -303,6 +307,27 @@ func (s *Service) Upscale(ctx context.Context, caller common.Caller, takeID stri
 		return nil, run, s.placeQueued(ctx, run)
 	}
 	return &plan, nil, nil
+}
+
+// planRefused is a refused plan's error: no runner or no model is the state (409), the rest the request (422).
+func planRefused(plan dto.UpscalePlan) error {
+	switch {
+	case plan.Reason == nil:
+		return nil
+	case plan.Host == nil:
+		return network.NewConflictError(*plan.Reason, nil)
+	}
+	return network.NewUnprocessableError(*plan.Reason, nil)
+}
+
+// upscaleInputs are the run's inputs: the stage's source, size and tiles, the model node's variant.
+func upscaleInputs(workflow registry.Workflow, node, takeID string, plan dto.UpscalePlan) map[string]any {
+	inputs := map[string]any{node + ".source": map[string]any{"take_id": takeID}, node + ".width": plan.Width,
+		node + ".height": plan.Height, node + ".tiles": plan.Tiles}
+	if _, ok := workflow.Nodes["model"]; ok {
+		inputs["model.variant"] = plan.Model
+	}
+	return jsonInputs(inputs)
 }
 
 // upscaleSession is the take's session, else the caller's newest.
@@ -327,6 +352,11 @@ func (s *Service) upscaleTool(ctx context.Context, caller common.Caller, req *me
 		Model  *string          `json:"model"`
 		Tiles  *string          `json:"tiles"`
 		Plan   bool             `json:"plan"`
+		Board  *struct {
+			BoardID  string `json:"board_id"`
+			Revision int    `json:"revision"`
+			Block    string `json:"block"`
+		} `json:"board"` // API 1.124: a shot's upscale as its board run
 	}
 	if err := strictArgs(req.Args, &a); err != nil {
 		return toolErr("invalid", "args: %v", err)
@@ -335,10 +365,32 @@ func (s *Service) upscaleTool(ctx context.Context, caller common.Caller, req *me
 		return toolErr("invalid", "args: take_id must be a uuid")
 	}
 	body := &dto.UpscaleRequest{Size: a.Size, Model: a.Model, Tiles: a.Tiles, Plan: true}
+	var board *dto.MagicUpscale
+	if a.Board != nil {
+		board = &dto.MagicUpscale{Revision: a.Board.Revision, Size: a.Size, Model: a.Model, Tiles: a.Tiles, Plan: true}
+		body = board.Request()
+	}
 	if detail := body.Validate(); detail != "" {
 		return toolErr("invalid", "args: %s", detail)
 	}
-	plan, _, err := s.Upscale(ctx, caller, a.TakeID, body)
+	upscale := func(plan bool) (*dto.UpscalePlan, []string, error) {
+		if board == nil {
+			body.Plan = plan
+			p, run, err := s.Upscale(ctx, caller, a.TakeID, body)
+			if run != nil {
+				return p, []string{run.ID}, err
+			}
+			return p, nil, err
+		}
+		board.Plan = plan
+		p, started, err := s.MagicUpscale(ctx, caller, a.Board.BoardID, a.Board.Block, a.TakeID, board)
+		ids := []string{}
+		for _, st := range started.Started {
+			ids = append(ids, st.RunID)
+		}
+		return p, ids, err
+	}
+	plan, _, err := upscale(true)
 	if err != nil {
 		return apiRefused(err, "upscale")
 	}
@@ -362,10 +414,13 @@ func (s *Service) upscaleTool(ctx context.Context, caller common.Caller, req *me
 			"frames": []any{}, "rest": map[string]any{"blocks": []string{}, "names": []string{strings.ToUpper(plan.Model)},
 				"seconds": plan.Seconds, "host": plan.Host, "ask_text": text}}}
 	}
-	body.Plan = false
-	_, run, err := s.Upscale(ctx, caller, a.TakeID, body)
+	_, ids, err := upscale(false)
 	if err != nil {
 		return apiRefused(err, "upscale")
 	}
-	return message.ToolsReply{Result: map[string]any{"started": []map[string]any{{"run_id": run.ID}}, "seconds": plan.Seconds}}
+	started := []map[string]any{}
+	for _, id := range ids {
+		started = append(started, map[string]any{"run_id": id})
+	}
+	return message.ToolsReply{Result: map[string]any{"started": started, "seconds": plan.Seconds}}
 }

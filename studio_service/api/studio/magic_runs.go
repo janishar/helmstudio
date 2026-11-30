@@ -1211,12 +1211,15 @@ type magicRunRow struct {
 	Takes                    []string
 	TakeKinds                []string // each take's kind, in Takes' order
 	RenderS                  *float64
-	Turn                     *int      // API 1.89: a dialogue's turn
-	ModelKind, Variant       *string   // API 1.94: its <family>/model node's kind and the variant it loaded
-	Tail                     *float64  // API 1.106: seconds it ran past its block for a crossfade
-	TakeSeconds              []float64 // API 1.106: each take's seconds, in Takes' order (0 unknown)
-	Width, Height, FPS       *int      // API 1.112: the canvas it was made for (nil: an asset's run)
-	RevoiceOf                *string   // API 1.123: a revoice run's source take
+	Turn                     *int        // API 1.89: a dialogue's turn
+	ModelKind, Variant       *string     // API 1.94: its <family>/model node's kind and the variant it loaded
+	Tail                     *float64    // API 1.106: seconds it ran past its block for a crossfade
+	TakeSeconds              []float64   // API 1.106: each take's seconds, in Takes' order (0 unknown)
+	Width, Height, FPS       *int        // API 1.112: the canvas it was made for (nil: an asset's run)
+	RevoiceOf                *string     // API 1.123: a revoice run's source take
+	UpscaleOf                *string     // API 1.124: an upscale run's source take
+	Draft                    bool        // API 1.124: a Draft, then upscale pair's draft run
+	Upscale                  *upscaleKey // API 1.124: an upscale run's key, or the upscale a draft run queues
 }
 
 // takeFits is whether a take of kind takeKind joins a block of kind (API 1.85): a voice, music or sound block takes
@@ -1254,7 +1257,7 @@ func boardRuns(ctx context.Context, tx pgx.Tx, boardID string, d magic.Doc) ([]m
 			ORDER BY n.key LIMIT 1), m.tail::float8,
 		coalesce((SELECT array_agg(coalesce((coalesce(t.video, t.audio)->>'duration_s')::float8, 0) ORDER BY o.idx)
 			FROM run_outputs o JOIN takes t ON t.id = o.take_id AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'),
-		m.width, m.height, m.fps, m.revoice_of::text
+		m.width, m.height, m.fps, m.revoice_of::text, m.upscale_of::text, m.draft, m.upscale
 		FROM (SELECT *, row_number() OVER (PARTITION BY block, turn ORDER BY created_at DESC) AS n FROM magic_runs
 			WHERE board_id = $1 AND asset IS NULL) m
 		JOIN runs r ON r.id = m.run_id AND r.deleted_at IS NULL
@@ -1347,11 +1350,62 @@ func blockStatuses(d magic.Doc, runs []magicRunRow) map[string]dto.MagicStatus {
 			if !slices.Contains(magic.AudioKinds, b.Kind) { // API 1.112: a picture's take made for another canvas
 				st := out[b.ID]
 				st.MadeAt = madeAt(d, b, mine)
+				upscaleStatus(&st, b, mine) // API 1.124
 				out[b.ID] = st
 			}
 		}
 	}
 	return out
+}
+
+// upscaleStatus adds Draft, then upscale to block b's status st from its runs mine (API 1.124): the running pair's
+// step, a failed or refused upscale's error on the draft it leaves, and out of date when the shown upscale's draft is
+// no longer the block's newest.
+func upscaleStatus(st *dto.MagicStatus, b *magic.Block, mine []magicRunRow) {
+	draftOf := func(take string) int { // the draft run that made take (-1 none)
+		return slices.IndexFunc(mine, func(r magicRunRow) bool { return r.Draft && slices.Contains(r.Takes, take) })
+	}
+	onBlock := func(r magicRunRow) bool {
+		return slices.ContainsFunc(r.Takes, func(t string) bool { return slices.Contains(b.Takes, t) })
+	}
+	n := len(mine)
+	switch {
+	case n == 0:
+		return
+	case st.Status == "running":
+		for i := n - 1; i >= 0; i-- {
+			r := mine[i]
+			if !openRun[r.Status] {
+				continue
+			}
+			if r.Draft {
+				st.Step = new("draft")
+			} else if r.UpscaleOf != nil && draftOf(*r.UpscaleOf) >= 0 {
+				st.Step = new("upscale")
+			}
+			if st.Step != nil {
+				st.Steps = new(2)
+			}
+			return
+		}
+	case mine[n-1].Status == "failed" && mine[n-1].UpscaleOf != nil:
+		st.Error = "Upscale: " + cmp.Or(deref(mine[n-1].Error), "failed")
+	case mine[n-1].Draft && mine[n-1].Upscale != nil && mine[n-1].Upscale.Error != "":
+		st.Error = "Upscale: " + mine[n-1].Upscale.Error
+	}
+	if st.Status != "done" {
+		return
+	}
+	for _, r := range mine {
+		if r.UpscaleOf == nil || !slices.Contains(r.Takes, shownTake(b)) {
+			continue
+		}
+		if q := draftOf(*r.UpscaleOf); q >= 0 && slices.ContainsFunc(mine[q+1:], func(o magicRunRow) bool {
+			return o.Draft && o.Status == "succeeded" && onBlock(o)
+		}) {
+			st.Status = "out_of_date"
+		}
+	}
 }
 
 // shortTail is whether block b's shown take came from a run made with a tail that is now too short for the
@@ -1479,7 +1533,8 @@ func (s *Service) boardExtras(ctx context.Context, tx pgx.Tx, row boardRow, out 
 		out.Runs = append(out.Runs, dto.MagicBlockRun{Block: r.Block, RunID: r.RunID, WorkflowID: r.WorkflowID,
 			Status: r.Status, Progress: runPercent(r.Progress), Error: r.Error, Takes: r.Takes, Seed: r.Seed,
 			Current: current, By: by, CreatedAt: r.CreatedAt, RenderS: r.RenderS, Style: r.Label, Turn: r.Turn,
-			Variant: s.variantTitle(r.ModelKind, r.Variant), Tail: r.Tail, RevoiceOf: r.RevoiceOf})
+			Variant: s.variantTitle(r.ModelKind, r.Variant), Tail: r.Tail, RevoiceOf: r.RevoiceOf, UpscaleOf: r.UpscaleOf,
+			Draft: map[bool]*bool{true: new(true)}[r.Draft]})
 		for _, t := range r.Takes {
 			byTake[t] = r.RunID
 		}
@@ -1685,6 +1740,15 @@ func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	if isDialogue(b) {
 		return s.runTurns(ctx, tx, caller, row, session, d, b)
 	}
+	// API 1.124: Draft, then upscale: a current draft is upscaled again when the canvas or the model changed, else
+	// the request runs at the draft size and its take is upscaled when it succeeds (ChainUpscale)
+	target, draft := d, draftFor(s.registry.Workflows(), d, b)
+	if draft != nil {
+		if runs, done, err := s.upscaleDraft(ctx, tx, caller, row, d, b, draft); done || err != nil {
+			return runs, err
+		}
+		target = draftDoc(d, draft)
+	}
 	w, _ := magicModel(s.registry.Workflows(), b.Kind, b.Request)
 	first, last, _ := pickRefs(d, b)
 	var pics magicPics
@@ -1719,25 +1783,44 @@ func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	if n := magic.Tail(d, b); n > 0 {
 		tail = new(float64(n) / float64(d.Target.FPS))
 	}
+	var then []byte // API 1.124: the upscale a draft queues
+	if draft != nil {
+		then, _ = json.Marshal(upscaleKey{Width: magic.Snap8(d.Target.Width), Height: magic.Snap8(d.Target.Height),
+			Model: draft.Model, Tiles: "auto"})
+	}
 	var out []dto.Run
 	for i := range int(min(max(count, 1), 4)) {
 		runSeed := int64(-1)
 		if seeded && seed >= 0 {
 			runSeed = int64(seed) + int64(i)
 		}
-		run, err := s.createRun(ctx, tx, caller, session, &dto.RunRequest{WorkflowID: w.ID,
-			Inputs: standardInputs(w, d, b, pics, voiceID, runSeed), Host: hostOf(b)})
+		inputs := standardInputs(w, target, b, pics, voiceID, runSeed)
+		madeW, madeH := d.Target.Width, d.Target.Height // the canvas it is made for; a draft's own size
+		if draft != nil {
+			madeW, madeH = sentSize(w, inputs, target)
+		}
+		run, err := s.createRun(ctx, tx, caller, session, &dto.RunRequest{WorkflowID: w.ID, Inputs: inputs, Host: hostOf(b)})
 		if err != nil {
 			return nil, err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO magic_runs (run_id, owner_id, board_id, block, inputs_hash, seed, via, label, tail,
-			width, height, fps) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`, run.ID, row.OwnerID, row.ID, b.ID,
-			hash, runSeed, via, label, tail, d.Target.Width, d.Target.Height, d.Target.FPS); err != nil {
+			width, height, fps, draft, upscale) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`, run.ID,
+			row.OwnerID, row.ID, b.ID, hash, runSeed, via, label, tail, madeW, madeH, d.Target.FPS, draft != nil, then); err != nil {
 			return nil, err
 		}
 		out = append(out, run)
 	}
 	return out, nil
+}
+
+// sentSize is the width and height inputs give w's standard fields (target's canvas when they are absent).
+func sentSize(w registry.Workflow, inputs map[string]any, target magic.Doc) (int, int) {
+	wd, okW := number(inputs[w.Standard.Fields["width"]])
+	ht, okH := number(inputs[w.Standard.Fields["height"]])
+	if !okW || !okH {
+		return target.Target.Width, target.Target.Height
+	}
+	return int(wd), int(ht)
 }
 
 // runTurns runs dialogue b's turns that are not done or running (every one that is not running when all are done),
@@ -2005,6 +2088,10 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 			continue
 		}
 		w, _ := magicModel(ws, b.Kind, b.Request)
+		pd, draft := d, draftFor(ws, d, b) // API 1.124: Draft, then upscale plans the draft at its size, then its upscale
+		if draft != nil {
+			pd = draftDoc(d, draft)
+		}
 		// the host and peak as POST /runs/plan answers them, for the request without its pictures (a dialogue: its
 		// first turn's), on its Run on host when it has one
 		pb0 := b
@@ -2025,7 +2112,7 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 			}
 		}
 		_, probe, _, perr := s.probeRun(ctx, tx, caller, &dto.RunRequest{WorkflowID: w.ID,
-			Inputs: standardInputs(w, d, pb0, pics, blockVoice(d, pb0), -1), Host: hostOf(b)})
+			Inputs: standardInputs(w, pd, pb0, pics, blockVoice(d, pb0), -1), Host: hostOf(b)})
 		var refused *network.APIError
 		if len(pics.Refs)+len(pics.Videos)+len(pics.Audios) > 0 && errors.As(perr, &refused) && refused.Code == 422 {
 			pb.Reason = &refused.Message
@@ -2048,7 +2135,7 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 		if !ok {
 			count = 1
 		}
-		units := blockUnits(d, b) * min(max(count, 1), 4)
+		units := blockUnits(pd, b) * min(max(count, 1), 4)
 		// API 1.94: the estimate follows the variant: your runs of it there, else the pack's rate, which is its own
 		// variant's (another variant with no runs of yours is unknown)
 		variant := runVariant(w, b.Request)
@@ -2066,6 +2153,11 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 		}
 		if rate != nil {
 			sec := math.Round(*rate*units*10) / 10
+			if draft != nil {
+				cw, ch := magic.Snap8(d.Target.Width), magic.Snap8(d.Target.Height)
+				_, up := upscaleCost(draft.Model, float64(cw*ch)/1e6 > untiledMaxMP, cw, ch, b.Length)
+				sec += up * min(max(count, 1), 4)
+			}
 			pb.Seconds = &sec
 			total += sec
 			if b.Kind != "frame" {
@@ -2079,6 +2171,9 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 			if b.Kind != "frame" {
 				unknownRun = true
 			}
+		}
+		if draft != nil {
+			pb.Steps = new(2)
 		}
 		out.Blocks = append(out.Blocks, pb)
 	}

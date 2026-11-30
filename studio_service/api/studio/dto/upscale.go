@@ -37,7 +37,7 @@ func (z UpscaleSize) MarshalJSON() ([]byte, error) {
 
 type sizeError struct{}
 
-func (sizeError) Error() string { return "size must be 720p, 1080p, 2x or {width, height}" }
+func (sizeError) Error() string { return "size must be canvas, 720p, 1080p, 2x or {width, height}" }
 
 var errSize = sizeError{}
 
@@ -54,8 +54,8 @@ func (b *UpscaleRequest) Validate() string {
 	switch {
 	case b.Size == nil:
 		return "size is required"
-	case b.Size.Named != "" && !slices.Contains([]string{"720p", "1080p", "2x"}, b.Size.Named):
-		return "size must be 720p, 1080p, 2x or {width, height}"
+	case b.Size.Named != "" && !slices.Contains([]string{"canvas", "720p", "1080p", "2x"}, b.Size.Named):
+		return "size must be canvas, 720p, 1080p, 2x or {width, height}"
 	case b.Size.Named == "" && (b.Size.Width < 16 || b.Size.Width > 2048 || b.Size.Height < 16 ||
 		b.Size.Height > 2048 || b.Size.Width%8 != 0 || b.Size.Height%8 != 0):
 		return "width and height must be 16-2048, multiples of 8"
@@ -65,6 +65,33 @@ func (b *UpscaleRequest) Validate() string {
 		return "tiles must be auto, on or off"
 	}
 	return ""
+}
+
+// MagicUpscale is POST …/magic/boards/{id}/blocks/{block}/upscale (API 1.124): UpscaleRequest with the board's
+// revision; size absent is canvas.
+type MagicUpscale struct {
+	Revision int          `json:"revision"`
+	Size     *UpscaleSize `json:"size"`
+	Model    *string      `json:"model"`
+	Tiles    *string      `json:"tiles"`
+	Plan     bool         `json:"plan"`
+}
+
+// Validate checks the revision and the request.
+func (b *MagicUpscale) Validate() string {
+	if b.Revision < 1 {
+		return "revision must be a whole number >= 1"
+	}
+	return b.Request().Validate()
+}
+
+// Request is the take route's body (size canvas when absent).
+func (b *MagicUpscale) Request() *UpscaleRequest {
+	size := b.Size
+	if size == nil {
+		size = &UpscaleSize{Named: "canvas"}
+	}
+	return &UpscaleRequest{Size: size, Model: b.Model, Tiles: b.Tiles, Plan: b.Plan}
 }
 
 // UpscaleCost is one model's estimate at the plan's size.

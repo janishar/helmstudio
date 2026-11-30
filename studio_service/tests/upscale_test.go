@@ -31,7 +31,7 @@ func TestUpscale(t *testing.T) {
 	if got := detail("/v1/studio/takes/"+image+"/upscale", map[string]any{"size": "2x"}, 422); got != "Not a video" {
 		t.Fatal(got)
 	}
-	if got := detail(path, map[string]any{"size": "4k"}, 422); got != "size must be 720p, 1080p, 2x or {width, height}" {
+	if got := detail(path, map[string]any{"size": "4k"}, 422); got != "size must be canvas, 720p, 1080p, 2x or {width, height}" {
 		t.Fatal(got)
 	}
 	e.call(userB, "POST", path, map[string]any{"size": "2x"}, 404)

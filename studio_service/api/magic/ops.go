@@ -663,9 +663,9 @@ var opFields = map[string][2][]string{
 	"asset_add":    {{"asset"}, {"asset"}}, // API 1.83: assets, a block's own picture
 	"asset":        {{"id", "set"}, {"id", "set"}},
 	"take_add":     {{"id", "take"}, {"id", "take"}},
-	"ducking":      {{"on", "db"}, {}},                      // API 1.106: the board's Duck music
+	"ducking":      {{"on", "db"}, {}},                               // API 1.106: the board's Duck music
 	"canvas":       {{"width", "height", "fps", "fit", "draft"}, {}}, // API 1.112: the board's size, fps and fit; 1.124 draft
-	"detach":       {{"id", "lane", "new_id"}, {"id"}},      // API 1.115: Detach sound
+	"detach":       {{"id", "lane", "new_id"}, {"id"}},               // API 1.115: Detach sound
 }
 
 // AssetNew is an asset as asset_add gives it (its id optional).
