@@ -93,7 +93,7 @@ Size: square, **2048 × 2048** (owner: "2k").
 
 ```
 %s. %s. A location sheet in one image, four equal panels in a two by two grid. Top left: a wide establishing view of
-the place. Top right: the reverse angle, from the other side. Bottom left: a closer view of its key area%s. Bottom
+the place. Top right: the reverse angle: the camera turned around 180 degrees, looking back toward where the first view's camera stood, so the far wall of the first view is not seen. Bottom left: a closer view of its key area%s. Bottom
 right: a simple top-down layout plan of the place, drawn as a clean line floor plan. The same place, light, weather
 and time of day in every panel, no people, no text or labels.
 ```
