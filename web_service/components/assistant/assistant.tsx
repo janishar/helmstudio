@@ -44,6 +44,7 @@ import {
   MessagesSquare,
   Minimize2,
   Minus,
+  AArrowUp,
   Monitor,
   PanelRight,
   Paperclip,
@@ -57,6 +58,7 @@ import {
   Zap,
   X,
 } from "lucide-react";
+import { useStoredFlag } from "@/lib/hydrated";
 import { api, message, ok, type S } from "@/lib/api";
 import { safeUrl } from "@/lib/format";
 import { FullScreen } from "@/components/media";
@@ -2483,6 +2485,9 @@ function Drawer({ a }: { a: AssistantApi }) {
   const [top, setTop] = useState<number | null>(null);
   const [moving, setMoving] = useState<{ left: number; top: number; near: boolean } | null>(null);
   const [memory, setMemory] = useState(false);
+  // full screen's size (owner, 2026-11-30): Compact, the default, or Relaxed (bigger text and controls), remembered in
+  // this browser; only full screen shows it, the drawer is always Compact
+  const [compact, setCompact] = useStoredFlag("helm.assistant.compact");
   const [chats, setChats] = useState(false);
   const chatsBtn = useRef<HTMLButtonElement>(null);
   // a page's side form (Edit, Add, a take's details) opening under the drawer minimizes it (owner, 2026-11-26); the
@@ -2586,6 +2591,7 @@ function Drawer({ a }: { a: AssistantApi }) {
   }
   if (!a.enabled) return <SetupDrawer a={a} phone={phone} />;
   const full = a.full && !phone;
+  const relaxed = full && !compact;
   const limit = limitOf(entries, a.capLimits);
   const st = a.status;
   const t = a.view?.thread;
@@ -2787,7 +2793,7 @@ function Drawer({ a }: { a: AssistantApi }) {
         </span>
       )}
       <div
-        className={`ast ${phone ? "sheet" : "drw"} ${full ? "full" : ""} ${box ? "float" : ""} ${movable ? "mv" : ""}`}
+        className={`ast ${phone ? "sheet" : "drw"} ${full ? "full" : ""} ${relaxed ? "relaxed" : ""} ${box ? "float" : ""} ${movable ? "mv" : ""}`}
         role="complementary"
         aria-label="Assistant"
         style={phone && top !== null ? { top } : box ? { left: box.left, top: box.top } : undefined}
@@ -2896,19 +2902,33 @@ function Drawer({ a }: { a: AssistantApi }) {
                   <ChevronDown size={15} strokeWidth={2} aria-hidden />
                 </button>
               ) : (
-                <button
-                  type="button"
-                  className="ib"
-                  aria-label={`${full ? "Back to the drawer" : "Full screen"} (${fullKey()})`}
-                  title={`${full ? "Back to the drawer" : "Full screen"} (${fullKey()})`}
-                  onClick={() => a.setFull(!full)}
-                >
-                  {full ? (
-                    <Minimize2 size={15} strokeWidth={1.75} aria-hidden />
-                  ) : (
-                    <Maximize2 size={15} strokeWidth={1.75} aria-hidden />
+                <>
+                  {full && (
+                    <button
+                      type="button"
+                      className="ib"
+                      aria-label="Relaxed"
+                      title="Relaxed"
+                      aria-pressed={relaxed}
+                      onClick={() => setCompact(relaxed)}
+                    >
+                      <AArrowUp size={15} strokeWidth={1.75} aria-hidden />
+                    </button>
                   )}
-                </button>
+                  <button
+                    type="button"
+                    className="ib"
+                    aria-label={`${full ? "Back to the drawer" : "Full screen"} (${fullKey()})`}
+                    title={`${full ? "Back to the drawer" : "Full screen"} (${fullKey()})`}
+                    onClick={() => a.setFull(!full)}
+                  >
+                    {full ? (
+                      <Minimize2 size={15} strokeWidth={1.75} aria-hidden />
+                    ) : (
+                      <Maximize2 size={15} strokeWidth={1.75} aria-hidden />
+                    )}
+                  </button>
+                </>
               )}
               <button
                 type="button"
