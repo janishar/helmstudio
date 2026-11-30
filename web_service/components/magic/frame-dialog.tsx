@@ -6,9 +6,11 @@
 // panel's fields, and the shot made from it with Generate from board. Animatic plays the panels in time with the
 // sound. Frames never go to the Timeline. Every change is kept when the dialog closes.
 import { useEffect, useRef, useState } from "react";
-import { Film, MoreHorizontal, Plus, RefreshCw, X } from "lucide-react";
+import { Film, Maximize2, MoreHorizontal, Plus, RefreshCw, X } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
 import { Modal } from "@/components/kit";
+import { FullScreen } from "@/components/media";
+import { useTakes } from "@/lib/take-cache";
 import { AtText } from "@/components/magic/at-text";
 import { StatusChip } from "@/components/magic/lanes";
 import { panelMenu, type Act } from "@/components/magic/menus";
@@ -140,6 +142,12 @@ function Body({
   const pi = Math.max(0, ps.findIndex((p) => p.id === picked));
   const p = ps[pi];
   const stage = p ? panelTake(frame, p, a.takes, look) : undefined;
+  // the drawn panels open full screen, arrows step through them (owner, 2026-12-01: "image full screen option")
+  const drawn = ps.flatMap((x) => (panelTake(frame, x, a.takes, look) ? [x.takes![look]!] : []));
+  const takeOf = useTakes(drawn);
+  const [full, setFull] = useState<number | null>(null);
+  const fullTake = full != null ? takeOf(drawn[full]) : null;
+  const openFull = () => p && setFull(Math.max(0, drawn.indexOf(p.takes![look]!)));
   const status = panelStatuses(d, frame, a.takes, look);
   const toDraw = status.filter((s) => s.s !== "done" && s.s !== "running").length;
   const [extra, setExtra] = useState<Set<"line" | "camera">>(new Set());
@@ -247,14 +255,42 @@ function Body({
       </div>
       <div className="grid gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <section className="flex min-w-0 flex-col gap-2.5" aria-label="Panels">
-          <div
-            className="flex aspect-video items-center justify-center rounded-xl bg-cover bg-center p-2 text-center"
-            style={{ backgroundColor: "var(--s3)", backgroundImage: stage?.art }}
-            role="img"
-            aria-label={stage ? `Panel ${pi + 1}` : `Panel ${pi + 1}, no picture yet`}
-          >
-            {!stage && <span className="mono text-[28px] text-t2">{pi + 1}</span>}
-          </div>
+          {fullTake && full != null && (
+            <FullScreen
+              take={fullTake}
+              onClose={() => setFull(null)}
+              onStep={(d) => setFull((full + d + drawn.length) % drawn.length)}
+            />
+          )}
+          {stage ? (
+            <div className="relative">
+              <button
+                type="button"
+                aria-label={`Panel ${pi + 1} full screen`}
+                className="block aspect-video w-full rounded-xl bg-cover bg-center"
+                style={{ backgroundColor: "var(--s3)", backgroundImage: stage.art }}
+                onClick={openFull}
+              />
+              <button
+                type="button"
+                aria-label="Full screen"
+                title="Full screen"
+                className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-lg bg-s3 text-t2 hover:text-t1"
+                onClick={openFull}
+              >
+                <Maximize2 size={16} aria-hidden />
+              </button>
+            </div>
+          ) : (
+            <div
+              className="flex aspect-video items-center justify-center rounded-xl p-2 text-center"
+              style={{ backgroundColor: "var(--s3)" }}
+              role="img"
+              aria-label={`Panel ${pi + 1}, no picture yet`}
+            >
+              <span className="mono text-[28px] text-t2">{pi + 1}</span>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <div className="seg" role="group" aria-label="Look">
               {LOOKS.map(([v, text]) => (
