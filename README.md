@@ -49,6 +49,9 @@
   among the presets) and any frame rate after it is made, in one undoable edit; shots made at the old size are fitted
   and scaled, with a badge and Run again at the new size. Each clip or block can fit on its own (Fit, Fill, Fit width,
   Fit height) and play slow or fast to fill its length, with the sound keeping its pitch.
+- **Revoice and upscale a video take.** Give each speaker a new voice with the timing kept, so the lips still
+  match; or upscale a take with SeedVR2 to the canvas, 1080p or 2×. From the Gallery, a Magic shot or a Timeline
+  clip; Magic can draft a shot and upscale it in one run.
 - **Fade, crossfade and duck the sound.** Drag fade handles on any audio clip on the Timeline or block in Magic;
   two touching clips crossfade, and music dips under the voice. The fades carry to the player, Send and Export.
 - **Work with the Assistant.** An in-app assistant drives every screen: it fills the form, wires the graph, places

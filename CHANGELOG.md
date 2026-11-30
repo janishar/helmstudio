@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.1.0-alpha.9 (2026-11-30)
+
+Revoice and Upscale a video take, a calmer Gallery, and an Assistant that drives the whole app.
+
+### What's new
+
+- **Revoice a video take.** Find its speakers and give each a new voice (a character's, a library voice, any audio
+  take, or keep), timing kept so the lips still match. From the Gallery, a Magic shot's Sound menu or a Timeline clip.
+- **Upscale a video take.** SeedVR2 3B (default) or 7B, to the canvas, 1080p or 2×, with its time and memory shown
+  first and the sound kept. From the Gallery, a Magic shot or a Timeline clip. Magic's **Draft, then upscale** makes a
+  shot in one run in about half the time; Export can upscale shots first.
+- **A calmer Gallery.** Versions stack under their take (×N, a Versions strip), short names, where and when each was
+  made, one Filter menu, sound as rows, a header that stays, and new takes appear without a reload.
+- **MiniMax H3 References in Magic.** A shot's references: pictures, frames, other shots, voices and dialogue lines.
+  Voice lines under 2 s are padded, no longer refused.
+- **The Assistant drives the whole app.** Every right-click item, toolbar button and shortcut is its action too; it
+  reads a screen's errors whole, looks before it says done, and fixes a Create form's errors itself. Replies are
+  short; full screen has Compact and Relaxed.
+- **Make views:** characters and props on a white background; a **No reference** switch.
+- **Auto does more:** 40 takes and 120 GPU minutes an hour by default (was 8 and 30).
+- **Turn off any block, lane or clip:** kept in place, skipped in Play, runs, Send and Export.
+- **A video's own sound** shows in Magic and plays; **Detach sound** in Magic and on the Timeline.
+- **Your Claude subscription** for your own pipeline steps and session names.
+- **The official MiniMax H3 and LTX prompt guides** ship in their packs.
+- **Mac app:** the VM's CPUs, memory and disk in Settings (⌘,); renaming in Magic works.
+- **Fixes:** Play's sound when the app is opened at another host name, a card's play mark plays, long dialog titles,
+  full-screen Expand on more text boxes, the Assistant no longer hangs on "Trying the edits", and more.
+- The Assistant and `helm mcp` can do all of the above.
+
+### Known limits
+
+Same as 0.1.0-alpha.6 (the Windows, NVIDIA and Turbo LoRA items are in the backlog), and:
+
+- Revoice and Upscale run on the Mac only for now.
+- Upscale at 1080p or 2×, and of long takes, is not measured yet: its time and memory estimates err high.
+- The first Upscale downloads ComfyUI once.
+
 ## 0.1.0-alpha.8 (2026-11-29)
 
 Change a film's size and frame rate after it is made, in Magic and on the Timeline, and fit or retime each shot on
