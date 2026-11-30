@@ -183,7 +183,9 @@ function oldImages(refs, keep, prefix) {
   return refs.map((r) => r.trim()).filter((r) => r && !r.endsWith(':<none>') && (r.startsWith(prefix) || r.startsWith('helmstudio/')) && !k.has(r));
 }
 
-function stackSteps({ p, cfg: shipped, settings, runners }) {
+// `host` is this Mac's cores and memory, and optionally its free disk (tests pass a fixed one, so a small CI Mac
+// gives the same limits)
+function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpus().length, totalGB: os.totalmem() / 2 ** 30 } }) {
   const cfg = imagesCfg(shipped);
   // the VM's size: stack.json's (the defaults, the disk's floor), the user's settings.vm over it
   const baseVm = { ...shipped.vm };
@@ -508,12 +510,12 @@ function stackSteps({ p, cfg: shipped, settings, runners }) {
     try {
       current = Number(/^disk:\s*(\d+)/m.exec(fs.readFileSync(path.join(p.vm, cfg.profile, 'colima.yaml'), 'utf8'))?.[1]) || null;
     } catch {}
-    let freeGB = null;
-    try {
+    let freeGB = host.freeGB ?? null;
+    if (freeGB == null) try {
       const st = fs.statfsSync(fs.existsSync(p.vm) ? p.vm : os.homedir());
       freeGB = (st.bavail * st.bsize) / 2 ** 30;
     } catch {}
-    return rules.vmLimits({ cores: os.cpus().length, totalGB: os.totalmem() / 2 ** 30, freeGB, currentDiskGB: current, base: baseVm });
+    return rules.vmLimits({ cores: host.cores, totalGB: host.totalGB, freeGB, currentDiskGB: current, base: baseVm });
   };
   const vmState = () => ({ vm: cfg.vm, defaults: baseVm, limits: vmLimits() });
   // Save: checked, kept in settings.vm and used from the next VM start (Restart now runs `resize`; Later waits)

@@ -63,7 +63,8 @@ function scratch(settings = {}) {
   const runners = { stop: async () => stops.push('runners') };
   const c = structuredClone(cfg);
   const p = layout(dir, dir);
-  const steps = stackSteps({ p, cfg: c, settings: s, runners });
+  // a fixed Mac (12 cores, 32 GB, 400 GB free): the limits must not follow the machine the tests run on (a CI Mac is small)
+  const steps = stackSteps({ p, cfg: c, settings: s, runners, host: { cores: 12, totalGB: 32, freeGB: 400 } });
   const vmStep = (list) => new StepRunner({ steps: [list[0]], logFile: path.join(dir, 'log'), exec: fake });
   return { dir, p, c, s, calls, steps, stops, vmStep, setUp: (v) => (up = v) };
 }
