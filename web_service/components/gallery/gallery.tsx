@@ -764,177 +764,181 @@ export function Gallery({
           upload(e.dataTransfer.files);
         }}
       >
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="m-0 font-display text-[22px] font-bold tracking-[0.02em]">Gallery</h1>
-          <SearchField
-            id="q"
-            label="Search prompts, elements, models"
-            value={q}
-            onChange={setQ}
-            busy={!!q.trim() && loading}
-            className="h-10 flex-[1_1_260px]"
-          />
-          <input
-            ref={fileInput}
-            type="file"
-            accept={[...UPLOAD_TYPES, AUDIO_ACCEPT].join(",")}
-            multiple
-            hidden
-            onChange={(e) => {
-              if (e.target.files) upload(e.target.files);
-              e.target.value = "";
-            }}
-          />
-          <button
-            type="button"
-            className="chip bevel h-10 rounded-xl"
-            onClick={() => fileInput.current?.click()}
-          >
-            Upload
-          </button>
-          <button
-            type="button"
-            aria-pressed={selecting}
-            className="chip bevel h-10 rounded-xl aria-pressed:bg-t1 aria-pressed:text-panel"
-            onClick={() => {
-              setSelecting((s) => !s);
-              setPicked(new Set());
-            }}
-          >
-            {selecting ? "Done" : "Select several"}
-          </button>
-        </div>
+        {/* the header stays while the takes scroll (owner, 2026-11-30: "gallery make the header not scroll") */}
+        <div className="sticky -top-4 z-10 -mx-5 -mt-4 flex flex-col gap-4 bg-[color-mix(in_srgb,var(--g)_88%,transparent)] px-5 pt-4 pb-3 backdrop-blur-md">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="m-0 font-display text-[22px] font-bold tracking-[0.02em]">Gallery</h1>
+            <SearchField
+              id="q"
+              label="Search prompts, elements, models"
+              value={q}
+              onChange={setQ}
+              busy={!!q.trim() && loading}
+              className="h-10 flex-[1_1_260px]"
+            />
+            <input
+              ref={fileInput}
+              type="file"
+              accept={[...UPLOAD_TYPES, AUDIO_ACCEPT].join(",")}
+              multiple
+              hidden
+              onChange={(e) => {
+                if (e.target.files) upload(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              className="chip bevel h-10 rounded-xl"
+              onClick={() => fileInput.current?.click()}
+            >
+              Upload
+            </button>
+            <button
+              type="button"
+              aria-pressed={selecting}
+              className="chip bevel h-10 rounded-xl aria-pressed:bg-t1 aria-pressed:text-panel"
+              onClick={() => {
+                setSelecting((s) => !s);
+                setPicked(new Set());
+              }}
+            >
+              {selecting ? "Done" : "Select several"}
+            </button>
+          </div>
 
-        {/* the kind is one choice (a segment, one always lit); Starred, the sources and the project narrow it,
-            each on or off (owner, 2026-11-30: "starred is subfilter") */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="seg" role="group" aria-label="Kind">
-            <button
-              type="button"
-              aria-pressed={!filter.kind}
-              onClick={() => setFilter((f) => ({ ...f, kind: undefined }))}
-            >
-              All
-            </button>
-            {KINDS.map(([k, label]) => (
+          {/* the kind is one choice (a segment, one always lit); Starred, the sources and the project narrow it,
+              each on or off (owner, 2026-11-30: "starred is subfilter") */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="seg" role="group" aria-label="Kind">
               <button
-                key={k}
                 type="button"
-                aria-pressed={filter.kind === k}
-                onClick={() => setFilter((f) => ({ ...f, kind: k }))}
+                aria-pressed={!filter.kind}
+                onClick={() => setFilter((f) => ({ ...f, kind: undefined }))}
               >
-                {label}
+                All
               </button>
-            ))}
+              {KINDS.map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={filter.kind === k}
+                  onClick={() => setFilter((f) => ({ ...f, kind: k }))}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="text-[12px] text-t2">From</span>
+            <div className="seg" role="group" aria-label="From">
+              <button
+                type="button"
+                aria-pressed={!filter.source}
+                onClick={() => setFilter((f) => ({ ...f, source: undefined }))}
+              >
+                Any
+              </button>
+              {SOURCES.map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={filter.source === v}
+                  onClick={() => setFilter((f) => ({ ...f, source: v }))}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div role="group" aria-label="Filters" className="flex flex-wrap items-center gap-2">
+              <Chip
+                pressed={!!filter.starred}
+                onClick={() => setFilter((f) => ({ ...f, starred: !f.starred }))}
+              >
+                <Star size={13} aria-hidden fill={filter.starred ? "currentColor" : "none"} />
+                Starred
+              </Chip>
+              <Chip
+                pressed={!!filter.session_id}
+                disabled={!project && !filter.session_id}
+                title={project ? undefined : "Open a project in Create first"}
+                onClick={() =>
+                  setFilter((f) => ({
+                    ...f,
+                    session_id: f.session_id ? undefined : (project ?? undefined),
+                  }))
+                }
+              >
+                This project
+              </Chip>
+              {filter.order && filter.order !== "newest" && (
+                <button
+                  type="button"
+                  aria-label={`Clear sort ${ORDERS[filter.order]}`}
+                  onClick={() => setFilter((f) => ({ ...f, order: undefined }))}
+                  className="chip bevel bg-t1 font-semibold text-panel"
+                >
+                  Sort · {ORDERS[filter.order]}
+                  <X size={12} aria-hidden />
+                </button>
+              )}
+              {filter.batch_id && (
+                <button
+                  type="button"
+                  aria-label={`Clear batch ${batch?.title || ""}`.trim()}
+                  onClick={() => setFilter((f) => ({ ...f, batch_id: undefined }))}
+                  className="chip bevel bg-t1 font-semibold text-panel"
+                >
+                  Batch · {batch?.title || filter.batch_id.slice(0, 8)}
+                  <X size={12} aria-hidden />
+                </button>
+              )}
+            </div>
           </div>
-          <span className="text-[12px] text-t2">From</span>
-          <div className="seg" role="group" aria-label="From">
-            <button
-              type="button"
-              aria-pressed={!filter.source}
-              onClick={() => setFilter((f) => ({ ...f, source: undefined }))}
-            >
-              Any
-            </button>
-            {SOURCES.map(([v, label]) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={filter.source === v}
-                onClick={() => setFilter((f) => ({ ...f, source: v }))}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div role="group" aria-label="Filters" className="flex flex-wrap items-center gap-2">
-            <Chip
-              pressed={!!filter.starred}
-              onClick={() => setFilter((f) => ({ ...f, starred: !f.starred }))}
-            >
-              <Star size={13} aria-hidden fill={filter.starred ? "currentColor" : "none"} />
-              Starred
-            </Chip>
-            <Chip
-              pressed={!!filter.session_id}
-              disabled={!project && !filter.session_id}
-              title={project ? undefined : "Open a project in Create first"}
-              onClick={() =>
-                setFilter((f) => ({
-                  ...f,
-                  session_id: f.session_id ? undefined : (project ?? undefined),
-                }))
-              }
-            >
-              This project
-            </Chip>
-            {filter.order && filter.order !== "newest" && (
-              <button
-                type="button"
-                aria-label={`Clear sort ${ORDERS[filter.order]}`}
-                onClick={() => setFilter((f) => ({ ...f, order: undefined }))}
-                className="chip bevel bg-t1 font-semibold text-panel"
-              >
-                Sort · {ORDERS[filter.order]}
-                <X size={12} aria-hidden />
-              </button>
-            )}
-            {filter.batch_id && (
-              <button
-                type="button"
-                aria-label={`Clear batch ${batch?.title || ""}`.trim()}
-                onClick={() => setFilter((f) => ({ ...f, batch_id: undefined }))}
-                className="chip bevel bg-t1 font-semibold text-panel"
-              >
-                Batch · {batch?.title || filter.batch_id.slice(0, 8)}
-                <X size={12} aria-hidden />
-              </button>
-            )}
-          </div>
-        </div>
 
-        {selecting && (
-          <div role="group" aria-label="Selection" className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-[13px] text-t2" aria-live="polite">
-              {picked.size} selected
-            </span>
-            <button
-              type="button"
-              className="chip bevel"
-              disabled={!picked.size}
-              onClick={() =>
-                void bulk(
-                  (id) => patch(id, { starred: true }),
-                  (ids) =>
-                    setTakes(
-                      (list) =>
-                        list && list.map((t) => (ids.includes(t.id) ? { ...t, starred: true } : t)),
-                    ),
-                )
-              }
-            >
-              <Star size={14} aria-hidden /> Star
-            </button>
-            <AddToTimeline takeIds={[...picked]} className="chip bevel" />
-            <button
-              type="button"
-              className="chip bevel"
-              title="An element takes 1 to 4 images"
-              disabled={!madeFrom || madeFrom.length !== picked.size || picked.size > 4}
-              onClick={() => setMaking(madeFrom ?? null)}
-            >
-              Save as element
-            </button>
-            <button
-              type="button"
-              className="chip bevel text-bad"
-              disabled={!picked.size}
-              onClick={() => setModal("bulk-delete")}
-            >
-              Delete
-            </button>
-          </div>
-        )}
+          {selecting && (
+            <div role="group" aria-label="Selection" className="flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-[13px] text-t2" aria-live="polite">
+                {picked.size} selected
+              </span>
+              <button
+                type="button"
+                className="chip bevel"
+                disabled={!picked.size}
+                onClick={() =>
+                  void bulk(
+                    (id) => patch(id, { starred: true }),
+                    (ids) =>
+                      setTakes(
+                        (list) =>
+                          list &&
+                          list.map((t) => (ids.includes(t.id) ? { ...t, starred: true } : t)),
+                      ),
+                  )
+                }
+              >
+                <Star size={14} aria-hidden /> Star
+              </button>
+              <AddToTimeline takeIds={[...picked]} className="chip bevel" />
+              <button
+                type="button"
+                className="chip bevel"
+                title="An element takes 1 to 4 images"
+                disabled={!madeFrom || madeFrom.length !== picked.size || picked.size > 4}
+                onClick={() => setMaking(madeFrom ?? null)}
+              >
+                Save as element
+              </button>
+              <button
+                type="button"
+                className="chip bevel text-bad"
+                disabled={!picked.size}
+                onClick={() => setModal("bulk-delete")}
+              >
+                Delete
+              </button>
+            </div>
+          )}
+        </div>
 
         {added && <AddedNote {...added} />}
         {actionError && <ErrorNote>{actionError}</ErrorNote>}
