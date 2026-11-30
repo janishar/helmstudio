@@ -46,6 +46,7 @@ export const filterWords = (f: Filter, batch?: string) =>
     f.source && SOURCE[f.source],
     f.session_id && "This project only",
     f.batch_id && `Batch · ${batch || f.batch_id.slice(0, 8)}`,
+    f.stack_id && "Stack opened",
   ].filter(Boolean) as string[];
 
 export type GalleryCtx = {
@@ -53,6 +54,9 @@ export type GalleryCtx = {
   setQ: (q: string) => void;
   filter: Filter;
   setFilter: (f: Filter) => void;
+  /** API 1.126: the Stack toggle */
+  stacked?: boolean;
+  setStacked?: (on: boolean) => void;
   batchTitle?: string;
   takes: Take[] | null;
   current?: Take | null;
@@ -129,6 +133,7 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
     summary: () => ({
       search: c.q,
       filters: { ...c.filter, order: undefined },
+      stack: !!c.stacked,
       sort: c.filter.order ?? "newest",
       selecting: c.selecting,
       selection: [...c.picked],
@@ -153,7 +158,7 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
           undo: { undo: () => c.setQ(prev), redo: () => c.setQ(text) },
         });
       },
-      filter: ({ kind, source, starred, batch_id }) => {
+      filter: ({ kind, source, starred, batch_id, stack, stack_id }) => {
         if (source !== undefined && !(String(source) in SOURCE))
           return failed(`Filter · source must be one of ${Object.keys(SOURCE).join(", ")}`);
         const f: Filter = {
@@ -161,13 +166,23 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
           ...(source ? { source: source as Filter["source"] } : {}),
           ...(starred ? { starred: true } : {}),
           ...(batch_id ? { batch_id: String(batch_id) } : {}),
+          ...(stack_id ? { stack_id: String(stack_id) } : {}),
           ...(c.filter.order && { order: c.filter.order }),
         };
         const prev = c.filter;
+        const wasStacked = !!c.stacked;
+        const on = stack === undefined ? wasStacked : !!stack;
         c.setFilter(f);
-        const w = filterWords(f);
+        if (on !== wasStacked) c.setStacked?.(on);
+        const w = [
+          ...filterWords(f),
+          ...(on !== wasStacked ? [on ? "Stacks on" : "Stacks off"] : []),
+        ];
         return done(w.length ? `Filtered: ${w.join(" · ")}` : "Showing every take", {
-          undo: { undo: () => c.setFilter(prev), redo: () => c.setFilter(f) },
+          undo: {
+            undo: () => (c.setFilter(prev), c.setStacked?.(wasStacked)),
+            redo: () => (c.setFilter(f), c.setStacked?.(on)),
+          },
         });
       },
       sort: ({ order }) => {

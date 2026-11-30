@@ -862,7 +862,8 @@ export interface paths {
          *     `batch_id` that is unknown or another user's just matches nothing. A malformed filter value or cursor is 422.
          *     From 1.44 `order`: `newest` (the default), `oldest` (`created_at`, then `id`, ascending), `starred` (starred
          *     first, each part newest first), `name` (the title, case-insensitively, then newest first). A cursor belongs to
-         *     its order: one from another order is 422.
+         *     its order: one from another order is 422. From 1.126 `stack=true` lists one item per stack, its cover with
+         *     `stack` (contracts/README.md, Stacks); a cursor belongs to its `stack` too.
          */
         get: operations["studioListTakes"];
         put?: never;
@@ -5934,6 +5935,13 @@ export interface components {
              * @description with source pipeline: the batch that made it (its collection); absent or null otherwise
              */
             batch_id?: string | null;
+            /**
+             * Format: uuid
+             * @description from 1.126: the stack it belongs to, set when it is stored: its first parent's when that parent is of its kind, else that of its run's first take of its kind (seeds), else its own id (contracts/README.md, Stacks)
+             */
+            stack_id: string;
+            /** @description from 1.126, only on the items of GET /v1/studio/takes with `stack=true` (absent otherwise): the stack this cover stands for */
+            stack?: components["schemas"]["TakeStack"];
             /** @description kind video only (absent for an image): length, frame rate, audio and the poster */
             video?: components["schemas"]["VideoInfo"];
             /** @description from 1.19, kind audio only: its length (from 1.30 a run's audio take also its sample rate) */
@@ -5951,6 +5959,11 @@ export interface components {
             /** @description from 1.108, only in `GET /v1/studio/takes/{take_id}` asked by the Assistant or helm mcp (X-Helm-Client mcp): why a video or audio take has no facts yet, in plain words: being measured (asked on demand, not done within 20 s) or no runner is on to measure them; absent otherwise (contracts/README.md, Take facts) */
             facts_note?: string;
         } & (unknown & unknown);
+        /** @description From 1.126 (contracts/README.md, Stacks): a stack shown as one item. */
+        TakeStack: {
+            /** @description its members that match the list's filters, the cover included */
+            count: number;
+        };
         /**
          * @description From 1.104 (contracts/README.md, Take facts): a video or audio take's facts from ffmpeg, and a video's frame
          *     grid. The sound facts are null when it has no sound.
@@ -6126,6 +6139,11 @@ export interface components {
             /** @description trimmed; blank = 422 */
             title?: string;
             starred?: boolean;
+            /**
+             * @description from 1.126: makes it its stack's cover (Make cover; contracts/README.md, Stacks)
+             * @constant
+             */
+            cover?: true;
         };
         TakeRef: {
             /** Format: uuid */
@@ -12676,6 +12694,10 @@ export interface operations {
                 q?: string;
                 /** @description from 1.44: the Gallery's sort */
                 order?: "newest" | "oldest" | "starred" | "name";
+                /** @description from 1.126: true = one item per stack: its cover, with `stack.count` the members that match (contracts/README.md, Stacks) */
+                stack?: boolean;
+                /** @description from 1.126: only the members of this stack (`Take.stack_id`); unknown or another user's matches nothing */
+                stack_id?: string;
                 /** @description `next_cursor` of the previous page; opaque (malformed = 422) */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];

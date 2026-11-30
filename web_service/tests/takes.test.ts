@@ -17,7 +17,10 @@ import {
   splitOffers,
   stripItems,
   placeLine,
+  joinStack,
+  mergeFresh,
   shortName,
+  stackCount,
   shortTime,
   wordsOf,
   takeQuery,
@@ -53,6 +56,7 @@ const take = (over: Partial<S<"Take">> = {}): S<"Take"> => ({
   run_id: "r1",
   made_with: madeWith,
   parents: [],
+  stack_id: over.id ?? "t1",
   ...over,
 });
 
@@ -487,5 +491,40 @@ describe("music and sound (API 1.79, docs/mock/CreateMusicSound.dc.html frames 6
       sound: "sound",
     });
     expect(io.create).toHaveBeenLastCalledWith(expect.not.objectContaining({ sound: "sound" }));
+  });
+});
+
+describe("stacks (API 1.126)", () => {
+  const a = take({ id: "a", stack_id: "s", stack: { count: 2 } });
+  const b = take({ id: "b", stack_id: "b", stack: { count: 1 } });
+  it("the query sends stack and stack_id; a tile counts only above one", () => {
+    expect(takeQuery({ stack: true, stack_id: "s" }, "")).toEqual({ stack: true, stack_id: "s" });
+    expect([stackCount(a), stackCount(b), stackCount(take())]).toEqual([2, 0, 0]);
+  });
+  it("a new version joins its stack's tile (the cover unless starred), else goes after its original", () => {
+    const made = take({ id: "m", stack_id: "s" });
+    expect(joinStack([b, a], made, "a")).toEqual([b, { ...made, stack: { count: 3 } }]);
+    const starred = { ...a, starred: true };
+    expect(joinStack([starred], made, "a")).toEqual([{ ...starred, stack: { count: 3 } }]);
+    const plain = take({ id: "p", stack_id: "p" });
+    expect(joinStack([plain, b], take({ id: "n", stack_id: "p" }), "p").map((t) => t.id)).toEqual([
+      "p",
+      "n",
+      "b",
+    ]);
+  });
+  it("the live page: new on top, a stack whose cover changed shows once, a new count redraws", () => {
+    const old = [a, b];
+    expect(mergeFresh(old, [a, b])).toBe(old);
+    const cover = take({ id: "c", stack_id: "s", stack: { count: 3 } });
+    expect(mergeFresh(old, [cover, b]).map((t) => t.id)).toEqual(["c", "b"]);
+    const grown = { ...b, stack: { count: 2 } };
+    expect(mergeFresh(old, [a, grown])[1]).toBe(grown);
+    // an unstacked list keeps every take
+    const x = take({ id: "x", stack_id: "s" });
+    expect(mergeFresh([take({ id: "y", stack_id: "s" })], [x]).map((t) => t.id)).toEqual([
+      "x",
+      "y",
+    ]);
   });
 });

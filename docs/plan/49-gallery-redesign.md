@@ -135,6 +135,8 @@ About 26 h. Phases 2 and 3 wait for the other agent's contract and studio work (
 upscales, revoices, views; and a run's other seeds). 4. **Four kinds**: All, Images, Video, Audio (Voice, Music, Sound
 inside Audio). 5. **Starred inside Filter**, shown as a chip on the bar while on. 6. **Skip** day sections, tile sizes
 and the board tile. 7. **Build it all at once** (phases 1-3 together, shown when done), not phase 1 first.
+8. **Audio keeps the current icons** (owner, on the board's audio row: "use current icon"): the voice orb (mic) and
+the sound orb (wave) the Gallery's tiles use today, not the board's small waveform circle.
 
 ## Calls made
 
@@ -155,3 +157,28 @@ and the board tile. 7. **Build it all at once** (phases 1-3 together, shown when
   2026-11-30).
 - The audio row's menu is the take menu cut to Play, Revoice…, Add to timeline, Star, Delete, so the Assistant
   presses the same ids; no new menu ids in phase 1 (decided while building, 2026-11-30).
+- Phase 2, the stack rule lives in two database triggers (a new take: its run's first take of its kind, else itself;
+  a first-parent edge to a same-kind parent: the child and the takes under it move to the parent's stack), so every
+  path that stores a take follows it without code at each insert; migration 00074 backfills the same way (decided
+  while building, 2026-11-30).
+- `stack` and `stack_id` are separate params: `stack_id` is a filter like any other (an opened stack, the Versions
+  strip, the Assistant's `search_takes`); with `stack=true` too it gives that stack's cover alone (how a tile is read
+  again after its cover is deleted). Both only on `GET /v1/studio/takes`, not on a session's takes (decided while
+  building, 2026-11-30).
+- Stacks are ordered by their newest matching member, so a new edit brings its stack to the top; the cursor carries
+  that stack's sort keys and `stack_id` (decided while building, 2026-11-30).
+- Make cover is `PATCH …/takes/{take_id}` `{cover: true}` (a `cover_at` stamp; the latest wins), so a star is not
+  overloaded; the cover is then the starred newest, else the newest (decided while building, 2026-11-30).
+- The Stack toggle is a Layers icon chip after Filter ▾; an opened stack's chip reads "Stack · <name>", the cover's
+  short name before " · " (an upscale's size, a revoice's mark) (decided while building, 2026-11-30).
+- Enter on a stack's tile opens it (a click selects, as before); a double-click opens a stack and still opens a single
+  take's full preview (decided while building, 2026-11-30).
+- An opened stack's members show their mark · time on line 2 (Up, Edit, Voice); the view names (Ref, Front, Side)
+  come with phase 3's Magic names (decided while building, 2026-11-30).
+- The bulk bar does not count a stack's members: a closed stack selects its cover only; Star all, Add all to timeline
+  and Delete N takes… on the stack's menu act on every member (at most 200) (decided while building, 2026-11-30).
+- A new version made in the Gallery (Edit, Upscale, Revoice) joins its stack's tile at once (the cover unless the cover
+  is starred, the count grows); the 5 s refresh replaces a stack's tile when its cover changed (decided while
+  building, 2026-11-30).
+- The Assistant's screen action `filter` takes `stack` (the toggle) and `stack_id` (open a stack); `search_takes` and
+  helm mcp take `stack_id` (decided while building, 2026-11-30).

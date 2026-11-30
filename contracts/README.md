@@ -918,6 +918,32 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
     (`ct` URL-encoded in the query, raw in the HMAC). A GET signature never verifies as a PUT. Answers: 204 stored,
     403 bad / expired / path, 409 exists, 411 `Content-Length` not the signed bytes, 415 `Content-Type` not `ct`.
 
+## Stacks (API 1.126; plan 49 phase 2, board docs/mock/Gallery2.dc.html frames 1, 2 and 5; owner 2026-11-30; normative)
+
+A take's versions and seeds show as one Gallery item (owner: "versions and seeds stack").
+
+- **The rule**, set when a take is stored (`Take.stack_id`, always sent): its first parent's `stack_id` when that
+  parent is of the same kind (an edit, an upscale, a revoice, a retake, an asset view); else the `stack_id` of its
+  run's first take of the same kind (`output_idx`, then `created_at`; a run's other seeds); else its own id. A video
+  made from an image starts its own stack. When a take gains its first parent later (an import's lineage), it and
+  the takes stacked under it move to the parent's stack. Takes stored before 1.126 were given theirs the same way.
+  Deleting a take never changes another's `stack_id`.
+- **`GET /v1/studio/takes?stack=true`**: the filters (and `q`) apply to members first; each stack with a member that
+  matches is one item, its **cover** with `stack: {count}` (the matching members). The cover is the matching member
+  made cover last (`PATCH …/takes/{take_id}` `{cover: true}`), else the newest starred one, else the newest. Stacks are
+  ordered by their newest matching member (`oldest`: their oldest; `starred`: a stack with a starred member first;
+  `name`: the cover's title), then by `stack_id`. A cursor belongs to its order and its `stack`.
+- **`stack_id=<id>`** lists that stack's members (with `stack=true`: its cover alone, `count` its matching members).
+- **The Gallery**: Stack (on by default, remembered per viewer) sends `stack=true`. A stack's tile shows `×N`
+  (`count` > 1) and two offset edges; double-click, Enter or `×N` opens it (`stack_id`) with a "Stack · <name>" chip;
+  × or Esc goes back, and so does an opened stack that empties. The inspector's Versions strip is the stack's members,
+  oldest first. Menus (tools/actions.json `gallery`): a stack tile is its cover's menu, then Open stack (`stack.open`),
+  Star all (`stack.star_all`), Add all to timeline (`stack.add_all_to_timeline`), Delete N takes… (`stack.delete_all`,
+  its confirm names N); a version adds Show in stack (`take.show_in_stack`, Stack off) and Make cover
+  (`take.make_cover`, in an opened stack, not on the cover). The screen action `filter` takes `stack` and `stack_id`.
+- **The Assistant and helm mcp**: `search_takes` takes `stack_id` (a take's versions); every take they read carries
+  its `stack_id`.
+
 ## Search in lists (API 1.92; alpha.6 row 27, board docs/mock/Search.dc.html, owner 2026-11-27 "approved"; normative)
 
 One rule for every list that can grow, the Gallery's `q` (GET /v1/studio/takes) made general.

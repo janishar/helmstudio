@@ -2,6 +2,7 @@ package gallery
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/md5"
 	"database/sql"
@@ -164,14 +165,26 @@ func TestParseFilter(t *testing.T) {
 	if filter, detail := ParseFilter(url.Values{"order": {"name"}, "cursor": {named}}, true); detail != "" || filter.Order != "name" {
 		t.Fatal(filter, detail)
 	}
+	// API 1.126: stack and stack_id; a page of stacks has its own cursors
+	stacked := cursor{CreatedAt: at, ID: userB, Order: "newest", Stack: true}.encode()
+	if filter, detail := ParseFilter(url.Values{"stack": {"true"}, "stack_id": {userA}, "cursor": {stacked}}, true); detail != "" ||
+		!filter.Stack || filter.StackID != userA || !filter.After.Stack {
+		t.Fatal(filter, detail)
+	}
+	for _, bad := range []url.Values{{"stack": {"1"}}, {"stack_id": {"x"}}, {"cursor": {stacked}},
+		{"stack": {"true"}, "cursor": {cursor{CreatedAt: at, ID: userB, Order: "newest"}.encode()}}} {
+		if _, detail := ParseFilter(bad, true); detail == "" {
+			t.Errorf("%v accepted", bad)
+		}
+	}
 }
 
 // Request bodies: unknown fields and bad values are 422 details; an upload's title is its base name.
 func TestBodies(t *testing.T) {
 	title, starred := " Fox ", true
 	for body, want := range map[*dto.TakePatch]string{
-		{Title: &title}: "", {Starred: &starred}: "", {}: "title or starred is required",
-		{Title: new(string)}: "title must be 1-200 characters",
+		{Title: &title}: "", {Starred: &starred}: "", {}: "title, starred or cover is required",
+		{Title: new(string)}: "title must be 1-200 characters", {Cover: new(bool)}: "cover can only be true",
 	} {
 		if got := body.Validate(); got != want {
 			t.Errorf("%+v: %q", body, got)
@@ -664,5 +677,183 @@ func TestImageInputLtx(t *testing.T) {
 	t2v, _ := r.Workflow("ltx-text-to-video")
 	if _, _, detail := imageInput(t2v, nil); detail != "workflow ltx-text-to-video takes no image input" {
 		t.Fatal(detail)
+	}
+}
+
+// API 1.126 (contracts/README.md, Stacks): seeds and same-kind versions share a stack; a video made from an image
+// starts its own; stack=true lists one cover per stack with its matching count, pages without gaps; stack_id lists the
+// members; Make cover and a star pick the cover; a lineage edge that lands later moves the child's stack.
+func TestStacks(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	seed0, seed1 := f.record(0, "a toy shop"), f.record(1, "a toy shop")
+	other := f.record(2, "") // the same run: a third seed
+	// an edit of seed1 in another run; a video made from seed0; a lone take of a third run
+	edit, video, lone := utility.NewID(), utility.NewID(), utility.NewID()
+	for i, run := range []string{utility.NewID(), utility.NewID(), utility.NewID()} {
+		f.system(`INSERT INTO runs (id, owner_id, session_id, workflow_id, env, inputs, status) VALUES ($1, $2, $3, 'echo', 'fake', '{}', 'done')`,
+			run, userA, f.sessionID)
+		id, kind, parents := []string{edit, video, lone}[i], []string{"image", "video", "image"}[i], [][]string{{seed1}, {seed0}, nil}[i]
+		f.system(`INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, bytes, session_id, run_id, output_idx, ready)
+			VALUES ($1, $2, $3, 'create', 'x', $6, 'image/png', 1, $4, $5, 0, true)`, id, userA, kind, f.sessionID, run, "u/k/"+id)
+		for idx, parent := range parents {
+			f.system(`INSERT INTO take_parents (take_id, parent_id, owner_id, idx) VALUES ($1, $2, $3, $4)`, id, parent, userA, idx)
+		}
+	}
+	stackOf := func(id string) string {
+		take, err := f.service.Get(ctx, callerA, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return take.StackID
+	}
+	for _, id := range []string{seed1, other, edit} {
+		if stackOf(id) != seed0 {
+			t.Fatalf("%s is in stack %s, want %s", id, stackOf(id), seed0)
+		}
+	}
+	if stackOf(video) != video || stackOf(lone) != lone {
+		t.Fatal("a video from an image, or a lone take, joined a stack")
+	}
+
+	list := func(filter Filter) dto.TakePage {
+		filter.Stack = true
+		filter.Limit = cmp.Or(filter.Limit, 60)
+		page, err := f.service.List(ctx, callerA, filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+	page := list(Filter{})
+	if got := ids(page); strings.Join(got, ",") != strings.Join([]string{lone, video, edit}, ",") ||
+		page.Takes[2].Stack == nil || page.Takes[2].Stack.Count != 4 || page.Takes[0].Stack.Count != 1 {
+		t.Fatal("stacks", got, page.Takes)
+	}
+	// filters apply to members first; a star, then Make cover, pick the cover
+	starred, cover := true, true
+	if _, err := f.service.Update(ctx, callerA, seed1, &dto.TakePatch{Starred: &starred}); err != nil {
+		t.Fatal(err)
+	}
+	if page := list(Filter{Starred: &starred}); len(page.Takes) != 1 || page.Takes[0].ID != seed1 || page.Takes[0].Stack.Count != 1 {
+		t.Fatal("starred", ids(page))
+	}
+	if page := list(Filter{Kind: "image"}); len(page.Takes) != 2 || page.Takes[1].ID != seed1 || page.Takes[1].Stack.Count != 4 {
+		t.Fatal("the starred member is the cover", ids(page))
+	}
+	if _, err := f.service.Update(ctx, callerA, other, &dto.TakePatch{Cover: &cover}); err != nil {
+		t.Fatal(err)
+	}
+	if page := list(Filter{Order: "starred"}); page.Takes[0].ID != other {
+		t.Fatal("made cover, and a stack with a starred member first", ids(page))
+	}
+	// pages of one stack each, in every order, without gaps or repeats
+	for _, order := range takeOrders {
+		var paged []string
+		filter := Filter{Limit: 1, Order: order}
+		for {
+			page := list(filter)
+			paged = append(paged, ids(page)...)
+			if page.NextCursor == nil {
+				break
+			}
+			filter.After, _ = decodeCursor(*page.NextCursor)
+		}
+		if want := ids(list(Filter{Order: order})); strings.Join(paged, ",") != strings.Join(want, ",") || len(paged) != 3 {
+			t.Fatalf("%s: pages %v, list %v", order, paged, want)
+		}
+	}
+	// stack_id: the members, or with stack its cover alone; another user sees nothing of it
+	if page, _ := f.service.List(ctx, callerA, Filter{Limit: 60, StackID: seed0, Order: "oldest"}); len(page.Takes) != 4 ||
+		page.Takes[0].ID != seed0 || page.Takes[0].Stack != nil {
+		t.Fatal("members", ids(page))
+	}
+	if page := list(Filter{StackID: seed0}); len(page.Takes) != 1 || page.Takes[0].Stack.Count != 4 {
+		t.Fatal("one stack", ids(page))
+	}
+	if page, _ := f.service.List(ctx, callerB, Filter{Limit: 60, StackID: seed0, Stack: true}); len(page.Takes) != 0 {
+		t.Fatal("another user's stack", ids(page))
+	}
+	// a first parent that lands later (an import's lineage): the lone take moves under the edit's stack
+	f.system(`INSERT INTO take_parents (take_id, parent_id, owner_id, idx) VALUES ($1, $2, $3, 0)`, lone, edit, userA)
+	if stackOf(lone) != seed0 {
+		t.Fatal("a later first parent did not move the stack")
+	}
+}
+
+// Migration 00074's backfill: takes stored before 1.126 get their stack by the same rule.
+func TestStacksBackfill(t *testing.T) {
+	base := os.Getenv("TEST_DATABASE_URL")
+	if base == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	db, err := sql.Open("pgx", base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1) // one connection: the search_path and the role hold for every statement
+	for _, q := range []string{`DROP SCHEMA IF EXISTS gallery_backfill CASCADE`, `CREATE SCHEMA gallery_backfill`,
+		`SET search_path = gallery_backfill`} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	goose.SetBaseFS(migrations.FS)
+	goose.SetLogger(goose.NopLogger())
+	_ = goose.SetDialect("postgres")
+	if err := goose.UpTo(db, ".", 73); err != nil {
+		t.Fatal(err)
+	}
+	session, run := utility.NewID(), utility.NewID()
+	a, b, c, d, e := utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID()
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []struct {
+		query string
+		args  []any
+	}{
+		{`SELECT set_config('app.role', 'system', true)`, nil},
+		{`INSERT INTO sessions (id, owner_id, title) VALUES ($1, $2, 'S')`, []any{session, userA}},
+		{`INSERT INTO runs (id, owner_id, session_id, workflow_id, env, inputs, status) VALUES ($1, $2, $3, 'echo', 'fake', '{}', 'done')`,
+			[]any{run, userA, session}},
+		{`INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, bytes, run_id, output_idx, ready) VALUES
+			($1, $6, 'image', 'create', 'a', 'k1', 'image/png', 1, $7, 0, true),
+			($2, $6, 'image', 'create', 'b', 'k2', 'image/png', 1, $7, 1, true),
+			($3, $6, 'image', 'tool', 'c', 'k3', 'image/png', 1, NULL, NULL, true),
+			($4, $6, 'video', 'create', 'd', 'k4', 'video/mp4', 1, NULL, NULL, true),
+			($5, $6, 'image', 'upload', 'e', 'k5', 'image/png', 1, NULL, NULL, true)`, []any{a, b, c, d, e, userA, run}},
+		{`INSERT INTO take_parents (take_id, parent_id, owner_id, idx) VALUES ($1, $2, $4, 0), ($3, $5, $4, 0)`,
+			[]any{c, b, d, userA, a}},
+	} {
+		if _, err := tx.Exec(q.query, q.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err := goose.UpTo(db, ".", 74); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`SET app.role = 'system'`); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := db.Query(`SELECT id::text, stack_id::text FROM takes`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for rows.Next() {
+		var id, stack string
+		if err := rows.Scan(&id, &stack); err != nil {
+			t.Fatal(err)
+		}
+		got[id] = stack
+	}
+	if want := map[string]string{a: a, b: a, c: a, d: d, e: e}; fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("stacks %v, want %v", got, want)
 	}
 }

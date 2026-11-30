@@ -33,7 +33,8 @@ function serve() {
   const queries: Record<string, unknown>[] = [];
   answer("GET", {
     "/v1/studio/takes": (init) => {
-      queries.push((init.params as { query: Record<string, unknown> }).query);
+      const q = (init.params as { query: Record<string, unknown> }).query;
+      if (!q.stack_id) queries.push(q); // the inspector's Versions strip reads the take's stack
       return { data: page() };
     },
     "/v1/studio/takes/{take_id}": () => ({ data: take() }),

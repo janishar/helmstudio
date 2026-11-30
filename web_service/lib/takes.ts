@@ -20,7 +20,14 @@ export type Filter = {
   batch_id?: string;
   /** API 1.44: the Gallery's sort (absent = newest) */
   order?: "newest" | "oldest" | "starred" | "name";
+  /** API 1.126: one item per stack (the Stack toggle) */
+  stack?: boolean;
+  /** API 1.126: an opened stack, its members */
+  stack_id?: string;
 };
+
+/** The Stack toggle's key (plan 49: on by default, remembered per viewer). */
+export const STACK_KEY = "helm.gallery.stack";
 
 const PROJECT = "helm.project";
 
@@ -39,6 +46,8 @@ export function takeQuery(f: Filter, q: string, cursor?: string | null) {
     ...(f.session_id && { session_id: f.session_id }),
     ...(f.batch_id && { batch_id: f.batch_id }),
     ...(f.order && f.order !== "newest" && { order: f.order }),
+    ...(f.stack && { stack: true }),
+    ...(f.stack_id && { stack_id: f.stack_id }),
     ...(text && { q: text }),
     ...(cursor && { cursor }),
   };
@@ -55,12 +64,48 @@ export const fits = (t: Take, f: Filter) =>
   (!f.starred || t.starred) &&
   (!f.source || t.source === f.source) &&
   (!f.session_id || t.session_id === f.session_id) &&
-  (!f.batch_id || t.batch_id === f.batch_id);
+  (!f.batch_id || t.batch_id === f.batch_id) &&
+  (!f.stack_id || t.stack_id === f.stack_id);
 
 /** A page appended to the list; a take already there (it moved while paging) is not repeated. */
 export function appendPage(list: Take[], page: Take[]): Take[] {
   const ids = new Set(list.map((t) => t.id));
   return [...list, ...page.filter((t) => !ids.has(t.id))];
+}
+
+/** A stack's tile when it stands for more than one take (API 1.126). */
+export const stackCount = (t: Take) => (t.stack && t.stack.count > 1 ? t.stack.count : 0);
+
+/** A new version (an edit, an upscale, a revoice) into the list: on a stack's tile when its stack shows (it becomes
+ * the cover unless the cover is starred; the count grows), else next to the take it was made from. */
+export function joinStack(list: Take[], made: Take, from: string): Take[] {
+  const rest = list.filter((x) => x.id !== made.id);
+  const i = rest.findIndex((x) => x.stack && x.stack_id === made.stack_id);
+  if (i >= 0) {
+    const old = rest[i];
+    const stack = { count: (old.stack?.count ?? 1) + 1 };
+    rest[i] = old.starred ? { ...old, stack } : { ...made, stack };
+    return rest;
+  }
+  const j = rest.findIndex((x) => x.id === from) + 1;
+  return [...rest.slice(0, j), made, ...rest.slice(j)];
+}
+
+/** The live refresh's first page into the list: new takes on top; a stack whose cover changed shows once (its old
+ * tile goes); a tile whose count changed takes the new one. The same list when nothing changed. */
+export function mergeFresh(old: Take[], fresh: Take[]): Take[] {
+  const seen = new Set(old.map((t) => t.id));
+  const byId = new Map(fresh.map((t) => [t.id, t]));
+  const added = fresh.filter((t) => !seen.has(t.id));
+  const moved = new Set(added.filter((t) => t.stack).map((t) => t.stack_id));
+  let changed = added.length > 0;
+  const kept = old.flatMap((t) => {
+    const f = byId.get(t.id);
+    if (t.stack && moved.has(t.stack_id)) return ((changed = true), []);
+    if (f && f.stack?.count !== t.stack?.count) return ((changed = true), [f]);
+    return [t];
+  });
+  return changed ? [...added, ...kept] : old;
 }
 
 /** A tile's name (plan 49): the title up to its first "(", ":" or ",", at most 6 words; the whole title on hover. */

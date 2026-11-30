@@ -1017,6 +1017,8 @@ def test_the_system_prompt_keeps_the_rules_first_then_the_helmstudio_knowledge()
     assert "switchTo takes a workflow id or title exactly as" in assistant.SYSTEM
     # API 1.71: the per-model facts live in the packs' guides; the knowledge points at them
     assert "read_model_guide" in assistant.SYSTEM and "Qwen Image 2.1 (image" not in assistant.SYSTEM
+    # API 1.126: stacks, and search_takes' stack_id (the catalog's arg)
+    assert "search_takes with stack_id" in s
 
 
 # --- plugin tools (API 1.61)

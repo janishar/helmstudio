@@ -18,3 +18,8 @@ The consumer provides the take (kind, title, thumbnail, length, starred), `on`, 
 Plan 49 (built, alpha.9 row 48 phase 1):
 - Marks are icons, not text: Upscaled (the Upscale glyph), Edited (pencil, a plugin tool's take), Revoiced (the Revoice glyph), each an `rvtag` pill bottom left of the picture with its name as the tooltip and label.
 - Voice and sound in a mixed grid: the face is the take's words (`wordsOf`: the prompt's first line, else the title), 13px 600 in `t1`, two lines, on `s1`, with the mic (voice) or audio-lines (sound) glyph bottom left and the length bottom right in mono 10px. Music keeps its album cover.
+
+Stacks (built, alpha.9 row 48 phase 2, API 1.126; Gallery2 frames 1 and 2):
+- A stack's tile is its cover (the member made cover last, else the starred newest, else the newest) with `×N` (mono 11px 600, `t1` on `s3`, `radius` 6px) bottom right of the picture, and two offset edges above it (`s3` 4px in, then `s2` 8px in, 4px each), 8px of room over the card. A lone take has neither.
+- Enter, a double-click or `×N` opens the stack: its members fill the grid, each sub-line its mark · time (Up, Edit, Voice), else place · time. A single take's double-click still opens the full preview.
+- The inspector's Versions strip is the take's stack, oldest first (`GET /takes?stack_id=`); hidden for a lone take.

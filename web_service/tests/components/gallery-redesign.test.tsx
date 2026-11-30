@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Plan 49 phase 1 (docs/mock/Gallery2.dc.html frames 1-5): a tile's short name and place · time, its marks as icons,
-// a voice take's words on its face, audio as rows with the row menu, the Versions strip, and the states (skeletons,
+// a voice take's words on its face, audio as rows with the row menu, and the states (skeletons,
 // Nothing yet + Upload, No match + Clear).
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -97,31 +97,6 @@ describe("Gallery tiles (plan 49)", () => {
       const labels = [...document.querySelectorAll(".cm [data-lv] .lb")].map((x) => x.textContent);
       expect(labels).toEqual(["Play", "Revoice…", "Add to timeline", "Star", "Delete"]);
     });
-  });
-
-  it("the Versions strip: same-kind parents, the take, its same-kind children; a click shows one", async () => {
-    const ref = take({ title: "Toy repair shop" });
-    const up = take({ title: "Toy repair shop 4K", parents: [ref.id] });
-    const clip = take({ kind: "video", title: "Push-in" });
-    serve([], {
-      [ref.id]: { ...ref, children: [] },
-      [up.id]: {
-        ...up,
-        children: [
-          { id: clip.id, kind: "video", title: clip.title, thumb_url: clip.thumb_url },
-        ] as S<"TakeRef">[],
-      },
-      [clip.id]: clip,
-    });
-    render(<Gallery initial={page(up, ref)} />);
-    const strip = await screen.findByRole("group", { name: "Versions" });
-    await waitFor(() => expect(within(strip).getAllByRole("button")).toHaveLength(2));
-    const [first, second] = within(strip).getAllByRole("button");
-    expect(second.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(first);
-    await waitFor(() =>
-      expect(screen.getByTitle("Toy repair shop").getAttribute("aria-pressed")).toBe("true"),
-    );
   });
 
   it("states: skeletons while loading; Nothing yet + Upload; No match + Clear", async () => {

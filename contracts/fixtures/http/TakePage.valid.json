@@ -37,7 +37,11 @@
           "precision": "int8"
         }
       },
-      "parents": []
+      "parents": [],
+      "stack_id": "5a7e0c11-2b3d-4e5f-8a9b-0c1d2e3f4a5b",
+      "stack": {
+        "count": 3
+      }
     },
     {
       "id": "9b2f4d6a-1c3e-4a5b-8c7d-6e5f4a3b2c1d",
@@ -55,7 +59,8 @@
       "session_id": null,
       "run_id": null,
       "made_with": null,
-      "parents": []
+      "parents": [],
+      "stack_id": "9b2f4d6a-1c3e-4a5b-8c7d-6e5f4a3b2c1d"
     }
   ],
   "next_cursor": "MjAyNi0xMS0xNFQwOTowMjoxMVo"

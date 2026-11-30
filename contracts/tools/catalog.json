@@ -241,7 +241,7 @@
       }
     },
     "search_takes": {
-      "description": "Search your takes (the Gallery): words in the title, prompt, @elements, workflow or model.",
+      "description": "Search your takes (the Gallery): words in the title, prompt, @elements, workflow or model; stack_id lists a take's versions.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -282,6 +282,11 @@
             "type": "string",
             "format": "uuid",
             "description": "only this batch's collection"
+          },
+          "stack_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "only this stack's members (a take's stack_id): its versions and seeds"
           },
           "order": {
             "enum": [

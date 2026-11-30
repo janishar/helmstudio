@@ -3154,7 +3154,7 @@
      }
     },
     "filter": {
-     "description": "Filter takes.",
+     "description": "Filter takes; stack groups versions, stack_id opens one.",
      "effect": "line",
      "input": {
       "type": "object",
@@ -3182,6 +3182,15 @@
         "type": "string",
         "format": "uuid",
         "description": "a batch's collection"
+       },
+       "stack": {
+        "type": "boolean",
+        "description": "the Stack toggle: a take's versions and seeds as one item"
+       },
+       "stack_id": {
+        "type": "string",
+        "format": "uuid",
+        "description": "open this stack: its members"
        }
       }
      }
@@ -3461,6 +3470,36 @@
      ]
     },
     "take.use_in.last_frame": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.make_cover": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.show_in_stack": {
+     "on": [
+      "take"
+     ]
+    },
+    "stack.open": {
+     "on": [
+      "take"
+     ]
+    },
+    "stack.star_all": {
+     "on": [
+      "take"
+     ]
+    },
+    "stack.add_all_to_timeline": {
+     "on": [
+      "take"
+     ]
+    },
+    "stack.delete_all": {
      "on": [
       "take"
      ]

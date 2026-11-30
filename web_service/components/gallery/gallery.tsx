@@ -2,10 +2,10 @@
 // Gallery: every take of the user (docs/mock/Gallery.dc.html, plan 9.1). Search and chips filter the list (the API
 // ANDs them), pages load as the grid scrolls, images (and wav, mp3 or m4a audio) upload from the picker or by dropping them
 // on the grid, and the side panel shows the selected take with the actions that exist so far.
-import { noSubscribe } from "@/lib/hydrated";
+import { noSubscribe, useStoredFlag } from "@/lib/hydrated";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowRight,
   AudioLines,
@@ -13,6 +13,7 @@ import {
   Download,
   FileText,
   Film,
+  Layers,
   ListFilter,
   Loader2,
   Mic,
@@ -70,7 +71,12 @@ import {
   UPLOAD_TYPES,
   appendPage,
   fits,
+  joinStack,
   lastProject,
+  mergeFresh,
+  shortTime,
+  stackCount,
+  STACK_KEY,
   lyricsOf,
   sizeSeed,
   songLine,
@@ -181,6 +187,11 @@ const usesOf = (id: string) =>
     (r) => r.uses,
   );
 
+/** A stack's members (API 1.126). ponytail: one page of 200; a stack larger than that is not expected. */
+const membersOf = (stackId: string) =>
+  ok(api.GET("/v1/studio/takes", { params: { query: { stack_id: stackId, limit: 200 } } })).then(
+    (p) => p.takes.map((t) => t.id),
+  );
 const del = (id: string) =>
   ok(api.DELETE("/v1/studio/takes/{take_id}", { params: { path: { take_id: id } } }));
 const patch = (id: string, body: S<"TakePatch">) =>
@@ -249,12 +260,8 @@ export function useTakePages(filter: Filter, q: string, initial?: S<"TakePage">,
       )
         .then((p) => {
           if (n !== seq.current) return; // the filter or search changed meanwhile
-          setTakes((old) => {
-            if (!old) return old;
-            const seen = new Set(old.map((t) => t.id));
-            const added = p.takes.filter((t) => !seen.has(t.id));
-            return added.length ? [...added, ...old] : old;
-          });
+          // a stack whose cover changed shows once; a count that changed is redrawn (API 1.126)
+          setTakes((old) => old && mergeFresh(old, p.takes));
         })
         .catch(() => undefined);
     };
@@ -326,7 +333,7 @@ function WordsFace({ take: t, on }: { take: Take; on: boolean }) {
 }
 
 /** One take in a grid: its picture (voice and sound: their words), star, marks, the selection tick, its short name
- * and place · time (plan 49). */
+ * and place · time (plan 49); a stack (API 1.126) shows ×N and two offset edges, and Enter or ×N opens it. */
 export function TakeCard({
   take: t,
   on,
@@ -335,6 +342,7 @@ export function TakeCard({
   onClick,
   onDoubleClick,
   sub,
+  onOpen,
 }: {
   take: Take;
   on: boolean;
@@ -345,8 +353,11 @@ export function TakeCard({
   onDoubleClick?: () => void;
   /** the mono line, else place · time */
   sub?: string;
+  /** a stack's tile: opens it (Enter, ×N) */
+  onOpen?: () => void;
 }) {
   const sound = soundOf(t);
+  const count = onOpen ? stackCount(t) : 0;
   return (
     <button
       type="button"
@@ -354,10 +365,22 @@ export function TakeCard({
       disabled={disabled}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      onKeyDown={(e) => {
+        if (!count || e.key !== "Enter") return;
+        e.preventDefault();
+        onOpen?.();
+      }}
       title={t.title}
       className="group bevel flex w-full flex-col gap-1.5 rounded-[10px] bg-transparent text-left disabled:opacity-50"
     >
-      <span className="relative block w-full">
+      <span className={`relative block w-full ${count ? "mt-2" : ""}`}>
+        {count > 0 && (
+          // two offset edges behind the cover (Gallery2 frame 1)
+          <>
+            <span aria-hidden className="absolute inset-x-4 -top-2 h-2 rounded-t-[10px] bg-s2" />
+            <span aria-hidden className="absolute inset-x-2 -top-1 h-1 rounded-t-[10px] bg-s3" />
+          </>
+        )}
         {sound === "voice" || sound === "sound" ? (
           <WordsFace take={t} on={on} />
         ) : t.kind === "image" || t.kind === "video" || t.kind === "audio" ? (
@@ -381,6 +404,19 @@ export function TakeCard({
           />
         )}
         <Marks take={t} className="absolute bottom-2 left-2 z-[4]" />
+        {count > 0 && (
+          <span
+            aria-label={`Open stack of ${count}`}
+            role="img"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen?.();
+            }}
+            className="mono absolute right-2 bottom-2 z-[4] cursor-pointer rounded-md bg-s3 px-1.5 text-[11px] font-semibold text-t1"
+          >
+            ×{count}
+          </span>
+        )}
         {selecting && on && (
           <Check
             size={14}
@@ -473,17 +509,32 @@ export function Gallery({
       history.replaceState(null, "", "/gallery");
   }, [filter.batch_id]);
   const [q, setQ] = useState("");
+  // Stack (plan 49, API 1.126): on by default, remembered per viewer; an opened stack lists its members
+  const [stacked, setStacked] = useStoredFlag(STACK_KEY);
+  const [opened, setOpened] = useState<{ name: string; cover: string } | null>(null);
+  const listFilter = useMemo(
+    () => (stacked && !filter.stack_id ? { ...filter, stack: true } : filter),
+    [filter, stacked],
+  );
   const { takes, setTakes, next, loading, error, query, fetchPage, sentinel } = useTakePages(
-    filter,
+    listFilter,
     q,
     initial,
   );
+  const openStack = (t: Take) => {
+    // the stack's name: the cover's before " · " (an upscale's size, a revoice's mark)
+    setOpened({ name: shortName(t.title.split(" · ")[0]), cover: t.id });
+    setFilter((f) => ({ ...f, stack_id: t.stack_id }));
+  };
+  const closeStack = () => setFilter((f) => ({ ...f, stack_id: undefined }));
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [dragging, setDragging] = useState(false);
   const [modal, setModal] = useState<"rename" | "delete" | "bulk-delete" | null>(null);
+  // Delete N takes… on a stack's tile: the tile it was asked on
+  const [stackDel, setStackDel] = useState<Take | null>(null);
   const [actionError, setActionError] = useState("");
   // the takes a new element is being made from (Save as element)
   const [making, setMaking] = useState<Take[] | null>(null);
@@ -521,10 +572,47 @@ export function Gallery({
     (currentId ? lookup(currentId) : null) ??
     (selecting ? undefined : takes?.[0]);
   useFullScreenKey(!!current && !modal && !full, () => setFull(true));
+  // Esc closes an opened stack (Gallery2 frame 2)
+  useEffect(() => {
+    if (!filter.stack_id || modal || full) return;
+    const onKey = (e: KeyboardEvent) =>
+      e.key === "Escape" && setFilter((f) => ({ ...f, stack_id: undefined }));
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [filter.stack_id, modal, full]);
   const madeFrom = takes?.filter((t) => picked.has(t.id) && t.kind === "image");
   const replace = (t: Take) => setTakes((list) => list && list.map((x) => (x.id === t.id ? t : x)));
-  const remove = (ids: string[]) =>
-    setTakes((list) => list && list.filter((x) => !ids.includes(x.id)));
+  /** Deleted takes leave the list; a stack's tile whose cover went is read again (its next cover, or gone); an opened
+   * stack whose last take went goes back by itself. */
+  const remove = (ids: string[]) => {
+    const covers = (takes ?? []).filter((x) => ids.includes(x.id) && stackCount(x));
+    covers.forEach((x) => void refreshStack(x));
+    const keep = (x: Take) => !ids.includes(x.id) || covers.includes(x);
+    if (filter.stack_id && !(takes ?? []).some(keep)) closeStack();
+    setTakes((list) => list && list.filter(keep));
+  };
+  /** A stack's tile read again with the list's filters: its cover now, else it goes. */
+  const refreshStack = (old: Take) =>
+    ok(
+      api.GET("/v1/studio/takes", {
+        params: {
+          query: {
+            ...takeQuery({ ...filter, stack: true, stack_id: old.stack_id }, query),
+            limit: 1,
+          },
+        },
+      }),
+    )
+      .then((p) =>
+        setTakes(
+          (list) =>
+            list &&
+            (p.takes[0]
+              ? list.map((x) => (x.id === old.id ? p.takes[0] : x))
+              : list.filter((x) => x.id !== old.id)),
+        ),
+      )
+      .catch((e) => setActionError(message(e)));
 
   /** Save as new: the new take goes next to the original and is selected, with the toast. */
   async function saveNew(from: Take, tool: string, input: Record<string, unknown>) {
@@ -533,12 +621,7 @@ export function Gallery({
     try {
       const t = await saveAsNew(tool, input);
       remember([t]);
-      setTakes((list) => {
-        if (!list) return list;
-        const rest = list.filter((x) => x.id !== t.id);
-        const i = rest.findIndex((x) => x.id === from.id) + 1;
-        return [...rest.slice(0, i), t, ...rest.slice(i)];
-      });
+      setTakes((list) => list && joinStack(list, t, from.id));
       setEditing(null);
       setCurrentId(t.id);
       setSaved({ saving: false, take: t, from: from.id });
@@ -832,8 +915,10 @@ export function Gallery({
       ] as Item[],
     });
     const near = soundTakeOf(t, takes ?? []);
+    const first = menu(null, near);
     return {
-      ...menu(null, near),
+      title: stackCount(t) && !filter.stack_id ? `${t.title} ×${stackCount(t)}` : first.title,
+      items: withStack(t, first.items),
       then: () => setCurrentId(t.id),
       load: () => {
         // a video's sound take may not be in the list loaded: its session's sound takes are looked through once
@@ -847,11 +932,71 @@ export function Gallery({
               )
                 .then((p) => soundTakeOf(t, p.takes))
                 .catch(() => undefined);
-        return Promise.all([usesOf(t.id).catch(() => []), alone]).then(
-          ([o, a]) => menu(o, a).items,
+        return Promise.all([usesOf(t.id).catch(() => []), alone]).then(([o, a]) =>
+          withStack(t, menu(o, a).items),
         );
       },
     };
+  }
+  /** Plan 49 menus (Gallery2 frame 5, ContextMenus frame 19): a stack's tile adds Open stack, Star all, Add all to
+   * timeline and Delete N takes… (for Delete); a version adds Show in stack (Stack off) and Make cover (in an opened
+   * stack, not on its cover). Before the last group. */
+  function withStack(t: Take, items: Item[]): Item[] {
+    const n = filter.stack_id ? 0 : stackCount(t);
+    const all = (f: (ids: string[]) => void) => () =>
+      void act(async () => f(await membersOf(t.stack_id)));
+    const extra = (
+      n
+        ? [
+            {
+              id: "stack.open",
+              label: "Open stack",
+              icon: Layers,
+              keys: "Enter",
+              onPick: () => openStack(t),
+            },
+            { id: "stack.star_all", label: "Star all", icon: Star, onPick: all(starAll) },
+            {
+              id: "stack.add_all_to_timeline",
+              label: "Add all to timeline",
+              icon: Plus,
+              onPick: all((ids) => addTo(ids, t.kind === "audio")),
+            },
+          ]
+        : [
+            !stacked &&
+              !filter.stack_id && {
+                id: "take.show_in_stack",
+                label: "Show in stack",
+                icon: Layers,
+                onPick: () => openStack(t),
+              },
+            filter.stack_id &&
+              opened?.cover !== t.id && {
+                id: "take.make_cover",
+                label: "Make cover",
+                icon: Check,
+                onPick: () =>
+                  void act(async () => {
+                    replace(await patch(t.id, { cover: true }));
+                    setOpened((o) => o && { ...o, cover: t.id });
+                  }),
+              },
+          ]
+    ).filter(Boolean) as Item[];
+    const i = items.lastIndexOf("-");
+    const tail = items.slice(i).map((x) =>
+      n && x && x !== "-" && x.id === "take.delete"
+        ? {
+            id: "stack.delete_all",
+            label: `Delete ${n} takes…`,
+            icon: Trash2,
+            danger: true,
+            onPick: () => setStackDel(t),
+          }
+        : x,
+    );
+    return [...items.slice(0, i), ...extra, ...tail];
   }
   function takeMenu(e: React.MouseEvent, t: Take) {
     const m = rowMenu(t, takeMenuOf(t));
@@ -883,6 +1028,8 @@ export function Gallery({
       setQ,
       filter,
       setFilter,
+      stacked,
+      setStacked,
       batchTitle: batch?.title,
       takes,
       current,
@@ -908,6 +1055,7 @@ export function Gallery({
     filter.source ||
     filter.session_id ||
     filter.batch_id ||
+    filter.stack_id ||
     query.trim()
   );
 
@@ -1103,10 +1251,30 @@ export function Gallery({
                 </button>
               </div>
             </div>
+            <button
+              type="button"
+              aria-label="Stack"
+              title="Stack"
+              aria-pressed={stacked}
+              onClick={() => setStacked(!stacked)}
+              className="chip bevel aria-pressed:bg-t1 aria-pressed:text-panel"
+            >
+              <Layers size={13} aria-hidden />
+            </button>
           </div>
 
-          {(narrowed > 0 || (filter.order && filter.order !== "newest") || filter.batch_id) && (
+          {(narrowed > 0 ||
+            (filter.order && filter.order !== "newest") ||
+            filter.batch_id ||
+            filter.stack_id) && (
             <div role="group" aria-label="Filters on" className="flex flex-wrap items-center gap-2">
+              {filter.stack_id && (
+                <OnChip
+                  label={`Stack · ${opened?.name || "Versions"}`}
+                  name="Close stack"
+                  onClear={closeStack}
+                />
+              )}
               {filter.source && (
                 <OnChip
                   label={SOURCES.find(([v]) => v === filter.source)?.[1] ?? filter.source}
@@ -1259,15 +1427,19 @@ export function Gallery({
                     on={on}
                     selecting={selecting}
                     onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
-                    // a double-click opens the full preview, as the expand button (item 31)
+                    // a double-click opens a stack, else the full preview, as the expand button (item 31)
                     onDoubleClick={
                       selecting
                         ? undefined
-                        : () => {
-                            setCurrentId(t.id);
-                            setFull(true);
-                          }
+                        : stackCount(t)
+                          ? () => openStack(t)
+                          : () => {
+                              setCurrentId(t.id);
+                              setFull(true);
+                            }
                     }
+                    onOpen={selecting ? undefined : () => openStack(t)}
+                    sub={filter.stack_id ? memberLine(t) : undefined}
                   />
                 )}
               </div>
@@ -1394,12 +1566,7 @@ export function Gallery({
           onMade={(made) => {
             const from = upscaling;
             remember([made]);
-            setTakes((list) => {
-              if (!list) return list;
-              const rest = list.filter((x) => x.id !== made.id);
-              const i = rest.findIndex((x) => x.id === from.id) + 1;
-              return [...rest.slice(0, i), made, ...rest.slice(i)];
-            });
+            setTakes((list) => list && joinStack(list, made, from.id));
           }}
           onShow={(made) => {
             setUpscaling(null);
@@ -1416,12 +1583,7 @@ export function Gallery({
           onMade={(made) => {
             const from = revoicing;
             remember([made]);
-            setTakes((list) => {
-              if (!list) return list;
-              const rest = list.filter((x) => x.id !== made.id);
-              const i = rest.findIndex((x) => x.id === from.id) + 1;
-              return [...rest.slice(0, i), made, ...rest.slice(i)];
-            });
+            setTakes((list) => list && joinStack(list, made, from.id));
           }}
           onShow={(made) => {
             setRevoicing(null);
@@ -1432,6 +1594,29 @@ export function Gallery({
       <ElementEditor open={!!making} onClose={() => setMaking(null)} takes={making ?? undefined} />
       <SaveAsLook take={lookOf} onClose={() => setLookOf(null)} />
       {lib.node}
+      <Modal
+        open={!!stackDel}
+        onClose={() => setStackDel(null)}
+        title={`Delete ${stackDel?.stack?.count ?? ""} takes?`}
+      >
+        <p className="mb-4 text-[13px] text-t2">They leave the gallery and Create for good.</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="chip bevel" onClick={() => setStackDel(null)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="chip bevel bg-a1 font-semibold text-on1"
+            onClick={() => {
+              const t = stackDel;
+              setStackDel(null);
+              if (t) void act(async () => bulk(del, remove, await membersOf(t.stack_id)));
+            }}
+          >
+            Delete
+          </button>
+        </div>
+      </Modal>
       <Modal
         open={modal === "rename" && !!current}
         onClose={() => setModal(null)}
@@ -1614,7 +1799,7 @@ function TakePanel({
         </div>
       )}
 
-      <Versions take={t} refs={used} onPick={onPick} />
+      <Versions take={t} onPick={onPick} />
 
       <div className="flex flex-col gap-1.5">
         <h2 className="heading">{m ? "Made with" : t.source === "tool" ? "Edited" : "Uploaded"}</h2>
@@ -1808,31 +1993,37 @@ function TakePanel({
   );
 }
 
-/** A version's label in the strip: its mark ("Up", "Edit", "Voice"), else its short name. */
-export const versionLabel = (t: Take) =>
-  isUpscaled(t)
-    ? "Up"
-    : t.source === "tool"
-      ? "Edit"
-      : isRevoiced(t)
-        ? "Voice"
-        : shortName(t.title);
+/** A version's mark: "Up", "Edit" or "Voice"; "" for none. */
+const markOf = (t: Take) =>
+  isUpscaled(t) ? "Up" : t.source === "tool" ? "Edit" : isRevoiced(t) ? "Voice" : "";
 
-/** The Versions strip (plan 49): the take's same-kind parents, itself and its same-kind children, in lineage order;
- * a click shows that version. Hidden when it has none. */
-function Versions({
-  take: t,
-  refs,
-  onPick,
-}: {
-  take: Take;
-  refs: S<"TakeRef">[];
-  onPick: (t: Take) => void;
-}) {
-  const kids = refs.filter((c) => c.kind === t.kind).map((c) => c.id);
-  const get = useTakes([...t.parents, ...kids]);
-  const parents = t.parents.map(get).filter((p): p is Take => !!p && p.kind === t.kind);
-  const list = [...parents, t, ...kids.map(get).filter((c): c is Take => !!c)];
+/** A version's label in the strip: its mark, else its short name. */
+export const versionLabel = (t: Take) => markOf(t) || shortName(t.title);
+
+/** A member's second line in an opened stack: its mark · time, else place · time. */
+export const memberLine = (t: Take) =>
+  markOf(t) ? `${markOf(t)} · ${shortTime(t.created_at)}` : placeLine(t);
+
+/** The Versions strip (plan 49, API 1.126): the take's stack, oldest first; a click shows that version. Hidden when
+ * the stack is the take alone. */
+function Versions({ take: t, onPick }: { take: Take; onPick: (t: Take) => void }) {
+  const [stack, setStack] = useState<{ id: string; list: Take[] } | null>(null);
+  const alone = t.stack?.count === 1; // a stack's tile that stands for itself alone: nothing to read
+  useEffect(() => {
+    if (alone) return;
+    let stop = false;
+    ok(
+      api.GET("/v1/studio/takes", {
+        params: { query: { stack_id: t.stack_id, order: "oldest", limit: 50 } },
+      }),
+    )
+      .then((p) => !stop && setStack({ id: t.stack_id, list: p.takes }))
+      .catch(() => undefined);
+    return () => {
+      stop = true;
+    };
+  }, [t.stack_id, t.id, alone]);
+  const list = stack?.id === t.stack_id && !alone ? stack.list : [];
   if (list.length < 2) return null;
   return (
     <div className="flex flex-col gap-1.5">
