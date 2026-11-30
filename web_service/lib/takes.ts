@@ -76,36 +76,33 @@ export function appendPage(list: Take[], page: Take[]): Take[] {
 /** A stack's tile when it stands for more than one take (API 1.126). */
 export const stackCount = (t: Take) => (t.stack && t.stack.count > 1 ? t.stack.count : 0);
 
-/** A new version (an edit, an upscale, a revoice) into the list: on a stack's tile when its stack shows (it becomes
- * the cover unless the cover is starred; the count grows), else next to the take it was made from. */
+/** A new version (an edit, an upscale, a revoice) into the list: when its stack's tile shows, the tile stays for the
+ * caller to read again (the server knows a made cover and the filters' count); else it goes next to its original. */
 export function joinStack(list: Take[], made: Take, from: string): Take[] {
   const rest = list.filter((x) => x.id !== made.id);
-  const i = rest.findIndex((x) => x.stack && x.stack_id === made.stack_id);
-  if (i >= 0) {
-    const old = rest[i];
-    const stack = { count: (old.stack?.count ?? 1) + 1 };
-    rest[i] = old.starred ? { ...old, stack } : { ...made, stack };
-    return rest;
-  }
+  if (rest.some((x) => x.stack && x.stack_id === made.stack_id)) return rest;
   const j = rest.findIndex((x) => x.id === from) + 1;
   return [...rest.slice(0, j), made, ...rest.slice(j)];
 }
 
-/** The live refresh's first page into the list: new takes on top; a stack whose cover changed shows once (its old
- * tile goes); a tile whose count changed takes the new one. The same list when nothing changed. */
+/** The live refresh's first page into the list: new takes and stacks that grew go on top, in the server's order; a
+ * stack whose cover changed shows once (its old tile goes); a tile whose count changed takes the new one. The same
+ * list when nothing changed. */
 export function mergeFresh(old: Take[], fresh: Take[]): Take[] {
-  const seen = new Set(old.map((t) => t.id));
+  const was = new Map(old.map((t) => [t.id, t]));
   const byId = new Map(fresh.map((t) => [t.id, t]));
-  const added = fresh.filter((t) => !seen.has(t.id));
-  const moved = new Set(added.filter((t) => t.stack).map((t) => t.stack_id));
-  let changed = added.length > 0;
+  const n = (t?: Take) => t?.stack?.count ?? 0;
+  const top = fresh.filter((t) => !was.has(t.id) || n(t) > n(was.get(t.id)));
+  const up = new Set(top.map((t) => t.id));
+  const moved = new Set(top.filter((t) => t.stack && !was.has(t.id)).map((t) => t.stack_id));
+  let changed = top.length > 0;
   const kept = old.flatMap((t) => {
     const f = byId.get(t.id);
-    if (t.stack && moved.has(t.stack_id)) return ((changed = true), []);
-    if (f && f.stack?.count !== t.stack?.count) return ((changed = true), [f]);
+    if (up.has(t.id) || (t.stack && moved.has(t.stack_id))) return ((changed = true), []);
+    if (f && n(f) !== n(t)) return ((changed = true), [f]);
     return [t];
   });
-  return changed ? [...added, ...kept] : old;
+  return changed ? [...top, ...kept] : old;
 }
 
 /** A tile's name (plan 49): the title up to its first "(", ":" or ",", at most 6 words; the whole title on hover. */

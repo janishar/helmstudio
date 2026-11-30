@@ -503,11 +503,9 @@ describe("stacks (API 1.126)", () => {
     expect(takeQuery({ stack: true, stack_id: "s" }, "")).toEqual({ stack: true, stack_id: "s" });
     expect([stackCount(a), stackCount(b), stackCount(take())]).toEqual([2, 0, 0]);
   });
-  it("a new version joins its stack's tile (the cover unless starred), else goes after its original", () => {
+  it("a new version leaves its stack's tile to be read again, else goes after its original", () => {
     const made = take({ id: "m", stack_id: "s" });
-    expect(joinStack([b, a], made, "a")).toEqual([b, { ...made, stack: { count: 3 } }]);
-    const starred = { ...a, starred: true };
-    expect(joinStack([starred], made, "a")).toEqual([{ ...starred, stack: { count: 3 } }]);
+    expect(joinStack([b, a], made, "a")).toEqual([b, a]);
     const plain = take({ id: "p", stack_id: "p" });
     expect(joinStack([plain, b], take({ id: "n", stack_id: "p" }), "p").map((t) => t.id)).toEqual([
       "p",
@@ -515,13 +513,17 @@ describe("stacks (API 1.126)", () => {
       "b",
     ]);
   });
-  it("the live page: new on top, a stack whose cover changed shows once, a new count redraws", () => {
+  it("the live page: new and grown stacks on top, a stack whose cover changed shows once", () => {
     const old = [a, b];
     expect(mergeFresh(old, [a, b])).toBe(old);
     const cover = take({ id: "c", stack_id: "s", stack: { count: 3 } });
     expect(mergeFresh(old, [cover, b]).map((t) => t.id)).toEqual(["c", "b"]);
+    // a stack that grew under the same (starred) cover moves to the top
     const grown = { ...b, stack: { count: 2 } };
-    expect(mergeFresh(old, [a, grown])[1]).toBe(grown);
+    expect(mergeFresh(old, [grown, a])).toEqual([grown, a]);
+    // a count that fell redraws in place
+    const fell = { ...a, stack: { count: 1 } };
+    expect(mergeFresh([b, a], [b, fell])).toEqual([b, fell]);
     // an unstacked list keeps every take
     const x = take({ id: "x", stack_id: "s" });
     expect(mergeFresh([take({ id: "y", stack_id: "s" })], [x]).map((t) => t.id)).toEqual([

@@ -158,9 +158,15 @@ the sound orb (wave) the Gallery's tiles use today, not the board's small wavefo
 - The audio row's menu is the take menu cut to Play, Revoice…, Add to timeline, Star, Delete, so the Assistant
   presses the same ids; no new menu ids in phase 1 (decided while building, 2026-11-30).
 - Phase 2, the stack rule lives in two database triggers (a new take: its run's first take of its kind, else itself;
-  a first-parent edge to a same-kind parent: the child and the takes under it move to the parent's stack), so every
-  path that stores a take follows it without code at each insert; migration 00074 backfills the same way (decided
-  while building, 2026-11-30).
+  a first-parent edge to a same-kind parent from a take made without a run: a tool's edit, Save with the video, an
+  import's lineage) and gallery.Record (a run's take joins its first parent's stack only as a version); migration
+  00074 backfills the same way (decided while building, 2026-11-30; narrowed after review, same day).
+- Only versions stack under a parent: Upscale, Revoice, Make views, a tool's edit, Save with the video, and outside
+  Magic boards a workflow offered as a take's action (Edit, Repaint, Extend, Retake a section…) given that take
+  directly, not by a mention. References (an element, a board frame's asset sheet, a style picture, a voice's clip),
+  exports and baked clips never do: an export or a bake used to become its first clip's cover, and one reference used
+  for 40 shots made one tile ×40. The backfill cannot tell an action's run from a reference run, so those old takes
+  stay alone (decided while building, 2026-11-30).
 - `stack` and `stack_id` are separate params: `stack_id` is a filter like any other (an opened stack, the Versions
   strip, the Assistant's `search_takes`); with `stack=true` too it gives that stack's cover alone (how a tile is read
   again after its cover is deleted). Both only on `GET /v1/studio/takes`, not on a session's takes (decided while
@@ -176,10 +182,14 @@ the sound orb (wave) the Gallery's tiles use today, not the board's small wavefo
 - An opened stack's members show their mark · time on line 2 (Up, Edit, Voice); the view names (Ref, Front, Side)
   come with phase 3's Magic names (decided while building, 2026-11-30).
 - The bulk bar does not count a stack's members: a closed stack selects its cover only; Star all, Add all to timeline
-  and Delete N takes… on the stack's menu act on every member (at most 200) (decided while building, 2026-11-30).
-- A new version made in the Gallery (Edit, Upscale, Revoice) joins its stack's tile at once (the cover unless the cover
-  is starred, the count grows); the 5 s refresh replaces a stack's tile when its cover changed (decided while
-  building, 2026-11-30).
+  and Delete N takes… on the stack's menu act on the members that match the list's filters and search, the same N
+  as the tile's ×N (at most 200) (decided while building, 2026-11-30).
+- A new version made in the Gallery (Edit, Upscale, Revoice) joins its stack's tile, read again at once (the server
+  knows a made cover and the filters' count); the 5 s refresh replaces a stack's tile when its cover changed and
+  moves a stack that grew to the top (decided while building, 2026-11-30).
+- The Versions strip reads the whole stack (up to 200, oldest first) for every take and hides when it is the take
+  alone; the tile's ×N counts only the filtered members, so it cannot decide that (decided while building,
+  2026-11-30).
 - The Assistant's screen action `filter` takes `stack` (the toggle) and `stack_id` (open a stack); `search_takes` and
   helm mcp take `stack_id` (decided while building, 2026-11-30).
 - Phase 3 stays in API 1.126 (unreleased, the same branch as stacks): `Take.place`, `place`, `source=magic` and

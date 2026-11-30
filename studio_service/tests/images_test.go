@@ -133,6 +133,9 @@ func TestImageInputs(t *testing.T) {
 	if got, _ := json.Marshal(take["parents"]); string(got) != `["`+second+`","`+first+`"]` {
 		t.Fatalf("parents %s", got)
 	}
+	if take["stack_id"] != takeID { // API 1.126: references (a workflow offered for no action) stack nothing
+		t.Fatal("a reference stacked the take", take["stack_id"])
+	}
 	if got, _ := json.Marshal(take["made_with"].(map[string]any)["inputs"].(map[string]any)["echo.refs"]); !bytes.Contains(got, []byte(`{"take_id":"`+first+`"}`)) || bytes.Contains(got, []byte("key")) {
 		t.Fatalf("made_with %s", got)
 	}

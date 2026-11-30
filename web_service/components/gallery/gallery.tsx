@@ -190,11 +190,14 @@ const usesOf = (id: string) =>
     (r) => r.uses,
   );
 
-/** A stack's members (API 1.126). ponytail: one page of 200; a stack larger than that is not expected. */
-const membersOf = (stackId: string) =>
-  ok(api.GET("/v1/studio/takes", { params: { query: { stack_id: stackId, limit: 200 } } })).then(
-    (p) => p.takes.map((t) => t.id),
-  );
+/** A stack's members that match the list's filters and search, as its tile counts them (API 1.126). ponytail: one
+ * page of 200; a stack larger than that is not expected. */
+const membersOf = (stackId: string, f: Filter, q: string) =>
+  ok(
+    api.GET("/v1/studio/takes", {
+      params: { query: { ...takeQuery({ ...f, stack: false, stack_id: stackId }, q), limit: 200 } },
+    }),
+  ).then((p) => p.takes.map((t) => t.id));
 const del = (id: string) =>
   ok(api.DELETE("/v1/studio/takes/{take_id}", { params: { path: { take_id: id } } }));
 const patch = (id: string, body: S<"TakePatch">) =>
@@ -639,6 +642,13 @@ export function Gallery({
       )
       .catch((e) => setActionError(message(e)));
 
+  /** A new version into the list (joinStack); its stack's tile read again. */
+  const joined = (made: Take, from: string) => {
+    const tile = takes?.find((x) => x.stack && x.stack_id === made.stack_id && x.id !== made.id);
+    setTakes((list) => list && joinStack(list, made, from));
+    if (tile) void refreshStack(tile);
+  };
+
   /** Save as new: the new take goes next to the original and is selected, with the toast. */
   async function saveNew(from: Take, tool: string, input: Record<string, unknown>) {
     setSaved({ saving: true });
@@ -646,7 +656,7 @@ export function Gallery({
     try {
       const t = await saveAsNew(tool, input);
       remember([t]);
-      setTakes((list) => list && joinStack(list, t, from.id));
+      joined(t, from.id);
       setEditing(null);
       setCurrentId(t.id);
       setSaved({ saving: false, take: t, from: from.id });
@@ -969,7 +979,7 @@ export function Gallery({
   function withStack(t: Take, items: Item[]): Item[] {
     const n = filter.stack_id ? 0 : stackCount(t);
     const all = (f: (ids: string[]) => void) => () =>
-      void act(async () => f(await membersOf(t.stack_id)));
+      void act(async () => f(await membersOf(t.stack_id, filter, query)));
     const extra = (
       n
         ? [
@@ -1637,7 +1647,7 @@ export function Gallery({
           onMade={(made) => {
             const from = upscaling;
             remember([made]);
-            setTakes((list) => list && joinStack(list, made, from.id));
+            joined(made, from.id);
           }}
           onShow={(made) => {
             setUpscaling(null);
@@ -1654,7 +1664,7 @@ export function Gallery({
           onMade={(made) => {
             const from = revoicing;
             remember([made]);
-            setTakes((list) => list && joinStack(list, made, from.id));
+            joined(made, from.id);
           }}
           onShow={(made) => {
             setRevoicing(null);
@@ -1681,7 +1691,7 @@ export function Gallery({
             onClick={() => {
               const t = stackDel;
               setStackDel(null);
-              if (t) void act(async () => bulk(del, remove, await membersOf(t.stack_id)));
+              if (t) void act(async () => bulk(del, remove, await membersOf(t.stack_id, filter, query)));
             }}
           >
             Delete
@@ -2100,13 +2110,12 @@ export const memberLine = (t: Take) =>
  * the stack is the take alone. */
 function Versions({ take: t, onPick }: { take: Take; onPick: (t: Take) => void }) {
   const [stack, setStack] = useState<{ id: string; list: Take[] } | null>(null);
-  const alone = t.stack?.count === 1; // a stack's tile that stands for itself alone: nothing to read
   useEffect(() => {
-    if (alone) return;
     let stop = false;
+    // the whole stack, not the filtered count: a tile's count is only its matching members
     ok(
       api.GET("/v1/studio/takes", {
-        params: { query: { stack_id: t.stack_id, order: "oldest", limit: 50 } },
+        params: { query: { stack_id: t.stack_id, order: "oldest", limit: 200 } },
       }),
     )
       .then((p) => !stop && setStack({ id: t.stack_id, list: p.takes }))
@@ -2114,8 +2123,8 @@ function Versions({ take: t, onPick }: { take: Take; onPick: (t: Take) => void }
     return () => {
       stop = true;
     };
-  }, [t.stack_id, t.id, alone]);
-  const list = stack?.id === t.stack_id && !alone ? stack.list : [];
+  }, [t.stack_id, t.id]);
+  const list = stack?.id === t.stack_id ? stack.list : [];
   if (list.length < 2) return null;
   return (
     <div className="flex flex-col gap-1.5">

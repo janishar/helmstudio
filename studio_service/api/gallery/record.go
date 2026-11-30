@@ -34,6 +34,9 @@ type Output struct {
 	Audio                     *dto.AudioInfo // API 1.30: an audio output's length and sample rate
 	Thumb                     *dto.Poster    // API 1.48: an image's or a video's thumbnail
 	Sound                     string         // API 1.79, kind audio: its workflow's class ("" is voice)
+	// API 1.126: a version of its first parent (Upscale, Revoice, Make views, an offered edit): it joins that parent's
+	// stack when of the same kind; otherwise its run's first take of its kind's (the takes_stack_new trigger)
+	Version bool
 }
 
 // contentTypes maps a run output key's extension to its content type.
@@ -78,9 +81,13 @@ func Record(ctx context.Context, tx pgx.Tx, output Output) (string, error) {
 			return id, err
 		}
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO take_parents (take_id, parent_id, owner_id, idx)
+	if _, err = tx.Exec(ctx, `INSERT INTO take_parents (take_id, parent_id, owner_id, idx)
 		SELECT $1, parent, $2, idx - 1 FROM unnest($3::uuid[]) WITH ORDINALITY AS u(parent, idx)
-		ON CONFLICT DO NOTHING`, id, output.OwnerID, output.Parents)
+		ON CONFLICT DO NOTHING`, id, output.OwnerID, output.Parents); err != nil || !output.Version {
+		return id, err
+	}
+	_, err = tx.Exec(ctx, `UPDATE takes c SET stack_id = p.stack_id FROM takes p
+		WHERE c.id = $1 AND p.id = $2 AND p.owner_id = c.owner_id AND p.kind = c.kind`, id, output.Parents[0])
 	return id, err
 }
 

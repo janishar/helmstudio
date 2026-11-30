@@ -2,8 +2,10 @@
 -- Stacks (API 1.126, plan 49 phase 2; contracts/README.md "Stacks"): a take's versions and seeds share a stack_id.
 -- The rule lives in two triggers so every path that stores a take or a lineage edge follows it:
 --   * a new take: its run's first take of its kind's stack (seeds), else its own id;
---   * a first-parent edge (idx 0) to a parent of the same kind: the child, and the takes stacked under it, move to the
---     parent's stack (edits, upscales, revoices, retakes, views; an import's lineage that lands later).
+--   * a first-parent edge (idx 0) to a parent of the same kind, from a take made without a run (a tool's edit, Save
+--     with the video, an import's lineage that lands later): the child, and the takes stacked under it, move to the
+--     parent's stack. A run's take is stacked by gallery.Record (Output.Version: Upscale, Revoice, Make views, an
+--     offered edit given its take directly); exports, baked clips and a reference's takes never follow a parent.
 -- cover_at: Make cover (TakePatch cover) marks the stack's cover; the latest one wins.
 ALTER TABLE takes ADD COLUMN stack_id uuid, ADD COLUMN cover_at timestamptz;
 
@@ -27,7 +29,8 @@ BEGIN
     RETURN NEW;
   END IF;
   SELECT p.stack_id INTO target FROM takes p JOIN takes c ON c.id = NEW.take_id
-    WHERE p.id = NEW.parent_id AND p.kind = c.kind AND p.stack_id <> c.stack_id;
+    WHERE p.id = NEW.parent_id AND p.kind = c.kind AND p.stack_id <> c.stack_id
+      AND c.run_id IS NULL AND c.source IN ('tool', 'create', 'import');
   IF target IS NOT NULL THEN
     UPDATE takes SET stack_id = target WHERE id = NEW.take_id OR (stack_id = NEW.take_id AND owner_id = NEW.owner_id);
   END IF;
@@ -37,7 +40,9 @@ END $$;
 CREATE TRIGGER take_parents_stack AFTER INSERT ON take_parents FOR EACH ROW EXECUTE FUNCTION take_parents_stack();
 
 -- the backfill, as System (forced row-level security; set_config is local to this transaction): each take's stack is
--- the top of its same-kind first-parent chain; a chain top that is not its run's first take of its kind joins that one
+-- the top of its same-kind first-parent chain, following only versions (the triggers' takes without a run; a run's
+-- Upscale, Revoice or Make views; offered edits from before are not told apart from references here, so they stay
+-- alone); a chain top that is not its run's first take of its kind joins that one
 SELECT set_config('app.role', 'system', true);
 WITH RECURSIVE up (id, top, depth) AS (
   SELECT id, id, 0 FROM takes
@@ -46,7 +51,10 @@ WITH RECURSIVE up (id, top, depth) AS (
     JOIN takes c ON c.id = up.top
     JOIN take_parents e ON e.take_id = c.id AND e.idx = 0
     JOIN takes p ON p.id = e.parent_id AND p.kind = c.kind
-  WHERE up.depth < 50
+  WHERE up.depth < 50 AND ((c.run_id IS NULL AND c.source IN ('tool', 'create', 'import'))
+    OR c.made_with->>'workflow_id' IN ('revoice', 'revoice-audio', 'echo-revoice', 'echo-revoice-audio', 'upscale',
+      'echo-upscale')
+    OR EXISTS (SELECT 1 FROM magic_runs m WHERE m.run_id = c.run_id AND m.asset IS NOT NULL))
 )
 UPDATE takes t SET stack_id = s.top
 FROM (SELECT DISTINCT ON (id) id, top FROM up ORDER BY id, depth DESC) s WHERE t.id = s.id;

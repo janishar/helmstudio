@@ -691,20 +691,25 @@ func TestImageInputLtx(t *testing.T) {
 
 // API 1.126 (contracts/README.md, Stacks): seeds and same-kind versions share a stack; a video made from an image
 // starts its own; stack=true lists one cover per stack with its matching count, pages without gaps; stack_id lists the
-// members; Make cover and a star pick the cover; a lineage edge that lands later moves the child's stack.
+// members; Make cover and a star pick the cover; a lineage edge that lands later moves the child's stack; a run's take
+// follows its first parent only as a version (Output.Version), and an export never does.
 func TestStacks(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	seed0, seed1 := f.record(0, "a toy shop"), f.record(1, "a toy shop")
 	other := f.record(2, "") // the same run: a third seed
-	// an edit of seed1 in another run; a video made from seed0; a lone take of a third run
+	// a tool's edit of seed1; a video made from seed0 by a run; a lone import
 	edit, video, lone := utility.NewID(), utility.NewID(), utility.NewID()
-	for i, run := range []string{utility.NewID(), utility.NewID(), utility.NewID()} {
-		f.system(`INSERT INTO runs (id, owner_id, session_id, workflow_id, env, inputs, status) VALUES ($1, $2, $3, 'echo', 'fake', '{}', 'done')`,
-			run, userA, f.sessionID)
+	for i, run := range []*string{nil, ptr(utility.NewID()), nil} {
+		if run != nil {
+			f.system(`INSERT INTO runs (id, owner_id, session_id, workflow_id, env, inputs, status) VALUES ($1, $2, $3, 'echo', 'fake', '{}', 'done')`,
+				*run, userA, f.sessionID)
+		}
 		id, kind, parents := []string{edit, video, lone}[i], []string{"image", "video", "image"}[i], [][]string{{seed1}, {seed0}, nil}[i]
+		source := []string{"tool", "create", "import"}[i]
 		f.system(`INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, bytes, session_id, run_id, output_idx, ready)
-			VALUES ($1, $2, $3, 'create', 'x', $6, 'image/png', 1, $4, $5, 0, true)`, id, userA, kind, f.sessionID, run, "u/k/"+id)
+			VALUES ($1, $2, $3, $7, 'x', $6, 'image/png', 1, $4, $5, CASE WHEN $5::uuid IS NULL THEN NULL ELSE 0 END, true)`,
+			id, userA, kind, f.sessionID, run, "u/k/"+id, source)
 		for idx, parent := range parents {
 			f.system(`INSERT INTO take_parents (take_id, parent_id, owner_id, idx) VALUES ($1, $2, $3, $4)`, id, parent, userA, idx)
 		}
@@ -788,6 +793,33 @@ func TestStacks(t *testing.T) {
 	if stackOf(lone) != seed0 {
 		t.Fatal("a later first parent did not move the stack")
 	}
+	// a run's take with an image of the same kind as its first parent: a reference stays alone, a version joins it
+	recordOf := func(version bool) string {
+		run := utility.NewID()
+		f.system(`INSERT INTO runs (id, owner_id, session_id, workflow_id, env, inputs, status) VALUES ($1, $2, $3, 'echo', 'fake', '{}', 'done')`,
+			run, userA, f.sessionID)
+		var id string
+		if err := common.System(ctx, f.pool, func(tx pgx.Tx) (err error) {
+			id, err = Record(ctx, tx, Output{OwnerID: userA, SessionID: f.sessionID, RunID: run, Key: "u/" + userA + "/runs/" + run + "/0.png",
+				Kind: "image", Bytes: 10, MadeWith: dto.MadeWith{WorkflowID: "echo", Inputs: map[string]any{}},
+				Parents: []string{seed1}, Version: version})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	if ref, version := recordOf(false), recordOf(true); stackOf(ref) != ref || stackOf(version) != seed0 {
+		t.Fatal("a reference joined a stack, or a version did not", stackOf(ref), stackOf(version))
+	}
+	// an export of a video joins nothing
+	export := utility.NewID()
+	f.system(`INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, bytes, ready)
+		VALUES ($1, $2, 'video', 'export', 'x', $3, 'video/mp4', 1, true)`, export, userA, "u/k/"+export)
+	f.system(`INSERT INTO take_parents (take_id, parent_id, owner_id, idx) VALUES ($1, $2, $3, 0)`, export, video, userA)
+	if stackOf(export) != export {
+		t.Fatal("an export joined its first clip's stack")
+	}
 }
 
 // Migration 00074's backfill: takes stored before 1.126 get their stack by the same rule.
@@ -814,8 +846,9 @@ func TestStacksBackfill(t *testing.T) {
 	if err := goose.UpTo(db, ".", 73); err != nil {
 		t.Fatal(err)
 	}
-	session, run := utility.NewID(), utility.NewID()
+	session, run, run2 := utility.NewID(), utility.NewID(), utility.NewID()
 	a, b, c, d, e := utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID()
+	g, h := utility.NewID(), utility.NewID() // a run's take made with a as a reference; an export of d
 	tx, err := db.Begin()
 	if err != nil {
 		t.Fatal(err)
@@ -828,14 +861,18 @@ func TestStacksBackfill(t *testing.T) {
 		{`INSERT INTO sessions (id, owner_id, title) VALUES ($1, $2, 'S')`, []any{session, userA}},
 		{`INSERT INTO runs (id, owner_id, session_id, workflow_id, env, inputs, status) VALUES ($1, $2, $3, 'echo', 'fake', '{}', 'done')`,
 			[]any{run, userA, session}},
+		{`INSERT INTO runs (id, owner_id, session_id, workflow_id, env, inputs, status) VALUES ($1, $2, $3, 'echo', 'fake', '{}', 'done')`,
+			[]any{run2, userA, session}},
 		{`INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, bytes, run_id, output_idx, ready) VALUES
 			($1, $6, 'image', 'create', 'a', 'k1', 'image/png', 1, $7, 0, true),
 			($2, $6, 'image', 'create', 'b', 'k2', 'image/png', 1, $7, 1, true),
 			($3, $6, 'image', 'tool', 'c', 'k3', 'image/png', 1, NULL, NULL, true),
 			($4, $6, 'video', 'create', 'd', 'k4', 'video/mp4', 1, NULL, NULL, true),
-			($5, $6, 'image', 'upload', 'e', 'k5', 'image/png', 1, NULL, NULL, true)`, []any{a, b, c, d, e, userA, run}},
-		{`INSERT INTO take_parents (take_id, parent_id, owner_id, idx) VALUES ($1, $2, $4, 0), ($3, $5, $4, 0)`,
-			[]any{c, b, d, userA, a}},
+			($5, $6, 'image', 'upload', 'e', 'k5', 'image/png', 1, NULL, NULL, true),
+			($8, $6, 'image', 'create', 'g', 'k6', 'image/png', 1, $10, 0, true),
+			($9, $6, 'video', 'export', 'h', 'k7', 'video/mp4', 1, NULL, NULL, true)`, []any{a, b, c, d, e, userA, run, g, h, run2}},
+		{`INSERT INTO take_parents (take_id, parent_id, owner_id, idx) VALUES ($1, $2, $4, 0), ($3, $5, $4, 0), ($6, $5, $4, 0),
+			($7, $3, $4, 0)`, []any{c, b, d, userA, a, g, h}},
 	} {
 		if _, err := tx.Exec(q.query, q.args...); err != nil {
 			t.Fatal(err)
@@ -862,7 +899,7 @@ func TestStacksBackfill(t *testing.T) {
 		}
 		got[id] = stack
 	}
-	if want := map[string]string{a: a, b: a, c: a, d: d, e: e}; fmt.Sprint(got) != fmt.Sprint(want) {
+	if want := map[string]string{a: a, b: a, c: a, d: d, e: e, g: g, h: h}; fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("stacks %v, want %v", got, want)
 	}
 }
@@ -957,3 +994,5 @@ func TestPlaces(t *testing.T) {
 		t.Fatal("a deleted board")
 	}
 }
+
+func ptr[T any](v T) *T { return &v }

@@ -5958,7 +5958,7 @@ export interface components {
             batch_id?: string | null;
             /**
              * Format: uuid
-             * @description from 1.126: the stack it belongs to, set when it is stored: its first parent's when that parent is of its kind, else that of its run's first take of its kind (seeds), else its own id (contracts/README.md, Stacks)
+             * @description from 1.126: the stack it belongs to, set when it is stored: its first parent's when it is a version of that parent (an edit, an upscale, a revoice, a view; never a reference, an export or a baked clip) of its kind, else that of its run's first take of its kind (seeds), else its own id (contracts/README.md, Stacks)
              */
             stack_id: string;
             /** @description from 1.126, only on the items of GET /v1/studio/takes with `stack=true` (absent otherwise): the stack this cover stands for */

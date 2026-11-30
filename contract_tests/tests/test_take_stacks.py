@@ -1,7 +1,8 @@
-"""Stacks (API 1.126; contracts/README.md, Stacks): a take made from a take of its kind joins that take's stack
-(`stack_id`); `stack=true` lists one cover per stack with `stack.count`, filters apply to members first, pages follow
-their own cursor; `stack_id` lists the members; `cover: true` makes the cover; another user's stack is empty.
-Lineage comes from the fake echo workflow's `echo.refs`: skipped when it has none."""
+"""Stacks (API 1.126; contracts/README.md, Stacks): a version of a take of its kind (here a Repaint, an offered
+action given its take directly) joins that take's stack (`stack_id`); a run given a take as a reference (the fake echo
+workflow's `echo.refs`, offered for no action) stays alone; `stack=true` lists one cover per stack with
+`stack.count`, filters apply to members first, pages follow their own cursor; `stack_id` lists the members;
+`cover: true` makes the cover; another user's stack is empty."""
 
 import uuid
 
@@ -9,35 +10,60 @@ import pytest
 from helpers import QUICK, STUDIO, all_takes, new_session, ok, ref, start_run, take_of_run, wait_run
 
 TOKEN = uuid.uuid4().hex[:12]  # a word only this module's prompts contain
+MUSIC, REPAINT = "echo-music", "echo-repaint"
 
 
 @pytest.fixture(scope="module", autouse=True)
-def echo_refs(api) -> None:
-    schema = ok(api.get(f"{STUDIO}/workflows/echo"))["node_schemas"]["echo/echo"]
-    refs = {p["name"]: p for p in schema["params"]}.get("refs")
-    if not refs or refs.get("item") != {"image": "Image"}:
-        pytest.skip("the echo workflow has no image rows param")
+def echo_repaint(api) -> None:
+    ids = {w["id"] for w in ok(api.get(f"{STUDIO}/workflows"))["workflows"]}
+    if not {MUSIC, REPAINT} <= ids:
+        pytest.skip("the fake runner has no echo-music or echo-repaint workflow")
 
 
-def run_take(client, sid: str, prompt: str, *parents: str) -> dict:
-    run = start_run(
-        client,
-        sid,
-        QUICK | {"prompt.text": f"{TOKEN} {prompt}", "echo.refs": [ref(p) for p in parents]},
-    )
+def song(client, sid: str, prompt: str, source: str | None = None) -> dict:
+    """A song (echo-music), or a Repaint of `source`."""
+    if source:
+        wf, inputs = (
+            REPAINT,
+            {"repaint.source": {"take_id": source}, "repaint.span": {"start": 0.5, "end": 1}},
+        )
+    else:
+        wf, inputs = (
+            MUSIC,
+            {"music.lyrics": "[verse]\nla la", "music.seconds": 4, "music.delay_ms": 0},
+        )
+    run = start_run(client, sid, inputs | {"prompt.text": f"{TOKEN} {prompt}"}, wf)
+    assert wait_run(client, run["id"])["status"] == "succeeded"
+    return take_of_run(client, run["id"])
+
+
+def echo(client, sid: str, *refs: str) -> dict:
+    """An echo picture, given `refs` as references."""
+    run = start_run(client, sid, QUICK | {"echo.refs": [ref(r) for r in refs]})
     assert wait_run(client, run["id"])["status"] == "succeeded"
     return take_of_run(client, run["id"])
 
 
 @pytest.fixture(scope="module")
 def made(api) -> dict:
-    """A reference, its edit and the edit's edit (one stack), and a lone take, oldest first."""
+    """A song, its repaint and the repaint's repaint (one stack), and a lone song, oldest first."""
     sid = new_session(api, "Contract stacks")["id"]
-    first = run_take(api, sid, "toy shop")
-    edit = run_take(api, sid, "toy shop edit", first["id"])
-    again = run_take(api, sid, "toy shop again", edit["id"])
-    lone = run_take(api, sid, "fox crossing")
+    first = song(api, sid, "toy shop")
+    edit = song(api, sid, "toy shop edit", first["id"])
+    again = song(api, sid, "toy shop again", edit["id"])
+    lone = song(api, sid, "fox crossing")
     return {"sid": sid, "first": first, "edit": edit, "again": again, "lone": lone}
+
+
+def test_a_reference_stacks_nothing(api):
+    schema = ok(api.get(f"{STUDIO}/workflows/echo"))["node_schemas"]["echo/echo"]
+    refs = {p["name"]: p for p in schema["params"]}.get("refs")
+    if not refs or refs.get("item") != {"image": "Image"}:
+        pytest.skip("the echo workflow has no image rows param")
+    sid = new_session(api, "Contract stacks: references")["id"]
+    picture = echo(api, sid)
+    take = echo(api, sid, picture["id"])
+    assert take["parents"] == [picture["id"]] and take["stack_id"] == take["id"]
 
 
 def test_stack_ids(made):

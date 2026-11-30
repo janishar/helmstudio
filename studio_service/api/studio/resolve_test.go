@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/helmstudio/studio_service/api/studio/model"
 	"github.com/helmstudio/studio_service/registry"
 )
 
@@ -240,5 +241,50 @@ func TestExpandImageLines(t *testing.T) {
 	parsed, _ = batchBody(t, `{"workflow_id":"qwen-image","rows":{"lines":{"param":"encode.refs","values":["nope"]}}}`)
 	if _, _, detail := expand(qwen(t), parsed, func() int64 { return 0 }); detail != `row 1: encode.refs[1].image: must be {"take_id": <uuid>}` {
 		t.Fatal(detail)
+	}
+}
+
+// API 1.126 (plan 49): which runs' takes are versions of their first parent and join its stack.
+func TestVersionRule(t *testing.T) {
+	var r registry.Registry
+	withHosts(&r, "fake.fake")
+	for _, kind := range []string{"nodes", "workflows"} {
+		data, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "fixtures", "registry", kind+".valid.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.SetRegistry("fake.fake."+kind, data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	graph := func(id string, set func(map[string]registry.Node)) []byte {
+		w, _ := r.Workflow(id)
+		set(w.Nodes)
+		data, _ := json.Marshal(w.Nodes)
+		return data
+	}
+	retake := graph("echo-retake", func(n map[string]registry.Node) { n["retake"].Params["source"] = map[string]any{"take_id": "v"} })
+	refs := graph("echo", func(n map[string]registry.Node) {
+		n["echo"].Params["refs"] = []any{map[string]any{"image": map[string]any{"take_id": "a"}}}
+	})
+	run := func(workflow string, nodes []byte) model.Run { return model.Run{WorkflowID: workflow, Nodes: nodes} }
+	for _, c := range []struct {
+		name         string
+		run          model.Run
+		lineage      []string
+		magic, asset bool
+		want         bool
+	}{
+		{"an offered edit given its take", run("echo-retake", retake), []string{"v"}, false, false, true},
+		{"its first parent by a mention", run("echo-retake", retake), []string{"m", "v"}, false, false, false},
+		{"a workflow offered for no action (references)", run("echo", refs), []string{"a"}, false, false, false},
+		{"Upscale", run("upscale", nil), []string{"v"}, true, false, true},
+		{"a board frame", run("echo-retake", retake), []string{"v"}, true, false, false},
+		{"Make views", run("echo", refs), []string{"a"}, true, true, true},
+		{"no parent", run("upscale", nil), nil, false, false, false},
+	} {
+		if got := versionRule(&r, c.run, c.lineage, c.magic, c.asset); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
 	}
 }

@@ -71,6 +71,7 @@ function serve() {
       const q = (init.params as { query: Record<string, unknown> }).query;
       queries.push(q);
       if (q.stack_id && q.stack) return { data: page() };
+      if (q.stack_id === lone.stack_id) return { data: page(lone) };
       return { data: q.stack_id ? page(ref, edit, up) : page(cover, lone) };
     },
     "/v1/studio/takes/{take_id}": () => ({ data: { ...lone, children: [] } }),
@@ -174,6 +175,16 @@ describe("Stacks (plan 49 phase 2)", () => {
     expect(tile(lone.title)).toBeTruthy();
   });
 
+  it("a stack's menu acts on the members that match the list's filters, as its count does", async () => {
+    const { queries, patched } = serve();
+    render(<Gallery initial={page(cover, lone)} batch={{ id: "b1", title: "Batch" }} />);
+    fireEvent.contextMenu(tile(cover.title), { button: 2, clientX: 10, clientY: 10 });
+    await waitFor(() => expect(labels()).toContain("Star all"));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Star all/ }));
+    await waitFor(() => expect(patched).toHaveLength(3));
+    expect(queries).toContainEqual({ batch_id: "b1", stack_id: ref.id, limit: 200 });
+  });
+
   it("a version in an opened stack offers Make cover (not on the cover); Stack off offers Show in stack", async () => {
     const { patched, queries } = serve();
     render(<Gallery initial={page(cover, lone)} />);
@@ -207,17 +218,17 @@ describe("Stacks (plan 49 phase 2)", () => {
     const { queries } = serve();
     render(<Gallery initial={page(cover, lone)} />);
     const strip = await screen.findByRole("group", { name: "Versions" });
-    expect(queries).toContainEqual({ stack_id: ref.id, order: "oldest", limit: 50 });
+    expect(queries).toContainEqual({ stack_id: ref.id, order: "oldest", limit: 200 });
     expect(
       within(strip)
         .getAllByRole("button")
         .map((b) => b.textContent),
     ).toEqual(["Toy repair shop", "Edit", "Up"]);
     expect(within(strip).getAllByRole("button")[2].getAttribute("aria-pressed")).toBe("true");
-    // a lone stack's tile reads nothing and shows no strip
+    // a stack of the take alone shows no strip
     fireEvent.click(tile(lone.title));
     await waitFor(() => expect(screen.queryByRole("group", { name: "Versions" })).toBeNull());
-    expect(queries.filter((q) => q.stack_id === lone.stack_id)).toHaveLength(0);
+    expect(queries).toContainEqual({ stack_id: lone.stack_id, order: "oldest", limit: 200 });
   });
 });
 
