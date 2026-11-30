@@ -127,8 +127,12 @@ def test_script(api, api_b):
     assert "sc1" not in plan["order"]
 
     # Send leaves the Script lane out
-    sent = ok(api.post(f"{base}/send", json={"revision": rev, "dry_run": True}))["plan"]
-    assert all(g.get("lane") != "script" for g in sent["goes"])
+    # (the board has a scene and an unrun frame, no shot: a scene is never something to send)
+    r = api.post(f"{base}/send", json={"revision": rev, "dry_run": True})
+    assert (
+        r.status_code == 422
+        and r.json()["detail"] == "Nothing to send: add a shot with a take first."
+    ), r.text
 
     # the agent view: the scene with its request; its assets in use there
     view = ok(api.get(f"{base}?view=agent"))
