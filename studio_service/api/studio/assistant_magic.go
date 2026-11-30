@@ -490,6 +490,15 @@ func (s *Service) magicRun(ctx context.Context, caller common.Caller, call magic
 	var started []dto.MagicStarted
 	if len(ids) > 0 { // board frames never ask (plan 39 §45.8)
 		framesPick := map[string]any{"blocks": ids}
+		if a.Panels != nil { // a panel pick redraws only its panels, never the whole frame
+			var picks []dto.MagicPanelPick
+			for _, p := range a.Panels {
+				if slices.Contains(ids, p.Block) {
+					picks = append(picks, p)
+				}
+			}
+			framesPick = map[string]any{"panels": picks}
+		}
 		if a.Look != nil {
 			framesPick["look"] = *a.Look
 		}

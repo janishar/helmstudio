@@ -109,6 +109,16 @@ func TestShotFromPanels(t *testing.T) {
 	if _, detail := resolve(ltx, inputs); detail != "" {
 		t.Fatal(detail)
 	}
+	// keys on one frame (1-frame panels, a shot shorter than its frame): the first kept, the run not refused
+	crowded := fp.pics
+	crowded.Keys = []keyframe{{Take: t1, S: 0}, {Take: t2, S: 0.04}, {Take: t3, S: 90}, {Take: t2, S: 99}}
+	inputs = standardInputs(ltx, d, shot, crowded, "", 42)
+	if rows := inputs["keyframes.images"].([]any); len(rows) != 2 || rows[0].(map[string]any)["image"].(map[string]any)["take_id"] != t1 {
+		t.Fatal(rows)
+	}
+	if _, detail := resolve(ltx, inputs); detail != "" {
+		t.Fatal(detail)
+	}
 
 	// a panel with no take in the look stops it, by number
 	ps = magic.Panels(frame)

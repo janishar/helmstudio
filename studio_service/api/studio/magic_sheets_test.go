@@ -52,9 +52,12 @@ func TestMagicSheets(t *testing.T) {
 	if !slices.Equal(a.Sheet, []string{"t2", "t1", "t3"}) || a.Views["t2"] != "Turnaround" {
 		t.Fatal(a.Sheet, a.Views)
 	}
-	// a remade sheet: the last sheet; a named view: the first take
+	// a remade sheet: the latest sheet (in front); a named view: the first take
 	if sheetRef(a, "Turnaround") != "t2" || sheetRef(a, "Front") != "t2" || sheetRef(&magic.Asset{}, "Turnaround") != "" {
 		t.Fatal("refs")
+	}
+	if !addView(d, "a1", "t4", "Turnaround", true) || sheetRef(a, "Turnaround") != "t4" {
+		t.Fatal("a second sheet: the newest is the reference", a.Sheet)
 	}
 	a.Sheet = []string{"t1", "t2"}
 	if sheetRef(a, "Turnaround") != "t2" || sheetRef(a, "smiling") != "t1" {

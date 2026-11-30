@@ -138,13 +138,13 @@ func sheetSize(kind string, t magic.Target) (float64, float64) {
 	return math.Round(w * k), math.Round(h * k)
 }
 
-// sheetRef is the reference of a run of view on asset a: a sheet remade keeps its last sheet's face; anything else (or
-// a first sheet) the asset's first sheet take; "" with an empty sheet.
+// sheetRef is the reference of a run of view on asset a: a sheet remade keeps its latest sheet's face (a new sheet goes
+// in front, addView); anything else (or a first sheet) the asset's first sheet take; "" with an empty sheet.
 func sheetRef(a *magic.Asset, view string) string {
 	if isSheet(view) {
-		for i := len(a.Sheet) - 1; i >= 0; i-- {
-			if isSheet(a.Views[a.Sheet[i]]) {
-				return a.Sheet[i]
+		for _, t := range a.Sheet {
+			if isSheet(a.Views[t]) {
+				return t
 			}
 		}
 	}

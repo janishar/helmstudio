@@ -460,3 +460,28 @@ func TestAssistantEditToH3References(t *testing.T) {
 		}
 	}
 }
+
+// Plan 51 review: run_blocks with a panel pick that asks first (Ask) redraws only the panels picked, not the frame.
+func TestAssistantRunPanelsAsk(t *testing.T) {
+	e := setup(t)
+	e.assistantOn()
+	thread := e.call(userA, "POST", "/v1/studio/assistant/threads", map[string]any{"client_id": tabA}, 201)["id"].(string)
+	doc := magicRunBoard(e.clipTake(userA, 2, true, nil))
+	doc["lanes"] = append([]any{map[string]any{"id": "story", "name": "Storyboard", "role": "storyboard"}}, doc["lanes"].([]any)...)
+	doc["blocks"] = append(doc["blocks"].([]any), map[string]any{"id": "f1", "lane": "story", "at": 0, "length": 48,
+		"kind": "frame", "name": "Frame 1", "request": map[string]any{"kind": "frame", "prompt": "rain",
+			"panels": []any{map[string]any{"id": "p1", "length": 24, "action": "waits"}, map[string]any{"id": "p2", "length": 24, "action": "runs"}}},
+		"takes": []string{}, "effects": []any{}})
+	id := e.call(userA, "POST", "/v1/studio/magic/boards", map[string]any{"name": "Rain", "doc": doc}, 201)["id"].(string)
+	raw, _ := json.Marshal(map[string]any{"board_id": id, "revision": 1, "panels": []any{map[string]any{"block": "f1", "panel": "p2"}}})
+	r := e.service.Tool(context.Background(), &message.ToolsRequest{OwnerID: userA, ThreadID: thread,
+		CallID: thread + ":1:1", Tool: "run_blocks", Args: raw, Ask: true})
+	if r.Code != "" {
+		t.Fatal(r)
+	}
+	out, _ := json.Marshal(r)
+	b := e.call(userA, "GET", "/v1/studio/magic/boards/"+id, nil, 200)
+	if runs := b["runs"].([]any); len(runs) != 1 {
+		t.Fatal(string(out), runs)
+	}
+}

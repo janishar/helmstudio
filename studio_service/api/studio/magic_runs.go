@@ -887,10 +887,17 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 	if path, p, ok := param("first"); ok && len(pics.Keys) > 0 && p.Type != "image" { // API 1.127: panels as keyframes
 		rows, at := []any{}, rowField(p, "seconds")
 		end := math.Floor((frames-1)/fps*10) / 10 // the clip's last frame, on the 0.1 s grid
+		used := map[float64]bool{}
 		for _, k := range pics.Keys {
 			row := map[string]any{rowField(p, "Image"): map[string]any{"take_id": k.Take}}
 			if at != "" {
-				row[at] = min(math.Floor(k.S*10)/10, max(end, 0))
+				s := min(math.Floor(k.S*10)/10, max(end, 0))
+				if f := math.RoundToEven(s * fps); used[f] { // short panels or a short shot: one key per frame, the first kept
+					continue
+				} else {
+					used[f] = true
+				}
+				row[at] = s
 			}
 			rows = append(rows, row)
 		}

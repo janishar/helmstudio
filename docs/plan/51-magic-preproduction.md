@@ -477,6 +477,12 @@ Owner: "delete older boards no migration". No code reads old boards or old field
   Gallery's From: Magic filter still finds its takes, and their Place is null (as for any deleted board). Takes,
   sessions, runs and sent sequences are not touched; a run or bake finishing after it finds no row and is ignored (the
   code already did that). Down is a no-op. Test: `TestMagicOldBoardsDeleted` (decided while building, 2026-12-01).
+- Review fixes: a remade sheet's reference is the asset's newest sheet (the first in its list, where a new sheet goes);
+  the Assistant's `run_blocks` with `panels` keeps the panel pick when it asks first; LTX keyframes that land on one
+  frame (1-frame panels, a shot shorter than its frame) keep the first and drop the rest, so the run is not refused.
+  Kept as is: the inputs hash of a First and last frame or Keyframes shot still counts the Look's key (the hash has no
+  model, as for every shot), so a key change can mark such a shot out of date though its run never sends the key
+  (decided while building, 2026-12-01).
 
 ## Phases (agent-hours; the owner's order, plan 50's phases folded in once)
 
