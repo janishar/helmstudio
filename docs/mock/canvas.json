@@ -681,6 +681,16 @@
       "x": 6080,
       "y": 14395,
       "page": "timeline"
+    },
+    "StoryboardPanels.dc.html": {
+      "expand": "fill",
+      "h": 5930,
+      "is_interactive": true,
+      "title": "Magic \u00b7 storyboard panels: panels across a frame, Film / Sketch, shot mode, animatic, the Assistant, turnaround (plan 50)",
+      "w": 1440,
+      "x": 7600,
+      "y": 0,
+      "page": "timeline"
     }
   },
   "createdOnFiles": {
@@ -842,7 +852,8 @@
     "MagicReferences.dc.html",
     "SoundAndDisable.dc.html",
     "Revoice.dc.html",
-    "Upscale.dc.html"
+    "Upscale.dc.html",
+    "StoryboardPanels.dc.html"
   ],
   "pages": [
     {
