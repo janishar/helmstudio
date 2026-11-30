@@ -3,8 +3,8 @@
 alpha.10 row 3. Owner, 2026-12-01: "i want to think a magic creation with character sheet, prop sheet, story board like
 an actual high budget movie", then answers asked one by one (below), then "remove redundant features with coming of
 this new feature", "delete older boards no migration" and "also update the skills with these new changes and
-assistant instruction". Board: docs/mock/Preproduction.dc.html (frames 1-9). A plan;
-nothing is built until the owner OKs the board.
+assistant instruction". Board: docs/mock/Preproduction.dc.html (frames 1-9). **Built** (2026-12-01, owner: "Yes, build
+it"), phases 0 to 6 on branch feat/preproduction; the full suite and the release wait for the owner.
 
 This is the umbrella plan. Plan 50 ([50-storyboard-panels.md](50-storyboard-panels.md)) is its storyboard stage and is
 not repeated here; plan 50's Turnaround moved into this plan's Sheets section.
@@ -471,6 +471,12 @@ Owner: "delete older boards no migration". No code reads old boards or old field
   separate "Copy board's" step needed there; the own Look panel still has Copy board's). On a frame the own-Look rows
   sit after a divider in its existing Look › (Film, Sketch) rather than a second "Look" submenu. The Own Look's panel
   has no out-of-date bar (decided while building, 2026-12-01).
+- Phase 6 (close) as built: migration **00078** (00076 and 00077 went to phases 1 and 3) as System: deletes every
+  row of `magic_snapshots`, `magic_board_revisions`, `magic_runs` and `magic_sends`, and sets every board row
+  `deleted_at` (kept if already set) and `doc` `{}`; name and `session_id` stay, so the session stays hidden, the
+  Gallery's From: Magic filter still finds its takes, and their Place is null (as for any deleted board). Takes,
+  sessions, runs and sent sequences are not touched; a run or bake finishing after it finds no row and is ignored (the
+  code already did that). Down is a no-op. Test: `TestMagicOldBoardsDeleted` (decided while building, 2026-12-01).
 
 ## Phases (agent-hours; the owner's order, plan 50's phases folded in once)
 
