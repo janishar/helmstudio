@@ -124,12 +124,12 @@ var sheetCells = map[string][]sheetCut{
 	"character": {
 		{0, 0, 0.25, 0.5, "the front view of {name}", nil},
 		{0.75, 0, 0.25, 0.5, "the back view of {name}", cellWords(`from behind|back view|rear view|back to (?:the )?camera|walks away|walking away|walk away`)},
-		{0.25, 0, 0.25, 0.5, "the side view of {name}", cellWords(`profile|side view|side-on|from the side`)},
+		{0.25, 0, 0.25, 0.5, "the side view of {name}", cellWords(`in profile|profile (?:view|shot)|side view|side-on|from the side`)},
 		{0, 0.5, 1.0 / 3, 0.5, "a head close-up of {name}", cellWords(`close-up|close up|closeup|head shot|headshot`)},
 	},
 	"prop": {
 		{0, 0, 0.25, 0.5, "the front view of {name}", nil},
-		{0.25, 0, 0.25, 0.5, "the side view of {name}", cellWords(`profile|side view|side-on|from the side`)},
+		{0.25, 0, 0.25, 0.5, "the side view of {name}", cellWords(`in profile|profile (?:view|shot)|side view|side-on|from the side`)},
 		{0.5, 0, 0.25, 0.5, "the back view of {name}", cellWords(`from behind|back view|rear view`)},
 		{0.75, 0, 0.25, 0.5, "the top view of {name}", cellWords(`top view|top-down|overhead shot|overhead view|bird's-eye|birds-eye`)},
 		{0, 0.5, 0.5, 0.5, "a close-up of the detail of {name}", cellWords(`close-up|close up|closeup|detail shot`)},
@@ -180,13 +180,15 @@ func sheetCell(d magic.Doc, b *magic.Block, a *magic.Asset, take string) (map[st
 
 // ownWords are the view phrases of text (cells' words) about asset a (owner 2026-12-01: "Nia watches Tom walk away"
 // gave Nia her back view, and a wrong view loses the face, so when unsure the front stays). In each sentence (. ! ? ;)
-// a phrase is the nearest board asset's named (by @handle or name) before it in its comma part, else the one asset
-// that part names; a part naming none: the nearest before it in the sentence, else the sentence's one asset, else (a
-// sentence naming none) the frame's one place. Anything else is nobody's.
+// a phrase is the nearest board asset's named (by @handle or name) before it in its comma part, unless a watching word
+// or and/then/but sits between ("Nia watches him walk away", "Nia waves at Tom and walks away": nobody's); else the
+// one asset that part names; a part naming none: the sentence's one asset, else its first comma part's when that part
+// is only a name ("Tom, watched by Nia, walks away"), else (a sentence naming none) the frame's one place. Anything
+// else is nobody's. "from behind" counts only at a part's end ("Nia peeks out from behind the bus" is a direction).
 func ownWords(d magic.Doc, b *magic.Block, a *magic.Asset, cells []sheetCut, text string) string {
 	type mention struct {
-		at int
-		id string
+		at, end int
+		id      string
 	}
 	places := []string{}
 	for _, r := range reqRefs(b.Request) {
@@ -203,7 +205,7 @@ func ownWords(d magic.Doc, b *magic.Block, a *magic.Asset, cells []sheetCut, tex
 	}
 	var own []string
 	for _, s := range regexp.MustCompile(`[.!?;]`).Split(text, -1) {
-		var ms []mention
+		var all []mention
 		for _, x := range d.Assets {
 			alts := []string{}
 			if x.Handle != "" {
@@ -216,31 +218,50 @@ func ownWords(d magic.Doc, b *magic.Block, a *magic.Asset, cells []sheetCut, tex
 				continue
 			}
 			for _, m := range regexp.MustCompile(`(?i)`+strings.Join(alts, "|")).FindAllStringIndex(s, -1) {
-				ms = append(ms, mention{m[0], x.ID})
+				all = append(all, mention{m[0], m[1], x.ID})
 			}
 		}
-		slices.SortFunc(ms, func(p, q mention) int { return p.at - q.at })
+		// the longer first where two start together; a mention inside another's ("Tom" in "@tom-dad") is dropped
+		slices.SortFunc(all, func(p, q mention) int {
+			if p.at != q.at {
+				return p.at - q.at
+			}
+			return q.end - p.end
+		})
+		var ms []mention
+		for _, m := range all {
+			if len(ms) == 0 || m.at >= ms[len(ms)-1].end {
+				ms = append(ms, m)
+			}
+		}
+		first := s
+		if i := strings.Index(s, ","); i >= 0 {
+			first = s[:i]
+		}
 		for _, c := range cells[1:] {
 			for _, m := range c.Pick.FindAllStringIndex(s, -1) {
+				if rest := strings.TrimSpace(s[m[1]:]); strings.EqualFold(s[m[0]:m[1]], "from behind") && rest != "" && rest[0] != ',' {
+					continue
+				}
 				from := strings.LastIndex(s[:m[0]], ",") + 1
 				to := len(s)
 				if i := strings.Index(s[m[1]:], ","); i >= 0 {
 					to = m[1] + i
 				}
-				before := func(lo int) []mention {
-					return slices.DeleteFunc(slices.Clone(ms), func(x mention) bool { return x.at < lo || x.at >= m[0] })
-				}
 				part := slices.DeleteFunc(slices.Clone(ms), func(x mention) bool { return x.at < from || x.at >= to })
+				before := slices.DeleteFunc(slices.Clone(part), func(x mention) bool { return x.at >= m[0] })
 				who := ""
 				switch {
-				case len(before(from)) > 0:
-					who = before(from)[len(before(from))-1].id
+				case len(before) > 0:
+					if n := before[len(before)-1]; !notOwner.MatchString(s[n.end:m[0]]) {
+						who = n.id
+					}
 				case len(part) > 0:
 					who = one(part)
-				case len(before(0)) > 0:
-					who = before(0)[len(before(0))-1].id
 				case len(ms) > 0:
-					who = one(ms)
+					if who = one(ms); who == "" && ms[0].at < len(first) && strings.TrimSpace(first) == strings.TrimSpace(s[ms[0].at:min(ms[0].end, len(first))]) {
+						who = ms[0].id
+					}
 				case len(places) == 1:
 					who = places[0]
 				}
@@ -252,6 +273,10 @@ func ownWords(d magic.Doc, b *magic.Block, a *magic.Asset, cells []sheetCut, tex
 	}
 	return strings.Join(own, " ")
 }
+
+// notOwner are the words between a name and a view phrase that make the phrase another's: watching ("Nia watches him
+// walk away") or a new clause ("Nia hands Tom the key and walks away").
+var notOwner = regexp.MustCompile(`(?i)\b(?:watch\w*|sees?|seeing|saw|looks?\s+at|looking\s+at|stares?\s+at|staring\s+at|follow\w*|glances?\s+at|glancing\s+at|and|then|but)\b`)
 
 // roleLine is the role line of tag, the reference picture take of asset a in block b's run, in the model's wording w
 // (API 1.127): a sheet a frame of board d sends as one cell by the cell's words (role_cell, sheetCell), another sheet by its

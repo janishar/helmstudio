@@ -4836,15 +4836,19 @@ later phase of the same version.
   line always name the same cell; a tie or no match is the default above. The camera's words are every asset's (a
   shot size). A view phrase in the prompt or the action is only the asset's it is about (owner 2026-12-01: a wrong
   back or side view loses the face, so when unsure the front stays): in its sentence (`.` `!` `?` `;`), the nearest
-  board asset named (`@handle` or name) before it in its comma part, else the one asset that part names; a part naming
-  none: the nearest named before it in the sentence, else the sentence's one asset, else (a sentence naming none) the
-  frame's one place; anything else is nobody's. "Nia watches Tom walk away": Tom's back view, Nia's front; "From
-  behind, Nia waits": Nia's back; "Nia, in profile, looks at Bolt": Nia's side, Bolt's front:
+  board asset named (`@handle` or name, a name inside another's handle not counted) before it in its comma part,
+  unless a watching word (watch, see, saw, look / stare / glance at, follow) or and / then / but sits between (then
+  nobody's); else the one asset that part names; a part naming none: the sentence's one asset, else the sentence's
+  first comma part's asset when that part is only a name, else (a sentence naming none) the frame's one place;
+  anything else is nobody's. "from behind" counts only at the end of its comma part ("out from behind the bus" is a
+  direction). "Nia watches Tom walk away": Tom's back view, Nia's front; "Nia watches him walk away", "Nia waves at
+  Tom and walks away": nobody's; "From behind, Nia waits": Nia's back; "Tom, watched by Nia, walks away": Tom's back;
+  "Nia, in profile, looks at Bolt": Nia's side, Bolt's front:
 
   | Sheet | Words | Cell (`crop`) | Role words |
   |---|---|---|---|
   | character | from behind, back view, rear view, back to (the) camera, walks / walking / walk away | back view `{x: 0.75, y: 0, w: 0.25, h: 0.5}` | the back view of Nia |
-  | character, prop | profile, side view, side-on, from the side | left profile `{x: 0.25, …}` / side view `{x: 0.25, …}` | the side view of Nia |
+  | character, prop | in profile, profile view / shot, side view, side-on, from the side | left profile `{x: 0.25, …}` / side view `{x: 0.25, …}` | the side view of Nia |
   | character | close-up, close up, closeup, head shot, headshot; a camera starting "Close" or "Extreme close" | head facing the camera `{x: 0, y: 0.5, w: 1/3, h: 0.5}` | a head close-up of Nia |
   | prop | from behind, back view, rear view | back view `{x: 0.5, y: 0, w: 0.25, h: 0.5}` | the back view of Lamp |
   | prop | top view, top-down, overhead shot, overhead view, bird's-eye | top view `{x: 0.75, y: 0, w: 0.25, h: 0.5}` | the top view of Lamp |

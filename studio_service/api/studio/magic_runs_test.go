@@ -663,7 +663,8 @@ func TestSheetCellPick(t *testing.T) {
 	tom := &magic.Asset{ID: "a4", Kind: "character", Handle: "tom", Name: "Tom", Sheet: []string{"t1"}, Views: map[string]string{"t1": "Turnaround"}}
 	bolt := &magic.Asset{ID: "a5", Kind: "character", Name: "Bolt", Sheet: []string{"b1"}, Views: map[string]string{"b1": "Turnaround"}}
 	cafe := &magic.Asset{ID: "a6", Kind: "place", Name: "Cafe", Sheet: []string{"c1"}, Views: map[string]string{"c1": "Place sheet"}}
-	d := magic.Doc{Assets: []*magic.Asset{nia, lamp, street, tom, bolt, cafe}}
+	dad := &magic.Asset{ID: "a7", Kind: "character", Handle: "tom-dad", Name: "Dad", Sheet: []string{"d1"}, Views: map[string]string{"d1": "Turnaround"}}
+	d := magic.Doc{Assets: []*magic.Asset{nia, lamp, street, tom, bolt, cafe, dad}}
 	const front, back, side = "map[h:0.5 w:0.25 x:0 y:0]", "map[h:0.5 w:0.25 x:0.75 y:0]", "map[h:0.5 w:0.25 x:0.25 y:0]"
 	cases := []struct {
 		a              *magic.Asset
@@ -696,7 +697,22 @@ func TestSheetCellPick(t *testing.T) {
 		{nia, "Night", "", "From behind, Nia waits at the door", back, "the back view of Nia"},
 		{nia, "Night", "", "Nia, in profile, looks at Bolt", side, "the side view of Nia"},
 		{bolt, "Night", "", "Nia, in profile, looks at Bolt", front, "the front view of Bolt"},
-		{nia, "Night", "", "Tom smiles, from behind Nia watches", back, "the back view of Nia"},
+		{nia, "Night", "", "Tom smiles, from behind Nia watches", front, "the front view of Nia"}, // "from behind" mid-part: a direction
+		{nia, "Night", "", "Nia waits, seen from behind", back, "the back view of Nia"},
+		// review 2026-12-01: the nearest name is not always the one walking away
+		{nia, "Night", "", "Nia watches him walk away", front, "the front view of Nia"},
+		{nia, "Night", "", "Nia watches the stranger walk away", front, "the front view of Nia"},
+		{tom, "Night", "", "Nia waves at Tom and walks away", front, "the front view of Tom"},
+		{tom, "Night", "", "Nia hands Tom the key and walks away", front, "the front view of Tom"},
+		{tom, "Night", "", "Nia waves and Tom walks away", back, "the back view of Tom"},
+		{nia, "Night", "", "Nia turns her back to the camera", back, "the back view of Nia"},
+		{nia, "Night", "", "Tom, watched by Nia, walks away", front, "the front view of Nia"},
+		{tom, "Night", "", "Tom, watched by Nia, walks away", back, "the back view of Tom"},
+		{nia, "Night", "", "Nia peeks out from behind the bus", front, "the front view of Nia"},
+		{nia, "Night", "", "Nia steps out from behind Tom", front, "the front view of Nia"},
+		{tom, "Night", "", "@tom-dad walks away", front, "the front view of Tom"},
+		{dad, "Night", "", "@tom-dad walks away", back, "the back view of Dad"},
+		{tom, "Night", "", "Nia checks Tom's profile on her phone", front, "the front view of Tom"},
 		{tom, "Night", "", "From behind, Nia and Tom wait", front, "the front view of Tom"}, // two: nobody's
 		{nia, "From behind", "", "Nia waits", front, "the front view of Nia"},               // another sentence
 		{tom, "Night", "Wide, from behind", "Nia waits", back, "the back view of Tom"},      // the camera: everyone's
