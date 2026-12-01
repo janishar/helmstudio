@@ -108,3 +108,9 @@ A sheet is a **spec**: a short list of boxes on one 2K picture, each box a pose 
 6. **Design system:** the asset dialog entry and a SheetSpec component.
 7. **Gates:** studio, web, pipelines, cli `make test lint`; `make contracts-check`; the touched contract tests; the
    full suite once. A release row.
+
+## Follow-up: Save as layout
+
+Owner, 2026-12-01 ("fine", to "Save as layout, so a custom layout shows up with Tall, Wide and the others"): a spec
+the user built can be saved under a name and offered beside the built-in layouts for the next assets of that kind.
+Built right after the main build lands (it is not in the first workflow's brief).
