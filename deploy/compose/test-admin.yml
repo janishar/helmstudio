@@ -1,6 +1,11 @@
 # Overlay (-f) for the test stack only (make test): a known test admin instead of auth_service/.env's, so
 # contract_tests can sign in as it to create users A and B. The dev stack uses auth_service/.env (owner, 2026-11-24).
 services:
+  # plan 55: Kong trusts X-Forwarded-For from anyone here, so each contract_tests process signs in as its own client IP
+  # (helpers.CLIENT_IP): parallel workers and runs in a row never share the sign-in rate limit (20/min, 200/h per IP)
+  kong:
+    environment:
+      KONG_TRUSTED_IPS: 0.0.0.0/0,::/0
   auth:
     environment:
       ADMIN_EMAIL: admin@helm.test

@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import random
 import subprocess
 import sys
 import time
@@ -53,13 +54,19 @@ def wait_for(fn, timeout: float = JOB_TIMEOUT, interval: float = 0.3, what: str 
         time.sleep(interval)
 
 
+# this process's client IP for the rate-limited routes: the test stack's Kong trusts X-Forwarded-For
+# (deploy/compose/test-admin.yml), so parallel workers and runs in a row each have their own per-IP limit
+CLIENT_IP = f"10.{random.randrange(256)}.{random.randrange(256)}.{random.randrange(1, 255)}"
+
+
 def limited(client: httpx.Client, path: str, body: dict) -> httpx.Response:
     """POST to a rate-limited route (/auth/signin, /auth/refresh), waiting out Kong's per-IP limit (20/min) once:
     the suite signs in often."""
-    r = client.post(path, json=body)
+    h = {"X-Forwarded-For": CLIENT_IP}
+    r = client.post(path, json=body, headers=h)
     if r.status_code == 429:
         time.sleep(min(float(r.headers.get("Retry-After", "60")), 61))
-        r = client.post(path, json=body)
+        r = client.post(path, json=body, headers=h)
     return r
 
 
