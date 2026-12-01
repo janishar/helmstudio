@@ -31,7 +31,7 @@ import { KIND_NAME, LinkGlyph } from "@/components/magic/icons";
 import { StatusChip, refText } from "@/components/magic/lanes";
 import { runMenu, takeMenu, type Act } from "@/components/magic/menus";
 import { lineReferenceItem } from "@/components/magic/references";
-import { EstimateLine, RequestForm, useVariant } from "@/components/magic/request";
+import { EstimateLine, RequestForm, useOpenRequest, useVariant } from "@/components/magic/request";
 import { SoundMark, soundLook } from "@/components/magic/sound-mark";
 import {
   AUDIO_KINDS,
@@ -45,7 +45,6 @@ import {
   SPEED_KINDS,
   turnStatuses,
   type Block,
-  type MagicRequest,
   type Ref,
   type TakeInfo,
   type BlockDraft,
@@ -554,7 +553,7 @@ function Body({
 }) {
   const d = a.doc;
   const fps = d.target.fps;
-  const [req, setReq] = useState<MagicRequest>(b.request);
+  const [req, setReq] = useOpenRequest(b.request);
   const changed = JSON.stringify(req) !== JSON.stringify(b.request);
   const lane = d.lanes.find((l) => l.id === b.lane);
   const takes = b.takes.filter((id) => a.takes[id]?.status === "done");

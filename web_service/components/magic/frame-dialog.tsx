@@ -14,7 +14,7 @@ import { useTakes } from "@/lib/take-cache";
 import { AtText } from "@/components/magic/at-text";
 import { StatusChip } from "@/components/magic/lanes";
 import { panelMenu, type Act } from "@/components/magic/menus";
-import { EstimateLine, VariantField, useVariant } from "@/components/magic/request";
+import { EstimateLine, VariantField, useOpenRequest, useVariant } from "@/components/magic/request";
 import {
   clock,
   end,
@@ -116,8 +116,14 @@ function Body({
 }) {
   const d = a.doc;
   const fps = d.target.fps;
-  const [req, setReq] = useState<MagicRequest>(b.request);
+  const [req, setReq] = useOpenRequest(b.request);
   const [len, setLen] = useState(b.length);
+  // a trim on the board while open moves in unless the dialog changed the length itself
+  const [lenWas, setLenWas] = useState(b.length);
+  if (lenWas !== b.length) {
+    setLenWas(b.length);
+    if (len === lenWas) setLen(b.length);
+  }
   const changed = JSON.stringify(req) !== JSON.stringify(b.request);
   /** what the dialog changed, as ops */
   const changes = (): Op[] => [

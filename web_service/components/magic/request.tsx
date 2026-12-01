@@ -18,6 +18,7 @@ import { machines, pinnedMachine, runnerWhy } from "@/lib/run-on";
 import {
   estText,
   lookFor,
+  rebaseRequest,
   secs,
   withLook,
   type Block,
@@ -29,6 +30,18 @@ import {
   type Takes,
 } from "@/lib/magic";
 import { ReferencesField } from "@/components/magic/references";
+
+/** A dialog's copy of a block's request that follows the board: what the board changes while it is open (a run's
+ * panel take, the Assistant's edit) moves in, the dialog's own edits stay; saving it never puts old values back. */
+export function useOpenRequest(request: MagicRequest) {
+  const [req, setReq] = useState(request);
+  const [was, setWas] = useState(request);
+  if (was !== request && JSON.stringify(was) !== JSON.stringify(request)) {
+    setWas(request);
+    setReq((r) => rebaseRequest(r, was, request));
+  }
+  return [req, setReq] as const;
+}
 import {
   FIELD_LABEL,
   KEYS,

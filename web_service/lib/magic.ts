@@ -1596,6 +1596,36 @@ export function panelTake(
   return id && takes[id]?.status === "done" ? takes[id] : undefined;
 }
 
+const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
+
+/** A dialog's open copy of a request moved onto the board's newer one (`was` what it last saw, `now` the board's):
+ * a field the dialog left as it was takes the board's; a panel's takes too, so a run's take that lands while the
+ * dialog is open is never saved over (owner, 2026-12-01: "did put on gallery but not in the panel new image"). */
+export function rebaseRequest(mine: MagicRequest, was: MagicRequest, now: MagicRequest): MagicRequest {
+  if (was === now || same(was, now)) return mine;
+  const out = { ...mine } as Record<string, unknown>;
+  const m = mine as Record<string, unknown>;
+  const w = was as Record<string, unknown>;
+  const n = now as Record<string, unknown>;
+  for (const k of new Set([...Object.keys(m), ...Object.keys(n)])) {
+    if (!same(m[k], w[k])) continue;
+    if (n[k] === undefined) delete out[k];
+    else out[k] = n[k];
+  }
+  // panels the dialog changed keep its edits, with the board's takes unless the dialog picked one itself
+  if (!same(m.panels, w.panels) && mine.panels) {
+    out.panels = mine.panels.map((p) => {
+      const old = was.panels?.find((x) => x.id === p.id);
+      const cur = now.panels?.find((x) => x.id === p.id);
+      if (!cur || !same(p.takes, old?.takes)) return p;
+      const q = { ...p, takes: cur.takes };
+      if (!cur.takes) delete q.takes;
+      return q;
+    });
+  }
+  return out as MagicRequest;
+}
+
 // ------------------------------------------------------------------ the script (API 1.127, plan 51 phase 4)
 
 /** The scene on d's Script lane over frame `at` (studio's SceneAt). */
