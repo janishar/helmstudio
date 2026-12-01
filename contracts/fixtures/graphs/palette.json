@@ -6051,11 +6051,12 @@
               "type": "enum",
               "enum": [
                 "turbo-2b",
-                "xl-turbo"
+                "xl-turbo",
+                "xl-sft"
               ],
               "default": "turbo-2b",
               "label": "Model",
-              "help": "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. Either about 24 GB for 30 s (26 GB for 2 min)."
+              "help": "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. About 24 GB for 30 s (26 GB for 2 min)."
             },
             {
               "name": "precision",
@@ -6153,11 +6154,23 @@
               "name": "steps",
               "type": "int",
               "label": "Steps",
-              "default": 8,
+              "default": 0,
               "min": 1,
-              "max": 20,
+              "max": 100,
               "step": 1,
-              "help": "The turbo DiT is distilled to 8 steps."
+              "help": "Auto: 8 turbo, 50 XL sft.",
+              "auto": true
+            },
+            {
+              "name": "guidance",
+              "type": "float",
+              "label": "Guidance",
+              "default": 7,
+              "min": 1,
+              "max": 15,
+              "step": 0.5,
+              "when": "model.variant == 'xl-sft'",
+              "help": "Higher follows the style more closely."
             }
           ],
           "inputs": [
@@ -6185,7 +6198,7 @@
             }
           ],
           "component": "transformer",
-          "help": "Makes the song with the DiT in 8 steps from the style, the lyrics and the plan's audio codes (without them, from the text alone); a reference song lends its sound (the first 30 s).",
+          "help": "Makes the song with the DiT (8 steps turbo, 50 XL sft) from the style, the lyrics and the plan's audio codes (without them, from the text alone); a reference song lends its sound (the first 30 s).",
           "envs": [
             "torch"
           ]
@@ -6217,11 +6230,23 @@
               "name": "steps",
               "type": "int",
               "label": "Steps",
-              "default": 8,
+              "default": 0,
               "min": 1,
-              "max": 20,
+              "max": 100,
               "step": 1,
-              "help": "The turbo DiT is distilled to 8 steps."
+              "help": "Auto: 8 turbo, 50 XL sft.",
+              "auto": true
+            },
+            {
+              "name": "guidance",
+              "type": "float",
+              "label": "Guidance",
+              "default": 7,
+              "min": 1,
+              "max": 15,
+              "step": 0.5,
+              "when": "model.variant == 'xl-sft'",
+              "help": "Higher follows the style more closely."
             }
           ],
           "inputs": [
@@ -6284,11 +6309,23 @@
               "name": "steps",
               "type": "int",
               "label": "Steps",
-              "default": 8,
+              "default": 0,
               "min": 1,
-              "max": 20,
+              "max": 100,
               "step": 1,
-              "help": "The turbo DiT is distilled to 8 steps."
+              "help": "Auto: 8 turbo, 50 XL sft.",
+              "auto": true
+            },
+            {
+              "name": "guidance",
+              "type": "float",
+              "label": "Guidance",
+              "default": 7,
+              "min": 1,
+              "max": 15,
+              "step": 0.5,
+              "when": "model.variant == 'xl-sft'",
+              "help": "Higher follows the style more closely."
             }
           ],
           "inputs": [
@@ -6361,11 +6398,23 @@
               "name": "steps",
               "type": "int",
               "label": "Steps",
-              "default": 8,
+              "default": 0,
               "min": 1,
-              "max": 20,
+              "max": 100,
               "step": 1,
-              "help": "The turbo DiT is distilled to 8 steps."
+              "help": "Auto: 8 turbo, 50 XL sft.",
+              "auto": true
+            },
+            {
+              "name": "guidance",
+              "type": "float",
+              "label": "Guidance",
+              "default": 7,
+              "min": 1,
+              "max": 15,
+              "step": 0.5,
+              "when": "model.variant == 'xl-sft'",
+              "help": "Higher follows the style more closely."
             }
           ],
           "inputs": [

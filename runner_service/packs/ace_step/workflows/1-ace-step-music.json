@@ -56,7 +56,8 @@
       },
       "params": {
         "reference": [],
-        "steps": 8
+        "steps": 0,
+        "guidance": 7
       }
     },
     "decode": {
@@ -105,6 +106,7 @@
         "items": [
           "seed.seed",
           "compose.steps",
+          "compose.guidance",
           "plan.bypass"
         ]
       }

@@ -10,7 +10,8 @@ plan: the 5 Hz LM's two phases as generate_with_stop_condition runs them. Phase 
   values replace what it wrote. Phase 2: exactly duration x 5 audio codes after the thought, CFG 2.0 against the
   "NO USER INPUT" prompt over the code tokens only. Temperature 0.85, top-p 0.9 (the library defaults); every token
   is drawn on the CPU from a generator seeded with the run's seed, so a seed repeats (the repo's did not).
-compose / repaint / cover / extend: the pipeline's __call__ with output_type latent (8 steps, shift 3, no CFG: turbo),
+compose / repaint / cover / extend: the pipeline's __call__ with output_type latent (shift 3; turbo: 8 steps, no CFG;
+  XL sft: 50 steps, the pipeline's APG at the Guidance scale, as the authors' sampler runs SFT),
   a cancel point and a progress step per step. Text to music with the plan's codes is the repo's cover task (the
   pipeline switches itself, as the repo's handler does). Extend is a repaint of silence past the song's edge.
 decode: the VAE (float16, tiled past 512 latent frames), the pipeline's two-stage levelling (peak > 1 divided out,
@@ -34,7 +35,8 @@ from core.graph import RunError
 
 SAMPLE_RATE = 48000
 LATENT_HZ = 25  # 48000 / 1920
-DIT = {"turbo-2b": "transformer", "xl-turbo": "transformer_xl"}
+DIT = {"turbo-2b": "transformer", "xl-turbo": "transformer_xl", "xl-sft": "transformer_xl"}
+AUTO_STEPS = {"xl-sft": 50}  # Auto steps; else 8 (turbo)
 # the folder of each DiT's config.json and silence_latent.pt, in its variant's folder
 DIT_DIR = {"transformer": "acestep-v15-turbo", "transformer_xl": ""}
 UNPLANNED_S = 30.0  # Auto length without the plan (the pipeline's metadata default)
@@ -441,7 +443,8 @@ def _dit(ctx, params: dict, inputs: dict, task: str, src: np.ndarray | None = No
     caption = _style(ctx, inputs["text"])
     vae = ctx.component(model, "vae")
     pipe, dit = _pipe(ctx, model, vae)
-    steps = int(params["steps"])
+    steps = int(params["steps"]) or AUTO_STEPS.get(model.variant, 8)
+    guidance = 1.0 if pipe.is_turbo else float(params["guidance"])
     torch.manual_seed(seed)
 
     def step(_pipe, i, _t, tensors):
@@ -452,7 +455,7 @@ def _dit(ctx, params: dict, inputs: dict, task: str, src: np.ndarray | None = No
     duration = len(src[0]) / SAMPLE_RATE if src is not None else (song.seconds or UNPLANNED_S)
     with torch.inference_mode():
         latents = pipe(prompt=caption, lyrics=song.sung(), audio_duration=duration,
-                       vocal_language=song.vocal_language(), num_inference_steps=steps, guidance_scale=1.0,
+                       vocal_language=song.vocal_language(), num_inference_steps=steps, guidance_scale=guidance,
                        shift=SHIFT, generator=torch.Generator().manual_seed(seed), output_type="latent",
                        callback_on_step_end=step, task_type=task, **song.metas(),
                        src_audio=None if src is None else torch.from_numpy(src), **kw).audios  # fmt: skip

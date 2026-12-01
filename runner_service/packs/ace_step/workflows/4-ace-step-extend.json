@@ -49,7 +49,8 @@
         "source": null,
         "seconds": 30,
         "where": "end",
-        "steps": 8
+        "steps": 0,
+        "guidance": 7
       }
     },
     "decode": {
@@ -85,7 +86,8 @@
         "title": "Advanced",
         "items": [
           "seed.seed",
-          "extend.steps"
+          "extend.steps",
+          "extend.guidance"
         ]
       }
     ]

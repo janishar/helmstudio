@@ -186,6 +186,37 @@ def test_compose_and_decode_make_seeded_stereo_with_sections(tiny, monkeypatch):
     assert abs(peak - 10 ** (-1 / 20)) < 1e-3  # levelled to -1 dBFS peak
 
 
+def test_auto_steps_and_xl_sft_guidance(tiny, monkeypatch):
+    """Steps 0 (Auto): 8 on a turbo, 50 on XL sft; XL sft runs the pipeline's APG at the Guidance scale (the tiny
+    DiT stands in for XL's, its turbo flag cleared as XL sft's config.json has it), a turbo none."""
+    ctx = ctx_of(tiny, monkeypatch)
+    ctx.component = lambda model, c: tiny.loaded["transformer" if c == "transformer_xl" else c]
+    base, seen = ace._pipe_class(), []
+
+    class Spy(base):
+        def __call__(self, **kw):
+            seen.append(kw["guidance_scale"])
+            return super().__call__(**kw)
+
+    pipe = ace._pipe
+
+    def spy(ctx, model, vae):
+        p, dit = pipe(ctx, model, vae)
+        p.is_turbo = model.variant != "xl-sft"
+        return p, dit
+
+    monkeypatch.setattr(ace, "_pipe_class", lambda: Spy)
+    monkeypatch.setattr(ace, "_pipe", spy)
+    ins = {"song": song(lyrics="", instrumental=True, seconds=1.0), "text": "x", "seed": 1}
+    params = {"reference": [], "steps": 0, "guidance": 6.5}
+    ace.compose(ctx, params, ins | {"model": tiny.model})
+    assert (len(ctx.steps), seen) == (8, [1.0])
+    ctx.steps.clear()
+    lat = ace.compose(ctx, params, ins | {"model": types.SimpleNamespace(variant="xl-sft", folder=tiny.model.folder)})
+    assert (len(ctx.steps), seen[1]) == (50, 6.5)
+    assert torch.isfinite(lat["latent"].latents).all()
+
+
 def test_compose_reads_codes_and_a_reference(tiny, monkeypatch):
     ctx = ctx_of(tiny, monkeypatch)
     codes = "".join(f"<|audio_code_{i}|>" for i in range(15))  # 3 s at 5 Hz
@@ -433,7 +464,7 @@ def test_xl_download_fetches_the_shared_components_into_the_2b_folder(hub_pack, 
 
         run("xl-turbo")
         presence = {x["id"]: x["presence"] for x in models.entry(hub_pack)["variants"]}
-        assert presence == {"turbo-2b": "partial", "xl-turbo": "present"}
+        assert presence == {"turbo-2b": "partial", "xl-turbo": "present", "xl-sft": "missing"}
         two_b, big = config.MODELS / "ACE-Step-1.5", config.MODELS / "ACE-Step-1.5-XL-Turbo"
         assert (two_b / "acestep-5Hz-lm-1.7B/model.safetensors").is_file() and not (big / "vae").exists()
         assert not (big / "modeling_acestep_v15_xl_turbo.py").exists()
@@ -446,5 +477,5 @@ def test_xl_download_fetches_the_shared_components_into_the_2b_folder(hub_pack, 
         ):
             assert not (two_b / skipped).exists(), skipped
         presence = {x["id"]: x["presence"] for x in models.entry(hub_pack)["variants"]}
-        assert presence == {"turbo-2b": "present", "xl-turbo": "present"}
+        assert presence == {"turbo-2b": "present", "xl-turbo": "present", "xl-sft": "missing"}
         assert not any(r[3] for r in hub.requests)  # never a token: not gated

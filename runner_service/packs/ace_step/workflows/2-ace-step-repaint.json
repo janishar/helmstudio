@@ -48,7 +48,8 @@
       "params": {
         "source": null,
         "span": null,
-        "steps": 8
+        "steps": 0,
+        "guidance": 7
       }
     },
     "decode": {
@@ -83,7 +84,8 @@
         "title": "Advanced",
         "items": [
           "seed.seed",
-          "repaint.steps"
+          "repaint.steps",
+          "repaint.guidance"
         ]
       }
     ]

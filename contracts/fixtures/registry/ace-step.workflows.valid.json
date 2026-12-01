@@ -63,7 +63,8 @@
           },
           "params": {
             "reference": [],
-            "steps": 8
+            "steps": 0,
+            "guidance": 7
           }
         },
         "decode": {
@@ -112,6 +113,7 @@
             "items": [
               "seed.seed",
               "compose.steps",
+              "compose.guidance",
               "plan.bypass"
             ]
           }
@@ -185,7 +187,8 @@
           "params": {
             "source": null,
             "span": null,
-            "steps": 8
+            "steps": 0,
+            "guidance": 7
           }
         },
         "decode": {
@@ -220,7 +223,8 @@
             "title": "Advanced",
             "items": [
               "seed.seed",
-              "repaint.steps"
+              "repaint.steps",
+              "repaint.guidance"
             ]
           }
         ]
@@ -276,7 +280,8 @@
           "params": {
             "source": null,
             "strength": 0.6,
-            "steps": 8
+            "steps": 0,
+            "guidance": 7
           }
         },
         "decode": {
@@ -311,7 +316,8 @@
             "title": "Advanced",
             "items": [
               "seed.seed",
-              "cover.steps"
+              "cover.steps",
+              "cover.guidance"
             ]
           }
         ]
@@ -368,7 +374,8 @@
             "source": null,
             "seconds": 30,
             "where": "end",
-            "steps": 8
+            "steps": 0,
+            "guidance": 7
           }
         },
         "decode": {
@@ -404,7 +411,8 @@
             "title": "Advanced",
             "items": [
               "seed.seed",
-              "extend.steps"
+              "extend.steps",
+              "extend.guidance"
             ]
           }
         ]

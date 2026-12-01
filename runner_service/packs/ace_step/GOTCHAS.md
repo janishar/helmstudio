@@ -16,6 +16,12 @@
   35.6 GB, twice as fast; owner's brief) are two components scoped by `variants`. Every DiT stage `uses` both; the
   other variant's has no files in this variant's folder, so it costs nothing (it shows as 0 GB in the memory plan).
   The model node's precision is a fixed `bf16` (no choice): the components' own precisions hold.
+- **XL sft is XL turbo's component** (`transformer_xl`, the same four-shard layout, bf16) in its own folder; its
+  `config.json` says `is_turbo: false`, so the pipeline runs APG (diffusers' `normalized_guidance`, momentum -0.75,
+  norm threshold 2.5, as the authors' `apg_forward`) against `null_condition_emb` at the Guidance scale, a batch of
+  two per step. Steps Auto (0): 50 on XL sft, 8 on a turbo (the authors' UI defaults, `model_config.py`); shift 3 for
+  all (the same). Guidance is ignored on a turbo (1.0). ADG, the CFG interval and Heun are left out (off by default
+  upstream). Repaint, Cover and Extend run on it (the authors' task list for SFT: text2music, repaint, cover).
 - **The float32 text encoder under the bf16 XL**: its hidden states are cast to the DiT's dtype (`Pipe.encode_prompt`),
   or the condition encoder's Linear refuses them. The VAE is float16 (as the repo runs it), so latents are cast to it
   before decode.
@@ -53,4 +59,6 @@
   songs, seed 42): 2B 10 s 24.5 s cold (the LM tokenizer's 15 s included) / 9.4 s warm, 21.3 GB; 30 s 36.8 s cold /
   16.1 s warm, 24.4 GB; 2 min 50.6 s warm (the plan 34 s of it), 25.7 GB. XL 30 s 42.2 s cold (the DiT from the T9
   drive) / 16.0 s warm, 24.4 GB. Repaint, Cover and Extend of a 6 s song 1.4-2.1 s warm. Resident: 18.4 GB (2B),
-  18.7 GB (XL). A seed repeats bit for bit (every golden twice in one process).
+  18.7 GB (XL). XL sft (50 steps, APG): 20 s 55.4 s cold / 26.3 s warm (compose 15.7 s), 22.5 GB; 30 s 36.0 s
+  warm (compose 23.1 s), 24.6 GB; 2 min 129 s (compose 94 s), 26.9 GB: about 1.2 s of work per second of song, 2.3
+  to 2.5 times XL turbo's; Repaint, Cover and Extend of the 6 s song 9.6-10.8 s warm, 15.6 GB. A seed repeats bit for bit (every golden twice in one process).

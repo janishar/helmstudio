@@ -230,6 +230,109 @@
               }
             }
           ]
+        },
+        {
+          "id": "xl-sft",
+          "presence": "present",
+          "bytes": 19953387374,
+          "precisions": [
+            "bf16"
+          ],
+          "title": "XL sft",
+          "dir": "ACE-Step-1.5-XL-SFT",
+          "source": {
+            "repo": "ACE-Step/acestep-v15-xl-sft",
+            "revision": "d06de46b4622f781cf07f4a013a67d591ca52819",
+            "allow_patterns": [
+              "config.json",
+              "model.safetensors.index.json",
+              "model-*-of-00004.safetensors",
+              "silence_latent.pt"
+            ],
+            "licence": "mit",
+            "must_accept": false,
+            "gated": false
+          },
+          "components": [
+            {
+              "component": "transformer_xl",
+              "from_variant": "xl-sft",
+              "precisions": [
+                "bf16"
+              ],
+              "stored": "fp32",
+              "bytes": 19949340504
+            },
+            {
+              "component": "lm",
+              "from_variant": "turbo-2b",
+              "precisions": [
+                "fp32"
+              ],
+              "stored": "bf16",
+              "bytes": 3708521528
+            },
+            {
+              "component": "text_encoder",
+              "from_variant": "turbo-2b",
+              "precisions": [
+                "fp32"
+              ],
+              "stored": "bf16",
+              "bytes": 1191586416
+            },
+            {
+              "component": "vae",
+              "from_variant": "turbo-2b",
+              "precisions": [
+                "fp16"
+              ],
+              "stored": "bf16",
+              "bytes": 337431388
+            }
+          ],
+          "memory": [
+            {
+              "precision": "bf16",
+              "peak_gb": 26.23,
+              "components": [
+                {
+                  "component": "lm",
+                  "variant": "turbo-2b",
+                  "precision": "fp32",
+                  "gb": 6.91
+                },
+                {
+                  "component": "transformer",
+                  "variant": "xl-sft",
+                  "precision": "fp32",
+                  "gb": 0.0
+                },
+                {
+                  "component": "transformer_xl",
+                  "variant": "xl-sft",
+                  "precision": "bf16",
+                  "gb": 9.29
+                },
+                {
+                  "component": "text_encoder",
+                  "variant": "turbo-2b",
+                  "precision": "fp32",
+                  "gb": 2.22
+                },
+                {
+                  "component": "vae",
+                  "variant": "turbo-2b",
+                  "precision": "fp16",
+                  "gb": 0.31
+                }
+              ],
+              "planned_at": {
+                "mp": 0.0,
+                "frames": 1440
+              }
+            }
+          ]
         }
       ],
       "sound": "music"

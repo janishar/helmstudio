@@ -146,7 +146,7 @@ own licence.
 | [MiniMax H3](https://helmstudio.in/models/minimax-h3/) | Video with sound | Base (native `h3`), Turbo 8 and Turbo 4 LoRAs | Base fp8 (SGLang) |
 | [Qwen3-TTS](https://helmstudio.in/models/qwen3-tts/) | Voice-over, voice design, dialogue | Custom voice, Voice design | Custom voice, Voice design |
 | [ZONOS3](https://helmstudio.in/models/zonos3/) | Voice-over, dialogue | Mini | Mini |
-| ACE-Step 1.5 | Songs with lyrics | 2B turbo, XL turbo | 2B turbo, XL turbo |
+| ACE-Step 1.5 | Songs with lyrics | 2B turbo, XL turbo, XL sft | 2B turbo, XL turbo, XL sft |
 | MiniMax Music 3 | Songs with lyrics | Base | Base |
 | Stable Audio 3 | Sound effects | Small SFX | Small SFX |
 | MMAudio | Sound from text or a video | Large 44k v2 | Large 44k v2 |

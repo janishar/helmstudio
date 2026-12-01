@@ -1,0 +1,69 @@
+{
+  "name": "music-sft-s42",
+  "workflow": "ace-step-music",
+  "variant": "xl-sft",
+  "seed": 42,
+  "seconds": 20,
+  "style": "warm indie pop, acoustic guitar, female vocal, 100 bpm",
+  "lyrics": "[verse]\nMorning light on the harbour wall\nBoats come home and the seagulls call\n[chorus]\nHold the tide, hold it still\nI will wait by the window sill",
+  "sha256": "4e5676ce288d78548b7319b4338b233ba1be676bf02bec46cdca2ec51c1a22a8",
+  "facts": {
+    "sample_rate": 48000,
+    "channels": 2,
+    "duration_s": 20.0
+  },
+  "rms": 0.1232,
+  "peak": 0.8912,
+  "sections": [
+    {
+      "label": "verse",
+      "start_s": 0.0,
+      "end_s": 14.16
+    },
+    {
+      "label": "chorus",
+      "start_s": 14.16,
+      "end_s": 20.0
+    }
+  ],
+  "texts": {
+    "plan.style": "A gentle and serene acoustic folk piece centered around a clean, fingerpicked acoustic guitar playing a steady, arpeggiated pattern. A soft, breathy female lead vocal delivers a lullaby-like melody with a clear, gentle tone. The chorus introduces lush, layered vocal harmonies that create an ethereal, choir-like texture, enhanced by a spacious reverb. The arrangement is minimalist and intimate, with a brief instrumental section featuring wordless vocalizations before a final verse and a concluding, resonant guitar chord.",
+    "plan.plan": "125 BPM · C major · 4/4 · 0:20 · en"
+  },
+  "cold": {
+    "s": {
+      "plan": 25.3,
+      "compose": 28.3,
+      "decode": 0.7
+    },
+    "peak_gb": {
+      "plan": 8.61,
+      "compose": 21.22,
+      "decode": 22.46
+    },
+    "total_s": 55.37,
+    "before_gb": 0.47,
+    "resident_gb": 18.73
+  },
+  "warm": {
+    "s": {
+      "plan": 9.9,
+      "compose": 15.7,
+      "decode": 0.7
+    },
+    "peak_gb": {
+      "plan": 22.5,
+      "compose": 22.43,
+      "decode": 22.51
+    },
+    "total_s": 26.33,
+    "resident_gb": 18.73
+  },
+  "wav": "music-sft-s42.wav",
+  "kept_s": 2.0,
+  "versions": {
+    "torch": "2.15.0",
+    "python": "3.14.10"
+  },
+  "device": "mps"
+}

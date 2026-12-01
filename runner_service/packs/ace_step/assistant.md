@@ -2,13 +2,15 @@
 
 ## Card
 ACE-Step 1.5 makes songs and instrumentals from a style and lyrics, 10 s to 10 min, 48 kHz stereo, and edits them:
-Repaint (a range made again), Cover (the same song in a new style) and Extend (time added at the end or start). Two
-DiTs: 2B turbo (fast drafts) and XL turbo (better, bf16), each about 24 GB. A planner rewrites the style and picks
+Repaint (a range made again), Cover (the same song in a new style) and Extend (time added at the end or start). Three
+DiTs: 2B turbo (fast drafts), XL turbo (better, bf16) and XL sft (best detail, 50 steps with guidance, about 2.5x
+slower), each about 24 GB. A planner rewrites the style and picks
 length, BPM, key and language when they are Auto. About 16 s for 30 s of song. Pick it for fast drafts, edits, set
 BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
 
 ## Good at
-- Fast: about 16 s of work for 30 s of song on a 64 GB Mac (2 min: about 50 s), most of it the planner; Repaint,
+- Fast: about 16 s of work for 30 s of song on a 64 GB Mac (2 min: about 50 s), most of it the planner (XL sft:
+  36 s for 30 s, 2 min 9 s for 2 min); Repaint,
   Cover and Extend take 1-2 s for a short song (no planner). [pack]
 - Edits: Repaint, Cover and Extend work on any music take, also MiniMax Music 3's. [pack]
 - Exact settings: BPM, key, time and length can be set; Auto leaves them to the planner. [pack]
@@ -20,7 +22,7 @@ BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
 - The planner rewrites the style: the song can drift from the words (genre, voice). Turn the plan off (No rewrite)
   to keep the style as written; then set Length, or it is 30 s. [pack]
 - Vocals and lyrics are less clean than MiniMax Music 3's. [samples]
-- Memory: about 24 GB either DiT for 30 s, 26 GB for 2 min, all of it kept loaded between runs. [pack]
+- Memory: about 24 GB any DiT for 30 s, 26 GB for 2 min, all of it kept loaded between runs. [pack]
 
 ## Modes and tasks
 - **ACE-Step Music** (`ace-step-music`): style (prompt) + lyrics, with the plan. [pack]
@@ -49,7 +51,11 @@ BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
 - BPM, key and time are aimed at, not exact (120 may come out 118). Safe: BPM 60-180, common keys (C, G, D, Am,
   Em), 4/4 (3/4 and 6/8 mostly fine, 5/4 and 7/8 vary). Lengths of 30-60 s and 2-4 min are steadiest. [maker]
 - Vocal language: Auto reads it from the lyrics; 50+ languages. [maker] [pack]
-- Steps: 8 (the turbo DiTs are distilled to 8). [pack]
+- Model: start with a turbo (the maker's advice); XL sft for a final take when time does not matter: richer detail
+  and closer to the style, clarity a little below turbo. All four modes run on it. [maker]
+- Steps: Auto is 8 on the turbos (distilled to 8) and 50 on XL sft (30-100 sensible, time grows with steps). [maker]
+  [pack]
+- Guidance (XL sft only, default 7, typical 5-9): higher follows the style more closely but can overdo it. [maker]
 
 ## Pitfalls
 - Repaint, Cover and Extend keep the source's length; Length on them does nothing. [pack]
@@ -63,4 +69,6 @@ BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
 - [pack] runner_service/packs/ace_step (model.yaml, torch.py, GOTCHAS.md).
 - [samples] ~/GenAI/model-samples/ace-step-1.5*/results.md (measured on the M5 Pro 64 GB).
 - [maker] ACE-Step 1.5 guide: https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/Tutorial.md (Caption,
-  Lyrics, Music Metadata); model card https://huggingface.co/ACE-Step/Ace-Step1.5.
+  Lyrics, Music Metadata, SFT Model, DiT hyperparameters); model cards https://huggingface.co/ACE-Step/Ace-Step1.5
+  and https://huggingface.co/ACE-Step/acestep-v15-xl-sft (50 steps with CFG); docs/en/INFERENCE.md
+  (guidance_scale 5-9, shift 3).
