@@ -1,0 +1,14 @@
+{
+  "id": "5b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d",
+  "name": "Winged horse",
+  "kind": "character",
+  "spec": {
+    "layout": "wide",
+    "boxes": [
+      {"name": "Wings spread", "tags": ["flying", "main", "face"], "pose": "full body, wings spread", "x": 0, "y": 0, "w": 1, "h": 0.5},
+      {"name": "Side", "tags": ["side"], "pose": "full body, side view, on all fours", "x": 0, "y": 0.5, "w": 0.5, "h": 0.5},
+      {"name": "Head", "tags": ["close-up"], "pose": "head close-up", "x": 0.5, "y": 0.5, "w": 0.5, "h": 0.5}
+    ]
+  },
+  "made_at": "2026-12-01T12:00:00Z"
+}

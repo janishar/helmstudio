@@ -118,4 +118,4 @@ A sheet is a **spec**: a short list of boxes on one 2K picture, each box a pose 
 
 Owner, 2026-12-01 ("fine", to "Save as layout, so a custom layout shows up with Tall, Wide and the others"): a spec
 the user built can be saved under a name and offered beside the built-in layouts for the next assets of that kind.
-Built right after the main build lands (it is not in the first workflow's brief).
+Built right after the main build lands (it is not in the first workflow's brief). Status: **built** (alpha.10 row 43; owner: "keep save as layout"; dragging boxes and outlines dropped: "dragging boxes was not part of the plan"). One table (migration 00082, owner-scoped), GET and POST /v1/studio/magic/sheet-layouts, PATCH and DELETE …/{layout_id} (API 1.129); saved chips after the built-in ones, Save as layout after Redraft, a saved chip's menu Rename, Delete; magic_kinds lists them and make_views takes `saved_layout` (board SheetSpec frame 9).

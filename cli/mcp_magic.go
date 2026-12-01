@@ -33,7 +33,8 @@ func (s *mcpServer) magicHandlers() map[string]toolFunc {
 		}),
 		"magic_kinds": plain(func(ctx context.Context, in args) (any, error) {
 			var k struct {
-				Kinds []map[string]any `json:"kinds"`
+				Kinds        []map[string]any `json:"kinds"`
+				SheetLayouts []any            `json:"sheet_layouts,omitempty"` // API 1.129: your saved sheet layouts
 			}
 			if err := s.c.callCtx(ctx, http.MethodGet, "/v1/studio/magic/kinds", nil, http.StatusOK, &k); err != nil {
 				return nil, err
@@ -139,7 +140,7 @@ func (s *mcpServer) magicHandlers() map[string]toolFunc {
 				Started json.RawMessage `json:"started"`
 			}
 			if err := s.c.callCtx(ctx, http.MethodPost, "/v1/studio"+board(in)+"/assets/"+in.esc("asset")+"/views",
-				in.pick("revision", "views", "model", "width", "height", "advanced", "reference", "detail", "first", "prompts", "spec", "layout"), http.StatusAccepted, &r); err != nil {
+				in.pick("revision", "views", "model", "width", "height", "advanced", "reference", "detail", "first", "prompts", "spec", "layout", "saved_layout"), http.StatusAccepted, &r); err != nil {
 				return nil, err
 			}
 			// seconds null (unknown): studio plans views in process, no route answers that estimate

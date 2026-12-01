@@ -706,6 +706,10 @@ func (s *Service) PlanMagicViews(ctx context.Context, caller common.Caller, id, 
 		if a == nil {
 			return nil
 		}
+		v, err := savedLayoutSpec(ctx, tx, caller.ID, a, v)
+		if err != nil {
+			return err
+		}
 		views, spec, err := assetViews(a, v)
 		if err != nil {
 			return err
@@ -736,6 +740,10 @@ func (s *Service) MakeMagicViews(ctx context.Context, caller common.Caller, id, 
 		a := findAsset(d, assetID)
 		if a == nil {
 			return network.NewUnprocessableError("unknown asset "+assetID, nil)
+		}
+		body, err := savedLayoutSpec(ctx, tx, caller.ID, a, body)
+		if err != nil {
+			return err
 		}
 		views, spec, err := assetViews(a, body)
 		if err != nil {

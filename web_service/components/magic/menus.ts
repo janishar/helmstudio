@@ -1512,6 +1512,21 @@ export function boxMenu(
   };
 }
 
+/** A saved layout's chip in the asset dialog (API 1.129, plan 57 Save as layout; SheetSpec frame 9): Rename, Delete. */
+export function layoutMenu(
+  name: string,
+  on: { rename: () => void; remove: () => void },
+): { title: string; items: Item[] } {
+  return {
+    title: name,
+    items: [
+      { id: "layout.rename", label: "Rename", icon: PencilLine, onPick: on.rename },
+      "-",
+      { id: "layout.delete", label: "Delete", icon: Trash2, danger: true, onPick: on.remove },
+    ],
+  };
+}
+
 const JOIN_KINDS: { kind: TransitionKind; label: string; icon: LucideIcon; note?: string }[] = [
   { kind: "cut", label: "Cut", icon: icon(CutIcon) },
   { kind: "dissolve", label: "Dissolve", icon: icon(DissolveIcon) },

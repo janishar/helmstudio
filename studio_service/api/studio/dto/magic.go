@@ -68,6 +68,8 @@ type MagicViewsCreate struct {
 	// API 1.128 (plan 57): the sheet's boxes, or the layout to start from (absent: the asset's spec, else its kind's)
 	Spec   *magic.SheetSpec `json:"spec,omitempty"`
 	Layout *string          `json:"layout,omitempty"`
+	// API 1.129: a saved layout's id or name, of the asset's kind
+	SavedLayout *string `json:"saved_layout,omitempty"`
 }
 
 // Validate requires the revision and at most 6 named views, each once (none: the asset's sheet).
@@ -80,6 +82,9 @@ func (b *MagicViewsCreate) Validate() string {
 	}
 	if b.Detail != nil && len([]rune(*b.Detail)) > 120 {
 		return "detail is at most 120 characters"
+	}
+	if b.SavedLayout != nil && layoutName(b.SavedLayout) != "" {
+		return "saved_layout must be 1-40 characters"
 	}
 	if len(b.Prompts) > 6 || slices.ContainsFunc(b.Prompts, func(p string) bool { return strings.TrimSpace(p) == "" || len([]rune(p)) > 4000 }) {
 		return "prompts are at most 6, each 1-4000 characters"
@@ -243,6 +248,8 @@ type MagicKindInfo struct {
 // MagicKinds is GET /magic/kinds.
 type MagicKinds struct {
 	Kinds []MagicKindInfo `json:"kinds"`
+	// API 1.129: the caller's saved sheet layouts
+	SheetLayouts []MagicSheetLayout `json:"sheet_layouts,omitempty"`
 }
 
 // MagicSettings is GET/PUT /magic/settings.
@@ -535,6 +542,48 @@ func (b *MagicSnapshotPatch) Validate() string {
 	}
 	return boardName(b.Name)
 }
+
+// MagicSheetLayout is a saved sheet layout (API 1.129); MagicSheetLayoutList is GET /magic/sheet-layouts.
+type MagicSheetLayout struct {
+	ID     string          `json:"id"`
+	Name   string          `json:"name"`
+	Kind   string          `json:"kind"`
+	Spec   magic.SheetSpec `json:"spec"`
+	MadeAt time.Time       `json:"made_at"`
+}
+type MagicSheetLayoutList struct {
+	Layouts []MagicSheetLayout `json:"layouts"`
+}
+
+// layoutName is "" or why a saved layout's name is refused.
+func layoutName(name *string) string {
+	if name == nil || strings.TrimSpace(*name) == "" || utf8.RuneCountInString(*name) > 40 {
+		return "name must be 1-40 characters"
+	}
+	return ""
+}
+
+// MagicSheetLayoutCreate is Save as layout (POST /magic/sheet-layouts).
+type MagicSheetLayoutCreate struct {
+	Name *string          `json:"name"`
+	Spec *magic.SheetSpec `json:"spec"`
+}
+
+// Validate requires the name and the spec (studio checks the spec).
+func (b *MagicSheetLayoutCreate) Validate() string {
+	if b.Spec == nil {
+		return "spec is required"
+	}
+	return layoutName(b.Name)
+}
+
+// MagicSheetLayoutPatch renames a saved layout.
+type MagicSheetLayoutPatch struct {
+	Name *string `json:"name"`
+}
+
+// Validate requires the name.
+func (b *MagicSheetLayoutPatch) Validate() string { return layoutName(b.Name) }
 
 // MagicAgentView is GET …/{id}?view=agent.
 type MagicAgentView struct {

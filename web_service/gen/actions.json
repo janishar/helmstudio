@@ -4883,6 +4883,16 @@
      "on": [
       "take"
      ]
+    },
+    "layout.rename": {
+     "on": [
+      "layout"
+     ]
+    },
+    "layout.delete": {
+     "on": [
+      "layout"
+     ]
     }
    }
   }

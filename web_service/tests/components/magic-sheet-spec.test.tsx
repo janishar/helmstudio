@@ -166,7 +166,9 @@ describe("sheet boxes", () => {
     // main moves to the box it is turned on in
     fireEvent.click(within(dlg).getByRole("listitem", { name: "Side" }));
     fireEvent.click(
-      within(within(dlg).getByRole("dialog", { name: "Box" })).getByRole("button", { name: "main" }),
+      within(within(dlg).getByRole("dialog", { name: "Box" })).getByRole("button", {
+        name: "main",
+      }),
     );
     await waitFor(() => expect(lastSpec().boxes[1].tags).toContain("main"));
     expect(lastSpec().boxes[0].tags).not.toContain("main");
@@ -204,6 +206,48 @@ describe("sheet boxes", () => {
         },
       }),
     );
+  });
+
+  it("Save as layout: a chip beside Tall and Wide, Name taken, its menu renames and deletes (frame 9)", async () => {
+    const { giveName } = await import("@/components/name-dialog");
+    const dlg = await open("Asset @mara, Character");
+    const layout = within(dlg).getByRole("group", { name: "Layout" });
+    const chip = (name: string) => within(layout).queryByRole("button", { name });
+    fireEvent.click(chip("Wide")!);
+    await waitFor(() => expect(boxNames(dlg)).toEqual(["Front", "Side", "Back", "Head"]));
+    const save = within(dlg).getByRole("button", { name: "Save as layout" });
+    giveName("Winged horse");
+    fireEvent.click(save);
+    await waitFor(() => expect(chip("Winged horse")?.getAttribute("aria-pressed")).toBe("true"));
+    expect(chip("Wide")!.getAttribute("aria-pressed")).toBe("false");
+    expect(studio.layouts[0].spec).toMatchObject({
+      layout: "wide",
+      boxes: [{ name: "Front" }, { name: "Side" }, { name: "Back" }, { name: "Head" }],
+    });
+    // the same name in another case: studio's Name taken
+    giveName("WINGED HORSE");
+    fireEvent.click(save);
+    await within(dlg).findByText("Name taken");
+    // another layout, then the saved chip puts its boxes back
+    fireEvent.click(chip("Tall")!);
+    await waitFor(() => expect(boxNames(dlg)).toHaveLength(7));
+    expect(chip("Winged horse")!.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(chip("Winged horse")!);
+    await waitFor(() => expect(boxNames(dlg)).toEqual(["Front", "Side", "Back", "Head"]));
+    // right-click: Rename, Delete
+    const menu = (name: string) => {
+      fireEvent.contextMenu(chip(name)!, { button: 2, clientX: 40, clientY: 40 });
+      return [...document.querySelectorAll<HTMLElement>(".cm [data-lv]")];
+    };
+    let rows = menu("Winged horse");
+    expect(rows.map((r) => r.textContent)).toEqual(["Rename", "Delete"]);
+    giveName("Pegasus");
+    fireEvent.click(rows[0]);
+    await waitFor(() => expect(chip("Pegasus")).toBeTruthy());
+    rows = menu("Pegasus");
+    fireEvent.click(rows[1]);
+    await waitFor(() => expect(chip("Pegasus")).toBeNull());
+    expect(studio.layouts).toEqual([]);
   });
 
   it("a sheet drawn off its boxes: Layout off and Redraw (frame 5)", async () => {

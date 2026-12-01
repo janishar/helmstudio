@@ -1062,7 +1062,10 @@ def test_the_system_prompt_keeps_the_rules_first_then_the_helmstudio_knowledge()
     )
     assert "one panel per box" in director
     spec = assistant._files()[0]["make_views"]["input"]["properties"]
-    assert "spec" in spec and "layout" in spec
+    assert "spec" in spec and "layout" in spec and "saved_layout" in spec
+    # API 1.129: the user's saved layouts, by name
+    assert "magic_kinds'\n  sheet_layouts" in s and "make_views saved_layout" in s
+    assert "make_views `saved_layout`" in director
 
 
 # --- plugin tools (API 1.61)

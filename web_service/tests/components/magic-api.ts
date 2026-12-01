@@ -61,6 +61,8 @@ export const studio = {
   onEvent: null as ((e: { type: string; data?: unknown }) => void) | null,
   /** the plan's ask rule answers yes (above the limit) */
   ask: false,
+  /** API 1.129: the user's saved sheet layouts */
+  layouts: [] as { id: string; name: string; kind: string; spec: unknown; made_at: string }[],
 };
 let n = 0;
 const AT = "2026-11-27T05:00:00Z";
@@ -70,6 +72,7 @@ export function reset() {
   studio.calls = [];
   studio.onEvent = null;
   studio.ask = false;
+  studio.layouts = [];
   n = 0;
 }
 
@@ -307,6 +310,8 @@ export const api = {
         return res(200, { revisions: [] });
       case "/v1/studio/hosts":
         return res(200, { hosts: [] });
+      case "/v1/studio/magic/sheet-layouts":
+        return res(200, { layouts: studio.layouts });
       // API 1.128: a prop drafted from its scenes (a box tagged with its scene); anything else its default
       case "/v1/studio/magic/boards/{board_id}/assets/{asset_id}/sheet-draft": {
         const x = b && docOf(b).assets.find((y) => y.id === o?.params?.path?.asset_id);
@@ -330,6 +335,15 @@ export const api = {
         ...(body.target ? { target: body.target as Doc["target"] } : {}),
       });
       return res(201, answer(nb));
+    }
+    // API 1.129: Save as layout (a character's here; a name taken in any case is 409)
+    if (path === "/v1/studio/magic/sheet-layouts") {
+      const name = body.name as string;
+      if (studio.layouts.some((l) => l.name.toLowerCase() === name.toLowerCase()))
+        return res(409, { detail: "Name taken" });
+      const l = { id: `l${++n}`, name, kind: "character", spec: body.spec, made_at: AT };
+      studio.layouts.push(l);
+      return res(201, l);
     }
     if (path === "/v1/studio/runs/{run_id}/cancel") {
       for (const x of studio.boards)
@@ -465,6 +479,11 @@ export const api = {
   },
   PATCH: async (path: string, o: Opts = {}) => {
     studio.calls.push({ method: "PATCH", path, body: o.body });
+    const sl = studio.layouts.find((l) => l.id === o.params?.path?.layout_id);
+    if (sl && path === "/v1/studio/magic/sheet-layouts/{layout_id}") {
+      sl.name = o.body!.name as string;
+      return res(200, sl);
+    }
     const b = find(o);
     if (b && path === "/v1/studio/magic/boards/{board_id}") {
       b.name = o.body!.name as string;
@@ -480,6 +499,8 @@ export const api = {
     studio.calls.push({ method: "DELETE", path });
     if (path === "/v1/studio/magic/boards/{board_id}")
       studio.boards = studio.boards.filter((b) => b.id !== o.params?.path?.board_id);
+    if (path === "/v1/studio/magic/sheet-layouts/{layout_id}")
+      studio.layouts = studio.layouts.filter((l) => l.id !== o.params?.path?.layout_id);
     return res(204);
   },
 };

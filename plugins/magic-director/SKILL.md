@@ -112,6 +112,8 @@ Once the user says yes:
   and the scene's word (`running`, `open`) so a panel picks it; `scene` names the scene it is for. No scenes yet: the
   kind's default (no spec) or a `layout`. Name the boxes in the plan the user OKs; when the note leaves the body
   unclear (two legs or four, wings), ask.
+- The user's saved layouts (magic_kinds `sheet_layouts`, saved with Save as layout) come first when one fits the asset's
+  kind and body: make_views `saved_layout` (its name or id), not with `spec` or `layout`.
 - Look at each sheet (look_at) before using it: the same face, hair, outfit and colours in every view, nothing on the
   background, the right count of figures, one panel per box. Off: make it again; a remade sheet keeps the old one as
   its reference.

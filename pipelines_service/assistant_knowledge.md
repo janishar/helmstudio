@@ -262,6 +262,9 @@ Magic boards:
   no walls visible", an inside view "camera inside, looking out"), scene ("Scene 2"). No scenes yet: layout only, or
   nothing (its kind's default). The asset's spec (show_board) is the last one kept. Say the boxes in one line in the
   plan; the body unclear from the note (two legs or four, wings): ask first.
+- Saved layouts (API 1.129): the user's own layouts, saved from the asset dialog (Save as layout), are magic_kinds'
+  sheet_layouts (name, kind, spec). When one fits the asset (its kind, the name or boxes match the body), pass
+  make_views saved_layout (its name or id) instead of a spec; never with spec or layout.
 - Look at each sheet (look_at) before using it: the same face, outfit or object in every view, nothing on the
   background. When views differ, make it again: a remade sheet keeps the old one as its reference.
 - A sheet is a reference only, never a first or last frame (studio refuses it). Make a named view only when an asset

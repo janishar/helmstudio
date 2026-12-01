@@ -80,6 +80,7 @@ HTTP_SCHEMAS = [
     "MagicSendCreate", "MagicSendResult", "MagicSendList",  # 1.82
     "MagicViewsCreate",  # 1.127: a freeform asset's prompts
     "MagicSheetSpec",  # 1.128: a sheet's boxes
+    "MagicSheetLayout", "MagicSheetLayoutList", "MagicSheetLayoutCreate",  # 1.129: saved layouts
 ]
 OPENAPI = "https://helmstudio.local/contracts/openapi.yaml"
 OPERATION_PREFIX = {"/v1/studio/": "studio", "/files/": "files", "/auth/": "auth"}

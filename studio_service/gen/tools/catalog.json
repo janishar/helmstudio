@@ -4861,7 +4861,7 @@
       }
     },
     "magic_kinds": {
-      "description": "Magic's kinds and their models: per kind its fields, per model its workflow id (a request's model), the fields it fills, the ones greyed with why, its env (Run on needs a host with it) and its Advanced params (<node>.<param>). Read it before choosing a model or an Advanced value.",
+      "description": "Magic's kinds and their models: per kind its fields, per model its workflow id, fields it fills, greyed ones with why, env (Run on needs a host with it), Advanced params (<node>.<param>); your saved sheet layouts (make_views saved_layout). Read it before choosing a model.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -8076,6 +8076,12 @@
               "place"
             ],
             "description": "a sheet from this layout's default boxes (a character: tall two legs, wide four legs, flying wings, serpent long body, tiny small creature); not with spec"
+          },
+          "saved_layout": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "one of the user's saved layouts (magic_kinds sheet_layouts) by id or name, of the asset's kind: its boxes; not with spec or layout"
           }
         },
         "required": [

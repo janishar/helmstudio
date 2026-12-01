@@ -3,12 +3,14 @@
 // SheetSpec): a character's layout chips (a prop's and a place's From scenes / Default pill), the boxes drawn to scale
 // with their scene tags, Used in beside them, + Box and Redraft under them; a click opens a box's popup (name, pose,
 // width and height in simple fractions, tags, Remove), a right-click its menu (Edit, Remove). Every change is the
-// asset op's spec, checked first as studio checks it.
+// asset op's spec, checked first as studio checks it. API 1.129: the user's saved layouts follow the built-in ones
+// (SheetSpec frame 9): Save as layout names the boxes shown; a saved chip's right-click Rename, Delete.
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { Plus, RotateCcw, Sparkles, X } from "lucide-react";
+import { BookmarkPlus, Plus, RotateCcw, Sparkles, X } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
-import { boxMenu, type Act } from "@/components/magic/menus";
-import { api, message, ok } from "@/lib/api";
+import { boxMenu, layoutMenu, type Act } from "@/components/magic/menus";
+import { askName } from "@/components/name-dialog";
+import { api, message, ok, type S } from "@/lib/api";
 import type { Asset } from "@/lib/magic";
 import {
   FRACTIONS,
@@ -59,6 +61,26 @@ export function useDraft(board: string | undefined, x: Asset) {
   return { draft, fetchDraft };
 }
 
+type Saved = S<"MagicSheetLayout">;
+
+/** The user's saved layouts (GET /magic/sheet-layouts); `load` reads them again after a change. */
+function useSaved() {
+  const [list, setList] = useState<Saved[]>([]);
+  const load = () =>
+    ok(api.GET("/v1/studio/magic/sheet-layouts")).then(
+      (r) => setList(r.layouts),
+      () => undefined, // none shown
+    );
+  useEffect(() => {
+    void load();
+  }, []);
+  return { list, load };
+}
+
+/** The same boxes (a saved layout's chip is pressed while the spec shown is its). */
+const key = (s: SheetSpec) =>
+  JSON.stringify(s.boxes.map((b) => [b.name, b.pose, b.tags, b.x, b.y, b.w, b.h]));
+
 export function SheetBoxes({
   act: a,
   x,
@@ -79,6 +101,46 @@ export function SheetBoxes({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const layouts = LAYOUTS[x.kind] ?? [];
+  const saved = useSaved();
+  const mine = saved.list.filter((l) => l.kind === x.kind);
+  const shown = mine.find((l) => key(l.spec as SheetSpec) === key(spec));
+  const fail = (e: unknown) => setError(message(e));
+  const savedChips = mine.map((l) => (
+    <button
+      key={l.id}
+      type="button"
+      aria-pressed={shown === l}
+      onClick={() => {
+        setOpen(null);
+        put(l.spec as SheetSpec);
+      }}
+      onContextMenu={(e) =>
+        openMenu(
+          e,
+          layoutMenu(l.name, {
+            rename: () =>
+              void askName("Rename layout", l.name, { max: 40 }).then((name) => {
+                if (name)
+                  void ok(
+                    api.PATCH("/v1/studio/magic/sheet-layouts/{layout_id}", {
+                      params: { path: { layout_id: l.id } },
+                      body: { name },
+                    }),
+                  ).then(saved.load, fail);
+              }),
+            remove: () =>
+              void ok(
+                api.DELETE("/v1/studio/magic/sheet-layouts/{layout_id}", {
+                  params: { path: { layout_id: l.id } },
+                }),
+              ).then(saved.load, fail),
+          }),
+        )
+      }
+    >
+      {l.name}
+    </button>
+  ));
   const d = a.doc;
   // the diagram's width: a place's sheet is the board's shape
   const dgw = x.kind === "place" ? 240 : 200;
@@ -105,7 +167,7 @@ export function SheetBoxes({
               <button
                 key={l}
                 type="button"
-                aria-pressed={spec.layout === l}
+                aria-pressed={!shown && spec.layout === l}
                 onClick={() => {
                   setOpen(null);
                   put(layoutSpec(l));
@@ -114,6 +176,7 @@ export function SheetBoxes({
                 {LAYOUT_NAME[l]}
               </button>
             ))}
+            {savedChips}
           </div>
         ) : drafted(spec) ? (
           <span className="ss-pill ss-from">
@@ -122,6 +185,11 @@ export function SheetBoxes({
           </span>
         ) : (
           <span className="ss-pill ss-def">Default</span>
+        )}
+        {layouts.length < 2 && mine.length > 0 && (
+          <div className="seg sm" role="group" aria-label="Layout">
+            {savedChips}
+          </div>
         )}
       </div>
       <div className="relative flex min-w-0 gap-3" style={{ "--dgw": `${dgw}px` } as CSSProperties}>
@@ -203,6 +271,23 @@ export function SheetBoxes({
         >
           <RotateCcw size={13} aria-hidden />
           Redraft
+        </button>
+        <button
+          type="button"
+          className="chip bevel rounded-[10px] bg-s4"
+          onClick={() =>
+            void askName("Save as layout", "", { max: 40 }).then((name) => {
+              if (name)
+                void ok(
+                  api.POST("/v1/studio/magic/sheet-layouts", {
+                    body: { name, spec: bare(spec) as S<"MagicSheetSpec"> },
+                  }),
+                ).then(saved.load, fail);
+            })
+          }
+        >
+          <BookmarkPlus size={13} aria-hidden />
+          Save as layout
         </button>
         {error && box == null && <span className="text-[12px] text-bad">{error}</span>}
       </div>

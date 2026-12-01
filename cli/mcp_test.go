@@ -610,7 +610,7 @@ func TestMCPMagicBoards(t *testing.T) {
 		{"id":"h1","lane":"x","name":"Hid","kind":"video","at":0,"length":48,"take_id":null,"status":"draft"}]}`
 	f.extra["GET /v1/studio/magic/boards"] = record(200, `{"boards":[]}`)
 	f.extra["POST /v1/studio/magic/boards"] = record(201, `{"id":"`+id+`","name":"Fox","revision":1,"doc":{}}`)
-	f.extra["GET /v1/studio/magic/kinds"] = record(200, `{"kinds":[{"kind":"video"},{"kind":"image"}]}`)
+	f.extra["GET /v1/studio/magic/kinds"] = record(200, `{"kinds":[{"kind":"video"},{"kind":"image"}],"sheet_layouts":[{"id":"l1","name":"Winged horse"}]}`)
 	f.extra["POST "+base+"/assets/a1/views"] = record(202, `{"board":{"revision":7},"started":[{"view":"Front","run_id":"r8"}]}`)
 	f.extra["GET "+base] = record(200, view)
 	f.extra["POST "+base+"/plan"] = record(200, `{"seconds":12,"ask":true}`)
@@ -647,6 +647,8 @@ func TestMCPMagicBoards(t *testing.T) {
 		{"make_views", map[string]any{"board_id": id, "revision": 6, "asset": "a1", "spec": map[string]any{"layout": "flying",
 			"boxes": []any{map[string]any{"name": "Wings spread", "tags": []any{"main"}, "pose": "wings spread wide",
 				"x": 0, "y": 0, "w": 1, "h": 1}}}}},
+		// API 1.129: a saved layout by name
+		{"make_views", map[string]any{"board_id": id, "revision": 6, "asset": "a1", "saved_layout": "Winged horse"}},
 		{"board_frame", map[string]any{"board_id": id, "at": 1.5}},
 		{"send_to_timeline", map[string]any{"board_id": id, "revision": 6}},
 		{"design_voice", map[string]any{"board_id": id, "revision": 6, "asset": "a1", "design": "low, warm", "line": "Hello there."}},
@@ -676,6 +678,7 @@ func TestMCPMagicBoards(t *testing.T) {
 		"POST " + base + "/edits? map[base_revision:4 dry_run:true ops:[map[asset:map[handle:dragon id:drg kind:freeform name:Dragon] op:asset_add]]] mcp",
 		"POST " + base + "/assets/a1/views? map[layout:wide revision:6] mcp",
 		"POST " + base + "/assets/a1/views? map[revision:6 spec:map[boxes:[map[h:1 name:Wings spread pose:wings spread wide tags:[main] w:1 x:0 y:0]] layout:flying]] mcp",
+		"POST " + base + "/assets/a1/views? map[revision:6 saved_layout:Winged horse] mcp",
 		"GET " + base + "?view=agent map[] mcp",
 		"POST " + base + "/send? map[revision:6] mcp",
 		"POST " + base + "/assets/a1/voice/design? map[design:low, warm line:Hello there. revision:6] mcp",
@@ -686,6 +689,9 @@ func TestMCPMagicBoards(t *testing.T) {
 	}
 	if o := outs["create_board"]; o["board_id"] != id || o["revision"] != float64(1) {
 		t.Errorf("create: %v", o)
+	}
+	if l := outs["magic_kinds"]["sheet_layouts"].([]any); len(l) != 1 {
+		t.Errorf("sheet layouts: %v", l)
 	}
 	if k := outs["magic_kinds"]["kinds"].([]any); len(k) != 1 || k[0].(map[string]any)["kind"] != "image" {
 		t.Errorf("kinds: %v", k)
