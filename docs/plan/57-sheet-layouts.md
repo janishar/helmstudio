@@ -5,9 +5,10 @@ bird etc", "will charecter … not fit in 2k image when wings animan fullbosy is
 slect the section of the sheet", "can be a fantasy charecter", "make the charecter sheet dynamic with poses and unit to
 fit the style sheet to capture it", "how will it pan to our existing processing of charecter sheet", then "yes rewrite
 plan 57 and start the board". Build after plan 55 (faster tests); the board first, for the owner's OK. Status:
-**building** (alpha.10 row 41, branch feat/dynamic-sheets; owner: "approve the board, start build"): board approved
-(docs/mock/SheetSpec.dc.html), spike done (below); the contract (API 1.128) and studio built (work items 2 and 3, the
-grid wording, the cutting). Row 40 (natural standing pose) shipped first as a stopgap. Then "yes update plan 57 and
+**built** (alpha.10 row 42, merged from feat/dynamic-sheets; owner: "approve the board, start build"): board approved
+(docs/mock/SheetSpec.dc.html), spike done (below); the contract (API 1.128), studio, the web's box editor, the
+Assistant and helm mcp built, reviewed and fixed. Not yet: dragging a box or its corners and box outlines on a made
+sheet (the editor sizes by fraction chips). Row 40 (natural standing pose) shipped first as a stopgap. Then "yes update plan 57 and
 also for every image to define grid this way". Studio's own draft (GET …/sheet-draft) uses word lists, not a model:
 studio has no synchronous call to the Assistant's model (session naming goes through pipelines and back as events);
 the Assistant drafts with its own model through the Magic director skill and hands `make_views` a spec.
