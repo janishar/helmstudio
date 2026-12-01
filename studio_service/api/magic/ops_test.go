@@ -215,3 +215,17 @@ func TestRequestKindFilled(t *testing.T) {
 		t.Fatalf("kind %v", k)
 	}
 }
+
+// KeepPanelTakes: a run's take since base stays under a stale edit; a take the edit changed itself stays the edit's.
+func TestKeepPanelTakes(t *testing.T) {
+	frame := func(p1, p2 string) Doc {
+		b := &Block{ID: "f1", Kind: "frame", Request: map[string]any{}}
+		SetPanels(b, []Panel{{ID: "p1", Length: 24, Takes: map[string]string{"film": p1}}, {ID: "p2", Length: 24, Takes: map[string]string{"film": p2}}})
+		return Doc{Blocks: []*Block{b}}
+	}
+	doc := frame("old1", "mine")
+	KeepPanelTakes(frame("old1", "old2"), frame("run1", "run2"), doc)
+	if ps := Panels(doc.Blocks[0]); ps[0].Takes["film"] != "run1" || ps[1].Takes["film"] != "mine" {
+		t.Fatal(ps)
+	}
+}

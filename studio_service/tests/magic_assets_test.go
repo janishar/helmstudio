@@ -134,6 +134,22 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 	if b := ed["board"].(map[string]any); statusOf(b, "f1") != "out_of_date" || statusOf(b, "b1") != "out_of_date" {
 		t.Fatal(b["status"])
 	}
+	// a run's new take stays on its panel when an editor opened before it sends its old panels (owner 2026-12-01: "the
+	// circle rerun button did put on gallery but not in the panel new image")
+	rd := e.call(userA, "POST", base+"/run", map[string]any{"revision": ed["board"].(map[string]any)["revision"],
+		"panels": []any{map[string]any{"block": "f1", "panel": "p1"}}}, 202)
+	rdID := rd["started"].([]any)[0].(map[string]any)["run_id"].(string)
+	e.relay()
+	newTake := e.takeOf(userA, session, rdID)
+	e.emit(userA, session, rdID, "status", 3, map[string]any{"status": "succeeded"})
+	p0["camera"] = "Close"
+	ed = e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": ed["board"].(map[string]any)["revision"], "ops": []any{
+		map[string]any{"op": "block", "id": "f1", "set": map[string]any{"request": map[string]any{"kind": "frame",
+			"prompt": "Night, rain", "refs": []any{map[string]any{"asset": "a1"}}, "panels": []any{p0, p1}}}}}}, 200)
+	if ps := blockOf(ed["board"].(map[string]any), "f1")["request"].(map[string]any)["panels"].([]any); fmt.Sprint(ps[0].(map[string]any)["takes"]) != "map[film:"+newTake+"]" ||
+		ps[0].(map[string]any)["camera"] != "Close" || fmt.Sprint(ps[1].(map[string]any)["takes"]) != "map[film:"+panelTakes[1]+"]" {
+		t.Fatal(ps)
+	}
 	// Redraw one panel: only that panel runs, in the look asked
 	re := e.call(userA, "POST", base+"/run", map[string]any{"revision": ed["board"].(map[string]any)["revision"],
 		"panels": []any{map[string]any{"block": "f1", "panel": "p2"}}, "look": "sketch"}, 202)

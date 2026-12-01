@@ -104,11 +104,11 @@ func checkTakes(ctx context.Context, tx pgx.Tx, ownerID string, before, doc magi
 	return nil
 }
 
-// takesSince is the take ids the revisions after base added, ok only when every one of them is a run's or morph's
+// takesSince is the take ids the revisions after base added and the board at base, ok only when every one of them is a run's or morph's
 // take (studio's "take" write, magicFill / morphFill) and all are kept: an edit at base then applies on top.
-func takesSince(ctx context.Context, tx pgx.Tx, row boardRow, base int) ([]string, bool, error) {
+func takesSince(ctx context.Context, tx pgx.Tx, row boardRow, base int) ([]string, magic.Doc, bool, error) {
 	if base > row.Revision {
-		return nil, false, nil
+		return nil, magic.Doc{}, false, nil
 	}
 	var n int
 	var onlyTakes *bool
@@ -118,11 +118,11 @@ func takesSince(ctx context.Context, tx pgx.Tx, row boardRow, base int) ([]strin
 		FROM magic_board_revisions WHERE board_id = $1 AND revision > $2 AND revision <= $3`,
 		row.ID, base, row.Revision).Scan(&n, &onlyTakes, &raw)
 	if err != nil || n != row.Revision-base || onlyTakes == nil || !*onlyTakes || raw == nil {
-		return nil, false, err
+		return nil, magic.Doc{}, false, err
 	}
 	was, err := magic.Parse(raw)
 	if err != nil {
-		return nil, false, nil
+		return nil, magic.Doc{}, false, nil
 	}
 	had := magic.TakeIDs(was)
 	var out []string
@@ -131,7 +131,7 @@ func takesSince(ctx context.Context, tx pgx.Tx, row boardRow, base int) ([]strin
 			out = append(out, t)
 		}
 	}
-	return out, true, nil
+	return out, was, true, nil
 }
 
 // boardAt refuses a revision other than the board's (the 409) unless every revision since only added a run's take
@@ -140,7 +140,7 @@ func boardAt(ctx context.Context, tx pgx.Tx, row boardRow, revision int) error {
 	if revision == row.Revision {
 		return nil
 	}
-	if _, ok, err := takesSince(ctx, tx, row, revision); err != nil || !ok {
+	if _, _, ok, err := takesSince(ctx, tx, row, revision); err != nil || !ok {
 		return cmp.Or(err, staleBoard(row))
 	}
 	return nil
@@ -456,13 +456,16 @@ func (s *Service) EditMagicBoard(ctx context.Context, caller common.Caller, id s
 			return err
 		}
 		var arrived []string // API 1.103: takes runs added since base_revision, which the edit must keep
+		var base *magic.Doc  // the board at base_revision, when older
 		if body.BaseRevision != row.Revision {
 			var ok bool
-			if arrived, ok, err = takesSince(ctx, tx, row, body.BaseRevision); err != nil {
+			var was magic.Doc
+			if arrived, was, ok, err = takesSince(ctx, tx, row, body.BaseRevision); err != nil {
 				return err
 			} else if !ok {
 				return staleBoard(row)
 			}
+			base = &was
 		}
 		before := row.doc()
 		doc := before
@@ -475,6 +478,9 @@ func (s *Service) EditMagicBoard(ctx context.Context, caller common.Caller, id s
 				return &MagicEditError{Detail: r.Error, OpIndex: i}
 			}
 			doc = r.Doc
+		}
+		if base != nil { // a panel's take a run set since base stays unless the edit changed that take itself
+			magic.KeepPanelTakes(*base, before, doc)
 		}
 		if kept := magic.TakeIDs(doc); slices.ContainsFunc(arrived, func(t string) bool { return !slices.Contains(kept, t) }) {
 			return staleBoard(row) // the edit drops a take its caller never saw

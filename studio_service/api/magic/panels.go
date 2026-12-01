@@ -245,3 +245,36 @@ func FrameTake(b *Block) string {
 	}
 	return shown(b.Takes, b.Pinned)
 }
+
+// KeepPanelTakes puts back on doc (an edit made at revision base) each panel take that changed between base and cur
+// (a run's, which the edit never saw) where the edit left base's value (API 1.103, 1.127): a stale editor's copy of a
+// frame's panels never undoes a run's take; a take the edit itself changed stays the edit's.
+func KeepPanelTakes(base, cur, doc Doc) {
+	take := func(d *Doc, block, panel, look string) string {
+		if b := d.block(block); b != nil {
+			for _, p := range Panels(b) {
+				if p.ID == panel {
+					return p.Takes[look]
+				}
+			}
+		}
+		return ""
+	}
+	for _, b := range doc.Blocks {
+		ps, changed := Panels(b), false
+		for i := range ps {
+			for _, l := range Looks {
+				was, now := take(&base, b.ID, ps[i].ID, l), take(&cur, b.ID, ps[i].ID, l)
+				if now != "" && now != was && ps[i].Takes[l] == was {
+					if ps[i].Takes == nil {
+						ps[i].Takes = map[string]string{}
+					}
+					ps[i].Takes[l], changed = now, true
+				}
+			}
+		}
+		if changed {
+			SetPanels(b, ps)
+		}
+	}
+}

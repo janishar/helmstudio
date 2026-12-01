@@ -4541,7 +4541,9 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
   `too_many_ops`) applied in order under the board's row lock to the current document, which must be
   `base_revision` (else the 409 `board changed since you opened it (now revision <n>)`, a dry run too; from 1.103
   not when every revision since is studio's `take`, a finished run's or morph's take added, and the ops keep those
-  takes: they then apply on top of the current document, and `revision` says where it landed). **All or
+  takes: they then apply on top of the current document, and `revision` says where it landed; a frame panel's take
+  such a run set (`request.panels[].takes`) stays when the ops leave that panel's take as it was at `base_revision`,
+  so an editor's older copy of the panels never undoes it, and a take the ops change themselves is theirs). **All or
   nothing**: one revision for the call (`by` user, `undo_to` the one before), so one undo undoes it. 200
   `MagicEditResult {revision, dry_run, board, diff, warnings}`: `diff` by id per list (blocks, lanes, transitions,
   assets; links by their block), `warnings` what the board shows after it (`Line 1 runs 3 s past Shot 1`), never a
