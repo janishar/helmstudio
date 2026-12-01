@@ -32,7 +32,7 @@ Magic as film pre-production: sheets, storyboard panels and an animatic before t
 - **Faster tests:** the full contract suite in about 18 min (was 23).
 - **Fixes:** panels no longer draw two of each person or paste sheets together, Redraw takes stay on their panel, open
   dialogs follow the board, a block with no model runs a real one (not Echo), sheets cut as drawn, a name holding a pick
-  word no longer fails Run panels, and more.
+  word no longer fails Run panels, studio starts on a fresh install with no plugins folder, and more.
 - The Assistant and `helm mcp` can do all of the above.
 
 ### Known limits
