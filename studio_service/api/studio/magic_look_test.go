@@ -57,18 +57,18 @@ func TestMagicLookBook(t *testing.T) {
 	sd := magic.Doc{Target: magic.DefaultTarget, LookBook: look}
 	for kind, colours := range map[string]bool{"character": false, "prop": false, "place": true} {
 		a := &magic.Asset{ID: "a1", Handle: "x", Name: "X", Kind: kind}
-		b := viewBlocks(sd, a, &dto.MagicViewsCreate{}, sheetViews(kind, nil), "")[0]
+		b := viewBlocks(sd, a, &dto.MagicViewsCreate{}, sheetViews(kind, nil), "", nil)[0]
 		p := magicPrompt(sd, b, refWords{}, nil)
 		if !strings.HasPrefix(p, "X. Style: 35 mm film, soft grain. ") || strings.Contains(p, "Palette: rust") != colours ||
 			strings.Count(p, "35 mm") != 1 {
 			t.Error(kind, p)
 		}
-		v := viewBlocks(sd, a, &dto.MagicViewsCreate{}, []string{"Front"}, "")[0]
+		v := viewBlocks(sd, a, &dto.MagicViewsCreate{}, []string{"Front"}, "", nil)[0]
 		if p := magicPrompt(sd, v, refWords{}, nil); !strings.HasSuffix(p, "Style: 35 mm film, soft grain.") || strings.Contains(p, "Palette") {
 			t.Error(kind, "view", p)
 		}
 	}
-	if p := sheetPrompt(nil, &magic.Asset{Kind: "character", Name: "Mara"}, ""); !strings.HasPrefix(p, "Mara. A character") {
+	if p := sheetPrompt(nil, &magic.Asset{Kind: "character", Name: "Mara"}, layoutSpec(kindLayout["character"]), "", "square"); !strings.HasPrefix(p, "Mara. A character") {
 		t.Fatal(p)
 	}
 }

@@ -1,0 +1,16 @@
+{
+  "revision": 9,
+  "spec": {
+    "layout": "tall",
+    "boxes": [
+      {"name": "Front", "tags": ["front", "main", "face"], "pose": "full body, head to feet, facing the camera", "x": 0, "y": 0, "w": 0.25, "h": 0.5},
+      {"name": "Left", "tags": ["side"], "pose": "full body, left profile", "x": 0.25, "y": 0, "w": 0.25, "h": 0.5},
+      {"name": "Right", "tags": ["side"], "pose": "full body, right profile", "x": 0.5, "y": 0, "w": 0.25, "h": 0.5},
+      {"name": "Back", "tags": ["back"], "pose": "full body, seen from behind", "x": 0.75, "y": 0, "w": 0.25, "h": 0.5},
+      {"name": "Running, side", "tags": ["running"], "pose": "mid-stride, side on, arms pumping, coat flying", "scene": "Scene 2", "x": 0, "y": 0.5, "w": 0.25, "h": 0.5},
+      {"name": "Climbing", "tags": ["climbing"], "pose": "climbing a wire fence, seen from the side", "scene": "Scene 4", "x": 0.25, "y": 0.5, "w": 0.25, "h": 0.5},
+      {"name": "Face", "tags": ["close-up"], "pose": "head-and-shoulders close-up, facing the camera", "x": 0.5, "y": 0.5, "w": 0.25, "h": 0.5},
+      {"name": "Face, side", "tags": ["close-up"], "pose": "head-and-shoulders close-up, three-quarter left", "x": 0.75, "y": 0.5, "w": 0.25, "h": 0.5}
+    ]
+  }
+}

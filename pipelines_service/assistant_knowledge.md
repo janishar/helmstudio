@@ -251,6 +251,17 @@ Magic boards:
   Turnaround, a prop sheet, a place sheet), first on its sheet so @ picks and references send it; detail names a
   prop's key detail or a place's key area. Same ask rule as run_blocks. With no model it runs a real image model, never
   Echo (the test model) while another is on a host.
+- A sheet is boxes (API 1.128, spec {layout, boxes}): draft it from the asset's note and the scenes it is in (their
+  refs), one box per pose, state or angle they need, and pass it to make_views as spec. The layout from the body: tall
+  (two legs), wide (four legs, a dragon, a mermaid), flying (wings), serpent (a long body), tiny (small creatures);
+  prop; place. Boxes are rows top to bottom: each box's w a half, third, quarter, two thirds, three quarters or the
+  whole row, one h for the row, the rows filling the height; at most 12; the front full-body box tagged main and
+  face (a character's face kept beside a picked angle). A box: name ("Running, side"), tags (front, side, back, top, close-up, reverse, wide or the scene's
+  word: running, open), pose words (the natural resting pose for its body: a person relaxed, a four-legged animal on
+  all fours, a bird with wings folded, a snake coiled; wings and tails uncropped; a place's plan "seen straight down,
+  no walls visible", an inside view "camera inside, looking out"), scene ("Scene 2"). No scenes yet: layout only, or
+  nothing (its kind's default). The asset's spec (show_board) is the last one kept. Say the boxes in one line in the
+  plan; the body unclear from the note (two legs or four, wings): ask first.
 - Look at each sheet (look_at) before using it: the same face, outfit or object in every view, nothing on the
   background. When views differ, make it again: a remade sheet keeps the old one as its reference.
 - A sheet is a reference only, never a first or last frame (studio refuses it). Make a named view only when an asset

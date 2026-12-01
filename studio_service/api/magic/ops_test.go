@@ -195,6 +195,10 @@ func TestLookDescribe(t *testing.T) {
 	}
 }
 
+// TestMagicSheetsReplay checks fixtures/magic/edits.sheets.json (API 1.128: an asset's next sheet spec, snapped and
+// checked, and a sheet take's spec kept while the take is on its sheet) as edits.clipfit.json is checked.
+func TestMagicSheetsReplay(t *testing.T) { checkedReplay(t, "edits.sheets.json") }
+
 // TestMagicPanelsReplay checks fixtures/magic/edits.panels.json (API 1.127: a frame's panels after every op, a frame's
 // look, a shot's panel set, a panel pick and their refusals) as edits.clipfit.json is checked.
 func TestMagicPanelsReplay(t *testing.T) { checkedReplay(t, "edits.panels.json") }

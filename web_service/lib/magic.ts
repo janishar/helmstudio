@@ -182,6 +182,10 @@ export type Asset = {
   imported_from?: string;
   /** names of sheet takes ("Front", "Side"), by take id */
   views?: Record<string, string>;
+  /** API 1.128: the boxes of its next sheet (absent: its kind's default) */
+  spec?: SheetSpec;
+  /** API 1.128, studio's: each sheet take's spec as drawn (found boxes or layout_off), by take id */
+  specs?: Record<string, SheetSpec>;
 };
 export type AssetKind = Asset["kind"];
 export type Doc = {
@@ -316,6 +320,8 @@ export type Op =
       /** voice_id null takes it off */
       set: Partial<Pick<Asset, "kind" | "name" | "note" | "sheet" | "views">> & {
         voice_id?: string | null;
+        /** API 1.128: the next sheet's boxes (null takes them off) */
+        spec?: SheetSpec | null;
       };
     }
   /** a block's own picture (an upload, a Gallery take): added to its takes and pinned */
@@ -789,7 +795,14 @@ function applyOp(doc: Doc, op: Op): Applied {
       const s = structuredClone(op.set);
       if (s.kind !== undefined && !ASSET_KINDS.includes(s.kind)) return { error: KIND_ERROR };
       if (s.name !== undefined && !s.name.trim()) return { error: "Give it a name." };
-      if (s.kind !== undefined) a.kind = s.kind;
+      if (s.kind !== undefined) {
+        // API 1.128: a spec is one kind's layout; its sheets read as the new kind's default
+        if (s.kind !== a.kind) {
+          delete a.spec;
+          delete a.specs;
+        }
+        a.kind = s.kind;
+      }
       if (s.name !== undefined) a.name = s.name;
       if (s.note !== undefined) a.note = s.note;
       if ("voice_id" in s) {
@@ -798,6 +811,15 @@ function applyOp(doc: Doc, op: Op): Applied {
       }
       if (s.sheet !== undefined) a.sheet = unique(s.sheet);
       if (s.views !== undefined) a.views = s.views;
+      // API 1.128: snapped and checked as studio does; found and layout_off are studio's
+      if ("spec" in s) {
+        if (s.spec) {
+          const spec = bare(s.spec);
+          const why = normSpec(spec, a.kind);
+          if (why) return { error: `spec: ${why}` };
+          a.spec = spec;
+        } else delete a.spec;
+      }
       keepViews(a);
       if (a.kind === "freeform" && a.voice_id) return { error: NO_VOICE };
       return { doc: d };
@@ -988,6 +1010,8 @@ const unique = (ids: string[]) => [...new Set(ids)];
 function keepViews(a: Asset) {
   if (a.views) for (const id of Object.keys(a.views)) if (!a.sheet.includes(id)) delete a.views[id];
   if (a.views && !Object.keys(a.views).length) delete a.views;
+  if (a.specs) for (const id of Object.keys(a.specs)) if (!a.sheet.includes(id)) delete a.specs[id];
+  if (a.specs && !Object.keys(a.specs).length) delete a.specs;
 }
 /** The first unused a<n> among the board's assets. */
 export function freshAssetId(d: Doc): string {
@@ -1647,3 +1671,114 @@ function sceneRefs(d: Doc, b: Block) {
   const refs = sceneAt(d, b.at)?.request.refs;
   if (refs?.length) b.request.refs = structuredClone(refs);
 }
+
+// ------------------------------------------------------------ sheet specs (API 1.128, plan 57; "Magic: sheets")
+
+/** A sheet's layout: a character's tall, wide, flying, serpent or tiny; a prop's prop; a place's place. */
+export type Layout = "tall" | "wide" | "flying" | "serpent" | "tiny" | "prop" | "place";
+/** One box of a sheet (MagicSheetBox): x, y, w, h fractions of the picture. */
+export type SheetBox = {
+  name: string;
+  tags: string[];
+  pose: string;
+  scene?: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+};
+/** A sheet's spec (MagicSheetSpec): boxes in rows of simple fractions; found and layout_off are studio's. */
+export type SheetSpec = {
+  layout: Layout;
+  boxes: SheetBox[];
+  found?: { x: number; y: number; w: number; h: number }[];
+  layout_off?: boolean;
+};
+
+/** The widths and heights a box may take, smallest first, and how the editor says them. */
+export const FRACTIONS = [0.25, 1 / 3, 0.5, 2 / 3, 0.75, 1];
+
+/** The layouts a spec starts from, by kind (characters pick one). */
+export const LAYOUTS: Partial<Record<AssetKind, Layout[]>> = {
+  character: ["tall", "wide", "flying", "serpent", "tiny"],
+  prop: ["prop"],
+  place: ["place"],
+};
+
+const snapFraction = (f: number): [number, boolean] => {
+  const x = FRACTIONS.find((v) => Math.abs(f - v) <= 0.02);
+  return x === undefined ? [f, false] : [x, true];
+};
+const TAG = /^[a-z][a-z0-9 -]{0,23}$/;
+
+/** A spec's boxes by row, top to bottom (indexes into boxes). */
+export function rows(s: SheetSpec): number[][] {
+  const out: number[][] = [];
+  s.boxes.forEach((b, i) => {
+    const last = out.at(-1);
+    if (last && Math.abs(s.boxes[last[0]].y - b.y) < 0.01) last.push(i);
+    else out.push([i]);
+  });
+  return out;
+}
+
+/** s snapped and checked in place (studio's NormSpec): "" or why not. */
+export function normSpec(s: SheetSpec, kind: AssetKind): string {
+  const layouts = LAYOUTS[kind] ?? [];
+  if (!layouts.includes(s.layout))
+    return layouts.length
+      ? `layout must be one of ${layouts.join(", ")} for a ${kind}`
+      : "only a character, prop or place has a sheet";
+  if (s.boxes.length < 1 || s.boxes.length > 12) return "a sheet has 1-12 boxes";
+  const names = new Set<string>();
+  let mains = 0,
+    faces = 0;
+  for (const [i, b] of s.boxes.entries()) {
+    const where = `boxes[${i}]`;
+    b.name = b.name.trim();
+    b.tags ??= [];
+    const [w, okW] = snapFraction(b.w);
+    const [h, okH] = snapFraction(b.h);
+    b.w = w;
+    b.h = h;
+    const len = (t: string) => [...t].length;
+    if (!b.name || len(b.name) > 40 || names.has(b.name.toLowerCase()))
+      return `${where}: names are 1-40 characters, each once`;
+    if (len(b.pose) > 300) return `${where}: pose is at most 300 characters`;
+    if (b.scene != null && (!b.scene.trim() || len(b.scene) > 40))
+      return `${where}: scene is 1-40 characters`;
+    if (b.tags.length > 8) return `${where}: at most 8 tags`;
+    if (!okW || !okH)
+      return `${where}: w and h are a quarter, a third, a half, two thirds, three quarters or the whole`;
+    if (b.x < -0.01 || b.y < -0.01 || b.x > 1 || b.y > 1) return `${where}: x and y are 0-1`;
+    names.add(b.name.toLowerCase());
+    if (b.tags.some((t, j) => !TAG.test(t) || b.tags.indexOf(t) !== j))
+      return `${where}: tags are lower-case words of 1-24 characters, each once`;
+    if (b.tags.includes("main")) mains++;
+    if (b.tags.includes("face")) faces++;
+  }
+  if (mains > 1 || faces > 1) return "one box at most is tagged main, one face";
+  s.boxes.sort((a, b) => (Math.abs(a.y - b.y) >= 0.01 ? a.y - b.y : a.x - b.x));
+  let y = 0;
+  for (const [r, row] of rows(s).entries()) {
+    const h = s.boxes[row[0]].h;
+    let x = 0;
+    for (const i of row) {
+      const b = s.boxes[i];
+      if (b.h !== h) return `row ${r + 1}: its boxes are one height`;
+      [b.x, b.y] = [x, y];
+      x += b.w;
+    }
+    if (Math.abs(x - 1) > 0.001) return `row ${r + 1}: its boxes fill the width`;
+    y += h;
+  }
+  if (Math.abs(y - 1) > 0.001) return "the rows fill the height";
+  if (s.found?.length && s.found.length !== s.boxes.length) return "found is one box per box";
+  return "";
+}
+
+/** The spec to store: no found boxes, no layout_off (studio's, on a drawn sheet). */
+export const bare = (s: SheetSpec): SheetSpec => ({
+  layout: s.layout,
+  boxes: s.boxes.map((b) => ({ ...b })),
+});

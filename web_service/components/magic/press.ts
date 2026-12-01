@@ -15,12 +15,14 @@ import {
   panelMenu,
   tieMenu,
   viewMenu,
+  boxMenu,
   type Act,
 } from "@/components/magic/menus";
 import type { Item } from "@/components/context-menu";
 import { deleteCard, done, failed, type Asked, type Outcome } from "@/lib/assistant";
 import { findItem, pick, refusal } from "@/lib/menu-press";
 import { joins, type Op } from "@/lib/magic";
+import { kindSpec } from "@/lib/magic-sheet";
 
 /** The thing kinds `menu` and `press` take on Magic (actions.json magic `items`' `on`). */
 export type MagicOn =
@@ -33,6 +35,7 @@ export type MagicOn =
   | "tie"
   | "effect"
   | "view"
+  | "box"
   | "look"
   | "mood"
   | "panel"
@@ -40,7 +43,8 @@ export type MagicOn =
   | "board";
 
 /** The menu of a thing on the board: a block id, `selection`, a lane id, `<lane>@<seconds>` (the empty lane there),
- * an asset id, a join's key, `tie:<block>`, `look` and `look/<take>`, a frame's panel `<block>/<panel id>` (API 1.127);
+ * an asset id, a join's key, `tie:<block>`, `look` and `look/<take>`, a frame's panel `<block>/<panel id>` (API 1.127),
+ * `box:<asset>/<n>` a box of its next sheet (API 1.128);
  * null when there is none. */
 export function magicMenu(
   a: Act,
@@ -87,6 +91,15 @@ export function magicMenu(
   if (lane) return { ...laneMenu(a, lane), kind: "lane" };
   const x = d.assets.find((y) => y.id === id);
   if (x) return { ...assetMenu(a, x), kind: "asset" };
+  // API 1.128: `box:<asset>/<n>` the nth box (from 1) of its next sheet: its stored spec, else its kind's default
+  // (never studio's unsaved draft, which only the asset dialog fetches)
+  if (id.startsWith("box:")) {
+    const [bx, n] = id.slice(4).split("/");
+    const y = d.assets.find((z) => z.id === bx);
+    const spec = y && (y.spec ?? kindSpec(y.kind));
+    const i = Number(n) - 1;
+    if (y && spec?.boxes[i]) return { ...boxMenu(a, y, spec, i), kind: "box" };
+  }
   if (id.startsWith("tie:")) {
     const l = d.links.find((y) => y.block === id.slice(4));
     if (l) return { ...tieMenu(a, l), kind: "tie" };
@@ -132,8 +145,7 @@ export async function magicPress(
       ((...x) => (live ? real.fromBoard!(...x) : void spends.push(() => real.fromBoard!(...x)))),
     // API 1.127: drawing panels spends
     draw:
-      real.draw &&
-      ((...x) => (live ? real.draw!(...x) : void spends.push(() => real.draw!(...x)))),
+      real.draw && ((...x) => (live ? real.draw!(...x) : void spends.push(() => real.draw!(...x)))),
     paste:
       real.paste &&
       ((...x) => (live ? real.paste!(...x) : void edits.push(() => real.paste!(...x)))),

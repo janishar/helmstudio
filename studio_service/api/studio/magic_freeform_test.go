@@ -23,33 +23,33 @@ func TestFreeformViews(t *testing.T) {
 		return r.Message
 	}
 	dragon := &magic.Asset{ID: "a1", Kind: "freeform", Handle: "dragon", Name: "Dragon"}
-	if _, err := assetViews(dragon, &dto.MagicViewsCreate{}); refusal(err) != "Main needs a prompt" {
+	if _, _, err := assetViews(dragon, &dto.MagicViewsCreate{}); refusal(err) != "Main needs a prompt" {
 		t.Fatal(err)
 	}
-	if _, err := assetViews(dragon, &dto.MagicViewsCreate{Views: []string{"Main", "Back"}, Prompts: []string{"a dragon"}}); refusal(err) != "Back needs a prompt" {
+	if _, _, err := assetViews(dragon, &dto.MagicViewsCreate{Views: []string{"Main", "Back"}, Prompts: []string{"a dragon"}}); refusal(err) != "Back needs a prompt" {
 		t.Fatal(err)
 	}
-	if _, err := assetViews(dragon, &dto.MagicViewsCreate{Views: []string{"Sheet"}, Prompts: []string{"x"}}); refusal(err) != "A freeform asset has no sheet." {
+	if _, _, err := assetViews(dragon, &dto.MagicViewsCreate{Views: []string{"Sheet"}, Prompts: []string{"x"}}); refusal(err) != "A freeform asset has no sheet." {
 		t.Fatal(err)
 	}
-	if _, err := assetViews(dragon, &dto.MagicViewsCreate{Prompts: []string{"a", "b"}}); refusal(err) != "prompts are at most one per view" {
+	if _, _, err := assetViews(dragon, &dto.MagicViewsCreate{Prompts: []string{"a", "b"}}); refusal(err) != "prompts are at most one per view" {
 		t.Fatal(err)
 	}
-	if _, err := assetViews(&magic.Asset{Kind: "prop"}, &dto.MagicViewsCreate{Prompts: []string{"x"}}); refusal(err) != "prompts are for a freeform asset" {
+	if _, _, err := assetViews(&magic.Asset{Kind: "prop"}, &dto.MagicViewsCreate{Prompts: []string{"x"}}); refusal(err) != "prompts are for a freeform asset" {
 		t.Fatal(err)
 	}
 	note := "a small green dragon"
 	dragon.Note = &note
 	v := &dto.MagicViewsCreate{Views: []string{"Main", "Back"}, Prompts: []string{"A dragon sitting, copper wings"}}
-	views, err := assetViews(dragon, v)
+	views, _, err := assetViews(dragon, v)
 	if err != nil || !slices.Equal(views, []string{"Main", "Back"}) {
 		t.Fatal(views, err)
 	}
-	if views, _ := assetViews(dragon, &dto.MagicViewsCreate{}); !slices.Equal(views, []string{"Main"}) {
+	if views, _, _ := assetViews(dragon, &dto.MagicViewsCreate{}); !slices.Equal(views, []string{"Main"}) {
 		t.Fatal(views)
 	}
 	d := magic.Doc{Target: magic.Target{Width: 1920, Height: 1080, FPS: 24}, LookBook: &magic.LookBook{Words: "35mm film grain"}}
-	bs := viewBlocks(d, dragon, v, views, "")
+	bs := viewBlocks(d, dragon, v, views, "", nil)
 	if bs[0].Request["prompt"] != "A dragon sitting, copper wings. Style: 35mm film grain." ||
 		bs[1].Request["prompt"] != "a small green dragon. Style: 35mm film grain." {
 		t.Fatal(bs[0].Request["prompt"], bs[1].Request["prompt"])
@@ -58,7 +58,7 @@ func TestFreeformViews(t *testing.T) {
 		t.Fatal(bs[0].Request)
 	}
 	w := 512
-	if b := viewBlocks(d, dragon, &dto.MagicViewsCreate{Width: &w, Prompts: []string{"x"}}, []string{"Main"}, "")[0]; b.Request["width"] != 512.0 {
+	if b := viewBlocks(d, dragon, &dto.MagicViewsCreate{Width: &w, Prompts: []string{"x"}}, []string{"Main"}, "", nil)[0]; b.Request["width"] != 512.0 {
 		t.Fatal(b.Request)
 	}
 	// the request's prompts: at most 6, each 1-4000 characters
@@ -107,7 +107,7 @@ func TestFreeformPick(t *testing.T) {
 	}
 	// whole, never cropped; its role_view line
 	b := frame("Night", "", "Dragon walks away")
-	if crop, _ := sheetCell(d, b, dragon, "back", 0); crop != nil {
+	if crop, _, _ := sheetCell(d, b, dragon, "back", 0); crop != nil {
 		t.Fatal(crop)
 	}
 	w := packWords(t, "<image{n}>")

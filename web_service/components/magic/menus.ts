@@ -61,6 +61,7 @@ import {
 } from "lucide-react";
 import type { Item, MenuItem } from "@/components/context-menu";
 import type { S } from "@/lib/api";
+import { removeBox, type SheetSpec } from "@/lib/magic-sheet";
 import { mod } from "@/components/context-menu";
 import {
   CrossfadeIcon,
@@ -1473,6 +1474,39 @@ export function viewMenu(
         danger: true,
         onPick: () =>
           a.edit({ op: "asset", id: x.id, set: { sheet: x.sheet.filter((t) => t !== take) } }),
+      },
+    ],
+  };
+}
+
+/** A box of an asset's next sheet (API 1.128, plan 57; SheetSpec frame 1): Edit (its popup; from the Assistant, the
+ * asset dialog), Remove (the row's others share its room; greyed for the last box). `spec` is the one shown. */
+export function boxMenu(
+  a: Act,
+  x: Asset,
+  spec: SheetSpec,
+  i: number,
+  onEdit?: () => void,
+): { title: string; items: Item[] } {
+  const left = removeBox(spec, i);
+  return {
+    title: spec.boxes[i].name,
+    items: [
+      {
+        id: "box.edit",
+        label: "Edit",
+        icon: PencilLine,
+        off: onEdit || a.openAsset ? undefined : "Comes with the board",
+        onPick: () => (onEdit ? onEdit() : a.openAsset?.(x.id)),
+      },
+      "-",
+      {
+        id: "box.remove",
+        label: "Remove",
+        icon: Trash2,
+        danger: true,
+        off: left ? undefined : "The last box",
+        onPick: () => left && a.edit({ op: "asset", id: x.id, set: { spec: left } }),
       },
     ],
   };

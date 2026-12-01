@@ -4194,6 +4194,16 @@
       "board"
      ]
     },
+    "box.edit": {
+     "on": [
+      "box"
+     ]
+    },
+    "box.remove": {
+     "on": [
+      "box"
+     ]
+    },
     "effect.copy_to_selected": {
      "on": [
       "effect"

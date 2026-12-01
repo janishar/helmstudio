@@ -141,7 +141,8 @@ def test_a_freeform_asset_draws_its_own_pictures(api):
 
 def test_what_went_in_names_the_cells(api):
     """Plan 54 (contracts/README.md "Made with: what went in"): a panel run keeps the sheet cells it sends, so its
-    take's made_with.sent names each cut ("Mara · back view" for "walks away", after the front); a picture with no take
+    take's made_with.sent names each cut ("Mara · Back" for "walks away", after the front;
+    from 1.128 the box's name); a picture with no take
     yet reads what it would send (the whole sheet, named by its asset)."""
     doc = {
         "target": {"width": 1280, "height": 720, "fps": 24, "sample_rate": 48000},
@@ -217,7 +218,125 @@ def test_what_went_in_names_the_cells(api):
     take = f1["request"]["panels"][0]["takes"]["film"]
     sent = ok(api.get(f"{STUDIO}/takes/{take}"))["made_with"]["sent"]
     assert [(x["take_id"], x.get("cell")) for x in sent] == [
-        (sheet, "Mara · front view"),
-        (sheet, "Mara · back view"),
+        (sheet, "Mara · Front"),
+        (sheet, "Mara · Back"),
     ]
     assert sent[1]["crop"] == {"x": 0.75, "y": 0, "w": 0.25, "h": 0.5}
+
+
+def test_a_sheet_drawn_in_a_spec(api):
+    """API 1.128, plan 57 (contracts/README.md "Magic: sheets"): the asset op keeps the next sheet's spec (snapped, in
+    reading order); Make views draws the sheet in it (the grid in words, each box's pose by its place) and keeps it with
+    the sheet's take, with the boxes found on the picture or layout_off; a spec or layout that breaks the rules is 422;
+    the draft from the note and the scenes stores nothing."""
+    doc = lamp_doc()
+    doc["assets"] = [
+        {
+            "id": "a1",
+            "kind": "character",
+            "handle": "bramble",
+            "name": "Bramble",
+            "note": "a grey horse",
+            "sheet": [],
+        }
+    ]
+    doc["blocks"] = []
+    b = ok(api.post(BOARDS, json={"name": "Bramble", "doc": doc}), 201)
+    base = f"{BOARDS}/{b['id']}"
+    views = f"{base}/assets/a1/views"
+
+    draft = ok(api.get(f"{base}/assets/a1/sheet-draft"))
+    assert draft["layout"] == "wide" and [x["name"] for x in draft["boxes"]] == [
+        "Front",
+        "Side",
+        "Back",
+        "Head",
+    ]
+    assert api.get(f"{base}/assets/a9/sheet-draft").status_code == 404
+
+    third = 1 / 3
+    spec = {
+        "layout": "wide",
+        "boxes": [
+            {
+                "name": "Side",
+                "tags": ["side", "main"],
+                "pose": "full body, in profile",
+                "x": 0,
+                "y": 0,
+                "w": 0.66,
+                "h": 0.5,
+            },
+            {
+                "name": "Head",
+                "tags": ["close-up", "face"],
+                "pose": "head close-up",
+                "x": 0.66,
+                "y": 0,
+                "w": 0.34,
+                "h": 0.5,
+            },
+            {
+                "name": "Galloping",
+                "tags": ["galloping"],
+                "pose": "galloping, side on",
+                "scene": "Scene 2",
+                "x": 0,
+                "y": 0.5,
+                "w": 1,
+                "h": 0.5,
+            },
+        ],
+    }
+    e = ok(
+        api.post(
+            f"{base}/edits",
+            json={"base_revision": 1, "ops": [{"op": "asset", "id": "a1", "set": {"spec": spec}}]},
+        )
+    )
+    kept = e["board"]["doc"]["assets"][0]["spec"]
+    assert [(x["name"], x["x"], x["w"]) for x in kept["boxes"]] == [
+        ("Side", 0, 2 * third),
+        ("Head", 2 * third, third),
+        ("Galloping", 0, 1),
+    ]
+    bad = {**spec, "boxes": spec["boxes"][:2] + [{**spec["boxes"][2], "w": 0.5}]}
+    r = api.post(
+        f"{base}/edits",
+        json={
+            "base_revision": e["revision"],
+            "ops": [{"op": "asset", "id": "a1", "set": {"spec": bad}}],
+        },
+    )
+    assert r.status_code == 422 and r.json()["detail"].endswith("row 2: its boxes fill the width")
+    for body, why in (
+        (
+            {"layout": "prop"},
+            "layout must be one of tall, wide, flying, serpent, tiny for a character",
+        ),
+        ({"layout": "wide", "spec": spec}, "spec or layout, not both"),
+        ({"views": ["Front"], "layout": "wide"}, "spec and layout are for a sheet"),
+    ):
+        r = api.post(views, json={"revision": e["revision"], **body})
+        assert r.status_code == 422 and r.json()["detail"] == why
+
+    # no spec in the call: the asset's own
+    v = ok(api.post(views, json={"revision": e["revision"], "width": 256, "height": 256}), 202)
+    prompt = ok(api.get(f"{STUDIO}/runs/{v['started'][0]['run_id']}"))["inputs"]["prompt.text"]
+    assert "The sheet is three panels in two rows, split by thin white lines." in prompt
+    assert (
+        "a wide panel on the left taking two thirds of the width and a narrow panel on the right taking one third"
+        in prompt
+    )
+    assert "Exactly three panels, no more. No borders, no labels or letters." in prompt
+    assert "Bottom row, the full-width panel: galloping, side on." in prompt
+
+    def sheeted():
+        board = ok(api.get(base))
+        return board if board["doc"]["assets"][0]["sheet"] else None
+
+    asset = wait_for(sheeted, what="the sheet on the asset")["doc"]["assets"][0]
+    drawn = asset["specs"][asset["sheet"][0]]
+    assert [x["name"] for x in drawn["boxes"]] == ["Side", "Head", "Galloping"]
+    # the fake runner draws a gradient: no gutter and no even line anywhere, so the layout is off
+    assert drawn.get("layout_off") is True and "found" not in drawn
