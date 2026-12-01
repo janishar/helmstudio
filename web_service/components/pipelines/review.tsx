@@ -327,7 +327,11 @@ function ReviewRow({
                 onContextMenu={(e) =>
                   openMenu(e, {
                     title: `Take ${i + 1}`,
-                    items: takeActions({ id: c.take_id, kind: c.kind, title: `Row ${item.row} · take ${i + 1}` }),
+                    items: takeActions({
+                      id: c.take_id,
+                      kind: c.kind,
+                      title: `Row ${item.row} · take ${i + 1}`,
+                    }),
                   })
                 }
               >

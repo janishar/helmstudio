@@ -80,7 +80,8 @@ export function Wipe({
   const sync = !!synced && a.kind === "video" && b.kind === "video";
   const follow = () => {
     const [x, y] = [va.current, vb.current];
-    if (x && y && Math.abs(x.currentTime - y.currentTime) > 0.15) y.currentTime = x.currentTime;
+    if (x && y && y.readyState >= 2 && Math.abs(x.currentTime - y.currentTime) > 0.15)
+      y.currentTime = x.currentTime;
   };
   const toggle = () => {
     for (const v of [va.current, vb.current])

@@ -10,6 +10,7 @@ import { apply, factsOf, type Op } from "@/lib/timeline";
 import { closeMenu } from "@/components/context-menu";
 import { menuTarget } from "@/components/timeline/lanes";
 import { reloadLibrary } from "@/lib/library";
+import { openTakeDialog, TakeDialogs } from "@/components/take/dialogs";
 import { answer, take } from "./helpers";
 
 const push = vi.fn();
@@ -185,6 +186,34 @@ describe("Timeline", () => {
     rightClick(clip("c"));
     fireEvent.click(item("Remove clip"));
     await waitFor(() => expect(edits.at(-1)).toEqual([{ op: "remove", clip: "c" }]));
+  });
+
+  it("plan 56: an upscaled clip: What went in from its menu, Compare with original in the inspector", async () => {
+    const tl = structuredClone(TL);
+    const [src, up] = [
+      "aaaaaaaa-0000-4000-8000-000000000001",
+      "aaaaaaaa-0000-4000-8000-000000000002",
+    ];
+    tl.takes[up] = { ...tl.takes[up], upscale_of: src };
+    start({
+      tl,
+      get: {
+        "/v1/studio/takes/{take_id}": ({ params }) => ({
+          data: tl.takes[(params as { path: { take_id: string } }).path.take_id],
+        }),
+      },
+    });
+    render(<TakeDialogs />);
+    await screen.findByRole("heading", { name: `Timeline: ${TL.name}` });
+    rightClick(clip("c"));
+    await waitFor(() => expect(labels()).toContain("What went in"));
+    expect(labels()).toContain("Compare with original");
+    fireEvent.click(item("What went in"));
+    expect(await screen.findByRole("heading", { name: "Made with" })).toBeTruthy();
+    act(() => openTakeDialog(null));
+    fireEvent.click(await screen.findByRole("button", { name: "Compare with original" }));
+    expect(await screen.findByRole("dialog", { name: "Compare with original" })).toBeTruthy();
+    act(() => openTakeDialog(null));
   });
 
   it("Revoice… (API 1.123) on a V1 clip with sound: the dialog on its take; the toast's Use on clip is the replace edit", async () => {

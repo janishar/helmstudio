@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import type { S } from "@/lib/api";
 import { closeMenu } from "@/components/context-menu";
 import { STACK_KEY } from "@/lib/takes";
+import { openTakeDialog, TakeDialogs } from "@/components/take/dialogs";
 import { answer, take } from "./helpers";
 
 vi.mock("next/navigation", () => ({
@@ -224,6 +225,7 @@ describe("Stacks (plan 49 phase 2)", () => {
   it("the Versions strip is the take's stack, oldest first; a click shows one", async () => {
     const { queries } = serve();
     render(<Gallery initial={page(cover, lone)} />);
+    render(<TakeDialogs />);
     const strip = await screen.findByRole("group", { name: "Versions" });
     expect(queries).toContainEqual({ stack_id: ref.id, order: "oldest", limit: 200 });
     expect(
@@ -233,7 +235,9 @@ describe("Stacks (plan 49 phase 2)", () => {
     ).toEqual(["Toy repair shop", "Edit", "Up"]);
     expect(within(strip).getAllByRole("button")[2].getAttribute("aria-pressed")).toBe("true");
     // plan 56: an upscale has Compare with original beside Versions
-    expect(screen.getByRole("button", { name: "Compare with original" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Compare with original" }));
+    expect(await screen.findByRole("dialog", { name: "Compare with original" })).toBeTruthy();
+    act(() => openTakeDialog(null));
     // a stack of the take alone shows no strip
     fireEvent.click(tile(lone.title));
     await waitFor(() => expect(screen.queryByRole("group", { name: "Versions" })).toBeNull());

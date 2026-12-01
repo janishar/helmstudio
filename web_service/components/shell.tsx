@@ -322,7 +322,6 @@ export function AppShell({
           </div>
           {a.ready && <AssistantDrawer a={a} />}
           <TakeDialogs />
-
         </ToolsContext>
       </AssistantContext>
     </UserContext>
