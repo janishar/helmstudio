@@ -205,6 +205,10 @@
       "height": "canvas.height",
       "seed": "seed.seed"
     },
+    "defaults": {
+      "generate.lora": "turbo4",
+      "generate.steps": 4
+    },
     "seconds": 30
   }
 }

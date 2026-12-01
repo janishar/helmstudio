@@ -126,7 +126,7 @@ the native MLX runner is host `mac`, env `mlx` (durable `runner-mac-mlx`, subjec
   kind's ordered `params` (`int`, `float`, `bool`, `string`, `text`, `enum`, `seed`, `image`, `rows`, `frames`, from 1.19
   `media`, `span` with
   `default`, `min`, `max`, `step`, `enum`, `item`, `mention`, `fps`, `auto`, `values`, `values_by`, `help`, `when`,
-  from 1.47 `rules` and `option_help` (Param rules, option help and memory per run);
+  from 1.47 `rules` and `option_help` (Param rules, option help and memory per run), from 1.127 `sets` (Option sets);
   item fields may add `position`; see Image inputs, Video) and typed
   `inputs` / `outputs`. Port types: `Text`, `Image`, `Video`, `Int`, `Float`, `Seed`, `Canvas`, `Duration`, the
   input-only `Media` (accepts `Image` or `Video`: the output node's input), and the family-scoped handles `Model`,
@@ -2316,6 +2316,13 @@ graph is saved first: "Save" for one's own, "Save as my workflow" for a template
   without Replace, audio references alone, more than 12 references, Turbo 4 without a reference.
 - **Option help** (`ParamSchema.option_help`, enum or int with `values`): value as text → the line under it in the
   param's menu (`none` → `the model as it is`); the menu lists the values with their lines.
+- **Option sets** (`ParamSchema.sets`, enum only, API 1.127, alpha.10; owner 2026-12-01: "yes set steps
+  automatically"): value → {another param of the same node: value} that picking it sets too (MiniMax H3's `lora`:
+  `turbo` → {steps: 8}, `turbo4` → {steps: 4}). Create's form and Magic's Advanced set them when the value is picked;
+  the user may change them after. Studio's resolver sets them on a run whose inputs name the param but not them (the
+  Assistant's or helm mcp's `run_workflow` with only the LoRA; a Magic block's Advanced with only the LoRA wins over
+  the model's `defaults`, below). A value without an entry sets nothing. `make contracts-check` checks each key is a
+  value of the enum and each target another param of the node.
 - **Preset help** (`StudioLayout.preset_help`): the Preset heading's (i) is the first item whose `when` holds over
   the workflow's paths (`model.variant == 'base-fp8'`), or that has none.
 - **Sound limits** (`NodeSchema.sounds {max_s, max_inputs}`, model.yaml `stages.<name>.sounds`): the sound a node's
@@ -4639,18 +4646,20 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
 - **A workflow serves a kind** by its registry entry's `standard` block (registry.schema.json `standard`): `kind`
   (image, video, voice; from 1.85 music and sound), `model` (its name in the picker), `fields` (each
   shared field it fills → the `<node>.<param>` it fills), `set` (inputs every standard run of it carries:
-  `canvas.mode: fixed`) and `seconds` (the declared GPU seconds per unit, below). The runner checks it at start and
+  `canvas.mode: fixed`), from 1.127 `defaults` (Magic's own defaults for Advanced params in place of the workflow's
+  values: MiniMax H3 References runs `generate.lora: turbo4`, `generate.steps: 4`, owner 2026-12-01: "make turbo4 as
+  default in magic"; Create keeps the workflow's own) and `seconds` (the declared GPU seconds per unit, below). The runner checks it at start and
   `make contracts-check` checks the canonical ones: the kind fits the media, each field's param is unwired and of a
   type the field fills (prompt and line: text or string; refs: rows with an Image item; first and last: an image
   param, or rows with an Image item and a `position: seconds` field; length: frames; width and height: int; seed:
-  seed; voice: voice; from 1.85 Magic: music and sound, below), each `set` key a param. Today: Qwen Image (`qwen-image`), MiniMax H3 Image, LTX 2.5
+  seed; voice: voice; from 1.85 Magic: music and sound, below), each `set` and `defaults` key a param. Today: Qwen Image (`qwen-image`), MiniMax H3 Image, LTX 2.5
   (`ltx-image-to-video`), MiniMax H3 (`minimax-h3-image-to-video`), Qwen3-TTS and ZONOS3 (their voice-overs); the
   fake host's Echo, Echo video, Echo keyframes and Echo voice.
 - **`GET /v1/studio/magic/kinds`**: per kind its shared fields in form order (image: prompt, refs, size, seed; video:
   prompt, first, last, length, size, seed; voice: line, voice, seed) and its models in registry order, each with the
   fields it fills, `greyed` (every other field of the kind → `<model> can't take a last frame`), `seconds`, and
   `advanced` (every other param of its workflow that a form can set: not rows, image, media, voice or span; not
-  wired; the workflow's value as `default`). Before 1.85 Music and Sound carried `off` (`Comes with Create's Music and
+  wired; the workflow's value as `default`, from 1.127 the standard block's `defaults` value when it has one). Before 1.85 Music and Sound carried `off` (`Comes with Create's Music and
   Sound`); before 1.83 a board frame carried `off` (`Board frames come with the storyboard`); from
   1.83 it is served by the image models.
 - **`MagicRequest`** (a block's `request`): `model` (a workflow id from the kinds; absent: the kind's first),
@@ -4661,7 +4670,8 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
   its video, made at once as `POST /takes/{id}/frame` does; an asset: its sheet's first take; a rows param gets
   `{image: {take_id}}` items, a frame row at `seconds` 0 or the clip's last frame; such a rows param left empty
   bypasses its node), the length on the frames param's grid at its fps, the size scaled to fit the params' bounds
-  and snapped to their steps; `set` then `advanced` fill the rest, the shared fields winning (an `advanced` key
+  and snapped to their steps; `defaults` (1.127; those the block's `advanced` does not name, and not a target of an
+  `advanced` value's option sets), `set`, then `advanced` fill the rest, the shared fields winning (an `advanced` key
   that is not one of the model's own Advanced params is dropped: one kept from another model). A field the model
   cannot fill is left out (the form greys it). A model's required picks are why a block cannot run: a first frame on
   an image node that may not stay empty (MiniMax H3: `MiniMax H3 needs a first frame`) and a voice (`Qwen3-TTS needs a

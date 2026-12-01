@@ -148,7 +148,9 @@ func advancedParams(w registry.Workflow) []dto.MagicParam {
 			if wired || filled[path] || slices.Contains([]string{"rows", "image", "media", "voice", "span"}, p.Type) {
 				continue
 			}
-			if v, ok := node.Params[p.Name]; ok {
+			if v, ok := w.Standard.Defaults[path]; ok { // API 1.127: Magic's own default (H3 References: Turbo 4)
+				p.Default = v
+			} else if v, ok := node.Params[p.Name]; ok {
 				p.Default = v
 			}
 			out = append(out, dto.MagicParam{Path: path, Param: p})
@@ -776,7 +778,7 @@ func rowField(p registry.Param, typ string) string {
 // model fills on its param, `set` and `advanced` under them; voiceID is the voice it speaks in ("" none).
 func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magicPics, voiceID string, seed int64) map[string]any {
 	st, req, target := w.Standard, b.Request, d.Target
-	inputs := map[string]any{}
+	inputs, own := map[string]any{}, map[string]any{}
 	if adv, ok := req["advanced"].(map[string]any); ok { // only this model's own: a key kept from another is dropped
 		for _, p := range advancedParams(w) {
 			v, ok := adv[p.Path]
@@ -786,10 +788,19 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 				continue
 			}
 			if ok {
-				inputs[p.Path] = v
+				own[p.Path] = v
 			}
 		}
 	}
+	// API 1.127: Magic's own defaults where the Advanced names nothing, then what its own values set (an Advanced
+	// Turbo gets 8 steps, not the default Turbo 4's 4), then the Advanced
+	for path, v := range st.Defaults {
+		if _, named := own[path]; !named {
+			inputs[path] = v
+		}
+	}
+	maps.Copy(inputs, optionSets(w, own))
+	maps.Copy(inputs, own)
 	maps.Copy(inputs, st.Set)
 	param := func(field string) (string, registry.Param, bool) {
 		path, ok := st.Fields[field]
@@ -2276,14 +2287,20 @@ func median(xs []float64) float64 {
 }
 
 // recentRate is the caller's GPU seconds per unit of workflow on host with its model at variant (API 1.94; "" for a
-// workflow without a model node): the median over their last 5 takes of it there with a render time; nil with none.
-func recentRate(ctx context.Context, tx pgx.Tx, ownerID, workflowID, host, variant, kind string) (*float64, error) {
+// workflow without a model node): the median over their last 5 takes of it there with a render time, made with the
+// inputs `same` holds (API 1.127); nil with none.
+func recentRate(ctx context.Context, tx pgx.Tx, ownerID, workflowID, host, variant, kind string, same map[string]any) (*float64, error) {
+	held, err := json.Marshal(same)
+	if err != nil {
+		return nil, err
+	}
 	type take struct{ RenderS, W, H, Seconds float64 }
 	rows, err := collect[take](ctx, tx, `SELECT (made_with->>'render_s')::float8, coalesce(width, 0)::float8,
 		coalesce(height, 0)::float8, coalesce((video->>'duration_s')::float8, (audio->>'duration_s')::float8, 0)
 		FROM takes WHERE owner_id = $1 AND made_with->>'workflow_id' = $2 AND made_with->>'host' = $3
-		AND coalesce(made_with->'model'->>'variant', '') = $4
-		AND made_with ? 'render_s' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 5`, ownerID, workflowID, host, variant)
+		AND coalesce(made_with->'model'->>'variant', '') = $4 AND made_with->'inputs' @> $5::jsonb
+		AND made_with ? 'render_s' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 5`, ownerID, workflowID, host, variant,
+		held)
 	if err != nil {
 		return nil, err
 	}
@@ -2462,8 +2479,8 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 				pics = magicPics{}
 			}
 		}
-		_, probe, _, perr := s.probeRun(ctx, tx, caller, &dto.RunRequest{WorkflowID: w.ID,
-			Inputs: standardInputs(w, pd, pb0, pics, blockVoice(d, pb0), -1), Host: hostOf(b)})
+		in := standardInputs(w, pd, pb0, pics, blockVoice(d, pb0), -1)
+		_, probe, _, perr := s.probeRun(ctx, tx, caller, &dto.RunRequest{WorkflowID: w.ID, Inputs: in, Host: hostOf(b)})
 		var refused *network.APIError
 		if len(pics.Refs)+len(pics.Videos)+len(pics.Audios) > 0 && errors.As(perr, &refused) && refused.Code == 422 {
 			pb.Reason = &refused.Message
@@ -2495,7 +2512,12 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 		variant := runVariant(w, b.Request)
 		var rate *float64
 		if pb.Host != nil {
-			if rate, err = recentRate(ctx, tx, ownerID, w.ID, *pb.Host, variant, b.Kind); err != nil {
+			// API 1.127: your runs at the block's values of Magic's own defaults (Turbo 4 is not timed by Turbo's)
+			same := map[string]any{}
+			for path := range w.Standard.Defaults {
+				same[path] = in[path]
+			}
+			if rate, err = recentRate(ctx, tx, ownerID, w.ID, *pb.Host, variant, b.Kind, same); err != nil {
 				return err
 			}
 		}

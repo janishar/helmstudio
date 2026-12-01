@@ -163,7 +163,9 @@ Once the user says yes:
     blocks' frames or takes ({block, part: take}: a shot's video, a voice, music or sound take); magic_kinds' `refs`
     gives the limits (9 pictures, 3 videos, 3 sounds, 12 in all, 15 s of each kind; a sound needs a picture or a
     video). An @asset among the refs reads "Mara <Picture 1>"; name a take in the prompt by its tag, numbered per
-    kind in the refs' order (<Video 1>, <Audio 1>). No first or last frame with it; the run picks the Turbo Ref LoRA.
+    kind in the refs' order (<Video 1>, <Audio 1>). No first or last frame with it. It runs Turbo 4 (4 steps) by
+    default; for the best look set Advanced `generate.lora` to `turbo` (8 steps follow) or `none` with
+    `generate.steps` 20-50.
     Write its prompt as MiniMax's official References guide says: read it first with read_model_guide
     {family: minimax-h3, file: ref-en.txt} and follow its six sections, labels, order and timing exactly (a plain
     H3 shot: `base-en.txt`; an LTX shot: the ltx guide's `prompt-guide.md`).

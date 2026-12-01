@@ -424,6 +424,23 @@
             "maxLength": 80
           },
           "description": "from API 1.47, enum or int with values: value (as text) -> its line under the value in the param's menu (model.yaml `option_help`)"
+        },
+        "sets": {
+          "type": "object",
+          "maxProperties": 32,
+          "additionalProperties": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 8,
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "additionalProperties": {
+              "$ref": "messages/defs.schema.json#/$defs/paramValue"
+            }
+          },
+          "description": "from API 1.127 (contracts/README.md, Option sets), enum only: value -> {another param of the same node: value} that choosing it sets too (model.yaml `sets`; MiniMax H3's lora: turbo -> {steps: 8}, turbo4 -> {steps: 4}). A form sets them when the value is picked (the user may change them after); studio sets them when a run's inputs, or a Magic block's Advanced, name the param but not them. Absent = none"
         }
       },
       "dependentRequired": {
@@ -4340,6 +4357,14 @@
             "pattern": "^[a-z][a-z0-9_]{0,63}\\.[a-z][a-z0-9_]{0,63}$"
           },
           "description": "inputs every standard run of it carries (`canvas.mode: fixed`, so the size is used); the request's own fields and Advanced win"
+        },
+        "defaults": {
+          "type": "object",
+          "maxProperties": 20,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}\\.[a-z][a-z0-9_]{0,63}$"
+          },
+          "description": "API 1.127 (contracts/README.md, Magic: the standard request): Magic's own defaults for Advanced params, in place of the workflow's values: a run uses each unless the block's Advanced sets it (a `sets` of the Advanced's own value wins over it), and Advanced shows it as the default (MiniMax H3 References: generate.lora turbo4, generate.steps 4). Create keeps the workflow's own"
         },
         "seconds": {
           "type": "number",

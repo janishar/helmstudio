@@ -203,4 +203,44 @@ describe("Create: MiniMax H3's rules and help", () => {
     );
     expect(within(inspector()).getByText("the canvas size")).toBeTruthy();
   });
+
+  it('picking Turbo in LoRA sets 8 steps (API 1.127, Option sets; owner: "yes set steps automatically")', async () => {
+    answer("GET", {
+      "/v1/studio/sessions/{session_id}/runs": () => ({ data: { runs: [done] } }),
+      "/v1/studio/sessions/{session_id}/takes": () => ({ data: { takes: [] } }),
+      "/v1/studio/library": () => ({ data: { items: [] } }),
+      "/v1/studio/loras": () => ({ data: { loras: [] } }),
+      "/v1/studio/models": () => ({ data: present }),
+      "/v1/studio/hosts": () => ({ data: { hosts: [] } }),
+    });
+    answer("POST", {
+      "/v1/studio/runs/plan": () => ({ data: { host: "mac", peak_gb: 26, reason: null } }),
+    });
+    const present = structuredClone(models);
+    present.models[0].addons.forEach((a) => (a.hosts = [{ host: "mac", state: "present" }]));
+    const plain = structuredClone(workflow) as unknown as {
+      nodes: Record<string, { params?: Record<string, unknown> }>;
+    };
+    plain.nodes.generate.params = { ...plain.nodes.generate.params, lora: "none", steps: 20 };
+    render(
+      <Create
+        initial={{
+          sessions: [],
+          workflows: [plain as unknown as S<"Workflow">],
+          sessionId: "s3",
+          runs: [{ ...done, session_id: "s3" }],
+          takes: [],
+        }}
+      />,
+    );
+    const inspector = () => screen.getByRole("complementary", { name: "Inspector" });
+    const steps = () => within(inspector()).getByRole("button", { name: /^Steps/ });
+    await waitFor(() => expect(steps().textContent).toContain("20"));
+    within(inspector()).getByRole("button", { name: /^LoRA/ }).click();
+    await waitFor(() =>
+      expect(within(inspector()).getByText("8 steps, near the 50-step look")).toBeTruthy(),
+    );
+    within(inspector()).getByText("8 steps, near the 50-step look").closest("button")!.click();
+    await waitFor(() => expect(steps().textContent).toBe("Steps8"));
+  });
 });

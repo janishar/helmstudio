@@ -1005,6 +1005,14 @@ export function RequestForm({
                 const next = { ...advValues };
                 if (v === param.default || v === "" || v === undefined) delete next[path];
                 else next[path] = v;
+                // API 1.127 (Option sets): a Turbo also sets its steps
+                const node = path.split(".")[0];
+                for (const [name, sv] of Object.entries(param.sets?.[String(v)] ?? {})) {
+                  const t = adv.find((x) => x.path === `${node}.${name}`);
+                  if (!t) continue;
+                  if (sv === t.param.default) delete next[t.path];
+                  else next[t.path] = sv;
+                }
                 set({ advanced: Object.keys(next).length ? next : undefined });
               };
               const label = param.label ?? path;

@@ -100,6 +100,44 @@ describe("Variant beside Model", () => {
     expect(seen.at(-1)?.advanced).toBeUndefined();
   });
 
+  it("Advanced: a LoRA sets its steps (API 1.127, Option sets); Magic's own default clears both", () => {
+    const h3: Model = {
+      ...qwen,
+      advanced: [
+        {
+          path: "generate.lora",
+          param: {
+            name: "lora",
+            type: "enum",
+            label: "LoRA",
+            default: "turbo4",
+            enum: ["none", "turbo", "turbo4"],
+            sets: { turbo: { steps: 8 }, turbo4: { steps: 4 } },
+          },
+        },
+        {
+          path: "generate.steps",
+          param: { name: "steps", type: "int", label: "Steps", default: 4 },
+        },
+      ],
+    };
+    const k: Kinds = { kinds: [{ kind: "image", fields: ["prompt", "seed"], models: [h3] }] };
+    const seen: MagicRequest[] = [];
+    const props = {
+      doc: emptyDoc(),
+      block: { id: "b1", kind: "image" as const, length: 48 },
+      kinds: k,
+    };
+    const { rerender } = render(
+      <RequestForm {...props} request={{ kind: "image" }} onChange={(r) => seen.push(r)} />,
+    );
+    fireEvent.change(screen.getByLabelText("LoRA"), { target: { value: "turbo" } });
+    expect(seen.at(-1)?.advanced).toEqual({ "generate.lora": "turbo", "generate.steps": 8 });
+    rerender(<RequestForm {...props} request={seen.at(-1)!} onChange={(r) => seen.push(r)} />);
+    fireEvent.change(screen.getByLabelText("LoRA"), { target: { value: "turbo4" } });
+    expect(seen.at(-1)?.advanced).toBeUndefined();
+  });
+
   it("the estimate follows it: the pack's rate is Base's, Turbo's unknown until you run it", () => {
     const doc = emptyDoc();
     const b = { kind: "image" as const, length: 48, request: { kind: "image" as const } };

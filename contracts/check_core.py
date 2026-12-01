@@ -331,7 +331,10 @@ def schema_errors(n: dict) -> list[str]:
             out.append(f"{p['name']}: not_with must name optional inputs of the node")
         if set(p.get("addons", {})) - set(p.get("enum", [])):  # API 1.41: an add-on per value
             out.append(f"{p['name']}: addons must key values of its enum")
-        named = {i["name"] for i in n["inputs"] if i.get("optional")} | {q["name"] for q in n["params"] if q["type"] == "rows"}
+        sets = p.get("sets", {})  # API 1.127: option sets
+        if set(sets) - set(p.get("enum", [])) or any(p["name"] in x or set(x) - set(params) for x in sets.values()):
+            out.append(f"{p['name']}: sets must key values of its enum and name other params of the node")
+        named ={i["name"] for i in n["inputs"] if i.get("optional")} | {q["name"] for q in n["params"] if q["type"] == "rows"}
         for w, by in p.get("addons_with", {}).items():
             if w not in named:
                 out.append(f"{p['name']}: addons_with must name optional inputs or rows params of the node ({w})")
@@ -408,9 +411,10 @@ def standard_errors(wf: dict, kinds: dict) -> list[str]:
               else p["type"] == "image" or (image_rows and timed))
         if not ok:
             errs.append(f"standard.fields.{field}: {path} is a {p['type']} param")
-    for path in st.get("set") or {}:
-        if (why := param(path)[1]):
-            errs.append(f"standard.set.{path}: {why}")
+    for key in ("set", "defaults"):  # API 1.127: Magic's own defaults
+        for path in st.get(key) or {}:
+            if (why := param(path)[1]):
+                errs.append(f"standard.{key}.{path}: {why}")
     return errs
 
 

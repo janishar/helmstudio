@@ -23,6 +23,10 @@ import (
 // nodes are then spliced out and positions dropped: the graph is what a command carries. The second result is the 422
 // detail of the first bad input (in key order), "" when all are good.
 func resolve(workflow registry.Workflow, inputs map[string]any) (map[string]registry.Node, string) {
+	if extra := optionSets(workflow, inputs); len(extra) > 0 { // API 1.127: a named LoRA sets its steps
+		inputs = maps.Clone(inputs)
+		maps.Copy(inputs, extra)
+	}
 	nodes := map[string]registry.Node{}
 	for id, node := range workflow.Nodes {
 		params := map[string]any{}
@@ -144,6 +148,26 @@ func resolve(workflow registry.Workflow, inputs map[string]any) (map[string]regi
 	}
 	splice(nodes, workflow.NodeSchemas)
 	return nodes, ""
+}
+
+// optionSets are the params the named values set too (API 1.127, contracts/README.md "Option sets"): for each named
+// enum value with a `sets` entry, each "<node>.<param>" it names that named leaves out (MiniMax H3: generate.lora
+// turbo → generate.steps 8).
+func optionSets(w registry.Workflow, named map[string]any) map[string]any {
+	out := map[string]any{}
+	for key, v := range named {
+		p, ok := findParam(w, key)
+		if !ok {
+			continue
+		}
+		nodeID, _, _ := strings.Cut(key, ".")
+		for name, value := range p.Sets[fmt.Sprint(v)] {
+			if _, own := named[nodeID+"."+name]; !own {
+				out[nodeID+"."+name] = value
+			}
+		}
+	}
+	return out
 }
 
 // hasScript reports whether a node schema has a script param (API 1.32, Dialogue: expanded into its lines).

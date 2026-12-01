@@ -154,9 +154,10 @@ def standard_errors(workflow: dict, node_schemas: dict) -> list[str]:
             ok = p["type"] == "image" or (image_rows and timed)
         if not ok:
             errs.append(f"standard.fields.{field}: {path} is a {p['type']} param")
-    for path in st.get("set") or {}:
-        if why := param(path)[1]:
-            errs.append(f"standard.set.{path}: {why}")
+    for key in ("set", "defaults"):  # API 1.127: Magic's own defaults
+        for path in st.get(key) or {}:
+            if why := param(path)[1]:
+                errs.append(f"standard.{key}.{path}: {why}")
     return errs
 
 
