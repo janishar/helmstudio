@@ -348,7 +348,7 @@ describe("the Timeline's actions", () => {
     ];
     const bad = out(await call("edit", { ops }));
     expect(bad.status).toBe("failed");
-    expect(edits).toHaveLength(1);
+    expect(edits, bad.text).toHaveLength(1);
     expect(edits[0].ops).toHaveLength(3);
     expect(now().revision).toBe(4);
   });

@@ -6,7 +6,7 @@
 // was made on (plan 24 28.8 A; the server's answer replaces the draft); a 409 reloads, says so and re-applies the
 // edit to the new revision once.
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStoredFlag } from "@/lib/hydrated";
 import {
   ArrowRight,
@@ -256,7 +256,7 @@ export function TimelineEditor({ id }: { id?: string }) {
   const lib = useLibraryDialog();
 
   const tlRef = useRef<Timeline | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     tlRef.current = tl;
   }, [tl]);
   const pv = useRef<Preview | null>(null);

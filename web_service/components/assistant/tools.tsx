@@ -2,7 +2,16 @@
 // The screen-action registry (plan 18 §22.3, §22.5): a context in the app shell next to UserContext. Each screen
 // registers its actions and its summary once it has loaded (useScreenTools), always calling its own entry points; the
 // shell adds navigate and await. The drawer runs a turn's actions through it, in the tab that sent the message.
-import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { api, message, ok, okOr, type S } from "@/lib/api";
 import {
   SCREENS,
@@ -309,10 +318,12 @@ export const useRegistry = () => use(ToolsContext);
 export function useScreenTools(spec: ScreenSpec) {
   const reg = use(ToolsContext);
   const ref = useRef(spec);
-  useEffect(() => {
+  // layout effects: the spec is current once the screen it describes is committed, so an action that runs right
+  // after a render (an assistant turn, a test's findBy) never reads the one before (plan 55)
+  useLayoutEffect(() => {
     ref.current = spec;
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!reg) return;
     const off = reg.register(() => ref.current);
     return () => off();

@@ -298,7 +298,7 @@ describe("API keys", () => {
     render(<ApiKeysAdmin />);
     await screen.findByText("web");
     expect(screen.queryByText("old")).toBeNull();
-    expect(screen.getByText(/1 active.*1 revoked hidden/)).toBeTruthy();
+    expect(await screen.findByText(/1 active.*1 revoked hidden/)).toBeTruthy(); // the foot may render a beat later
     fireEvent.click(screen.getByRole("switch", { name: "Show revoked" }));
     await waitFor(() => expect(screen.getByText("old")).toBeTruthy());
   });
