@@ -64,6 +64,8 @@ type magicArgs struct {
 	// API 1.128 (plan 57): make_views' sheet boxes or the layout they start from
 	Spec   *magic.SheetSpec `json:"spec"`
 	Layout *string          `json:"layout"`
+	// API 1.129: make_views' saved layout, by id or name
+	SavedLayout *string `json:"saved_layout"`
 	// API 1.127: run_blocks' frames' panels and the look they draw in
 	Panels []dto.MagicPanelPick `json:"panels"`
 	Look   *string              `json:"look"`
@@ -540,7 +542,7 @@ func (s *Service) magicRun(ctx context.Context, caller common.Caller, call magic
 func (s *Service) magicViews(ctx context.Context, caller common.Caller, call magicCall, base string, a magicArgs, confirmed, ask bool) message.ToolsReply {
 	views := &dto.MagicViewsCreate{Revision: a.Revision, Views: a.Views, Model: deref(a.Model), Width: a.Width,
 		Height: a.Height, Advanced: a.Advanced, Reference: a.Reference, Detail: a.Detail, First: a.First,
-		Prompts: a.Prompts, Spec: a.Spec, Layout: a.Layout}
+		Prompts: a.Prompts, Spec: a.Spec, Layout: a.Layout, SavedLayout: a.SavedLayout}
 	start := func(seconds *float64) message.ToolsReply {
 		body := views
 		var out struct {

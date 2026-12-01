@@ -3779,6 +3779,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/magic/sheet-layouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * From 1.129: the caller's saved sheet layouts, by kind, then name
+         * @description contracts/README.md, Magic: sheets, Saved layouts.
+         */
+        get: operations["studioListMagicSheetLayouts"];
+        put?: never;
+        /**
+         * From 1.129: Save as layout: a spec kept under a name for the next assets of its kind
+         * @description contracts/README.md, Magic: sheets, Saved layouts. The kind is the spec's layout's (tall, wide, flying, serpent,
+         *     tiny: character). The spec is snapped and checked as the `asset` op's (422 `spec: …`); `found`, `layout_off` and
+         *     each box's `scene` are dropped. 409 `Name taken` for a name the caller has for that kind (any case).
+         */
+        post: operations["studioCreateMagicSheetLayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/magic/sheet-layouts/{layout_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** From 1.129: delete a saved layout (assets already using its boxes keep them) */
+        delete: operations["studioDeleteMagicSheetLayout"];
+        options?: never;
+        head?: never;
+        /** From 1.129: rename a saved layout (409 `Name taken`) */
+        patch: operations["studioPatchMagicSheetLayout"];
+        trace?: never;
+    };
     "/v1/studio/magic/boards/{board_id}/assets/{asset_id}/voice/design": {
         parameters: {
             query?: never;
@@ -10346,6 +10390,32 @@ export interface components {
             /** @description studio's, on a drawn sheet: true when the panels found did not match the boxes (count or sizes); its panels send the whole picture, the app offers Redraw */
             layout_off?: boolean;
         };
+        /** @description from 1.129: a saved sheet layout (contracts/README.md, Magic: sheets, Saved layouts) */
+        MagicSheetLayout: {
+            /** Format: uuid */
+            id: string;
+            /** @description unique per kind for its owner, any case */
+            name: string;
+            /**
+             * @description its spec's layout's kind
+             * @enum {string}
+             */
+            kind: "character" | "prop" | "place";
+            /** @description snapped and checked; no `found`, `layout_off` or box `scene` */
+            spec: components["schemas"]["MagicSheetSpec"];
+            /** Format: date-time */
+            made_at: string;
+        };
+        MagicSheetLayoutList: {
+            layouts: components["schemas"]["MagicSheetLayout"][];
+        };
+        MagicSheetLayoutCreate: {
+            name: string;
+            spec: components["schemas"]["MagicSheetSpec"];
+        };
+        MagicSheetLayoutPatch: {
+            name: string;
+        };
         /** @description from 1.83: an asset as asset_add gives it: `id` optional (studio makes `a<n>`), `sheet` absent = none */
         MagicAssetNew: {
             id?: components["schemas"]["MagicId"];
@@ -11038,6 +11108,8 @@ export interface components {
              * @enum {string}
              */
             layout?: "tall" | "wide" | "flying" | "serpent" | "tiny" | "prop" | "place";
+            /** @description from 1.129: a saved layout's id or name (any case) of the asset's kind: its spec, as `spec`. 422 with `spec` or `layout` too (`saved_layout takes no spec or layout`) or none of that name (`no saved layout Wings for a character`) */
+            saved_layout?: string;
             /** @description from 1.127, a freeform asset only (422 on another kind): what each picture shows, by its index in `views` (absent or [] views: one picture named `Main`); a picture past the list takes the asset's note; neither is 422 `Main needs a prompt`. More prompts than pictures is 422 `prompts are at most one per view`. A freeform picture is 2K in the board's shape by default; `width` and `height` still win (contracts/README.md, Magic: freeform assets) */
             prompts?: string[];
         };
@@ -11118,6 +11190,8 @@ export interface components {
         };
         MagicKinds: {
             kinds: components["schemas"]["MagicKindInfo"][];
+            /** @description from 1.129: the caller's saved sheet layouts (Make views' `saved_layout`) */
+            sheet_layouts?: components["schemas"]["MagicSheetLayout"][];
         };
         MagicSettings: {
             /** @description runs whose estimate is above this ask first (default 10, from 1.110; was 5; 0: always ask) */
@@ -11720,6 +11794,8 @@ export interface components {
         MagicBoardId: string;
         /** @description from 1.80: a board snapshot's UUID (malformed = 404) */
         MagicSnapshotId: string;
+        /** @description from 1.129: a saved sheet layout's UUID (malformed = 404) */
+        MagicSheetLayoutId: string;
         /** @description from 1.82: a send's UUID (malformed = 404) */
         MagicSendId: string;
     };
@@ -17253,6 +17329,112 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioListMagicSheetLayouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the layouts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MagicSheetLayoutList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioCreateMagicSheetLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MagicSheetLayoutCreate"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MagicSheetLayout"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioDeleteMagicSheetLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.129: a saved sheet layout's UUID (malformed = 404) */
+                layout_id: components["parameters"]["MagicSheetLayoutId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioPatchMagicSheetLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.129: a saved sheet layout's UUID (malformed = 404) */
+                layout_id: components["parameters"]["MagicSheetLayoutId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MagicSheetLayoutPatch"];
+            };
+        };
+        responses: {
+            /** @description the layout */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MagicSheetLayout"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
             503: components["responses"]["Unavailable"];
         };

@@ -96,6 +96,23 @@ func (c *controller) mountMagic(group *gin.RouterGroup) {
 		out, err := c.service.MagicKinds(ctx.Request.Context(), common.MustCaller(ctx))
 		reply(ctx, http.StatusOK, out, err)
 	})
+	// API 1.129: saved sheet layouts
+	group.GET("/magic/sheet-layouts", func(ctx *gin.Context) {
+		out, err := c.service.ListMagicSheetLayouts(ctx.Request.Context(), common.MustCaller(ctx))
+		reply(ctx, http.StatusOK, out, err)
+	})
+	group.POST("/magic/sheet-layouts", func(ctx *gin.Context) {
+		body, err := strictBody[dto.MagicSheetLayoutCreate](ctx, false)
+		var out dto.MagicSheetLayout
+		if err == nil {
+			out, err = c.service.CreateMagicSheetLayout(ctx.Request.Context(), common.MustCaller(ctx), body)
+		}
+		reply(ctx, http.StatusCreated, out, err)
+	})
+	group.PATCH("/magic/sheet-layouts/:id", idBody(c.service.PatchMagicSheetLayout, http.StatusOK))
+	group.DELETE("/magic/sheet-layouts/:id", func(ctx *gin.Context) {
+		noContent(ctx, c.service.DeleteMagicSheetLayout(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id")))
+	})
 	group.GET("/magic/settings", func(ctx *gin.Context) {
 		out, err := c.service.GetMagicSettings(ctx.Request.Context(), common.MustCaller(ctx))
 		reply(ctx, http.StatusOK, out, err)

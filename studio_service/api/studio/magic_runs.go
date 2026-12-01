@@ -352,7 +352,13 @@ func (s *Service) MagicKinds(ctx context.Context, caller common.Caller) (dto.Mag
 	if !s.registry.Ready() {
 		return dto.MagicKinds{}, network.NewServiceUnavailableError("studio is starting; try again", nil)
 	}
-	return magicKinds(s.registry.Workflows()), nil
+	out := magicKinds(s.registry.Workflows())
+	err := s.tx(ctx, caller, func(tx pgx.Tx) error { // API 1.129: the caller's saved sheet layouts
+		var err error
+		out.SheetLayouts, err = listSheetLayouts(ctx, tx, caller.ID)
+		return err
+	})
+	return out, err
 }
 
 // ------------------------------------------------------------------ the resolver

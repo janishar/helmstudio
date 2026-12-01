@@ -18,6 +18,7 @@ import {
   historyMenu,
   joinMenu,
   laneMenu,
+  layoutMenu,
   panelMenu,
   multiMenu,
   proposalMenu,
@@ -175,6 +176,8 @@ function magicMenus(): Item[][] {
     ...d.links.map((l) => tieMenu(a, l)),
     turnMenu(0, 2, { up: vi.fn(), down: vi.fn(), remove: vi.fn() }),
     snapshotMenu("Before", { restore: vi.fn(), rename: vi.fn(), remove: vi.fn() }),
+    // API 1.129: a saved layout's chip
+    layoutMenu("Winged horse", { rename: vi.fn(), remove: vi.fn() }),
     sendMenu({ open: vi.fn(), restore: vi.fn(), remove: vi.fn() }, send),
     proposalMenu({ apply: vi.fn(), discard: vi.fn() }, "Assistant's change"),
     historyMenu({ restore: vi.fn() }, rev, 3),

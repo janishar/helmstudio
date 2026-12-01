@@ -5010,6 +5010,16 @@ reads as its kind's default spec, which is that grid, so old panels cut the same
   whole is described by its boxes (`the turnaround sheet of Mara: one character shown in seven panels (top row Front /
   Left / Right / Back; bottom row Face / Face, left / Face, right)`). What went in (made_with.sent's cell) names the
   box: `Mara · Running`.
+- **Saved layouts** (API 1.129; owner 2026-12-01: "Save as layout, so a custom layout shows up with Tall, Wide and the
+  others"). `POST /v1/studio/magic/sheet-layouts` `{name, spec}` keeps a spec under a name (1-40, trimmed) for the
+  caller's next assets of its kind (the spec's `layout`'s: tall, wide, flying, serpent, tiny a character; prop; place);
+  the spec is snapped and checked as the `asset` op's (422 `spec: …`), `found`, `layout_off` and each box's `scene`
+  dropped. A name the caller already has for that kind, in any case, is 409 `Name taken` (create and rename). `GET`
+  lists them (by kind, then name); `PATCH …/{layout_id}` `{name}` renames; `DELETE` removes it (assets whose `spec` came
+  from it keep their boxes). Owner's only (row-level security): another user's id is 404. `MagicKinds.sheet_layouts`
+  lists them for the Assistant and helm mcp (magic_kinds); Make views' `saved_layout` (an id, or a name in any case, of
+  the asset's kind) draws the sheet in its spec (422 `saved_layout takes no spec or layout`, `no saved layout Wings for
+  a character`). The asset dialog shows them as chips after the built-in layouts; a chip's right-click: Rename, Delete.
 
 ### Magic: freeform assets (API 1.127; alpha.10 row 33, plan 52; normative)
 
