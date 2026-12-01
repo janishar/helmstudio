@@ -3,6 +3,7 @@ package studio
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"math"
@@ -269,6 +270,13 @@ func (s *Service) runPanels(ctx context.Context, tx pgx.Tx, caller common.Caller
 		if err != nil {
 			return nil, err
 		}
+		if cells := refCells(w, d, pb, pics); cells != nil { // plan 54: the cells' names, for made_with.sent
+			raw, _ := json.Marshal(cells)
+			if _, err := tx.Exec(ctx, `UPDATE runs SET mentions = coalesce(mentions, '{}'::jsonb) || jsonb_build_object('cells', $2::jsonb)
+				WHERE id = $1`, run.ID, raw); err != nil {
+				return nil, err
+			}
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO magic_runs (run_id, owner_id, board_id, block, inputs_hash, seed, via, label,
 			panel, width, height, fps) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`, run.ID, row.OwnerID, row.ID,
 			b.ID, inputsHash(d, pb), runSeed, via, look, p.ID, d.Target.Width, d.Target.Height, d.Target.FPS); err != nil {
@@ -416,7 +424,7 @@ func frameShot(w registry.Workflow, d magic.Doc, b *magic.Block) *framePlan {
 			fp.pics.Refs, fp.pics.RefAssets = append(fp.pics.Refs, take), append(fp.pics.RefAssets, "")
 			n := len(fp.pics.Refs)
 			subject[a.ID] = len(subject) + 1
-			fp.reads = append(fp.reads, magic.ReadsRef{Tag: tag(n), What: a.Name})
+			fp.reads = append(fp.reads, magic.ReadsRef{Tag: tag(n), What: a.Name, TakeID: take})
 			// owner 2026-12-01: each picture described, a sheet cell by cell (roleLine, the model's wording)
 			// ref-en: a picture that only defines a subject is cited inside its definition
 			lines = append(lines, roleLine(ww, d, b, a, take, tag(n), fmt.Sprintf("<Subject %d>", subject[a.ID]),
@@ -429,7 +437,7 @@ func frameShot(w registry.Workflow, d magic.Doc, b *magic.Block) *framePlan {
 			}
 			fp.pics.Refs, fp.pics.RefAssets = append(fp.pics.Refs, p.Takes[look]), append(fp.pics.RefAssets, "")
 			n := len(fp.pics.Refs)
-			fp.reads = append(fp.reads, magic.ReadsRef{Tag: tag(n), What: fmt.Sprintf("Panel %d · %s", i+1, lookName[look])})
+			fp.reads = append(fp.reads, magic.ReadsRef{Tag: tag(n), What: fmt.Sprintf("Panel %d · %s", i+1, lookName[look]), TakeID: p.Takes[look]})
 			// owner 2026-12-01: "describe the image to minimax in prompt like the panel info"
 			end := starts[i] + float64(p.Length)/fps
 			lines = append(lines, ww.fill("panel", "{tag}", tag(n), "{shot}", strconv.Itoa(shot), "{from}", timeStamp(starts[i]),
@@ -471,7 +479,7 @@ func frameShot(w registry.Workflow, d magic.Doc, b *magic.Block) *framePlan {
 	case "keyframes":
 		for i, p := range ps {
 			fp.pics.Keys = append(fp.pics.Keys, keyframe{Take: p.Takes["film"], S: starts[i]})
-			fp.reads = append(fp.reads, magic.ReadsRef{Tag: "At " + secondsWords(starts[i]), What: fmt.Sprintf("Panel %d · Film", i+1)})
+			fp.reads = append(fp.reads, magic.ReadsRef{Tag: "At " + secondsWords(starts[i]), What: fmt.Sprintf("Panel %d · Film", i+1), TakeID: p.Takes["film"]})
 		}
 		lines = append(lines, sentences(scene, ps[0].Camera, ps[0].Action, quoted(ps[0].Line)))
 		for i := 1; i < len(ps); i++ {
@@ -479,9 +487,9 @@ func frameShot(w registry.Workflow, d magic.Doc, b *magic.Block) *framePlan {
 		}
 	}
 	if fp.mode == "first_last" {
-		fp.reads = append(fp.reads, magic.ReadsRef{Tag: "First", What: "Panel 1 · Film"})
+		fp.reads = append(fp.reads, magic.ReadsRef{Tag: "First", What: "Panel 1 · Film", TakeID: fp.pics.First})
 		if len(ps) > 1 {
-			fp.reads = append(fp.reads, magic.ReadsRef{Tag: "Last", What: fmt.Sprintf("Panel %d · Film", len(ps))})
+			fp.reads = append(fp.reads, magic.ReadsRef{Tag: "Last", What: fmt.Sprintf("Panel %d · Film", len(ps)), TakeID: fp.pics.Last})
 		}
 	}
 	if strings.TrimSpace(reqString(b.Request, "prompt")) == "" {
@@ -594,11 +602,46 @@ func shotReads(ws []registry.Workflow, d magic.Doc, b *magic.Block) *magic.Reads
 		if lim := modelRefs(w); lim != nil && len(pics.Refs) < lim.Images && len(pics.Refs) < lim.Total {
 			pics.Refs, pics.RefAssets = append(pics.Refs, d.LookFor(b).KeyOf()), append(pics.RefAssets, lookMark)
 			n := strconv.Itoa(len(pics.Refs))
-			refs = append(refs, magic.ReadsRef{Tag: strings.ReplaceAll(cmp.Or(lim.Mentions.Image, "Picture {n}"), "{n}", n), What: "Look"})
+			refs = append(refs, magic.ReadsRef{Tag: strings.ReplaceAll(cmp.Or(lim.Mentions.Image, "Picture {n}"), "{n}", n), What: "Look", TakeID: d.LookFor(b).KeyOf()})
 		}
 	}
 	pics.Prompt = fp.prompt
 	return &magic.Reads{Prompt: shotPrompt(d, b, refWording(w, true), pics), Refs: refs, Why: fp.why}
+}
+
+// blockReads is what image or video block b would send now (plan 54, the agent view's `reads` for a block with no
+// take): the prompt and each input take tagged as made_with.sent tags it (sentOf over the run's inputs), named by its
+// sheet cell, else its asset; nil when its run can't be worked out yet.
+func (s *Service) blockReads(ctx context.Context, tx pgx.Tx, ownerID, boardID string, d magic.Doc, b *magic.Block) *magic.Reads {
+	w, why := magicModel(s.registry.Workflows(), b.Kind, b.Request)
+	if why != "" {
+		return nil
+	}
+	var pics magicPics
+	if s.magicRefs(ctx, tx, ownerID, boardID, d, b, w, &pics, false) != nil {
+		return nil
+	}
+	in := standardInputs(w, d, b, pics, "", -1)
+	nodes, _ := resolve(w, in)
+	if len(nodes) == 0 {
+		return nil
+	}
+	names := map[string]string{}
+	for i, t := range pics.Refs {
+		if i < len(pics.RefAssets) {
+			if a := findAsset(d, pics.RefAssets[i]); a != nil {
+				names[t] = a.Name
+			}
+		}
+	}
+	out := &magic.Reads{Refs: []magic.ReadsRef{}}
+	if path, ok := w.Standard.Fields["prompt"]; ok {
+		out.Prompt, _ = in[path].(string)
+	}
+	for _, x := range sentOf(nodes, w.NodeSchemas, w.Standard.Fields, refCells(w, d, b, pics)) {
+		out.Refs = append(out.Refs, magic.ReadsRef{Tag: x.Tag, What: cmp.Or(x.Cell, names[x.TakeID]), TakeID: x.TakeID})
+	}
+	return out
 }
 
 // refWording is model w's reference tag and wording (its refs param's, magicWords; video: a shot's model), none

@@ -28,3 +28,12 @@ Places (built, alpha.9 row 48 phase 3, API 1.126; Gallery2 frames 1, 3 and 4):
 - The sub-line's place is the project, board or batch title. Magic takes are named when made ("Toy shop · Shot 3", "Toy repair shop · Front"); an opened stack's member and a Versions thumb show the name's last part (Front, Side) when it has no mark.
 - The inspector's Place row (after the prompt): "Place", then the title as a mono 12px `t2` link to the board, project or batch; right-click: the place menu.
 - A voice or sound word face carries the app's own orb (`SoundOrb`, 24px: the glowing voice mic or sound wave, as a sound tile's centre), not a plain glyph (owner, 2026-11-30: "use current icon").
+
+What went in (alpha.10, plan 54; Gallery2 frame 8; classes `mw-h`, `mw-in`, `mw-p` in bundle.css):
+- The inspector's Made with gets an **Inputs** row under the prompt: the label "Inputs" (`mw-h`), then one thumb per input in the order sent (`mw-in` > button > `mw-p`, 84 × 52, three a row, `radius` 9 / 4 tail, cover-fit on `s3`).
+- Each thumb carries its tag bottom left (`mw-p i`, mono 9px 600 white on 70% black): the pack's own mention (`<Picture 1>`, `<image3>`). First and last frame inputs are tagged `First` / `Last`.
+- A cut sheet cell shows only that cell (`mw-p cut`, background size and position from the row's crop) and is named under the thumb (`small`, 10px `t2`, two lines at most): "Mara · back view".
+- Video: its poster with the length top right (`mw-p em`). Audio: the sky wave tile (`mw-p au`) with its length.
+- Hover rings the thumb in `a1`; a click opens the input full screen (MediaViewer, a cut one with its cell boxed).
+- No inputs: no Inputs row. The prompt stays three lines until clicked. The same row sits in a Magic block dialog's Model reads for a block with no take (StoryboardPanels frame 7).
+- Right-click on a take: What went in (ContextMenu) scrolls the panel to Made with.

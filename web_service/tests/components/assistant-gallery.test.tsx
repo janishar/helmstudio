@@ -212,6 +212,7 @@ describe("menu and press in the Gallery", () => {
             "take.edit",
             "take.sound_only",
             "take.reuse_settings",
+            "take.what_went_in",
             "take.save_as_look",
             "take.save_as_pipeline",
           ].includes(k),

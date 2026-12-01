@@ -554,7 +554,7 @@
     },
     "ContextMenus.dc.html": {
       "expand": "fill",
-      "h": 9920,
+      "h": 10380,
       "is_interactive": true,
       "title": "Right-click menus \u00b7 the rules, Timeline clip / gap / track / ruler / selection, Gallery, Create, Magic later",
       "w": 1440,
@@ -624,9 +624,9 @@
     },
     "Gallery2.dc.html": {
       "expand": "fill",
-      "h": 4642,
+      "h": 5650,
       "is_interactive": true,
-      "title": "Gallery 2 \u00b7 each thing once, found faster: stacks, short names, place \u00b7 time, the Filter menu, audio rows (plan 49, the merge; frames 6-7 A and B only)",
+      "title": "Gallery 2 \u00b7 each thing once, found faster: stacks, short names, place \u00b7 time, the Filter menu, audio rows (plan 49, the merge; frames 6-7 A and B only); frame 8 what went in: Made with's inputs (plan 54)",
       "w": 1440,
       "x": 3040,
       "y": 0,
@@ -684,9 +684,9 @@
     },
     "StoryboardPanels.dc.html": {
       "expand": "fill",
-      "h": 5510,
+      "h": 6070,
       "is_interactive": true,
-      "title": "Magic \u00b7 storyboard panels: panels across a frame, Film / Sketch, shot mode, animatic, the Assistant (plan 50)",
+      "title": "Magic \u00b7 storyboard panels: panels across a frame, Film / Sketch, shot mode, animatic, the Assistant (plan 50); frame 7 what went in on a panel and a shot (plan 54)",
       "w": 1440,
       "x": 7600,
       "y": 0,

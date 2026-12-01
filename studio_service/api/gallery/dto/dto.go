@@ -36,6 +36,18 @@ type MadeWith struct {
 	Host *string `json:"host,omitempty"`
 	// API 1.60: the render time in seconds, from the run's start to this output's file (0.1 s steps); absent without
 	RenderS *float64 `json:"render_s,omitempty"`
+	// API 1.127 (plan 54): every input take in the order sent, with its tag, crop and sheet cell
+	Sent []MadeWithSent `json:"sent,omitempty"`
+}
+
+// MadeWithSent is one input take as it was sent (API 1.127, plan 54): where it went, how the prompt names it, the
+// part it read and a Magic sheet cell's name.
+type MadeWithSent struct {
+	Path   string         `json:"path"`
+	TakeID string         `json:"take_id"`
+	Tag    string         `json:"tag"`
+	Crop   map[string]any `json:"crop,omitempty"`
+	Cell   string         `json:"cell,omitempty"`
 }
 
 // MadeWithElement is an element a take's prompt mentioned, as it was expanded.

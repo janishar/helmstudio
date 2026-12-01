@@ -339,7 +339,17 @@ func (s *Service) GetMagicAgent(ctx context.Context, caller common.Caller, id st
 				}
 			}
 			if s.registry.Ready() {
-				out.Blocks[i].Reads = shotReads(s.registry.Workflows(), d, d.Blocks[i])
+				b := d.Blocks[i]
+				out.Blocks[i].Reads = shotReads(s.registry.Workflows(), d, b)
+				// plan 54: a picture or shot with no take yet, not built from panels: what it would send
+				if (b.Kind == "image" || b.Kind == "video") && shownTake(b) == "" && (out.Blocks[i].Reads == nil || ownPicks(b)) {
+					if r := s.blockReads(ctx, tx, row.OwnerID, row.ID, d, b); r != nil {
+						if out.Blocks[i].Reads != nil {
+							r.Why = out.Blocks[i].Reads.Why
+						}
+						out.Blocks[i].Reads = r
+					}
+				}
 			}
 		}
 		if err != nil {
