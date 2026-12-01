@@ -711,6 +711,16 @@
       "x": 10640,
       "y": 0,
       "page": "timeline"
+    },
+    "SheetSpec.dc.html": {
+      "expand": "fill",
+      "h": 8430,
+      "is_interactive": true,
+      "title": "Magic \u00b7 dynamic sheets: a spec of boxes per asset, drafted from its scenes (character, prop, place), layouts, a box, the Assistant's draft, What went in (plan 57)",
+      "w": 1440,
+      "x": 12160,
+      "y": 0,
+      "page": "timeline"
     }
   },
   "createdOnFiles": {
@@ -875,7 +885,8 @@
     "Upscale.dc.html",
     "StoryboardPanels.dc.html",
     "Preproduction.dc.html",
-    "BlockDialog.dc.html"
+    "BlockDialog.dc.html",
+    "SheetSpec.dc.html"
   ],
   "pages": [
     {
