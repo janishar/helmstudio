@@ -61,6 +61,7 @@ import {
 } from "lucide-react";
 import type { Item, MenuItem } from "@/components/context-menu";
 import type { S } from "@/lib/api";
+import { audioDownloadItem } from "@/lib/audio-download";
 import { removeBox, type SheetSpec } from "@/lib/magic-sheet";
 import { mod } from "@/components/context-menu";
 import {
@@ -198,6 +199,8 @@ export type Act = {
   used: (asset: string | null) => void;
   paste: ((lane: string, at: number) => void) | null;
   copyText: (s: string) => void;
+  /** API 1.131: a failed audio download's reason (the board's error line) */
+  fail?: (s: string) => void;
   /** phase E (absent: greyed with why): an asset opened (the asset dialog, frame 6), "new" makes one */
   openAsset?: (id: string) => void;
   /** Import from Gallery as a copy: into an asset, or (none) as a new one */
@@ -1783,6 +1786,11 @@ export function takeMenu(
             icon: Pin,
             onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: take } }),
           },
+      info?.status === "done" &&
+        info.kind === "audio" &&
+        audioDownloadItem({ id: "take.download", label: "Download", icon: Download }, take, (x) =>
+          a.fail?.(x),
+        ),
       "-",
       { id: "take.copy_id", label: "Copy take id", icon: Copy, onPick: () => a.copyText(take) },
     ],

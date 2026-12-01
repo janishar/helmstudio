@@ -436,6 +436,7 @@ function Editor({ board }: { board: Board }) {
           }
         : null,
       copyText: (s) => void navigator.clipboard?.writeText(s).catch(() => undefined),
+      fail: setError,
       openAsset: setAssetOpen,
       importTo: (asset) => setImporting({ asset }),
       look: (part, block) => {

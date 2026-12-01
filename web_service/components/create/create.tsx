@@ -127,6 +127,7 @@ import { docOf, graphProblems, paletteOf, type Palette, type Problem } from "@/l
 import { presetNames, studioView } from "@/lib/studio";
 import { ApiError, api, message, ok, okOr, type S } from "@/lib/api";
 import { downloaded, precisionPins } from "@/lib/models";
+import { audioDownloadItem } from "@/lib/audio-download";
 import { clock, safeUrl } from "@/lib/format";
 import {
   KIND_LABEL,
@@ -1658,18 +1659,20 @@ export function Create({
       setMuxing(null);
     }
   }
-  const downloadItem = (t: Take): Item => ({
-    id: "take.download",
-    yours: true, // a file saved to your machine (plan 18 decision 6)
-    label: "Download",
-    icon: Download,
-    onPick: () => {
-      const a = document.createElement("a");
-      a.href = safeUrl(t.url) ?? "";
-      a.download = t.title || t.id;
-      a.click();
-    },
-  });
+  const downloadItem = (t: Take): Item => {
+    const base = { id: "take.download", yours: true, label: "Download", icon: Download };
+    // an audio take: MP3 or WAV each time (API 1.131)
+    if (t.kind === "audio") return audioDownloadItem(base, t.id, setError);
+    return {
+      ...base, // a file saved to your machine (plan 18 decision 6)
+      onPick: () => {
+        const a = document.createElement("a");
+        a.href = safeUrl(t.url) ?? "";
+        a.download = t.title || t.id;
+        a.click();
+      },
+    };
+  };
   /** The right-click menu of a music or sound take, a variation, and a video made with its sound (3d, 4b, 5c, 5d):
    * Play, Use in › (Timeline and the offers that are not the strip's), Repaint…, Cover… or Vary…, Extend…, Save
    * with the video or Sound only, Download, Delete. */
