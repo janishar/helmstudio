@@ -1054,6 +1054,15 @@ def test_the_system_prompt_keeps_the_rules_first_then_the_helmstudio_knowledge()
     assert "Kind freeform for what is not a person, object or place" in s and "make_views {asset, prompts}" in s
     assert "A freeform asset has no voice" in s and "Freeform has no voice." in director
     assert "make_views {asset, prompts} makes its pictures" in director
+    # plan 57 (API 1.128): a sheet's spec drafted from the note and the scenes, the grid in fractions, body and view words
+    assert "A sheet is boxes (API 1.128, spec {layout, boxes})" in s and "one box per pose, state or angle" in s
+    assert "a half, third, quarter, two thirds" in s and "the natural resting pose for its body" in s
+    assert (
+        "Every sheet is drafted from its context" in director and "seen straight\n  down, no walls visible" in director
+    )
+    assert "one panel per box" in director
+    spec = assistant._files()[0]["make_views"]["input"]["properties"]
+    assert "spec" in spec and "layout" in spec
 
 
 # --- plugin tools (API 1.61)

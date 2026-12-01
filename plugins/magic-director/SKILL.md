@@ -97,8 +97,24 @@ Once the user says yes:
   close-ups), a prop sheet (front, side, back, top, its key detail, a human silhouette for size; `detail` names the
   detail: "the brass clasp"), a place sheet (wide, reverse angle, the key area closer, a top-down layout; `detail`
   names the area). With no model it runs a real image model, never Echo.
+- Every sheet is drafted from its context (plan 57): read the asset's note and every scene it is in, then pass
+  make_views a `spec` of boxes, one per pose, state or angle the scenes need, sized to the body:
+  - a character: its layout from the body (tall two legs, wide four legs, flying wings, serpent a long body, tiny a
+    small creature), the default views plus the poses and expressions the scenes ask for (running, climbing, crying);
+  - a prop: front, side, back, plus the states and handling the scenes show (closed and open, held in a hand, lit);
+  - a place: the wide and the angles the scenes need (from the door, toward the window, night and day if both), plus
+    the plan.
+  The grid: rows top to bottom, each box a half, third, quarter, two thirds, three quarters or the whole row, one
+  height a row, the rows filling the picture, 12 boxes at most; one box tagged `main`, a character's close-up `face`.
+  Pose words: the natural resting pose for its body (a person relaxed, a four-legged animal on all fours, a bird with
+  wings folded, a snake coiled; wings, tails and horns uncropped); strong view words for a place ("seen straight
+  down, no walls visible" for the plan, "camera inside, looking out" for an inside view). Tag each box by its angle
+  and the scene's word (`running`, `open`) so a panel picks it; `scene` names the scene it is for. No scenes yet: the
+  kind's default (no spec) or a `layout`. Name the boxes in the plan the user OKs; when the note leaves the body
+  unclear (two legs or four, wings), ask.
 - Look at each sheet (look_at) before using it: the same face, hair, outfit and colours in every view, nothing on the
-  background, the right count of figures. Off: make it again; a remade sheet keeps the old one as its reference.
+  background, the right count of figures, one panel per box. Off: make it again; a remade sheet keeps the old one as
+  its reference.
 - A sheet is a reference only, never a shot's first or last frame. Add a named view (make_views views ["Front"])
   only when an asset must be a frame, or for one look the story needs ("smiling"); up to 6 a call.
 - Sizes are studio's rule: sheets at 2K (2048 × 2048 a character or prop, a place the board's shape at 2048 long

@@ -642,6 +642,11 @@ func TestMCPMagicBoards(t *testing.T) {
 			"prompts": []any{"a paper dragon, wings spread", "its back"}}},
 		{"try_board_edit", map[string]any{"board_id": id, "base_revision": 4, "ops": []any{map[string]any{"op": "asset_add",
 			"asset": map[string]any{"id": "drg", "kind": "freeform", "handle": "dragon", "name": "Dragon"}}}}},
+		// API 1.128 (plan 57): a sheet in boxes, from a spec or a layout
+		{"make_views", map[string]any{"board_id": id, "revision": 6, "asset": "a1", "layout": "wide"}},
+		{"make_views", map[string]any{"board_id": id, "revision": 6, "asset": "a1", "spec": map[string]any{"layout": "flying",
+			"boxes": []any{map[string]any{"name": "Wings spread", "tags": []any{"main"}, "pose": "wings spread wide",
+				"x": 0, "y": 0, "w": 1, "h": 1}}}}},
 		{"board_frame", map[string]any{"board_id": id, "at": 1.5}},
 		{"send_to_timeline", map[string]any{"board_id": id, "revision": 6}},
 		{"design_voice", map[string]any{"board_id": id, "revision": 6, "asset": "a1", "design": "low, warm", "line": "Hello there."}},
@@ -669,6 +674,8 @@ func TestMCPMagicBoards(t *testing.T) {
 		"POST " + base + "/assets/a1/views? map[detail:the clasp first:false reference:false revision:6] mcp",
 		"POST " + base + "/assets/a1/views? map[prompts:[a paper dragon, wings spread its back] revision:6 views:[Main Back]] mcp",
 		"POST " + base + "/edits? map[base_revision:4 dry_run:true ops:[map[asset:map[handle:dragon id:drg kind:freeform name:Dragon] op:asset_add]]] mcp",
+		"POST " + base + "/assets/a1/views? map[layout:wide revision:6] mcp",
+		"POST " + base + "/assets/a1/views? map[revision:6 spec:map[boxes:[map[h:1 name:Wings spread pose:wings spread wide tags:[main] w:1 x:0 y:0]] layout:flying]] mcp",
 		"GET " + base + "?view=agent map[] mcp",
 		"POST " + base + "/send? map[revision:6] mcp",
 		"POST " + base + "/assets/a1/voice/design? map[design:low, warm line:Hello there. revision:6] mcp",
@@ -987,7 +994,7 @@ func TestMCPScenes(t *testing.T) {
 func TestMCPStages(t *testing.T) {
 	f, cs, _ := mcpSession(t, "")
 	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "Work like a film, each stage before the next") ||
-		!strings.Contains(in, "a block's or scene's own Look") {
+		!strings.Contains(in, "a block's or scene's own Look") || !strings.Contains(in, "one box per pose, state or angle they need") {
 		t.Fatal(in)
 	}
 	const id = "bbbbbbbb-0000-4000-8000-000000000004"
