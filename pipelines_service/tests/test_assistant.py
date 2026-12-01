@@ -1391,6 +1391,31 @@ async def test_a_loaded_skill_survives_a_fold_and_loads_once(pool, fake, monkeyp
     assert v["chat"][-2]["result"] == {"note": assistant.LOADED}
 
 
+async def test_old_board_reads_swap_only_on_a_fold(pool, fake, monkeypatch):
+    """API 1.127 (owner 2026-12-01: "swap only on fold"): without a fold the board reads stay whole (the cache holds);
+    the fold that breaks the cache anyway swaps all but each board's latest read to a note."""
+    c = director_chat(pool, fake)
+    for i in range(4):
+        c.script({"content": "Ok."})
+        await c.say(f"note {i}: " + "rain " * 120)
+    c.script(calls(("show_board", {"board_id": BOARD})), {"content": "Read."},
+             calls(("show_board", {"board_id": BOARD})), {"content": "Read again."})  # fmt: skip
+    await c.say("what is on my board?")
+    await c.say("and now?")
+    assert "newer read below" not in c.asked()[-1]["messages"][1]["content"]
+    first = c.asked()[0]
+    fixed = len(first["messages"][0]["content"]) + len(json.dumps(first["tools"], separators=(",", ":")))
+    monkeypatch.setattr(assistant, "WINDOW", int((fixed + 3000) / assistant.FOLD_AT / 4))
+    c.script({"content": "Ok."})
+    await c.say("thanks")
+    assert assistant.FOLD_SYSTEM in [r["messages"][0]["content"] for r in c.asked()]
+    v = (await c.a.graph.aget_state(c.a.cfg(c.tid))).values
+    reads = [e for e in v["chat"] if e.get("name") == "show_board"]
+    if len(reads) == 2:  # both reads outlived the fold: the older one is a note
+        assert reads[0]["result"] == {"swapped": "Board rev 1 read; newer read below."}
+    assert "swapped" not in reads[-1]["result"]
+
+
 def test_old_board_reads_swap_to_a_note_keeping_each_boards_latest():
     read = lambda i, b, rev: {"role": "call", "id": f"t:1:{i}", "name": "show_board", "args": {"board_id": b},
                               "status": "done", "result": {"revision": rev, "blocks": ["x"] * 50}}  # fmt: skip
@@ -1400,26 +1425,6 @@ def test_old_board_reads_swap_to_a_note_keeping_each_boards_latest():
         {"swapped": "Board rev 1 read; newer read below."}, chat[1]["result"], None,
         {"swapped": "Board rev 2 read; newer read below."}, chat[4]["result"]]  # fmt: skip
     assert assistant.swap_reads(got) is None  # a swapped entry never changes again
-
-
-async def test_old_board_reads_swap_in_a_batch_past_the_step(pool, fake):
-    """API 1.127 (owner 2026-12-01: "old board reads swapped, in a batch"): only once the real prompt grew SWAP_STEP
-    since the last swap, all at once; under it the reads stay whole (the cache holds)."""
-    c = director_chat(pool, fake)
-    c.script(calls(("show_board", {"board_id": BOARD})), {"content": "Read."},
-             calls(("show_board", {"board_id": BOARD})),
-             {"content": "Read again.", "usage": {"prompt_tokens": 60000, "completion_tokens": 1}},
-             {"content": "Ok."}, {"content": "Ok again."})  # fmt: skip
-    await c.say("what is on my board?")
-    await c.say("and now?")
-    assert "newer read below" not in c.asked()[-1]["messages"][1]["content"]
-    await c.say("thanks")
-    talk = c.asked()[-1]["messages"][1]["content"]
-    assert talk.count("Board rev 1 read; newer read below.") == 1 and talk.count('"revision":1') == 1
-    v = (await c.a.graph.aget_state(c.a.cfg(c.tid))).values
-    assert v["swap_base"] == 60000
-    await c.say("bye")
-    assert (await c.a.graph.aget_state(c.a.cfg(c.tid))).values["swap_base"] == 60000
 
 
 # --- model guides (API 1.71, alpha.2 item 35)

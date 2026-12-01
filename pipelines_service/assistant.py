@@ -71,9 +71,6 @@ WINDOW = 60000  # until the admin sets the model's own (settings.window_tokens)
 # past FOLD_AT of the window (API 1.127, was 70%; owner 2026-12-01: "summarize only near 90% of it") the oldest half
 # of the chat folds into its running summary
 FOLD_AT = 0.9
-# API 1.127 (owner 2026-12-01: "old board reads swapped, in a batch"): once the prompt grew SWAP_STEP tokens since the
-# last swap, every show_board result but a board's latest becomes a one-line note, all at once, never changed again
-SWAP_STEP = 50000
 LOADED = "Already loaded above."  # a use_skill for a skill the chat already holds (owner: "skill loaded once")
 FOLD_TOKENS, DIGEST_MAX = 700, 2000
 # API 1.114 (alpha.9; owner, 2026-11-29: "make the result_max larger as well"): a tool result keeps up to 32000
@@ -197,7 +194,6 @@ class State(TypedDict, total=False):
     checkback: bool  # API 1.118 (plan 46 §3): this message's done was sent back once to read it back first
     usage: dict | None  # API 1.127: the turn's last model call: {prompt_tokens, hit_tokens}, on every step
     last_prompt: int | None  # API 1.127: the last call's real prompt tokens (kept across turns; None after a fold)
-    swap_base: int  # API 1.127: the prompt tokens when old board reads were last swapped (0 after a fold)
 
 
 # --- the tool catalog and the screen actions (gen/tools, copied from contracts/tools by make gen)
@@ -691,10 +687,6 @@ class Assistant:
         fixed = len(system) + len(agents.compact(tools))
         room = window - fixed
         size = max(s.get("last_prompt") or 0, (fixed + len(prompt(s, room))) // 4)
-        if size >= (s.get("swap_base") or 0) + SWAP_STEP and (chat := swap_reads(s["chat"])):
-            # the swapped notes are smaller: the estimate decides until the next call reports the real prompt
-            up |= {"chat": chat, "swap_base": size, "last_prompt": None}
-            size = (fixed + len(prompt(s | up, room))) // 4
         if size > fold_point(d) or len(s["chat"]) > CHAT_KEEP // 2:
             got = await self.fold(s | up, src, p, room)
             if got.get("error") or got.get("to"):
@@ -730,8 +722,10 @@ class Assistant:
         if not digest:
             return {}
         handles = sorted(allowed_handles(s | {"chat": old, "screen": None}))
-        return {"chat": keep + s["chat"][n:], "digest": digest, "handles": handles, "last_prompt": None,
-                "swap_base": 0}  # fmt: skip
+        # old board reads swap only here, where the fold already breaks the cache once (owner 2026-12-01: "swap only on
+        # fold"): every show_board result but each board's latest becomes a one-line note
+        chat = keep + s["chat"][n:]
+        return {"chat": swap_reads(chat) or chat, "digest": digest, "handles": handles, "last_prompt": None}
 
     async def _call(self, s: State, coro):
         """A model call a Stop cancels at once (CancelledError)."""

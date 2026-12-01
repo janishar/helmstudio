@@ -5613,10 +5613,10 @@ The prompt is laid out so the provider's prompt cache hits (DeepSeek and OpenAI 
   guide out of the folded half: they stay, in order, right after the summary. A skill the chat already holds is
   never loaded again: the Magic director is not due, and the model's own `use_skill` of it answers
   `{"note": "Already loaded above."}` (no Using skill line).
-- **Old board reads swapped** (API 1.127; owner: "old board reads swapped, in a batch"). Once the prompt grew 50000
-  tokens since the last swap (0 after a fold), every `show_board` result but each board's latest becomes
-  `{"swapped": "Board rev N read; newer read below."}`, all in one go before that call; a swapped entry never
-  changes again, so the cache holds between swaps.
+- **Old board reads swapped** (API 1.127; owner: "old board reads swapped, in a batch", then "swap only on fold").
+  Only when the chat folds (the fold already breaks the cache once), every `show_board` result left in the
+  transcript but each board's latest becomes `{"swapped": "Board rev N read; newer read below."}`; a swapped entry
+  never changes again.
 - **The chip** (API 1.127; owner 2026-12-01: "there also show context used and cache hit"): every
   `evt.assistant.step` of a turn, progress ones too, carries `usage`, the turn's last model call so far (its prompt
   tokens and the hits its reply reported, null when none); studio keeps it on the chat as `AssistantThread.usage`
