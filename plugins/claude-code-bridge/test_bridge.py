@@ -49,6 +49,25 @@ class Usage(unittest.TestCase):
                              "prompt_tokens_details": {"cached_tokens": 900}})
 
 
+class StepUsage(unittest.TestCase):
+    """claude -p's result adds up every model step's input (a direct tool call or the JSON answer is one more step,
+    the whole prompt again): the prompt and cache reads are the last step's; the output is every step's."""
+
+    def test_the_last_steps_prompt_and_all_output(self):
+        step = lambda read, made, out: {"type": "assistant", "message": {"content": [{"type": "text", "text": ""}],
+            "usage": {"input_tokens": 2, "cache_read_input_tokens": read, "cache_creation_input_tokens": made,
+                      "output_tokens": out}}}  # fmt: skip
+        events = [step(62859, 61049, 4), step(62859, 61049, 4), step(123908, 515, 20),
+                  {"type": "result", "subtype": "success", "result": "ok", "usage": {
+                      "input_tokens": 4, "cache_read_input_tokens": 186767, "cache_creation_input_tokens": 61564,
+                      "output_tokens": 972}}]
+        stdout = "\n".join(map(json.dumps, events))
+        with mock.patch.object(subprocess, "run", return_value=mock.Mock(stdout=stdout, stderr="", returncode=0)):
+            u = bridge.complete({"messages": [{"role": "user", "content": "hi"}]})["usage"]
+        self.assertEqual(u, {"prompt_tokens": 124425, "completion_tokens": 972, "total_tokens": 125397,
+                             "prompt_tokens_details": {"cached_tokens": 123908}})
+
+
 TOOLS = [{"type": "function", "function": {"name": "edit_board", "description": "d", "parameters": {
     "type": "object", "properties": {"board_id": {"type": "string"}, "base_revision": {"type": "integer"},
                                      "ops": {"type": "array"}}}}}]

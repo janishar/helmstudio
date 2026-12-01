@@ -145,6 +145,10 @@ def run_claude(model, system, prompt, schema, level=None, images=()):
     try:  # stream-json out (always): the last result event, and every tool the model called on its own
         events = list(map(json.loads, filter(str.strip, p.stdout.splitlines())))
         out = [d for d in events if d.get("type") == "result"][-1]
+        # the last model step's input is the real prompt; the result's input adds up every step's (a direct tool
+        # call or the JSON answer is one more step, the whole prompt again)
+        steps = [d["message"]["usage"] for d in events if d.get("type") == "assistant" and d["message"].get("usage")]
+        out["last_usage"] = steps[-1] if steps else None
         out["native"] = [c for d in events if d.get("type") == "assistant" for c in d["message"]["content"]
                          if c.get("type") == "tool_use" and c.get("name") != "StructuredOutput"]
     except (ValueError, IndexError, KeyError, TypeError):
@@ -187,7 +191,8 @@ def complete(body):
     t = time.monotonic()
     out = run_claude(MODELS.get(model, model), system, prompt, schema, level, images)
     u = out.get("usage") or {}
-    tin = u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0) + u.get("cache_creation_input_tokens", 0)
+    last = out.get("last_usage") or u  # prompt and cache reads: the last step's; output: every step's (all spent)
+    tin = last.get("input_tokens", 0) + last.get("cache_read_input_tokens", 0) + last.get("cache_creation_input_tokens", 0)
     tout = u.get("output_tokens", 0)
     print(f"{time.strftime('%H:%M:%S')} {model} {time.monotonic() - t:.1f}s in={tin} out={tout} "
           f"cost_usd={out.get('total_cost_usd')}", flush=True)
@@ -211,7 +216,7 @@ def complete(body):
     return {"id": "chatcmpl-" + uuid.uuid4().hex, "object": "chat.completion", "created": int(time.time()),
             "model": model, "choices": [{"index": 0, "message": msg, "finish_reason": finish}],
             "usage": {"prompt_tokens": tin, "completion_tokens": tout, "total_tokens": tin + tout,
-                      "prompt_tokens_details": {"cached_tokens": u.get("cache_read_input_tokens", 0)}}}
+                      "prompt_tokens_details": {"cached_tokens": last.get("cache_read_input_tokens", 0)}}}
 
 
 class Handler(BaseHTTPRequestHandler):
