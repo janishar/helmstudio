@@ -255,6 +255,25 @@ def test_the_canonical_media_commands_fit_the_message_schema():
     for n in (8, 9):
         cmd = json.loads((CONTRACTS / f"fixtures/messages/cmd.run.execute.valid.{n}.json").read_text())
         assert schemas.message_errors(cmd) == []
+    # an m4a upload (API 1.38, audio/mp4) is a media value too: the listen tool rejected it before (owner, 2026-12-02)
+    cmd = json.loads((CONTRACTS / "fixtures/messages/cmd.run.execute.valid.9.json").read_text())
+    values = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            if o.get("content_type") in ("audio/wav", "audio/mpeg", "video/mp4") and "duration_s" in o:
+                values.append(o)
+            for x in o.values():
+                walk(x)
+        elif isinstance(o, list):
+            for x in o:
+                walk(x)
+
+    walk(cmd)
+    assert values
+    for v in values:
+        v["content_type"] = "audio/mp4"
+    assert schemas.message_errors(cmd) == []
 
 
 # --- API 1.22: rows of media (minimax-h3/generate's videos and audios)
