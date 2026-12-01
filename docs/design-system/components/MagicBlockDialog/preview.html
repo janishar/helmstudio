@@ -1,4 +1,4 @@
-<!-- @dsCard group="Magic" height=1600 -->
+<!-- @dsCard group="Magic" height=2300 -->
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>MagicBlockDialog · preview</title></head>
@@ -63,5 +63,27 @@
   <span class="mono" style="font-size:11px;color:var(--t2)">8 of 12 · 8 pictures (of 9): 2 assets, 6 panels</span>
 </div>
 <span class="pill" style="margin-top:12px;display:inline-block" title="Set when the board was made"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:-1px"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>720 × 1280 · 30 fps · 0:00</span>
+<div class="pop" style="width:420px;padding:16px;margin-top:12px;display:flex;flex-direction:column;gap:10px">
+  <b class="modal-title">New asset</b>
+  <div class="seg" role="group" aria-label="Kind" style="align-self:flex-start"><button aria-pressed="false">Character</button><button aria-pressed="false">Prop</button><button aria-pressed="false">Place</button><button aria-pressed="true">Freeform</button></div>
+  <label style="display:flex;flex-direction:column;gap:5px"><span style="font-size:12px;color:var(--t2)">Name</span><input class="in" style="height:32px;font-size:12px" value="Ship"></label>
+  <label style="display:flex;flex-direction:column;gap:5px"><span style="font-size:12px;color:var(--t2)">Prompt</span><textarea class="in" rows="3" style="height:84px;font-size:13px;line-height:22px;resize:none">A long silver airship, smooth hull, one side engine</textarea></label>
+  <div style="display:flex;align-items:center;gap:8px"><button class="chip bevel" type="button">2048 × 1152 · Turbo ›</button><span style="flex:1"></span><button class="ghost" type="button">Cancel</button><button class="key" type="button">Make asset<span class="mono" style="font-size:11px"> ≈ 50 s</span></button></div>
+</div>
+<div class="pop" style="width:680px;padding:16px;margin-top:12px;display:flex;flex-direction:column;gap:8px">
+  <div style="display:flex;align-items:center;gap:8px"><b class="modal-title">@ship</b><span style="padding:0 5px;border-radius:5px;font-size:10px;font-weight:600;line-height:15px;color:var(--on-kind-freeform);background:var(--kind-freeform)">Freeform</span></div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+      <div style="position:relative"><img src="img/outpost-ship.jpg" alt="Wide" style="display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px"><button class="chip bevel" type="button" aria-label="Full screen" style="position:absolute;top:6px;right:6px;width:28px;height:28px;padding:0;justify-content:center"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button></div>
+      <span class="mono" style="font-size:12px;color:var(--t2)">Wide · 2048 × 1152</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+      <span style="font-size:13px;font-weight:600">Add picture</span>
+      <input class="in" style="height:32px;font-size:12px" value="Reverse" aria-label="Name">
+      <textarea class="in" rows="3" aria-label="Prompt" style="height:84px;font-size:13px;line-height:22px;resize:none">Seen from behind, engine lit, over the sea</textarea>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:12px">No reference</span><span style="flex:1"></span><button class="chip bevel" type="button">2048 × 1152 · Turbo ›</button><button class="key" type="button">Add<span class="mono" style="font-size:11px"> ≈ 50 s</span></button></div>
+    </div>
+  </div>
+</div>
 </body>
 </html>
