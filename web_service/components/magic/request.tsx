@@ -30,6 +30,7 @@ import {
   type Takes,
 } from "@/lib/magic";
 import { ReferencesField } from "@/components/magic/references";
+import { refLimit } from "@/lib/magic-refs";
 
 /** A dialog's copy of a block's request that follows the board: what the board changes while it is open (a run's
  * panel take, the Assistant's edit) moves in, the dialog's own edits stay; saving it never puts old values back. */
@@ -1214,6 +1215,12 @@ export function RequestForm({
       fields.includes("refs") &&
       !ff?.pair &&
       (!greyed("refs") || (req.refs?.length ?? 0) > 0 || block.kind !== "video");
+    // why Run is greyed by the references, said in place of their count (BlockDialog: in the error colour)
+    const bad =
+      ff?.why ||
+      (block.kind === "video" && model?.refs
+        ? refLimit(doc, takes ?? {}, req.refs ?? [], model.refs)
+        : undefined);
     const left = (
       <>
         {req.turns && (
@@ -1265,18 +1272,13 @@ export function RequestForm({
                 onShow={onShowRef}
                 head={ff ? `From ${ff.name}` : "References"}
                 count={
-                  ff ? (
-                    ff.why ? (
-                      <span className="bad">{ff.why}</span>
-                    ) : (
-                      `${ff.n} of ${ff.max}`
-                    )
-                  ) : undefined
+                  bad ? <span className="bad">{bad}</span> : ff ? `${ff.n} of ${ff.max}` : undefined
                 }
               />
             </div>
           ) : (
-            <div className="shrink-0">{body.refs()}</div>
+            // many blocks: the list scrolls in its share of the pane, never cut off
+            <div className="max-h-[40%] min-h-0 shrink overflow-y-auto">{body.refs()}</div>
           ))}
       </>
     );

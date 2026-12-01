@@ -6,7 +6,7 @@
 // Takes and runs have their right-click menus. Compare takes: two side by side.
 import { GROW } from "@/components/magic/request";
 import { SavedTextArea } from "@/components/expand-text";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { AudioLines, Columns2, Maximize2, Pin } from "lucide-react";
 import { OffBadge } from "@/components/fit";
 import { Seg } from "@/components/gallery/revoice";
@@ -88,12 +88,18 @@ export function BlockDialog({
   estimate?: Estimate;
   onClose: () => void;
 }) {
+  // the board's actions as now, for the save on leaving: a layout effect runs before Body's unmount cleanup (passive)
+  const live = useRef(act);
+  useLayoutEffect(() => {
+    live.current = act;
+  });
   // the Body draws its own Modal: its top bar holds the request's dropdowns
   return (
     block && (
       <Body
         key={block.id}
         act={act}
+        live={live}
         b={block}
         kinds={kinds}
         runs={runs.filter((r) => r.block === block.id)}
@@ -495,6 +501,7 @@ type Tab = "takes" | "history" | "notes";
  * stage with Takes · History · Notes and Pin, the foot a chip per setting, the estimate and Run. */
 function Body({
   act: a,
+  live,
   b,
   kinds,
   runs,
@@ -502,6 +509,7 @@ function Body({
   onClose,
 }: {
   act: Act;
+  live: RefObject<Act>;
   b: Block;
   kinds: Kinds | null;
   runs: BlockRun[];
@@ -542,8 +550,11 @@ function Body({
   const save = () => {
     const now = JSON.stringify(req);
     if (now === saved.current || now === JSON.stringify(b.request)) return;
+    // the board as now: a block deleted while open (undo, the Assistant) is not written back
+    const cur = live.current;
+    if (!cur.doc.blocks.some((x) => x.id === b.id)) return;
     saved.current = now;
-    a.edit({ op: "block", id: b.id, set: { request: req } });
+    cur.edit({ op: "block", id: b.id, set: { request: req } });
   };
   const leave = useRef(save);
   useEffect(() => {
@@ -587,43 +598,45 @@ function Body({
             </button>
           </>
         )}
-        {tied.map((l) => {
-          const other = d.blocks.find((x) => x.id === (l.block === b.id ? l.to[0] : l.block));
-          if (!other) return null;
-          const short = other.name.split(" · ")[0];
-          return (
-            <ChipPop
-              key={l.block}
-              label={`Tied to ${short}`}
-              value={short}
-              below
-              width={300}
-              chip={{
-                className: "tie2",
-                body: (
-                  <>
-                    <LinkGlyph />
-                    {short}
-                  </>
-                ),
-              }}
-            >
-              <span className="flex items-center gap-2 text-[13px]">
-                <span className={`kb k-${other.kind}`}>{KIND_NAME[other.kind]}</span>
-                <span className="min-w-0 grow truncate">{other.name}</span>
-                {l.block === b.id && (
-                  <button
-                    type="button"
-                    className="chip sm bevel"
-                    onClick={() => a.edit({ op: "unlink", block: b.id })}
-                  >
-                    Unlink
-                  </button>
-                )}
-              </span>
-            </ChipPop>
-          );
-        })}
+        {tied
+          .flatMap((l) => (l.block === b.id ? l.to : [l.block]).map((id) => ({ l, id })))
+          .map(({ l, id }) => {
+            const other = d.blocks.find((x) => x.id === id);
+            if (!other) return null;
+            const short = other.name.split(" · ")[0];
+            return (
+              <ChipPop
+                key={id}
+                label={`Tied to ${short}`}
+                value={short}
+                below
+                width={300}
+                chip={{
+                  className: "tie2",
+                  body: (
+                    <>
+                      <LinkGlyph />
+                      {short}
+                    </>
+                  ),
+                }}
+              >
+                <span className="flex items-center gap-2 text-[13px]">
+                  <span className={`kb k-${other.kind}`}>{KIND_NAME[other.kind]}</span>
+                  <span className="min-w-0 grow truncate">{other.name}</span>
+                  {l.block === b.id && (
+                    <button
+                      type="button"
+                      className="chip sm bevel"
+                      onClick={() => a.edit({ op: "unlink", block: b.id })}
+                    >
+                      Unlink
+                    </button>
+                  )}
+                </span>
+              </ChipPop>
+            );
+          })}
         {top && <span className="vs" aria-hidden />}
         {top}
       </>
