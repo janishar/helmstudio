@@ -411,6 +411,10 @@ func magicModel(ws []registry.Workflow, kind string, req map[string]any) (regist
 	if len(models) == 0 {
 		return registry.Workflow{}, "no model for " + kind + " is on any host"
 	}
+	// no model asked: a real one before the fake host's (Echo), as Make views does; Echo only when nothing else is there
+	if real := slices.DeleteFunc(slices.Clone(models), func(w registry.Workflow) bool { return w.Env == "fake" }); len(real) > 0 {
+		models = real
+	}
 	if from {
 		for _, w := range models {
 			if videoOf(ws, w) != nil {

@@ -259,6 +259,14 @@ func TestMagicKindsGreying(t *testing.T) {
 			t.Errorf("%s:\n got %s\nwant %s", k, got[k], v)
 		}
 	}
+	// no model asked: a real one before Echo (owner's test run, 2026-12-02: frames fell to Echo, whose host was down);
+	// Echo when it is the only one
+	if w, why := magicModel(ws, "video", map[string]any{"kind": "video"}); w.ID != "ltx-image-to-video" || why != "" {
+		t.Fatal(w.ID, why)
+	}
+	if w, _ := magicModel(ws[:3], "video", map[string]any{"kind": "video"}); w.Env != "fake" {
+		t.Fatal(w.ID)
+	}
 	// a model's Advanced: the params its fields do not fill, the workflow's own value as the default
 	for _, m := range kinds.Kinds[0].Models {
 		if m.WorkflowID == "ltx-image-to-video" {
