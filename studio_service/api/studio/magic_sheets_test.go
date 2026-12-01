@@ -79,3 +79,13 @@ func TestMagicSheets(t *testing.T) {
 		t.Fatal(got, err)
 	}
 }
+
+// A character sheet asks for the asset's natural standing pose, not a human A-pose for every kind of body (owner
+// 2026-12-01: "whay animals draws in human poses?", a lamb drawn standing on two legs).
+func TestSheetPromptPose(t *testing.T) {
+	p := sheetPrompt(nil, &magic.Asset{Kind: "character", Name: "Pip"}, "")
+	if !strings.Contains(p, "natural standing pose") || !strings.Contains(p, "an animal standing on all fours") ||
+		strings.Contains(p, "neutral relaxed A-pose") {
+		t.Fatal(p)
+	}
+}
