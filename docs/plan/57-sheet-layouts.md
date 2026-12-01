@@ -46,8 +46,9 @@ Boxes snap to those fractions in the editor (halves, thirds, quarters per row; r
 can never ask for a size the wording can't say.
 
 **Cutting:** after a sheet is drawn, studio finds the panel edges (thin white lines: a fine edge finder, not a
-threshold) and checks the count and rough sizes match the spec. On a match it cuts along the found edges; on a
-mismatch it marks the sheet "Layout off" with a Redraw, and panels fall back to the whole picture.
+threshold) and checks the count matches the spec (rows, then each row's panels). On a match it cuts along the found
+edges, even where the model drew a box wider than asked (owner, 2026-12-02, after a seal pup's lying box came out 40 / 60
+twice); only a wrong count marks the sheet "Layout off" with a Redraw, and panels fall back to the whole picture.
 
 ## The idea
 

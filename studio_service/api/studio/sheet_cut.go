@@ -124,6 +124,11 @@ func findCuts(size int, want []float64, facts func(p int) (float64, float64)) ([
 		gutters = append(gutters, float64(p+end)/2/float64(size))
 		p = end
 	}
+	// as many gutters as edges asked: cut on them as drawn, even off where asked (a model widens a lying body's box;
+	// owner, 2026-12-02: only a wrong count is layout off)
+	if len(want) > 0 && len(gutters) == len(want) {
+		return gutters, true
+	}
 	used := make([]bool, len(gutters))
 	out := []float64{}
 	for _, w := range want {

@@ -263,9 +263,12 @@ func TestFindPanels(t *testing.T) {
 		!near(found[2].H, 1.0/3) {
 		t.Fatal(found)
 	}
-	// the model drew halves where thirds were asked: off
-	if _, ok := findPanels(sheetPicture(2048, 2048, 8, []float64{2.0 / 3, 1.0 / 3}, [][]float64{{0.5, 0.5}, {0.5, 0.5}}, true), tiny); ok {
-		t.Fatal("halves read as thirds")
+	// the model drew halves (or 40 / 60) where two thirds and one third were asked: the right count, cut as drawn
+	for _, x := range []float64{0.5, 0.4} {
+		found, ok := findPanels(sheetPicture(2048, 2048, 8, []float64{2.0 / 3, 1.0 / 3}, [][]float64{{x, 1 - x}, {0.5, 0.5}}, true), tiny)
+		if !ok || !near(found[1].X, x) || !near(found[0].W, x) {
+			t.Fatal(x, ok, found)
+		}
 	}
 	// a panel more in the bottom row: off
 	if _, ok := findPanels(sheetPicture(2048, 2048, 8, []float64{2.0 / 3, 1.0 / 3}, [][]float64{{2.0 / 3, 1.0 / 3}, {1.0 / 3, 1.0 / 3, 1.0 / 3}}, true), tiny); ok {
