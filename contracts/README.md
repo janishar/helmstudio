@@ -4909,6 +4909,33 @@ later phase of the same version.
   with the `look_book` op (try_board_edit, edit_board); on the board the Look chip and its panel, the menus `look.*`
   (`menu`/`press` on `look`, a mood picture `look/<take>`).
 
+### Magic: freeform assets (API 1.127; alpha.10 row 33, plan 52; normative)
+
+A fourth asset kind, `freeform`, beside character, prop and place (owner, 2026-12-01: "a free kind, which allows to
+generate it freely"): no sheet; you write what it looks like and each picture is drawn from its own prompt. For a
+creature, a vehicle, a crowd, a sign, an effect, or your own pictures of a person, thing or place.
+
+- **Kind**: `MagicAsset.kind`, `MagicAssetNew.kind`, the `asset` op's `set.kind` and `MagicBoard.assets[].kind` take
+  `freeform`; refused otherwise `kind must be character, prop, place or freeform`.
+- **No voice** (owner: "no voice"; a talking creature is a character): `asset_add` or `asset` leaving a freeform
+  asset with a `voice_id` is refused `A freeform asset has no voice.` (422 on edits).
+- **Make views** (`POST …/assets/{asset_id}/views`) on a freeform asset: `views` name its pictures (absent or `[]`:
+  one picture named `Main`); a sheet name (`Sheet`, `Turnaround`, …) is 422 `A freeform asset has no sheet.`.
+  `prompts[i]` is what picture `views[i]` shows, sent as it is (no sheet words, no angle words), with the Look's
+  words as a named view takes them (`Style: <words>.`); a picture past the list takes the asset's `note`; neither is
+  422 `Back needs a prompt`. `prompts` on another kind is 422 `prompts are for a freeform asset`. Size: 2K in the
+  board's shape (2048 long side; 16:9: 2048 × 1152); `width` and `height` still win. `detail` and `first` are
+  ignored (pictures are appended). The reference is its first picture as for any asset (`reference: false`: none).
+- **Into runs**: it is cast in a panel when the frame's words or the panel's action name it (`@handle` or name), as
+  a prop. It sends one whole picture, never a crop, with the model's `role_view` line (`<image2> shows Dragon.`):
+  the picture whose view name the panel's words pick, with the sheet angle pick's word table and the same rule of
+  whose words they are (Magic: sheets and the Look book, One cell into a frame); else its first picture. A picture
+  named `Back` / `Rear` (back view words), `Side` / `Profile` (side view words), `Top` / `Overhead` (top view words),
+  `Close-up` / `Detail` / `Head` (close-up words; a camera starting "Close" too) or `Reverse` (reverse angle words),
+  each with an optional ` view`, ` angle` or ` shot` after it, any case, is picked by those words; a tie or no match
+  is the first. The same picture goes to a frame's and a panel's picture run, an image or video block's references,
+  its first or last frame and a shot made from a frame; the inputs hash counts it.
+
 ### Magic: storyboard panels (API 1.127; alpha.10 row 2, plan 50 as plan 51 phase 3, board docs/mock/StoryboardPanels.dc.html; normative)
 
 - **Panels**: a frame's `request.panels` (`MagicPanel`, 1 to 9): its beats in order, each `{id, length, action?,

@@ -87,3 +87,52 @@ def test_a_sheet_goes_first_and_is_never_a_frame(api):
     r = ok(api.post(f"{base}/run", json={"revision": board["revision"], "blocks": ["s1"]}), 202)
     shot = ok(api.get(f"{STUDIO}/runs/{r['started'][0]['run_id']}"))
     assert front in str(shot["inputs"]) and sheet not in str(shot["inputs"])
+
+
+def test_a_freeform_asset_draws_its_own_pictures(api):
+    """API 1.127, plan 52 (contracts/README.md "Magic: freeform assets"): each picture from its own prompt, no sheet,
+    no voice; a shot's first frame is the picture its words pick ("walks away": Back), else the first."""
+    doc = lamp_doc()
+    doc["assets"] = [
+        {"id": "a1", "kind": "freeform", "handle": "dragon", "name": "Dragon", "sheet": []}
+    ]
+    doc["blocks"][0]["request"]["prompt"] = "Dragon walks away"
+    b = ok(api.post(BOARDS, json={"name": "Dragon", "doc": doc}), 201)
+    base = f"{BOARDS}/{b['id']}"
+    views = f"{base}/assets/a1/views"
+    for body, why in (
+        ({"revision": 1}, "Main needs a prompt"),
+        ({"revision": 1, "views": ["Sheet"], "prompts": ["x"]}, "A freeform asset has no sheet."),
+    ):
+        r = api.post(views, json=body)
+        assert r.status_code == 422 and r.json()["detail"] == why
+    r = api.post(
+        f"{base}/edits",
+        json={"base_revision": 1, "ops": [{"op": "asset", "id": "a1", "set": {"voice_id": "v1"}}]},
+    )
+    assert r.status_code == 422 and r.json()["detail"] == "A freeform asset has no voice."
+
+    prompts = ["A small green dragon, copper wings, sitting", "The same dragon from behind"]
+    body = {
+        "revision": 1,
+        "views": ["Main", "Back"],
+        "prompts": prompts,
+        "width": 256,
+        "height": 256,
+    }
+    v = ok(api.post(views, json=body), 202)
+    assert [s["view"] for s in v["started"]] == ["Main", "Back"]
+    run = ok(api.get(f"{STUDIO}/runs/{v['started'][0]['run_id']}"))
+    assert run["inputs"]["prompt.text"] == prompts[0]
+
+    def drawn():
+        board = ok(api.get(base))
+        return board if len(board["doc"]["assets"][0]["sheet"]) == 2 else None
+
+    board = wait_for(drawn, what="both pictures on the asset")
+    asset = board["doc"]["assets"][0]
+    back = next(t for t, name in asset["views"].items() if name == "Back")
+    main = next(t for t, name in asset["views"].items() if name == "Main")
+    r = ok(api.post(f"{base}/run", json={"revision": board["revision"], "blocks": ["s1"]}), 202)
+    shot = ok(api.get(f"{STUDIO}/runs/{r['started'][0]['run_id']}"))
+    assert back in str(shot["inputs"]) and main not in str(shot["inputs"])

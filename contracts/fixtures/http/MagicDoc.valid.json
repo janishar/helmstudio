@@ -191,6 +191,21 @@
    "name": "Mara",
    "sheet": [],
    "voice_id": "warm"
+  },
+  {
+   "id": "dragon",
+   "kind": "freeform",
+   "handle": "dragon",
+   "name": "Dragon",
+   "sheet": [
+    "33333333-3333-4333-8333-333333333333",
+    "44444444-4444-4444-8444-444444444444"
+   ],
+   "views": {
+    "33333333-3333-4333-8333-333333333333": "Main",
+    "44444444-4444-4444-8444-444444444444": "Back"
+   },
+   "note": "a small green dragon with copper wings"
   }
  ],
  "notes": [

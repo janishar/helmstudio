@@ -59,6 +59,8 @@ type magicArgs struct {
 	// API 1.127: make_views' sheet (no views), a prop's or place's key detail, first on the sheet
 	Detail *string `json:"detail"`
 	First  *bool   `json:"first"`
+	// API 1.127 (plan 52): make_views' freeform prompts
+	Prompts []string `json:"prompts"`
 	// API 1.127: run_blocks' frames' panels and the look they draw in
 	Panels []dto.MagicPanelPick `json:"panels"`
 	Look   *string              `json:"look"`
@@ -367,7 +369,7 @@ func (s *Service) magicEditPreview(ctx context.Context, caller common.Caller, ca
 
 // assetWords name a lane for an asset's pictures ("Characters", "Props", "Character sheets").
 var assetWords = map[string]bool{"character": true, "prop": true, "place": true, "setting": true, "location": true,
-	"asset": true, "view": true, "sheet": true, "cast": true, "turnaround": true}
+	"asset": true, "view": true, "sheet": true, "cast": true, "turnaround": true, "freeform": true}
 
 // assetLane is whether an Assistant edit adds a lane named for asset pictures, or an image or frame on one that is not
 // a storyboard: those pictures belong on the asset's sheet (make_views). Storyboard frames that @ a character stay.
@@ -534,7 +536,8 @@ func (s *Service) magicRun(ctx context.Context, caller common.Caller, call magic
 // once, else the preview is run_blocks' {revision, plan, frames: [], rest} and the Yes starts them.
 func (s *Service) magicViews(ctx context.Context, caller common.Caller, call magicCall, base string, a magicArgs, confirmed, ask bool) message.ToolsReply {
 	views := &dto.MagicViewsCreate{Revision: a.Revision, Views: a.Views, Model: deref(a.Model), Width: a.Width,
-		Height: a.Height, Advanced: a.Advanced, Reference: a.Reference, Detail: a.Detail, First: a.First}
+		Height: a.Height, Advanced: a.Advanced, Reference: a.Reference, Detail: a.Detail, First: a.First,
+		Prompts: a.Prompts}
 	start := func(seconds *float64) message.ToolsReply {
 		body := views
 		var out struct {

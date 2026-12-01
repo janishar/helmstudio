@@ -63,6 +63,8 @@ type MagicViewsCreate struct {
 	// first false appends a sheet instead of putting it first
 	Detail *string `json:"detail,omitempty"`
 	First  *bool   `json:"first,omitempty"`
+	// API 1.127 (plan 52): a freeform asset's pictures' prompts, by their index in views
+	Prompts []string `json:"prompts,omitempty"`
 }
 
 // Validate requires the revision and at most 6 named views, each once (none: the asset's sheet).
@@ -75,6 +77,9 @@ func (b *MagicViewsCreate) Validate() string {
 	}
 	if b.Detail != nil && len([]rune(*b.Detail)) > 120 {
 		return "detail is at most 120 characters"
+	}
+	if len(b.Prompts) > 6 || slices.ContainsFunc(b.Prompts, func(p string) bool { return strings.TrimSpace(p) == "" || len([]rune(p)) > 4000 }) {
+		return "prompts are at most 6, each 1-4000 characters"
 	}
 	for i, v := range b.Views {
 		if strings.TrimSpace(v) == "" || len([]rune(v)) > 40 || slices.Contains(b.Views[:i], v) {

@@ -5840,7 +5840,7 @@
                     "asset"
                   ],
                   "additionalProperties": false,
-                  "description": "asset_add: add a board asset (character, prop or place) with a unique handle and a name",
+                  "description": "asset_add: add a board asset (character, prop, place or freeform) with a unique handle and a name",
                   "properties": {
                     "op": {
                       "const": "asset_add"
@@ -5863,7 +5863,8 @@
                           "enum": [
                             "character",
                             "prop",
-                            "place"
+                            "place",
+                            "freeform"
                           ]
                         },
                         "handle": {
@@ -5935,7 +5936,8 @@
                           "enum": [
                             "character",
                             "prop",
-                            "place"
+                            "place",
+                            "freeform"
                           ]
                         },
                         "name": {
@@ -7154,7 +7156,7 @@
                     "asset"
                   ],
                   "additionalProperties": false,
-                  "description": "asset_add: add a board asset (character, prop or place) with a unique handle and a name",
+                  "description": "asset_add: add a board asset (character, prop, place or freeform) with a unique handle and a name",
                   "properties": {
                     "op": {
                       "const": "asset_add"
@@ -7177,7 +7179,8 @@
                           "enum": [
                             "character",
                             "prop",
-                            "place"
+                            "place",
+                            "freeform"
                           ]
                         },
                         "handle": {
@@ -7249,7 +7252,8 @@
                           "enum": [
                             "character",
                             "prop",
-                            "place"
+                            "place",
+                            "freeform"
                           ]
                         },
                         "name": {
@@ -7956,6 +7960,16 @@
           "reference": {
             "type": "boolean",
             "description": "false: from the prompt only, not the asset's first sheet picture (a fresh look; the sheet is kept); absent: true"
+          },
+          "prompts": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "description": "a freeform asset only: what each picture shows, by its index in views (no views: one picture named Main); past the list: the asset's note"
           }
         },
         "required": [

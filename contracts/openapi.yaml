@@ -9777,10 +9777,10 @@ components:
       type: object
       required: [id, kind, handle, name, sheet]
       additionalProperties: false
-      description: 'the board''s own character, prop or place (Import copies a take or an Element in; never a link)'
+      description: 'the board''s own character, prop, place or (from 1.127) freeform asset (Import copies a take or an Element in; never a link)'
       properties:
         id: {$ref: '#/components/schemas/MagicId'}
-        kind: {type: string, enum: [character, prop, place]}
+        kind: {type: string, enum: [character, prop, place, freeform], description: 'from 1.127 also freeform: no sheet, its own pictures (contracts/README.md, Magic: freeform assets)'}
         handle: {type: string, minLength: 1, maxLength: 40, description: 'its @ name'}
         name: {type: string, minLength: 1, maxLength: 80}
         sheet: {type: array, maxItems: 50, items: {type: string, format: uuid}, description: 'take ids: views, expressions'}
@@ -9795,7 +9795,7 @@ components:
       description: 'from 1.83: an asset as asset_add gives it: `id` optional (studio makes `a<n>`), `sheet` absent = none'
       properties:
         id: {$ref: '#/components/schemas/MagicId'}
-        kind: {type: string, enum: [character, prop, place]}
+        kind: {type: string, enum: [character, prop, place, freeform]}
         handle: {type: string, pattern: '^[a-z](?:[a-z0-9_-]{0,38}[a-z0-9])?$', description: 'its @ name (LibraryItem.handle''s rule), unique on the board'}
         name: {type: string, minLength: 1, maxLength: 80}
         sheet: {type: array, maxItems: 50, items: {type: string, format: uuid}}
@@ -9961,7 +9961,7 @@ components:
               type: object
               additionalProperties: false
               properties:
-                kind: {type: string, enum: [character, prop, place]}
+                kind: {type: string, enum: [character, prop, place, freeform]}
                 name: {type: string, maxLength: 80}
                 note: {type: string, maxLength: 4000}
                 voice_id: {oneOf: [{type: string, maxLength: 80}, {type: 'null'}]}
@@ -10290,6 +10290,7 @@ components:
         height: {type: integer, minimum: 16, maximum: 8192, description: 'from 1.98: every view''s height (as width)'}
         advanced: {type: object, additionalProperties: true, description: 'from 1.98: the model''s own params for every view, as a block request''s `advanced` (`{"model.variant": "base", "model.precision": "bf16"}`); a key or enum value the model lacks is dropped'}
         reference: {type: boolean, default: true, description: 'from 1.125: false runs every view from its prompt only, without the asset''s first sheet picture as the reference; the sheet is unchanged'}
+        prompts: {type: array, maxItems: 6, items: {type: string, minLength: 1, maxLength: 4000}, description: 'from 1.127, a freeform asset only (422 on another kind): what each picture shows, by its index in `views` (absent or [] views: one picture named `Main`); a picture past the list takes the asset''s note; neither is 422 `Main needs a prompt`. A freeform picture is 2K in the board''s shape by default; `width` and `height` still win (contracts/README.md, Magic: freeform assets)'}
     MagicViewsStarted:
       type: object
       required: [board, started]
@@ -10530,7 +10531,7 @@ components:
             required: [id, kind, handle, name, sheet, used_in]
             properties:
               id: {$ref: '#/components/schemas/MagicId'}
-              kind: {type: string, enum: [character, prop, place]}
+              kind: {type: string, enum: [character, prop, place, freeform]}
               handle: {type: string}
               name: {type: string}
               sheet:

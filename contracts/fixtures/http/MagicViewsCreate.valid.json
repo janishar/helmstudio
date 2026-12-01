@@ -1,0 +1,7 @@
+{
+  "revision": 4,
+  "views": ["Main", "Back"],
+  "prompts": ["A small green dragon with copper wings, sitting", "The same dragon from behind, wings folded"],
+  "width": 2048,
+  "height": 1152
+}

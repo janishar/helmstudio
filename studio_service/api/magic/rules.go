@@ -248,8 +248,11 @@ func Check(d Doc) string {
 			return where + ": asset ids are unique, 1-40 letters, digits, _ or -"
 		}
 		assets[a.ID] = true
-		if !slices.Contains([]string{"character", "prop", "place"}, a.Kind) {
-			return where + ": kind must be character, prop or place"
+		if !slices.Contains(AssetKinds, a.Kind) {
+			return where + ": kind must be character, prop, place or freeform"
+		}
+		if voiceless(a) {
+			return where + ": " + noVoice
 		}
 		if why := takes(where, a.Sheet); why != "" {
 			return why

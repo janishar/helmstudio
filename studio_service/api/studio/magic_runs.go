@@ -1064,8 +1064,8 @@ func hashInputs(d magic.Doc, b *magic.Block, wholeSheet bool) string {
 					return []any{a.Sheet, a.VoiceID}
 				}
 				first := []string{}
-				if len(a.Sheet) > 0 {
-					first = a.Sheet[:1]
+				if t := assetTake(d, b, a); t != "" { // a freeform asset's: the picture b's words pick
+					first = []string{t}
 				}
 				return []any{first, a.VoiceID}
 			}
@@ -1131,7 +1131,7 @@ func hashInputs(d magic.Doc, b *magic.Block, wholeSheet bool) string {
 // first or last frame take, made at once as POST /takes/{id}/frame does; "" for a pick of nothing.
 // frame names a first or last frame pick ("first", "last"): an asset's sheet is never one (API 1.127, framePicture);
 // "" for a reference.
-func (s *Service) magicPicture(ctx context.Context, tx pgx.Tx, ownerID string, d magic.Doc, r map[string]any, end, frame string) (string, error) {
+func (s *Service) magicPicture(ctx context.Context, tx pgx.Tx, ownerID string, d magic.Doc, b *magic.Block, r map[string]any, end, frame string) (string, error) {
 	if r == nil {
 		return "", nil
 	}
@@ -1140,6 +1140,8 @@ func (s *Service) magicPicture(ctx context.Context, tx pgx.Tx, ownerID string, d
 		switch {
 		case a == nil || len(a.Sheet) == 0:
 			return "", nil
+		case a.Kind == "freeform": // no sheet: the picture b's words pick, a frame too (API 1.127, plan 52)
+			return assetTake(d, b, a), nil
 		case frame != "":
 			return framePicture(a, frame)
 		}
@@ -1293,7 +1295,7 @@ func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID, boardID str
 				continue
 			}
 		}
-		t, err := s.magicPicture(ctx, tx, ownerID, d, r, "last", "")
+		t, err := s.magicPicture(ctx, tx, ownerID, d, b, r, "last", "")
 		if err != nil {
 			return err
 		}
@@ -1999,12 +2001,12 @@ func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	var err error
 	// only the picks its model takes: a request keeps first, last and refs across a model switch (API 1.116)
 	if _, ok := w.Standard.Fields["first"]; ok {
-		if pics.First, err = s.magicPicture(ctx, tx, row.OwnerID, d, first, "last", "first"); err != nil {
+		if pics.First, err = s.magicPicture(ctx, tx, row.OwnerID, d, b, first, "last", "first"); err != nil {
 			return nil, err
 		}
 	}
 	if _, ok := w.Standard.Fields["last"]; ok {
-		if pics.Last, err = s.magicPicture(ctx, tx, row.OwnerID, d, last, "first", "last"); err != nil {
+		if pics.Last, err = s.magicPicture(ctx, tx, row.OwnerID, d, b, last, "first", "last"); err != nil {
 			return nil, err
 		}
 	}

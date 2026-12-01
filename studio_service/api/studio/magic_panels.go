@@ -412,13 +412,14 @@ func frameShot(w registry.Workflow, d magic.Doc, b *magic.Block) *framePlan {
 			if a == nil || len(a.Sheet) == 0 || r["part"] != nil {
 				continue
 			}
-			fp.pics.Refs, fp.pics.RefAssets = append(fp.pics.Refs, a.Sheet[0]), append(fp.pics.RefAssets, "")
+			take := assetTake(d, f, a) // a freeform asset's picture the frame's words pick
+			fp.pics.Refs, fp.pics.RefAssets = append(fp.pics.Refs, take), append(fp.pics.RefAssets, "")
 			n := len(fp.pics.Refs)
 			subject[a.ID] = len(subject) + 1
 			fp.reads = append(fp.reads, magic.ReadsRef{Tag: tag(n), What: a.Name})
 			// owner 2026-12-01: each picture described, a sheet cell by cell (roleLine, the model's wording)
 			// ref-en: a picture that only defines a subject is cited inside its definition
-			lines = append(lines, roleLine(ww, d, b, a, a.Sheet[0], tag(n), fmt.Sprintf("<Subject %d>", subject[a.ID]),
+			lines = append(lines, roleLine(ww, d, b, a, take, tag(n), fmt.Sprintf("<Subject %d>", subject[a.ID]),
 				strings.TrimRight(strings.TrimSpace(deref(a.Note)), ". "), 0))
 		}
 		shot := 0
@@ -561,7 +562,7 @@ func frameInputs(d magic.Doc, f *magic.Block, look string) map[string]any {
 	var assets []any
 	for _, r := range reqRefs(f.Request) {
 		if a := findAsset(d, reqString(r, "asset")); a != nil && len(a.Sheet) > 0 {
-			assets = append(assets, []any{a.ID, a.Sheet[0], a.Note})
+			assets = append(assets, []any{a.ID, assetTake(d, f, a), a.Note})
 		}
 	}
 	var panels []any

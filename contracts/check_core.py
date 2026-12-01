@@ -78,6 +78,7 @@ HTTP_SCHEMAS = [
     "MagicRevisionList", "MagicSnapshot", "MagicSnapshotList",  # 1.80
     "MagicKinds", "MagicSettings", "MagicPick", "MagicRunCreate", "MagicRunStarted", "MagicPlan",  # 1.81
     "MagicSendCreate", "MagicSendResult", "MagicSendList",  # 1.82
+    "MagicViewsCreate",  # 1.127: a freeform asset's prompts
 ]
 OPENAPI = "https://helmstudio.local/contracts/openapi.yaml"
 OPERATION_PREFIX = {"/v1/studio/": "studio", "/files/": "files", "/auth/": "auth"}

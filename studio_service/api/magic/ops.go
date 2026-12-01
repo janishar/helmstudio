@@ -744,8 +744,15 @@ type AssetNew struct {
 // handlePattern is an asset's @ handle (LibraryItem.handle's rule).
 var handlePattern = regexp.MustCompile(`^[a-z](?:[a-z0-9_-]{0,38}[a-z0-9])?$`)
 
+// noVoice is the refusal of a voice on a freeform asset (API 1.127, plan 52: "no voice"; a talking creature is a
+// character).
+const noVoice = "A freeform asset has no voice."
+
+// voiceless is whether asset a is freeform with a voice, which it may not have.
+func voiceless(a *Asset) bool { return a.Kind == "freeform" && a.VoiceID != nil }
+
 // AssetKinds are an asset's kinds.
-var AssetKinds = []string{"character", "prop", "place"}
+var AssetKinds = []string{"character", "prop", "place", "freeform"}
 
 // unique is ids each once, in order (never nil).
 func unique(ids []string) []string {
@@ -1588,7 +1595,7 @@ func opAssetAdd(d *Doc, f fields, before map[string]Block) Applied {
 	case na.ID != nil && d.asset(*na.ID) != nil:
 		return refused("That id is taken.")
 	case !slices.Contains(AssetKinds, na.Kind):
-		return refused("kind must be character, prop or place")
+		return refused("kind must be character, prop, place or freeform")
 	case strings.TrimSpace(na.Name) == "":
 		return refused("Give it a name.")
 	case !handlePattern.MatchString(na.Handle):
@@ -1605,6 +1612,9 @@ func opAssetAdd(d *Doc, f fields, before map[string]Block) Applied {
 	}
 	a.Sheet = unique(a.Sheet)
 	keepViews(a)
+	if voiceless(a) {
+		return refused(noVoice)
+	}
 	d.Assets = append(d.Assets, a)
 	return Applied{Doc: *d}
 }
@@ -1630,7 +1640,7 @@ func opAsset(d *Doc, f fields, before map[string]Block) Applied {
 	_ = json.Unmarshal(f.Set, &keys)
 	switch {
 	case set.Kind != nil && !slices.Contains(AssetKinds, *set.Kind):
-		return refused("kind must be character, prop or place")
+		return refused("kind must be character, prop, place or freeform")
 	case set.Name != nil && strings.TrimSpace(*set.Name) == "":
 		return refused("Give it a name.")
 	}
@@ -1656,6 +1666,9 @@ func opAsset(d *Doc, f fields, before map[string]Block) Applied {
 		a.Views = *set.Views
 	}
 	keepViews(a)
+	if voiceless(a) {
+		return refused(noVoice)
+	}
 	return Applied{Doc: *d}
 }
 

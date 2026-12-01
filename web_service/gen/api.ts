@@ -10222,11 +10222,14 @@ export interface components {
              */
             pinned?: string;
         };
-        /** @description the board's own character, prop or place (Import copies a take or an Element in; never a link) */
+        /** @description the board's own character, prop, place or (from 1.127) freeform asset (Import copies a take or an Element in; never a link) */
         MagicAsset: {
             id: components["schemas"]["MagicId"];
-            /** @enum {string} */
-            kind: "character" | "prop" | "place";
+            /**
+             * @description from 1.127 also freeform: no sheet, its own pictures (contracts/README.md, Magic: freeform assets)
+             * @enum {string}
+             */
+            kind: "character" | "prop" | "place" | "freeform";
             /** @description its @ name */
             handle: string;
             name: string;
@@ -10245,7 +10248,7 @@ export interface components {
         MagicAssetNew: {
             id?: components["schemas"]["MagicId"];
             /** @enum {string} */
-            kind: "character" | "prop" | "place";
+            kind: "character" | "prop" | "place" | "freeform";
             /** @description its @ name (LibraryItem.handle's rule), unique on the board */
             handle: string;
             name: string;
@@ -10500,7 +10503,7 @@ export interface components {
             id: components["schemas"]["MagicId"];
             set: {
                 /** @enum {string} */
-                kind?: "character" | "prop" | "place";
+                kind?: "character" | "prop" | "place" | "freeform";
                 name?: string;
                 note?: string;
                 voice_id?: string | null;
@@ -10924,6 +10927,8 @@ export interface components {
              * @default true
              */
             reference?: boolean;
+            /** @description from 1.127, a freeform asset only (422 on another kind): what each picture shows, by its index in `views` (absent or [] views: one picture named `Main`); a picture past the list takes the asset's note; neither is 422 `Main needs a prompt`. A freeform picture is 2K in the board's shape by default; `width` and `height` still win (contracts/README.md, Magic: freeform assets) */
+            prompts?: string[];
         };
         MagicViewsStarted: {
             board: components["schemas"]["MagicBoard"];
@@ -11204,7 +11209,7 @@ export interface components {
             assets: {
                 id: components["schemas"]["MagicId"];
                 /** @enum {string} */
-                kind: "character" | "prop" | "place";
+                kind: "character" | "prop" | "place" | "freeform";
                 handle: string;
                 name: string;
                 /** @description from 1.93: its sheet takes in order, each with its view's name when it has one (MagicAsset.sheet and views) */

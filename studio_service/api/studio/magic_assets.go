@@ -114,6 +114,14 @@ type sheetCut struct {
 // cellWords matches any of the word lists' phrases, case-insensitive, whole words.
 func cellWords(alts string) *regexp.Regexp { return regexp.MustCompile(`(?i)\b(?:` + alts + `)\b`) }
 
+// The angle pick's word lists that more than one table uses (sheetCells, pictureWords).
+var (
+	backWords    = cellWords(`from behind|back view|rear view|back to (?:the )?camera|walks away|walking away|walk away`)
+	sideWords    = cellWords(`in profile|profile (?:view|shot)|side view|side-on|from the side`)
+	topWords     = cellWords(`top view|top-down|overhead shot|overhead view|bird's-eye|birds-eye`)
+	reverseWords = cellWords(`reverse angle|reverse shot|reverse view`)
+)
+
 // sheetCells are the cells of each kind's sheet a frame's picture run sends, as a crop (Image inputs) and its role
 // words (owner 2026-12-01: a panel came back as the sheets pasted together), the first the default: the panel's own
 // words pick another (owner 2026-12-01: "yes build the angle pick from panel words"). A character: front, back (top
@@ -123,20 +131,20 @@ func cellWords(alts string) *regexp.Regexp { return regexp.MustCompile(`(?i)\b(?
 var sheetCells = map[string][]sheetCut{
 	"character": {
 		{0, 0, 0.25, 0.5, "the front view of {name}", nil},
-		{0.75, 0, 0.25, 0.5, "the back view of {name}", cellWords(`from behind|back view|rear view|back to (?:the )?camera|walks away|walking away|walk away`)},
-		{0.25, 0, 0.25, 0.5, "the side view of {name}", cellWords(`in profile|profile (?:view|shot)|side view|side-on|from the side`)},
+		{0.75, 0, 0.25, 0.5, "the back view of {name}", backWords},
+		{0.25, 0, 0.25, 0.5, "the side view of {name}", sideWords},
 		{0, 0.5, 1.0 / 3, 0.5, "a head close-up of {name}", cellWords(`close-up|close up|closeup|head shot|headshot`)},
 	},
 	"prop": {
 		{0, 0, 0.25, 0.5, "the front view of {name}", nil},
-		{0.25, 0, 0.25, 0.5, "the side view of {name}", cellWords(`in profile|profile (?:view|shot)|side view|side-on|from the side`)},
+		{0.25, 0, 0.25, 0.5, "the side view of {name}", sideWords},
 		{0.5, 0, 0.25, 0.5, "the back view of {name}", cellWords(`from behind|back view|rear view`)},
-		{0.75, 0, 0.25, 0.5, "the top view of {name}", cellWords(`top view|top-down|overhead shot|overhead view|bird's-eye|birds-eye`)},
+		{0.75, 0, 0.25, 0.5, "the top view of {name}", topWords},
 		{0, 0.5, 0.5, 0.5, "a close-up of the detail of {name}", cellWords(`close-up|close up|closeup|detail shot`)},
 	},
 	"place": {
 		{0, 0, 0.5, 0.5, "the wide view of {name}", nil},
-		{0.5, 0, 0.5, 0.5, "the reverse angle of {name}", cellWords(`reverse angle|reverse shot|reverse view`)},
+		{0.5, 0, 0.5, 0.5, "the reverse angle of {name}", reverseWords},
 	},
 }
 
@@ -168,17 +176,106 @@ func sheetCuts(d magic.Doc, b *magic.Block, a *magic.Asset, take string) []sheet
 	if !ok || b.Kind != "frame" || !isSheet(a.Views[take]) {
 		return nil
 	}
+	c := pickCell(cells, pickWords(d, b, a, cells))
+	if a.Kind == "character" && c.Words != cells[0].Words && !strings.Contains(c.Words, "close-up") { // a back or side view
+		return []sheetCut{cells[0], c}
+	}
+	return []sheetCut{c}
+}
+
+// pickWords are the words that pick asset a's cell (or picture) in block b's run: the panel's camera, which is every
+// asset's shot size (one starting "Close" adds "close-up"), and the view phrases of the block's prompt and the panel's
+// action that are about a (ownWords, cells' words).
+func pickWords(d magic.Doc, b *magic.Block, a *magic.Asset, cells []sheetCut) string {
 	pan, _ := b.Request["panel"].(map[string]any)
 	camera := reqString(pan, "camera")
 	words := camera + " " + ownWords(d, b, a, cells, reqString(b.Request, "prompt")+". "+reqString(pan, "action"))
 	if closeShot.MatchString(camera) {
 		words += " close-up"
 	}
-	c := pickCell(cells, words)
-	if a.Kind == "character" && c.Words != cells[0].Words && !strings.Contains(c.Words, "close-up") { // a back or side view
-		return []sheetCut{cells[0], c}
+	return words
+}
+
+// Freeform assets (API 1.127, plan 52; contracts/README.md "Magic: freeform assets"): no sheet, each picture from its
+// own prompt; a run sends one whole picture (owner 2026-12-01: "only one"), the one named for the view the panel's
+// words pick, else the first.
+
+// pictureWords are the angle pick's words by a freeform picture's view name (pictureKey).
+var pictureWords = map[string]*regexp.Regexp{
+	"back": backWords, "rear": backWords, "side": sideWords, "profile": sideWords, "top": topWords, "overhead": topWords,
+	"reverse": reverseWords, "close-up": closeWords, "close up": closeWords, "closeup": closeWords, "detail": closeWords,
+	"head": closeWords,
+}
+
+// closeWords pick a freeform asset's close-up: a character's and a prop's close-up words together.
+var closeWords = cellWords(`close-up|close up|closeup|head shot|headshot|detail shot`)
+
+// pictureKey is a view name's key in pictureWords: lower case, without a last " view", " angle" or " shot".
+func pictureKey(view string) string {
+	k := strings.ToLower(strings.TrimSpace(view))
+	for _, end := range []string{" view", " angle", " shot"} {
+		k = strings.TrimSuffix(k, end)
 	}
-	return []sheetCut{c}
+	return k
+}
+
+// assetTake is the picture asset a sends in block b's run, whole: a freeform asset's the one its words pick among its
+// first picture and those named for a view (pictureWords; the first of a name only), else its first; any other
+// asset's its first sheet take (a frame cuts a sheet to its cell, sheetCell); "" with none.
+func assetTake(d magic.Doc, b *magic.Block, a *magic.Asset) string {
+	if len(a.Sheet) == 0 {
+		return ""
+	}
+	if a.Kind != "freeform" {
+		return a.Sheet[0]
+	}
+	cells := []sheetCut{{Words: a.Sheet[0]}} // Words: the take
+	seen := map[string]bool{pictureKey(a.Views[a.Sheet[0]]): true}
+	for _, t := range a.Sheet[1:] {
+		k := pictureKey(a.Views[t])
+		if re := pictureWords[k]; re != nil && !seen[k] {
+			seen[k] = true
+			cells = append(cells, sheetCut{Words: t, Pick: re})
+		}
+	}
+	if len(cells) == 1 {
+		return a.Sheet[0]
+	}
+	return pickCell(cells, pickWords(d, b, a, cells)).Words
+}
+
+// freeformPrompt is what freeform picture i of a Make views call shows: its prompt, else the asset's note ("" none).
+func freeformPrompt(a *magic.Asset, v *dto.MagicViewsCreate, i int) string {
+	if i < len(v.Prompts) {
+		if p := strings.TrimSpace(v.Prompts[i]); p != "" {
+			return p
+		}
+	}
+	return strings.TrimSpace(deref(a.Note))
+}
+
+// assetViews are the views a Make views call v makes of asset a (sheetViews; a freeform asset's, by name, "Main"
+// when none); 422 for prompts on another kind, a freeform sheet or a freeform picture with no prompt.
+func assetViews(a *magic.Asset, v *dto.MagicViewsCreate) ([]string, error) {
+	if a.Kind != "freeform" {
+		if len(v.Prompts) > 0 {
+			return nil, network.NewUnprocessableError("prompts are for a freeform asset", nil)
+		}
+		return sheetViews(a.Kind, v.Views), nil
+	}
+	views := v.Views
+	if len(views) == 0 {
+		views = []string{"Main"}
+	}
+	for i, view := range views {
+		switch {
+		case isSheet(view):
+			return nil, network.NewUnprocessableError("A freeform asset has no sheet.", nil)
+		case freeformPrompt(a, v, i) == "":
+			return nil, network.NewUnprocessableError(view+" needs a prompt", nil)
+		}
+	}
+	return views, nil
 }
 
 // sheetCell is the crop and words of asset a's view-th row of take in a frame's run (sheetCuts; past the last, the
@@ -366,11 +463,11 @@ func sheetPrompt(l *magic.LookBook, a *magic.Asset, detail string) string {
 	return fmt.Sprintf(sheetWords[a.Kind], assetWho(a), style, detail)
 }
 
-// sheetSize is a sheet's size at 2K (owner, 2026-12-01: "2k"): a character or prop 2048 square, a place the board's
-// shape at 2048 long side.
+// sheetSize is a sheet's size at 2K (owner, 2026-12-01: "2k"): a character or prop 2048 square, a place (and a
+// freeform picture: plan 52, "board shape") the board's shape at 2048 long side.
 func sheetSize(kind string, t magic.Target) (float64, float64) {
 	w, h := 1.0, 1.0
-	if kind == "place" {
+	if kind == "place" || kind == "freeform" {
 		w, h = float64(t.Width), float64(t.Height)
 	}
 	k := 2048 / max(w, h)
@@ -463,21 +560,28 @@ func assetRuns(ctx context.Context, tx pgx.Tx, boardID string) ([]dto.MagicAsset
 }
 
 // viewBlocks are Make views' runs of asset a as image blocks (one per view of views, model "" the kind's first), as
-// they run and as they are planned; v's size and advanced (API 1.98) go on every one, as a block's own.
+// they run and as they are planned; v's size and advanced (API 1.98) go on every one, as a block's own. A freeform
+// asset's views are its pictures, each drawn from its own prompt (freeformPrompt), never a sheet.
 func viewBlocks(d magic.Doc, a *magic.Asset, v *dto.MagicViewsCreate, views []string, model string) []*magic.Block {
 	var out []*magic.Block
-	for _, view := range views {
+	for i, view := range views {
+		prompt := viewPrompt(d.LookBook, a, view, deref(v.Detail))
+		if a.Kind == "freeform" { // its own words as they are, the Look's as a named view's
+			prompt = freeformPrompt(a, v, i)
+			if style := sheetStyle(d.LookBook, &magic.Asset{Kind: "character"}); style != "" {
+				prompt = endSentence(prompt) + " " + style
+			}
+		}
 		b := &magic.Block{ID: a.ID, Kind: "image", Length: 1, Name: "@" + a.Handle,
 			// its own prompt carries the Look's words (sheetStyle), so the run's own Look is off
-			Request: map[string]any{"kind": "image", "prompt": viewPrompt(d.LookBook, a, view, deref(v.Detail)),
-				"look_book": false}}
+			Request: map[string]any{"kind": "image", "prompt": prompt, "look_book": false}}
 		if model != "" {
 			b.Request["model"] = model
 		}
-		// a sheet at 2K; a named view at 1K whatever the board's size: a character 3:4, a prop square, a place the
-		// board's shape
+		// a sheet and a freeform picture at 2K; a named view at 1K whatever the board's size: a character 3:4, a prop
+		// square, a place the board's shape
 		switch {
-		case isSheet(view):
+		case isSheet(view) || a.Kind == "freeform":
 			b.Request["width"], b.Request["height"] = sheetSize(a.Kind, d.Target)
 		case a.Kind == "character":
 			b.Request["width"], b.Request["height"] = stillSize(3, 4)
@@ -531,7 +635,11 @@ func (s *Service) PlanMagicViews(ctx context.Context, caller common.Caller, id, 
 		if a == nil {
 			return nil
 		}
-		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, viewBlocks(d, a, v, sheetViews(a.Kind, v.Views),
+		views, err := assetViews(a, v)
+		if err != nil {
+			return err
+		}
+		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, viewBlocks(d, a, v, views,
 			viewModel(s.registry.Workflows(), v.Model)), &out, nil)
 	})
 	return out, err
@@ -558,7 +666,10 @@ func (s *Service) MakeMagicViews(ctx context.Context, caller common.Caller, id, 
 		if a == nil {
 			return network.NewUnprocessableError("unknown asset "+assetID, nil)
 		}
-		views := sheetViews(a.Kind, body.Views)
+		views, err := assetViews(a, body)
+		if err != nil {
+			return err
+		}
 		if len(a.Sheet)+len(views) > maxSheet {
 			return network.NewUnprocessableError("@"+a.Handle+"'s sheet keeps at most 50 views", nil)
 		}
