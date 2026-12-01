@@ -27,6 +27,9 @@ speakers.
   uses its in..out part (1-30 s, clean speech, one speaker) and needs the user's OK that they may use it.
 - background_db: 0 keeps the background as it was; -6 makes the voices clearer; +3 brings an ambience up.
 - Keep a speaker you do not need to change: nothing of theirs is converted.
+- Only the timbre changes (Seed-VC v2 with its accent and emotion step off): the new voice keeps the original
+  speaker's accent, emotion and pacing. To change those, make the line again with a voice model. [maker] [pack]
+- No text prompt: the voice clip is the only control. The maker takes 1-30 s of reference speech. [maker]
 
 ## Speed and memory
 - Scan about 6-10 s for a short shot (about 20 s for 120 s), 2.6-4.3 GB; revoice 13-25 s for a short shot,
@@ -40,3 +43,5 @@ speakers.
 ## Sources
 - Plan 47 and the proof of concept (2026-11-29): htdemucs separates, DiariZen finds the speakers, Seed-VC v2 changes
   the timbre only (so the length is fixed). [pack]
+- [maker] Seed-VC README, https://github.com/Plachtaa/seed-vc (reference 1-30 s; convert-style, cfg rates 0.7,
+  steps 25 default, 30-50 best).

@@ -14,3 +14,13 @@ terser and less sure; the listen reply's `note` says so, so tell the owner which
 
 ## Not good at
 - Exact numbers: take loudness, length and silence from the take's facts (get_take), not from its words. [pack]
+
+## Asking
+- One plain question about what to hear; the pack puts it after the sound and picture, as the maker does, and
+  answers greedily (temperature 0), as the maker evaluates. [maker] [pack]
+- For a song's words, the maker's own prompt: "Transcribe the song lyrics into text without any punctuation,
+  separate lines with line breaks, and output only the lyrics without additional explanations." [maker]
+
+## Sources
+- [maker] Qwen3-Omni README, https://github.com/QwenLM/Qwen3-Omni (Usage Tips, Default Prompts, Input Sequence).
+- [pack] runner_service/packs/omni (mlx.py).

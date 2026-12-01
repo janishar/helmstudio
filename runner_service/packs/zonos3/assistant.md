@@ -38,8 +38,10 @@ preset speakers with a style in words, or to invent a voice from a description.
 - High Guidance strains the voice. [pack]
 - Very short lines ran long (2-8 s for three words) before the pack always sent a speaking rate; that is fixed, but
   shows the rate matters for short lines. [pack]
-- The maker publishes no limitations, quality numbers for cloning, or recommended slider values: not known yet.
-  [card]
+- The maker says its delivery controls are targets, not guarantees: listen to judge. Pace can also change
+  loudness and pitch; emotion and pace or projection are not fully separate; there is no breathiness control.
+  [maker]
+- A cloned voice keeps the clip's timbre but does not copy its prosody exactly. [maker]
 - Owner's takes: not read, so nothing here is grounded in seen results yet.
 
 ## Modes and tasks
@@ -69,6 +71,8 @@ All Delivery settings exist on both workflows: `speak.<name>` in Voice-over, `di
 - **Guidance** `guidance`: 1-5, step 0.1, default 2. How closely it keeps to the voice; 1 turns it off; high values strain;
   the Tense preset uses 2.5. Above 1 runs a twin pass (a little more time). Whether 2.5-3 holds a drifting cloned
   voice better is not known yet. [pack]
+- The maker's own steering examples (raw values, not these sliders): warm relief happy +3.5 with arousal +1;
+  restrained anger angry +3.5 with arousal -1; nervous scared +8; pace -2 (slow) to +2 (fast). [maker]
 - **Pause between lines** `dialogue.pause`: 0-2 s, default 0.35 (cinematic-filmmaker uses 0.5); per line
   `dialogue.lines[].pause_s` 0-5 s. [pack]
 - **Seed** `seed.seed`: -1 picks one; the server uses it modulo 2^32. Keep a liked take's seed to change only the
@@ -115,7 +119,9 @@ The exact values are the recipes sent with this guide (model.yaml `recipes`); se
   values or whisper [pack].
 
 ## Sources
-- Maker: https://huggingface.co/Zyphra/ZONOS3-Mini (revision d2d142a86b1e6aeb4252679673c86ecd86177bf8).
+- Maker: https://huggingface.co/Zyphra/ZONOS3-Mini (revision d2d142a86b1e6aeb4252679673c86ecd86177bf8) [card];
+  https://www.zyphra.com/our-work/zonos3-mini (controls and limits) [maker]. Neither gives a text prompt format:
+  the text is only what is said.
 - Pack: runner_service/packs/zonos3/model.yaml, GOTCHAS.md, native.py, voices/defaults.yaml,
   workflows/1-zonos3-voice-over.json, 2-zonos3-dialogue.json; runner_service/tests/golden/zonos3/*.json (times,
   the cross-model clone); docs/reference-notes/voices.md sections 1-7; pipelines_service/assistant_knowledge.md;

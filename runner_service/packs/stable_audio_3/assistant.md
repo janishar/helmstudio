@@ -39,10 +39,21 @@ MiniMax Music 3 for music.
 - **Seed** `seed.seed`: -1 picks a new one; keep a liked take's seed to remake it. [pack]
 
 ## Prompt style
-- Name the source, the action and the place: "old wooden door creaking open", "heavy rain on a window, distant
-  thunder", "footsteps on gravel, slow walk". [pack]
-- For Repaint, Vary and Extend the prompt describes the sound wanted in the new part (or the whole for Vary). [pack]
+- English only (the text encoder is T5Gemma; the card lists English). [card]
+- The maker's three parts for an effect: the source (what makes it), the action (how it is set off, how long,
+  how it decays) and the recording (mic, room, processing). Its examples: "A blunt, powerful thud made by
+  slamming a wooden desk drawer shut, heavy low-mid body", "14-inch hi-hats played tightly closed, zero ring and
+  a very fast decay". Short forms work too: "heavy rain on a window, distant thunder". [maker]
+- Start with "TrackType: SFX," for more sensible effects (a tag from its AudioSparx training data). Words like
+  Freesound and AudioSparx descriptions work best. [maker]
+- Set a length that fits the sound: most effects are short. [maker]
+- Repaint and Extend: the sound around the span matters more than the prompt; write a prompt that fits it ("cat
+  meow" inside rain rarely works). For a big change repaint a wide span first, then narrow it. [maker]
+- Vary and Sound from a sound: Change is how much is filtered away; low keeps rhythm and pitch, high keeps only
+  the timbre. The maker's own examples sit at 0.4-0.6. The prompt describes the whole new sound. [maker] [pack]
 
 ## Sources
-- [card] the maker's model card (huggingface.co/stabilityai/stable-audio-3-small-sfx) and inference guide.
+- [card] the maker's model card, https://huggingface.co/stabilityai/stable-audio-3-small-sfx.
+- [maker] the maker's prompt guide, https://github.com/Stability-AI/stable-audio-3/blob/main/docs/guides/prompting.md
+  (Audio Samples & SFX; Init Audio, Inpainting & Continuation).
 - [pack] this pack and the sample run on the owner's Mac (plan 38, 44.4).

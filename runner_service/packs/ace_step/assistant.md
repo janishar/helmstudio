@@ -29,14 +29,32 @@ BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
 - **ACE-Step Extend** (`ace-step-extend`): Add seconds at the End or Start; the song may last at most 600 s. [pack]
 
 ## Settings
-- Style: genre, instruments, mood, voice, tempo in words ("warm lo-fi pop, Rhodes, soft female vocal"). [pack]
-- Lyrics: one section tag per line in square brackets ([intro], [verse], [chorus], [bridge], [outro]), the sung lines
-  under it. Empty lyrics make an instrumental. [pack]
+- Style (the caption) matters most. Tags or plain sentences both work. Name genre, mood, instruments, timbre
+  (warm, crisp, airy, punchy), voice (female, breathy, raspy), era and production (lo-fi, live, polished): "sad
+  piano ballad, breathy female vocal, soft strings" beats "a sad song". More words, more control; fewer, more
+  surprise. [maker]
+- Keep BPM, key and time out of the style: set them in their own fields (Auto lets the planner pick). "slow
+  ballad" with 160 BPM confuses it. [maker]
+- Avoid styles that clash ("classical strings" and "hardcore metal"): write the change over time instead ("soft
+  strings, then heavy metal, ending in hip-hop"); repeat a word to push it. [maker]
+- Lyrics: one tag per line in square brackets, the sung lines under it, a blank line between sections. Tags:
+  [Intro], [Verse] or [Verse 1], [Pre-Chorus], [Chorus], [Bridge], [Outro]; [Build], [Drop], [Breakdown];
+  [Instrumental], [Guitar Solo], [Piano Interlude]; [Fade Out]. One short hint after a dash works:
+  [Chorus - anthemic], [Bridge - whispered]. Never stack hints: the model may sing them. [maker] [pack]
+- Lines of 6-10 syllables sing best; keep matching lines (first line of each verse) close in length. UPPER CASE
+  is sung harder; (words) in parentheses are backing vocals. [maker]
+- Keep style and lyrics in line: a violin style with a [Guitar Solo] tag makes it worse. [maker]
+- Instrumental: Instrumental on, or empty lyrics; the pack sends [Instrumental] (the maker's cue). Shape it with
+  tags if wanted: [Intro - ambient], [Main Theme - piano], [Outro - fade out]. [maker] [pack]
+- BPM, key and time are aimed at, not exact (120 may come out 118). Safe: BPM 60-180, common keys (C, G, D, Am,
+  Em), 4/4 (3/4 and 6/8 mostly fine, 5/4 and 7/8 vary). Lengths of 30-60 s and 2-4 min are steadiest. [maker]
+- Vocal language: Auto reads it from the lyrics; 50+ languages. [maker] [pack]
 - Steps: 8 (the turbo DiTs are distilled to 8). [pack]
 
 ## Pitfalls
 - Repaint, Cover and Extend keep the source's length; Length on them does nothing. [pack]
 - Extend past 600 s in all is refused. [pack]
+- The planner handles odd style mixes worse than the DiT: with a strange mix, try No rewrite. [maker]
 
 ## Recipes
 - `song-with-plan`, `quick-instrumental`, `exact-tempo`, `close-cover`, `loose-cover` (model.yaml). [pack]
@@ -44,3 +62,5 @@ BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
 ## Sources
 - [pack] runner_service/packs/ace_step (model.yaml, torch.py, GOTCHAS.md).
 - [samples] ~/GenAI/model-samples/ace-step-1.5*/results.md (measured on the M5 Pro 64 GB).
+- [maker] ACE-Step 1.5 guide: https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/Tutorial.md (Caption,
+  Lyrics, Music Metadata); model card https://huggingface.co/ACE-Step/Ace-Step1.5.

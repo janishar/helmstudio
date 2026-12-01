@@ -15,7 +15,11 @@ video, or a quick effect from words.
 
 ## Weak at
 - Trained on 8 s clips: longer sounds (up to 30 s here) work but hold less detail and drift. [card]
-- No music and no speech: use a music or voice model. [card]
+- No music and no speech: use a music or voice model. It sometimes adds mumbled speech-like sounds or weak
+  background music on its own: put "speech, music" in Avoid. [card]
+- Unfamiliar or very specific things fail: "gunfire" works, "RPG firing" does not. Use common words. [card]
+- The timing model sees only the centre square of each frame (shorter side 224 px, centre crop): action at the
+  edges may not be synced. A sharper video does not help, only slows it. [card]
 - Mono only, and levels are not normalised: loud subjects can clip. [pack]
 - Weights are for non-commercial use (CC BY-NC 4.0); the CLIP helper for research only. [card]
 
@@ -27,13 +31,14 @@ video, or a quick effect from words.
   video had is replaced. [pack]
 
 ## Settings that matter
-- **Text** (`prompt.text`): name the source and the action in a few words ("old wooden door creaking open"). For a
-  video it is optional and only steers. [pack]
+- **Text** (`prompt.text`): name the source and the action in a few plain words ("old wooden door creaking open").
+  For a video it is optional and only steers; the maker gives no prompt format beyond its examples. [card] [pack]
 - **Avoid** (`sound.avoid` / `foley.avoid`): what must not be heard (the negative prompt), e.g. "music, speech". [pack]
 - **Length** (`sound.seconds` 1-30, `foley.seconds` Auto or 1-30). [pack]
 - **Guidance** (cfg 4.5): higher follows the text more closely with less variety. **Steps** 25: more is slower and
   rarely better. [card] [pack]
 
 ## Sources
-- The model card and README of hkchengrex/MMAudio [card]; the pack's code, goldens and the sample run on the
+- The model card and README of hkchengrex/MMAudio [card]: https://github.com/hkchengrex/MMAudio (Known
+  limitations, FAQ), https://huggingface.co/hkchengrex/MMAudio; the pack's code, goldens and the sample run on the
   owner's Mac [pack]. Owner's takes: not read yet.
