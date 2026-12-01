@@ -2,7 +2,7 @@
 
 Owner, 2026-12-01: "how about adding a free kind, which allows to generate it freely, i can use it to character, prop,
 place, or anything else", then "yes plan it after angle pick and name it freeform". Build after the panel angle pick
-(alpha.10, panels pick the sheet cell from their words) lands. Status: **planned**, not built.
+(alpha.10, panels pick the sheet cell from their words) lands. Status: **planned**, decisions taken (below), not built.
 
 ## The idea
 
@@ -43,6 +43,6 @@ and reverse views as separate 2K pictures instead of cells of a sheet.
 
 ## Decisions to ask the owner (one by one, before building)
 
-1. The first picture's default size: 2K in the board's shape (proposed), or square.
-2. Can a freeform asset have a voice? Proposed: no (make a talking creature a Character).
-3. Does a panel send all of a freeform asset's pictures, or only the one its words pick (proposed: one, like sheets)?
+1. ~~The first picture's default size~~ **Decided:** 2K in the board's shape (owner: "board shape").
+2. ~~Voice~~ **Decided:** no voice (owner: "no voice"); a talking creature is a Character.
+3. ~~All pictures or one~~ **Decided:** only one, the one the panel's words pick, else the first (owner: "only one").
