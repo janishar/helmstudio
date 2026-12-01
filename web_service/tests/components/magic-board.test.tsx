@@ -278,7 +278,7 @@ describe("the board", () => {
       // Shot 2 again: two takes, compared side by side
       fireEvent.doubleClick(blockEl(/Video block Shot 2/));
       dlg = screen.getByRole("dialog", { name: /^Video · Shot 2/ });
-      fireEvent.click(within(dlg).getByRole("button", { name: /^Generate/ }));
+      fireEvent.click(within(dlg).getByRole("button", { name: /^Run(?! on)/ }));
       await waitFor(() => expect(studio.boards[0].runs.at(-1)?.block).toBe("s2"));
       finishRuns();
       await waitFor(() =>

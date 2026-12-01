@@ -95,20 +95,22 @@ describe("the Look book", () => {
     await screen.findByRole("toolbar", { name: "Board tools" });
     await act(async () => {});
     fireEvent.doubleClick(await screen.findByRole("button", { name: /Video block Shot 1/ }));
-    const sw = await screen.findByRole("group", { name: "Look" });
+    // plan 53: the Look chip on the dialog's foot; its popup holds the switch (a popover: hidden in jsdom)
+    const chip = await screen.findByRole("button", { name: "Look Board" });
+    expect(chip.getAttribute("aria-haspopup")).toBe("dialog");
+    const sw = () => screen.getByRole("group", { name: "Look", hidden: true });
     const pressed = () =>
-      within(screen.getByRole("group", { name: "Look" }))
-        .getAllByRole("button")
+      within(sw())
+        .getAllByRole("button", { hidden: true })
         .filter((b) => b.getAttribute("aria-pressed") === "true")
         .map((b) => b.textContent);
     expect(pressed()).toEqual(["Board"]);
-    fireEvent.click(within(sw).getByRole("button", { name: "Off" }));
+    fireEvent.click(within(sw()).getByRole("button", { name: "Off", hidden: true }));
     expect(pressed()).toEqual(["Off"]);
-    fireEvent.click(
-      within(screen.getByRole("group", { name: "Look" })).getByRole("button", { name: "Own" }),
-    );
+    expect(screen.getByRole("button", { name: "Look Off" })).toBeTruthy();
+    fireEvent.click(within(sw()).getByRole("button", { name: "Own", hidden: true }));
     expect(pressed()).toEqual(["Own"]);
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit", hidden: true }));
     const shot = () => doc().blocks.find((b) => b.kind === "video" && b.name.startsWith("Shot 1"))!;
     await waitFor(() =>
       expect(shot().request.look_book).toEqual({ words: "soft grain", palette: [], pictures: [] }),

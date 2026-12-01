@@ -4334,3 +4334,221 @@ mark {
   box-shadow: inset 0 0 0 1px #e8c468;
   font-size: 12px;
 }
+
+/* plan 53 (docs/mock/BlockDialog.dc.html): the block dialog on one screen, no scroll. The top bar's dropdowns
+   (`dd`), the tie chip, the two panes, the foot's chips (`cp`: name over value) and their popups (`cpop`). */
+.bdlg .dd {
+  height: 30px;
+  max-width: 200px;
+  padding: 0 26px 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--s4)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 8px center;
+  appearance: none;
+  color: var(--t1);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 30px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bdlg span.dd {
+  display: inline-block;
+  padding-right: 10px;
+  background-image: none;
+}
+.bdlg .vs {
+  width: 1px;
+  height: 22px;
+  margin: 0 2px;
+  background: var(--s5);
+}
+.bdlg .seg button[disabled] {
+  opacity: 0.4;
+}
+.bdlg .tie2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, #86cdea 22%, var(--s4));
+  color: var(--t1);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.bdlg .tie2 svg {
+  color: #86cdea;
+}
+.bdlg .tie2[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1px #86cdea;
+}
+.bdlg .pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--s1);
+}
+.bdlg .tl {
+  flex: 0 0 auto;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--t2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bdlg .rfg {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.bdlg .rfg .rf {
+  width: auto;
+  height: auto;
+  aspect-ratio: 16 / 10;
+}
+.bdlg .flp {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.bdlg .flp figure {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+.bdlg .flp figcaption {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--t2);
+}
+.bdlg .flimg {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  background: var(--s3) center / cover;
+}
+.bdlg .flimg i {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font: 600 10px/15px var(--font-mono);
+  font-style: normal;
+}
+.bdlg .bad {
+  color: var(--bad, #e0736a);
+}
+.bdlg .bb {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--s4);
+}
+.bdlg .cp {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--s4);
+  text-align: left;
+  white-space: nowrap;
+}
+.bdlg .cp .cl {
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 12px;
+  color: var(--t2);
+}
+.bdlg .cp b {
+  font: 500 12px/15px var(--font-mono);
+  color: var(--t1);
+}
+.bdlg .cp[aria-expanded="true"] {
+  background: var(--s5);
+  box-shadow: inset 0 0 0 1px var(--a2);
+}
+.bdlg .cp.off {
+  opacity: 0.5;
+}
+.bdlg .cpop {
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px 16px 16px 6px;
+  font-size: 13px;
+  color: var(--t1);
+}
+.bdlg .cpop:popover-open {
+  display: flex;
+}
+.bdlg .nm2 {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--s4);
+  font: 500 13px var(--font-mono);
+  white-space: nowrap;
+}
+.bdlg .vl {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bdlg .vr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--t1);
+  font-size: 13px;
+  text-align: left;
+}
+.bdlg .vr .mono {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--t2);
+}
+.bdlg .vr[aria-pressed="true"] {
+  background: var(--s4);
+  font-weight: 600;
+}
+.bdlg .chip.sm {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--s4);
+  font-size: 12px;
+}
+.bdlg .chip.sm.on {
+  background: color-mix(in srgb, var(--a1) 18%, var(--s4));
+  box-shadow: inset 0 0 0 1.5px var(--a1);
+}

@@ -401,7 +401,7 @@ describe("error states (docs/mock/ErrorStates.dc.html)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("b2: no runner for the block's model greys Generate, with the line under it (not hover-only)", async () => {
+  it("b2: no runner for the block's model greys Run, the line as its title", async () => {
     const b = await withShots();
     fireEvent.click(screen.getByText("Empty · click to add"), { clientX: 0 });
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Next" }));
@@ -412,14 +412,13 @@ describe("error states (docs/mock/ErrorStates.dc.html)", () => {
     ];
     fireEvent.doubleClick(await screen.findByRole("button", { name: /Video block Shot 1/ }));
     const dlg = await screen.findByRole("dialog", { name: "Video · Shot 1" });
-    const gen = await within(dlg).findByRole("button", { name: /^Generate/ });
+    // plan 53: Run's sub-label says the key, its title the line (BlockDialog frame 1)
+    const gen = await within(dlg).findByRole("button", { name: /^Run(?! on)/ });
     await waitFor(() => expect((gen as HTMLButtonElement).disabled).toBe(true));
     expect(gen.textContent).toContain("No runner for fake");
-    expect(
-      within(dlg).getByText(
-        "No runner for fake is on. Start a runner for fake, or pick another model.",
-      ),
-    ).toBeTruthy();
+    expect(gen.getAttribute("title")).toBe(
+      "No runner for fake is on. Start a runner for fake, or pick another model.",
+    );
   });
 });
 
@@ -491,7 +490,6 @@ describe("runs in studio (plan 39 phase D)", () => {
     // the dialog: its run history, its take, Pin; the take's right-click menu
     fireEvent.doubleClick(shot);
     const dlg = await screen.findByRole("dialog", { name: "Video · Shot 1" });
-    expect(within(dlg).getByRole("group", { name: "Run 1" }).textContent).toContain("seed 7");
     const take = within(dlg).getByRole("listitem", { name: /Take 1 · seed 7/ });
     fireEvent.contextMenu(take);
     const menu = screen.getByRole("menu", { name: "Take 1" });
@@ -501,13 +499,20 @@ describe("runs in studio (plan 39 phase D)", () => {
         .map((m) => m.textContent),
     ).toEqual(["Show", "Pin take 1", "Copy take id"]);
     act(closeMenu);
-    fireEvent.click(within(dlg).getByRole("button", { name: "Pin take 1" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Pin" }));
     await waitFor(() => expect(b.doc.blocks[0].pinned).toBe(TAKE));
-    // a changed request: out of date at once
+    expect(within(dlg).getByRole("button", { name: "Pinned" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    // the run history behind the History tab (plan 53)
+    fireEvent.click(within(dlg).getByRole("button", { name: /^History/ }));
+    expect(within(dlg).getByRole("group", { name: "Run 1" }).textContent).toContain("seed 7");
+    // a changed request, saved on closing (no Save): out of date at once
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Prompt" }), {
       target: { value: "heavier rain" },
     });
-    fireEvent.click(within(dlg).getByRole("button", { name: "Save and close" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Close" }));
+    fireEvent(dlg, new Event("close")); // jsdom's close() fires none
     await waitFor(() => expect(within(shot).getByText("Out of date")).toBeTruthy());
   });
 });
