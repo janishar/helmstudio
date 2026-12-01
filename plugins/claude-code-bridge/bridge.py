@@ -33,7 +33,7 @@ QUIET = {"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_TELEMETRY": "
 SLOTS = threading.BoundedSemaphore(int(ENV.get("BRIDGE_MAX_CONCURRENT", "4")))  # ~250 MB per claude process
 LOCKDOWN = ["--safe-mode", "--tools", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
             "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence",
-            "--permission-prompts", "none", "--output-format", "json"]
+            "--permission-prompts", "none", "--output-format", "stream-json", "--verbose"]
 
 
 class Fail(Exception):
@@ -127,9 +127,8 @@ def effort(body):
 
 def run_claude(model, system, prompt, schema, level=None, images=()):
     cmd = ["claude", "-p", *LOCKDOWN, "--model", model]
-    if images:  # pictures go in as one structured user message (stream-json in and out)
-        cmd[cmd.index("json")] = "stream-json"
-        cmd += ["--input-format", "stream-json", "--verbose"]
+    if images:  # pictures go in as one structured user message (stream-json in)
+        cmd += ["--input-format", "stream-json"]
         prompt = json.dumps({"type": "user", "message": {"role": "user", "content": [
             {"type": "text", "text": prompt}, *images]}}) + "\n"
     if level:
@@ -143,16 +142,39 @@ def run_claude(model, system, prompt, schema, level=None, images=()):
             p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=TIMEOUT, cwd=WORK, env=env)
     except subprocess.TimeoutExpired:
         raise Fail(504, f"claude did not answer in {TIMEOUT} s")
-    try:
-        if images:  # the last result event of the stream
-            out = [d for d in map(json.loads, filter(str.strip, p.stdout.splitlines())) if d.get("type") == "result"][-1]
-        else:
-            out = json.loads(p.stdout)
-    except (ValueError, IndexError):
+    try:  # stream-json out (always): the last result event, and every tool the model called on its own
+        events = list(map(json.loads, filter(str.strip, p.stdout.splitlines())))
+        out = [d for d in events if d.get("type") == "result"][-1]
+        out["native"] = [c for d in events if d.get("type") == "assistant" for c in d["message"]["content"]
+                         if c.get("type") == "tool_use" and c.get("name") != "StructuredOutput"]
+    except (ValueError, IndexError, KeyError, TypeError):
         msg = (p.stderr or p.stdout).strip()[-500:] or f"claude exited {p.returncode}"
         raise Fail(503, msg)
     if out.get("is_error") or out.get("subtype") != "success":
         raise Fail(503, str(out.get("result") or out.get("subtype") or "claude failed")[:500])
+    return out
+
+
+def native_calls(native, body):
+    """The caller's tools the model called directly instead of in `tool_calls` (claude -p rejects them): its call, as
+    the caller's. A direct call has no schema, so a value it sent as JSON text is parsed back where the schema's
+    property is not a string; the caller checks the arguments as always."""
+    props = {t["function"]["name"]: (t["function"].get("parameters") or {}).get("properties") or {}
+             for t in body.get("tools") or [] if t.get("type") == "function"}
+    out = []
+    for c in native:
+        if c.get("name") not in props or not isinstance(c.get("input"), dict):
+            continue
+        args = {}
+        for k, v in c["input"].items():
+            if isinstance(v, str) and (props[c["name"]].get(k) or {}).get("type") != "string":
+                try:
+                    v = json.loads(v)
+                except ValueError:
+                    pass
+            args[k] = v
+        if {"name": c["name"], "arguments": args} not in out:
+            out.append({"name": c["name"], "arguments": args})
     return out
 
 
@@ -175,9 +197,13 @@ def complete(body):
     if names:
         so = so or {}
         msg["content"] = so.get("text") or None
+        wanted = [c for c in so.get("tool_calls") or [] if c.get("name") in names]
+        if not wanted:  # it called a caller's tool directly ("No such tool available") and then said it was missing
+            wanted = native_calls(out.get("native") or [], body)
+            msg["content"] = None if wanted else msg["content"]  # its text says the tool is missing
         calls = [{"id": "call_" + uuid.uuid4().hex[:24], "type": "function",
                   "function": {"name": c["name"], "arguments": json.dumps(c.get("arguments") or {})}}
-                 for c in so.get("tool_calls") or [] if c.get("name") in names]
+                 for c in wanted]
         if calls:
             msg["tool_calls"], finish = calls, "tool_calls"
     elif schema is not None:

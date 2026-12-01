@@ -15,7 +15,7 @@ import bridge  # noqa: E402
 
 os.unlink(f.name)
 
-DONE = json.dumps({"subtype": "success", "result": "ok", "usage": {}})
+DONE = json.dumps({"type": "result", "subtype": "success", "result": "ok", "usage": {}})
 
 
 def ran(body):
@@ -41,12 +41,49 @@ class Effort(unittest.TestCase):
 
 class Usage(unittest.TestCase):
     def test_cache_reads_are_reported_as_cached_tokens(self):
-        out = json.dumps({"subtype": "success", "result": "ok", "usage": {
+        out = json.dumps({"type": "result", "subtype": "success", "result": "ok", "usage": {
             "input_tokens": 5, "cache_read_input_tokens": 900, "cache_creation_input_tokens": 95, "output_tokens": 7}})
         with mock.patch.object(subprocess, "run", return_value=mock.Mock(stdout=out, stderr="", returncode=0)):
             u = bridge.complete({"messages": [{"role": "user", "content": "hi"}]})["usage"]
         self.assertEqual(u, {"prompt_tokens": 1000, "completion_tokens": 7, "total_tokens": 1007,
                              "prompt_tokens_details": {"cached_tokens": 900}})
+
+
+TOOLS = [{"type": "function", "function": {"name": "edit_board", "description": "d", "parameters": {
+    "type": "object", "properties": {"board_id": {"type": "string"}, "base_revision": {"type": "integer"},
+                                     "ops": {"type": "array"}}}}}]
+
+
+def answered(events):
+    stdout = "\n".join(map(json.dumps, events))
+    with mock.patch.object(subprocess, "run", return_value=mock.Mock(stdout=stdout, stderr="", returncode=0)):
+        return bridge.complete({"messages": [{"role": "user", "content": "hi"}], "tools": TOOLS})["choices"][0]
+
+
+class DirectCall(unittest.TestCase):
+    """claude -p's model sometimes calls a caller's tool directly; claude says "No such tool available" and the model
+    then answers that the tool is missing (dev, 2026-12-01: "`edit_board` isn't available to me")."""
+
+    def events(self, structured):
+        return [{"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "edit_board", "input": {
+                    "board_id": "b1", "base_revision": "43", "ops": '[{"op": "add"}]'}}]}},
+                {"type": "user", "message": {"content": [{"type": "tool_result", "content": "No such tool available"}]}},
+                {"type": "result", "subtype": "success", "result": "", "usage": {}, "structured_output": structured}]
+
+    def test_the_direct_call_becomes_the_tool_call(self):
+        got = answered(self.events({"text": "`edit_board` isn't available to me", "tool_calls": []}))
+        self.assertEqual(got["finish_reason"], "tool_calls")
+        self.assertIsNone(got["message"]["content"])
+        f = got["message"]["tool_calls"][0]["function"]
+        self.assertEqual((f["name"], json.loads(f["arguments"])),
+                         ("edit_board", {"board_id": "b1", "base_revision": 43, "ops": [{"op": "add"}]}))
+
+    def test_its_own_tool_calls_win(self):
+        got = answered(self.events({"text": "ok", "tool_calls": [
+            {"name": "edit_board", "arguments": {"board_id": "b2", "base_revision": 1, "ops": []}}]}))
+        self.assertEqual(got["message"]["content"], "ok")
+        self.assertEqual([json.loads(c["function"]["arguments"])["board_id"] for c in got["message"]["tool_calls"]],
+                         ["b2"])
 
 
 if __name__ == "__main__":
