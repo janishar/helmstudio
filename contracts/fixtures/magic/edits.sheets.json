@@ -1,0 +1,931 @@
+{
+ "cases": [
+  {
+   "description": "1.128 an asset's next sheet: snapped to the fractions, in reading order, x and y from the rows; found and layout_off dropped",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": [
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "spec": {
+       "boxes": [
+        {
+         "h": 0.6666666666666666,
+         "name": "Wings spread",
+         "pose": "in flight, wings fully spread",
+         "scene": "Scene 2",
+         "tags": [
+          "flying"
+         ],
+         "w": 1,
+         "x": 0,
+         "y": 0
+        },
+        {
+         "h": 0.3333333333333333,
+         "name": "Back",
+         "pose": "back view",
+         "tags": [
+          "back"
+         ],
+         "w": 0.3333333333333333,
+         "x": 0,
+         "y": 0.6666666666666666
+        },
+        {
+         "h": 0.3333333333333333,
+         "name": "Front",
+         "pose": "front view, wings folded",
+         "tags": [
+          "front",
+          "main",
+          "face"
+         ],
+         "w": 0.3333333333333333,
+         "x": 0.3333333333333333,
+         "y": 0.6666666666666666
+        },
+        {
+         "h": 0.3333333333333333,
+         "name": "Face",
+         "pose": "head close-up",
+         "tags": [
+          "close-up"
+         ],
+         "w": 0.3333333333333333,
+         "x": 0.6666666666666666,
+         "y": 0.6666666666666666
+        }
+       ],
+       "layout": "flying"
+      },
+      "specs": {
+       "11111111-1111-4111-8111-111111111111": {
+        "boxes": [
+         {
+          "h": 0.5,
+          "name": "Front",
+          "pose": "full body, front view",
+          "tags": [
+           "front",
+           "main",
+           "face"
+          ],
+          "w": 0.5,
+          "x": 0,
+          "y": 0
+         },
+         {
+          "h": 0.5,
+          "name": "Side",
+          "pose": "",
+          "tags": [
+           "side"
+          ],
+          "w": 0.5,
+          "x": 0.5,
+          "y": 0
+         },
+         {
+          "h": 0.5,
+          "name": "Back",
+          "pose": "",
+          "tags": [
+           "back"
+          ],
+          "w": 0.5,
+          "x": 0,
+          "y": 0.5
+         },
+         {
+          "h": 0.5,
+          "name": "Head",
+          "pose": "",
+          "tags": [
+           "close-up"
+          ],
+          "w": 0.5,
+          "x": 0.5,
+          "y": 0.5
+         }
+        ],
+        "found": [
+         {
+          "h": 0.49,
+          "w": 0.51,
+          "x": 0,
+          "y": 0
+         },
+         {
+          "h": 0.49,
+          "w": 0.49,
+          "x": 0.51,
+          "y": 0
+         },
+         {
+          "h": 0.51,
+          "w": 0.51,
+          "x": 0,
+          "y": 0.49
+         },
+         {
+          "h": 0.51,
+          "w": 0.49,
+          "x": 0.51,
+          "y": 0.49
+         }
+        ],
+        "layout": "wide"
+       }
+      },
+      "views": {
+       "11111111-1111-4111-8111-111111111111": "Turnaround",
+       "22222222-2222-4222-8222-222222222222": "Front"
+      }
+     },
+     {
+      "handle": "ticket",
+      "id": "a2",
+      "kind": "prop",
+      "name": "Ticket",
+      "sheet": []
+     }
+    ],
+    "blocks": [],
+    "lanes": [],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "id": "a1",
+     "op": "asset",
+     "set": {
+      "spec": {
+       "boxes": [
+        {
+         "h": 0.34,
+         "name": "Front",
+         "pose": "front view, wings folded",
+         "tags": [
+          "front",
+          "main",
+          "face"
+         ],
+         "w": 0.33,
+         "x": 0.4,
+         "y": 0.66
+        },
+        {
+         "h": 0.67,
+         "name": "Wings spread",
+         "pose": "in flight, wings fully spread",
+         "scene": "Scene 2",
+         "tags": [
+          "flying"
+         ],
+         "w": 1,
+         "x": 0,
+         "y": 0
+        },
+        {
+         "h": 0.34,
+         "name": "Back",
+         "pose": "back view",
+         "tags": [
+          "back"
+         ],
+         "w": 0.33,
+         "x": 0.33,
+         "y": 0.66
+        },
+        {
+         "h": 0.34,
+         "name": "Face",
+         "pose": "head close-up",
+         "tags": [
+          "close-up"
+         ],
+         "w": 0.33,
+         "x": 0.66,
+         "y": 0.66
+        }
+       ],
+       "found": [
+        {
+         "h": 1,
+         "w": 1,
+         "x": 0,
+         "y": 0
+        }
+       ],
+       "layout": "flying",
+       "layout_off": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.128 null takes the next spec off",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": [
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "specs": {
+       "11111111-1111-4111-8111-111111111111": {
+        "boxes": [
+         {
+          "h": 0.5,
+          "name": "Front",
+          "pose": "full body, front view",
+          "tags": [
+           "front",
+           "main",
+           "face"
+          ],
+          "w": 0.5,
+          "x": 0,
+          "y": 0
+         },
+         {
+          "h": 0.5,
+          "name": "Side",
+          "pose": "",
+          "tags": [
+           "side"
+          ],
+          "w": 0.5,
+          "x": 0.5,
+          "y": 0
+         },
+         {
+          "h": 0.5,
+          "name": "Back",
+          "pose": "",
+          "tags": [
+           "back"
+          ],
+          "w": 0.5,
+          "x": 0,
+          "y": 0.5
+         },
+         {
+          "h": 0.5,
+          "name": "Head",
+          "pose": "",
+          "tags": [
+           "close-up"
+          ],
+          "w": 0.5,
+          "x": 0.5,
+          "y": 0.5
+         }
+        ],
+        "found": [
+         {
+          "h": 0.49,
+          "w": 0.51,
+          "x": 0,
+          "y": 0
+         },
+         {
+          "h": 0.49,
+          "w": 0.49,
+          "x": 0.51,
+          "y": 0
+         },
+         {
+          "h": 0.51,
+          "w": 0.51,
+          "x": 0,
+          "y": 0.49
+         },
+         {
+          "h": 0.51,
+          "w": 0.49,
+          "x": 0.51,
+          "y": 0.49
+         }
+        ],
+        "layout": "wide"
+       }
+      },
+      "views": {
+       "11111111-1111-4111-8111-111111111111": "Turnaround",
+       "22222222-2222-4222-8222-222222222222": "Front"
+      }
+     },
+     {
+      "handle": "ticket",
+      "id": "a2",
+      "kind": "prop",
+      "name": "Ticket",
+      "sheet": []
+     }
+    ],
+    "blocks": [],
+    "lanes": [],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "id": "a1",
+     "op": "asset",
+     "set": {
+      "spec": {
+       "boxes": [
+        {
+         "h": 0.34,
+         "name": "Front",
+         "pose": "front view, wings folded",
+         "tags": [
+          "front",
+          "main",
+          "face"
+         ],
+         "w": 0.33,
+         "x": 0.4,
+         "y": 0.66
+        },
+        {
+         "h": 0.67,
+         "name": "Wings spread",
+         "pose": "in flight, wings fully spread",
+         "scene": "Scene 2",
+         "tags": [
+          "flying"
+         ],
+         "w": 1,
+         "x": 0,
+         "y": 0
+        },
+        {
+         "h": 0.34,
+         "name": "Back",
+         "pose": "back view",
+         "tags": [
+          "back"
+         ],
+         "w": 0.33,
+         "x": 0.33,
+         "y": 0.66
+        },
+        {
+         "h": 0.34,
+         "name": "Face",
+         "pose": "head close-up",
+         "tags": [
+          "close-up"
+         ],
+         "w": 0.33,
+         "x": 0.66,
+         "y": 0.66
+        }
+       ],
+       "found": [
+        {
+         "h": 1,
+         "w": 1,
+         "x": 0,
+         "y": 0
+        }
+       ],
+       "layout": "flying",
+       "layout_off": true
+      }
+     }
+    },
+    {
+     "id": "a1",
+     "op": "asset",
+     "set": {
+      "spec": null
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.128 a prop's spec: one row of halves",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": [
+       "11111111-1111-4111-8111-111111111111",
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "specs": {
+       "11111111-1111-4111-8111-111111111111": {
+        "boxes": [
+         {
+          "h": 0.5,
+          "name": "Front",
+          "pose": "full body, front view",
+          "tags": [
+           "front",
+           "main",
+           "face"
+          ],
+          "w": 0.5,
+          "x": 0,
+          "y": 0
+         },
+         {
+          "h": 0.5,
+          "name": "Side",
+          "pose": "",
+          "tags": [
+           "side"
+          ],
+          "w": 0.5,
+          "x": 0.5,
+          "y": 0
+         },
+         {
+          "h": 0.5,
+          "name": "Back",
+          "pose": "",
+          "tags": [
+           "back"
+          ],
+          "w": 0.5,
+          "x": 0,
+          "y": 0.5
+         },
+         {
+          "h": 0.5,
+          "name": "Head",
+          "pose": "",
+          "tags": [
+           "close-up"
+          ],
+          "w": 0.5,
+          "x": 0.5,
+          "y": 0.5
+         }
+        ],
+        "found": [
+         {
+          "h": 0.49,
+          "w": 0.51,
+          "x": 0,
+          "y": 0
+         },
+         {
+          "h": 0.49,
+          "w": 0.49,
+          "x": 0.51,
+          "y": 0
+         },
+         {
+          "h": 0.51,
+          "w": 0.51,
+          "x": 0,
+          "y": 0.49
+         },
+         {
+          "h": 0.51,
+          "w": 0.49,
+          "x": 0.51,
+          "y": 0.49
+         }
+        ],
+        "layout": "wide"
+       }
+      },
+      "views": {
+       "11111111-1111-4111-8111-111111111111": "Turnaround",
+       "22222222-2222-4222-8222-222222222222": "Front"
+      }
+     },
+     {
+      "handle": "ticket",
+      "id": "a2",
+      "kind": "prop",
+      "name": "Ticket",
+      "sheet": [],
+      "spec": {
+       "boxes": [
+        {
+         "h": 1,
+         "name": "Closed",
+         "pose": "",
+         "tags": [],
+         "w": 0.5,
+         "x": 0,
+         "y": 0
+        },
+        {
+         "h": 1,
+         "name": "Open",
+         "pose": "",
+         "tags": [],
+         "w": 0.5,
+         "x": 0.5,
+         "y": 0
+        }
+       ],
+       "layout": "prop"
+      }
+     }
+    ],
+    "blocks": [],
+    "lanes": [],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "id": "a2",
+     "op": "asset",
+     "set": {
+      "spec": {
+       "boxes": [
+        {
+         "h": 1,
+         "name": "Closed",
+         "pose": "",
+         "tags": [],
+         "w": 0.5,
+         "x": 0,
+         "y": 0
+        },
+        {
+         "h": 1,
+         "name": "Open",
+         "pose": "",
+         "tags": [],
+         "w": 0.5,
+         "x": 0.5,
+         "y": 0
+        }
+       ],
+       "layout": "prop"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.128 a layout of another kind",
+   "document": "board",
+   "expect": {
+    "error": "spec: layout must be one of prop for a prop"
+   },
+   "ops": [
+    {
+     "id": "a2",
+     "op": "asset",
+     "set": {
+      "spec": {
+       "boxes": [
+        {
+         "h": 1,
+         "name": "A",
+         "pose": "",
+         "tags": [],
+         "w": 1,
+         "x": 0,
+         "y": 0
+        }
+       ],
+       "layout": "tall"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.128 a row that doesn't fill the width",
+   "document": "board",
+   "expect": {
+    "error": "spec: row 1: its boxes fill the width"
+   },
+   "ops": [
+    {
+     "id": "a2",
+     "op": "asset",
+     "set": {
+      "spec": {
+       "boxes": [
+        {
+         "h": 1,
+         "name": "A",
+         "pose": "",
+         "tags": [],
+         "w": 0.5,
+         "x": 0,
+         "y": 0
+        },
+        {
+         "h": 1,
+         "name": "B",
+         "pose": "",
+         "tags": [],
+         "w": 0.25,
+         "x": 0.5,
+         "y": 0
+        }
+       ],
+       "layout": "prop"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.128 a width that is no simple fraction",
+   "document": "board",
+   "expect": {
+    "error": "spec: boxes[0]: w and h are a quarter, a third, a half, two thirds, three quarters or the whole"
+   },
+   "ops": [
+    {
+     "id": "a2",
+     "op": "asset",
+     "set": {
+      "spec": {
+       "boxes": [
+        {
+         "h": 1,
+         "name": "A",
+         "pose": "",
+         "tags": [],
+         "w": 0.4,
+         "x": 0,
+         "y": 0
+        },
+        {
+         "h": 1,
+         "name": "B",
+         "pose": "",
+         "tags": [],
+         "w": 0.6,
+         "x": 0.4,
+         "y": 0
+        }
+       ],
+       "layout": "prop"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.128 a row's boxes are one height",
+   "document": "board",
+   "expect": {
+    "error": "spec: row 1: its boxes are one height"
+   },
+   "ops": [
+    {
+     "id": "a2",
+     "op": "asset",
+     "set": {
+      "spec": {
+       "boxes": [
+        {
+         "h": 1,
+         "name": "A",
+         "pose": "",
+         "tags": [],
+         "w": 0.5,
+         "x": 0,
+         "y": 0
+        },
+        {
+         "h": 0.5,
+         "name": "B",
+         "pose": "",
+         "tags": [],
+         "w": 0.5,
+         "x": 0.5,
+         "y": 0
+        },
+        {
+         "h": 0.5,
+         "name": "C",
+         "pose": "",
+         "tags": [],
+         "w": 0.5,
+         "x": 0.5,
+         "y": 0.5
+        }
+       ],
+       "layout": "prop"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "description": "1.128 a take off the sheet takes its spec with it",
+   "document": "board",
+   "expect": {
+    "assets": [
+     {
+      "handle": "mara",
+      "id": "a1",
+      "kind": "character",
+      "name": "Mara",
+      "sheet": [
+       "22222222-2222-4222-8222-222222222222"
+      ],
+      "views": {
+       "22222222-2222-4222-8222-222222222222": "Front"
+      }
+     },
+     {
+      "handle": "ticket",
+      "id": "a2",
+      "kind": "prop",
+      "name": "Ticket",
+      "sheet": []
+     }
+    ],
+    "blocks": [],
+    "lanes": [],
+    "links": [],
+    "notes": [],
+    "target": {
+     "fps": 24,
+     "height": 720,
+     "sample_rate": 48000,
+     "width": 1280
+    },
+    "transitions": []
+   },
+   "ops": [
+    {
+     "id": "a1",
+     "op": "asset",
+     "set": {
+      "sheet": [
+       "22222222-2222-4222-8222-222222222222"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "description": "API 1.128 (plan 57): sheet specs: an asset's next spec (the asset op's spec, snapped and checked) and a sheet take's spec as drawn, with its found boxes, kept while the take is on its sheet; replayed through api/magic (Apply, then the board rules) (contracts/README.md, Magic: sheets)",
+ "documents": {
+  "board": {
+   "assets": [
+    {
+     "handle": "mara",
+     "id": "a1",
+     "kind": "character",
+     "name": "Mara",
+     "sheet": [
+      "11111111-1111-4111-8111-111111111111",
+      "22222222-2222-4222-8222-222222222222"
+     ],
+     "specs": {
+      "11111111-1111-4111-8111-111111111111": {
+       "boxes": [
+        {
+         "h": 0.5,
+         "name": "Front",
+         "pose": "full body, front view",
+         "tags": [
+          "front",
+          "main",
+          "face"
+         ],
+         "w": 0.5,
+         "x": 0,
+         "y": 0
+        },
+        {
+         "h": 0.5,
+         "name": "Side",
+         "pose": "",
+         "tags": [
+          "side"
+         ],
+         "w": 0.5,
+         "x": 0.5,
+         "y": 0
+        },
+        {
+         "h": 0.5,
+         "name": "Back",
+         "pose": "",
+         "tags": [
+          "back"
+         ],
+         "w": 0.5,
+         "x": 0,
+         "y": 0.5
+        },
+        {
+         "h": 0.5,
+         "name": "Head",
+         "pose": "",
+         "tags": [
+          "close-up"
+         ],
+         "w": 0.5,
+         "x": 0.5,
+         "y": 0.5
+        }
+       ],
+       "found": [
+        {
+         "h": 0.49,
+         "w": 0.51,
+         "x": 0,
+         "y": 0
+        },
+        {
+         "h": 0.49,
+         "w": 0.49,
+         "x": 0.51,
+         "y": 0
+        },
+        {
+         "h": 0.51,
+         "w": 0.51,
+         "x": 0,
+         "y": 0.49
+        },
+        {
+         "h": 0.51,
+         "w": 0.49,
+         "x": 0.51,
+         "y": 0.49
+        }
+       ],
+       "layout": "wide"
+      }
+     },
+     "views": {
+      "11111111-1111-4111-8111-111111111111": "Turnaround",
+      "22222222-2222-4222-8222-222222222222": "Front"
+     }
+    },
+    {
+     "handle": "ticket",
+     "id": "a2",
+     "kind": "prop",
+     "name": "Ticket",
+     "sheet": []
+    }
+   ],
+   "blocks": [],
+   "lanes": [],
+   "links": [],
+   "notes": [],
+   "target": {
+    "fps": 24,
+    "height": 720,
+    "sample_rate": 48000,
+    "width": 1280
+   },
+   "transitions": []
+  }
+ }
+}

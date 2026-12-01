@@ -26,7 +26,7 @@ func TestMagicSheets(t *testing.T) {
 	detail := "the brass clasp"
 	for kind, want := range map[string][2]float64{"character": {2048, 2048}, "prop": {2048, 2048}, "place": {2048, 1151}} {
 		a := &magic.Asset{ID: "a1", Handle: "x", Name: "Lantern", Note: &note, Kind: kind}
-		b := viewBlocks(sd, a, &dto.MagicViewsCreate{Detail: &detail}, sheetViews(kind, nil), "")[0]
+		b := viewBlocks(sd, a, &dto.MagicViewsCreate{Detail: &detail}, sheetViews(kind, nil), "", nil)[0]
 		if b.Request["width"] != want[0] || b.Request["height"] != want[1] {
 			t.Error(kind, b.Request["width"], b.Request["height"])
 		}
@@ -39,7 +39,8 @@ func TestMagicSheets(t *testing.T) {
 	if w, h := sheetSize("place", magic.Target{Width: 1920, Height: 1080}); w != 2048 || h != 1152 {
 		t.Fatal(w, h)
 	}
-	if p := sheetPrompt(nil, &magic.Asset{Kind: "prop", Name: "Cup"}, ""); !strings.Contains(p, "its key detail, and") {
+	if p := sheetPrompt(nil, &magic.Asset{Kind: "prop", Name: "Cup"}, layoutSpec(kindLayout["prop"]), "", "square"); !strings.Contains(p, "Bottom row, left panel: a large close-up of its key detail.") ||
+		!strings.Contains(p, "The bottom row has exactly two panels, each half of the width.") || !strings.HasSuffix(p, "No hands.") {
 		t.Fatal(p)
 	}
 	// first: a sheet goes in front, a named view after
@@ -80,12 +81,12 @@ func TestMagicSheets(t *testing.T) {
 	}
 }
 
-// A character sheet asks for the asset's natural standing pose, not a human A-pose for every kind of body (owner
+// A character sheet asks for the asset's natural resting pose, not a human A-pose for every kind of body (owner
 // 2026-12-01: "whay animals draws in human poses?", a lamb drawn standing on two legs).
 func TestSheetPromptPose(t *testing.T) {
-	p := sheetPrompt(nil, &magic.Asset{Kind: "character", Name: "Pip"}, "")
-	if !strings.Contains(p, "natural standing pose") || !strings.Contains(p, "an animal standing on all fours") ||
-		strings.Contains(p, "neutral relaxed A-pose") {
+	p := sheetPrompt(nil, &magic.Asset{Kind: "character", Name: "Pip"}, layoutSpec(kindLayout["character"]), "", "square")
+	if !strings.Contains(p, "natural resting pose for its body") || !strings.Contains(p, "a four-legged animal on all fours") ||
+		!strings.Contains(p, "wings, tails, fins and horns uncropped") || strings.Contains(p, "neutral relaxed A-pose") {
 		t.Fatal(p)
 	}
 }

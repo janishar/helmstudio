@@ -369,7 +369,7 @@ func TestEstimateParts(t *testing.T) {
 	}
 	sd := magic.Doc{Target: magic.Target{Width: 854, Height: 480, FPS: 24}}
 	for kind, want := range map[string][2]float64{"character": {768, 1024}, "prop": {1024, 1024}, "place": {1024, 576}} {
-		b := viewBlocks(sd, &magic.Asset{ID: "a1", Handle: "x", Kind: kind}, &dto.MagicViewsCreate{}, []string{"Front"}, "")[0]
+		b := viewBlocks(sd, &magic.Asset{ID: "a1", Handle: "x", Kind: kind}, &dto.MagicViewsCreate{}, []string{"Front"}, "", nil)[0]
 		if b.Request["width"] != want[0] || b.Request["height"] != want[1] {
 			t.Error(kind, b.Request)
 		}
@@ -378,7 +378,7 @@ func TestEstimateParts(t *testing.T) {
 	w, h := 640, 960
 	adv := map[string]any{"model.variant": "base"}
 	b := viewBlocks(sd, &magic.Asset{ID: "a1", Handle: "x", Kind: "prop"}, &dto.MagicViewsCreate{
-		Width: &w, Height: &h, Advanced: adv}, []string{"Front"}, "")[0]
+		Width: &w, Height: &h, Advanced: adv}, []string{"Front"}, "", nil)[0]
 	if b.Request["width"] != 640.0 || b.Request["height"] != 960.0 || b.Request["advanced"].(map[string]any)["model.variant"] != "base" {
 		t.Error(b.Request)
 	}
@@ -775,7 +775,7 @@ func TestSheetCellPick(t *testing.T) {
 	for i, c := range cases {
 		b := panelBlock(block("frame", 96, `{"prompt":"`+c.prompt+`","refs":[{"asset":"a3"}]}`), magic.Panel{ID: "p1", Length: 96, Camera: c.camera, Action: c.action}, "film")
 		take := c.a.Sheet[0]
-		crop, words := sheetCell(d, b, c.a, take, 1)
+		crop, words, _ := sheetCell(d, b, c.a, take, 1)
 		line := roleLine(w, d, b, c.a, take, "<image1>", "", "", 1)
 		if fmt.Sprint(crop) != c.crop || words != c.words || line != "<image1> is "+c.words+"." {
 			t.Errorf("%d: %v %q %q", i, crop, words, line)
@@ -783,7 +783,7 @@ func TestSheetCellPick(t *testing.T) {
 	}
 	// two places: a reverse angle naming neither is neither's
 	b := block("frame", 96, `{"prompt":"Reverse angle","refs":[{"asset":"a3"},{"asset":"a6"}]}`)
-	if _, words := sheetCell(d, b, street, "s1", 1); words != "the wide view of Rainy street" {
+	if _, words, _ := sheetCell(d, b, street, "s1", 1); words != "the wide view of Rainy street" {
 		t.Errorf("two places: %q", words)
 	}
 }

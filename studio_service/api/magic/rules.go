@@ -273,6 +273,18 @@ func Check(d Doc) string {
 				return where + ": views name sheet takes, 1-40 characters each"
 			}
 		}
+		// API 1.128: the next sheet's spec and each sheet take's
+		if why := checkSpec(where+".spec", a.Spec, a.Kind); why != "" {
+			return why
+		}
+		for t, s := range a.Specs {
+			if !slices.Contains(a.Sheet, t) {
+				return where + ": specs are of sheet takes"
+			}
+			if why := checkSpec(where+".specs", s, a.Kind); why != "" {
+				return why
+			}
+		}
 	}
 	return ""
 }
@@ -554,6 +566,8 @@ type AgentAsset struct {
 	VoiceID string       `json:"voice_id,omitempty"`
 	Note    string       `json:"note,omitempty"`
 	UsedIn  []string     `json:"used_in"`
+	// API 1.128: the boxes of its next sheet (absent: its kind's default)
+	Spec *SheetSpec `json:"spec,omitempty"`
 }
 
 // AgentSheet is one take of an asset's sheet with its view's name.
@@ -682,7 +696,8 @@ func AgentView(d Doc) Agent {
 		for _, t := range a.Sheet {
 			sheet = append(sheet, AgentSheet{TakeID: t, View: a.Views[t]})
 		}
-		aa := AgentAsset{ID: a.ID, Kind: a.Kind, Handle: a.Handle, Name: a.Name, Sheet: sheet, UsedIn: UsedIn(d, a.ID)}
+		aa := AgentAsset{ID: a.ID, Kind: a.Kind, Handle: a.Handle, Name: a.Name, Sheet: sheet, UsedIn: UsedIn(d, a.ID),
+			Spec: a.Spec}
 		if a.VoiceID != nil {
 			aa.VoiceID = *a.VoiceID
 		}

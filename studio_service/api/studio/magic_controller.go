@@ -167,6 +167,11 @@ func (c *controller) mountMagic(group *gin.RouterGroup) {
 		}
 		reply(ctx, http.StatusAccepted, out, err)
 	})
+	// API 1.128: an asset's sheet drafted from its note and scenes
+	group.GET("/magic/boards/:id/assets/:asset_id/sheet-draft", func(ctx *gin.Context) {
+		out, err := c.service.DraftMagicSheet(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), ctx.Param("asset_id"))
+		reply(ctx, http.StatusOK, out, err)
+	})
 	// API 1.102: helm mcp's design_voice and save_voice (no card: the MCP client's ask is the Yes)
 	group.POST("/magic/boards/:id/assets/:asset_id/voice/design", func(ctx *gin.Context) {
 		body, err := strictBody[dto.MagicVoiceDesign](ctx, false)

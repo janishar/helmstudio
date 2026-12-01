@@ -243,7 +243,7 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 	if err == nil && data.Index == 0 {
 		err = fillShot(ctx, tx, run, takeID) // API 1.17: the run's first take fills its slot
 		if err == nil {
-			err = magicFill(ctx, tx, run, takeID) // API 1.81: a board run's take joins its block
+			err = magicFill(ctx, tx, p.Store, run, takeID, data.Key) // API 1.81: a board run's take joins its block
 		}
 		if err == nil {
 			err = morphFill(ctx, tx, run, takeID) // API 1.82: a morph's take joins its transition

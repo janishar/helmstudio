@@ -56,14 +56,14 @@ func TestWhatWentIn(t *testing.T) {
 	frame := panelBlock(block("frame", 96, `{"prompt":"Night"}`), magic.Panel{ID: "p1", Length: 96, Action: "Mara walks away"}, "film")
 	w := qwen(t)
 	cells := refCells(w, d, frame, pics)
-	if fmt.Sprint(cells) != "map[encode.refs[1].image:Mara · front view encode.refs[2].image:Mara · back view encode.refs[3].image:Bus stop · wide view]" {
+	if fmt.Sprint(cells) != "map[encode.refs[1].image:Mara · Front encode.refs[2].image:Mara · Back encode.refs[3].image:Bus stop · Wide]" {
 		t.Fatal(cells)
 	}
 	got := sentLine(w, standardInputs(w, d, frame, pics, "", 1), cells)
 	want := strings.Join([]string{
-		"<image1> encode.refs[1].image m1 Mara · front view map[h:0.5 w:0.25 x:0 y:0]",
-		"<image2> encode.refs[2].image m1 Mara · back view map[h:0.5 w:0.25 x:0.75 y:0]",
-		"<image3> encode.refs[3].image s1 Bus stop · wide view map[h:0.5 w:0.5 x:0 y:0]",
+		"<image1> encode.refs[1].image m1 Mara · Front map[h:0.5 w:0.25 x:0 y:0]",
+		"<image2> encode.refs[2].image m1 Mara · Back map[h:0.5 w:0.25 x:0.75 y:0]",
+		"<image3> encode.refs[3].image s1 Bus stop · Wide map[h:0.5 w:0.5 x:0 y:0]",
 		"<image4> encode.refs[4].image k1",
 	}, "\n")
 	if got != want {

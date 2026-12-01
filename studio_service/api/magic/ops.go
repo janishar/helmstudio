@@ -176,6 +176,10 @@ type Asset struct {
 	ImportedFrom *string  `json:"imported_from,omitempty"`
 	// Views names sheet takes ("Front", "Side"), by take id (API 1.83)
 	Views map[string]string `json:"views,omitempty"`
+	// Spec is the boxes of its next sheet (API 1.128, plan 57; absent: its kind's default)
+	Spec *SheetSpec `json:"spec,omitempty"`
+	// Specs are its sheet takes' specs as drawn, with the boxes found on each (API 1.128), by take id
+	Specs map[string]*SheetSpec `json:"specs,omitempty"`
 }
 
 // Doc is one board (MagicDoc).
@@ -765,7 +769,7 @@ func unique(ids []string) []string {
 	return out
 }
 
-// keepViews drops the names of takes no longer on a's sheet (none: no views).
+// keepViews drops the names and specs of takes no longer on a's sheet (none: no views, no specs).
 func keepViews(a *Asset) {
 	for id := range a.Views {
 		if !slices.Contains(a.Sheet, id) {
@@ -774,6 +778,14 @@ func keepViews(a *Asset) {
 	}
 	if len(a.Views) == 0 {
 		a.Views = nil
+	}
+	for id := range a.Specs {
+		if !slices.Contains(a.Sheet, id) {
+			delete(a.Specs, id)
+		}
+	}
+	if len(a.Specs) == 0 {
+		a.Specs = nil
 	}
 }
 
@@ -1632,6 +1644,7 @@ func opAsset(d *Doc, f fields, before map[string]Block) Applied {
 		VoiceID *string            `json:"voice_id"`
 		Sheet   *[]string          `json:"sheet"`
 		Views   *map[string]string `json:"views"`
+		Spec    *SheetSpec         `json:"spec"` // API 1.128: null takes it off
 	}
 	if err := strict(f.Set, &set); err != nil {
 		return refused("set: " + err.Error())
@@ -1664,6 +1677,15 @@ func opAsset(d *Doc, f fields, before map[string]Block) Applied {
 	}
 	if set.Views != nil {
 		a.Views = *set.Views
+	}
+	if _, ok := keys["spec"]; ok {
+		if set.Spec != nil {
+			set.Spec.Found, set.Spec.LayoutOff = nil, false // studio's, from a drawn sheet only
+		}
+		if why := NormSpec(set.Spec, a.Kind); why != "" {
+			return refused("spec: " + why)
+		}
+		a.Spec = set.Spec
 	}
 	keepViews(a)
 	if voiceless(a) {

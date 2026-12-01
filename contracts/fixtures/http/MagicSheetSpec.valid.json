@@ -1,0 +1,15 @@
+{
+  "layout": "place",
+  "boxes": [
+    {"name": "Wide", "tags": ["wide", "main"], "pose": "a wide establishing view of the place", "x": 0, "y": 0, "w": 0.5, "h": 0.5},
+    {"name": "Reverse", "tags": ["reverse"], "pose": "the reverse angle", "x": 0.5, "y": 0, "w": 0.5, "h": 0.5},
+    {"name": "Wide, morning", "tags": ["morning"], "pose": "a wide establishing view of the place, at morning", "scene": "Scene 6", "x": 0, "y": 0.5, "w": 0.5, "h": 0.5},
+    {"name": "Plan", "tags": [], "pose": "seen straight down from above: a clean top-down floor plan", "x": 0.5, "y": 0.5, "w": 0.5, "h": 0.5}
+  ],
+  "found": [
+    {"x": 0, "y": 0, "w": 0.4994, "h": 0.4989},
+    {"x": 0.4994, "y": 0, "w": 0.5006, "h": 0.4989},
+    {"x": 0, "y": 0.4989, "w": 0.4994, "h": 0.5011},
+    {"x": 0.4994, "y": 0.4989, "w": 0.5006, "h": 0.5011}
+  ]
+}

@@ -4934,6 +4934,74 @@ later phase of the same version.
   with the `look_book` op (try_board_edit, edit_board); on the board the Look chip and its panel, the menus `look.*`
   (`menu`/`press` on `look`, a mood picture `look/<take>`).
 
+### Magic: sheets (API 1.128; plan 57, board docs/mock/SheetSpec.dc.html; normative)
+
+A sheet is a **spec**: boxes on one picture, each a pose or view of the asset sized to fit its body (owner 2026-12-01:
+"make every sheet dynamic as per the context"). It replaces the fixed grids of 1.127 above; a sheet made before 1.128
+reads as its kind's default spec, which is that grid, so old panels cut the same boxes (no data migration).
+
+- **MagicSheetSpec** `{layout, boxes, found?, layout_off?}`; **MagicSheetBox** `{name, tags, pose, scene?, x, y, w,
+  h}`. The boxes are rows, top to bottom, each left to right: a row's boxes are one height and fill the width, the rows
+  fill the height. `w` and `h` are a quarter, a third, a half, two thirds, three quarters or the whole (studio snaps a
+  value within 0.02 of one and stores the exact fraction, puts the boxes in reading order and sets `x` and `y` from the
+  rows). 1-12 boxes; a name 1-40 characters, unique in any case; `pose` ≤ 300; ≤ 8 tags, lower-case words; one box at
+  most tagged `main`, one `face`. Refusals: `layout must be one of tall, wide, flying, serpent, tiny for a character`,
+  `boxes[0]: w and h are a quarter, a third, a half, two thirds, three quarters or the whole`, `row 1: its boxes fill
+  the width`, `row 1: its boxes are one height`, `the rows fill the height`, `one box at most is tagged main, one face`.
+- **Layouts** (the defaults; `layout` names the one a spec started from):
+
+  | Layout | Kind | Rows (height: boxes) |
+  |---|---|---|
+  | `tall` | character (people, two legs) | ½: Front, Left, Right, Back (quarters); ½: Face, Face, left, Face, right (thirds) |
+  | `wide` | character (four legs, dragons) | ½: Front, Side; ½: Back, Head |
+  | `flying` | character (wings) | ⅔: Wings spread (whole); ⅓: Front, Back, Face (thirds) |
+  | `serpent` | character (long bodies) | ½: Full length (whole); ½: Head, Detail |
+  | `tiny` | character (small creatures) | ⅔: Body (two thirds), Scale (one third); ⅓: Side, Face |
+  | `prop` | prop | ½: Front, Side, Back, Top (quarters); ½: Close-up, Scale |
+  | `place` | place | ½: Wide, Reverse; ½: Key area, Plan |
+
+- **Where it lives.** `MagicAsset.spec`: the boxes of the asset's next sheet (the `asset` op's `set.spec`, snapped and
+  checked, `found` and `layout_off` dropped; null takes it off). `MagicAsset.specs`: studio's, each sheet take's spec
+  as drawn, by take id, kept while the take is on its sheet (an undo or restore that puts the take back puts its spec
+  back). The agent view's asset carries `spec`.
+- **Make views** takes `spec` or `layout` (422 `spec or layout, not both`; `spec and layout are for a sheet` with no
+  sheet among the views; `A freeform asset has no sheet.`); absent: the asset's `spec`, else its kind's default.
+  `GET …/assets/{asset_id}/sheet-draft` answers a spec drafted from the asset's note and the scenes it is in (nothing
+  stored): the layout from the note (a horse `wide`, a fairy `flying`, a snake `serpent`, a mouse `tiny`), then a box
+  per pose, state or angle its scenes ask for (running, climbing, crying; open, in a hand, broken, lit; inside, another
+  time of day), each with its `scene` (`Scene 2`), in the last row (quarters at most; the layout's least needed boxes
+  make room); no scenes: the default. Word lists, no model: the Assistant drafts with its own model (the Magic
+  director skill) and passes `spec` to `make_views`.
+- **The grid in words** (plan 57, the grid wording rule; the spike: a guide picture, pixels and percentages don't
+  hold, simple fractions do). The sheet prompt is the asset, the style, the kind's opening, then: `The sheet is N
+  panels in R rows, split by thin white lines.`, each row (`The top row has exactly four panels, each one quarter of the
+  width.`, `… exactly two panels: a wide panel on the left taking two thirds of the width and a narrow panel on the right
+  taking one third of the width.`, `… is one panel, the full width.`), the heights (`The two rows are the same height.`,
+  `The top row takes two thirds of the height, the bottom row one third.`), `Exactly N panels, no more. No borders, no
+  labels or letters.`, then each panel by its place and pose (`Top row, first panel from the left: …`), then the
+  kind's closing words: a character's natural resting pose for its body (a person in a relaxed A-pose, a four-legged
+  animal on all fours, a bird on its feet with wings folded, a swimmer or floater with no ground line, a snake coiled;
+  wings, tails, fins and horns uncropped), a place's strong view words (the plan `seen straight down from above …, no
+  walls or roof sides visible`). Never pixels, percentages or a guide picture.
+- **Cutting.** When a sheet's take lands, studio reads the picture and finds its panels' edges: rows first (lines
+  across the whole width), then each row's (lines down that row). A gutter is a thin white line: along ≥ 85% of it
+  the pixels are bright (≥ 200 of 255) and brighter by 6 than both sides a few steps away (several widths), or pure
+  white beside a white panel; with no gutter, a line crossing nothing (an even line) is a clean cut. Each edge the
+  spec puts must be found within 0.06 of the picture's side, and no gutter may lie near none of them (a panel the spec
+  doesn't have). On a match `found` holds each box as drawn (by box, in order); on a mismatch `layout_off` is true and
+  the app offers Redraw. A picture that can't be read keeps the spec's boxes.
+- **Into runs** (the 1.127 rules above, by box). A frame's run sends the box picked from the panel's words by its
+  tags: `front`, `side`, `back`, `top`, `close-up`, `reverse`, `wide` read the word lists of the table above; any other
+  tag reads itself (with -s, -es, -ed; a tag ending -ing also its stem: `running` reads run, runs). The box matching
+  the most of its tags wins, then the one with the fewest left unmatched (`side view`: Left before `Running, side`);
+  boxes with the same tags count once (the first); a tie or no match is the `main` box (else the first). A
+  character's pick that is not tagged `close-up` or `face` goes after its `face` box (else `main`), each its own row.
+  The crop is the box's `found` box, else its own; a `layout_off` sheet is sent whole. Role words: the default boxes
+  keep 1.127's (`the back view of Nia`), any other box `<asset>, <name in lower case>` (`Mara, running`); a sheet sent
+  whole is described by its boxes (`the turnaround sheet of Mara: one character shown in seven panels (top row Front /
+  Left / Right / Back; bottom row Face / Face, left / Face, right)`). What went in (made_with.sent's cell) names the
+  box: `Mara · Running`.
+
 ### Magic: freeform assets (API 1.127; alpha.10 row 33, plan 52; normative)
 
 A fourth asset kind, `freeform`, beside character, prop and place (owner, 2026-12-01: "a free kind, which allows to

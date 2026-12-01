@@ -226,7 +226,8 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 	}
 	sheetRun := e.call(userA, "GET", "/v1/studio/runs/"+sh["started"].([]any)[0].(map[string]any)["run_id"].(string), nil, 200)
 	if p := sheetRun["inputs"].(map[string]any)["prompt.text"].(string); !strings.HasPrefix(p,
-		"Mara (yellow raincoat). A character turnaround sheet in one square image, two rows.") || strings.Contains(p, "ignored") {
+		"Mara (yellow raincoat). A character sheet in one square image, the same character in every panel. The sheet is "+
+			"seven panels in two rows, split by thin white lines.") || strings.Contains(p, "ignored") {
 		t.Fatal(p)
 	}
 	e.relay()
@@ -242,6 +243,21 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 	if fmt.Sprint(asset["sheet"]) != "["+turn+" "+face+" "+side+" "+strings.Join(more, " ")+"]" || asset["views"].(map[string]any)[turn] != "Turnaround" {
 		t.Fatal(asset)
 	}
+	// API 1.128: the sheet keeps the spec it was drawn in (its picture unreadable here: the spec's own boxes, no found)
+	if spec := asset["specs"].(map[string]any)[turn].(map[string]any); spec["layout"] != "tall" || len(spec["boxes"].([]any)) != 7 ||
+		spec["found"] != nil || spec["layout_off"] != nil {
+		t.Fatal(spec)
+	}
+	// a layout, a spec, not both; the draft from the note and scenes (none here: the default)
+	e.call(userA, "POST", views, map[string]any{"revision": now["revision"], "layout": "wide", "spec": map[string]any{"layout": "tall",
+		"boxes": []any{map[string]any{"name": "A", "tags": []any{}, "pose": "", "x": 0, "y": 0, "w": 1, "h": 1}}}}, 422)
+	if r := e.call(userA, "POST", views, map[string]any{"revision": now["revision"], "layout": "prop"}, 422); r["detail"] != "layout must be one of tall, wide, flying, serpent, tiny for a character" {
+		t.Fatal(r)
+	}
+	if d := e.call(userA, "GET", base+"/assets/a1/sheet-draft", nil, 200); d["layout"] != "tall" || len(d["boxes"].([]any)) != 7 {
+		t.Fatal(d)
+	}
+	e.call(userA, "GET", base+"/assets/a9/sheet-draft", nil, 404)
 	again := e.call(userA, "POST", views, map[string]any{"revision": now["revision"], "views": []string{"sheet"}, "first": false, "width": 512, "height": 512}, 202)
 	againRun := e.call(userA, "GET", "/v1/studio/runs/"+again["started"].([]any)[0].(map[string]any)["run_id"].(string), nil, 200)
 	if refs := fmt.Sprint(againRun["inputs"].(map[string]any)["echo.refs"]); refs != "[map[image:map[take_id:"+turn+"]]]" {

@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/helmstudio/helmgo/network"
+	"github.com/helmstudio/helmgo/storage"
 	"github.com/helmstudio/helmgo/utility"
 
 	"github.com/helmstudio/studio_service/api/gallery"
@@ -757,7 +758,7 @@ func onGrid(v float64, p registry.Param) float64 {
 	return math.Max(v, lo)
 }
 
-// refCell is the crop and name ("Mara · back view") of pics' i-th ref in block b's run: a frame's run sends a sheet's
+// refCell is the crop and name ("Mara · Back") of pics' i-th ref in block b's run: a frame's run sends a sheet's
 // cells, the asset's view-th row (sheetCell); nil and "" otherwise.
 func refCell(d magic.Doc, b *magic.Block, pics magicPics, i int) (map[string]any, string) {
 	if i >= len(pics.RefAssets) {
@@ -768,13 +769,11 @@ func refCell(d magic.Doc, b *magic.Block, pics magicPics, i int) (map[string]any
 		return nil, ""
 	}
 	view := len(slices.DeleteFunc(slices.Clone(pics.RefAssets[:i]), func(x string) bool { return x != a.ID }))
-	crop, words := sheetCell(d, b, a, pics.Refs[i], view)
+	crop, _, name := sheetCell(d, b, a, pics.Refs[i], view)
 	if crop == nil {
 		return nil, ""
 	}
-	words = strings.TrimSuffix(words, " of "+a.Name)
-	words = strings.TrimPrefix(strings.TrimPrefix(words, "the "), "a ")
-	return crop, a.Name + " · " + words
+	return crop, a.Name + " · " + name // API 1.128: the box's name
 }
 
 // refCells are the cell names of the refs a frame's run sends (refCell), by image path (made_with.sent's cell; API
@@ -2157,13 +2156,15 @@ func (s *Service) runTurns(ctx context.Context, tx pgx.Tx, caller common.Caller,
 }
 
 // magicFill adds a board run's take to its block as a studio revision (the projector, after storing the take); a
-// block or board gone since leaves the take in the gallery.
-func magicFill(ctx context.Context, tx pgx.Tx, run model.Run, takeID string) error {
+// block or board gone since leaves the take in the gallery. A sheet drawn in a spec (API 1.128) is cut: its panels
+// found on the picture at key (sheetFound) go with the spec on the asset's specs and back on the run's row.
+func magicFill(ctx context.Context, tx pgx.Tx, store storage.Store, run model.Run, takeID, key string) error {
 	var boardID, block string
 	var asset, label, panel *string
 	var first bool
-	err := tx.QueryRow(ctx, `SELECT board_id::text, block, asset, label, first, panel FROM magic_runs WHERE run_id = $1
-		AND owner_id = $2`, run.ID, run.OwnerID).Scan(&boardID, &block, &asset, &label, &first, &panel)
+	var spec *magic.SheetSpec
+	err := tx.QueryRow(ctx, `SELECT board_id::text, block, asset, label, first, panel, spec FROM magic_runs WHERE run_id = $1
+		AND owner_id = $2`, run.ID, run.OwnerID).Scan(&boardID, &block, &asset, &label, &first, &panel, &spec)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	} else if err != nil {
@@ -2180,6 +2181,13 @@ func magicFill(ctx context.Context, tx pgx.Tx, run model.Run, takeID string) err
 	if asset != nil { // a view Make views made joins the asset's sheet, named (a sheet first, API 1.127)
 		if !addView(doc, *asset, takeID, deref(label), first) {
 			return nil
+		}
+		if spec != nil {
+			sheetFound(ctx, store, key, spec)
+			if _, err := tx.Exec(ctx, `UPDATE magic_runs SET spec = $2 WHERE run_id = $1`, run.ID, spec); err != nil {
+				return err
+			}
+			addSpec(doc, *asset, takeID, spec)
 		}
 	} else if b := findBlock(doc, block); b == nil || slices.Contains(b.Takes, takeID) || len(b.Takes) >= 200 {
 		return nil
@@ -2275,8 +2283,9 @@ func withRunTakes(ctx context.Context, tx pgx.Tx, boardID string, doc magic.Doc)
 		Kind          string
 		First         bool
 		Panel         *string
+		Spec          *magic.SheetSpec
 	}
-	rows, err := collect[made](ctx, tx, `SELECT m.block, o.take_id::text, m.asset, m.label, t.kind::text, m.first, m.panel FROM magic_runs m
+	rows, err := collect[made](ctx, tx, `SELECT m.block, o.take_id::text, m.asset, m.label, t.kind::text, m.first, m.panel, m.spec FROM magic_runs m
 		JOIN run_outputs o ON o.run_id = m.run_id JOIN takes t ON t.id = o.take_id AND t.deleted_at IS NULL
 		WHERE m.board_id = $1 ORDER BY m.created_at, o.idx`, boardID)
 	if err != nil || len(rows) == 0 {
@@ -2285,7 +2294,9 @@ func withRunTakes(ctx context.Context, tx pgx.Tx, boardID string, doc magic.Doc)
 	doc = doc.Clone()
 	for _, r := range rows {
 		if r.Asset != nil {
-			addView(doc, *r.Asset, r.TakeID, deref(r.Label), r.First)
+			if addView(doc, *r.Asset, r.TakeID, deref(r.Label), r.First) && r.Spec != nil {
+				addSpec(doc, *r.Asset, r.TakeID, r.Spec) // API 1.128: with its spec and found boxes
+			}
 		} else if b := findBlock(doc, r.Block); b != nil && !slices.Contains(b.Takes, r.TakeID) && len(b.Takes) < 200 &&
 			takeFits(b.Kind, r.Kind) {
 			b.Takes = append(b.Takes, r.TakeID)

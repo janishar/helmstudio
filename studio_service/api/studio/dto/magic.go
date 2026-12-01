@@ -65,6 +65,9 @@ type MagicViewsCreate struct {
 	First  *bool   `json:"first,omitempty"`
 	// API 1.127 (plan 52): a freeform asset's pictures' prompts, by their index in views
 	Prompts []string `json:"prompts,omitempty"`
+	// API 1.128 (plan 57): the sheet's boxes, or the layout to start from (absent: the asset's spec, else its kind's)
+	Spec   *magic.SheetSpec `json:"spec,omitempty"`
+	Layout *string          `json:"layout,omitempty"`
 }
 
 // Validate requires the revision and at most 6 named views, each once (none: the asset's sheet).
