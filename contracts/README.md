@@ -4831,6 +4831,21 @@ later phase of the same version.
   (top row, first of four: `{x: 0, y: 0, w: 0.25, h: 0.5}`), a place's wide view (top left of the 2 × 2:
   `{x: 0, y: 0, w: 0.5, h: 0.5}`); its role line names the cell (`<image2> is the front view of Nia.`, `<image1> is
   the wide view of Rainy street.`). A shot made from a frame, an image block and every other run send the whole sheet.
+  **The cell from the panel's words** (owner 2026-12-01: "yes build the angle pick from panel words"): the frame's
+  prompt and the panel's camera and action pick another cell (case-insensitive, whole words); the crop and the role
+  line always name the same cell; a tie or no match is the default above:
+
+  | Sheet | Words | Cell (`crop`) | Role words |
+  |---|---|---|---|
+  | character | from behind, back view, rear view, back to (the) camera, walks / walking / walk away | back view `{x: 0.75, y: 0, w: 0.25, h: 0.5}` | the back view of Nia |
+  | character, prop | profile, side view, side-on, from the side | left profile `{x: 0.25, …}` / side view `{x: 0.25, …}` | the side view of Nia |
+  | character | close-up, close up, closeup, face, head shot, headshot | head facing the camera `{x: 0, y: 0.5, w: 1/3, h: 0.5}` | a head close-up of Nia |
+  | prop | from behind, back view, rear view | back view `{x: 0.5, y: 0, w: 0.25, h: 0.5}` | the back view of Lamp |
+  | prop | top view, top-down, overhead, from above | top view `{x: 0.75, y: 0, w: 0.25, h: 0.5}` | the top view of Lamp |
+  | prop | close-up, close up, closeup, detail | its detail `{x: 0, y: 0.5, w: 0.5, h: 0.5}` | a close-up of the detail of Lamp |
+  | place | reverse angle, reverse shot, reverse view | reverse angle `{x: 0.5, y: 0, w: 0.5, h: 0.5}` | the reverse angle of Rainy street |
+
+  A place's key area and plan are never sent to a panel.
 - **A reference only**: a sheet is never a shot's first or last frame. An asset picked as `first` or `last` sends its
   first sheet take that is not a sheet; with only sheets the run is refused, 422 `Shot 2: Mara has only a sheet: add a
   Front view for a first frame` (`… for a last frame`). The web's view menu never offers a sheet as a frame.

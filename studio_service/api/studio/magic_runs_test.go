@@ -653,3 +653,39 @@ func TestSheetCells(t *testing.T) {
 		t.Fatal("an image block sends the whole sheet:", rows)
 	}
 }
+
+// The cell is picked from the panel's own words (owner 2026-12-01: "yes build the angle pick from panel words"): the
+// crop and the role line pick the same cell; a tie or nothing found is the default.
+func TestSheetCellPick(t *testing.T) {
+	nia := &magic.Asset{ID: "a1", Kind: "character", Name: "Nia", Sheet: []string{"m1"}, Views: map[string]string{"m1": "Turnaround"}}
+	lamp := &magic.Asset{ID: "a2", Kind: "prop", Name: "Lamp", Sheet: []string{"l1"}, Views: map[string]string{"l1": "Prop sheet"}}
+	street := &magic.Asset{ID: "a3", Kind: "place", Name: "Rainy street", Sheet: []string{"s1"}, Views: map[string]string{"s1": "Place sheet"}}
+	cases := []struct {
+		a              *magic.Asset
+		prompt, camera string
+		action         string
+		crop, words    string
+	}{
+		{nia, "Night", "", "Nia checks the road", "map[h:0.5 w:0.25 x:0 y:0]", "the front view of Nia"},
+		{nia, "Night", "Wide, from behind", "Nia waits", "map[h:0.5 w:0.25 x:0.75 y:0]", "the back view of Nia"},
+		{nia, "Night", "", "Nia WALKS AWAY down the road", "map[h:0.5 w:0.25 x:0.75 y:0]", "the back view of Nia"},
+		{nia, "Nia in profile", "", "", "map[h:0.5 w:0.25 x:0.25 y:0]", "the side view of Nia"},
+		{nia, "Night", "Close-up", "rain on her face", "map[h:0.5 w:0.3333333333333333 x:0 y:0.5]", "a head close-up of Nia"},
+		{nia, "Night", "Close-up from behind", "", "map[h:0.5 w:0.25 x:0 y:0]", "the front view of Nia"},     // a tie
+		{nia, "Night", "", "Nia faces the backstreet", "map[h:0.5 w:0.25 x:0 y:0]", "the front view of Nia"}, // whole words only
+		{lamp, "Night", "Overhead", "", "map[h:0.5 w:0.25 x:0.75 y:0]", "the top view of Lamp"},
+		{lamp, "Night", "Close-up", "", "map[h:0.5 w:0.5 x:0 y:0.5]", "a close-up of the detail of Lamp"},
+		{street, "Night", "Reverse angle", "", "map[h:0.5 w:0.5 x:0.5 y:0]", "the reverse angle of Rainy street"},
+		{street, "Night", "Close-up from behind", "", "map[h:0.5 w:0.5 x:0 y:0]", "the wide view of Rainy street"},
+	}
+	w := packWords(t, "<image{n}>")
+	for i, c := range cases {
+		b := panelBlock(block("frame", 96, `{"prompt":"`+c.prompt+`"}`), magic.Panel{ID: "p1", Length: 96, Camera: c.camera, Action: c.action}, "film")
+		take := c.a.Sheet[0]
+		crop, words := sheetCell(b, c.a, take)
+		line := roleLine(w, b, c.a, take, "<image1>", "", "")
+		if fmt.Sprint(crop) != c.crop || words != c.words || line != "<image1> is "+c.words+"." {
+			t.Errorf("%d: %v %q %q", i, crop, words, line)
+		}
+	}
+}

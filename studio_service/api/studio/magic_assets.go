@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -103,25 +104,67 @@ var sheetLayout = map[string]string{
 	"place":     "the location sheet of {name}: one place in four panels (wide, reverse angle, key area, top-down plan)",
 }
 
-// sheetCells are the cell of each kind's sheet a frame's picture run sends, as a crop (Image inputs) and its role
-// words (owner 2026-12-01: a panel came back as the sheets pasted together): a character's and a prop's front view
-// (top row, first of four), a place's wide view (top left of its 2 × 2).
-var sheetCells = map[string]struct {
+// sheetCut is one cell of a sheet: its crop, its role words and the panel words that pick it (nil: the default).
+type sheetCut struct {
 	X, Y, W, H float64
 	Words      string
-}{
-	"character": {0, 0, 0.25, 0.5, "the front view of {name}"},
-	"prop":      {0, 0, 0.25, 0.5, "the front view of {name}"},
-	"place":     {0, 0, 0.5, 0.5, "the wide view of {name}"},
+	Pick       *regexp.Regexp
+}
+
+// cellWords matches any of the word lists' phrases, case-insensitive, whole words.
+func cellWords(alts string) *regexp.Regexp { return regexp.MustCompile(`(?i)\b(?:` + alts + `)\b`) }
+
+// sheetCells are the cells of each kind's sheet a frame's picture run sends, as a crop (Image inputs) and its role
+// words (owner 2026-12-01: a panel came back as the sheets pasted together), the first the default: the panel's own
+// words pick another (owner 2026-12-01: "yes build the angle pick from panel words"). A character: front, back (top
+// row, fourth of four), left profile (second), the head close-up facing the camera (bottom row, first of three); a
+// prop: front, side, back, top, the close-up of its detail (bottom row, left half); a place: wide, reverse angle (top
+// right of its 2 × 2; never the plan).
+var sheetCells = map[string][]sheetCut{
+	"character": {
+		{0, 0, 0.25, 0.5, "the front view of {name}", nil},
+		{0.75, 0, 0.25, 0.5, "the back view of {name}", cellWords(`from behind|back view|rear view|back to (?:the )?camera|walks away|walking away|walk away`)},
+		{0.25, 0, 0.25, 0.5, "the side view of {name}", cellWords(`profile|side view|side-on|from the side`)},
+		{0, 0.5, 1.0 / 3, 0.5, "a head close-up of {name}", cellWords(`close-up|close up|closeup|face|head shot|headshot`)},
+	},
+	"prop": {
+		{0, 0, 0.25, 0.5, "the front view of {name}", nil},
+		{0.25, 0, 0.25, 0.5, "the side view of {name}", cellWords(`profile|side view|side-on|from the side`)},
+		{0.5, 0, 0.25, 0.5, "the back view of {name}", cellWords(`from behind|back view|rear view`)},
+		{0.75, 0, 0.25, 0.5, "the top view of {name}", cellWords(`top view|top-down|overhead|from above`)},
+		{0, 0.5, 0.5, 0.5, "a close-up of the detail of {name}", cellWords(`close-up|close up|closeup|detail`)},
+	},
+	"place": {
+		{0, 0, 0.5, 0.5, "the wide view of {name}", nil},
+		{0.5, 0, 0.5, 0.5, "the reverse angle of {name}", cellWords(`reverse angle|reverse shot|reverse view`)},
+	},
+}
+
+// pickCell is the cell of cells that words pick: the one cell whose words match; the default (the first) when none
+// or several do.
+func pickCell(cells []sheetCut, words string) sheetCut {
+	pick, n := cells[0], 0
+	for _, c := range cells[1:] {
+		if c.Pick.MatchString(words) {
+			pick, n = c, n+1
+		}
+	}
+	if n != 1 {
+		return cells[0]
+	}
+	return pick
 }
 
 // sheetCell is the crop of take, asset a's picture, when a frame's run sends it as one cell (b a frame, take a
-// sheet), and the cell's words; nil otherwise.
+// sheet), and the cell's words; nil otherwise. The cell is picked from the frame's words and its panel's camera and
+// action (pickCell), so the crop and the role line agree.
 func sheetCell(b *magic.Block, a *magic.Asset, take string) (map[string]any, string) {
-	c, ok := sheetCells[a.Kind]
+	cells, ok := sheetCells[a.Kind]
 	if !ok || b.Kind != "frame" || !isSheet(a.Views[take]) {
 		return nil, ""
 	}
+	pan, _ := b.Request["panel"].(map[string]any)
+	c := pickCell(cells, strings.Join([]string{reqString(b.Request, "prompt"), reqString(pan, "camera"), reqString(pan, "action")}, " "))
 	return map[string]any{"x": c.X, "y": c.Y, "w": c.W, "h": c.H}, strings.ReplaceAll(c.Words, "{name}", a.Name)
 }
 
