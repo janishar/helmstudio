@@ -270,7 +270,7 @@ def test_a_turbo_sets_its_steps_and_magic_runs_references_on_turbo_4():
     at 4 steps, while Create keeps the workflow's own (Turbo, 8)."""
     params = pack.load(PACK, "native")[1]["minimax-h3/generate"][0]["params"]
     lora = next(p for p in params if p["name"] == "lora")
-    assert lora["sets"] == {"turbo": {"steps": 8}, "turbo4": {"steps": 4}}
+    assert lora["sets"] == {"none": {"steps": 20}, "turbo": {"steps": 8}, "turbo4": {"steps": 4}}
     refs = json.loads((PACK / "workflows" / "3-minimax-h3-references.json").read_text())
     assert refs["standard"]["defaults"] == {"generate.lora": "turbo4", "generate.steps": 4}
     own = refs["nodes"]["generate"]["params"]

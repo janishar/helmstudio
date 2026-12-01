@@ -334,7 +334,7 @@ def schema_errors(n: dict) -> list[str]:
         sets = p.get("sets", {})  # API 1.127: option sets
         if set(sets) - set(p.get("enum", [])) or any(p["name"] in x or set(x) - set(params) for x in sets.values()):
             out.append(f"{p['name']}: sets must key values of its enum and name other params of the node")
-        named ={i["name"] for i in n["inputs"] if i.get("optional")} | {q["name"] for q in n["params"] if q["type"] == "rows"}
+        named = {i["name"] for i in n["inputs"] if i.get("optional")} | {q["name"] for q in n["params"] if q["type"] == "rows"}
         for w, by in p.get("addons_with", {}).items():
             if w not in named:
                 out.append(f"{p['name']}: addons_with must name optional inputs or rows params of the node ({w})")

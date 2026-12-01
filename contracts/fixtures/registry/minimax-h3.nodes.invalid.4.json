@@ -379,6 +379,9 @@
             "turbo4": "4 steps, fastest"
           },
           "sets": {
+            "none": {
+              "steps": 20
+            },
             "turbo": {
               "steps": 8
             },

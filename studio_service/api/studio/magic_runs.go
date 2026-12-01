@@ -2298,7 +2298,7 @@ func recentRate(ctx context.Context, tx pgx.Tx, ownerID, workflowID, host, varia
 	rows, err := collect[take](ctx, tx, `SELECT (made_with->>'render_s')::float8, coalesce(width, 0)::float8,
 		coalesce(height, 0)::float8, coalesce((video->>'duration_s')::float8, (audio->>'duration_s')::float8, 0)
 		FROM takes WHERE owner_id = $1 AND made_with->>'workflow_id' = $2 AND made_with->>'host' = $3
-		AND coalesce(made_with->'model'->>'variant', '') = $4 AND made_with->'inputs' @> $5::jsonb
+		AND coalesce(made_with->'model'->>'variant', '') = $4 AND coalesce(made_with->'inputs', '{}'::jsonb) @> $5::jsonb
 		AND made_with ? 'render_s' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 5`, ownerID, workflowID, host, variant,
 		held)
 	if err != nil {

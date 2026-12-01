@@ -2318,7 +2318,7 @@ graph is saved first: "Save" for one's own, "Save as my workflow" for a template
   param's menu (`none` → `the model as it is`); the menu lists the values with their lines.
 - **Option sets** (`ParamSchema.sets`, enum only, API 1.127, alpha.10; owner 2026-12-01: "yes set steps
   automatically"): value → {another param of the same node: value} that picking it sets too (MiniMax H3's `lora`:
-  `turbo` → {steps: 8}, `turbo4` → {steps: 4}). Create's form and Magic's Advanced set them when the value is picked;
+  `none` → {steps: 20}, `turbo` → {steps: 8}, `turbo4` → {steps: 4}). Create's form and Magic's Advanced set them when the value is picked;
   the user may change them after. Studio's resolver sets them on a run whose inputs name the param but not them (the
   Assistant's or helm mcp's `run_workflow` with only the LoRA; a Magic block's Advanced with only the LoRA wins over
   the model's `defaults`, below). A value without an entry sets nothing. `make contracts-check` checks each key is a

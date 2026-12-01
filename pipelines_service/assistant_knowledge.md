@@ -192,8 +192,9 @@ Magic boards:
 - "Use turbo" (or dev, distilled, fp8) means the model's variant: request.advanced {"model.variant": "turbo"}, one of
   that param's values (absent: the workflow's own, Qwen Image's base). A run's variant is in its run history; its
   estimate follows it (no runs of yours at that variant yet: time unknown).
-- Some Advanced values set others (MiniMax H3's generate.lora: turbo sets 8 steps, turbo4 4); name steps to change
-  them. Magic's MiniMax H3 References runs turbo4 at 4 steps by default; the best look is turbo or none (20-50 steps).
+- Some Advanced values set others (MiniMax H3's generate.lora: none sets 20 steps, turbo 8, turbo4 4); name steps to
+  change them. Magic's MiniMax H3 References runs turbo4 at 4 steps by default; a References run_workflow sets
+  generate.lora turbo4 unless the user asks for the best look (turbo, or none at 20-50 steps); steps follow.
 - A dialogue is a voice block with request.turns [{speaker: an asset id, text}] (no line, no "@name:" script); each
   speaker needs a voice (show_board assets: voice_id). A sound with request.loop repeats to fill its block.
 - A character's voice: design_voice {asset, design (from its note: sex, age, tone, accent, pace), line} saves a

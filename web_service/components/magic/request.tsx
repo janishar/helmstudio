@@ -875,6 +875,16 @@ export function RequestForm({
   if (kind?.off) return <p className="m-0 text-[13px] text-t2">{kind.off}</p>;
   const adv = advancedOf(model, req);
   const advValues = (req.advanced ?? {}) as Record<string, unknown>;
+  // API 1.127 (Option sets): what a path runs with when Advanced leaves it out: a named sibling's sets, else its default
+  const implied = (vals: Record<string, unknown>, p: string): unknown => {
+    const [n, name] = p.split(".");
+    for (const a of adv) {
+      if (a.path.split(".")[0] !== n || !(a.path in vals)) continue;
+      const s = a.param.sets?.[String(vals[a.path])];
+      if (s && name in s) return s[name];
+    }
+    return adv.find((x) => x.path === p)?.param.default;
+  };
   const others = models.filter((m) => m.workflow_id !== model?.workflow_id).map((m) => m.name);
   // a dialogue's lines take the place of the line and the voice (API 1.89)
   const fields = (kind?.fields ?? []).filter((f) => !req.turns || (f !== "line" && f !== "voice"));
@@ -1000,10 +1010,10 @@ export function RequestForm({
           </summary>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 pt-1.5">
             {adv.map(({ path, param }) => {
-              const value = advValues[path] ?? param.default;
+              const value = advValues[path] ?? implied(advValues, path);
               const put = (v: unknown) => {
                 const next = { ...advValues };
-                if (v === param.default || v === "" || v === undefined) delete next[path];
+                if (v === implied(next, path) || v === "" || v === undefined) delete next[path];
                 else next[path] = v;
                 // API 1.127 (Option sets): a Turbo also sets its steps
                 const node = path.split(".")[0];

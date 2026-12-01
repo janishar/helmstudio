@@ -174,7 +174,7 @@ func TestMagicH3References(t *testing.T) {
 
 // API 1.127 (owner 2026-12-01: "make tubo4 as deafult in magic"): an H3 References block runs Turbo 4 at 4 steps,
 // shown as Advanced's defaults; an Advanced Turbo gets its 8 steps, Advanced steps alone keep Turbo 4, an Advanced
-// no LoRA keeps the 4 steps; Create's workflow keeps Turbo at 8.
+// no LoRA gets 20; Create's workflow keeps Turbo at 8.
 func TestMagicH3ReferencesTurbo4(t *testing.T) {
 	w := canonical(t, "minimax-h3.", "mac.native", "minimax-h3-references")
 	defaults := map[string]any{}
@@ -192,7 +192,7 @@ func TestMagicH3ReferencesTurbo4(t *testing.T) {
 		``:                                      "turbo4 4",
 		`,"advanced":{"generate.lora":"turbo"}`: "turbo 8",
 		`,"advanced":{"generate.steps":6}`:      "turbo4 6",
-		`,"advanced":{"generate.lora":"none"}`:  "none 4",
+		`,"advanced":{"generate.lora":"none"}`:  "none 20",
 		`,"advanced":{"generate.lora":"turbo","generate.steps":5}`: "turbo 5",
 	} {
 		shot := block("video", 120, `{"prompt":"x","model":"minimax-h3-references"`+adv+`}`)
@@ -207,7 +207,7 @@ func TestMagicH3ReferencesTurbo4(t *testing.T) {
 	}
 	// a run's inputs (the Assistant's or helm mcp's run_workflow) naming only the LoRA get its steps
 	refs := []any{map[string]any{"image": map[string]any{"take_id": pic}}}
-	for in, want := range map[string]string{"turbo4": "4", "none": "8"} {
+	for in, want := range map[string]string{"turbo4": "4", "none": "20"} {
 		nodes, detail := resolve(w, map[string]any{"generate.lora": in, "generate.refs": refs})
 		if got := fmt.Sprint(nodes["generate"].Params["steps"]); detail != "" || got != want {
 			t.Fatal(in, got, detail)

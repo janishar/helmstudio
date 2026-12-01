@@ -76,9 +76,10 @@ How to choose:
   grows linearly with steps; memory does not. [pack]
 - `generate.lora`: none | turbo | turbo4. Turbo needs the Turbo LoRA add-on (References: the Turbo Ref LoRA add-on); use 8
   steps; adds about 4.5 GB on a Mac; strength fixed at 1. turbo4: References only (refused without a reference), the
-  Turbo 4 Ref LoRA add-on, 4 steps, Mac (Base) only, the same +4.5 GB. Setting the LoRA alone sets its steps (turbo 8,
-  turbo4 4); name steps to change them. Magic runs References on turbo4 at 4 steps unless its Advanced says
-  otherwise (owner 2026-12-01); Create keeps the workflow's turbo at 8. [pack] [lightx2v]
+  Turbo 4 Ref LoRA add-on, 4 steps, Mac (Base) only, the same +4.5 GB. Setting the LoRA alone sets its steps (none 20,
+  turbo 8, turbo4 4); name steps to change them. Magic runs References on turbo4 at 4 steps unless its Advanced says
+  otherwise (owner 2026-12-01); Create's form keeps the workflow's turbo at 8. A References run_workflow sets
+  generate.lora turbo4 unless the user asks for the best look; steps follow. [pack] [lightx2v]
 - Mac only (Base), the Advanced section [pack]:
   - `generate.layers`: 35-50 (50 exact, 45 fast, 40 aggressive); fewer is faster and holds less memory.
   - `generate.reuse`: 1-3 (1 every step fresh, 2 fast, 3 aggressive). At 7 steps or fewer, reuse above 1 leaves very

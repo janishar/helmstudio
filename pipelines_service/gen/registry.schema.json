@@ -440,7 +440,7 @@
               "$ref": "messages/defs.schema.json#/$defs/paramValue"
             }
           },
-          "description": "from API 1.127 (contracts/README.md, Option sets), enum only: value -> {another param of the same node: value} that choosing it sets too (model.yaml `sets`; MiniMax H3's lora: turbo -> {steps: 8}, turbo4 -> {steps: 4}). A form sets them when the value is picked (the user may change them after); studio sets them when a run's inputs, or a Magic block's Advanced, name the param but not them. Absent = none"
+          "description": "from API 1.127 (contracts/README.md, Option sets), enum only: value -> {another param of the same node: value} that choosing it sets too (model.yaml `sets`; MiniMax H3's lora: none -> {steps: 20}, turbo -> {steps: 8}, turbo4 -> {steps: 4}). A form sets them when the value is picked (the user may change them after); studio sets them when a run's inputs, or a Magic block's Advanced, name the param but not them. Absent = none"
         }
       },
       "dependentRequired": {
