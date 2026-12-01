@@ -244,6 +244,7 @@ describe("sheet boxes", () => {
     giveName("Pegasus");
     fireEvent.click(rows[0]);
     await waitFor(() => expect(chip("Pegasus")).toBeTruthy());
+    expect(within(dlg).queryByText("Name taken")).toBeNull(); // a change that went through clears it
     rows = menu("Pegasus");
     fireEvent.click(rows[1]);
     await waitFor(() => expect(chip("Pegasus")).toBeNull());

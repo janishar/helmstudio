@@ -105,6 +105,8 @@ export function SheetBoxes({
   const mine = saved.list.filter((l) => l.kind === x.kind);
   const shown = mine.find((l) => key(l.spec as SheetSpec) === key(spec));
   const fail = (e: unknown) => setError(message(e));
+  /** a saved layout changed: the list read again, an earlier Name taken gone */
+  const done = () => (setError(""), saved.load());
   const savedChips = mine.map((l) => (
     <button
       key={l.id}
@@ -126,14 +128,14 @@ export function SheetBoxes({
                       params: { path: { layout_id: l.id } },
                       body: { name },
                     }),
-                  ).then(saved.load, fail);
+                  ).then(done, fail);
               }),
             remove: () =>
               void ok(
                 api.DELETE("/v1/studio/magic/sheet-layouts/{layout_id}", {
                   params: { path: { layout_id: l.id } },
                 }),
-              ).then(saved.load, fail),
+              ).then(done, fail),
           }),
         )
       }
@@ -282,7 +284,7 @@ export function SheetBoxes({
                   api.POST("/v1/studio/magic/sheet-layouts", {
                     body: { name, spec: bare(spec) as S<"MagicSheetSpec"> },
                   }),
-                ).then(saved.load, fail);
+                ).then(done, fail);
             })
           }
         >
