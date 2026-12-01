@@ -172,6 +172,18 @@ async def read(value: dict, owner: str, fetch, media: bool = False) -> Image.Ima
     return await asyncio.to_thread(decode, data, take_id)
 
 
+def cut(img, crop: dict | None):
+    """`img` cut to `crop` (API 1.127, README Image inputs: {x, y, w, h} fractions from its top left), to whole
+    pixels, at least 1 × 1; without a crop (or not an image) as it is."""
+    if not crop or not isinstance(img, Image.Image):
+        return img
+    w, h = img.size
+    left, top = min(round(crop["x"] * w), w - 1), min(round(crop["y"] * h), h - 1)
+    right = min(max(round((crop["x"] + crop["w"]) * w), left + 1), w)
+    bottom = min(max(round((crop["y"] + crop["h"]) * h), top + 1), h)
+    return img.crop((left, top, right, bottom))
+
+
 def media(specs: list[dict], params: dict) -> list[str]:
     """The names of the `media` params of `params` that hold a take, and of the rows params with a `media` item
     field (API 1.22, README Media inputs: rows of media) that hold items."""
@@ -226,6 +238,6 @@ async def load(specs: list[dict], params: dict, owner: str, fetch) -> dict:
     for v in values(specs, params):
         if v["key"] not in pics:
             pics[v["key"]] = await read(v, owner, fetch)
-    out = walk(specs, params, lambda v: pics[v["key"]], ("Image",))
+    out = walk(specs, params, lambda v: cut(pics[v["key"]], v.get("crop")), ("Image",))
     take = lambda v: {"take_id": v["take_id"], "mp4" if video(v) else "image": pics[v["key"]]}
     return walk(specs, out, take, ("Media",))

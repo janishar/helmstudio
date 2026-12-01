@@ -350,8 +350,7 @@ func TestMagicPrompt(t *testing.T) {
 	frame := block("frame", 96, `{"prompt":"Night, rain.","refs":[{"asset":"a1"},{"asset":"a2"},{"asset":"a3"}]}`)
 	p := magic.Panel{ID: "p1", Length: 96, Action: "@mara checks the road", Camera: "Wide, low, push in"}
 	empty := magic.Panel{ID: "p2", Length: 96, Action: "Rain on the glass"}
-	mara := "<image1> is the turnaround sheet of Mara: one character shown in several views (top row four full-body " +
-		"views: front, left profile, right profile, back; bottom row three head close-ups: front, turned left, turned right)."
+	mara := "<image1> is the front view of Mara." // a frame's run sends a sheet's one cell (sheetCell)
 	once := func(name, tag string) string {
 		return " Exactly one " + name + " from " + tag + " appears, drawn once, in the single view that suits the camera."
 	}
@@ -362,8 +361,7 @@ func TestMagicPrompt(t *testing.T) {
 		want    string
 	}{
 		{panelBlock(frame, p, "film"), "<image{n}>", []string{"a1", "a2"},
-			"Night, rain. Wide, low, push in. Mara <image1> checks the road. " + mara + " <image2> is the location sheet of " +
-				"Bus stop: one place in four panels (wide, reverse angle, key area, top-down plan). A new picture: <image1> and <image2> are reference material only (their look and layout), not the canvas." + once("Mara", "<image1>") +
+			"Night, rain. Wide, low, push in. Mara <image1> checks the road. " + mara + " <image2> is the wide view of Bus stop. A new picture: <image1> and <image2> are reference material only (their look and layout), not the canvas." + once("Mara", "<image1>") +
 				" Show one view of Bus stop from <image2>. The result is one single full-frame picture of this moment, a new shot, laid out as one image."},
 		{panelBlock(frame, p, "sketch"), "", []string{"a1"},
 			"A storyboard sketch: loose pencil lines, black and white. Night, rain. Wide, low, push in. Mara checks the road. " +
@@ -373,10 +371,7 @@ func TestMagicPrompt(t *testing.T) {
 		{panelBlock(frame, empty, "film"), "", nil, "Night, rain. Rain on the glass. With Bus stop."},
 		// MiniMax H3 Image (ref-en): each picture a <Subject N> taken from it, the scene naming it, once in a single pose
 		{panelBlock(frame, p, "film"), "<Picture {n}>", []string{"a1", "a2"},
-			"<Subject 1> is Mara, taken from <Picture 1>, the turnaround sheet of Mara: one character shown in several views " +
-				"(top row four full-body views: front, left profile, right profile, back; bottom row three head close-ups: " +
-				"front, turned left, turned right). <Subject 2> is Bus stop, taken from <Picture 2>, the location sheet of " +
-				"Bus stop: one place in four panels (wide, reverse angle, key area, top-down plan). Night, rain. Wide, low, " +
+			"<Subject 1> is Mara, taken from <Picture 1>. <Subject 2> is Bus stop, taken from <Picture 2>. Night, rain. Wide, low, " +
 				"push in. <Subject 1> checks the road. A new picture; the subjects come from their pictures, which are not the canvas. <Subject 1> appears exactly once, in a single pose. Show one view of <Subject 2>. The result is one single full-frame picture of this moment, a new shot, laid out as one image."},
 		{block("video", 96, `{"prompt":"@mara runs, @fox follows"}`), "", nil, "Mara runs, Fox follows"},
 	}
@@ -635,5 +630,26 @@ func TestCanvasIsNotAnInput(t *testing.T) {
 	w2, h2, f2 := 1080, 1920, 30
 	if madeAt(d, b, []magicRunRow{{Block: "s1", Takes: []string{t1}, Width: &w2, Height: &h2, FPS: &f2}}) != nil {
 		t.Fatal("made at the board's canvas")
+	}
+}
+
+// A frame's run sends a sheet as its one cell (owner 2026-12-01: a panel came back as the sheets pasted together): a
+// character's front view, a place's wide view; a named view and the Look go whole; a shot sends the whole sheet.
+func TestSheetCells(t *testing.T) {
+	d := magic.Doc{Target: board, Assets: []*magic.Asset{
+		{ID: "a1", Kind: "character", Name: "Mara", Sheet: []string{"m1"}, Views: map[string]string{"m1": "Turnaround"}},
+		{ID: "a2", Kind: "place", Name: "Bus stop", Sheet: []string{"s1"}, Views: map[string]string{"s1": "Place sheet"}},
+		{ID: "a3", Kind: "prop", Name: "Fox", Sheet: []string{"f1"}, Views: map[string]string{"f1": "Front"}}}}
+	pics := magicPics{Refs: []string{"m1", "s1", "f1", "k1"}, RefAssets: []string{"a1", "a2", "a3", lookMark}}
+	frame := panelBlock(block("frame", 96, `{"prompt":"Night"}`), magic.Panel{ID: "p1", Length: 96}, "film")
+	rows := standardInputs(qwen(t), d, frame, pics, "", 1)["encode.refs"].([]any)
+	crop := func(i int) any { return rows[i].(map[string]any)["image"].(map[string]any)["crop"] }
+	if fmt.Sprint(crop(0)) != "map[h:0.5 w:0.25 x:0 y:0]" || fmt.Sprint(crop(1)) != "map[h:0.5 w:0.5 x:0 y:0]" ||
+		crop(2) != nil || crop(3) != nil {
+		t.Fatal(rows)
+	}
+	rows = standardInputs(qwen(t), d, block("image", 96, `{"prompt":"Night"}`), pics, "", 1)["encode.refs"].([]any)
+	if crop(0) != nil || crop(1) != nil {
+		t.Fatal("an image block sends the whole sheet:", rows)
 	}
 }

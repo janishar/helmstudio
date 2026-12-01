@@ -4180,6 +4180,14 @@ export interface components {
         ImageRef: {
             /** Format: uuid */
             take_id: string;
+            crop?: components["schemas"]["ImageCrop"];
+        };
+        /** @description API 1.127 (contracts/README.md, Image inputs): the part of the image the run reads, as fractions of its width and height from its top left (x + w and y + h at most 1; else 422 `<path>: crop must lie inside the image`); the runner cuts it after decoding */
+        ImageCrop: {
+            x: number;
+            y: number;
+            w: number;
+            h: number;
         };
         /**
          * @description A Lora value (a rows item field of ref kind `Lora`): a LoRA the caller can use, by id; never a path, key or URL.

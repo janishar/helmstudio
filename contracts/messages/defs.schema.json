@@ -87,6 +87,42 @@
       "properties": {
         "take_id": {
           "$ref": "#/$defs/uuid"
+        },
+        "crop": {
+          "$ref": "#/$defs/imageCrop"
+        }
+      }
+    },
+    "imageCrop": {
+      "type": "object",
+      "description": "API 1.127 (contracts/README.md, Image inputs): the part of the image the run reads, as fractions of its width and height from its top left (x + w and y + h at most 1); the runner cuts it after decoding. Magic sends a sheet's one cell this way (a character's or a prop's front view, a place's wide view)",
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "w": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "h": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -139,6 +175,10 @@
           "minLength": 1,
           "maxLength": 200,
           "description": "the object's ETag (quotes stripped) from studio's HEAD when it resolved the run; with the key, the content's identity for the runner's cache"
+        },
+        "crop": {
+          "$ref": "#/$defs/imageCrop",
+          "description": "API 1.127: the ref's crop, as the client wrote it; width and height stay the whole object's"
         }
       }
     },

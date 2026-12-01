@@ -1683,6 +1683,11 @@ A batch runs one workflow once per row of inputs. Studio owns the API and the ba
 - **Over HTTP** (RunRequest.inputs, batch rows, `made_with`, `reuse`, `use`) and in every pipelines message an Image
   value is `{"take_id": "<uuid>"}` (`imageRef`, closed): never an object key or a URL. Example:
   `"encode.refs": [{"image": {"take_id": "…"}}, {"image": {"take_id": "…"}}]`.
+- **A crop** (API 1.127): an Image value may carry `crop: {x, y, w, h}` (`imageCrop`), the part of the image the run
+  reads, as fractions of its width and height from its top left; `x + w` and `y + h` at most 1, else 422
+  `<path>: crop must lie inside the image`. Studio keeps it on the resolved value (its `width` / `height` stay the
+  whole object's); the runner cuts it after decoding (and after a JPEG's EXIF turn), to whole pixels, at least 1 × 1.
+  The take's lineage and `made_with` keep it. Magic sends a sheet's cell this way (Magic: sheets).
 - **Studio resolves** each one when it creates the run (Create, and `studio.runs.create` for a batch row), as the
   caller (row-level security): the take must be the caller's, completed, not deleted, `kind: image`; studio HEADs its
   object (it must exist) and takes its ETag (a run output's comes from `evt.run.output` `etag`; one recorded without it
@@ -4782,6 +4787,11 @@ later phase of the same version.
   (a remade sheet keeps the face), else its first sheet take; `reference: false` none.
 - **First**: a sheet's take goes first on the asset's sheet (`first`, default true; false appends it), so it is the
   asset's picture for @ picks, references and panel draws. Named views are appended as before.
+- **One cell into a frame** (owner 2026-12-01: a panel came back as the sheets pasted together): a frame's panel or
+  frame picture run sends an asset's sheet as one cell (`crop`, Image inputs): a character's or a prop's front view
+  (top row, first of four: `{x: 0, y: 0, w: 0.25, h: 0.5}`), a place's wide view (top left of the 2 × 2:
+  `{x: 0, y: 0, w: 0.5, h: 0.5}`); its role line names the cell (`<image2> is the front view of Nia.`, `<image1> is
+  the wide view of Rainy street.`). A shot made from a frame, an image block and every other run send the whole sheet.
 - **A reference only**: a sheet is never a shot's first or last frame. An asset picked as `first` or `last` sends its
   first sheet take that is not a sheet; with only sheets the run is refused, 422 `Shot 2: Mara has only a sheet: add a
   Front view for a first frame` (`… for a last frame`). The web's view menu never offers a sheet as a frame.

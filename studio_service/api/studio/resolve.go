@@ -272,14 +272,33 @@ func checkFrames(param registry.Param, value any) (any, string) {
 	return nil, fmt.Sprintf("%s is not on the frame grid %s + %sk up to %s", shown, format(low), format(step), format(high))
 }
 
-// imageRef returns an Image value as {"take_id": id}, or why it is not one.
+// imageRef returns an Image value as {"take_id": id} with its crop (API 1.127, {x, y, w, h} fractions inside the
+// image), or why it is not one.
 func imageRef(value any) (any, string) {
 	ref, ok := value.(map[string]any)
 	id, isText := ref["take_id"].(string)
-	if !ok || len(ref) != 1 || !isText || !utility.IsUUID(id) {
+	crop, cropped := ref["crop"]
+	if !ok || len(ref) != 1+btoi(cropped) || !isText || !utility.IsUUID(id) {
 		return nil, `must be {"take_id": <uuid>}`
 	}
-	return map[string]any{"take_id": id}, ""
+	out := map[string]any{"take_id": id}
+	if cropped {
+		c, ok := crop.(map[string]any)
+		x, y, w, h := cropNumber(c, "x"), cropNumber(c, "y"), cropNumber(c, "w"), cropNumber(c, "h")
+		if !ok || len(c) != 4 || x < 0 || y < 0 || w <= 0 || h <= 0 || x+w > 1+1e-9 || y+h > 1+1e-9 {
+			return nil, "crop must lie inside the image"
+		}
+		out["crop"] = map[string]any{"x": x, "y": y, "w": w, "h": h}
+	}
+	return out, ""
+}
+
+// cropNumber is a crop's field k, -1 when it is not a number.
+func cropNumber(c map[string]any, k string) float64 {
+	if v, ok := c[k].(float64); ok {
+		return v
+	}
+	return -1
 }
 
 // voiceRef returns a voice value as {"voice_id": id} (API 1.30: an own voice's UUID or a starter voice's

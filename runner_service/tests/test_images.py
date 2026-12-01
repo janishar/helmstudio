@@ -383,3 +383,17 @@ async def test_an_image_output_writes_its_thumb_before_the_png_and_reports_it():
         "height": 512,
         "bytes": len(webp),
     }
+
+
+async def test_a_crop_cuts_each_value_of_one_read():  # API 1.127: a sheet's cell, the same take whole beside it
+    buf = io.BytesIO()
+    img = Image.new("RGB", (40, 20), "red")
+    img.paste(Image.new("RGB", (10, 10), "blue"), (0, 0))
+    img.save(buf, "PNG")
+    data, v = buf.getvalue(), None
+    store = store_of((v := ref(data), data))
+    cell = v | {"crop": {"x": 0, "y": 0, "w": 0.25, "h": 0.5}}
+    out = await images.load([ROWS], {"refs": [{"image": cell}, {"image": v}]}, OWNER, store.get)
+    a, b = out["refs"][0]["image"], out["refs"][1]["image"]
+    assert a.size == (10, 10) and a.getpixel((9, 9)) == (0, 0, 255) and b.size == (40, 20)
+    assert images.cut(img, {"x": 1, "y": 1, "w": 0.01, "h": 0.01}).size == (1, 1)  # never empty

@@ -600,8 +600,8 @@ export function readValue(p: Param, raw: Raw): { value: Value } | { error: strin
 const isLoraRef = (v: unknown) =>
   !!v && typeof v === "object" && typeof (v as { lora_id?: unknown }).lora_id === "string";
 
-/** Whether a value is an Image (`{take_id}`). */
-export const isRef = (v: unknown): v is S<"ImageRef"> =>
+/** Whether a value is an Image or Media (`{take_id}`, a crop or an in / out). */
+export const isRef = (v: unknown): v is S<"ImageRef"> & Partial<S<"MediaRef">> =>
   !!v && typeof v === "object" && typeof (v as { take_id?: unknown }).take_id === "string";
 
 /** Whether a value is a voice (`{voice_id}`, API 1.30). */

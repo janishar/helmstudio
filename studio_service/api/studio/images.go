@@ -193,8 +193,12 @@ func resolveImages(ctx context.Context, tx pgx.Tx, ownerID string, graph []byte)
 		case ok && row.Etag != nil && media:
 			return mediaDescriptor(row, at.Value)
 		case ok && row.Etag != nil && image:
-			return map[string]any{"take_id": row.ID, "key": row.Key, "content_type": row.ContentType, "width": *row.Width,
+			out := map[string]any{"take_id": row.ID, "key": row.Key, "content_type": row.ContentType, "width": *row.Width,
 				"height": *row.Height, "bytes": row.Bytes, "etag": *row.Etag}
+			if crop, ok := at.Value["crop"]; ok { // API 1.127: the runner cuts it
+				out["crop"] = crop
+			}
+			return out
 		}
 		if gone == "" {
 			gone = at.TakeID

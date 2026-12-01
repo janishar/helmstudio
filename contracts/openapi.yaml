@@ -4403,6 +4403,17 @@ components:
       additionalProperties: false
       properties:
         take_id: {type: string, format: uuid}
+        crop: {$ref: '#/components/schemas/ImageCrop'}
+    ImageCrop:
+      type: object
+      description: 'API 1.127 (contracts/README.md, Image inputs): the part of the image the run reads, as fractions of its width and height from its top left (x + w and y + h at most 1; else 422 `<path>: crop must lie inside the image`); the runner cuts it after decoding'
+      required: [x, y, w, h]
+      additionalProperties: false
+      properties:
+        x: {type: number, minimum: 0, maximum: 1}
+        y: {type: number, minimum: 0, maximum: 1}
+        w: {type: number, exclusiveMinimum: 0, maximum: 1}
+        h: {type: number, exclusiveMinimum: 0, maximum: 1}
     LoraRef:
       type: object
       description: |

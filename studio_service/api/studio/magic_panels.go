@@ -105,7 +105,8 @@ func framePrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string
 		if subjects { // MiniMax H3 Image (ref-en): the picture defines a <Subject N>, which the scene then names
 			k := "<Subject " + strconv.Itoa(len(roles)+1) + ">"
 			desc := ""
-			if layout, ok := sheetLayout[a.Kind]; ok && isSheet(a.Views[a.Sheet[0]]) {
+			crop, _ := sheetCell(b, a, a.Sheet[0]) // one cell goes: the picture is the asset itself
+			if layout, ok := sheetLayout[a.Kind]; ok && crop == nil && isSheet(a.Views[a.Sheet[0]]) {
 				desc = ", " + strings.ReplaceAll(layout, "{name}", a.Name)
 			}
 			roles = append(roles, k+" is "+a.Name+", taken from "+tag+desc+".")
@@ -119,7 +120,11 @@ func framePrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string
 			}
 			continue
 		}
-		roles = append(roles, pictureWords(a, a.Sheet[0], tag))
+		if crop, words := sheetCell(b, a, a.Sheet[0]); crop != nil {
+			roles = append(roles, tag+" is "+words+".")
+		} else {
+			roles = append(roles, pictureWords(a, a.Sheet[0], tag))
+		}
 		if a.Kind == "place" {
 			cast = append(cast, "Show one view of "+a.Name+" from "+tag+".")
 		} else {

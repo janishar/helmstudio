@@ -2,6 +2,7 @@ package studio
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -286,5 +287,23 @@ func TestVersionRule(t *testing.T) {
 		if got := versionRule(&r, c.run, c.lineage, c.magic, c.asset); got != c.want {
 			t.Errorf("%s: %v", c.name, got)
 		}
+	}
+}
+
+// API 1.127: an Image value may carry a crop inside the image.
+func TestImageRefCrop(t *testing.T) {
+	id := "11111111-1111-4111-8111-111111111111"
+	good := map[string]any{"take_id": id, "crop": map[string]any{"x": 0.0, "y": 0.5, "w": 0.25, "h": 0.5}}
+	if ref, detail := imageRef(good); detail != "" || fmt.Sprint(ref) != "map[crop:map[h:0.5 w:0.25 x:0 y:0.5] take_id:"+id+"]" {
+		t.Fatal(ref, detail)
+	}
+	for _, c := range []any{map[string]any{"x": 0.8, "y": 0.0, "w": 0.25, "h": 0.5}, map[string]any{"x": 0.0, "y": 0.0, "w": 0.0, "h": 1.0},
+		map[string]any{"x": 0.0, "y": 0.0, "w": 1.0}, "all"} {
+		if _, detail := imageRef(map[string]any{"take_id": id, "crop": c}); detail != "crop must lie inside the image" {
+			t.Error(c, detail)
+		}
+	}
+	if _, detail := imageRef(map[string]any{"take_id": id, "cut": 1}); detail == "" {
+		t.Error("unknown field")
 	}
 }

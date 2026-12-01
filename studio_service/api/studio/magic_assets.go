@@ -103,6 +103,28 @@ var sheetLayout = map[string]string{
 	"place":     "the location sheet of {name}: one place in four panels (wide, reverse angle, key area, top-down plan)",
 }
 
+// sheetCells are the cell of each kind's sheet a frame's picture run sends, as a crop (Image inputs) and its role
+// words (owner 2026-12-01: a panel came back as the sheets pasted together): a character's and a prop's front view
+// (top row, first of four), a place's wide view (top left of its 2 × 2).
+var sheetCells = map[string]struct {
+	X, Y, W, H float64
+	Words      string
+}{
+	"character": {0, 0, 0.25, 0.5, "the front view of {name}"},
+	"prop":      {0, 0, 0.25, 0.5, "the front view of {name}"},
+	"place":     {0, 0, 0.5, 0.5, "the wide view of {name}"},
+}
+
+// sheetCell is the crop of take, asset a's picture, when a frame's run sends it as one cell (b a frame, take a
+// sheet), and the cell's words; nil otherwise.
+func sheetCell(b *magic.Block, a *magic.Asset, take string) (map[string]any, string) {
+	c, ok := sheetCells[a.Kind]
+	if !ok || b.Kind != "frame" || !isSheet(a.Views[take]) {
+		return nil, ""
+	}
+	return map[string]any{"x": c.X, "y": c.Y, "w": c.W, "h": c.H}, strings.ReplaceAll(c.Words, "{name}", a.Name)
+}
+
 // pictureWords is the role line of tag, the reference picture take of asset a: a sheet by its layout (a view named
 // Sheet reads as its kind's), any other view as the asset. "<image2> is the turnaround sheet of Nia: …".
 func pictureWords(a *magic.Asset, take, tag string) string {

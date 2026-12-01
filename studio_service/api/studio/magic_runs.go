@@ -879,12 +879,20 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 	}
 	if path, p, ok := param("refs"); ok {
 		image, rows := rowField(p, "Image"), []any{}
-		for _, t := range pics.Refs {
+		for i, t := range pics.Refs {
 			// an image model keeps its first max; a video model's run refuses past it with the pack's words (1.116)
 			if p.Max != nil && float64(len(rows)) >= *p.Max && magicServes(b.Kind) == "image" {
 				break
 			}
-			rows = append(rows, map[string]any{image: map[string]any{"take_id": t}})
+			ref := map[string]any{"take_id": t}
+			if i < len(pics.RefAssets) { // a frame's run sends a sheet's one cell (sheetCell)
+				if a := findAsset(d, pics.RefAssets[i]); a != nil {
+					if crop, _ := sheetCell(b, a, t); crop != nil {
+						ref["crop"] = crop
+					}
+				}
+			}
+			rows = append(rows, map[string]any{image: ref})
 		}
 		inputs[path] = rows
 	}
