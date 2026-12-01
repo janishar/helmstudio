@@ -145,8 +145,11 @@ export function Modal({
   back,
   aside,
   heading,
+  tools,
   children,
 }: {
+  /** what sits on the title's line after the title (the block dialog's dropdowns, plan 53) */
+  tools?: ReactNode;
   open: boolean;
   onClose: () => void;
   title: string;
@@ -198,7 +201,7 @@ export function Modal({
       tabIndex={-1}
       className={`pop m-auto ${width} p-5 text-t1 outline-none backdrop:bg-black/50`}
     >
-      <div className="mb-4 flex h-7 items-center justify-between gap-2">
+      <div className="mb-4 flex min-h-7 shrink-0 items-center justify-between gap-2">
         {back && (
           <button
             type="button"
@@ -210,10 +213,11 @@ export function Modal({
           </button>
         )}
         {/* min-w-0: a long heading (a take's title) truncates instead of widening the dialog, which then scrolled sideways */}
-        <div className="mr-auto flex min-w-0 items-baseline gap-2">
+        <div className={`${tools ? "" : "mr-auto"} flex min-w-0 items-baseline gap-2`}>
           <h2 className="m-0 min-w-0 font-display text-base font-bold">{heading ?? title}</h2>
           {aside && <span className="text-[11px] text-t2">{aside}</span>}
         </div>
+        {tools && <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">{tools}</div>}
         <button
           type="button"
           aria-label="Close"

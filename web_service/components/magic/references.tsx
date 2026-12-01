@@ -141,6 +141,8 @@ export function ReferencesField({
   model,
   set,
   onShow,
+  head,
+  count: own,
 }: {
   doc: Doc;
   self: string;
@@ -150,6 +152,10 @@ export function ReferencesField({
   model?: Model;
   set: (req: MagicRequest) => void;
   onShow?: (r: Ref) => void;
+  /** plan 53 (the block dialog): the label ("From Frame 1"), the count after it and the thumbs in a grid */
+  head?: string;
+  /** the count said instead of the references' own (a shot from a frame: its pictures line) */
+  count?: React.ReactNode;
 }) {
   const lim = model?.refs ?? undefined;
   const refs = req.refs ?? [];
@@ -299,10 +305,25 @@ export function ReferencesField({
       </div>
     );
   }
+  const count = own ?? (
+    <>
+      {countLine(d, takes, refs, lim)}
+      {look === "in" ? " · Look" : look === "out" ? " · Look left out" : ""}
+    </>
+  );
+  const bad = look === "out" && own == null;
   return (
     <div className="fld col-span-full">
-      <span className="lb">References</span>
-      <div className="flex flex-wrap gap-1.5" role="list" aria-label="References">
+      <span className="lb">
+        {head ?? "References"}
+        {head && (
+          <>
+            {" · "}
+            <span className={`cnt ${bad ? "bad" : ""}`}>{count}</span>
+          </>
+        )}
+      </span>
+      <div className={head ? "rfg" : "flex flex-wrap gap-1.5"} role="list" aria-label="References">
         {thumbs}
         <button
           type="button"
@@ -319,10 +340,7 @@ export function ReferencesField({
           <Plus size={16} aria-hidden />
         </button>
       </div>
-      <span className={`cnt ${look === "out" ? "bad" : ""}`}>
-        {countLine(d, takes, refs, lim)}
-        {look === "in" ? " · Look" : look === "out" ? " · Look left out" : ""}
-      </span>
+      {!head && <span className={`cnt ${bad ? "bad" : ""}`}>{count}</span>}
     </div>
   );
 }

@@ -23,7 +23,10 @@ export function AtText({
   label,
   placeholder,
   className = BOX,
+  wrapClassName,
 }: {
+  /** the wrapper's classes (a box that grows: "min-h-0 grow") */
+  wrapClassName?: string;
   doc: Doc;
   /** the block it is for (its own picture is not offered) */
   self?: string;
@@ -64,7 +67,7 @@ export function AtText({
     requestAnimationFrame(() => ta.current?.setSelectionRange(out.caret, out.caret));
   }
   return (
-    <div className="group relative flex flex-col">
+    <div className={`group relative flex flex-col ${wrapClassName ?? ""}`}>
       <textarea
         ref={ta}
         aria-label={label}

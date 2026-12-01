@@ -1,8 +1,82 @@
-<!-- @dsCard group="Magic" height=2300 -->
+<!-- @dsCard group="Magic" height=3050 -->
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>MagicBlockDialog · preview</title></head>
 <body>
+<div class="pop bdlg" role="dialog" aria-label="Video · Shot 1 · waits" style="width:920px;height:560px;box-sizing:border-box;padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px">
+  <div style="display:flex;align-items:center;gap:8px;min-width:0">
+    <span style="padding:0 5px;border-radius:5px;font-size:10px;font-weight:600;line-height:15px;color:#111;background:#ff9a6e">Video</span>
+    <b class="modal-title" style="white-space:nowrap">Shot 1 · waits</b>
+    <span class="mono" style="font-size:12px;color:var(--t2);white-space:nowrap">0:00 – 0:05</span>
+    <span style="font-size:10px;font-weight:600;color:var(--a1)">Done</span>
+    <span class="vs" aria-hidden="true"></span>
+    <select class="dd" aria-label="Model"><option>MiniMax H3</option></select>
+    <select class="dd" aria-label="Variant"><option>Base</option></select>
+    <button class="chip sq bevel" type="button" style="height:30px">Auto</button>
+    <select class="dd" aria-label="Mode"><option>References</option></select>
+    <div class="seg" role="group" aria-label="Panels"><button type="button" aria-pressed="true">Film</button><button type="button" aria-pressed="false">Sketch</button></div>
+    <span style="flex:1"></span>
+    <button class="chip icon" type="button" aria-label="Close" style="width:28px;height:28px">×</button>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,37%) minmax(0,1fr);gap:14px;min-height:0;flex:1 1 auto">
+    <section class="pane" aria-label="Request">
+      <label style="display:flex;flex-direction:column;gap:5px;flex:1 1 auto;min-height:0"><span style="font-size:12px;color:var(--t2)">Prompt</span><textarea class="in" style="flex:1 1 auto;min-height:84px;font-size:13px;line-height:22px;resize:none">@mara waits under the @bus stop shelter at night, rain on the glass. She checks the empty road, looks back once. Slow push in, wet neon, low wide.</textarea></label>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <span style="font-size:12px;color:var(--t2)">From Frame 1 · <span class="mono" style="font-size:11px">8 of 9</span></span>
+        <div class="rfg" role="list" aria-label="References">
+          <div class="rf" role="listitem" style="background-image:url(img/p-looks-back.jpg)"><i>Panel 1</i></div>
+          <div class="rf" role="listitem" style="background-image:url(img/p-glass.jpg)"><i>Panel 2</i></div>
+          <div class="rf" role="listitem" style="background-image:url(img/ticket-sheet.jpg)"><i>Picture 1</i></div>
+          <div class="rf" role="listitem" style="background-image:url(img/outpost-ship.jpg);box-shadow:0 0 0 2px var(--a1)"><i>Look</i></div>
+          <button class="rf add" type="button" aria-label="Add a reference" style="display:grid;place-items:center;border:0;color:var(--t2)">+</button>
+        </div>
+      </div>
+    </section>
+    <section class="pane" aria-label="Takes">
+      <div style="aspect-ratio:16/9;max-height:250px;border-radius:12px;background:#000 center/cover url(img/p-looks-back.jpg)"></div>
+      <span class="tl">Take 1 · MiniMax H3 · Base · seed 42 · 864 × 480 · 5.0 s</span>
+      <div style="display:flex;align-items:center;gap:6px">
+        <div class="seg" role="group" aria-label="Show"><button type="button" aria-pressed="true">Takes <span class="mono" style="font-size:10px;color:var(--t2)">1</span></button><button type="button" aria-pressed="false">History <span class="mono" style="font-size:10px;color:var(--t2)">1</span></button><button type="button" aria-pressed="false">Notes</button></div>
+        <span style="flex:1"></span>
+        <button class="chip sm bevel on" type="button" aria-pressed="true">Pinned</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:var(--s2);box-shadow:inset 0 0 0 1.5px var(--a1);font-size:12px"><span style="width:48px;height:28px;border-radius:6px;background:center/cover url(img/p-looks-back.jpg)"></span><b>Take 1 · seed 42</b></div>
+    </section>
+  </div>
+  <div class="bb">
+    <button class="cp" type="button" aria-haspopup="dialog"><span class="cl">Length</span> <b>5.0 s</b></button>
+    <button class="cp" type="button" aria-haspopup="dialog"><span class="cl">Size</span> <b>864 × 480</b></button>
+    <button class="cp" type="button" aria-haspopup="dialog" aria-expanded="true"><span class="cl">Seed</span> <b>42 · 1</b></button>
+    <button class="cp" type="button" aria-haspopup="dialog"><span class="cl">Fit</span> <b>Board</b></button>
+    <button class="cp" type="button" aria-haspopup="dialog"><span class="cl">Time</span> <b>Trim</b></button>
+    <button class="cp" type="button" aria-haspopup="dialog"><span class="cl">Upscale</span> <b>Off</b></button>
+    <button class="cp" type="button" aria-haspopup="dialog"><span class="cl">Sound</span> <b>0 dB</b></button>
+    <button class="cp" type="button" aria-haspopup="dialog"><span class="cl">Look</span> <b>Board</b></button>
+    <button class="cp off" type="button" aria-haspopup="dialog" title="Not on MiniMax H3"><span class="cl">BPM</span> <b>Auto</b></button>
+    <button class="cp" type="button" aria-haspopup="dialog"><span class="cl">Advanced</span> <b>4 steps</b></button>
+    <span style="flex:1"></span>
+    <span class="est mono" style="font-size:11px;color:var(--t2)"><b style="color:var(--t1)">≈ 2 min 10 s</b> · Base</span>
+    <button class="key" type="button" style="height:44px;padding:0 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:16px;font-size:13px">Run<small style="font-weight:400;opacity:.75">≈ 2:10</small></button>
+  </div>
+</div>
+<div class="bdlg" style="display:flex;gap:16px;align-items:flex-end;margin-top:12px;flex-wrap:wrap">
+  <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start">
+    <div class="pop cpop" role="dialog" aria-label="Seed" style="display:flex;width:280px"><span style="display:flex;align-items:center;gap:8px"><input class="in mono" aria-label="Seed" value="42" style="height:32px;flex:1"><button class="chip sm bevel" type="button">Random</button></span><span style="display:flex;align-items:center;gap:8px"><span class="seg" role="group" aria-label="Seeds"><button type="button" aria-pressed="true">1</button><button type="button" aria-pressed="false">2</button><button type="button" aria-pressed="false">3</button><button type="button" aria-pressed="false">4</button></span><span style="font-size:12px;color:var(--t2)">seeds</span></span></div>
+    <button class="cp" type="button" aria-haspopup="dialog" aria-expanded="true"><span class="cl">Seed</span> <b>42 · 1</b></button>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start">
+    <div class="pop cpop" role="dialog" aria-label="Sound" style="display:flex;width:300px"><span style="display:flex;align-items:center;gap:8px"><span class="dk-tog" role="switch" aria-checked="true" aria-label="Sound on"></span><input type="range" aria-label="Level in decibels" min="-60" max="12" value="0" style="flex:1"><span class="mono" style="font-size:13px">0 dB</span></span><button class="chip sm bevel" type="button" style="align-self:flex-start">Detach sound</button></div>
+    <button class="cp" type="button" aria-haspopup="dialog" aria-expanded="true"><span class="cl">Sound</span> <b>0 dB</b></button>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start">
+    <div class="pop cpop" role="dialog" aria-label="Fades" style="display:flex;width:190px"><label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)"><span style="width:32px">In</span><input class="in mono" value="0.2" style="width:80px;height:30px"> s</label><label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)"><span style="width:32px">Out</span><input class="in mono" value="0.5" style="width:80px;height:30px"> s</label></div>
+    <button class="cp" type="button" aria-haspopup="dialog" aria-expanded="true"><span class="cl">Fades</span> <b>0.2 · 0.5 s</b></button>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start">
+    <button class="tie2" type="button" aria-haspopup="dialog" aria-expanded="true">Shot 1</button>
+    <div class="pop cpop" role="dialog" aria-label="Tied to Shot 1" style="display:flex;width:300px"><span style="display:flex;align-items:center;gap:8px"><span style="padding:0 5px;border-radius:5px;font-size:10px;font-weight:600;line-height:15px;color:#111;background:#ff9a6e">Video</span><span style="flex:1">Shot 1 · waits</span><button class="chip sm bevel" type="button">Unlink</button></span></div>
+  </div>
+</div>
 <div class="pop" style="width:460px;padding:16px;display:flex;flex-direction:column;gap:12px">
   <div style="display:flex;align-items:center;gap:8px">
     <b class="modal-title">Shot 2</b>
@@ -26,7 +100,7 @@
     <span style="font-size:11px;color:var(--t2)">Give an asset a voice to make it a speaker.</span>
   </div>
   <div style="display:flex;align-items:center;gap:8px;font-size:13px">Tied to Shot 2<span style="flex:1"></span><button class="chip bevel" type="button">Unlink</button></div>
-  <div style="display:flex;align-items:center;gap:8px"><button class="ghost" type="button">Cancel</button><span style="flex:1"></span><button class="key" type="button">Generate<span class="mono" style="font-size:11px"> ≈ 0:12</span></button></div>
+  <div style="display:flex;align-items:center;gap:8px"><button class="ghost" type="button">Cancel</button><span style="flex:1"></span><button class="key" type="button">Run<span class="mono" style="font-size:11px"> ≈ 0:12</span></button></div>
 </div>
 <div class="pop" style="width:380px;padding:16px;margin-top:12px;display:flex;flex-direction:column;gap:12px">
   <b class="modal-title">New board</b>

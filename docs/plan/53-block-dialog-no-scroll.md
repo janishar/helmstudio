@@ -1,7 +1,7 @@
 # 53 · Block dialog without scrolling
 
 Owner, 2026-12-01, on the Shot 1 dialog: "can we think of a non scrolling ui", then on the sketch: "yes plan it after
-freeform". Build after plan 52 (Freeform) lands. Status: **planned**, not built. The board comes first, for the owner's OK.
+freeform". Build after plan 52 (Freeform) lands. Status: **built** (alpha.10 row 37; board approved, owner 2026-12-01: "Approve it", with the prompt box growing to fill the left column and Generate renamed Run).
 
 ## The layout
 

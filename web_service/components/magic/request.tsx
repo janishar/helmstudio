@@ -2,8 +2,8 @@
 // The standard request of a block (MagicBoard frames 2c-2h and 3's middle; contracts/README.md "Magic: the standard
 // request"): the model, the kind's shared fields (the same few for every model), each one the picked model can't
 // fill greyed with the reason, the model's own params under Advanced, and the GPU-time estimate before Generate.
-import { useEffect, useState } from "react";
-import { Clock3, Plus, X } from "lucide-react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { Clock3, Dices, Plus, X } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
 import { RunOnChip } from "@/components/create/run-on";
 import { useHosts } from "@/components/create/memory-chip";
@@ -30,6 +30,7 @@ import {
   type Takes,
 } from "@/lib/magic";
 import { ReferencesField } from "@/components/magic/references";
+import { refLimit } from "@/lib/magic-refs";
 
 /** A dialog's copy of a block's request that follows the board: what the board changes while it is open (a run's
  * panel take, the Assistant's edit) moves in, the dialog's own edits stay; saving it never puts old values back. */
@@ -42,6 +43,92 @@ export function useOpenRequest(request: MagicRequest) {
   }
   return [req, setReq] as const;
 }
+
+/** A setting on the block dialog's foot (plan 53, BlockDialog frames 6 and 7; design system ChipPopup): the chip shows
+ * its name over its value, a click opens its popup above it. A native popover: Esc closes it first and the focus
+ * goes back to the chip; a press outside closes it. `off`: the model can't take it (the chip greyed, the reason on
+ * top of the popup, the controls disabled). */
+export function ChipPop({
+  label,
+  value,
+  off,
+  width = 280,
+  chip,
+  below,
+  children,
+}: {
+  label: string;
+  value: ReactNode;
+  off?: string;
+  width?: number;
+  /** the chip's own look and content (the top bar's tie chip), in place of name over value */
+  chip?: { className: string; body: ReactNode };
+  /** opens under the chip (the top bar), not above it (the foot) */
+  below?: boolean;
+  children: ReactNode;
+}) {
+  const id = "cp" + useId().replace(/[^a-zA-Z0-9]/g, "");
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        popoverTarget={id}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className={`${chip?.className ?? "cp"} ${off ? "off" : ""}`}
+        title={off}
+        style={{ anchorName: `--${id}` } as React.CSSProperties}
+      >
+        {chip ? (
+          chip.body
+        ) : (
+          <>
+            <span className="cl">{label}</span> <b>{value}</b>
+          </>
+        )}
+      </button>
+      <div
+        id={id}
+        popover="auto"
+        role="dialog"
+        aria-label={label}
+        className="pop cpop"
+        onToggle={(e) => setOpen((e as unknown as { newState: string }).newState === "open")}
+        style={
+          {
+            positionAnchor: `--${id}`,
+            positionArea: below ? "bottom span-right" : "top span-right",
+            [below ? "marginTop" : "marginBottom"]: 6,
+            width,
+          } as React.CSSProperties
+        }
+      >
+        {off && <span className="text-[11px] text-t2">{off}</span>}
+        <fieldset disabled={!!off} className="m-0 contents border-0 p-0">
+          {children}
+        </fieldset>
+      </div>
+    </>
+  );
+}
+
+/** A chip's part of a request (the block dialog's foot): its name, value, greyed reason and popup. */
+export type ReqChip = {
+  label: string;
+  value: ReactNode;
+  off?: string;
+  width?: number;
+  body: ReactNode;
+};
+
+/** A request laid out by the block dialog (plan 53): the top bar's dropdowns, the left pane's texts and references,
+ * and the foot's chips by field. */
+export type RequestParts = {
+  top: ReactNode;
+  left: ReactNode;
+  chips: Partial<Record<string, ReqChip>>;
+};
 import {
   FIELD_LABEL,
   KEYS,
@@ -215,29 +302,34 @@ function RunOnField({
   req,
   env,
   set,
+  bare,
 }: {
   req: MagicRequest;
   env?: string;
   set: (p: Partial<MagicRequest>) => void;
+  /** the chip alone (the block dialog's top bar) */
+  bare?: boolean;
 }) {
   const hosts = useHosts();
   const list = machines(hosts);
   const chosen = pinnedMachine(list, req.host ?? "");
+  const chip = (
+    <RunOnChip
+      id="magic-run-on"
+      list={list}
+      chosen={chosen}
+      env={env}
+      picks={[]}
+      // ErrorStates b2: the warn look when no runner for its env is on
+      why={chosen && !chosen.live ? undefined : runnerWhy(hosts, env, chosen)?.line}
+      onPick={(host) => set({ host: host || undefined })}
+    />
+  );
+  if (bare) return chip;
   return (
     <div className="fld">
       <span className="lb">Run on</span>
-      <span className="flex">
-        <RunOnChip
-          id="magic-run-on"
-          list={list}
-          chosen={chosen}
-          env={env}
-          picks={[]}
-          // ErrorStates b2: the warn look when no runner for its env is on
-          why={chosen && !chosen.live ? undefined : runnerWhy(hosts, env, chosen)?.line}
-          onPick={(host) => set({ host: host || undefined })}
-        />
-      </span>
+      <span className="flex">{chip}</span>
     </div>
   );
 }
@@ -250,12 +342,15 @@ function Turns({
   set,
   statuses,
   lineRef,
+  grow,
 }: {
   doc: Doc;
   req: MagicRequest;
   set: (p: Partial<MagicRequest>) => void;
   statuses?: Status[];
   lineRef?: (i: number) => Item;
+  /** fills the block dialog's left pane, its lines scrolling inside (plan 53) */
+  grow?: boolean;
 }) {
   const turns = req.turns ?? [];
   const speakers = doc.assets.filter((a) => a.voice_id);
@@ -267,9 +362,13 @@ function Turns({
     put(next);
   };
   return (
-    <div className="fld col-span-full">
+    <div className={`fld col-span-full ${grow ? "min-h-0 grow" : ""}`}>
       <span className="lb">Lines · {turns.length}</span>
-      <div className="flex flex-col gap-1.5" role="list" aria-label="Lines">
+      <div
+        className={`flex flex-col gap-1.5 ${grow ? "min-h-0 overflow-y-auto" : ""}`}
+        role="list"
+        aria-label="Lines"
+      >
         {turns.map((t, i) => {
           const st = statuses?.[i];
           return (
@@ -368,17 +467,7 @@ export function shotMode(m?: Model): "references" | "keyframes" | "first_last" |
   return /ltx|keyframe/i.test(`${m.workflow_id} ${m.name}`) ? "keyframes" : "first_last";
 }
 
-/** A shot made from a frame (API 1.127, StoryboardPanels frame 4): From Frame 2, its Mode (the model: References or
- * First and last frame; LTX Keyframes), its Panels set (Sketch only with References) and the count or why not yet. */
-function FromFrame({
-  doc,
-  id,
-  req,
-  kinds,
-  model,
-  takes,
-  set,
-}: {
+type FrameArgs = {
   doc: Doc;
   id: string;
   req: MagicRequest;
@@ -386,7 +475,12 @@ function FromFrame({
   model?: Model;
   takes?: Takes;
   set: (p: Partial<MagicRequest>) => void;
-}) {
+};
+
+/** A shot made from a frame (API 1.127, StoryboardPanels frame 4): From Frame 2, its Mode (the model: References or
+ * First and last frame; LTX Keyframes), its Panels set (Sketch only with References) and the count or why not yet.
+ * Its parts, laid out by FromFrame (Add) or the block dialog's top bar and left pane (plan 53). */
+function frameParts({ doc, id, req, kinds, model, takes, set }: FrameArgs) {
   const shot = doc.blocks.find((b) => b.id === id);
   const frame = shot?.from_frame ? doc.blocks.find((b) => b.id === shot.from_frame) : undefined;
   if (!frame) return null;
@@ -426,77 +520,131 @@ function FromFrame({
     : mode === "references" && n > max
       ? `${n} pictures: at most ${max}. Take a panel or an asset off.`
       : "";
+  const modeCtl =
+    mode === "keyframes" ? (
+      <span className="seg" role="group" aria-label="Mode">
+        <button type="button" aria-pressed>
+          Keyframes
+        </button>
+      </span>
+    ) : (
+      <span className="seg" role="group" aria-label="Mode">
+        {(
+          [
+            ["references", "References", refsModel],
+            ["first_last", "First and last frame", pairModel],
+          ] as const
+        ).map(([k, label, m]) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={mode === k}
+            disabled={!m}
+            title={m ? m.name : "Not on any host"}
+            onClick={() =>
+              m &&
+              set({
+                model: m.workflow_id,
+                advanced: undefined,
+                ...(k === "first_last" ? { panels_look: undefined } : {}),
+              })
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </span>
+    );
+  // the block dialog's top bar (plan 53): Mode as a dropdown
+  const modeSel = (
+    <select
+      aria-label="Mode"
+      className="dd"
+      value={mode ?? ""}
+      onChange={(e) => {
+        const m = e.target.value === "references" ? refsModel : pairModel;
+        if (m)
+          set({
+            model: m.workflow_id,
+            advanced: undefined,
+            ...(e.target.value === "first_last" ? { panels_look: undefined } : {}),
+          });
+      }}
+    >
+      <option value="references" disabled={!refsModel}>
+        References
+      </option>
+      <option value="first_last" disabled={!pairModel}>
+        First and last
+      </option>
+    </select>
+  );
+  const panelsCtl = (
+    <span className="seg" role="group" aria-label="Panels">
+      {(["film", "sketch"] as const).map((l) => (
+        <button
+          key={l}
+          type="button"
+          aria-pressed={set_ === l}
+          disabled={l === "sketch" && !!sketchWhy}
+          title={l === "sketch" ? sketchWhy : undefined}
+          onClick={() => set({ panels_look: l === "film" ? undefined : l })}
+        >
+          {l === "film" ? "Film" : "Sketch"}
+        </button>
+      ))}
+    </span>
+  );
+  const line =
+    mode === "references"
+      ? `${n} pictures (of ${max}): ${assets} assets, ${ps.length} panels${lookIn ? (n < max ? " · Look" : " · Look left out") : ""}`
+      : mode === "first_last"
+        ? `First: panel 1 · Last: panel ${ps.length}${ps.length > 2 ? ` · Panels 2–${ps.length - 1} as words` : ""}`
+        : `${ps.length} keyframes`;
+  // the first and last panels' pictures in the set (BlockDialog frame 2)
+  const art = (i: number) => {
+    const t = ps[i]?.takes?.[set_];
+    return t ? takes?.[t]?.art : undefined;
+  };
+  return {
+    name,
+    mode,
+    modeCtl,
+    modeSel,
+    panelsCtl,
+    sketchWhy,
+    why,
+    line,
+    n,
+    max,
+    panels: ps.length,
+    pair: mode === "first_last" ? ([art(0), art(ps.length - 1)] as const) : null,
+  };
+}
+
+function FromFrame(p: FrameArgs) {
+  const f = frameParts(p);
+  if (!f) return null;
   return (
     <div
       className="flex flex-col gap-2 rounded-xl bg-s2 p-2.5"
       role="group"
-      aria-label={`From ${name}`}
+      aria-label={`From ${f.name}`}
     >
       <div className="flex flex-wrap items-center gap-3">
-        <b className="text-[12px]">From {name}</b>
+        <b className="text-[12px]">From {f.name}</b>
         <div className="fld">
           <span className="lb">Mode</span>
-          {mode === "keyframes" ? (
-            <span className="seg" role="group" aria-label="Mode">
-              <button type="button" aria-pressed>
-                Keyframes
-              </button>
-            </span>
-          ) : (
-            <span className="seg" role="group" aria-label="Mode">
-              {(
-                [
-                  ["references", "References", refsModel],
-                  ["first_last", "First and last frame", pairModel],
-                ] as const
-              ).map(([k, label, m]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={mode === k}
-                  disabled={!m}
-                  title={m ? m.name : "Not on any host"}
-                  onClick={() =>
-                    m &&
-                    set({
-                      model: m.workflow_id,
-                      advanced: undefined,
-                      ...(k === "first_last" ? { panels_look: undefined } : {}),
-                    })
-                  }
-                >
-                  {label}
-                </button>
-              ))}
-            </span>
-          )}
+          {f.modeCtl}
         </div>
         <div className="fld">
           <span className="lb">Panels</span>
-          <span className="seg" role="group" aria-label="Panels">
-            {(["film", "sketch"] as const).map((l) => (
-              <button
-                key={l}
-                type="button"
-                aria-pressed={set_ === l}
-                disabled={l === "sketch" && !!sketchWhy}
-                title={l === "sketch" ? sketchWhy : undefined}
-                onClick={() => set({ panels_look: l === "film" ? undefined : l })}
-              >
-                {l === "film" ? "Film" : "Sketch"}
-              </button>
-            ))}
-          </span>
-          {sketchWhy && <span className="text-[11px] text-t2">{sketchWhy}</span>}
+          {f.panelsCtl}
+          {f.sketchWhy && <span className="text-[11px] text-t2">{f.sketchWhy}</span>}
         </div>
       </div>
-      <span className={`text-[12px] ${why ? "text-[var(--bad,#e0736a)]" : "text-t2"}`}>
-        {why ||
-          (mode === "references"
-            ? `${n} pictures (of ${max}): ${assets} assets, ${ps.length} panels${lookIn ? (n < max ? " · Look" : " · Look left out") : ""}`
-            : mode === "first_last"
-              ? `First: panel 1 · Last: panel ${ps.length}${ps.length > 2 ? ` · Panels 2–${ps.length - 1} as words` : ""}`
-              : `${ps.length} keyframes`)}
+      <span className={`text-[12px] ${f.why ? "text-[var(--bad,#e0736a)]" : "text-t2"}`}>
+        {f.why || f.line}
       </span>
     </div>
   );
@@ -536,6 +684,46 @@ export function LookSwitch({
   );
 }
 
+/** A text box that fills what its column leaves (the block dialog's prompt, plan 53): at least the 3 lines. */
+export const GROW =
+  "in min-h-[84px] grow resize-none overflow-y-auto py-2 pr-9 pl-2.5 text-[13px] leading-[22px]";
+
+/** Variant as the block dialog's top bar has it (plan 53): a dropdown of the same choices as VariantField. */
+function VariantSelect({
+  model,
+  req,
+  set,
+}: {
+  model?: Model;
+  req: MagicRequest;
+  set: (p: Partial<MagicRequest>) => void;
+}) {
+  const { choices, cur, why } = useVariant(model, req);
+  if (!choices.length) return null;
+  const own = variantOf(model, { ...req, advanced: undefined });
+  const pick = (id: string) => {
+    const adv = { ...req.advanced };
+    if (id === own) delete adv[VARIANT];
+    else adv[VARIANT] = id;
+    set({ advanced: Object.keys(adv).length ? adv : undefined });
+  };
+  return (
+    <select
+      aria-label="Variant"
+      className="dd"
+      value={cur ?? ""}
+      title={why}
+      onChange={(e) => pick(e.target.value)}
+    >
+      {choices.map((c) => (
+        <option key={c.id} value={c.id} disabled={!!c.why && cur !== c.id} title={c.why}>
+          {c.title}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export function RequestForm({
   doc,
   block,
@@ -550,6 +738,7 @@ export function RequestForm({
   takes,
   onShowRef,
   onEditLook,
+  slots,
 }: {
   /** API 1.127 (Own Look): opens the Look panel for this block's own Look (the block dialog) */
   onEditLook?: () => void;
@@ -571,6 +760,8 @@ export function RequestForm({
   turnStatuses?: Status[];
   /** API 1.120: a line's Use as reference in › (the block dialog) */
   lineRef?: (i: number) => Item;
+  /** plan 53: the block dialog lays the parts out itself (top bar, left pane, chips) */
+  slots?: (p: RequestParts) => ReactNode;
 }) {
   const voices = useVoices();
   const kind = kindOf(kinds, block.kind);
@@ -583,18 +774,19 @@ export function RequestForm({
 
   // music's prompt is its style (MagicBoard 2f)
   const label = (f: Field) => (f === "prompt" && block.kind === "music" ? "Style" : FIELD_LABEL[f]);
-  const field = (f: Field, body: React.ReactNode) => {
-    // API 1.116 (MagicReferences 1): a references model's First and Last frame say why in the board's words
-    const notWith = !!model?.refs?.not_with?.includes(f as "first" | "last");
-    const why = notWith
+  // API 1.116 (MagicReferences 1): a references model's First and Last frame say why in the board's words
+  const whyOf = (f: Field) =>
+    model?.refs?.not_with?.includes(f as "first" | "last")
       ? f === "first"
         ? `Not with references: ${model!.name} makes the shot from them`
         : "Not with references"
       : greyed(f);
+  const field = (f: Field, body: React.ReactNode, cls = "") => {
+    const why = whyOf(f);
     return (
       <div
         key={f}
-        className={`fld ${f === "seed" && !req.turns ? "sm:col-span-2" : ""} ${f === "prompt" || f === "line" || f === "refs" || f === "lyrics" ? "col-span-full" : ""} ${why ? "opacity-50" : ""}`}
+        className={`fld ${f === "seed" && !req.turns ? "sm:col-span-2" : ""} ${f === "prompt" || f === "line" || f === "refs" || f === "lyrics" ? "col-span-full" : ""} ${why ? "opacity-50" : ""} ${cls}`}
       >
         <span className="lb">{label(f)}</span>
         <fieldset disabled={!!why} className="m-0 contents border-0 p-0">
@@ -622,31 +814,199 @@ export function RequestForm({
       </select>,
     );
 
+  // the controls alone; `field` names them in the form, a chip's popup in the block dialog (plan 53)
+  const grow = (g: boolean) => (g ? GROW : BOX);
+  const wrap = (g: boolean) => (g ? "min-h-0 grow" : undefined);
+  const ctl = {
+    prompt: (g = false) => (
+      <AtText
+        doc={doc}
+        self={block.id}
+        label={label("prompt")}
+        value={req.prompt ?? ""}
+        refs={req.refs ?? []}
+        className={grow(g)}
+        wrapClassName={wrap(g)}
+        // a model that takes no refs keeps them out (its @ picks are then words only)
+        onChange={(prompt, refs) => set(greyed("refs") ? { prompt } : { prompt, refs })}
+      />
+    ),
+    line: (g = false) => (
+      <TextArea
+        expand="Line"
+        aria-label="Line"
+        className={grow(g)}
+        wrapClassName={wrap(g)}
+        value={req.line ?? ""}
+        onChange={(e) => set({ line: e.target.value })}
+      />
+    ),
+    lyrics: (g = false) => (
+      <TextArea
+        expand="Lyrics"
+        aria-label="Lyrics"
+        placeholder="Instrumental"
+        className={grow(g)}
+        wrapClassName={wrap(g)}
+        value={req.lyrics ?? ""}
+        onChange={(e) => set({ lyrics: e.target.value || undefined })}
+      />
+    ),
+    // audio runs for the block's seconds; a video on its frames
+    length: () =>
+      block.kind === "music" || block.kind === "sound"
+        ? secs(block.length, fps)
+        : `${secs(block.length, fps)} · ${block.length} f`,
+    key: () => (
+      <select
+        aria-label="Key"
+        className="in h-8 px-2 text-[13px]"
+        value={req.key ?? ""}
+        onChange={(e) => set({ key: e.target.value || undefined })}
+      >
+        <option value="">Auto</option>
+        {KEYS.map((k) => (
+          <option key={k}>{k}</option>
+        ))}
+      </select>
+    ),
+    bpm: () => (
+      <input
+        type="number"
+        aria-label="BPM"
+        placeholder="Auto"
+        className="in h-8 w-full px-2 text-[13px]"
+        min={30}
+        max={300}
+        value={req.bpm ?? ""}
+        onChange={(e) =>
+          set({
+            bpm:
+              e.target.value === ""
+                ? undefined
+                : Math.min(300, Math.max(30, Math.round(+e.target.value))),
+          })
+        }
+      />
+    ),
+    from: () => (
+      <select
+        aria-label="From"
+        className="in h-8 px-2 text-[13px]"
+        value={req.from ?? ""}
+        // a model that takes no video keeps its prompt only; Advanced is the workflow's that runs
+        onChange={(e) => set({ from: e.target.value || undefined, advanced: undefined })}
+      >
+        <option value="">A prompt</option>
+        {doc.blocks
+          .filter((x) => x.kind === "video")
+          .map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name.split(" · ")[0]} video
+            </option>
+          ))}
+      </select>
+    ),
+    size: () => (
+      <span className="flex items-center gap-1.5 text-[13px]">
+        <input
+          type="number"
+          aria-label="Width"
+          className="in h-8 w-[68px] px-2"
+          min={16}
+          max={8192}
+          value={req.width ?? doc.target.width}
+          onChange={(e) => set({ width: Math.max(16, Math.round(+e.target.value)) || undefined })}
+        />
+        ×
+        <input
+          type="number"
+          aria-label="Height"
+          className="in h-8 w-[68px] px-2"
+          min={16}
+          max={8192}
+          value={req.height ?? doc.target.height}
+          onChange={(e) => set({ height: Math.max(16, Math.round(+e.target.value)) || undefined })}
+        />
+      </span>
+    ),
+    seedInput: () => (
+      <input
+        type="number"
+        aria-label="Seed"
+        placeholder="Random"
+        className="in mono h-8 min-w-[84px] flex-1 px-2"
+        min={-1}
+        value={req.seed == null || req.seed < 0 ? "" : req.seed}
+        onChange={(e) =>
+          set({
+            seed: e.target.value === "" ? undefined : Math.max(-1, Math.round(+e.target.value)),
+          })
+        }
+      />
+    ),
+    voice: () => (
+      <select
+        aria-label="Voice"
+        className="in h-8 px-2 text-[13px]"
+        value={req.voice ? `a:${req.voice}` : req.voice_id ? `v:${req.voice_id}` : ""}
+        onChange={(e) => {
+          const v = e.target.value;
+          set({
+            voice: v.startsWith("a:") ? v.slice(2) : undefined,
+            voice_id: v.startsWith("v:") ? v.slice(2) : undefined,
+          });
+        }}
+      >
+        <option value="">Pick a voice</option>
+        {doc.assets
+          .filter((a) => a.voice_id)
+          .map((a) => (
+            <option key={a.id} value={`a:${a.id}`}>
+              @{a.handle}
+            </option>
+          ))}
+        {(voices ?? []).map((v) => (
+          <option key={v.id} value={`v:${v.id}`}>
+            {v.name}
+          </option>
+        ))}
+      </select>
+    ),
+    loop: () => (
+      <span className="seg" role="group" aria-label="Loop">
+        {[false, true].map((on) => (
+          <button
+            key={String(on)}
+            type="button"
+            disabled={!!req.from}
+            aria-pressed={!!req.loop === on}
+            onClick={() => set({ loop: on || undefined })}
+          >
+            {on ? "On" : "Off"}
+          </button>
+        ))}
+      </span>
+    ),
+    look: () => (
+      <>
+        <LookSwitch
+          value={req.look_book}
+          board={doc.look_book}
+          onChange={(v) => onChange(withLook(req, v))}
+        />
+        {typeof req.look_book === "object" && onEditLook && (
+          <button type="button" className="chip sm bevel" onClick={onEditLook}>
+            Edit
+          </button>
+        )}
+      </>
+    ),
+  };
+
   const body: Record<Field, () => React.ReactNode> = {
-    prompt: () =>
-      field(
-        "prompt",
-        <AtText
-          doc={doc}
-          self={block.id}
-          label={label("prompt")}
-          value={req.prompt ?? ""}
-          refs={req.refs ?? []}
-          // a model that takes no refs keeps them out (its @ picks are then words only)
-          onChange={(prompt, refs) => set(greyed("refs") ? { prompt } : { prompt, refs })}
-        />,
-      ),
-    line: () =>
-      field(
-        "line",
-        <TextArea
-          expand="Line"
-          aria-label="Line"
-          className={BOX}
-          value={req.line ?? ""}
-          onChange={(e) => set({ line: e.target.value })}
-        />,
-      ),
+    prompt: () => field("prompt", ctl.prompt()),
+    line: () => field("line", ctl.line()),
     // API 1.116: a video block's References (thumbnails, tags, +, the count), greyed and kept on a model without
     refs: () =>
       block.kind === "video" ? (
@@ -695,130 +1055,19 @@ export function RequestForm({
       ),
     first: () => framePick("first"),
     last: () => framePick("last"),
-    length: () =>
-      field(
-        "length",
-        <span className="mono text-[13px]">
-          {/* audio runs for the block's seconds; a video on its frames */}
-          {block.kind === "music" || block.kind === "sound"
-            ? secs(block.length, fps)
-            : `${secs(block.length, fps)} · ${block.length} f`}
-        </span>,
-      ),
+    length: () => field("length", <span className="mono text-[13px]">{ctl.length()}</span>),
     // API 1.85: music's lyrics (empty: an instrumental), key and BPM; a sound made from a shot's video
-    lyrics: () =>
-      field(
-        "lyrics",
-        <TextArea
-          expand="Lyrics"
-          aria-label="Lyrics"
-          placeholder="Instrumental"
-          className={BOX}
-          value={req.lyrics ?? ""}
-          onChange={(e) => set({ lyrics: e.target.value || undefined })}
-        />,
-      ),
-    key: () =>
-      field(
-        "key",
-        <select
-          aria-label="Key"
-          className="in h-8 px-2 text-[13px]"
-          value={req.key ?? ""}
-          onChange={(e) => set({ key: e.target.value || undefined })}
-        >
-          <option value="">Auto</option>
-          {KEYS.map((k) => (
-            <option key={k}>{k}</option>
-          ))}
-        </select>,
-      ),
-    bpm: () =>
-      field(
-        "bpm",
-        <input
-          type="number"
-          aria-label="BPM"
-          placeholder="Auto"
-          className="in h-8 w-full px-2 text-[13px]"
-          min={30}
-          max={300}
-          value={req.bpm ?? ""}
-          onChange={(e) =>
-            set({
-              bpm:
-                e.target.value === ""
-                  ? undefined
-                  : Math.min(300, Math.max(30, Math.round(+e.target.value))),
-            })
-          }
-        />,
-      ),
-    from: () =>
-      field(
-        "from",
-        <select
-          aria-label="From"
-          className="in h-8 px-2 text-[13px]"
-          value={req.from ?? ""}
-          // a model that takes no video keeps its prompt only; Advanced is the workflow's that runs
-          onChange={(e) => set({ from: e.target.value || undefined, advanced: undefined })}
-        >
-          <option value="">A prompt</option>
-          {doc.blocks
-            .filter((x) => x.kind === "video")
-            .map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name.split(" · ")[0]} video
-              </option>
-            ))}
-        </select>,
-      ),
-    size: () =>
-      field(
-        "size",
-        <span className="flex items-center gap-1.5 text-[13px]">
-          <input
-            type="number"
-            aria-label="Width"
-            className="in h-8 w-[68px] px-2"
-            min={16}
-            max={8192}
-            value={req.width ?? doc.target.width}
-            onChange={(e) => set({ width: Math.max(16, Math.round(+e.target.value)) || undefined })}
-          />
-          ×
-          <input
-            type="number"
-            aria-label="Height"
-            className="in h-8 w-[68px] px-2"
-            min={16}
-            max={8192}
-            value={req.height ?? doc.target.height}
-            onChange={(e) =>
-              set({ height: Math.max(16, Math.round(+e.target.value)) || undefined })
-            }
-          />
-        </span>,
-      ),
+    lyrics: () => field("lyrics", ctl.lyrics()),
+    key: () => field("key", ctl.key()),
+    bpm: () => field("bpm", ctl.bpm()),
+    from: () => field("from", ctl.from()),
+    size: () => field("size", ctl.size()),
     seed: () =>
       field(
         "seed",
         // "42 · 2 seeds" (MagicBoard 2c): the seed, then how many runs one Generate makes (seed, seed + 1, …)
         <span className="flex items-center gap-1.5 text-[13px]">
-          <input
-            type="number"
-            aria-label="Seed"
-            placeholder="Random"
-            className="in mono h-8 min-w-[84px] flex-1 px-2"
-            min={-1}
-            value={req.seed == null || req.seed < 0 ? "" : req.seed}
-            onChange={(e) =>
-              set({
-                seed: e.target.value === "" ? undefined : Math.max(-1, Math.round(+e.target.value)),
-              })
-            }
-          />
+          {ctl.seedInput()}
           {!req.turns && (
             <>
               <span className="text-t2">·</span>
@@ -840,39 +1089,13 @@ export function RequestForm({
           )}
         </span>,
       ),
-    voice: () =>
-      field(
-        "voice",
-        <select
-          aria-label="Voice"
-          className="in h-8 px-2 text-[13px]"
-          value={req.voice ? `a:${req.voice}` : req.voice_id ? `v:${req.voice_id}` : ""}
-          onChange={(e) => {
-            const v = e.target.value;
-            set({
-              voice: v.startsWith("a:") ? v.slice(2) : undefined,
-              voice_id: v.startsWith("v:") ? v.slice(2) : undefined,
-            });
-          }}
-        >
-          <option value="">Pick a voice</option>
-          {doc.assets
-            .filter((a) => a.voice_id)
-            .map((a) => (
-              <option key={a.id} value={`a:${a.id}`}>
-                @{a.handle}
-              </option>
-            ))}
-          {(voices ?? []).map((v) => (
-            <option key={v.id} value={`v:${v.id}`}>
-              {v.name}
-            </option>
-          ))}
-        </select>,
-      ),
+    voice: () => field("voice", ctl.voice()),
   };
 
-  if (kind?.off) return <p className="m-0 text-[13px] text-t2">{kind.off}</p>;
+  if (kind?.off) {
+    const off = <p className="m-0 text-[13px] text-t2">{kind.off}</p>;
+    return slots ? slots({ top: null, left: off, chips: {} }) : off;
+  }
   const adv = advancedOf(model, req);
   const advValues = (req.advanced ?? {}) as Record<string, unknown>;
   // API 1.127 (Option sets): what a path runs with when Advanced leaves it out: a named sibling's sets, else its default
@@ -885,9 +1108,349 @@ export function RequestForm({
     }
     return adv.find((x) => x.path === p)?.param.default;
   };
+  const advGrid = (cls: string) => (
+    <div className={cls}>
+      {adv.map(({ path, param }) => {
+        const value = advValues[path] ?? implied(advValues, path);
+        const put = (v: unknown) => {
+          const next = { ...advValues };
+          if (v === implied(next, path) || v === "" || v === undefined) delete next[path];
+          else next[path] = v;
+          // API 1.127 (Option sets): a Turbo also sets its steps
+          const node = path.split(".")[0];
+          for (const [name, sv] of Object.entries(param.sets?.[String(v)] ?? {})) {
+            const t = adv.find((x) => x.path === `${node}.${name}`);
+            if (!t) continue;
+            if (sv === t.param.default) delete next[t.path];
+            else next[t.path] = sv;
+          }
+          set({ advanced: Object.keys(next).length ? next : undefined });
+        };
+        const label = param.label ?? path;
+        return (
+          <label key={path} className="flex flex-col gap-1 text-[11px] text-t2">
+            {label}
+            {param.type === "bool" ? (
+              <input
+                type="checkbox"
+                aria-label={label}
+                checked={!!value}
+                onChange={(e) => put(e.target.checked)}
+              />
+            ) : param.type === "enum" ? (
+              <select
+                aria-label={label}
+                className="in h-7 px-1.5 text-[12px]"
+                value={String(value ?? "")}
+                onChange={(e) => put(e.target.value)}
+              >
+                {(param.enum ?? []).map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </select>
+            ) : param.type === "string" || param.type === "text" ? (
+              <input
+                aria-label={label}
+                className="in h-7 px-1.5 text-[12px]"
+                value={String(value ?? "")}
+                onChange={(e) => put(e.target.value)}
+              />
+            ) : (
+              <input
+                type="number"
+                aria-label={label}
+                className="in h-7 px-1.5 text-[12px]"
+                min={param.min ?? undefined}
+                max={param.max ?? undefined}
+                step={param.step ?? (param.type === "float" ? "any" : 1)}
+                value={value == null || value === "auto" ? "" : Number(value)}
+                onChange={(e) => put(e.target.value === "" ? undefined : +e.target.value)}
+              />
+            )}
+          </label>
+        );
+      })}
+    </div>
+  );
   const others = models.filter((m) => m.workflow_id !== model?.workflow_id).map((m) => m.name);
   // a dialogue's lines take the place of the line and the voice (API 1.89)
   const fields = (kind?.fields ?? []).filter((f) => !req.turns || (f !== "line" && f !== "voice"));
+  const hasLook =
+    (!!doc.look_book || typeof req.look_book === "object") &&
+    ["frame", "image", "video"].includes(block.kind);
+  const modelPick = (cls: string) => (
+    <select
+      aria-label="Model"
+      className={cls}
+      value={model?.workflow_id ?? ""}
+      title={model?.title}
+      // a model that takes no video drops the shot it was made from (its From would stay greyed)
+      onChange={(e) => {
+        const m = models.find((x) => x.workflow_id === e.target.value)!;
+        set({
+          model: m.workflow_id,
+          advanced: undefined,
+          ...(m.fields.includes("from") ? {} : { from: undefined }),
+        });
+      }}
+    >
+      {models.map((m) => (
+        <option key={m.workflow_id} value={m.workflow_id}>
+          {m.name}
+        </option>
+      ))}
+    </select>
+  );
+
+  if (slots) {
+    const ff =
+      block.kind === "video"
+        ? frameParts({ doc, id: block.id, req, kinds, model, takes, set })
+        : null;
+    const texts = (["prompt", "line", "lyrics"] as const).filter((f) => fields.includes(f));
+    // the last text box fills the column (a shot's prompt, a voice's line, music's lyrics); a dialogue's lines do
+    const big = req.turns ? null : texts.at(-1);
+    const pairOk = (["first", "last"] as const).filter((f) => fields.includes(f) && !whyOf(f));
+    const refsShown =
+      fields.includes("refs") &&
+      !ff?.pair &&
+      (!greyed("refs") || (req.refs?.length ?? 0) > 0 || block.kind !== "video");
+    // why Run is greyed by the references, said in place of their count (BlockDialog: in the error colour)
+    const bad =
+      ff?.why ||
+      (block.kind === "video" && model?.refs
+        ? refLimit(doc, takes ?? {}, req.refs ?? [], model.refs)
+        : undefined);
+    const left = (
+      <>
+        {req.turns && (
+          <Turns doc={doc} req={req} set={set} statuses={turnStatuses} lineRef={lineRef} grow />
+        )}
+        {texts.map((f) => field(f, ctl[f](f === big), f === big ? "min-h-0 grow" : "shrink-0"))}
+        {ff?.pair ? (
+          <div className="fld shrink-0">
+            <span className="lb">
+              From {ff.name} ·{" "}
+              <span className={`cnt ${ff.why ? "bad" : ""}`}>{ff.why || ff.line}</span>
+            </span>
+            <div className="flp">
+              {ff.pair.map((art, i) => (
+                <figure key={i}>
+                  <div className="flimg" style={{ backgroundImage: art }}>
+                    <i>{i ? "Last" : "First"}</i>
+                  </div>
+                  <figcaption>Panel {i ? ff.panels : 1}</figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        ) : (
+          !ff &&
+          pairOk.length > 0 && (
+            <div className="grid shrink-0 grid-cols-2 gap-2.5">
+              {pairOk.map((f) => framePick(f))}
+            </div>
+          )
+        )}
+        {ff && !ff.pair && !refsShown && (
+          <span className="lb shrink-0">
+            From {ff.name} ·{" "}
+            <span className={`cnt ${ff.why ? "bad" : ""}`}>{ff.why || ff.line}</span>
+          </span>
+        )}
+        {refsShown &&
+          (block.kind === "video" ? (
+            <div className="shrink-0">
+              <ReferencesField
+                doc={doc}
+                self={block.id}
+                takes={takes ?? {}}
+                kinds={kinds}
+                req={req}
+                model={model}
+                set={onChange}
+                onShow={onShowRef}
+                head={ff ? `From ${ff.name}` : "References"}
+                count={
+                  bad ? <span className="bad">{bad}</span> : ff ? `${ff.n} of ${ff.max}` : undefined
+                }
+              />
+            </div>
+          ) : (
+            // many blocks: the list scrolls in its share of the pane, never cut off
+            <div className="max-h-[40%] min-h-0 shrink overflow-y-auto">{body.refs()}</div>
+          ))}
+      </>
+    );
+    const chips: RequestParts["chips"] = {};
+    const chip = (id: string, c: ReqChip) => (chips[id] = c);
+    if (fields.includes("voice")) {
+      const a = doc.assets.find((x) => x.id === req.voice);
+      const v = (voices ?? []).find((x) => x.id === req.voice_id);
+      const pick = (p: Partial<MagicRequest>) =>
+        set({ voice: undefined, voice_id: undefined, ...p });
+      chip("voice", {
+        label: "Voice",
+        value: a ? `@${a.handle}` : (v?.name ?? "Pick"),
+        off: whyOf("voice"),
+        width: 260,
+        body: (
+          <div className="vl" role="group" aria-label="Voices">
+            {doc.assets
+              .filter((x) => x.voice_id)
+              .map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  className="vr"
+                  aria-pressed={req.voice === x.id}
+                  onClick={() => pick({ voice: x.id })}
+                >
+                  @{x.handle}
+                  <span className="mono">asset</span>
+                </button>
+              ))}
+            {(voices ?? []).map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                className="vr"
+                aria-pressed={req.voice_id === x.id}
+                onClick={() => pick({ voice_id: x.id })}
+              >
+                {x.name}
+                <span className="mono">mine</span>
+              </button>
+            ))}
+          </div>
+        ),
+      });
+    }
+    if (fields.includes("length") || block.kind === "image")
+      chip("length", {
+        label: "Length",
+        value: secs(block.length, fps),
+        width: 220,
+        body: (
+          <span className="nm2">
+            {block.kind === "image" ? secs(block.length, fps) : ctl.length()}
+          </span>
+        ),
+      });
+    if (fields.includes("key"))
+      chip("key", {
+        label: "Key",
+        value: req.key ?? "Auto",
+        off: whyOf("key"),
+        width: 200,
+        body: ctl.key(),
+      });
+    if (fields.includes("bpm"))
+      chip("bpm", {
+        label: "BPM",
+        value: req.bpm ?? "Auto",
+        off: whyOf("bpm"),
+        width: 200,
+        body: ctl.bpm(),
+      });
+    if (fields.includes("size"))
+      chip("size", {
+        label: "Size",
+        value: `${req.width ?? doc.target.width} × ${req.height ?? doc.target.height}`,
+        off: whyOf("size"),
+        width: 250,
+        body: ctl.size(),
+      });
+    if (fields.includes("seed"))
+      chip("seed", {
+        label: "Seed",
+        value: `${req.seed == null || req.seed < 0 ? "Random" : req.seed}${req.turns ? "" : ` · ${req.count ?? 1}`}`,
+        off: whyOf("seed"),
+        body: (
+          <>
+            <span className="flex items-center gap-2">
+              {ctl.seedInput()}
+              <button
+                type="button"
+                className="chip sm bevel"
+                onClick={() => set({ seed: undefined })}
+              >
+                <Dices size={13} aria-hidden />
+                Random
+              </button>
+            </span>
+            {!req.turns && (
+              <span className="flex items-center gap-2">
+                <span className="seg" role="group" aria-label="Seeds">
+                  {[1, 2, 3, 4].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      aria-pressed={(req.count ?? 1) === n}
+                      onClick={() => set({ count: n === 1 ? undefined : n })}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </span>
+                <span className="text-[12px] text-t2">seeds</span>
+              </span>
+            )}
+          </>
+        ),
+      });
+    if (fields.includes("from")) {
+      const src = doc.blocks.find((x) => x.id === req.from);
+      chip("from", {
+        label: "From",
+        value: src ? src.name.split(" · ")[0] : "Prompt",
+        off: whyOf("from"),
+        width: 240,
+        body: ctl.from(),
+      });
+    }
+    if (block.kind === "sound")
+      chip("loop", {
+        label: "Loop",
+        value: req.loop ? "On" : "Off",
+        off: req.from ? "Not with a shot's video" : undefined,
+        width: 180,
+        body: ctl.loop(),
+      });
+    if (hasLook)
+      chip("look", {
+        label: "Look",
+        value:
+          req.look_book === false ? "Off" : typeof req.look_book === "object" ? "Own" : "Board",
+        width: 280,
+        body: <span className="flex items-center gap-2">{ctl.look()}</span>,
+      });
+    if (adv.length) {
+      const steps = adv.find((x) => /steps?$/.test(x.path));
+      const n = steps && (advValues[steps.path] ?? implied(advValues, steps.path));
+      chip("advanced", {
+        label: "Advanced",
+        value: n != null ? `${n} steps` : `${adv.length} more`,
+        width: 340,
+        body: advGrid("grid grid-cols-2 gap-2"),
+      });
+    }
+    const top = (
+      <>
+        {models.length ? modelPick("dd") : <span className="text-[12px] text-t2">No model</span>}
+        <VariantSelect model={model} req={req} set={set} />
+        {runOn && <RunOnField req={req} env={model?.env} set={set} bare />}
+        {ff && (
+          <>
+            {ff.mode === "keyframes" ? <span className="dd">Keyframes</span> : ff.modeSel}
+            {ff.panelsCtl}
+          </>
+        )}
+      </>
+    );
+    return slots({ top, left, chips });
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div
@@ -898,27 +1461,7 @@ export function RequestForm({
           {models.length ? (
             // a select with the other models as its hint (MagicBoard 2c: "or MiniMax H3")
             <span className="flex min-w-0 flex-wrap items-center gap-2">
-              <select
-                aria-label="Model"
-                className="in h-8 min-w-0 px-2 text-[13px]"
-                value={model?.workflow_id ?? ""}
-                title={model?.title}
-                // a model that takes no video drops the shot it was made from (its From would stay greyed)
-                onChange={(e) => {
-                  const m = models.find((x) => x.workflow_id === e.target.value)!;
-                  set({
-                    model: m.workflow_id,
-                    advanced: undefined,
-                    ...(m.fields.includes("from") ? {} : { from: undefined }),
-                  });
-                }}
-              >
-                {models.map((m) => (
-                  <option key={m.workflow_id} value={m.workflow_id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
+              {modelPick("in h-8 min-w-0 px-2 text-[13px]")}
               {others.length > 0 && (
                 <span className="text-[11px] text-t2">or {others.join(", ")}</span>
               )}
@@ -957,39 +1500,17 @@ export function RequestForm({
         {block.kind === "sound" && (
           <div className={`fld ${req.from ? "opacity-50" : ""}`}>
             <span className="lb">Loop</span>
-            <span className="seg" role="group" aria-label="Loop">
-              {[false, true].map((on) => (
-                <button
-                  key={String(on)}
-                  type="button"
-                  disabled={!!req.from}
-                  aria-pressed={!!req.loop === on}
-                  onClick={() => set({ loop: on || undefined })}
-                >
-                  {on ? "On" : "Off"}
-                </button>
-              ))}
-            </span>
+            {ctl.loop()}
             {req.from && <span className="text-[11px] text-t2">Not with a shot&apos;s video</span>}
           </div>
         )}
         {/* API 1.127: the Look on this block's runs (Preproduction frame 5): the board's, its own or none */}
-        {(doc.look_book || typeof req.look_book === "object") &&
-          ["frame", "image", "video"].includes(block.kind) && (
-            <div className="fld">
-              <span className="lb">Look</span>
-              <LookSwitch
-                value={req.look_book}
-                board={doc.look_book}
-                onChange={(v) => onChange(withLook(req, v))}
-              />
-              {typeof req.look_book === "object" && onEditLook && (
-                <button type="button" className="chip sm bevel" onClick={onEditLook}>
-                  Edit
-                </button>
-              )}
-            </div>
-          )}
+        {hasLook && (
+          <div className="fld">
+            <span className="lb">Look</span>
+            {ctl.look()}
+          </div>
+        )}
       </div>
       {tie && (
         <div className="nr">
@@ -1008,68 +1529,7 @@ export function RequestForm({
           <summary className="lb cursor-pointer">
             Advanced · {adv.length} more · {model!.name}&apos;s own
           </summary>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 pt-1.5">
-            {adv.map(({ path, param }) => {
-              const value = advValues[path] ?? implied(advValues, path);
-              const put = (v: unknown) => {
-                const next = { ...advValues };
-                if (v === implied(next, path) || v === "" || v === undefined) delete next[path];
-                else next[path] = v;
-                // API 1.127 (Option sets): a Turbo also sets its steps
-                const node = path.split(".")[0];
-                for (const [name, sv] of Object.entries(param.sets?.[String(v)] ?? {})) {
-                  const t = adv.find((x) => x.path === `${node}.${name}`);
-                  if (!t) continue;
-                  if (sv === t.param.default) delete next[t.path];
-                  else next[t.path] = sv;
-                }
-                set({ advanced: Object.keys(next).length ? next : undefined });
-              };
-              const label = param.label ?? path;
-              return (
-                <label key={path} className="flex flex-col gap-1 text-[11px] text-t2">
-                  {label}
-                  {param.type === "bool" ? (
-                    <input
-                      type="checkbox"
-                      aria-label={label}
-                      checked={!!value}
-                      onChange={(e) => put(e.target.checked)}
-                    />
-                  ) : param.type === "enum" ? (
-                    <select
-                      aria-label={label}
-                      className="in h-7 px-1.5 text-[12px]"
-                      value={String(value ?? "")}
-                      onChange={(e) => put(e.target.value)}
-                    >
-                      {(param.enum ?? []).map((o) => (
-                        <option key={o}>{o}</option>
-                      ))}
-                    </select>
-                  ) : param.type === "string" || param.type === "text" ? (
-                    <input
-                      aria-label={label}
-                      className="in h-7 px-1.5 text-[12px]"
-                      value={String(value ?? "")}
-                      onChange={(e) => put(e.target.value)}
-                    />
-                  ) : (
-                    <input
-                      type="number"
-                      aria-label={label}
-                      className="in h-7 px-1.5 text-[12px]"
-                      min={param.min ?? undefined}
-                      max={param.max ?? undefined}
-                      step={param.step ?? (param.type === "float" ? "any" : 1)}
-                      value={value == null || value === "auto" ? "" : Number(value)}
-                      onChange={(e) => put(e.target.value === "" ? undefined : +e.target.value)}
-                    />
-                  )}
-                </label>
-              );
-            })}
-          </div>
+          {advGrid("grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 pt-1.5")}
         </details>
       )}
     </div>

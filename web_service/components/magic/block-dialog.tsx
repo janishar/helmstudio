@@ -1,12 +1,13 @@
 "use client";
-// A block opened (MagicBoard frame 3; plan 39 phases D and H: music and sound too): left, its @ references, what is tied to it, notes the
-// Assistant also reads and the run history (who ran it, how long); middle, the standard request with Advanced open
-// and Generate with its estimate; right, the take on stage, the takes (the picked one outlined, the pinned one
-// marked, a running one with its progress) and Pin. Takes and runs have their right-click menus. API 1.89: a
-// dialogue's lines with their statuses, Run on, the tie with Unlink, and Compare takes (two side by side).
+// A block opened (plan 53, docs/mock/BlockDialog.dc.html: one screen, no scroll; MagicBoard frame 3 before it): the top
+// bar (kind, name, time, status, Off with Turn on, the tie; Model, Variant, Run on, Mode and Film / Sketch), left the
+// prompt (it fills the column) and the references (a dialogue: its lines), right the take on stage with Takes ·
+// History · Notes, Compare and Pin, the foot a chip per setting (each opens its popup: ChipPop), the estimate and Run.
+// Takes and runs have their right-click menus. Compare takes: two side by side.
+import { GROW } from "@/components/magic/request";
 import { SavedTextArea } from "@/components/expand-text";
-import { useState } from "react";
-import { AudioLines, Columns2, Maximize2, Pin, TriangleAlert } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { AudioLines, Columns2, Maximize2, Pin } from "lucide-react";
 import { OffBadge } from "@/components/fit";
 import { Seg } from "@/components/gallery/revoice";
 import {
@@ -15,7 +16,6 @@ import {
   isMuted,
   isOff,
   laneOffOp,
-  levelOp,
   muteOp,
   offOps,
   takeHasAudio,
@@ -28,10 +28,18 @@ import { failWords } from "@/lib/runs";
 import { openMenu } from "@/components/context-menu";
 import { Modal } from "@/components/kit";
 import { KIND_NAME, LinkGlyph } from "@/components/magic/icons";
-import { StatusChip, refText } from "@/components/magic/lanes";
+import { StatusChip } from "@/components/magic/lanes";
 import { runMenu, takeMenu, type Act } from "@/components/magic/menus";
 import { lineReferenceItem } from "@/components/magic/references";
-import { EstimateLine, RequestForm, useOpenRequest, useVariant } from "@/components/magic/request";
+import {
+  ChipPop,
+  EstimateLine,
+  RequestForm,
+  useOpenRequest,
+  useVariant,
+  type ReqChip,
+  type RequestParts,
+} from "@/components/magic/request";
 import { SoundMark, soundLook } from "@/components/magic/sound-mark";
 import {
   AUDIO_KINDS,
@@ -45,13 +53,13 @@ import {
   SPEED_KINDS,
   turnStatuses,
   type Block,
-  type Ref,
   type TakeInfo,
   type BlockDraft,
   type Draft,
   estText,
   takeSizeText,
 } from "@/lib/magic";
+import { FIT_LABEL } from "@/lib/timeline";
 import {
   FORM_KINDS,
   madeBy,
@@ -80,26 +88,25 @@ export function BlockDialog({
   estimate?: Estimate;
   onClose: () => void;
 }) {
+  // the board's actions as now, for the save on leaving: a layout effect runs before Body's unmount cleanup (passive)
+  const live = useRef(act);
+  useLayoutEffect(() => {
+    live.current = act;
+  });
+  // the Body draws its own Modal: its top bar holds the request's dropdowns
   return (
-    <Modal
-      open={!!block}
-      onClose={onClose}
-      title={block ? `${KIND_NAME[block.kind]} · ${block.name}` : "Block"}
-      heading={block && <KindTitle block={block} />}
-      width="w-[min(96vw,1120px)]"
-    >
-      {block && (
-        <Body
-          key={block.id}
-          act={act}
-          b={block}
-          kinds={kinds}
-          runs={runs.filter((r) => r.block === block.id)}
-          estimate={estimate}
-          onClose={onClose}
-        />
-      )}
-    </Modal>
+    block && (
+      <Body
+        key={block.id}
+        act={act}
+        live={live}
+        b={block}
+        kinds={kinds}
+        runs={runs.filter((r) => r.block === block.id)}
+        estimate={estimate}
+        onClose={onClose}
+      />
+    )
   );
 }
 
@@ -114,14 +121,14 @@ export function KindTitle({ block: b }: { block: Pick<Block, "kind" | "name" | "
 }
 
 /** A take on a stage: its player (a video, or an audio take's cover or orb over its player) or its picture. */
-function Stage({ b, t, n }: { b: Block; t?: TakeInfo; n: number }) {
+function Stage({ b, t, n, cls = "" }: { b: Block; t?: TakeInfo; n: number; cls?: string }) {
   const look = t ? soundLook(b, t) : null;
   const [full, setFull] = useState(false);
   // a video fills the box edge to edge, on no picture of its own (the thumbnail behind it showed round its edges)
   const video = t?.kind === "video" && !!t.url;
   return (
     <div
-      className={`flex aspect-video items-end overflow-hidden rounded-xl bg-cover bg-center ${video ? "" : "p-2"}`}
+      className={`flex aspect-video items-end overflow-hidden rounded-xl bg-cover bg-center ${video ? "" : "p-2"} ${cls}`}
       style={{
         backgroundColor: video ? "#000" : "var(--s3)",
         backgroundImage: look || video ? undefined : t?.art,
@@ -265,178 +272,104 @@ function CompareBody({ a, b }: { a: Act; b: Block }) {
   );
 }
 
-/** An audio block's level (API 1.101): a dB slider and its number, -60 to 12 as a Timeline clip's gain; Play and
- * Send use it. Saved when let go. */
-function Level({ a, b }: { a: Act; b: Block }) {
+/** A block's level (API 1.101; the Sound and Level chips, plan 53): a dB slider and its number, -60 to 12 as a
+ * Timeline clip's gain (0 drops it); Play and Send use it. Saved when let go. */
+function LevelSlider({ a, b }: { a: Act; b: Block }) {
   const [db, setDb] = useState(b.gain_db ?? 0);
   const commit = (v: number) => {
     const n = Math.min(12, Math.max(-60, Number.isFinite(v) ? v : 0));
     setDb(n);
-    if (n !== (b.gain_db ?? 0)) a.edit({ op: "block", id: b.id, set: { gain_db: n } });
+    if (n !== (b.gain_db ?? 0)) a.edit({ op: "block", id: b.id, set: { gain_db: n || null } });
   };
   return (
-    <div className="flex flex-col gap-1.5">
-      <h3 className="m-0 text-[13px]">Level</h3>
-      <div className="flex items-center gap-2">
-        <Range
-          aria-label="Level in decibels"
-          className="grow"
+    <span className="flex items-center gap-2">
+      <Range
+        aria-label="Level in decibels"
+        className="grow"
+        min={-60}
+        max={12}
+        step={1}
+        value={db}
+        onChange={(e) => setDb(Number(e.target.value))}
+        onPointerUp={(e) => commit(Number(e.currentTarget.value))}
+        onKeyUp={(e) => commit(Number(e.currentTarget.value))}
+      />
+      <span className="mono flex items-baseline gap-1 text-[13px]">
+        <input
+          type="number"
+          aria-label="Level, dB"
+          className="in mono w-14 px-1.5 py-0.5 text-right"
           min={-60}
           max={12}
-          step={1}
+          step={0.5}
           value={db}
           onChange={(e) => setDb(Number(e.target.value))}
-          onPointerUp={(e) => commit(Number(e.currentTarget.value))}
-          onKeyUp={(e) => commit(Number(e.currentTarget.value))}
+          onBlur={(e) => commit(Number(e.target.value))}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
-        <span className="mono flex items-baseline gap-1 text-[13px]">
-          <input
-            type="number"
-            aria-label="Level, dB"
-            className="in mono w-14 px-1.5 py-0.5 text-right"
-            min={-60}
-            max={12}
-            step={0.5}
-            value={db}
-            onChange={(e) => setDb(Number(e.target.value))}
-            onBlur={(e) => commit(Number(e.target.value))}
-            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          />
-          dB
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/** API 1.115 (SoundAndDisable frames 1b and 1c), a video block: its own sound's level and Mute, Detach sound; a take
- * without sound says how to get one. */
-function ItsSound({ a, b }: { a: Act; b: Block }) {
-  const t = shown(b, a.takes);
-  if (b.kind !== "video" || !t) return null;
-  const db = b.gain_db ?? 0;
-  const set = (v: number) => a.edit(levelOp({ ...b, gain_db: 0 }, v));
-  return (
-    <div className="flex flex-col gap-1.5">
-      <h3 className="m-0 text-[13px]">Its sound</h3>
-      {takeHasAudio(t) ? (
-        <>
-          <div className="srow">
-            <AudioLines size={16} aria-hidden />
-            <span className="grow">Level</span>
-            <button
-              type="button"
-              className="dbc"
-              aria-label={`Level ${dbText(db)}`}
-              onClick={(e) =>
-                openMenu(e, {
-                  title: "Level",
-                  items: [
-                    ...[-12, -6, -3, 0, 3].map((v) => ({
-                      label: dbText(v),
-                      checked: v === db,
-                      onPick: () => set(v),
-                    })),
-                    "-",
-                    {
-                      label: "Typed…",
-                      seconds: {
-                        title: "Level",
-                        value: db,
-                        picks: [-6, 0],
-                        min: -60,
-                        max: 12,
-                        unit: "dB",
-                        note: "−60 to +12 dB. Enter sets it.",
-                        onSet: (v: number) => set(Math.round(v)),
-                      },
-                    },
-                  ],
-                })
-              }
-            >
-              {dbText(db)}
-            </button>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={!isMuted(b)}
-              aria-label="Sound on"
-              className="dk-tog"
-              onClick={() => a.edit(muteOp(b))}
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="chip bevel h-7 rounded-[10px] bg-s4 text-[12px]"
-              onClick={() => (a.detach ? a.detach([b.id]) : a.edit(detachOps(a.doc, [b])))}
-            >
-              <AudioLines size={14} aria-hidden />
-              Detach sound
-            </button>
-            <span className="mono text-[11px] text-t2">puts it on a Sound lane</span>
-          </div>
-        </>
-      ) : (
-        <span className="text-[12px] text-t2">
-          This take has no sound. Make sound from video, or add a sound block.
-        </span>
-      )}
-    </div>
-  );
-}
-
-/** API 1.115: an off block's row at the top of the left pane, with Turn on (its lane's when the lane is off). */
-function OffRow({ a, b }: { a: Act; b: Block }) {
-  if (!isOff(a.doc, b)) return null;
-  const lane = a.doc.lanes.find((l) => l.id === b.lane);
-  const own = blockOff(b) || !lane;
-  return (
-    <div className="flex items-center gap-2 rounded-[10px] bg-s2 px-2.5 py-1.5 text-[12px]">
-      <OffBadge />
-      <span className="grow text-t2">
-        {own ? "Skipped in Play, Send and runs" : `${lane.name} is off`}
+        dB
       </span>
-      <button
-        type="button"
-        className="chip bevel h-7 rounded-[10px] bg-s4 text-[12px]"
-        onClick={() => a.edit(own ? offOps(a.doc, [b.id]) : [laneOffOp(lane)])}
-      >
-        {own ? "Turn on" : "Turn on lane"}
-      </button>
-    </div>
+    </span>
   );
 }
 
-/** API 1.113 (ClipFit frame 5): a frame, image or video block's own Picture (Board default first) and a video or
- * sound block's Time (Trim / hold, or Slow or fast to fill: its take retimed to the block, kept on a resize). */
-function PictureTime({ a, b }: { a: Act; b: Block }) {
-  const pic = FIT_KINDS.includes(b.kind);
-  const timed = SPEED_KINDS.includes(b.kind);
-  if (!pic && !timed) return null;
+/** A new draft's setting (Draft, then upscale): 480 tall, 3B. */
+const DRAFT: Draft = { height: 480, model: "3b" };
+
+/** The foot's chips in the board's order (BlockDialog frames 1-5): the request's and the block's own. */
+const ORDER = [
+  "voice",
+  "length",
+  "key",
+  "bpm",
+  "size",
+  "seed",
+  "from",
+  "loop",
+  "fit",
+  "time",
+  "upscale",
+  "sound",
+  "level",
+  "fades",
+  "look",
+  "advanced",
+];
+
+/** The block's own settings as chips (plan 53): Fit, Time, Upscale (Draft, then upscale), Sound (a shot's own:
+ * on, level, Detach sound), Level and Fades (voice, music, sound). */
+function blockChips(a: Act, b: Block): Record<string, ReqChip> {
+  const out: Record<string, ReqChip> = {};
   const fps = a.doc.target.fps;
   const t = shown(b, a.takes);
-  const rate = rateOf(b, t, fps);
-  const k = t ? b.takes.indexOf(t.id) + 1 : 0;
-  return (
-    <>
-      {pic && (
-        <div className="flex flex-col gap-1.5">
-          <h3 className="m-0 text-[13px]" id={`pic-${b.id}`}>
-            Picture
-          </h3>
+  if (FIT_KINDS.includes(b.kind))
+    out.fit = {
+      label: "Fit",
+      value: b.fit ? FIT_LABEL[b.fit] : "Board",
+      width: 340,
+      body: (
+        <>
+          <span id={`fit-${b.id}`} className="sr-only">
+            Fit
+          </span>
           <FitTiles
             value={b.fit ?? null}
-            def="Board default"
-            label={`pic-${b.id}`}
+            def="Board"
+            label={`fit-${b.id}`}
             onChange={(fit) => a.edit({ op: "block", id: b.id, set: { fit } })}
           />
-        </div>
-      )}
-      {timed && (
-        <div className="flex flex-col gap-1.5">
-          <h3 className="m-0 text-[13px]">Time</h3>
+        </>
+      ),
+    };
+  if (SPEED_KINDS.includes(b.kind)) {
+    const rate = rateOf(b, t, fps);
+    const k = t ? b.takes.indexOf(t.id) + 1 : 0;
+    out.time = {
+      label: "Time",
+      value: b.speed === "fill" ? "Fill" : "Trim",
+      width: 320,
+      body: (
+        <>
           <TimeSeg
             trim="Trim / hold"
             fill={b.speed === "fill"}
@@ -444,12 +377,6 @@ function PictureTime({ a, b }: { a: Act; b: Block }) {
               a.edit({ op: "block", id: b.id, set: { speed: fill ? "fill" : null } })
             }
           />
-          {b.speed === "fill" && (
-            <p className="m-0 text-[12px] text-t2">
-              the block&apos;s length, {(b.length / fps).toFixed(1)} s: resize the block to change
-              it
-            </p>
-          )}
           {rate !== null && t?.duration && (
             <RateLine
               rate={rate}
@@ -458,86 +385,123 @@ function PictureTime({ a, b }: { a: Act; b: Block }) {
               fix={speedWarning(b, rate)?.split("; ")[1]}
             />
           )}
-          {timed && AUDIO_KINDS.includes(b.kind) && b.speed === "fill" && (
-            <p className="mono m-0 text-[11px] text-t2">Audio keeps its pitch.</p>
-          )}
-        </div>
-      )}
-    </>
-  );
+        </>
+      ),
+    };
+  }
+  if (b.kind === "video" && !b.request.turns) {
+    // API 1.124 (Upscale frame 4D): Board's (on or off), On (its own, from the board's or 480 · 3B), Off (never)
+    const board = a.doc.target.draft;
+    const v = !b.draft ? "board" : "off" in b.draft ? "off" : "on";
+    const set = (draft: BlockDraft | null) => a.edit({ op: "block", id: b.id, set: { draft } });
+    out.upscale = {
+      label: "Upscale",
+      value: v === "on" || (v === "board" && board) ? "On" : "Off",
+      width: 260,
+      body: (
+        <Seg
+          label="Draft, then upscale"
+          value={v}
+          onChange={(x) =>
+            v !== x &&
+            set(x === "board" ? null : x === "off" ? { off: true } : { ...(board ?? DRAFT) })
+          }
+          options={[
+            ["board", `Board's (${board ? "on" : "off"})`],
+            ["on", "On"],
+            ["off", "Off"],
+          ]}
+        />
+      ),
+    };
+  }
+  // API 1.115 (SoundAndDisable 1b, 1c): a shot's own sound
+  if (b.kind === "video" && t) {
+    const has = takeHasAudio(t);
+    out.sound = {
+      label: "Sound",
+      value: !has ? "None" : isMuted(b) ? "Off" : dbText(b.gain_db ?? 0),
+      width: 300,
+      body: has ? (
+        <>
+          <span className="flex items-center gap-2">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!isMuted(b)}
+              aria-label="Sound on"
+              className="dk-tog shrink-0"
+              onClick={() => a.edit(muteOp(b))}
+            />
+            <LevelSlider a={a} b={b} />
+          </span>
+          <button
+            type="button"
+            className="chip sm bevel self-start"
+            onClick={() => (a.detach ? a.detach([b.id]) : a.edit(detachOps(a.doc, [b])))}
+          >
+            <AudioLines size={13} aria-hidden />
+            Detach sound
+          </button>
+        </>
+      ) : (
+        <span className="text-[12px] text-t2">No sound</span>
+      ),
+    };
+  }
+  if (AUDIO_KINDS.includes(b.kind)) {
+    out.level = {
+      label: "Level",
+      value: dbText(b.gain_db ?? 0),
+      width: 280,
+      body: <LevelSlider a={a} b={b} />,
+    };
+    // API 1.106 (AudioFades frame 1): in and out, typed in seconds (0 to 10; 0 removes)
+    const fade = (k: "fade_in" | "fade_out", label: string) => (
+      <label className="flex items-center gap-2 text-[12px] text-t2">
+        <span className="w-8">{label}</span>
+        <input
+          key={`${k}:${b[k] ?? 0}`}
+          type="number"
+          aria-label={`Fade ${label.toLowerCase()}, s`}
+          className="in mono w-20 px-1.5 py-1 text-right text-t1"
+          min={0}
+          max={10}
+          step={0.1}
+          defaultValue={b[k] ?? 0}
+          onBlur={(e) => {
+            const n = Math.min(10, Math.max(0, Number(e.target.value) || 0));
+            if (Math.abs(n - (b[k] ?? 0)) > 1e-6)
+              a.edit({ op: "block", id: b.id, set: { [k]: n || null } });
+          }}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        />
+        s
+      </label>
+    );
+    out.fades = {
+      label: "Fades",
+      value: `${+(b.fade_in ?? 0).toFixed(1)} · ${+(b.fade_out ?? 0).toFixed(1)} s`,
+      width: 190,
+      body: (
+        <>
+          {fade("fade_in", "In")}
+          {fade("fade_out", "Out")}
+        </>
+      ),
+    };
+  }
+  return out;
 }
 
-/** API 1.124 (Upscale frame 4D): a shot's own Draft, then upscale: Board's (on or off), On (its own, from the board's
- * or 480 · 3B), Off (never). */
-function DraftRow({ a, b }: { a: Act; b: Block }) {
-  if (b.kind !== "video" || b.request.turns) return null;
-  const board = a.doc.target.draft;
-  const v = !b.draft ? "board" : "off" in b.draft ? "off" : "on";
-  const set = (draft: BlockDraft | null) => a.edit({ op: "block", id: b.id, set: { draft } });
-  return (
-    <div className="flex flex-col gap-1.5">
-      <h3 className="m-0 text-[13px]">Draft, then upscale</h3>
-      <Seg
-        label="Draft, then upscale"
-        value={v}
-        onChange={(x) =>
-          v !== x &&
-          set(x === "board" ? null : x === "off" ? { off: true } : { ...(board ?? DRAFT) })
-        }
-        options={[
-          ["board", `Board's (${board ? "on" : "off"})`],
-          ["on", "On"],
-          ["off", "Off"],
-        ]}
-      />
-      {(v === "off" || (v === "board" && !board)) && (
-        <p className="m-0 text-[12px] text-t2">Off: full size</p>
-      )}
-    </div>
-  );
-}
+type Tab = "takes" | "history" | "notes";
 
-/** A new draft's setting (Draft, then upscale): 480 tall, 3B. */
-const DRAFT: Draft = { height: 480, model: "3b" };
-
-/** API 1.106 (AudioFades frame 1): a sound block's fade in and out, typed in seconds (0 to 10; 0 removes), under
- * Level. */
-function Fades({ a, b }: { a: Act; b: Block }) {
-  const field = (k: "fade_in" | "fade_out", label: string) => (
-    <label className="flex items-center gap-1.5 text-[13px]">
-      {label}
-      <input
-        key={`${k}:${b[k] ?? 0}`}
-        type="number"
-        aria-label={`${label}, s`}
-        className="in mono w-14 px-1.5 py-0.5 text-right"
-        min={0}
-        max={10}
-        step={0.1}
-        defaultValue={b[k] ?? 0}
-        onBlur={(e) => {
-          const n = Math.min(10, Math.max(0, Number(e.target.value) || 0));
-          if (Math.abs(n - (b[k] ?? 0)) > 1e-6)
-            a.edit({ op: "block", id: b.id, set: { [k]: n || null } });
-        }}
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-      />
-      <span className="mono text-t2">s</span>
-    </label>
-  );
-  return (
-    <div className="flex flex-col gap-1.5">
-      <h3 className="m-0 text-[13px]">Fades</h3>
-      <div className="flex flex-wrap items-center gap-4">
-        {field("fade_in", "Fade in")}
-        {field("fade_out", "Fade out")}
-      </div>
-    </div>
-  );
-}
-
+/** The block dialog on one screen, no scroll (plan 53, docs/mock/BlockDialog.dc.html): the top bar (kind, name, time,
+ * status; Model, Variant, Run on, Mode with Film / Sketch), left the prompt and the references, right the take on
+ * stage with Takes · History · Notes and Pin, the foot a chip per setting, the estimate and Run. */
 function Body({
   act: a,
+  live,
   b,
   kinds,
   runs,
@@ -545,6 +509,7 @@ function Body({
   onClose,
 }: {
   act: Act;
+  live: RefObject<Act>;
   b: Block;
   kinds: Kinds | null;
   runs: BlockRun[];
@@ -555,17 +520,17 @@ function Body({
   const fps = d.target.fps;
   const [req, setReq] = useOpenRequest(b.request);
   const changed = JSON.stringify(req) !== JSON.stringify(b.request);
-  const lane = d.lanes.find((l) => l.id === b.lane);
   const takes = b.takes.filter((id) => a.takes[id]?.status === "done");
   const running = Object.values(a.takes).filter((t) => t.block === b.id && t.status === "running");
   const [chosen, setPicked] = useState<string | undefined>(shown(b, a.takes)?.id);
+  const [tab, setTab] = useState<Tab>("takes");
   // a take that arrives while the dialog is open shows too
   const picked = chosen ?? shown(b, a.takes)?.id;
   const stage = picked ? a.takes[picked] : undefined;
   const n = (id?: string) => (id ? b.takes.indexOf(id) + 1 : 0);
   const model = modelOf(kinds, req);
-  // why Generate is greyed, a visible line under it (docs/mock/ErrorStates.dc.html b2): the studio down, no model of
-  // the kind on any host, no runner for its env (the hosts now) or its Run on host offline
+  // why Run is greyed, said as its title (docs/mock/ErrorStates.dc.html b2; BlockDialog frame 1): the studio down, no
+  // model of the kind on any host, no runner for its env (the hosts now) or its Run on host offline
   const hosts = useHosts();
   const down = useHealth().down;
   const why = down
@@ -573,36 +538,44 @@ function Body({
     : !model
       ? { key: "No model", line: "No model for this kind on any host. Download one in Models." }
       : runnerWhy(hosts, model.env, pinnedMachine(machines(hosts), req.host ?? ""));
-  // API 1.116 (MagicReferences 2): the pack's limits said before Run; the first greys it as its reason line
+  // API 1.116 (MagicReferences 2): the pack's limits said before Run; the first greys it
   const refLim = model?.refs && b.kind === "video" ? model.refs : undefined;
   const limit = refLim ? refLimit(d, a.takes, req.refs ?? [], refLim) : undefined;
   const form = FORM_KINDS.includes(b.kind);
-  const refs: { r: Ref; why: string }[] = [
-    ...(req.first ? [{ r: req.first, why: "first frame of this shot" }] : []),
-    ...(req.last ? [{ r: req.last, why: "last frame of this shot" }] : []),
-    ...(req.refs ?? []).map((r) => ({ r, why: "a reference" })),
-  ];
   const tied = d.links.filter((l) => l.block === b.id || l.to.includes(b.id));
-  const link = d.links.find((l) => l.block === b.id);
   const seconds = (changed ? undefined : estimate?.seconds) ?? undefined;
   const variant = useVariant(model, req).title;
-  const save = () => changed && a.edit({ op: "block", id: b.id, set: { request: req } });
+  // the dialog has no Save (plan 53): its request is saved by Run and on leaving it (×, Esc, a press outside)
+  const saved = useRef(JSON.stringify(b.request));
+  const save = () => {
+    const now = JSON.stringify(req);
+    if (now === saved.current || now === JSON.stringify(b.request)) return;
+    // the board as now: a block deleted while open (undo, the Assistant) is not written back
+    const cur = live.current;
+    if (!cur.doc.blocks.some((x) => x.id === b.id)) return;
+    saved.current = now;
+    cur.edit({ op: "block", id: b.id, set: { request: req } });
+  };
+  const leave = useRef(save);
+  useEffect(() => {
+    leave.current = save;
+  });
+  useEffect(() => () => leave.current(), []);
   const generate = () => {
     save();
     a.run([b.id]);
   };
-  const close = () => {
-    save();
-    onClose();
-  };
-  return (
-    <div className="mg-add flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 text-[12px] text-t2">
-        <span>
-          {lane?.name} ·{" "}
-          <span className="mono">
-            {clock(b.at, fps)} – {clock(end(b), fps)}
-          </span>
+  const off = isOff(d, b);
+  const lane = d.lanes.find((l) => l.id === b.lane);
+  const ownOff = blockOff(b) || !lane;
+  const reason = a.runOff ?? limit ?? (down ? DOWN_KEY : why?.line);
+
+  const layout = ({ top, left, chips }: RequestParts) => {
+    const all: Partial<Record<string, ReqChip>> = { ...chips, ...blockChips(a, b) };
+    const tools = (
+      <>
+        <span className="mono text-[12px] whitespace-nowrap text-t2">
+          {clock(b.at, fps)} – {clock(end(b), fps)}
         </span>
         <StatusChip
           d={d}
@@ -611,122 +584,208 @@ function Body({
           step={a.step?.(b.id)}
           onStop={a.stop && (() => a.stop!([b.id]))}
         />
-        <span className="grow" />
-        {takes.length > 1 && a.compare && !b.request.turns && (
-          <button
-            type="button"
-            className="chip bevel rounded-[10px] bg-s4"
-            onClick={() => {
-              save();
-              a.compare!(b.id);
-            }}
-          >
-            <Columns2 size={13} aria-hidden />
-            Compare
-          </button>
+        {/* API 1.115: an off block (or its lane) says so with Turn on */}
+        {off && (
+          <>
+            <OffBadge />
+            <button
+              type="button"
+              className="chip sm bevel"
+              title={ownOff ? "Skipped in Play, Send and runs" : `${lane!.name} is off`}
+              onClick={() => a.edit(ownOff ? offOps(d, [b.id]) : [laneOffOp(lane!)])}
+            >
+              {ownOff ? "Turn on" : "Turn on lane"}
+            </button>
+          </>
         )}
-        {picked && b.pinned !== picked && !b.request.turns && (
-          <button
-            type="button"
-            className="chip bevel rounded-[10px] bg-s4"
-            onClick={() => a.edit({ op: "block", id: b.id, set: { pinned: picked } })}
-          >
-            <Pin size={13} aria-hidden />
-            Pin take {n(picked)}
-          </button>
-        )}
-      </div>
-      <OffRow a={a} b={b} />
-      <div className="grid gap-4 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
-        <section className="flex min-w-0 flex-col gap-3" aria-label="About it">
-          <div className="flex flex-col gap-1.5">
-            <h3 className="m-0 text-[13px]">@ References</h3>
-            {refs.length ? (
-              refs.map(({ r, why }, i) => (
-                <div key={i} className="flex flex-col">
-                  <span className={`rc big self-start ${"block" in r ? "lk" : "ch"}`}>
-                    {refText(d, r)}
-                  </span>
-                  <small className="text-[11px] text-t2">{why}</small>
-                </div>
-              ))
-            ) : (
-              <span className="text-[12px] text-t2">None</span>
-            )}
-          </div>
-          {tied.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              <h3 className="m-0 text-[13px]">Tied</h3>
-              {tied.map((l) => {
-                const other = d.blocks.find((x) => x.id === (l.block === b.id ? l.to[0] : l.block));
-                return (
-                  other && (
-                    <div key={l.block} className="nr">
-                      <span className="lkm" aria-hidden>
-                        <LinkGlyph />
-                      </span>
-                      <span className={`kb k-${other.kind}`}>{KIND_NAME[other.kind]}</span>
-                      {other.name}
-                      <span className="mono">moves with it</span>
-                    </div>
-                  )
-                );
-              })}
-            </div>
-          )}
-          <div className="flex flex-col gap-1.5">
-            <h3 className="m-0 text-[13px]">Notes</h3>
-            <SavedTextArea
-              expand="Notes"
-              aria-label="Notes"
-              className="in min-h-[77px] px-2.5 py-2 text-[13px] leading-[19px]"
-              saved={b.note ?? ""}
-              onSave={(note) => a.edit({ op: "block", id: b.id, set: { note } })}
-            />
-          </div>
-          <PictureTime a={a} b={b} />
-          <DraftRow a={a} b={b} />
-          <ItsSound a={a} b={b} />
-          {AUDIO_KINDS.includes(b.kind) && <Level a={a} b={b} />}
-          {AUDIO_KINDS.includes(b.kind) && <Fades a={a} b={b} />}
-          <RunHistory a={a} b={b} runs={runs} />
-        </section>
-        <section className="flex min-w-0 flex-col gap-3" aria-label="Request">
-          {form ? (
-            <>
-              <RequestForm
-                doc={d}
-                block={b}
-                kinds={kinds}
-                request={req}
-                onChange={setReq}
-                advancedOpen
-                runOn={!!a.gallery} // in studio: hosts to run on
-                takes={a.takes}
-                onShowRef={(r) => {
-                  close();
-                  if ("asset" in r) a.openAsset?.(r.asset);
-                  else a.select([r.block]);
+        {tied
+          .flatMap((l) => (l.block === b.id ? l.to : [l.block]).map((id) => ({ l, id })))
+          .map(({ l, id }) => {
+            const other = d.blocks.find((x) => x.id === id);
+            if (!other) return null;
+            const short = other.name.split(" · ")[0];
+            return (
+              <ChipPop
+                key={id}
+                label={`Tied to ${short}`}
+                value={short}
+                below
+                width={300}
+                chip={{
+                  className: "tie2",
+                  body: (
+                    <>
+                      <LinkGlyph />
+                      {short}
+                    </>
+                  ),
                 }}
-                turnStatuses={
-                  req.turns ? turnStatuses(d, { ...b, request: req }, a.takes) : undefined
-                }
-                lineRef={(i) => lineReferenceItem(a, b, i)}
-                onEditLook={
-                  a.look
-                    ? () => {
-                        close();
-                        a.look?.(undefined, b.id);
-                      }
-                    : undefined
-                }
-                tie={
-                  link && (b.kind === "voice" || b.kind === "music")
-                    ? { to: link.to, onUnlink: () => a.edit({ op: "unlink", block: b.id }) }
-                    : null
-                }
-              />
-              <div className="flex items-center gap-2">
+              >
+                <span className="flex items-center gap-2 text-[13px]">
+                  <span className={`kb k-${other.kind}`}>{KIND_NAME[other.kind]}</span>
+                  <span className="min-w-0 grow truncate">{other.name}</span>
+                  {l.block === b.id && (
+                    <button
+                      type="button"
+                      className="chip sm bevel"
+                      onClick={() => a.edit({ op: "unlink", block: b.id })}
+                    >
+                      Unlink
+                    </button>
+                  )}
+                </span>
+              </ChipPop>
+            );
+          })}
+        {top && <span className="vs" aria-hidden />}
+        {top}
+      </>
+    );
+    return (
+      <Modal
+        open
+        onClose={onClose}
+        title={`${KIND_NAME[b.kind]} · ${b.name}`}
+        heading={<KindTitle block={b} />}
+        tools={tools}
+        width="bdlg w-[min(96vw,1328px)] md:h-[min(92vh,820px)] open:flex open:flex-col"
+      >
+        <div className="mg-add flex min-h-0 grow flex-col gap-3">
+          <div className="grid min-h-0 grow gap-3.5 md:grid-cols-[minmax(0,37%)_minmax(0,1fr)]">
+            <section className="pane" aria-label="Request">
+              {left}
+            </section>
+            <section className="pane" aria-label="Takes">
+              <Stage b={b} t={stage} n={n(picked)} cls="max-h-[min(430px,46vh)] shrink-0" />
+              {stage && (
+                <span className="tl">
+                  Take {n(picked)}
+                  {/* the model line (API 1.94): what made it, "LTX 2.5 · Distilled · seed 43" (MagicBoard 3) */}
+                  {madeBy(kinds, runs, picked!) && ` · ${madeBy(kinds, runs, picked!)}`}
+                  {stage.seed != null && stage.seed >= 0 ? ` · seed ${stage.seed}` : ""}
+                  {takeSizeText(stage) && ` · ${takeSizeText(stage)}`}
+                </span>
+              )}
+              <div className="flex shrink-0 items-center gap-1.5">
+                <div className="seg" role="group" aria-label="Show">
+                  {(
+                    [
+                      ["takes", "Takes", takes.length],
+                      ["history", "History", runs.length],
+                      ["notes", "Notes", 0],
+                    ] as const
+                  ).map(([k, label, c]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={tab === k}
+                      onClick={() => setTab(k)}
+                    >
+                      {label}
+                      {c > 0 && <span className="mono ml-1 text-[10px] text-t2">{c}</span>}
+                    </button>
+                  ))}
+                </div>
+                <span className="grow" />
+                {takes.length > 1 && a.compare && !b.request.turns && (
+                  <button
+                    type="button"
+                    className="chip sm bevel"
+                    onClick={() => {
+                      save();
+                      a.compare!(b.id);
+                    }}
+                  >
+                    <Columns2 size={13} aria-hidden />
+                    Compare
+                  </button>
+                )}
+                {picked && !b.request.turns && (
+                  <button
+                    type="button"
+                    className={`chip sm bevel ${b.pinned === picked ? "on" : ""}`}
+                    aria-pressed={b.pinned === picked}
+                    title={`Take ${n(picked)}`}
+                    onClick={() =>
+                      b.pinned !== picked &&
+                      a.edit({ op: "block", id: b.id, set: { pinned: picked } })
+                    }
+                  >
+                    <Pin size={13} aria-hidden />
+                    {b.pinned === picked ? "Pinned" : "Pin"}
+                  </button>
+                )}
+              </div>
+              <div className="flex min-h-0 grow flex-col gap-1.5 overflow-y-auto">
+                {tab === "takes" && (
+                  <div className="flex flex-col gap-1.5" role="list" aria-label="Takes">
+                    {running.map((t) => (
+                      <div key={t.id} className="nr" role="listitem">
+                        <span className="mst run">Running · {Math.round(t.progress ?? 0)}%</span>
+                      </div>
+                    ))}
+                    {[...takes].reverse().map((id) => {
+                      const t = a.takes[id];
+                      const label = `Take ${n(id)}${t.seed != null && t.seed >= 0 ? ` · seed ${t.seed}` : ""}${t.variant ? ` · ${t.variant}` : ""}`;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          role="listitem"
+                          aria-label={label}
+                          className={`flex items-center gap-2 rounded-[10px] bg-s2 px-2 py-1.5 text-left text-[12px] ${picked === id ? "shadow-[inset_0_0_0_1.5px_var(--a1)]" : ""}`}
+                          aria-current={picked === id}
+                          onClick={() => setPicked(id)}
+                          onContextMenu={(e) =>
+                            openMenu(
+                              e,
+                              takeMenu(a, b, id, n(id), () => setPicked(id)),
+                            )
+                          }
+                        >
+                          {soundLook(b, t) ? (
+                            <SoundMark look={soundLook(b, t)!} art={t.art} />
+                          ) : (
+                            <span
+                              className="h-7 w-12 shrink-0 rounded-md bg-s3 bg-cover bg-center"
+                              style={{ backgroundImage: t.art }}
+                            />
+                          )}
+                          <b className="min-w-0 grow truncate">{label}</b>
+                          {b.pinned === id && <Pin size={12} aria-label="pinned" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {tab === "history" && <RunHistory a={a} b={b} runs={runs} />}
+                {tab === "notes" && (
+                  <SavedTextArea
+                    expand="Notes"
+                    aria-label="Notes"
+                    className={GROW}
+                    wrapClassName="min-h-0 grow"
+                    saved={b.note ?? ""}
+                    onSave={(note) => a.edit({ op: "block", id: b.id, set: { note } })}
+                  />
+                )}
+              </div>
+            </section>
+          </div>
+          <div className="bb">
+            {ORDER.map((k) => {
+              const c = all[k];
+              return (
+                c && (
+                  <ChipPop key={k} label={c.label} value={c.value} off={c.off} width={c.width}>
+                    {c.body}
+                  </ChipPop>
+                )
+              );
+            })}
+            <span className="grow" />
+            {form && (
+              <>
                 <EstimateLine
                   est={changed ? undefined : estimate}
                   model={model}
@@ -735,117 +794,67 @@ function Body({
                   variant={variant}
                   addon={refsAddon(model, req)}
                 />
-                <span className="grow" />
                 <button
                   type="button"
-                  className="key h-9 rounded-xl px-3.5 text-[13px]"
+                  className="key flex h-11 shrink-0 flex-col items-center justify-center rounded-xl px-4 text-[13px] leading-4"
                   disabled={!!a.runOff || !model || !!why || down || !!limit}
-                  title={a.runOff ?? limit}
+                  title={reason}
                   onClick={generate}
                 >
-                  Generate
+                  Run
                   {down || (why && model) ? (
-                    <small className="ml-1.5 font-normal opacity-75">
-                      {down ? DOWN_KEY : why!.key}
-                    </small>
+                    <small className="font-normal opacity-75">{down ? DOWN_KEY : why!.key}</small>
                   ) : (
                     /* "≈ 1:50" from your own recent runs (MagicBoard frame 3) */
                     seconds != null && (
-                      <small className="ml-1.5 font-normal opacity-75">
-                        {estText(seconds, true)}
-                      </small>
+                      <small className="font-normal opacity-75">{estText(seconds, true)}</small>
                     )
                   )}
                 </button>
-              </div>
-              {limit && !why && !a.runOff && (
-                <p className="why" role="status">
-                  <TriangleAlert size={14} aria-hidden />
-                  {limit}
-                </p>
-              )}
-              {why && !a.runOff && (
-                <p className="why" role="status">
-                  <TriangleAlert size={14} aria-hidden />
-                  {why.line}
-                </p>
-              )}
-            </>
-          ) : (
-            <p className="m-0 text-[13px] text-t2">
-              {kinds?.kinds.find((k) => k.kind === b.kind)?.off ?? ""}
-            </p>
-          )}
-        </section>
-        <section className="flex min-w-0 flex-col gap-2.5" aria-label="Takes">
-          <Stage b={b} t={stage} n={n(picked)} />
-          {stage && (
-            <span className="text-[12px] text-t2">
-              Take {n(picked)}
-              {b.pinned === picked ? " · pinned" : ""}
-              {/* the model line (API 1.94): what made it, "LTX 2.5 · Distilled · seed 43" (MagicBoard 3) */}
-              {madeBy(kinds, runs, picked!) && ` · ${madeBy(kinds, runs, picked!)}`}
-              {stage.seed != null && stage.seed >= 0 ? ` · seed ${stage.seed}` : ""}
-              {takeSizeText(stage) && ` · ${takeSizeText(stage)}`}
-            </span>
-          )}
-          <h3 className="m-0 text-[13px]">
-            Takes · <span className="mono">{takes.length}</span>
-          </h3>
-          <div className="flex flex-col gap-1" role="list" aria-label="Takes">
-            {running.map((t) => (
-              <div key={t.id} className="nr" role="listitem">
-                <span className="mst run">Running · {Math.round(t.progress ?? 0)}%</span>
-              </div>
-            ))}
-            {[...takes].reverse().map((id) => {
-              const t = a.takes[id];
-              const label = `Take ${n(id)}${t.seed != null && t.seed >= 0 ? ` · seed ${t.seed}` : ""}${t.variant ? ` · ${t.variant}` : ""}`;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="listitem"
-                  aria-label={label}
-                  className={`flex items-center gap-2 rounded-[10px] bg-s2 px-2 py-1.5 text-left text-[12px] ${picked === id ? "shadow-[inset_0_0_0_1px_var(--a1)]" : ""}`}
-                  aria-current={picked === id}
-                  onClick={() => setPicked(id)}
-                  onContextMenu={(e) =>
-                    openMenu(
-                      e,
-                      takeMenu(a, b, id, n(id), () => setPicked(id)),
-                    )
-                  }
-                >
-                  {soundLook(b, t) ? (
-                    <SoundMark look={soundLook(b, t)!} art={t.art} />
-                  ) : (
-                    <span
-                      className="h-6 w-10 shrink-0 rounded bg-s3 bg-cover"
-                      style={{ backgroundImage: t.art }}
-                    />
-                  )}
-                  <b className="min-w-0 grow truncate">{label}</b>
-                  {b.pinned === id && <Pin size={12} aria-label="pinned" />}
-                </button>
-              );
-            })}
+              </>
+            )}
           </div>
-        </section>
-      </div>
-      {changed && (
-        <div className="flex items-center gap-2">
-          <span className="grow" />
-          <button
-            type="button"
-            className="h-9 rounded-[10px] px-3.5 text-[13px] font-medium text-t2"
-            onClick={close}
-          >
-            Save and close
-          </button>
         </div>
-      )}
-    </div>
+      </Modal>
+    );
+  };
+
+  if (!form)
+    return layout({
+      top: null,
+      left: (
+        <p className="m-0 text-[13px] text-t2">
+          {kinds?.kinds.find((k) => k.kind === b.kind)?.off ?? ""}
+        </p>
+      ),
+      chips: {},
+    });
+  return (
+    <RequestForm
+      doc={d}
+      block={b}
+      kinds={kinds}
+      request={req}
+      onChange={setReq}
+      runOn={!!a.gallery} // in studio: hosts to run on
+      takes={a.takes}
+      onShowRef={(r) => {
+        onClose();
+        if ("asset" in r) a.openAsset?.(r.asset);
+        else a.select([r.block]);
+      }}
+      turnStatuses={req.turns ? turnStatuses(d, { ...b, request: req }, a.takes) : undefined}
+      lineRef={(i) => lineReferenceItem(a, b, i)}
+      onEditLook={
+        a.look
+          ? () => {
+              onClose();
+              a.look?.(undefined, b.id);
+            }
+          : undefined
+      }
+      slots={layout}
+    />
   );
 }
 
@@ -874,7 +883,6 @@ export function RunHistory({ a, b, runs }: { a: Act; b: Block; runs: BlockRun[] 
   const newest = runs.map((r, i) => ({ r, i })).reverse();
   return (
     <div className="flex flex-col gap-1.5">
-      <h3 className="m-0 text-[13px]">Run history</h3>
       {runs.length ? (
         <>
           {newest.slice(0, SHOWN).map(({ r, i }) => row(r, i))}
