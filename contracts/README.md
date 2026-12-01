@@ -5597,7 +5597,7 @@ The prompt is laid out so the provider's prompt cache hits (DeepSeek and OpenAI 
   | Claude (a name, after any `provider/`, starting `claude`: the Anthropic API, Your Claude subscription) | 1000000 |
   | Qwen3.8-27B (the local LLM pack) | 262144 |
   | another model on a server (kind `server`: Ollama, LM Studio, llama-server) | what the server reports (`pipelines.providers.test` `window_of`), else 262144 (owner: "server without an answer make it similar to qwen default size") |
-  | anything else | 60000 |
+  | any other API provider (kind `remote`: DeepSeek, OpenAI-compatible APIs; owner, 2026-12-01: "all api servers 1m") | 1000000 |
 
   A server's answer is kept 10 minutes; a reported window is held to 8000..1000000.
 - **Fold point.** Before a model call whose prompt passes 90% of the window (70% before API 1.127; owner

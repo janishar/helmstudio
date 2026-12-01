@@ -114,10 +114,11 @@ type AssistantSettings struct {
 
 // A model's chat window before the admin sets its own (API 1.66), from API 1.127 its real maximum (owner,
 // 2026-12-01: "real will be 1 million for api and subscription and basically lower for local models"): Claude's,
-// the local Qwen3.8-27B's, a server's as it reports it (else serverWindow), anything else defaultWindow.
+// the local Qwen3.8-27B's, a server's as it reports it (else serverWindow), any API provider's apiWindow.
 const (
-	defaultWindow = 60000
+	defaultWindow = 60000 // no provider set up yet
 	claudeWindow  = 1000000
+	apiWindow     = claudeWindow
 	qwenWindow    = 262144     // runner_service/packs/llm Qwen3.8-27B max_position_embeddings
 	serverWindow  = qwenWindow // owner 2026-12-01: "server without an answer make it similar to qwen default size"
 	windowTTL     = 10 * time.Minute
@@ -143,8 +144,8 @@ func (s *Service) modelWindow(ctx context.Context, p providerRow, model string) 
 		return claudeWindow
 	case strings.HasPrefix(name, "qwen3.8-27b"):
 		return qwenWindow
-	case p.Kind != "server":
-		return defaultWindow
+	case p.Kind != "server": // an API provider (owner, 2026-12-01: "DeepSeek is also 1m", "all api servers 1m")
+		return apiWindow
 	case s.providerTest == nil:
 		return serverWindow
 	}
