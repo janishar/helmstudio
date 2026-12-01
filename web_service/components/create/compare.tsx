@@ -2,7 +2,8 @@
 // The stage's Compare (an A/B wipe of two takes, a seed grid) and the Explain run drawer (plan 05-ui.md 8.2; the
 // owner's Q23; the buttons are docs/mock/Main.dc.html's and TextToVideo.dc.html's).
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { FileText, Pause, Play, X } from "lucide-react";
+import { openTakeDialog } from "@/components/take/dialogs";
 import { Thumb } from "@/components/media";
 import { usePlannedPeak } from "@/components/create/memory-chip";
 import { useLibrary, useLooks } from "@/lib/library";
@@ -21,15 +22,30 @@ function nameOf(t: Take, short = false) {
   return `seed ${short && d.length > 8 ? `${d.slice(0, 4)}…${d.slice(-3)}` : d}`;
 }
 
-/** A take's picture filling its box: an image, or its video playing muted in a loop (two play side by side). */
-function Picture({ take, style }: { take: Take; style?: React.CSSProperties }) {
+/** A take's picture filling its box: an image, or its video playing muted in a loop (two play side by side);
+ * `still`: waits for the Wipe's one play button. */
+function Picture({
+  take,
+  style,
+  still,
+  ref,
+  onTimeUpdate,
+}: {
+  take: Take;
+  style?: React.CSSProperties;
+  still?: boolean;
+  ref?: React.Ref<HTMLVideoElement>;
+  onTimeUpdate?: () => void;
+}) {
   const cls = "absolute inset-0 size-full object-cover";
   return take.kind === "video" ? (
     <video
+      ref={ref}
+      onTimeUpdate={onTimeUpdate}
       src={safeUrl(take.url)}
       poster={safeUrl(take.video?.poster_url)}
       aria-label={nameOf(take)}
-      autoPlay
+      autoPlay={!still}
       muted
       loop
       playsInline
@@ -38,6 +54,89 @@ function Picture({ take, style }: { take: Take; style?: React.CSSProperties }) {
     />
   ) : (
     <img src={safeUrl(take.url)} alt={nameOf(take)} className={cls} style={style} />
+  );
+}
+
+/** The A/B wipe: A under, B over it right of the slider, each side labelled. `synced` (plan 56, Compare with
+ * original): two videos wait, then play and pause together, B following A. */
+export function Wipe({
+  a,
+  b,
+  aLabel,
+  bLabel,
+  synced,
+}: {
+  a: Take;
+  b: Take;
+  aLabel: string;
+  bLabel: string;
+  synced?: boolean;
+}) {
+  const [at, setAt] = useState(50);
+  const [playing, setPlaying] = useState(false);
+  const va = useRef<HTMLVideoElement>(null);
+  const vb = useRef<HTMLVideoElement>(null);
+  const size = a.width && a.height ? { w: a.width, h: a.height } : { w: 16, h: 9 };
+  const sync = !!synced && a.kind === "video" && b.kind === "video";
+  const follow = () => {
+    const [x, y] = [va.current, vb.current];
+    if (x && y && y.readyState >= 2 && Math.abs(x.currentTime - y.currentTime) > 0.15)
+      y.currentTime = x.currentTime;
+  };
+  const toggle = () => {
+    for (const v of [va.current, vb.current])
+      if (playing) v?.pause();
+      else void v?.play()?.catch(() => undefined);
+    follow();
+    setPlaying(!playing);
+  };
+  return (
+    <div
+      className="flex min-h-0 w-full grow flex-col items-center gap-2"
+      style={{ containerType: "size" }}
+    >
+      <div
+        className="relative overflow-hidden rounded-[10px] bg-black"
+        style={{
+          width: `min(100cqw, (100cqh - 40px) * ${size.w / size.h})`,
+          aspectRatio: `${size.w} / ${size.h}`,
+        }}
+      >
+        <Picture take={a} still={sync} ref={va} onTimeUpdate={sync ? follow : undefined} />
+        <Picture take={b} still={sync} ref={vb} style={{ clipPath: `inset(0 0 0 ${at}%)` }} />
+        <span
+          aria-hidden
+          className="absolute inset-y-0 w-0.5 bg-white/80"
+          style={{ left: `calc(${at}% - 1px)` }}
+        />
+        <span className="mono absolute top-2 left-2 rounded-lg bg-s2/90 px-2 py-1 text-[12px]">
+          {aLabel}
+        </span>
+        <span className="mono absolute top-2 right-2 rounded-lg bg-s2/90 px-2 py-1 text-[12px]">
+          {bLabel}
+        </span>
+      </div>
+      <div className="flex w-full max-w-[480px] items-center gap-2">
+        {sync && (
+          <button
+            type="button"
+            aria-label={playing ? "Pause" : "Play"}
+            onClick={toggle}
+            className="grid size-8 shrink-0 place-items-center rounded-lg bg-s3 text-t1"
+          >
+            {playing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
+          </button>
+        )}
+        <Range
+          aria-label="Wipe"
+          min={0}
+          max={100}
+          value={at}
+          onChange={(e) => setAt(Number(e.target.value))}
+          className="w-full accent-[var(--a1)]"
+        />
+      </div>
+    </div>
   );
 }
 
@@ -56,13 +155,11 @@ export function Compare({
   const group = seedGroup(takes, a);
   const [mode, setMode] = useState<"ab" | "grid">("ab");
   const [bId, setB] = useState<string>("");
-  const [at, setAt] = useState(50);
   // B: the one chosen, else the take made before A, else the newest other
   const b =
     others.find((t) => t.id === bId) ??
     others.find((t) => t.created_at <= a.created_at) ??
     others[0];
-  const size = a.width && a.height ? { w: a.width, h: a.height } : { w: 16, h: 9 };
   return (
     <div className="flex size-full flex-col items-center gap-3">
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -107,40 +204,7 @@ export function Compare({
       </div>
       {mode === "ab" ? (
         b ? (
-          <div
-            className="flex min-h-0 w-full grow flex-col items-center gap-2"
-            style={{ containerType: "size" }}
-          >
-            <div
-              className="relative overflow-hidden rounded-[10px] bg-black"
-              style={{
-                width: `min(100cqw, (100cqh - 40px) * ${size.w / size.h})`,
-                aspectRatio: `${size.w} / ${size.h}`,
-              }}
-            >
-              <Picture take={a} />
-              <Picture take={b} style={{ clipPath: `inset(0 0 0 ${at}%)` }} />
-              <span
-                aria-hidden
-                className="absolute inset-y-0 w-0.5 bg-white/80"
-                style={{ left: `calc(${at}% - 1px)` }}
-              />
-              <span className="mono absolute top-2 left-2 rounded-lg bg-s2/90 px-2 py-1 text-[12px]">
-                A · {nameOf(a, true)}
-              </span>
-              <span className="mono absolute top-2 right-2 rounded-lg bg-s2/90 px-2 py-1 text-[12px]">
-                B · {nameOf(b, true)}
-              </span>
-            </div>
-            <Range
-              aria-label="Wipe"
-              min={0}
-              max={100}
-              value={at}
-              onChange={(e) => setAt(Number(e.target.value))}
-              className="w-full max-w-[480px] accent-[var(--a1)]"
-            />
-          </div>
+          <Wipe a={a} b={b} aLabel={`A · ${nameOf(a, true)}`} bLabel={`B · ${nameOf(b, true)}`} />
         ) : (
           <p className="m-auto text-t2">Make another take to compare with this one.</p>
         )
@@ -234,8 +298,19 @@ export function ExplainDrawer({
       aria-label="Explain run"
       className="pop fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-[min(92vw,440px)] overflow-y-auto rounded-none rounded-l-2xl p-5 text-[13px] text-t1 backdrop:bg-black/40"
     >
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="m-0 font-display text-base font-bold">Explain run</h2>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h2 className="m-0 grow font-display text-base font-bold">Explain run</h2>
+        {take?.made_with && (
+          // plan 56: the shared What went in dialog
+          <button
+            type="button"
+            className="chip h-8"
+            onClick={() => openTakeDialog({ went: take.id, title: take.title })}
+          >
+            <FileText size={14} aria-hidden />
+            What went in
+          </button>
+        )}
         <button
           type="button"
           aria-label="Close"

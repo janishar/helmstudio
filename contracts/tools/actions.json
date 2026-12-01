@@ -892,6 +892,16 @@
      "on": [
       "voice"
      ]
+    },
+    "take.what_went_in": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.compare_original": {
+     "on": [
+      "take"
+     ]
     }
    }
   },
@@ -1553,6 +1563,11 @@
     "pipeline.delete": {
      "on": [
       "pipeline"
+     ]
+    },
+    "take.what_went_in": {
+     "on": [
+      "take"
      ]
     }
    }
@@ -3127,6 +3142,16 @@
       "ruler",
       "toolbar"
      ]
+    },
+    "take.what_went_in": {
+     "on": [
+      "clip"
+     ]
+    },
+    "take.compare_original": {
+     "on": [
+      "clip"
+     ]
     }
    }
   },
@@ -3546,6 +3571,11 @@
      ]
     },
     "take.what_went_in": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.compare_original": {
      "on": [
       "take"
      ]
@@ -4832,6 +4862,16 @@
     "view.take_off": {
      "on": [
       "view"
+     ]
+    },
+    "take.what_went_in": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.compare_original": {
+     "on": [
+      "take"
      ]
     }
    }

@@ -37,6 +37,7 @@ import { renderTime } from "@/lib/runs";
 import { ErrorNote, Info, Modal, UploadStatus } from "@/components/kit";
 import { RefThumbs } from "@/components/create/refs";
 import { Inputs } from "@/components/gallery/inputs";
+import { takeActions, TakeButtons } from "@/components/take/dialogs";
 import { ElementEditor } from "@/components/create/elements";
 import { AddToTimeline, AddedNote, addToTimeline } from "@/components/timeline/add";
 import { SaveAsLook } from "@/components/create/looks";
@@ -851,18 +852,15 @@ export function Gallery({
     const menu = (offers: S<"TakeOffer">[] | null, alone?: Take) => ({
       title: t.title,
       items: [
-        // plan 54 (Gallery2 frame 8D): its panel at Made with
-        m && {
-          id: "take.what_went_in",
-          label: "What went in",
-          icon: FileText,
-          onPick: () => {
+        // plan 54 (Gallery2 frame 8D): What went in is its panel at Made with; plan 56: Compare with original
+        ...takeActions(t, {
+          went: () => {
             setCurrentId(t.id);
             setTimeout(() =>
               document.getElementById("made-with")?.scrollIntoView({ block: "start" }),
             );
           },
-        },
+        }),
         t.kind !== "image" && {
           id: "take.play",
           label: "Play",
@@ -2161,10 +2159,15 @@ function Versions({ take: t, onPick }: { take: Take; onPick: (t: Take) => void }
     };
   }, [t.stack_id, t.id]);
   const list = stack?.id === t.stack_id ? stack.list : [];
-  if (list.length < 2) return null;
+  // plan 56: Compare with original beside Versions
+  const compare = takeActions(t).filter((x) => x.id === "take.compare_original");
+  if (list.length < 2) return <TakeButtons items={compare} />;
   return (
     <div className="flex flex-col gap-1.5">
-      <h2 className="heading">Versions</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="heading">Versions</h2>
+        <TakeButtons items={compare} />
+      </div>
       <div role="group" aria-label="Versions" className="flex gap-2 overflow-x-auto pb-1">
         {list.map((v) => (
           <button

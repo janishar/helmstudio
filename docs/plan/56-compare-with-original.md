@@ -3,7 +3,7 @@
 Owner, 2026-12-01: on an upscaled take, "when upscaled can i compare with orginal like it gets when created" and "yes
 build it after the dialog"; then "what went in and upscale compare will be avilable everywhere like in create and magic
 and timeline etc?" and "why not have a sepearte componenet for these and show as doalog whereever applicable?". Build
-after plan 53 lands. Status: **planned**, not built.
+after plan 53 lands. Status: **built** (branch feat/take-dialogs; owner: "can it be done faster as gallery already has built it": reused, no new board).
 
 ## The idea
 
@@ -40,3 +40,7 @@ the two ids.
 - Board and design system: a TakeDialogs frame set (both dialogs, the menu rows on each screen) and the ContextMenu
   rows; previews.
 - Gates: web `make test`, the touched contract tests, the full suite once at the end. A release row.
+
+Known limits as built:
+- Timeline: Compare shows on upscaled and revoiced clips only; a tool-edited clip has no `parents` on `TimelineTake`.
+- Magic: What went in shows on any done take, as plan 54's block row does; an uploaded one shows its size only.

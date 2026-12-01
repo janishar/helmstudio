@@ -53,7 +53,7 @@ import { useVoices } from "@/lib/library";
 import { api, message, ok, type S } from "@/lib/api";
 import { RevoiceDialog, useRevoiceFlows } from "@/components/gallery/revoice";
 import { UpscaleDialog, useUpscaleFlows } from "@/components/gallery/upscale";
-import { WhatWentIn } from "@/components/magic/what-went-in";
+import { openTakeDialog } from "@/components/take/dialogs";
 import { KIND_NAME, LinkGlyph } from "@/components/magic/icons";
 import { DipWarn, DuckRow } from "@/components/fades";
 import { SoundMark, soundLook } from "@/components/magic/sound-mark";
@@ -194,13 +194,6 @@ function Editor({ board }: { board: Board }) {
   const revoiceFlows = useRevoiceFlows();
   /** API 1.124: Upscale… on a shot: its shown take, in the Upscale dialog; whether Upscale is installed */
   const [upscaling, setUpscaling] = useState<{ block: Block; take: S<"Take"> } | null>(null);
-  // plan 54: What went in on a block or a panel
-  const [went, setWent] = useState<{
-    block: string;
-    title: string;
-    take?: string;
-    prompt?: string;
-  } | null>(null);
   const upscaleFlows = useUpscaleFlows();
   /** a block Generate made: it runs once the board has it */
   const toRun = useRef<string | null>(null);
@@ -460,10 +453,12 @@ function Editor({ board }: { board: Board }) {
         if (!b) return;
         const i = b.request.panels?.findIndex((x) => x.id === panel) ?? -1;
         const p = i >= 0 ? b.request.panels![i] : undefined;
-        setWent({
+        // plan 56: the shared dialog
+        openTakeDialog({
+          board: board.id,
           block: id,
           title: p ? `${b.name.split(" · ")[0]} · panel ${i + 1}` : b.name,
-          take: (p ? panelTake(b, p, takes) : shown(b, takes))?.id,
+          went: (p ? panelTake(b, p, takes) : shown(b, takes))?.id,
           prompt: b.request.prompt,
         });
       },
@@ -1417,7 +1412,6 @@ function Editor({ board }: { board: Board }) {
             onMade={() => board.reload()}
           />
         )}
-        {went && <WhatWentIn board={board.id} {...went} onClose={() => setWent(null)} />}
         {upscaling && (
           <UpscaleDialog
             key={upscaling.take.id}

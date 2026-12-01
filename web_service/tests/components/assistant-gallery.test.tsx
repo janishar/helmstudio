@@ -213,6 +213,7 @@ describe("menu and press in the Gallery", () => {
             "take.sound_only",
             "take.reuse_settings",
             "take.what_went_in",
+            "take.compare_original", // plan 56: take-dialogs.test.tsx
             "take.save_as_look",
             "take.save_as_pipeline",
           ].includes(k),

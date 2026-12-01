@@ -10,6 +10,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorNote, Info } from "@/components/kit";
 import { FullScreen } from "@/components/media";
+import { openMenu } from "@/components/context-menu";
+import { takeActions } from "@/components/take/dialogs";
 import { MemoryPanel } from "@/components/pipelines/memory";
 import { StateChip, followBatch } from "@/components/pipelines/pipelines";
 import { api, message, ok, okOr, type S } from "@/lib/api";
@@ -321,6 +323,17 @@ function ReviewRow({
                   if (e.key === "Enter") e.preventDefault();
                 }}
                 onDoubleClick={() => onFull(i)}
+                // plan 56: the take's menu, the shared take dialogs
+                onContextMenu={(e) =>
+                  openMenu(e, {
+                    title: `Take ${i + 1}`,
+                    items: takeActions({
+                      id: c.take_id,
+                      kind: c.kind,
+                      title: `Row ${item.row} · take ${i + 1}`,
+                    }),
+                  })
+                }
               >
                 <img
                   loading="lazy"

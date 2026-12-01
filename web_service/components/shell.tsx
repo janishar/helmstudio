@@ -26,6 +26,7 @@ import { ToolsContext } from "@/components/assistant/tools";
 import { openMenu } from "@/components/context-menu";
 import { MarkPaths } from "@/components/kit";
 import { Banner, StatusLogo } from "@/components/status";
+import { TakeDialogs } from "@/components/take/dialogs";
 import { ApiError, api, ok, type S } from "@/lib/api";
 
 /** The signed-in user (null when auth can't be reached). */
@@ -320,6 +321,7 @@ export function AppShell({
             </div>
           </div>
           {a.ready && <AssistantDrawer a={a} />}
+          <TakeDialogs />
         </ToolsContext>
       </AssistantContext>
     </UserContext>

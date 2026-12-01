@@ -20,6 +20,7 @@ import { coverage } from "./coverage";
 /** listed timeline ids the fixture sequence has no state for (a marker, several clips selected, an offer, an audio
  * take, a detached or linked sound, another size) */
 const TIMELINE_NOT_IN_FIXTURE = [
+  "take.compare_original", // an upscaled or revoiced clip: take-dialogs.test.tsx
   "clip.offer.*",
   "clip.offers_loading",
   "clip.save_as_voice",

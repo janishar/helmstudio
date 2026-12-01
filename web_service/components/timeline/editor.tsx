@@ -137,6 +137,7 @@ import {
   type KeyId,
   type Tool,
 } from "@/lib/timeline-tools";
+import { takeActions, TakeButtons } from "@/components/take/dialogs";
 
 type Timeline = S<"Timeline">;
 
@@ -1236,6 +1237,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             off,
             onPick: inspect("use"),
           },
+        ...(take && !c.offline ? takeActions(take) : []), // plan 56
         take?.kind === "audio" && {
           id: "clip.save_as_voice",
           label: "Save as voice…",
@@ -1338,6 +1340,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           off,
           onPick: () => setShot({ clip: c.id, redo: true }),
         },
+        ...(take && !c.offline ? takeActions(take) : []), // plan 56
         kind === "video" &&
           !c.offline && {
             id: "clip.use_in",
@@ -2484,6 +2487,7 @@ function ClipPanel({
         <h2 className="m-0 font-display text-base font-bold tracking-[0.03em]">{title}</h2>
         <span className="text-[12px] text-t2">{sub}</span>
       </div>
+      {take && !c.offline && <TakeButtons items={takeActions(take)} />}
 
       {c.off && (
         // 1.115 (SoundAndDisable frame 5b): off, with Turn on

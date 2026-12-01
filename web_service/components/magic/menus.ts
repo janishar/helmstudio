@@ -119,6 +119,7 @@ import { RevoiceIcon } from "@/components/gallery/revoice";
 import { shotRevoiceOff } from "@/lib/revoice";
 import { UpscaleIcon } from "@/components/gallery/upscale";
 import { shotUpscaleOff } from "@/lib/upscale";
+import { takeActions } from "@/components/take/dialogs";
 import {
   backTo,
   blockOff,
@@ -1711,10 +1712,15 @@ export function takeMenu(
   show: () => void,
 ): { title: string; items: Item[] } {
   const pinned = b.pinned === take;
+  const info = a.takes[take];
   return {
     title: `Take ${n}`,
     items: [
       { id: "take.show", label: "Show", icon: Eye, onPick: show },
+      // plan 56: the shared What went in and Compare with original (an upscale's source)
+      ...(info?.status === "done"
+        ? takeActions({ id: take, kind: info.kind, of: info.of, title: `${b.name} · take ${n}` })
+        : []),
       pinned
         ? {
             id: "take.unpin",
