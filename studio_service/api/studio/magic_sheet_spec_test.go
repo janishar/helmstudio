@@ -156,7 +156,14 @@ func TestSpecPick(t *testing.T) {
 			t.Errorf("%q: got %q want %q", c.action, got, c.names)
 		}
 	}
-	b := panelBlock(block("frame", 96, `{"prompt":"Night"}`), magic.Panel{ID: "p1", Length: 96, Action: "Mara runs"}, "film")
+	// a pick word inside another asset's name is that name, not a view (it panicked: "running" in "@running-shoes")
+	shoes := &magic.Asset{ID: "a9", Kind: "prop", Handle: "running-shoes", Name: "Shoes"}
+	d2 := magic.Doc{Assets: []*magic.Asset{mara, shoes}}
+	b := panelBlock(block("frame", 96, `{"prompt":"Night"}`), magic.Panel{ID: "p1", Length: 96, Action: "Mara holds @running-shoes high"}, "film")
+	if cuts := sheetCuts(d2, b, mara, "m1"); len(cuts) != 1 || cuts[0].Name != "Front" {
+		t.Fatal(cuts)
+	}
+	b = panelBlock(block("frame", 96, `{"prompt":"Night"}`), magic.Panel{ID: "p1", Length: 96, Action: "Mara runs"}, "film")
 	if crop, words, name := sheetCell(d, b, mara, "m1", 1); fmt.Sprint(crop) != "map[h:0.5 w:0.25 x:0 y:0.5]" || words != "Mara, running" || name != "Running" {
 		t.Fatal(crop, words, name)
 	}

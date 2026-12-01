@@ -403,6 +403,10 @@ func ownWords(d magic.Doc, b *magic.Block, a *magic.Asset, cells []sheetCut, tex
 				if rest := strings.TrimSpace(s[m[1]:]); strings.EqualFold(s[m[0]:m[1]], "from behind") && rest != "" && rest[0] != ',' {
 					continue
 				}
+				// a pick word inside a name ("lantern" in "@lantern") is the name, not a view
+				if slices.ContainsFunc(ms, func(x mention) bool { return x.at < m[1] && m[0] < x.end }) {
+					continue
+				}
 				from := strings.LastIndex(s[:m[0]], ",") + 1
 				to := len(s)
 				if i := strings.Index(s[m[1]:], ","); i >= 0 {
