@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -133,6 +135,68 @@ func madeWith(workflows *registry.Registry, run model.Run, seed *int64, resolved
 			if workflows != nil && run.Host != nil {
 				if model, ok := workflows.Model(*run.Host+"."+run.Env, strings.TrimSuffix(node.Kind, "/model")); ok {
 					out.Model.ID = &model.ID
+				}
+			}
+		}
+	}
+	var std map[string]string
+	if found && workflow.Standard != nil {
+		std = workflow.Standard.Fields
+	}
+	out.Sent = sentOf(nodes, schemas, std, exp.Cells)
+	return out
+}
+
+// sentOf is made_with.sent (API 1.127, plan 54): every {take_id} value of nodes in the order sent (node id, its params
+// in the schema's order, row, field), each with the tag the prompt names it by: a rows param's mention for its row, a
+// standard first or last frame (or a node so named) First / Last, a timed row "At 1.5 s", else the param's label or
+// name; its crop, and cells' name for its path.
+func sentOf(nodes map[string]registry.Node, schemas map[string]registry.NodeSchema, std, cells map[string]string) []gallerydto.MadeWithSent {
+	var out []gallerydto.MadeWithSent
+	add := func(path string, ref map[string]any, tag string) {
+		id, ok := ref["take_id"].(string)
+		if !ok {
+			return
+		}
+		s := gallerydto.MadeWithSent{Path: path, TakeID: id, Tag: tag, Cell: cells[path]}
+		s.Crop, _ = ref["crop"].(map[string]any)
+		out = append(out, s)
+	}
+	end := map[string]string{}
+	for field, path := range std {
+		if field == "first" || field == "last" {
+			end[path] = strings.ToUpper(field[:1]) + field[1:]
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(nodes)) {
+		node := nodes[id]
+		for _, p := range schemas[node.Kind].Params {
+			if _, wired := node.In[p.Name]; wired {
+				continue
+			}
+			key := id + "." + p.Name
+			name := cmp.Or(p.Label, p.Name)
+			if e := cmp.Or(end[key], map[string]string{"first": "First", "last": "Last"}[id]); e != "" {
+				name = e
+			}
+			switch v := node.Params[p.Name].(type) {
+			case map[string]any:
+				add(key, v, name)
+			case []any:
+				at := rowField(p, "seconds")
+				for i, item := range v {
+					row, _ := item.(map[string]any)
+					tag := name + " " + strconv.Itoa(i+1)
+					if s, ok := number(row[at]); at != "" && ok {
+						tag = "At " + secondsWords(s)
+					} else if p.Mention != "" {
+						tag = strings.ReplaceAll(p.Mention, "{n}", strconv.Itoa(i+1))
+					}
+					for _, field := range slices.Sorted(maps.Keys(row)) {
+						if ref, ok := row[field].(map[string]any); ok {
+							add(fmt.Sprintf("%s[%d].%s", key, i+1, field), ref, tag)
+						}
+					}
 				}
 			}
 		}

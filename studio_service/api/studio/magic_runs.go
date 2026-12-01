@@ -755,6 +755,46 @@ func onGrid(v float64, p registry.Param) float64 {
 	return math.Max(v, lo)
 }
 
+// refCell is the crop and name ("Mara · back view") of pics' i-th ref in block b's run: a frame's run sends a sheet's
+// cells, the asset's view-th row (sheetCell); nil and "" otherwise.
+func refCell(d magic.Doc, b *magic.Block, pics magicPics, i int) (map[string]any, string) {
+	if i >= len(pics.RefAssets) {
+		return nil, ""
+	}
+	a := findAsset(d, pics.RefAssets[i])
+	if a == nil {
+		return nil, ""
+	}
+	view := len(slices.DeleteFunc(slices.Clone(pics.RefAssets[:i]), func(x string) bool { return x != a.ID }))
+	crop, words := sheetCell(d, b, a, pics.Refs[i], view)
+	if crop == nil {
+		return nil, ""
+	}
+	words = strings.TrimSuffix(words, " of "+a.Name)
+	words = strings.TrimPrefix(strings.TrimPrefix(words, "the "), "a ")
+	return crop, a.Name + " · " + words
+}
+
+// refCells are the cell names of the refs a frame's run sends (refCell), by image path (made_with.sent's cell; API
+// 1.127, plan 54); nil without any.
+func refCells(w registry.Workflow, d magic.Doc, b *magic.Block, pics magicPics) map[string]string {
+	path, ok := w.Standard.Fields["refs"]
+	p, found := findParam(w, path)
+	if !ok || !found {
+		return nil
+	}
+	var out map[string]string
+	for i := range pics.Refs {
+		if _, name := refCell(d, b, pics, i); name != "" {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[fmt.Sprintf("%s[%d].%s", path, i+1, rowField(p, "Image"))] = name
+		}
+	}
+	return out
+}
+
 // itemField is the name of a rows param's item field of type typ (an Image port: "Image"), or of the item param with
 // position seconds (typ "seconds").
 func rowField(p registry.Param, typ string) string {
@@ -885,13 +925,8 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 				break
 			}
 			ref := map[string]any{"take_id": t}
-			if i < len(pics.RefAssets) { // a frame's run sends a sheet's cells, the asset's view-th row (sheetCell)
-				if a := findAsset(d, pics.RefAssets[i]); a != nil {
-					view := len(slices.DeleteFunc(slices.Clone(pics.RefAssets[:i]), func(x string) bool { return x != a.ID }))
-					if crop, _ := sheetCell(d, b, a, t, view); crop != nil {
-						ref["crop"] = crop
-					}
-				}
+			if crop, _ := refCell(d, b, pics, i); crop != nil {
+				ref["crop"] = crop
 			}
 			rows = append(rows, map[string]any{image: ref})
 		}

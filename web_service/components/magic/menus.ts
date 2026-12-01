@@ -22,6 +22,7 @@ import {
   Copy,
   Cpu,
   Eye,
+  FileText,
   EyeOff,
   FastForward,
   Film,
@@ -204,6 +205,8 @@ export type Act = {
   animatic?: (from?: string) => void;
   /** API 1.127: draw a frame's panels (none named: those with no current take in the look; look absent: its own) */
   draw?: (frame: string, panels?: string[], look?: PanelLook) => void;
+  /** plan 54: What went in on a block or one of a frame's panels: its take's Made with, or with none what it would send */
+  whatWentIn?: (block: string, panel?: string) => void;
   /** API 1.127: the frame dialog opened on one of its panels */
   openPanel?: (frame: string, panel: string) => void;
   /** Gallery takes picked (null: none): of a kind (null: images and video), up to max */
@@ -512,6 +515,13 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
     keys: "↵",
     onPick: () => a.open(b.id),
   };
+  // plan 54 (StoryboardPanels frame 7): its take's Made with, or with none what it would send
+  const went: MenuItem = {
+    id: "block.what_went_in",
+    label: "What went in",
+    icon: FileText,
+    onPick: () => (a.whatWentIn ? a.whatWentIn(b.id) : a.open(b.id)),
+  };
   // a block running has Stop where Run was, its progress on the right
   const going = Object.values(a.takes).find((t) => t.block === b.id && t.status === "running");
   const run: MenuItem =
@@ -571,6 +581,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
       title,
       items: [
         open,
+        went,
         why(runLabel(a, b), "Turned off"),
         play,
         blockOff(b) || !lane
@@ -629,6 +640,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
       title,
       items: [
         open,
+        went,
         run,
         play,
         b.request.turns
@@ -682,6 +694,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
       title,
       items: [
         open,
+        went,
         run,
         play,
         {
@@ -726,6 +739,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
       title,
       items: [
         open,
+        went,
         run,
         play,
         putBack,
@@ -857,6 +871,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
     title,
     items: [
       open,
+      went,
       run,
       gate(a, {
         id: "block.run_up_to_here",
@@ -2041,6 +2056,12 @@ export function panelMenu(a: Act, b: Block, id: string): { title: string; items:
         icon: Eye,
         keys: "↵",
         onPick: () => (a.openPanel ? a.openPanel(b.id, id) : a.open(b.id)),
+      },
+      {
+        id: "panel.what_went_in",
+        label: "What went in",
+        icon: FileText,
+        onPick: () => (a.whatWentIn ? a.whatWentIn(b.id, id) : a.open(b.id)),
       },
       gate(a, {
         id: "panel.redraw",

@@ -429,6 +429,7 @@ describe("Gallery", () => {
     rightClick(card("Fox at dusk"));
     await waitFor(() => expect(item("Use in").getAttribute("aria-haspopup")).toBe("menu"));
     expect(labels()).toEqual([
+      "What went in", // plan 54
       "Use in",
       "Add to timeline",
       "Reuse settings",
@@ -542,6 +543,7 @@ describe("Gallery: music and sound (docs/mock/CreateMusicSound.dc.html 6a-6c)", 
     rightClick(card("Rain on the window"));
     await waitFor(() => expect(labels()).toContain("Repaint…"));
     expect(labels()).toEqual([
+      "What went in", // plan 54
       "Play",
       "Use in",
       "Add to timeline",
@@ -571,7 +573,7 @@ describe("Gallery: music and sound (docs/mock/CreateMusicSound.dc.html 6a-6c)", 
   it("a video with its sound: Play, Full screen, Sound only opens the sound take of its run", async () => {
     start();
     rightClick(card("Fox trots in"));
-    expect(labels().slice(0, 2)).toEqual(["Play", "Full screen"]);
+    expect(labels().slice(0, 3)).toEqual(["What went in", "Play", "Full screen"]);
     fireEvent.click(item("Sound only"));
     await waitFor(() =>
       expect(

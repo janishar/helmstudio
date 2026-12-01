@@ -3,7 +3,8 @@ Kong in fake mode, a new frame gets its panels (one per about 1.5 s, ids p<n>, l
 trim); the board rules refuse what panels may not be (10 of them, panels on a shot, a frame's style); Draw makes one
 image run per panel with no take in the look, each run keeping its panel and look, each take its panel's; a panel being
 drawn is not drawn twice; Redraw draws one panel in a look; a frame's status names each panel's; the agent view
-carries the panels and what a shot from the frame reads; Sketch panels on a model without references are refused
+carries the panels and what a shot from the frame reads, with the takes it sends (plan 54), and its take's
+made_with.sent names them; Sketch panels on a model without references are refused
 with why; another user's board is 404. Every JSON answer is checked against openapi.yaml with CONTRACT_SCHEMAS=1. No
 GPU."""
 
@@ -224,3 +225,16 @@ def test_panels(api, api_b):
     )
     r = ok(api.post(f"{base}/run", json={"revision": e["revision"], "blocks": ["s1"]}), 202)
     assert len(r["started"]) == 1
+
+    # plan 54, What went in: the reads name the takes they send; the shot's take keeps them in made_with.sent
+    films = [p["takes"]["film"] for p in {x["id"]: x for x in agent["blocks"]}["f1"]["panels"]]
+    assert [x["take_id"] for x in reads["refs"]] == films
+
+    def shot_done():
+        board = ok(api.get(base))
+        return board if board["status"]["s1"]["status"] == "done" else None
+
+    board = wait_for(shot_done, what="the shot's take")
+    s1 = next(x for x in board["doc"]["blocks"] if x["id"] == "s1")
+    sent = ok(api.get(f"/v1/studio/takes/{s1['takes'][0]}"))["made_with"]["sent"]
+    assert [(x["tag"], x["take_id"]) for x in sent] == [("At 0 s", films[0]), ("At 1 s", films[1])]

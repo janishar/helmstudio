@@ -6176,6 +6176,8 @@ export interface components {
             pipeline?: components["schemas"]["MadeWithPipeline"] | null;
             /** @description from 1.18: the host that ran it (the run's host at the attempt that stored it); absent or null for takes made before 1.18 */
             host?: string | null;
+            /** @description API 1.127 (plan 54, What went in): every picture, video and sound it sent, in the order sent (node id, its params in the schema's order, row, field); absent or empty = none (contracts/README.md, Made with: what went in) */
+            sent?: components["schemas"]["MadeWithSent"][];
             /** @description from 1.60: its render time in seconds (0.1 s steps), from the run's start (its attempt's first running status) to this output's file stored; a run's takes each keep their own. Absent for takes made before 1.60 or by a run with no start recorded (the UI shows none: "⏱ 1:14" when present; a sequence's total is the sum over its clips' takes that have one) */
             render_s?: number;
             /** @description from the workflow's `<family>/model` node; null without one (echo) */
@@ -6187,6 +6189,33 @@ export interface components {
                 /** @example int8 */
                 precision: string | null;
             } | null;
+        };
+        /** @description API 1.127 (plan 54): one input take as it was sent */
+        MadeWithSent: {
+            /**
+             * @description where it went: `<node>.<param>` or `<node>.<param>[<row from 1>].<field>`
+             * @example encode.refs[2].image
+             * @example first.image
+             */
+            path: string;
+            /** Format: uuid */
+            take_id: string;
+            /**
+             * @description how the prompt names it: a rows param's `mention` for its row (`<Picture 2>`); a first or last frame `First` / `Last`; a timed row `At 1.5 s`; else the param's label (or name)
+             * @example <Picture 2>
+             * @example <image3>
+             * @example First
+             * @example Last
+             * @example At 1.5 s
+             */
+            tag: string;
+            /** @description the part it read (a sheet's cell) */
+            crop?: components["schemas"]["ImageCrop"];
+            /**
+             * @description a Magic sheet cell only: `<asset> · <view>` as the run named it
+             * @example Mara · back view
+             */
+            cell?: string;
         };
         MadeWithPipeline: {
             /**
@@ -11166,6 +11195,11 @@ export interface components {
                 refs: {
                     tag: string;
                     what: string;
+                    /**
+                     * Format: uuid
+                     * @description API 1.127 (plan 54): the take it sends; absent while it has none (a panel not drawn yet)
+                     */
+                    take_id?: string;
                 }[];
                 why?: string;
             };

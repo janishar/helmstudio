@@ -79,6 +79,7 @@ describe("a block's menu, by kind", () => {
     expect(m.title).toBe("Shot 2 · umbrella");
     expect(labels(m.items)).toEqual([
       "Open",
+      "What went in",
       "Run",
       "Run up to here",
       "Compare takes",
@@ -135,6 +136,7 @@ describe("a block's menu, by kind", () => {
     const m = blockMenu(a, block(a.doc, "v2"));
     expect(labels(m.items)).toEqual([
       "Open",
+      "What went in",
       "Run",
       "Play",
       "Voice",
@@ -170,6 +172,7 @@ describe("a block's menu, by kind", () => {
     const music = blockMenu(a, block(a.doc, "m1"));
     expect(labels(music.items)).toEqual([
       "Open",
+      "What went in",
       "Run",
       "Play",
       "Model",
@@ -268,6 +271,16 @@ describe("a block's menu, by kind", () => {
     });
   });
 
+  it("What went in on a shot and a panel (plan 54): its take's Made with, or what it would send", () => {
+    const whatWentIn = vi.fn();
+    const a = actOn({ whatWentIn });
+    item(blockMenu(a, block(a.doc, "s2")).items, "What went in").onPick!();
+    expect(whatWentIn).toHaveBeenLastCalledWith("s2");
+    item(panelMenu(a, block(a.doc, "f1"), "p2").items, "What went in").onPick!();
+    expect(whatWentIn).toHaveBeenLastCalledWith("f1", "p2");
+    expect(item(blockMenu(a, block(a.doc, "s2")).items, "What went in").off).toBeUndefined();
+  });
+
   it("a panel: Open, Redraw, Move earlier / later, Use as first / last frame in ›, Delete (API 1.127)", () => {
     const draw = vi.fn();
     const a = actOn({ draw });
@@ -277,6 +290,7 @@ describe("a block's menu, by kind", () => {
     expect(first.title).toBe("Frame 1 · panel 1");
     expect(labels(first.items)).toEqual([
       "Open",
+      "What went in",
       "Redraw",
       "Move earlier",
       "Move later",
@@ -612,12 +626,12 @@ describe('Stop runs (owner, 2026-11-27: "yes build it")', () => {
     const stop = vi.fn();
     const a = actOn({ stop });
     const m = blockMenu(a, block(a.doc, "s2"));
-    expect(labels(m.items).slice(0, 3)).toEqual(["Open", "Stop", "Run up to here"]);
+    expect(labels(m.items).slice(0, 4)).toEqual(["Open", "What went in", "Stop", "Run up to here"]);
     expect(item(m.items, "Stop").keys).toBe("62%");
     item(m.items, "Stop").onPick!();
     expect(stop).toHaveBeenCalledWith(["s2"]);
     // not running: Run as before
-    expect(labels(blockMenu(a, block(a.doc, "s1")).items)[1]).toBe("Run");
+    expect(labels(blockMenu(a, block(a.doc, "s1")).items)[2]).toBe("Run");
   });
   it("a running frame has Stop where Draw panels was; with no way to stop, Run stays", () => {
     const a = actOn({ stop: vi.fn() });
@@ -628,7 +642,7 @@ describe('Stop runs (owner, 2026-11-27: "yes build it")', () => {
     };
     expect(labels(blockMenu(a, f).items)[1]).toBe("Stop");
     expect(labels(blockMenu({ ...a, stop: undefined }, f).items)[1]).toBe("Draw panels");
-    expect(labels(blockMenu(actOn(), block(a.doc, "s2")).items)[1]).toBe("Run");
+    expect(labels(blockMenu(actOn(), block(a.doc, "s2")).items)[2]).toBe("Run");
   });
 });
 
@@ -698,7 +712,15 @@ describe("sound and Turn off (API 1.115, SoundAndDisable frame 6)", () => {
     const s2 = block(a.doc, "s2") as Block & { off?: boolean };
     s2.off = true;
     const m = blockMenu(a, s2);
-    expect(labels(m.items)).toEqual(["Open", "Run", "Play", "Turn on", "-", "Delete"]);
+    expect(labels(m.items)).toEqual([
+      "Open",
+      "What went in",
+      "Run",
+      "Play",
+      "Turn on",
+      "-",
+      "Delete",
+    ]);
     expect(item(m.items, "Run").off).toBe("Turned off");
     item(m.items, "Turn on").onPick!();
     expect(a.edit).toHaveBeenCalledWith([{ op: "block", id: "s2", set: { off: null } }]);

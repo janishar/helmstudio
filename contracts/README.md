@@ -1689,6 +1689,14 @@ A batch runs one workflow once per row of inputs. Studio owns the API and the ba
   `<path>: crop must lie inside the image`. Studio keeps it on the resolved value (its `width` / `height` stay the
   whole object's); the runner cuts it after decoding (and after a JPEG's EXIF turn), to whole pixels, at least 1 × 1.
   The take's lineage and `made_with` keep it. Magic sends a sheet's cell this way (Magic: sheets).
+- **Made with: what went in** (API 1.127, plan 54; owner 2026-12-01: "how to see what went into generation images,
+  prompt etc?"): `made_with.sent` lists every input take in the order sent (node id, its params in the schema's order,
+  row, field), each `{path, take_id, tag, crop?, cell?}`. `tag` is how the prompt names it: a rows param's `mention`
+  for its row (`<Picture 2>`, `<image3>`); the workflow's standard `first` / `last` field `First` / `Last`; a row
+  with a seconds field (LTX keyframes) `At 1.5 s`; else the param's label or name. `cell` is a Magic sheet cell's name
+  (`Mara · back view`), kept on the run when Magic sends the cell (`runs.mentions.cells`); a run made before has none.
+  Studio derives the rest when the take is read, so older takes have it too. The web's Made with shows them as the
+  Inputs row; get_take and helm mcp return it as is.
 - **Studio resolves** each one when it creates the run (Create, and `studio.runs.create` for a batch row), as the
   caller (row-level security): the take must be the caller's, completed, not deleted, `kind: image`; studio HEADs its
   object (it must exist) and takes its ETag (a run output's comes from `evt.run.output` `etag`; one recorded without it
@@ -5011,10 +5019,11 @@ creature, a vehicle, a crowd, a sign, an effect, or your own pictures of a perso
 - **A panel as a frame**: a pick `{block, part: "panel", panel: "p3"}` (refs, `first`, `last`) is that panel's Film
   take (Use as first / last frame in ›); one with none is 422 `Frame 1's panel 3 has no Film take yet`.
 - **The agent view** (`?view=agent`, show_board): a frame's `panels` (`{id, n, length, at_s, end_s, action, line,
-  camera, takes, status}`); a shot made from a frame its `reads` (`{prompt, refs: [{tag, what}], why?}`: what its
+  camera, takes, status}`); a shot made from a frame its `reads` (`{prompt, refs: [{tag, what, take_id?}], why?}`: what its
   model will read: `<Picture 3>` · `Panel 2 · Film`, LTX `At 1.5 s`, `First`, `Last`, the Look last). board_frame on
   a frame adds `panel {id, n, look, take, seconds_in, action, line}`. run_blocks and plan_board take `panels` and
-  `look`. The short form drops both, as it drops requests.
+  `look`. The short form drops both, as it drops requests. A ref's `take_id` (plan 54) is the take it sends (absent
+  for a panel not drawn yet): the web's What went in on a shot with no take shows them.
 - **The Animatic** is the web's (it replaces 1.83's rough cut): the Storyboard lane in time, each panel for its
   length in its frame's look (an empty one a numbered card), its line as a caption, with the board's voice, music and
   sound as Play plays them; Space plays, ← → step panels; nothing is stored. Menus: a panel `panel.redraw`,

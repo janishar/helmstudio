@@ -512,6 +512,8 @@ type Reads struct {
 type ReadsRef struct {
 	Tag  string `json:"tag"`
 	What string `json:"what"`
+	// API 1.127 (plan 54): the take it sends; "" while it has none
+	TakeID string `json:"take_id,omitempty"`
 }
 
 // TurnStatus is one dialogue turn's status (API 1.89, MagicStatus.turns).
