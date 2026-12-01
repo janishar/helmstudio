@@ -32,7 +32,7 @@ from helpers import (
     wait_run,
 )
 from test_batches import BATCHES, FAST, finish, lines, rows_of, submit, wait_batch
-from test_elements import LIB, PARAM, element, made_with
+from test_elements import LIB, PARAM, element, made_with, words
 from test_loras import find_stack, fixture_file, row, stack_workflow, tag, uploaded
 from test_pipelines import batch_takes, create, echo_step, inputs_node
 from test_pipelines import submit as submit_pipeline
@@ -414,7 +414,9 @@ def test_run_with_text_and_image_looks(uk, sid, pics):
     take = run_take(uk, sid, {"prompt.text": typed}, [warm["id"], SOFT, warm["id"]])
     mw = take["made_with"]
     assert mw["inputs"]["prompt.text"] == (
-        "Fox <image1> by the river\n\nFox: a small fox\n\nwarm tones <image2>\nsoft diffuse light"
+        "Fox <image1> by the river\n\nFox: a small fox"
+        + words("Fox", "<image1>")
+        + "\n\nwarm tones <image2>\nsoft diffuse light"
     )
     assert mw["inputs"][PARAM] == [ref(pics[0]), ref(pics[1])]
     assert mw["typed"] == {"prompt.text": typed, PARAM: []}
