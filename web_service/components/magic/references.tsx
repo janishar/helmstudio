@@ -323,11 +323,7 @@ export function ReferencesField({
           </>
         )}
       </span>
-      <div
-        className={head ? "rfg" : "flex flex-wrap gap-1.5"}
-        role="list"
-        aria-label="References"
-      >
+      <div className={head ? "rfg" : "flex flex-wrap gap-1.5"} role="list" aria-label="References">
         {thumbs}
         <button
           type="button"

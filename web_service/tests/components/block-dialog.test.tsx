@@ -78,7 +78,9 @@ const chips = (dlg: HTMLElement) =>
 /** a chip's popup (a popover: hidden in jsdom, which has no :popover-open, so `hidden` queries; a hidden node's own
  * aria-label is no accessible name, so by the attribute) */
 const popup = (name: string) =>
-  screen.getAllByRole("dialog", { hidden: true }).find((x) => x.getAttribute("aria-label") === name)!;
+  screen
+    .getAllByRole("dialog", { hidden: true })
+    .find((x) => x.getAttribute("aria-label") === name)!;
 
 describe("the block dialog without scrolling (plan 53)", () => {
   it("a shot: top bar dropdowns, the prompt grows, a chip per setting, Run with its estimate", async () => {
@@ -132,10 +134,10 @@ describe("the block dialog without scrolling (plan 53)", () => {
       target: { value: "42" },
     });
     fireEvent.click(
-      within(within(seed).getByRole("group", { name: "Seeds", hidden: true })).getByRole(
-        "button",
-        { name: "2", hidden: true },
-      ),
+      within(within(seed).getByRole("group", { name: "Seeds", hidden: true })).getByRole("button", {
+        name: "2",
+        hidden: true,
+      }),
     );
     expect(within(dlg).getByRole("button", { name: "Seed 42 · 2" })).toBeTruthy();
     // Random clears the seed
@@ -176,16 +178,15 @@ describe("the block dialog without scrolling (plan 53)", () => {
     const fin = within(fades).getByRole("spinbutton", { name: "Fade in, s", hidden: true });
     fireEvent.change(fin, { target: { value: "0.5" } });
     fireEvent.blur(fin);
-    await waitFor(() =>
-      expect(doc().blocks.find((b) => b.name === "Line 1")!.fade_in).toBe(0.5),
-    );
+    await waitFor(() => expect(doc().blocks.find((b) => b.name === "Line 1")!.fade_in).toBe(0.5));
     expect(within(dlg).getByRole("button", { name: "Fades 0.5 · 0 s" })).toBeTruthy();
   });
 
   it("no scroll at 1440 × 900: a fixed height, the panes and the foot keep inside it", () => {
     // jsdom has no layout: the classes and the rules that hold the height
     const css = readFileSync("components/magic/magic.css", "utf8");
-    const rule = (sel: string) => css.slice(css.indexOf(`${sel} {`), css.indexOf("}", css.indexOf(`${sel} {`)));
+    const rule = (sel: string) =>
+      css.slice(css.indexOf(`${sel} {`), css.indexOf("}", css.indexOf(`${sel} {`)));
     expect(rule(".bdlg .pane")).toMatch(/overflow: hidden/);
     expect(rule(".bdlg .pane")).toMatch(/min-height: 0/);
     expect(rule(".bdlg .bb")).toMatch(/flex: 0 0 auto/);

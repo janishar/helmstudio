@@ -77,11 +77,12 @@ test("add a shot at a point on the empty lane and generate it", async () => {
   await expect(status()).toHaveText("Running 1 block");
   // the fake runner makes its take; the board's session events bring it to the block
   await expect(shot).toContainText("Done", { timeout: 60_000 });
-  // opened: its run history and its take
+  // opened: its take, then its run history behind History (plan 53)
   await shot.dblclick();
   const opened = page.getByRole("dialog", { name: "Video · Shot 4" });
-  await expect(opened.getByRole("group", { name: "Run 1" })).toBeVisible();
   await expect(opened.getByRole("listitem", { name: /^Take 1/ })).toBeVisible();
+  await opened.getByRole("button", { name: /^History/ }).click();
+  await expect(opened.getByRole("group", { name: "Run 1" })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/3-opened.png` });
   await page.keyboard.press("Escape");
   await expect(opened).toBeHidden();

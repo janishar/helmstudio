@@ -113,7 +113,13 @@ export function ChipPop({
 }
 
 /** A chip's part of a request (the block dialog's foot): its name, value, greyed reason and popup. */
-export type ReqChip = { label: string; value: ReactNode; off?: string; width?: number; body: ReactNode };
+export type ReqChip = {
+  label: string;
+  value: ReactNode;
+  off?: string;
+  width?: number;
+  body: ReactNode;
+};
 
 /** A request laid out by the block dialog (plan 53): the top bar's dropdowns, the left pane's texts and references,
  * and the foot's chips by field. */
@@ -1213,13 +1219,12 @@ export function RequestForm({
         {req.turns && (
           <Turns doc={doc} req={req} set={set} statuses={turnStatuses} lineRef={lineRef} grow />
         )}
-        {texts.map((f) =>
-          field(f, ctl[f](f === big), f === big ? "min-h-0 grow" : "shrink-0"),
-        )}
+        {texts.map((f) => field(f, ctl[f](f === big), f === big ? "min-h-0 grow" : "shrink-0"))}
         {ff?.pair ? (
           <div className="fld shrink-0">
             <span className="lb">
-              From {ff.name} · <span className={`cnt ${ff.why ? "bad" : ""}`}>{ff.why || ff.line}</span>
+              From {ff.name} ·{" "}
+              <span className={`cnt ${ff.why ? "bad" : ""}`}>{ff.why || ff.line}</span>
             </span>
             <div className="flp">
               {ff.pair.map((art, i) => (
@@ -1233,13 +1238,17 @@ export function RequestForm({
             </div>
           </div>
         ) : (
-          !ff && pairOk.length > 0 && (
-            <div className="grid shrink-0 grid-cols-2 gap-2.5">{pairOk.map((f) => framePick(f))}</div>
+          !ff &&
+          pairOk.length > 0 && (
+            <div className="grid shrink-0 grid-cols-2 gap-2.5">
+              {pairOk.map((f) => framePick(f))}
+            </div>
           )
         )}
         {ff && !ff.pair && !refsShown && (
           <span className="lb shrink-0">
-            From {ff.name} · <span className={`cnt ${ff.why ? "bad" : ""}`}>{ff.why || ff.line}</span>
+            From {ff.name} ·{" "}
+            <span className={`cnt ${ff.why ? "bad" : ""}`}>{ff.why || ff.line}</span>
           </span>
         )}
         {refsShown &&
@@ -1276,7 +1285,8 @@ export function RequestForm({
     if (fields.includes("voice")) {
       const a = doc.assets.find((x) => x.id === req.voice);
       const v = (voices ?? []).find((x) => x.id === req.voice_id);
-      const pick = (p: Partial<MagicRequest>) => set({ voice: undefined, voice_id: undefined, ...p });
+      const pick = (p: Partial<MagicRequest>) =>
+        set({ voice: undefined, voice_id: undefined, ...p });
       chip("voice", {
         label: "Voice",
         value: a ? `@${a.handle}` : (v?.name ?? "Pick"),
@@ -1319,12 +1329,28 @@ export function RequestForm({
         label: "Length",
         value: secs(block.length, fps),
         width: 220,
-        body: <span className="nm2">{block.kind === "image" ? secs(block.length, fps) : ctl.length()}</span>,
+        body: (
+          <span className="nm2">
+            {block.kind === "image" ? secs(block.length, fps) : ctl.length()}
+          </span>
+        ),
       });
     if (fields.includes("key"))
-      chip("key", { label: "Key", value: req.key ?? "Auto", off: whyOf("key"), width: 200, body: ctl.key() });
+      chip("key", {
+        label: "Key",
+        value: req.key ?? "Auto",
+        off: whyOf("key"),
+        width: 200,
+        body: ctl.key(),
+      });
     if (fields.includes("bpm"))
-      chip("bpm", { label: "BPM", value: req.bpm ?? "Auto", off: whyOf("bpm"), width: 200, body: ctl.bpm() });
+      chip("bpm", {
+        label: "BPM",
+        value: req.bpm ?? "Auto",
+        off: whyOf("bpm"),
+        width: 200,
+        body: ctl.bpm(),
+      });
     if (fields.includes("size"))
       chip("size", {
         label: "Size",
@@ -1392,7 +1418,8 @@ export function RequestForm({
     if (hasLook)
       chip("look", {
         label: "Look",
-        value: req.look_book === false ? "Off" : typeof req.look_book === "object" ? "Own" : "Board",
+        value:
+          req.look_book === false ? "Off" : typeof req.look_book === "object" ? "Own" : "Board",
         width: 280,
         body: <span className="flex items-center gap-2">{ctl.look()}</span>,
       });
@@ -1408,20 +1435,12 @@ export function RequestForm({
     }
     const top = (
       <>
-        {models.length ? (
-          modelPick("dd")
-        ) : (
-          <span className="text-[12px] text-t2">No model</span>
-        )}
+        {models.length ? modelPick("dd") : <span className="text-[12px] text-t2">No model</span>}
         <VariantSelect model={model} req={req} set={set} />
         {runOn && <RunOnField req={req} env={model?.env} set={set} bare />}
         {ff && (
           <>
-            {ff.mode === "keyframes" ? (
-              <span className="dd">Keyframes</span>
-            ) : (
-              ff.modeSel
-            )}
+            {ff.mode === "keyframes" ? <span className="dd">Keyframes</span> : ff.modeSel}
             {ff.panelsCtl}
           </>
         )}
