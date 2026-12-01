@@ -3985,6 +3985,17 @@
                 "turbo": "8 steps, near the 50-step look",
                 "turbo4": "4 steps, fastest"
               },
+              "sets": {
+                "none": {
+                  "steps": 20
+                },
+                "turbo": {
+                  "steps": 8
+                },
+                "turbo4": {
+                  "steps": 4
+                }
+              },
               "addons_with": {
                 "refs": {
                   "turbo": [

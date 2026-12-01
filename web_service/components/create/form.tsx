@@ -338,6 +338,16 @@ export function Inspector({
       .map((f) => f.node),
   );
   const setting = (f: Field) => f.param.name !== "bypass";
+  // API 1.127 (Option sets): picking an enum value also sets what it names in its node (H3's Turbo: 8 steps)
+  const pick = (key: string, u: Update) => {
+    onChange(key, u);
+    const f = fields.find((x) => x.key === key);
+    if (!f || typeof u === "function") return;
+    Object.entries(f.param.sets?.[String(u)] ?? {}).forEach(([name, v]) => {
+      const x = (presetScope ?? fields).find((y) => y.key === `${f.node}.${name}`);
+      if (x) onChange(x.key, toRaw(v, x.param));
+    });
+  };
   /** A control as `plain` draws it, dimmed while its node is off, greyed and inert while its add-on is missing. */
   const control = (f: Field, alone = false) => {
     const why = setting(f) ? blocks[f.node] : undefined;
@@ -431,7 +441,7 @@ export function Inspector({
         error={errors[f.key]}
         open={open === f.key}
         setOpen={setOpen}
-        onChange={onChange}
+        onChange={f.param.sets ? pick : onChange}
         choices={
           allowedInts(f, raws)?.map(String) ??
           // a model param with one value left (a variant that loads at one precision): a fixed readout

@@ -230,7 +230,10 @@ Keys the core understands; anything else is ignored:
   be needed by one value of a stage's enum param instead: the param's `addons: {<value>: [<name>]}` and
   `addons_with: {<input or rows param>: {<value>: [<name>]}}` (that list instead while the input is wired or the rows
   hold a row), published as they are; the stage reads the file itself (`core.pack.value_addons` gives the names).
-  MiniMax H3's `generate.lora: turbo` needs `turbo`, with any reference `turbo_ref`. `turbo4` needs `turbo4_ref` (References only). Two add-ons may share a `dir`
+  MiniMax H3's `generate.lora: turbo` needs `turbo`, with any reference `turbo_ref`. `turbo4` needs `turbo4_ref` (References only). From API 1.127 an enum param's
+  `sets: {<value>: {<param>: <value>}}` names other params of the node that picking the value sets too, published as
+  is (contracts/README.md, Option sets: H3's `none` sets 20 steps, `turbo` 8, `turbo4` 4), and a workflow's `standard.defaults`
+  gives Magic its own defaults (H3 References: Turbo 4, 4 steps). Two add-ons may share a `dir`
   (`MiniMax-H3-Turbo`): each then goes by its own `files` there (presence, its download marker, delete).
 - **`lora`** (optional; contracts/README.md "LoRAs", "LoRA normaliser"): `component` (the component LoRAs patch),
   `renames` (ordered `{from, to[, at: end]}` rewrites of a key's module part: a prefix, or with `at: end` a suffix,
