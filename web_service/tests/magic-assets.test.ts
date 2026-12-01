@@ -78,9 +78,19 @@ describe("assets", () => {
   it("sheets (API 1.127): a sheet's names, its 2K size, the asset's sheet picture", () => {
     const { doc } = sampleBoard();
     const mara = doc.assets[0];
-    expect(isSheet("TURNAROUND") && isSheet(" sheet") && isSheet("Place sheet") && !isSheet("Front")).toBe(true);
-    expect(sheetSize("character", { width: 1280, height: 720 })).toEqual({ width: 2048, height: 2048 });
+    expect(
+      isSheet("TURNAROUND") && isSheet(" sheet") && isSheet("Place sheet") && !isSheet("Front"),
+    ).toBe(true);
+    expect(sheetSize("character", { width: 1280, height: 720 })).toEqual({
+      width: 2048,
+      height: 2048,
+    });
     expect(sheetSize("place", { width: 1280, height: 720 })).toEqual({ width: 2048, height: 1152 });
+    // plan 52: a freeform picture is 2K in the board's shape too
+    expect(sheetSize("freeform", { width: 720, height: 1280 })).toEqual({
+      width: 1152,
+      height: 2048,
+    });
     expect(SHEET_NAME.prop).toBe("Prop sheet");
     const named = { ...mara, views: { "mara-1": "Front", "mara-2": "Turnaround" } };
     expect(sheetTake(mara)).toBeUndefined();

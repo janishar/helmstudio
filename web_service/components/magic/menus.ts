@@ -1284,6 +1284,7 @@ export function emptyMenu(a: Act, lane: Lane, at: number): { title: string; item
 /** An asset in the Assets row. */
 export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
   const n = usedIn(a.doc, x.id).length;
+  const free = x.kind === "freeform";
   return {
     title: `@${x.handle}`,
     items: [
@@ -1311,24 +1312,35 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
         icon: AtSign,
         onPick: () => a.copyText(`@${x.handle}`),
       },
-      {
-        id: "asset.make_views",
-        label: "Make sheet",
-        icon: Images,
-        off: a.views ? undefined : (a.runOff ?? RUNS_OFF),
-        onPick: () => a.views?.(x.id, []),
-      },
-      {
-        id: "asset.voice",
-        label: "Voice",
-        icon: Mic,
-        keys: x.voice_id ? undefined : "none",
-        off: a.openAsset ? undefined : "Comes with the board",
-        onPick: () => a.openAsset?.(x.id),
-      },
+      // plan 52: a freeform asset's pictures each need a prompt, so Add picture opens it; it has no voice
+      free
+        ? {
+            id: "asset.make_views",
+            label: "Add picture",
+            icon: ImagePlus,
+            off: a.openAsset ? undefined : "Comes with the board",
+            onPick: () => a.openAsset?.(x.id),
+          }
+        : {
+            id: "asset.make_views",
+            label: "Make sheet",
+            icon: Images,
+            off: a.views ? undefined : (a.runOff ?? RUNS_OFF),
+            onPick: () => a.views?.(x.id, []),
+          },
+      free
+        ? null
+        : {
+            id: "asset.voice",
+            label: "Voice",
+            icon: Mic,
+            keys: x.voice_id ? undefined : "none",
+            off: a.openAsset ? undefined : "Comes with the board",
+            onPick: () => a.openAsset?.(x.id),
+          },
       {
         id: "asset.import_view",
-        label: "Import a view",
+        label: free ? "Import a picture" : "Import a view",
         icon: ImageUp,
         off: a.importTo ? undefined : SOON.gallery,
         onPick: () => a.importTo?.(x.id),
@@ -1367,6 +1379,7 @@ export function viewMenu(
 ): { title: string; items: Item[] } {
   const i = x.sheet.indexOf(take);
   const sheet = isSheet(x.views?.[take]);
+  const free = x.kind === "freeform";
   const p = sheet ? "sheet" : "view";
   return {
     title: `@${x.handle} · ${viewName(x, take)}`,
@@ -1391,12 +1404,31 @@ export function viewMenu(
             off: a.views ? undefined : (a.runOff ?? RUNS_OFF),
             onPick: () => a.views?.(x.id, [], { first: i === 0 }),
           }
+        : null,
+      // plan 52: a freeform picture again, under its name, from a prompt asked for (studio keeps no prompt per picture)
+      free
+        ? {
+            id: "view.remake",
+            label: "Make again",
+            icon: RefreshCw,
+            off: a.views ? undefined : (a.runOff ?? RUNS_OFF),
+            onPick: () => {
+              void askName("Prompt", "", { max: 4000 }).then(
+                (p) => p && a.views?.(x.id, [viewName(x, take)], { prompts: [p] }),
+              );
+            },
+          }
+        : null,
+      sheet
+        ? null
         : {
             id: "view.rename",
-            label: "Rename view",
+            label: free ? "Rename picture" : "Rename view",
             icon: PencilLine,
             onPick: () => {
-              void askName("View name", viewName(x, take), { max: 40 }).then(
+              void askName(free ? "Picture name" : "View name", viewName(x, take), {
+                max: 40,
+              }).then(
                 (name) =>
                   name &&
                   a.edit({ op: "asset", id: x.id, set: { views: { ...x.views, [take]: name } } }),
@@ -1419,7 +1451,7 @@ export function viewMenu(
       "-",
       {
         id: `${p}.${sheet ? "remove" : "take_off"}`,
-        label: "Take off the sheet",
+        label: free ? "Take off" : "Take off the sheet",
         icon: Trash2,
         danger: true,
         onPick: () =>

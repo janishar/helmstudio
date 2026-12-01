@@ -60,6 +60,8 @@ import { blockFades, soundJoin, voiceSpans } from "@/lib/magic-play";
 import { modelOf } from "@/lib/magic-standard";
 import { DuckShades, FadeCurve, FadeHandles, XfadeBadge, sText, spansIn } from "@/components/fades";
 import { SoundMark, soundLook, type SoundLook } from "@/components/magic/sound-mark";
+import { ASSET_KIND_CLS, ASSET_KIND_NAME } from "@/lib/magic-assets";
+import { plural } from "@/lib/format";
 
 /** The wave's colour under each look's mark. */
 const WAVE: Record<SoundLook, string> = { voice: "#f2b84b", music: "#d59bf6", sound: "#7cc7f2" };
@@ -1151,7 +1153,6 @@ export function AssetsRow({
   /** a saved voice's name ("Warm") */
   voiceName?: (id: string) => string | undefined;
 }) {
-  const kindCls = { character: "k-char", prop: "k-prop", place: "k-place" } as const;
   // its first view's picture, else a colour of its handle
   const thumbOf = (x: Doc["assets"][number]): React.CSSProperties => {
     const art = x.sheet.map((t) => act.takes[t]?.art).find(Boolean);
@@ -1159,7 +1160,6 @@ export function AssetsRow({
       ? { backgroundImage: art, backgroundSize: "cover", backgroundPosition: "center" }
       : { background: artOf(x.handle) };
   };
-  const kindName = { character: "Character", prop: "Prop", place: "Place" } as const;
   return (
     <div className="shelf" role="group" aria-label="Assets, off the time ruler">
       <div className="lh" style={{ position: "static" }}>
@@ -1186,7 +1186,7 @@ export function AssetsRow({
               key={x.id}
               type="button"
               className={`mast ${usedAsset === x.id ? "hov" : ""}`}
-              aria-label={`Asset @${x.handle}, ${kindName[x.kind]}`}
+              aria-label={`Asset @${x.handle}, ${ASSET_KIND_NAME[x.kind]}`}
               aria-pressed={usedAsset === x.id}
               title="Click: where it's used · double-click or Enter: open"
               onClick={() => act.used(usedAsset === x.id ? null : x.id)}
@@ -1203,12 +1203,12 @@ export function AssetsRow({
               <span>
                 <span className="nm">
                   @{x.handle}
-                  <span className={`kb ${kindCls[x.kind]}`}>{kindName[x.kind]}</span>
+                  <span className={`kb ${ASSET_KIND_CLS[x.kind]}`}>{ASSET_KIND_NAME[x.kind]}</span>
                 </span>
                 <small>
                   {x.voice_id
                     ? `voice · ${voiceName?.(x.voice_id) ?? x.voice_id}`
-                    : `${x.sheet.length} view${x.sheet.length === 1 ? "" : "s"}`}
+                    : plural(x.sheet.length, x.kind === "freeform" ? "picture" : "view")}
                 </small>
                 <small className="u">{u || "not used yet"}</small>
               </span>

@@ -174,7 +174,7 @@ export function makeFrameOps(d: Doc, scene: Block): Op[] | { error: string } {
 
 /** A scene's breakdown by kind: its cast, props and places (the assets its refs pick). */
 export function breakdown(d: Doc, scene: Block): Record<AssetKind, Asset[]> {
-  const out: Record<AssetKind, Asset[]> = { character: [], prop: [], place: [] };
+  const out: Record<AssetKind, Asset[]> = { character: [], prop: [], place: [], freeform: [] };
   for (const r of scene.request.refs ?? []) {
     const a = "asset" in r ? d.assets.find((x) => x.id === r.asset) : undefined;
     if (a && !out[a.kind].includes(a)) out[a.kind].push(a);

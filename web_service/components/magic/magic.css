@@ -435,6 +435,9 @@
 :is(.mg, .mg-side) .k-place {
   background: #9fe0a8;
 }
+:is(.mg, .mg-side) .k-free {
+  background: #5fd4c6;
+}
 :is(.mg, .mg-side) .bf {
   display: flex;
   align-items: center;

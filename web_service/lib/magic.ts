@@ -172,7 +172,8 @@ export type Transition = {
 };
 export type Asset = {
   id: string;
-  kind: "character" | "prop" | "place";
+  /** API 1.127, plan 52: freeform draws its pictures from their own prompts, no sheet, no voice */
+  kind: "character" | "prop" | "place" | "freeform";
   handle: string;
   name: string;
   sheet: string[];
@@ -769,7 +770,7 @@ function applyOp(doc: Doc, op: Op): Applied {
     case "asset_add": {
       const n = op.asset;
       if (n.id && d.assets.some((a) => a.id === n.id)) return { error: "That id is taken." };
-      if (!ASSET_KINDS.includes(n.kind)) return { error: "kind must be character, prop or place" };
+      if (!ASSET_KINDS.includes(n.kind)) return { error: KIND_ERROR };
       if (!n.name.trim()) return { error: "Give it a name." };
       if (!HANDLE.test(n.handle))
         return { error: "A handle starts with a letter: letters, digits, - or _." };
@@ -778,6 +779,7 @@ function applyOp(doc: Doc, op: Op): Applied {
       const a = structuredClone({ ...n, id: n.id ?? freshAssetId(d) }) as Asset;
       a.sheet = unique(a.sheet ?? []);
       keepViews(a);
+      if (a.kind === "freeform" && a.voice_id) return { error: NO_VOICE };
       d.assets.push(a);
       return { doc: d };
     }
@@ -785,8 +787,7 @@ function applyOp(doc: Doc, op: Op): Applied {
       const a = d.assets.find((x) => x.id === op.id);
       if (!a) return { error: "That asset is gone." };
       const s = structuredClone(op.set);
-      if (s.kind !== undefined && !ASSET_KINDS.includes(s.kind))
-        return { error: "kind must be character, prop or place" };
+      if (s.kind !== undefined && !ASSET_KINDS.includes(s.kind)) return { error: KIND_ERROR };
       if (s.name !== undefined && !s.name.trim()) return { error: "Give it a name." };
       if (s.kind !== undefined) a.kind = s.kind;
       if (s.name !== undefined) a.name = s.name;
@@ -798,6 +799,7 @@ function applyOp(doc: Doc, op: Op): Applied {
       if (s.sheet !== undefined) a.sheet = unique(s.sheet);
       if (s.views !== undefined) a.views = s.views;
       keepViews(a);
+      if (a.kind === "freeform" && a.voice_id) return { error: NO_VOICE };
       return { doc: d };
     }
     case "take_add": {
@@ -975,7 +977,10 @@ function canvas(d: Doc, op: Extract<Op, { op: "canvas" }>): Applied {
   return { doc: tidy(d) };
 }
 
-export const ASSET_KINDS: AssetKind[] = ["character", "prop", "place"];
+export const ASSET_KINDS: AssetKind[] = ["character", "prop", "place", "freeform"];
+const KIND_ERROR = "kind must be character, prop, place or freeform";
+/** plan 52: "no voice"; a talking creature is a character (studio's api/magic noVoice) */
+const NO_VOICE = "A freeform asset has no voice.";
 /** An asset's @ handle (LibraryItem.handle's rule, lib/mentions.ts HANDLE). */
 export const HANDLE = /^[a-z](?:[a-z0-9_-]{0,38}[a-z0-9])?$/;
 const unique = (ids: string[]) => [...new Set(ids)];
@@ -1601,7 +1606,11 @@ const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y)
 /** A dialog's open copy of a request moved onto the board's newer one (`was` what it last saw, `now` the board's):
  * a field the dialog left as it was takes the board's; a panel's takes too, so a run's take that lands while the
  * dialog is open is never saved over (owner, 2026-12-01: "did put on gallery but not in the panel new image"). */
-export function rebaseRequest(mine: MagicRequest, was: MagicRequest, now: MagicRequest): MagicRequest {
+export function rebaseRequest(
+  mine: MagicRequest,
+  was: MagicRequest,
+  now: MagicRequest,
+): MagicRequest {
   if (was === now || same(was, now)) return mine;
   const out = { ...mine } as Record<string, unknown>;
   const m = mine as Record<string, unknown>;

@@ -4804,6 +4804,11 @@
       "view"
      ]
     },
+    "view.remake": {
+     "on": [
+      "view"
+     ]
+    },
     "view.rename": {
      "on": [
       "view"

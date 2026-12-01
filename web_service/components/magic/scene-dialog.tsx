@@ -25,6 +25,7 @@ const PARTS: [AssetKind, string][] = [
   ["character", "Cast"],
   ["prop", "Props"],
   ["place", "Place"],
+  ["freeform", "Freeform"],
 ];
 
 export function SceneDialog({
@@ -96,7 +97,7 @@ export function SceneDialog({
             const left = d.assets.filter((x) => x.kind === kind && !parts[kind].includes(x));
             return (
               <div key={kind} className="flex flex-wrap items-center gap-1.5">
-                <span className="w-12 text-[12px] text-t2">{label}</span>
+                <span className="w-14 text-[12px] text-t2">{label}</span>
                 {parts[kind].map((x) => (
                   <span
                     key={x.id}
@@ -307,7 +308,7 @@ export function ScenePanel({ act: a, block: b }: { act: Act; block: Block }) {
       {PARTS.map(([kind, label]) =>
         parts[kind].length ? (
           <div key={kind} className="flex flex-wrap items-center gap-1.5">
-            <span className="w-12 text-[12px] text-t2">{label}</span>
+            <span className="w-14 text-[12px] text-t2">{label}</span>
             {parts[kind].map((x) => (
               <span
                 key={x.id}

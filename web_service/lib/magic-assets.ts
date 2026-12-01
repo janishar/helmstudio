@@ -9,22 +9,32 @@ export const ASSET_KIND_NAME: Record<AssetKind, string> = {
   character: "Character",
   prop: "Prop",
   place: "Place",
+  freeform: "Freeform",
+};
+/** Each kind's badge (`kb` and its colour class; design system Badge). */
+export const ASSET_KIND_CLS: Record<AssetKind, string> = {
+  character: "k-char",
+  prop: "k-prop",
+  place: "k-place",
+  freeform: "k-free",
 };
 /** The sheet's name on each kind (Preproduction frames 2-4): Make views with no views makes it. */
 export const SHEET_NAME: Record<AssetKind, string> = {
   character: "Turnaround",
   prop: "Prop sheet",
   place: "Place sheet",
+  freeform: "Main", // plan 52: no sheet; its first picture when unnamed
 };
 
 /** Whether a view's name is a sheet ("Sheet", "Turnaround", "Prop sheet", "Place sheet", any case): a reference only. */
 export const isSheet = (view?: string) =>
-  !!view && ["sheet", "turnaround", "prop sheet", "place sheet"].includes(view.trim().toLowerCase());
+  !!view &&
+  ["sheet", "turnaround", "prop sheet", "place sheet"].includes(view.trim().toLowerCase());
 
-/** A sheet's size as studio makes it: 2K, a character or prop square, a place the board's shape at 2048 long side
- * (studio then fits it to the model's grid and max). */
+/** A sheet's size as studio makes it: 2K, a character or prop square, a place (and a freeform picture, plan 52) the
+ * board's shape at 2048 long side (studio then fits it to the model's grid and max). */
 export function sheetSize(kind: AssetKind, t: { width: number; height: number }) {
-  const [w, h] = kind === "place" ? [t.width, t.height] : [1, 1];
+  const [w, h] = kind === "place" || kind === "freeform" ? [t.width, t.height] : [1, 1];
   const k = 2048 / Math.max(w, h);
   return { width: Math.round(w * k), height: Math.round(h * k) };
 }
@@ -89,17 +99,32 @@ export function atMatches(
   const q = query.toLowerCase();
   // a word of its handle or name starts with the query ("um" finds @red-umbrella)
   const hit = (...texts: string[]) =>
-    !q || texts.some((t) => t.toLowerCase().split(/[\s_-]+/).some((w) => w.startsWith(q)) || t.toLowerCase().startsWith(q));
+    !q ||
+    texts.some(
+      (t) =>
+        t
+          .toLowerCase()
+          .split(/[\s_-]+/)
+          .some((w) => w.startsWith(q)) || t.toLowerCase().startsWith(q),
+    );
   const out: { ref: Ref; label: string; sub: string }[] = [];
   for (const a of d.assets)
     if (hit(a.handle, a.name))
-      out.push({ ref: { asset: a.id }, label: `@${a.handle}`, sub: `${ASSET_KIND_NAME[a.kind]} · ${a.name}` });
+      out.push({
+        ref: { asset: a.id },
+        label: `@${a.handle}`,
+        sub: `${ASSET_KIND_NAME[a.kind]} · ${a.name}`,
+      });
   for (const b of d.blocks) {
     if (b.id === self || !hit(b.name)) continue;
     const name = b.name.split(" · ")[0];
     if (b.kind === "video")
       for (const part of ["last", "first"] as const)
-        out.push({ ref: { block: b.id, part }, label: `@${name} · ${part} frame`, sub: "a picture" });
+        out.push({
+          ref: { block: b.id, part },
+          label: `@${name} · ${part} frame`,
+          sub: "a picture",
+        });
     else if (b.kind === "image" || b.kind === "frame")
       out.push({ ref: { block: b.id, part: "take" }, label: `@${name}`, sub: "its take" });
   }

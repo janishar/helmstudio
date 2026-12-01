@@ -127,7 +127,8 @@ export function seedSample(change?: (d: Doc) => void): Wire {
       block.takes = block.takes.filter((x) => x !== t.id);
     } else {
       run.takes = [t.id];
-      run.current = t.inputs === inputsOf(doc, p ? panelBlock(block, p, t.look ?? "film") : block, s.takes);
+      run.current =
+        t.inputs === inputsOf(doc, p ? panelBlock(block, p, t.look ?? "film") : block, s.takes);
       b.takes[t.id] = takeOf(t.id, block.kind);
     }
     b.runs.push(run);
@@ -162,7 +163,9 @@ export function finishRuns() {
                       request: {
                         ...x.request,
                         panels: x.request.panels.map((p) =>
-                          p.id === r.panel ? { ...p, takes: { ...p.takes, [r.style ?? "film"]: id } } : p,
+                          p.id === r.panel
+                            ? { ...p, takes: { ...p.takes, [r.style ?? "film"]: id } }
+                            : p,
                         ),
                       },
                     }
@@ -362,7 +365,9 @@ export const api = {
                 .blocks.filter((x) => !b.runs.some((r) => r.block === x.id && r.current))
                 .map((x) => x.id)
             : (body.blocks as string[]);
-        const only = picks?.some((p) => p.panel) ? picks.flatMap((p) => (p.panel ? [p.panel] : [])) : undefined;
+        const only = picks?.some((p) => p.panel)
+          ? picks.flatMap((p) => (p.panel ? [p.panel] : []))
+          : undefined;
         start(b, ids, only, body.look as "film" | "sketch" | undefined);
         b.revision++;
         return res(202, {
@@ -389,9 +394,12 @@ export const api = {
         if (refused) return refused;
         // API 1.127: no views is the kind's sheet (a sheet goes first on the sheet)
         const kind = docOf(b).assets.find((a) => a.id === o.params!.path!.asset_id)?.kind;
-        const sheet = { character: "Turnaround", prop: "Prop sheet", place: "Place sheet" }[
-          kind ?? "character"
-        ];
+        const sheet = {
+          character: "Turnaround",
+          prop: "Prop sheet",
+          place: "Place sheet",
+          freeform: "Main",
+        }[kind ?? "character"];
         const names = (body.views as string[] | undefined)?.length
           ? (body.views as string[])
           : [sheet];

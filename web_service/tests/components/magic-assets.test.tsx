@@ -151,6 +151,94 @@ describe("assets", () => {
     );
   });
 
+  it("a Freeform asset: a prompt and a size make its first picture; Add picture names and prompts more; no sheet or voice; its menus (Preproduction frames 10-12)", async () => {
+    await board();
+    fireEvent.click(screen.getByRole("button", { name: "+ Asset" }));
+    let dlg = screen.getByRole("dialog", { name: /New asset/ });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Freeform" }));
+    fireEvent.change(within(dlg).getByRole("textbox", { name: "Name" }), {
+      target: { value: "Ship" },
+    });
+    // a prompt is needed; the size is 2K in the board's shape
+    expect(
+      (within(dlg).getByRole("button", { name: /^Make asset/ }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.change(within(dlg).getByRole("textbox", { name: "Prompt" }), {
+      target: { value: "A long silver airship" },
+    });
+    expect(within(dlg).getByRole("button", { name: /^2048 × 1152/ })).toBeTruthy();
+    fireEvent.click(within(dlg).getByRole("button", { name: /^Make asset/ }));
+    dlg = screen.getByRole("dialog", { name: /Freeform · @ship/ });
+    await waitFor(() =>
+      expect(studio.calls.find((c) => c.path.endsWith("/views"))?.body).toMatchObject({
+        views: [],
+        prompts: ["A long silver airship"],
+        width: 2048,
+        height: 1152,
+      }),
+    );
+    expect(
+      studio.calls.some(
+        (c) =>
+          JSON.stringify(c.body ?? "").includes('"kind":"freeform"') &&
+          JSON.stringify(c.body).includes('"note":"A long silver airship"'),
+      ),
+    ).toBe(true);
+    // no sheet, detail, voice or note
+    for (const n of [/^Make sheet/, "Add a view"])
+      expect(within(dlg).queryByRole("button", { name: n })).toBeNull();
+    expect(within(dlg).queryByRole("textbox", { name: "Detail" })).toBeNull();
+    expect(within(dlg).queryByRole("heading", { name: "Voice" })).toBeNull();
+    expect(within(dlg).queryByRole("textbox", { name: "Note" })).toBeNull();
+    finishRuns();
+    const pics = within(dlg).getByRole("list", { name: "Pictures" });
+    await waitFor(() => expect(within(pics).getByRole("listitem", { name: "Main" })).toBeTruthy());
+    // Add picture: its name and its own prompt, at the size picked
+    const add = () => within(dlg).getByRole("button", { name: /^Add( ·|$)/ }) as HTMLButtonElement;
+    fireEvent.change(within(dlg).getByRole("textbox", { name: "Name" }), {
+      target: { value: "Reverse" },
+    });
+    expect(add().disabled).toBe(true);
+    fireEvent.change(within(dlg).getByRole("textbox", { name: "Prompt" }), {
+      target: { value: "Seen from behind" },
+    });
+    fireEvent.click(add());
+    await waitFor(() =>
+      expect(studio.calls.filter((c) => c.path.endsWith("/views")).at(-1)?.body).toMatchObject({
+        views: ["Reverse"],
+        prompts: ["Seen from behind"],
+        width: 2048,
+        height: 1152,
+      }),
+    );
+    finishRuns();
+    await within(pics).findByRole("listitem", { name: "Reverse" });
+    // a picture's menu: Make again, Rename picture, Take off
+    fireEvent.contextMenu(within(pics).getByRole("listitem", { name: "Reverse" }), {
+      button: 2,
+      clientX: 40,
+      clientY: 40,
+    });
+    let rows = [...document.querySelectorAll<HTMLElement>(".cm [data-lv]")].map(
+      (b) => b.textContent ?? "",
+    );
+    for (const r of ["Make again", "Rename picture", "Make it the first", "Take off"])
+      expect(rows.some((t) => t.startsWith(r))).toBe(true);
+    expect(rows.some((t) => t.startsWith("Take off the sheet"))).toBe(false);
+    act(closeMenu);
+    // the Assets row: the Freeform badge, its pictures; its menu: Add picture, Import a picture, no Voice
+    const row = screen.getByRole("button", { name: "Asset @ship, Freeform" });
+    expect(row.querySelector(".kb.k-free")).toBeTruthy();
+    expect(within(row).getByText("2 pictures")).toBeTruthy();
+    fireEvent.contextMenu(row, { button: 2, clientX: 40, clientY: 40 });
+    rows = [...document.querySelectorAll<HTMLElement>(".cm [data-lv]")].map(
+      (b) => b.textContent ?? "",
+    );
+    expect(rows.some((t) => t.startsWith("Add picture"))).toBe(true);
+    expect(rows.some((t) => t.startsWith("Import a picture"))).toBe(true);
+    expect(rows.some((t) => /^Voice|^Make sheet/.test(t))).toBe(false);
+  });
+
   it("an asset opened shows where it is used, lit on a small board", async () => {
     await board();
     fireEvent.doubleClick(screen.getByRole("button", { name: "Asset @mara, Character" }));
