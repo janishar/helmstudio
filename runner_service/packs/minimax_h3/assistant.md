@@ -10,7 +10,7 @@ landing a move exactly between two frames, and for dialogue in 11 languages. It 
 
 ## Good at / weak at
 
-Tags: [pack] = this pack's files, [card] = MiniMax's model card and prompt guides, [takes] = the owner's takes (none
+Tags: [pack] = this pack's files, [card] = MiniMax's model card and prompt guides, [lightx2v] = lightx2v's Turbo LoRA repo and LightX2V's configs, [takes] = the owner's takes (none
 read yet: the Gallery was not readable, so there are no [takes] claims).
 
 Good at:
@@ -74,8 +74,9 @@ How to choose:
   default), 362 (about 15 s). The card's range is 4-15 s. `duration.fps` is 24 only. [pack] [card]
 - `generate.steps`: 2-50 (template 20). 4 a draft, 20 normal, 50 reference quality; 8 with the Turbo LoRA. Time
   grows linearly with steps; memory does not. [pack]
-- `generate.lora`: none | turbo. Turbo needs the Turbo LoRA add-on (References: the Turbo Ref LoRA add-on); use 8
-  steps; adds about 4.5 GB on a Mac; strength fixed at 1. [pack]
+- `generate.lora`: none | turbo | turbo4. Turbo needs the Turbo LoRA add-on (References: the Turbo Ref LoRA add-on); use 8
+  steps; adds about 4.5 GB on a Mac; strength fixed at 1. turbo4: References only (refused without a reference), the
+  Turbo 4 Ref LoRA add-on, 4 steps, Mac (Base) only, the same +4.5 GB. [pack] [lightx2v]
 - Mac only (Base), the Advanced section [pack]:
   - `generate.layers`: 35-50 (50 exact, 45 fast, 40 aggressive); fewer is faster and holds less memory.
   - `generate.reuse`: 1-3 (1 every step fresh, 2 fast, 3 aggressive). At 7 steps or fewer, reuse above 1 leaves very
@@ -153,6 +154,8 @@ without the LoRA. Host RAM peak and per-step times: not known yet.
 The exact values are the recipes sent with this guide (model.yaml `recipes`); set each param with change. When to use each:
 
 - draft, fast, turbo (the Turbo LoRA add-on), default, reference: the presets; quick-preview (62.5% render).
+- turbo4 (References only, the Turbo 4 Ref LoRA add-on): References drafts and speed, 4 steps; turbo (8 steps) for
+  the best look at Turbo speed.
 - film-shot (References or first-last), cartoon-shot, portrait (9:16), long-clip (about 15 s).
 - Not settings: a talking character is References with the character's image and the character's voice as
   `<Audio 1>` (its voice clip or a line already made; up to 15 s, padded under 2 s), bound in subject_definitions,
@@ -167,4 +170,6 @@ The exact values are the recipes sent with this guide (model.yaml `recipes`); se
   read at main, 2026-11-25).
 - Prompt guides: guide/base-en.txt and guide/ref-en.txt, from github.com/MiniMax-AI/MiniMax-H3
   skills/h3-prompt-writing (also docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md and _ref_en.md on the model card).
-- Turbo LoRA: https://huggingface.co/lightx2v/Minimax-h3-Turbo (not read; facts from the pack).
+- Turbo LoRAs: https://huggingface.co/lightx2v/Minimax-h3-Turbo (files and headers read 2026-12-01). [lightx2v]
+- Turbo 4 settings: LightX2V's configs/minimax_h3/distill/4steps/minimax_h3_ref2av_4step.json
+  (https://github.com/ModelTC/LightX2V): 4 steps, no CFG, shifts 12 / 3, euler, strength 1.

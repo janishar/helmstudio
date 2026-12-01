@@ -3969,35 +3969,55 @@
               "default": "none",
               "enum": [
                 "none",
-                "turbo"
+                "turbo",
+                "turbo4"
               ],
               "addons": {
                 "turbo": [
                   "turbo"
+                ],
+                "turbo4": [
+                  "turbo4_ref"
                 ]
               },
               "option_help": {
                 "none": "the model as it is",
-                "turbo": "8 steps, near the 50-step look"
+                "turbo": "8 steps, near the 50-step look",
+                "turbo4": "4 steps, fastest"
               },
               "addons_with": {
                 "refs": {
                   "turbo": [
                     "turbo_ref"
+                  ],
+                  "turbo4": [
+                    "turbo4_ref"
                   ]
                 },
                 "videos": {
                   "turbo": [
                     "turbo_ref"
+                  ],
+                  "turbo4": [
+                    "turbo4_ref"
                   ]
                 },
                 "audios": {
                   "turbo": [
                     "turbo_ref"
+                  ],
+                  "turbo4": [
+                    "turbo4_ref"
                   ]
                 }
               },
-              "help": "turbo: lightx2v's 8-step Turbo LoRA (an add-on; References use their own, Turbo Ref LoRA); use 8 steps. Merged at load on a Mac, applied by SGLang on NVIDIA."
+              "rules": [
+                {
+                  "when": "lora == 'turbo4' && len(refs) + len(videos) + len(audios) == 0",
+                  "error": "Turbo 4 needs references"
+                }
+              ],
+              "help": "turbo: lightx2v's 8-step Turbo LoRA (an add-on; References use their own, Turbo Ref LoRA); use 8 steps. turbo4: the 4-step Turbo 4 Ref LoRA, References only; use 4 steps. Merged at load on a Mac, applied by SGLang on NVIDIA."
             },
             {
               "name": "refs",
@@ -4174,7 +4194,7 @@
             "max_s": 15,
             "max_inputs": 3
           },
-          "peak_gb": "24 + 0.05 * (mp * (1 if render == 'Full' else 0.75 if render == '75%' else 0.6) * frames + 1.04 * min(len(videos) * frames, 360)) + (4.5 if lora == 'turbo' else 0)"
+          "peak_gb": "24 + 0.05 * (mp * (1 if render == 'Full' else 0.75 if render == '75%' else 0.6) * frames + 1.04 * min(len(videos) * frames, 360)) + (0 if lora == 'none' else 4.5)"
         }
       ]
     },

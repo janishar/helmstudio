@@ -69,5 +69,6 @@ describe("preset help and option help (H3Options frames 1, 3, 11)", () => {
     expect(all.find((f) => f.key === "generate.lora")?.param.option_help).toEqual({
       none: "the model as it is",
       turbo: "8 steps, near the 50-step look",
+      turbo4: "4 steps, fastest",
     }));
 });

@@ -235,7 +235,8 @@ the native MLX runner is host `mac`, env `mlx` (durable `runner-mac-mlx`, subjec
   default request is unchanged); from 1.41 `lora` none | turbo default none (lightx2v's 8-step Turbo LoRA, both
   variants: `addons {turbo: [turbo]}`, `addons_with` `refs` / `videos` / `audios` → `{turbo: [turbo_ref]}`, the two
   optional add-ons Turbo LoRA and Turbo Ref LoRA; h3 merges it at load with every weight copied, SGLang applies it with
-  `--lora-path`; Optional add-ons: an add-on per value); `refs` rows 0–9 `{image: Image}`, mention `<Picture {n}>`; from 1.22 `videos` rows 0–3
+  `--lora-path`; Optional add-ons: an add-on per value; alpha.10 adds `turbo4`, the 4-step Turbo 4 Ref LoRA `turbo4_ref`,
+  Base only, refused without a reference by its rule); `refs` rows 0–9 `{image: Image}`, mention `<Picture {n}>`; from 1.22 `videos` rows 0–3
   `{video: media [video], trim, 2–15 s; sound: keep | silent, default keep}` (from 1.37 `sound` keep | silent |
   replace and an `optional` media field `soundtrack` [audio], trim, 2.34–15 s: with replace the model hears the
   soundtrack's part instead of the video's sound), mention `<Video {n}>`, `max_total_s` 15,
@@ -2312,7 +2313,7 @@ graph is saved first: "Save" for one's own, "Save as my workflow" for a template
   `fixtures/video/rules.json` `cases`: every rule that holds in a filled canonical workflow (check.py `rule_errors`).
   MiniMax H3's: Render on a canvas with no smaller size of the same shape, token reduction with 40 layers or fewer and
   reuse 3, token reduction where h3 renders 256 × 256 (all on Base only), Replace without a soundtrack, a soundtrack
-  without Replace, audio references alone, more than 12 references.
+  without Replace, audio references alone, more than 12 references, Turbo 4 without a reference.
 - **Option help** (`ParamSchema.option_help`, enum or int with `values`): value as text → the line under it in the
   param's menu (`none` → `the model as it is`); the menu lists the values with their lines.
 - **Preset help** (`StudioLayout.preset_help`): the Preset heading's (i) is the first item whose `when` holds over

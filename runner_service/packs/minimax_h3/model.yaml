@@ -94,6 +94,24 @@ components:
     dtype: stored
     precision: [int8]
     variants: [base]
+  # plan alpha.10 (owner 2026-12-01: "yes download and add turbo 4"): lightx2v's 4-step Ref2V LoRA, for References
+  # only (the FL2V 4-step one wants video shift 6; h3 has 12 built in). Its header is turbo_ref's (624 tensors, the
+  # same keys, rank 128, no .alpha, metadata alpha 8, key_format minimax-h3-diffusers): h3_lora.c scales it 8 / 128.
+  # LightX2V's configs/minimax_h3/distill/4steps/minimax_h3_ref2av_4step.json: 4 steps, no CFG, shifts 12 / 3, euler.
+  turbo4_ref:
+    dir: MiniMax-H3-Turbo
+    addon:
+      title: Turbo 4 Ref LoRA
+      tag: v1.0 · 4 steps
+      help: For References. Base only.
+      source: {repo: lightx2v/Minimax-h3-Turbo, revision: c2bf13b837e33bd851b370285fc7db99482d2ab2,
+               allow_patterns: [minimax_h3_ref2v_turbo_4step_v1.0_768p_bf16.safetensors],
+               licence: minimax-h3-community, must_accept: true, gated: false, bytes: 1383677808}
+    # sha256 e470d3043fb3b8b4f8f77be39e3498071d18f09fd8658150eeb5bc6bb9a32d43
+    files: minimax_h3_ref2v_turbo_4step_v1.0_768p_bf16.safetensors
+    dtype: stored
+    precision: [int8]
+    variants: [base]
 stages:
   canvas:
     title: Canvas
@@ -176,10 +194,16 @@ stages:
                          help: "How the noise schedule spends its steps on the sound; the model's value is 3."}
       # API 1.41 (plan 20 24.11 C3): lightx2v's 8-step Turbo LoRA, an optional add-on per value: turbo needs Turbo
       # LoRA, with any reference (Ref2VA) Turbo Ref LoRA instead. Strength fixed at 1 (owner, 24.12 point 5)
-      lora: {type: enum, label: LoRA, default: none, enum: [none, turbo], addons: {turbo: [turbo]},
-             option_help: {none: the model as it is, turbo: "8 steps, near the 50-step look"},
-             addons_with: {refs: {turbo: [turbo_ref]}, videos: {turbo: [turbo_ref]}, audios: {turbo: [turbo_ref]}},
-             help: "turbo: lightx2v's 8-step Turbo LoRA (an add-on; References use their own, Turbo Ref LoRA); use 8 steps. Merged at load on a Mac, applied by SGLang on NVIDIA."}
+      # turbo4 (alpha.10): the 4-step Ref2V LoRA, References only (refused without a reference)
+      lora: {type: enum, label: LoRA, default: none, enum: [none, turbo, turbo4],
+             addons: {turbo: [turbo], turbo4: [turbo4_ref]},
+             option_help: {none: the model as it is, turbo: "8 steps, near the 50-step look", turbo4: "4 steps, fastest"},
+             addons_with: {refs: {turbo: [turbo_ref], turbo4: [turbo4_ref]},
+                           videos: {turbo: [turbo_ref], turbo4: [turbo4_ref]},
+                           audios: {turbo: [turbo_ref], turbo4: [turbo4_ref]}},
+             rules: [{when: "lora == 'turbo4' && len(refs) + len(videos) + len(audios) == 0",
+                      error: Turbo 4 needs references}],
+             help: "turbo: lightx2v's 8-step Turbo LoRA (an add-on; References use their own, Turbo Ref LoRA); use 8 steps. turbo4: the 4-step Turbo 4 Ref LoRA, References only; use 4 steps. Merged at load on a Mac, applied by SGLang on NVIDIA."}
       refs: {type: rows, label: References, default: [], min: 0, max: 9, item: {image: Image},
              mention: "<Picture {n}>",
              # the model's own prompt wording around its tags (contracts/README.md, Mentions: wording)
@@ -235,8 +259,8 @@ stages:
     # API 1.37: Render shrinks the denoise term (and the video decode), not the fixed part: mp x r, r an upper bound of
     # (k / g)^2 over every grid factor g (plan 20 24.7)
     # API 1.41: Turbo copies every transformer weight instead of mapping it (H3_ZERO_COPY_WEIGHTS=0): +4.4 GB measured
-    # (20.7 -> 25.0 GB at 864 x 480 x 124), the merge nothing on top (GOTCHAS.md); counted as 4.5
-    peak_gb: "24 + 0.05 * (mp * (1 if render == 'Full' else 0.75 if render == '75%' else 0.6) * frames + 1.04 * min(len(videos) * frames, 360)) + (4.5 if lora == 'turbo' else 0)"
+    # (20.7 -> 25.0 GB at 864 x 480 x 124), the merge nothing on top (GOTCHAS.md); counted as 4.5, Turbo 4 too
+    peak_gb: "24 + 0.05 * (mp * (1 if render == 'Full' else 0.75 if render == '75%' else 0.6) * frames + 1.04 * min(len(videos) * frames, 360)) + (0 if lora == 'none' else 4.5)"
     # fp8 (SGLang, CUDA): the formula is the native budget's, host RAM, unmeasured there (the text encoder's ~27 GB
     # sit in pinned host RAM, layerwise offload); VRAM is not budgeted: SGLang measured 95.8 GB at 1344 x 768 x 345
     # with its own 33 GB FP8 DiT, so this 21 GB pruned one fits the 96 GB card at every size (GOTCHAS.md)
@@ -258,6 +282,10 @@ recipes:
      params: {generate.steps: 8, generate.layers: 50, generate.reuse: 1, generate.token_reduction: false,
               generate.core_reuse: 1, generate.lora: turbo},
      note: "Needs the Turbo LoRA add-on."}
+  - {name: turbo4, title: Turbo 4, workflow: minimax-h3-references,
+     params: {generate.steps: 4, generate.layers: 50, generate.reuse: 1, generate.token_reduction: false,
+              generate.core_reuse: 1, generate.lora: turbo4},
+     note: "Needs the Turbo 4 Ref LoRA add-on. References only."}
   - {name: default, title: Default, workflow: minimax-h3-text-to-video,
      params: {generate.steps: 20, generate.layers: 45, generate.reuse: 2, generate.token_reduction: false,
               generate.core_reuse: 1, generate.lora: none}}

@@ -103,6 +103,13 @@ The pack runs the pinned h3 binary (`vendor/h3c`, h3.c 4cafd17, `make h3`) as a 
   so it never reads the metadata; ref2v takes 8 / 128 = 1/16. At scale 1 (alpha = rank, the first build) a References
   render is noise (C7, `docs/mock/checks/h3-turbo/grid_ref2va.jpg`, sharpness 8). Same key layout and shapes as FL2V
   for the modules both have: one key map.
+- **Turbo 4 (`turbo4_ref`, alpha.10, owner 2026-12-01).** lightx2v's ref2v 4-step v1.0, References only: generate.lora
+  `turbo4`, refused without a reference (`Turbo 4 needs references`; `lora_file` keeps a backstop). Its header (read
+  2026-12-01) is turbo_ref's: 624 tensors, the same keys, rank 128, no `.alpha`, metadata alpha 8, key_format
+  minimax-h3-diffusers, so h3_lora.c merges it the same way (8 / 128). LightX2V's own config
+  (`configs/minimax_h3/distill/4steps/minimax_h3_ref2av_4step.json`): 4 steps, no CFG, video shift 12, audio shift 3,
+  euler, strength 1: h3's built-in 12 / 3 match. The FL2V 4-step LoRA wants shift 6, which h3 does not take, so there
+  is no Turbo 4 for text or first-last. Base only (as the 8-step ones). Not yet run on a GPU here.
 - **h3 (Mac)** merges at load (vendor/h3c `h3_lora.c`, helmstudio's patch: `patches/h3-lora.diff`) every BF16 2-D
   transformer tensor it loads, so only the run's partition; CPU sgemm per weight, stochastic rounding seeded by the
   tensor name (repeats bit for bit; h3's int8 quantizer keeps the small delta). Measured 2026-11-22 (M5 Pro, 512 × 512

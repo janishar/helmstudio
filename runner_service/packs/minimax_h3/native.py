@@ -188,7 +188,10 @@ def lora_file(node: str, model, params: dict, inputs: dict) -> Path | None:
     wired = {k for k, v in params.items() if isinstance(v, list) and v} | {
         k for k, v in inputs.items() if v is not None
     }
-    names = value_addons(LORA, params.get("lora", LORA["default"]), wired)
+    value = params.get("lora", LORA["default"])
+    if value == "turbo4" and not wired & set(LORA["addons_with"]):  # studio's rule refuses it first
+        raise RunError(f"{node}: Turbo 4 needs references")
+    names = value_addons(LORA, value, wired)
     if not names:
         return None
     (c,) = names  # one file per value and partition (h3 merges one LoRA)

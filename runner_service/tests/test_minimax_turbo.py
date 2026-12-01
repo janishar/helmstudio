@@ -134,7 +134,9 @@ def test_the_peak_gains_4_5_gb_on_turbo():
 def test_turbo_after_fast_by_time_and_every_other_preset_turns_the_lora_off():
     for f in WORKFLOWS:
         studio = json.loads(f.read_text())["studio"]
-        assert studio["preset_order"] == ["Draft", "Fast", "Turbo", "Default", "Reference"], f.name
+        refs = "references" in f.name  # Turbo 4 is References only (alpha.10)
+        order = ["Draft", "Fast", *(["Turbo 4"] if refs else []), "Turbo", "Default", "Reference"]
+        assert studio["preset_order"] == order, f.name
         lora = {n: p["generate.lora"] for n, p in studio["presets"].items()}
         assert lora == {
             "Draft": "none",
@@ -142,7 +144,10 @@ def test_turbo_after_fast_by_time_and_every_other_preset_turns_the_lora_off():
             "Fast": "none",
             "Default": "none",
             "Reference": "none",
-        }
+        } | ({"Turbo 4": "turbo4"} if refs else {})
+        if refs:
+            assert studio["presets"]["Turbo 4"] == studio["presets"]["Turbo"] | {
+                "generate.steps": 4, "generate.lora": "turbo4"}  # fmt: skip
         assert studio["presets"]["Turbo"] | {} == {
             "generate.steps": 8, "generate.layers": 50, "generate.reuse": 1, "generate.token_reduction": False,
             "generate.core_reuse": 1, "generate.lora": "turbo", "generate.flow_shift": 12,
@@ -244,3 +249,17 @@ def test_sglang_gets_a_lora_copy_with_alpha_folded(tmp_path):
     lora("none.safetensors", False, {"format": "pt", "x": "1"})  # replaced: a new copy, the old one gone
     new = sgl.ready_lora(tmp_path / "none.safetensors")
     assert new != out and not out.exists() and new.exists()
+
+
+def test_turbo4_takes_its_ref_file_only_with_a_reference(tmp_path):
+    """alpha.10: lora turbo4 is the 4-step Ref2V LoRA; without a reference the pack refuses it (studio's rule first),
+    and its peak counts as Turbo's."""
+    m = Model(tmp_path, FILES | {"turbo4_ref": "ref2v4.safetensors"})
+    for rows in ("refs", "videos", "audios"):
+        got = native.lora_file("generate", m, {"lora": "turbo4", rows: REF}, {"model": m})
+        assert got == (tmp_path / "ref2v4.safetensors").resolve()
+    with pytest.raises(RunError, match="^generate: Turbo 4 needs references$"):
+        native.lora_file("generate", m, {"lora": "turbo4", "refs": []}, {"model": m})
+    code = pack.load(PACK, "native")[1]["minimax-h3/generate"][1].peak
+    at = {"mp": 0.4147, "frames": 124, "render": "Full", "videos": []}
+    assert pack.evaluate(code, at | {"lora": "turbo4"}) == pytest.approx(pack.evaluate(code, at | {"lora": "turbo"}))

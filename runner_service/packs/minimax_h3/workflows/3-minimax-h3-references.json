@@ -137,6 +137,16 @@
         "generate.core_reuse": 1,
         "generate.lora": "none"
       },
+      "Turbo 4": {
+        "generate.steps": 4,
+        "generate.layers": 50,
+        "generate.reuse": 1,
+        "generate.token_reduction": false,
+        "generate.core_reuse": 1,
+        "generate.lora": "turbo4",
+        "generate.flow_shift": 12,
+        "generate.audio_flow_shift": 3
+      },
       "Turbo": {
         "generate.steps": 8,
         "generate.layers": 50,
@@ -166,16 +176,17 @@
     },
     "preset_help": [
       {
-        "text": "NVIDIA: a preset sets only the steps and the LoRA (Draft 4, Turbo 8 with the Turbo LoRA, Fast and Default 20, Reference 50).",
+        "text": "NVIDIA: a preset sets only the steps and the LoRA (Draft 4, Turbo 8 with the Turbo LoRA, Turbo 4 Mac only, Fast and Default 20, Reference 50).",
         "when": "model.variant == 'base-fp8'"
       },
       {
-        "text": "Draft 4 steps; Turbo 8 steps with the Turbo LoRA (an add-on); Fast 20 steps, 45 layers, reuse 2, token reduction; Default the same without token reduction; Reference 50 steps, every layer. On NVIDIA a preset sets only the steps and the LoRA."
+        "text": "Draft 4 steps; Turbo 4 4 steps with the Turbo 4 Ref LoRA (an add-on); Turbo 8 steps with the Turbo LoRA (an add-on); Fast 20 steps, 45 layers, reuse 2, token reduction; Default the same without token reduction; Reference 50 steps, every layer. On NVIDIA a preset sets only the steps and the LoRA."
       }
     ],
     "preset_order": [
       "Draft",
       "Fast",
+      "Turbo 4",
       "Turbo",
       "Default",
       "Reference"
