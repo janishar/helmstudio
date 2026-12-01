@@ -232,9 +232,12 @@ describe("Stacks (plan 49 phase 2)", () => {
         .map((b) => b.textContent),
     ).toEqual(["Toy repair shop", "Edit", "Up"]);
     expect(within(strip).getAllByRole("button")[2].getAttribute("aria-pressed")).toBe("true");
+    // plan 56: an upscale has Compare with original beside Versions
+    expect(screen.getByRole("button", { name: "Compare with original" })).toBeTruthy();
     // a stack of the take alone shows no strip
     fireEvent.click(tile(lone.title));
     await waitFor(() => expect(screen.queryByRole("group", { name: "Versions" })).toBeNull());
+    expect(screen.queryByRole("button", { name: "Compare with original" })).toBeNull();
     expect(queries).toContainEqual({ stack_id: lone.stack_id, order: "oldest", limit: 200 });
   });
 });

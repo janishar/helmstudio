@@ -3,7 +3,7 @@
 Owner, 2026-12-01: on an upscaled take, "when upscaled can i compare with orginal like it gets when created" and "yes
 build it after the dialog"; then "what went in and upscale compare will be avilable everywhere like in create and magic
 and timeline etc?" and "why not have a sepearte componenet for these and show as doalog whereever applicable?". Build
-after plan 53 lands. Status: **planned**, not built.
+after plan 53 lands. Status: **built** (branch feat/take-dialogs; owner: "can it be done faster as gallery already has built it": reused, no new board).
 
 ## The idea
 

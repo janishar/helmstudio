@@ -156,6 +156,7 @@ describe("Timeline", () => {
     expect(labels()).toEqual([
       "Replace with another take",
       "Redo this shot",
+      "What went in", // plan 56
       "Use in",
       "Re-render…",
       "Upscale…", // API 1.124

@@ -1,13 +1,15 @@
 "use client";
-// Plan 54, What went in on a panel or a shot (docs/mock/StoryboardPanels.dc.html frame 7): its take's Made with (the
-// prompt, the Inputs row, template, size · seed, render time); with no take yet, Model reads: what it would send
-// (the agent view's `reads`), else its prompt.
+// Plan 54 and 56, What went in (docs/mock/StoryboardPanels.dc.html frame 7, Gallery2.dc.html frame 8): the shared
+// dialog every screen opens on a take (TakeDialogs): its Made with (the prompt, the Inputs row, template, LoRAs, size ·
+// seed, render time, Made from); a Magic block with no take yet: Model reads, what it would send (the agent view's
+// `reads`), else its prompt.
 import { useEffect, useState } from "react";
 import { api, message, ok, type S } from "@/lib/api";
 import { renderTime } from "@/lib/runs";
 import { sizeSeed, templateLine } from "@/lib/takes";
 import { Modal } from "@/components/kit";
 import { Inputs } from "@/components/gallery/inputs";
+import { RefThumbs } from "@/components/create/refs";
 
 type Got =
   | { take: S<"Take"> }
@@ -21,16 +23,20 @@ export function WhatWentIn({
   take,
   prompt,
   onClose,
+  onTake,
 }: {
-  board: string;
-  block: string;
-  /** the block's or panel's name */
+  /** a Magic block's board and id: what it would send, with no take */
+  board?: string;
+  block?: string;
+  /** the take's, block's or panel's name */
   title: string;
-  /** its shown take; absent: none yet */
+  /** the take; absent: none yet */
   take?: string;
   /** its own prompt, shown when studio has no reads for it */
   prompt?: string;
   onClose: () => void;
+  /** a Made from thumb picked */
+  onTake?: (t: S<"Take">) => void;
 }) {
   const [got, setGot] = useState<Got | null>(null);
   const [long, setLong] = useState(false);
@@ -43,7 +49,7 @@ export function WhatWentIn({
         (t) => done({ take: t }),
         fail,
       );
-    else
+    else if (board && block)
       ok(
         api.GET("/v1/studio/magic/boards/{board_id}", {
           params: { path: { board_id: board }, query: { view: "agent" } },
@@ -63,7 +69,8 @@ export function WhatWentIn({
       stop = true;
     };
   }, [board, block, take, prompt]);
-  const m = got && "take" in got ? got.take.made_with : null;
+  const t = got && "take" in got ? got.take : null;
+  const m = t?.made_with;
   const text = got && "reads" in got ? got.reads.prompt : m?.prompt;
   return (
     <Modal open onClose={onClose} title={title} width="w-[min(92vw,420px)]">
@@ -80,12 +87,24 @@ export function WhatWentIn({
           </p>
         )}
         {got && "reads" in got && <Inputs sent={got.reads.sent} />}
-        {got && "take" in got && <Inputs sent={m?.sent} />}
+        {t && <Inputs sent={m?.sent} />}
         {m && <Row label="Template" value={templateLine(m)} />}
-        {got && "take" in got && sizeSeed(got.take) && (
-          <Row label={m?.seed != null ? "Size · seed" : "Size"} value={sizeSeed(got.take)} />
+        {!!m?.loras?.length && (
+          <Row
+            label="LoRAs"
+            value={m.loras.map((l) => `${l.name} · ${l.strength.toFixed(2)}`).join("\n")}
+          />
+        )}
+        {t && sizeSeed(t) && (
+          <Row label={m?.seed != null ? "Size · seed" : "Size"} value={sizeSeed(t)} />
         )}
         {m?.render_s != null && <Row label="Render time" value={renderTime(m.render_s)} />}
+        {!!t?.parents?.length && (
+          <div className="flex justify-between gap-2.5 text-[13px]">
+            <span>Made from</span>
+            <RefThumbs ids={t.parents} onPick={(x) => onTake?.(x)} />
+          </div>
+        )}
       </div>
     </Modal>
   );
@@ -95,7 +114,9 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-2.5 text-[13px]">
       <span>{label}</span>
-      <span className="mono text-right text-[12px] break-words text-t2">{value}</span>
+      <span className="mono text-right text-[12px] break-words whitespace-pre-line text-t2">
+        {value}
+      </span>
     </div>
   );
 }

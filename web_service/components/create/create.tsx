@@ -71,6 +71,7 @@ import { DeleteCard, SessionMenu, TileMenu, firstHint } from "@/components/creat
 import { openMenu, type Item } from "@/components/context-menu";
 import { FrameIn } from "@/components/create/frame-in";
 import { Compare, ExplainDrawer } from "@/components/create/compare";
+import { takeActions } from "@/components/take/dialogs";
 import { ElementsPicker } from "@/components/create/elements";
 import { AddToTimeline, AddedNote, addToTimeline } from "@/components/timeline/add";
 import { LooksPicker, LooksSection, QuickTiles } from "@/components/create/looks";
@@ -1716,6 +1717,7 @@ export function Create({
             icon: Columns2,
             onPick: () => (setSelected(t.id), setComparing(true)),
           },
+        ...takeActions(t), // plan 56
         uses === null
           ? { id: "take.use_in", label: "Use in", icon: ArrowRight, off: "Reading what it fits" }
           : {
@@ -1846,6 +1848,7 @@ export function Create({
           icon: Columns2,
           onPick: () => setComparing((c) => !c),
         },
+      ...(t ? takeActions(t) : []), // plan 56
       stage &&
         shownWorkflow &&
         (t?.made_with || shown) && {

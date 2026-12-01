@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import type { S } from "@/lib/api";
 import { answer, audio, take, video } from "./helpers";
 import { cutStyle, Inputs } from "@/components/gallery/inputs";
-import { WhatWentIn } from "@/components/magic/what-went-in";
+import { WhatWentIn } from "@/components/take/what-went-in";
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {

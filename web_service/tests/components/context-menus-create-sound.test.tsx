@@ -122,6 +122,7 @@ describe("Create's music and sound menus", () => {
     await waitFor(() => expect(item("Repaint…").getAttribute("aria-disabled")).toBeNull());
     expect(labels()).toEqual([
       "Play",
+      "What went in", // plan 56
       "Use in",
       "Repaint…",
       "Cover…",
@@ -149,6 +150,7 @@ describe("Create's music and sound menus", () => {
     await waitFor(() => expect(item("Vary…").getAttribute("aria-disabled")).toBeNull());
     expect(labels()).toEqual([
       "Play",
+      "What went in",
       "Use in",
       "Repaint…",
       "Vary…",
@@ -183,7 +185,7 @@ describe("Create's music and sound menus", () => {
     });
     rightClick(within(strip()).getByRole("button", { name: "Take, seed 7, 0:05" }));
     await waitFor(() => expect(item("Use in").getAttribute("aria-disabled")).toBeNull());
-    expect(labels()).toEqual(["Play", "Use in", "Save with the video", "Download", "Delete"]);
+    expect(labels()).toEqual(["Play", "What went in", "Use in", "Save with the video", "Download", "Delete"]);
     fireEvent.click(item("Save with the video"));
     await waitFor(() =>
       expect(posts).toEqual([

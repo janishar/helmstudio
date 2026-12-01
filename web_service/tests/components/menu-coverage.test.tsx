@@ -201,6 +201,7 @@ describe("every Magic menu item has an Assistant twin", () => {
       "ref.move_later",
       "ref.remove",
       "ref.show",
+      "take.compare_original", // plan 56, an upscale take: take-dialogs.test.tsx
       "view.remake", // a freeform asset's picture (plan 52): magic-assets.test
     ];
     // the toolbar (board.*) and the name menu (boards.*) are built by the board itself: magic-assistant.test checks it against its buttons

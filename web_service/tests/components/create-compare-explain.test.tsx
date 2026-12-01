@@ -2,7 +2,8 @@
 // Create's Compare (A/B wipe, seed grid) and Explain run drawer (the owner's Q23, docs/handoff.md second round), read
 // from the takes' made_with and the runs the API already returns.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { openTakeDialog, TakeDialogs } from "@/components/take/dialogs";
 import qwenWorkflows from "../../../contracts/fixtures/registry/qwen-image.workflows.valid.json";
 import qwenNodes from "../../../contracts/fixtures/registry/qwen-image.nodes.valid.json";
 import coreNodes from "../../../contracts/fixtures/registry/nodes.valid.json";
@@ -206,6 +207,11 @@ describe("Create: Compare and Explain run (Q23)", () => {
     expect(within(d).getByRole("region", { name: "Copy as helm run" }).textContent).toContain(
       `helm run qwen-image -p prompt.text='a fox @mira' -p sample.steps=20 -p seed.seed=43 --look qwen-image/window-light --lora ${LORA}:0.8`,
     );
+    // plan 56: Explain run links to the shared What went in
+    render(<TakeDialogs />);
+    fireEvent.click(within(d).getByRole("button", { name: "What went in" }));
+    expect(await screen.findByText("Made with")).toBeTruthy();
+    act(() => openTakeDialog(null));
     fireEvent.click(within(d).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog", { name: "Explain run" })).toBeNull();
   });

@@ -497,7 +497,7 @@ describe("runs in studio (plan 39 phase D)", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((m) => m.textContent),
-    ).toEqual(["Show", "Pin take 1", "Copy take id"]);
+    ).toEqual(["Show", "What went in", "Pin take 1", "Copy take id"]);
     act(closeMenu);
     fireEvent.click(within(dlg).getByRole("button", { name: "Pin" }));
     await waitFor(() => expect(b.doc.blocks[0].pinned).toBe(TAKE));
