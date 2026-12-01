@@ -3,7 +3,6 @@ settings, a chat whose turn calls a studio read tool (studio.tools as the thread
 events, and isolation (another user's chat and memory item are 404). The model is the fake OpenAI-compatible server
 as a local server, scripted per model (test_director's `fake`); nothing real is ever called."""
 
-import time
 import uuid
 
 import pytest
@@ -207,9 +206,16 @@ def test_steer_while_it_answers(api, assistant):
     def steer_of(got: dict, text: str) -> str | None:
         return next(e.get("steer") for e in got["entries"] if e.get("text") == text)
 
-    before = len([r for r in fake("GET", "/__requests") if r["model"] == assistant])
+    def sent_calls() -> int:
+        return len([r for r in fake("GET", "/__requests") if r["model"] == assistant])
+
+    def in_call(n: int, what: str) -> None:
+        """Until the fake server has the turn's call n (it holds each scripted call for delay_s), not a timer."""
+        wait_for(lambda: sent_calls() >= before + n, timeout=30, interval=0.2, what=what)
+
+    before = sent_calls()
     assert post("Make a rainy London still").get("steer") is not True
-    time.sleep(1.5)  # the turn is in its first model call
+    in_call(1, "the turn's first model call")
     sent = post("Use Turbo instead")
     assert sent["steer"] is True and sent["entry"]["steer"] == "waiting"
     got = wait_for(idle, timeout=60, what="the steered answer")
@@ -220,7 +226,7 @@ def test_steer_while_it_answers(api, assistant):
 
     # the answer ends before its next step: the steer is sent as the next message, a new turn
     post("Write the prompt")
-    time.sleep(1.5)  # past its first step: the model call runs
+    in_call(3, "the next turn's model call")
     assert post("Add a red bus behind her")["steer"] is True
     got = wait_for(lambda: (g := idle()) and any("Added the bus." in (e.get("text") or "") for e in g["entries"]) and g,
                    timeout=60, what="the next message's answer")  # fmt: skip
