@@ -3241,6 +3241,12 @@ params:
 `
    and one line per such element, first-mention order: `<name>: <text>`, joined by `
 `.
+   Then (API 1.127), when the reference rows param has a `wording` and an element mentioned **in that param** has
+   tokens, append a blank line and one paragraph (lines joined by a space, empty ones left out), elements in first-mention order:
+   the `role_view` line of each of their pictures (distinct tokens; style `subject`: one line per element, `{tag}` all
+   its tokens, `{subject}` `<Subject k>` with k counting those elements from 1), then the `material` line (`{tags}`
+   every such token once, `{be}` is or are), then each element's `once` line. `{note}` and `{layout}` are empty here
+   (the element's text is its own line above). No wording, or no tokens: nothing is added, as before API 1.127.
 4. **Length**: the result over the param's `max` (code points) is `<node>.<param>: at most <max> characters once
    elements are added (<length>)`.
 5. **Result**: `inputs` = each changed path → its resolved value (a prompt with only `@@` changes too); `typed` = the
@@ -3254,6 +3260,39 @@ params hold the merged values; missing params take the schema default), library:
 images: [take id]}] (as studio reads it: deleted takes already left out), sizes (optional: take id → [width, height]
 of the user's row takes), expect: {inputs, typed, elements} or
 {errors}}` (missing keys of a success = empty).
+
+### Mentions: wording (API 1.127, alpha.10)
+
+How a prompt talks about its reference pictures is the model's, so the pack owns it (owner, 2026-12-01: "if i manually
+put prompt anywhere else in app that passes the model even minimax h3 and ltx"): a reference rows param with a
+`mention` may carry `wording` (registry.schema.json), short templates written from the maker's prompt guide. Studio
+fills them wherever it sends pictures: Magic frames and panels, H3 References shots and the Look's key line (Magic:
+storyboard panels; sheets and the Look book), and Create, batches, pipeline steps and the Timeline's re-render through
+the expansion above (every run is expanded in the one place). Filling: each `{placeholder}` is replaced in one pass (an unknown
+one stays), trailing spaces, commas and colons are dropped, and a full stop is added unless it ends in `.`, `!` or `?`.
+A key left out adds no line.
+
+| key | line | placeholders |
+|---|---|---|
+| `style` | `image`: pictures are named by their tags; `subject`: each element is a `<Subject k>` defined from its pictures and named so in the scene, its line before the scene (ref-en) | |
+| `role` | a sheet picture (its layout is studio's words for what it drew) | `{tag}` `{name}` `{subject}` `{layout}` `{note}` |
+| `role_view` | any other picture (Create's element pictures) | `{tag}` `{name}` `{subject}` `{note}` |
+| `role_cell` | a sheet a frame's run sends as its one cell (`{layout}`: the cell, "the front view of Mara") | `{tag}` `{name}` `{subject}` `{layout}` |
+| `once` | a person or thing drawn once | `{tag}` `{name}` `{subject}` |
+| `place` | a place shown once | `{tag}` `{name}` `{subject}` |
+| `material` | the pictures are material, not the canvas | `{tags}` `{be}` |
+| `single` | one full-frame picture, not a grid | |
+| `look` | the Look's key: colour, light and texture only | `{tag}` `{subject}` |
+| `panel` | an H3 References storyboard panel | `{tag}` `{shot}` `{from}` `{to}` `{what}` |
+
+Packs: Qwen Image (and the fake echo) style `image` (Qwen-Image-2.1's prompt rewriter: one sentence per picture with
+its role, point don't describe, once in positive words, name the canvas); MiniMax H3 Image style `subject` (its PE:
+`<Subject N>` from `<Picture N>`, each listed, exactly once, the Look style-only and last); MiniMax H3 References style
+`subject` with `role`, `role_view` (with the asset's note), `panel` and `look` (ref-en). LTX takes keyframes, not
+reference pictures: its timed words are unchanged. A workflow with no wording adds no lines in Create; `material` is
+left out when the reference rows already hold the user's own pictures (an edit: their picture is the canvas). Magic,
+for a refs param with a `mention` but no wording (a runner from before 1.127, a plugin pack), uses alpha.10's lines,
+the ones Qwen Image (`<image{n}>`), MiniMax H3 Image (`<Picture {n}>`) and H3 References (a video model) now publish.
 
 ## Looks (API 1.10, plan 10-elements-and-looks.md section 14)
 
@@ -4815,8 +4854,9 @@ later phase of the same version.
   | a shot with a first or last frame (also one made from a frame on First and last frame or Keyframes) | yes | yes | no |
   | voice, music, sound | no | no | no |
 
-  The key's line in the prompt, on a model with tags: `<Picture 9> is a look reference for colour, light and texture
-  only, not for people or places.` The key never pushes a run over its model's limit: when the pictures are full it
+  The key's line in the prompt is the model's `look` wording (API 1.127; Mentions: wording), e.g. Qwen's `<image9> is
+  a look reference for colour, light and texture only, not for people or places.`, MiniMax's `<Subject N> is the
+  colour, light and texture of <Picture 9>, used for those only.`; a model with no `look` wording sends no line. The key never pushes a run over its model's limit: when the pictures are full it
   is left out (the web's count line: `9 pictures (of 9) · Look left out`).
 - **Off or its own for one block**: `MagicRequest.look_book` on a frame, image or video block is `false` (Off: no
   Look on its runs), absent (Board: the board's) or a Look object (Own: same fields and refusals as the board's, each
@@ -4858,9 +4898,12 @@ later phase of the same version.
 - **A panel's run**: one run of the frame's image model, `magic_runs.panel` its id (migration 00077) and `label` its
   look (`MagicBlockRun.panel`, `style`). The prompt: the sketch sentence for Sketch (`A storyboard sketch: loose pencil
   lines, black and white`; none for Film), the frame's words, the panel's camera and action, then `With @handle` for
-  each asset the frame picks that the words don't name; `refs` the frame's picks (an asset's first sheet take); the
-  Look book by the table above (Film panels; Sketch none). Size: the board's shape at 1K, as frames. A panel's inputs
-  are those, not its length: a retime keeps its picture current.
+  each asset the frame picks that the words don't name; `refs` the frame's picks (an asset's first sheet take); for
+  each picture sent, in the model's wording (API 1.127, Mentions: wording), its `role_cell` line (a sheet, sent as
+  its one cell), `role` line (another sheet) or `role_view` line (any other picture) and its `once` (a place: `place`) line, the `material` line first and the
+  `single` line last (style `subject`: the role lines before the scene, which names each `<Subject k>`); the Look
+  book by the table above (Film panels; Sketch none). Size: the board's shape at 1K, as frames. A panel's inputs are
+  those, not its length: a retime keeps its picture current.
 - **Draw and Redraw**: `POST …/run` with `blocks` (or a lane, or stale) draws each frame's panels with no current take
   in its look (all current: every one); `panels: [{block, panel?}]` draws a frame (no `panel`) or one panel of it
   (Redraw), `look` draws in that look instead of the frame's. A panel being drawn is 409 `Frame 1's panel 2 is
@@ -4878,7 +4921,8 @@ later phase of the same version.
   first.` Its own prompt, refs, first or last still win (an own pick: none of the panels' pictures go).
   - **References**: pictures in order: the frame's assets (each one's first sheet take), then every panel; the Look's
     key last when a slot is free. Over the model's limit: `10 pictures: at most 9. Take a panel or an asset off.`
-    With no prompt of its own, its prompt (ref-en's short form):
+    With no prompt of its own, its prompt (ref-en's short form; the asset and panel lines are the model's `role`,
+    `role_view` and `panel` wording, API 1.127, Mentions: wording):
 
     ```
     <Subject 1> is Mara from <Picture 1>, <her note>.

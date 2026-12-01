@@ -604,16 +604,17 @@ func sentences(parts ...string) string {
 
 // magicPrompt is the prompt block b's run sends: its own; a frame's panel's (framePrompt) with who and where it
 // names. The board's @handles become their names, with the row of the asset's picture when the model takes
-// references (`mention`, <image{n}>), so Create's resolver never reads them as elements.
-func magicPrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string) string {
+// references (w's `mention`, <image{n}>), so Create's resolver never reads them as elements; the Look's key line in
+// the model's wording (w, API 1.127).
+func magicPrompt(d magic.Doc, b *magic.Block, w refWords, refAssets []string) string {
 	text := reqString(b.Request, "prompt")
 	if b.Kind == "frame" {
-		text = framePrompt(d, b, mention, refAssets)
+		text = framePrompt(d, b, w, refAssets)
 	}
 	for _, a := range d.Assets {
 		name := a.Name
-		if i := slices.Index(refAssets, a.ID); i >= 0 && mention != "" {
-			name += " " + strings.ReplaceAll(mention, "{n}", strconv.Itoa(i+1))
+		if i := slices.Index(refAssets, a.ID); i >= 0 && w.mention != "" {
+			name += " " + w.tag(i+1)
 		}
 		text = magic.ReplaceMention(text, a.Handle, name)
 	}
@@ -621,18 +622,17 @@ func magicPrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string
 	if words, palette, _ := lookParts(d, b); words || palette {
 		text = strings.TrimSpace(endSentence(text) + " " + lookLine(d.LookFor(b), words, palette))
 	}
-	if i := slices.Index(refAssets, lookMark); i >= 0 && mention != "" {
-		tag := strings.ReplaceAll(mention, "{n}", strconv.Itoa(i+1))
-		line := tag + " is a look reference for colour, light and texture only, not for people or places."
-		if strings.HasPrefix(mention, "<Picture") { // MiniMax H3 (ref-en): the Look is a style-only subject, last
-			k := 1
+	if i := slices.Index(refAssets, lookMark); i >= 0 && w.mention != "" && w.t["look"] != "" {
+		k := "" // MiniMax H3 (ref-en): the Look is a style-only subject, last
+		if w.subjects() {
+			n := 1
 			for _, m := range subjectTag.FindAllStringSubmatch(text, -1) {
-				n, _ := strconv.Atoi(m[1])
-				k = max(k, n+1)
+				x, _ := strconv.Atoi(m[1])
+				n = max(n, x+1)
 			}
-			line = fmt.Sprintf("<Subject %d> is the colour, light and texture of %s, used for those only.", k, tag)
+			k = fmt.Sprintf("<Subject %d>", n)
 		}
-		text = strings.TrimSpace(endSentence(text) + " " + line)
+		text = strings.TrimSpace(endSentence(text) + " " + w.fill("look", "{tag}", w.tag(i+1), "{subject}", k))
 	}
 	return text
 }
@@ -800,11 +800,11 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 		return path, p, found
 	}
 	if path, _, ok := param("prompt"); ok {
-		mention := ""
+		var words refWords
 		if _, refs, ok := param("refs"); ok {
-			mention = refs.Mention
+			words = magicWords(refs, false)
 		}
-		inputs[path] = shotPrompt(d, b, mention, pics)
+		inputs[path] = shotPrompt(d, b, words, pics)
 	}
 	if path, _, ok := param("line"); ok {
 		inputs[path] = reqString(req, "line")

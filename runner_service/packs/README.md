@@ -125,6 +125,13 @@ stages:                           # one node kind each: <family>/<stage>; the fu
                     help: Ask for an RGBA image with a transparent background.}
       refs: {type: rows, label: References, default: [], min: 0, max: 10, item: {image: Image},
              mention: "<image{n}>",
+             # the model's own prompt wording around its tags (contracts/README.md, Mentions: wording)
+             wording: {style: image, role: "{tag} is {layout}.", role_view: "{tag} shows {name}.", role_cell: "{tag} is {layout}.",
+                       once: "Exactly one {name} from {tag} appears, drawn once, in the single view that suits the camera.",
+                       place: "Show one view of {name} from {tag}.",
+                       material: "A new picture: {tags} {be} reference material only (their look and layout), not the canvas.",
+                       single: "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+                       look: "{tag} is a look reference for colour, light and texture only, not for people or places."},
              help: "Images to edit or combine, in order; the prompt names them <image1>, <image2>, …"}
     peak_gb: "2.5 + 1.5 * images"   # images: how many Image values reach the stage
   sample:
@@ -265,7 +272,9 @@ Keys the core understands; anything else is ignored:
     `default`, `min`, `max`, `step`, `enum`, `help`, `when`, for int `values` (the only values allowed) and
     `values_by {param, values: {<enum value>: [...]}}` (the subset for the node's value of that enum param), and for
     rows `item` (field → `Image`, `Lora` or a param schema; a float field may say `position: seconds`, a time on the
-    clip) and `mention` (`<image{n}>`)). Order is kept. Item fields left out of a row take their defaults; a rows
+    clip) and `mention` (`<image{n}>`), with (API 1.127) its `wording`: the model's own prompt templates around the
+    tags, from its maker's prompt guide, which studio fills wherever it sends pictures; contracts README "Mentions:
+    wording"). Order is kept. Item fields left out of a row take their defaults; a rows
     param with an `Image` field may be `[]` in a workflow, and a run needs its `min` items. From API 1.19 (contracts
     README "Media inputs") `media` (one video or audio take: `accepts` [video] | [audio], optional `trim`, `grid`,
     `max_s`, `max_frames`) and `span` (`{start, end}` seconds on the workflow's one video source): null in a

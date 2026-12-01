@@ -69,7 +69,7 @@
   ],
   "expect": {
     "errors": [
-      "prompt.text: at most 4000 characters once elements are added (4059)"
+      "prompt.text: at most 4000 characters once elements are added (4312)"
     ]
   }
 }

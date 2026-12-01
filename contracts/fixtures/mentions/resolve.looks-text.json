@@ -117,7 +117,7 @@
         }
       ],
       "canvas.mode": "fixed",
-      "prompt.text": "Fox <image1> <image2> at dusk\n\nFox: a small red fox with a white-tipped tail\n\nsoft daylight from a single window, deep falloff into shadow\nshot on 35mm film, fine grain"
+      "prompt.text": "Fox <image1> <image2> at dusk\n\nFox: a small red fox with a white-tipped tail\n\n<image1> shows Fox. <image2> shows Fox. A new picture: <image1> and <image2> are reference material only (their look and layout), not the canvas. Exactly one Fox from <image1> and <image2> appears, drawn once, in the single view that suits the camera.\n\nsoft daylight from a single window, deep falloff into shadow\nshot on 35mm film, fine grain"
     },
     "typed": {
       "encode.refs": [],

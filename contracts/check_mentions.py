@@ -150,6 +150,37 @@ def look_fit(nodes: dict, palette: dict, item: dict, loras: dict[str, str]) -> s
     return None
 
 
+def fill(wording: dict, key: str, **vars: str) -> str:
+    """Template `key` of a reference rows' wording (README, Mentions: wording) with each {placeholder} replaced in one
+    pass, trailing spaces, commas and colons dropped and a full stop added unless it ends in . ! or ?; "" without it."""
+    if not (t := wording.get(key)):
+        return ""
+    out = re.sub(r"\{(\w+)\}", lambda m: vars.get(m[1], m[0]), t).rstrip(" ,:").strip()
+    return out + "." if out and out[-1] not in ".!?" else out
+
+
+def and_list(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def wording_lines(wording: dict, handles: list[str], lib: dict, tokens: dict) -> str:
+    """What the elements a prompt param mentions add with the reference rows' wording (README, Mentions: wording)."""
+    roles, once, every = [], [], []
+    for h in handles:
+        if not (tags := list(dict.fromkeys(tokens[("e", h)]))):
+            continue
+        v = {"name": lib[h]["name"], "subject": f"<Subject {len(once) + 1}>", "tag": and_list(tags), "note": "",
+             "layout": ""}
+        roles += [fill(wording, "role_view", **v)] if wording.get("style") == "subject" else \
+            [fill(wording, "role_view", **(v | {"tag": t})) for t in tags]
+        once.append(fill(wording, "once", **v))
+        every += [t for t in tags if t not in every]
+    if not every:
+        return ""
+    lines = roles + [fill(wording, "material", tags=and_list(every), be="is" if len(every) == 1 else "are")] + once
+    return " ".join(x for x in lines if x)
+
+
 def resolve_mentions(nodes: dict, palette: dict, library: list[dict], sizes: dict | None = None,
                      looks: list[dict] | None = None, chosen: list[str] | None = None,
                      loras: dict[str, str] | None = None) -> dict:
@@ -182,11 +213,14 @@ def resolve_mentions(nodes: dict, palette: dict, library: list[dict], sizes: dic
     used = list(dict.fromkeys(h for *_, parts in prompts for h in mentioned(parts)))
     adds = [(f"@{h}", ("e", h), lib[h]["images"]) for h in used] + [(f"look {x['name']}", ("l", x["id"]), x["images"])
                                                                      for x in picked]
-    tokens, changed, typed = {k: [] for _, k, _ in adds}, {}, {}
+    tokens, changed, typed, wording = {k: [] for _, k, _ in adds}, {}, {}, {}
     if (target := reference_rows(nodes, palette)) and adds:
         tid, tp = target
+        wording = tp.get("wording", {})  # API 1.127: the model's own wording around its tags
         field, cap, path = image_field(tp), tp.get("max", 100), f"{tid}.{tp['name']}"
         rows = list(val(tid, tp))
+        if rows:  # the user's own picture is the canvas (an edit): no "a new picture" material line
+            wording = {k: v for k, v in wording.items() if k != "material"}
         at = {}  # take id → its row number (the user's rows first)
         for i, r in enumerate(rows, 1):
             if isinstance(r.get(field), dict):
@@ -239,6 +273,7 @@ def resolve_mentions(nodes: dict, palette: dict, library: list[dict], sizes: dic
                       else " ".join([lib[x["mention"]]["name"]] + tokens[("e", x["mention"])]) for x in parts)
         notes = [f"{lib[h]['name']}: {lib[h]['text']}" for h in mentioned(parts) if lib[h]["text"]]
         out += "\n\n" + "\n".join(notes) if notes else ""
+        out += "\n\n" + extra if (extra := wording_lines(wording, mentioned(parts), lib, tokens)) else ""
         extra = look_lines if i == 0 else []  # look text goes to the first prompt param only
         out = "\n\n".join(x for x in (out, "\n".join(extra)) if x)
         if len(out) > p.get("max", len(out)):

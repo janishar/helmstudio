@@ -23,7 +23,10 @@ type Param struct {
 	// rows only: field → "Image" (a port type) or an item param (a Param without name), kept raw so it round-trips
 	Item    map[string]json.RawMessage `json:"item,omitempty"`
 	Mention string                     `json:"mention,omitempty"` // rows only: how the prompt names item n, e.g. <image{n}>
-	FPS     string                     `json:"fps,omitempty"`     // frames only: the same node's frame-rate param
+	// rows with a mention only (API 1.127): the model's own prompt wording around its tags, key → template
+	// (contracts/README.md, Mentions: wording)
+	Wording map[string]string `json:"wording,omitempty"`
+	FPS     string            `json:"fps,omitempty"` // frames only: the same node's frame-rate param
 	// frames only: present = the value "auto" is allowed (the model predicts the length within min_s..max_s); from
 	// API 1.79 an int's or float's `auto: true` (Auto.Zero): the value 0 means Auto, allowed below min
 	Auto *Auto `json:"auto,omitempty"`

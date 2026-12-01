@@ -182,6 +182,11 @@ stages:
              help: "turbo: lightx2v's 8-step Turbo LoRA (an add-on; References use their own, Turbo Ref LoRA); use 8 steps. Merged at load on a Mac, applied by SGLang on NVIDIA."}
       refs: {type: rows, label: References, default: [], min: 0, max: 9, item: {image: Image},
              mention: "<Picture {n}>",
+             # the model's own prompt wording around its tags (contracts/README.md, Mentions: wording)
+             wording: {style: subject, role: "{subject} is {name}, taken from {tag}, {layout}. {name}: {note}",
+                       role_view: "{subject} is {name}, taken from {tag}, {note}",
+                       panel: "{tag} is the storyboard panel for [Shot {shot}], {from} to {to}, defining its viewpoint, subject placement and shot order. {what}",
+                       look: "{subject} is the colour, light and texture of {tag}, used for those only."},
              rules: [{when: "len(refs) + len(videos) + len(audios) > 12",
                       error: "at most 12 references in all ({len(refs) + len(videos) + len(audios)})"}],
              help: "Images the prompt names <Picture 1>, <Picture 2>, …; any reference (image, video or audio) switches to the Ref2VA model and cannot go with a first or last frame.",

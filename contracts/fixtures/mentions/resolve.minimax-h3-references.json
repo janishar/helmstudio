@@ -1,5 +1,5 @@
 {
-  "description": "minimax-h3-references: an element's images go to generate.refs as <Picture n> after the user's row; the user's video row (generate.videos, <Video {n}>, a media field: never reference rows) is untouched",
+  "description": "minimax-h3-references: an element's images go to generate.refs as <Picture n> after the user's row; the user's video row (generate.videos, <Video {n}>, a media field: never reference rows) is untouched; the wording (style subject, with no once or material template) adds one role line per element, its <Subject k> taken from all its pictures",
   "workflow": {
     "title": "MiniMax H3 References",
     "family": "minimax-h3",
@@ -144,7 +144,7 @@
           }
         }
       ],
-      "prompt.text": "Hero <Picture 2> <Picture 3> walks out of <Video 1> into the rain\n\nHero: a tall woman in a red coat"
+      "prompt.text": "Hero <Picture 2> <Picture 3> walks out of <Video 1> into the rain\n\nHero: a tall woman in a red coat\n\n<Subject 1> is Hero, taken from <Picture 2> and <Picture 3>."
     },
     "typed": {
       "generate.refs": [

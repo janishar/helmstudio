@@ -164,7 +164,8 @@ function outputSources(nodes: Record<string, Node>, schemas: Schemas) {
     if (!ref) continue;
     const [src, port] = ref.split(".");
     const s = nodes[src] && schemas[nodes[src].kind];
-    for (const o of s?.outputs ?? []) if (o.name === port) out.push({ type: o.type, sound: s?.sound });
+    for (const o of s?.outputs ?? [])
+      if (o.name === port) out.push({ type: o.type, sound: s?.sound });
   }
   return out;
 }
@@ -369,6 +370,56 @@ export function autoSize(width: number, height: number): [number, number] {
   return [even(w / 32) * 32, even(w / ratio / 32) * 32];
 }
 
+type Wording = NonNullable<Param["wording"]>;
+
+/** Template `key` of a reference rows' wording (README, Mentions: wording) with each {placeholder} replaced in one
+ * pass, trailing spaces, commas and colons dropped and a full stop added; "" without it. */
+function fill(w: Wording, key: keyof Wording, vars: Record<string, string>) {
+  const t = w[key];
+  if (!t) return "";
+  const out = t
+    .replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m)
+    .replace(/[ ,:]+$/, "")
+    .trim();
+  return out && !".!?".includes(out.at(-1) as string) ? out + "." : out;
+}
+
+const andList = (xs: string[]) =>
+  xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
+
+/** What the elements a prompt param mentions add with the reference rows' wording (API 1.127): a role line per
+ * picture (style subject: one per element, its <Subject k>), the material line, a once line per element. */
+function wordingLines(
+  w: Wording,
+  handles: string[],
+  lib: Map<string, Resolvable>,
+  tok: Record<string, string[]>,
+) {
+  const roles: string[] = [];
+  const once: string[] = [];
+  const every: string[] = [];
+  for (const h of handles) {
+    const tags = [...new Set(tok[`e:${h}`] ?? [])];
+    if (!tags.length) continue;
+    const v = {
+      name: lib.get(h)!.name,
+      subject: `<Subject ${once.length + 1}>`,
+      tag: andList(tags),
+      note: "",
+      layout: "",
+    };
+    if (w.style === "subject") roles.push(fill(w, "role_view", v));
+    else for (const t of tags) roles.push(fill(w, "role_view", { ...v, tag: t }));
+    once.push(fill(w, "once", v));
+    for (const t of tags) if (!every.includes(t)) every.push(t);
+  }
+  if (!every.length) return "";
+  const be = every.length === 1 ? "is" : "are";
+  return [...roles, fill(w, "material", { tags: andList(every), be }), ...once]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** The one resolver of mentions and chosen looks (studio_service's, plan 14.2): changed paths → resolved values, their
  * values as typed, the elements and looks used, or the errors (422 detail parts). `sizes`: take id → [width, height] of
  * the user's row takes, when known (the canvas pin); `looks`: the looks the caller can use now; `chosen`:
@@ -432,12 +483,15 @@ export function resolveMentions(
   const inputs: Record<string, Value> = {};
   const typed: Record<string, Value> = {};
   const target = adds.length ? referenceRows(nodes, schemas) : null;
+  let wording = target?.param.wording; // API 1.127: the model's own wording around the element pictures
   if (target) {
     const { node, param: tp } = target;
     const field = imageField(tp) as string;
     const cap = tp.max ?? 100;
     const path = `${node}.${tp.name}`;
     const before = (val(nodes[node], tp) ?? []) as S<"RowItem">[];
+    // the user's own picture is the canvas (an edit): no "a new picture" material line
+    if (before.length && tp.wording) wording = { ...tp.wording, material: undefined };
     const rows = [...before];
     const at = new Map<string, number>(); // take id → its row number (the user's rows first)
     rows.forEach((r, i) => {
@@ -571,6 +625,8 @@ export function resolveMentions(
       return e.text ? [`${e.name}: ${e.text}`] : [];
     });
     if (notes.length) out += "\n\n" + notes.join("\n");
+    const words = wording && wordingLines(wording, x.used, lib, tok);
+    if (words) out += "\n\n" + words;
     const extra = i === 0 ? lines : []; // look lines go to the first prompt param only
     out = [out, extra.join("\n")].filter(Boolean).join("\n\n");
     const length = [...out].length;

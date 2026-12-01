@@ -35,6 +35,19 @@ from test_user_workflows import WF, copy_echo, doc
 
 LIB = f"{STUDIO}/library"
 PARAM = "echo.refs"
+
+
+def words(name: str, *tags: str) -> str:
+    """API 1.127: echo's wording (Qwen's) after one element's pictures (contracts/README.md, Mentions: wording)."""
+    t, be = " and ".join(tags), "is" if len(tags) == 1 else "are"
+    return (
+        "\n\n"
+        + " ".join(f"{x} shows {name}." for x in tags)
+        + f" A new picture: {t} {be} reference material only (their look and layout), not the canvas. Exactly one"
+        + f" {name} from {t} appears, drawn once, in the single view that suits the camera."
+    )
+
+
 MENTIONS = sorted((CONTRACTS / "fixtures" / "mentions").glob("resolve.*.json"))
 
 
@@ -228,6 +241,7 @@ def test_run_with_a_mention(ue, sid, pics):
     mw = take["made_with"]
     assert mw["inputs"]["prompt.text"] == (
         "Fox <image1> <image2> in the snow, then Fox <image1> <image2> again\n\nFox: a small red fox"
+        + words("Fox", "<image1>", "<image2>")
     )
     assert mw["inputs"][PARAM] == [ref(p) for p in pics[:2]]  # the same element twice: once
     assert mw["typed"] == {"prompt.text": prompt, PARAM: []}
@@ -260,7 +274,9 @@ def test_reuse_after_edit_and_delete(ue, sid, pics):
     owl = element(ue, "owl", pics[2:3], text="a snowy owl")
     take = run_take(ue, sid, {"prompt.text": "@owl at night"})
     before = take["made_with"]
-    assert before["inputs"]["prompt.text"] == "Owl <image1> at night\n\nOwl: a snowy owl"
+    assert before["inputs"]["prompt.text"] == "Owl <image1> at night\n\nOwl: a snowy owl" + words(
+        "Owl", "<image1>"
+    )
 
     def reuse() -> dict:
         r = ok(ue.post(f"{STUDIO}/takes/{take['id']}/reuse"))
@@ -296,7 +312,9 @@ def test_lines_batch_resolves_each_row(ue, pics):
     want = ["Heron <image1> at dawn", "two Heron <image1> and Heron <image1>"]
     used = [{"id": heron["id"], "handle": "batch-heron", "name": "Heron", "version": 1}]
     for mw, w, v in zip(mws, want, values, strict=False):
-        assert mw["inputs"]["prompt.text"] == w + "\n\nHeron: a grey heron"
+        assert mw["inputs"]["prompt.text"] == w + "\n\nHeron: a grey heron" + words(
+            "Heron", "<image1>"
+        )
         assert (mw["inputs"][PARAM], mw["elements"], mw["prompt"]) == ([ref(pics[3])], used, v)
     assert (mws[2]["inputs"]["prompt.text"], mws[2].get("elements") or []) == (values[2], [])
 
@@ -335,7 +353,9 @@ def test_pipeline_batch_resolves_a_bound_prompt(ue, pics):
     finally:
         finish(ue, batch["id"])
     mw = takes[1]["made_with"]
-    assert mw["inputs"]["prompt.text"] == "Frog <image1> on a leaf\n\nFrog: a green frog"
+    assert mw["inputs"]["prompt.text"] == "Frog <image1> on a leaf\n\nFrog: a green frog" + words(
+        "Frog", "<image1>"
+    )
     assert mw["inputs"][PARAM] == [ref(pics[4])]
     assert mw["typed"]["prompt.text"] == "@pipe-frog on a leaf"
     assert mw["elements"] == [
@@ -385,7 +405,9 @@ def test_pipeline_step_workflow_own_prompt_mention(ue, pics):
         (take,) = batch_takes(ue, batch["id"])
     finally:
         finish(ue, batch["id"])
-    assert take["made_with"]["inputs"]["prompt.text"] == "Owl <image1> in snow"
+    assert take["made_with"]["inputs"]["prompt.text"] == "Owl <image1> in snow" + words(
+        "Owl", "<image1>"
+    )
 
 
 # ---------------------------------------------------------------- isolation

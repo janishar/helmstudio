@@ -41,16 +41,16 @@ func TestMagicLookBook(t *testing.T) {
 			t.Errorf("%s: hash changed %v", c.b.ID, changed)
 		}
 	}
-	if got := magicPrompt(d, shot, "<Picture {n}>", []string{"", lookMark}); got !=
+	if got := magicPrompt(d, shot, packWords(t, "h3"), []string{"", lookMark}); got !=
 		"Mara waits. Look: 35 mm film, soft grain. Palette: rust, deep navy. <Subject 1> is the colour, light and "+
 			"texture of <Picture 2>, used for those only." { // MiniMax H3 (ref-en): a style-only subject
 		t.Fatal(got)
 	}
-	if got := magicPrompt(d, shot, "<image{n}>", []string{"", lookMark}); !strings.HasSuffix(got,
+	if got := magicPrompt(d, shot, packWords(t, "<image{n}>"), []string{"", lookMark}); !strings.HasSuffix(got,
 		"<image2> is a look reference for colour, light and texture only, not for people or places.") {
 		t.Fatal(got)
 	}
-	if got := magicPrompt(d, sketch, "", nil); strings.Contains(got, "Look") {
+	if got := magicPrompt(d, sketch, refWords{}, nil); strings.Contains(got, "Look") {
 		t.Fatal(got)
 	}
 	// sheets: the words only (a place: and its colours), never twice
@@ -58,13 +58,13 @@ func TestMagicLookBook(t *testing.T) {
 	for kind, colours := range map[string]bool{"character": false, "prop": false, "place": true} {
 		a := &magic.Asset{ID: "a1", Handle: "x", Name: "X", Kind: kind}
 		b := viewBlocks(sd, a, &dto.MagicViewsCreate{}, sheetViews(kind, nil), "")[0]
-		p := magicPrompt(sd, b, "", nil)
+		p := magicPrompt(sd, b, refWords{}, nil)
 		if !strings.HasPrefix(p, "X. Style: 35 mm film, soft grain. ") || strings.Contains(p, "Palette: rust") != colours ||
 			strings.Count(p, "35 mm") != 1 {
 			t.Error(kind, p)
 		}
 		v := viewBlocks(sd, a, &dto.MagicViewsCreate{}, []string{"Front"}, "")[0]
-		if p := magicPrompt(sd, v, "", nil); !strings.HasSuffix(p, "Style: 35 mm film, soft grain.") || strings.Contains(p, "Palette") {
+		if p := magicPrompt(sd, v, refWords{}, nil); !strings.HasSuffix(p, "Style: 35 mm film, soft grain.") || strings.Contains(p, "Palette") {
 			t.Error(kind, "view", p)
 		}
 	}
@@ -87,7 +87,7 @@ func TestMagicOwnLook(t *testing.T) {
 	d := magic.Doc{Target: magic.DefaultTarget, LookBook: board, Blocks: []*magic.Block{scene, own, under, off, after}}
 	for b, want := range map[*magic.Block]string{own: "A dream. Look: soft focus, pastel haze.",
 		under: "Mara waits. Look: blue night, sodium lamps.", off: "x", after: "Home. Look: 35 mm film."} {
-		if got := magicPrompt(d, b, "", nil); got != want {
+		if got := magicPrompt(d, b, refWords{}, nil); got != want {
 			t.Errorf("%s: %q", b.ID, got)
 		}
 	}

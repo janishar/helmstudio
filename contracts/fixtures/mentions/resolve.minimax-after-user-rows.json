@@ -89,7 +89,6 @@
   ],
   "expect": {
     "inputs": {
-      "prompt.text": "Put Owl <Picture 2> into <Picture 1>",
       "encode.refs": [
         {
           "image": {
@@ -101,17 +100,18 @@
             "take_id": "00000000-0000-4000-8000-000000000011"
           }
         }
-      ]
+      ],
+      "prompt.text": "Put Owl <Picture 2> into <Picture 1>\n\n<Subject 1> is Owl, taken from <Picture 2>. <Subject 1> appears exactly once, in a single pose."
     },
     "typed": {
-      "prompt.text": "Put @owl into <Picture 1>",
       "encode.refs": [
         {
           "image": {
             "take_id": "00000000-0000-4000-8000-000000000009"
           }
         }
-      ]
+      ],
+      "prompt.text": "Put @owl into <Picture 1>"
     },
     "elements": [
       {

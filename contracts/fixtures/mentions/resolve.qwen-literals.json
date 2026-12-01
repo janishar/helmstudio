@@ -89,7 +89,7 @@
   ],
   "expect": {
     "inputs": {
-      "prompt.text": "Old barn <image1>, Owl <image2>. Mail a@b.c at 9 @ 3pm, @3pm, @fox\n\nOld barn: a weathered red barn\nOwl: a snowy owl",
+      "prompt.text": "Old barn <image1>, Owl <image2>. Mail a@b.c at 9 @ 3pm, @3pm, @fox\n\nOld barn: a weathered red barn\nOwl: a snowy owl\n\n<image1> shows Old barn. <image2> shows Owl. A new picture: <image1> and <image2> are reference material only (their look and layout), not the canvas. Exactly one Old barn from <image1> appears, drawn once, in the single view that suits the camera. Exactly one Owl from <image2> appears, drawn once, in the single view that suits the camera.",
       "encode.refs": [
         {
           "image": {

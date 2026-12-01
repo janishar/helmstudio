@@ -80,7 +80,6 @@
   ],
   "expect": {
     "inputs": {
-      "prompt.text": "Put Fox <image3> <image2> into <image1>, then Fox <image3> <image2> again\n\nFox: a small red fox with a white-tipped tail",
       "encode.refs": [
         {
           "image": {
@@ -98,10 +97,10 @@
           }
         }
       ],
-      "canvas.mode": "fixed"
+      "canvas.mode": "fixed",
+      "prompt.text": "Put Fox <image3> <image2> into <image1>, then Fox <image3> <image2> again\n\nFox: a small red fox with a white-tipped tail\n\n<image3> shows Fox. <image2> shows Fox. Exactly one Fox from <image3> and <image2> appears, drawn once, in the single view that suits the camera."
     },
     "typed": {
-      "prompt.text": "Put @fox into <image1>, then @Fox again",
       "encode.refs": [
         {
           "image": {
@@ -114,7 +113,8 @@
           }
         }
       ],
-      "canvas.mode": "auto"
+      "canvas.mode": "auto",
+      "prompt.text": "Put @fox into <image1>, then @Fox again"
     },
     "elements": [
       {

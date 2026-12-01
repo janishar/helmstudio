@@ -221,6 +221,17 @@
                 "image": "Image"
               },
               "mention": "<image{n}>",
+              "wording": {
+                "style": "image",
+                "role": "{tag} is {layout}.",
+                "role_view": "{tag} shows {name}.",
+                "role_cell": "{tag} is {layout}.",
+                "once": "Exactly one {name} from {tag} appears, drawn once, in the single view that suits the camera.",
+                "place": "Show one view of {name} from {tag}.",
+                "material": "A new picture: {tags} {be} reference material only (their look and layout), not the canvas.",
+                "single": "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+                "look": "{tag} is a look reference for colour, light and texture only, not for people or places."
+              },
               "help": "Images the fake runner reads (and checks) before it echoes; the PNG is unchanged."
             }
           ],
@@ -410,6 +421,17 @@
                 "image": "Image"
               },
               "mention": "<image{n}>",
+              "wording": {
+                "style": "image",
+                "role": "{tag} is {layout}.",
+                "role_view": "{tag} shows {name}.",
+                "role_cell": "{tag} is {layout}.",
+                "once": "Exactly one {name} from {tag} appears, drawn once, in the single view that suits the camera.",
+                "place": "Show one view of {name} from {tag}.",
+                "material": "A new picture: {tags} {be} reference material only (their look and layout), not the canvas.",
+                "single": "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+                "look": "{tag} is a look reference for colour, light and texture only, not for people or places."
+              },
               "help": "Images the fake runner reads (and checks) before it renders; the video is unchanged."
             }
           ],
@@ -1861,6 +1883,17 @@
                 "image": "Image"
               },
               "mention": "<image{n}>",
+              "wording": {
+                "style": "image",
+                "role": "{tag} is {layout}.",
+                "role_view": "{tag} shows {name}.",
+                "role_cell": "{tag} is {layout}.",
+                "once": "Exactly one {name} from {tag} appears, drawn once, in the single view that suits the camera.",
+                "place": "Show one view of {name} from {tag}.",
+                "material": "A new picture: {tags} {be} reference material only (their look and layout), not the canvas.",
+                "single": "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+                "look": "{tag} is a look reference for colour, light and texture only, not for people or places."
+              },
               "help": "Images to edit or combine, in order; the prompt names them <image1>, <image2>, …"
             }
           ],
@@ -3504,6 +3537,17 @@
                 "image": "Image"
               },
               "mention": "<Picture {n}>",
+              "wording": {
+                "style": "subject",
+                "role": "{subject} is {name}, taken from {tag}, {layout}.",
+                "role_view": "{subject} is {name}, taken from {tag}.",
+                "role_cell": "{subject} is {name}, taken from {tag}.",
+                "once": "{subject} appears exactly once, in a single pose.",
+                "place": "Show one view of {subject}.",
+                "material": "A new picture; the subjects come from their pictures, which are not the canvas.",
+                "single": "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+                "look": "{subject} is the colour, light and texture of {tag}, used for those only."
+              },
               "help": "Images to edit or combine, in order; the prompt names them <Picture 1>, <Picture 2>, … Alpha is dropped."
             }
           ],
@@ -3966,6 +4010,13 @@
                 "image": "Image"
               },
               "mention": "<Picture {n}>",
+              "wording": {
+                "style": "subject",
+                "role": "{subject} is {name}, taken from {tag}, {layout}. {name}: {note}",
+                "role_view": "{subject} is {name}, taken from {tag}, {note}",
+                "panel": "{tag} is the storyboard panel for [Shot {shot}], {from} to {to}, defining its viewpoint, subject placement and shot order. {what}",
+                "look": "{subject} is the colour, light and texture of {tag}, used for those only."
+              },
               "rules": [
                 {
                   "when": "len(refs) + len(videos) + len(audios) > 12",
