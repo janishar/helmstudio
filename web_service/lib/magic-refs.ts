@@ -138,14 +138,13 @@ export function refLimit(d: Doc, takes: Takes, refs: Ref[], lim: Limits): string
   return undefined;
 }
 
-/** "Turbo Ref LoRA" when a references run picks it (the pack's addons_with: the Turbo LoRA with any reference),
+/** "Turbo Ref LoRA" or "Turbo 4 Ref LoRA" when a references run picks it (the pack's addons_with: the Turbo LoRA with any reference),
  * undefined else. */
 export function refsAddon(m: Model | undefined, req: MagicRequest): string | undefined {
   const lora = m?.advanced.find((p) => p.path.endsWith(".lora"));
   if (!m?.refs?.videos || !lora || !req.refs?.length) return undefined;
-  return (req.advanced?.[lora.path] ?? lora.param.default) === "turbo"
-    ? "Turbo Ref LoRA"
-    : undefined;
+  const v = String(req.advanced?.[lora.path] ?? lora.param.default);
+  return ({ turbo: "Turbo Ref LoRA", turbo4: "Turbo 4 Ref LoRA" } as Record<string, string>)[v];
 }
 
 /** The prompt with its tags renumbered after the references changed from `before` to `after` (a removed one's tag

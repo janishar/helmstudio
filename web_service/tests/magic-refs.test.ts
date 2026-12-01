@@ -147,6 +147,13 @@ describe("references (MagicReferences 1 and 2)", () => {
       ),
     ).toBe("Mara <Picture 2> by <Picture 1>, turns as in. Rain <Audio 1>.");
     expect(refsAddon(REFS, { kind: "video", refs })).toBe("Turbo Ref LoRA");
+    expect(
+      refsAddon(REFS, {
+        kind: "video",
+        refs,
+        advanced: { [REFS.advanced.find((p) => p.path.endsWith(".lora"))!.path]: "turbo4" },
+      }),
+    ).toBe("Turbo 4 Ref LoRA");
     expect(refsAddon(PLAIN, { kind: "video", refs })).toBeUndefined();
   });
 });

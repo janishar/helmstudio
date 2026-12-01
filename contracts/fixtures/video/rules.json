@@ -193,6 +193,17 @@
       ]
     },
     {
+      "description": "Turbo 4 without a reference",
+      "workflow": "minimax-h3-text-to-video",
+      "inputs": {
+        "generate.lora": "turbo4"
+      },
+      "errors": [
+        "generate: Turbo 4 needs references"
+      ],
+      "peak_gb": 31.07
+    },
+    {
       "description": "Replace without a soundtrack; a video row adds 1.04 MP × frames to the peak",
       "workflow": "minimax-h3-references",
       "inputs": {
