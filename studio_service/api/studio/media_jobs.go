@@ -67,17 +67,18 @@ type mediaRow struct {
 	VideoTakeID                          *string         // mux (API 1.79): the video take; SourceTakeID is the audio
 	SendID                               *string         // bake (API 1.82): the Magic send it bakes for
 	Upscale                              json.RawMessage // export (API 1.124): Upscale them first (exportUpscale)
+	Format                               *string         // audio (API 1.131): mp3 or wav
 }
 
 const mediaCols = `id::text, owner_id::text, kind, status, host, env, timeline_id::text, timeline_name, revision, parents,
 	source_take_id::text, at, mode, reason, frames, progress, take_id::text, failure, created_at, heard_at, started_at,
-	finished_at, take_ids::text[], video_take_id::text, send_id::text, upscale`
+	finished_at, take_ids::text[], video_take_id::text, send_id::text, upscale, format`
 
 func (r mediaRow) dto() dto.MediaJob {
 	return dto.MediaJob{ID: r.ID, Kind: r.Kind, Status: r.Status, Host: r.Host, Env: r.Env, TimelineID: r.TimelineID,
 		Revision: r.Revision, SourceTakeID: r.SourceTakeID, Mode: r.Mode, Reason: r.Reason, Progress: nullable(r.Progress),
 		TakeID: r.TakeID, Failure: nullable(r.Failure), CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
-		VideoTakeID: r.VideoTakeID, SendID: r.SendID, Upscale: nullable(r.Upscale)}
+		VideoTakeID: r.VideoTakeID, SendID: r.SendID, Upscale: nullable(r.Upscale), Format: r.Format}
 }
 
 // mediaCommand is cmd.media.job's data.
@@ -87,7 +88,8 @@ type mediaCommand struct {
 	OutputPrefix string                `json:"output_prefix"`
 	Export       *mediaExport          `json:"export,omitempty"`
 	Frame        *mediaFrame           `json:"frame,omitempty"`
-	Bake         *timeline.BakeJob     `json:"bake,omitempty"` // API 1.82
+	Bake         *timeline.BakeJob     `json:"bake,omitempty"`  // API 1.82
+	Audio        *mediaAudio           `json:"audio,omitempty"` // API 1.131
 	host, env    string
 }
 
@@ -103,6 +105,11 @@ type mediaExport struct {
 	Concat       []int                 `json:"concat,omitempty"`
 	Expect       []timeline.Expect     `json:"expect,omitempty"`
 	ConformArgs  []string              `json:"conform_args,omitempty"`
+}
+
+// mediaAudio is an audio job's file (API 1.131).
+type mediaAudio struct {
+	Format string `json:"format"`
 }
 
 type mediaFrame struct {
@@ -159,10 +166,10 @@ func insertMediaJob(ctx context.Context, tx pgx.Tx, j mediaRow, command mediaCom
 			MaxOpenMediaJobs), nil)
 	}
 	row, err := one[mediaRow](ctx, tx, `INSERT INTO media_jobs (id, owner_id, kind, host, env, timeline_id, timeline_name,
-		revision, parents, source_take_id, at, mode, reason, frames, take_ids, video_take_id, send_id, upscale) VALUES ($1, $2,
-		$3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING `+mediaCols, j.ID, j.OwnerID, j.Kind,
-		j.Host, j.Env, j.TimelineID, j.TimelineName, j.Revision, j.Parents, j.SourceTakeID, j.At, j.Mode, j.Reason, j.Frames,
-		j.TakeIDs, j.VideoTakeID, j.SendID, j.Upscale)
+		revision, parents, source_take_id, at, mode, reason, frames, take_ids, video_take_id, send_id, upscale, format) VALUES ($1,
+		$2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) RETURNING `+mediaCols, j.ID, j.OwnerID,
+		j.Kind, j.Host, j.Env, j.TimelineID, j.TimelineName, j.Revision, j.Parents, j.SourceTakeID, j.At, j.Mode, j.Reason, j.Frames,
+		j.TakeIDs, j.VideoTakeID, j.SendID, j.Upscale, j.Format)
 	if err != nil || command.Kind == "" { // API 1.124: an export waiting for its upscales is sent when they end
 		return row, err
 	}
@@ -929,7 +936,11 @@ func (p *Projector) applyMediaStatus(ctx context.Context, tx pgx.Tx, job mediaRo
 	case "cancelled":
 		return endMedia(ctx, tx, &job, "cancelled", nil)
 	case "succeeded":
-		takeID, bad, err := storeMediaTake(ctx, tx, p.Store, job, data.Result)
+		var takeID *string
+		made, bad, err := storeMediaTake(ctx, tx, p.Store, job, data.Result)
+		if made != "" {
+			takeID = &made
+		}
 		if err != nil {
 			return err
 		}
@@ -964,6 +975,12 @@ func storeMediaTake(ctx context.Context, tx pgx.Tx, store storage.Store, job med
 	}
 	if r == nil {
 		return "", "the runner sent no result", nil
+	}
+	if job.Kind == "audio" { // API 1.131: the file only, at its fixed key (audioKey)
+		if r.Key != audioKey(job) || r.Bytes < 1 {
+			return "", "the result is outside the job's prefix", nil
+		}
+		return "", "", nil
 	}
 	id := utility.NewID()
 	if job.Kind == "frame" {

@@ -658,6 +658,40 @@ async def test_a_mux_job_whose_sound_is_a_video_fails_input(clips):
     assert end["status"] == "failed" and end["failure"]["class"] == "input"
 
 
+def audio_command(sound: str, fmt: str) -> dict:
+    cmd = copy.deepcopy(BASE)
+    cmd["data"] = {"kind": "audio", "output_prefix": f"{U}audio/{BASE['job_id']}/",
+                   "inputs": [{"key": f"{U}{sound}", "kind": "audio"}], "audio": {"format": fmt}}  # fmt: skip
+    assert schemas.message_errors(cmd) == []
+    return cmd
+
+
+@pytest.mark.parametrize(("fmt", "codec"), [("mp3", "mp3"), ("wav", "pcm_s16le")])
+async def test_an_audio_job_writes_the_take_as_mp3_or_wav(clips, fmt, codec):
+    """API 1.131 (Audio downloads): audio.mp3 at 320 kbps or audio.wav 16-bit, the rate and channels kept."""
+    store = store_of(clips)
+    store.objects[f"{U}runs/a/1/0.wav"] = (_wav(44100, 2, 44100), "audio/wav")
+    end = (await run(audio_command("runs/a/1/0.wav", fmt), store))[-1]["data"]
+    assert end["status"] == "succeeded", end
+    r = end["result"]
+    assert r["key"] == f"{U}audio/{BASE['job_id']}/audio.{fmt}" and r["bytes"] > 0 and "width" not in r
+    with tempfile.NamedTemporaryFile(suffix=f".{fmt}") as f:
+        f.write(store.objects[r["key"]][0])
+        f.flush()
+        info = media.probe(f.name)
+    a = info["audio"]
+    assert info["video"] is None and a["codec_name"] == codec and a["channels"] == 2 and int(a["sample_rate"]) == 44100
+    assert abs(float(a["duration"]) - 1.0) < 0.1
+    if fmt == "mp3":
+        assert abs(int(a["bit_rate"]) - 320000) < 1000
+
+
+async def test_an_audio_job_of_a_video_fails_input(clips):
+    store = store_of(clips, **{"runs/a/1/0.wav": "a"})
+    end = (await run(audio_command("runs/a/1/0.wav", "mp3"), store))[-1]["data"]
+    assert end["status"] == "failed" and end["failure"]["class"] == "input"
+
+
 def bake_command(kind: str, inputs: list[str], graph: str, frames: int) -> dict:
     cmd = copy.deepcopy(BASE)
     ins = [a for i in range(len(inputs)) for a in ("-i", f"{{in:{i}}}")]

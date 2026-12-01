@@ -470,6 +470,27 @@ func (b *TakeMuxRequest) Validate() string {
 	return ""
 }
 
+// TakeFileRequest is POST /takes/{id}/file (API 1.131): the format to download an audio take as.
+type TakeFileRequest struct {
+	Format string `json:"format"`
+}
+
+// Validate wants mp3 or wav.
+func (b *TakeFileRequest) Validate() string {
+	if b.Format != "mp3" && b.Format != "wav" {
+		return "format must be mp3 or wav"
+	}
+	return ""
+}
+
+// TakeFile is its answer: the file's signed url (200), or the job that converts it (202).
+type TakeFile struct {
+	Format string    `json:"format"`
+	Name   string    `json:"name"`
+	URL    string    `json:"url,omitempty"`
+	Job    *MediaJob `json:"job,omitempty"`
+}
+
 // TakeMux is its 202: the mux job.
 type TakeMux struct {
 	Job MediaJob `json:"job"`
@@ -625,6 +646,7 @@ type MediaJob struct {
 	VideoTakeID  *string    `json:"video_take_id,omitempty"` // API 1.79, mux only
 	SendID       *string    `json:"send_id,omitempty"`       // API 1.82, bake only
 	Upscale      any        `json:"upscale,omitempty"`       // API 1.124: an export's Upscale them first
+	Format       *string    `json:"format,omitempty"`        // API 1.131, audio only
 }
 
 // MediaJobList is GET …/exports.
