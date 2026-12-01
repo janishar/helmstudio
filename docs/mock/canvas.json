@@ -701,6 +701,16 @@
       "x": 9120,
       "y": 0,
       "page": "timeline"
+    },
+    "BlockDialog.dc.html": {
+      "expand": "fill",
+      "h": 7430,
+      "is_interactive": true,
+      "title": "Magic \u00b7 block dialog on one screen: shot, first and last, image, voice, music, chip popups (plan 53)",
+      "w": 1440,
+      "x": 10640,
+      "y": 0,
+      "page": "timeline"
     }
   },
   "createdOnFiles": {
@@ -864,7 +874,8 @@
     "Revoice.dc.html",
     "Upscale.dc.html",
     "StoryboardPanels.dc.html",
-    "Preproduction.dc.html"
+    "Preproduction.dc.html",
+    "BlockDialog.dc.html"
   ],
   "pages": [
     {
