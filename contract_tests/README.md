@@ -17,7 +17,15 @@ make -C contract_tests collect lint      # no stack needed
 # and runs this with a fresh key and the test admin
 make -C contract_tests test CONTRACT_SCHEMAS=1 API_KEY=... ADMIN_EMAIL=admin@helm.test ADMIN_PASSWORD=...
 make -C contract_tests test API_KEY=... ARGS="-k runs -x"   # any pytest args
+make -C contract_tests test J=1 ...                         # one process, in file order (default J=4)
 ```
+
+`make test` runs J pytest-xdist workers (whole files per worker; each worker has its own users A and B), then the
+tests marked `serial` in one process: those that change what every user's runs see or need the fake host to
+themselves (the `SERIAL` list in `tests/conftest.py`: the fake OpenAI server's scripts and request log, model sources
+and admin settings, the fake host's models, pins, idle unloads and second host, the queue's positions). A new test of
+that kind goes on the list. Each process signs in as its own client IP (`helpers.CLIENT_IP`; the test stack's Kong
+trusts `X-Forwarded-For`), so workers never share the sign-in rate limit.
 
 | env | meaning |
 |---|---|

@@ -79,10 +79,42 @@ def sign_in(email: str, password: str) -> dict:
     return session
 
 
+# make test runs these after the parallel part, one at a time (the `serial` mark): they change what every user's runs
+# see or need the stack to themselves. A module name marks all its tests; "module::test" marks one.
+SERIAL = {
+    # the fake OpenAI server's scripts and request log (/__script, /__requests, /__reset) and the assistant settings
+    "test_assistant", "test_magic_assistant", "test_plugins",
+    # the model sources: providers, keys, presets, thinking, the pipelines default model, session naming
+    "test_provider_keys", "test_provider_presets", "test_provider_thinking", "test_pipeline_model",
+    "test_session_names",
+    "test_director::test_providers_admin_only_and_host_rule", "test_director::test_local_server",
+    "test_director::test_remote_calls", "test_director::test_remote_caps_and_network_failure",
+    # the fake host: its models and folders, the fake hub, its plugins, pins and idle unloads, the second host (stops
+    # and kills runners), the queue's positions, the fake runner stopped (test_mux)
+    "test_models", "test_model_folders", "test_plugin_runs", "test_skills", "test_hosts", "test_hosts_admin",
+    "test_queue", "test_mux::test_no_live_ffmpeg_host_is_409",
+    # the thumbs queue: one owner's job every 10 s, so every worker's new takes are ahead of this one's
+    "test_thumbs::test_an_upload_gets_a_thumbnail_from_the_thumbs_job",
+}  # fmt: skip
+
+
+@pytest.hookimpl(tryfirst=True)  # before -m picks
+def pytest_collection_modifyitems(config, items):
+    for item in items:
+        mod = item.module.__name__
+        if mod in SERIAL or f"{mod}::{item.originalname}" in SERIAL:
+            item.add_marker(pytest.mark.serial)
+
+
 def pytest_sessionfinish(session, exitstatus):
     """Revokes the run's own API key (root make test issues a "contract" key each run), pass or fail. Only a key whose
-    prefix matches API_KEY is revoked, so a key another run is using stays."""
-    if not API_KEY:
+    prefix matches API_KEY is revoked, so a key another run is using stays. Not on an xdist worker, nor with
+    KEEP_API_KEY=1 (make test's parallel part: its serial part still needs the key)."""
+    if (
+        not API_KEY
+        or os.environ.get("KEEP_API_KEY") == "1"
+        or hasattr(session.config, "workerinput")
+    ):
         return
     try:
         with make_client(headers(sign_in(ADMIN_EMAIL, ADMIN_PASSWORD)["access_token"])) as c:

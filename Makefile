@@ -79,13 +79,14 @@ prod-logs:        ## make prod-logs s=studio (s empty = every service)
 prod-ps:
 	$(PROD) ps
 
-contract_tests/.venv:
+contract_tests/.venv: contract_tests/uv.lock   # synced again when the lockfile changed
 	$(MAKE) -C contract_tests venv
+	touch $@
 
 contracts-check: contract_tests/.venv   ## schemas, fixtures, openapi.yaml (no stack needed)
 	$(MAKE) -C contract_tests check-contracts
 
-test: secrets envs contract_tests/.venv  ## the contract suite on the helmstudio-test stack; T="tests/test_x.py" runs only those
+test: secrets envs contract_tests/.venv  ## the contract suite on the helmstudio-test stack (4 workers, then the serial tests; J=1: one at a time); T="tests/test_x.py" runs only those
 	$(call nats_reload,$(TEST))
 	$(TEST) up -d --build --wait
 	$(TEST) --profile hosts create runner-b   # the second fake host: test_hosts.py starts and stops it
