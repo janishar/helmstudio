@@ -3,7 +3,7 @@ fake mode, Make views with no views makes the asset's kind's sheet (one run, its
 take goes first on the asset's sheet named `Prop sheet`; a sheet is never a first frame (422 with only a sheet, the
 first named view otherwise). Every JSON answer is checked against openapi.yaml with CONTRACT_SCHEMAS=1. No GPU."""
 
-from helpers import STUDIO, ok, wait_for
+from helpers import STUDIO, ok, png_bytes, upload, wait_for
 from test_magic import BOARDS
 
 
@@ -139,11 +139,13 @@ def test_a_freeform_asset_draws_its_own_pictures(api):
     assert back in str(shot["inputs"]) and main not in str(shot["inputs"])
 
 
-def test_what_went_in_names_the_cells(api):
+def test_what_went_in_names_the_cells(api, anon):
     """Plan 54 (contracts/README.md "Made with: what went in"): a panel run keeps the sheet cells it sends, so its
     take's made_with.sent names each cut ("Mara · Back" for "walks away", after the front;
     from 1.128 the box's name); a picture with no take
-    yet reads what it would send (the whole sheet, named by its asset)."""
+    yet reads what it would send (the whole sheet, named by its asset). The sheet is an uploaded picture named
+    Turnaround (a sheet with no spec, as made before 1.128: the default boxes, never checked); the fake runner's own
+    sheet is a gradient, Layout off, sent whole (test_a_sheet_drawn_in_a_spec)."""
     doc = {
         "target": {"width": 1280, "height": 720, "fps": 24, "sample_rate": 48000},
         "lanes": [
@@ -160,14 +162,22 @@ def test_what_went_in_names_the_cells(api):
     }
     b = ok(api.post(BOARDS, json={"name": "Cells", "doc": doc}), 201)
     base = f"{BOARDS}/{b['id']}"
-    ok(api.post(f"{base}/assets/a1/views", json={"revision": 1, "width": 256, "height": 256}), 202)
-
-    def sheeted():
-        board = ok(api.get(base))
-        return board if board["doc"]["assets"][0]["sheet"] else None
-
-    board = wait_for(sheeted, what="Mara's sheet")
-    sheet = board["doc"]["assets"][0]["sheet"][0]
+    sheet = upload(api, anon, png_bytes(256, 256), "mara.png")["id"]
+    board = ok(
+        api.post(
+            f"{base}/edits",
+            json={
+                "base_revision": b["revision"],
+                "ops": [
+                    {
+                        "op": "asset",
+                        "id": "a1",
+                        "set": {"sheet": [sheet], "views": {sheet: "Turnaround"}},
+                    }
+                ],
+            },
+        )
+    )["board"]
 
     def block(id: str, lane: str, kind: str, request: dict) -> dict:
         return {

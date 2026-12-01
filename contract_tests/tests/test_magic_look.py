@@ -60,7 +60,7 @@ def test_the_look_goes_on_sheets_and_frames(api):
     )
     run = ok(api.get(f"{STUDIO}/runs/{v['started'][0]['run_id']}"))
     assert run["inputs"]["prompt.text"].startswith(
-        "Mara. Style: 35 mm film, soft grain. A character turnaround sheet"
+        "Mara. Style: 35 mm film, soft grain. A character sheet in one square image"
     )
     assert "Palette" not in run["inputs"]["prompt.text"]
 
