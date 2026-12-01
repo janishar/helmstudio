@@ -4318,6 +4318,12 @@ export interface components {
             option_help?: {
                 [key: string]: string;
             };
+            /** @description from 1.127, enum only (contracts/README.md, Option sets): value → {another param of the same node: value} that picking it sets too (MiniMax H3's LoRA: `turbo` → {steps: 8}, `turbo4` → {steps: 4}); the user may change them after. A run whose inputs (or a Magic block's Advanced) name the param but not them gets them; absent = none */
+            sets?: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["ParamValue"];
+                };
+            };
             /** @description frames only: the name of the same node's int or float param holding frames per second */
             fps?: string;
             auto?: {
@@ -10942,7 +10948,7 @@ export interface components {
         MagicParam: {
             /** @description <node>.<param> */
             path: string;
-            /** @description its schema; `default` is the workflow's own value */
+            /** @description its schema; `default` is the workflow's own value, or from 1.127 Magic's own (the standard block's `defaults`: MiniMax H3 References runs Turbo 4, 4 steps) */
             param: components["schemas"]["ParamSchema"];
         };
         MagicModel: {

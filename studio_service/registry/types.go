@@ -66,6 +66,9 @@ type Param struct {
 	// resolve, and each value's line in the param's menu (served as is)
 	Rules      []Rule            `json:"rules,omitempty"`
 	OptionHelp map[string]string `json:"option_help,omitempty"`
+	// enum only (API 1.127, contracts/README.md "Option sets"): value → other params of the same node that picking it
+	// sets too (MiniMax H3's lora: turbo → steps 8), applied by resolve when a run names the param but not them
+	Sets map[string]map[string]any `json:"sets,omitempty"`
 }
 
 // Rule is one of a param's refusals (API 1.47): while When holds the run is refused with Error.
@@ -353,12 +356,14 @@ type Workflow struct {
 
 // Standard is a workflow's standard block (API 1.81, contracts/README.md "Magic: the standard request").
 type Standard struct {
-	Kind    string            `json:"kind"`   // image | video | voice | music | sound
-	Model   string            `json:"model"`  // the model's name in Magic's picker
-	Fields  map[string]string `json:"fields"` // shared field → "<node>.<param>"
-	Set     map[string]any    `json:"set,omitempty"`
-	Seconds *float64          `json:"seconds,omitempty"` // the declared GPU seconds per unit
-	Default bool              `json:"default,omitempty"` // API 1.85: the kind's default model (first in the picker)
+	Kind   string            `json:"kind"`   // image | video | voice | music | sound
+	Model  string            `json:"model"`  // the model's name in Magic's picker
+	Fields map[string]string `json:"fields"` // shared field → "<node>.<param>"
+	Set    map[string]any    `json:"set,omitempty"`
+	// API 1.127: Magic's own defaults for Advanced params, in place of the workflow's (H3 References: Turbo 4)
+	Defaults map[string]any `json:"defaults,omitempty"`
+	Seconds  *float64       `json:"seconds,omitempty"` // the declared GPU seconds per unit
+	Default  bool           `json:"default,omitempty"` // API 1.85: the kind's default model (first in the picker)
 }
 
 // Host is one hosts KV value.

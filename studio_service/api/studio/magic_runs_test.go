@@ -150,8 +150,8 @@ func TestMagicH3References(t *testing.T) {
 	pics := magicPics{Refs: []string{pic}, RefAssets: []string{"a1"}, Videos: []string{vid}, Audios: []string{aud}}
 	inputs := standardInputs(ws[1], d, shot, pics, "", 42)
 	want := `canvas.height=736 canvas.width=1280 duration.frames=124 generate.audios=[map[audio:map[take_id:` + aud +
-		`]]] generate.refs=[map[image:map[take_id:` + pic + `]]] generate.videos=[map[sound:keep video:map[take_id:` + vid +
-		`]]] prompt.text=Mara <Picture 1> turns as in <Video 1> seed.seed=42`
+		`]]] generate.lora=turbo4 generate.refs=[map[image:map[take_id:` + pic + `]]] generate.steps=4 ` +
+		`generate.videos=[map[sound:keep video:map[take_id:` + vid + `]]] prompt.text=Mara <Picture 1> turns as in <Video 1> seed.seed=42`
 	if got := flat(inputs); got != want {
 		t.Fatalf("\n got %s\nwant %s", got, want)
 	}
@@ -169,6 +169,58 @@ func TestMagicH3References(t *testing.T) {
 	other.Takes = []string{vid}
 	if got := whyNot(ws, d, shot); got != "" {
 		t.Fatal(got)
+	}
+}
+
+// API 1.127 (owner 2026-12-01: "make tubo4 as deafult in magic"): an H3 References block runs Turbo 4 at 4 steps,
+// shown as Advanced's defaults; an Advanced Turbo gets its 8 steps, Advanced steps alone keep Turbo 4, an Advanced
+// no LoRA gets 20; Create's workflow keeps Turbo at 8.
+func TestMagicH3ReferencesTurbo4(t *testing.T) {
+	w := canonical(t, "minimax-h3.", "mac.native", "minimax-h3-references")
+	defaults := map[string]any{}
+	for _, p := range advancedParams(w) {
+		defaults[p.Path] = p.Param.(registry.Param).Default
+	}
+	if defaults["generate.lora"] != "turbo4" || defaults["generate.steps"] != 4.0 {
+		t.Fatal(defaults)
+	}
+	if w.Nodes["generate"].Params["lora"] != "turbo" || w.Nodes["generate"].Params["steps"] != 8.0 {
+		t.Fatal(w.Nodes["generate"].Params)
+	}
+	pic := "11111111-1111-4111-8111-111111111111"
+	for adv, want := range map[string]string{
+		``:                                      "turbo4 4",
+		`,"advanced":{"generate.lora":"turbo"}`: "turbo 8",
+		`,"advanced":{"generate.steps":6}`:      "turbo4 6",
+		`,"advanced":{"generate.lora":"none"}`:  "none 20",
+		`,"advanced":{"generate.lora":"turbo","generate.steps":5}`: "turbo 5",
+	} {
+		shot := block("video", 120, `{"prompt":"x","model":"minimax-h3-references"`+adv+`}`)
+		inputs := standardInputs(w, magic.Doc{Target: board}, shot, magicPics{Refs: []string{pic}}, "", 1)
+		nodes, detail := resolve(w, inputs)
+		if detail != "" {
+			t.Fatal(adv, detail)
+		}
+		if got := fmt.Sprint(nodes["generate"].Params["lora"], " ", nodes["generate"].Params["steps"]); got != want {
+			t.Fatalf("%s: got %s, want %s", adv, got, want)
+		}
+	}
+	// a run's inputs (the Assistant's or helm mcp's run_workflow) naming only the LoRA get its steps
+	refs := []any{map[string]any{"image": map[string]any{"take_id": pic}}}
+	for in, want := range map[string]string{"turbo4": "4", "none": "20"} {
+		nodes, detail := resolve(w, map[string]any{"generate.lora": in, "generate.refs": refs})
+		if got := fmt.Sprint(nodes["generate"].Params["steps"]); detail != "" || got != want {
+			t.Fatal(in, got, detail)
+		}
+	}
+	if nodes, _ := resolve(w, map[string]any{"generate.lora": "turbo4", "generate.steps": 6.0, "generate.refs": refs}); fmt.Sprint(nodes["generate"].Params["steps"]) != "6" {
+		t.Fatal(nodes["generate"].Params)
+	}
+	// no reference: the pack's own refusal, kept
+	shot := block("video", 120, `{"prompt":"x","model":"minimax-h3-references"}`)
+	nodes, _ := resolve(w, standardInputs(w, magic.Doc{Target: board}, shot, magicPics{}, "", 1))
+	if errs := ruleErrors(nodes, w.NodeSchemas); len(errs) == 0 || errs[0] != "generate: Turbo 4 needs references" {
+		t.Fatal(errs)
 	}
 }
 

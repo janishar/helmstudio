@@ -263,3 +263,15 @@ def test_turbo4_takes_its_ref_file_only_with_a_reference(tmp_path):
     code = pack.load(PACK, "native")[1]["minimax-h3/generate"][1].peak
     at = {"mp": 0.4147, "frames": 124, "render": "Full", "videos": []}
     assert pack.evaluate(code, at | {"lora": "turbo4"}) == pytest.approx(pack.evaluate(code, at | {"lora": "turbo"}))
+
+
+def test_a_turbo_sets_its_steps_and_magic_runs_references_on_turbo_4():
+    """API 1.127 (owner 2026-12-01): picking Turbo sets 8 steps, Turbo 4 sets 4; Magic's References default is Turbo 4
+    at 4 steps, while Create keeps the workflow's own (Turbo, 8)."""
+    params = pack.load(PACK, "native")[1]["minimax-h3/generate"][0]["params"]
+    lora = next(p for p in params if p["name"] == "lora")
+    assert lora["sets"] == {"none": {"steps": 20}, "turbo": {"steps": 8}, "turbo4": {"steps": 4}}
+    refs = json.loads((PACK / "workflows" / "3-minimax-h3-references.json").read_text())
+    assert refs["standard"]["defaults"] == {"generate.lora": "turbo4", "generate.steps": 4}
+    own = refs["nodes"]["generate"]["params"]
+    assert (own["lora"], own["steps"]) == ("turbo", 8)

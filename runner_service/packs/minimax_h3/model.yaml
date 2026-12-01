@@ -198,6 +198,8 @@ stages:
       lora: {type: enum, label: LoRA, default: none, enum: [none, turbo, turbo4],
              addons: {turbo: [turbo], turbo4: [turbo4_ref]},
              option_help: {none: the model as it is, turbo: "8 steps, near the 50-step look", turbo4: "4 steps, fastest"},
+             # API 1.127 (contracts/README.md, Option sets): picking a Turbo sets its steps (owner 2026-12-01)
+             sets: {none: {steps: 20}, turbo: {steps: 8}, turbo4: {steps: 4}},
              addons_with: {refs: {turbo: [turbo_ref], turbo4: [turbo4_ref]},
                            videos: {turbo: [turbo_ref], turbo4: [turbo4_ref]},
                            audios: {turbo: [turbo_ref], turbo4: [turbo4_ref]}},
