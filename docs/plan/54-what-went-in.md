@@ -1,7 +1,7 @@
 # 54 · What went in
 
 Owner, 2026-12-01, on a panel: "how to see what went into generation images, prompt etc?", then "yes plan it after
-freeform". Build after plan 52 (Freeform); its order with plan 53 is the owner's call. Status: **planned**, not built.
+freeform". Build after plan 52 (Freeform), before plan 53 (owner: "what went in first"). Status: **planned**, not built.
 
 ## Today
 
