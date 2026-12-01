@@ -175,21 +175,28 @@ func sheetCuts(d magic.Doc, b *magic.Block, a *magic.Asset, take string) []sheet
 		words += " close-up"
 	}
 	c := pickCell(cells, words)
-	if a.Kind == "character" && (c.Words == cells[1].Words || c.Words == cells[2].Words) {
+	if a.Kind == "character" && c.Words != cells[0].Words && !strings.Contains(c.Words, "close-up") { // a back or side view
 		return []sheetCut{cells[0], c}
 	}
 	return []sheetCut{c}
 }
 
 // sheetCell is the crop and words of asset a's view-th row of take in a frame's run (sheetCuts; past the last, the
-// last: the picked cell); nil otherwise. The crop and the role line agree.
+// last: the picked cell; below 0, every row's words joined, for one line naming all its tags, with the first's crop);
+// nil otherwise. The crop and the role line agree.
 func sheetCell(d magic.Doc, b *magic.Block, a *magic.Asset, take string, view int) (map[string]any, string) {
 	cuts := sheetCuts(d, b, a, take)
 	if cuts == nil {
 		return nil, ""
 	}
-	c := cuts[min(view, len(cuts)-1)]
-	return map[string]any{"x": c.X, "y": c.Y, "w": c.W, "h": c.H}, strings.ReplaceAll(c.Words, "{name}", a.Name)
+	n, words := min(max(view, 0), len(cuts)-1), []string{}
+	c := cuts[n]
+	for i, x := range cuts {
+		if view < 0 || i == n {
+			words = append(words, strings.ReplaceAll(x.Words, "{name}", a.Name))
+		}
+	}
+	return map[string]any{"x": c.X, "y": c.Y, "w": c.W, "h": c.H}, andList(words)
 }
 
 // extraViews puts each character's second row (sheetCuts: its back or side after its front) into pics right after

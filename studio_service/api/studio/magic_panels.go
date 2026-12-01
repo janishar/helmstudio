@@ -116,7 +116,11 @@ func framePrompt(d magic.Doc, b *magic.Block, w refWords, refAssets []string) st
 			action = magic.ReplaceMention(action, a.Handle, k)
 		}
 		if subjects { // one <Subject k> from all its pictures
-			roles = append(roles, roleLine(w, d, b, a, a.Sheet[0], tag, k, "", len(own)-1))
+			view := 0 // one row: the front (or its one pick); both: every row's words
+			if len(own) > 1 {
+				view = -1
+			}
+			roles = append(roles, roleLine(w, d, b, a, a.Sheet[0], tag, k, "", view))
 		} else {
 			for v, t := range own {
 				roles = append(roles, roleLine(w, d, b, a, a.Sheet[0], t, k, "", v))

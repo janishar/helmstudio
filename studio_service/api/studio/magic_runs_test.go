@@ -795,6 +795,34 @@ func TestSheetExtraView(t *testing.T) {
 	} else if p := magicPrompt(d, b, packWords(t, "<image{n}>"), pics.RefAssets); !strings.Contains(p, "<image2> is the front view of Nia.") || strings.Contains(p, "back view") {
 		t.Errorf("over max prompt: %s", p)
 	}
+	// one slot free, two backs: Nia, first, gets her extra view; Tom keeps only his front
+	tom := &magic.Asset{ID: "a3", Kind: "character", Handle: "tom", Name: "Tom", Sheet: []string{"m3"}, Views: map[string]string{"m3": "Turnaround"}}
+	d2 := magic.Doc{Assets: []*magic.Asset{nia, street, tom}}
+	b2 := panelBlock(block("frame", 96, `{"prompt":"Night","refs":[{"asset":"a1"},{"asset":"a3"}]}`), magic.Panel{ID: "p1", Length: 96, Action: "Nia walks away. Tom walks away"}, "film")
+	one := magicPics{RefAssets: []string{"a1", "a3"}, Refs: []string{"m1", "m3"}}
+	for len(one.Refs) < 8 {
+		one.Refs, one.RefAssets = append(one.Refs, "x"), append(one.RefAssets, "")
+	}
+	one.Refs, one.RefAssets = append(one.Refs, "k1"), append(one.RefAssets, lookMark)
+	extraViews(d2, b2, qwen(t), &one)
+	if len(one.Refs) != 10 || fmt.Sprint(one.RefAssets[:3]) != "[a1 a1 a3]" || one.RefAssets[9] != lookMark {
+		t.Errorf("one slot: %v", one.RefAssets)
+	} else if p := magicPrompt(d2, b2, packWords(t, "<image{n}>"), one.RefAssets); !strings.Contains(p, "<image2> is the back view of Nia.") ||
+		!strings.Contains(p, "<image3> is the front view of Tom.") || strings.Contains(p, "back view of Tom") {
+		t.Errorf("one slot prompt: %s", p)
+	}
+	// past an image model's max (qwen: 10): the first 10 go, and the prompt names only those
+	over := magicPics{}
+	for len(over.Refs) < 11 {
+		over.Refs, over.RefAssets = append(over.Refs, "x"), append(over.RefAssets, "")
+	}
+	if fitRefs(b, qwen(t), &over); len(over.Refs) != 10 || len(over.RefAssets) != 10 {
+		t.Errorf("fit: %d %d", len(over.Refs), len(over.RefAssets))
+	}
+	// one line naming both tags: both cells' words in {layout}
+	if l := roleLine(packWords(t, "<image{n}>"), d, b, nia, "m1", "<image2> and <image3>", "", "", -1); l != "<image2> and <image3> is the front view of Nia and the back view of Nia." {
+		t.Errorf("joined: %s", l)
+	}
 	// MiniMax H3 Image: both pictures define the one <Subject k>
 	pics := base
 	extraViews(d, b, canonical(t, "minimax-h3-image.", "mac.torch", "minimax-h3-image"), &pics)

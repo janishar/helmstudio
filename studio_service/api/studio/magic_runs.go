@@ -1301,11 +1301,21 @@ func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID, boardID str
 			pics.Refs, pics.RefAssets = append(pics.Refs, t), append(pics.RefAssets, asset)
 		}
 	}
+	fitRefs(b, w, pics)
 	if err := s.lookRef(ctx, tx, ownerID, d, b, w, pics); err != nil { // API 1.127: the Look's key, last
 		return err
 	}
-	extraViews(d, b, w, pics) // in the slots left: after the Look, which keeps its slot
+	// keep after lookRef: extra views take only the slots left, so the Look keeps its slot
+	extraViews(d, b, w, pics)
 	return nil
+}
+
+// fitRefs cuts an image model's pictures to its first max, the rows standardInputs sends, so the prompt (magicPrompt,
+// from pics.RefAssets) names no picture that is not sent.
+func fitRefs(b *magic.Block, w registry.Workflow, pics *magicPics) {
+	if lim := modelRefs(w); lim != nil && magicServes(b.Kind) == "image" && len(pics.Refs) > lim.Images {
+		pics.Refs, pics.RefAssets = pics.Refs[:lim.Images], pics.RefAssets[:min(len(pics.RefAssets), lim.Images)]
+	}
 }
 
 // voiceRef is an audio pick's take (API 1.120): an asset's voice clip ({asset, part: voice}) and its part, or line n

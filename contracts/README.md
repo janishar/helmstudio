@@ -4863,7 +4863,9 @@ later phase of the same version.
   `subject`: one `role_cell` line, both pictures defining the one `<Subject k>` (`<Subject 2> is Nia, taken from
   <Picture 2> and <Picture 3>.`). A head close-up, a front, a prop and a place: one row. The second row goes only in a
   picture slot left after the fronts, the other picks and the Look's key (which stays last): over the refs param's
-  `max` the extra view drops first, never a front or another asset, and the prompt's tags are the rows sent.
+  `max` the extra view drops first, never a front or another asset, and the prompt's tags are the rows sent. An image
+  model's pictures past that `max` are cut before the prompt is made, so it names no picture that is not sent. A
+  `role_cell` line naming both tags fills `{layout}` with both cells (`the front view of Nia and the back view of Nia`).
 - **A reference only**: a sheet is never a shot's first or last frame. An asset picked as `first` or `last` sends its
   first sheet take that is not a sheet; with only sheets the run is refused, 422 `Shot 2: Mara has only a sheet: add a
   Front view for a first frame` (`… for a last frame`). The web's view menu never offers a sheet as a frame.
