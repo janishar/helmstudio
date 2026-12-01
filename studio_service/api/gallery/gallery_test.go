@@ -912,23 +912,32 @@ func TestStackByBlock(t *testing.T) {
 	session, board := utility.NewID(), utility.NewID()
 	f.system(`INSERT INTO sessions (id, owner_id, title) VALUES ($1, $2, 'hidden')`, session, userA)
 	f.system(`INSERT INTO magic_boards (id, owner_id, name, doc, session_id) VALUES ($1, $2, 'B', '{}', $3)`, board, userA, session)
-	// take stores the output of a new board run of block (panel, asset: "" for none)
-	take := func(block, panel, asset string) string {
+	// store stores the output of a new run of block (none: off any board; panel, asset, upscaleOf: "" for none); an
+	// Upscale (upscaleOf set) is a version of that take
+	store := func(block, panel, asset, upscaleOf, kind string) string {
 		run := utility.NewID()
 		f.system(`INSERT INTO runs (id, owner_id, session_id, workflow_id, env, inputs, status) VALUES ($1, $2, $3, 'echo', 'fake', '{}', 'done')`,
 			run, userA, session)
-		f.system(`INSERT INTO magic_runs (run_id, owner_id, board_id, block, inputs_hash, panel, asset)
-			VALUES ($1, $2, $3, $4, 'h', nullif($5, ''), nullif($6, ''))`, run, userA, board, block, panel, asset)
+		if block != "" {
+			f.system(`INSERT INTO magic_runs (run_id, owner_id, board_id, block, inputs_hash, panel, asset, upscale_of)
+				VALUES ($1, $2, $3, $4, 'h', nullif($5, ''), nullif($6, ''), nullif($7, '')::uuid)`,
+				run, userA, board, block, panel, asset, upscaleOf)
+		}
+		out := Output{OwnerID: userA, SessionID: session, RunID: run, Key: "u/" + userA + "/runs/" + run + "/0.png",
+			Kind: kind, Bytes: 10, MadeWith: dto.MadeWith{WorkflowID: "echo"}}
+		if upscaleOf != "" {
+			out.Parents, out.Version = []string{upscaleOf}, true
+		}
 		var id string
 		if err := common.System(ctx, f.pool, func(tx pgx.Tx) (err error) {
-			id, err = Record(ctx, tx, Output{OwnerID: userA, SessionID: session, RunID: run,
-				Key: "u/" + userA + "/runs/" + run + "/0.png", Kind: "image", Bytes: 10, MadeWith: dto.MadeWith{WorkflowID: "echo"}})
+			id, err = Record(ctx, tx, out)
 			return err
 		}); err != nil {
 			t.Fatal(err)
 		}
 		return id
 	}
+	take := func(block, panel, asset string) string { return store(block, panel, asset, "", "image") }
 	stackOf := func(id string) string {
 		got, err := f.service.Get(ctx, callerA, id)
 		if err != nil {
@@ -944,6 +953,21 @@ func TestStackByBlock(t *testing.T) {
 	}
 	if stackOf(view) != view || stackOf(view2) != view2 {
 		t.Fatal("Make views stacked by block")
+	}
+	// an Upscale joins its parent's stack; one of a take from off the board never sets the block's stack; a video
+	// on the shot starts its own
+	if up := store("s1", "", "", shot, "image"); stackOf(up) != shot {
+		t.Fatal("an Upscale left its parent's stack", stackOf(up))
+	}
+	outside := store("", "", "", "", "image")
+	if up := store("s2", "", "", outside, "image"); stackOf(up) != outside {
+		t.Fatal("an Upscale of an outside take left its parent's stack", stackOf(up))
+	}
+	if retake := take("s2", "", ""); stackOf(retake) != retake {
+		t.Fatal("a retake joined an outside stack through an Upscale", stackOf(retake))
+	}
+	if video := store("s1", "", "", "", "video"); stackOf(video) != video {
+		t.Fatal("a video joined the shot's image stack", stackOf(video))
 	}
 	// the first take deleted: the next joins the earliest live one; none left: a new stack; nobody else moves
 	f.system(`UPDATE takes SET deleted_at = clock_timestamp() WHERE id = $1`, p1)
@@ -985,6 +1009,8 @@ func TestStackByBlockBackfill(t *testing.T) {
 	r1, r2, r3, r4, plain := utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID()
 	// a (p1, deleted), b (p1), c (p1), d (p2), e: a tool's edit stacked under c, x: a take of a run off any board
 	a, b, c, d, e, x := utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID()
+	r5, r6, r7, r8, r9 := utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID()
+	v, w, u, sTake, v2, x2 := utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID(), utility.NewID()
 	tx, err := db.Begin()
 	if err != nil {
 		t.Fatal(err)
@@ -1010,6 +1036,23 @@ func TestStackByBlockBackfill(t *testing.T) {
 			($6, $7, 'image', 'create', 'x', 'k6', 'image/png', 1, $12, 0, true, now(), NULL)`,
 			[]any{a, b, c, d, e, x, userA, r1, r2, r3, r4, plain}},
 		{`INSERT INTO take_parents (take_id, parent_id, owner_id, idx) VALUES ($1, $2, $3, 0)`, []any{e, c, userA}},
+		{`UPDATE takes SET cover_at = '2026-01-01' WHERE id = $1`, []any{c}},
+		// v: Make views on a1 (twice: v2); w: a video of f1 / p1; u: an Upscale on s1 of x (off the board, in x's
+		// stack), then s: a retake of s1
+		{`INSERT INTO runs (id, owner_id, session_id, workflow_id, env, inputs, status)
+			SELECT r, $2, $3, 'echo', 'fake', '{}', 'done' FROM unnest($1::uuid[]) r`, []any{[]string{r5, r6, r7, r8, r9}, userA, session}},
+		{`INSERT INTO magic_runs (run_id, owner_id, board_id, block, inputs_hash, panel, asset, upscale_of) VALUES
+			($1, $6, $7, 'a1', 'h', NULL, 'a1', NULL), ($2, $6, $7, 'f1', 'h', 'p1', NULL, NULL),
+			($3, $6, $7, 's1', 'h', NULL, NULL, $8), ($4, $6, $7, 's1', 'h', NULL, NULL, NULL),
+			($5, $6, $7, 'a1', 'h', NULL, 'a1', NULL)`, []any{r5, r6, r7, r8, r9, userA, board, x}},
+		{`INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, bytes, run_id, output_idx, ready, created_at, stack_id) VALUES
+			($1, $7, 'image', 'create', 'v', 'k7', 'image/png', 1, $8, 0, true, now() - interval '9 min', NULL),
+			($2, $7, 'video', 'create', 'w', 'k8', 'video/mp4', 1, $9, 0, true, now() - interval '9 min', NULL),
+			($3, $7, 'image', 'create', 'u', 'k9', 'image/png', 1, $10, 0, true, now() - interval '9 min', $13),
+			($4, $7, 'image', 'create', 's', 'k10', 'image/png', 1, $11, 0, true, now() - interval '8 min', NULL),
+			($5, $7, 'image', 'create', 'v2', 'k11', 'image/png', 1, $12, 0, true, now() - interval '8 min', NULL),
+			($6, $7, 'image', 'create', 'x2', 'k12', 'image/png', 1, NULL, NULL, true, now() - interval '8 min', $13)`,
+			[]any{v, w, u, sTake, v2, x2, userA, r5, r6, r7, r8, r9, x}},
 	} {
 		if _, err := tx.Exec(q.query, q.args...); err != nil {
 			t.Fatal(err)
@@ -1036,8 +1079,13 @@ func TestStackByBlockBackfill(t *testing.T) {
 		}
 		got[id] = stack
 	}
-	if want := map[string]string{a: b, b: b, c: b, d: d, e: b, x: x}; fmt.Sprint(got) != fmt.Sprint(want) {
+	want := map[string]string{a: b, b: b, c: b, d: d, e: b, x: x, v: v, w: w, u: x, sTake: sTake, v2: v2, x2: x}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("stacks %v, want %v", got, want)
+	}
+	var cover string
+	if err := db.QueryRow(`SELECT coalesce(cover_at::date::text, '') FROM takes WHERE id = $1`, c).Scan(&cover); err != nil || cover != "2026-01-01" {
+		t.Fatal("the cover moved", cover, err)
 	}
 }
 

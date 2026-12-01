@@ -926,7 +926,8 @@ A take's versions and seeds show as one Gallery item (owner: "versions and seeds
 - **The rule**, set when a take is stored (`Take.stack_id`, always sent): its first parent's `stack_id` when the take
   is a **version** of that parent and of the same kind; else, for a Magic board's run (not Make views), the `stack_id`
   of the earliest live take of the same kind of the same board, block and panel (owner 2026-12-01, "yes stack by
-  block": a panel's redraws are one stack, a shot's retakes one stack; each panel of a frame its own); else the
+  block": a panel's redraws are one stack, a shot's retakes one stack; each panel of a frame its own; an Upscale or
+  Revoice run never sets a block's stack; two runs of a new panel finishing at once may make two stacks); else the
   `stack_id` of its run's first take of the same kind (`output_idx`, then `created_at`; a run's other seeds); else its
   own id. A version is: a tool's edit (source
   `tool`), Save with the video, an import's lineage; a run of Upscale or Revoice; Make views (a Magic asset's run);
