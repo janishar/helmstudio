@@ -2254,6 +2254,27 @@ kinds of their own: `TakeKind` stays `image | video | audio`. `check.py` holds t
   `echo-repaint` (Repaint: the span replaced), `echo-vary` (Vary) and `echo-music-extend` (Extend: Add seconds at the
   End or Start).
 
+## Audio downloads (API 1.131; owner 2026-12-02: "download audio and music in mp3/wav", "choice on every download"; normative)
+
+Every download of an audio take (voice, music, sound; anywhere it can be downloaded) asks MP3 or WAV each time.
+
+- **The route** (`POST /v1/studio/takes/{take_id}/file`, body `{format: mp3|wav}`): `take_id` is an audio take. The
+  format as stored (`content_type` audio/wav, audio/x-wav or audio/wave as `wav`; audio/mpeg as `mp3`): 200
+  `{format, name, url}`, the take's own signed link. Else a media job of kind `audio` (`format` on the job,
+  `source_take_id` the take): 202 `{format, name, job}` while it is queued or running; once it succeeded the same
+  call answers 200 with the converted file's signed `url`. Idempotent per (take, format): an open job or a
+  succeeded one is answered again (a converted file is kept, so a second download needs no job); a failed or
+  cancelled one is replaced by a new job. The client asks again (about once a second) until `url`.
+- **The job** (`cmd.media.job` kind `audio`, inputs [the take's file, kind audio], `audio.format`, output prefix
+  `u/<owner_id>/audio/<job_id>/`): the runner writes `audio.mp3` (libmp3lame, 320 kbps CBR) or `audio.wav` (16-bit
+  PCM), the sample rate and channels kept, no picture, and answers `result {key, bytes, etag}`. A runner whose
+  ffmpeg has no libmp3lame fails an MP3 job (`ffmpeg`: `this ffmpeg cannot write MP3`).
+- **`name`**: the take's title (else its id), each of `/ \ : * ? " < > |` and control characters as `-`, cut to 200
+  characters, then `.mp3` or `.wav`; the client saves under it.
+- **Refusals**: 404 a take unknown, another user's or deleted; 422 `take <id> is not audio`; 409 `no live host can
+  export (ffmpeg)` and the open media jobs limit (as any media job).
+- **helm mcp**: `wait_run`'s `format` (mp3 or wav) saves each audio output in it through this route.
+
 ## User workflows (API 1.5)
 
 A user can open any workflow as a node graph (Create's Studio | Graph switch), edit it and save it as their own.

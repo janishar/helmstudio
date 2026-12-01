@@ -3400,6 +3400,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/takes/{take_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.131: an audio take's file as MP3 or WAV, for a download
+         * @description contracts/README.md, Audio downloads. `take_id` is an audio take (kind audio). The format as stored (a WAV take
+         *     as wav, an MP3 upload as mp3): 200 with the take's own signed `url`. Else a media job (kind `audio`) converts it
+         *     (MP3: 320 kbps CBR, LAME; WAV: 16-bit PCM; the sample rate and channels kept): 202 with the job while it is
+         *     queued or running, then 200 with the converted file's signed `url` (kept: asking again answers it). Idempotent
+         *     per (take, format): asking again answers the open job or the converted file; a failed or cancelled job is
+         *     replaced. `name` is the file name to save as: the take's title (else its id) with `/ \ : * ? " < > |` and
+         *     control characters as `-`, then `.mp3` or `.wav`. 404 for a take unknown, another user's or deleted; 422 `take
+         *     <id> is not audio`; 409 `no live host can export (ffmpeg)`, and the open media jobs limit.
+         */
+        post: operations["studioTakeFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/magic/boards": {
         parameters: {
             query?: never;
@@ -9864,10 +9891,10 @@ export interface components {
             }[];
         };
         /**
-         * @description from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send's baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline)
+         * @description from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send's baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline); from 1.131 audio: an audio take converted for a download (POST /v1/studio/takes/{take_id}/file)
          * @enum {string}
          */
-        MediaJobKind: "export" | "frame" | "mux" | "bake";
+        MediaJobKind: "export" | "frame" | "mux" | "bake" | "audio";
         /** @enum {string} */
         MediaJobStatus: "queued" | "running" | "succeeded" | "failed" | "cancelled";
         MediaJob: {
@@ -9886,7 +9913,7 @@ export interface components {
             revision: number | null;
             /**
              * Format: uuid
-             * @description frame: the video take; from 1.79 mux: the audio take
+             * @description frame: the video take; from 1.79 mux: the audio take; from 1.131 audio: the audio take it converts
              */
             source_take_id: string | null;
             /**
@@ -9899,6 +9926,11 @@ export interface components {
              * @description from 1.82, bake only (absent otherwise): the Magic send it bakes for
              */
             send_id?: string | null;
+            /**
+             * @description from 1.131, audio only (absent otherwise): the file it makes of `source_take_id`
+             * @enum {string}
+             */
+            format?: "mp3" | "wav";
             /** @description from 1.124 (plan 48 phase 3), an export with Upscale them first (absent otherwise): the clips' upscale runs. While `waiting` the job is queued and not sent: when the last run succeeds studio replaces those clips' takes (one revision) and sends the export at that revision; one that fails or stops fails the job (failure.detail `Upscale of Shot <n>: <why>`); cancelling the job leaves the runs */
             upscale?: {
                 model: components["schemas"]["UpscaleModel"];
@@ -9957,6 +9989,21 @@ export interface components {
         TakeMux: {
             job: components["schemas"]["MediaJob"];
         };
+        /** @description from 1.131: the format to download an audio take as */
+        TakeFileRequest: {
+            /** @enum {string} */
+            format: "mp3" | "wav";
+        };
+        /** @description from 1.131: exactly one of `url` (200: the file) or `job` (202: the conversion, kind audio; ask again for the url once it succeeded) */
+        TakeFile: {
+            /** @enum {string} */
+            format: "mp3" | "wav";
+            /** @description the file name to save as: `<title>.mp3` or `<title>.wav` */
+            name: string;
+            /** @description the signed link of the file (relative to the API) */
+            url?: string;
+            job?: components["schemas"]["MediaJob"];
+        } & (unknown | unknown);
         /** @description exactly one: `take` (200), or `job` (202) whose `take_id` is the frame take once it succeeded */
         TakeFrame: {
             take?: components["schemas"]["Take"];
@@ -16636,6 +16683,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TakeMux"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioTakeFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeFileRequest"];
+            };
+        };
+        responses: {
+            /** @description the file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeFile"];
+                };
+            };
+            /** @description the job that converts it */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeFile"];
                 };
             };
             401: components["responses"]["Unauthorized"];

@@ -81,7 +81,7 @@
         "result": {
           "type": "object",
           "additionalProperties": false,
-          "description": "succeeded: an export's or a frame's take (key, width, height, bytes); (1.48) a thumbs job's `thumbs` (no key); (1.79) a mux's take: key mux.mp4 and its `video` (as an export's, poster mux.poster.png at frame 0, last mux.last.png); (1.82) a bake's: key bake.mp4, as an export's (bake.poster.png, bake.last.png, its thumb bake.thumb.webp); (1.104) a facts job's `facts` (no key)",
+          "description": "succeeded: an export's or a frame's take (key, width, height, bytes); (1.48) a thumbs job's `thumbs` (no key); (1.79) a mux's take: key mux.mp4 and its `video` (as an export's, poster mux.poster.png at frame 0, last mux.last.png); (1.82) a bake's: key bake.mp4, as an export's (bake.poster.png, bake.last.png, its thumb bake.thumb.webp); (1.104) a facts job's `facts` (no key); (1.131) an audio job's file: key audio.mp3 or audio.wav, bytes and etag (no width or height)",
           "properties": {
             "key": {
               "allOf": [
@@ -89,7 +89,7 @@
                   "$ref": "defs.schema.json#/$defs/objectKey"
                 },
                 {
-                  "pattern": "/(export\\.mp4|frame\\.png|mux\\.mp4|bake\\.mp4)$"
+                  "pattern": "/(export\\.mp4|frame\\.png|mux\\.mp4|bake\\.mp4|audio\\.mp3|audio\\.wav)$"
                 }
               ]
             },
@@ -438,6 +438,16 @@
                     "required": [
                       "facts"
                     ]
+                  },
+                  {
+                    "properties": {
+                      "key": {
+                        "pattern": "/audio\\.(mp3|wav)$"
+                      }
+                    },
+                    "required": [
+                      "key"
+                    ]
                   }
                 ]
               }
@@ -485,6 +495,56 @@
                   {
                     "required": [
                       "thumbs"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "required": [
+                "key",
+                "bytes"
+              ],
+              "properties": {
+                "key": {
+                  "pattern": "/audio/[^/]+/audio\\.(mp3|wav)$"
+                }
+              },
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "width"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "height"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "video"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "thumb"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "thumbs"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "facts"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "mode"
                     ]
                   }
                 ]
