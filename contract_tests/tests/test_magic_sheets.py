@@ -338,4 +338,5 @@ def test_a_sheet_drawn_in_a_spec(api):
     asset = wait_for(sheeted, what="the sheet on the asset")["doc"]["assets"][0]
     drawn = asset["specs"][asset["sheet"][0]]
     assert [x["name"] for x in drawn["boxes"]] == ["Side", "Head", "Galloping"]
-    assert drawn.get("layout_off") or len(drawn.get("found", [])) in (0, 3)
+    # the fake runner draws a gradient: no gutter and no even line anywhere, so the layout is off
+    assert drawn.get("layout_off") is True and "found" not in drawn

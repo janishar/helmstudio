@@ -255,8 +255,8 @@ Magic boards:
   refs), one box per pose, state or angle they need, and pass it to make_views as spec. The layout from the body: tall
   (two legs), wide (four legs, a dragon, a mermaid), flying (wings), serpent (a long body), tiny (small creatures);
   prop; place. Boxes are rows top to bottom: each box's w a half, third, quarter, two thirds, three quarters or the
-  whole row, one h for the row, the rows filling the height; at most 12, one tagged main, a character's close-up
-  tagged face. A box: name ("Running, side"), tags (front, side, back, top, close-up, reverse, wide or the scene's
+  whole row, one h for the row, the rows filling the height; at most 12; the front full-body box tagged main and
+  face (a character's face kept beside a picked angle). A box: name ("Running, side"), tags (front, side, back, top, close-up, reverse, wide or the scene's
   word: running, open), pose words (the natural resting pose for its body: a person relaxed, a four-legged animal on
   all fours, a bird with wings folded, a snake coiled; wings and tails uncropped; a place's plan "seen straight down,
   no walls visible", an inside view "camera inside, looking out"), scene ("Scene 2"). No scenes yet: layout only, or

@@ -3,6 +3,7 @@ package studio
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -66,6 +67,10 @@ func TestGridWords(t *testing.T) {
 	one := &magic.SheetSpec{Layout: "prop", Boxes: []magic.SheetBox{{Name: "A", W: 0.5, H: 1}, {Name: "B", X: 0.5, W: 0.5, H: 1}}}
 	if got := gridWords(one, ""); !strings.HasPrefix(got, "The sheet is two panels in one row, split by thin white lines. The row has exactly two panels, each half of the width.") ||
 		!strings.Contains(got, "Left panel: a.") {
+		t.Fatal(got)
+	}
+	single := &magic.SheetSpec{Layout: "prop", Boxes: []magic.SheetBox{{Name: "A", W: 1, H: 1}}}
+	if got := gridWords(single, ""); !strings.HasPrefix(got, "The sheet is one panel in one row") || !strings.Contains(got, "Exactly one panel, no more.") {
 		t.Fatal(got)
 	}
 	if p := sheetPrompt(nil, &magic.Asset{Kind: "prop", Name: "Cup"}, layoutSpec("prop"), "the handle", "square"); !strings.Contains(p, "its key detail (the handle).") {
@@ -163,12 +168,16 @@ func TestSpecPick(t *testing.T) {
 	if crop, _, _ := sheetCell(d, b, mara, "m1", 1); fmt.Sprint(crop) != "map[h:0.48 w:0.23 x:0.01 y:0.51]" {
 		t.Fatal(crop)
 	}
-	// a serpent's face box goes with its main pick
+	// the main box alone, as before 1.128 (one ref); the face box goes with any other pick
 	snake := &magic.Asset{ID: "a2", Kind: "character", Name: "Sss", Sheet: []string{"s1"}, Views: map[string]string{"s1": "Turnaround"},
 		Specs: map[string]*magic.SheetSpec{"s1": layoutSpec("serpent")}}
 	d.Assets = append(d.Assets, snake)
 	b = panelBlock(block("frame", 96, `{"prompt":"Night"}`), magic.Panel{ID: "p1", Length: 96, Action: "Sss waits"}, "film")
-	if cuts := sheetCuts(d, b, snake, "s1"); len(cuts) != 2 || cuts[0].Name != "Head" || cuts[1].Name != "Full length" {
+	if cuts := sheetCuts(d, b, snake, "s1"); len(cuts) != 1 || cuts[0].Name != "Full length" {
+		t.Fatal(cuts)
+	}
+	b = panelBlock(block("frame", 96, `{"prompt":"Night"}`), magic.Panel{ID: "p1", Length: 96, Action: "Sss, detail"}, "film")
+	if cuts := sheetCuts(d, b, snake, "s1"); len(cuts) != 2 || cuts[0].Name != "Head" || cuts[1].Name != "Detail" {
 		t.Fatal(cuts)
 	}
 	// layout off: no cut, the whole sheet described by its boxes
@@ -222,6 +231,17 @@ func sheetPicture(w, h, g int, heights []float64, widths [][]float64, gutters bo
 	return img
 }
 
+// darken is img with its light grey background at night (70): white gutters and figures stay.
+func darken(img image.Image) image.Image {
+	out := img.(*image.RGBA)
+	for i := 0; i < len(out.Pix); i += 4 {
+		if out.Pix[i] == 232 {
+			out.Pix[i], out.Pix[i+1], out.Pix[i+2] = 70, 70, 70
+		}
+	}
+	return out
+}
+
 // The edge finder: thin white gutters on a light grey sheet, uneven (two thirds and one third, both ways) and even;
 // a sheet drawn in other columns, or with a panel more, is layout off; a sheet with no lines but clear gaps cuts there.
 func TestFindPanels(t *testing.T) {
@@ -254,6 +274,34 @@ func TestFindPanels(t *testing.T) {
 	img = sheetPicture(1600, 900, 0, []float64{0.5, 0.5}, [][]float64{{0.5, 0.5}, {0.5, 0.5}}, false)
 	if found, ok := findPanels(img, layoutSpec("place")); !ok || !near(found[3].X, 0.5) || !near(found[3].Y, 0.5) {
 		t.Fatal(ok, found)
+	}
+	// a dark sheet (a night scene) with 1 and 2 px gutters off the even pixel grid, read at half size: found
+	for _, gw := range []int{1, 2} {
+		img := darken(sheetPicture(2050, 2050, gw, []float64{0.5, 0.5}, [][]float64{{0.5, 0.5}, {0.5, 0.5}}, true))
+		if found, ok := findPanels(img, layoutSpec("place")); !ok || !near(found[3].X, 0.5) || !near(found[3].Y, 0.5) {
+			t.Fatal(gw, ok, found)
+		}
+	}
+	// a floor plan (black walls on white paper, nearly the row's height) beside a real gutter: not a gutter more
+	img = sheetPicture(1024, 1024, 6, []float64{0.5, 0.5}, [][]float64{{0.5, 0.5}, {0.5, 0.5}}, true)
+	plan := img.(*image.RGBA)
+	for y := 515; y < 1024; y++ {
+		for x := 515; x < 1024; x++ {
+			c := color.RGBA{255, 255, 255, 255}
+			if y > 530 && y < 1015 && x > 560 && x < 990 && (x < 564 || x > 986 || y < 534 || y > 1011) {
+				c = color.RGBA{20, 20, 20, 255}
+			}
+			plan.Set(x, y, c)
+		}
+	}
+	if found, ok := findPanels(plan, layoutSpec("place")); !ok || !near(found[3].X, 0.5) {
+		t.Fatal(ok, found)
+	}
+	// no lines, three figures where four quarters were asked: a panel left empty, off
+	if _, ok := findPanels(sheetPicture(2048, 1024, 0, []float64{1}, [][]float64{{1.0 / 3, 1.0 / 3, 1.0 / 3}}, false),
+		&magic.SheetSpec{Layout: "prop", Boxes: []magic.SheetBox{{Name: "A", W: 0.25, H: 1}, {Name: "B", X: 0.25, W: 0.25, H: 1},
+			{Name: "C", X: 0.5, W: 0.25, H: 1}, {Name: "D", X: 0.75, W: 0.25, H: 1}}}); ok {
+		t.Fatal("three figures cut as four")
 	}
 	// a figure across the middle, no lines: off
 	img = sheetPicture(1024, 1024, 0, []float64{1}, [][]float64{{1}}, false)
@@ -297,6 +345,12 @@ func TestSheetFound(t *testing.T) {
 	if len(d.Assets[0].Specs) != 1 || d.Assets[0].Specs["t1"] != s {
 		t.Fatal(d.Assets[0].Specs)
 	}
+	// a spec of another kind's layout (the kind changed while it was drawn): not kept
+	d.Assets[0].Kind, d.Assets[0].Specs = "prop", nil
+	addSpec(d, "a1", "t1", s)
+	if d.Assets[0].Specs != nil {
+		t.Fatal(d.Assets[0].Specs)
+	}
 }
 
 // Drafted from the context: the layout from the note, a box per pose its scenes ask for (each with its scene), in
@@ -333,6 +387,21 @@ func TestDraftSpec(t *testing.T) {
 	if s := draftSpec(d, horse); s.Layout != "wide" || len(s.Boxes) != 4 {
 		t.Fatal(s)
 	}
+	// a person first, whatever else the note names
+	for _, n := range []string{"a girl of 10, holding her cat", "a boy with a cricket bat"} {
+		if s := draftSpec(magic.Doc{}, &magic.Asset{Kind: "character", Name: "X", Note: new(n)}); s.Layout != "tall" {
+			t.Error(n, s.Layout)
+		}
+	}
+	// scenes are numbered in time, as the board shows them
+	d.Blocks[0].At, d.Blocks[1].At, d.Blocks[2].At, d.Blocks[3].At = 500, 100, 300, 400
+	s = draftSpec(d, mara)
+	if deref(s.Boxes[4].Scene) != "Scene 1" || deref(s.Boxes[5].Scene) != "Scene 2" {
+		t.Fatal(s.Boxes[4:])
+	}
+	for _, b := range d.Blocks {
+		b.At = 0
+	}
 	stop := &magic.Asset{ID: "a3", Kind: "place", Name: "Stop"}
 	d.Blocks = append(d.Blocks, scene("EXT. BUS STOP - NIGHT", "Rain.", "a3"), scene("EXT. BUS STOP - MORNING", "Sun.", "a3"))
 	if s := draftSpec(d, stop); len(s.Boxes) != 5 || s.Boxes[2].Name != "Wide, morning" || deref(s.Boxes[2].Scene) != "Scene 6" || s.Boxes[4].Name != "Plan" {
@@ -357,8 +426,64 @@ func TestFindPanelsReal(t *testing.T) {
 			t.Fatal(err)
 		}
 		found, ok := findPanels(img, layoutSpec(layout))
-		if !ok || (layout == "tall" && math.Abs(found[4].Y-0.525) > 0.01) {
+		if !ok {
+			t.Errorf("%s: off", file)
+			continue
+		}
+		last := found[len(found)-1] // a prop's and a place's last box starts near the middle both ways
+		if !ok || (layout == "tall" && math.Abs(found[4].Y-0.525) > 0.01) ||
+			(layout != "tall" && (math.Abs(last.X-0.5) > 0.03 || math.Abs(last.Y-0.5) > 0.03)) {
 			t.Errorf("%s: %v %v", file, ok, found)
 		}
+		// against another kind's grid: off
+		if _, ok := findPanels(img, layoutSpec(map[string]string{"tall": "place", "prop": "tall", "place": "tall"}[layout])); ok {
+			t.Errorf("%s: cut in another grid", file)
+		}
 	}
+}
+
+// A sheet remade in another grid sends its last sheet cropped to the main box (an edit model copies a reference's
+// grid); in the same grid, whole.
+func TestRefMain(t *testing.T) {
+	w := qwen(t)
+	mara := &magic.Asset{ID: "a1", Kind: "character", Name: "Mara", Sheet: []string{"m1"}, Views: map[string]string{"m1": "Turnaround"}}
+	in := func(spec *magic.SheetSpec) any {
+		inputs := standardInputs(w, magic.Doc{Assets: []*magic.Asset{mara}}, &magic.Block{Kind: "image"},
+			magicPics{Refs: []string{"m1"}, RefAssets: []string{""}}, "", -1)
+		refMain(w, inputs, mara, "m1", spec)
+		return inputs[w.Standard.Fields["refs"]]
+	}
+	if got := fmt.Sprint(in(layoutSpec("tall"))); strings.Contains(got, "crop") {
+		t.Fatal(got)
+	}
+	if got := fmt.Sprint(in(layoutSpec("wide"))); !strings.Contains(got, "crop:map[h:0.5 w:0.25 x:0 y:0]") {
+		t.Fatal(got)
+	}
+}
+
+// The layouts' defaults are contracts/fixtures/magic/sheet-layouts.json, which the web's copy is checked against too.
+func TestSheetLayoutsFixture(t *testing.T) {
+	raw, err := os.ReadFile("../../../contracts/fixtures/magic/sheet-layouts.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fx struct{ Layouts map[string]*magic.SheetSpec }
+	if err := json.Unmarshal(raw, &fx); err != nil {
+		t.Fatal(err)
+	}
+	if len(fx.Layouts) != len(defaultBoxes) {
+		t.Fatal(len(fx.Layouts))
+	}
+	for l, want := range fx.Layouts {
+		if got, _ := json.Marshal(layoutSpec(l)); string(got) != string(must(json.Marshal(want))) {
+			t.Errorf("%s:\n got %s\nwant %s", l, got, must(json.Marshal(want)))
+		}
+	}
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
 }

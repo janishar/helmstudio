@@ -1,0 +1,397 @@
+{
+ "description": "API 1.128: each layout's default spec (studio api/studio/magic_sheet_spec.go defaultBoxes; the web lib/magic-sheet.ts DEFAULTS); checked by both so they never drift",
+ "layouts": {
+  "flying": {
+   "layout": "flying",
+   "boxes": [
+    {
+     "name": "Wings spread",
+     "tags": [
+      "flying"
+     ],
+     "pose": "full body in flight, wings fully spread, the whole wingspan inside the panel",
+     "x": 0,
+     "y": 0,
+     "w": 1,
+     "h": 0.6666666666666666
+    },
+    {
+     "name": "Front",
+     "tags": [
+      "front",
+      "main",
+      "face"
+     ],
+     "pose": "full body, front view, wings folded, facing the camera",
+     "x": 0,
+     "y": 0.6666666666666666,
+     "w": 0.3333333333333333,
+     "h": 0.3333333333333333
+    },
+    {
+     "name": "Back",
+     "tags": [
+      "back"
+     ],
+     "pose": "full body, back view, wings folded, seen from behind",
+     "x": 0.3333333333333333,
+     "y": 0.6666666666666666,
+     "w": 0.3333333333333333,
+     "h": 0.3333333333333333
+    },
+    {
+     "name": "Face",
+     "tags": [
+      "close-up"
+     ],
+     "pose": "head close-up, facing the camera",
+     "x": 0.6666666666666666,
+     "y": 0.6666666666666666,
+     "w": 0.3333333333333333,
+     "h": 0.3333333333333333
+    }
+   ]
+  },
+  "place": {
+   "layout": "place",
+   "boxes": [
+    {
+     "name": "Wide",
+     "tags": [
+      "wide",
+      "main"
+     ],
+     "pose": "a wide establishing view of the place",
+     "x": 0,
+     "y": 0,
+     "w": 0.5,
+     "h": 0.5
+    },
+    {
+     "name": "Reverse",
+     "tags": [
+      "reverse"
+     ],
+     "pose": "the reverse angle: the camera turned around 180 degrees, looking back toward where the first view's camera stood, so the far wall of the first view is not seen",
+     "x": 0.5,
+     "y": 0,
+     "w": 0.5,
+     "h": 0.5
+    },
+    {
+     "name": "Key area",
+     "tags": [],
+     "pose": "a closer view of its key area{detail}",
+     "x": 0,
+     "y": 0.5,
+     "w": 0.5,
+     "h": 0.5
+    },
+    {
+     "name": "Plan",
+     "tags": [],
+     "pose": "seen straight down from above: a clean top-down floor plan of the place in simple lines, no walls or roof sides visible",
+     "x": 0.5,
+     "y": 0.5,
+     "w": 0.5,
+     "h": 0.5
+    }
+   ]
+  },
+  "prop": {
+   "layout": "prop",
+   "boxes": [
+    {
+     "name": "Front",
+     "tags": [
+      "front",
+      "main"
+     ],
+     "pose": "front view",
+     "x": 0,
+     "y": 0,
+     "w": 0.25,
+     "h": 0.5
+    },
+    {
+     "name": "Side",
+     "tags": [
+      "side"
+     ],
+     "pose": "side view",
+     "x": 0.25,
+     "y": 0,
+     "w": 0.25,
+     "h": 0.5
+    },
+    {
+     "name": "Back",
+     "tags": [
+      "back"
+     ],
+     "pose": "back view",
+     "x": 0.5,
+     "y": 0,
+     "w": 0.25,
+     "h": 0.5
+    },
+    {
+     "name": "Top",
+     "tags": [
+      "top"
+     ],
+     "pose": "top view, seen from above",
+     "x": 0.75,
+     "y": 0,
+     "w": 0.25,
+     "h": 0.5
+    },
+    {
+     "name": "Close-up",
+     "tags": [
+      "close-up"
+     ],
+     "pose": "a large close-up of its key detail{detail}",
+     "x": 0,
+     "y": 0.5,
+     "w": 0.5,
+     "h": 0.5
+    },
+    {
+     "name": "Scale",
+     "tags": [],
+     "pose": "the object next to a plain grey human silhouette for scale",
+     "x": 0.5,
+     "y": 0.5,
+     "w": 0.5,
+     "h": 0.5
+    }
+   ]
+  },
+  "serpent": {
+   "layout": "serpent",
+   "boxes": [
+    {
+     "name": "Full length",
+     "tags": [
+      "main",
+      "side"
+     ],
+     "pose": "the whole body loosely coiled, head to tail tip, seen from the side",
+     "x": 0,
+     "y": 0,
+     "w": 1,
+     "h": 0.5
+    },
+    {
+     "name": "Head",
+     "tags": [
+      "close-up",
+      "face",
+      "front"
+     ],
+     "pose": "head close-up, facing the camera",
+     "x": 0,
+     "y": 0.5,
+     "w": 0.5,
+     "h": 0.5
+    },
+    {
+     "name": "Detail",
+     "tags": [
+      "detail"
+     ],
+     "pose": "a close-up of its scales and markings",
+     "x": 0.5,
+     "y": 0.5,
+     "w": 0.5,
+     "h": 0.5
+    }
+   ]
+  },
+  "tall": {
+   "layout": "tall",
+   "boxes": [
+    {
+     "name": "Front",
+     "tags": [
+      "front",
+      "main",
+      "face"
+     ],
+     "pose": "full body, head to feet, front view, facing the camera",
+     "x": 0,
+     "y": 0,
+     "w": 0.25,
+     "h": 0.5
+    },
+    {
+     "name": "Left",
+     "tags": [
+      "side"
+     ],
+     "pose": "full body, head to feet, left profile",
+     "x": 0.25,
+     "y": 0,
+     "w": 0.25,
+     "h": 0.5
+    },
+    {
+     "name": "Right",
+     "tags": [
+      "side"
+     ],
+     "pose": "full body, head to feet, right profile",
+     "x": 0.5,
+     "y": 0,
+     "w": 0.25,
+     "h": 0.5
+    },
+    {
+     "name": "Back",
+     "tags": [
+      "back"
+     ],
+     "pose": "full body, head to feet, back view, seen from behind",
+     "x": 0.75,
+     "y": 0,
+     "w": 0.25,
+     "h": 0.5
+    },
+    {
+     "name": "Face",
+     "tags": [
+      "close-up"
+     ],
+     "pose": "head-and-shoulders close-up, facing the camera",
+     "x": 0,
+     "y": 0.5,
+     "w": 0.3333333333333333,
+     "h": 0.5
+    },
+    {
+     "name": "Face, left",
+     "tags": [
+      "close-up"
+     ],
+     "pose": "head-and-shoulders close-up, head turned three-quarters toward the left edge of the picture",
+     "x": 0.3333333333333333,
+     "y": 0.5,
+     "w": 0.3333333333333333,
+     "h": 0.5
+    },
+    {
+     "name": "Face, right",
+     "tags": [
+      "close-up"
+     ],
+     "pose": "head-and-shoulders close-up, head turned three-quarters toward the right edge of the picture (facing the opposite way to the one before)",
+     "x": 0.6666666666666666,
+     "y": 0.5,
+     "w": 0.3333333333333333,
+     "h": 0.5
+    }
+   ]
+  },
+  "tiny": {
+   "layout": "tiny",
+   "boxes": [
+    {
+     "name": "Body",
+     "tags": [
+      "front",
+      "main",
+      "face"
+     ],
+     "pose": "full body, large in the panel, front three-quarter view",
+     "x": 0,
+     "y": 0,
+     "w": 0.6666666666666666,
+     "h": 0.6666666666666666
+    },
+    {
+     "name": "Scale",
+     "tags": [],
+     "pose": "full body beside an ordinary coffee mug for scale",
+     "x": 0.6666666666666666,
+     "y": 0,
+     "w": 0.3333333333333333,
+     "h": 0.6666666666666666
+    },
+    {
+     "name": "Side",
+     "tags": [
+      "side"
+     ],
+     "pose": "full body, side view, in profile",
+     "x": 0,
+     "y": 0.6666666666666666,
+     "w": 0.5,
+     "h": 0.3333333333333333
+    },
+    {
+     "name": "Face",
+     "tags": [
+      "close-up"
+     ],
+     "pose": "head close-up, facing the camera",
+     "x": 0.5,
+     "y": 0.6666666666666666,
+     "w": 0.5,
+     "h": 0.3333333333333333
+    }
+   ]
+  },
+  "wide": {
+   "layout": "wide",
+   "boxes": [
+    {
+     "name": "Front",
+     "tags": [
+      "front",
+      "main",
+      "face"
+     ],
+     "pose": "full body, front view, facing the camera",
+     "x": 0,
+     "y": 0,
+     "w": 0.5,
+     "h": 0.5
+    },
+    {
+     "name": "Side",
+     "tags": [
+      "side"
+     ],
+     "pose": "full body, side view, in profile, the whole length from head to tail",
+     "x": 0.5,
+     "y": 0,
+     "w": 0.5,
+     "h": 0.5
+    },
+    {
+     "name": "Back",
+     "tags": [
+      "back"
+     ],
+     "pose": "full body, back view, seen from behind",
+     "x": 0,
+     "y": 0.5,
+     "w": 0.5,
+     "h": 0.5
+    },
+    {
+     "name": "Head",
+     "tags": [
+      "close-up"
+     ],
+     "pose": "head close-up, facing the camera",
+     "x": 0.5,
+     "y": 0.5,
+     "w": 0.5,
+     "h": 0.5
+    }
+   ]
+  }
+ }
+}

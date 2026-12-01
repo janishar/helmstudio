@@ -24,7 +24,7 @@ import (
 // the whole width), then each row's panels (lines down that row only).
 
 const (
-	cutSide    = 1024  // the picture is read at this long side (box-averaged)
+	cutSide    = 1024  // the picture is read at this long side (each pixel the brightest of its block, so a 1 px gutter stays white)
 	ridgeLight = 200.0 // a gutter pixel is at least this bright (0-255: a white line, never a lit horizon)
 	ridgeStep  = 6.0   // and this much brighter than both sides,
 	ridgeWhite = 248.0 // or this white, that much brighter than one side
@@ -37,7 +37,8 @@ const (
 
 var ridgeWidths = []int{1, 2, 3, 5, 8, 12}
 
-// lumaGrid is a picture's brightness, box-averaged down to at most cutSide on its long side.
+// lumaGrid is a picture's brightness, shrunk to at most cutSide on its long side, each pixel its block's brightest: a
+// gutter thinner than a block stays white on a dark picture (an average would grey it below ridgeLight).
 type lumaGrid struct {
 	w, h int
 	px   []float32
@@ -53,14 +54,14 @@ func readLuma(img image.Image) *lumaGrid {
 	// ponytail: img.At per pixel (~0.2 s on a 2K sheet, once per sheet); a typed fast path if sheets get bigger
 	for y := 0; y < g.h; y++ {
 		for x := 0; x < g.w; x++ {
-			var sum float64
+			var top float64
 			for dy := 0; dy < f; dy++ {
 				for dx := 0; dx < f; dx++ {
 					r, gg, bb, _ := img.At(b.Min.X+x*f+dx, b.Min.Y+y*f+dy).RGBA()
-					sum += (0.299*float64(r) + 0.587*float64(gg) + 0.114*float64(bb)) / 257
+					top = max(top, (0.299*float64(r)+0.587*float64(gg)+0.114*float64(bb))/257)
 				}
 			}
-			g.px[y*g.w+x] = float32(sum / float64(f*f))
+			g.px[y*g.w+x] = float32(top)
 		}
 	}
 	return g
@@ -70,6 +71,7 @@ func readLuma(img image.Image) *lumaGrid {
 // the line's i-th pixel moved p across it; n its pixels.
 func lineFacts(n int, pix func(p, i int) float32) (float64, float64) {
 	ridge := 0
+	far := 2 * ridgeWidths[len(ridgeWidths)-1]
 	var sum, sq float64
 	for i := 0; i < n; i++ {
 		v := pix(0, i)
@@ -79,10 +81,12 @@ func lineFacts(n int, pix func(p, i int) float32) (float64, float64) {
 			continue
 		}
 		for _, k := range ridgeWidths {
-			// brighter than both sides; or pure white, brighter than one and no darker than the other (a gutter along a
-			// white panel)
+			// brighter than both sides; or pure white, brighter than one side there and at twice the widest step (a
+			// panel there, not a thin dark line such as a floor plan's wall) and no darker than the other (a gutter along a white panel)
 			a, b := float64(v-pix(-k, i)), float64(v-pix(k, i))
-			if (a >= ridgeStep && b >= ridgeStep) || (v >= ridgeWhite && ((a >= ridgeStep && b >= -ridgeEven) || (b >= ridgeStep && a >= -ridgeEven))) {
+			af, bf := float64(v-pix(-far, i)), float64(v-pix(far, i))
+			if (a >= ridgeStep && b >= ridgeStep) || (v >= ridgeWhite && ((a >= ridgeStep && af >= ridgeStep && b >= -ridgeEven) ||
+				(b >= ridgeStep && bf >= ridgeStep && a >= -ridgeEven))) {
 				ridge++
 				break
 			}
@@ -96,7 +100,7 @@ func lineFacts(n int, pix func(p, i int) float32) (float64, float64) {
 // nearest gutter within cutTol, else the nearest line crossing nothing; ok false when one has neither, or a gutter lies
 // near none of them (a panel the spec doesn't have). facts(p) are line p's ridge cover and spread.
 func findCuts(size int, want []float64, facts func(p int) (float64, float64)) ([]float64, bool) {
-	m := max(ridgeWidths[len(ridgeWidths)-1]+1, int(cutEdge*float64(size)))
+	m := max(2*ridgeWidths[len(ridgeWidths)-1]+1, int(cutEdge*float64(size)))
 	lo, hi := m, size-m
 	ridge, clear := make([]bool, size), make([]bool, size)
 	for p := lo; p < hi; p++ {
@@ -190,6 +194,19 @@ func findPanels(img image.Image, s *magic.SheetSpec) ([]magic.SheetRect, bool) {
 			return nil, false
 		}
 		xs = append(append([]float64{0}, xs...), 1)
+		// every panel has something in it: a row cut on clear lines (no gutters drawn) with a figure fewer than its
+		// boxes leaves one empty
+		// ponytail: a figure more (5 where 4 were asked, no gutters) still passes; count figures per box if that shows up
+		for j := range row {
+			filled := false
+			for x := int(xs[j]*float64(g.w)) + inset; x < int(xs[j+1]*float64(g.w))-inset && !filled; x++ {
+				_, spread := lineFacts(y1-y0, func(_, i int) float32 { return g.at(x, y0+i) })
+				filled = spread > clearStd
+			}
+			if !filled {
+				return nil, false
+			}
+		}
 		for j, i := range row {
 			found[i] = magic.SheetRect{X: round4(xs[j]), Y: round4(ys[r]), W: round4(xs[j+1] - xs[j]), H: round4(ys[r+1] - ys[r])}
 		}
@@ -224,7 +241,7 @@ func sheetFound(ctx context.Context, store storage.Store, key string, spec *magi
 // addSpec puts spec on asset id's specs for take (a take on its sheet only).
 func addSpec(d magic.Doc, id, take string, spec *magic.SheetSpec) {
 	a := findAsset(d, id)
-	if a == nil || !slices.Contains(a.Sheet, take) {
+	if a == nil || !slices.Contains(a.Sheet, take) || !slices.Contains(magic.SheetLayouts[a.Kind], spec.Layout) {
 		return
 	}
 	if a.Specs == nil {

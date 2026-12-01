@@ -9,10 +9,19 @@ Create keeps the recipe below.
 ## The prompt
 Plain words, the same description you will reuse in shots. A template:
 
-> Character sheet of [name], [age], [build], [face: eyes, hair, skin], wearing [clothes with colours]. Four full-body
-> views side by side on a plain light-grey background: front, three-quarter, side, back. Below, a row of four head
-> close-ups: neutral, smiling, worried, angry. Even soft studio light, no shadows on the background, photorealistic,
-> 50mm lens, sharp focus.
+> Character sheet of [name], [age], [build], [face: eyes, hair, skin], wearing [clothes with colours], the same
+> person in every panel. The sheet is eight panels in two rows, split by thin white lines. Each row has exactly four
+> panels, each one quarter of the width. The two rows are the same height. Exactly eight panels, no more. No borders,
+> no labels or letters. Top row, first panel from the left: full body, front view. Top row, second panel from the
+> left: full body, three-quarter view. Top row, third panel from the left: full body, side view. Top row, fourth
+> panel from the left: full body, back view. Bottom row, first panel from the left: head close-up, neutral. Bottom
+> row, second panel from the left: head close-up, smiling. Bottom row, third panel from the left: head close-up,
+> worried. Bottom row, fourth panel from the left: head close-up, angry. Plain light-grey background, even soft
+> studio light, no shadows on the background, photorealistic, 50mm lens, sharp focus.
+
+- Say the grid this way in every multi-panel picture (plan 57): rows, each row's panels as simple fractions, the
+  rows' heights, then "Exactly N panels, no more. No borders, no labels or letters.", then each panel by its place.
+  Never pixels, percentages or a guide picture.
 
 - Keep the clothes, hair and colours exact and short; you will paste the same words into every shot's prompt.
 - A plain background keeps the reference clean: the element should carry the person, not a room.

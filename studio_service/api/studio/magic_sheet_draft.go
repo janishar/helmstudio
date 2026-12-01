@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"regexp"
@@ -20,11 +21,13 @@ import (
 // need, each tagged with its scene; no scenes: the layout's default. Word lists, no model: the Assistant drafts with
 // its own model (the Magic director skill) and hands make_views a spec.
 
-// noteLayouts pick a character's layout from its name and note, first match.
+// noteLayouts pick a character's layout from its name and note, first match: a person first ("a girl holding her cat"
+// is tall).
 var noteLayouts = []struct {
 	layout string
 	re     *regexp.Regexp
 }{
+	{"tall", cellWords(`girls?|boys?|m[ae]n|wom[ae]n|child(?:ren)?|kids?|persons?|people|robots?|elf|elves|ladies|lady|guys?|teen(?:ager)?s?|toddlers?|bab(?:y|ies)|grand(?:ma|pa|mother|father)|mother|father|mum|mom|dad|sister|brother|princess|prince|king|queen|knight|wizard|witch|soldiers?|detective|farmer|teacher|doctor|nurse`)},
 	{"flying", cellWords(`wings?|winged|fair(?:y|ies)|angels?|birds?|butterfl(?:y|ies)|bats?|pegasus|owls?|eagles?|crows?`)},
 	{"serpent", cellWords(`snakes?|serpents?|eels?|worms?|naga|wyrms?`)},
 	{"tiny", cellWords(`tiny|mice|mouse|insects?|beetles?|ants?|bugs?|spiders?|frogs?|snails?|hamsters?`)},
@@ -141,11 +144,11 @@ func draftSpec(d magic.Doc, a *magic.Asset) *magic.SheetSpec {
 			return strings.EqualFold(b.Name, name) || slices.Contains(b.Tags, strings.ToLower(name))
 		})
 	}
-	firstTime, n := "", 0
-	for _, sc := range d.Blocks {
-		if sc.Kind != "scene" {
-			continue
-		}
+	// the scenes in time, numbered as the board shows them (web lib/magic-script.ts sceneNumber)
+	scenes := slices.DeleteFunc(slices.Clone(d.Blocks), func(b *magic.Block) bool { return b.Kind != "scene" })
+	slices.SortStableFunc(scenes, func(x, y *magic.Block) int { return cmp.Compare(x.At, y.At) })
+	firstTime := ""
+	for n, sc := range scenes {
 		n++
 		words := sceneWords(sc, a, named)
 		if words == "" {

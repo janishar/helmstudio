@@ -226,7 +226,9 @@ function BoxPopup({
 }) {
   const b = spec.boxes[i];
   const [name, setName] = useState(b.name);
-  const [pose, setPose] = useState(b.pose);
+  // a default's {detail} is studio's (the asset's key detail, filled in the prompt): not shown, kept unless edited
+  const shown = b.pose.replace("{detail}", "");
+  const [pose, setPose] = useState(shown);
   const [word, setWord] = useState("");
   const withBox = (c: Partial<typeof b>): SheetSpec => ({
     ...spec,
@@ -237,10 +239,24 @@ function BoxPopup({
     const t = name.trim().toLowerCase();
     const clash = spec.boxes.some((x, j) => j !== i && x.name.toLowerCase() === t);
     setTaken(clash);
-    if (!clash && (name !== b.name || pose !== b.pose)) put(withBox({ name, pose }));
+    if (!clash && (name !== b.name || pose !== shown))
+      put(withBox({ name, pose: pose === shown ? b.pose : pose }));
   };
-  const tag = (t: string) =>
-    put(withBox({ tags: b.tags.includes(t) ? b.tags.filter((x) => x !== t) : [...b.tags, t] }));
+  // main and face are one box's each: turned on here, they leave the box that had them
+  const tag = (t: string) => {
+    const on = !b.tags.includes(t);
+    const one = on && (t === "main" || t === "face");
+    put({
+      ...spec,
+      boxes: spec.boxes.map((x, j) =>
+        j === i
+          ? { ...x, tags: on ? [...x.tags, t] : x.tags.filter((y) => y !== t) }
+          : one
+            ? { ...x, tags: x.tags.filter((y) => y !== t) }
+            : x,
+      ),
+    });
+  };
   const tags = [...TAGS, ...b.tags.filter((t) => !TAGS.includes(t))];
   const sizes = (n: "Width" | "Height") => (
     <div className="fld">

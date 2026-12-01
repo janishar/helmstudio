@@ -1658,6 +1658,9 @@ func opAsset(d *Doc, f fields, before map[string]Block) Applied {
 		return refused("Give it a name.")
 	}
 	if set.Kind != nil {
+		if *set.Kind != a.Kind { // API 1.128: a spec is one kind's layout; its sheets read as the new kind's default
+			a.Spec, a.Specs = nil, nil
+		}
 		a.Kind = *set.Kind
 	}
 	if set.Name != nil {

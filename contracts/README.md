@@ -4963,18 +4963,21 @@ reads as its kind's default spec, which is that grid, so old panels cut the same
 - **Where it lives.** `MagicAsset.spec`: the boxes of the asset's next sheet (the `asset` op's `set.spec`, snapped and
   checked, `found` and `layout_off` dropped; null takes it off). `MagicAsset.specs`: studio's, each sheet take's spec
   as drawn, by take id, kept while the take is on its sheet (an undo or restore that puts the take back puts its spec
-  back). The agent view's asset carries `spec`.
+  back). A new `kind` drops both (its sheets read as the new kind's default); a landing sheet's spec of another kind's
+  layout is not kept. The agent view's asset carries `spec`. The defaults are `fixtures/magic/sheet-layouts.json`
+  (studio's and the web's copies are checked against it).
 - **Make views** takes `spec` or `layout` (422 `spec or layout, not both`; `spec and layout are for a sheet` with no
   sheet among the views; `A freeform asset has no sheet.`); absent: the asset's `spec`, else its kind's default.
   `GET …/assets/{asset_id}/sheet-draft` answers a spec drafted from the asset's note and the scenes it is in (nothing
-  stored): the layout from the note (a horse `wide`, a fairy `flying`, a snake `serpent`, a mouse `tiny`), then a box
+  stored): the layout from the note (a person first: a girl, a boy, a man `tall`, whatever else the note names; a horse
+  `wide`, a fairy `flying`, a snake `serpent`, a mouse `tiny`), then a box
   per pose, state or angle its scenes ask for (running, climbing, crying; open, in a hand, broken, lit; inside, another
-  time of day), each with its `scene` (`Scene 2`), in the last row (quarters at most; the layout's least needed boxes
+  time of day), each with its `scene` (`Scene 2`: the scenes numbered in time, as the board shows them), in the last row (quarters at most; the layout's least needed boxes
   make room); no scenes: the default. Word lists, no model: the Assistant drafts with its own model (the Magic
   director skill) and passes `spec` to `make_views`.
 - **The grid in words** (plan 57, the grid wording rule; the spike: a guide picture, pixels and percentages don't
   hold, simple fractions do). The sheet prompt is the asset, the style, the kind's opening, then: `The sheet is N
-  panels in R rows, split by thin white lines.`, each row (`The top row has exactly four panels, each one quarter of the
+  panels in R rows, split by thin white lines.` (one box: `one panel`), each row (`The top row has exactly four panels, each one quarter of the
   width.`, `… exactly two panels: a wide panel on the left taking two thirds of the width and a narrow panel on the right
   taking one third of the width.`, `… is one panel, the full width.`), the heights (`The two rows are the same height.`,
   `The top row takes two thirds of the height, the bottom row one third.`), `Exactly N panels, no more. No borders, no
@@ -4984,18 +4987,24 @@ reads as its kind's default spec, which is that grid, so old panels cut the same
   wings, tails, fins and horns uncropped), a place's strong view words (the plan `seen straight down from above …, no
   walls or roof sides visible`). Never pixels, percentages or a guide picture.
 - **Cutting.** When a sheet's take lands, studio reads the picture and finds its panels' edges: rows first (lines
-  across the whole width), then each row's (lines down that row). A gutter is a thin white line: along ≥ 85% of it
-  the pixels are bright (≥ 200 of 255) and brighter by 6 than both sides a few steps away (several widths), or pure
-  white beside a white panel; with no gutter, a line crossing nothing (an even line) is a clean cut. Each edge the
+  across the whole width), then each row's (lines down that row), on the picture shrunk to 1024 by each block's
+  brightest pixel (a 1 px gutter stays white). A gutter is a thin white line: along ≥ 85% of it the pixels are bright
+  (≥ 200 of 255) and brighter by 6 than both sides a few steps away (several widths), or pure white beside a white
+  panel (the other side darker there and twice the widest step out: a panel, not a thin dark line such as a plan's
+  wall); with no gutter, a line crossing nothing (an even line) is a clean cut. Every panel found has something in it
+  (a row cut on even lines with a figure fewer than its boxes is off). Each edge the
   spec puts must be found within 0.06 of the picture's side, and no gutter may lie near none of them (a panel the spec
   doesn't have). On a match `found` holds each box as drawn (by box, in order); on a mismatch `layout_off` is true and
   the app offers Redraw. A picture that can't be read keeps the spec's boxes.
 - **Into runs** (the 1.127 rules above, by box). A frame's run sends the box picked from the panel's words by its
-  tags: `front`, `side`, `back`, `top`, `close-up`, `reverse`, `wide` read the word lists of the table above; any other
+  tags: `front`, `side`, `back`, `top`, `close-up`, `reverse`, `wide` read the word lists of the table above (by kind,
+  as 1.127's cells: a prop's `back` is not `walks away`, a character's `close-up` not `detail shot`); any other
   tag reads itself (with -s, -es, -ed; a tag ending -ing also its stem: `running` reads run, runs). The box matching
   the most of its tags wins, then the one with the fewest left unmatched (`side view`: Left before `Running, side`);
   boxes with the same tags count once (the first); a tie or no match is the `main` box (else the first). A
-  character's pick that is not tagged `close-up` or `face` goes after its `face` box (else `main`), each its own row.
+  character's pick that is not the `main` box nor tagged `close-up` or `face` goes after its `face` box (else `main`),
+  each its own row; the `main` box goes alone. A remade sheet in another grid than its last sheet's sends that sheet
+  cropped to its `main` box (an edit model copies a reference's grid).
   The crop is the box's `found` box, else its own; a `layout_off` sheet is sent whole. Role words: the default boxes
   keep 1.127's (`the back view of Nia`), any other box `<asset>, <name in lower case>` (`Mara, running`); a sheet sent
   whole is described by its boxes (`the turnaround sheet of Mara: one character shown in seven panels (top row Front /

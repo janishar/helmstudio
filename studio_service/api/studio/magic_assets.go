@@ -148,7 +148,7 @@ func pickCell(cells []sheetCut, words string) sheetCut {
 // layout is not off), one row each; nil otherwise. The box is picked (pickCell) by its tags (API 1.128: the sheet's
 // spec, specCuts) from the panel's camera, which is every asset's shot size, and the view words of the frame's prompt
 // and the panel's action that are about a (ownWords); none picks the main box. A character's pick that is not a
-// close-up goes after its face box (owner 2026-12-01: "Want both"), so the face stays.
+// close-up or the main box goes after its face box (owner 2026-12-01: "Want both"), so the face stays.
 func sheetCuts(d magic.Doc, b *magic.Block, a *magic.Asset, take string) []sheetCut {
 	s := sheetSpec(a, take)
 	if s == nil || s.LayoutOff || b.Kind != "frame" {
@@ -156,7 +156,8 @@ func sheetCuts(d magic.Doc, b *magic.Block, a *magic.Asset, take string) []sheet
 	}
 	cells, face := specCuts(s)
 	c := pickCell(cells, pickWords(d, b, a, cells))
-	if a.Kind == "character" && c.Name != face.Name && !slices.Contains(c.Tags, "close-up") && !slices.Contains(c.Tags, "face") {
+	if a.Kind == "character" && c.Name != face.Name && c.Name != cells[0].Name && !slices.Contains(c.Tags, "close-up") &&
+		!slices.Contains(c.Tags, "face") { // the main box alone: one ref as before 1.128
 		return []sheetCut{face, c}
 	}
 	return []sheetCut{c}
@@ -515,6 +516,36 @@ func sheetRef(a *magic.Asset, view string) string {
 	return ""
 }
 
+// refMain crops a remade sheet's reference, take ref, to its main box when it was drawn in another grid than spec
+// (an edit model copies a reference's grid: a Tall sheet remade Wide would come out Tall, layout off).
+func refMain(w registry.Workflow, inputs map[string]any, a *magic.Asset, ref string, spec *magic.SheetSpec) {
+	old := sheetSpec(a, ref)
+	if old == nil || spec == nil || old.LayoutOff || sameGrid(old, spec) {
+		return
+	}
+	path := w.Standard.Fields["refs"]
+	p, ok := findParam(w, path)
+	rows, _ := inputs[path].([]any)
+	if !ok || len(rows) == 0 {
+		return
+	}
+	row, _ := rows[0].(map[string]any)
+	img, _ := row[rowField(p, "Image")].(map[string]any)
+	if img == nil {
+		return
+	}
+	cells, _ := specCuts(old)
+	c := cells[0]
+	img["crop"] = map[string]any{"x": c.X, "y": c.Y, "w": c.W, "h": c.H}
+}
+
+// sameGrid is whether specs s and t have the same boxes in the same places.
+func sameGrid(s, t *magic.SheetSpec) bool {
+	return slices.EqualFunc(s.Boxes, t.Boxes, func(x, y magic.SheetBox) bool {
+		return x.X == y.X && x.Y == y.Y && x.W == y.W && x.H == y.H
+	})
+}
+
 // framePicture is the take an asset picked as a first or last frame sends: its first sheet take that is not a sheet
 // (a sheet is a reference only); 422 when it has only sheets, "" with none.
 func framePicture(a *magic.Asset, end string) (string, error) {
@@ -739,8 +770,11 @@ func (s *Service) MakeMagicViews(ctx context.Context, caller common.Caller, id, 
 			if ref := sheetRef(a, view); ref != "" && (body.Reference == nil || *body.Reference) {
 				pics.Refs, pics.RefAssets = []string{ref}, []string{""}
 			}
-			run, err := s.createRun(ctx, tx, caller, session, &dto.RunRequest{WorkflowID: w.ID,
-				Inputs: standardInputs(w, d, b, pics, "", -1)})
+			inputs := standardInputs(w, d, b, pics, "", -1)
+			if len(pics.Refs) > 0 && isSheet(view) {
+				refMain(w, inputs, a, pics.Refs[0], spec)
+			}
+			run, err := s.createRun(ctx, tx, caller, session, &dto.RunRequest{WorkflowID: w.ID, Inputs: inputs})
 			if err != nil {
 				var refused *network.APIError
 				if errors.As(err, &refused) && refused.Code < 500 {

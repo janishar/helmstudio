@@ -163,6 +163,18 @@ describe("sheet boxes", () => {
     expect(rows.map((r) => r.textContent)).toEqual(["Edit", "Remove"]);
     fireEvent.click(rows[1]);
     await waitFor(() => expect(boxNames(dlg)).toEqual(["Running", "Side", "Back", "Head"]));
+    // main moves to the box it is turned on in
+    fireEvent.click(within(dlg).getByRole("listitem", { name: "Side" }));
+    fireEvent.click(
+      within(within(dlg).getByRole("dialog", { name: "Box" })).getByRole("button", { name: "main" }),
+    );
+    await waitFor(() => expect(lastSpec().boxes[1].tags).toContain("main"));
+    expect(lastSpec().boxes[0].tags).not.toContain("main");
+    fireEvent.click(
+      within(within(dlg).getByRole("dialog", { name: "Box" })).getByRole("button", {
+        name: "Close",
+      }),
+    );
     // Make sheet makes the boxes shown
     fireEvent.click(within(dlg).getByRole("button", { name: /^Make sheet/ }));
     await waitFor(() =>

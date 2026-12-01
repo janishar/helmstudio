@@ -738,6 +738,8 @@ func TestSheetCellPick(t *testing.T) {
 		{nia, "Night", "Wide", "Nia turns to face the bus, about to close the door", "map[h:0.5 w:0.25 x:0 y:0]", "the front view of Nia"},
 		{lamp, "Night street, neon, rich detail", "", "light falls from above, a plane passes overhead", "map[h:0.5 w:0.25 x:0 y:0]", "the front view of Lamp"},
 		{lamp, "Night", "Close, static", "", "map[h:0.5 w:0.5 x:0 y:0.5]", "a close-up of the detail of Lamp"},
+		{lamp, "Night", "", "Lamp walks away, a detail shot", "map[h:0.5 w:0.5 x:0 y:0.5]", "a close-up of the detail of Lamp"}, // a prop's back is not "walks away"
+		{nia, "Night", "", "Nia waits, a detail shot", front, "the front view of Nia"},                                          // a character's close-up is not "detail shot"
 		{street, "Night", "Reverse angle", "", "map[h:0.5 w:0.5 x:0.5 y:0]", "the reverse angle of Rainy street"},
 		{street, "Night", "Close-up from behind", "", "map[h:0.5 w:0.5 x:0 y:0]", "the wide view of Rainy street"},
 		// owner 2026-12-01: view words are only the asset's they are about; unsure, the front stays

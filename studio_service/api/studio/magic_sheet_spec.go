@@ -165,7 +165,7 @@ func gridWords(s *magic.SheetSpec, detail string) string {
 	n := len(s.Boxes)
 	var out []string
 	if len(rows) == 1 {
-		out = append(out, fmt.Sprintf("The sheet is %s panels in one row, split by thin white lines.", numberWord(n)))
+		out = append(out, fmt.Sprintf("The sheet is %s %s in one row, split by thin white lines.", numberWord(n), panels(n)))
 	} else {
 		out = append(out, fmt.Sprintf("The sheet is %s panels in %s rows, split by thin white lines.", numberWord(n), numberWord(len(rows))))
 	}
@@ -212,7 +212,7 @@ func gridWords(s *magic.SheetSpec, detail string) string {
 			out = append(out, upperFirst(strings.Join(parts, ", "))+".")
 		}
 	}
-	out = append(out, fmt.Sprintf("Exactly %s panels, no more. No borders, no labels or letters.", numberWord(n)))
+	out = append(out, fmt.Sprintf("Exactly %s %s, no more. No borders, no labels or letters.", numberWord(n), panels(n)))
 	for r, row := range rows {
 		for j, i := range row {
 			b := s.Boxes[i]
@@ -235,6 +235,13 @@ func gridWords(s *magic.SheetSpec, detail string) string {
 		}
 	}
 	return strings.Join(out, " ")
+}
+
+func panels(n int) string {
+	if n == 1 {
+		return "panel"
+	}
+	return "panels"
 }
 
 func upperFirst(s string) string {
@@ -286,8 +293,18 @@ var tagWords = map[string]*regexp.Regexp{
 	"face":     nil,
 }
 
-// tagPick is the words that pick a box tagged t (nil: none).
-func tagPick(t string) *regexp.Regexp {
+// kindTagWords are a tag's words on one kind's sheet where they differ from tagWords: the words each kind's cell picked
+// by before 1.128, so old sheets pick the same box (a prop's back is not "walks away").
+var kindTagWords = map[string]map[string]*regexp.Regexp{
+	"character": {"close-up": cellWords(`close-up|close up|closeup|head shot|headshot`)},
+	"prop":      {"back": cellWords(`from behind|back view|rear view`), "close-up": cellWords(`close-up|close up|closeup|detail shot`)},
+}
+
+// tagPick is the words that pick a box tagged t on a kind's sheet (nil: none).
+func tagPick(t, kind string) *regexp.Regexp {
+	if re, ok := kindTagWords[kind][t]; ok {
+		return re
+	}
 	if re, ok := tagWords[t]; ok {
 		return re
 	}
@@ -302,6 +319,16 @@ func tagPick(t string) *regexp.Regexp {
 		}
 	}
 	return cellWords(strings.Join(alts, "|"))
+}
+
+// layoutKind is the kind a layout is for.
+func layoutKind(layout string) string {
+	for kind, layouts := range magic.SheetLayouts {
+		if slices.Contains(layouts, layout) {
+			return kind
+		}
+	}
+	return ""
 }
 
 // boxWords are the role words of the default boxes, as sheets cut before 1.128 said them; any other box is "<asset>,
@@ -327,7 +354,7 @@ func boxCut(s *magic.SheetSpec, i int) sheetCut {
 	}
 	var alts []string
 	for _, t := range b.Tags {
-		if re := tagPick(t); re != nil {
+		if re := tagPick(t, layoutKind(s.Layout)); re != nil {
 			c.Picks = append(c.Picks, re)
 			alts = append(alts, re.String())
 		}

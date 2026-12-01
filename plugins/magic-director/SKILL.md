@@ -105,7 +105,7 @@ Once the user says yes:
   - a place: the wide and the angles the scenes need (from the door, toward the window, night and day if both), plus
     the plan.
   The grid: rows top to bottom, each box a half, third, quarter, two thirds, three quarters or the whole row, one
-  height a row, the rows filling the picture, 12 boxes at most; one box tagged `main`, a character's close-up `face`.
+  height a row, the rows filling the picture, 12 boxes at most; the front full-body box tagged `main face` (a character's face kept beside a picked angle).
   Pose words: the natural resting pose for its body (a person relaxed, a four-legged animal on all fours, a bird with
   wings folded, a snake coiled; wings, tails and horns uncropped); strong view words for a place ("seen straight
   down, no walls visible" for the plan, "camera inside, looking out" for an inside view). Tag each box by its angle

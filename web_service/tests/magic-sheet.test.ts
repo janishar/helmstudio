@@ -2,6 +2,7 @@
 // it (refusals too), the layouts' defaults, and the editor's moves that keep rows filling the width and the height.
 import { describe, expect, it } from "vitest";
 import fx from "../../contracts/fixtures/magic/edits.sheets.json";
+import layouts from "../../contracts/fixtures/magic/sheet-layouts.json";
 import { apply, type Doc, type Op } from "@/lib/magic";
 import {
   LAYOUTS,
@@ -11,6 +12,7 @@ import {
   removeBox,
   setHeight,
   setWidth,
+  type Layout,
   type SheetSpec,
 } from "@/lib/magic-sheet";
 
@@ -37,6 +39,12 @@ describe("edits.sheets.json", () => {
 });
 
 describe("sheet specs", () => {
+  it("the layouts' defaults are studio's (contracts/fixtures/magic/sheet-layouts.json)", () => {
+    const all = layouts.layouts as Record<string, SheetSpec>;
+    expect(Object.keys(all).sort()).toEqual(Object.values(LAYOUTS).flat().sort());
+    for (const [l, spec] of Object.entries(all)) expect(layoutSpec(l as Layout), l).toEqual(spec);
+  });
+
   it("every layout's default passes studio's rules, tall, prop and place as today's grids", () => {
     for (const [kind, ls] of Object.entries(LAYOUTS))
       for (const l of ls!) {

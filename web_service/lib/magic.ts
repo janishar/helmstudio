@@ -795,7 +795,14 @@ function applyOp(doc: Doc, op: Op): Applied {
       const s = structuredClone(op.set);
       if (s.kind !== undefined && !ASSET_KINDS.includes(s.kind)) return { error: KIND_ERROR };
       if (s.name !== undefined && !s.name.trim()) return { error: "Give it a name." };
-      if (s.kind !== undefined) a.kind = s.kind;
+      if (s.kind !== undefined) {
+        // API 1.128: a spec is one kind's layout; its sheets read as the new kind's default
+        if (s.kind !== a.kind) {
+          delete a.spec;
+          delete a.specs;
+        }
+        a.kind = s.kind;
+      }
       if (s.name !== undefined) a.name = s.name;
       if (s.note !== undefined) a.note = s.note;
       if ("voice_id" in s) {

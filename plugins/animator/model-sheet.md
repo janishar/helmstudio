@@ -20,22 +20,34 @@ Create; an expression on a board is a named view ("smiling").
 
 Qwen Image (recipes cartoon-sheet-draft, then cartoon-sheet), or MiniMax H3 Image (cartoon-sheet-h3) for more detail.
 
+Every multi-panel picture says its grid in words (plan 57, the grid wording rule): the rows, each row's panels as
+simple fractions (a half, a third, a quarter, two thirds), the rows' heights the same way, then "Exactly N panels, no
+more. No borders, no labels or letters.", then each panel by its place with its pose. Never pixels, percentages or a
+guide picture.
+
 Prompt pattern:
-"<style line>. Character model sheet of <design line>. Turnaround: the same character four times in a row, front
-view, three-quarter view, side view, back view, full body, neutral standing pose, same size and height, evenly
-spaced, plain white background, clean, no text."
+"<style line>. Character model sheet of <design line>, the same character in every panel. The sheet is four panels
+in one row, split by thin white lines. The row has exactly four panels, each one quarter of the width. Exactly four
+panels, no more. No borders, no labels or letters. First panel from the left: front view, full body. Second panel
+from the left: three-quarter view, full body. Third panel from the left: side view, full body. Fourth panel from the
+left: back view, full body. The natural resting pose for its body, the same size and height in every panel, plain
+white background, clean."
 
 - Make 2 to 4 seeds. Ask the user to pick one design.
-- "same size and height" and "evenly spaced" keep the views comparable; "no text" stops fake labels.
+- "the same size and height" keeps the views comparable; "no labels or letters" stops fake labels.
 
 ## Sheet 2: expressions
 
 Make it as an edit of the picked turnaround (put it in as a reference) so the design holds:
-"Expression sheet of the character in <image1>, same design and style: six head close-ups in two rows, happy, sad,
-angry, surprised, scared, sly grin; plain white background, no text."
+"Expression sheet of the character in <image1>, same design and style, head close-ups. The sheet is six panels in
+two rows, split by thin white lines. Each row has exactly three panels, each one third of the width. The two rows are
+the same height. Exactly six panels, no more. No borders, no labels or letters. Top row, left panel: happy. Top row,
+middle panel: sad. Top row, right panel: angry. Bottom row, left panel: surprised. Bottom row, middle panel: scared.
+Bottom row, right panel: sly grin. Plain white background."
 
 - Expressions that read in cartoons are big and clear: wide eyes, a big open mouth, brows that move.
-- Add a poses sheet the same way for an action-heavy film: "running, jumping, sitting, pointing, falling".
+- Add a poses sheet the same way for an action-heavy film (running, jumping, sitting, pointing): four panels, each
+  one quarter of the width, each pose by its place.
 
 ## Clean view for the element
 
