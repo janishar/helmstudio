@@ -24,8 +24,16 @@ A sheet is a **spec**: a short list of boxes on one 2K picture, each box a pose 
 | Tiny | small creatures | the body large, beside a known object for scale, plus close-up |
 | Prop / Place | as today's prop and place sheets | their current grids |
 
-- **The Assistant drafts the spec** from the asset's description and the board's script: if the scenes show the
-  character running or climbing, those poses get boxes. The user edits it in the asset dialog: pick a layout, change a
+- **Every sheet is drafted from its context** (owner, 2026-12-01: "make every sheet dynamic as per the context"):
+  characters, props and places alike. At Make sheet (and when the Assistant builds the breakdown), the spec is drafted
+  from the asset's note and the scenes it's used in:
+  - a character: the poses and expressions the scenes need (running, climbing, crying, flying), sized to its body;
+  - a prop: the states and handling the scenes show (closed and open, held in a hand, broken, lit), plus scale;
+  - a place: the camera angles the scenes need (from the door, toward the window, the counter close, night and day if
+    both appear), plus a layout plan.
+  The fixed layouts are starting points only; a sheet with no context (no scenes yet) uses its kind's default.
+  Make sheet shows the drafted boxes before it runs; Make sheet again after the script changes offers a fresh draft.
+  If the scenes show the character running or climbing, those poses get boxes. The user edits it in the asset dialog: pick a layout, change a
   box's pose words, add or remove a box, then Make sheet.
 - **Body wording** in every prompt: the natural resting pose for its body (a person in a relaxed A-pose, a four-legged
   animal on all fours, a bird on its feet with wings folded, a swimmer or floater with no ground line, a snake coiled;
