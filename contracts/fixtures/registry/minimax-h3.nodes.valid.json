@@ -403,6 +403,13 @@
             "image": "Image"
           },
           "mention": "<Picture {n}>",
+          "wording": {
+            "style": "subject",
+            "role": "{subject} is {name}, taken from {tag}, {layout}. {name}: {note}",
+            "role_view": "{subject} is {name}, taken from {tag}, {note}",
+            "panel": "{tag} is the storyboard panel for [Shot {shot}], {from} to {to}, defining its viewpoint, subject placement and shot order. {what}",
+            "look": "{subject} is the colour, light and texture of {tag}, used for those only."
+          },
           "rules": [
             {
               "when": "len(refs) + len(videos) + len(audios) > 12",

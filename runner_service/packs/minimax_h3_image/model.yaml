@@ -113,6 +113,13 @@ stages:
     params:
       refs: {type: rows, label: References, default: [], min: 0, max: 16, item: {image: Image},
              mention: "<Picture {n}>",
+             # the model's own prompt wording around its tags (contracts/README.md, Mentions: wording)
+             wording: {style: subject, role: "{subject} is {name}, taken from {tag}, {layout}.",
+                       role_view: "{subject} is {name}, taken from {tag}.", role_cell: "{subject} is {name}, taken from {tag}.",
+                       once: "{subject} appears exactly once, in a single pose.", place: "Show one view of {subject}.",
+                       material: "A new picture; the subjects come from their pictures, which are not the canvas.",
+                       single: "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+                       look: "{subject} is the colour, light and texture of {tag}, used for those only."},
              help: "Images to edit or combine, in order; the prompt names them <Picture 1>, <Picture 2>, … Alpha is dropped."}
     # measured 4.33-4.84 GB above its 25.7 (T2I, the load transient included), 4.83 with one 768² reference, 14.6 with
     # eight 384² references (robust pass: ~1.2 GB per reference). ponytail: 16 references unmeasured

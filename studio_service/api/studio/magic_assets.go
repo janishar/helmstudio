@@ -125,13 +125,18 @@ func sheetCell(b *magic.Block, a *magic.Asset, take string) (map[string]any, str
 	return map[string]any{"x": c.X, "y": c.Y, "w": c.W, "h": c.H}, strings.ReplaceAll(c.Words, "{name}", a.Name)
 }
 
-// pictureWords is the role line of tag, the reference picture take of asset a: a sheet by its layout (a view named
-// Sheet reads as its kind's), any other view as the asset. "<image2> is the turnaround sheet of Nia: …".
-func pictureWords(a *magic.Asset, take, tag string) string {
-	if layout, ok := sheetLayout[a.Kind]; ok && isSheet(a.Views[take]) {
-		return tag + " is " + strings.ReplaceAll(layout, "{name}", a.Name) + "."
+// roleLine is the role line of tag, the reference picture take of asset a in block b's run, in the model's wording w
+// (API 1.127): a sheet a frame sends as one cell by the cell's words (role_cell, sheetCell), another sheet by its
+// layout (role; a view named Sheet reads as its kind's), any other view as the asset (role_view); subject is its
+// <Subject k> ("" none), note the asset's note where the model's line has one. "<image2> is the front view of Nia.".
+func roleLine(w refWords, b *magic.Block, a *magic.Asset, take, tag, subject, note string) string {
+	key, layout := "role_view", ""
+	if crop, cell := sheetCell(b, a, take); crop != nil {
+		key, layout = "role_cell", cell
+	} else if l, ok := sheetLayout[a.Kind]; ok && isSheet(a.Views[take]) {
+		key, layout = "role", strings.ReplaceAll(l, "{name}", a.Name)
 	}
-	return tag + " shows " + a.Name + "."
+	return w.fill(key, "{tag}", tag, "{name}", a.Name, "{subject}", subject, "{layout}", layout, "{note}", note)
 }
 
 // sheetStyle is the Look's words a sheet or named view of asset a takes (API 1.127): "Style: <words>." and, a place,

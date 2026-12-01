@@ -267,6 +267,23 @@
           "maxLength": 40,
           "description": "rows only: the text by which a prompt refers to item n (from 1), e.g. <image{n}>; the prompt carries it as is, the pack does not rewrite it"
         },
+        "wording": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "rows with a mention only (API 1.127, alpha.10): the model's own prompt wording around its reference tags, owned by the pack from its maker's prompt guide; studio fills it wherever it sends pictures (Magic frames, panels and shots; Create, batches and pipelines' mention expansion). Each template's {placeholders} are replaced as given, then trailing spaces, commas and colons are dropped and a full stop is added unless it ends in . ! or ?. Placeholders: {tag} a picture's tag (several: 'a, b and c'), {tags} every element picture's tags so joined, {be} is or are by their count, {name} the element's name, {subject} its <Subject k> (style subject), {layout} what a sheet shows (studio's words), {note} the element's note, {shot} {from} {to} {what} a storyboard panel's shot number, times and words. A key left out adds no line; no wording: no lines (contracts/README.md, Mentions: wording)",
+          "properties": {
+            "style": {"enum": ["image", "subject"], "description": "image: each picture is named by its tag (Qwen); subject: each element is a <Subject k> defined from its pictures, named so in the scene, its line before the scene (MiniMax ref-en)"},
+            "role": {"type": "string", "minLength": 1, "maxLength": 400},
+            "role_view": {"type": "string", "minLength": 1, "maxLength": 400},
+            "role_cell": {"type": "string", "minLength": 1, "maxLength": 400},
+            "once": {"type": "string", "minLength": 1, "maxLength": 400},
+            "place": {"type": "string", "minLength": 1, "maxLength": 400},
+            "material": {"type": "string", "minLength": 1, "maxLength": 400},
+            "single": {"type": "string", "minLength": 1, "maxLength": 400},
+            "look": {"type": "string", "minLength": 1, "maxLength": 400},
+            "panel": {"type": "string", "minLength": 1, "maxLength": 400}
+          }
+        },
         "accepts": {
           "type": "array",
           "minItems": 1,
@@ -734,6 +751,11 @@
                 {
                   "required": [
                     "mention"
+                  ]
+                },
+                {
+                  "required": [
+                    "wording"
                   ]
                 },
                 {

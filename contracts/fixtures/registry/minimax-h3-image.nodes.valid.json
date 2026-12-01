@@ -194,6 +194,17 @@
             "image": "Image"
           },
           "mention": "<Picture {n}>",
+          "wording": {
+            "style": "subject",
+            "role": "{subject} is {name}, taken from {tag}, {layout}.",
+            "role_view": "{subject} is {name}, taken from {tag}.",
+            "role_cell": "{subject} is {name}, taken from {tag}.",
+            "once": "{subject} appears exactly once, in a single pose.",
+            "place": "Show one view of {subject}.",
+            "material": "A new picture; the subjects come from their pictures, which are not the canvas.",
+            "single": "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+            "look": "{subject} is the colour, light and texture of {tag}, used for those only."
+          },
           "help": "Images to edit or combine, in order; the prompt names them <Picture 1>, <Picture 2>, … Alpha is dropped."
         }
       ],

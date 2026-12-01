@@ -164,7 +164,8 @@ function outputSources(nodes: Record<string, Node>, schemas: Schemas) {
     if (!ref) continue;
     const [src, port] = ref.split(".");
     const s = nodes[src] && schemas[nodes[src].kind];
-    for (const o of s?.outputs ?? []) if (o.name === port) out.push({ type: o.type, sound: s?.sound });
+    for (const o of s?.outputs ?? [])
+      if (o.name === port) out.push({ type: o.type, sound: s?.sound });
   }
   return out;
 }
@@ -373,6 +374,56 @@ export function autoSize(width: number, height: number): [number, number] {
  * values as typed, the elements and looks used, or the errors (422 detail parts). `sizes`: take id → [width, height] of
  * the user's row takes, when known (the canvas pin); `looks`: the looks the caller can use now; `chosen`:
  * RunRequest.looks; `loras`: LoRA id → detected family of the caller's usable LoRAs (the fit). */
+type Wording = NonNullable<Param["wording"]>;
+
+/** Template `key` of a reference rows' wording (README, Mentions: wording) with each {placeholder} replaced in one
+ * pass, trailing spaces, commas and colons dropped and a full stop added; "" without it. */
+function fill(w: Wording, key: keyof Wording, vars: Record<string, string>) {
+  const t = w[key];
+  if (!t) return "";
+  const out = t
+    .replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m)
+    .replace(/[ ,:]+$/, "")
+    .trim();
+  return out && !".!?".includes(out.at(-1) as string) ? out + "." : out;
+}
+
+const andList = (xs: string[]) =>
+  xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
+
+/** What the elements a prompt param mentions add with the reference rows' wording (API 1.127): a role line per
+ * picture (style subject: one per element, its <Subject k>), the material line, a once line per element. */
+function wordingLines(
+  w: Wording,
+  handles: string[],
+  lib: Map<string, Resolvable>,
+  tok: Record<string, string[]>,
+) {
+  const roles: string[] = [];
+  const once: string[] = [];
+  const every: string[] = [];
+  for (const h of handles) {
+    const tags = [...new Set(tok[`e:${h}`] ?? [])];
+    if (!tags.length) continue;
+    const v = {
+      name: lib.get(h)!.name,
+      subject: `<Subject ${once.length + 1}>`,
+      tag: andList(tags),
+      note: "",
+      layout: "",
+    };
+    if (w.style === "subject") roles.push(fill(w, "role_view", v));
+    else for (const t of tags) roles.push(fill(w, "role_view", { ...v, tag: t }));
+    once.push(fill(w, "once", v));
+    for (const t of tags) if (!every.includes(t)) every.push(t);
+  }
+  if (!every.length) return "";
+  const be = every.length === 1 ? "is" : "are";
+  return [...roles, fill(w, "material", { tags: andList(every), be }), ...once]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function resolveMentions(
   nodes: Record<string, Node>,
   schemas: Schemas,
@@ -571,6 +622,9 @@ export function resolveMentions(
       return e.text ? [`${e.name}: ${e.text}`] : [];
     });
     if (notes.length) out += "\n\n" + notes.join("\n");
+    // API 1.127: the model's own wording around the element pictures (the reference rows')
+    const words = target?.param.wording && wordingLines(target.param.wording, x.used, lib, tok);
+    if (words) out += "\n\n" + words;
     const extra = i === 0 ? lines : []; // look lines go to the first prompt param only
     out = [out, extra.join("\n")].filter(Boolean).join("\n\n");
     const length = [...out].length;

@@ -4572,6 +4572,21 @@ components:
           description: 'rows only: field → a ref kind (`Image`: an image take, from 1.14 `Media`: an image or video take (an ask node''s `media`), `Lora`: a LoRA; required in every item) or a param schema without name (from 1.22 a `media` param: required in every item unless, from 1.37, `optional`; from 1.32 a `voice` param: required in every item)'
           additionalProperties: {anyOf: [{type: string, const: Image}, {type: string, const: Media}, {type: string, const: Lora}, {type: object, description: 'a ParamSchema without name (registry.schema.json itemParam); a float may add `position: seconds` (a time on the clip)'}]}
         mention: {type: string, description: 'rows only: the prompt''s name for item n, with `{n}` from 1', examples: ['<image{n}>']}
+        wording:
+          type: object
+          additionalProperties: false
+          description: 'from 1.127 (alpha.10), rows with a mention only: the model''s own prompt wording around its tags (registry.schema.json `wording`; contracts/README.md, Mentions: wording). Each a template; absent keys add no line'
+          properties:
+            style: {type: string, enum: [image, subject]}
+            role: {type: string}
+            role_view: {type: string}
+            role_cell: {type: string}
+            once: {type: string}
+            place: {type: string}
+            material: {type: string}
+            single: {type: string}
+            look: {type: string}
+            panel: {type: string}
     NodeSchema:
       type: object
       required: [kind, title, family, params, inputs, outputs]

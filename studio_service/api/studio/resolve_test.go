@@ -36,6 +36,21 @@ func canonical(t *testing.T, prefix, source, id string) registry.Workflow {
 
 func echo(t *testing.T) registry.Workflow { return canonical(t, "", "fake.fake", "echo") }
 
+// packWords is the reference wording of the model a tag belongs to, as its pack publishes it (the registry fixtures):
+// <image{n}> Qwen Image, <Picture {n}> MiniMax H3 Image, "h3" MiniMax H3 References; none for "".
+func packWords(t *testing.T, mention string) refWords {
+	t.Helper()
+	switch mention {
+	case "<image{n}>":
+		return refWording(qwen(t))
+	case "<Picture {n}>":
+		return refWording(canonical(t, "minimax-h3-image.", "mac.torch", "minimax-h3-image"))
+	case "h3":
+		return refWording(canonical(t, "minimax-h3.", "mac.native", "minimax-h3-references"))
+	}
+	return refWords{}
+}
+
 func qwen(t *testing.T) registry.Workflow {
 	return canonical(t, "qwen-image.", "mac.torch", "qwen-image")
 }

@@ -245,7 +245,9 @@ func expandMentions(nodes map[string]registry.Node, schemas map[string]registry.
 		adds = append(adds, adding{"look " + l.Name, "l:" + l.ID, l.Images})
 	}
 	tokens := map[string][]string{}
+	var words refWords // the reference rows' wording (API 1.127)
 	if id, param, field, ok := referenceRows(nodes, schemas); ok && len(adds) > 0 {
+		words = wordsOf(param)
 		limit := 100.0
 		if param.Max != nil {
 			limit = *param.Max
@@ -332,6 +334,9 @@ func expandMentions(nodes map[string]registry.Node, schemas map[string]registry.
 		}
 		if len(notes) > 0 {
 			b.WriteString("\n\n" + strings.Join(notes, "\n"))
+		}
+		if extra := wordingLines(words, mentioned(p.Parts), byHandle, tokens); extra != "" {
+			b.WriteString("\n\n" + extra)
 		}
 		text, what := b.String(), "elements"
 		if i == 0 && len(lines) > 0 { // look lines go to the first prompt param only
@@ -765,4 +770,81 @@ func joinRows(failed []string) string {
 		return strings.Join(failed, "; ")
 	}
 	return strings.Join(failed[:10], "; ") + fmt.Sprintf("; and %d more rows", len(failed)-10)
+}
+
+// refWords is a reference rows param's tag (`mention`) and its model's own wording around it (API 1.127; README,
+// Mentions: wording), as the pack publishes it: Magic and the mention expansion both write their lines from it.
+type refWords struct {
+	mention string
+	t       map[string]string
+}
+
+// wordsOf is param p's tag and wording.
+func wordsOf(p registry.Param) refWords { return refWords{p.Mention, p.Wording} }
+
+// subjects is whether the model names each element a <Subject k> defined from its pictures (MiniMax, ref-en).
+func (w refWords) subjects() bool { return w.t["style"] == "subject" }
+
+// tag is the tag of picture n ("<image3>"), "" without a mention.
+func (w refWords) tag(n int) string {
+	if w.mention == "" {
+		return ""
+	}
+	return strings.ReplaceAll(w.mention, "{n}", strconv.Itoa(n))
+}
+
+// fill is template k with each placeholder of vars ("{tag}", tag, …) replaced, as one sentence: trailing spaces,
+// commas and colons dropped and a full stop added; "" when the model has no such template.
+func (w refWords) fill(k string, vars ...string) string {
+	if w.t[k] == "" {
+		return ""
+	}
+	return endSentence(strings.TrimRight(strings.NewReplacer(vars...).Replace(w.t[k]), " ,:"))
+}
+
+// andList is items as words: "a", "a and b", "a, b and c".
+func andList(items []string) string {
+	if len(items) < 2 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
+}
+
+// wordingLines are what the elements a prompt mentions (handles, first mention first) add with the reference rows'
+// wording w once their pictures are sent (tokens: each one's tags): a role line per picture (subject: one per element,
+// its <Subject k>, from all its pictures), the material line, then a once line per element; "" with none.
+func wordingLines(w refWords, handles []string, byHandle map[string]element, tokens map[string][]string) string {
+	var roles, once, all []string
+	for _, h := range handles {
+		var tags []string
+		for _, t := range tokens["e:"+h] {
+			if !slices.Contains(tags, t) {
+				tags = append(tags, t)
+			}
+		}
+		if len(tags) == 0 {
+			continue
+		}
+		name, subject := byHandle[h].Name, "<Subject "+strconv.Itoa(len(once)+1)+">"
+		vars := []string{"{name}", name, "{subject}", subject, "{tag}", andList(tags), "{note}", "", "{layout}", ""}
+		if w.subjects() {
+			roles = append(roles, w.fill("role_view", vars...))
+		} else {
+			for _, t := range tags {
+				roles = append(roles, w.fill("role_view", "{name}", name, "{subject}", subject, "{tag}", t, "{note}", "", "{layout}", ""))
+			}
+		}
+		once = append(once, w.fill("once", vars...))
+		for _, t := range tags {
+			if !slices.Contains(all, t) {
+				all = append(all, t)
+			}
+		}
+	}
+	if len(all) == 0 {
+		return ""
+	}
+	be := map[bool]string{true: "is", false: "are"}[len(all) == 1]
+	lines := append(append(roles, w.fill("material", "{tags}", andList(all), "{be}", be)), once...)
+	return strings.Join(slices.DeleteFunc(lines, func(s string) bool { return s == "" }), " ")
 }

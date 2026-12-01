@@ -376,7 +376,7 @@ func TestMagicPrompt(t *testing.T) {
 		{block("video", 96, `{"prompt":"@mara runs, @fox follows"}`), "", nil, "Mara runs, Fox follows"},
 	}
 	for i, c := range cases {
-		if got := magicPrompt(d, c.b, c.mention, c.refs); got != c.want {
+		if got := magicPrompt(d, c.b, packWords(t, c.mention), c.refs); got != c.want {
 			t.Errorf("%d:\n got %s\nwant %s", i, got, c.want)
 		}
 	}

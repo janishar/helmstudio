@@ -588,6 +588,17 @@
             "image": "Image"
           },
           "mention": "<image{n}>",
+          "wording": {
+            "style": "image",
+            "role": "{tag} is {layout}.",
+            "role_view": "{tag} shows {name}.",
+            "role_cell": "{tag} is {layout}.",
+            "once": "Exactly one {name} from {tag} appears, drawn once, in the single view that suits the camera.",
+            "place": "Show one view of {name} from {tag}.",
+            "material": "A new picture: {tags} {be} reference material only (their look and layout), not the canvas.",
+            "single": "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+            "look": "{tag} is a look reference for colour, light and texture only, not for people or places."
+          },
           "help": "Images the fake runner reads (and checks) before it echoes; the PNG is unchanged."
         }
       ],
@@ -645,6 +656,17 @@
             "image": "Image"
           },
           "mention": "<image{n}>",
+          "wording": {
+            "style": "image",
+            "role": "{tag} is {layout}.",
+            "role_view": "{tag} shows {name}.",
+            "role_cell": "{tag} is {layout}.",
+            "once": "Exactly one {name} from {tag} appears, drawn once, in the single view that suits the camera.",
+            "place": "Show one view of {name} from {tag}.",
+            "material": "A new picture: {tags} {be} reference material only (their look and layout), not the canvas.",
+            "single": "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+            "look": "{tag} is a look reference for colour, light and texture only, not for people or places."
+          },
           "help": "Images the fake runner reads (and checks) before it renders; the video is unchanged."
         }
       ],

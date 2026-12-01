@@ -153,6 +153,22 @@ func TestFitFixtures(t *testing.T) {
 	}
 }
 
+// API 1.127: a model with no wording adds no lines (as before); a template fills as one sentence, a missing one is "".
+func TestWordingLines(t *testing.T) {
+	lib := map[string]element{"fox": {Name: "Fox"}}
+	tokens := map[string][]string{"e:fox": {"<image1>", "<image1>"}}
+	if got := wordingLines(refWords{mention: "<image{n}>"}, []string{"fox"}, lib, tokens); got != "" {
+		t.Fatal(got)
+	}
+	w := refWords{t: map[string]string{"role_view": "{subject} is {name}, taken from {tag}, {note}", "style": "subject"}}
+	if got := wordingLines(w, []string{"fox"}, lib, tokens); got != "<Subject 1> is Fox, taken from <image1>." {
+		t.Fatal(got)
+	}
+	if w.fill("once") != "" {
+		t.Fatal("once")
+	}
+}
+
 // A batch's failing rows over 10 are counted, not listed.
 func TestJoinRows(t *testing.T) {
 	var rows []string

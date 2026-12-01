@@ -1,5 +1,5 @@
 {
-  "description": "two elements in a family with references: images numbered from 1 (no rows of the user's), the mention becomes the name and its images' tokens, texts appended after a blank line in first-mention order (an empty text adds nothing); the auto canvas is pinned to fixed (element rows never change the output size)",
+  "description": "two elements in a family with references: images numbered from 1 (no rows of the user's), the mention becomes the name and its images' tokens, texts appended after a blank line in first-mention order (an empty text adds nothing); the auto canvas is pinned to fixed (element rows never change the output size); then the model's own wording (API 1.127, the refs param's `wording`, style image) after a blank line: a role line per element picture, the material line over all of them, a once line per element",
   "workflow": {
     "title": "Qwen Image",
     "family": "qwen-image",
@@ -79,7 +79,7 @@
   ],
   "expect": {
     "inputs": {
-      "prompt.text": "Fox <image1> <image2> in Snowfield <image3> at dusk\n\nFox: a small red fox with a white-tipped tail",
+      "prompt.text": "Fox <image1> <image2> in Snowfield <image3> at dusk\n\nFox: a small red fox with a white-tipped tail\n\n<image1> shows Fox. <image2> shows Fox. <image3> shows Snowfield. A new picture: <image1>, <image2> and <image3> are reference material only (their look and layout), not the canvas. Exactly one Fox from <image1> and <image2> appears, drawn once, in the single view that suits the camera. Exactly one Snowfield from <image3> appears, drawn once, in the single view that suits the camera.",
       "encode.refs": [
         {
           "image": {

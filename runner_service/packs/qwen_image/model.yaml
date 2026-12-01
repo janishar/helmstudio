@@ -152,6 +152,13 @@ stages:
                     help: Ask for an RGBA image with a transparent background.}
       refs: {type: rows, label: References, default: [], min: 0, max: 10, item: {image: Image},
              mention: "<image{n}>",
+             # the model's own prompt wording around its tags (contracts/README.md, Mentions: wording)
+             wording: {style: image, role: "{tag} is {layout}.", role_view: "{tag} shows {name}.", role_cell: "{tag} is {layout}.",
+                       once: "Exactly one {name} from {tag} appears, drawn once, in the single view that suits the camera.",
+                       place: "Show one view of {name} from {tag}.",
+                       material: "A new picture: {tags} {be} reference material only (their look and layout), not the canvas.",
+                       single: "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+                       look: "{tag} is a look reference for colour, light and texture only, not for people or places."},
              help: "Images to edit or combine, in order; the prompt names them <image1>, <image2>, …"}
     # measured warm (above weights, 20 ms sampling): 2.4 GB text only, 3.5 with one ~1 MP reference, 4.1 with two;
     # each reference is VAE-encoded whole at ~1 MP, one at a time, + ~1k vision tokens. Slack for missed spikes.

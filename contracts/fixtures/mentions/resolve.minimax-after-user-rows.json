@@ -89,7 +89,7 @@
   ],
   "expect": {
     "inputs": {
-      "prompt.text": "Put Owl <Picture 2> into <Picture 1>",
+      "prompt.text": "Put Owl <Picture 2> into <Picture 1>\n\n<Subject 1> is Owl, taken from <Picture 2>. A new picture; the subjects come from their pictures, which are not the canvas. <Subject 1> appears exactly once, in a single pose.",
       "encode.refs": [
         {
           "image": {

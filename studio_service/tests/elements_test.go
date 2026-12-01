@@ -199,7 +199,10 @@ func TestRunWithMentions(t *testing.T) {
 		t.Fatal(run["inputs"])
 	}
 	nodes := e.command()
-	resolved := "Fox <image2> <image3> meets <image1>, mail me@fox.com @fox\n\nFox: a small red fox"
+	// API 1.127: then the model's own wording (echo's, as Qwen's) around the element's pictures
+	resolved := "Fox <image2> <image3> meets <image1>, mail me@fox.com @fox\n\nFox: a small red fox\n\n<image2> shows Fox. " +
+		"<image3> shows Fox. A new picture: <image2> and <image3> are reference material only (their look and layout), not " +
+		"the canvas. Exactly one Fox from <image2> and <image3> appears, drawn once, in the single view that suits the camera."
 	if nodes["prompt"].Params["text"] != resolved || !slices.Equal(takeIDsOf(nodes["echo"].Params["refs"]), []string{own, foxA, foxB}) {
 		t.Fatal(nodes)
 	}
@@ -302,7 +305,9 @@ func TestBatchMentions(t *testing.T) {
 		t.Fatal(refused)
 	}
 	nodes := e.command()
-	if nodes["prompt"].Params["text"] != "Fox <image1> at dawn\n\nFox: a small red fox" || !slices.Equal(takeIDsOf(nodes["echo"].Params["refs"]), []string{foxA}) {
+	if nodes["prompt"].Params["text"] != "Fox <image1> at dawn\n\nFox: a small red fox\n\n<image1> shows Fox. A new picture: "+
+		"<image1> is reference material only (their look and layout), not the canvas. Exactly one Fox from <image1> appears, "+
+		"drawn once, in the single view that suits the camera." || !slices.Equal(takeIDsOf(nodes["echo"].Params["refs"]), []string{foxA}) {
 		t.Fatal(nodes)
 	}
 	e.call(userA, "DELETE", library+"/"+fox["id"].(string), nil, 204)
@@ -345,7 +350,10 @@ func TestBatchMentions(t *testing.T) {
 	run, refused := e.service.CreateBatchRun(context.Background(), &message.RunsCreate{OwnerID: userA,
 		SessionID: snowBatch["session_id"].(string), WorkflowID: saved, Inputs: map[string]any{"echo.steps": float64(2)},
 		Lane: "batch", BatchID: snowBatch["id"].(string), Row: 1, IdempotencyKey: snowBatch["id"].(string) + ":1:1:s1:0:0"})
-	if refused != nil || !run.Created || e.stored(run.RunID)["prompt"].Params["text"] != "Owl <image1> in snow" {
+	// API 1.127: echo's wording (Qwen's) after the text
+	owlWords := "\n\n<image1> shows Owl. A new picture: <image1> is reference material only (their look and layout), not " +
+		"the canvas. Exactly one Owl from <image1> appears, drawn once, in the single view that suits the camera."
+	if refused != nil || !run.Created || e.stored(run.RunID)["prompt"].Params["text"] != "Owl <image1> in snow"+owlWords {
 		t.Fatal(run, refused)
 	}
 	piped := e.submit(userA, submit("@owl at night"))
@@ -357,7 +365,7 @@ func TestBatchMentions(t *testing.T) {
 	if refused != nil || !run.Created {
 		t.Fatal(run, refused)
 	}
-	if nodes := e.stored(run.RunID); nodes["prompt"].Params["text"] != "Owl <image1> at night" {
+	if nodes := e.stored(run.RunID); nodes["prompt"].Params["text"] != "Owl <image1> at night"+owlWords {
 		t.Fatal(nodes)
 	}
 	// a mention not in the copy fails that run
