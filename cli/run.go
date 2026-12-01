@@ -289,7 +289,7 @@ func runCmd(args []string, stdout, stderr io.Writer, stop <-chan os.Signal) erro
 	if err := c.call(http.MethodGet, "/v1/studio/runs/"+r.ID, nil, http.StatusOK, &r); err != nil {
 		return err
 	}
-	return c.download(context.Background(), r, *out, stdout)
+	return c.download(context.Background(), r, *out, "", stdout)
 }
 
 // waitQueued prints the run's queue position while it waits for a host. An interrupt cancels it (a run not yet
@@ -483,8 +483,9 @@ func printEvent(e event, stdout io.Writer) string {
 	return ""
 }
 
-// download saves each output through its signed link (no credentials) as <dir>/<run_id>_<file name>.
-func (c *client) download(ctx context.Context, r run, dir string, stdout io.Writer) error {
+// download saves each output through its signed link (no credentials) as <dir>/<run_id>_<file name>; with format
+// (mp3 or wav, API 1.131) an audio output as <dir>/<run_id>_<its name> in that format.
+func (c *client) download(ctx context.Context, r run, dir, format string, stdout io.Writer) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
@@ -493,11 +494,17 @@ func (c *client) download(ctx context.Context, r run, dir string, stdout io.Writ
 		return err
 	}
 	for _, o := range r.Outputs {
-		link, err := base.Parse(o.URL) // a relative link resolves against the API base
+		src, name := o.URL, path.Base(o.Key)
+		if format != "" && o.Kind == "audio" && o.TakeID != "" {
+			if name, src, err = c.audioFile(ctx, o.TakeID, format); err != nil {
+				return fmt.Errorf("output %d: %w", o.Index, err)
+			}
+		}
+		link, err := base.Parse(src) // a relative link resolves against the API base
 		if err != nil {
 			return err
 		}
-		dest := filepath.Join(dir, r.ID+"_"+path.Base(o.Key))
+		dest := filepath.Join(dir, r.ID+"_"+filepath.Base(name))
 		if err := fetch(ctx, c.http, link.String(), dest); err != nil {
 			return fmt.Errorf("output %d: %w", o.Index, err)
 		}
@@ -507,6 +514,42 @@ func (c *client) download(ctx context.Context, r run, dir string, stdout io.Writ
 		fmt.Fprintln(stdout, dest)
 	}
 	return nil
+}
+
+// audioFile is an audio take's file name and signed link in format (POST /takes/{id}/file, API 1.131), waiting while
+// a media job converts it.
+func (c *client) audioFile(ctx context.Context, takeID, format string) (string, string, error) {
+	for {
+		var f struct {
+			Name string    `json:"name"`
+			URL  string    `json:"url"`
+			Job  *mediaJob `json:"job"`
+		}
+		if err := c.callCtx(ctx, http.MethodPost, "/v1/studio/takes/"+url.PathEscape(takeID)+"/file",
+			map[string]string{"format": format}, anyOK, &f); err != nil {
+			return "", "", err
+		}
+		if f.URL != "" || f.Job == nil {
+			return f.Name, f.URL, nil
+		}
+		for j := *f.Job; j.Status == "queued" || j.Status == "running"; {
+			select {
+			case <-ctx.Done():
+				return "", "", ctx.Err()
+			case <-time.After(pollEvery):
+			}
+			if err := c.callCtx(ctx, http.MethodGet, "/v1/studio/media-jobs/"+url.PathEscape(j.ID), nil, http.StatusOK, &j); err != nil {
+				return "", "", err
+			}
+			if j.Status == "failed" || j.Status == "cancelled" {
+				why := j.Status
+				if j.Failure != nil {
+					why = j.Failure.Detail
+				}
+				return "", "", fmt.Errorf("%s: %s", format, why)
+			}
+		}
+	}
 }
 
 func fetch(ctx context.Context, hc *http.Client, link, dest string) error {
