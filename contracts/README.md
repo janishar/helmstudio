@@ -4839,10 +4839,10 @@ later phase of the same version.
   |---|---|---|---|
   | character | from behind, back view, rear view, back to (the) camera, walks / walking / walk away | back view `{x: 0.75, y: 0, w: 0.25, h: 0.5}` | the back view of Nia |
   | character, prop | profile, side view, side-on, from the side | left profile `{x: 0.25, …}` / side view `{x: 0.25, …}` | the side view of Nia |
-  | character | close-up, close up, closeup, face, head shot, headshot | head facing the camera `{x: 0, y: 0.5, w: 1/3, h: 0.5}` | a head close-up of Nia |
+  | character | close-up, close up, closeup, head shot, headshot; a camera starting "Close" or "Extreme close" | head facing the camera `{x: 0, y: 0.5, w: 1/3, h: 0.5}` | a head close-up of Nia |
   | prop | from behind, back view, rear view | back view `{x: 0.5, y: 0, w: 0.25, h: 0.5}` | the back view of Lamp |
-  | prop | top view, top-down, overhead, from above | top view `{x: 0.75, y: 0, w: 0.25, h: 0.5}` | the top view of Lamp |
-  | prop | close-up, close up, closeup, detail | its detail `{x: 0, y: 0.5, w: 0.5, h: 0.5}` | a close-up of the detail of Lamp |
+  | prop | top view, top-down, overhead shot, overhead view, bird's-eye | top view `{x: 0.75, y: 0, w: 0.25, h: 0.5}` | the top view of Lamp |
+  | prop | close-up, close up, closeup, detail shot; a camera starting "Close" | its detail `{x: 0, y: 0.5, w: 0.5, h: 0.5}` | a close-up of the detail of Lamp |
   | place | reverse angle, reverse shot, reverse view | reverse angle `{x: 0.5, y: 0, w: 0.5, h: 0.5}` | the reverse angle of Rainy street |
 
   A place's key area and plan are never sent to a panel.

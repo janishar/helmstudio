@@ -125,20 +125,24 @@ var sheetCells = map[string][]sheetCut{
 		{0, 0, 0.25, 0.5, "the front view of {name}", nil},
 		{0.75, 0, 0.25, 0.5, "the back view of {name}", cellWords(`from behind|back view|rear view|back to (?:the )?camera|walks away|walking away|walk away`)},
 		{0.25, 0, 0.25, 0.5, "the side view of {name}", cellWords(`profile|side view|side-on|from the side`)},
-		{0, 0.5, 1.0 / 3, 0.5, "a head close-up of {name}", cellWords(`close-up|close up|closeup|face|head shot|headshot`)},
+		{0, 0.5, 1.0 / 3, 0.5, "a head close-up of {name}", cellWords(`close-up|close up|closeup|head shot|headshot`)},
 	},
 	"prop": {
 		{0, 0, 0.25, 0.5, "the front view of {name}", nil},
 		{0.25, 0, 0.25, 0.5, "the side view of {name}", cellWords(`profile|side view|side-on|from the side`)},
 		{0.5, 0, 0.25, 0.5, "the back view of {name}", cellWords(`from behind|back view|rear view`)},
-		{0.75, 0, 0.25, 0.5, "the top view of {name}", cellWords(`top view|top-down|overhead|from above`)},
-		{0, 0.5, 0.5, 0.5, "a close-up of the detail of {name}", cellWords(`close-up|close up|closeup|detail`)},
+		{0.75, 0, 0.25, 0.5, "the top view of {name}", cellWords(`top view|top-down|overhead shot|overhead view|bird's-eye|birds-eye`)},
+		{0, 0.5, 0.5, 0.5, "a close-up of the detail of {name}", cellWords(`close-up|close up|closeup|detail shot`)},
 	},
 	"place": {
 		{0, 0, 0.5, 0.5, "the wide view of {name}", nil},
 		{0.5, 0, 0.5, 0.5, "the reverse angle of {name}", cellWords(`reverse angle|reverse shot|reverse view`)},
 	},
 }
+
+// closeShot is a camera whose shot size is close ("Close, push in", "Extreme close"): a close-up (the director's
+// shot sizes); the camera only, so an action's "close the door" stays.
+var closeShot = regexp.MustCompile(`(?i)^\s*(?:extreme\s+)?close\b`)
 
 // pickCell is the cell of cells that words pick: the one cell whose words match; the default (the first) when none
 // or several do.
@@ -164,7 +168,12 @@ func sheetCell(b *magic.Block, a *magic.Asset, take string) (map[string]any, str
 		return nil, ""
 	}
 	pan, _ := b.Request["panel"].(map[string]any)
-	c := pickCell(cells, strings.Join([]string{reqString(b.Request, "prompt"), reqString(pan, "camera"), reqString(pan, "action")}, " "))
+	camera := reqString(pan, "camera")
+	words := strings.Join([]string{reqString(b.Request, "prompt"), camera, reqString(pan, "action")}, " ")
+	if closeShot.MatchString(camera) {
+		words += " close-up"
+	}
+	c := pickCell(cells, words)
 	return map[string]any{"x": c.X, "y": c.Y, "w": c.W, "h": c.H}, strings.ReplaceAll(c.Words, "{name}", a.Name)
 }
 

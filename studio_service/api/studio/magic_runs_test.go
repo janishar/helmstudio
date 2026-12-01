@@ -673,8 +673,13 @@ func TestSheetCellPick(t *testing.T) {
 		{nia, "Night", "Close-up", "rain on her face", "map[h:0.5 w:0.3333333333333333 x:0 y:0.5]", "a head close-up of Nia"},
 		{nia, "Night", "Close-up from behind", "", "map[h:0.5 w:0.25 x:0 y:0]", "the front view of Nia"},     // a tie
 		{nia, "Night", "", "Nia faces the backstreet", "map[h:0.5 w:0.25 x:0 y:0]", "the front view of Nia"}, // whole words only
-		{lamp, "Night", "Overhead", "", "map[h:0.5 w:0.25 x:0.75 y:0]", "the top view of Lamp"},
+		{lamp, "Night", "Overhead shot", "", "map[h:0.5 w:0.25 x:0.75 y:0]", "the top view of Lamp"},
 		{lamp, "Night", "Close-up", "", "map[h:0.5 w:0.5 x:0 y:0.5]", "a close-up of the detail of Lamp"},
+		{nia, "Night", "Close, push in", "Nia sips tea", "map[h:0.5 w:0.3333333333333333 x:0 y:0.5]", "a head close-up of Nia"},
+		{nia, "Night", "Extreme close", "", "map[h:0.5 w:0.3333333333333333 x:0 y:0.5]", "a head close-up of Nia"},
+		{nia, "Night", "Wide", "Nia turns to face the bus, about to close the door", "map[h:0.5 w:0.25 x:0 y:0]", "the front view of Nia"},
+		{lamp, "Night street, neon, rich detail", "", "light falls from above, a plane passes overhead", "map[h:0.5 w:0.25 x:0 y:0]", "the front view of Lamp"},
+		{lamp, "Night", "Close, static", "", "map[h:0.5 w:0.5 x:0 y:0.5]", "a close-up of the detail of Lamp"},
 		{street, "Night", "Reverse angle", "", "map[h:0.5 w:0.5 x:0.5 y:0]", "the reverse angle of Rainy street"},
 		{street, "Night", "Close-up from behind", "", "map[h:0.5 w:0.5 x:0 y:0]", "the wide view of Rainy street"},
 	}
