@@ -10927,7 +10927,7 @@ export interface components {
              * @default true
              */
             reference?: boolean;
-            /** @description from 1.127, a freeform asset only (422 on another kind): what each picture shows, by its index in `views` (absent or [] views: one picture named `Main`); a picture past the list takes the asset's note; neither is 422 `Main needs a prompt`. A freeform picture is 2K in the board's shape by default; `width` and `height` still win (contracts/README.md, Magic: freeform assets) */
+            /** @description from 1.127, a freeform asset only (422 on another kind): what each picture shows, by its index in `views` (absent or [] views: one picture named `Main`); a picture past the list takes the asset's note; neither is 422 `Main needs a prompt`. More prompts than pictures is 422 `prompts are at most one per view`. A freeform picture is 2K in the board's shape by default; `width` and `height` still win (contracts/README.md, Magic: freeform assets) */
             prompts?: string[];
         };
         MagicViewsStarted: {

@@ -407,7 +407,9 @@ function Body({
             </div>
           )}
           <span className="mono text-[11px] text-t2">
-            {big ? viewName(x, big) : SHEET_NAME[x.kind]} · {w} × {h}
+            {big ? viewName(x, big) : SHEET_NAME[x.kind]} ·{" "}
+            {/* the picture's own size; the setup's with none */}
+            {(big && a.takes[big]?.width) || w} × {(big && a.takes[big]?.height) || h}
           </span>
           <div
             className="flex flex-wrap gap-1.5"

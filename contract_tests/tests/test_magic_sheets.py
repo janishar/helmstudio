@@ -103,6 +103,7 @@ def test_a_freeform_asset_draws_its_own_pictures(api):
     for body, why in (
         ({"revision": 1}, "Main needs a prompt"),
         ({"revision": 1, "views": ["Sheet"], "prompts": ["x"]}, "A freeform asset has no sheet."),
+        ({"revision": 1, "prompts": ["x", "y"]}, "prompts are at most one per view"),
     ):
         r = api.post(views, json=body)
         assert r.status_code == 422 and r.json()["detail"] == why

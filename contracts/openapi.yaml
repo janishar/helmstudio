@@ -10290,7 +10290,7 @@ components:
         height: {type: integer, minimum: 16, maximum: 8192, description: 'from 1.98: every view''s height (as width)'}
         advanced: {type: object, additionalProperties: true, description: 'from 1.98: the model''s own params for every view, as a block request''s `advanced` (`{"model.variant": "base", "model.precision": "bf16"}`); a key or enum value the model lacks is dropped'}
         reference: {type: boolean, default: true, description: 'from 1.125: false runs every view from its prompt only, without the asset''s first sheet picture as the reference; the sheet is unchanged'}
-        prompts: {type: array, maxItems: 6, items: {type: string, minLength: 1, maxLength: 4000}, description: 'from 1.127, a freeform asset only (422 on another kind): what each picture shows, by its index in `views` (absent or [] views: one picture named `Main`); a picture past the list takes the asset''s note; neither is 422 `Main needs a prompt`. A freeform picture is 2K in the board''s shape by default; `width` and `height` still win (contracts/README.md, Magic: freeform assets)'}
+        prompts: {type: array, maxItems: 6, items: {type: string, minLength: 1, maxLength: 4000}, description: 'from 1.127, a freeform asset only (422 on another kind): what each picture shows, by its index in `views` (absent or [] views: one picture named `Main`); a picture past the list takes the asset''s note; neither is 422 `Main needs a prompt`. More prompts than pictures is 422 `prompts are at most one per view`. A freeform picture is 2K in the board''s shape by default; `width` and `height` still win (contracts/README.md, Magic: freeform assets)'}
     MagicViewsStarted:
       type: object
       required: [board, started]

@@ -230,11 +230,11 @@ func assetTake(d magic.Doc, b *magic.Block, a *magic.Asset) string {
 		return a.Sheet[0]
 	}
 	cells := []sheetCut{{Words: a.Sheet[0]}} // Words: the take
-	seen := map[string]bool{pictureKey(a.Views[a.Sheet[0]]): true}
+	// one picture per word list: "Back" and "Rear view" are the same pick, the first counts
+	seen := map[*regexp.Regexp]bool{pictureWords[pictureKey(a.Views[a.Sheet[0]])]: true}
 	for _, t := range a.Sheet[1:] {
-		k := pictureKey(a.Views[t])
-		if re := pictureWords[k]; re != nil && !seen[k] {
-			seen[k] = true
+		if re := pictureWords[pictureKey(a.Views[t])]; re != nil && !seen[re] {
+			seen[re] = true
 			cells = append(cells, sheetCut{Words: t, Pick: re})
 		}
 	}
@@ -266,6 +266,9 @@ func assetViews(a *magic.Asset, v *dto.MagicViewsCreate) ([]string, error) {
 	views := v.Views
 	if len(views) == 0 {
 		views = []string{"Main"}
+	}
+	if len(v.Prompts) > len(views) {
+		return nil, network.NewUnprocessableError("prompts are at most one per view", nil)
 	}
 	for i, view := range views {
 		switch {
@@ -529,6 +532,8 @@ func addView(d magic.Doc, id, take, view string, first bool) bool {
 	}
 	if first {
 		a.Sheet = append([]string{take}, a.Sheet...)
+	} else if i := sameName(a, view); i >= 0 { // a freeform picture made again: the new one goes first of its name
+		a.Sheet = slices.Insert(a.Sheet, i, take)
 	} else {
 		a.Sheet = append(a.Sheet, take)
 	}
@@ -539,6 +544,14 @@ func addView(d magic.Doc, id, take, view string, first bool) bool {
 		a.Views[take] = view
 	}
 	return true
+}
+
+// sameName is the index of freeform asset a's first picture named view (any case), -1 with none or another kind.
+func sameName(a *magic.Asset, view string) int {
+	if a.Kind != "freeform" || view == "" {
+		return -1
+	}
+	return slices.IndexFunc(a.Sheet, func(t string) bool { return strings.EqualFold(a.Views[t], view) })
 }
 
 // assetRuns are the board's Make views runs, the last 20 of each asset, oldest first.

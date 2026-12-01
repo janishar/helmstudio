@@ -4923,9 +4923,10 @@ creature, a vehicle, a crowd, a sign, an effect, or your own pictures of a perso
   one picture named `Main`); a sheet name (`Sheet`, `Turnaround`, …) is 422 `A freeform asset has no sheet.`.
   `prompts[i]` is what picture `views[i]` shows, sent as it is (no sheet words, no angle words), with the Look's
   words as a named view takes them (`Style: <words>.`); a picture past the list takes the asset's `note`; neither is
-  422 `Back needs a prompt`. `prompts` on another kind is 422 `prompts are for a freeform asset`. Size: 2K in the
-  board's shape (2048 long side; 16:9: 2048 × 1152); `width` and `height` still win. `detail` and `first` are
-  ignored (pictures are appended). The reference is its first picture as for any asset (`reference: false`: none).
+  422 `Back needs a prompt`. `prompts` on another kind is 422 `prompts are for a freeform asset`; more prompts than
+  pictures is 422 `prompts are at most one per view`. Size: 2K in the board's shape (2048 long side; 16:9: 2048 ×
+  1152); `width` and `height` still win. `detail` and `first` are ignored: a picture is appended, or, when one of
+  its name (any case) is there, goes right before it (Make again: the new one is the one sent). The reference is its first picture as for any asset (`reference: false`: none).
 - **Into runs**: it is cast in a panel when the frame's words or the panel's action name it (`@handle` or name), as
   a prop. It sends one whole picture, never a crop, with the model's `role_view` line (`<image2> shows Dragon.`):
   the picture whose view name the panel's words pick, with the sheet angle pick's word table and the same rule of

@@ -124,7 +124,18 @@ def test_the_assistant_makes_a_board_and_asks_before_views_above_the_limit(api, 
 
     try:
         rev = ok(user.post(f"{url}/edits", json={"base_revision": 1, "ops": [{"op": "asset_add", "asset": {
-            "id": "mara", "kind": "character", "handle": "mara", "name": "Mara"}}]}))["revision"]  # fmt: skip
+            "id": "mara", "kind": "character", "handle": "mara", "name": "Mara"}}, {"op": "asset_add", "asset": {
+            "id": "ship", "kind": "freeform", "handle": "ship", "name": "Ship"}}]}))["revision"]  # fmt: skip
+        # plan 52: a freeform asset has no voice; design_voice is refused before a voice or a run is made
+        fake("POST", "/__script", {assistant: [
+            {"content": "Designing.", "tool_calls": [{"tool": "design_voice", "args": {
+                "board_id": bid, "revision": rev, "asset": "ship", "design": "Deep hum", "line": "Hello."}}]},
+            {"content": "It has no voice."},
+        ]})  # fmt: skip
+        say("Give the ship a voice")
+        wait_for(idle, timeout=60, what="the assistant's answer")
+        assert not [x for x in ok(user.get(f"{STUDIO}/library", params={"kind": "voice"}))["items"]
+                    if x["name"] == "Ship"]  # fmt: skip
         agent = ok(user.get(url, params={"view": "agent"}))
         assert agent["assets"][0]["sheet"] == [] and all("take_ids" in b for b in agent["blocks"])
         ok(user.put(SETTINGS, json={"ask_above_gpu_minutes": 0}))
@@ -226,7 +237,18 @@ def test_the_assistant_designs_a_characters_voice_and_keeps_the_picked_take(api_
     try:
         ok(user.put(SETTINGS, json={"ask_above_gpu_minutes": 5}))
         rev = ok(user.post(f"{url}/edits", json={"base_revision": 1, "ops": [{"op": "asset_add", "asset": {
-            "id": "mara", "kind": "character", "handle": "mara", "name": "Mara"}}]}))["revision"]  # fmt: skip
+            "id": "mara", "kind": "character", "handle": "mara", "name": "Mara"}}, {"op": "asset_add", "asset": {
+            "id": "ship", "kind": "freeform", "handle": "ship", "name": "Ship"}}]}))["revision"]  # fmt: skip
+        # plan 52: a freeform asset has no voice; design_voice is refused before a voice or a run is made
+        fake("POST", "/__script", {assistant: [
+            {"content": "Designing.", "tool_calls": [{"tool": "design_voice", "args": {
+                "board_id": bid, "revision": rev, "asset": "ship", "design": "Deep hum", "line": "Hello."}}]},
+            {"content": "It has no voice."},
+        ]})  # fmt: skip
+        say("Give the ship a voice")
+        wait_for(idle, timeout=60, what="the assistant's answer")
+        assert not [x for x in ok(user.get(f"{STUDIO}/library", params={"kind": "voice"}))["items"]
+                    if x["name"] == "Ship"]  # fmt: skip
         line = "Hello, I am Mara, and I have walked these hills for sixty long years."
         fake("POST", "/__script", {assistant: [
             {"content": "Designing.", "tool_calls": [{"tool": "design_voice", "args": {

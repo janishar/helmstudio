@@ -3,6 +3,7 @@ package studio
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/helmstudio/helmgo/network"
@@ -29,6 +30,9 @@ func TestFreeformViews(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := assetViews(dragon, &dto.MagicViewsCreate{Views: []string{"Sheet"}, Prompts: []string{"x"}}); refusal(err) != "A freeform asset has no sheet." {
+		t.Fatal(err)
+	}
+	if _, err := assetViews(dragon, &dto.MagicViewsCreate{Prompts: []string{"a", "b"}}); refusal(err) != "prompts are at most one per view" {
 		t.Fatal(err)
 	}
 	if _, err := assetViews(&magic.Asset{Kind: "prop"}, &dto.MagicViewsCreate{Prompts: []string{"x"}}); refusal(err) != "prompts are for a freeform asset" {
@@ -121,6 +125,20 @@ func TestFreeformPick(t *testing.T) {
 	if cast := panelCast(d, frame("Night", "", "Dragon lands")); len(cast) != 1 || cast[0]["asset"] != "a1" {
 		t.Fatal(cast)
 	}
+	// two names of one word list: the first counts ("Back" then "Rear view"; a first picture "Close-up")
+	ship := &magic.Asset{ID: "a3", Kind: "freeform", Handle: "ship", Name: "Ship", Sheet: []string{"cu", "b1", "r1", "d1"},
+		Views: map[string]string{"cu": "Close-up", "b1": "Back", "r1": "Rear view", "d1": "Detail"}}
+	ds := magic.Doc{Assets: []*magic.Asset{ship}}
+	shipFrame := func(camera, action string) *magic.Block {
+		return panelBlock(block("frame", 96, `{"prompt":"Night","refs":[{"asset":"a3"}]}`),
+			magic.Panel{ID: "p1", Length: 96, Camera: camera, Action: action}, "film")
+	}
+	if got := assetTake(ds, shipFrame("", "Ship, rear view"), ship); got != "b1" {
+		t.Error("rear view:", got)
+	}
+	if got := assetTake(ds, shipFrame("Close", "Ship waits"), ship); got != "cu" {
+		t.Error("close:", got)
+	}
 	// the picture it sends is the input: a new Back picture changes a "walks away" panel only
 	away, still := frame("Night", "", "Dragon walks away"), frame("Night", "", "Dragon sleeps")
 	h1, h2 := inputsHash(d, away), inputsHash(d, still)
@@ -154,5 +172,17 @@ func TestFreeformNoVoice(t *testing.T) {
 	d.Assets[0].Kind = "freeform" // a whole doc (PUT, a new board)
 	if why := magic.Check(d); why != "assets[0]: A freeform asset has no voice." {
 		t.Fatal(why)
+	}
+}
+
+// Make again on a freeform picture: the new take goes right before the old one of its name, so it is the one sent.
+func TestFreeformRemake(t *testing.T) {
+	d := magic.Doc{Assets: []*magic.Asset{{ID: "a1", Kind: "freeform", Sheet: []string{"m1", "b1"},
+		Views: map[string]string{"m1": "Main", "b1": "Back"}}}}
+	if !addView(d, "a1", "b2", "back", false) || !addView(d, "a1", "m2", "Main", false) || !addView(d, "a1", "s1", "Side", false) {
+		t.Fatal("not added")
+	}
+	if got := strings.Join(d.Assets[0].Sheet, ","); got != "m2,m1,b2,b1,s1" {
+		t.Fatal(got)
 	}
 }

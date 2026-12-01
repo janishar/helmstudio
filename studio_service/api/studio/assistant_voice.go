@@ -125,6 +125,9 @@ func (s *Service) designVoice(ctx context.Context, caller common.Caller, call ma
 		return toolErr("invalid", "unknown asset %s", a.Asset)
 	}
 	asset := view.Assets[ai]
+	if asset.Kind == "freeform" {
+		return toolErr("invalid", "A freeform asset has no voice.")
+	}
 	w, promptKey, voiceKey, ok := designWorkflow(s.registry.Workflows())
 	if !ok {
 		return toolErr("conflict", "no voice design model is installed: get Qwen3-TTS in Models")
