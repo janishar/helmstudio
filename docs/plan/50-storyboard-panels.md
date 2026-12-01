@@ -73,7 +73,10 @@ action name (by @handle or name) and the frame's places (the named ones, else al
 people and a panel naming no one draws no one. Each picture gets a role line after the action (a sheet by its layout: "<image2> is the turnaround sheet of Nia: one
 character shown in several views (top row …; bottom row …)."), then a line pointing at it, in positive words, no
 re-description: "Exactly one Nia from <image2> appears, drawn once, in the single view that suits the camera." (a
-place: "Show one view of Toys Repaired shop from <image1>."); `With @handle` only for a named pick with no picture.
+place: "Show one view of Toys Repaired shop from <image1>."); `With @handle` only for a named pick with no picture. On MiniMax H3 Image (ref-en, its PE): each
+picture is an element first, "<Subject 1> is Nia, taken from <Picture 2>, the turnaround sheet of Nia: …", the scene
+names <Subject 1>, then "<Subject 1> appears exactly once, in a single pose."; the Look's key is a style-only subject
+last, "<Subject N> is the colour, light and texture of <Picture n>, used for those only." (H3 References shots too).
 (Decided 2026-12-01, owner: a
 panel naming no one, sent every sheet with "With" all of them, drew two of each person.) Size: the board's shape at 1K, as frames today. About
 20 s each on Qwen Image Turbo, so 6 panels ≈ 2 min. Frames run without a card as today (run_blocks' rule); the
@@ -89,7 +92,7 @@ pictures (of 9): 2 assets, 6 panels"; over 9, Run is greyed with the pack's word
 panel or an asset off."). The prompt, per ref-en (the h3-prompt-writing skill, references/ref-en.txt):
 
 ```
-<Subject 1> is Mara from <Picture 1>. <Picture 1> is the turnaround sheet of Mara: one character shown in several views (…). Mara: <her note>.
+<Subject 1> is Mara, taken from <Picture 1>, the turnaround sheet of Mara: one character shown in several views (…). Mara: <her note>.
 <Picture 2> is the storyboard panel for [Shot 1], 00:00.000 to 00:02.000, defining its viewpoint, subject placement and shot order. <action>. Camera: wide, low, push in.
 <Picture 3> is the storyboard panel for [Shot 1], 00:02.000 to 00:04.000, … (owner 2026-12-01: each picture described with its panel's info)
 [reference generation] <the frame's words in one line>.

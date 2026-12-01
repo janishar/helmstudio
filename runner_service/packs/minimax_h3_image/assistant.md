@@ -68,8 +68,13 @@ Tags: [pack] = this pack's files and tests, [card] = the makers' pages (Sources)
 - The prompt is read as given, up to 4096 tokens; more is cut [card].
 - Name references `<Picture 1>`, `<Picture 2>` ... (a space before the number), by their order in `encode.refs`
   [card] [pack]. An @element mention becomes its reference image(s) [pack].
-- With references and canvas auto, the output takes the FIRST reference's aspect: put the frame-setting one first
-  (the opposite of Qwen Image) [pack].
+- Each reference on its own line as an element, never ranges or "the reference images": "<Subject 1> is Nia, taken
+  from <Picture 1>, the turnaround sheet of Nia: one character shown in several views (…)"; one element keeps one
+  number across all its views; the scene then names <Subject 1> [PE] [ref-en]. Point at identity with a short cue, no
+  re-description [PE]. Counts in positive words: "<Subject 1> appears exactly once, in a single pose" [PE].
+- One English paragraph narrating the finished image: shot, camera, light, where each element sits [PE].
+- With references and canvas auto, the pack takes the FIRST reference's aspect [pack]; unsourced by the makers (their
+  PE: the picture that supplies the base composition sets it).
 - No negative prompt and no guidance: describe the wanted result in positive words [card] [pack].
 - A short prompt or a non-English one: turn Enhance on [card] [pack].
 - Exact text for the picture: write it out in the prompt; how it handles quotes is not stated [card].
@@ -96,7 +101,7 @@ All Mac numbers: 64 GB M-series, torch 2.15 MPS, int8 [pack].
 - Heavy: it needs a host with about 39 GB free at 4 MP and more at 16 MP; small Macs cannot run it [pack].
 - Smaller sizes do not save time: anything under 4 MP is rendered at 4 MP [pack].
 - Too many references on a Mac (about 10+ small ones) fail with "does not fit in memory": use fewer or smaller [pack].
-- The first reference sets the aspect on auto; Qwen Image uses the last [pack].
+- The pack's auto canvas takes the first reference's aspect (unsourced by the makers); Qwen Image uses the last [pack].
 - Transparent references lose their alpha; for a cut-out use Qwen Image [pack].
 - LCM takes do not repeat on another device; Euler does [pack].
 - With Enhance on, a new seed re-runs the enhancer too (minutes) [pack].
@@ -118,10 +123,11 @@ The exact values are the recipes sent with this guide (model.yaml `recipes`); se
   face, outfit and colours in every view, the right count of figures, a plain background, no text. Sheets are 2K
   and a reference only, never a video's first or last frame.
 - Magic's Look book: studio adds the board's Look to Film panels and image blocks (Sketch panels none) ("Look: <words>. Palette: <names>." at
-  the end) and its key picture as the last reference, after the assets' pictures, with the line "<Picture n> is a look
-  reference for colour, light and texture only"; a sheet takes the Look's words only (a place sheet its colours too).
+  the end) and its key picture as the last reference, after the assets' pictures, as a style-only element: "<Subject N> is
+  the colour, light and texture of <Picture n>, used for those only"; a sheet takes the Look's words only (a place sheet its colours too).
   Keep a panel's words on the action; the Look carries the style. Each storyboard panel is one run (API 1.127): the
-  frame's words, the panel's camera and action, its assets' sheets as references.
+  frame's words, the panel's camera and action; the sheets of the assets it names (and the frame's place) as
+  references, each a <Subject N> taken from its <Picture n>, then "<Subject 1> appears exactly once, in a single pose".
 
 ## Sources
 
@@ -131,4 +137,6 @@ The exact values are the recipes sent with this guide (model.yaml `recipes`); se
   plugins/cinematic-filmmaker/plugin.json, plugins/animator/plugin.json.
 - Card (read 2026-11-25; the current page, not pinned to revision 8ced600):
   https://huggingface.co/MiniMaxAI/MiniMax-H3-Image.
+- PE (read 2026-12-01): the makers' prompt enhancer, local copy ~/GenAI/models/MiniMax-H3-Image-PE
+  (prompt/edit/task_prompt.txt, prompt/t2i/*); ref-en: the h3-prompt-writing skill, references/ref-en.txt.
 - Takes: not readable (the CLI session expired; no login allowed).

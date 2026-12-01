@@ -41,7 +41,7 @@ func TestShotFromPanels(t *testing.T) {
 		t.Fatalf("%q %v", fp.why, fp.pics.Refs)
 	}
 	// owner 2026-12-01: each picture described: the sheet cell by cell, each panel with its time, action and camera
-	want := "<Subject 1> is Mara from <Picture 1>. <Picture 1> is the turnaround sheet of Mara: one character shown in " +
+	want := "<Subject 1> is Mara, taken from <Picture 1>, the turnaround sheet of Mara: one character shown in " +
 		"several views (top row four full-body views: front, left profile, right profile, back; bottom row three head " +
 		"close-ups: front, turned left, turned right). Mara: dark hair, a red coat.\n" +
 		"<Picture 2> is the storyboard panel for [Shot 1], 00:00.000 to 00:01.500, defining its viewpoint, subject placement " +

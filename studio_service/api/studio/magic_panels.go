@@ -84,7 +84,9 @@ func panelCast(d magic.Doc, b *magic.Block) []map[string]any {
 func framePrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string) string {
 	text := reqString(b.Request, "prompt")
 	pan, _ := b.Request["panel"].(map[string]any)
-	words := text + " " + reqString(pan, "action")
+	action := reqString(pan, "action")
+	words := text + " " + action
+	subjects := strings.HasPrefix(mention, "<Picture")
 	var with, roles, cast []string
 	for _, r := range panelCast(d, b) {
 		a := findAsset(d, reqString(r, "asset"))
@@ -99,6 +101,23 @@ func framePrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string
 			continue
 		}
 		tag := strings.ReplaceAll(mention, "{n}", strconv.Itoa(i+1))
+		if subjects { // MiniMax H3 Image (ref-en): the picture defines a <Subject N>, which the scene then names
+			k := "<Subject " + strconv.Itoa(len(roles)+1) + ">"
+			desc := ""
+			if layout, ok := sheetLayout[a.Kind]; ok && isSheet(a.Views[a.Sheet[0]]) {
+				desc = ", " + strings.ReplaceAll(layout, "{name}", a.Name)
+			}
+			roles = append(roles, k+" is "+a.Name+", taken from "+tag+desc+".")
+			words = magic.ReplaceMention(words, a.Handle, k)
+			text = magic.ReplaceMention(text, a.Handle, k)
+			action = magic.ReplaceMention(action, a.Handle, k)
+			if a.Kind == "place" {
+				cast = append(cast, "Show one view of "+k+".")
+			} else {
+				cast = append(cast, k+" appears exactly once, in a single pose.")
+			}
+			continue
+		}
 		roles = append(roles, pictureWords(a, a.Sheet[0], tag))
 		if a.Kind == "place" {
 			cast = append(cast, "Show one view of "+a.Name+" from "+tag+".")
@@ -114,7 +133,11 @@ func framePrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string
 	if reqString(b.Request, "look") == "sketch" {
 		style = sketchWords
 	}
-	parts := append([]string{sentences(style, text, reqString(pan, "camera"), reqString(pan, "action"), feat)}, roles...)
+	scene := sentences(style, text, reqString(pan, "camera"), action, feat)
+	parts := append([]string{scene}, roles...)
+	if subjects { // the elements first, then the scene that uses them
+		parts = append(roles, scene)
+	}
 	return strings.Join(slices.DeleteFunc(append(parts, cast...), func(s string) bool { return s == "" }), " ")
 }
 
@@ -392,9 +415,10 @@ func frameShot(w registry.Workflow, d magic.Doc, b *magic.Block) *framePlan {
 			subject[a.ID] = len(subject) + 1
 			fp.reads = append(fp.reads, magic.ReadsRef{Tag: tag(n), What: a.Name})
 			// owner 2026-12-01: each picture described, a sheet cell by cell (pictureWords)
-			line := fmt.Sprintf("<Subject %d> is %s from %s", subject[a.ID], a.Name, tag(n))
-			if isSheet(a.Views[a.Sheet[0]]) {
-				line += ". " + pictureWords(a, a.Sheet[0], tag(n)) + " " + a.Name + ": "
+			// ref-en: a picture that only defines a subject is cited inside its definition
+			line := fmt.Sprintf("<Subject %d> is %s, taken from %s", subject[a.ID], a.Name, tag(n))
+			if layout, ok := sheetLayout[a.Kind]; ok && isSheet(a.Views[a.Sheet[0]]) {
+				line += ", " + strings.ReplaceAll(layout, "{name}", a.Name) + ". " + a.Name + ": "
 			} else {
 				line += ", "
 			}

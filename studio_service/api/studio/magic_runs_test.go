@@ -371,6 +371,13 @@ func TestMagicPrompt(t *testing.T) {
 		{panelBlock(frame, magic.Panel{ID: "p3", Length: 96, Action: "The fox and Mara wait"}, "film"), "<image{n}>", []string{"a1", "a3"},
 			"Night, rain. The fox and Mara wait. With Bus stop. " + mara + " <image2> shows Fox." + once("Mara", "<image1>") + once("Fox", "<image2>")},
 		{panelBlock(frame, empty, "film"), "", nil, "Night, rain. Rain on the glass. With Bus stop."},
+		// MiniMax H3 Image (ref-en): each picture a <Subject N> taken from it, the scene naming it, once in a single pose
+		{panelBlock(frame, p, "film"), "<Picture {n}>", []string{"a1", "a2"},
+			"<Subject 1> is Mara, taken from <Picture 1>, the turnaround sheet of Mara: one character shown in several views " +
+				"(top row four full-body views: front, left profile, right profile, back; bottom row three head close-ups: " +
+				"front, turned left, turned right). <Subject 2> is Bus stop, taken from <Picture 2>, the location sheet of " +
+				"Bus stop: one place in four panels (wide, reverse angle, key area, top-down plan). Night, rain. Wide, low, " +
+				"push in. <Subject 1> checks the road. <Subject 1> appears exactly once, in a single pose. Show one view of <Subject 2>."},
 		{block("video", 96, `{"prompt":"@mara runs, @fox follows"}`), "", nil, "Mara runs, Fox follows"},
 	}
 	for i, c := range cases {

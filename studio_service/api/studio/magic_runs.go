@@ -617,14 +617,26 @@ func magicPrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string
 		text = strings.TrimSpace(endSentence(text) + " " + lookLine(d.LookFor(b), words, palette))
 	}
 	if i := slices.Index(refAssets, lookMark); i >= 0 && mention != "" {
-		text = strings.TrimSpace(endSentence(text) + " " + strings.ReplaceAll(mention, "{n}", strconv.Itoa(i+1)) +
-			" is a look reference for colour, light and texture only, not for people or places.")
+		tag := strings.ReplaceAll(mention, "{n}", strconv.Itoa(i+1))
+		line := tag + " is a look reference for colour, light and texture only, not for people or places."
+		if strings.HasPrefix(mention, "<Picture") { // MiniMax H3 (ref-en): the Look is a style-only subject, last
+			k := 1
+			for _, m := range subjectTag.FindAllStringSubmatch(text, -1) {
+				n, _ := strconv.Atoi(m[1])
+				k = max(k, n+1)
+			}
+			line = fmt.Sprintf("<Subject %d> is the colour, light and texture of %s, used for those only.", k, tag)
+		}
+		text = strings.TrimSpace(endSentence(text) + " " + line)
 	}
 	return text
 }
 
 // The Look book (API 1.127, plan 51 phase 2; contracts/README.md "Magic: sheets and the Look book"): the board's
 // style words, colours and key picture, put on each run by its kind.
+
+// subjectTag is a ref-en <Subject N> in a prompt.
+var subjectTag = regexp.MustCompile(`<Subject (\d+)>`)
 
 // lookMark is the Look's key among a run's references (magicPics.RefAssets).
 const lookMark = "\x00look"

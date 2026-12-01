@@ -42,8 +42,12 @@ func TestMagicLookBook(t *testing.T) {
 		}
 	}
 	if got := magicPrompt(d, shot, "<Picture {n}>", []string{"", lookMark}); got !=
-		"Mara waits. Look: 35 mm film, soft grain. Palette: rust, deep navy. <Picture 2> is a look reference for "+
-			"colour, light and texture only, not for people or places." {
+		"Mara waits. Look: 35 mm film, soft grain. Palette: rust, deep navy. <Subject 1> is the colour, light and "+
+			"texture of <Picture 2>, used for those only." { // MiniMax H3 (ref-en): a style-only subject
+		t.Fatal(got)
+	}
+	if got := magicPrompt(d, shot, "<image{n}>", []string{"", lookMark}); !strings.HasSuffix(got,
+		"<image2> is a look reference for colour, light and texture only, not for people or places.") {
 		t.Fatal(got)
 	}
 	if got := magicPrompt(d, sketch, "", nil); strings.Contains(got, "Look") {
