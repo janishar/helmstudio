@@ -3277,7 +3277,7 @@ A key left out adds no line.
 | `style` | `image`: pictures are named by their tags; `subject`: each element is a `<Subject k>` defined from its pictures and named so in the scene, its line before the scene (ref-en) | |
 | `role` | a sheet picture (its layout is studio's words for what it drew) | `{tag}` `{name}` `{subject}` `{layout}` `{note}` |
 | `role_view` | any other picture (Create's element pictures) | `{tag}` `{name}` `{subject}` `{note}` |
-| `role_cell` | a sheet a frame's run sends as its one cell (`{layout}`: the cell, "the front view of Mara") | `{tag}` `{name}` `{subject}` `{layout}` |
+| `role_cell` | a sheet a frame's run sends as cells, one line per row (`{layout}`: the cell, "the front view of Mara") | `{tag}` `{name}` `{subject}` `{layout}` |
 | `once` | a person or thing drawn once | `{tag}` `{name}` `{subject}` |
 | `place` | a place shown once | `{tag}` `{name}` `{subject}` |
 | `material` | the pictures are material, not the canvas | `{tags}` `{be}` |
@@ -4856,6 +4856,14 @@ later phase of the same version.
   | place | reverse angle, reverse shot, reverse view | reverse angle `{x: 0.5, y: 0, w: 0.5, h: 0.5}` | the reverse angle of Rainy street |
 
   A place's key area and plan are never sent to a panel.
+  **Front and the picked view** (owner 2026-12-01: "Want both"): a character whose words pick its back or side view
+  sends two rows of the same sheet take, its front cell then the picked cell, each with its own `crop` and `role_cell`
+  line (`<image2> is the front view of Nia. <image3> is the back view of Nia.`); its `once` line names it once with
+  both tags (`Exactly one Nia from <image2> and <image3> appears, …`), the `material` line lists every tag; style
+  `subject`: one `role_cell` line, both pictures defining the one `<Subject k>` (`<Subject 2> is Nia, taken from
+  <Picture 2> and <Picture 3>.`). A head close-up, a front, a prop and a place: one row. The second row goes only in a
+  picture slot left after the fronts, the other picks and the Look's key (which stays last): over the refs param's
+  `max` the extra view drops first, never a front or another asset, and the prompt's tags are the rows sent.
 - **A reference only**: a sheet is never a shot's first or last frame. An asset picked as `first` or `last` sends its
   first sheet take that is not a sheet; with only sheets the run is refused, 422 `Shot 2: Mara has only a sheet: add a
   Front view for a first frame` (`… for a last frame`). The web's view menu never offers a sheet as a frame.

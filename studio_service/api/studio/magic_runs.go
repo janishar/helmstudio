@@ -885,9 +885,10 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 				break
 			}
 			ref := map[string]any{"take_id": t}
-			if i < len(pics.RefAssets) { // a frame's run sends a sheet's one cell (sheetCell)
+			if i < len(pics.RefAssets) { // a frame's run sends a sheet's cells, the asset's view-th row (sheetCell)
 				if a := findAsset(d, pics.RefAssets[i]); a != nil {
-					if crop, _ := sheetCell(d, b, a, t); crop != nil {
+					view := len(slices.DeleteFunc(slices.Clone(pics.RefAssets[:i]), func(x string) bool { return x != a.ID }))
+					if crop, _ := sheetCell(d, b, a, t, view); crop != nil {
 						ref["crop"] = crop
 					}
 				}
@@ -1300,7 +1301,11 @@ func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID, boardID str
 			pics.Refs, pics.RefAssets = append(pics.Refs, t), append(pics.RefAssets, asset)
 		}
 	}
-	return s.lookRef(ctx, tx, ownerID, d, b, w, pics) // API 1.127: the Look's key, last
+	if err := s.lookRef(ctx, tx, ownerID, d, b, w, pics); err != nil { // API 1.127: the Look's key, last
+		return err
+	}
+	extraViews(d, b, w, pics) // in the slots left: after the Look, which keeps its slot
+	return nil
 }
 
 // voiceRef is an audio pick's take (API 1.120): an asset's voice clip ({asset, part: voice}) and its part, or line n

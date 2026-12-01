@@ -94,15 +94,20 @@ func framePrompt(d magic.Doc, b *magic.Block, w refWords, refAssets []string) st
 		if a == nil {
 			continue
 		}
-		i := slices.Index(refAssets, a.ID)
-		if i < 0 || w.mention == "" || w.t["role"] == "" || len(a.Sheet) == 0 {
+		var own []string // its rows' tags: one, or a character's front and back or side (extraViews)
+		for i, x := range refAssets {
+			if x == a.ID {
+				own = append(own, w.tag(i+1))
+			}
+		}
+		if len(own) == 0 || w.mention == "" || w.t["role"] == "" || len(a.Sheet) == 0 {
 			if magic.ReplaceMention(words, a.Handle, "") == words {
 				with = append(with, "@"+a.Handle)
 			}
 			continue
 		}
-		tag := w.tag(i + 1)
-		tags = append(tags, tag)
+		tag := andList(own)
+		tags = append(tags, own...)
 		k := ""
 		if subjects { // the picture defines a <Subject k>, which the scene then names
 			k = "<Subject " + strconv.Itoa(len(roles)+1) + ">"
@@ -110,7 +115,13 @@ func framePrompt(d magic.Doc, b *magic.Block, w refWords, refAssets []string) st
 			text = magic.ReplaceMention(text, a.Handle, k)
 			action = magic.ReplaceMention(action, a.Handle, k)
 		}
-		roles = append(roles, roleLine(w, d, b, a, a.Sheet[0], tag, k, ""))
+		if subjects { // one <Subject k> from all its pictures
+			roles = append(roles, roleLine(w, d, b, a, a.Sheet[0], tag, k, "", len(own)-1))
+		} else {
+			for v, t := range own {
+				roles = append(roles, roleLine(w, d, b, a, a.Sheet[0], t, k, "", v))
+			}
+		}
 		key := "once"
 		if a.Kind == "place" {
 			key = "place"
@@ -404,7 +415,7 @@ func frameShot(w registry.Workflow, d magic.Doc, b *magic.Block) *framePlan {
 			// owner 2026-12-01: each picture described, a sheet cell by cell (roleLine, the model's wording)
 			// ref-en: a picture that only defines a subject is cited inside its definition
 			lines = append(lines, roleLine(ww, d, b, a, a.Sheet[0], tag(n), fmt.Sprintf("<Subject %d>", subject[a.ID]),
-				strings.TrimRight(strings.TrimSpace(deref(a.Note)), ". ")))
+				strings.TrimRight(strings.TrimSpace(deref(a.Note)), ". "), 0))
 		}
 		shot := 0
 		for i, p := range ps {

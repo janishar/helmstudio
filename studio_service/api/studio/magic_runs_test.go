@@ -723,15 +723,84 @@ func TestSheetCellPick(t *testing.T) {
 	for i, c := range cases {
 		b := panelBlock(block("frame", 96, `{"prompt":"`+c.prompt+`","refs":[{"asset":"a3"}]}`), magic.Panel{ID: "p1", Length: 96, Camera: c.camera, Action: c.action}, "film")
 		take := c.a.Sheet[0]
-		crop, words := sheetCell(d, b, c.a, take)
-		line := roleLine(w, d, b, c.a, take, "<image1>", "", "")
+		crop, words := sheetCell(d, b, c.a, take, 1)
+		line := roleLine(w, d, b, c.a, take, "<image1>", "", "", 1)
 		if fmt.Sprint(crop) != c.crop || words != c.words || line != "<image1> is "+c.words+"." {
 			t.Errorf("%d: %v %q %q", i, crop, words, line)
 		}
 	}
 	// two places: a reverse angle naming neither is neither's
 	b := block("frame", 96, `{"prompt":"Reverse angle","refs":[{"asset":"a3"},{"asset":"a6"}]}`)
-	if _, words := sheetCell(d, b, street, "s1"); words != "the wide view of Rainy street" {
+	if _, words := sheetCell(d, b, street, "s1", 1); words != "the wide view of Rainy street" {
 		t.Errorf("two places: %q", words)
+	}
+}
+
+// A character's back or side view goes with its front, two rows of the same sheet (owner 2026-12-01: "Want both"):
+// two crops, two role lines, one once line, the tags those of the rows sent; the extra view drops first.
+func TestSheetExtraView(t *testing.T) {
+	nia := &magic.Asset{ID: "a1", Kind: "character", Handle: "nia", Name: "Nia", Sheet: []string{"m1"}, Views: map[string]string{"m1": "Turnaround"}}
+	street := &magic.Asset{ID: "a2", Kind: "place", Name: "Rainy street", Sheet: []string{"s1"}, Views: map[string]string{"s1": "Place sheet"}}
+	d := magic.Doc{Assets: []*magic.Asset{nia, street}}
+	const front, back, side, close = "map[h:0.5 w:0.25 x:0 y:0]", "map[h:0.5 w:0.25 x:0.75 y:0]", "map[h:0.5 w:0.25 x:0.25 y:0]", "map[h:0.5 w:0.3333333333333333 x:0 y:0.5]"
+	frame := func(camera, action string) *magic.Block {
+		return panelBlock(block("frame", 96, `{"prompt":"Night","refs":[{"asset":"a2"},{"asset":"a1"}]}`), magic.Panel{ID: "p1", Length: 96, Camera: camera, Action: action}, "film")
+	}
+	run := func(w registry.Workflow, b *magic.Block, pics magicPics) (magicPics, []string) {
+		extraViews(d, b, w, &pics)
+		var crops []string
+		for _, r := range standardInputs(w, d, b, pics, "", 1)["encode.refs"].([]any) {
+			crops = append(crops, fmt.Sprint(r.(map[string]any)["image"].(map[string]any)["crop"]))
+		}
+		return pics, crops
+	}
+	base := magicPics{Refs: []string{"s1", "m1", "k1"}, RefAssets: []string{"a2", "a1", lookMark}}
+	cases := []struct {
+		camera, action string
+		crops          []string
+		roles          string
+	}{
+		{"", "Nia walks away", []string{"map[h:0.5 w:0.5 x:0 y:0]", front, back, "<nil>"},
+			"<image2> is the front view of Nia. <image3> is the back view of Nia."},
+		{"", "Nia in profile", []string{"map[h:0.5 w:0.5 x:0 y:0]", front, side, "<nil>"},
+			"<image2> is the front view of Nia. <image3> is the side view of Nia."},
+		{"Close-up", "Nia waits", []string{"map[h:0.5 w:0.5 x:0 y:0]", close, "<nil>"}, "<image2> is a head close-up of Nia."},
+		{"", "Nia waits", []string{"map[h:0.5 w:0.5 x:0 y:0]", front, "<nil>"}, "<image2> is the front view of Nia."},
+	}
+	for i, c := range cases {
+		b := frame(c.camera, c.action)
+		pics, crops := run(qwen(t), b, base)
+		if fmt.Sprint(crops) != fmt.Sprint(c.crops) || pics.RefAssets[len(pics.RefAssets)-1] != lookMark {
+			t.Errorf("%d: %v %v", i, crops, pics.RefAssets)
+		}
+		p := magicPrompt(d, b, packWords(t, "<image{n}>"), pics.RefAssets)
+		tags, all := "<image2>", "<image1> and <image2>"
+		if len(crops) == 4 {
+			tags, all = "<image2> and <image3>", "<image1>, <image2> and <image3>"
+		}
+		if !strings.Contains(p, c.roles) || !strings.Contains(p, "Exactly one Nia from "+tags+" appears") ||
+			!strings.Contains(p, all+" are reference material") {
+			t.Errorf("%d: %s", i, p)
+		}
+	}
+	// over the max (qwen: 10): the extra view drops, the fronts and the Look stay
+	full := magicPics{RefAssets: []string{"a2", "a1"}, Refs: []string{"s1", "m1"}}
+	for len(full.Refs) < 9 {
+		full.Refs, full.RefAssets = append(full.Refs, "x"), append(full.RefAssets, "")
+	}
+	full.Refs, full.RefAssets = append(full.Refs, "k1"), append(full.RefAssets, lookMark)
+	b := frame("", "Nia walks away")
+	if pics, crops := run(qwen(t), b, full); len(crops) != 10 || crops[1] != front || slices.Index(pics.RefAssets, lookMark) != 9 {
+		t.Errorf("over max: %v %v", crops, pics.RefAssets)
+	} else if p := magicPrompt(d, b, packWords(t, "<image{n}>"), pics.RefAssets); !strings.Contains(p, "<image2> is the front view of Nia.") || strings.Contains(p, "back view") {
+		t.Errorf("over max prompt: %s", p)
+	}
+	// MiniMax H3 Image: both pictures define the one <Subject k>
+	pics := base
+	extraViews(d, b, canonical(t, "minimax-h3-image.", "mac.torch", "minimax-h3-image"), &pics)
+	p := magicPrompt(d, b, packWords(t, "<Picture {n}>"), pics.RefAssets)
+	if !strings.Contains(p, "<Subject 2> is Nia, taken from <Picture 2> and <Picture 3>.") || strings.Count(p, "is Nia, taken") != 1 ||
+		!strings.Contains(p, "<Subject 2> appears exactly once") || !strings.Contains(p, "<Subject 3> is the colour, light and texture of <Picture 4>") {
+		t.Errorf("minimax: %s", p)
 	}
 }

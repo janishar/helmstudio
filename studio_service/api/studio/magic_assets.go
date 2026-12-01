@@ -159,14 +159,14 @@ func pickCell(cells []sheetCut, words string) sheetCut {
 	return pick
 }
 
-// sheetCell is the crop of take, asset a's picture, when a frame's run sends it as one cell (b a frame of board d,
-// take a sheet), and the cell's words; nil otherwise. The cell is picked (pickCell) from the panel's camera, which is
-// every asset's shot size, and the view words of the frame's prompt and the panel's action that are about a
-// (ownWords), so the crop and the role line agree.
-func sheetCell(d magic.Doc, b *magic.Block, a *magic.Asset, take string) (map[string]any, string) {
+// sheetCuts are the cells of take, asset a's picture, a frame's run sends (b a frame of board d, take a sheet), one row
+// each; nil otherwise. The cell is picked (pickCell) from the panel's camera, which is every asset's shot size, and
+// the view words of the frame's prompt and the panel's action that are about a (ownWords); a character's back or side
+// view goes after its front (owner 2026-12-01: "Want both"), so the face stays.
+func sheetCuts(d magic.Doc, b *magic.Block, a *magic.Asset, take string) []sheetCut {
 	cells, ok := sheetCells[a.Kind]
 	if !ok || b.Kind != "frame" || !isSheet(a.Views[take]) {
-		return nil, ""
+		return nil
 	}
 	pan, _ := b.Request["panel"].(map[string]any)
 	camera := reqString(pan, "camera")
@@ -175,7 +175,41 @@ func sheetCell(d magic.Doc, b *magic.Block, a *magic.Asset, take string) (map[st
 		words += " close-up"
 	}
 	c := pickCell(cells, words)
+	if a.Kind == "character" && (c.Words == cells[1].Words || c.Words == cells[2].Words) {
+		return []sheetCut{cells[0], c}
+	}
+	return []sheetCut{c}
+}
+
+// sheetCell is the crop and words of asset a's view-th row of take in a frame's run (sheetCuts; past the last, the
+// last: the picked cell); nil otherwise. The crop and the role line agree.
+func sheetCell(d magic.Doc, b *magic.Block, a *magic.Asset, take string, view int) (map[string]any, string) {
+	cuts := sheetCuts(d, b, a, take)
+	if cuts == nil {
+		return nil, ""
+	}
+	c := cuts[min(view, len(cuts)-1)]
 	return map[string]any{"x": c.X, "y": c.Y, "w": c.W, "h": c.H}, strings.ReplaceAll(c.Words, "{name}", a.Name)
+}
+
+// extraViews puts each character's second row (sheetCuts: its back or side after its front) into pics right after
+// its first, while model w has picture slots free: an extra view drops first, never a front, another asset or the
+// Look's key (owner 2026-12-01: "Want both").
+func extraViews(d magic.Doc, b *magic.Block, w registry.Workflow, pics *magicPics) {
+	lim := modelRefs(w)
+	if lim == nil {
+		return
+	}
+	room := min(lim.Images-len(pics.Refs), lim.Total-len(pics.Refs)-len(pics.Videos)-len(pics.Audios))
+	for i := 0; i < len(pics.Refs) && i < len(pics.RefAssets) && room > 0; i++ {
+		a := findAsset(d, pics.RefAssets[i])
+		if a == nil || slices.Index(pics.RefAssets, a.ID) != i || len(sheetCuts(d, b, a, pics.Refs[i])) < 2 {
+			continue
+		}
+		pics.Refs, pics.RefAssets = slices.Insert(pics.Refs, i+1, pics.Refs[i]), slices.Insert(pics.RefAssets, i+1, a.ID)
+		room--
+		i++
+	}
 }
 
 // ownWords are the view phrases of text (cells' words) about asset a (owner 2026-12-01: "Nia watches Tom walk away"
@@ -279,12 +313,12 @@ func ownWords(d magic.Doc, b *magic.Block, a *magic.Asset, cells []sheetCut, tex
 var notOwner = regexp.MustCompile(`(?i)\b(?:watch\w*|sees?|seeing|saw|looks?\s+at|looking\s+at|stares?\s+at|staring\s+at|follow\w*|glances?\s+at|glancing\s+at|and|then|but)\b`)
 
 // roleLine is the role line of tag, the reference picture take of asset a in block b's run, in the model's wording w
-// (API 1.127): a sheet a frame of board d sends as one cell by the cell's words (role_cell, sheetCell), another sheet by its
+// (API 1.127): a sheet a frame of board d sends as cells by the cell's words (role_cell, sheetCell: the asset's view-th row), another sheet by its
 // layout (role; a view named Sheet reads as its kind's), any other view as the asset (role_view); subject is its
 // <Subject k> ("" none), note the asset's note where the model's line has one. "<image2> is the front view of Nia.".
-func roleLine(w refWords, d magic.Doc, b *magic.Block, a *magic.Asset, take, tag, subject, note string) string {
+func roleLine(w refWords, d magic.Doc, b *magic.Block, a *magic.Asset, take, tag, subject, note string, view int) string {
 	key, layout := "role_view", ""
-	if crop, cell := sheetCell(d, b, a, take); crop != nil {
+	if crop, cell := sheetCell(d, b, a, take, view); crop != nil {
 		key, layout = "role_cell", cell
 	} else if l, ok := sheetLayout[a.Kind]; ok && isSheet(a.Views[take]) {
 		key, layout = "role", strings.ReplaceAll(l, "{name}", a.Name)
