@@ -603,7 +603,7 @@ func sentences(parts ...string) string {
 func magicPrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string) string {
 	text := reqString(b.Request, "prompt")
 	if b.Kind == "frame" {
-		text = framePrompt(d, b)
+		text = framePrompt(d, b, mention, refAssets)
 	}
 	for _, a := range d.Assets {
 		name := a.Name
@@ -1209,7 +1209,7 @@ func (s *Service) magicRefs(ctx context.Context, tx pgx.Tx, ownerID, boardID str
 		}
 		return "", nil
 	}
-	for _, r := range reqRefs(b.Request) {
+	for _, r := range panelCast(d, b) { // a panel's: who its words name (a frame run with no panel: every pick)
 		asset, _ := r["asset"].(string)
 		if part := r["part"]; part == "voice" || part == "turn" { // API 1.120: a sound only, on a model that takes them
 			if !audios {

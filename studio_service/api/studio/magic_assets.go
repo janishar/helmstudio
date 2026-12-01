@@ -94,6 +94,24 @@ func assetWho(a *magic.Asset) string {
 	return a.Name
 }
 
+// sheetLayout is what a sheet of each kind shows, in a reference picture's role line (sheetWords' layout; owner
+// 2026-12-01: "describe the image, it is a turnaround image"; Qwen-Image-2.1's prompt rewriter: one role line per
+// input picture).
+var sheetLayout = map[string]string{
+	"character": "the turnaround sheet of {name}: one character shown in several views (top row four full-body views: front, left profile, right profile, back; bottom row three head close-ups: front, turned left, turned right)",
+	"prop":      "the prop sheet of {name}: one object shown in several views (top row four views: front, side, back, top; bottom row a close-up of its detail and the object beside a grey human silhouette for scale)",
+	"place":     "the location sheet of {name}: one place in four panels (wide, reverse angle, key area, top-down plan)",
+}
+
+// pictureWords is the role line of tag, the reference picture take of asset a: a sheet by its layout (a view named
+// Sheet reads as its kind's), any other view as the asset. "<image2> is the turnaround sheet of Nia: …".
+func pictureWords(a *magic.Asset, take, tag string) string {
+	if layout, ok := sheetLayout[a.Kind]; ok && isSheet(a.Views[take]) {
+		return tag + " is " + strings.ReplaceAll(layout, "{name}", a.Name) + "."
+	}
+	return tag + " shows " + a.Name + "."
+}
+
 // sheetStyle is the Look's words a sheet or named view of asset a takes (API 1.127): "Style: <words>." and, a place,
 // "Palette: <colours>." (a person's or a thing's sheet takes no colours: they would tint its plain background); ""
 // without a Look.

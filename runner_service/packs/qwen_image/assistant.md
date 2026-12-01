@@ -80,8 +80,12 @@ Tags: [pack] = this pack's files and tests, [card] = the makers' pages (Sources)
   "Topper's Notes" [card].
 - Name references by position: `<image1>`, `<image2>` ... in the order of `encode.refs` [pack]. An @element mention
   becomes its reference image(s) [pack].
-- For an edit, the makers' example spells out structure, colours, camera position and light [card]; whether to
-  name what to keep is not stated. A short
+- One role line per reference, each on its own, never ranges: "<image1> is the turnaround sheet of Nia: one character
+  shown in several views (…)" [rewriter]. Point at identity ("the girl from <image1>"), don't re-describe a
+  referenced face: describing it makes the model draw it new and lose the likeness [rewriter]. Say counts in positive
+  words ("exactly one girl from <image1> appears, drawn once") [rewriter].
+- For an edit, the makers' example spells out structure, colours, camera position and light [card]; name what stays
+  fixed in one blanket clause [rewriter]. A short
   instruction also works, for example "Change the background to a sunset beach." [card].
 - With references and canvas auto, the output takes the LAST reference's aspect: put the one whose frame you want
   last, or set a fixed size [pack].
@@ -141,7 +145,9 @@ The exact values are the recipes sent with this guide (model.yaml `recipes`); se
   the end) and its key picture as the last reference, after the assets' pictures, with the line "<image n> is a look
   reference for colour, light and texture only"; a sheet takes the Look's words only (a place sheet its colours too).
   Keep a panel's words on the action; the Look carries the style. Each storyboard panel is one run (API 1.127): the
-  frame's words, the panel's camera and action, its assets' sheets as references.
+  frame's words, the panel's camera and action, the sheets of the assets it names (and the frame's place) as
+  references, each with its role line (a sheet by its layout) and "Exactly one Nia from <image2> appears, drawn
+  once, in the single view that suits the camera." (a place: "Show one view of …").
 - Not settings: multi-reference work names each `<imageN>` in the prompt, up to 10 references [pack].
 
 ## Sources
@@ -151,6 +157,8 @@ The exact values are the recipes sent with this guide (model.yaml `recipes`); se
   runner_service/core/nodes.yaml (canvas); runner_service/tests/test_qwen_golden.py;
   docs/reference-notes/qwen.md (old studio, "Measured"); docs/plan/01-concepts.md (mode badge); docs/plan/17-nvidia-quantized.md (licence note);
   deploy/gpu-host/README.md (fp8 sizes); plugins/cinematic-filmmaker/plugin.json, plugins/animator/plugin.json.
+- Rewriter (read 2026-12-01): https://github.com/QwenLM/Qwen-Image-2.1 (prompt_rewrite) and its image-edit system
+  prompt (local copy ~/GenAI/models/Qwen-Image-2.1-PE-I2I/system_prompt.txt).
 - Card (read 2026-11-25; the current pages, not pinned to the pack's revisions):
   https://huggingface.co/Qwen/Qwen-Image-2.1, https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo,
   https://github.com/QwenLM/Qwen-Image-2.1, https://github.com/QwenLM/Qwen-Image-2.1/tree/main/prompt_rewrite.

@@ -47,23 +47,63 @@ func panelHash(d magic.Doc, b *magic.Block, p magic.Panel, look string) string {
 	return inputsHash(d, panelBlock(b, p, look))
 }
 
-// framePrompt is a panel's prompt before the board's names: the sketch sentence for Sketch (none for Film), the
-// frame's words as the scene, the panel's camera and action, then `With @handle` for each asset it picks that the
-// words don't name.
-func framePrompt(d magic.Doc, b *magic.Block) string {
-	text := reqString(b.Request, "prompt")
-	var with []string
-	picked := map[string]bool{}
-	for _, r := range reqRefs(b.Request) {
-		if id, ok := r["asset"].(string); ok {
-			picked[id] = true
-		}
+// panelCast are the picks a frame's panel run sends (owner 2026-12-01: a panel naming no one drew two of everyone): the
+// assets the frame's words or the panel's action name (by @handle or name), its block picks, and the frame's places
+// (the named ones, else all); a frame run with no panel sends every pick.
+func panelCast(d magic.Doc, b *magic.Block) []map[string]any {
+	refs := reqRefs(b.Request)
+	pan, ok := b.Request["panel"].(map[string]any)
+	if !ok {
+		return refs
 	}
+	words := reqString(b.Request, "prompt") + " " + reqString(pan, "action")
+	named := func(a *magic.Asset) bool {
+		return magic.ReplaceMention(words, a.Handle, "") != words ||
+			regexp.MustCompile(`(?i)\b`+regexp.QuoteMeta(a.Name)+`\b`).MatchString(words)
+	}
+	namedPlace := slices.ContainsFunc(refs, func(r map[string]any) bool {
+		a := findAsset(d, reqString(r, "asset"))
+		return a != nil && a.Kind == "place" && named(a)
+	})
+	return slices.DeleteFunc(slices.Clone(refs), func(r map[string]any) bool {
+		a := findAsset(d, reqString(r, "asset"))
+		switch {
+		case a == nil:
+			return false
+		case a.Kind == "place":
+			return namedPlace && !named(a)
+		}
+		return !named(a)
+	})
+}
+
+// framePrompt is a frame's or panel's prompt before the board's names: the sketch sentence for Sketch (none for
+// Film), the frame's words as the scene, the panel's camera and action, `With @handle` for a pick with no picture that
+// the words don't name; then each picture it sends, a role line (pictureWords, by mention's tag) and a line that points
+// at it (owner 2026-12-01, Qwen-Image-2.1's prompt rewriter: point, don't re-describe; once, in positive words).
+func framePrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string) string {
+	text := reqString(b.Request, "prompt")
 	pan, _ := b.Request["panel"].(map[string]any)
 	words := text + " " + reqString(pan, "action")
-	for _, a := range d.Assets {
-		if picked[a.ID] && magic.ReplaceMention(words, a.Handle, "") == words {
-			with = append(with, "@"+a.Handle)
+	var with, roles, cast []string
+	for _, r := range panelCast(d, b) {
+		a := findAsset(d, reqString(r, "asset"))
+		if a == nil {
+			continue
+		}
+		i := slices.Index(refAssets, a.ID)
+		if i < 0 || mention == "" || len(a.Sheet) == 0 {
+			if magic.ReplaceMention(words, a.Handle, "") == words {
+				with = append(with, "@"+a.Handle)
+			}
+			continue
+		}
+		tag := strings.ReplaceAll(mention, "{n}", strconv.Itoa(i+1))
+		roles = append(roles, pictureWords(a, a.Sheet[0], tag))
+		if a.Kind == "place" {
+			cast = append(cast, "Show one view of "+a.Name+" from "+tag+".")
+		} else {
+			cast = append(cast, "Exactly one "+a.Name+" from "+tag+" appears, drawn once, in the single view that suits the camera.")
 		}
 	}
 	feat := ""
@@ -74,7 +114,8 @@ func framePrompt(d magic.Doc, b *magic.Block) string {
 	if reqString(b.Request, "look") == "sketch" {
 		style = sketchWords
 	}
-	return sentences(style, text, reqString(pan, "camera"), reqString(pan, "action"), feat)
+	parts := append([]string{sentences(style, text, reqString(pan, "camera"), reqString(pan, "action"), feat)}, roles...)
+	return strings.Join(slices.DeleteFunc(append(parts, cast...), func(s string) bool { return s == "" }), " ")
 }
 
 // panelStatuses are frame b's panels' statuses in look from its runs mine: each panel's take is the one it picks; it
@@ -350,11 +391,14 @@ func frameShot(w registry.Workflow, d magic.Doc, b *magic.Block) *framePlan {
 			n := len(fp.pics.Refs)
 			subject[a.ID] = len(subject) + 1
 			fp.reads = append(fp.reads, magic.ReadsRef{Tag: tag(n), What: a.Name})
-			note := ""
-			if a.Note != nil && strings.TrimSpace(*a.Note) != "" {
-				note = ", " + strings.TrimRight(strings.TrimSpace(*a.Note), ". ")
+			// owner 2026-12-01: each picture described, a sheet cell by cell (pictureWords)
+			line := fmt.Sprintf("<Subject %d> is %s from %s", subject[a.ID], a.Name, tag(n))
+			if isSheet(a.Views[a.Sheet[0]]) {
+				line += ". " + pictureWords(a, a.Sheet[0], tag(n)) + " " + a.Name + ": "
+			} else {
+				line += ", "
 			}
-			lines = append(lines, fmt.Sprintf("<Subject %d> is %s from %s%s.", subject[a.ID], a.Name, tag(n), note))
+			lines = append(lines, endSentence(strings.TrimRight(line+strings.TrimRight(strings.TrimSpace(deref(a.Note)), ". "), ":, ")))
 		}
 		shot := 0
 		for i, p := range ps {
@@ -364,11 +408,10 @@ func frameShot(w registry.Workflow, d magic.Doc, b *magic.Block) *framePlan {
 			fp.pics.Refs, fp.pics.RefAssets = append(fp.pics.Refs, p.Takes[look]), append(fp.pics.RefAssets, "")
 			n := len(fp.pics.Refs)
 			fp.reads = append(fp.reads, magic.ReadsRef{Tag: tag(n), What: fmt.Sprintf("Panel %d · %s", i+1, lookName[look])})
-			if i == 0 {
-				lines = append(lines, fmt.Sprintf("%s is a storyboard reference for [Shot %d], defining its viewpoint, subject placement and shot order.", tag(n), shot))
-			} else {
-				lines = append(lines, fmt.Sprintf("%s is a storyboard reference for [Shot %d] at %s.", tag(n), shot, timeStamp(starts[i])))
-			}
+			// owner 2026-12-01: "describe the image to minimax in prompt like the panel info"
+			end := starts[i] + float64(p.Length)/fps
+			lines = append(lines, strings.TrimSpace(fmt.Sprintf("%s is the storyboard panel for [Shot %d], %s to %s, defining its viewpoint, subject placement and shot order. %s",
+				tag(n), shot, timeStamp(starts[i]), timeStamp(end), sentences(p.Action, cameraWords(p.Camera)))))
 		}
 		if lim := modelRefs(w); lim != nil && len(fp.pics.Refs) > lim.Images && fp.why == "" {
 			fp.why = fmt.Sprintf("%d pictures: at most %d. Take a panel or an asset off.", len(fp.pics.Refs), lim.Images)
@@ -424,6 +467,14 @@ func frameShot(w registry.Workflow, d magic.Doc, b *magic.Block) *framePlan {
 		fp.pics.Prompt = fp.prompt
 	}
 	return fp
+}
+
+// cameraWords is a panel's camera as words: "Camera: close, low, static"; "" for none.
+func cameraWords(c string) string {
+	if c = strings.TrimSpace(c); c != "" {
+		return "Camera: " + lowerFirst(c)
+	}
+	return ""
 }
 
 // oneLine is text on one line.

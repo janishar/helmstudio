@@ -23,7 +23,8 @@ func TestShotFromPanels(t *testing.T) {
 	sheet, t1, t2, t3 := "aaaaaaaa-1111-4111-8111-111111111111", "11111111-1111-4111-8111-111111111111",
 		"22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"
 	note := "dark hair, a red coat"
-	d := magic.Doc{Target: board, Assets: []*magic.Asset{{ID: "a1", Handle: "mara", Name: "Mara", Sheet: []string{sheet}, Note: &note}}}
+	d := magic.Doc{Target: board, Assets: []*magic.Asset{{ID: "a1", Kind: "character", Handle: "mara", Name: "Mara",
+		Sheet: []string{sheet}, Views: map[string]string{sheet: "Turnaround"}, Note: &note}}}
 	frame := block("frame", 108, `{"prompt":"Night bus stop in the rain, @mara alone","refs":[{"asset":"a1"}]}`)
 	frame.ID, frame.Name = "f1", "Frame 1 · waits"
 	magic.SetPanels(frame, []magic.Panel{
@@ -39,10 +40,16 @@ func TestShotFromPanels(t *testing.T) {
 	if fp.why != "" || strings.Join(fp.pics.Refs, " ") != strings.Join([]string{sheet, t1, t2, t3}, " ") {
 		t.Fatalf("%q %v", fp.why, fp.pics.Refs)
 	}
-	want := "<Subject 1> is Mara from <Picture 1>, dark hair, a red coat.\n" +
-		"<Picture 2> is a storyboard reference for [Shot 1], defining its viewpoint, subject placement and shot order.\n" +
-		"<Picture 3> is a storyboard reference for [Shot 1] at 00:01.500.\n" +
-		"<Picture 4> is a storyboard reference for [Shot 2] at 00:03.000.\n" +
+	// owner 2026-12-01: each picture described: the sheet cell by cell, each panel with its time, action and camera
+	want := "<Subject 1> is Mara from <Picture 1>. <Picture 1> is the turnaround sheet of Mara: one character shown in " +
+		"several views (top row four full-body views: front, left profile, right profile, back; bottom row three head " +
+		"close-ups: front, turned left, turned right). Mara: dark hair, a red coat.\n" +
+		"<Picture 2> is the storyboard panel for [Shot 1], 00:00.000 to 00:01.500, defining its viewpoint, subject placement " +
+		"and shot order. Mara waits under the shelter. Camera: wide, low, push in.\n" +
+		"<Picture 3> is the storyboard panel for [Shot 1], 00:01.500 to 00:03.000, defining its viewpoint, subject placement " +
+		"and shot order. Rain runs down the glass.\n" +
+		"<Picture 4> is the storyboard panel for [Shot 2], 00:03.000 to 00:04.500, defining its viewpoint, subject placement " +
+		"and shot order. She checks the road. Camera: medium.\n" +
 		"[reference generation] Night bus stop in the rain, @mara alone.\n" +
 		"[Shot 1] Wide, low, push in. Mara waits under the shelter.\n" +
 		"At 00:01.500, rain runs down the glass.\n" +

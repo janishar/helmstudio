@@ -338,13 +338,23 @@ func TestEstimateParts(t *testing.T) {
 }
 
 // API 1.127: a panel's prompt is the sketch sentence (Sketch only), the frame's words, the panel's camera and action,
-// then who and where the frame picks that its words don't name; the board's @handles become their names, with their
-// picture's row.
+// then each picture it sends with its role line (a sheet by its layout) and a line pointing at it, once (owner 2026-12-01: a panel
+// naming no one drew two of everyone); a pick with no picture that the words don't name is "With"; the board's
+// @handles become their names, with their picture's row.
 func TestMagicPrompt(t *testing.T) {
-	d := magic.Doc{Target: board, Assets: []*magic.Asset{{ID: "a1", Handle: "mara", Name: "Mara"},
-		{ID: "a2", Handle: "bus-stop", Name: "Bus stop"}}}
-	frame := block("frame", 96, `{"prompt":"Night, rain.","refs":[{"asset":"a1"},{"asset":"a2"}]}`)
+	note := "a girl of 10, yellow raincoat"
+	d := magic.Doc{Target: board, Assets: []*magic.Asset{
+		{ID: "a1", Kind: "character", Handle: "mara", Name: "Mara", Note: &note, Sheet: []string{"m1"}, Views: map[string]string{"m1": "Turnaround"}},
+		{ID: "a2", Kind: "place", Handle: "bus-stop", Name: "Bus stop", Sheet: []string{"s1"}, Views: map[string]string{"s1": "Place sheet"}},
+		{ID: "a3", Kind: "prop", Handle: "fox", Name: "Fox", Sheet: []string{"f1"}, Views: map[string]string{"f1": "Front"}}}}
+	frame := block("frame", 96, `{"prompt":"Night, rain.","refs":[{"asset":"a1"},{"asset":"a2"},{"asset":"a3"}]}`)
 	p := magic.Panel{ID: "p1", Length: 96, Action: "@mara checks the road", Camera: "Wide, low, push in"}
+	empty := magic.Panel{ID: "p2", Length: 96, Action: "Rain on the glass"}
+	mara := "<image1> is the turnaround sheet of Mara: one character shown in several views (top row four full-body " +
+		"views: front, left profile, right profile, back; bottom row three head close-ups: front, turned left, turned right)."
+	once := func(name, tag string) string {
+		return " Exactly one " + name + " from " + tag + " appears, drawn once, in the single view that suits the camera."
+	}
 	cases := []struct {
 		b       *magic.Block
 		mention string
@@ -352,18 +362,37 @@ func TestMagicPrompt(t *testing.T) {
 		want    string
 	}{
 		{panelBlock(frame, p, "film"), "<image{n}>", []string{"a1", "a2"},
-			"Night, rain. Wide, low, push in. Mara <image1> checks the road. With Bus stop <image2>."},
+			"Night, rain. Wide, low, push in. Mara <image1> checks the road. " + mara + " <image2> is the location sheet of " +
+				"Bus stop: one place in four panels (wide, reverse angle, key area, top-down plan)." + once("Mara", "<image1>") +
+				" Show one view of Bus stop from <image2>."},
 		{panelBlock(frame, p, "sketch"), "", []string{"a1"},
 			"A storyboard sketch: loose pencil lines, black and white. Night, rain. Wide, low, push in. Mara checks the road. " +
-				"With Bus stop."}, // a pick with no picture yet is still named
-		{panelBlock(frame, magic.Panel{ID: "p2", Length: 96, Action: "Rain on the glass"}, "film"), "", nil,
-			"Night, rain. Rain on the glass. With Mara, Bus stop."},
-		{block("video", 96, `{"prompt":"@mara runs, @fox follows"}`), "", nil, "Mara runs, @fox follows"},
+				"With Bus stop."}, // a pick with no picture is still named; the fox is not in this panel
+		{panelBlock(frame, magic.Panel{ID: "p3", Length: 96, Action: "The fox and Mara wait"}, "film"), "<image{n}>", []string{"a1", "a3"},
+			"Night, rain. The fox and Mara wait. With Bus stop. " + mara + " <image2> shows Fox." + once("Mara", "<image1>") + once("Fox", "<image2>")},
+		{panelBlock(frame, empty, "film"), "", nil, "Night, rain. Rain on the glass. With Bus stop."},
+		{block("video", 96, `{"prompt":"@mara runs, @fox follows"}`), "", nil, "Mara runs, Fox follows"},
 	}
 	for i, c := range cases {
 		if got := magicPrompt(d, c.b, c.mention, c.refs); got != c.want {
 			t.Errorf("%d:\n got %s\nwant %s", i, got, c.want)
 		}
+	}
+	// the pictures a panel sends: who it names and the place; a frame run with no panel, every pick
+	ids := func(refs []map[string]any) (out []string) {
+		for _, r := range refs {
+			out = append(out, reqString(r, "asset"))
+		}
+		return out
+	}
+	if got := ids(panelCast(d, panelBlock(frame, empty, "film"))); !slices.Equal(got, []string{"a2"}) {
+		t.Error("no one named:", got)
+	}
+	if got := ids(panelCast(d, panelBlock(frame, p, "film"))); !slices.Equal(got, []string{"a1", "a2"}) {
+		t.Error("mara:", got)
+	}
+	if got := ids(panelCast(d, frame)); !slices.Equal(got, []string{"a1", "a2", "a3"}) {
+		t.Error("no panel:", got)
 	}
 }
 

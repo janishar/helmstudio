@@ -44,7 +44,8 @@ func TestMagicLookBook(t *testing.T) {
 	r := e.call(userA, "POST", base+"/run", map[string]any{"revision": board["revision"], "blocks": []string{"f1"}}, 202)
 	run := e.call(userA, "GET", "/v1/studio/runs/"+r["started"].([]any)[0].(map[string]any)["run_id"].(string), nil, 200)
 	in := run["inputs"].(map[string]any)
-	if in["prompt.text"] != "Mara <image1> waits. Look: 35 mm film, soft grain. Palette: rust. <image2> is a look "+
+	if in["prompt.text"] != "Mara <image1> waits. <image1> shows Mara. Exactly one Mara from <image1> appears, drawn "+
+		"once, in the single view that suits the camera. Look: 35 mm film, soft grain. Palette: rust. <image2> is a look "+
 		"reference for colour, light and texture only, not for people or places." ||
 		fmt.Sprint(in["echo.refs"]) != "[map[image:map[take_id:"+face+"]] map[image:map[take_id:"+mood+"]]]" {
 		t.Fatal(in)

@@ -40,7 +40,7 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 	base := "/v1/studio/magic/boards/" + id
 
 	// API 1.127: Draw runs one image run per panel: the frame's words, the panel's camera and action, @mara as her
-	// name and picture's row; each run keeps its panel and look
+	// name and picture's row, the picture's role line and once; each run keeps its panel and look
 	r := e.call(userA, "POST", base+"/run", map[string]any{"revision": 1, "blocks": []string{"f1"}}, 202)
 	if len(r["started"].([]any)) != 2 {
 		t.Fatal(r["started"])
@@ -49,7 +49,8 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 	run2 := r["started"].([]any)[1].(map[string]any)["run_id"].(string)
 	run := e.call(userA, "GET", "/v1/studio/runs/"+runID, nil, 200)
 	inputs := run["inputs"].(map[string]any)
-	if run["workflow_id"] != "echo" || inputs["prompt.text"] != "Night, rain. Wide, low. Mara <image1> waits." ||
+	if run["workflow_id"] != "echo" || inputs["prompt.text"] != "Night, rain. Wide, low. Mara <image1> waits. <image1> shows Mara. Exactly one Mara from "+
+		"<image1> appears, drawn once, in the single view that suits the camera." ||
 		fmt.Sprint(inputs["echo.refs"]) != "[map[image:map[take_id:"+face+"]]]" {
 		t.Fatal(run)
 	}
@@ -140,7 +141,10 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 		t.Fatal(st)
 	}
 	reRun := e.call(userA, "GET", "/v1/studio/runs/"+re["started"].([]any)[0].(map[string]any)["run_id"].(string), nil, 200)
-	if p := reRun["inputs"].(map[string]any)["prompt.text"]; p != "A storyboard sketch: loose pencil lines, black and white. Night, rain. Rain on the glass. With Mara <image1>." {
+	// a panel that names no one sends no one (owner 2026-12-01: it drew two of everyone)
+	if in := reRun["inputs"].(map[string]any); in["prompt.text"] != "A storyboard sketch: loose pencil lines, black and white. Night, rain. Rain on the glass." ||
+		in["echo.refs"] != nil && len(in["echo.refs"].([]any)) != 0 {
+		p := in
 		t.Fatal(p)
 	}
 	e.relay()
