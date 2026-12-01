@@ -16,6 +16,7 @@ import {
   Maximize2,
   Mic,
   Play,
+  RotateCcw,
   SlidersHorizontal,
   Upload,
 } from "lucide-react";
@@ -25,6 +26,8 @@ import { FullScreen } from "@/components/media";
 import { KIND_NAME } from "@/components/magic/icons";
 import { assetMenu, viewMenu, type Act } from "@/components/magic/menus";
 import { VariantField, useModelList, useVariant } from "@/components/magic/request";
+import { SheetBoxes, useDraft } from "@/components/magic/sheet-spec";
+import { bare, kindSpec } from "@/lib/magic-sheet";
 import { message } from "@/lib/api";
 import { useVoice, useVoices } from "@/lib/library";
 import {
@@ -301,6 +304,36 @@ function Body({
     ...(st.more.advanced && { advanced: st.more.advanced }),
     ...(noRef && x.sheet.length && { reference: false }),
   };
+  // API 1.128: the boxes the next sheet is made by: its own, else studio's draft from the scenes, else the default
+  const { draft, fetchDraft } = useDraft(a.board, x);
+  const spec = free ? undefined : (x.spec ?? draft ?? kindSpec(x.kind));
+  const bigSpec = big ? x.specs?.[big] : undefined;
+  const makeSheet = () =>
+    a.views?.(x.id, [], {
+      ...common,
+      width: w,
+      height: h,
+      ...(x.kind !== "character" && detail.trim() && { detail: detail.trim() }),
+      ...(spec && { spec: bare(spec) }),
+    });
+  const usedSection = (
+    <section className="flex min-w-0 flex-col gap-2.5" aria-label="Used in">
+      <h3 className="m-0 text-[13px]">
+        Used in · <span className="mono">{used.length}</span>
+      </h3>
+      <div className="flex flex-wrap gap-1.5">
+        {used.map((b) => (
+          <button key={b.id} type="button" className="rc big lk" onClick={() => onOpen(b.id)}>
+            {b.name.split(" · ")[0]}
+          </button>
+        ))}
+        {!used.length && (
+          <span className="text-[12px] text-t2">Not used yet: pick @{x.handle} in a prompt.</span>
+        )}
+      </div>
+      <MiniBoard act={a} lit={new Set(used.map((b) => b.id))} />
+    </section>
+  );
   const nameOff =
     !named.trim() || !!runOff || isSheet(named) || running.some((r) => r.view === named.trim());
   const addPicture = () => {
@@ -388,6 +421,21 @@ function Body({
                   )
                 }
               />
+              {bigSpec?.layout_off && (
+                <div className="absolute top-1.5 left-1.5 flex items-center gap-1.5">
+                  <span className="ss-pill ss-off">Layout off</span>
+                  <button
+                    type="button"
+                    className="chip bevel rounded-[10px] bg-s4"
+                    disabled={!!runOff || making}
+                    title={runOff ?? (making ? "Being made" : undefined)}
+                    onClick={makeSheet}
+                  >
+                    <RotateCcw size={13} aria-hidden />
+                    Redraw
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 aria-label="Full screen"
@@ -479,6 +527,15 @@ function Body({
           )}
         </section>
         <div className="flex min-w-0 flex-col gap-3">
+          {spec && (
+            <SheetBoxes
+              act={a}
+              x={x}
+              spec={spec}
+              redraft={a.board ? fetchDraft : undefined}
+              side={usedSection}
+            />
+          )}
           {free && (
             <>
               <h3 className="m-0 text-[13px]">Add picture</h3>
@@ -551,14 +608,7 @@ function Body({
                 className="key inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-[12px] whitespace-nowrap"
                 disabled={!!runOff || making}
                 title={runOff ?? (making ? "Being made" : undefined)}
-                onClick={() =>
-                  a.views?.(x.id, [], {
-                    ...common,
-                    width: w,
-                    height: h,
-                    ...(x.kind !== "character" && detail.trim() && { detail: detail.trim() }),
-                  })
-                }
+                onClick={makeSheet}
               >
                 <Images size={13} aria-hidden />
                 Make sheet
@@ -698,24 +748,7 @@ function Body({
               />
             </label>
           )}
-          <section className="flex min-w-0 flex-col gap-2.5" aria-label="Used in">
-            <h3 className="m-0 text-[13px]">
-              Used in · <span className="mono">{used.length}</span>
-            </h3>
-            <div className="flex flex-wrap gap-1.5">
-              {used.map((b) => (
-                <button key={b.id} type="button" className="rc big lk" onClick={() => onOpen(b.id)}>
-                  {b.name.split(" · ")[0]}
-                </button>
-              ))}
-              {!used.length && (
-                <span className="text-[12px] text-t2">
-                  Not used yet: pick @{x.handle} in a prompt.
-                </span>
-              )}
-            </div>
-            <MiniBoard act={a} lit={new Set(used.map((b) => b.id))} />
-          </section>
+          {!spec && usedSection}
         </div>
       </div>
     </div>

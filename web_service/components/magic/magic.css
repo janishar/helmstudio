@@ -359,7 +359,9 @@
   min-width: 0;
 }
 :is(.mg, .mg-side) .scn .hd2 {
-  font: 600 10px/14px "JetBrains Mono", monospace;
+  font:
+    600 10px/14px "JetBrains Mono",
+    monospace;
   color: var(--t1);
   white-space: nowrap;
   overflow: hidden;
@@ -376,7 +378,9 @@
   padding: 12px 14px;
   border-radius: 12px;
   background: var(--in);
-  font: 400 13px/20px "JetBrains Mono", monospace;
+  font:
+    400 13px/20px "JetBrains Mono",
+    monospace;
   white-space: pre-wrap;
   color: var(--t1b);
 }
@@ -403,7 +407,9 @@
   font-weight: 600;
 }
 .mg .stg small {
-  font: 500 10px "JetBrains Mono", monospace;
+  font:
+    500 10px "JetBrains Mono",
+    monospace;
   color: var(--t2);
 }
 .mg .stg.done {
@@ -1244,6 +1250,124 @@
 }
 .mg-add .seg {
   align-self: flex-start;
+}
+
+/* SheetSpec (API 1.128, plan 57; docs/mock/SheetSpec.dc.html; design system SheetSpec): the boxes of the next sheet */
+.mg-add .seg.sm button {
+  height: 26px;
+  padding: 0 9px;
+}
+.mg-add .seg.sm button[disabled] {
+  opacity: 0.4;
+}
+.ss-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ss-from {
+  background: color-mix(in srgb, var(--a1) 22%, var(--s4));
+  color: var(--t1);
+}
+.ss-from svg {
+  color: var(--a1);
+}
+.ss-def {
+  background: var(--s4);
+  color: var(--t2);
+}
+.ss-off {
+  height: 24px;
+  background: #e0a33a;
+  color: #1a1206;
+  font-weight: 700;
+}
+.ss-dg {
+  position: relative;
+  border-radius: 10px;
+  background: var(--g);
+  box-shadow: inset 0 0 0 1px var(--ln);
+}
+.ss-bx {
+  position: absolute;
+  box-sizing: border-box;
+  border: 3px solid var(--g);
+  border-radius: 9px;
+  background: var(--s4);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 3px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 13px;
+  color: var(--t1b);
+  text-align: center;
+  overflow: hidden;
+}
+.ss-bx.dr {
+  background: color-mix(in srgb, var(--a1) 16%, var(--s4));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--a1) 70%, transparent);
+}
+.ss-bx.sel {
+  background: color-mix(in srgb, var(--a1) 26%, var(--s4));
+  box-shadow: inset 0 0 0 2px var(--a1);
+}
+.ss-sc {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 600 9px/15px var(--font-mono);
+  font-style: normal;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--a1);
+  color: var(--on1);
+  white-space: nowrap;
+}
+.ss-pop {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: calc(var(--dgw) + 8px);
+  width: 330px;
+  max-width: calc(100% - var(--dgw) - 8px);
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: 16px 16px 16px 6px;
+  background: var(--s2);
+  box-shadow:
+    0 0 0 1px var(--s5),
+    0 12px 32px rgb(0 0 0 / 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ss-tg {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--s4);
+  font-size: 12px;
+  color: var(--t2);
+}
+.ss-tg.on {
+  background: color-mix(in srgb, var(--a1) 28%, var(--s5));
+  color: var(--t1);
+  box-shadow: inset 0 0 0 1px var(--a1);
+}
+.ss-tg.ss-word {
+  width: 76px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--dash);
+  outline: none;
 }
 
 /* loading */

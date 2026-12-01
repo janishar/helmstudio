@@ -3755,6 +3755,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/magic/boards/{board_id}/assets/{asset_id}/sheet-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * From 1.128: an asset's sheet drafted from its note and the scenes it is in; nothing is stored
+         * @description contracts/README.md, Magic: sheets. The layout from the note (a character: a horse `wide`, a fairy `flying`, a
+         *     snake `serpent`, a mouse `tiny`, else `tall`; a prop `prop`, a place `place`), then a box per pose, state or
+         *     angle its scenes ask for (running, open, in a hand, night), each with its `scene` ("Scene 2"), in the last row;
+         *     no scenes: the layout's default. The asset dialog shows it before Make sheet; Apply is the `asset` op's `spec`.
+         *     404 for an asset not on the board (`unknown asset a9`); 422 for a freeform asset.
+         */
+        get: operations["studioDraftMagicSheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/magic/boards/{board_id}/assets/{asset_id}/voice/design": {
         parameters: {
             query?: never;
@@ -5988,7 +6012,7 @@ export interface components {
             batch_id?: string | null;
             /**
              * Format: uuid
-             * @description from 1.126: the stack it belongs to, set when it is stored: its first parent's when it is a version of that parent (an edit, an upscale, a revoice, a view; never a reference, an export or a baked clip) of its kind, else that of its run's first take of its kind (seeds), else its own id (contracts/README.md, Stacks)
+             * @description from 1.126: the stack it belongs to, set when it is stored: its first parent's when it is a version of that parent (an edit, an upscale, a revoice, a view; never a reference, an export or a baked clip) of its kind, else for a Magic board's run (not Make views) that of the earliest live take of its kind of the same board, block and panel (stack by block), else that of its run's first take of its kind (seeds), else its own id (contracts/README.md, Stacks)
              */
             stack_id: string;
             /** @description from 1.126, only on the items of GET /v1/studio/takes with `stack=true` (absent otherwise): the stack this cover stands for */
@@ -10278,6 +10302,49 @@ export interface components {
             views?: {
                 [key: string]: string;
             };
+            /** @description from 1.128: the boxes of its next sheet (the `asset` op sets it, never `found` or `layout_off`); absent: its kind's default (contracts/README.md, Magic: sheets) */
+            spec?: components["schemas"]["MagicSheetSpec"];
+            /** @description from 1.128, studio's: each sheet take's spec as drawn, with `found` or `layout_off`, by take id (only takes on its sheet); a sheet take without one (made before 1.128) reads as its kind's default spec */
+            specs?: {
+                [key: string]: components["schemas"]["MagicSheetSpec"];
+            };
+        };
+        /** @description from 1.128: one box of a sheet (contracts/README.md, Magic: sheets): a pose or view of the asset, its place and size as fractions of the picture */
+        MagicSheetBox: {
+            /** @description unique in its spec, any case ("Running, side"); a cut panel's input is named "<asset> · <name>" */
+            name: string;
+            /** @description what picks it from a panel's words: front, side, back, top, close-up, reverse, wide, or any word (running, open); `main` the default pick and `face` the face kept with a character's pick (one box each at most; absent: the first box) */
+            tags: string[];
+            /** @description its words in the prompt ("mid-stride, side on, arms pumping"); empty: its name */
+            pose: string;
+            /** @description the scene it was drafted for ("Scene 2") */
+            scene?: string;
+            x: number;
+            y: number;
+            /** @description of its row: a quarter, a third, a half, two thirds, three quarters or the whole (studio snaps a value within 0.02 of one and stores the exact fraction: 0.3333333333333333; anything else is 422) */
+            w: number;
+            /** @description its row's height, the same steps */
+            h: number;
+        };
+        /** @description from 1.128: a box as found on a drawn sheet, fractions of the picture */
+        MagicSheetRect: {
+            x: number;
+            y: number;
+            w: number;
+            h: number;
+        };
+        /** @description from 1.128: a sheet's spec (contracts/README.md, Magic: sheets): boxes in rows, top to bottom, each left to right; a row's boxes are one height and fill the width, the rows fill the height (studio snaps and orders them, x and y from the rows; 422 otherwise) */
+        MagicSheetSpec: {
+            /**
+             * @description the layout it started from: a character tall, wide, flying, serpent or tiny; a prop prop; a place place
+             * @enum {string}
+             */
+            layout: "tall" | "wide" | "flying" | "serpent" | "tiny" | "prop" | "place";
+            boxes: components["schemas"]["MagicSheetBox"][];
+            /** @description studio's, on a drawn sheet: each box where it was really drawn (by box, in order); a frame's cut is this box */
+            found?: components["schemas"]["MagicSheetRect"][];
+            /** @description studio's, on a drawn sheet: true when the panels found did not match the boxes (count or sizes); its panels send the whole picture, the app offers Redraw */
+            layout_off?: boolean;
         };
         /** @description from 1.83: an asset as asset_add gives it: `id` optional (studio makes `a<n>`), `sheet` absent = none */
         MagicAssetNew: {
@@ -10546,6 +10613,8 @@ export interface components {
                 views?: {
                     [key: string]: string;
                 };
+                /** @description from 1.128: the boxes of its next sheet, snapped and checked (`found` and `layout_off` dropped; a layout of another kind or boxes that don't tile is the edit's 422); null takes it off */
+                spec?: components["schemas"]["MagicSheetSpec"] | null;
             };
         } | {
             /** @constant */
@@ -10962,6 +11031,13 @@ export interface components {
              * @default true
              */
             reference?: boolean;
+            /** @description from 1.128: the sheet's boxes (snapped and checked; `found` and `layout_off` ignored); absent: `layout`'s, else the asset's `spec`, else its kind's default. The prompt says the grid in words (contracts/README.md, Magic: sheets). 422 with `layout` too, on a freeform asset (`A freeform asset has no sheet.`), with no sheet among the views (`spec and layout are for a sheet`) or a spec that breaks the rules (`spec: …`) */
+            spec?: components["schemas"]["MagicSheetSpec"];
+            /**
+             * @description from 1.128: the sheet starts from this layout's default boxes; 422 for a layout of another kind (`layout must be one of …`)
+             * @enum {string}
+             */
+            layout?: "tall" | "wide" | "flying" | "serpent" | "tiny" | "prop" | "place";
             /** @description from 1.127, a freeform asset only (422 on another kind): what each picture shows, by its index in `views` (absent or [] views: one picture named `Main`); a picture past the list takes the asset's note; neither is 422 `Main needs a prompt`. More prompts than pictures is 422 `prompts are at most one per view`. A freeform picture is 2K in the board's shape by default; `width` and `height` still win (contracts/README.md, Magic: freeform assets) */
             prompts?: string[];
         };
@@ -11265,6 +11341,8 @@ export interface components {
                 note?: string;
                 /** @description the blocks that @-pick it, speak in its voice, from 1.93 also a dialogue's speaker or a first or last frame of it (lib/magic.ts usedIn: what the asset dialog says before a delete) */
                 used_in: components["schemas"]["MagicId"][];
+                /** @description from 1.128: the boxes of its next sheet (absent: its kind's default) */
+                spec?: components["schemas"]["MagicSheetSpec"];
             }[];
             /** @description from 1.106: the board's Duck music as it plays (absent in the doc: on, -12) */
             ducking?: components["schemas"]["Ducking"];
@@ -17146,6 +17224,35 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioDraftMagicSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.80: a Magic board's UUID (another user's or malformed = 404) */
+                board_id: components["parameters"]["MagicBoardId"];
+                /** @description a character, prop or place of the board */
+                asset_id: components["schemas"]["MagicId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the drafted spec */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MagicSheetSpec"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
             503: components["responses"]["Unavailable"];
         };

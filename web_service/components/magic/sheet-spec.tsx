@@ -1,0 +1,364 @@
+"use client";
+// The boxes of an asset's next sheet (API 1.128, plan 57; docs/mock/SheetSpec.dc.html frames 1-6; design system
+// SheetSpec): a character's layout chips (a prop's and a place's From scenes / Default pill), the boxes drawn to scale
+// with their scene tags, Used in beside them, + Box and Redraft under them; a click opens a box's popup (name, pose,
+// width and height in simple fractions, tags, Remove), a right-click its menu (Edit, Remove). Every change is the
+// asset op's spec, checked first as studio checks it.
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Plus, RotateCcw, Sparkles, X } from "lucide-react";
+import { openMenu } from "@/components/context-menu";
+import { boxMenu, type Act } from "@/components/magic/menus";
+import { api, message, ok } from "@/lib/api";
+import type { Asset } from "@/lib/magic";
+import {
+  FRACTIONS,
+  FRACTION_LABEL,
+  LAYOUTS,
+  LAYOUT_NAME,
+  TAGS,
+  addBox,
+  bare,
+  drafted,
+  layoutSpec,
+  normSpec,
+  removeBox,
+  setHeight,
+  setWidth,
+  type SheetSpec,
+} from "@/lib/magic-sheet";
+
+const TAG = /^[a-z][a-z0-9 -]{0,23}$/;
+const same = (a: number, b: number) => Math.abs(a - b) < 0.001;
+
+/** The asset's sheet drafted by studio from its note and scenes (GET …/sheet-draft); null until it answers or with
+ * no board (a sample). */
+export function useDraft(board: string | undefined, x: Asset) {
+  const [draft, setDraft] = useState<SheetSpec | null>(null);
+  const fetchDraft = () =>
+    board
+      ? ok(
+          api.GET("/v1/studio/magic/boards/{board_id}/assets/{asset_id}/sheet-draft", {
+            params: { path: { board_id: board, asset_id: x.id } },
+          }),
+        ).then((s) => s as SheetSpec)
+      : Promise.reject(new Error("Drafts come with the board"));
+  const want = !!board && x.kind !== "freeform" && !x.spec;
+  useEffect(() => {
+    if (!want) return;
+    let live = true;
+    fetchDraft().then(
+      (s) => live && setDraft(s),
+      () => undefined, // the default shows
+    );
+    return () => {
+      live = false;
+    };
+    // once per asset opened
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [want, x.id]);
+  return { draft, fetchDraft };
+}
+
+export function SheetBoxes({
+  act: a,
+  x,
+  spec,
+  redraft,
+  side,
+}: {
+  act: Act;
+  x: Asset;
+  /** the boxes shown: the asset's spec, else studio's draft, else its kind's default */
+  spec: SheetSpec;
+  /** a fresh draft from the note and the scenes (absent: none here) */
+  redraft?: () => Promise<SheetSpec>;
+  /** Used in, beside the boxes */
+  side: ReactNode;
+}) {
+  const [open, setOpen] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const layouts = LAYOUTS[x.kind] ?? [];
+  const d = a.doc;
+  // the diagram's width: a place's sheet is the board's shape
+  const dgw = x.kind === "place" ? 240 : 200;
+  const ratio = x.kind === "place" ? `${d.target.width} / ${d.target.height}` : "1 / 1";
+  /** the spec stored, when it passes studio's rules; else why, in the popup or under the boxes */
+  const put = (next: SheetSpec | undefined) => {
+    if (!next) return false;
+    const s = bare(next);
+    const why = normSpec(s, x.kind);
+    setError(why);
+    if (why) return false;
+    a.edit({ op: "asset", id: x.id, set: { spec: s } });
+    return true;
+  };
+  const more = addBox(spec);
+  const box = open != null ? spec.boxes[open] : undefined;
+  return (
+    <section className="flex min-w-0 flex-col gap-2" aria-label="Boxes">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="m-0 text-[13px]">Boxes</h3>
+        {layouts.length > 1 ? (
+          <div className="seg sm" role="group" aria-label="Layout">
+            {layouts.map((l) => (
+              <button
+                key={l}
+                type="button"
+                aria-pressed={spec.layout === l}
+                onClick={() => {
+                  setOpen(null);
+                  put(layoutSpec(l));
+                }}
+              >
+                {LAYOUT_NAME[l]}
+              </button>
+            ))}
+          </div>
+        ) : drafted(spec) ? (
+          <span className="ss-pill ss-from">
+            <Sparkles size={12} aria-hidden />
+            From scenes
+          </span>
+        ) : (
+          <span className="ss-pill ss-def">Default</span>
+        )}
+      </div>
+      <div className="relative flex min-w-0 gap-3" style={{ "--dgw": `${dgw}px` } as CSSProperties}>
+        <div
+          className="ss-dg shrink-0"
+          role="list"
+          aria-label="Boxes"
+          style={{ aspectRatio: ratio, width: dgw }}
+        >
+          {spec.boxes.map((b, i) => (
+            <button
+              key={b.name}
+              type="button"
+              role="listitem"
+              aria-label={b.name}
+              aria-current={open === i || undefined}
+              title={b.pose || b.name}
+              className={`ss-bx${b.scene ? " dr" : ""}${open === i ? " sel" : ""}`}
+              style={{
+                left: `${b.x * 100}%`,
+                top: `${b.y * 100}%`,
+                width: `${b.w * 100}%`,
+                height: `${b.h * 100}%`,
+              }}
+              onClick={() => setOpen(open === i ? null : i)}
+              onContextMenu={(e) =>
+                openMenu(
+                  e,
+                  boxMenu(a, x, spec, i, () => setOpen(i)),
+                )
+              }
+            >
+              {b.scene && <i className="ss-sc">{b.scene}</i>}
+              <span>{b.name}</span>
+            </button>
+          ))}
+        </div>
+        <div className="min-w-0 grow">{side}</div>
+        {box && open != null && (
+          <BoxPopup
+            key={`${open}:${box.name}`}
+            spec={spec}
+            i={open}
+            put={put}
+            error={error}
+            onClose={() => {
+              setOpen(null);
+              setError("");
+            }}
+          />
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          className="chip bevel rounded-[10px] bg-s4"
+          disabled={!more}
+          title={more ? undefined : "No room"}
+          onClick={() => {
+            if (put(more)) setOpen(more!.boxes.length - 1);
+          }}
+        >
+          <Plus size={13} aria-hidden />
+          Box
+        </button>
+        <button
+          type="button"
+          className="chip bevel rounded-[10px] bg-s4"
+          disabled={!redraft || busy}
+          onClick={() => {
+            if (!redraft) return;
+            setBusy(true);
+            setOpen(null);
+            redraft()
+              .then((s) => put(s))
+              .catch((e) => setError(message(e)))
+              .finally(() => setBusy(false));
+          }}
+        >
+          <RotateCcw size={13} aria-hidden />
+          Redraft
+        </button>
+        {error && box == null && <span className="text-[12px] text-bad">{error}</span>}
+      </div>
+    </section>
+  );
+}
+
+/** One box (SheetSpec frame 6): name and pose saved as you leave them, sizes and tags at once. */
+function BoxPopup({
+  spec,
+  i,
+  put,
+  error,
+  onClose,
+}: {
+  spec: SheetSpec;
+  i: number;
+  put: (s: SheetSpec | undefined) => boolean;
+  error: string;
+  onClose: () => void;
+}) {
+  const b = spec.boxes[i];
+  const [name, setName] = useState(b.name);
+  const [pose, setPose] = useState(b.pose);
+  const [word, setWord] = useState("");
+  const withBox = (c: Partial<typeof b>): SheetSpec => ({
+    ...spec,
+    boxes: spec.boxes.map((x, j) => (j === i ? { ...x, ...c } : x)),
+  });
+  const [taken, setTaken] = useState(false);
+  const save = () => {
+    const t = name.trim().toLowerCase();
+    const clash = spec.boxes.some((x, j) => j !== i && x.name.toLowerCase() === t);
+    setTaken(clash);
+    if (!clash && (name !== b.name || pose !== b.pose)) put(withBox({ name, pose }));
+  };
+  const tag = (t: string) =>
+    put(withBox({ tags: b.tags.includes(t) ? b.tags.filter((x) => x !== t) : [...b.tags, t] }));
+  const tags = [...TAGS, ...b.tags.filter((t) => !TAGS.includes(t))];
+  const sizes = (n: "Width" | "Height") => (
+    <div className="fld">
+      <span className="lb">{n}</span>
+      <div className="seg sm" role="group" aria-label={n}>
+        {FRACTIONS.map((f, k) => {
+          const next = n === "Width" ? setWidth(spec, i, f) : setHeight(spec, i, f);
+          return (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={same(n === "Width" ? b.w : b.h, f)}
+              disabled={!next}
+              onClick={() => put(next)}
+            >
+              {FRACTION_LABEL[k]}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+  return (
+    <div
+      className="ss-pop"
+      role="dialog"
+      aria-label="Box"
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+        save();
+        onClose();
+      }}
+    >
+      <div className="flex items-center">
+        <b className="text-[13px]">Box</b>
+        <span className="grow" />
+        <button
+          type="button"
+          aria-label="Close"
+          className="grid size-6 place-items-center rounded-md text-t2 hover:text-t1"
+          onClick={() => {
+            save();
+            onClose();
+          }}
+        >
+          <X size={14} aria-hidden />
+        </button>
+      </div>
+      <label className="fld">
+        <span className="lb">Name</span>
+        <input
+          className="in h-8 px-2 text-[12px]"
+          maxLength={40}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => e.key === "Enter" && save()}
+        />
+      </label>
+      <label className="fld">
+        <span className="lb">Pose</span>
+        <textarea
+          className="in min-h-[52px] px-2 py-1.5 text-[12px] leading-[17px]"
+          maxLength={300}
+          value={pose}
+          onChange={(e) => setPose(e.target.value)}
+          onBlur={save}
+        />
+      </label>
+      {sizes("Width")}
+      {sizes("Height")}
+      <div className="fld">
+        <span className="lb">Tags</span>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tags">
+          {tags.map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={b.tags.includes(t)}
+              className={`ss-tg${b.tags.includes(t) ? " on" : ""}`}
+              onClick={() => tag(t)}
+            >
+              {t}
+            </button>
+          ))}
+          <input
+            aria-label="Add a tag"
+            placeholder="+ word"
+            maxLength={24}
+            className="ss-tg ss-word"
+            value={word}
+            onChange={(e) => setWord(e.target.value.toLowerCase())}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              const w = word.trim();
+              if (TAG.test(w) && !b.tags.includes(w)) tag(w);
+              setWord("");
+            }}
+          />
+        </div>
+      </div>
+      {(taken || error) && (
+        <span className="text-[12px] text-bad">{taken ? "Name taken" : error}</span>
+      )}
+      <div>
+        <button
+          type="button"
+          className="chip bevel rounded-[10px] bg-s4 text-bad"
+          disabled={spec.boxes.length < 2}
+          onClick={() => {
+            if (put(removeBox(spec, i))) onClose();
+          }}
+        >
+          Remove
+        </button>
+      </div>
+    </div>
+  );
+}

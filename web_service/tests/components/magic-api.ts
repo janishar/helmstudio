@@ -307,6 +307,16 @@ export const api = {
         return res(200, { revisions: [] });
       case "/v1/studio/hosts":
         return res(200, { hosts: [] });
+      // API 1.128: a prop drafted from its scenes (a box tagged with its scene); anything else its default
+      case "/v1/studio/magic/boards/{board_id}/assets/{asset_id}/sheet-draft": {
+        const x = b && docOf(b).assets.find((y) => y.id === o?.params?.path?.asset_id);
+        if (!x) return res(404, { detail: "unknown asset" });
+        const { kindSpec } = await import("@/lib/magic-sheet");
+        const s = kindSpec(x.kind)!;
+        if (x.kind !== "prop") return res(200, s);
+        s.boxes[5] = { ...s.boxes[5], name: "In a hand", scene: "Scene 2", tags: ["hand"] };
+        return res(200, s);
+      }
     }
     return res(404, { detail: "Not found." });
   },

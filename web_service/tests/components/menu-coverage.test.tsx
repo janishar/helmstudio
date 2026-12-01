@@ -9,6 +9,7 @@ import { coverage } from "./coverage";
 import type { Item } from "@/components/context-menu";
 import {
   assetMenu,
+  boxMenu,
   lookMenu,
   moodMenu,
   blockMenu,
@@ -35,6 +36,7 @@ import { magicMenu, magicPress } from "@/components/magic/press";
 import { asked, type Asked, type Outcome } from "@/lib/assistant";
 import { joins, type Doc } from "@/lib/magic";
 import { sampleBoard } from "@/lib/magic-fixture";
+import { kindSpec } from "@/lib/magic-sheet";
 import type { S } from "@/lib/api";
 
 const MODELS: Act["models"] = (k) =>
@@ -163,6 +165,8 @@ function magicMenus(): Item[][] {
       ...x.sheet.map((t) =>
         viewMenu(a, { ...x, views: { ...x.views, [t]: "Turnaround" } }, t, () => undefined),
       ),
+      // API 1.128: a box of its next sheet
+      ...(x.kind === "freeform" ? [] : [boxMenu(a, x, kindSpec(x.kind)!, 0, () => undefined)]),
     ]),
     // API 1.127: the Look chip and a mood picture
     lookMenu(looked),

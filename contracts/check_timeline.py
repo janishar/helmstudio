@@ -1629,7 +1629,7 @@ def check_magic_replay(registry: Registry) -> None:
         if "error" not in c["expect"] and (errs := list(magic_doc.iter_errors(c["expect"]))):
             fail(f"{name} {c['description']!r}: not a MagicDoc: {errs[0].json_path}: {errs[0].message}")
     print(f"ok   {name} documents are MagicDocs")
-    # 1.128: sheet specs (replayed by studio's own tests; the web's once it reads them)
+    # 1.128: sheet specs (replayed by studio's and the web's own tests)
     name = "fixtures/magic/edits.sheets.json"
     fx = json.loads((HERE / name).read_text())
     for c in [{"description": "documents." + k, "expect": v} for k, v in fx["documents"].items()] + fx["cases"]:
