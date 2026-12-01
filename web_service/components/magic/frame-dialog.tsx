@@ -354,7 +354,7 @@ function Body({
                     {x.line && <span className="text-t2"> · “{x.line}”</span>}
                     {x.camera && <span className="text-t2"> · {x.camera}</span>}
                   </span>
-                  <span className="mono text-[11px] text-t2">{secs(x.length, fps)}</span>
+                  <span className="mono shrink-0 text-[11px] whitespace-nowrap text-t2">{secs(x.length, fps)}</span>
                   {st === "running" && <span className="mst run">Drawing</span>}
                   <button
                     type="button"
