@@ -40,11 +40,12 @@
   with lyrics and sections; Sound makes effects from words or for a video. Call characters and places by name
   with `@`, and set a look (film, camera, colour, lighting) once. Each setting chip under the prompt opens a small
   popup; one button opens them all.
-- **Direct a film in Magic.** A board of lanes in time: the characters, props and places with their views, a
-  storyboard in the film's own style, the shots, and voice and music tied to them. Every block shows a preview and
-  can be rerun, stopped or set louder or quieter. Play plays the board as a rough cut; Export makes the MP4 in one
-  step, or Send to Timeline cuts it further. Ask the Assistant and its built-in Magic director plans the board, makes
-  the views, frames and shots, and gives each speaking character a voice.
+- **Direct a film in Magic.** A board run like a film: a script broken down into characters, props, places and
+  freeform assets, each drawn as one sheet whose grid fits it (save your own as a layout); storyboard panels (Action,
+  Line, Camera) that send the sheet view their words name; Play as an animatic; then the shots, and voice and music
+  tied to them. Every block shows a preview and can be rerun, stopped or set louder or quieter. Export makes the MP4
+  in one step, or Send to Timeline cuts it further. Ask the Assistant and its built-in Magic director breaks down the
+  script, makes the sheets, panels and shots, and gives each speaking character a voice.
 - **Change the size and frame rate later.** A Magic board or a Timeline sequence takes a new size (9:16 1080 × 1920
   among the presets) and any frame rate after it is made, in one undoable edit; shots made at the old size are fitted
   and scaled, with a badge and Run again at the new size. Each clip or block can fit on its own (Fit, Fill, Fit width,
@@ -77,8 +78,9 @@
   **Graph** on a node canvas. Editing one edits the other.
 - **Run pipelines while you are away.** Chain workflows and run them over a list. Agent nodes judge each take
   against your checklist, rewrite the prompt and retry, and learn from the takes you keep.
-- **Keep everything in the Gallery.** Every take keeps the exact settings and inputs that made it. Send any take to
-  Create, a pipeline or the timeline.
+- **Keep everything in the Gallery.** Every take keeps the exact settings and inputs that made it: **What went in**
+  shows them, **Compare with original** wipes an edit against its source. Send any take to Create, a pipeline or the
+  timeline.
 - **Cut on the Timeline.** Put takes in a sequence, direct new shots and voice lines in place, trim, blade and
   ripple, and export an MP4. Clone a sequence to try another cut; an untitled one is named from its shots.
 - **Right-click anything.** Clips, takes, Magic blocks, nodes, chat answers, models and list rows each have their own menu with
@@ -100,7 +102,7 @@
 ## A look inside
 
 <p><img src="docs/images/readme/magic.jpg" alt="Magic board The Last Tide: the assets row, storyboard frames, three shots with their joins, Mara's voice lines, the music and sound lanes, the floating player and Shot 2's side panel" width="100%"></p>
-<p><b>Magic.</b> Direct a short film on one board: characters and places, a storyboard, shots, voice, music and sound in lanes, played as a rough cut and exported in one step.</p>
+<p><b>Magic.</b> Direct a short film on one board: characters and places, a storyboard, shots, voice, music and sound in lanes, played as an animatic and exported in one step.</p>
 
 <table>
   <tr>
@@ -141,7 +143,7 @@ own licence.
 | [Qwen Image 2.1](https://helmstudio.in/models/qwen-image/) | Images, edits | Base, Turbo | Base, Turbo, fp8 |
 | [MiniMax H3 Image](https://helmstudio.in/models/minimax-h3-image/) | Images, edits | Base | Base, fp8 |
 | [LTX-2.5](https://helmstudio.in/models/ltx/) | Video with sound | Distilled, Dev (MLX) | Distilled fp8, Dev int8 |
-| [MiniMax H3](https://helmstudio.in/models/minimax-h3/) | Video with sound | Base (native `h3`) | Base fp8 (SGLang) |
+| [MiniMax H3](https://helmstudio.in/models/minimax-h3/) | Video with sound | Base (native `h3`), Turbo 8 and Turbo 4 LoRAs | Base fp8 (SGLang) |
 | [Qwen3-TTS](https://helmstudio.in/models/qwen3-tts/) | Voice-over, voice design, dialogue | Custom voice, Voice design | Custom voice, Voice design |
 | [ZONOS3](https://helmstudio.in/models/zonos3/) | Voice-over, dialogue | Mini | Mini |
 | ACE-Step 1.5 | Songs with lyrics | 2B turbo, XL turbo | 2B turbo, XL turbo |

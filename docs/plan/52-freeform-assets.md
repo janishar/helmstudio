@@ -2,7 +2,7 @@
 
 Owner, 2026-12-01: "how about adding a free kind, which allows to generate it freely, i can use it to character, prop,
 place, or anything else", then "yes plan it after angle pick and name it freeform". Build after the panel angle pick
-(alpha.10, panels pick the sheet cell from their words) lands. Status: **planned**, decisions taken (below), not built.
+(alpha.10, panels pick the sheet cell from their words) lands. Status: **built** (alpha.10 row 33).
 
 ## The idea
 

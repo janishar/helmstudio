@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.1.0-alpha.10 (2026-12-02)
+
+Magic as film pre-production: sheets, storyboard panels and an animatic before the shots.
+
+**Breaking:** Magic boards made before 0.1.0-alpha.10 are removed; their takes stay in the Gallery.
+
+### What's new
+
+- **Magic pre-production.** A board runs like a film: script, breakdown, Look book, character, prop and place sheets,
+  storyboard panels (Action, Line, Camera), Play as an animatic, then shots. One Look per board on every picture and
+  shot. The Assistant breaks a script down into assets, sheets, frames and panels.
+- **Dynamic sheets.** Each sheet's grid fits its subject (Tall, Wide, Flying, Serpent, Tiny; Prop; Place), drawn as one
+  picture and cut on its own lines. **Save as layout** keeps your own grid for the next assets of that kind.
+- **Freeform assets.** A fourth asset kind with no sheet: pictures from their own prompts, for anything that is not a
+  person, object or place, or for your own pictures.
+- **Angle pick.** A panel's words pick the sheet view it sends: "from behind" the back, "in profile" the side,
+  "close-up" the head, "reverse angle" a place's reverse.
+- **MiniMax H3 Turbo 4 for References** (4 steps), the default in Magic and the Assistant; picking a LoRA sets its
+  steps.
+- **What went in** and **Compare with original** on any take: the prompt, every picture, video and sound sent (a sheet
+  cell named), and an A/B wipe against the original. From the Gallery, Create, Magic, the Timeline and batch review.
+- **Block dialog without scrolling.** One screen: settings as dropdowns in the top bar, the prompt filling its column,
+  references as a grid.
+- **Stack by block.** Every take of the same Magic panel or shot is one Gallery stack.
+- **The Assistant:** a model chip (model, thinking, context), the model's real window (1M for API providers), cache
+  reads counted, and on Your Claude subscription its prompt counted once.
+- **Music, sound and voice prompts** follow their makers' official guides; MiniMax Music 3 gets Key and BPM.
+- **Faster tests:** the full contract suite in about 18 min (was 23).
+- **Fixes:** panels no longer draw two of each person or paste sheets together, Redraw takes stay on their panel, open
+  dialogs follow the board, a block with no model runs a real one (not Echo), sheets cut as drawn, a name holding a pick
+  word no longer fails Run panels, and more.
+- The Assistant and `helm mcp` can do all of the above.
+
+### Known limits
+
+Same as 0.1.0-alpha.9, and:
+
+- MiniMax H3 References time estimates run 2 to 2.5 times low.
+- Turbo 4 for References has not been run on an NVIDIA GPU yet.
+- Sheet box picks ignore time of day.
+- Close camera words lose to full-body crops.
+
 ## 0.1.0-alpha.9 (2026-11-30)
 
 Revoice and Upscale a video take, a calmer Gallery, and an Assistant that drives the whole app.
