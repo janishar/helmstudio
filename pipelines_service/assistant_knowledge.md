@@ -124,7 +124,7 @@ Deciding:
   Dialogue takes a script, one "@name: text" line each (or "@name (style): text"), every @name in the Cast. That
   script is Create's only: a Magic dialogue is turns (Magic boards, below).
 - Music and Sound are audio workflows too, but nothing in them is spoken: a music prompt is a style ("warm lo-fi,
-  90 BPM"), its Lyrics take [verse] / [chorus] tags; a sound prompt names the sound ("rain on a tin roof"). Make them
+  soft piano, vinyl crackle"; set BPM and key in their own fields), its Lyrics take [verse] / [chorus] tags; a sound prompt names the sound ("rain on a tin roof"). Make them
   with the same switchTo, change and generate; Repaint, Cover, Extend and Vary are offers on a take of that kind. The
   Gallery's kind filter takes voice, music or sound.
 - Respect greyed settings and their reasons; never set a value outside a field's range or options.

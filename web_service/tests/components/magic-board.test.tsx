@@ -186,8 +186,7 @@ describe("the board", () => {
     });
     expect(lyrics.value).toBe("la la");
     fireEvent.click(within(big).getByRole("button", { name: "Done" }));
-    expect(within(dlg).getByText("MiniMax Music 3 can't take a key")).toBeTruthy();
-    expect(within(dlg).getByRole("combobox", { name: "Key" }).matches(":disabled")).toBe(true);
+    expect(within(dlg).getByRole("combobox", { name: "Key" }).matches(":disabled")).toBe(false);
     pickModel(dlg, "ACE-Step 1.5");
     expect(within(dlg).getByRole("combobox", { name: "Key" }).matches(":disabled")).toBe(false);
     fireEvent.change(within(dlg).getByRole("combobox", { name: "Key" }), {

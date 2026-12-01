@@ -79,12 +79,11 @@
             "prompt",
             "lyrics",
             "length",
+            "key",
+            "bpm",
             "seed"
           ],
-          "greyed": {
-            "key": "MiniMax Music 3 can't take a key",
-            "bpm": "MiniMax Music 3 can't take a BPM"
-          },
+          "greyed": {},
           "seconds": 4.9,
           "advanced": []
         }

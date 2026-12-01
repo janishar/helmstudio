@@ -13,9 +13,7 @@ def test_music_and_a_sound_from_a_shot(api):
     kinds = {k["kind"]: k for k in ok(api.get(KINDS))["kinds"]}
     assert kinds["music"]["fields"] == ["prompt", "lyrics", "length", "key", "bpm", "seed"]
     music = kinds["music"]["models"][0]
-    assert music["workflow_id"] == "echo-music" and music["greyed"] == {
-        "key": "Echo music can't take a key"
-    }
+    assert music["workflow_id"] == "echo-music" and music["greyed"] == {}
     sound = kinds["sound"]["models"][0]
     assert sound["workflow_id"] == "echo-sound"
     assert sound["video"]["workflow_id"] == "echo-sound-video" and "from" in sound["fields"]

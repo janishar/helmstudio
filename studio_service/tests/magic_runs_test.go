@@ -293,7 +293,7 @@ func TestMagicMusicAndSound(t *testing.T) {
 		}
 	}
 	if m := runs["m1"]; m["workflow_id"] != "echo-music" || flatInputs(m) != "music.bpm=72 music.instrumental=false "+
-		"music.lyrics=[verse]\nla music.seconds=4 music.seed=-1 prompt.text=soft rain" {
+		"music.lyrics=[verse]\nla music.seconds=4 music.seed=-1 prompt.text=soft rain Key: D minor." {
 		t.Fatal(flatInputs(m))
 	}
 	x := runs["x1"]

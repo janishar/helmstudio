@@ -218,6 +218,11 @@ func magicKinds(ws []registry.Workflow) dto.MagicKinds {
 				}
 				fields = slices.DeleteFunc(slices.Clone(magicKindFields[kind]), func(f string) bool { return !slices.Contains(fields, f) })
 			}
+			if kind == "music" && slices.Contains(fields, "prompt") { // key and BPM go into the style when the model has no setting
+				fields = slices.DeleteFunc(slices.Clone(magicKindFields[kind]), func(f string) bool {
+					return !slices.Contains(fields, f) && f != "key" && f != "bpm"
+				})
+			}
 			greyed := map[string]string{}
 			refs := modelRefs(w)
 			for _, f := range magicKindFields[kind] {
@@ -817,6 +822,22 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 	if path, p, ok := param("bpm"); ok {
 		if v, ok := reqNumber(req, "bpm"); ok && v > 0 {
 			inputs[path] = onGrid(v, p)
+		}
+	}
+	// a music model without key or BPM settings (MiniMax Music 3) gets them in its style, as its maker writes them
+	// ("BPM: 96. Key: C major."; huggingface.co/MiniMaxAI/MiniMax-Music3; they were dropped before, 2026-12-01)
+	if path, _, ok := param("prompt"); ok && b.Kind == "music" {
+		var extra []string
+		if _, _, has := param("bpm"); !has {
+			if v, ok := reqNumber(req, "bpm"); ok && v > 0 {
+				extra = append(extra, fmt.Sprintf("BPM: %g.", math.Round(v)))
+			}
+		}
+		if _, _, has := param("key"); !has && reqString(req, "key") != "" {
+			extra = append(extra, "Key: "+reqString(req, "key")+".")
+		}
+		if text, _ := inputs[path].(string); len(extra) > 0 {
+			inputs[path] = strings.TrimSpace(text + " " + strings.Join(extra, " "))
 		}
 	}
 	if path, _, ok := param("from"); ok {

@@ -4934,8 +4934,9 @@ later phase of the same version.
 ### Magic: music and sound (API 1.85; plan 39 phase H; normative)
 
 - **The kinds.** Music's shared fields, in form order: prompt (the style), lyrics, length, key, bpm, seed; Sound's:
-  from, prompt, length, seed. A field a model can't fill is greyed as before (`MiniMax Music 3 can't take a key`,
-  `Stable Audio 3 Small-SFX can't take a shot's video`). Standard blocks: MiniMax Music 3 (`minimax-music3`,
+  from, prompt, length, seed. A field a model can't fill is greyed as before (`Stable Audio 3 Small-SFX can't take a shot's video`);
+  a music model with no key or BPM setting (MiniMax Music 3) still offers both: they go into its style (`quiet piano BPM: 72.
+  Key: D minor.`, as its maker writes them). Standard blocks: MiniMax Music 3 (`minimax-music3`,
   `default: true`: the owner's default), ACE-Step 1.5 (`ace-step-music`; XL or 2B under Advanced, its variant),
   Stable Audio 3 Small-SFX (`sa3-sound`), MMAudio (`mmaudio-sound` and `mmaudio-video`); the fake host's Echo music,
   Echo sound and Echo sound from a video. A kind's models are listed default first, then the fastest declared.

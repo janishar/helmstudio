@@ -87,7 +87,7 @@ func framePrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string
 	action := reqString(pan, "action")
 	words := text + " " + action
 	subjects := strings.HasPrefix(mention, "<Picture")
-	var with, roles, cast []string
+	var with, roles, cast, tags []string
 	for _, r := range panelCast(d, b) {
 		a := findAsset(d, reqString(r, "asset"))
 		if a == nil {
@@ -101,6 +101,7 @@ func framePrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string
 			continue
 		}
 		tag := strings.ReplaceAll(mention, "{n}", strconv.Itoa(i+1))
+		tags = append(tags, tag)
 		if subjects { // MiniMax H3 Image (ref-en): the picture defines a <Subject N>, which the scene then names
 			k := "<Subject " + strconv.Itoa(len(roles)+1) + ">"
 			desc := ""
@@ -124,6 +125,20 @@ func framePrompt(d magic.Doc, b *magic.Block, mention string, refAssets []string
 		} else {
 			cast = append(cast, "Exactly one "+a.Name+" from "+tag+" appears, drawn once, in the single view that suits the camera.")
 		}
+	}
+	if len(roles) > 0 { // the pictures are material, not the canvas (owner 2026-12-01: "yes add it")
+		note := "A new picture; the subjects come from their pictures, which are not the canvas."
+		if !subjects {
+			list := tags[0] + " is"
+			if len(tags) > 1 {
+				list = strings.Join(tags[:len(tags)-1], ", ") + " and " + tags[len(tags)-1] + " are"
+			}
+			note = "A new picture: " + list + " reference material only (their look and layout), not the canvas."
+		}
+		cast = append([]string{note}, cast...)
+	}
+	if len(roles) > 0 { // a sheet's grid is copied as a grid (owner 2026-12-01: panel 1 came back as the place sheet's 4 panels)
+		cast = append(cast, "The result is one single full-frame picture of this moment, a new shot, laid out as one image.")
 	}
 	feat := ""
 	if len(with) > 0 {

@@ -49,8 +49,8 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 	run2 := r["started"].([]any)[1].(map[string]any)["run_id"].(string)
 	run := e.call(userA, "GET", "/v1/studio/runs/"+runID, nil, 200)
 	inputs := run["inputs"].(map[string]any)
-	if run["workflow_id"] != "echo" || inputs["prompt.text"] != "Night, rain. Wide, low. Mara <image1> waits. <image1> shows Mara. Exactly one Mara from "+
-		"<image1> appears, drawn once, in the single view that suits the camera." ||
+	if run["workflow_id"] != "echo" || inputs["prompt.text"] != "Night, rain. Wide, low. Mara <image1> waits. <image1> shows Mara. A new picture: <image1> is reference material only (their look and layout), not the canvas. Exactly one Mara from "+
+		"<image1> appears, drawn once, in the single view that suits the camera. The result is one single full-frame picture of this moment, a new shot, laid out as one image." ||
 		fmt.Sprint(inputs["echo.refs"]) != "[map[image:map[take_id:"+face+"]]]" {
 		t.Fatal(run)
 	}

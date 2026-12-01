@@ -358,11 +358,8 @@ export const FAKE_KINDS: Kinds = {
           workflow_id: "minimax-music3",
           name: "MiniMax Music 3",
           title: "MiniMax Music 3",
-          fields: ["prompt", "lyrics", "length", "seed"],
-          greyed: {
-            key: "MiniMax Music 3 can't take a key",
-            bpm: "MiniMax Music 3 can't take a BPM",
-          },
+          fields: ["prompt", "lyrics", "length", "key", "bpm", "seed"],
+          greyed: {},
           seconds: 4.9,
           advanced: [],
         },

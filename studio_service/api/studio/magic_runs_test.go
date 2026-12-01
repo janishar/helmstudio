@@ -64,9 +64,9 @@ func TestStandardInputsPerPack(t *testing.T) {
 		{"zonos3.", "mac.native", "zonos3-voice-over", "voice", `{"line":"Hi."}`, magicPics{}, voice,
 			`prompt.text=Hi. seed.seed=42 speak.voice=map[voice_id:` + voice + `]`},
 		// API 1.85, music and sound: 8 s on each length param's grid and bounds (MiniMax's and ACE-Step's least is
-		// 10 s); empty lyrics are an instrumental; a key only when the param has it; MiniMax takes no key or BPM
+		// 10 s); empty lyrics are an instrumental; a key only when the param has it; MiniMax has no key or BPM setting: they go into its style (2026-12-01)
 		{"minimax-music3.", "mac.torch", "minimax-music3", "music", `{"prompt":"quiet piano","key":"D minor","bpm":72}`, magicPics{}, "",
-			`lm.instrumental=true lm.lyrics= lm.seconds=10 prompt.text=quiet piano seed.seed=42`},
+			`lm.instrumental=true lm.lyrics= lm.seconds=10 prompt.text=quiet piano BPM: 72. Key: D minor. seed.seed=42`},
 		{"ace-step.", "mac.torch", "ace-step-music", "music", `{"prompt":"piano","lyrics":"[verse] la","key":"D minor","bpm":72.4}`, magicPics{}, "",
 			`prompt.text=piano seed.seed=42 song.bpm=72 song.instrumental=false song.key=D minor song.lyrics=[verse] la song.seconds=10`},
 		{"ace-step.", "mac.torch", "ace-step-music", "music", `{"prompt":"piano","key":"H major"}`, magicPics{}, "",
@@ -363,13 +363,13 @@ func TestMagicPrompt(t *testing.T) {
 	}{
 		{panelBlock(frame, p, "film"), "<image{n}>", []string{"a1", "a2"},
 			"Night, rain. Wide, low, push in. Mara <image1> checks the road. " + mara + " <image2> is the location sheet of " +
-				"Bus stop: one place in four panels (wide, reverse angle, key area, top-down plan)." + once("Mara", "<image1>") +
-				" Show one view of Bus stop from <image2>."},
+				"Bus stop: one place in four panels (wide, reverse angle, key area, top-down plan). A new picture: <image1> and <image2> are reference material only (their look and layout), not the canvas." + once("Mara", "<image1>") +
+				" Show one view of Bus stop from <image2>. The result is one single full-frame picture of this moment, a new shot, laid out as one image."},
 		{panelBlock(frame, p, "sketch"), "", []string{"a1"},
 			"A storyboard sketch: loose pencil lines, black and white. Night, rain. Wide, low, push in. Mara checks the road. " +
 				"With Bus stop."}, // a pick with no picture is still named; the fox is not in this panel
 		{panelBlock(frame, magic.Panel{ID: "p3", Length: 96, Action: "The fox and Mara wait"}, "film"), "<image{n}>", []string{"a1", "a3"},
-			"Night, rain. The fox and Mara wait. With Bus stop. " + mara + " <image2> shows Fox." + once("Mara", "<image1>") + once("Fox", "<image2>")},
+			"Night, rain. The fox and Mara wait. With Bus stop. " + mara + " <image2> shows Fox. A new picture: <image1> and <image2> are reference material only (their look and layout), not the canvas." + once("Mara", "<image1>") + once("Fox", "<image2>") + " The result is one single full-frame picture of this moment, a new shot, laid out as one image."},
 		{panelBlock(frame, empty, "film"), "", nil, "Night, rain. Rain on the glass. With Bus stop."},
 		// MiniMax H3 Image (ref-en): each picture a <Subject N> taken from it, the scene naming it, once in a single pose
 		{panelBlock(frame, p, "film"), "<Picture {n}>", []string{"a1", "a2"},
@@ -377,7 +377,7 @@ func TestMagicPrompt(t *testing.T) {
 				"(top row four full-body views: front, left profile, right profile, back; bottom row three head close-ups: " +
 				"front, turned left, turned right). <Subject 2> is Bus stop, taken from <Picture 2>, the location sheet of " +
 				"Bus stop: one place in four panels (wide, reverse angle, key area, top-down plan). Night, rain. Wide, low, " +
-				"push in. <Subject 1> checks the road. <Subject 1> appears exactly once, in a single pose. Show one view of <Subject 2>."},
+				"push in. <Subject 1> checks the road. A new picture; the subjects come from their pictures, which are not the canvas. <Subject 1> appears exactly once, in a single pose. Show one view of <Subject 2>. The result is one single full-frame picture of this moment, a new shot, laid out as one image."},
 		{block("video", 96, `{"prompt":"@mara runs, @fox follows"}`), "", nil, "Mara runs, Fox follows"},
 	}
 	for i, c := range cases {
@@ -422,7 +422,7 @@ func TestMagicMusicAndSound(t *testing.T) {
 		got[k.Kind] = strings.Join(models, "; ")
 	}
 	want := map[string]string{
-		"music": "minimax-music3[prompt lyrics length seed]map[bpm:MiniMax Music 3 can't take a BPM key:MiniMax Music 3 can't take a key]; " +
+		"music": "minimax-music3[prompt lyrics length key bpm seed]map[]; " +
 			"ace-step-music[prompt lyrics length key bpm seed]map[]",
 		"sound": "sa3-sound[prompt length seed]map[from:Stable Audio 3 Small-SFX can't take a shot's video]; " +
 			"mmaudio-sound[from prompt length seed]map[] video mmaudio-video",
