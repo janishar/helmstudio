@@ -501,7 +501,8 @@ type AgentPanel struct {
 	Status string            `json:"status"`
 }
 
-// Reads is what a shot made from a frame sends its model (API 1.127): the prompt and each picture's tag and what it is.
+// Reads is what a shot made from a frame (and, plan 54, a picture or shot with no take yet) sends its model (API
+// 1.127): the prompt and each picture's tag and what it is.
 type Reads struct {
 	Prompt string     `json:"prompt"`
 	Refs   []ReadsRef `json:"refs"`

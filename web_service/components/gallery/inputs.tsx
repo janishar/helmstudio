@@ -12,13 +12,16 @@ import { FullScreen } from "@/components/media";
 type Sent = Pick<S<"MadeWithSent">, "take_id" | "tag" | "crop" | "cell">;
 type Crop = S<"ImageCrop">;
 
-/** A cell's thumb: the picture scaled so the cell fills its width, placed on the cell (Gallery2 8A: 400% auto at
- * 100% 0 for a back view). */
-export function cutStyle(c: Crop): React.CSSProperties {
-  const at = (p: number, s: number) => (s >= 1 ? 0 : (p / (1 - s)) * 100);
+/** A cell's thumb: the sheet scaled so the cell covers the 84 × 52 thumb, centred across, top kept (the head shows);
+ * W × H is the sheet's own size. */
+export function cutStyle(c: Crop, W: number, H: number): React.CSSProperties {
+  const cw = c.w * W;
+  const ch = c.h * H;
+  const s = Math.max(84 / cw, 52 / ch);
+  const px = (n: number) => `${+n.toFixed(2)}px`;
   return {
-    backgroundSize: `${+(100 / c.w).toFixed(3)}% auto`,
-    backgroundPosition: `${+at(c.x, c.w).toFixed(3)}% ${+at(c.y, c.h).toFixed(3)}%`,
+    backgroundSize: `${px(W * s)} ${px(H * s)}`,
+    backgroundPosition: `${px(-c.x * W * s + (84 - cw * s) / 2)} ${px(-c.y * H * s)}`,
   };
 }
 
@@ -50,7 +53,7 @@ export function Inputs({ sent }: { sent: Sent[] | undefined }) {
                 className={`relative block h-[52px] w-[84px] rounded-[9px_9px_9px_4px] bg-s3 bg-cover bg-center bg-no-repeat shadow-[inset_0_0_0_1px_rgba(255,255,255,.15)] group-hover:outline-2 group-hover:outline-offset-1 group-hover:outline-a1 ${t?.kind === "audio" ? "grid place-items-center text-[#86cdea]" : ""}`}
                 style={{
                   ...(pic && { backgroundImage: `url("${pic}")` }),
-                  ...(s.crop && cutStyle(s.crop)),
+                  ...(s.crop && t?.width && t.height && cutStyle(s.crop, t.width, t.height)),
                   ...(t?.kind === "audio" && {
                     background: "color-mix(in srgb, #86cdea 20%, var(--s3))",
                   }),

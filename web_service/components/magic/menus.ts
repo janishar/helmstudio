@@ -107,6 +107,7 @@ import {
   type TransitionKind,
   EST_S,
   estText,
+  panelTake,
 } from "@/lib/magic";
 import { isSheet, viewName } from "@/lib/magic-assets";
 import { makeFrameOps } from "@/lib/magic-script";
@@ -2057,12 +2058,17 @@ export function panelMenu(a: Act, b: Block, id: string): { title: string; items:
         keys: "↵",
         onPick: () => (a.openPanel ? a.openPanel(b.id, id) : a.open(b.id)),
       },
-      {
-        id: "panel.what_went_in",
-        label: "What went in",
-        icon: FileText,
-        onPick: () => (a.whatWentIn ? a.whatWentIn(b.id, id) : a.open(b.id)),
-      },
+      // plan 54: a drawn panel only (an undrawn one sends its frame's run, not its own)
+      ...(p && panelTake(b, p, a.takes)
+        ? [
+            {
+              id: "panel.what_went_in",
+              label: "What went in",
+              icon: FileText,
+              onPick: () => (a.whatWentIn ? a.whatWentIn(b.id, id) : a.open(b.id)),
+            },
+          ]
+        : []),
       gate(a, {
         id: "panel.redraw",
         label: "Redraw",

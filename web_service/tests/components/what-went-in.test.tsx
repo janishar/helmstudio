@@ -38,7 +38,7 @@ const back = { x: 0.75, y: 0, w: 0.25, h: 0.5 };
 
 describe("Inputs", () => {
   it("shows each input in the order sent with its tag, a cut cell named, lengths", async () => {
-    const sheet = take({ title: "Mara sheet" });
+    const sheet = take({ title: "Mara sheet", width: 1000, height: 1000 });
     const clip = video(5);
     const sound = audio(3);
     serve([sheet, clip, sound]);
@@ -61,10 +61,10 @@ describe("Inputs", () => {
     ]);
     expect(within(items[0]).getByText("Mara · back view")).toBeTruthy();
     expect(within(items[2]).getByText("0:03")).toBeTruthy();
-    // the cut: the cell fills the thumb
+    // the cut: the cell covers the thumb (the board's 400% at 100% 0 on a square sheet)
     const pic = items[0].firstElementChild as HTMLElement;
-    expect(pic.style.backgroundSize).toMatch(/^400%( auto)?$/);
-    expect(pic.style.backgroundPosition).toBe("100% 0%");
+    expect(pic.style.backgroundSize).toBe("336px 336px");
+    expect(pic.style.backgroundPosition).toBe("-252px 0px");
   });
 
   it("opens a cut input as its whole sheet, the cell boxed and named", async () => {
@@ -106,9 +106,15 @@ describe("Inputs", () => {
   });
 
   it("cuts any cell", () => {
-    expect(cutStyle({ x: 0, y: 0.5, w: 0.5, h: 0.5 })).toEqual({
-      backgroundSize: "200% auto",
-      backgroundPosition: "0% 100%",
+    // a square 1000 sheet, a bottom-row back view (25% × 48%): 250 × 480 → scale 84/250, top of the cell at the top
+    expect(cutStyle({ x: 0.75, y: 0.52, w: 0.25, h: 0.48 }, 1000, 1000)).toEqual({
+      backgroundSize: "336px 336px",
+      backgroundPosition: "-252px -174.72px",
+    });
+    // a wide cell on a 16:9 sheet: 960 × 270 → its height covers (52/270), centred across
+    expect(cutStyle({ x: 0.5, y: 0.5, w: 0.5, h: 0.25 }, 1920, 1080)).toEqual({
+      backgroundSize: "369.78px 208px",
+      backgroundPosition: "-235.33px -104px",
     });
   });
 });

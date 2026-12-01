@@ -11195,7 +11195,7 @@ export interface components {
                 };
                 status: components["schemas"]["MagicStatusName"];
             }[];
-            /** @description from 1.127, a shot made from a frame only: what its model will read: the prompt (its own, else built from the panels) and each picture's tag and what it is (`<Picture 3>` · `Panel 2 · Film`; LTX: `At 1.5 s`; `First`, `Last`; the Look's key last); `why` when it can't run yet */
+            /** @description from 1.127, a shot made from a frame, and (plan 54) a picture or shot with no take yet: what its model will read (one not from a frame: its tags as made_with.sent's, `what` its cell's or asset's name): the prompt (its own, else built from the panels) and each picture's tag and what it is (`<Picture 3>` · `Panel 2 · Film`; LTX: `At 1.5 s`; `First`, `Last`; the Look's key last); `why` when it can't run yet */
             reads?: {
                 prompt: string;
                 refs: {

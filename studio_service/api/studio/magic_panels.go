@@ -609,6 +609,41 @@ func shotReads(ws []registry.Workflow, d magic.Doc, b *magic.Block) *magic.Reads
 	return &magic.Reads{Prompt: shotPrompt(d, b, refWording(w, true), pics), Refs: refs, Why: fp.why}
 }
 
+// blockReads is what image or video block b would send now (plan 54, the agent view's `reads` for a block with no
+// take): the prompt and each input take tagged as made_with.sent tags it (sentOf over the run's inputs), named by its
+// sheet cell, else its asset; nil when its run can't be worked out yet.
+func (s *Service) blockReads(ctx context.Context, tx pgx.Tx, ownerID, boardID string, d magic.Doc, b *magic.Block) *magic.Reads {
+	w, why := magicModel(s.registry.Workflows(), b.Kind, b.Request)
+	if why != "" {
+		return nil
+	}
+	var pics magicPics
+	if s.magicRefs(ctx, tx, ownerID, boardID, d, b, w, &pics, false) != nil {
+		return nil
+	}
+	in := standardInputs(w, d, b, pics, "", -1)
+	nodes, _ := resolve(w, in)
+	if len(nodes) == 0 {
+		return nil
+	}
+	names := map[string]string{}
+	for i, t := range pics.Refs {
+		if i < len(pics.RefAssets) {
+			if a := findAsset(d, pics.RefAssets[i]); a != nil {
+				names[t] = a.Name
+			}
+		}
+	}
+	out := &magic.Reads{Refs: []magic.ReadsRef{}}
+	if path, ok := w.Standard.Fields["prompt"]; ok {
+		out.Prompt, _ = in[path].(string)
+	}
+	for _, x := range sentOf(nodes, w.NodeSchemas, w.Standard.Fields, refCells(w, d, b, pics)) {
+		out.Refs = append(out.Refs, magic.ReadsRef{Tag: x.Tag, What: cmp.Or(x.Cell, names[x.TakeID]), TakeID: x.TakeID})
+	}
+	return out
+}
+
 // refWording is model w's reference tag and wording (its refs param's, magicWords; video: a shot's model), none
 // without refs.
 func refWording(w registry.Workflow, video bool) refWords {

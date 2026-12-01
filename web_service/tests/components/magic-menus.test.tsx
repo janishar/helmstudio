@@ -279,6 +279,13 @@ describe("a block's menu, by kind", () => {
     item(panelMenu(a, block(a.doc, "f1"), "p2").items, "What went in").onPick!();
     expect(whatWentIn).toHaveBeenLastCalledWith("f1", "p2");
     expect(item(blockMenu(a, block(a.doc, "s2")).items, "What went in").off).toBeUndefined();
+    // a panel not drawn yet has none (it sends its frame's run, not its own)
+    const f1 = block(a.doc, "f1");
+    const undrawn = {
+      ...f1,
+      request: { ...f1.request, panels: f1.request.panels!.map((p) => ({ ...p, takes: {} })) },
+    };
+    expect(labels(panelMenu(a, undrawn, "p2").items)).not.toContain("What went in");
   });
 
   it("a panel: Open, Redraw, Move earlier / later, Use as first / last frame in ›, Delete (API 1.127)", () => {
