@@ -367,14 +367,14 @@ func (s *Service) WatchPlugins(ctx context.Context, interval time.Duration) {
 	if s.userPluginDir == "" {
 		return
 	}
-	last := pluginDirState(s.userPluginDir)
+	last := settledDirState(s.userPluginDir)
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(interval):
 		}
-		if now := pluginDirState(s.userPluginDir); now != last {
+		if now := settledDirState(s.userPluginDir); now != last {
 			last = now
 			if added, err := s.ScanPlugins(ctx); err != nil {
 				log.Printf("plugins: rescan after a change failed: %v", err)
@@ -383,6 +383,16 @@ func (s *Service) WatchPlugins(ctx context.Context, interval time.Duration) {
 			}
 		}
 	}
+}
+
+// settledDirState is pluginDirState, or "" while anything in dir changed in the last `settling`: the scan skips such an
+// entry, so the watch must look again once it settles, not take its state as seen (a folder dropped just before a
+// tick was otherwise never found).
+func settledDirState(dir string) string {
+	if changedSince(dir, time.Now().Add(-settling)) {
+		return ""
+	}
+	return pluginDirState(dir)
 }
 
 // pluginDirState is a short text of what is in dir, one level down.

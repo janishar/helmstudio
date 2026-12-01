@@ -129,3 +129,35 @@ func TestReadLimitedRefusesSymlinks(t *testing.T) {
 		t.Fatal(got, err)
 	}
 }
+
+// A folder dropped in is "" (settling) until it is `settling` old, then a state: the watch looks again after it
+// settles instead of taking the half-copied folder as seen (plan 55: test_a_folder_dropped_in_is_found).
+func TestSettledDirStateWaitsForADroppedFolder(t *testing.T) {
+	dir := t.TempDir()
+	old := time.Now().Add(-2 * settling)
+	if err := os.Chtimes(dir, old, old); err != nil {
+		t.Fatal(err)
+	}
+	empty := settledDirState(dir)
+	if empty == "" {
+		t.Fatal("an unchanged folder reads as settling")
+	}
+	drop := filepath.Join(dir, "drop")
+	if err := os.MkdirAll(drop, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(drop, "plugin.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := settledDirState(dir); got != "" {
+		t.Fatalf("a folder just dropped in reads as settled: %q", got)
+	}
+	for _, p := range []string{dir, drop, filepath.Join(drop, "plugin.json")} {
+		if err := os.Chtimes(p, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := settledDirState(dir); got == "" || got == empty {
+		t.Fatalf("the settled folder is not a new state: %q", got)
+	}
+}
