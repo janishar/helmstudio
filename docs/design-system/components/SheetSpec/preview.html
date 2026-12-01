@@ -1,0 +1,61 @@
+<!-- @dsCard group="Magic" height=560 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SheetSpec · preview</title>
+<style>
+.ss-row{display:flex;align-items:center;gap:8px}
+.ss-row h3{margin:0;font-size:13px}
+.seg.sm{padding:2px}.seg.sm button{height:26px;padding:0 9px}
+.ss-from,.ss-def,.ss-offp{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:600}
+.ss-from{background:color-mix(in srgb,var(--a1) 22%,var(--s4));color:var(--t1)}
+.ss-def{background:var(--s4);color:var(--t2)}
+.ss-offp{height:24px;background:#e0a33a;color:#1a1206;font-weight:700}
+.ss-dg{position:relative;width:300px;height:300px;border-radius:10px;background:var(--g);box-shadow:inset 0 0 0 1px var(--ln)}
+.ss-bx{position:absolute;box-sizing:border-box;border:3px solid var(--g);border-radius:9px;background:var(--s4);display:flex;align-items:flex-end;justify-content:center;padding:0 4px 8px;font-size:11px;font-weight:500;color:var(--t1b);text-align:center}
+.ss-bx.dr{background:color-mix(in srgb,var(--a1) 16%,var(--s4));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--a1) 70%,transparent)}
+.ss-bx.sel{background:color-mix(in srgb,var(--a1) 26%,var(--s4));box-shadow:inset 0 0 0 2px var(--a1)}
+.ss-sc{position:absolute;top:6px;left:50%;transform:translateX(-50%);font:600 9px/15px var(--font-mono);font-style:normal;padding:0 5px;border-radius:4px;background:var(--a1);color:var(--on1);white-space:nowrap}
+.ss-h{position:absolute;width:10px;height:10px;border-radius:3px;background:var(--t1);box-shadow:0 0 0 2px var(--g)}
+.ss-snap{position:absolute;top:0;bottom:0;border-left:1px dashed color-mix(in srgb,var(--a1) 55%,transparent)}
+.ss-pop{width:300px;box-sizing:border-box;padding:12px;border-radius:16px 16px 16px 6px;background:var(--s2);box-shadow:0 0 0 1px var(--s5);display:flex;flex-direction:column;gap:10px}
+.ss-fld{display:flex;flex-direction:column;gap:4px}.ss-fld>span{font-size:11px;color:var(--t2)}
+.ss-in{padding:7px 10px;border-radius:10px;background:var(--in);font-size:13px}
+.ss-tg{height:26px;padding:0 10px;border-radius:999px;border:0;background:var(--s4);font-size:12px;color:var(--t2)}
+.ss-tg.on{background:color-mix(in srgb,var(--a1) 28%,var(--s5));color:var(--t1);box-shadow:inset 0 0 0 1px var(--a1)}
+</style></head>
+<body>
+<div style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap">
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <!-- character: layout chips -->
+    <div class="ss-row"><h3>Boxes</h3><div class="seg sm" role="group" aria-label="Layout"><button type="button" aria-pressed="true">Tall</button><button type="button" aria-pressed="false">Wide</button><button type="button" aria-pressed="false">Flying</button><button type="button" aria-pressed="false">Serpent</button><button type="button" aria-pressed="false">Tiny</button></div></div>
+    <!-- Tall + 2: quarters over halves; one box selected with its snap steps -->
+    <div class="ss-dg" role="img" aria-label="Boxes">
+      <div class="ss-bx" style="left:0;top:0;width:25%;height:50%">Front</div>
+      <div class="ss-bx" style="left:25%;top:0;width:25%;height:50%">Left</div>
+      <div class="ss-bx" style="left:50%;top:0;width:25%;height:50%">Right</div>
+      <div class="ss-bx" style="left:75%;top:0;width:25%;height:50%">Back</div>
+      <div class="ss-bx dr sel" style="left:0;top:50%;width:25%;height:50%"><i class="ss-sc">Scene 2</i>Running, side<b class="ss-h" style="left:-5px;top:-5px"></b><b class="ss-h" style="right:-5px;bottom:-5px"></b></div>
+      <div class="ss-bx dr" style="left:25%;top:50%;width:25%;height:50%"><i class="ss-sc">Scene 4</i>Climbing</div>
+      <div class="ss-bx" style="left:50%;top:50%;width:25%;height:50%">Face</div>
+      <div class="ss-bx" style="left:75%;top:50%;width:25%;height:50%">Face, side</div>
+      <i class="ss-snap" style="left:33.333%"></i><i class="ss-snap" style="left:66.667%"></i>
+    </div>
+    <!-- prop / place: a pill instead of chips -->
+    <div class="ss-row"><h3>Boxes</h3><span class="ss-from">From scenes</span><span class="ss-def">Default</span></div>
+    <div class="ss-row"><span class="ss-offp">Layout off</span><button type="button" class="chip sm">Redraw</button></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <div class="ss-pop" role="dialog" aria-label="Box">
+      <div class="ss-row"><b style="font-size:13px">Box</b></div>
+      <label class="ss-fld"><span>Name</span><div class="ss-in">Running, side</div></label>
+      <label class="ss-fld"><span>Pose</span><div class="ss-in">mid-stride, side on, arms pumping, coat flying</div></label>
+      <div class="ss-fld"><span>Width</span><div class="seg sm" role="group" aria-label="Width"><button type="button" aria-pressed="true">¼</button><button type="button" aria-pressed="false">⅓</button><button type="button" aria-pressed="false">½</button><button type="button" aria-pressed="false">⅔</button><button type="button" aria-pressed="false">¾</button><button type="button" aria-pressed="false">Full</button></div></div>
+      <div class="ss-fld"><span>Height</span><div class="seg sm" role="group" aria-label="Height"><button type="button" aria-pressed="false">¼</button><button type="button" aria-pressed="false">⅓</button><button type="button" aria-pressed="true">½</button><button type="button" aria-pressed="false">⅔</button><button type="button" aria-pressed="false">¾</button><button type="button" aria-pressed="false">Full</button></div></div>
+      <div class="ss-fld"><span>Tags</span><div style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="ss-tg">front</button><button type="button" class="ss-tg on">side</button><button type="button" class="ss-tg">face</button><button type="button" class="ss-tg">main</button><button type="button" class="ss-tg on">running</button></div></div>
+      <div><button type="button" class="chip sm" style="color:#ff8f7a">Remove</button></div>
+    </div>
+    <div class="cm" role="menu" aria-label="Climbing" style="width:180px"><span class="hd">Climbing</span><button type="button" class="mi" role="menuitem"><span class="lb">Edit</span></button><span class="sep"></span><button type="button" class="mi danger" role="menuitem"><span class="lb">Remove</span></button></div>
+  </div>
+</div>
+</body>
+</html>
