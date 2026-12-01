@@ -34,6 +34,10 @@
 - **Less words in the UI.** Every board, mock and screen uses as few words as possible: one thing per line, no helper
   sentences or repeated context, only what the user needs to decide or act (owner, 2026-11-30: "make it a global rule to
   be less verbose"; design system "Content fundamentals").
+- **Dialogs without scrolling.** Plan every dialog to fit one screen (1440 × 900) wherever it can: rarely changed
+  settings as chips with popups, secondary content in tabs, the main input growing to fill its column; scroll only a list
+  that can grow, inside its own pane (owner, 2026-12-01: "add rule to always plan dialog with no scrolling as much as
+  posible"; plan 53, docs/mock/BlockDialog.dc.html).
 - **Official prompt guide for every new model.** Adding an image, video or audio model (a pack or a family): first find
   its official prompt guide (the maker's docs, model card, repo README, its prompt-enhancer system prompt), and write
   the pack's `assistant.md` and studio's prompts for it from that, with the sources linked (owner, 2026-12-01: "add the
