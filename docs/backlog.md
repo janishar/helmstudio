@@ -239,3 +239,6 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
   header already gives; keep only the numbers, labels, buttons and short error reasons a user needs to decide or act.
   Boards first, then the app to match; the design system's component previews too. The Upscale board (7ab551a4) is the
   example.
+- **Faster test loop** (owner, 2026-12-01: "not now", after asking whether every feature will take this long to
+  test): dev with live reload (web on `next dev`, studio restarting on save) instead of an image rebuild per fix, and
+  the contract suite in parallel (pytest-xdist; ~20 min to ~5-7). Tooling only (compose files, Makefile), about 2 h.
