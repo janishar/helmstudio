@@ -460,13 +460,15 @@ async def plugin_tool(title: str, url: str, tool: str, args: dict, headers: dict
 
 
 async def test(req: dict) -> dict:
-    """GET <base_url>/models, then with `model` one completion of at most 8 tokens."""
+    """GET <base_url>/models, then with `model` one completion of at most 8 tokens; with `window_of` (API 1.127) that
+    model's window as its /models entry or Ollama's /api/show reports it."""
     name, p, t = req["name"], req["provider"], time.monotonic()
     secs = lambda: round(time.monotonic() - t, 3)
     try:
         await check_host(name, p)
         client = openai.AsyncOpenAI(base_url=p["base_url"], api_key=api_key(name, p), timeout=p["timeout_s"],
                                     max_retries=0, http_client=_http(name, p))  # fmt: skip
+        w, context = req.get("window_of"), {}
         try:
             models, reasoning = [], {}
             async for m in client.models.list():  # ponytail: pages past MODELS_MAX are still read; cut here
@@ -474,11 +476,16 @@ async def test(req: dict) -> dict:
                     models.append(m.id[:128])
                     if r := reasoning_of(m.model_extra or {}):
                         reasoning[m.id[:128]] = r
+                if m.id == w and (n := context_of(m.model_extra or {})):
+                    context[w] = n
         except Exception as e:  # noqa: BLE001 - classed as a call's
             raise _classify(name, e) from None
         finally:
             await client.close()
+        if w and not context and (n := await ollama_context(name, p, w)):
+            context[w] = n
         out = {"models": models, "seconds": 0} | ({"reasoning": reasoning} if reasoning else {})
+        out |= {"context": context} if context else {}
         if req.get("model"):
             got = await chat(name, p, {"model": req["model"], "system": "Answer with OK.",
                                        "prompt": "Answer with OK.", "max_tokens": 8})  # fmt: skip
@@ -492,6 +499,39 @@ async def test(req: dict) -> dict:
 
 
 _EFFORT = re.compile(r"[a-z]{1,16}")
+# API 1.127: a /models entry's chat window: OpenRouter's and LM Studio's context_length, LM Studio's
+# max_context_length (its /api/v0), vLLM's max_model_len
+CONTEXT_KEYS = ("context_length", "max_context_length", "max_model_len")
+_NUM_CTX = re.compile(r"^num_ctx\s+(\d+)", re.MULTILINE)
+
+
+def _tokens(v) -> int | None:
+    return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else None
+
+
+def context_of(extra: dict) -> int | None:
+    """API 1.127: the chat window a /models entry reports, else None."""
+    return next((n for k in CONTEXT_KEYS if (n := _tokens(extra.get(k)))), None)
+
+
+async def ollama_context(name: str, p: dict, model: str) -> int | None:
+    """API 1.127: Ollama's POST <host>/api/show for a server: the num_ctx it runs the model with, else the model's
+    context_length; None for anything else (not Ollama, no answer), under the same host rule as a call."""
+    if p["kind"] != "server":
+        return None
+    url = p["base_url"].rstrip("/").removesuffix("/v1") + "/api/show"
+    try:
+        async with _http(name, p) as h:
+            r = await h.post(url, json={"model": model}, timeout=min(p["timeout_s"], 10))
+            body = r.json() if r.status_code == 200 else {}
+    except Exception:  # noqa: BLE001 - a window not reported, never a failed test
+        return None
+    if not isinstance(body, dict):
+        return None
+    if isinstance(body.get("parameters"), str) and (m := _NUM_CTX.search(body["parameters"])):
+        return int(m.group(1))
+    info = body.get("model_info") if isinstance(body.get("model_info"), dict) else {}
+    return next((n for k, v in info.items() if k.endswith(".context_length") and (n := _tokens(v))), None)
 
 
 def reasoning_of(extra: dict) -> dict | None:

@@ -43,7 +43,7 @@ type Cache = S<"AssistantCacheStats">;
 type MemoryItem = S<"AssistantMemoryItem">;
 type Editor = "model" | "auto" | "context";
 
-const WINDOW = 60000; // a model's chat window until set (AssistantSettings.window_tokens default)
+const WINDOW = 60000; // only before settings load: studio answers the model's own window until set (API 1.127)
 const BRIDGE = "claude-code-bridge";
 
 /** The built-in plugins' lines, as short as the board's; anything else shows its own description. */
@@ -702,8 +702,8 @@ function ContextSection({
             <label htmlFor="c-win" className="flex items-center">
               Chat window, tokens
               <Info>
-                The model&apos;s real limit. Past 70% the oldest half of a chat folds once into a
-                short summary, so plans and decisions stay. A smaller window costs less per answer.
+                The model&apos;s real limit. Past 90% the oldest half of a chat folds once into a
+                short summary, so plans and decisions stay.
               </Info>
             </label>
             <input
@@ -718,7 +718,7 @@ function ContextSection({
             />
           </div>
           <span className="line pb-[9px]">
-            for {model} · {WINDOW} until set
+            for {model}
           </span>
         </div>
       ) : (
@@ -727,7 +727,7 @@ function ContextSection({
         </span>
       )}
       <span className="line">
-        Each model keeps its own. Past 70% the oldest half folds into a summary.
+        Each model keeps its own. Past 90% the oldest half folds into a summary.
       </span>
       {cache && <CacheTable cache={cache} providers={providers} />}
       {open && (

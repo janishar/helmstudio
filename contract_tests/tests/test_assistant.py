@@ -165,7 +165,7 @@ def test_the_window_per_model_and_the_cache_hit_rate(api, admin, assistant):
     """API 1.66 (alpha.2 item 30): the chat window is the model's own; each reply's cache hits are kept and the
     admin reads the hit rate per provider and model."""
     now = ok(admin.get(SETTINGS))
-    assert now["window_tokens"] == 60000
+    assert now["window_tokens"] == 262144  # API 1.127: a server that reports none (the fake): the Qwen default
     body = {"enabled": True, "provider": now["provider"]}
     assert admin.put(SETTINGS, json=body | {"window_tokens": 100}).status_code == 422
     assert ok(admin.put(SETTINGS, json=body | {"window_tokens": 128000}))["window_tokens"] == 128000

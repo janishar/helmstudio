@@ -8213,7 +8213,7 @@ export interface components {
                 model?: string;
                 /** @description from 1.127: the model's thinking level as `thinks` resolves it (`high`; `on` when it always thinks); absent when it does not think (contracts/README.md, Assistant: Thinks) */
                 thinking?: string;
-                /** @description from 1.127: the model's chat window in tokens (AssistantSettings.window_tokens for this provider and model; 60000 until set): the chip's Context (contracts/README.md, Assistant: context and cache) */
+                /** @description from 1.127: the model's chat window in tokens (AssistantSettings.window_tokens for this provider and model; until set the model's own: Claude 1000000, a server's reported one): the chip's Context (contracts/README.md, Assistant: context and cache) */
                 window?: number;
             } | null;
             /** @description the search provider's title when web search is on */
@@ -8431,10 +8431,7 @@ export interface components {
              * @description null before the first PUT
              */
             updated_at: string | null;
-            /**
-             * @description from 1.66: the chat window of `provider` and `model` (each model keeps its own; 60000 until set): past 70% of it the oldest half of a chat folds into a running summary (contracts/README.md, Assistant: context and cache)
-             * @default 60000
-             */
+            /** @description from 1.66: the chat window of `provider` and `model` (each model keeps its own; until set, from 1.127, the model's own: Claude 1000000, a server's reported one else 262144, others 60000): the chat folds its oldest half into a running summary past 70% of it, from 1.127 past 90% of the last call's real prompt (contracts/README.md, Assistant: context and cache) */
             window_tokens?: number;
         };
         /** @description from 1.66: the prompt cache hit rate of the assistant's model calls per provider and model */

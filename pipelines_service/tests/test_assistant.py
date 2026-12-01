@@ -1366,6 +1366,62 @@ async def test_the_magic_director_is_read_after_a_magic_tool_elsewhere(pool, fak
     assert "Characters, props and settings first." in c.asked()[1]["messages"][1]["content"]
 
 
+async def test_a_loaded_skill_survives_a_fold_and_loads_once(pool, fake, monkeypatch):
+    """API 1.127 (owner 2026-12-01: "skill loaded once"): a fold keeps the guide (first, so the start is stable), the
+    director is not due again, and the model's own use_skill of it answers one line instead of the guide."""
+    c = director_chat(pool, fake)
+    c.route = f"/magic?b={BOARD}"
+    c.script({"content": "Planned."})
+    await c.say("plan a 30 s ad")
+    first = c.asked()[0]
+    fixed = len(first["messages"][0]["content"]) + len(json.dumps(first["tools"], separators=(",", ":")))
+    monkeypatch.setattr(assistant, "WINDOW", int((fixed + 3000) / assistant.FOLD_AT / 4))
+    for i in range(6):
+        c.script({"content": "Plan: shot 1 rain."})
+        await c.say(f"Shot {i}: " + "rain " * 120)
+    sys = [r["messages"][0]["content"] for r in c.asked()]
+    assert assistant.FOLD_SYSTEM in sys
+    v = (await c.a.graph.aget_state(c.a.cfg(c.tid))).values
+    assert v["digest"] and assistant.skill_entry(v["chat"][0]) and not assistant.magic_skill_due(v)
+    assert "Characters, props and settings first." in c.asked()[-1]["messages"][1]["content"]
+    c.script(calls(("use_skill", {"skill": "magic-director"})), {"content": "Done."})
+    step = await c.say("read the director again")
+    assert [x["text"] for x in step["lines"]] == ["Reading a skill"]  # no Using skill line again
+    v = (await c.a.graph.aget_state(c.a.cfg(c.tid))).values
+    assert v["chat"][-2]["result"] == {"note": assistant.LOADED}
+
+
+def test_old_board_reads_swap_to_a_note_keeping_each_boards_latest():
+    read = lambda i, b, rev: {"role": "call", "id": f"t:1:{i}", "name": "show_board", "args": {"board_id": b},
+                              "status": "done", "result": {"revision": rev, "blocks": ["x"] * 50}}  # fmt: skip
+    chat = [read(0, "a", 1), read(1, "b", 4), {"role": "user", "text": "hi"}, read(2, "a", 2), read(3, "a", 3)]
+    got = assistant.swap_reads(chat)
+    assert [e.get("result") for e in got] == [
+        {"swapped": "Board rev 1 read; newer read below."}, chat[1]["result"], None,
+        {"swapped": "Board rev 2 read; newer read below."}, chat[4]["result"]]  # fmt: skip
+    assert assistant.swap_reads(got) is None  # a swapped entry never changes again
+
+
+async def test_old_board_reads_swap_in_a_batch_past_the_step(pool, fake):
+    """API 1.127 (owner 2026-12-01: "old board reads swapped, in a batch"): only once the real prompt grew SWAP_STEP
+    since the last swap, all at once; under it the reads stay whole (the cache holds)."""
+    c = director_chat(pool, fake)
+    c.script(calls(("show_board", {"board_id": BOARD})), {"content": "Read."},
+             calls(("show_board", {"board_id": BOARD})),
+             {"content": "Read again.", "usage": {"prompt_tokens": 60000, "completion_tokens": 1}},
+             {"content": "Ok."}, {"content": "Ok again."})  # fmt: skip
+    await c.say("what is on my board?")
+    await c.say("and now?")
+    assert "newer read below" not in c.asked()[-1]["messages"][1]["content"]
+    await c.say("thanks")
+    talk = c.asked()[-1]["messages"][1]["content"]
+    assert talk.count("Board rev 1 read; newer read below.") == 1 and talk.count('"revision":1') == 1
+    v = (await c.a.graph.aget_state(c.a.cfg(c.tid))).values
+    assert v["swap_base"] == 60000
+    await c.say("bye")
+    assert (await c.a.graph.aget_state(c.a.cfg(c.tid))).values["swap_base"] == 60000
+
+
 # --- model guides (API 1.71, alpha.2 item 35)
 
 CARDS = [{"family": "ltx", "title": "LTX-2.5", "card": "LTX-2.5 makes video with sound; Distilled drafts fast."},
@@ -1553,6 +1609,25 @@ async def test_the_oldest_half_folds_once_at_the_threshold(pool, fake, monkeypat
     v = (await c.a.graph.aget_state(c.a.cfg(c.tid))).values
     assert v["digest"].startswith("Plan:") and "rex" in v["handles"]
     assert "rex" in assistant.allowed_handles(v)
+
+
+async def test_the_fold_reads_the_last_calls_real_prompt(pool, fake, monkeypatch):
+    """API 1.127 (owner 2026-12-01: "summarize only near 90% of it"): with a 1M window the chat folds once the last
+    call's real prompt (what a bridge adds included) is past 90% of it, not under it; after the fold the estimate
+    decides until the next call."""
+    monkeypatch.setattr(assistant, "WINDOW", 1_000_000)
+    c = Chat(pool, fake)
+    c.script({"content": "One.", "usage": {"prompt_tokens": 850000, "completion_tokens": 1}},
+             {"content": "Two.", "usage": {"prompt_tokens": 950000, "completion_tokens": 1}},
+             {"content": "Summary of one and two."}, {"content": "Three."}, {"content": "Four."})  # fmt: skip
+    for text in ("one", "two", "three", "four"):
+        await c.say(text)
+    sys = [r["messages"][0]["content"] for r in c.asked()]
+    assert sys.count(assistant.FOLD_SYSTEM) == 1 and sys.index(assistant.FOLD_SYSTEM) == 2, sys
+    v = (await c.a.graph.aget_state(c.a.cfg(c.tid))).values
+    assert v["digest"] == "Summary of one and two." and v["last_prompt"] < 900000
+    assert assistant.fold_point({"settings": {"window_tokens": 60000}}) == 54000
+    assert assistant.fold_point({"settings": {"window_tokens": 1000000}}) == 900000
 
 
 def test_cache_hits_are_read_from_each_providers_usage():

@@ -5588,18 +5588,40 @@ The prompt is laid out so the provider's prompt cache hits (DeepSeek and OpenAI 
   part is the transcript, append-only (an entry once written renders the same bytes), then the screen now, then
   the calls left. On one screen only the screen and the last lines change between calls.
 - **Window.** `AssistantSettings.window_tokens` is the chat window of the assistant's provider and model (each model
-  keeps its own; 60000 until set; `cmd.assistant.turn` `settings.window_tokens`). Before a model call whose prompt
-  (system, tools and user part at 4 characters a token) passes 70% of it, the oldest half of the transcript (never
-  the running message) folds once into the chat's running summary: one call to the same model, at most 2000
-  characters of plain words that keep plans, decisions, names and @handles; it is counted in `assistant_spend`
-  like any call. The summary opens the transcript (`Earlier in this chat`) until the next fold rewrites it, so the
-  start stays stable between folds; @handles of the folded part stay usable. A prompt still past the whole window
-  drops its oldest entries.
+  keeps its own; `cmd.assistant.turn` `settings.window_tokens`). Until the admin sets it, from API 1.127 (owner
+  2026-12-01: "real will be 1 million for api and subscription and basically lower for local models") it is the
+  model's real maximum:
+
+  | Model | Window |
+  |---|---|
+  | Claude (a name, after any `provider/`, starting `claude`: the Anthropic API, Your Claude subscription) | 1000000 |
+  | Qwen3.8-27B (the local LLM pack) | 262144 |
+  | another model on a server (kind `server`: Ollama, LM Studio, llama-server) | what the server reports (`pipelines.providers.test` `window_of`), else 262144 (owner: "server without an answer make it similar to qwen default size") |
+  | anything else | 60000 |
+
+  A server's answer is kept 10 minutes; a reported window is held to 8000..1000000.
+- **Fold point.** Before a model call whose prompt passes 90% of the window (70% before API 1.127; owner
+  2026-12-01: "summarize only near 90% of it"), the oldest half of the transcript (never the running message) folds
+  once into the chat's running summary. The prompt is the real one
+  the model reported on the chat's last call (its `usage` prompt tokens, what a bridge or provider adds included),
+  or, larger, the estimate (system, tools and user part at 4 characters a token); before the chat's first call, and
+  after a fold, the estimate alone. The fold is one call to the same model, at most 2000 characters of plain words
+  that keep plans, decisions, names and @handles; it is counted in `assistant_spend` like any call. The summary
+  opens the transcript (`Earlier in this chat`) until the next fold rewrites it, so the start stays stable between
+  folds; @handles of the folded part stay usable. A prompt still past the whole window drops its oldest entries.
+- **A skill loads once** (API 1.127; owner: "skill loaded once"). A fold keeps every `use_skill` that brought its
+  guide out of the folded half: they stay, in order, right after the summary. A skill the chat already holds is
+  never loaded again: the Magic director is not due, and the model's own `use_skill` of it answers
+  `{"note": "Already loaded above."}` (no Using skill line).
+- **Old board reads swapped** (API 1.127; owner: "old board reads swapped, in a batch"). Once the prompt grew 50000
+  tokens since the last swap (0 after a fold), every `show_board` result but each board's latest becomes
+  `{"swapped": "Board rev N read; newer read below."}`, all in one go before that call; a swapped entry never
+  changes again, so the cache holds between swaps.
 - **The chip** (API 1.127; owner 2026-12-01: "there also show context used and cache hit"): every
   `evt.assistant.step` of a turn, progress ones too, carries `usage`, the turn's last model call so far (its prompt
   tokens and the hits its reply reported, null when none); studio keeps it on the chat as `AssistantThread.usage`
   and sends the thread event when it changes. `AssistantStatus.provider.window` is the model's window. The
-  composer's model chip shows Context `<prompt> / <window>` with a bar and Cache `<hits / prompt>` (– when unknown).
+  composer's model chip shows Context `<prompt> / <window>` (`152k / 1M`) with a bar and Cache `<hits / prompt>` (– when unknown).
 - **Hits.** Each model call's row in `assistant_spend` keeps its provider, model, prompt tokens and the hits the
   reply reported (DeepSeek `prompt_cache_hit_tokens` with `prompt_cache_miss_tokens`, OpenAI
   `prompt_tokens_details.cached_tokens`, Anthropic `cache_read_input_tokens`); a reply that reports none is not

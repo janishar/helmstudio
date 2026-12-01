@@ -260,7 +260,7 @@ describe("the admin's page", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Edit Context" }));
     const ctx = screen.getByRole("form", { name: "Context" });
-    expect(within(ctx).getByText("for deepseek-chat · 60000 until set")).toBeTruthy();
+    expect(within(ctx).getByText("for deepseek-chat")).toBeTruthy();
     const rows = within(ctx).getAllByRole("row").slice(1); // qwen3-8b has no prompt tokens: not listed
     expect(rows.map((r) => r.textContent)).toEqual(["DeepSeek · deepseek-chat4285%"]);
     fireEvent.change(within(ctx).getByRole("spinbutton", { name: /Chat window, tokens/ }), {

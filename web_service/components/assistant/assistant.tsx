@@ -785,8 +785,9 @@ export type AssistantApi = ReturnType<typeof useAssistant>;
 
 /** "Thinking… N s" (plan 29, 33.7), "Working… N s" for a model that does not think (owner, 2026-11-25): a quiet reply
  * bubble under the last message, whole seconds since this tab saw the model call start; the reply replaces it. */
-/** 157000 → "157k", 1500 → "1.5k", 900 → "900": the model chip's Context. */
-function kTokens(n: number): string {
+/** 1000000 → "1M", 157000 → "157k", 1500 → "1.5k", 900 → "900": the model chip's Context. */
+export function kTokens(n: number): string {
+  if (n >= 1e6) return `${+(n / 1e6).toFixed(n < 1e7 ? 1 : 0)}M`;
   return n < 1000 ? String(n) : `${+(n / 1000).toFixed(n < 10000 ? 1 : 0)}k`;
 }
 

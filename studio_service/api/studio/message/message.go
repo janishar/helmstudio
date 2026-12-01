@@ -419,6 +419,7 @@ type ProviderTestRequest struct {
 	Name     string         `json:"name"`
 	Provider map[string]any `json:"provider"`
 	Model    *string        `json:"model,omitempty"`
+	WindowOf *string        `json:"window_of,omitempty"` // API 1.127: the model whose chat window to ask
 }
 
 // ProviderTestReply is its reply: {models, answer?, seconds} or {error, code: network | answer | refused | off | internal}.
@@ -430,6 +431,7 @@ type ProviderTestReply struct {
 	Code    string   `json:"code"`
 	// API 1.53: per listed model, what its /models entry said of reasoning (OpenRouter's)
 	Reasoning map[string]ModelReasoning `json:"reasoning"`
+	Context   map[string]int            `json:"context"` // API 1.127: with window_of, that model's window
 }
 
 // ModelReasoning is one model's reasoning in a test reply: the efforts it lists, and whether it cannot be off.

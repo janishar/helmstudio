@@ -35,6 +35,7 @@ vi.mock("@/lib/runs", async (orig) => ({
 
 const { AppShell } = await import("@/components/shell");
 const { useRegistry, useScreenTools } = await import("@/components/assistant/tools");
+const { kTokens } = await import("@/components/assistant/assistant");
 type Reg = NonNullable<ReturnType<typeof useRegistry>>;
 
 beforeAll(() => {
@@ -1393,6 +1394,11 @@ describe("steer while it answers (board frame 8)", () => {
     await waitFor(() => expect(within(card).getByText("157k / 200k")).toBeTruthy());
     expect(within(card).getByText("90%")).toBeTruthy();
     expect((card.querySelector(".bar i") as HTMLElement).style.width).toBe("78.5%");
+  });
+
+  it("the chip's window reads 1M (API 1.127: Claude's real window)", () => {
+    expect([1000000, 262144, 1500000, 32000].map(kTokens)).toEqual(["1M", "262k", "1.5M", "32k"]);
+    expect(`${kTokens(152000)} / ${kTokens(1000000)}`).toBe("152k / 1M");
   });
 
   it("a · while it works the box stays open: Steer the answer…, and Stop", async () => {

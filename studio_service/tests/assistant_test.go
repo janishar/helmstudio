@@ -111,7 +111,7 @@ func TestAssistantSettings(t *testing.T) {
 	status := e.call(userA, "GET", "/v1/studio/assistant/threads", nil, 200)["status"].(map[string]any)
 	if status["enabled"] != true || status["web_search"] != "brave" || status["thinks"] != false ||
 		status["provider"].(map[string]any)["remote"] != false || status["provider"].(map[string]any)["title"] != "ollama" ||
-		status["provider"].(map[string]any)["thinking"] != nil || status["provider"].(map[string]any)["window"] != float64(60000) {
+		status["provider"].(map[string]any)["thinking"] != nil || status["provider"].(map[string]any)["window"] != float64(262144) {
 		t.Fatal(status)
 	}
 	// web search goes with the switch
@@ -716,6 +716,40 @@ func TestAssistantTools(t *testing.T) {
 	}
 }
 
+// TestAssistantModelWindow (API 1.127): until the admin sets one, a model's window is its own: Claude 1000000 (the
+// subscription bridge is a server too), a server's as it reports it (asked once, then kept), else 262144.
+func TestAssistantModelWindow(t *testing.T) {
+	e := setup(t)
+	asked := 0
+	e.service.SetProviderTest(func(_ context.Context, req message.ProviderTestRequest) (message.ProviderTestReply, error) {
+		asked++
+		if req.WindowOf == nil || req.Model != nil {
+			t.Fatal(req)
+		}
+		return message.ProviderTestReply{Models: []string{*req.WindowOf}, Context: map[string]int{"qwen2.5:7b": 40960}}, nil
+	})
+	window := func() any {
+		st := e.call(userA, "GET", "/v1/studio/assistant/threads", nil, 200)["status"].(map[string]any)
+		return st["provider"].(map[string]any)["window"]
+	}
+	e.assistantOn()
+	if w := window(); w != float64(40960) || window() != float64(40960) || asked != 1 {
+		t.Fatal("a server's reported window, asked once", w, asked)
+	}
+	path := "/v1/studio/admin/assistant"
+	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "ollama", "model": "llama3.2:3b"}, 200); got["window_tokens"] != float64(262144) {
+		t.Fatal("none reported: 262144", got)
+	}
+	bridge := map[string]any{"kind": "server", "base_url": "http://192.168.1.20:8420/v1", "models": []string{"claude-sonnet"}, "host": "mac", "memory_gb": 1}
+	e.call(admin, "PUT", "/v1/studio/admin/providers/claude-code-bridge", bridge, 201)
+	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "claude-code-bridge"}, 200); got["window_tokens"] != float64(1000000) || window() != float64(1000000) {
+		t.Fatal("claude: 1M", got)
+	}
+	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "claude-code-bridge", "window_tokens": 200000}, 200); got["window_tokens"] != float64(200000) || window() != float64(200000) {
+		t.Fatal("the admin's wins", got)
+	}
+}
+
 // TestAssistantWindowAndCache: each model keeps its own chat window, the turn carries it, and the admin reads the
 // prompt cache hit rate per model from pipelines (API 1.66, alpha.2 item 30).
 func TestAssistantWindowAndCache(t *testing.T) {
@@ -729,7 +763,7 @@ func TestAssistantWindowAndCache(t *testing.T) {
 	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "ollama", "window_tokens": 128000}, 200); got["window_tokens"] != float64(128000) {
 		t.Fatal(got)
 	}
-	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "ollama", "model": "llama3.2:3b"}, 200); got["window_tokens"] != float64(60000) {
+	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "ollama", "model": "llama3.2:3b"}, 200); got["window_tokens"] != float64(262144) {
 		t.Fatal("another model keeps its own window", got)
 	}
 	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "ollama"}, 200); got["window_tokens"] != float64(128000) {

@@ -50,6 +50,7 @@ type Service struct {
 	memory           MemoryAsk           // pipelines.memory; nil answers 503
 	lookup           Lookup              // resolves a server provider's host (nil: the system resolver)
 	providerTest     ProviderTestAsk     // pipelines.providers.test; nil answers 503
+	windows          sync.Map            // API 1.127: a server model's asked window ("<name>\x00<base_url>\x00<model>" → windowAt)
 	providerKey      ProviderKeyAsk      // pipelines.providers.key (API 1.51); nil answers 503
 	providerKeyWrite ProviderKeyWriteAsk // pipelines.providers.key.write (API 1.52); nil answers 503
 	pluginKey        PluginKeyAsk        // runner.plugins.key.<host> (API 1.73); nil answers 503

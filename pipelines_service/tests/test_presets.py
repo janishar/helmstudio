@@ -138,3 +138,22 @@ async def test_compat_headers_go_on_every_call(fake):
     assert [h.get("anthropic-version") for h in sent] == ["2023-06-01"] * 3
     await providers.test({"name": "plain", "provider": server(fake.url)})
     assert "anthropic-version" not in fake.requests[-1]["headers"]
+
+
+async def test_window_of_reads_the_models_entry_then_ollamas_show(fake):
+    """API 1.127: the asked model's window: its /models entry, else Ollama's /api/show (num_ctx, then the model's)."""
+    fake.script["__models"] = [{"data": [{"id": "a", "context_length": 131072}, {"id": "b", "context_length": 9}]}]
+    got = await providers.test({"name": "lms", "provider": server(fake.url), "window_of": "a"})
+    assert got["context"] == {"a": 131072} and not schemas.providers_test_errors("reply", got)
+    assert not any(r["path"].endswith("/chat/completions") for r in fake.requests)  # no completion
+    fake.script["__show"] = [
+        {"parameters": "stop <end>\nnum_ctx 40960", "model_info": {"qwen3.context_length": 262144}},
+        {"model_info": {"qwen3.context_length": 262144}},
+    ]
+    p = server(fake.url)
+    assert (await providers.test({"name": "o", "provider": p, "window_of": "fake-small"}))["context"] == {
+        "fake-small": 40960}  # fmt: skip
+    assert (await providers.test({"name": "o", "provider": p, "window_of": "fake-small"}))["context"] == {
+        "fake-small": 262144}  # fmt: skip
+    assert fake.requests[-1] == {"path": "/api/show", "headers": {}, "body": {"model": "fake-small"}}
+    assert "context" not in await providers.test({"name": "o", "provider": p, "window_of": "fake-small"})  # a 404

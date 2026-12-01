@@ -112,27 +112,78 @@ type AssistantSettings struct {
 	windows        map[string]int  // "<provider>/<model>" → tokens (assistant_settings.windows)
 }
 
-// defaultWindow is a model's chat window before the admin sets its own (API 1.66).
-const defaultWindow = 60000
+// A model's chat window before the admin sets its own (API 1.66), from API 1.127 its real maximum (owner,
+// 2026-12-01: "real will be 1 million for api and subscription and basically lower for local models"): Claude's,
+// the local Qwen3.8-27B's, a server's as it reports it (else serverWindow), anything else defaultWindow.
+const (
+	defaultWindow = 60000
+	claudeWindow  = 1000000
+	qwenWindow    = 262144     // runner_service/packs/llm Qwen3.8-27B max_position_embeddings
+	serverWindow  = qwenWindow // owner 2026-12-01: "server without an answer make it similar to qwen default size"
+	windowTTL     = 10 * time.Minute
+)
 
 // windowKey names a provider and model in assistant_settings.windows: the model by name, never "the default".
 func windowKey(provider, model string) string { return provider + "/" + model }
 
-// window is the chat window of a provider and model.
-func (s AssistantSettings) window(provider, model string) int {
-	return cmp.Or(s.windows[windowKey(provider, model)], defaultWindow)
+// window is the chat window of a provider's model: the admin's, else the model's own (modelWindow).
+func (s *Service) window(ctx context.Context, set AssistantSettings, p providerRow, model string) int {
+	if w := set.windows[windowKey(p.Name, model)]; w > 0 {
+		return w
+	}
+	return s.modelWindow(ctx, p, model)
+}
+
+// modelWindow is a model's own window (API 1.127): by its name (after any "provider/"), else a server's answer to
+// pipelines.providers.test window_of, held to 8000..1000000 and kept windowTTL; no answer: serverWindow, not kept.
+func (s *Service) modelWindow(ctx context.Context, p providerRow, model string) int {
+	name := strings.ToLower(model[strings.LastIndex(model, "/")+1:])
+	switch {
+	case strings.HasPrefix(name, "claude"):
+		return claudeWindow
+	case strings.HasPrefix(name, "qwen3.8-27b"):
+		return qwenWindow
+	case p.Kind != "server":
+		return defaultWindow
+	case s.providerTest == nil:
+		return serverWindow
+	}
+	key := p.Name + "\x00" + p.BaseURL + "\x00" + model
+	if v, ok := s.windows.Load(key); ok && time.Since(v.(windowAt).at) < windowTTL {
+		return v.(windowAt).tokens
+	}
+	ask, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	reply, err := s.providerTest(ask, message.ProviderTestRequest{Name: p.Name, Provider: p.snapshot(), WindowOf: &model})
+	if err != nil || reply.Code != "" {
+		return serverWindow
+	}
+	w := serverWindow
+	if n := reply.Context[model]; n > 0 {
+		w = min(max(n, 8000), claudeWindow)
+	}
+	s.windows.Store(key, windowAt{w, time.Now()})
+	return w
+}
+
+// windowAt is a server model's window as asked, and when.
+type windowAt struct {
+	tokens int
+	at     time.Time
 }
 
 // windowTokens is the window of the settings' provider and model, no model meaning the provider's default one.
-func (s AssistantSettings) windowTokens(ctx context.Context, tx pgx.Tx) (int, error) {
-	model := deref(s.Model)
-	if model == "" && s.Provider != nil {
-		err := tx.QueryRow(ctx, `SELECT default_model FROM providers WHERE name = $1`, *s.Provider).Scan(&model)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return 0, err
-		}
+func (s *Service) windowTokens(ctx context.Context, tx pgx.Tx, set AssistantSettings) (int, error) {
+	if set.Provider == nil {
+		return defaultWindow, nil
 	}
-	return s.window(deref(s.Provider), model), nil
+	p, err := one[providerRow](ctx, tx, `SELECT `+providerCols+` FROM providers WHERE name = $1`, *set.Provider)
+	if errors.Is(err, errNotFound) {
+		return defaultWindow, nil
+	} else if err != nil {
+		return 0, err
+	}
+	return s.window(ctx, set, p, cmp.Or(deref(set.Model), p.DefaultModel)), nil
 }
 
 // AssistantSettingsPut is PUT /admin/assistant's body.
@@ -180,9 +231,6 @@ func readAssistantSettings(ctx context.Context, tx pgx.Tx) (AssistantSettings, e
 	if err == nil {
 		err = ownChoice(ctx, tx, &out)
 	}
-	if err == nil {
-		out.WindowTokens, err = out.windowTokens(ctx, tx)
-	}
 	return out, err
 }
 
@@ -208,7 +256,9 @@ func (s *Service) GetAssistantSettings(ctx context.Context, caller common.Caller
 	}
 	var out AssistantSettings
 	err := s.tx(ctx, caller, func(tx pgx.Tx) (err error) {
-		out, err = readAssistantSettings(ctx, tx)
+		if out, err = readAssistantSettings(ctx, tx); err == nil {
+			out.WindowTokens, err = s.windowTokens(ctx, tx, out)
+		}
 		return err
 	})
 	out.RemoteEnabled = s.remoteOn
@@ -312,7 +362,7 @@ func (s *Service) PutAssistantSettings(ctx context.Context, caller common.Caller
 		if err = ownChoice(ctx, tx, &out); err != nil {
 			return err
 		}
-		out.WindowTokens, err = out.windowTokens(ctx, tx)
+		out.WindowTokens, err = s.windowTokens(ctx, tx, out)
 		return err
 	})
 	out.RemoteEnabled = s.remoteOn
@@ -378,12 +428,12 @@ func (s *Service) assistantConfig(ctx context.Context, tx pgx.Tx) (AssistantStat
 		status.Enabled = true
 		level := modelThinking(p.Preset, model, p.Thinking)
 		status.Provider = &AssistantProvider{Title: cmp.Or(deref(p.Title), p.Name), Remote: p.Kind == "remote", Model: model,
-			Thinking: level, Window: set.window(p.Name, model)}
+			Thinking: level, Window: s.window(ctx, set, p, model)}
 		status.Thinks = level != ""
 		status.Sees = modelSees(p.Preset, model)
 		snap.Sees = status.Sees
 		snap.Source = map[string]any{"kind": p.Kind, "provider": p.Name, "model": model}
-		snap.WindowTokens = set.window(p.Name, model)
+		snap.WindowTokens = status.Provider.Window
 		if p.Kind == "server" {
 			snap.Source["host"] = deref(p.Host)
 		}

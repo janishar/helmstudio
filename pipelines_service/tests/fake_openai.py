@@ -13,6 +13,7 @@ called in tests. Stdlib only, so it also runs on its own in the fake compose ove
                              request whose `tools` is not a list is refused with 400, as a real provider does
 - GET  /__requests           every request received: {path, headers, body}; POST /__reset clears both
 
+- POST /api/show            Ollama's (API 1.127): the `__show` script's next body; none scripted: 404
 - GET  /v1/web/search?q=…    a web search in the Brave Search API's shape: the `__search` script's next
                              {results: [{title, url, description}]} or {status, body}; none scripted: no results
 
@@ -117,6 +118,11 @@ def handler(fake: Fake):
                     fake.requests.clear()
                     fake.max_in_flight = 0
                 return self._send(200, {"ok": True})
+            if self.path == "/api/show":  # API 1.127: Ollama's; the `__show` script's next body, else 404
+                fake.requests.append({"path": self.path, "headers": {}, "body": body})
+                with fake.lock:
+                    r = fake.script["__show"].pop(0) if fake.script.get("__show") else None
+                return self._send(200, r) if r is not None else self._send(404, {"error": "not found"})
             if not self.path.rstrip("/").endswith("/chat/completions"):
                 return self._send(404, {"error": {"message": "not found"}})
             fake.requests.append(

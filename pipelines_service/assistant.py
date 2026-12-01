@@ -68,8 +68,13 @@ MAX_TOKENS = 4096  # each model call's output allowance; plan 28's thinking toke
 SUMMARY_TOKENS = 300
 # API 1.66 (alpha.2 item 30; contracts/README.md "Assistant: context and cache"): the window is the model's, in tokens
 WINDOW = 60000  # until the admin sets the model's own (settings.window_tokens)
-# past FOLD_AT of the window the oldest half of the chat folds into its running summary
-FOLD_AT = 0.7
+# past FOLD_AT of the window (API 1.127, was 70%; owner 2026-12-01: "summarize only near 90% of it") the oldest half
+# of the chat folds into its running summary
+FOLD_AT = 0.9
+# API 1.127 (owner 2026-12-01: "old board reads swapped, in a batch"): once the prompt grew SWAP_STEP tokens since the
+# last swap, every show_board result but a board's latest becomes a one-line note, all at once, never changed again
+SWAP_STEP = 50000
+LOADED = "Already loaded above."  # a use_skill for a skill the chat already holds (owner: "skill loaded once")
 FOLD_TOKENS, DIGEST_MAX = 700, 2000
 # API 1.114 (alpha.9; owner, 2026-11-29: "make the result_max larger as well"): a tool result keeps up to 32000
 # characters of JSON (was agents.RESULT_MAX, 8000, which cut show_board before a board's later lanes). The default
@@ -191,6 +196,8 @@ class State(TypedDict, total=False):
     handles: list  # @handles of the folded part, still usable
     checkback: bool  # API 1.118 (plan 46 §3): this message's done was sent back once to read it back first
     usage: dict | None  # API 1.127: the turn's last model call: {prompt_tokens, hit_tokens}, on every step
+    last_prompt: int | None  # API 1.127: the last call's real prompt tokens (kept across turns; None after a fold)
+    swap_base: int  # API 1.127: the prompt tokens when old board reads were last swapped (0 after a fold)
 
 
 # --- the tool catalog and the screen actions (gen/tools, copied from contracts/tools by make gen)
@@ -367,6 +374,37 @@ def prompt(s: State, room: int = WINDOW * 4) -> str:
     elif unchecked(s) and any(t == "check" for t in (s.get("data") or {}).get("tools") or []):
         tail += "\n\nYou changed something: compare it with what was asked (read it back), then call check before you reply."
     return ("".join(parts) + tail)[-room:]
+
+
+def fold_point(d: dict) -> int:
+    """API 1.127: the prompt tokens past which the chat folds: 90% of the window."""
+    return int(FOLD_AT * (d["settings"].get("window_tokens") or WINDOW))
+
+
+def skill_entry(e: dict) -> bool:
+    """A use_skill that brought its guide: kept out of a fold, so a skill is loaded once a chat (API 1.127)."""
+    return e["role"] == "call" and e["name"] == "use_skill" and e["status"] == "done" and e.get("result") is not None
+
+
+def loaded(chat: list, skill: str) -> bool:
+    return any(skill_entry(e) and e["args"].get("skill") == skill for e in chat)
+
+
+def swap_reads(chat: list) -> list | None:
+    """API 1.127: every show_board result but each board's latest as a one-line note (None: nothing to swap)."""
+    seen, out = set(), list(chat)
+    for i in range(len(out) - 1, -1, -1):
+        e = out[i]
+        if e["role"] != "call" or e["name"] != "show_board" or not isinstance(e.get("result"), dict):
+            continue
+        board = e["args"].get("board_id")
+        if board not in seen:
+            seen.add(board)
+        elif "swapped" not in e["result"]:
+            rev = e["result"].get("revision")
+            note = f"Board rev {rev} read; newer read below." if rev else "Board read; newer read below."
+            out[i] = e | {"result": {"swapped": note}}
+    return out if out != chat else None
 
 
 def fold_cut(s: State) -> int:
@@ -647,12 +685,18 @@ class Assistant:
             system += _block("What the user asked you to remember", "\n".join(frozen["prefs"]))
         if frozen["shots"]:
             system += _block("The film shot lists (saved with save_shots; any chat reads them)", frozen["shots"])
-        # the window in characters, at 4 a token (providers.estimate)
+        # the window in characters, at 4 a token (providers.estimate); the fold point on the last call's real prompt
+        # (what a bridge or provider adds included), or the estimate when larger or before the first call (API 1.127)
         window = (d["settings"].get("window_tokens") or WINDOW) * 4
         fixed = len(system) + len(agents.compact(tools))
         room = window - fixed
-        if fixed + len(prompt(s, room)) > FOLD_AT * window or len(s["chat"]) > CHAT_KEEP // 2:
-            got = await self.fold(s, src, p, room)
+        size = max(s.get("last_prompt") or 0, (fixed + len(prompt(s, room))) // 4)
+        if size >= (s.get("swap_base") or 0) + SWAP_STEP and (chat := swap_reads(s["chat"])):
+            # the swapped notes are smaller: the estimate decides until the next call reports the real prompt
+            up |= {"chat": chat, "swap_base": size, "last_prompt": None}
+            size = (fixed + len(prompt(s | up, room))) // 4
+        if size > fold_point(d) or len(s["chat"]) > CHAT_KEEP // 2:
+            got = await self.fold(s | up, src, p, room)
             if got.get("error") or got.get("to"):
                 return got | up
             up |= got
@@ -666,7 +710,11 @@ class Assistant:
             return {}
         if self._stopped(s):
             return {"to": "steer"}
-        old = s["chat"][:n]
+        # a loaded skill's guide stays (first, so the start is stable until the next fold): never loaded again
+        keep = [e for e in s["chat"][:n] if skill_entry(e)]
+        old = [e for e in s["chat"][:n] if not skill_entry(e)]
+        if not old:
+            return {}
         text = _block("Your summary so far", s["digest"]) if s.get("digest") else ""
         req = {"model": src["model"], "system": FOLD_SYSTEM, "max_tokens": FOLD_TOKENS,
                "prompt": (text + "".join(map(_render, old)))[-room:]}  # fmt: skip
@@ -682,7 +730,8 @@ class Assistant:
         if not digest:
             return {}
         handles = sorted(allowed_handles(s | {"chat": old, "screen": None}))
-        return {"chat": s["chat"][n:], "digest": digest, "handles": handles}
+        return {"chat": keep + s["chat"][n:], "digest": digest, "handles": handles, "last_prompt": None,
+                "swap_base": 0}  # fmt: skip
 
     async def _call(self, s: State, coro):
         """A model call a Stop cancels at once (CancelledError)."""
@@ -753,7 +802,7 @@ class Assistant:
         # API 1.127: this call's prompt and cache hits go on every step from now (the Assistant chip)
         cache = got.get("cache")
         prompt_n, hits = cache or (got["tokens_in"], None)
-        u = {"usage": {"prompt_tokens": prompt_n, "hit_tokens": hits}}
+        u = {"usage": {"prompt_tokens": prompt_n, "hit_tokens": hits}, "last_prompt": prompt_n}
         calls, err = check(got, off, s)
         if err:
             if s.get("reask"):
@@ -926,7 +975,7 @@ class Assistant:
         if not p:
             return _end("off", "The assistant's model provider is not set.")
         head = _block("Earlier in this chat (your summary)", s["digest"]) if s.get("digest") else ""
-        room = int(FOLD_AT * (d["settings"].get("window_tokens") or WINDOW) * 4)
+        room = fold_point(d) * 4
         text = (head + "".join(map(_render, talk)))[-room:]
         req = {
             "model": src["model"],
@@ -1045,6 +1094,8 @@ class Assistant:
                 None,
                 None,
             )
+        if name == "use_skill" and loaded(s.get("chat") or [], a.get("skill")):  # API 1.127: once a chat
+            return {"note": LOADED}, None, None
         reply = await self.tool({"owner_id": owner, "thread_id": s["thread_id"], "call_id": c["id"],
                                  "tool": name, "args": a})  # fmt: skip
         if "error" in reply:

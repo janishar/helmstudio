@@ -1,0 +1,5 @@
+{
+  "models": ["qwen3:32b"],
+  "context": {"qwen3:32b": 40960},
+  "seconds": 0.2
+}
