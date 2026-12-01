@@ -3,6 +3,7 @@ package studio
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,11 +43,11 @@ func packWords(t *testing.T, mention string) refWords {
 	t.Helper()
 	switch mention {
 	case "<image{n}>":
-		return refWording(qwen(t))
+		return refWording(qwen(t), false)
 	case "<Picture {n}>":
-		return refWording(canonical(t, "minimax-h3-image.", "mac.torch", "minimax-h3-image"))
+		return refWording(canonical(t, "minimax-h3-image.", "mac.torch", "minimax-h3-image"), false)
 	case "h3":
-		return refWording(canonical(t, "minimax-h3.", "mac.native", "minimax-h3-references"))
+		return refWording(canonical(t, "minimax-h3.", "mac.native", "minimax-h3-references"), true)
 	}
 	return refWords{}
 }
@@ -320,5 +321,25 @@ func TestImageRefCrop(t *testing.T) {
 	}
 	if _, detail := imageRef(map[string]any{"take_id": id, "cut": 1}); detail == "" {
 		t.Error("unknown field")
+	}
+}
+
+// A refs param with a mention but no wording (a runner from before API 1.127) gets alpha.10's lines, which equal what
+// the packs now publish; a param with wording keeps its own.
+func TestMagicWordingFallback(t *testing.T) {
+	for k, mention := range map[string]string{"image": "<image{n}>", "subject": "<Picture {n}>", "subject video": "h3"} {
+		if got := packWords(t, mention).t; !maps.Equal(got, magicWording[k]) {
+			t.Errorf("%s: pack %v, fallback %v", k, got, magicWording[k])
+		}
+	}
+	old := registry.Param{Mention: "<Picture {n}>"}
+	if got := magicWords(old, true).t["panel"]; got != magicWording["subject video"]["panel"] {
+		t.Fatal(got)
+	}
+	if got := magicWords(registry.Param{Mention: "<image{n}>", Wording: map[string]string{"style": "image"}}, false).t; len(got) != 1 {
+		t.Fatal(got)
+	}
+	if got := magicWords(registry.Param{}, false).t; got != nil {
+		t.Fatal(got)
 	}
 }

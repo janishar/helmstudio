@@ -370,10 +370,6 @@ export function autoSize(width: number, height: number): [number, number] {
   return [even(w / 32) * 32, even(w / ratio / 32) * 32];
 }
 
-/** The one resolver of mentions and chosen looks (studio_service's, plan 14.2): changed paths → resolved values, their
- * values as typed, the elements and looks used, or the errors (422 detail parts). `sizes`: take id → [width, height] of
- * the user's row takes, when known (the canvas pin); `looks`: the looks the caller can use now; `chosen`:
- * RunRequest.looks; `loras`: LoRA id → detected family of the caller's usable LoRAs (the fit). */
 type Wording = NonNullable<Param["wording"]>;
 
 /** Template `key` of a reference rows' wording (README, Mentions: wording) with each {placeholder} replaced in one
@@ -424,6 +420,10 @@ function wordingLines(
     .join(" ");
 }
 
+/** The one resolver of mentions and chosen looks (studio_service's, plan 14.2): changed paths → resolved values, their
+ * values as typed, the elements and looks used, or the errors (422 detail parts). `sizes`: take id → [width, height] of
+ * the user's row takes, when known (the canvas pin); `looks`: the looks the caller can use now; `chosen`:
+ * RunRequest.looks; `loras`: LoRA id → detected family of the caller's usable LoRAs (the fit). */
 export function resolveMentions(
   nodes: Record<string, Node>,
   schemas: Schemas,
@@ -483,12 +483,15 @@ export function resolveMentions(
   const inputs: Record<string, Value> = {};
   const typed: Record<string, Value> = {};
   const target = adds.length ? referenceRows(nodes, schemas) : null;
+  let wording = target?.param.wording; // API 1.127: the model's own wording around the element pictures
   if (target) {
     const { node, param: tp } = target;
     const field = imageField(tp) as string;
     const cap = tp.max ?? 100;
     const path = `${node}.${tp.name}`;
     const before = (val(nodes[node], tp) ?? []) as S<"RowItem">[];
+    // the user's own picture is the canvas (an edit): no "a new picture" material line
+    if (before.length && tp.wording) wording = { ...tp.wording, material: undefined };
     const rows = [...before];
     const at = new Map<string, number>(); // take id → its row number (the user's rows first)
     rows.forEach((r, i) => {
@@ -622,8 +625,7 @@ export function resolveMentions(
       return e.text ? [`${e.name}: ${e.text}`] : [];
     });
     if (notes.length) out += "\n\n" + notes.join("\n");
-    // API 1.127: the model's own wording around the element pictures (the reference rows')
-    const words = target?.param.wording && wordingLines(target.param.wording, x.used, lib, tok);
+    const words = wording && wordingLines(wording, x.used, lib, tok);
     if (words) out += "\n\n" + words;
     const extra = i === 0 ? lines : []; // look lines go to the first prompt param only
     out = [out, extra.join("\n")].filter(Boolean).join("\n\n");

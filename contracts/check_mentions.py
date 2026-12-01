@@ -219,6 +219,8 @@ def resolve_mentions(nodes: dict, palette: dict, library: list[dict], sizes: dic
         wording = tp.get("wording", {})  # API 1.127: the model's own wording around its tags
         field, cap, path = image_field(tp), tp.get("max", 100), f"{tid}.{tp['name']}"
         rows = list(val(tid, tp))
+        if rows:  # the user's own picture is the canvas (an edit): no "a new picture" material line
+            wording = {k: v for k, v in wording.items() if k != "material"}
         at = {}  # take id → its row number (the user's rows first)
         for i, r in enumerate(rows, 1):
             if isinstance(r.get(field), dict):

@@ -257,6 +257,10 @@ func expandMentions(nodes map[string]registry.Node, schemas map[string]registry.
 		if before == nil {
 			before = []any{}
 		}
+		if len(before) > 0 { // the user's own picture is the canvas (an edit): no "a new picture" material line
+			words.t = maps.Clone(words.t)
+			delete(words.t, "material")
+		}
 		rows := slices.Clone(before)
 		at := map[string]int{} // take id → its row number, the user's rows first
 		for i, row := range rows {

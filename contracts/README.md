@@ -3289,7 +3289,10 @@ Packs: Qwen Image (and the fake echo) style `image` (Qwen-Image-2.1's prompt rew
 its role, point don't describe, once in positive words, name the canvas); MiniMax H3 Image style `subject` (its PE:
 `<Subject N>` from `<Picture N>`, each listed, exactly once, the Look style-only and last); MiniMax H3 References style
 `subject` with `role`, `role_view` (with the asset's note), `panel` and `look` (ref-en). LTX takes keyframes, not
-reference pictures: its timed words are unchanged. A workflow with no wording adds no lines.
+reference pictures: its timed words are unchanged. A workflow with no wording adds no lines in Create; `material` is
+left out when the reference rows already hold the user's own pictures (an edit: their picture is the canvas). Magic,
+for a refs param with a `mention` but no wording (a runner from before 1.127, a plugin pack), uses alpha.10's lines,
+the ones Qwen Image (`<image{n}>`), MiniMax H3 Image (`<Picture {n}>`) and H3 References (a video model) now publish.
 
 ## Looks (API 1.10, plan 10-elements-and-looks.md section 14)
 
@@ -4897,7 +4900,7 @@ later phase of the same version.
   lines, black and white`; none for Film), the frame's words, the panel's camera and action, then `With @handle` for
   each asset the frame picks that the words don't name; `refs` the frame's picks (an asset's first sheet take); for
   each picture sent, in the model's wording (API 1.127, Mentions: wording), its `role_cell` line (a sheet, sent as
-  its one cell) or `role_view` line and its `once` (a place: `place`) line, the `material` line first and the
+  its one cell), `role` line (another sheet) or `role_view` line (any other picture) and its `once` (a place: `place`) line, the `material` line first and the
   `single` line last (style `subject`: the role lines before the scene, which names each `<Subject k>`); the Look
   book by the table above (Film panels; Sketch none). Size: the board's shape at 1K, as frames. A panel's inputs are
   those, not its length: a retime keeps its picture current.

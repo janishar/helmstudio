@@ -802,7 +802,7 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 	if path, _, ok := param("prompt"); ok {
 		var words refWords
 		if _, refs, ok := param("refs"); ok {
-			words = wordsOf(refs)
+			words = magicWords(refs, false)
 		}
 		inputs[path] = shotPrompt(d, b, words, pics)
 	}

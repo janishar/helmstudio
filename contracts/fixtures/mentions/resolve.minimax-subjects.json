@@ -1,0 +1,145 @@
+{
+  "description": "minimax-h3-image, style subject with three elements: one with no picture (no <Subject>, no tag), then two; each named <Subject k> in mention order from its own pictures, then the material and once lines",
+  "workflow": {
+    "title": "MiniMax H3 Image",
+    "family": "minimax-h3-image",
+    "env": "torch",
+    "nodes": {
+      "prompt": {
+        "kind": "prompt",
+        "params": {
+          "text": "@ghost watches @owl chase @fox"
+        }
+      },
+      "seed": {
+        "kind": "seed"
+      },
+      "canvas": {
+        "kind": "minimax-h3-image/canvas"
+      },
+      "model": {
+        "kind": "minimax-h3-image/model"
+      },
+      "enhance": {
+        "kind": "minimax-h3-image/enhance",
+        "bypass": true,
+        "in": {
+          "prompt": "prompt.text",
+          "canvas": "canvas.canvas",
+          "seed": "seed.seed"
+        }
+      },
+      "encode": {
+        "kind": "minimax-h3-image/encode",
+        "in": {
+          "model": "model.model",
+          "prompt": "enhance.text"
+        },
+        "params": {
+          "refs": []
+        }
+      },
+      "sample": {
+        "kind": "minimax-h3-image/sample",
+        "in": {
+          "model": "model.model",
+          "cond": "encode.cond",
+          "canvas": "enhance.canvas",
+          "seed": "seed.seed"
+        }
+      },
+      "decode": {
+        "kind": "minimax-h3-image/decode",
+        "in": {
+          "model": "model.model",
+          "latent": "sample.latent"
+        }
+      },
+      "output": {
+        "kind": "output",
+        "in": {
+          "media": "decode.image"
+        }
+      }
+    }
+  },
+  "library": [
+    {
+      "id": "e0000000-0000-4000-8000-000000000021",
+      "handle": "ghost",
+      "name": "Ghost",
+      "version": 1,
+      "text": "",
+      "images": []
+    },
+    {
+      "id": "e0000000-0000-4000-8000-000000000004",
+      "handle": "owl",
+      "name": "Owl",
+      "version": 1,
+      "text": "",
+      "images": [
+        "00000000-0000-4000-8000-000000000011"
+      ]
+    },
+    {
+      "id": "e0000000-0000-4000-8000-000000000022",
+      "handle": "fox",
+      "name": "Fox",
+      "version": 2,
+      "text": "A red fox.",
+      "images": [
+        "00000000-0000-4000-8000-000000000012",
+        "00000000-0000-4000-8000-000000000013"
+      ]
+    }
+  ],
+  "expect": {
+    "inputs": {
+      "encode.refs": [
+        {
+          "image": {
+            "take_id": "00000000-0000-4000-8000-000000000011"
+          }
+        },
+        {
+          "image": {
+            "take_id": "00000000-0000-4000-8000-000000000012"
+          }
+        },
+        {
+          "image": {
+            "take_id": "00000000-0000-4000-8000-000000000013"
+          }
+        }
+      ],
+      "canvas.mode": "fixed",
+      "prompt.text": "Ghost watches Owl <Picture 1> chase Fox <Picture 2> <Picture 3>\n\nFox: A red fox.\n\n<Subject 1> is Owl, taken from <Picture 1>. <Subject 2> is Fox, taken from <Picture 2> and <Picture 3>. A new picture; the subjects come from their pictures, which are not the canvas. <Subject 1> appears exactly once, in a single pose. <Subject 2> appears exactly once, in a single pose."
+    },
+    "typed": {
+      "encode.refs": [],
+      "canvas.mode": "auto",
+      "prompt.text": "@ghost watches @owl chase @fox"
+    },
+    "elements": [
+      {
+        "id": "e0000000-0000-4000-8000-000000000021",
+        "handle": "ghost",
+        "name": "Ghost",
+        "version": 1
+      },
+      {
+        "id": "e0000000-0000-4000-8000-000000000004",
+        "handle": "owl",
+        "name": "Owl",
+        "version": 1
+      },
+      {
+        "id": "e0000000-0000-4000-8000-000000000022",
+        "handle": "fox",
+        "name": "Fox",
+        "version": 2
+      }
+    ]
+  }
+}

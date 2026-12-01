@@ -199,10 +199,10 @@ func TestRunWithMentions(t *testing.T) {
 		t.Fatal(run["inputs"])
 	}
 	nodes := e.command()
-	// API 1.127: then the model's own wording (echo's, as Qwen's) around the element's pictures
+	// API 1.127: then the model's own wording (echo's, as Qwen's) around the element's pictures; the user's own row is
+	// the canvas, so no material line
 	resolved := "Fox <image2> <image3> meets <image1>, mail me@fox.com @fox\n\nFox: a small red fox\n\n<image2> shows Fox. " +
-		"<image3> shows Fox. A new picture: <image2> and <image3> are reference material only (their look and layout), not " +
-		"the canvas. Exactly one Fox from <image2> and <image3> appears, drawn once, in the single view that suits the camera."
+		"<image3> shows Fox. Exactly one Fox from <image2> and <image3> appears, drawn once, in the single view that suits the camera."
 	if nodes["prompt"].Params["text"] != resolved || !slices.Equal(takeIDsOf(nodes["echo"].Params["refs"]), []string{own, foxA, foxB}) {
 		t.Fatal(nodes)
 	}

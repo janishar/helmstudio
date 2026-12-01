@@ -85,7 +85,6 @@
   ],
   "expect": {
     "inputs": {
-      "prompt.text": "Put Owl <image2> into <image1>\n\n<image2> shows Owl. A new picture: <image2> is reference material only (their look and layout), not the canvas. Exactly one Owl from <image2> appears, drawn once, in the single view that suits the camera.",
       "encode.refs": [
         {
           "image": {
@@ -100,10 +99,10 @@
       ],
       "canvas.mode": "fixed",
       "canvas.width": 1376,
-      "canvas.height": 768
+      "canvas.height": 768,
+      "prompt.text": "Put Owl <image2> into <image1>\n\n<image2> shows Owl. Exactly one Owl from <image2> appears, drawn once, in the single view that suits the camera."
     },
     "typed": {
-      "prompt.text": "Put @owl into <image1>",
       "encode.refs": [
         {
           "image": {
@@ -113,7 +112,8 @@
       ],
       "canvas.mode": "auto",
       "canvas.width": 512,
-      "canvas.height": 512
+      "canvas.height": 512,
+      "prompt.text": "Put @owl into <image1>"
     },
     "elements": [
       {

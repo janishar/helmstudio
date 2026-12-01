@@ -385,7 +385,7 @@ func frameShot(w registry.Workflow, d magic.Doc, b *magic.Block) *framePlan {
 	if len(missing) > 0 {
 		fp.why = numbers(missing) + " no " + lookName[look] + " take: draw " + map[bool]string{true: "it", false: "them"}[len(missing) == 1] + " first."
 	}
-	ww := refWording(w)
+	ww := refWording(w, true)
 	tag := func(n int) string { return cmp.Or(ww.tag(n), "Picture "+strconv.Itoa(n)) }
 	scene := reqString(f.Request, "prompt")
 	var lines []string
@@ -582,17 +582,55 @@ func shotReads(ws []registry.Workflow, d magic.Doc, b *magic.Block) *magic.Reads
 		}
 	}
 	pics.Prompt = fp.prompt
-	return &magic.Reads{Prompt: shotPrompt(d, b, refWording(w), pics), Refs: refs, Why: fp.why}
+	return &magic.Reads{Prompt: shotPrompt(d, b, refWording(w, true), pics), Refs: refs, Why: fp.why}
 }
 
-// refWording is model w's reference tag and wording (its refs param's), none without refs.
-func refWording(w registry.Workflow) refWords {
+// refWording is model w's reference tag and wording (its refs param's, magicWords; video: a shot's model), none
+// without refs.
+func refWording(w registry.Workflow, video bool) refWords {
 	if path, ok := w.Standard.Fields["refs"]; ok {
 		if p, ok := findParam(w, path); ok {
-			return wordsOf(p)
+			return magicWords(p, video)
 		}
 	}
 	return refWords{}
+}
+
+// magicWording is the wording Magic falls back to for a refs param with a mention but no wording of its own (a runner
+// from before API 1.127, a plugin pack): alpha.10's lines, as Qwen Image ("image"), MiniMax H3 Image ("subject") and
+// H3 References ("subject video") now publish them (TestMagicWordingFallback keeps them equal).
+var magicWording = map[string]map[string]string{
+	"image": {"style": "image", "role": "{tag} is {layout}.", "role_view": "{tag} shows {name}.", "role_cell": "{tag} is {layout}.",
+		"once":     "Exactly one {name} from {tag} appears, drawn once, in the single view that suits the camera.",
+		"place":    "Show one view of {name} from {tag}.",
+		"material": "A new picture: {tags} {be} reference material only (their look and layout), not the canvas.",
+		"single":   "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+		"look":     "{tag} is a look reference for colour, light and texture only, not for people or places."},
+	"subject": {"style": "subject", "role": "{subject} is {name}, taken from {tag}, {layout}.",
+		"role_view": "{subject} is {name}, taken from {tag}.", "role_cell": "{subject} is {name}, taken from {tag}.",
+		"once": "{subject} appears exactly once, in a single pose.", "place": "Show one view of {subject}.",
+		"material": "A new picture; the subjects come from their pictures, which are not the canvas.",
+		"single":   "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+		"look":     "{subject} is the colour, light and texture of {tag}, used for those only."},
+	"subject video": {"style": "subject", "role": "{subject} is {name}, taken from {tag}, {layout}. {name}: {note}",
+		"role_view": "{subject} is {name}, taken from {tag}, {note}",
+		"panel":     "{tag} is the storyboard panel for [Shot {shot}], {from} to {to}, defining its viewpoint, subject placement and shot order. {what}",
+		"look":      "{subject} is the colour, light and texture of {tag}, used for those only."},
+}
+
+// magicWords is refs param p's tag and wording for Magic: its own, else (a mention without wording) magicWording's by
+// its tag (<Picture {n}>: MiniMax's subjects) and video.
+func magicWords(p registry.Param, video bool) refWords {
+	w := wordsOf(p)
+	if p.Mention == "" || len(w.t) > 0 {
+		return w
+	}
+	k := "image"
+	if strings.HasPrefix(p.Mention, "<Picture") {
+		k = map[bool]string{false: "subject", true: "subject video"}[video]
+	}
+	w.t = magicWording[k]
+	return w
 }
 
 // shotPrompt is the prompt shot b sends with pics: the one built from its frame (pics.Prompt) with the board's names

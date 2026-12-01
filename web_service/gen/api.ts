@@ -4356,7 +4356,7 @@ export interface components {
              * @example <image{n}>
              */
             mention?: string;
-            /** @description from 1.127 (alpha.10), rows with a mention only: the model's own prompt wording around its tags (registry.schema.json `wording`; contracts/README.md, Mentions: wording). Each a template; absent keys add no line */
+            /** @description from 1.127 (alpha.10), rows with a mention only (a mention is required with it): the model's own prompt wording around its tags (registry.schema.json `wording`; contracts/README.md, Mentions: wording). Each a template; absent keys add no line */
             wording?: {
                 /** @enum {string} */
                 style?: "image" | "subject";
