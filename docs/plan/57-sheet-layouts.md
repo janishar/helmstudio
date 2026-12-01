@@ -1,52 +1,65 @@
-# 57 · Sheet layouts: Tall and Wide
+# 57 · Dynamic sheets: a spec of boxes per asset
 
-Owner, 2026-12-01: "whay animals draws in human poses?" (a lamb drawn standing up), then "what is a charecter has
-wings, for bird etc", "will charecter … not fit in 2k image when wings animan fullbosy is there, can we make the sheet
-dynamic to slect the section of the sheet", "can be a fantasy charecter" and "yes plan it now". Build after plan 55
-(faster tests). Status: **planned**, not built. Row 40 (natural standing pose) shipped first, as a stopgap.
+Owner, 2026-12-01: "whay animals draws in human poses?" (a lamb drawn standing up), "what is a charecter has wings, for
+bird etc", "will charecter … not fit in 2k image when wings animan fullbosy is there, can we make the sheet dynamic to
+slect the section of the sheet", "can be a fantasy charecter", "make the charecter sheet dynamic with poses and unit to
+fit the style sheet to capture it", "how will it pan to our existing processing of charecter sheet", then "yes rewrite
+plan 57 and start the board". Build after plan 55 (faster tests); the board first, for the owner's OK. Status:
+**planned**, board in progress. Row 40 (natural standing pose) shipped first as a stopgap.
 
 ## The idea
 
-A character sheet has one of two layouts, picked per character:
+A sheet is a **spec**: a short list of boxes on one 2K picture, each box a pose of the asset sized to fit its body.
 
-| | **Tall** (today's) | **Wide** (new) |
+- **Box:** name ("Running, side"), tags (`front`, `side`, `back`, `top`, `close-up`, `face`, `main`, free words such as
+  `running`, `flying`, `climbing`), pose words for the prompt, and a place and size (x, y, w, h as fractions).
+- **Layouts to start from** (a spec with ready boxes; the user can edit any of them):
+
+| Layout | For | Boxes |
 |---|---|---|
-| For | upright and narrow: people, elves, robots on two legs, birds standing, ghosts | wings, more than two legs, a long body: four-legged animals, centaurs, dragons, fairies and angels, mermaids, sea serpents, hydras |
-| Picture | 2K square: top row four full-body views (front, left profile, right profile, back), bottom row three head close-ups | 2K square, 2 × 2: front, side, back, head close-up, each 1024 × 1024 |
-| Cells (crop) | as today | front (0, 0, .5, .5), side (.5, 0, .5, .5), back (0, .5, .5, .5), close-up (.5, .5, .5, .5) |
+| Tall | people, elves, robots on two legs, standing birds, ghosts | today's character grid: 4 full-body (front, left, right, back), 3 head close-ups |
+| Wide | four-legged animals, centaurs, dragons, mermaids | 2 × 2: front, side, back, head close-up |
+| Flying | fairies, angels, birds in flight, winged dragons | one large wings-spread box, plus front, back, close-up |
+| Serpent | snakes, sea serpents, long bodies | one long coiled box across, plus head close-up and a detail |
+| Tiny | small creatures | the body large, beside a known object for scale, plus close-up |
+| Prop / Place | as today's prop and place sheets | their current grids |
 
-Anything neither fits (a living cloud, a swarm, a talking teapot) is a **Freeform** asset (plan 52).
+- **The Assistant drafts the spec** from the asset's description and the board's script: if the scenes show the
+  character running or climbing, those poses get boxes. The user edits it in the asset dialog: pick a layout, change a
+  box's pose words, add or remove a box, then Make sheet.
+- **Body wording** in every prompt: the natural resting pose for its body (a person in a relaxed A-pose, a four-legged
+  animal on all fours, a bird on its feet with wings folded, a swimmer or floater with no ground line, a snake coiled;
+  wings, tails, fins and horns uncropped).
+- **Anything with no fitting boxes** (a swarm, a living cloud) is a Freeform asset (plan 52).
 
-## Body wording (both layouts)
+## How it fits today's sheet processing
 
-Every character sheet prompt asks for the asset's natural resting pose for its body, and the model picks the line that
-fits the note:
+| Step | Today (fixed tables in magic_assets.go) | With the spec |
+|---|---|---|
+| Make sheet prompt | `sheetWords` per kind | built from the boxes in order: place, size, pose words |
+| The sheet described to a model | `sheetLayout` per kind | built from the box names |
+| One box cut for a panel | `sheetCells` fixed crops | the box's own x, y, w, h |
+| Angle pick (row 30) | words → a fixed cell | words → a box by its tags or name; none → the box tagged `main` |
+| Face kept (row 30) | the fixed front cell plus the pick | the box tagged `face` (else `main`) plus the pick |
+| What went in (plan 54) | cell names from the table | the box's name |
+| Which picture is a sheet | the view name (Turnaround…) | the same, plus the spec stored with that picture |
 
-> in its natural resting pose for its body: a person in a relaxed A-pose; a four-legged animal standing on all fours;
-> a bird standing on its feet, wings folded; a swimming or floating creature as it rests in water or air, no ground
-> line; a snake coiled. Wings, tails, fins and horns fully visible and uncropped in every view; wings half open in the
-> back view.
-
-## How it works
-
-- **The choice:** a **Tall · Wide** chip by Make sheet in the asset dialog (and on New asset for a character). Default
-  Tall. The Assistant sets it from the description by the rule above; the user can flip it and Make sheet again.
-- **Each sheet remembers its layout** by its view name: "Turnaround" (Tall) or "Wide turnaround" (Wide). `isSheet`
-  knows both; the cells, the angle pick (plan 51 row 30: words to a cell; Wide has one side view), the front-plus-view
-  rule (row 30) and What went in's cell names (plan 54) all read the sheet's own layout, never the chip's current value.
-- **Prompts:** the role line and sheet layout words describe the Wide grid for a Wide sheet.
-- **Props and places** are unchanged.
+**Nothing existing breaks:** a sheet with no spec (every sheet made before this) reads as its kind's default spec
+(Tall, Prop or Place), which matches today's grids exactly, so old panels cut the same boxes. No data migration.
 
 ## Work
 
-1. Contract (first): the view name "Wide turnaround", the layout on MagicViewsCreate (`layout: tall | wide`, optional,
-   default tall, character only), the asset's chosen layout if it's stored (or derive it from the newest sheet);
-   README "Magic: sheets"; fixtures; `make contracts-check`.
-2. Studio: sheetWords for Wide, the body wording for both; sheetCells and sheetLayout by view; the angle pick and the
-   extra view for Wide; cell names; tests for both layouts.
-3. Web: the Tall · Wide chip (asset dialog, New asset), fewest words; What went in shows Wide cells right.
-4. Assistant and helm mcp: make_views takes `layout`; the skill's rule for picking it.
-5. Board and design system: a frame with a Wide sheet (a dragon or a horse) and the chip, per the dialogs-without-
-   scrolling rule; MagicBlockDialog / asset dialog entry.
-6. Gates: studio, web, pipelines, cli `make test lint`; `make contracts-check`; the touched contract tests; the full
-   suite once. A release row.
+1. **Board** (first; owner's OK before code): the asset dialog with the box diagram above Make sheet (layout chips,
+   the boxes drawn to scale with their names, a box's pose words and tags in a popup, add and remove), a Wide sheet
+   (a dragon or a horse), a Flying sheet (a fairy), the Assistant's drafted spec, and the panel that cuts a named box.
+   One screen, no scrolling (CLAUDE.md "Dialogs without scrolling"). Real pictures where the board has them.
+2. **Contract:** `MagicSheetSpec {layout, boxes[{name, tags[], pose, x, y, w, h}]}` stored with a sheet picture on
+   the asset (beside its view name); Make views takes `spec` or `layout`; the default specs; README "Magic: sheets";
+   fixtures; `make contracts-check`.
+3. **Studio:** the three tables become reads from the spec (prompt, layout words, crops); the angle pick and face
+   rule by tags; What went in names; the default spec for sheets without one; tests for every layout.
+4. **Web:** the box editor in the asset dialog; What went in shows box names.
+5. **Assistant and helm mcp:** draft a spec from the note and the script; make_views takes it.
+6. **Design system:** the asset dialog entry and a SheetSpec component.
+7. **Gates:** studio, web, pipelines, cli `make test lint`; `make contracts-check`; the touched contract tests; the
+   full suite once. A release row.
