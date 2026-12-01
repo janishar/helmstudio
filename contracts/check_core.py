@@ -350,6 +350,8 @@ def schema_errors(n: dict) -> list[str]:
         for x in [p] + [v for v in p.get("item", {}).values() if isinstance(v, dict)]:
             if x.get("min_s", 0) > x.get("max_s", math.inf):
                 out.append(f"{p['name']}: min_s is above max_s")
+            if "max_s_audio" in x and x["max_s_audio"] < x.get("max_s", math.inf):  # API 1.130
+                out.append(f"{p['name']}: max_s_audio needs max_s and is at least it")
         if p.get("script") and not script_target(n):  # API 1.32 (README, Dialogue)
             out.append(f"{p['name']}: a script needs a rows param `lines` with voice, text, style and pause_s fields")
     if n.get("sound") and not any(o["type"] == "Audio" for o in n["outputs"]):  # API 1.79

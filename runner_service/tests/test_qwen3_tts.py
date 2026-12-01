@@ -119,7 +119,7 @@ def test_speak_refuses_empty_and_too_long_text():
     ctx = types.SimpleNamespace(node="speak")
     for text, why in (
         ("  ", "^speak: nothing to say$"),
-        ("a" * 901, "^speak: at most 900 characters"),
+        ("a" * 9001, "^speak: at most 9000 characters"),
     ):
         with pytest.raises(RunError, match=why):
             tts.speak(ctx, {"voice": PRESET}, {"model": model("custom_voice"), "text": text, "seed": 1})

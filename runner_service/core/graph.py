@@ -306,6 +306,7 @@ def media_fit(spec: dict, v: dict) -> str | None:
     the pack that decodes it)."""
     tid, kinds = v.get("take_id"), spec.get("accepts", [])
     picture = v.get("kind") == "video" and "video" in kinds
+    longest = spec.get("max_s_audio", spec.get("max_s")) if v.get("kind") == "audio" else spec.get("max_s")  # API 1.130
     if not picture and not ("audio" in kinds and v.get("has_audio")):
         return f"take {tid} has no sound" if kinds == ["audio"] else f"take {tid} is not a video"
     if picture and (g := spec.get("grid")) and (v.get("width", 0) % g or v.get("height", 0) % g):
@@ -318,7 +319,7 @@ def media_fit(spec: dict, v: dict) -> str | None:
     if not spec.get("trim"):
         if "in" in v or "out" in v:
             return "this input takes the whole take (no in or out)"
-        if (m := spec.get("max_s")) and v["duration_s"] > m:
+        if (m := longest) and v["duration_s"] > m:
             return f"take {tid} lasts {v['duration_s']:.1f} s; this input takes at most {m:.1f} s"
         return None
     start, end = v.get("in", 0), v.get("out", v["duration_s"])
@@ -326,7 +327,7 @@ def media_fit(spec: dict, v: dict) -> str | None:
         return "in must be before out"
     if end > v["duration_s"] + 1e-6:
         return f"out {end:.1f} is past the take's end {v['duration_s']:.1f}"
-    if (m := spec.get("max_s")) and end - start > m + 1e-6:
+    if (m := longest) and end - start > m + 1e-6:
         return f"the part lasts {end - start:.1f} s; this input takes at most {m:.1f} s"
     if (m := spec.get("min_s")) and not pad and end - start < m - 1e-6:
         return f"the part lasts {end - start:.1f} s; this input takes at least {m:.1f} s"

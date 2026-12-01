@@ -106,8 +106,8 @@ voice, many languages, fine delivery sliders or speed.
 - NVIDIA (CUDA, the GCP host): a 2.4 s line in 1.29 s, already loaded. [pack]
 - Memory: process peak about 5.3 GB measured by the pack (5.9 GB in the first probe; RSS reads higher, 7.7 GB),
   flat in length (1.7 s and 20 s lines peak the same); components 3.78 GB,
-  `peak_gb` 1.3 + 0.01 x seconds above them. Voice design reloads the shared speech tokenizer (0.21 GB more). [pack]
-- A take is at most 900 characters, about 60 s; Dialogue at most 40 lines within the same 60 s cap. [pack]
+  `peak_gb` 1.3 + 0.01 x seconds above them, flat past 60 s (the pieces are spoken one at a time). Voice design reloads the shared speech tokenizer (0.21 GB more). [pack]
+- A take is at most 9000 characters, about 10 minutes; Dialogue at most 40 lines. [pack]
 - Speed with Voice design on long text, and cold load from disk: not known yet.
 
 ## Pitfalls
@@ -118,7 +118,7 @@ voice, many languages, fine delivery sliders or speed.
   a clip and use ZONOS3 Dialogue. [pack]
 - The same seed on a Mac and on NVIDIA gives different audio; to remake a take exactly, run it on the same host.
   [pack]
-- Over 900 characters (about 60 s) fails: split long narration into several takes. [pack]
+- Over 9000 characters (about 10 minutes) fails: split longer narration into several takes. [pack]
 
 ## Recipes
 

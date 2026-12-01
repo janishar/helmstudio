@@ -39,7 +39,7 @@ stages:
   speak:
     title: Speak
     component: whole model
-    help: "Reads the text in one voice, a preset or a clip it clones, at 44.1 kHz. Long text is split on sentences and joined; at most 900 characters (about 60 s)."
+    help: "Reads the text in one voice, a preset or a clip it clones, at 44.1 kHz. Long text is split on sentences and joined; at most 9000 characters (about 10 minutes)."
     uses: []
     inputs: {model: Model, text: Text, seed: Seed}
     outputs: {audio: Audio}
@@ -63,7 +63,7 @@ stages:
     # the scout measured the CLI child at 1.53-1.56 GB, flat in length (2.6-4.8 s); the server child with only
     # zac-keep2: see GOTCHAS.md for this pack's own measure
     peak_gb: "2.0"
-    max_seconds: 60
+    max_seconds: 600
   # API 1.32 (contracts/README.md "Dialogue and Timeline audio"): a script's lines in one server, each in its voice,
   # its style words mapped onto its Delivery (native.STYLE), one take with cues; one line at a time: speak's memory
   dialogue:
@@ -92,7 +92,7 @@ stages:
       speaking_rate: *speaking_rate
       guidance: *guidance
     peak_gb: "2.0"
-    max_seconds: 60
+    max_seconds: 600
 
 # The assistant's recipes (API 1.71, contracts/README.md "Assistant: model guides"): named settings as data, values by
 # <node>.<param> (<node>.bypass: the node's bypass), each checked against its workflow's node schemas (tests/test_guides.py

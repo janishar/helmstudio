@@ -328,8 +328,8 @@ stages:
     outputs: {answer: Text, transcript: Text}
     reports: [transcript]
     params:
-      source: {type: media, label: Take, default: null, accepts: [video, audio], max_s: 120,
-               help: "The video or audio take to listen to."}
+      source: {type: media, label: Take, default: null, accepts: [video, audio], max_s: 120, max_s_audio: 600,
+               help: "The video take (up to 120 s) or audio take (up to 600 s) to listen to."}
       question: {type: string, label: Question, default: "", max: 500, help: "What to listen for."}
       transcript: {type: bool, label: Transcript, default: true,
                    help: "Also write down the speech; empty when the take has no sound."}
@@ -341,7 +341,7 @@ stages:
     help: "Fake scan: two speakers (S1 over the first 40 % of the take, S2 from 50 % to the end; one with max_speakers 1), no other sounds or overlaps, and two short stems uploaded, as the revoice scan's JSON."
     outputs: {answer: Text}
     params:
-      source: {type: media, label: Take, default: null, accepts: [video, audio], max_s: 120,
+      source: {type: media, label: Take, default: null, accepts: [video, audio], max_s: 600,
                help: "The video or audio take; a video with no sound fails `No sound in this take`."}
       max_speakers: {type: int, label: Speakers, default: 0, min: 0, max: 8, step: 1}
       delay_ms: {type: int, label: Delay per step (ms), default: 300, min: 0, max: 10000}
@@ -351,12 +351,12 @@ stages:
     outputs: {video: Video, audio: Audio, report: Text}
     reports: [report]
     params:
-      source: {type: media, label: Take, default: null, accepts: [video, audio], max_s: 120,
+      source: {type: media, label: Take, default: null, accepts: [video, audio], max_s: 600,
                help: "The video or audio take; a video with no sound fails `No sound in this take`."}
-      spans: {type: rows, label: Spans, default: [], min: 0, max: 64,
+      spans: {type: rows, label: Spans, default: [], min: 0, max: 512,
               item: {speaker: {type: string, label: Speaker, default: "", max: 80},
-                     start: {type: float, label: Start, default: 0, min: 0, max: 120, step: 0.001, position: seconds},
-                     end: {type: float, label: End, default: 0, min: 0, max: 120, step: 0.001, position: seconds},
+                     start: {type: float, label: Start, default: 0, min: 0, max: 600, step: 0.001, position: seconds},
+                     end: {type: float, label: End, default: 0, min: 0, max: 600, step: 0.001, position: seconds},
                      target: {type: media, label: Voice, default: null, accepts: [audio], trim: true, min_s: 1,
                               max_s: 30, help: "The voice to give this span."}},
               help: "The spans to convert, each with its target voice."}

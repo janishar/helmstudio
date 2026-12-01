@@ -73,15 +73,15 @@ stages:
     inputs: {model: Model}
     outputs: {answer: Text}
     params:
-      source: &source {type: media, label: Take, default: null, accepts: [video, audio], max_s: 120,
-                       help: "The video or audio take, up to 120 s; a video's sound is read."}
+      source: &source {type: media, label: Take, default: null, accepts: [video, audio], max_s: 600,
+                       help: "The video or audio take, up to 600 s; a video's sound is read."}
       separator: &separator {type: enum, label: Separator, default: htdemucs, enum: [htdemucs],
                              help: "htdemucs: the vocals stem is the dialogue, the rest is the background."}
       max_speakers: {type: int, label: Speakers, default: 0, min: 0, max: 8, step: 1,
                      help: "0 finds the count; 1 to 8 is a hint when it got the count wrong."}
     phases: [{id: separate, label: Separate}, {id: diarize, label: Find speakers}]
-    # measured (GOTCHAS.md): 2.6 GB on a 5 s shot, 4.1 GB at 120 s, 4.3 GB on 11 s of Hindi
-    peak_gb: "4.5"
+    # measured (GOTCHAS.md): 2.6 GB on a 5 s shot, 4.1 GB at 120 s, 4.3 GB on 11 s of Hindi, 7.1 GB at 600 s
+    peak_gb: "7.5"
   revoice:
     title: Revoice
     component: whole model
@@ -92,10 +92,10 @@ stages:
     reports: [report]
     params:
       source: *source
-      spans: {type: rows, label: Spans, default: [], min: 0, max: 64,
+      spans: {type: rows, label: Spans, default: [], min: 0, max: 512,
               item: {speaker: {type: string, label: Speaker, default: "", max: 80},
-                     start: {type: float, label: Start, default: 0, min: 0, max: 120, step: 0.001, position: seconds},
-                     end: {type: float, label: End, default: 0, min: 0, max: 120, step: 0.001, position: seconds},
+                     start: {type: float, label: Start, default: 0, min: 0, max: 600, step: 0.001, position: seconds},
+                     end: {type: float, label: End, default: 0, min: 0, max: 600, step: 0.001, position: seconds},
                      target: {type: media, label: Voice, default: null, accepts: [audio], trim: true, min_s: 1,
                               max_s: 30, help: "The voice to give this span: an audio take or a video's sound, in..out its part."}},
               help: "The spans to convert, each with its target voice; nothing outside them is converted. Studio writes them from the speakers' picks."}
@@ -107,8 +107,8 @@ stages:
       background_db: {type: float, label: Background, default: 0, min: -24, max: 6, step: 0.5,
                        help: "The background's level against the original, in dB."}
     phases: [{id: separate, label: Separate}, {id: convert, label: Convert}, {id: mix, label: Mix}]
-    # measured (GOTCHAS.md): 5.2-5.4 GB; 6.9 GB when a piece reruns on CPU
-    peak_gb: "7"
+    # measured (GOTCHAS.md): 5.2-5.4 GB; 6.9 GB when a piece reruns on CPU; 7.0 GB on a 600 s take
+    peak_gb: "9"
 
 # The assistant's recipes (API 1.71): the Assistant uses the revoice tool, not these workflows; they name the defaults
 recipes:

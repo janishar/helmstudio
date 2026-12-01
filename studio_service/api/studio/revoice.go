@@ -36,8 +36,8 @@ var (
 )
 
 const (
-	revoiceMaxS     = 120.0
-	revoiceMaxSpans = 64
+	revoiceMaxS     = 600.0
+	revoiceMaxSpans = 512
 	targetMaxS      = 30.0
 	targetMinS      = 1.0
 	defaultSep      = "htdemucs"
@@ -107,7 +107,7 @@ func revoiceCheck(takeID string, t revoiceTake) error {
 	case !t.HasAudio:
 		return network.NewUnprocessableError("No sound in this take", nil)
 	case t.Seconds > revoiceMaxS:
-		return network.NewUnprocessableError("take "+takeID+" is longer than 120 s", nil)
+		return network.NewUnprocessableError("take "+takeID+" is longer than 600 s", nil)
 	}
 	return nil
 }

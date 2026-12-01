@@ -57,6 +57,16 @@ def test_listen_hears_a_video_take(api):
     assert done["answer"]["text"] == "ECHO-LISTEN: Any sound?"
 
 
+def test_listen_hears_an_audio_take_past_the_video_cap(api, anon):
+    """API 1.130: the listen param's max_s_audio 600: an audio take of 300 s is heard (a video stays at 120 s)."""
+    new_session(api, "Contract listen")
+    take = upload(api, anon, wav(), "long.wav", content_type="audio/wav", duration_s=300.0)
+    run = ok(api.post(f"{STUDIO}/takes/{take['id']}/listen", json={"question": "Who speaks?"}), 202)
+    done = wait_run(api, run["id"])
+    assert done["status"] == "succeeded", done.get("error")
+    assert done["answer"]["text"] == "ECHO-LISTEN: Who speaks?"
+
+
 def test_listen_refusals(api, api_b, anon):
     take = upload(api, anon, wav(), "line.wav", content_type="audio/wav", duration_s=1.0)
     path = f"{STUDIO}/takes/{take['id']}/listen"

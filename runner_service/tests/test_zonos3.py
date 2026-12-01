@@ -215,7 +215,7 @@ def test_the_server_must_send_mono_16_bit_at_44_1_khz():
 
 def test_empty_or_long_text_fails_before_the_server_starts():
     for text, why in [("  ", "speak: nothing to say"),
-                      ("x" * 901, "speak: at most 900 characters (about 60 s of speech), not 901")]:  # fmt: skip
+                      ("x" * 9001, "speak: at most 9000 characters (about 10 minutes of speech), not 9001")]:  # fmt: skip
         with pytest.raises(RunError, match=f"^{re.escape(why)}$"):
             native.speak(type("C", (), {"node": "speak"})(), {}, {"text": text})
 

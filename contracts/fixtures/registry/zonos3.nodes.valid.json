@@ -228,7 +228,7 @@
         }
       ],
       "component": "whole model",
-      "help": "Reads the text in one voice, a preset or a clip it clones, at 44.1 kHz. Long text is split on sentences and joined; at most 900 characters (about 60 s).",
+      "help": "Reads the text in one voice, a preset or a clip it clones, at 44.1 kHz. Long text is split on sentences and joined; at most 9000 characters (about 10 minutes).",
       "peak_gb": "2.0"
     },
     {

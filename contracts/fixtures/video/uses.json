@@ -1642,6 +1642,63 @@
           }
         ]
       }
+    },
+    {
+      "description": "1.130: max_s_audio, an audio take of 30 s fits the audio cap (60 s) though max_s is 10",
+      "take": "22222222-0000-4000-8000-000000000011",
+      "param": {
+        "name": "source",
+        "type": "media",
+        "label": "Take",
+        "default": null,
+        "accepts": [
+          "video",
+          "audio"
+        ],
+        "max_s": 10,
+        "max_s_audio": 60
+      },
+      "expect": {
+        "error": null
+      }
+    },
+    {
+      "description": "1.130: max_s_audio, a video take keeps max_s (its sound included)",
+      "take": "11111111-0000-4000-8000-000000000004",
+      "param": {
+        "name": "source",
+        "type": "media",
+        "label": "Take",
+        "default": null,
+        "accepts": [
+          "video",
+          "audio"
+        ],
+        "max_s": 10,
+        "max_s_audio": 60
+      },
+      "expect": {
+        "error": "take 11111111-0000-4000-8000-000000000004 lasts 20.0 s; this input takes at most 10.0 s"
+      }
+    },
+    {
+      "description": "1.130: max_s_audio, an audio take over the audio cap",
+      "take": "22222222-0000-4000-8000-000000000011",
+      "param": {
+        "name": "source",
+        "type": "media",
+        "label": "Take",
+        "default": null,
+        "accepts": [
+          "video",
+          "audio"
+        ],
+        "max_s": 10,
+        "max_s_audio": 25
+      },
+      "expect": {
+        "error": "take 22222222-0000-4000-8000-000000000011 lasts 30.0 s; this input takes at most 25.0 s"
+      }
     }
   ]
 }

@@ -55,7 +55,8 @@
             "audio"
           ],
           "max_s": 120,
-          "help": "The video or audio take to listen to."
+          "max_s_audio": 600,
+          "help": "The video take (up to 120 s) or audio take (up to 600 s) to listen to."
         },
         {
           "name": "question",

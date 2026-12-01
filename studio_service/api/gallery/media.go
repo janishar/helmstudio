@@ -98,8 +98,8 @@ func MediaFit(p registry.Param, t MediaTake) string {
 		return fmt.Sprintf("take %s has %d frames; this input takes at most %d", t.Name(), t.Frames, p.MaxFrames)
 	case p.MinS > 0 && !p.Pad && t.DurationS < p.MinS: // API 1.22; a trim cannot make it longer (1.117: pad does)
 		return fmt.Sprintf("take %s lasts %.1f s; this input takes at least %.1f s", t.Name(), t.DurationS, p.MinS)
-	case p.MaxS > 0 && t.DurationS > p.MaxS && !p.Trim:
-		return fmt.Sprintf("take %s lasts %.1f s; this input takes at most %.1f s", t.Name(), t.DurationS, p.MaxS)
+	case p.Longest(t.Kind) > 0 && t.DurationS > p.Longest(t.Kind) && !p.Trim:
+		return fmt.Sprintf("take %s lasts %.1f s; this input takes at most %.1f s", t.Name(), t.DurationS, p.Longest(t.Kind))
 	}
 	return ""
 }
@@ -279,8 +279,8 @@ func mediaInputs(t MediaTake, wf registry.Workflow, p registry.Param, path strin
 		n := b - a // the part offered (a Timeline range) must hold the field's min_s and max_s
 		if spec.Trim {
 			longest := math.Inf(1)
-			if spec.MaxS > 0 {
-				longest = spec.MaxS
+			if m := spec.Longest(t.Kind); m > 0 {
+				longest = m
 			}
 			if p.MaxTotalS > 0 {
 				longest = min(longest, p.MaxTotalS)
@@ -288,15 +288,15 @@ func mediaInputs(t MediaTake, wf registry.Workflow, p registry.Param, path strin
 			ref["in"], ref["out"] = a, min(b, a+longest)
 			n = min(b, a+longest) - a
 		}
-		if (n < spec.MinS-1e-9 && !spec.Pad) || (spec.MaxS > 0 && n > spec.MaxS+1e-9) { // 1.117: pad takes it padded
+		if m := spec.Longest(t.Kind); (n < spec.MinS-1e-9 && !spec.Pad) || (m > 0 && n > m+1e-9) { // 1.117: pad takes it padded
 			return nil, false
 		}
 		return map[string]any{path: []any{map[string]any{name: ref}}}, true
 	}
 	if p.Trim {
 		end := b
-		if p.MaxS > 0 {
-			end = min(b, a+p.MaxS)
+		if m := p.Longest(t.Kind); m > 0 {
+			end = min(b, a+m)
 		}
 		ref["in"], ref["out"] = a, end
 	}

@@ -5,8 +5,8 @@ Revoice changes the voices in a video or audio take and keeps everything else: t
 still match), the picture as it is, the background under the new voices. First find_speakers (seconds, no card): the
 speakers S1, S2, … with their spans, other sounds, where two speak at once. Then revoice with a voice per speaker: a
 library voice with a clip, a voice from any take (the user's OK first), or keep. Use it when the picture is right but
-a voice is wrong: never run the shot again for that. About 10 s plus 2.5 s per second of the take; up to 120 s and 8
-speakers.
+a voice is wrong: never run the shot again for that. About 10 s plus 2.5 s per second of the take; up to 600 s, 8
+speakers and 512 spans.
 
 ## Good at
 - Two or three speakers taking turns, each a few seconds: the Lost Lamb shot (5 s, two voices) took 9.5 s to scan
@@ -23,7 +23,7 @@ speakers.
   max_speakers set to the number you hear.
 
 ## Settings
-- Voice per speaker: a library voice with a clip is best (its clip is 3-30 s of clean speech). A voice from a take
+- Voice per speaker: a library voice with a clip is best (its clip is 3-30 s of clean speech; Seed-VC v2 hears its first 25 s). A voice from a take
   uses its in..out part (1-30 s, clean speech, one speaker) and needs the user's OK that they may use it.
 - background_db: 0 keeps the background as it was; -6 makes the voices clearer; +3 brings an ambience up.
 - Keep a speaker you do not need to change: nothing of theirs is converted.
@@ -32,8 +32,8 @@ speakers.
 - No text prompt: the voice clip is the only control. The maker takes 1-30 s of reference speech. [maker]
 
 ## Speed and memory
-- Scan about 6-10 s for a short shot (about 20 s for 120 s), 2.6-4.3 GB; revoice 13-25 s for a short shot,
-  5-7 GB. The first run on a Mac also builds Revoice's own Python setup once (a few minutes). [pack]
+- Scan about 6-10 s for a short shot (about 20 s for 120 s, 160 s for 600 s), 2.6-7.1 GB; revoice 13-25 s for a
+  short shot, 5-7 GB (7.0 GB on a 600 s take). The first run on a Mac also builds Revoice's own Python setup once (a few minutes). [pack]
 
 ## Pitfalls
 - A video with no sound cannot be revoiced (No sound in this take).

@@ -121,6 +121,11 @@ def take_name(take: dict) -> str:
     return f"“{t[:30].rstrip()}…”" if len(t) > 30 else f"“{t}”" if t else take["id"]
 
 
+def longest(p: dict, take: dict) -> float | None:
+    """The longest a media param reads of this take: `max_s_audio` for an audio take (API 1.130), else `max_s`."""
+    return p.get("max_s_audio", p.get("max_s")) if take["kind"] == "audio" else p.get("max_s")
+
+
 def media_fit(p: dict, take: dict) -> str | None:
     """Why a take does not fit a `media` param (the 422 text after `<node>.<param>: `), else None. A trim part longer
     than max_s is the value's own 422 (README, Media inputs); an offer caps it instead. API 1.117: with `pad` a take
@@ -135,8 +140,8 @@ def media_fit(p: dict, take: dict) -> str | None:
         return f"take {tid} has {take['frames']} frames; this input takes at most {p['max_frames']}"
     if p.get("min_s") and not p.get("pad") and take["duration_s"] < p["min_s"]:  # API 1.22; a trim cannot make it longer
         return f"take {tid} lasts {take['duration_s']:.1f} s; this input takes at least {p['min_s']:.1f} s"
-    if p.get("max_s") and take["duration_s"] > p["max_s"] and not p.get("trim"):
-        return f"take {tid} lasts {take['duration_s']:.1f} s; this input takes at most {p['max_s']:.1f} s"
+    if (m := longest(p, take)) and take["duration_s"] > m and not p.get("trim"):
+        return f"take {tid} lasts {take['duration_s']:.1f} s; this input takes at most {m:.1f} s"
     return None
 
 
@@ -160,13 +165,14 @@ def media_value(spec: dict, ref: dict, take: dict | None) -> tuple[str | None, d
     if not spec.get("trim"):
         return ("this input takes the whole take (no in or out)" if {"in", "out"} & set(ref) else None), ref
     d = take["duration_s"]
-    a, b = ref.get("in", 0), ref.get("out", min(d, spec.get("max_s", d)))
+    m = longest(spec, take)
+    a, b = ref.get("in", 0), ref.get("out", min(d, m or d))
     if a >= b:
         return "in must be before out", ref
     if b > d:
         return f"out {b:.1f} is past the take's end {d:.1f}", ref
-    if spec.get("max_s") and b - a > spec["max_s"]:
-        return f"the part lasts {b - a:.1f} s; this input takes at most {spec['max_s']:.1f} s", ref
+    if m and b - a > m:
+        return f"the part lasts {b - a:.1f} s; this input takes at most {m:.1f} s", ref
     if spec.get("min_s") and not spec.get("pad") and b - a < spec["min_s"]:  # 1.117: pad reads it padded
         return f"the part lasts {b - a:.1f} s; this input takes at least {spec['min_s']:.1f} s", ref
     return None, ref | {"in": a, "out": b}
@@ -296,14 +302,14 @@ def take_uses(take: dict, workflows: list[dict], palette: dict, rng: tuple | Non
         elif p["type"] == "rows" and image_field(p):
             inputs = {path: [{image_field(p): {"take_id": take["id"]}}]}
         elif p["type"] == "rows":  # 1.32: the take as item 1 of a rows param of one media field
-            longest = min(spec.get("max_s", math.inf), p.get("max_total_s", math.inf))
-            part = {"in": a, "out": min(b, a + longest)} if spec.get("trim") else {}
+            most = min(longest(spec, take) or math.inf, p.get("max_total_s", math.inf))
+            part = {"in": a, "out": min(b, a + most)} if spec.get("trim") else {}
             n = part["out"] - a if part else b - a  # the part offered (a Timeline range) holds the field's limits
-            if (n < spec.get("min_s", 0) - 1e-9 and not spec.get("pad")) or n > spec.get("max_s", math.inf) + 1e-9:
+            if (n < spec.get("min_s", 0) - 1e-9 and not spec.get("pad")) or n > (longest(spec, take) or math.inf) + 1e-9:
                 continue
             inputs = {path: [{media_field(p): {"take_id": take["id"]} | part}]}
         else:
-            cap = min(b, a + p["max_s"]) if p.get("max_s") else b
+            cap = min(b, a + m) if (m := longest(p, take)) else b
             inputs = {path: {"take_id": take["id"]} | ({"in": a, "out": cap} if p.get("trim") else {})}
             if take["kind"] == "video" and "video" in p["accepts"]:
                 inputs |= {f"{x}.{q['name']}": {"start": a, "end": b} for x in sorted(wf["nodes"])

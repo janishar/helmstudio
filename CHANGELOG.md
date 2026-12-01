@@ -27,6 +27,8 @@ Magic as film pre-production: sheets, storyboard panels and an animatic before t
 - **The Assistant:** a model chip (model, thinking, context), the model's real window (1M for API providers), cache
   reads counted, and on Your Claude subscription its prompt counted once.
 - **Music, sound and voice prompts** follow their makers' official guides; MiniMax Music 3 gets Key and BPM.
+- **Longer takes.** Listen hears up to 10 minutes of audio (video stays 2), Revoice takes up to 10 minutes, and
+  Qwen3-TTS and ZONOS3 voice-overs up to about 10 minutes (9000 characters). m4a uploads work in every audio input.
 - **Faster tests:** the full contract suite in about 18 min (was 23).
 - **Fixes:** panels no longer draw two of each person or paste sheets together, Redraw takes stay on their panel, open
   dialogs follow the board, a block with no model runs a real one (not Echo), sheets cut as drawn, a name holding a pick
@@ -41,6 +43,7 @@ Same as 0.1.0-alpha.9, and:
 - Turbo 4 for References has not been run on an NVIDIA GPU yet.
 - Sheet box picks ignore time of day.
 - Close camera words lose to full-body crops.
+- Listen on 10 minutes of audio and 10-minute voice-overs are not timed on the Mac yet.
 
 ## 0.1.0-alpha.9 (2026-11-30)
 
