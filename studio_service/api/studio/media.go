@@ -278,10 +278,10 @@ func snapMedia(p registry.Param, take gallery.MediaTake, v map[string]any) (map[
 	if !p.Trim {
 		return v, ""
 	}
-	snap, d := snapper(take), take.DurationS
+	snap, d, longest := snapper(take), take.DurationS, p.Longest(take.Kind)
 	in, out := 0.0, d
-	if p.MaxS > 0 {
-		out = min(d, p.MaxS)
+	if longest > 0 {
+		out = min(d, longest)
 	}
 	if x, ok := number(v["in"]); ok {
 		in = x
@@ -300,8 +300,8 @@ func snapMedia(p registry.Param, take gallery.MediaTake, v map[string]any) (map[
 	switch {
 	case in >= out:
 		return nil, "in must be before out"
-	case p.MaxS > 0 && out-in > p.MaxS+1e-9:
-		return nil, fmt.Sprintf("the part lasts %.1f s; this input takes at most %.1f s", out-in, p.MaxS)
+	case longest > 0 && out-in > longest+1e-9:
+		return nil, fmt.Sprintf("the part lasts %.1f s; this input takes at most %.1f s", out-in, longest)
 	case p.MinS > 0 && !p.Pad && out-in < p.MinS-1e-9: // API 1.117: pad reads it padded
 		return nil, fmt.Sprintf("the part lasts %.1f s; this input takes at least %.1f s", out-in, p.MinS)
 	}

@@ -43,6 +43,7 @@ type Param struct {
 	Trim      bool     `json:"trim,omitempty"`
 	Grid      int      `json:"grid,omitempty"`
 	MaxS      float64  `json:"max_s,omitempty"`
+	MaxSAudio float64  `json:"max_s_audio,omitempty"` // API 1.130: an audio take's own longest read (Listen 600 s)
 	MaxFrames int      `json:"max_frames,omitempty"`
 	// API 1.22 (contracts/README.md "Media inputs: rows of media"): media: the shortest it reads; rows with one media
 	// field: the most seconds its items read together; rows: optional inputs of the node that, wired, keep it empty
@@ -762,3 +763,12 @@ func IsText(nodes map[string]Node) bool {
 
 // Live reports whether the runner refreshed its key within Stale of now.
 func (h Host) Live(now time.Time) bool { return now.Sub(h.UpdatedAt) <= Stale }
+
+// Longest is the longest a media param reads of a take of this kind: max_s_audio for an audio take (API 1.130),
+// else max_s; 0 = no limit.
+func (p Param) Longest(kind string) float64 {
+	if kind == "audio" && p.MaxSAudio > 0 {
+		return p.MaxSAudio
+	}
+	return p.MaxS
+}

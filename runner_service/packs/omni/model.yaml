@@ -64,8 +64,8 @@ stages:
     outputs: {answer: Text, transcript: Text}
     reports: [transcript]
     params:
-      source: {type: media, label: Take, default: null, accepts: [video, audio], max_s: 120,
-               help: "The video or audio take to listen to."}
+      source: {type: media, label: Take, default: null, accepts: [video, audio], max_s: 120, max_s_audio: 600,
+               help: "The video take (up to 120 s) or audio take (up to 600 s) to listen to."}
       question: {type: string, label: Question, default: "", max: 500, help: "What to listen for."}
       transcript: {type: bool, label: Transcript, default: true,
                    help: "Also write down the speech (Qwen3-ASR); empty when the take has no sound."}

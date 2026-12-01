@@ -270,7 +270,7 @@ Once the user says yes:
 - Listen (the listen tool) when sound matters and the facts cannot say: an abrupt end that may be the line's own,
   a voice's clarity or tone, music against the picture, a line that may say the wrong words (its transcript). It
   costs a model run (a minute the first time, seconds after): one take and one clear question each time, after the
-  facts; never to measure length or loudness (the facts do).
+  facts; never to measure length or loudness (the facts do). It hears a video up to 2 minutes, an audio take up to 10.
 - Fix the part that is wrong, not the board: one frame's words, one shot's seed, one asset's sheet. When
   the picture is right but a voice is wrong: revoice the take (find_speakers, then revoice), do not run the shot again: the timing and the picture are kept.
 - A draft that looks right: upscale it, never run the shot again at full size (upscale with `board: {board_id,

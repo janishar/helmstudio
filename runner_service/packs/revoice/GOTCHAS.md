@@ -75,7 +75,9 @@ run adds `spans` [{speaker, start, end, target (WAV path)}], `steps`, `backgroun
 | Lost Lamb shot 1 (5.2 s, 2 speakers) | scan (cold) | 9.5 s | 2.6 GB |
 | | run after the scan | 13.2 s | 5.2 GB |
 | | run with no stems (separates first) | 13.1 s | 5.3 GB |
-| 120 s (the limit) | scan | 19.7 s | 4.1 GB |
+| 120 s (the limit until alpha.10 row 49) | scan | 19.7 s | 4.1 GB |
+| 600 s (the limit; Lost Lamb looped, 2 speakers, 346 spans) | scan | 159 s | 7.1 GB |
+| | run, 8 of the spans | 49 s | 7.0 GB |
 | POC's 3.9 s crash case | run, 1 of 2 pieces on CPU | 32.6 s | 6.9 GB |
 | Hindi (`say -v Lekha`) + Hinglish (`say -v Rishi`), 11 s | scan | 4.8 s | 4.3 GB |
 | | run | 16-24 s | 5.4 GB |

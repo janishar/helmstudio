@@ -32,7 +32,7 @@ from packs.qwen3_tts.vendor.qwen3_tts.synthesizer import (
 from packs.qwen3_tts.vendor.qwen3_tts.talker import SamplingSettings, Talker
 
 SAMPLE_RATE = 24000
-MAX_CHARS = 900  # max_seconds 60 at the plan's 15 characters a second
+MAX_CHARS = 9000  # max_seconds 600 at the plan's 15 characters a second
 PIECE_CHARS = 200  # about 13 s of speech per generate call
 PAUSE_S = 0.25  # silence between two pieces of a long text
 CHARS_PER_S = 15  # the progress estimate (frames planned), as speech_seconds
@@ -186,7 +186,7 @@ def speak(ctx, params: dict, inputs: dict) -> dict:
     if not text:
         raise RunError(f"{ctx.node}: nothing to say")
     if len(text) > MAX_CHARS:
-        raise RunError(f"{ctx.node}: at most {MAX_CHARS} characters (about 60 s of speech), not {len(text)}")
+        raise RunError(f"{ctx.node}: at most {MAX_CHARS} characters (about 10 minutes of speech), not {len(text)}")
     voice = params["voice"]
     talker = ctx.component(model, "talker")
     codec = ctx.component(model, "speech_tokenizer")

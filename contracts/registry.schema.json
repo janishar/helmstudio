@@ -315,6 +315,11 @@
           "exclusiveMinimum": 0,
           "description": "media only: the longest it reads, in seconds: a whole take's duration, or out - in with trim"
         },
+        "max_s_audio": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "media with max_s only (API 1.130): the longest an audio take reads, in seconds (at least max_s); a video take, its sound included, keeps max_s. Listen: 600 for audio, 120 for video"
+        },
         "max_frames": {
           "type": "integer",
           "minimum": 1,
@@ -758,7 +763,8 @@
               "max": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 100
+                "maximum": 512,
+                "description": "API 1.130: up to 512 (Revoice spans on a 600 s take); 100 before"
               }
             }
           },
@@ -1166,6 +1172,11 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "media only: the longest it reads, in seconds: a whole take's duration, or out - in with trim"
+        },
+        "max_s_audio": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "media with max_s only (API 1.130): the longest an audio take reads, in seconds (at least max_s); a video take, its sound included, keeps max_s. Listen: 600 for audio, 120 for video"
         },
         "max_frames": {
           "type": "integer",

@@ -109,7 +109,7 @@ def b64(data: bytes) -> str:
 
 
 def part(path: Path, info: dict, src: dict) -> bytes:
-    """The take's in..out (studio fills out = min(length, max_s 120)): the file as it is when that is all of it, else
+    """The take's in..out (a whole take: a video up to max_s 120 s, an audio take up to max_s_audio 600 s): the file as it is when that is all of it, else
     that part cut by ffmpeg (a video's picture copied from the keyframe before `in`, an audio take as a WAV)."""
     start, end = float(src.get("in") or 0), src.get("out")
     if end is None or (start <= 0 and float(end) >= info["seconds"] - 0.05):

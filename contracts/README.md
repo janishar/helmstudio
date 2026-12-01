@@ -1114,7 +1114,8 @@ The Assistant and helm mcp ask a local model that hears one question about a vid
   interactive run of the listen workflow that can run now (a template with a node whose kind ends in `/listen` and an
   `answer` sink; `omni-listen` first, from 1.109 then the smaller `omni-listen-3b`, else the fake `echo-listen`) in
   the take's session, else the caller's newest.
-  The node gets `source` `{take_id}` (a media param accepting `[video, audio]`, `max_s` 120), `question` and
+  The node gets `source` `{take_id}` (a media param accepting `[video, audio]`, `max_s` 120, from 1.130 `max_s_audio`
+  600: an audio take up to 10 minutes, a video up to 2), `question` and
   `transcript`. Refusals: 404 (the take unknown, another user's, deleted or not ready); 409 when no listen workflow
   can run now, from 1.108 in plain words with what to do (the first listen workflow's dispatch reason, `omni-listen`
   first): `Can't listen: no runner that can listen is on; start the Mac's runner and ask again.` (no live host for
@@ -1162,8 +1163,8 @@ the lips still match, the picture copied (its stream is never re-encoded), the b
 
 - **The revoice family** (`fixtures/registry/revoice.{nodes,workflows,models}.valid.json`, the native runner's
   `packs/revoice`): `revoice/model` (variant `v1`, Seed-VC v2; precision `fp16`, as stored), `revoice/scan`
-  (`source` media `[video, audio]` up to 120 s, `separator` enum `htdemucs`, `max_speakers` 0-8 → `answer`: Text)
-  and `revoice/revoice` (`source`, `spans` rows of `{speaker, start, end, target}` up to 64, `target` a media
+  (`source` media `[video, audio]` up to 600 s (120 s before 1.130), `separator` enum `htdemucs`, `max_speakers` 0-8 → `answer`: Text)
+  and `revoice/revoice` (`source`, `spans` rows of `{speaker, start, end, target}` up to 512 (64 before 1.130), `target` a media
   `[audio]` with `trim`, 1-30 s; `separator`, `converter` enum `seedvc`, `steps` 10-60 (30), `background_db` -24..6
   → `video`: Video, `audio`: Audio, `report`: Text with `reports [report]`). Workflows `revoice-scan` (text),
   `revoice` (video) and `revoice-audio` (audio). The runner loads no component (`uses: []`): the models run in a
@@ -1204,7 +1205,7 @@ the lips still match, the picture copied (its stream is never re-encoded), the b
   on; start the Mac's runner and ask again.`, `Can't find speakers: Revoice is not on this Mac; download it in
   Models and ask again.` (no host has the family's model), else `Can't find speakers now: <reason>.`, `open Create
   once first: Revoice needs a session`; 422 `take <id> is image; Revoice changes the voices of video and audio
-  takes`, `No sound in this take` (a video whose `has_audio` is false), `take <id> is longer than 120 s`,
+  takes`, `No sound in this take` (a video whose `has_audio` is false), `take <id> is longer than 600 s`,
   `max_speakers must be 0-8`.
 - **The revoice route** `POST /v1/studio/takes/{take_id}/revoice` RevoiceRequest `{speakers: [{id, target: {voice_id}
   | {take_id, in?, out?} | {keep: true}, spans?}], others?: [{start, end, to}], background_db = 0, separator,
@@ -1217,7 +1218,7 @@ the lips still match, the picture copied (its stream is never re-encoded), the b
   (`take <id> not found`), its part at most 30 s (`out` defaults to `min(in + 30, the take's end)`), and needs
   `consent: true` (`a voice from a take needs your OK that you have the right to use it`). Refusals (422): `Nothing
   to change` (no row and `background_db` 0), `unknown speaker <id>`, `<id> is given twice`, `the spans of <a> and
-  <b> overlap`, `a span must be inside the take` (one that starts past the end; an end past it is held to the take), `at most 64 spans`. The run is `revoice` for a video take,
+  <b> overlap`, `a span must be inside the take` (one that starts past the end; an end past it is held to the take), `at most 512 spans`. The run is `revoice` for a video take,
   `revoice-audio` for an audio take (the fakes when no real one can run; 409 in the scan's words otherwise), in the
   take's session, `background_db`, `separator` and `converter` as given. Its take is a run's take: `made_with` the
   workflow with the rows as resolved, `parents` the source take then each target take; never a "Use in…" offer (a
@@ -1681,7 +1682,7 @@ A batch runs one workflow once per row of inputs. Studio owns the API and the ba
 ## Image inputs (API 1.4)
 
 - **Params.** `image`: one Image, default `null` (a run needs one: `<node>.<param>: an image is required`). `rows`: an
-  ordered list of items, default `[]`; `min`/`max` bound the count (max ≤ 100); `item` maps each field to a port type
+  ordered list of items, default `[]`; `min`/`max` bound the count (max ≤ 512, from 1.130; ≤ 100 before); `item` maps each field to a port type
   (only `Image` in this version: required in every item) or a param schema without `name` (optional, its default
   when left out); `mention` (`<image{n}>`) is how the prompt names item n, from 1: the rows editor labels items with
   it, the prompt travels as typed, the pack never rewrites it. The core source kind `image` outputs its param as
@@ -1743,7 +1744,10 @@ unchanged; a video never fills them.
 - **Params** (registry `paramSchema`): `media` = one take, default null (a run needs one: `<node>.<param>: a take is
   required`), `accepts` (`video`: a video take; `audio`: an audio take or a video take's sound), optional `trim` (the
   value may carry `in` / `out`: the part read), `grid` (a video's sides must be multiples of it), `max_s` (the longest
-  it reads: a whole take, or out − in with `trim`), `max_frames` (the most frames of a video take it reads, at any
+  it reads: a whole take, or out − in with `trim`), from 1.130 `max_s_audio` (with `max_s`, at least it: the longest
+  an audio take reads; a video take, its sound included, keeps `max_s`; every rule below that names `max_s` takes
+  this one for an audio take, the fill and the texts included; the owner, 2026-12-02: "yes make it 10 min for
+  audio"), `max_frames` (the most frames of a video take it reads, at any
   fps). `span` = a range `{start, end}` (seconds) on the workflow's **one** `media` param that accepts video,
   default null (`<node>.<param>: a range is required`). Neither takes a wire; a registry workflow holds null. The UI:
   a media param is a gallery pick drawn as the take's poster (a sound tile for audio) with its duration, plus a trim
@@ -1752,7 +1756,7 @@ unchanged; a video never fills them.
 - **Values** over HTTP and in pipelines: `{take_id, in?, out?}` (`MediaRef`, defs `mediaRef`) and `{start, end}`
   (`SpanValue`, defs `spanValue`), in the take's own seconds. Studio snaps `in` / `out` (a video, its sound on an
   audio param included: `rnd(s·fps)/fps` on its frames; an audio take: whole milliseconds; `rnd` = half away from zero, Timeline rules) and fills them on a `trim` param
-  (`in` 0, `out` = min(the duration, `max_s`)); an `out` that snaps up past an off-grid duration d (still ≤ snap(d))
+  (`in` 0, `out` = min(the duration, `max_s`, or `max_s_audio` for an audio take)); an `out` that snaps up past an off-grid duration d (still ≤ snap(d))
   is the last grid point at or before d (`⌊d·unit⌋/unit`), so the runner's `out ≤ d` holds; it snaps a span's `start` / `end` to the source video's frames the
   same way, so every service computes on whole frames.
 - **Studio resolves** a media value like an Image (as the caller, completed, not deleted, the object HEADed, its
@@ -2064,7 +2068,8 @@ and `fixtures/voices/clone.json`.
   `gguf/zac-keep2.gguf`, speaker_encoder `gguf/spk-encoder.gguf`, steer `gguf/steer.gguf`; `source` Zyphra/ZONOS3-Mini
   at d2d142a8 with those four files and `gguf/voices/`, Apache-2.0, not gated), `precision` `int8` only (stored
   quantized: q8_0 and q4_0 with f16; no choice). Memory: one flat item, `peak_gb` 2.0 (1.56 measured, flat in
-  length), no resident components; model.yaml `max_seconds` 60.
+  length), no resident components; model.yaml `max_seconds` 600 (60 before 1.130: a `speak` text at most 9000
+  characters, about 10 minutes; ZONOS3-Mini makes up to 10 minutes at once and the text goes in pieces anyway).
 - `zonos3/speak` (Model, Text, Seed → Audio, 44.1 kHz mono): `voice` accepts `[preset, clip]`; `language` enum of 44
   BCP 47 tags, the server codes of ZONOS3's `registries/languages.json` in its order (`en-US` en_us, `en-GB` en_gb,
   `fr` fr_fr, `pt-BR` pt_br, `zh` cmn, the rest the same two letters), default `en-US`; **Delivery** floats as the

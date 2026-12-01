@@ -22,6 +22,7 @@ import {
   factsOf,
   familyGrid,
   floorGrid,
+  longest,
   mediaFit,
   mediaItem,
   mediaRowsError,
@@ -158,7 +159,9 @@ function MediaPicker({
 /** A new pick's value: the whole take; with `trim`, 0 to the most it takes (as studio fills it). */
 const picked = (p: S<"ParamSchema">, t: Take): S<"MediaRef"> => {
   const d = t.video?.duration_s ?? t.audio?.duration_s ?? 0;
-  return p.trim ? { take_id: t.id, in: 0, out: Math.min(d, p.max_s ?? d) } : { take_id: t.id };
+  return p.trim
+    ? { take_id: t.id, in: 0, out: Math.min(d, longest(p, t.kind) ?? d) }
+    : { take_id: t.id };
 };
 
 /** A span on the new source: the whole take (as studio prefills an offer). */
@@ -632,7 +635,9 @@ export function MediaControl({
   // the clip a part makes: the same node's frame rate on the family's grid
   const fps = Number(raws[`${f.node}.fps`] ?? f.siblings?.fps);
   const part =
-    v && f.param.trim ? ([v.in ?? 0, v.out ?? Math.min(d, f.param.max_s ?? d)] as const) : null;
+    v && f.param.trim
+      ? ([v.in ?? 0, v.out ?? Math.min(d, longest(f.param, t?.kind) ?? d)] as const)
+      : null;
   const clip = part && grid && fps > 0 ? audioMap(part[0], part[1], fps, grid) : null;
   return (
     <div className="col-span-2 flex flex-col gap-2.5">
@@ -1197,10 +1202,7 @@ export function MediaRows({
                       }
                     />
                     <Row label="In · Out" value={`${msCode(part[0])} – ${msCode(part[1])}`} />
-                    <Row
-                      label="Part"
-                      value={partNote(spec, part[1] - part[0])}
-                    />
+                    <Row label="Part" value={partNote(spec, part[1] - part[0])} />
                   </>
                 )}
                 <ItemFields

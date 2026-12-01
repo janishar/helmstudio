@@ -164,7 +164,7 @@
         }
       ],
       "component": "talker",
-      "help": "Reads the text in one voice: a preset speaker (Custom voice) or a designed voice (Voice design). Long text is split on sentences and joined; at most 900 characters (about 60 s)."
+      "help": "Reads the text in one voice: a preset speaker (Custom voice) or a designed voice (Voice design). Long text is split on sentences and joined; at most 9000 characters (about 10 minutes)."
     },
     {
       "kind": "qwen3-tts/dialogue",

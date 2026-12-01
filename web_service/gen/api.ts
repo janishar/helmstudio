@@ -1070,7 +1070,7 @@ export interface paths {
          *     model answers and why. 404 for a take that is unknown, another user's, deleted or not ready. 409 in plain
          *     words why no listen workflow can run now (contracts/README.md, The listen tool), `open Create once first:
          *     listening needs a session`, or the open-runs cap. 422 `question must be 1-500 characters`, `take <id> is image; listen hears video and audio
-         *     takes (look_at sees images)`, or a take longer than 120 s (as any media input).
+         *     takes (look_at sees images)`, or a take too long (as any media input: from 1.130 an audio take up to 600 s, a video up to 120 s).
          */
         post: operations["studioListen"];
         delete?: never;
@@ -1105,7 +1105,7 @@ export interface paths {
          *     `Can't find speakers: Revoice is not on this Mac; download it in Models and ask again.`, else `Can't find
          *     speakers now: <reason>.`), `open Create once first: Revoice needs a session`, or the open-runs cap. 422
          *     `take <id> is image; Revoice changes the voices of video and audio takes`, `No sound in this take`, a take
-         *     longer than 120 s, `max_speakers must be 0-8`. From 1.123 `board_id` and `block` guess the speakers as GET does.
+         *     longer than 600 s (120 s before 1.130), `max_speakers must be 0-8`. From 1.123 `board_id` and `block` guess the speakers as GET does.
          */
         post: operations["studioFindSpeakers"];
         delete?: never;
@@ -1136,7 +1136,7 @@ export interface paths {
          *     at 0 dB), `unknown speaker <id>`, `<name>'s voice has no clip: pick one of <name>'s lines, or save a take as
          *     <name>'s voice` (as 1.120), `voice <id> not found`, `take <id> not found` (a target), `a voice from a take
          *     needs your OK that you have the right to use it` (a take target without `consent`), `the spans of <a> and
-         *     <b> overlap`, `a span must be inside the take` (one that starts past the end; an end past it is held to the take), `at most 64 spans`, `at most 8 speakers`.
+         *     <b> overlap`, `a span must be inside the take` (one that starts past the end; an end past it is held to the take), `at most 512 spans` (64 before 1.130), `at most 8 speakers`.
          */
         post: operations["studioRevoice"];
         delete?: never;
@@ -4352,6 +4352,8 @@ export interface components {
             grid?: number;
             /** @description media only: the longest it reads in seconds (the take, or out - in with trim) */
             max_s?: number;
+            /** @description from 1.130, media with max_s only: the longest an audio take reads in seconds (at least max_s); a video take, its sound included, keeps max_s (Listen: 600 audio, 120 video) */
+            max_s_audio?: number;
             /** @description media only: the most frames of a video take it reads (its frames at any fps; LTX 321) */
             max_frames?: number;
             /** @description from 1.22, media only: the shortest it reads in seconds (`take <id> lasts <d> s; this input takes at least <min_s> s`; with trim also `the part lasts <d> s; …`) */

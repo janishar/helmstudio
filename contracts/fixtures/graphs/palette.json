@@ -1448,7 +1448,8 @@
                 "audio"
               ],
               "max_s": 120,
-              "help": "The video or audio take to listen to."
+              "max_s_audio": 600,
+              "help": "The video take (up to 120 s) or audio take (up to 600 s) to listen to."
             },
             {
               "name": "question",
@@ -1504,7 +1505,7 @@
                 "video",
                 "audio"
               ],
-              "max_s": 120,
+              "max_s": 600,
               "help": "The video or audio take; a video with no sound fails `No sound in this take`."
             },
             {
@@ -1551,7 +1552,7 @@
                 "video",
                 "audio"
               ],
-              "max_s": 120,
+              "max_s": 600,
               "help": "The video or audio take; a video with no sound fails `No sound in this take`."
             },
             {
@@ -1560,7 +1561,7 @@
               "label": "Spans",
               "default": [],
               "min": 0,
-              "max": 64,
+              "max": 512,
               "item": {
                 "speaker": {
                   "type": "string",
@@ -1573,7 +1574,7 @@
                   "label": "Start",
                   "default": 0,
                   "min": 0,
-                  "max": 120,
+                  "max": 600,
                   "step": 0.001,
                   "position": "seconds"
                 },
@@ -1582,7 +1583,7 @@
                   "label": "End",
                   "default": 0,
                   "min": 0,
-                  "max": 120,
+                  "max": 600,
                   "step": 0.001,
                   "position": "seconds"
                 },
@@ -4254,7 +4255,6 @@
           "kind": "qwen3-tts/speak",
           "title": "Speak",
           "family": "qwen3-tts",
-          "sound": "voice",
           "params": [
             {
               "name": "voice",
@@ -4328,7 +4328,8 @@
             }
           ],
           "component": "talker",
-          "help": "Reads the text in one voice: a preset speaker (Custom voice) or a designed voice (Voice design). Long text is split on sentences and joined; at most 900 characters (about 60 s).",
+          "help": "Reads the text in one voice: a preset speaker (Custom voice) or a designed voice (Voice design). Long text is split on sentences and joined; at most 9000 characters (about 10 minutes).",
+          "sound": "voice",
           "envs": [
             "torch"
           ]
@@ -4499,7 +4500,6 @@
           "kind": "zonos3/speak",
           "title": "Speak",
           "family": "zonos3",
-          "sound": "voice",
           "params": [
             {
               "name": "voice",
@@ -4637,11 +4637,12 @@
             }
           ],
           "component": "whole model",
-          "help": "Reads the text in one voice, a preset or a clip it clones, at 44.1 kHz. Long text is split on sentences and joined; at most 900 characters (about 60 s).",
+          "help": "Reads the text in one voice, a preset or a clip it clones, at 44.1 kHz. Long text is split on sentences and joined; at most 9000 characters (about 10 minutes).",
+          "peak_gb": "2.0",
           "envs": [
             "native"
           ],
-          "peak_gb": "2.0"
+          "sound": "voice"
         },
         {
           "kind": "zonos3/dialogue",
@@ -4894,8 +4895,8 @@
                 "video",
                 "audio"
               ],
-              "max_s": 120,
-              "help": "The video or audio take, up to 120 s; a video's sound is read."
+              "max_s": 600,
+              "help": "The video or audio take, up to 600 s; a video's sound is read."
             },
             {
               "name": "separator",
@@ -4942,7 +4943,7 @@
               "label": "Find speakers"
             }
           ],
-          "peak_gb": "4.5",
+          "peak_gb": "7.5",
           "envs": [
             "native"
           ]
@@ -4961,8 +4962,8 @@
                 "video",
                 "audio"
               ],
-              "max_s": 120,
-              "help": "The video or audio take, up to 120 s; a video's sound is read."
+              "max_s": 600,
+              "help": "The video or audio take, up to 600 s; a video's sound is read."
             },
             {
               "name": "spans",
@@ -4970,7 +4971,7 @@
               "label": "Spans",
               "default": [],
               "min": 0,
-              "max": 64,
+              "max": 512,
               "item": {
                 "speaker": {
                   "type": "string",
@@ -4983,7 +4984,7 @@
                   "label": "Start",
                   "default": 0,
                   "min": 0,
-                  "max": 120,
+                  "max": 600,
                   "step": 0.001,
                   "position": "seconds"
                 },
@@ -4992,7 +4993,7 @@
                   "label": "End",
                   "default": 0,
                   "min": 0,
-                  "max": 120,
+                  "max": 600,
                   "step": 0.001,
                   "position": "seconds"
                 },
@@ -5088,7 +5089,7 @@
               "label": "Mix"
             }
           ],
-          "peak_gb": "7",
+          "peak_gb": "9",
           "envs": [
             "native"
           ]
@@ -6484,6 +6485,7 @@
                 "audio"
               ],
               "max_s": 120,
+              "max_s_audio": 600,
               "help": "The video or audio take to listen to."
             },
             {

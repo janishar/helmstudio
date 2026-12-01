@@ -99,14 +99,14 @@ All Delivery settings exist on both workflows: `speak.<name>` in Voice-over, `di
 - Cloning from a clip adds well under a second (the clip is embedded on every run, never stored). [pack]
 - Memory: peak 1.67-1.69 GB, flat in length; `peak_gb` 2.0. It fits next to almost anything. [pack]
 - NVIDIA (CUDA build): runs, but its speed is not known yet.
-- At most 900 characters (about 60 s) a take; Dialogue up to 40 lines within the same 60 s. [pack]
+- At most 9000 characters (about 10 minutes) a take; Dialogue up to 40 lines. [pack]
 
 ## Pitfalls
 - Switching from an image or video workflow keeps the box's text; rewrite it to only the spoken words. [pack]
 - A clip outside 3-30 s fails ("a voice clip is 3 to 30 s"); trim the clip first. [pack]
 - Language is not detected: a French text with en-US reads numbers in English. [pack]
 - Unknown style words are silently ignored: use the listed words, or set the sliders. [pack]
-- Over 900 characters fails: split long narration into takes. [pack]
+- Over 9000 characters fails: split longer narration into takes. [pack]
 - Cloning only from voices the user has the right to use. [pack]
 
 ## Recipes

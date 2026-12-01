@@ -33,7 +33,7 @@ BINARY = ZONOS3 / "build/zonos3-server"
 READY = re.compile(r"zonos3-server: listening on http://127\.0\.0\.1:(\d+)")
 READY_S = 120  # ~1.4 s warm; the first run after a build or a boot compiles the Metal libraries (~4 s)
 SAMPLE_RATE = 44100
-MAX_CHARS = 900  # max_seconds 60 at the plan's 15 characters a second
+MAX_CHARS = 9000  # max_seconds 600 at the plan's 15 characters a second
 PIECE_CHARS = 200  # at most, a request (about 13 s at 15 characters a second)
 PIECE_S = 20  # a piece's estimated length at most: well under the server's 30 s cap
 # characters a second at speaking rate 1: the rate condition is 15 UTF-8 bytes a second, so an alphabetic character
@@ -226,7 +226,7 @@ def speak(ctx, params: dict, inputs: dict) -> dict:
     if not text:
         raise RunError(f"{ctx.node}: nothing to say")
     if len(text) > MAX_CHARS:
-        raise RunError(f"{ctx.node}: at most {MAX_CHARS} characters (about 60 s of speech), not {len(text)}")
+        raise RunError(f"{ctx.node}: at most {MAX_CHARS} characters (about 10 minutes of speech), not {len(text)}")
     _ready(ctx.node)
     gguf = inputs["model"].folder().resolve() / "gguf"
     with tempfile.TemporaryDirectory(prefix="zonos3-") as tmp:

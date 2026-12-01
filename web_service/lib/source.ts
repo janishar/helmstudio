@@ -129,6 +129,10 @@ export function partNote(p: Param, n: number): string {
   return `${s1(n)} s${p.min_s || p.max_s ? ` · ${p.min_s ?? 0} to ${p.max_s ?? "∞"} s` : ""}`;
 }
 
+/** The longest a media param reads of a take of this kind: max_s_audio for an audio take (API 1.130), else max_s. */
+export const longest = (p: Param, kind?: string | null) =>
+  kind === "audio" ? (p.max_s_audio ?? p.max_s) : p.max_s;
+
 /** media_fit: why a take does not fit a media param (studio's 422 after `<node>.<param>: `), else null. */
 export function mediaFit(p: Param, t: Facts): string | null {
   const kinds = p.accepts ?? [];
@@ -146,8 +150,9 @@ export function mediaFit(p: Param, t: Facts): string | null {
   // API 1.22: a trim cannot make a take longer (1.117: with pad it is read padded)
   if (p.min_s && !p.pad && (t.duration_s ?? 0) < p.min_s)
     return `take ${takeName(t)} lasts ${s1(t.duration_s!)} s; this input takes at least ${s1(p.min_s)} s`;
-  if (p.max_s && (t.duration_s ?? 0) > p.max_s && !p.trim)
-    return `take ${takeName(t)} lasts ${s1(t.duration_s!)} s; this input takes at most ${s1(p.max_s)} s`;
+  const m = longest(p, t.kind);
+  if (m && (t.duration_s ?? 0) > m && !p.trim)
+    return `take ${takeName(t)} lasts ${s1(t.duration_s!)} s; this input takes at most ${s1(m)} s`;
   return null;
 }
 
@@ -178,8 +183,13 @@ export function optionalMedia(p: Param): [string, Param][] {
 
 /** The part a media value reads: in..out with trim (in 0, out min(duration, max_s) when left out), else the whole
  * take. */
-export function partOf(v: S<"MediaRef">, d: number, p: Param): [number, number] {
-  return p.trim ? [v.in ?? 0, v.out ?? Math.min(d, p.max_s ?? d)] : [0, d];
+export function partOf(
+  v: S<"MediaRef">,
+  d: number,
+  p: Param,
+  kind?: string | null,
+): [number, number] {
+  return p.trim ? [v.in ?? 0, v.out ?? Math.min(d, longest(p, kind) ?? d)] : [0, d];
 }
 
 /** media_value: why one media value does not fit (the 422 text after its path), else null. */
@@ -190,12 +200,13 @@ export function mediaValueError(p: Param, v: S<"MediaRef">, t: Facts | null): st
   if (!p.trim)
     return v.in != null || v.out != null ? "this input takes the whole take (no in or out)" : null;
   const d = t.duration_s ?? 0;
-  const [a, b] = partOf(v, d, p);
+  const [a, b] = partOf(v, d, p, t.kind);
+  const m = longest(p, t.kind);
   if (a >= b) return "in must be before out";
   if (b > d) return `out ${s1(b)} is past the take's end ${s1(d)}`;
   // within 1e-9 s of a limit is at it (studio's snapMedia: 4.1 − 1.1 is 2.9999999999999996)
-  if (p.max_s && b - a > p.max_s + 1e-9)
-    return `the part lasts ${s1(b - a)} s; this input takes at most ${s1(p.max_s)} s`;
+  if (m && b - a > m + 1e-9)
+    return `the part lasts ${s1(b - a)} s; this input takes at most ${s1(m)} s`;
   if (p.min_s && !p.pad && b - a < p.min_s - 1e-9)
     return `the part lasts ${s1(b - a)} s; this input takes at least ${s1(p.min_s)} s`;
   return null;
@@ -260,10 +271,10 @@ export function trimmed(
   const d = t.duration_s ?? 0;
   const u = t.kind === "video" && t.fps ? t.fps : 1000;
   const a = v.in ?? 0;
-  const b = v.out ?? Math.min(d, p.max_s ?? d);
+  const b = v.out ?? Math.min(d, longest(p, t.kind) ?? d);
   // snapped, never past the last grid point at or before the end (studio's and the runner's bound)
   const x = Math.min(rnd(Math.max(0, Math.min(d, to)) * u), Math.floor(d * u + 1e-9)) / u;
-  const m = p.max_s ?? Infinity; // the moved edge stops max_s from the other, on the grid
+  const m = longest(p, t.kind) ?? Infinity; // the moved edge stops max_s from the other, on the grid
   return edge === "in"
     ? { ...v, in: Math.max(Math.min(x, b), Math.ceil((b - m) * u - 1e-9) / u), out: b }
     : { ...v, in: a, out: Math.min(Math.max(x, a), Math.floor((a + m) * u + 1e-9) / u) };

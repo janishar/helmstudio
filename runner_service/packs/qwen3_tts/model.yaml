@@ -39,7 +39,7 @@ stages:
   speak:
     title: Speak
     component: talker
-    help: "Reads the text in one voice: a preset speaker (Custom voice) or a designed voice (Voice design). Long text is split on sentences and joined; at most 900 characters (about 60 s)."
+    help: "Reads the text in one voice: a preset speaker (Custom voice) or a designed voice (Voice design). Long text is split on sentences and joined; at most 9000 characters (about 10 minutes)."
     uses: [talker, speech_tokenizer]
     inputs: {model: Model, text: Text, seed: Seed}
     outputs: {audio: Audio}
@@ -55,8 +55,9 @@ stages:
     # measured (torch 2.15 MPS, phys_footprint sampled every 50 ms, tests/test_qwen3_tts_golden.py): 5.24-5.28 GB for
     # 1.5-3.2 s takes, cold (loads included) or warm, over a 0.39 GB runner and 3.78 GB of components: 1.1 GB above
     # them, flat in length (the scout: the same process peak at 1.7 and 20 s; the codec decodes 35 frames at a time)
-    peak_gb: "1.3 + 0.01 * speech_seconds"
-    max_seconds: 60
+    # flat past 60 s: the text is spoken piece by piece; only the joined samples grow (about 0.06 GB at 10 min)
+    peak_gb: "1.3 + 0.01 * min(speech_seconds, 60)"
+    max_seconds: 600
     stall_s: 120                  # a cancel point every generated frame (80 ms of speech) and every loaded tensor
   # API 1.32 (contracts/README.md "Dialogue and Timeline audio"): a script's lines, each in its preset voice and style,
   # one take with cues; one line at a time, so memory is speak's
@@ -82,8 +83,8 @@ stages:
       language: *language
       temperature: {type: float, label: Variation, default: 0.3, min: 0.1, max: 1.2, step: 0.05,
                     help: "Low keeps each voice steady; high is livelier and drifts."}
-    peak_gb: "1.3 + 0.01 * speech_seconds"
-    max_seconds: 60
+    peak_gb: "1.3 + 0.01 * min(speech_seconds, 60)"
+    max_seconds: 600
     stall_s: 120
 
 # The assistant's recipes (API 1.71, contracts/README.md "Assistant: model guides"): named settings as data, values by
