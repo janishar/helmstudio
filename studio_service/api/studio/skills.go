@@ -243,7 +243,10 @@ const settling = 2 * time.Second
 func changedSince(p string, t time.Time) bool {
 	changed := false
 	_ = filepath.WalkDir(p, func(_ string, d os.DirEntry, err error) error {
-		if info, e := d.Info(); err == nil && e == nil && info.ModTime().After(t) {
+		if err != nil { // a missing folder (no ~/.helm/plugins, as on a fresh install) comes with a nil d
+			return nil
+		}
+		if info, e := d.Info(); e == nil && info.ModTime().After(t) {
 			changed = true
 		}
 		return nil

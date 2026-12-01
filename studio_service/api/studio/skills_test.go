@@ -161,3 +161,11 @@ func TestSettledDirStateWaitsForADroppedFolder(t *testing.T) {
 		t.Fatalf("the settled folder is not a new state: %q", got)
 	}
 }
+
+// A fresh install has no ~/.helm/plugins: the watch's walk gets a nil entry with its error and must not panic (the
+// alpha.10 release build's studio crashed at boot on it).
+func TestChangedSinceAMissingFolder(t *testing.T) {
+	if changedSince(filepath.Join(t.TempDir(), "plugins"), time.Time{}) {
+		t.Fatal("a missing folder changed")
+	}
+}
