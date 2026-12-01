@@ -36,6 +36,7 @@ import { videoLine } from "@/lib/media";
 import { renderTime } from "@/lib/runs";
 import { ErrorNote, Info, Modal, UploadStatus } from "@/components/kit";
 import { RefThumbs } from "@/components/create/refs";
+import { Inputs } from "@/components/gallery/inputs";
 import { ElementEditor } from "@/components/create/elements";
 import { AddToTimeline, AddedNote, addToTimeline } from "@/components/timeline/add";
 import { SaveAsLook } from "@/components/create/looks";
@@ -850,6 +851,18 @@ export function Gallery({
     const menu = (offers: S<"TakeOffer">[] | null, alone?: Take) => ({
       title: t.title,
       items: [
+        // plan 54 (Gallery2 frame 8D): its panel at Made with
+        m && {
+          id: "take.what_went_in",
+          label: "What went in",
+          icon: FileText,
+          onPick: () => {
+            setCurrentId(t.id);
+            setTimeout(() =>
+              document.getElementById("made-with")?.scrollIntoView({ block: "start" }),
+            );
+          },
+        },
         t.kind !== "image" && {
           id: "take.play",
           label: "Play",
@@ -1907,7 +1920,7 @@ function TakePanel({
 
       <Versions take={t} onPick={onPick} />
 
-      <div className="flex flex-col gap-1.5">
+      <div id="made-with" className="flex scroll-mt-2 flex-col gap-1.5">
         <h2 className="heading">{m ? "Made with" : t.source === "tool" ? "Edited" : "Uploaded"}</h2>
         {m?.prompt && (
           // plan 49: three lines; a click shows it whole
@@ -1918,6 +1931,7 @@ function TakePanel({
             {m.prompt}
           </p>
         )}
+        <Inputs sent={m?.sent} />
         {t.place && (
           // API 1.126: where it was made, a link to it
           <div className="flex justify-between gap-2.5 text-[13px]">

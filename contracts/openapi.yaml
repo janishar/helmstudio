@@ -6192,6 +6192,11 @@ components:
             - $ref: '#/components/schemas/MadeWithPipeline'
             - {type: 'null'}
         host: {type: [string, 'null'], description: 'from 1.18: the host that ran it (the run''s host at the attempt that stored it); absent or null for takes made before 1.18'}
+        sent:
+          type: array
+          maxItems: 64
+          items: {$ref: '#/components/schemas/MadeWithSent'}
+          description: 'API 1.127 (plan 54, What went in): every picture, video and sound it sent, in the order sent (node id, its params in the schema''s order, row, field); absent or empty = none (contracts/README.md, Made with: what went in)'
         render_s: {type: number, minimum: 0, description: 'from 1.60: its render time in seconds (0.1 s steps), from the run''s start (its attempt''s first running status) to this output''s file stored; a run''s takes each keep their own. Absent for takes made before 1.60 or by a run with no start recorded (the UI shows none: "⏱ 1:14" when present; a sequence''s total is the sum over its clips'' takes that have one)'}
         model:
           description: 'from the workflow''s `<family>/model` node; null without one (echo)'
@@ -6203,6 +6208,17 @@ components:
                 variant: {type: [string, 'null'], examples: [base]}
                 precision: {type: [string, 'null'], examples: [int8]}
             - {type: 'null'}
+    MadeWithSent:
+      type: object
+      required: [path, take_id, tag]
+      additionalProperties: false
+      description: 'API 1.127 (plan 54): one input take as it was sent'
+      properties:
+        path: {type: string, examples: ['encode.refs[2].image', first.image], description: 'where it went: `<node>.<param>` or `<node>.<param>[<row from 1>].<field>`'}
+        take_id: {type: string, format: uuid}
+        tag: {type: string, minLength: 1, examples: ['<Picture 2>', '<image3>', First, Last, At 1.5 s], description: 'how the prompt names it: a rows param''s `mention` for its row (`<Picture 2>`); a first or last frame `First` / `Last`; a timed row `At 1.5 s`; else the param''s label (or name)'}
+        crop: {$ref: '#/components/schemas/ImageCrop', description: 'the part it read (a sheet''s cell)'}
+        cell: {type: string, minLength: 1, examples: [Mara · back view], description: 'a Magic sheet cell only: `<asset> · <view>` as the run named it'}
     MadeWithPipeline:
       type: object
       required: [id, title, version, node, attempt, row]
@@ -10482,10 +10498,10 @@ components:
         reads:
           type: object
           required: [prompt, refs]
-          description: 'from 1.127, a shot made from a frame only: what its model will read: the prompt (its own, else built from the panels) and each picture''s tag and what it is (`<Picture 3>` · `Panel 2 · Film`; LTX: `At 1.5 s`; `First`, `Last`; the Look''s key last); `why` when it can''t run yet'
+          description: 'from 1.127, a shot made from a frame, and (plan 54) a picture or shot with no take yet: what its model will read (one not from a frame: its tags as made_with.sent''s, `what` its cell''s or asset''s name): the prompt (its own, else built from the panels) and each picture''s tag and what it is (`<Picture 3>` · `Panel 2 · Film`; LTX: `At 1.5 s`; `First`, `Last`; the Look''s key last); `why` when it can''t run yet'
           properties:
             prompt: {type: string}
-            refs: {type: array, items: {type: object, required: [tag, what], properties: {tag: {type: string}, what: {type: string}}}}
+            refs: {type: array, items: {type: object, required: [tag, what], properties: {tag: {type: string}, what: {type: string}, take_id: {type: string, format: uuid, description: 'API 1.127 (plan 54): the take it sends; absent while it has none (a panel not drawn yet)'}}}}
             why: {type: string}
     MagicAgentView:
       type: object

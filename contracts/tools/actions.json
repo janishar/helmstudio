@@ -3544,6 +3544,11 @@
      "on": [
       "selection"
      ]
+    },
+    "take.what_went_in": {
+     "on": [
+      "take"
+     ]
     }
    }
   },
@@ -4074,6 +4079,11 @@
       "block"
      ]
     },
+    "block.what_went_in": {
+     "on": [
+      "block"
+     ]
+    },
     "board.add_lane": {
      "on": [
       "toolbar"
@@ -4555,6 +4565,11 @@
      ]
     },
     "panel.use_last.*": {
+     "on": [
+      "panel"
+     ]
+    },
+    "panel.what_went_in": {
      "on": [
       "panel"
      ]

@@ -137,3 +137,87 @@ def test_a_freeform_asset_draws_its_own_pictures(api):
     r = ok(api.post(f"{base}/run", json={"revision": board["revision"], "blocks": ["s1"]}), 202)
     shot = ok(api.get(f"{STUDIO}/runs/{r['started'][0]['run_id']}"))
     assert back in str(shot["inputs"]) and main not in str(shot["inputs"])
+
+
+def test_what_went_in_names_the_cells(api):
+    """Plan 54 (contracts/README.md "Made with: what went in"): a panel run keeps the sheet cells it sends, so its
+    take's made_with.sent names each cut ("Mara · back view" for "walks away", after the front); a picture with no take
+    yet reads what it would send (the whole sheet, named by its asset)."""
+    doc = {
+        "target": {"width": 1280, "height": 720, "fps": 24, "sample_rate": 48000},
+        "lanes": [
+            {"id": "story", "name": "Storyboard", "role": "storyboard"},
+            {"id": "shots", "name": "Shots", "role": "shots"},
+        ],
+        "blocks": [],
+        "links": [],
+        "transitions": [],
+        "assets": [
+            {"id": "a1", "kind": "character", "handle": "mara", "name": "Mara", "sheet": []}
+        ],
+        "notes": [],
+    }
+    b = ok(api.post(BOARDS, json={"name": "Cells", "doc": doc}), 201)
+    base = f"{BOARDS}/{b['id']}"
+    ok(api.post(f"{base}/assets/a1/views", json={"revision": 1, "width": 256, "height": 256}), 202)
+
+    def sheeted():
+        board = ok(api.get(base))
+        return board if board["doc"]["assets"][0]["sheet"] else None
+
+    board = wait_for(sheeted, what="Mara's sheet")
+    sheet = board["doc"]["assets"][0]["sheet"][0]
+
+    def block(id: str, lane: str, kind: str, request: dict) -> dict:
+        return {
+            "op": "add",
+            "mode": "overwrite",
+            "block": {
+                "id": id,
+                "lane": lane,
+                "at": 0,
+                "length": 24,
+                "kind": kind,
+                "name": id,
+                "request": {"kind": kind, "advanced": {"echo.delay_ms": 0}, **request},
+                "takes": [],
+                "effects": [],
+            },
+        }
+
+    ops = [
+        block(
+            "f1",
+            "story",
+            "frame",
+            {
+                "refs": [{"asset": "a1"}],
+                "panels": [{"id": "p1", "length": 24, "action": "@mara walks away"}],
+            },
+        ),
+        block("i1", "shots", "image", {"prompt": "Mara at the stop", "refs": [{"asset": "a1"}]}),
+    ]
+    e = ok(api.post(f"{base}/edits", json={"base_revision": board["revision"], "ops": ops}))
+
+    # a picture with no take: Model reads names the sheet it sends
+    agent = ok(api.get(f"{base}?view=agent"))
+    reads = {x["id"]: x for x in agent["blocks"]}["i1"]["reads"]
+    assert [(x["take_id"], x["what"]) for x in reads["refs"]] == [(sheet, "Mara")]
+    assert "Mara at the stop" in reads["prompt"]
+
+    # a panel's take names the cells it was sent
+    ok(api.post(f"{base}/run", json={"revision": e["revision"], "panels": [{"block": "f1"}]}), 202)
+
+    def drawn():
+        board = ok(api.get(base))
+        return board if board["status"]["f1"]["status"] == "done" else None
+
+    board = wait_for(drawn, what="the panel drawn")
+    f1 = next(x for x in board["doc"]["blocks"] if x["id"] == "f1")
+    take = f1["request"]["panels"][0]["takes"]["film"]
+    sent = ok(api.get(f"{STUDIO}/takes/{take}"))["made_with"]["sent"]
+    assert [(x["take_id"], x.get("cell")) for x in sent] == [
+        (sheet, "Mara · front view"),
+        (sheet, "Mara · back view"),
+    ]
+    assert sent[1]["crop"] == {"x": 0.75, "y": 0, "w": 0.25, "h": 0.5}

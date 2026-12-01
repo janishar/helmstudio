@@ -1,7 +1,9 @@
 # 54 · What went in
 
 Owner, 2026-12-01, on a panel: "how to see what went into generation images, prompt etc?", then "yes plan it after
-freeform". Build after plan 52 (Freeform), before plan 53 (owner: "what went in first"). Status: **planned**, not built.
+freeform". Build after plan 52 (Freeform), before plan 53 (owner: "what went in first"). Status: **built** (alpha.10 row 36): `made_with.sent` (studio derives each input's tag; a Magic sheet cell's name is
+kept on the panel run), the agent view's `reads` refs carry their `take_id`; the web's Inputs row and What went in (a
+Magic panel or shot opens a small dialog: its take's Made with, or with no take Model reads).
 
 ## Today
 

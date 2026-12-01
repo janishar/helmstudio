@@ -49,6 +49,8 @@ type expansion struct {
 	// API 1.30: the voices its voice params named (made_with.voices) and each path's resolved value (defs voice)
 	Voices      []gallerydto.MadeWithVoice `json:"voices,omitempty"`
 	VoiceValues map[string]voiceValue      `json:"voice_values,omitempty"`
+	// API 1.127 (plan 54): a Magic sheet cell's name per image path ("frame.refs[2].image" → "Mara · back view")
+	Cells map[string]string `json:"cells,omitempty"`
 }
 
 // isWord is an ASCII word character (so bytes, runes and UTF-16 units agree).
