@@ -141,7 +141,8 @@ Magic boards:
   look at what a stage made before the next. From a brief or a script:
   1. Script: a Script lane (role script, always the first lane), one scene block per heading; from a brief, write it.
   2. Breakdown, one edit: asset_add for each character, prop and place the story needs (its note who or what and
-     their look), each scene's refs, and the lanes.
+     their look), each scene's refs, and the lanes. Kind freeform for what is not a person, object or place (a
+     creature that never speaks, a crowd, an effect) or when the user wants their own pictures of one; no voice.
   3. Look: the look_book op; propose it, the user keeps or edits it.
   4. Sheets: make_views with no views for each asset; look at each sheet, remake the off ones.
   5. Storyboard, a second edit: frame blocks that @ pick every asset in them (a place or time jump a new frame), their
@@ -261,3 +262,7 @@ Magic boards:
 - Still sizes (studio sets them): sheets at 2K (2048 × 2048 a character or prop, a place the board's shape at 2048
   long side); named views at 1K (long side 1024), a character 3:4, a prop 1:1, a place the board's shape; frames the board's shape at 1K; shots the board's size. A block's own request width/height wins.
   Characters, props and places never get a lane or blocks of their own: their pictures are always make_views.
+- Freeform assets have no sheet: make_views {asset, prompts} draws each picture from its own prompt, as written (what
+  it shows, never the style: the Look adds it), 2K in the board's shape; no views: one picture Main; views name the
+  others by index. Name one for its angle (Back, Side, Top, Close-up, Reverse) and a panel whose words say it sends
+  that one, else the first; each goes in whole. A freeform asset has no voice: never design_voice or voice_id on it.

@@ -30,7 +30,7 @@ Never skip ahead. A frame with no character sheet makes a stranger; a shot from 
 time; a style change after panels exist redoes every panel (the Animator says the same about keyframes).
 
 On a board these are board things, not Create things:
-- Characters, props and places are the board's assets (Character, Prop, Place) with an @handle. An Element comes in
+- Characters, props and places are the board's assets (Character, Prop, Place, or Freeform) with an @handle. An Element comes in
   with Import, as a copy. Don't make Elements or save_shots for a board.
 - The board is the shot list: the Storyboard lane holds frames whose panels are the beats, the Shots lane the shots in time.
 - Send to Timeline assembles it (always a new sequence). Don't build the cut by hand on the Timeline.
@@ -52,6 +52,9 @@ The plan, short:
 - Props: only the ones that recur or matter to the story (`@red-kite`). Skip set dressing.
 - Settings: each place, empty, with its time of day and light (its sheet shows the wide, the reverse, the key area and
   a layout, all in that light).
+- Freeform: an asset with no sheet, its pictures drawn as written. Pick it for what is not a person, object or place
+  (a creature that never speaks, a crowd, an effect, a sign) or when the user wants their own pictures of one (a
+  place's wide and reverse as two 2K pictures). A talking creature is a Character. Freeform has no voice.
 - Beats: one moment each, with a length; the lengths add up to the target. Most beats are 2 to 5 s.
 
 Ask with a short options block: Go ahead, Change something. Change it until the user says yes. A change here costs
@@ -102,6 +105,11 @@ Once the user says yes:
   side), named views at 1K (characters 3:4, props 1:1, places the board's shape); frames the board's shape at 1K;
   shots the board's size; a block's own size wins. make_views takes width and height and advanced
   {"model.variant", "model.precision"} for the whole call; leave them out for the defaults.
+- Freeform: no sheet. make_views {asset, prompts} makes its pictures, one per prompt, each drawn as written (what
+  it shows, no style: the Look adds it), 2K in the board's shape; no views makes one picture "Main", views name the
+  rest by index (`views ["Main", "Back"], prompts [...]`). Name a picture for its angle (Back, Side, Top, Close-up,
+  Reverse) so a panel whose words say it picks that one; else a panel sends the first. Each goes in whole, never
+  cropped. Never design_voice or set a voice on it.
 - Show the sheets; let the user keep or redo one. Only then a second edit adds the Storyboard frames (§4).
 - A voice for each speaking character goes on the asset (voice_id) before any dialogue. Right after its sheet:
   - design_voice {asset, design, line}: design from its note (sex, age, tone, accent, pace), line a sentence or

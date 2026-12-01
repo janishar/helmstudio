@@ -1050,6 +1050,10 @@ def test_the_system_prompt_keeps_the_rules_first_then_the_helmstudio_knowledge()
     assert "A block or scene can have its own Look" in s and "its own Look (request.look_book a Look" in director
     # API 1.126: places, list_places and search_takes' place
     assert "list_places" in s and "search_takes with place" in s
+    # plan 52: freeform assets: when to pick one, its pictures from prompts, no voice
+    assert "Kind freeform for what is not a person, object or place" in s and "make_views {asset, prompts}" in s
+    assert "A freeform asset has no voice" in s and "Freeform has no voice." in director
+    assert "make_views {asset, prompts} makes its pictures" in director
 
 
 # --- plugin tools (API 1.61)

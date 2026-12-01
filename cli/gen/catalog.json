@@ -7885,7 +7885,7 @@
     },
     "make_views": {
       "description": "An asset's sheet (no views: one 2K picture of every angle), first on its sheet, a reference only, never a first or last frame; or named views (\"Front\" for a frame, up to 6, 1K). Look at each sheet; remake when views differ. Above the limit or unestimated: the card's Yes first. Then await the runs.",
-      "mcp_description": "A board asset's sheet: no views makes one 2K picture (a character Turnaround, a prop sheet, a place sheet), first on its sheet, a reference only; named views (\"Front\", up to 6, 1K) make single views. Starts at once. Then look at it via show_board.",
+      "mcp_description": "A board asset's sheet: no views makes one 2K picture (a character Turnaround, a prop sheet, a place sheet), first on its sheet, a reference only; named views (\"Front\", up to 6, 1K) make single views; freeform: prompts draw its pictures. Starts at once. Then look at it via show_board.",
       "surfaces": [
         "assistant",
         "mcp"
