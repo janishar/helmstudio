@@ -10,7 +10,8 @@
 - **Services are isolated.** Each `*_service/`, `kong/`, `cli/` and `contract_tests/` has its own dependencies,
   lockfile, `.env` / `.env.example`, Dockerfile and Makefile. Services never import each other's code or read each
   other's `.env`; `deploy/.env` holds only compose-level values. No root virtualenv, `node_modules` or Go workspace.
-- **Gates** before calling work done, tiered (owner, 2026-11-24; the full suite takes ~16 min):
+- **Gates** before calling work done, tiered (owner, 2026-11-24; the full suite takes ~18 min: 4 workers, then the
+  serial tests (plan 55); `make test J=1` runs it one test at a time, ~23 min):
   - **Every change:** the touched service's `make test lint`, `make contracts-check`, and only the contract tests
     the change touches: `make test T="tests/test_x.py tests/test_y.py"` (find them by grepping `contract_tests/tests`
     for the routes, messages and texts changed). Go DB tests need `.tools/test-db`.
