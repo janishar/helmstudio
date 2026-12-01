@@ -924,16 +924,20 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
 A take's versions and seeds show as one Gallery item (owner: "versions and seeds stack").
 
 - **The rule**, set when a take is stored (`Take.stack_id`, always sent): its first parent's `stack_id` when the take
-  is a **version** of that parent and of the same kind; else the `stack_id` of its run's first take of the same kind
-  (`output_idx`, then `created_at`; a run's other seeds); else its own id. A version is: a tool's edit (source
+  is a **version** of that parent and of the same kind; else, for a Magic board's run (not Make views), the `stack_id`
+  of the earliest live take of the same kind of the same board, block and panel (owner 2026-12-01, "yes stack by
+  block": a panel's redraws are one stack, a shot's retakes one stack; each panel of a frame its own); else the
+  `stack_id` of its run's first take of the same kind (`output_idx`, then `created_at`; a run's other seeds); else its
+  own id. A version is: a tool's edit (source
   `tool`), Save with the video, an import's lineage; a run of Upscale or Revoice; Make views (a Magic asset's run);
   outside Magic boards, a run of a workflow offered as a take's action (`action`: Edit, Repaint, Extend, Retake a
   section…) given that take directly, not by a mention. A reference (an element, a board frame's asset sheet, a style
   picture, a voice's clip) never stacks a take; nor does an export (`export`) or a baked clip (`bake`). A video made
   from an image starts its own stack. When a take made without a run gains its first parent later (an import's
   lineage), it and the takes stacked under it move to the parent's stack. Takes stored before 1.126 were given theirs
-  the same way, except an action's run (references are not told apart then): it stays alone. Deleting a take never
-  changes another's `stack_id`.
+  the same way, except an action's run (references are not told apart then): it stays alone. A Magic board's takes
+  stored before stack by block were restacked once by its rule, with the takes stacked under them (the cover kept).
+  Deleting a take never changes another's `stack_id`.
 - **`GET /v1/studio/takes?stack=true`**: the filters (and `q`) apply to members first; each stack with a member that
   matches is one item, its **cover** with `stack: {count}` (the matching members). The cover is the matching member
   made cover last (`PATCH …/takes/{take_id}` `{cover: true}`), else the newest starred one, else the newest. Stacks are

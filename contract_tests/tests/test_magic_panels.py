@@ -238,3 +238,26 @@ def test_panels(api, api_b):
     s1 = next(x for x in board["doc"]["blocks"] if x["id"] == "s1")
     sent = ok(api.get(f"/v1/studio/takes/{s1['takes'][0]}"))["made_with"]["sent"]
     assert [(x["tag"], x["take_id"]) for x in sent] == [("At 0 s", films[0]), ("At 1 s", films[1])]
+
+
+def test_stack_by_block(api):
+    """Stack by block (contracts/README.md, Stacks): a panel's redraw joins its stack (count 2); two panels are two
+    stacks."""
+    b = ok(api.post(BOARDS, json={"name": "Panel stacks", "doc": doc()}), 201)
+    base = f"{BOARDS}/{b['id']}"
+    ok(api.post(f"{base}/edits", json={"base_revision": 1, "ops": [frame(72, {"prompt": "Night, rain"})]}))
+
+    def draw(panels: list, takes: int) -> None:
+        board = ok(api.get(base))
+        ok(api.post(f"{base}/run", json={"revision": board["revision"], "panels": panels}), 202)
+
+        def made():
+            page = ok(api.get("/v1/studio/takes", params={"place": b["id"]}))
+            return page if len(page["takes"]) == takes else None
+
+        wait_for(made, what=f"{takes} panel takes")
+
+    draw([{"block": "f1"}], 2)
+    draw([{"block": "f1", "panel": "p1"}], 3)
+    page = ok(api.get("/v1/studio/takes", params={"place": b["id"], "stack": "true"}))
+    assert sorted(t["stack"]["count"] for t in page["takes"]) == [1, 2]
