@@ -887,7 +887,7 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 			ref := map[string]any{"take_id": t}
 			if i < len(pics.RefAssets) { // a frame's run sends a sheet's one cell (sheetCell)
 				if a := findAsset(d, pics.RefAssets[i]); a != nil {
-					if crop, _ := sheetCell(b, a, t); crop != nil {
+					if crop, _ := sheetCell(d, b, a, t); crop != nil {
 						ref["crop"] = crop
 					}
 				}

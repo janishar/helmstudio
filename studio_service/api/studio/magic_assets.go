@@ -159,17 +159,18 @@ func pickCell(cells []sheetCut, words string) sheetCut {
 	return pick
 }
 
-// sheetCell is the crop of take, asset a's picture, when a frame's run sends it as one cell (b a frame, take a
-// sheet), and the cell's words; nil otherwise. The cell is picked from the frame's words and its panel's camera and
-// action (pickCell), so the crop and the role line agree.
-func sheetCell(b *magic.Block, a *magic.Asset, take string) (map[string]any, string) {
+// sheetCell is the crop of take, asset a's picture, when a frame's run sends it as one cell (b a frame of board d,
+// take a sheet), and the cell's words; nil otherwise. The cell is picked (pickCell) from the panel's camera, which is
+// every asset's shot size, and the view words of the frame's prompt and the panel's action that are about a
+// (ownWords), so the crop and the role line agree.
+func sheetCell(d magic.Doc, b *magic.Block, a *magic.Asset, take string) (map[string]any, string) {
 	cells, ok := sheetCells[a.Kind]
 	if !ok || b.Kind != "frame" || !isSheet(a.Views[take]) {
 		return nil, ""
 	}
 	pan, _ := b.Request["panel"].(map[string]any)
 	camera := reqString(pan, "camera")
-	words := strings.Join([]string{reqString(b.Request, "prompt"), camera, reqString(pan, "action")}, " ")
+	words := camera + " " + ownWords(d, b, a, cells, reqString(b.Request, "prompt")+". "+reqString(pan, "action"))
 	if closeShot.MatchString(camera) {
 		words += " close-up"
 	}
@@ -177,13 +178,88 @@ func sheetCell(b *magic.Block, a *magic.Asset, take string) (map[string]any, str
 	return map[string]any{"x": c.X, "y": c.Y, "w": c.W, "h": c.H}, strings.ReplaceAll(c.Words, "{name}", a.Name)
 }
 
+// ownWords are the view phrases of text (cells' words) about asset a (owner 2026-12-01: "Nia watches Tom walk away"
+// gave Nia her back view, and a wrong view loses the face, so when unsure the front stays). In each sentence (. ! ? ;)
+// a phrase is the nearest board asset's named (by @handle or name) before it in its comma part, else the one asset
+// that part names; a part naming none: the nearest before it in the sentence, else the sentence's one asset, else (a
+// sentence naming none) the frame's one place. Anything else is nobody's.
+func ownWords(d magic.Doc, b *magic.Block, a *magic.Asset, cells []sheetCut, text string) string {
+	type mention struct {
+		at int
+		id string
+	}
+	places := []string{}
+	for _, r := range reqRefs(b.Request) {
+		if x := findAsset(d, reqString(r, "asset")); x != nil && x.Kind == "place" && !slices.Contains(places, x.ID) {
+			places = append(places, x.ID)
+		}
+	}
+	// one is the asset of ms when they name only one, "" otherwise
+	one := func(ms []mention) string {
+		if len(ms) == 0 || slices.ContainsFunc(ms, func(m mention) bool { return m.id != ms[0].id }) {
+			return ""
+		}
+		return ms[0].id
+	}
+	var own []string
+	for _, s := range regexp.MustCompile(`[.!?;]`).Split(text, -1) {
+		var ms []mention
+		for _, x := range d.Assets {
+			alts := []string{}
+			if x.Handle != "" {
+				alts = append(alts, `@`+regexp.QuoteMeta(x.Handle)+`(?:[^\w-]|$)`)
+			}
+			if x.Name != "" {
+				alts = append(alts, `\b`+regexp.QuoteMeta(x.Name)+`\b`)
+			}
+			if len(alts) == 0 {
+				continue
+			}
+			for _, m := range regexp.MustCompile(`(?i)`+strings.Join(alts, "|")).FindAllStringIndex(s, -1) {
+				ms = append(ms, mention{m[0], x.ID})
+			}
+		}
+		slices.SortFunc(ms, func(p, q mention) int { return p.at - q.at })
+		for _, c := range cells[1:] {
+			for _, m := range c.Pick.FindAllStringIndex(s, -1) {
+				from := strings.LastIndex(s[:m[0]], ",") + 1
+				to := len(s)
+				if i := strings.Index(s[m[1]:], ","); i >= 0 {
+					to = m[1] + i
+				}
+				before := func(lo int) []mention {
+					return slices.DeleteFunc(slices.Clone(ms), func(x mention) bool { return x.at < lo || x.at >= m[0] })
+				}
+				part := slices.DeleteFunc(slices.Clone(ms), func(x mention) bool { return x.at < from || x.at >= to })
+				who := ""
+				switch {
+				case len(before(from)) > 0:
+					who = before(from)[len(before(from))-1].id
+				case len(part) > 0:
+					who = one(part)
+				case len(before(0)) > 0:
+					who = before(0)[len(before(0))-1].id
+				case len(ms) > 0:
+					who = one(ms)
+				case len(places) == 1:
+					who = places[0]
+				}
+				if who == a.ID {
+					own = append(own, s[m[0]:m[1]])
+				}
+			}
+		}
+	}
+	return strings.Join(own, " ")
+}
+
 // roleLine is the role line of tag, the reference picture take of asset a in block b's run, in the model's wording w
-// (API 1.127): a sheet a frame sends as one cell by the cell's words (role_cell, sheetCell), another sheet by its
+// (API 1.127): a sheet a frame of board d sends as one cell by the cell's words (role_cell, sheetCell), another sheet by its
 // layout (role; a view named Sheet reads as its kind's), any other view as the asset (role_view); subject is its
 // <Subject k> ("" none), note the asset's note where the model's line has one. "<image2> is the front view of Nia.".
-func roleLine(w refWords, b *magic.Block, a *magic.Asset, take, tag, subject, note string) string {
+func roleLine(w refWords, d magic.Doc, b *magic.Block, a *magic.Asset, take, tag, subject, note string) string {
 	key, layout := "role_view", ""
-	if crop, cell := sheetCell(b, a, take); crop != nil {
+	if crop, cell := sheetCell(d, b, a, take); crop != nil {
 		key, layout = "role_cell", cell
 	} else if l, ok := sheetLayout[a.Kind]; ok && isSheet(a.Views[take]) {
 		key, layout = "role", strings.ReplaceAll(l, "{name}", a.Name)

@@ -110,7 +110,7 @@ func framePrompt(d magic.Doc, b *magic.Block, w refWords, refAssets []string) st
 			text = magic.ReplaceMention(text, a.Handle, k)
 			action = magic.ReplaceMention(action, a.Handle, k)
 		}
-		roles = append(roles, roleLine(w, b, a, a.Sheet[0], tag, k, ""))
+		roles = append(roles, roleLine(w, d, b, a, a.Sheet[0], tag, k, ""))
 		key := "once"
 		if a.Kind == "place" {
 			key = "place"
@@ -403,7 +403,7 @@ func frameShot(w registry.Workflow, d magic.Doc, b *magic.Block) *framePlan {
 			fp.reads = append(fp.reads, magic.ReadsRef{Tag: tag(n), What: a.Name})
 			// owner 2026-12-01: each picture described, a sheet cell by cell (roleLine, the model's wording)
 			// ref-en: a picture that only defines a subject is cited inside its definition
-			lines = append(lines, roleLine(ww, b, a, a.Sheet[0], tag(n), fmt.Sprintf("<Subject %d>", subject[a.ID]),
+			lines = append(lines, roleLine(ww, d, b, a, a.Sheet[0], tag(n), fmt.Sprintf("<Subject %d>", subject[a.ID]),
 				strings.TrimRight(strings.TrimSpace(deref(a.Note)), ". ")))
 		}
 		shot := 0

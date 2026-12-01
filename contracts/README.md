@@ -4833,7 +4833,13 @@ later phase of the same version.
   the wide view of Rainy street.`). A shot made from a frame, an image block and every other run send the whole sheet.
   **The cell from the panel's words** (owner 2026-12-01: "yes build the angle pick from panel words"): the frame's
   prompt and the panel's camera and action pick another cell (case-insensitive, whole words); the crop and the role
-  line always name the same cell; a tie or no match is the default above:
+  line always name the same cell; a tie or no match is the default above. The camera's words are every asset's (a
+  shot size). A view phrase in the prompt or the action is only the asset's it is about (owner 2026-12-01: a wrong
+  back or side view loses the face, so when unsure the front stays): in its sentence (`.` `!` `?` `;`), the nearest
+  board asset named (`@handle` or name) before it in its comma part, else the one asset that part names; a part naming
+  none: the nearest named before it in the sentence, else the sentence's one asset, else (a sentence naming none) the
+  frame's one place; anything else is nobody's. "Nia watches Tom walk away": Tom's back view, Nia's front; "From
+  behind, Nia waits": Nia's back; "Nia, in profile, looks at Bolt": Nia's side, Bolt's front:
 
   | Sheet | Words | Cell (`crop`) | Role words |
   |---|---|---|---|

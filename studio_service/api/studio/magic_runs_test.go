@@ -660,6 +660,11 @@ func TestSheetCellPick(t *testing.T) {
 	nia := &magic.Asset{ID: "a1", Kind: "character", Name: "Nia", Sheet: []string{"m1"}, Views: map[string]string{"m1": "Turnaround"}}
 	lamp := &magic.Asset{ID: "a2", Kind: "prop", Name: "Lamp", Sheet: []string{"l1"}, Views: map[string]string{"l1": "Prop sheet"}}
 	street := &magic.Asset{ID: "a3", Kind: "place", Name: "Rainy street", Sheet: []string{"s1"}, Views: map[string]string{"s1": "Place sheet"}}
+	tom := &magic.Asset{ID: "a4", Kind: "character", Handle: "tom", Name: "Tom", Sheet: []string{"t1"}, Views: map[string]string{"t1": "Turnaround"}}
+	bolt := &magic.Asset{ID: "a5", Kind: "character", Name: "Bolt", Sheet: []string{"b1"}, Views: map[string]string{"b1": "Turnaround"}}
+	cafe := &magic.Asset{ID: "a6", Kind: "place", Name: "Cafe", Sheet: []string{"c1"}, Views: map[string]string{"c1": "Place sheet"}}
+	d := magic.Doc{Assets: []*magic.Asset{nia, lamp, street, tom, bolt, cafe}}
+	const front, back, side = "map[h:0.5 w:0.25 x:0 y:0]", "map[h:0.5 w:0.25 x:0.75 y:0]", "map[h:0.5 w:0.25 x:0.25 y:0]"
 	cases := []struct {
 		a              *magic.Asset
 		prompt, camera string
@@ -682,15 +687,35 @@ func TestSheetCellPick(t *testing.T) {
 		{lamp, "Night", "Close, static", "", "map[h:0.5 w:0.5 x:0 y:0.5]", "a close-up of the detail of Lamp"},
 		{street, "Night", "Reverse angle", "", "map[h:0.5 w:0.5 x:0.5 y:0]", "the reverse angle of Rainy street"},
 		{street, "Night", "Close-up from behind", "", "map[h:0.5 w:0.5 x:0 y:0]", "the wide view of Rainy street"},
+		// owner 2026-12-01: view words are only the asset's they are about; unsure, the front stays
+		{nia, "Night", "", "Nia watches Tom walk away", front, "the front view of Nia"},
+		{tom, "Night", "", "Nia watches Tom walk away", back, "the back view of Tom"},
+		{tom, "Night", "", "Nia watches @tom walk away", back, "the back view of Tom"},
+		{nia, "Night", "", "Tom walks away. Nia watches.", front, "the front view of Nia"},
+		{tom, "Night", "", "Tom walks away. Nia watches.", back, "the back view of Tom"},
+		{nia, "Night", "", "From behind, Nia waits at the door", back, "the back view of Nia"},
+		{nia, "Night", "", "Nia, in profile, looks at Bolt", side, "the side view of Nia"},
+		{bolt, "Night", "", "Nia, in profile, looks at Bolt", front, "the front view of Bolt"},
+		{nia, "Night", "", "Tom smiles, from behind Nia watches", back, "the back view of Nia"},
+		{tom, "Night", "", "From behind, Nia and Tom wait", front, "the front view of Tom"}, // two: nobody's
+		{nia, "From behind", "", "Nia waits", front, "the front view of Nia"},               // another sentence
+		{tom, "Night", "Wide, from behind", "Nia waits", back, "the back view of Tom"},      // the camera: everyone's
+		{street, "Reverse angle", "", "", "map[h:0.5 w:0.5 x:0.5 y:0]", "the reverse angle of Rainy street"},
+		{street, "Night", "", "Nia, reverse angle", "map[h:0.5 w:0.5 x:0 y:0]", "the wide view of Rainy street"},
 	}
 	w := packWords(t, "<image{n}>")
 	for i, c := range cases {
-		b := panelBlock(block("frame", 96, `{"prompt":"`+c.prompt+`"}`), magic.Panel{ID: "p1", Length: 96, Camera: c.camera, Action: c.action}, "film")
+		b := panelBlock(block("frame", 96, `{"prompt":"`+c.prompt+`","refs":[{"asset":"a3"}]}`), magic.Panel{ID: "p1", Length: 96, Camera: c.camera, Action: c.action}, "film")
 		take := c.a.Sheet[0]
-		crop, words := sheetCell(b, c.a, take)
-		line := roleLine(w, b, c.a, take, "<image1>", "", "")
+		crop, words := sheetCell(d, b, c.a, take)
+		line := roleLine(w, d, b, c.a, take, "<image1>", "", "")
 		if fmt.Sprint(crop) != c.crop || words != c.words || line != "<image1> is "+c.words+"." {
 			t.Errorf("%d: %v %q %q", i, crop, words, line)
 		}
+	}
+	// two places: a reverse angle naming neither is neither's
+	b := block("frame", 96, `{"prompt":"Reverse angle","refs":[{"asset":"a3"},{"asset":"a6"}]}`)
+	if _, words := sheetCell(d, b, street, "s1"); words != "the wide view of Rainy street" {
+		t.Errorf("two places: %q", words)
 	}
 }
