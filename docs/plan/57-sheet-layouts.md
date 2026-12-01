@@ -5,7 +5,44 @@ bird etc", "will charecter … not fit in 2k image when wings animan fullbosy is
 slect the section of the sheet", "can be a fantasy charecter", "make the charecter sheet dynamic with poses and unit to
 fit the style sheet to capture it", "how will it pan to our existing processing of charecter sheet", then "yes rewrite
 plan 57 and start the board". Build after plan 55 (faster tests); the board first, for the owner's OK. Status:
-**planned**, board in progress. Row 40 (natural standing pose) shipped first as a stopgap.
+**planned**, board done (docs/mock/SheetSpec.dc.html), spike done (below). Row 40 (natural standing pose) shipped first
+as a stopgap. Then "yes update plan 57 and also for every image to define grid this way".
+
+## What the spike showed (2026-12-01, Qwen Image 2.1 Turbo, 2048 × 2048; Create session 0020f68c…)
+
+Three hard cases (a winged dragon, a brass lantern with states, a bus stop with views), each with and without a guide
+picture, then two retests of the failed bus stop on its seed:
+
+- **A guide picture (empty outlined boxes as a reference) doesn't help:** the model draws its outlines and letters
+  into the result, and it ignores uneven boxes anyway. Never send one.
+- **Pixels and percentages in words don't hold** uneven widths: 60 / 40 came out 50 / 50; an exact pixel grid came
+  out as three columns.
+- **Plain fractions do** (the owner's wording): "Each row has exactly two panels: a wide panel on the left taking two
+  thirds of the width, and a narrow panel on the right taking one third of the width. The two rows are the same height.
+  Exactly four panels, no more." The drawn split landed on two thirds in both rows. One run: the build still checks.
+- **Strong view words work:** "camera inside the shelter, standing behind the bench, looking out at the road through
+  the open front" gave a true inside view; the plan needs still stronger words ("seen straight down, no walls or roof
+  sides visible").
+- **The same subject holds across boxes** in every run.
+
+## The grid wording rule (every multi-panel picture)
+
+Every picture studio asks for in panels (the new specs, and today's Turnaround, prop sheet, place sheet and any other
+grid prompt) describes its grid the same way, so the model draws it where the cuts expect:
+
+1. Rows first: "The sheet is N panels in R rows, split by thin white lines."
+2. Each row: "The top row has exactly K panels: …", each panel's width as a **simple fraction** of the row (a half, a
+   third, two thirds, a quarter, three quarters, the full width), never pixels or percentages.
+3. Row heights the same way ("the top row takes two thirds of the height").
+4. "Exactly N panels, no more. No borders, no labels or letters."
+5. Then each panel by its place ("Top left, the wide panel: …") and its pose or view words.
+
+Boxes snap to those fractions in the editor (halves, thirds, quarters per row; row heights in the same steps), so a spec
+can never ask for a size the wording can't say.
+
+**Cutting:** after a sheet is drawn, studio finds the panel edges (thin white lines: a fine edge finder, not a
+threshold) and checks the count and rough sizes match the spec. On a match it cuts along the found edges; on a
+mismatch it marks the sheet "Layout off" with a Redraw, and panels fall back to the whole picture.
 
 ## The idea
 
