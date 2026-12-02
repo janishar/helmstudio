@@ -2018,7 +2018,7 @@
       }
     },
     "wait_run": {
-      "description": "Wait for a run to end (sends progress); returns the run with its outputs' take ids, or still_running after timeout_s. out_dir also saves the files there.",
+      "description": "Wait for a run to end (sends progress); returns the run with its outputs' take ids, or still_running after timeout_s. out_dir also saves the files there; format (mp3 or wav) saves audio takes in it.",
       "surfaces": [
         "mcp"
       ],
@@ -2027,7 +2027,8 @@
       "roles": [],
       "routes": [
         "GET /v1/studio/runs/{run_id}",
-        "GET /v1/studio/sessions/{session_id}/events"
+        "GET /v1/studio/sessions/{session_id}/events",
+        "POST /v1/studio/takes/{take_id}/file"
       ],
       "input": {
         "type": "object",
@@ -2048,6 +2049,14 @@
             "type": "string",
             "minLength": 1,
             "description": "a local folder to save the outputs in"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "mp3",
+              "wav"
+            ],
+            "description": "with out_dir, from API 1.131: audio outputs saved as MP3 or WAV (absent: as stored)"
           }
         },
         "required": [

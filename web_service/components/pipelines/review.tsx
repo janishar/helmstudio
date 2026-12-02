@@ -15,6 +15,8 @@ import { takeActions } from "@/components/take/dialogs";
 import { MemoryPanel } from "@/components/pipelines/memory";
 import { StateChip, followBatch } from "@/components/pipelines/pipelines";
 import { api, message, ok, okOr, type S } from "@/lib/api";
+import { audioDownloadItem } from "@/lib/audio-download";
+import { Download } from "lucide-react";
 import { inputSummary } from "@/lib/batches";
 import { safeUrl } from "@/lib/format";
 import { gridMove, initialPick, rejectLabel, togglePick } from "@/lib/pipeline-run";
@@ -327,11 +329,19 @@ function ReviewRow({
                 onContextMenu={(e) =>
                   openMenu(e, {
                     title: `Take ${i + 1}`,
-                    items: takeActions({
-                      id: c.take_id,
-                      kind: c.kind,
-                      title: `Row ${item.row} · take ${i + 1}`,
-                    }),
+                    items: [
+                      ...takeActions({
+                        id: c.take_id,
+                        kind: c.kind,
+                        title: `Row ${item.row} · take ${i + 1}`,
+                      }),
+                      c.kind === "audio" &&
+                        audioDownloadItem(
+                          { id: "take.download", label: "Download", icon: Download },
+                          c.take_id,
+                          onError,
+                        ),
+                    ],
                   })
                 }
               >

@@ -1,0 +1,24 @@
+{
+  "format": "mp3",
+  "name": "Night song.mp3",
+  "url": "/files/a",
+  "job": {
+    "id": "9e4d2c1b-3a5f-4e6d-8c7b-0a1b2c3d4e5a",
+    "kind": "audio",
+    "status": "queued",
+    "host": "mac",
+    "env": "mlx",
+    "timeline_id": null,
+    "revision": null,
+    "source_take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+    "format": "mp3",
+    "mode": null,
+    "reason": null,
+    "progress": null,
+    "take_id": null,
+    "failure": null,
+    "created_at": "2026-12-02T10:00:00Z",
+    "started_at": null,
+    "finished_at": null
+  }
+}

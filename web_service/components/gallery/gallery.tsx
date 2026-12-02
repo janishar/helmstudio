@@ -46,6 +46,7 @@ import { useLooks } from "@/lib/library";
 import { offerLabel } from "@/lib/source";
 import { remember, useTakes, useUses } from "@/lib/take-cache";
 import { api, message, ok, type S } from "@/lib/api";
+import { audioDownloadItem } from "@/lib/audio-download";
 import { SearchField } from "@/components/search";
 import { clock, mb, safeUrl } from "@/lib/format";
 import { useLoras } from "@/lib/lora-library";
@@ -959,18 +960,25 @@ export function Gallery({
             onPick: () =>
               void act(async () => router.push(`/pipelines/${(await pipelineOf(t.id)).id}`)),
           },
-        url && {
-          id: "take.export_file",
-          yours: true, // a file saved to your machine: yours (plan 18 decision 6)
-          label: "Export file",
-          icon: Download,
-          onPick: () => {
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = t.title;
-            a.click();
-          },
-        },
+        url &&
+          (t.kind === "audio"
+            ? audioDownloadItem(
+                { id: "take.export_file", yours: true, label: "Export file", icon: Download },
+                t.id,
+                setActionError,
+              )
+            : {
+                id: "take.export_file",
+                yours: true, // a file saved to your machine: yours (plan 18 decision 6)
+                label: "Export file",
+                icon: Download,
+                onPick: () => {
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = t.title;
+                  a.click();
+                },
+              }),
         "-",
         {
           id: "take.delete",
@@ -2112,9 +2120,28 @@ function TakePanel({
             Save as pipeline
           </button>
         )}
-        <a href={url} download={t.title} className="act">
-          Export file
-        </a>
+        {t.kind === "audio" ? (
+          <button
+            type="button"
+            className="act"
+            onClick={(e) =>
+              openMenu(e, {
+                title: "Export file",
+                items: audioDownloadItem(
+                  { id: "take.export_file", label: "Export file" },
+                  t.id,
+                  (x) => setSaving({ id: t.id, error: x }),
+                ).items!,
+              })
+            }
+          >
+            Export file
+          </button>
+        ) : (
+          <a href={url} download={t.title} className="act">
+            Export file
+          </a>
+        )}
         <button type="button" className="act text-bad" onClick={onDelete}>
           Delete
         </button>

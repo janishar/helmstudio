@@ -45,6 +45,7 @@ Download models on the **Models** screen; each keeps its own licence.
 - **Music, sound and voice prompts** follow their makers' official guides; MiniMax Music 3 gets Key and BPM.
 - **ACE-Step 1.5 XL sft**: the best-quality ACE-Step model, 50 steps with guidance, about 2.5 times XL turbo's time; Steps set themselves (Auto).
 - **Longer takes.** Listen hears up to 10 minutes of audio (video stays 2), Revoice takes up to 10 minutes, and Qwen3-TTS and ZONOS3 voice-overs up to about 10 minutes (9000 characters). m4a uploads work in every audio input.
+- **MP3 or WAV.** Every download of a voice, music or sound take asks MP3 (320 kbps) or WAV.
 - **Faster tests:** the full contract suite in about 18 min (was 23).
 - **Fixes:** panels no longer draw two of each person or paste sheets together, Redraw takes stay on their panel, open dialogs follow the board, a block with no model runs a real one (not Echo), sheets cut as drawn, a name holding a pick word no longer fails Run panels, studio starts on a fresh install with no plugins folder, and more.
 - The Assistant and `helm mcp` can do all of the above.

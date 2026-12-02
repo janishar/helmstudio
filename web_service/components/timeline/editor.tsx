@@ -47,6 +47,7 @@ import {
   ZoomIn,
   ZoomOut,
   type LucideIcon,
+  Download,
 } from "lucide-react";
 import { mod, openMenu, type Item } from "@/components/context-menu";
 import { RevoiceDialog, RevoiceIcon, useRevoiceFlows } from "@/components/gallery/revoice";
@@ -87,6 +88,7 @@ import {
   planLine,
 } from "@/components/timeline/dialogs";
 import { api, editTimeline, getTimeline, message, ok, type S } from "@/lib/api";
+import { audioDownloadItem } from "@/lib/audio-download";
 import { safeUrl } from "@/lib/format";
 import { useLibrary, useLooks, useVoices } from "@/lib/library";
 import { MAX_LOOKS, chosenFrom, type Chosen } from "@/lib/looks";
@@ -1244,6 +1246,13 @@ export function TimelineEditor({ id }: { id?: string }) {
           icon: Mic,
           onPick: () => setVoiceTake(c.take_id!),
         },
+        take?.kind === "audio" &&
+          !c.offline &&
+          audioDownloadItem(
+            { id: "clip.download", label: "Download", icon: Download },
+            take.id,
+            setError,
+          ),
         {
           id: "clip.move_to_track",
           label: "Move to track",

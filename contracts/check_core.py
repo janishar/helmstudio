@@ -66,7 +66,7 @@ HTTP_SCHEMAS = [
     "ModelList", "ModelDownload", "ModelJob", "ModelJobList", "HostSettings", "HostSettingsPut", "ModelFoldersPut", "HostPins", "HostUnload",
     "HostUnloadAccepted", "ImportTakeCreate", "ImportTake",
     "Timeline", "TimelineList", "TimelineCreate", "TimelineUpdate", "TimelineAddClips", "TimelineShotCreate",
-    "TimelineRerender", "ExportPlan", "MediaJob", "TakeFrame", "TakeMux", "TakeMuxRequest", "TakeUses", "ClipActions", "TimelineLineCreate",
+    "TimelineRerender", "ExportPlan", "MediaJob", "TakeFrame", "TakeMux", "TakeMuxRequest", "TakeFile", "TakeFileRequest", "TakeUses", "ClipActions", "TimelineLineCreate",
     "TimelineEdits", "TimelineEditResult", "TimelineAgentView", "TimelineRevisionList", "TimelineFrame",  # 1.49
     "SessionList", "SessionNames", "SessionNamesPut",
     "AssistantPost", "AssistantThreadList", "AssistantThreadDetail", "AssistantThreadPatch", "AssistantEvent", "AssistantMemoryList",

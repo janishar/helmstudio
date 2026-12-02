@@ -142,6 +142,18 @@ func (c *controller) mountTimelines(group *gin.RouterGroup) {
 		}
 		reply(ctx, http.StatusAccepted, out, err)
 	})
+	group.POST("/takes/:id/file", func(ctx *gin.Context) { // API 1.131: an audio take as MP3 or WAV
+		body, err := strictBody[dto.TakeFileRequest](ctx, false)
+		var out dto.TakeFile
+		if err == nil {
+			out, err = c.service.TakeFile(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
+		}
+		status := http.StatusOK
+		if out.Job != nil {
+			status = http.StatusAccepted
+		}
+		reply(ctx, status, out, err)
+	})
 }
 
 // idBody decodes a strict body and answers fn(:id) with status.

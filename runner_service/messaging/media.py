@@ -11,7 +11,8 @@ weight holder.
   thumbnail (README, Thumbnails); mux (API 1.79, README Music and sound: Save with the video): the video's picture
   copied with the audio as its AAC stereo sound fitted to the picture's length, poster at frame 0 and the last frame;
   bake (API 1.82, README Magic: Send to Timeline): an export's conform with studio's own graph, bake.mp4 and its pictures;
-  facts (API 1.104, README Take facts): each video or audio take's facts and a video's frame grid
+  facts (API 1.104, README Take facts): each video or audio take's facts and a video's frame grid; audio (API 1.131,
+  README Audio downloads): one audio take as audio.mp3 (320 kbps CBR) or audio.wav (16-bit PCM)
   → uploads under output_prefix → one terminal status →
   ack (after the status is acked). The temp dir is removed on every path. A redelivery starts over."""
 
@@ -61,6 +62,13 @@ class MediaEvents(ModelEvents):
     KIND = "media"
 
 
+class _Quiet:
+    """No progress events (an audio job has no frames to count)."""
+
+    async def publish(self, *_a, **_k) -> None:
+        return None
+
+
 class MediaJobs:
     """Runs this runner's media jobs with `encoders` (the hosts key's media.encoders, preferred first)."""
 
@@ -101,7 +109,9 @@ class MediaJobs:
                     extra = {"encoder": "copy"}
                 else:
                     await events.publish("status", {"status": "running"})
-                    job = {"thumbs": self.thumbs, "facts": self.facts}.get(data["kind"], self.frame)
+                    job = {"thumbs": self.thumbs, "facts": self.facts, "audio": self.audio}.get(
+                        data["kind"], self.frame
+                    )
                     result = await job(data, tmp, cancel)
                 status = "succeeded"
         except Cancelled:
@@ -381,6 +391,33 @@ class MediaJobs:
             done, _ = await asyncio.wait({waiter}, timeout=wait)
             if done:
                 return
+
+    async def audio(self, data: dict, tmp: Path, cancel: asyncio.Event) -> dict:
+        """API 1.131 (README, Audio downloads): the input's first sound as audio.mp3 (libmp3lame, 320 kbps CBR) or
+        audio.wav (16-bit PCM), its sample rate and channels kept, no picture or tags."""
+        (src,), _ = await self._fetch(data["inputs"][:1], tmp, cancel)
+        fmt = data["audio"]["format"]
+        out = tmp / f"audio.{fmt}"
+        codec = ["-c:a", "libmp3lame", "-b:a", "320k"] if fmt == "mp3" else ["-c:a", "pcm_s16le"]
+        argv = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-protocol_whitelist", "file", "-i", str(src),
+                "-map", "0:a:0", "-vn", "-map_metadata", "-1", *codec, "-f", fmt, str(out)]  # fmt: skip
+        try:
+            await self._ffmpeg(argv, 1, _Quiet(), cancel, tmp)
+        except MediaError as e:
+            if fmt == "mp3" and "libmp3lame" in str(e):
+                raise MediaError("ffmpeg", "this ffmpeg cannot write MP3") from None
+            raise
+        if cancel.is_set():
+            raise Cancelled
+        try:
+            info = await asyncio.to_thread(media.probe, out) if out.is_file() else None
+        except MediaError:
+            info = None
+        if info is None or info["audio"] is None:
+            raise MediaError("verify", "the output has no sound")
+        key = f"{data['output_prefix']}audio.{fmt}"
+        size, etag = await self.store.upload(key, out, "audio/mpeg" if fmt == "mp3" else "audio/wav")
+        return {"key": key, "bytes": size, "etag": etag}
 
     async def frame(self, data: dict, tmp: Path, cancel: asyncio.Event) -> dict:
         paths, infos = await self._fetch(data["inputs"][:1], tmp, cancel)

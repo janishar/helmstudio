@@ -792,7 +792,7 @@ func (s *mcpServer) waitRun(ctx context.Context, req *mcp.CallToolRequest, in ar
 	out := map[string]any{"run": raw, "still_running": !ended(r.Status)}
 	if dir != "" && r.Status == "succeeded" {
 		var log bytes.Buffer
-		if err := s.c.download(tool, r.run, dir, &log); err != nil {
+		if err := s.c.download(tool, r.run, dir, in.str("format"), &log); err != nil {
 			return nil, nil, err
 		}
 		saved := []string{}
