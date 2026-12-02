@@ -101,12 +101,12 @@
 
 ## A look inside
 
-<p><img src="docs/images/readme/magic.jpg" alt="Magic board The Last Tide: the assets row, storyboard frames, three shots with their joins, Mara's voice lines, the music and sound lanes, the floating player and Shot 2's side panel" width="100%"></p>
+<p><img src="docs/images/readme/magic.jpg" alt="Magic board The Last Tide: the pre-production strip, assets as sheets, the script, storyboard frames with panels, three shots with their joins and sound, Mara's voice lines, the music and sound lanes, the floating player and Shot 2's side panel" width="100%"></p>
 <p><b>Magic.</b> Direct a short film on one board: characters and places, a storyboard, shots, voice, music and sound in lanes, played as an animatic and exported in one step.</p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/readme/assistant.jpg" alt="Create with the Assistant drawer: for a Neon rain still of @mara it set the model, wrote the prompt and set the Blue hour lighting, and asks before generating"></td>
+    <td width="50%"><img src="docs/images/readme/assistant.jpg" alt="Create with the Assistant drawer: for a rainy London still of @mara it set the model, wrote the prompt and set the Blue hour lighting, and asks before generating"></td>
     <td width="50%"><img src="docs/images/readme/timeline.jpg" alt="Timeline of the Winter fox film: the preview, a new shot directed in place, and the tracks with the tool row (Select, Trim, Blade, Range, Overwrite), Blade picked and its cut line"></td>
   </tr>
   <tr>
@@ -114,7 +114,7 @@
     <td><b>Timeline.</b> Cut the Winter fox film with Select, Trim, Blade, Range and Overwrite, snap and zoom, and direct a new shot into a gap.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/readme/pipeline.jpg" alt="Pipeline graph for Winter fox stills to clips: Qwen Image, a judge agent node with memory, LTX video, and the batch rows with their results"></td>
+    <td><img src="docs/images/readme/pipeline.jpg" alt="Pipeline graph for Winter fox clips: Qwen Image, a judge agent node with memory, LTX video, and the batch rows with their results"></td>
     <td><img src="docs/images/readme/gallery.jpg" alt="Gallery: takes from the Neon rain, Winter fox, Dune runner and Outpost campaigns, and a take's settings, lineage and Use in actions"></td>
   </tr>
   <tr>

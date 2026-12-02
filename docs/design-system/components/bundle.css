@@ -1500,6 +1500,11 @@ button { font: inherit; color: inherit; }
   left: auto;
   width: 340px;
 }
+/* full screen's Relaxed (owner, 2026-11-30): the column's text and controls 1.2× (the header stays); the drawer is
+   always Compact */
+.ast.full.relaxed > :not(.dh, .chats, .sr-only) {
+  zoom: 1.2;
+}
 .ast-min {
   position: fixed;
   z-index: 40;

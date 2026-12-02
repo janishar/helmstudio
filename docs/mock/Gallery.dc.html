@@ -140,8 +140,73 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 .hr-d{position:relative;flex:0 0 auto}
 .rail.hr .logo-dot{position:absolute;right:-3px;top:-3px;width:11px;height:11px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--s1);pointer-events:none}
 </style>
+<style>
+/* the wall as built (web_service/components/gallery/gallery.tsx, alpha.9 rows 38, 39, 48; alpha.10 plan 54 and row 52) */
+.frame{display:flex;flex-direction:column;gap:14px;min-width:0}
+.fh{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:20px;font-weight:700}
+.mono{font-family:'JetBrains Mono',monospace}
+.gh{display:flex;flex-direction:column;gap:14px;padding-bottom:2px;background:color-mix(in srgb,var(--g) 88%,transparent);backdrop-filter:blur(12px)}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--s1);border:1px solid var(--s3)}
+main .seg button,.seg button{height:30px;padding:0 12px;border-radius:8px;border:0;background:transparent;color:var(--t2);font-size:13px;font-weight:500;box-shadow:none}
+.seg button[aria-pressed="true"]{background:var(--s5);color:var(--t1)}
+.chip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.chip.on{background:var(--t1);color:var(--p0)}
+.gt{position:relative;text-align:left;padding:0;border:0;background:transparent;box-shadow:none!important;display:flex;flex-direction:column;gap:6px;min-width:0}
+.gt .gp{position:relative;z-index:1;display:block;aspect-ratio:16/10;border-radius:10px;background:var(--s1) center/cover no-repeat}
+.gt.stk{margin-top:10px}
+.gt.stk::before,.gt.stk::after{content:"";position:absolute;top:-9px;left:20px;right:20px;height:24px;border-radius:10px 10px 0 0;background:var(--s4);box-shadow:0 0 0 1px var(--s5)}
+.gt.stk::after{top:-5px;left:10px;right:10px;background:var(--s5);box-shadow:0 0 0 1px color-mix(in srgb,var(--t2) 40%,transparent)}
+.gt[aria-pressed="true"] .gp{outline:2px solid var(--a1);outline-offset:-2px}
+.gt b{padding:0 8px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gt small{padding:0 8px 8px;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gst{position:absolute;right:8px;top:8px;z-index:4;color:var(--a1);font-size:14px;line-height:14px;filter:drop-shadow(0 1px 2px #000)}
+.gxn{position:absolute;right:8px;bottom:8px;z-index:4;display:flex;align-items:center;gap:4px;padding:0 6px;border-radius:6px;background:var(--a1);color:var(--on1);font:600 11px/18px 'JetBrains Mono',monospace}
+.glen{position:absolute;left:4px;top:4px;z-index:3;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--s2) 90%,transparent);color:var(--t1);font:500 10px/16px 'JetBrains Mono',monospace}
+.gmk{position:absolute;left:8px;bottom:8px;z-index:4;display:flex;gap:4px}
+.gmk span{width:18px;height:18px;border-radius:6px;display:inline-grid;place-items:center;background:rgba(0,0,0,.72);color:#7af5d6;font:600 11px/18px Inter,sans-serif}
+.gp.gw{display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;padding:10px}
+.gp.gw q{quotes:none;font-size:13px;line-height:17px;font-weight:600;color:var(--t1);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gwf{display:flex;align-items:center;justify-content:space-between;color:var(--t2)}
+.gwf em{font:normal 10px 'JetBrains Mono',monospace}
+.gorb{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 34% 30%,color-mix(in srgb,var(--k) 30%,#fff) 0,var(--k) 42%,color-mix(in srgb,var(--k) 55%,#000) 100%);box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 16%,transparent),0 0 12px 2px color-mix(in srgb,var(--k) 45%,transparent)}
+.gp.cov{border:0}
+.gp.cov u{position:absolute;left:8px;bottom:22px;text-decoration:none;padding:1px 6px;border-radius:6px;font:600 10px/16px Inter,sans-serif}
+.gp.cov u.bmu{background:#d59bf6;color:#230a33}
+.gp.cov em{position:absolute;left:8px;bottom:6px;font:normal 10px 'JetBrains Mono',monospace;color:rgba(255,255,255,.85)}
+aside>*{flex-shrink:0}
+.frame .gh{background:none;backdrop-filter:none}
+.clamp3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.vstrip{display:flex;gap:8px}
+.vstrip button{width:56px;padding:0;border:0;background:transparent;box-shadow:none!important;display:flex;flex-direction:column;gap:4px;text-align:left}
+.vstrip i{display:block;width:56px;height:56px;border-radius:6px;background:var(--s1) center/cover no-repeat}
+.vstrip button[aria-pressed="true"] i{outline:2px solid var(--a1);outline-offset:-2px}
+.vstrip span{font-size:10px;line-height:13px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mwin{display:flex;flex-wrap:wrap;gap:8px 6px}
+.mwin button{display:flex;flex-direction:column;gap:3px;width:84px;padding:0;border:0;background:transparent;box-shadow:none!important}
+.mwin .p{position:relative;display:block;width:84px;height:52px;border-radius:9px 9px 9px 4px;background:center/cover no-repeat var(--s3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.mwin .p i{position:absolute;left:3px;bottom:3px;font:600 9px/13px 'JetBrains Mono',monospace;font-style:normal;padding:0 4px;border-radius:4px;background:rgba(0,0,0,.7);color:#fff;white-space:nowrap}
+.onc{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 6px 0 12px;border-radius:999px;background:var(--t1);color:var(--p0);font-size:12px;font-weight:600}
+.onc i{font-style:normal;width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;background:color-mix(in srgb,var(--p0) 15%,transparent)}
+.arows{display:flex;flex-direction:column;gap:4px}
+.arow{display:flex;align-items:center;gap:12px;height:44px;padding:0 8px;border-radius:10px;font-size:13px}
+.arow.on{background:var(--s3)}
+.arow b{flex:1 1 auto;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arow .apb{width:28px;height:28px;flex:0 0 28px;padding:0;border:0;border-radius:50%;background:var(--t1);color:var(--g);font-size:10px;box-shadow:none!important}
+.arow .acl{width:48px;font-size:12px;color:var(--t2)}
+.arow .alen{width:40px;text-align:right;font-size:11px;color:var(--t2)}
+.arow .apl{width:144px;font-size:11px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arow .ast{width:16px;color:var(--a1)}
+.gpop{width:max-content;box-sizing:border-box;padding:14px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px color-mix(in srgb,var(--shd) 85%,transparent);display:flex;flex-direction:column;gap:12px;font-size:13px;z-index:20}
+.gpop .pl{font-size:12px;color:var(--t2)}
+.plist{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
+.plist li{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:8px}
+.plist li span:first-child{flex:1 1 auto}
+.plist li span.mono{font-size:11px;color:var(--t2)}
+.plist li[aria-pressed="true"]{background:var(--s3)}
+</style>
 </helmet>
-<div data-theme="{{theme}}" style="display: flex; flex-wrap: wrap; min-height: 960px; background: var(--g); color: var(--t1); font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<div data-theme="{{theme}}" style="display: flex; flex-direction: column; gap: 40px; padding-bottom: 48px; background: var(--g); color: var(--t1); font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<section class="frame" aria-label="Gallery wall"><div class="app" style="display: flex; width: 1440px; height: 960px; min-height: 960px; overflow: hidden">
 
 <div class="rail hr">
 <div class="rail-logo"><a class="brand" href="#" aria-label="helmstudio, home (Create)" title="helmstudio"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M8 16C8 12.4 10.4 10.6 13.3 10.6S18.4 12.6 18.4 16V21" style="fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round"/><path d="M8 7V21" style="stroke:currentColor;stroke-width:3.2;stroke-linecap:round"/><path d="M5.3 1.6H10.7A.9.9 0 0 1 11.6 2.5V5L8 8.4L4.4 5V2.5A.9.9 0 0 1 5.3 1.6Z" style="fill:currentColor"/></svg></a></div>
@@ -175,61 +240,66 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 </nav>
 </div>
 
-<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 16px 20px 24px">
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 16px 20px 24px; overflow: hidden">
 
+<div class="gh">
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
 <h1 style="margin: 0; font-family: 'Bricolage Grotesque', Inter, sans-serif; font-size: 22px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em">Gallery</h1>
-<div role="search" style="display: flex; align-items: center; gap: 8px; height: 38px; box-sizing: border-box; padding: 0 8px 0 12px; border-radius: 10px; background: var(--s4); color: var(--t1); font-size: 13px; flex: 0 0 auto; flex: 1 1 260px; height: 40px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--t2); flex: 0 0 auto"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg><input type="search" aria-label="Search prompts, elements, models" placeholder="Search prompts, elements, models" style="flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--t1); font: inherit; padding: 0"><kbd title="Press / to search" style="min-width: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 5px; background: var(--s5); color: var(--t1); font: 500 11px/18px 'JetBrains Mono', monospace; text-align: center">/</kbd></div>
+<div role="search" style="display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding: 0 8px 0 12px; border-radius: 10px; background: var(--s4); color: var(--t1); font-size: 13px; flex: 1 1 260px; height: 40px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--t2); flex: 0 0 auto"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg><input type="search" aria-label="Search prompts, elements, models" placeholder="Search prompts, elements, models" style="flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--t1); font: inherit; outline: none"><kbd style="font: 500 11px 'JetBrains Mono', monospace; color: var(--t2); padding: 0 6px; border-radius: 6px; background: var(--s3)">/</kbd></div>
 <button class="chip" style="border-radius: 12px; height: 40px">Upload</button>
-<button class="chip" style="border-radius: 12px; height: 40px">Select several</button>
+<button class="chip" style="border-radius: 12px; height: 40px">Select</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<div class="seg" role="group" aria-label="Kind"><button aria-pressed="true">All</button><button aria-pressed="false">Images</button><button aria-pressed="false">Video</button><button aria-pressed="false">Audio</button></div>
+<button class="chip" aria-haspopup="dialog"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>Filter</button>
+<button class="chip on" aria-label="Stack" title="Stack" aria-pressed="true"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></button>
+</div>
 </div>
 
-<div style="display: flex; flex-wrap: wrap; gap: 8px">
-<button class="chip" aria-pressed="true" style="background: var(--t1); color: var(--p0); font-weight: 600">All</button>
-<button class="chip">Images</button>
-<button class="chip">Video</button>
-<button class="chip">Music</button> <button class="chip">Sound</button> <button class="chip">Voice</button>
-<button class="chip">Starred</button>
-<span aria-hidden="true" style="width: 1px; background: var(--s5); margin: 4px 4px"></span>
-<button class="chip">From Create</button>
-<button class="chip">From Pipelines</button>
-<button class="chip">From Timeline</button>
-<button class="chip">Uploads</button>
-<button class="chip">This project only</button>
-</div>
-
-<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px">
-<button class="take"><i class="pic pnb" style="background-image: url(img/tree-line.jpg)">▶</i><b>Shot 3 · tree line</b><small>LTX · timeline shot</small></button>
-<button class="take"><i class="pic pnb" style="background-image: url(img/fox-trots-in.jpg)">▶</i><b>Fox trots in</b><small>LTX · pipeline step 2</small></button>
-<button class="take" aria-pressed="true"><i class="pic" style="border: 2px solid var(--a1); background-image: url(img/mara-looks-back.jpg)"></i><b>Mara in the alley · seed 43</b><small>Qwen Image · Create</small></button>
-<button class="take"><i class="pic pnb" style="background-image: url(img/mara-street.jpg)"></i><b>Mara in the alley · seed 42</b><small>Qwen Image · Create</small></button>
-<button class="take"><i class="pic pnb" style="background-image: url(img/sneaker-splash.jpg)"></i><b>Sneaker splash · seed 44</b><small>Qwen Image · Pipeline</small></button>
-<button class="take"><i class="pic pnb" style="background-image: url(img/outpost-monolith.jpg)"></i><b>Outpost · seed 45</b><small>Qwen Image · Create</small></button>
-<button class="take"><i class="pic pnb" style="background-image: url(img/mara-motorbike.jpg)">▶</i><b>[YOUR SEQUENCE] export</b><small>Timeline export</small></button>
-<button class="take"><i class="pic pnb" style="background-image: url(img/mara-portrait.jpg)"></i><b>mara reference 1</b><small>Upload</small></button>
-<button class="take"><i class="pic pnb" style="background-image: url(img/mara-umbrella.jpg)"></i><b>mara reference 2</b><small>Upload</small></button>
-<button class="take"><i class="pic pnb" style="background-image: url(img/neon-alley.jpg)"></i><b>alley reference</b><small>Upload</small></button>
-<button class="take"><i class="cov" style="background: linear-gradient(150deg,#3b4f7a,#6a4c93 55%,#1f2340)"><span class="disc" style="--dl: #c9b8f0"></span><span class="ct">[YOUR MUSIC]</span><u class="bmu">Music</u><em>0:20</em><span class="pl" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"></polygon></svg></span></i><b>[YOUR MUSIC]</b><small>Upload</small></button>
-<button class="take"><i class="pic pnb" style="background-image: url(img/fox-dusk-44.jpg)">▶</i><b>Fox crossing · seed 11</b><small>LTX · Create</small></button>
+<div role="list" aria-label="Takes" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px">
+<button class="gt stk" aria-pressed="true" title="Mara in the alley, at night, rain, she looks back over her shoulder"><span class="gp" style="background-image: url(img/mara-looks-back.jpg)"><span class="gst">★</span><span class="gxn"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>×3</span></span><b>Mara in the alley</b><small>Neon rain · 14:02</small></button>
+<button class="gt stk"><span class="gp" style="background-image: url(img/fox-dusk-44.jpg)"><span class="glen">▶ 0:05</span><span class="gxn"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>×2</span></span><b>Fox crossing</b><small>Winter fox · 13:40</small></button>
+<button class="gt"><span class="gp" style="background-image: url(img/tree-line.jpg)"><span class="glen">▶ 0:05</span><span class="gmk"><span title="Upscaled">⇧</span></span></span><b>Tree line</b><small>Winter fox · 13:12</small></button>
+<button class="gt"><span class="gp gw k8s"><q>Rain on a tin roof</q><span class="gwf"><span class="gorb"></span><em>0:12</em></span></span><b>Rain on tin</b><small>Neon rain · 12:50</small></button>
+<button class="gt stk"><span class="gp" style="background-image: url(img/lighthouse-storm.jpg)"><span class="gxn"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>×4</span></span><b>Lighthouse in the storm</b><small>The Last Tide · 12:31</small></button>
+<button class="gt"><span class="gp gw k8v"><q>Every night, the same bus.</q><span class="gwf"><span class="gorb"></span><em>0:03</em></span></span><b>Mara · line</b><small>The Last Tide · 12:20</small></button>
+<button class="gt"><span class="gp cov" style="background: linear-gradient(150deg,#3b4f7a,#6a4c93 55%,#1f2340)"><span class="disc" style="--dl: #c9b8f0"></span><span class="ct">Night drive</span><u class="bmu">Music</u><em>0:20</em></span><b>Night drive</b><small>The Last Tide · 11:02</small></button>
+<button class="gt stk"><span class="gp" style="background-image: url(img/outpost-monolith.jpg)"><span class="gxn"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>×4</span></span><b>Outpost</b><small>Outpost · Mon</small></button>
+<button class="gt"><span class="gp" style="background-image: url(img/dune-runner.jpg)"><span class="gmk"><span title="Edited">✎</span></span></span><b>Dune runner</b><small>Dune runner · Mon</small></button>
+<button class="gt stk"><span class="gp" style="background-image: url(img/mara-portrait.jpg)"><span class="gxn"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>×2</span></span><b>mara reference</b><small>Upload · Mon</small></button>
+<button class="gt"><span class="gp" style="background-image: url(img/snow-owl.jpg)"><span class="gst">★</span></span><b>Snow owl</b><small>Winter fox · Sun</small></button>
+<button class="gt"><span class="gp" style="background-image: url(img/neon-alley.jpg)"></span><b>alley reference</b><small>Upload · Sun</small></button>
+<button class="gt"><span class="gp" style="background-image: url(img/sneaker-splash.jpg)"><span class="gmk"><span title="Upscaled">⇧</span></span></span><b>Sneaker splash</b><small>Pipeline · Sat</small></button>
+<button class="gt"><span class="gp" style="background-image: url(img/fox-portrait.jpg)"></span><b>Fox portrait</b><small>Winter fox · Sat</small></button>
+<button class="gt"><span class="gp" style="background-image: url(img/mara-umbrella.jpg)"><span class="glen">▶ 0:04</span></span><b>Umbrella</b><small>Neon rain · Sat</small></button>
+<button class="gt"><span class="gp" style="background-image: url(img/outpost-ship.jpg)"></span><b>Outpost ship</b><small>Outpost · Fri</small></button>
 </div>
 </main>
 
-<aside aria-label="Selected take" style="flex: 1 1 340px; box-sizing: border-box; padding: 16px 18px 24px; border-left: 1px solid var(--s3); background: var(--p0); display: flex; flex-direction: column; gap: 18px">
-<div class="pic pnb" style="position: relative; aspect-ratio: 16 / 9; border-radius: 12px; border: 1px dashed var(--dash); display: flex; align-items: center; justify-content: center; color: var(--t2); font-size: 13px; background-image: url(img/mara-looks-back.jpg)">Mara in the alley · seed 43<button aria-label="Full screen" title="Full screen (F)" style="position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; padding: 0; border-radius: 8px; border: 0; background: var(--s3); color: var(--t1); display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"></path></svg></button></div>
+<aside aria-label="Selected take" style="flex: 1 1 340px; box-sizing: border-box; padding: 16px 18px 24px; border-left: 1px solid var(--s3); background: var(--p0); display: flex; flex-direction: column; gap: 18px; overflow: hidden">
+<div class="pic pnb" style="position: relative; flex: 0 0 auto; aspect-ratio: 16 / 9; border-radius: 12px; background-image: url(img/mara-looks-back.jpg)"><button aria-label="Full screen" title="Full screen (F)" style="position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; padding: 0; border-radius: 8px; border: 0; background: var(--s3); color: var(--t1); display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button></div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h2 class="h">Versions</h2>
+<div role="group" aria-label="Versions" class="vstrip"><button aria-pressed="true" title="Mara in the alley"><i style="background-image: url(img/mara-looks-back.jpg)"></i><span>Mara in the alley</span></button><button title="Mara in the alley · edited"><i style="background-image: url(img/mara-street.jpg)"></i><span>Edit</span></button><button title="Mara in the alley · upscaled"><i style="background-image: url(img/mara-looks-back.jpg)"></i><span>Up</span></button></div>
+</div>
 
 <div style="display: flex; flex-direction: column; gap: 6px">
 <h2 class="h">Made with</h2>
-<p style="margin: 0; font-size: 13px">Place the woman from @mara in the alley from @neon-alley at night, rain, she looks back over her shoulder</p>
+<p class="clamp3" style="margin: 0; font-size: 13px">&lt;Picture 1&gt; in the alley from &lt;Picture 2&gt; at night, rain, she looks back over her shoulder</p>
+<span style="font-size: 12px; color: var(--t1)">Inputs</span>
+<div class="mwin" role="list" aria-label="Inputs"><button type="button" role="listitem"><span class="p" style="background-image: url(img/mara-portrait.jpg)"><i>&lt;Picture 1&gt;</i></span></button><button type="button" role="listitem"><span class="p" style="background-image: url(img/neon-alley.jpg)"><i>&lt;Picture 2&gt;</i></span></button></div>
+<div class="row"><span>Place</span><span><a href="#" style="color: var(--t2)">Neon rain</a></span></div>
 <div class="row"><span>Template</span><span>Qwen Image · Base · int8</span></div>
 <div class="row"><span>Size · seed</span><span>2752 × 1536 · 43</span></div>
-<div class="row"><span>Render time</span><span title="Start to file, on mac" style="font-family: 'JetBrains Mono', monospace; color: var(--t2)">⏱ 1:14</span></div>
+<div class="row"><span>Render time</span><span>⏱ 1:14</span></div>
 </div>
 
 <div style="display: flex; flex-direction: column; gap: 6px">
 <h2 class="h">Lineage</h2>
-<div class="row" style="align-items: center"><span>Made from</span><span style="display: flex; align-items: center; gap: 6px"><button class="pic pnb" aria-label="Reference 1: mara reference 1" style="width: 32px; height: 32px; padding: 0; border-radius: 6px; border: 1px dashed var(--dash); background: var(--s1); background-image: url(img/mara-portrait.jpg)"></button><button class="pic pnb" aria-label="Reference 2: mara reference 2" style="width: 32px; height: 32px; padding: 0; border-radius: 6px; border: 1px dashed var(--dash); background: var(--s1); background-image: url(img/mara-umbrella.jpg)"></button></span></div>
-<div class="row"><span></span><span>@mara (3 images) · @neon-alley (2 images)</span></div>
-<div class="row"><span>Used in</span><span>Mara turns (LTX) · [YOUR SEQUENCE]</span></div>
+<div class="row" style="align-items: center"><span>Made from</span><span style="display: flex; align-items: center; gap: 6px"><button class="pic pnb" aria-label="mara reference" style="width: 32px; height: 32px; padding: 0; border-radius: 6px; border: 0; background-image: url(img/mara-portrait.jpg)"></button><button class="pic pnb" aria-label="alley reference" style="width: 32px; height: 32px; padding: 0; border-radius: 6px; border: 0; background-image: url(img/neon-alley.jpg)"></button></span></div>
+<div class="row"><span></span><span>@mara · @neon-alley</span></div>
+<div class="row"><span>Used in</span><span>Mara turns · Neon rain</span></div>
 </div>
 
 <div style="display: flex; flex-direction: column; gap: 8px">
@@ -237,16 +307,52 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <button class="act" style="background: var(--a1); color: var(--on1); font-weight: 600">Animate · LTX Image to video</button>
 <button class="act">Edit · Qwen Image</button>
 </div>
+<button class="act">Edit</button>
 
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
 <button class="act">Add to timeline</button>
 <button class="act">Reuse settings</button>
+<button class="act" aria-pressed="true">Unstar</button>
+<button class="act">Rename</button>
 <button class="act">Save as element</button>
 <button class="act">Save as look</button>
 <button class="act">Save as pipeline</button>
 <button class="act">Export file</button>
+<button class="act" style="color: var(--bad)">Delete</button>
 </div>
 </aside>
+</div></section>
+
+<section class="frame" aria-label="Audio, Filter" style="padding: 0 32px">
+<h2 class="fh">Audio · Filter</h2>
+<div style="position: relative; width: 1100px; box-sizing: border-box; padding: 16px 20px 20px; border-radius: 28px 28px 28px 12px; background: var(--p0); display: flex; flex-direction: column; gap: 14px">
+<div class="gh">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<div class="seg" role="group" aria-label="Kind"><button aria-pressed="false">All</button><button aria-pressed="false">Images</button><button aria-pressed="false">Video</button><button aria-pressed="true">Audio</button></div>
+<div class="seg" role="group" aria-label="Audio"><button aria-pressed="true" aria-label="All audio">All</button><button aria-pressed="false">Voice</button><button aria-pressed="false">Music</button><button aria-pressed="false">Sound</button></div>
+<button class="chip" aria-haspopup="dialog" aria-expanded="true"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>Filter<span class="mono" style="font-size: 11px">1</span></button>
+<button class="chip on" aria-label="Stack" title="Stack" aria-pressed="true"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></button>
+</div>
+<div role="group" aria-label="Filters on" style="display: flex; gap: 8px"><span class="onc">The Last Tide<i aria-label="Clear place The Last Tide">×</i></span></div>
+</div>
+<div class="arows" role="list" aria-label="Takes">
+<div class="arow on"><button class="apb" aria-label="Play Mara · line">▶</button><b>Mara · line</b><span class="acl">Voice</span><span class="mono alen">0:03</span><span class="mono apl">The Last Tide · 12:20</span><span class="ast">★</span></div>
+<div class="arow"><button class="apb" aria-label="Play Night drive">▶</button><b>Night drive</b><span class="acl">Music</span><span class="mono alen">0:20</span><span class="mono apl">The Last Tide · 11:02</span><span class="ast"></span></div>
+<div class="arow"><button class="apb" aria-label="Play Waves on the rocks">▶</button><b>Waves on the rocks</b><span class="gmk" style="position: static"><span title="Revoiced">◐</span></span><span class="acl">Sound</span><span class="mono alen">0:08</span><span class="mono apl">The Last Tide · 10:51</span><span class="ast"></span></div>
+<div class="arow"><button class="apb" aria-label="Play Keeper · line">▶</button><b>Keeper · line</b><span class="acl">Voice</span><span class="mono alen">0:04</span><span class="mono apl">The Last Tide · 10:40</span><span class="ast"></span></div>
+<div class="arow"><button class="apb" aria-label="Play Gull cries">▶</button><b>Gull cries</b><span class="acl">Sound</span><span class="mono alen">0:05</span><span class="mono apl">The Last Tide · Mon</span><span class="ast"></span></div>
+</div>
+<div role="dialog" aria-label="Filter" class="gpop" style="position: absolute; left: 418px; top: 62px">
+<span class="pl">From</span>
+<div class="seg" role="group" aria-label="From"><button aria-pressed="true">Any</button><button aria-pressed="false">Create</button><button aria-pressed="false">Magic</button><button aria-pressed="false">Pipelines</button><button aria-pressed="false">Timeline</button><button aria-pressed="false">Uploads</button></div>
+<div><button class="chip" aria-pressed="false">☆ Starred</button></div>
+<span class="pl">Place</span>
+<div role="search" style="display: flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 10px; background: var(--s4); color: var(--t2); font-size: 13px">Search</div>
+<ul role="list" aria-label="Places" class="plist"><li aria-pressed="true"><span>The Last Tide</span><span class="mono">38</span></li><li><span>Neon rain</span><span class="mono">24</span></li><li><span>Winter fox</span><span class="mono">19</span></li><li><span>Dune runner</span><span class="mono">7</span></li></ul>
+<button class="chip" style="align-self: flex-end">Clear</button>
+</div>
+</div>
+</section>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":960}}'>

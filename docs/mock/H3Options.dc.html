@@ -282,11 +282,11 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <div class="pair">
 <div class="insp">
 <div>
-<h2 class="h">Preset<button class="i" aria-label="More information" title="Draft 4 steps; Turbo 8 steps with the Turbo LoRA (an add-on); Fast 20 steps, 45 layers, reuse 2, token reduction; Default the same without token reduction; Reference 50 steps, every layer. On NVIDIA a preset sets only the steps and the LoRA.">i</button></h2>
+<h2 class="h">Preset<button class="i" aria-label="More information" title="Draft 4 steps; Turbo 4 4 steps with the Turbo 4 Ref LoRA (an add-on); Turbo 8 steps with the Turbo LoRA (an add-on); Fast 20 steps, 45 layers, reuse 2, token reduction; Default the same without token reduction; Reference 50 steps, every layer. On NVIDIA a preset sets only the steps and the LoRA.">i</button></h2>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Draft</button>
-<button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Turbo</button>
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Fast</button>
+<button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Turbo</button>
 <button aria-pressed="true" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--a2); background: var(--s1); font-size: 13px">Default</button>
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Reference</button>
 </div>
@@ -296,7 +296,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <div class="g2">
 <button class="set"><small>Precision</small><b>int8</b></button>
 <button class="set"><small>Steps</small><b>20</b></button>
-<button class="set"><small>LoRA</small><b>none</b></button>
+<button class="set"><small>LoRA</small><b>None</b></button>
 </div>
 </div>
 <div>
@@ -378,8 +378,8 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <h2 class="h">Preset<button class="i" aria-label="More information" title="NVIDIA: a preset sets only the steps and the LoRA (Draft 4, Turbo 8 with the Turbo LoRA, Fast and Default 20, Reference 50).">i</button></h2>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Draft</button>
-<button aria-disabled="true" title="Turbo LoRA not downloaded on gcp. An admin downloads it in Models, under MiniMax H3's optional add-ons." style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ln); background: transparent; font-size: 13px; color: var(--t2); cursor: not-allowed"><span style="opacity: 0.55">Turbo</span></button>
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Fast</button>
+<button aria-disabled="true" title="Turbo LoRA not downloaded on gcp. An admin downloads it in Models, under MiniMax H3's optional add-ons." style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ln); background: transparent; font-size: 13px; color: var(--t2); cursor: not-allowed"><span style="opacity: 0.55">Turbo</span></button>
 <button aria-pressed="true" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--a2); background: var(--s1); font-size: 13px">Default</button>
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Reference</button>
 </div>
@@ -392,7 +392,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <button class="set" aria-expanded="true" style="outline: 2px solid var(--a1)"><small>Mode</small><b>Lossless</b></button>
 <button class="set"><small>Flow shift</small><b>12</b></button>
 <button class="set"><small>Audio flow shift</small><b>3</b></button>
-<button class="set"><small>LoRA</small><b>none</b></button>
+<button class="set"><small>LoRA</small><b>None</b></button>
 </div>
 </div>
 </div>
@@ -569,15 +569,15 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 
 <!-- 10 -->
 <section class="frame" aria-label="Turbo picked on Base">
-<p class="note">10 · Turbo picked on a Mac. It sets 8 steps, LoRA turbo and the Draft-like exact settings (50 layers, reuse 1). Encode takes about 17 s longer: h3 merges the LoRA as it loads the transformer. <span class="ph">C3</span> <span class="ph">C4</span></p>
+<p class="note">10 · Turbo picked on a Mac. Picking a LoRA sets Steps (None 20, Turbo 8, turbo4 4). Turbo sets 8 steps, LoRA turbo and the Draft-like exact settings (50 layers, reuse 1). Encode takes about 17 s longer: h3 merges the LoRA as it loads the transformer. <span class="ph">C3</span> <span class="ph">C4</span></p>
 <div class="pair">
 <div class="insp">
 <div>
-<h2 class="h">Preset<button class="i" aria-label="More information" title="Draft 4 steps; Turbo 8 steps with the Turbo LoRA (an add-on); Fast 20 steps, 45 layers, reuse 2, token reduction; Default the same without token reduction; Reference 50 steps, every layer.">i</button></h2>
+<h2 class="h">Preset<button class="i" aria-label="More information" title="Draft 4 steps; Turbo 4 4 steps with the Turbo 4 Ref LoRA (an add-on); Turbo 8 steps with the Turbo LoRA (an add-on); Fast 20 steps, 45 layers, reuse 2, token reduction; Default the same without token reduction; Reference 50 steps, every layer.">i</button></h2>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Draft</button>
-<button aria-pressed="true" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--a2); background: var(--s1); font-size: 13px">Turbo</button>
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Fast</button>
+<button aria-pressed="true" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--a2); background: var(--s1); font-size: 13px">Turbo</button>
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Default</button>
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Reference</button>
 </div>
@@ -587,7 +587,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <div class="g2">
 <button class="set"><small>Precision</small><b>int8</b></button>
 <button class="set"><small>Steps</small><b>8</b></button>
-<button class="set" aria-expanded="true" style="outline: 2px solid var(--a1)"><small>LoRA</small><b>turbo</b></button>
+<button class="set" aria-expanded="true" style="outline: 2px solid var(--a1)"><small>LoRA</small><b>Turbo</b></button>
 </div>
 </div>
 <div>
@@ -602,9 +602,10 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 </div>
 <div style="display: flex; flex-direction: column; gap: 14px">
 <div role="menu" aria-label="LoRA" class="menu">
-<span class="hd">LoRA<button class="i" aria-label="More information" title="turbo: lightx2v's 8-step Turbo LoRA (an add-on; References use their own, Turbo Ref LoRA); use 8 steps. Merged at load on a Mac, applied by SGLang on NVIDIA.">i</button></span>
-<button role="menuitemradio" aria-checked="false" class="mi"><span>none<small>the model as it is</small></span></button>
-<button role="menuitemradio" aria-checked="true" class="mi"><span>turbo<small>8 steps, near the 50-step look</small></span><em>Turbo</em></button>
+<span class="hd">LoRA<button class="i" aria-label="More information" title="turbo: lightx2v's 8-step Turbo LoRA (an add-on; References use their own, Turbo Ref LoRA); use 8 steps. turbo4: the 4-step Turbo 4 Ref LoRA, References only; use 4 steps. Picking one sets Steps: None 20, Turbo 8, turbo4 4.">i</button></span>
+<button role="menuitemradio" aria-checked="false" class="mi"><span>None<small>the model as it is</small></span></button>
+<button role="menuitemradio" aria-checked="true" class="mi"><span>Turbo<small>8 steps, near the 50-step look</small></span><em>Turbo</em></button>
+<button role="menuitemradio" aria-checked="false" class="mi"><span>turbo4<small>4 steps, fastest</small></span></button>
 </div>
 <div class="pic pnb stage" style="aspect-ratio: 864 / 480; max-height: 150px; background-image: url(img/mara-train.jpg)">The take plays here</div>
 </div>
@@ -631,11 +632,11 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <p class="note">11 · No reference, and no live host has the Turbo LoRA: the Turbo pill and the turbo option stay visible, greyed, with the reason. The other presets work as before. <span class="ph">C3</span></p>
 <div class="insp">
 <div>
-<h2 class="h">Preset<button class="i" aria-label="More information" title="Draft 4 steps; Turbo 8 steps with the Turbo LoRA (an add-on); Fast 20 steps, 45 layers, reuse 2, token reduction; Default the same without token reduction; Reference 50 steps, every layer.">i</button></h2>
+<h2 class="h">Preset<button class="i" aria-label="More information" title="Draft 4 steps; Turbo 4 4 steps with the Turbo 4 Ref LoRA (an add-on); Turbo 8 steps with the Turbo LoRA (an add-on); Fast 20 steps, 45 layers, reuse 2, token reduction; Default the same without token reduction; Reference 50 steps, every layer.">i</button></h2>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Draft</button>
-<button aria-disabled="true" title="Turbo LoRA not downloaded. An admin downloads it in Models, under MiniMax H3's optional add-ons." style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ln); background: transparent; font-size: 13px; color: var(--t2); cursor: not-allowed"><span style="opacity: 0.55">Turbo</span></button>
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Fast</button>
+<button aria-disabled="true" title="Turbo LoRA not downloaded. An admin downloads it in Models, under MiniMax H3's optional add-ons." style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ln); background: transparent; font-size: 13px; color: var(--t2); cursor: not-allowed"><span style="opacity: 0.55">Turbo</span></button>
 <button aria-pressed="true" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--a2); background: var(--s1); font-size: 13px">Default</button>
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Reference</button>
 </div>
@@ -646,14 +647,15 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <div class="g2">
 <button class="set"><small>Precision</small><b>int8</b></button>
 <button class="set"><small>Steps</small><b>20</b></button>
-<button class="set" aria-expanded="true" style="outline: 2px solid var(--a1)"><small>LoRA</small><b>none</b></button>
+<button class="set" aria-expanded="true" style="outline: 2px solid var(--a1)"><small>LoRA</small><b>None</b></button>
 </div>
 </div>
 </div>
 <div role="menu" aria-label="LoRA" class="menu">
 <span class="hd">LoRA</span>
-<button role="menuitemradio" aria-checked="true" class="mi"><span>none<small>the model as it is</small></span></button>
-<button role="menuitemradio" aria-checked="false" aria-disabled="true" class="mi" title="An admin downloads it in Models, under MiniMax H3's optional add-ons."><span>turbo<small>8 steps, near the 50-step look</small></span><em>Turbo LoRA not downloaded</em></button>
+<button role="menuitemradio" aria-checked="true" class="mi"><span>None<small>the model as it is</small></span></button>
+<button role="menuitemradio" aria-checked="false" aria-disabled="true" class="mi" title="An admin downloads it in Models, under MiniMax H3's optional add-ons."><span>Turbo<small>8 steps, near the 50-step look</small></span><em>Turbo LoRA not downloaded</em></button>
+<button role="menuitemradio" aria-checked="false" aria-disabled="true" class="mi" title="An admin downloads it in Models, under MiniMax H3's optional add-ons."><span>turbo4<small>4 steps, fastest</small></span><em>Turbo 4 Ref LoRA not downloaded</em></button>
 </div>
 <p class="note">The pill's tooltip says where to get it: "An admin downloads it in Models, under MiniMax H3's optional add-ons."</p>
 </section>
@@ -667,8 +669,8 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <h2 class="h">Preset</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Draft</button>
-<button aria-disabled="true" aria-pressed="true" title="Turbo LoRA not downloaded on gcp. An admin downloads it in Models, under MiniMax H3's optional add-ons." style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px dashed var(--a2); background: transparent; font-size: 13px; color: var(--t2); cursor: not-allowed"><span style="opacity: 0.55">Turbo</span></button>
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Fast</button>
+<button aria-disabled="true" aria-pressed="true" title="Turbo LoRA not downloaded on gcp. An admin downloads it in Models, under MiniMax H3's optional add-ons." style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px dashed var(--a2); background: transparent; font-size: 13px; color: var(--t2); cursor: not-allowed"><span style="opacity: 0.55">Turbo</span></button>
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Default</button>
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Reference</button>
 </div>
@@ -679,7 +681,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <div class="g2">
 <button class="set"><small>Precision</small><b>fp8</b></button>
 <button class="set"><small>Steps</small><b>8</b></button>
-<button class="set" style="outline: 2px solid var(--bad)"><small>LoRA</small><b>turbo</b></button>
+<button class="set" style="outline: 2px solid var(--bad)"><small>LoRA</small><b>Turbo</b></button>
 </div>
 <p class="err">Turbo LoRA not downloaded on gcp</p>
 </div>
@@ -705,7 +707,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 
 <!-- 13 -->
 <section class="frame" aria-label="References need the Turbo Ref LoRA" style="grid-column: 1 / -1">
-<p class="note">13 · References. A reference is wired, so the run uses Ref2VA and Turbo needs the other add-on, Turbo Ref LoRA. The Mac has only the Turbo LoRA: the Turbo pill and the turbo option grey with "Turbo Ref LoRA not downloaded", Run on says it per machine. Remove the reference and Turbo works again on the Mac (frame 10). <span class="ph">C3</span></p>
+<p class="note">13 · References. A reference is wired, so the run uses Ref2VA and Turbo needs the other add-on, Turbo Ref LoRA. The Mac has only the Turbo LoRA: the Turbo pill and the turbo option grey with "Turbo Ref LoRA not downloaded", Run on says it per machine. References only: the Turbo 4 preset and turbo4 (4 steps, the Turbo 4 Ref LoRA), greyed until that add-on is downloaded; without a reference Generate refuses it ("Turbo 4 needs references"). Remove the reference and Turbo works again on the Mac (frame 10). <span class="ph">C3</span></p>
 <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
 <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
 <div class="comp">
@@ -719,20 +721,22 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <h2 class="h">Preset</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Draft</button>
-<button aria-disabled="true" title="Turbo Ref LoRA not downloaded. An admin downloads it in Models, under MiniMax H3's optional add-ons." style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ln); background: transparent; font-size: 13px; color: var(--t2); cursor: not-allowed"><span style="opacity: 0.55">Turbo</span></button>
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Fast</button>
+<button aria-disabled="true" title="Turbo 4 Ref LoRA not downloaded. An admin downloads it in Models, under MiniMax H3's optional add-ons." style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ln); background: transparent; font-size: 13px; color: var(--t2); cursor: not-allowed"><span style="opacity: 0.55">Turbo 4</span></button>
+<button aria-disabled="true" title="Turbo Ref LoRA not downloaded. An admin downloads it in Models, under MiniMax H3's optional add-ons." style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ln); background: transparent; font-size: 13px; color: var(--t2); cursor: not-allowed"><span style="opacity: 0.55">Turbo</span></button>
 <button style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--s3); font-size: 13px">Default</button>
 <button aria-pressed="true" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--a2); background: var(--s1); font-size: 13px">Reference</button>
 </div>
-<span style="font-size: 12px; color: var(--t2)">Turbo Ref LoRA not downloaded</span>
+<span style="font-size: 12px; color: var(--t2)">Turbo 4 Ref LoRA, Turbo Ref LoRA not downloaded</span>
 </div>
 </div>
 </div>
 <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
 <div role="menu" aria-label="LoRA" class="menu">
 <span class="hd">LoRA</span>
-<button role="menuitemradio" aria-checked="true" class="mi"><span>none<small>the model as it is</small></span></button>
-<button role="menuitemradio" aria-checked="false" aria-disabled="true" class="mi" title="An admin downloads it in Models, under MiniMax H3's optional add-ons."><span>turbo<small>8 steps, near the 50-step look</small></span><em>Turbo Ref LoRA not downloaded</em></button>
+<button role="menuitemradio" aria-checked="true" class="mi"><span>None<small>the model as it is</small></span></button>
+<button role="menuitemradio" aria-checked="false" aria-disabled="true" class="mi" title="An admin downloads it in Models, under MiniMax H3's optional add-ons."><span>Turbo<small>8 steps, near the 50-step look</small></span><em>Turbo Ref LoRA not downloaded</em></button>
+<button role="menuitemradio" aria-checked="false" aria-disabled="true" class="mi" title="An admin downloads it in Models, under MiniMax H3's optional add-ons."><span>turbo4<small>4 steps, fastest</small></span><em>Turbo 4 Ref LoRA not downloaded</em></button>
 </div>
 <div role="menu" aria-label="Run on" class="menu">
 <span class="hd">Run on</span>

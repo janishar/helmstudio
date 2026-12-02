@@ -122,6 +122,8 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 </helmet>
 <div data-theme="{{theme}}" style="display: flex; flex-wrap: wrap; min-height: 960px; background: var(--g); color: var(--t1); font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px">
 
+<!-- the README hero is this .app at 1440 x 960 (owner, 2026-12-02: "fix gap and then update") -->
+<div class="app" aria-label="Create" style="flex: 0 0 1440px; display: flex; width: 1440px; height: 960px; min-height: 960px; overflow: hidden; background-color: var(--g)">
 <div class="rail hr">
 <div class="rail-logo"><a class="brand" href="#" aria-label="helmstudio, home (Create)" title="helmstudio"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M8 16C8 12.4 10.4 10.6 13.3 10.6S18.4 12.6 18.4 16V21" style="fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round"/><path d="M8 7V21" style="stroke:currentColor;stroke-width:3.2;stroke-linecap:round"/><path d="M5.3 1.6H10.7A.9.9 0 0 1 11.6 2.5V5L8 8.4L4.4 5V2.5A.9.9 0 0 1 5.3 1.6Z" style="fill:currentColor"/></svg></a></div>
 <nav aria-label="Sections" class="hr-m">
@@ -136,7 +138,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <span class="hr-r hr-foot" aria-hidden="true"></span>
 <a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#d8f58c,#3c9a2e)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"/><rect x="14" y="2" width="8" height="8" rx="1"/></svg></span>Hub</a>
 <a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#c9ced9,#5b6478)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>System</a>
-<details class="hr-d" open><summary class="hr-i"><span class="hr-t" style="--tile:linear-gradient(155deg,#a7b0c2,#4b5468)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg></span>Settings</summary>
+<details class="hr-d"><summary class="hr-i"><span class="hr-t" style="--tile:linear-gradient(155deg,#a7b0c2,#4b5468)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg></span>Settings</summary>
 <div style="position: absolute; left: 70px; bottom: 0; z-index: 5; width: 220px; box-sizing: border-box; padding: 14px; border-radius: 18px 18px 18px 8px; background: var(--s2); box-shadow: 0 24px 40px -12px color-mix(in srgb, var(--shd) 80%, transparent); display: flex; flex-direction: column; gap: 8px">
 <span style="font-size: 12px; font-weight: 600; color: var(--t2)">Settings</span>
 <label for="theme" style="font-size: 13px; color: var(--t1)">Theme</label>
@@ -154,10 +156,10 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 </nav>
 </div>
 
-<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 16px 20px 20px">
+<main style="flex: 999 1 560px; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: 14px; padding: 16px 20px 20px">
 
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
-<button style="height: 40px; padding: 0 12px; border-radius: 10px; border: 0; background: transparent; display: flex; align-items: center; gap: 8px; font-family: 'Bricolage Grotesque', Inter, sans-serif; font-size: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em">[YOUR PROJECT]<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button>
+<button style="height: 40px; padding: 0 12px; border-radius: 10px; border: 0; background: transparent; display: flex; align-items: center; gap: 8px; font-family: 'Bricolage Grotesque', Inter, sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0.02em">Neon rain<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button>
 <span style="padding: 4px 10px; border-radius: 999px; background: var(--s2); color: var(--t2); font-size: 12px; font-weight: 500">Qwen Image · Edit · 2 references<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 6px; vertical-align: -1px"><path d="m6 9 6 6 6-6"></path></svg></span>
 <div style="flex-grow: 1"></div>
 <div role="group" aria-label="View" style="display: flex; padding: 3px; border-radius: 10px; background: var(--s1); border: 1px solid var(--s3)">
@@ -168,7 +170,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 </div>
 
 <div style="flex-grow: 1; min-height: 400px; position: relative; border-radius: 16px; background: var(--in); border: 1px solid var(--s3); display: flex; align-items: center; justify-content: center; padding: 68px 24px 24px; box-sizing: border-box">
-<div class="pic pnb" style="width: 100%; max-width: 760px; aspect-ratio: 16 / 9; border-radius: 10px; border: 1px dashed var(--dash); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--t2); text-align: center; background-image: url(img/mara-looks-back.jpg)">
+<div class="pic pnb" style="height: 308px; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; border: 1px dashed var(--dash); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--t2); text-align: center; background-image: url(img/mara-looks-back.jpg)">
 <span style="font-size: 15px; font-weight: 500; color: var(--t1)">Live preview</span>
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">2752 × 1536 · decoded every 4 steps</span>
 </div>
@@ -196,7 +198,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <p style="margin: 8px 0 0; color: var(--t1b); line-height: 20px">The woman from &lt;image1&gt; turns to look back over her shoulder in the rain-soaked alley of &lt;image2&gt; at night, her black vinyl raincoat catching the light. A red sign behind her rims her hair while magenta and teal neon pools on the wet asphalt; keep the alley, the fire escapes and the signs of &lt;image2&gt; unchanged, her bob, bangs and freckles from &lt;image1&gt;, sharp focus on her eyes, natural detail, photographic.</p>
 </details>
 
-<div style="display: flex; align-items: center; gap: 10px; overflow-x: auto">
+<div style="flex: 0 0 auto; display: flex; align-items: center; gap: 10px; overflow-x: auto">
 <button class="pic pnb" aria-label="Take, seed 42" style="flex: 0 0 auto; width: 112px; height: 63px; border-radius: 8px; border: 2px solid var(--a1); background: var(--s1); color: var(--t2); font-family: 'JetBrains Mono', monospace; font-size: 11px; background-image: url(img/mara-looks-back.jpg)">seed 42</button>
 <button class="pic" aria-label="Take, seed 43" style="flex: 0 0 auto; width: 112px; height: 63px; border-radius: 8px; border: 1px solid var(--s5); background: var(--s1); color: var(--t2); font-family: 'JetBrains Mono', monospace; font-size: 11px; background-image: url(img/mara-street.jpg)">seed 43</button>
 <button class="pic" aria-label="Take, seed 44" style="flex: 0 0 auto; width: 112px; height: 63px; border-radius: 8px; border: 1px solid var(--s5); background: var(--s1); color: var(--t2); font-family: 'JetBrains Mono', monospace; font-size: 11px; background-image: url(img/mara-umbrella.jpg)">seed 44</button>
@@ -239,7 +241,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 </div>
 </main>
 
-<aside aria-label="Inspector" style="flex: 1 1 320px; box-sizing: border-box; padding: 16px 18px 24px; border-left: 1px solid var(--s3); background: var(--p0); display: flex; flex-direction: column; gap: 22px">
+<aside aria-label="Inspector" style="flex: 0 0 340px; overflow: hidden; box-sizing: border-box; padding: 16px 18px 24px; border-left: 1px solid var(--s3); background: var(--p0); display: flex; flex-direction: column; gap: 22px">
 
 <div style="display: flex; flex-direction: column; gap: 8px">
 <h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--t2); display: flex; align-items: center">Preset<button class="i" aria-label="More information" title="A preset sets only the keys it names: Draft and Final the steps, Plain and Enhanced the prompt enhancer.">i</button></h2>
@@ -290,7 +292,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <div style="display: flex; flex-direction: column; gap: 10px">
 <h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--t2)">LoRA<button class="i" aria-label="More information" title="Only LoRAs made for Qwen Image 2.1 are listed. Changing strength re-runs Sample without reloading the model.">i</button></h2>
 <div style="display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--s1); border: 1px solid var(--s3)">
-<div style="display: flex; justify-content: space-between; gap: 8px"><span>[YOUR LORA NAME]</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--t2)">0.80</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span>rain_v2</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--t2)">0.80</span></div>
 <label for="lora1" style="font-size: 12px; color: var(--t2)">Strength · rank 32 · adapter</label>
 <input id="lora1" type="range" min="0" max="2" step="0.05" value="0.8" style="width: 100%; accent-color: var(--a1)">
 </div>
@@ -306,6 +308,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--t2)">PE-I2I · 2 references (PE-T2I with none)</span>
 </div>
 </aside>
+</div>
 
 <aside aria-label="Other states" style="flex: 1 1 100%; box-sizing: border-box; padding: 16px 18px 24px; display: flex; flex-direction: column; gap: 14px">
 <h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--t2)">Other states</h2>
