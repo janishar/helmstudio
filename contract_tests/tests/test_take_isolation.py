@@ -614,6 +614,14 @@ def test_mux_with_another_users_take_is_404(api_b, a, b):
         blind(picture, t, 404)
 
 
+def test_an_audio_file_of_another_users_take_is_404(api_b, a):
+    """API 1.131 (Audio downloads): B asking A's take as MP3 or WAV is 404, as a take nobody has."""
+    for t in a["ids"].values():
+        for fmt in ("mp3", "wav"):
+            file = lambda x, f=fmt: api_b.post(f"{STUDIO}/takes/{x}/file", json={"format": f})
+            blind(file, t, 404)
+
+
 @pytest.mark.parametrize("kind", ["music", "sound", "voice", "audio"])
 def test_the_class_filter_never_shows_another_users_takes(api, api_b, anon, a, kind):
     """A's audio takes of each class (an upload with `sound`; the WAV of `a` is voice) never in B's ?kind=<class>."""

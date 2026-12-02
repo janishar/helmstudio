@@ -29,6 +29,7 @@ Magic as film pre-production: sheets, storyboard panels and an animatic before t
 - **Music, sound and voice prompts** follow their makers' official guides; MiniMax Music 3 gets Key and BPM.
 - **Longer takes.** Listen hears up to 10 minutes of audio (video stays 2), Revoice takes up to 10 minutes, and
   Qwen3-TTS and ZONOS3 voice-overs up to about 10 minutes (9000 characters). m4a uploads work in every audio input.
+- **MP3 or WAV.** Every download of a voice, music or sound take asks MP3 (320 kbps) or WAV.
 - **Faster tests:** the full contract suite in about 18 min (was 23).
 - **Fixes:** panels no longer draw two of each person or paste sheets together, Redraw takes stay on their panel, open
   dialogs follow the board, a block with no model runs a real one (not Echo), sheets cut as drawn, a name holding a pick
