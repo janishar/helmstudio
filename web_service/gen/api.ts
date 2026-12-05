@@ -2971,10 +2971,13 @@ export interface paths {
          * "Add to timeline": append takes in order (no revision needed)
          * @description Applies the `add` edit to the current revision (so a gallery action never holds a revision) and stores revision
          *     + 1. V1 (default): a video take whole (`in` 0, `out` its length), an image take held 3 s. An audio track
-         *     (`track: A2`…): a video take's sound or (from 1.32) an audio take, whole, at the track's end. 422 `take_ids[2]: take <id> not found`,
-         *     `take_ids[1]: take <id> has no sound` (on an audio track), `take_ids[1]: an image cannot go on an audio track`, (1.32, replacing 1.19's
-         *     `… an audio take cannot go on the timeline yet`) `take_ids[1]: an audio take goes on an audio track` (on V1),
-         *     `unknown track A4`, or a rule (`TimelineError`, e.g. `too_many_clips`).
+         *     (`track: A2`…): a video take's sound or (from 1.32) an audio take, whole, at the track's end (from 1.132 it may
+         *     run past the sequence's end — a music or voiceover tail, trimmed at export). 422 `take_ids[2]: take <id> not found`,
+         *     `take_ids[1]: take <name> has no sound; put it on V1 or use a take with sound` (on an audio track),
+         *     `take_ids[1]: take <name> is an image; put it on V1`, (1.32, replacing 1.19's
+         *     `… an audio take cannot go on the timeline yet`) `take_ids[1]: take <name> has no picture; put it on an audio
+         *     track` (on V1), `unknown track A4`, or a rule (`TimelineError`, e.g. `too_many_clips`). From 1.132 a refusal
+         *     names the take — its title in quotes when it has one (API 1.117), else its id — and says what to do.
          */
         post: operations["studioAddTimelineClips"];
         delete?: never;

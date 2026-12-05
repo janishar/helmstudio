@@ -402,7 +402,9 @@ export function normalize(
   if (v1.length) {
     const last = v1[v1.length - 1];
     frames = g.f(last.at!) + lenOf(last, kindOf(last, takes), g);
-    for (const [name, cid, e] of ends) if (e > g.smp(g.s(frames))) add("past_end", name, cid);
+    // alpha.11 row 5 (1.132): an audio-track clip may run past the picture's end (a music or voiceover tail);
+    // the export trims it to the picture. Only a V1 clip past the end is a problem.
+    for (const [name, cid, e] of ends) if (name === "V1" && e > g.smp(g.s(frames))) add("past_end", name, cid);
   } else frames = Math.max(0, ...ends.map(([, , e]) => g.f(e / g.sr)));
   // 1.50: markers snapped to frames, sorted by time then id; none = no `markers`
   const marks: Marker[] = [];
@@ -1350,14 +1352,11 @@ export function apply(doc: Doc, op: Op, takes: Takes): Applied {
     const warnings = canvas(structuredClone(doc), op, takes)[1];
     if (warnings.length) return { document: r.document, warnings };
   }
-  if (op.op === "fill" && "problems" in r) {
+  if (op.op === "fill") {
+    const probs = "problems" in r ? r.problems : [];
     const bad = new Set(
-      r.problems
-        .filter((p) => p[0] === "dissolve_handles" || p[0] === "dissolve_length")
-        .map((p) => p[2]),
+      probs.filter((p) => p[0] === "dissolve_handles" || p[0] === "dissolve_length").map((p) => p[2]),
     );
-    const probs = r.problems;
-    const past = new Set(probs.filter((p) => p[0] === "past_end").map((p) => p[2]));
     const g = new Grid(raw.target);
     for (const t of raw.tracks.slice(1)) {
       // 1.32: a filled line running into the next clip of its track is cut at its start
@@ -1373,14 +1372,17 @@ export function apply(doc: Doc, op: Op, takes: Takes): Applied {
       if (bad.has(c.id)) delete c.transition_in;
       frames += lenOf(c, kindOf(c, takes), g);
     }
+    // alpha.11 row 5 (1.132): a fill moves the picture, so an audio-track clip that ran past the old end is cut
+    // at the new one (one starting at or after it goes). Computed here, not from past_end: an added clip keeps
+    // its tail (normalize allows it), but a fill trims what it displaces. In-bounds clips are untouched.
     const end = g.smp(g.s(frames));
     for (const t of raw.tracks.slice(1)) {
-      t.clips = t.clips.filter((c) => !past.has(c.id) || g.smp(c.at!) < end);
-      for (const c of t.clips)
-        if (!past.has(c.id)) continue;
-        else if ("hold" in c)
-          c.hold = Math.min(g.smp(c.hold!), end - g.smp(c.at!)) / g.sr; // 1.32: a line placeholder
-        else c.out = Math.min(g.smp(c.out!), g.smp(c.in!) + end - g.smp(c.at!)) / g.sr; // never longer
+      t.clips = t.clips.filter((c) => g.smp(c.at!) < end);
+      for (const c of t.clips) {
+        const a = g.smp(c.at!);
+        if ("hold" in c) c.hold = Math.min(g.smp(c.hold!), end - a) / g.sr; // 1.32: a line placeholder
+        else if ("out" in c) c.out = Math.min(g.smp(c.out!), g.smp(c.in!) + end - a) / g.sr; // never past its out
+      }
     }
     r = normalize(raw, takes, doc);
   }
@@ -1764,7 +1766,7 @@ const WORDS: Record<string, string> = {
   dissolve_handles: "Not enough footage past the cut for that dissolve: trim the clips first.",
   dissolve_length: "The dissolve is longer than the clip.",
   overlap: "Clips on an audio track cannot overlap.",
-  past_end: "Sound cannot run past the end of the picture.",
+  past_end: "A clip ends past the end of the picture.", // 1.132: sound may run past the end (trimmed at export); V1 only
   trim: "That trim is outside the take.",
   hold: "A still lasts at least one frame.",
   no_audio: "That take has no sound.",

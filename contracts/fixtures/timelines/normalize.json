@@ -552,7 +552,7 @@
       }
     },
     {
-      "description": "audio track rules: images and silent takes refused, at required, no overlap, nothing past the end, no dissolve",
+      "description": "audio track rules: images and silent takes refused, at required, no overlap, no dissolve; an audio clip running past the end is allowed (alpha.11 row 5)",
       "document": {
         "target": {
           "width": 256,
@@ -642,11 +642,6 @@
             "overlap",
             "A2",
             "o"
-          ],
-          [
-            "past_end",
-            "A2",
-            "p"
           ],
           [
             "wrong_track",
@@ -1644,7 +1639,7 @@
       }
     },
     {
-      "description": "1.32: an audio take on V1 is wrong_track (it has no picture); past V1's end on A2 is past_end, as any sound",
+      "description": "1.32: an audio take on V1 is wrong_track (it has no picture); alpha.11 row 5: an audio clip running past V1's end on A2 is allowed, the export trims it",
       "document": {
         "target": {
           "width": 256,
@@ -1693,11 +1688,6 @@
       },
       "expect": {
         "problems": [
-          [
-            "past_end",
-            "A2",
-            "m"
-          ],
           [
             "wrong_track",
             "V1",

@@ -1244,15 +1244,12 @@ func Apply(doc Doc, op Op, takes map[string]Take) Result {
 		w, _ := canvas(&d, op, takes)
 		return Result{Document: n, Warnings: w}
 	}
-	if op.Op == "fill" && len(probs) > 0 {
+	if op.Op == "fill" {
 		g := NewGrid(raw.Target)
-		bad, past := map[string]bool{}, map[string]bool{}
+		bad := map[string]bool{}
 		for _, p := range probs {
-			switch p.Code {
-			case "dissolve_handles", "dissolve_length":
+			if p.Code == "dissolve_handles" || p.Code == "dissolve_length" {
 				bad[p.Clip] = true
-			case "past_end":
-				past[p.Clip] = true
 			}
 		}
 		overlap := map[string]bool{}
@@ -1280,14 +1277,17 @@ func Apply(doc Doc, op Op, takes map[string]Take) Result {
 			}
 			frames += Len(c, Kind(c, takes), g, false)
 		}
+		// alpha.11 row 5: a fill moves the picture, so an audio-track clip that ran past the old end is cut at
+		// the new one (one starting at or after it goes). Computed here, not from past_end: an added clip keeps
+		// its tail (Normalize allows it), but a fill trims what it displaces. In-bounds clips are untouched.
 		end := g.Smp(g.S(frames))
 		for ti := 1; ti < len(raw.Tracks); ti++ {
 			t := &raw.Tracks[ti]
-			t.Clips = slices.DeleteFunc(t.Clips, func(c Clip) bool { return past[c.ID] && g.Smp(val(c.At)) >= end })
+			t.Clips = slices.DeleteFunc(t.Clips, func(c Clip) bool { return g.Smp(val(c.At)) >= end })
 			for i, c := range t.Clips {
-				if past[c.ID] && c.Hold != nil { // 1.32: a line placeholder, never longer than it is
+				if c.Hold != nil { // 1.32: a line placeholder, never longer than it is
 					t.Clips[i].Hold = new(float64(min(g.Smp(val(c.Hold)), end-g.Smp(val(c.At)))) / float64(g.sr))
-				} else if past[c.ID] { // never past its out (a line already cut at the next clip stays cut)
+				} else if c.Out != nil { // never past its out (a line already cut at the next clip stays cut)
 					t.Clips[i].Out = new(float64(min(g.Smp(val(c.Out)), g.Smp(val(c.In))+end-g.Smp(val(c.At)))) / float64(g.sr))
 				}
 			}

@@ -54,7 +54,7 @@ func (s *Service) EditTimeline(ctx context.Context, caller common.Caller, id str
 				}
 			}
 		}
-		rules, _, err := loadTakes(ctx, tx, caller.ID, ids)
+		rules, rows, err := loadTakes(ctx, tx, caller.ID, ids)
 		if err != nil {
 			return err
 		}
@@ -62,7 +62,7 @@ func (s *Service) EditTimeline(ctx context.Context, caller common.Caller, id str
 		if n, probs := timeline.Normalize(stored, rules, &stored); probs == nil {
 			before = *n
 		}
-		doc, warnings, err := applyOps(stored, body.Ops, rules)
+		doc, warnings, err := applyOps(stored, body.Ops, rules, clipNames(stored, rows))
 		if err != nil {
 			return err
 		}
@@ -84,8 +84,8 @@ func (s *Service) EditTimeline(ctx context.Context, caller common.Caller, id str
 
 // applyOps applies ops in order (each edit, then normalize against the document before it): the document after the
 // last, the warnings, or the first op's TimelineEditError. An op's absent new clip ids are made here (newClipID:
-// unused in the document and by every id the call gives).
-func applyOps(doc timeline.Doc, ops []timeline.Op, rules map[string]timeline.Take) (timeline.Doc, []string, error) {
+// unused in the document and by every id the call gives). names (clipNames) say the take behind a clip in a refusal.
+func applyOps(doc timeline.Doc, ops []timeline.Op, rules map[string]timeline.Take, names map[string]string) (timeline.Doc, []string, error) {
 	var given []string
 	for _, op := range ops {
 		for _, cid := range append([]string{op.ID, op.GapID}, op.IDs...) {
@@ -157,7 +157,7 @@ func applyOps(doc timeline.Doc, ops []timeline.Op, rules map[string]timeline.Tak
 				Problems: []dto.TimelineProblem{}}
 		case len(r.Problems) > 0:
 			var pe *TimelineError
-			errors.As(problemsError(r.Problems), &pe)
+			errors.As(problemsError(r.Problems, names), &pe)
 			return doc, nil, &TimelineEditError{Detail: fmt.Sprintf("ops[%d]: %s", i, pe.Detail), OpIndex: i,
 				Code: r.Problems[0].Code, Problems: pe.Problems}
 		}

@@ -661,6 +661,11 @@ func Normalize(doc Doc, takes map[string]Take, previous *Doc) (*Doc, []Problem) 
 		last := v1[len(v1)-1]
 		frames = g.F(*last.At) + Len(last, Kind(last, takes), g, false)
 		for _, e := range ends {
+			// alpha.11 row 5: an audio-track clip may run past the picture's end (a music or voiceover
+			// tail); the export trims it to the picture. Only a V1 clip past the end is a problem.
+			if e.track != "V1" {
+				continue
+			}
 			if e.e > g.Smp(g.S(frames)) {
 				add("past_end", e.track, e.clip)
 			}

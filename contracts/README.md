@@ -1780,7 +1780,8 @@ unchanged; a video never fills them.
   declared, `thumb_url` = the file. The runner reads the file itself (a declared length that lies fails the run, never
   more). From 1.30 an audio take made by a run (Voices: `<output_prefix><n>.wav`) goes everywhere an audio upload
   does: media params and rows accepting audio, offers ("Use in…"), `media_fit`. From 1.32 audio takes are clips on the audio tracks A2–A9 (Timeline rules; on V1 `wrong_track`, `POST
-  …/clips`: 422 `take_ids[0]: an audio take goes on an audio track` for the first take: `take_ids[<i>]` counts from 0, as
+  …/clips`: 422 `take_ids[0]: take <name> has no picture; put it on an audio track` for the first take (1.132: the refusal
+  names the take — its title in quotes when it has one, API 1.117 — and says what to do; `take_ids[<i>]` counts from 0, as
   every `…/clips` and `…/shots` text since 1.17 does; a rows item's `[<i>]` and a script's `line <n>` count from 1); 1.19's `… cannot go on the timeline yet` is gone.
 - **Rows of media** (API 1.22, M7 pack 3 step 2; `media_rows`, `fixtures/video/media-rows.json`). A `rows` item field
   may be a `media` param (registry `itemParam`; required in every item, never a wire; from 1.37 one with `optional:
@@ -4243,7 +4244,8 @@ The timeline's fifth generating action (beside New shot, take actions, Replace, 
   workflow's media must be audio (422 `New line needs a workflow whose media is audio`).
 - `slot {track, at, length, id?}`: a **placeholder** `{id, take_id: null, at: snap(at), hold: snap(length), shot
   {run_id}}` on that audio track (the playhead; `length` the client's estimate, the template's planned seconds);
-  normalize checks it like any audio clip (`overlap`, `past_end`: 422 `TimelineError`, nothing stored). `slot {clip}`
+  normalize checks it like any audio clip (`overlap`: 422 `TimelineError`, nothing stored; 1.132: a line may run past
+  the sequence's end — the export trims it to the picture, and a fill cuts it there). `slot {clip}`
   redoes an audio clip ("Generate from this clip"): it gets the shot and keeps its take until the run's take arrives.
   422 `unknown track A4`, `New line needs an audio track` (V1), `unknown clip <id>`, `clip <id> is not on an audio
   track`; 409 `clip <id> already has a line running`. 202 `{timeline, run}` (`TimelineShot`), revision + 1.
@@ -4403,7 +4405,7 @@ Numbers in fixtures compare by value (1 = 1.0).
 | `no_audio` | a video take without sound on an audio track (an audio take always has sound) |
 | `at_required` | an audio-track clip without `at` |
 | `overlap` | an audio clip starting (in samples) before the previous one on its track ends |
-| `past_end` | an audio clip ending after the sequence (with V1 clips) |
+| `past_end` | (1.132) a V1 clip ending after the sequence; an audio-track clip may run past the end (a music or voiceover tail — the export trims it to the picture) |
 | `dissolve_track` | a `transition_in` on an audio track |
 | `dissolve_first` | on V1's first clip |
 | `dissolve_gap` | this clip or the previous one is an empty slot |
@@ -4495,7 +4497,7 @@ Numbers in fixtures compare by value (1 = 1.0).
   characters; color red, orange, yellow, green, blue, purple), at most 200. Normalize snaps `at` to frames, sorts by
   `at` then id and leaves the list out when empty. Edits never move them (they mark sequence time). `marker {id, at,
   name?, color?}` puts one (a known id is replaced whole), `remove_marker {id}` (`unknown_marker`). An edit that
-  leaves one past the end is refused (`marker_past_end`), as an audio clip's `past_end`.
+  leaves one past the end is refused (`marker_past_end`).
 - **Snapping** (`snap_point`): a dragged edge or audio clip start lands on the nearest **cut** (0 and every clip's start
   and end on every track, the dragged clip's own excluded; a tie: the earlier cut) when it is within 6 screen pixels
   (`|cut − t| × px_per_s ≤ 6`), else on its frame. Moving a V1 clip reorders by midpoint (`drop_index`: the count of
