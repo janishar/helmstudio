@@ -1442,6 +1442,7 @@ describe("steer while it answers (board frame 8)", () => {
     fireEvent.click((await screen.findByText("deepseek-chat")).closest("button")!);
     const card = await screen.findByRole("dialog", { name: "Model" });
     await waitFor(() => expect(within(card).getByText("91%")).toBeTruthy()); // the 30-day rate, not the turn's 100%
+    expect(within(card).getByText("Cache 30d")).toBeTruthy(); // labelled apart from the turn's rate (review of row 6)
   });
 
   it("the chip's window reads 1M (API 1.127: Claude's real window)", () => {

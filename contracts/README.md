@@ -5887,8 +5887,8 @@ The prompt is laid out so the provider's prompt cache hits (DeepSeek and OpenAI 
   and sends the thread event when it changes. `AssistantStatus.provider.window` is the model's window. The
   composer's model chip shows Context `<prompt> / <window>` (`152k / 1M`) with a bar and Cache — from API 1.133
   (owner, alpha.11 row 6: "the cahce is always 100%"): the model's 30-day rate from GET
-  `/v1/studio/admin/assistant/cache`, matched by the provider's `name` (from 1.133) and the model — the turn's
-  rate as the fallback, when the admin cache has no row for it or the caller is not an admin (– when neither is
+  `/v1/studio/admin/assistant/cache`, matched by the provider's `name` (from 1.133) and the model, labelled
+  `Cache 30d` — the turn's rate (`Cache`) as the fallback, when the admin cache has no row for it or the caller is not an admin (– when neither is
   known). A cache-heavy turn reads ~100% because it is; the 30-day rate is the number the owner reads.
 - **Hits.** Each model call's row in `assistant_spend` keeps its provider, model, prompt tokens and the hits the
   reply reported (DeepSeek `prompt_cache_hit_tokens` with `prompt_cache_miss_tokens`, OpenAI

@@ -3180,7 +3180,7 @@ function Drawer({ a }: { a: AssistantApi }) {
                     </span>
                   )}
                 </span>
-                <span>Cache</span>
+                <span>{a.cacheRate != null ? "Cache 30d" : "Cache"}</span>
                 <code>
                   {a.cacheRate != null
                     ? `${Math.round(100 * a.cacheRate)}%` // alpha.11 row 6: the model's 30-day rate, not the cache-heavy turn's
