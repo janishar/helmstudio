@@ -3,7 +3,7 @@
 // sequence, Re-render (a preset over the selected clips) and Export (the plan first, then the job's progress, cancel
 // and the exported take in the media viewer).
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ErrorNote, Modal } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { FullScreen } from "@/components/media";
@@ -631,6 +631,19 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
     return tl.tracks[0]?.clips[i]?.number ?? i + 1;
   });
   const upscale = !!below && upFirst;
+  // alpha.11 row 8: one line per (code, shape), the shot numbers in the line's popup (design system CountPopup)
+  const lines = groupedReasons(
+    plan.reasons,
+    (clip) => {
+      const c = tl.tracks[0]?.clips.find((x) => x.id === clip);
+      const t = c ? tl.takes[c.take_id!] : undefined;
+      return t?.width && t?.height ? `${t.width} × ${t.height}` : null;
+    },
+    (clip) => {
+      const i = tl.tracks[0]?.clips.findIndex((c) => c.id === clip) ?? -1;
+      return tl.tracks[0]?.clips[i]?.number ?? i + 1;
+    },
+  );
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-s3 px-3 py-2.5 text-[13px]">
@@ -641,12 +654,23 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
           192 kb/s
         </span>
       </div>
-      {plan.reasons.length > 0 && (
-        <ul className="m-0 flex flex-col gap-1 pl-[18px] text-[13px]">
-          {plan.reasons.map((r, i) => (
-            <li key={i}>{r.message}</li>
-          ))}
-        </ul>
+      {lines.length > 0 && (
+        <div className="m-0 flex flex-col gap-1.5">
+          {lines.map((l, i) =>
+            l.kind === "line" ? (
+              <p key={i} className="m-0 text-[13px]">
+                {l.message}
+              </p>
+            ) : (
+              <CountLine
+                key={i}
+                text={reasonWord(l.code, l.count)}
+                mono={`${l.shape} · canvas ${tl.target.width} × ${tl.target.height}`}
+                numbers={l.numbers}
+              />
+            ),
+          )}
+        </div>
       )}
       {plan.blocked.length > 0 && (
         <ul role="alert" className="m-0 flex flex-col gap-1 pl-[18px] text-[13px] text-bad">
@@ -657,7 +681,7 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
       )}
       {below && (
         <>
-          <div className="upwarn">{below.text}</div>
+          <CountLine warn text={below.text} numbers={below.numbers} />
           <label className="upsw">
             <Switch on={upFirst} label="Upscale them first" onClick={() => setUpFirst((v) => !v)} />
             <span>Upscale them first</span>
@@ -721,6 +745,115 @@ export function planLine(p: S<"ExportPlan"> | null): string {
   words.push([other, "other", "other"]);
   const parts = words.filter(([k]) => k).map(([k, one, many]) => `${k} ${k === 1 ? one : many}`);
   return `re-encode · ${parts.join(", ")}`;
+}
+
+// ------------------------------------------------------------------------------------------------ alpha.11 row 8
+
+/** The Export plan's reasons, grouped (design system CountPopup; docs/mock/TimelineDialogs.dc.html, Export frame):
+ * reasons sharing a code and shape become one counted line with their shot numbers for the line's popup; a reason
+ * that happens once, or one with no clip or no known shape, stays its plain message. */
+export type ReasonLine =
+  | { kind: "line"; message: string }
+  | { kind: "group"; code: string; count: number; shape: string; numbers: number[] };
+export function groupedReasons(
+  reasons: { code: string; clip: string | null; message: string }[],
+  shapeOf: (clip: string) => string | null,
+  numberOf: (clip: string) => number,
+): ReasonLine[] {
+  const key = (r: { code: string; clip: string | null }) => {
+    if (!r.clip) return null;
+    const shape = shapeOf(r.clip);
+    return shape === null ? null : `${r.code}|${shape}`;
+  };
+  const counts = new Map<string, number>();
+  for (const r of reasons) {
+    const k = key(r);
+    if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  const seen = new Set<string>();
+  const out: ReasonLine[] = [];
+  for (const r of reasons) {
+    const k = key(r);
+    if (!k || (counts.get(k) ?? 0) === 1) {
+      out.push({ kind: "line", message: r.message });
+      continue;
+    }
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({
+      kind: "group",
+      code: r.code,
+      count: counts.get(k)!,
+      shape: shapeOf(r.clip!) ?? "",
+      numbers: reasons
+        .filter((o) => key(o) === k)
+        .map((o) => numberOf(o.clip!)),
+    });
+  }
+  return out;
+}
+
+/** The grouped line's word for its code (the Export key's words, alpha.11 row 8): "3 dissolves", else "shots". */
+export function reasonWord(code: string, n: number): string {
+  const words: Record<string, [string, string]> = {
+    image: ["still", "stills"],
+    transition: ["dissolve", "dissolves"],
+    gap: ["gap", "gaps"],
+    trimmed: ["trimmed", "trimmed"],
+  };
+  const [one, many] = words[code] ?? ["shot", "shots"];
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** A line that counts N things and opens their numbers in a popup (design system CountPopup; docs/mock/
+ * TimelineDialogs.dc.html, Export frame): the line never grows the dialog, the numbers scroll in their own pane. */
+function CountLine({
+  text,
+  mono,
+  numbers,
+  warn,
+}: {
+  text: string;
+  mono?: string;
+  numbers: number[];
+  warn?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("keydown", key);
+    document.addEventListener("mousedown", away);
+    return () => {
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("mousedown", away);
+    };
+  }, [open]);
+  return (
+    <div className="relative" ref={box}>
+      <button
+        type="button"
+        className={warn ? "upwarn countline" : "countline"}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? "count-pop" : undefined}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {text}
+        {mono && <span className="mono text-[12px] font-normal text-t2">{mono}</span>}
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <div id="count-pop" role="dialog" aria-label={text} className="pop countpop">
+          <div className="nums">{numbers.join(", ")}</div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** A link to a re-render's batch. */

@@ -4,7 +4,8 @@
 
 ## 58. The six fixes of 0.1.0-alpha.11
 
-Status: rows 5, 6 and 9 built 2026-12-05 (API 1.132, 1.133, 1.134); rows 8, 1 and 7 remain. Plan, 2026-12-04, on branch
+Status: rows 5, 6, 8 and 9 built 2026-12-05 (API 1.132, 1.133, 1.134; row 8 is web-only); rows 1 and 7 remain. Plan,
+2026-12-04, on branch
 `fix/alpha-11` (off `alpha.11`). Owner: "create a new fix branch and plan fixes" (2026-12-04). The rows are
 [docs/release/0.1.0-alpha.11.md](../release/0.1.0-alpha.11.md) 1, 5, 6, 7, 8 and 9; the features 2, 3 and 4 are
 planned separately. One row at a time, each with its own gates and commit; the full suite once at the end (CLAUDE.md).
@@ -159,9 +160,26 @@ Owner screenshot, 7:00 vertical reel: 139 one-line reasons and a 139-number list
   numbers; `belowCanvas` (lib/upscale.ts) returns the short text plus the numbers for the popup; the dialog
   fits one screen (1440 × 900), no scrolling.
 - **P2 the estimate:** check the "~419.3 min" Upscale estimate against the measured seedvr2 3b times studio
-  keeps; record the numbers, fix a units bug if there is one.
+  keeps; record the numbers, fix a units bug if there is one. **Checked (2026-12-05): no units bug.** The chain
+  (studio `export_upscale.go` → `upscaleCost`, 3B `20 + 2.4 × MP × frames` s) is the contract's normative formula;
+  the owner's reel works out exactly: canvas 720 × 1280 (MP 0.9216), 139 clips ≈ 7:00 at 24 fps →
+  139 × 20 s + 2.4 × 0.9216 × 10,080 ≈ 25,100 s ≈ 418 min, the dialog's ~419.3 min. Against the POC's measured
+  times (plan 48, M5 Pro, 1280 × 736 × 124 frames) the formula errs high by 5–8% (284 measured vs 300 planned,
+  373 vs 390, 327 vs 352): the ~7 h for a 7-min reel is honest at ~2.2 s a frame, not a bug. Refitting the
+  constants on the owner's own machine stays the backlog note plan 48 already carries ("until owners have their
+  own rate").
 - Gates: web_service `make test lint`, the dialog vitest, `make contracts-check` (no contract change expected),
   browser check against the updated board.
+- **Built 2026-12-05 (web only, no contract change).** Board: the Export frame's reasons are one full-width line
+  per (code, shape) ("139 shots 480 × 864 · canvas 720 × 1280") with the shot numbers in a popup that scrolls in
+  its own pane, the below-canvas warning the same line in the amber `upwarn` look; the design system gains the
+  CountPopup component (docs/design-system/components/CountPopup). Web: `groupedReasons` (dialogs.tsx) groups
+  `plan.reasons` by code and the take's shape — a reason that happens once, or with no known shape, stays a plain
+  line; `CountLine` draws the line and popup (Escape or a press outside closes); `belowCanvas` returns the short
+  text plus the numbers. P2 checked: no units bug, the numbers are in the P2 note below. Gates: web `make test`
+  1937 passed, lint clean (one pre-existing warning), contracts-check green, browser check on the dev stack:
+  "3 shots 1280 × 736 · canvas 1280 × 720" and "2 trimmed …" as count lines with the popup "1, 2, 3", empty-slot
+  reasons as plain lines, the dialog fits one screen.
 
 ### 58.6 Row 1 — vertical media keeps its aspect (Fix)
 

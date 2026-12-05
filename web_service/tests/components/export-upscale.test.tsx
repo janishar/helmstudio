@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 // Export's Upscale them first (API 1.124, plan 48 phase 3; docs/mock/Upscale.dc.html frame 5E): the shots below the
-// canvas by number, the switch on by default with the upscales' time, and the export's upscale; off, a plain export.
+// canvas and the upscales' time, and the export's upscale; off, a plain export. Alpha.11 row 8 (plan 58): the shot
+// numbers live in each line's popup (design system CountPopup; docs/mock/TimelineDialogs.dc.html, Export frame), and
+// the plan's reasons group by (code, shape) into one counted line.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import fixture from "../../../contracts/fixtures/http/Timeline.valid.json";
@@ -24,12 +26,12 @@ const TL = fixture as unknown as S<"Timeline">;
 const reply = (data: unknown) =>
   Promise.resolve({ data, error: undefined, response: new Response(null, { status: 200 }) });
 
-function open() {
+function open(reasons: unknown[] = []) {
   const clips = TL.tracks[0].clips;
   const plan = {
     revision: TL.revision,
     stream_copy: true,
-    reasons: [],
+    reasons,
     blocked: [],
     output: { width: 256, height: 128, fps: 24, sample_rate: 48000, video_bitrate: null },
     frames: 72,
@@ -60,16 +62,16 @@ function open() {
   vi.spyOn(api, "GET").mockImplementation(((path: string) =>
     reply(
       path.endsWith("/exports") ? { jobs: [] } : { id: "j1", status: "queued", progress: null },
-    )) as never);
+    )) as never
+  );
   render(<Export open tl={TL} onClose={() => undefined} />);
   return { bodies, clips };
 }
 
 describe("Export: Upscale them first", () => {
   it("lists the shots below the canvas and upscales them first by default", async () => {
-    const { bodies, clips } = open();
-    const n = (i: number) => clips[i].number ?? i + 1;
-    expect(await screen.findByText(`2 shots below canvas: ${n(0)}, ${n(2)}`)).toBeTruthy();
+    const { bodies } = open();
+    expect(await screen.findByText("2 shots below canvas")).toBeTruthy();
     expect(
       screen.getByRole("switch", { name: "Upscale them first" }).getAttribute("aria-checked"),
     ).toBe("true");
@@ -86,5 +88,28 @@ describe("Export: Upscale them first", () => {
     expect(screen.queryByText("~16 min")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
     await waitFor(() => expect(bodies).toEqual([{ revision: TL.revision }]));
+  });
+  it("row 8: the below-canvas numbers open from the line's popup", async () => {
+    open();
+    const line = await screen.findByRole("button", { name: /2 shots below canvas/ });
+    expect(screen.queryByText("1, 3")).toBeNull();
+    fireEvent.click(line);
+    expect(await screen.findByText("1, 3")).toBeTruthy();
+    fireEvent.click(line);
+    await waitFor(() => expect(screen.queryByText("1, 3")).toBeNull());
+  });
+  it("row 8: the plan's reasons group by code and shape, the numbers in the popup", async () => {
+    // clips a and c share their take's shape (256 × 128): one counted line; b's image reason happens once
+    open([
+      { code: "size", clip: "a", message: "Shot 1 is 256 × 128; the sequence is 256 × 128" },
+      { code: "image", clip: "b", message: "Shot 2 is an image" },
+      { code: "size", clip: "c", message: "Shot 3 is 256 × 128; the sequence is 256 × 128" },
+    ]);
+    const mono = await screen.findByText("256 × 128 · canvas 256 × 128");
+    const line = mono.closest("button")!;
+    expect(line.textContent).toContain("2 shots");
+    expect(screen.getByText("Shot 2 is an image")).toBeTruthy();
+    fireEvent.click(line);
+    expect(await screen.findByText("1, 3")).toBeTruthy();
   });
 });
