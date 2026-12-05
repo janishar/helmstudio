@@ -1,0 +1,234 @@
+"""The code pack drawing real pages (plan 59 phase 1): needs the code env (uv project envs/code: Playwright) and the
+pinned headless shell (make code-render); skipped elsewhere. `make test-code` runs it.
+
+Goldens (determinism): a 2D page and a 3D page (raw WebGL2) rendered twice and in two chunk layouts, against the
+kept frames in tests/golden/code/ (each frame's mean absolute difference under 1.0 of 255; 3D on Metal in one layout
+and the chunk files exact: each chunk is its own x264 stream, so two layouts code a frame differently); a 2D golden
+at 4K60 for 2 s. Page escapes: every try of tests/code/escape.html reaches nothing,
+with all the locks and with the route rules or the WebRTC script taken away (the other lock holds). Caps: an
+endless render(t), READY never set, an error at load. A forged bundle is refused.
+
+`python tests/test_code_render.py` writes the goldens again (look at them first)."""
+
+import hashlib
+import http.server
+import json
+import os
+import socket
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("playwright")
+pytestmark = pytest.mark.skipif(
+    not any((Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or Path.home() / ".cache/helmstudio-runner/playwright"))
+            .glob("chromium_headless_shell-*/INSTALLATION_COMPLETE")) or sys.platform != "darwin",
+    reason="the headless shell (make code-render) on a Mac")  # fmt: skip
+
+import numpy as np
+from codeshot import RUN, Ctx, bundle, frames, manifest, page, params, put_bundle
+from PIL import Image
+
+from core.graph import RunError
+from packs.code import code
+
+GOLDEN = Path(__file__).parent / "golden/code"
+SAMPLES = (0, 47, 95)  # the frames kept, at 160x90
+RUN2 = "3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b36"
+
+
+@pytest.fixture(autouse=True)
+def cache(tmp_path, monkeypatch):
+    import config
+
+    monkeypatch.setattr(config, "CACHE", tmp_path)
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / ".cache/helmstudio-runner/playwright"))
+
+
+def shoot(name: str, run_id: str = RUN, workers: int = 2, files=None, m=None, **over) -> tuple[Path, Ctx]:
+    """Render a test page; the joined clip copied out of the run's folder (the next render clears it)."""
+    files = files or page(name)
+    ctx = Ctx(run_id=run_id)
+    key = put_bundle(ctx, bundle(files, m or manifest(files, **{k: v for k, v in over.items() if k in ("dim",)})),
+                     run_id)  # fmt: skip
+    old = code.WORKERS.copy()
+    code.WORKERS.update({"2d": workers, "3d": workers})
+    try:
+        out = code.render(ctx, params(key, **{k: v for k, v in over.items() if k != "dim"}), {})
+    finally:
+        code.WORKERS.update(old)
+    shot = Path(out["video"]["path"])
+    keep = shot.parent.parent / f"{run_id}-{workers}-{name}.mp4"
+    keep.write_bytes(shot.read_bytes())
+    return keep, ctx
+
+
+def mad(a, b) -> float:
+    return float(np.abs(a.astype(np.int16) - b.astype(np.int16)).mean())
+
+
+def golden(name: str) -> list:
+    return [np.asarray(Image.open(GOLDEN / f"{name}.{i}.png").convert("RGB")) for i in SAMPLES]
+
+
+def test_2d_in_two_chunk_layouts_matches_its_golden():
+    one, ctx = shoot("2d.html", workers=1)
+    two, _ = shoot("2d.html", run_id=RUN2, workers=2)
+    a, b = frames(one), frames(two)
+    assert len(a) == len(b) == 96
+    assert max(mad(x, y) for x, y in zip(a, b, strict=True)) < 1.0  # 2D canvas: within the tolerance
+    for got, want in zip((a[i] for i in SAMPLES), golden("2d"), strict=True):
+        assert mad(got, want) < 1.0
+    last = ctx.events[-1]
+    assert last["chunk"]["of"] == 1 and last["step"] == last["of"] == 96
+
+
+def test_3d_is_exact_on_metal_and_matches_its_golden():
+    """The same layout twice: the same decoded frames (Metal and x264 are exact); another layout: within the
+    tolerance (each chunk is its own x264 stream, so its frames are coded differently)."""
+    one, _ = shoot("3d.html", workers=1, dim="3d")
+    two, _ = shoot("3d.html", run_id=RUN2, workers=1, dim="3d")
+    split, _ = shoot("3d.html", run_id=RUN2, workers=2, dim="3d")
+    a, b, c = frames(one, (1280, 720)), frames(two, (1280, 720)), frames(split, (1280, 720))
+    assert [hashlib.sha256(f.tobytes()).hexdigest() for f in a] == [hashlib.sha256(f.tobytes()).hexdigest() for f in b]
+    assert max(mad(x, y) for x, y in zip(a, c, strict=True)) < 1.0
+    for got, want in zip((frames(one)[i] for i in SAMPLES), golden("3d"), strict=True):
+        assert mad(got, want) < 1.0
+
+
+def test_the_same_frames_encode_to_the_same_chunk_files():
+    _, first = shoot("3d.html", workers=2, dim="3d")
+    _, again = shoot("3d.html", run_id=RUN2, workers=2, dim="3d")
+    sha = lambda ctx: [c["sha256"] for c in ctx.events[-1]["chunks_done"]]
+    assert len(sha(first)) == 2 and sha(first) == sha(again)
+
+
+def test_a_2d_golden_at_4k60_for_2_s():
+    shot, _ = shoot("2d.html", workers=4, width=3840, height=2160, fps=60, frames=120)
+    got = frames(shot)
+    assert len(got) == 120
+    from core import media
+
+    assert media.probe(shot)["stream"]["width"] == 3840
+    for i, want in zip((0, 59, 119), golden("2d-4k60"), strict=True):
+        assert mad(got[i], want) < 1.0
+
+
+class Listener:
+    """HTTP and UDP on one port of 127.0.0.1, counting what arrives."""
+
+    def __init__(self) -> None:
+        self.hits: list[str] = []
+        hits = self.hits
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                hits.append("http " + self.path)
+                self.send_response(200)
+                self.end_headers()
+
+            do_POST = do_GET
+
+            def log_message(self, *a):
+                pass
+
+        self.http = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.port = self.http.server_address[1]
+        self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.udp.bind(("127.0.0.1", self.port))
+        self.udp.settimeout(0.2)
+        self.stop = False
+        threading.Thread(target=self.http.serve_forever, daemon=True).start()
+        threading.Thread(target=self._udp, daemon=True).start()
+
+    def _udp(self):
+        while not self.stop:
+            try:
+                self.udp.recvfrom(2048)
+                self.hits.append("udp")
+            except OSError:
+                continue
+
+    def close(self):
+        self.stop = True
+        self.http.shutdown()
+        self.udp.close()
+
+
+@pytest.mark.parametrize("without", ["", "route", "rtc"])
+def test_page_escapes_reach_nothing(monkeypatch, without):
+    """All locks; the route rules taken away (the dead proxy, DNS to nothing and the WebRTC flag still hold); the
+    WebRTC init script taken away (the route rules and the flag still hold)."""
+    if without == "route":
+
+        async def serve(self, route):  # every request allowed through: only the flags are left
+            if route.request.url.startswith(code.ORIGIN):
+                return await Draw_serve(self, route)
+            return await route.continue_()
+
+        Draw_serve = code.Draw.serve
+        monkeypatch.setattr(code.Draw, "serve", serve)
+    if without == "rtc":
+        monkeypatch.setattr(code, "NO_RTC", "")
+    lis = Listener()
+    try:
+        files = page("escape.html")
+        shoot("escape.html", files=files, m=manifest(files, options={"port": lis.port}), frames=48)
+    finally:
+        lis.close()
+    assert lis.hits == []
+
+
+def caps(name: str, monkeypatch, match: str, **over):
+    monkeypatch.setattr(code, "READY_S", 3)
+    monkeypatch.setattr(code, "FRAME_S", 2)
+    with pytest.raises(RunError, match=match):
+        shoot(name, **over)
+
+
+def test_an_endless_render_is_stopped(monkeypatch):
+    caps("loop.html", monkeypatch, "Too slow: 2 s on one frame")
+
+
+def test_a_page_never_ready_is_stopped(monkeypatch):
+    caps("notready.html", monkeypatch, "Page not ready in 3 s")
+
+
+def test_a_page_error_at_load_is_the_runs_error(monkeypatch):
+    caps("error.html", monkeypatch, "Page error: .*boom at load")
+
+
+def test_a_memory_bomb_is_stopped(monkeypatch):
+    monkeypatch.setattr(code, "MEMORY", {"2d": (0.0, 0.0), "3d": (0.0, 0.0)})  # a 0.75 GB limit: the browsers pass it
+    with pytest.raises(RunError, match=r"Chunk \d failed: over 0.8 GB"):
+        shoot("2d.html", frames=480)
+
+
+def test_a_bundle_whose_file_changed_is_refused():
+    files = page("2d.html")
+    m = manifest(files)
+    m["files"][0]["sha256"] = "0" * 64
+    ctx = Ctx()
+    key = put_bundle(ctx, bundle(files, m))
+    with pytest.raises(RunError, match="Bundle changed"):
+        code.render(ctx, params(key), {})
+
+
+if __name__ == "__main__":  # write the goldens again
+    import tempfile
+
+    import config
+
+    config.CACHE = Path(tempfile.mkdtemp())
+    os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / ".cache/helmstudio-runner/playwright"))
+    GOLDEN.mkdir(parents=True, exist_ok=True)
+    for name, page_name, over, picks in (("2d", "2d.html", {}, SAMPLES), ("3d", "3d.html", {"dim": "3d"}, SAMPLES),
+                                         ("2d-4k60", "2d.html", {"width": 3840, "height": 2160, "fps": 60, "frames": 120},
+                                          (0, 59, 119))):  # fmt: skip
+        shot, _ = shoot(page_name, workers=1, **over)
+        got = frames(shot)
+        for j, i in enumerate(picks):
+            Image.fromarray(got[i]).save(GOLDEN / f"{name}.{SAMPLES[j]}.png")
+        print(name, json.dumps([hashlib.sha256(got[i].tobytes()).hexdigest()[:12] for i in picks]))

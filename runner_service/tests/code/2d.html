@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- A 2D test page for the code pack's tests (plan 59): a pure render(t) on one canvas, sizes from helm.json. -->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#111}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas><script>
+(async () => {
+  const helm = window.helm = await (await fetch('helm.json')).json();
+  const c = document.getElementById('c'), g = c.getContext('2d');
+  c.width = helm.width; c.height = helm.height;
+  const W = helm.width, H = helm.height, rnd = (i) => (Math.sin(i * 12.9898 + helm.seed * 78.233) * 43758.5453) % 1;
+  window.DUR = helm.duration_s;
+  window.render = (t) => {
+    const p = t / window.DUR;
+    g.fillStyle = '#16181d'; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 120; i++) {
+      const x = Math.abs(rnd(i)) * W, y = (Math.abs(rnd(i + 500)) * H + p * H * 0.5) % H;
+      g.fillStyle = `hsl(${(i * 37) % 360} 70% 60%)`;
+      g.beginPath(); g.arc(x, y, (0.004 + 0.01 * Math.abs(rnd(i + 900))) * W, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = '#f2efe6'; g.fillRect(0.1 * W, 0.45 * H, 0.8 * W * p, 0.02 * H);
+    g.font = `bold ${Math.round(0.09 * H)}px sans-serif`; g.textAlign = 'center';
+    g.fillText(helm.options.title || 'CODE SHOT', W / 2, 0.38 * H);
+    g.font = `${Math.round(0.05 * H)}px monospace`;
+    g.fillText(t.toFixed(2) + ' s', W / 2, 0.6 * H);
+  };
+  window.READY = true;
+})();
+</script></body></html>

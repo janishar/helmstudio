@@ -5,6 +5,7 @@ sink: its text becomes the run's answer, sent on the terminal status)."""
 
 import io
 import wave
+from pathlib import Path
 
 from PIL import Image
 
@@ -60,7 +61,8 @@ def _wav(ctx, audio: dict) -> tuple[bytes, dict]:
 
 
 def output(ctx, params: dict, inputs: dict) -> dict:
-    """Store the input as an output of the run: an Image as a PNG; a Video value ({mp4: bytes, poster: PIL image,
+    """Store the input as an output of the run: an Image as a PNG; a Video value ({mp4: bytes (API 1.136: or path, the
+    file on disk, streamed), poster: PIL image,
     frames, fps, has_audio[, last: PIL image, stream: defs videoStream, source_map: defs sourceMap]}) as its MP4
     with the poster (frame 0) and the last frame as PNGs beside it (an image or a poster also with its thumbnail, API
     1.48); an Audio value ({wav, sample_rate,
@@ -90,7 +92,8 @@ def output(ctx, params: dict, inputs: dict) -> dict:
     video = {"duration_s": media["frames"] / media["fps"], "fps": media["fps"], "frames": media["frames"],
              "has_audio": media["has_audio"]} | ({"stream": media["stream"]} if media.get("stream") else {})  # fmt: skip
     last, png = media.get("last"), _png(poster)
-    ctx.output(media["mp4"], ext="mp4", kind="video", width=poster.width, height=poster.height, video=video,
+    data = media["mp4"] if "mp4" in media else Path(media["path"])  # API 1.136: a long clip stays on disk
+    ctx.output(data, ext="mp4", kind="video", width=poster.width, height=poster.height, video=video,
                poster=png, last=_png(last) if last is not None else None, thumb=thumb(poster, len(png)),
                source_map=media.get("source_map"))  # fmt: skip
     return {}

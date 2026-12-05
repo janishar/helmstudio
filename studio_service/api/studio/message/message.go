@@ -80,6 +80,22 @@ type Progress struct {
 	EtaS  *float64 `json:"eta_s"`
 	// API 1.36: which of the node's phases it is in
 	PhaseID *string `json:"phase_id"`
+	// API 1.136: a chunked render's chunk and the chunks stored so far (a code shot)
+	Chunk      *Chunk      `json:"chunk"`
+	ChunksDone []ChunkDone `json:"chunks_done"`
+}
+
+// Chunk is a chunked render's chunk k of Of (API 1.136).
+type Chunk struct {
+	K  int `json:"k"`
+	Of int `json:"of"`
+}
+
+// ChunkDone is one stored chunk of a chunked render (API 1.136).
+type ChunkDone struct {
+	K      int    `json:"k"`
+	Key    string `json:"key"`
+	SHA256 string `json:"sha256"`
 }
 
 // Output is evt.run.output's data.

@@ -114,7 +114,7 @@ make -C contract_tests check-contracts   # exit 1 on any failure
 Host and env names are lower-case letters and digits (one subject token each). The fake runner is host `fake`,
 env `fake`; the native torch runner is host `mac`, env `torch` (durable `runner-mac-torch`, subject `cmd.run.mac.torch`);
 the native MLX runner is host `mac`, env `mlx` (durable `runner-mac-mlx`, subject `cmd.run.mac.mlx`, registry keys
-`mac.mlx.*`, hosts key `mac.mlx`, unload subject `runner.unload.mac.mlx`): two processes, one GPU and one memory budget (Two envs on one host: the hand-over). From API 1.21 a third, the native runner (env `native`: durable `runner-mac-native`, subject `cmd.run.mac.native`, registry keys `mac.native.*`, hosts key `mac.native`, unload subject `runner.unload.mac.native`, NATS user `runner_mac_native`), shares that GPU and budget; the hand-over's rules are written for any number of envs on a host. From API 1.18 a remote GPU host joins the same way (host `gcp`, env `torch`: `cmd.run.gcp.torch`, durable `runner-gcp-torch`, NATS user `runner_gcp_torch`; A remote GPU host), with its own budget (Hosts with a discrete GPU; Several hosts). The envelope `type` is the kind of message, never the subject.
+`mac.mlx.*`, hosts key `mac.mlx`, unload subject `runner.unload.mac.mlx`): two processes, one GPU and one memory budget (Two envs on one host: the hand-over). From API 1.21 a third, the native runner (env `native`: durable `runner-mac-native`, subject `cmd.run.mac.native`, registry keys `mac.native.*`, hosts key `mac.native`, unload subject `runner.unload.mac.native`, NATS user `runner_mac_native`), shares that GPU and budget; the hand-over's rules are written for any number of envs on a host. From API 1.136 a fourth, the code runner (env `code`: durable `runner-mac-code`, subject `cmd.run.mac.code`, NATS user `runner_mac_code`; Code shots) draws code shots. From API 1.18 a remote GPU host joins the same way (host `gcp`, env `torch`: `cmd.run.gcp.torch`, durable `runner-gcp-torch`, NATS user `runner_gcp_torch`; A remote GPU host), with its own budget (Hosts with a discrete GPU; Several hosts). The envelope `type` is the kind of message, never the subject.
 
 ## How the pieces meet
 
@@ -1405,6 +1405,68 @@ first** (board docs/mock/Upscale.dc.html frames 3C and 5E).
 - **Tools**: `upscale`'s `timeline {timeline_id}` (size canvas the sequence's; then `edit_timeline`'s `replace
   {clip, take_id}` is Use on clip); `export_timeline`'s `upscale {model}` (helm mcp). Menu id `clip.upscale`
   (tools/actions.json, on clip).
+
+## Code shots (API 1.136; plan 59 phase 1, owner 2026-12-06 "plan the feature", board docs/mock/CodeShots.dc.html; normative)
+
+A **code shot** is a video take drawn by code: a static page whose `render(t)` draws the picture at second `t`, drawn
+frame by frame by a headless browser and encoded with ffmpeg. Phase 1 is the render path only (a bundle in the object
+store becomes a take, in chunks, resumable); the writer, the workspace, Create and Edit come in later phases (plan 59).
+
+- **The page contract.** `window.DUR` (seconds); `window.render(t)` pure: the same `t` gives the same picture, any
+  `t` in any order, no clock, no state kept between frames (chunks start anywhere); `window.READY = true` once fonts
+  and pictures are loaded (60 s cap); optional `window.EV` (`[{t, type}]`: cues for sound) and `window.TEXTS(t)` (every
+  text on screen with its box). The page reads `helm.json` from its own origin at load: `{width, height, fps,
+  duration_s, dim, seed, supersample, options, texts, inputs}`, and draws in relative units (fractions of the size,
+  times as fractions of `DUR`), so a new size, fps, length, options or texts need no new code. Other page globals
+  live in one `helm` object (a global named like a browser interface, `window.GPU`, breaks the capture). Random
+  numbers are seeded from `seed`; grain is added by the encoder, never drawn.
+- **The bundle** (`code/manifest.schema.json`, fixtures `fixtures/code/`): a zip of `index.html`, its files and
+  `manifest.json` at the root: `format` 1, `entry`, `width` × `height` one of 1920×1080, 1080×1920, 1080×1080,
+  1280×720, 3840×2160, 2160×3840, `fps` 24, 25, 30 or 60, `duration_s` 2-1200, `dim` `2d` | `3d`, `seed`, `style`
+  `{pack, name, version}`, `writer` (null for a re-render), `libs`, `files` `[{path, bytes, sha256}]` (plain relative
+  paths, at most 300 files, 200 MB packed; no `..`, no leading `/`, no links), `inputs`, `options`, `options_schema`,
+  `texts`, optional `segments`, `events`, `draw_ms`. Bundles live under `u/<owner_id>/code/<run_id>/`.
+- **The `code` family** (`fixtures/registry/code.{nodes,workflows,models}.valid.json`; runner env `code`, the Mac's
+  `packs/code`): `code/render` (`bundle` string, set by studio only; `style` string; `options`: type `options`, a flat
+  map of the style's option names to scalars, defs `optionsValue`, default `{}`, never one of a ref value's field
+  names; `width` and `height` int with `values`, a pair outside the six sizes is `<w> × <h> is not a code shot size`;
+  `fps` 24, 25, 30, 60; `frames` 48-72000, `Under 2 s` below `2 × fps`, `Over 20 min` above `1200 × fps`; `music` rows
+  of at most one audio take → `video`: Video; phases `write`, `preview`, `fix`, `render`; `uses: []`, peak_gb `0.5 + 8
+  × (0.3 + 0.14 × MP)`). Workflow `code-shot` (Code, video, action `Code`). The fake: `echo/code` (workflow
+  `echo-code`), the same params plus `fail_chunk`: a fixed test-pattern clip at the size, fps and length asked, made
+  in two chunks through the same chunk store as the real one; `fail_chunk` k > 0 fails chunk k (`Chunk <k> failed:
+  made to fail`).
+- **Studio** (phase 1): a client never sets `bundle` (`POST /v1/studio/runs` or `…/runs/plan` with a non-empty
+  `bundle` on a `code/render` or `echo/code` node is 422 `bundle: set by studio`; plan 59 phase 2 makes studio its only
+  writer; a `bundle` wired from another node is refused the same); a workflow with such a node is not listed in `GET /v1/studio/workflows` and is never a "Use in…" offer
+  (`GET …/workflows/{id}` still answers it), until Create shows Code (plan 59 phase 3).
+- **The env `code`** (host `mac`: durable `runner-mac-code`, subject `cmd.run.mac.code`, registry keys `mac.code.*`,
+  hosts key `mac.code`, unload subject `runner.unload.mac.code`, NATS user `runner_mac_code`, health port 8094; the Mac
+  app's 8194): the runner core plus Playwright (uv project `runner_service/envs/code`, no torch, no weights), drawing
+  with Playwright's pinned `chromium-headless-shell` (fetched on first use into the runner's cache). It shares the host
+  and its budget as any env (Two envs on one host: the hand-over).
+- **The render** (`code/render`): the bundle key must be under the run owner's `u/<owner_id>/code/` and end in `.zip`
+  (`Bundle not yours`; empty: `No bundle`); the zip (at most 300 entries, no `..`, absolute or link entries:
+  `Bundle broken`) and every file's SHA-256 against the manifest (`Bundle changed`); 3D only on a GPU host (`3D needs
+  a GPU host`). The page is served on the made-up origin `https://bundle.helm/` by the runner itself (no port); every
+  other request is aborted, WebSockets and service workers refused; the browser runs with its own sandbox on, a dead
+  proxy (`--proxy-server=127.0.0.1:9 --proxy-bypass-list=<-loopback>`), DNS to nothing, `--webrtc-ip-handling-policy` and
+  `--force-webrtc-ip-handling-policy` both `disable_non_proxied_udp` (the headless shell honours only the second) and
+  `RTCPeerConnection` deleted by an init script, a fresh profile per run. Frames split
+  into **chunks** of `clamp(length ÷ workers, 2 s, 30 s)`; W workers (one browser each; the host's setting, lowered
+  until `0.5 + W × (0.3 + 0.14 × MP)` (3D `0.4 + 0.15 × MP`) fits the run's `budget_gb`) take chunks in order, call
+  `render(t)` per frame and pipe a JPEG (q 90) screenshot into one libx264 encoder per chunk (`veryfast`, CRF 16,
+  `-threads 2`, yuv420p, BT.709, closed GOP of 2 s). Each finished chunk is stored at
+  `u/<owner_id>/code/<run_id>/chunks/<k>.mp4` (k from 1) and listed in `chunks/index.json` (the chunk layout's
+  fingerprint and each chunk's SHA-256); the run's progress carries `chunk {k, of}` and `chunks_done [{k, key,
+  sha256}]`, phase `render chunk k/K · n/frames`. The chunks are joined by stream copy (the frame count checked), the
+  music muxed (cut to the length, faded out over its last second when longer) and the take stored. **Resume**: a
+  later attempt of the same run (Several hosts: a lost lease) keeps every chunk the index lists with the same
+  fingerprint whose stored bytes still hash to its SHA-256, and renders only the others. **Caps**: 5 s a frame (10 s
+  at 4K: `Too slow: <n> s on one frame`), READY within 60 s (`Page not ready in 60 s`), a page error at load (`Page
+  error: <first line>`), a chunk at most `60 + 4 ×` its planned seconds (`Chunk <k> failed: over <n> s`), the browsers'
+  memory past the plan + 50 % (`Chunk <k> failed: over <n> GB`); any cap fails the run with its reason, and Stop kills
+  the browsers and encoders.
 
 ## Video (API 1.11, M4 stage A; 1.12, M4 stage B)
 

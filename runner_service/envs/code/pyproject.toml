@@ -1,0 +1,28 @@
+# The code runner env (plan 59, contracts/README.md "Code shots"; docs/plan/14-dependencies.md: one lockfile per runner
+# env): the runner core's dependencies (as ../../pyproject.toml) plus Playwright for the code pack, which draws code
+# shots in Playwright's chromium-headless-shell (fetched on first use into the runner's cache: make code-render). No
+# torch, no MLX, no weights. Used from runner_service/:
+#   uv sync --project envs/code   ·   uv run --project envs/code python main.py   (RUNNER_ENV=code)
+[project]
+name = "helmstudio-runner-code"
+version = "0.3.0"
+description = "helmstudio runner_service, env code (host mac): code shots"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "nats-py>=2.16.0",
+    "jsonschema>=4.26.0",
+    "boto3>=1.44.3",
+    "pillow>=13.0.0",
+    "pyyaml>=6.0.3",
+    "huggingface-hub>=2.4.0,<3",  # imported by the core (core/download.py); the code env downloads nothing
+    "numpy>=2.5.4",  # the goldens' frame compare (tests) and the core's media helpers
+    "playwright==1.64.1",  # the same as web's @playwright/test: Chromium build 1248 serves both (plan 59 calls)
+    "psutil>=7.2.2",  # the browsers' memory watch
+]
+
+[dependency-groups]
+dev = ["pytest>=9.2.0", "pytest-asyncio>=1.5.0", "ruff==0.17.5"]
+
+[tool.uv]
+package = false
+required-version = "==0.13.8"

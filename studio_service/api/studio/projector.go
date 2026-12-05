@@ -188,6 +188,12 @@ func applyProgress(ctx context.Context, tx pgx.Tx, run model.Run, event *gen.Mes
 	if data.PhaseID != nil {
 		progress["phase_id"] = *data.PhaseID
 	}
+	if data.Chunk != nil { // API 1.136: a code shot's chunks; a chunk key outside the owner's prefix drops the list
+		progress["chunk"] = data.Chunk
+		if !slices.ContainsFunc(data.ChunksDone, func(c message.ChunkDone) bool { return !common.Owns(run.OwnerID, c.Key) }) {
+			progress["chunks_done"] = data.ChunksDone
+		}
+	}
 	_, err := tx.Exec(ctx, `UPDATE runs SET progress = $2, updated_at = clock_timestamp() WHERE id = $1`, run.ID, progress)
 	return progress, err
 }

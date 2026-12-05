@@ -47,6 +47,36 @@
       }
     },
     {
+      "id": "echo-code",
+      "title": "Code (fake)",
+      "family": "echo",
+      "env": "fake",
+      "media": "video",
+      "action": "Code",
+      "nodes": {
+        "render": {
+          "kind": "echo/code",
+          "params": {
+            "bundle": "",
+            "style": "",
+            "options": {},
+            "width": 1280,
+            "height": 720,
+            "fps": 24,
+            "frames": 96,
+            "music": [],
+            "fail_chunk": 0
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "render.video"
+          }
+        }
+      }
+    },
+    {
       "id": "echo-image-to-video",
       "title": "Echo image to video",
       "family": "echo",

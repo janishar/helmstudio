@@ -1,0 +1,47 @@
+# Code shots (plan 59, API 1.136, contracts/README.md "Code shots"): a video drawn by a page's render(t). The runner env
+# `code` (uv project envs/code: the runner core plus Playwright, no torch) draws a static render bundle in Playwright's
+# chromium-headless-shell (Metal), in parallel chunks, each piped into its own libx264 encoder; the chunks are kept in
+# the object store (a retry renders only the missing ones), joined by stream copy, the music muxed. No weights: no
+# variants, no model node (`uses: []`). Generates exactly the canonical code fixtures
+# (contracts/fixtures/registry/code.*.valid.json; tests/test_code.py).
+id: code-render
+family: code
+title: Code shot
+media: [video]
+runtimes:
+  code: {env: code, devices: [mps]}   # Metal only so far; NVIDIA (`--use-angle=vulkan`) is plan 59 phase 7
+stages:
+  render:
+    title: Render
+    component: browser
+    help: "Draws the page frame by frame in a headless browser, in parallel chunks, and encodes them. Set by studio."
+    uses: []
+    inputs: {}
+    outputs: {video: Video}
+    params:
+      bundle: {type: string, label: Bundle, default: "", max: 300,
+               help: "The render bundle's key; set by studio only."}
+      style: {type: string, label: Style, default: "", max: 140, help: "pack/name@version."}
+      options: {type: options, label: Options, default: {}, help: "The style's option values."}
+      width: {type: int, label: Width, default: 1920, min: 1080, max: 3840, values: [1080, 1280, 1920, 2160, 3840],
+              rules: [{when: "width * height != 2073600 && width * height != 1166400 && width * height != 921600 && width * height != 8294400",
+                       error: "{width} × {height} is not a code shot size"}]}
+      height: {type: int, label: Height, default: 1080, min: 720, max: 3840, values: [720, 1080, 1920, 2160, 3840]}
+      fps: {type: int, label: fps, default: 24, min: 24, max: 60, values: [24, 25, 30, 60]}
+      frames: {type: int, label: Frames, default: 240, min: 48, max: 72000,
+               rules: [{when: "frames < fps * 2", error: "Under 2 s"}, {when: "frames > fps * 1200", error: "Over 20 min"}],
+               help: "The length in frames at fps: 2 s to 20 min."}
+      music: {type: rows, label: Music, default: [], min: 0, max: 1, item: {audio: {type: media, label: Music, default: null, accepts: [audio], max_s: 1200}},
+              help: "An audio take, cut or faded to the length."}
+    phases: [{id: write, label: Writing}, {id: preview, label: Preview}, {id: fix, label: Fixing},
+             {id: render, label: Rendering}]
+    # plan 59 phase 0 (docs/research/code-shots-poc.md): 2D at 8 workers, encoders included; 3D at 6 workers plans
+    # less. ponytail: the host's worker count is not a param, so this is the owner's Mac's; the runner lowers its
+    # workers until its own plan fits the run's budget_gb
+    peak_gb: "0.5 + 8 * (0.3 + 0.14 * width * height / 1e6)"
+    stall_s: 300
+
+# The assistant's recipes (API 1.71): plan 59 phase 2 gives the Assistant the code shot tools; none runs this yet
+recipes:
+  - {name: code-default, title: Code shot (defaults), workflow: code-shot, params: {render.fps: 24},
+     note: "Set by studio with a bundle; never run by hand."}

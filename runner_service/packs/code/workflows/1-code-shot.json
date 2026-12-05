@@ -1,0 +1,29 @@
+{
+  "id": "code-shot",
+  "title": "Code",
+  "family": "code",
+  "env": "code",
+  "media": "video",
+  "action": "Code",
+  "nodes": {
+    "render": {
+      "kind": "code/render",
+      "params": {
+        "bundle": "",
+        "style": "",
+        "options": {},
+        "width": 1920,
+        "height": 1080,
+        "fps": 24,
+        "frames": 240,
+        "music": []
+      }
+    },
+    "output": {
+      "kind": "output",
+      "in": {
+        "media": "render.video"
+      }
+    }
+  }
+}

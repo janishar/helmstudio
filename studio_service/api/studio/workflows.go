@@ -210,8 +210,9 @@ func (s *Service) ListWorkflows(ctx context.Context, caller common.Caller, sourc
 		return false
 	}
 	keep := func(workflow dto.Workflow) {
-		// text workflows are internal; from API 1.122 so are Revoice's (their own routes and dialog)
-		if workflow.Media != "text" && !registry.IsRevoice(workflow.Nodes) && fits(workflow) {
+		// text workflows are internal; from API 1.122 so are Revoice's (their own routes and dialog); from 1.136 code
+		// shots until Create shows them (plan 59 phase 3)
+		if workflow.Media != "text" && !registry.IsRevoice(workflow.Nodes) && !registry.IsCode(workflow.Nodes) && fits(workflow) {
 			out.Workflows = append(out.Workflows, workflow)
 		}
 	}
@@ -264,7 +265,9 @@ func (s *Service) offerable(ctx context.Context, caller common.Caller, mine bool
 		}
 		nodes, _ := json.Marshal(graph)
 		probe := model.Run{WorkflowID: workflow.ID, Env: workflow.Env, Nodes: nodes}
-		if _, _, reason := eligible(s.registry, s.registry.Hosts(), probe, now); reason == "" && !registry.IsText(workflow.Nodes) {
+		// API 1.136: a code shot is never an offer (contracts/README.md, Code shots)
+		if _, _, reason := eligible(s.registry, s.registry.Hosts(), probe, now); reason == "" && !registry.IsText(workflow.Nodes) &&
+			!registry.IsCode(workflow.Nodes) {
 			out = append(out, workflow)
 		}
 	}
@@ -277,7 +280,7 @@ func (s *Service) offerable(ctx context.Context, caller common.Caller, mine bool
 		for _, row := range rows {
 			doc := rowDoc(row)
 			schemas := s.schemasOf(doc.Nodes)
-			if media := workflowMedia(doc.Nodes, schemas); media != "text" {
+			if media := workflowMedia(doc.Nodes, schemas); media != "text" && !registry.IsCode(doc.Nodes) {
 				out = append(out, registry.Workflow{ID: row.ID, Title: doc.Title, Family: doc.Family, Env: doc.Env,
 					Media: media, Nodes: doc.Nodes, Studio: row.Studio, NodeSchemas: schemas})
 			}

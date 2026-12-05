@@ -1,0 +1,31 @@
+{
+  "type": "evt.run.progress",
+  "version": 1,
+  "id": "6f1c2d3e-4b5a-4c7d-8e9f-000000000006",
+  "job_id": "3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b35",
+  "owner_id": "7d1e5c2a-9b3f-4e8d-a1c6-2f4b8e9d0a13",
+  "occurred_at": "2026-12-06T23:15:37Z",
+  "trace": {
+    "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+  },
+  "data": {
+    "seq": 7,
+    "node": "render",
+    "step": 1440,
+    "of": 2880,
+    "phase": "render chunk 2/4 \u00b7 1440/2880",
+    "phase_id": "render",
+    "chunk": {
+      "k": 0,
+      "of": 4
+    },
+    "chunks_done": [
+      {
+        "k": 1,
+        "key": "u/7d1e5c2a-9b3f-4e8d-a1c6-2f4b8e9d0a13/code/3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b35/chunks/1.mp4",
+        "sha256": "9f2c1e0b7a6d5c4b3a2918f7e6d5c4b3a2918f7e6d5c4b3a2918f7e6d5c4b3a2"
+      }
+    ],
+    "eta_s": 42
+  }
+}

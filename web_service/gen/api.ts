@@ -4323,8 +4323,12 @@ export interface components {
         RowItem: {
             [key: string]: components["schemas"]["ScalarValue"] | components["schemas"]["ImageRef"] | components["schemas"]["MediaRef"] | components["schemas"]["LoraRef"] | components["schemas"]["VoiceRef"];
         };
-        /** @description a scalar; an `image` param: ImageRef or null; a `rows` param: an ordered list of items; from 1.19 a `media` param: MediaRef or null, a `span` param: SpanValue or null; from 1.30 a `voice` param: VoiceRef or null */
-        ParamValue: components["schemas"]["ScalarValue"] | components["schemas"]["ImageRef"] | components["schemas"]["MediaRef"] | components["schemas"]["SpanValue"] | components["schemas"]["VoiceRef"] | components["schemas"]["RowItem"][];
+        /** @description a scalar; an `image` param: ImageRef or null; a `rows` param: an ordered list of items; from 1.19 a `media` param: MediaRef or null, a `span` param: SpanValue or null; from 1.30 a `voice` param: VoiceRef or null; from 1.136 an `options` param: OptionsValue */
+        ParamValue: components["schemas"]["ScalarValue"] | components["schemas"]["ImageRef"] | components["schemas"]["MediaRef"] | components["schemas"]["SpanValue"] | components["schemas"]["VoiceRef"] | components["schemas"]["OptionsValue"] | components["schemas"]["RowItem"][];
+        /** @description from 1.136, an `options` param's value (a name is never one of a take, range, voice or LoRA value's fields): a style's option names to scalars (messages/defs optionsValue; contracts/README.md, Code shots); {} = every option at its default */
+        OptionsValue: {
+            [key: string]: string | number | boolean;
+        };
         /**
          * @description One form field. `int`/`float`/`seed`: `min`/`max` bound the value, `step` is the increment; `string`/`text`
          *     (multi-line): `min`/`max` bound the length; `enum`: one of `enum`; `bool`: a switch. `seed`: an int where null
@@ -4365,11 +4369,13 @@ export interface components {
          *     dialogue script (`@handle: text` or `@handle (style): text` per line, an empty line a longer pause) that studio
          *     expands at create time into the same node's rows param `lines` (items `{voice, text, style, pause_s}`, each
          *     voice the element's `voice_id`); the composer draws it as the script editor with each line's speaker.
+         *     From 1.136 (contracts/README.md, Code shots): `options`: a style's option values (`OptionsValue`, default
+         *     `{}`), checked against the style's options; it takes no wire.
          */
         ParamSchema: {
             name: string;
             /** @enum {string} */
-            type: "int" | "float" | "bool" | "string" | "text" | "enum" | "seed" | "image" | "rows" | "frames" | "media" | "span" | "voice";
+            type: "int" | "float" | "bool" | "string" | "text" | "enum" | "seed" | "image" | "rows" | "frames" | "media" | "span" | "voice" | "options";
             /**
              * @description from 1.32, text only: a dialogue script expanded into the node's `lines` (contracts/README.md, Dialogue: scripts)
              * @constant
@@ -5653,6 +5659,17 @@ export interface components {
             phase_id?: string;
             /** @description estimated seconds until the run finishes */
             eta_s?: number;
+            /** @description from 1.136, a chunked render (a code shot): the chunk k of `of` this step belongs to (contracts/README.md, Code shots) */
+            chunk?: {
+                k: number;
+                of: number;
+            };
+            /** @description from 1.136: every chunk stored so far (a resumed run's kept ones included); a retry renders only the others */
+            chunks_done?: {
+                k: number;
+                key: string;
+                sha256: string;
+            }[];
         };
         RunOutput: {
             index: number;

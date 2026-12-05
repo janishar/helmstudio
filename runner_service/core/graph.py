@@ -33,6 +33,8 @@ log = logging.getLogger("graph")
 
 GPU = ThreadPoolExecutor(1, thread_name_prefix="gpu")  # every node and every load runs on this one thread
 SEED_MAX = 2**53 - 1
+OPTION = re.compile(r"[a-z][a-z0-9_]{0,63}")  # an options param's names (API 1.136), never a ref value's fields:
+NOT_OPTIONS = {"take_id", "key", "url", "in", "out", "start", "end", "voice_id", "lora_id", "crop", "item_id"}
 
 
 class RunError(Exception):
@@ -112,10 +114,13 @@ class Ctx:
 
     - `check()`: a cancel point (raises Cancelled, or RunError when the runner shuts down); also feeds the stall
       watchdog;
-    - `progress(step, of, phase=None)`: step `step` of `of` of the running node is done;
+    - `progress(step, of, phase=None, phase_id=None, **chunks)`: step `step` of `of` of the running node is done
+      (API 1.136: a chunked render adds `chunk={k, of}` and `chunks_done=[{k, key, sha256}]`);
     - `output(data, ext=, kind=, width=, height=[, video=, poster=])`: store the run's next output;
     - `component(model, name)`: the loaded component of a Model handle, through the residency manager;
-    - `device`, `owner`, `seed` (the run's resolved seed or None), `node` (the running node id);
+    - `device`, `owner`, `seed` (the run's resolved seed or None), `node` (the running node id), `run_id` and
+      `budget_gb` (the memory the run was released with, None when studio sent none: API 1.136, a code render's
+      workers);
     - `fetch(key, limit, etag)`: the core's object-store read for Image params (core.images), set by the consumer;
     - `resolved`: `<node>.<param>` → the frames an "auto" length became (a video output's frame count)."""
 
@@ -123,6 +128,7 @@ class Ctx:
         self._progress, self._output, self._check = progress, output, check
         self.owner, self.residency, self.device, self.loop = owner, residency, device, loop
         self.node, self.impl, self.seed = "", None, None
+        self.run_id, self.budget_gb = "", None
         self.fetch = None  # async (key, limit) -> bytes | None
         self.store = None  # the object store (storage.Store), set by the consumer: `put` writes through it
         self.answer: dict | None = None  # a text workflow's answer record (defs answer), set by the `answer` node
@@ -146,8 +152,9 @@ class Ctx:
         self.alive = time.monotonic()
         self._check()
 
-    def progress(self, step: int, of: int, phase: str | None = None, phase_id: str | None = None) -> None:
-        """One step of the node; `phase_id` (API 1.36) names one of the node's model.yaml `phases`."""
+    def progress(self, step: int, of: int, phase: str | None = None, phase_id: str | None = None, **chunks) -> None:
+        """One step of the node; `phase_id` (API 1.36) names one of the node's model.yaml `phases`; `chunks` (API
+        1.136) a chunked render's `chunk` and `chunks_done`."""
         now = time.monotonic()
         self.alive = now
         if self._phase[:2] != (
@@ -160,7 +167,8 @@ class Ctx:
         # ponytail: the ETA of this node's phase only, from its own pace; history-based ETA is later
         elapsed = now - self._phase[2]
         eta = round(elapsed / step * (of - step), 1) if step and elapsed > 0 else None
-        self._call(self._progress(self.node, step, of, phase, eta, **({"phase_id": phase_id} if phase_id else {})))
+        extra = ({"phase_id": phase_id} if phase_id else {}) | {k: v for k, v in chunks.items() if v is not None}
+        self._call(self._progress(self.node, step, of, phase, eta, **extra))
 
     def output(
         self,
@@ -265,6 +273,10 @@ def _check_param(spec: dict, value) -> str | None:
         return None if value["start"] < value["end"] else ": start must be before end"
     if t == "rows":
         return _check_rows(spec, value)
+    if t == "options":  # API 1.136 (README, Code shots): a flat map of a style's option names to scalars
+        ok = isinstance(value, dict) and len(value) <= 12 and all(
+            isinstance(k, str) and OPTION.fullmatch(k) and k not in NOT_OPTIONS and isinstance(x, (str, int, float, bool)) for k, x in value.items())  # fmt: skip
+        return None if ok else "must be a flat map of up to 12 option names to values"
     if t == "bool":
         return None if isinstance(value, bool) else "must be a bool"
     if t == "frames":  # contracts/README.md, Video: Params (and auto length where declared)
@@ -996,7 +1008,8 @@ async def run(nodes: dict, impls: dict, schemas: dict, ctx: Ctx, cache: Cache) -
         params |= upstream_params  # a wired value param gets the upstream value
         outs = await loop.run_in_executor(GPU, job, nid, impl, params, inputs)
         log.info("%s: ran in %.1f s", nid, time.monotonic() - ctx.started)
-        if not uncached:
+        # a value backed by a file on disk (a code render's Video `path`) is never cached: the file goes with its run
+        if not uncached and not any(isinstance(v, dict) and "path" in v for v in outs.values()):
             cache[k[nid]] = outs
         done[nid] = outs
         report(nid, impl, outs)

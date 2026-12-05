@@ -16,7 +16,8 @@ BASE = "https://helmstudio.local/contracts/"
 def _registry() -> Registry:
     """The contract schemas from gen/, loaded once."""
     resources = []
-    for p in [*GEN.glob("messages/*.schema.json"), GEN / "registry.schema.json"]:
+    # API 1.136: code/manifest.schema.json, a code shot's render bundle (packs/code)
+    for p in [*GEN.glob("messages/*.schema.json"), GEN / "registry.schema.json", *GEN.glob("code/*.schema.json")]:
         schema = json.loads(p.read_text())
         resources.append((schema["$id"], Resource.from_contents(schema)))
     return Registry().with_resources(resources)

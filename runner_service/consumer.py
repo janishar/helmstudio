@@ -19,6 +19,7 @@ import logging
 import mimetypes
 import os
 import time
+from pathlib import Path
 
 from core import graph
 from core.graph import GPU, Cache, Cancelled, Ctx, RunError
@@ -129,6 +130,7 @@ class Consumer:
             device=self.device,
         )
         ctx.seed = resolved.get("seed")
+        ctx.run_id, ctx.budget_gb = run_id, data.get("budget_gb")
         ctx.fetch = self.store.get
         ctx.store = self.store
         ctx.loras = self.loras
@@ -158,9 +160,14 @@ class Consumer:
                             await self.store.put(pkey, png, "image/png")
                             meta["video"] = meta["video"] | {name: {"key": pkey, "width": meta["width"],
                                                                     "height": meta["height"], "bytes": len(png)}}  # fmt: skip
-                    await self.store.put(key, body, CONTENT_TYPES.get(ext) or mimetypes.types_map[f".{ext}"])
+                    ctype = CONTENT_TYPES.get(ext) or mimetypes.types_map[f".{ext}"]
+                    if isinstance(body, Path):  # API 1.136: a file on disk (a code shot), streamed in parts
+                        sizes.append((await self.store.upload(key, body, ctype))[0])
+                    else:
+                        await self.store.put(key, body, ctype)
 
                 # an upload still going after SAVING s says so: progress step 1 of 1, phase "saving" (a slow link)
+                sizes: list[int] = []
                 up = asyncio.create_task(upload())
                 if not (await asyncio.wait({up}, timeout=SAVING))[0]:
                     try:
@@ -168,6 +175,9 @@ class Consumer:
                     except Exception:
                         log.warning("run %s: could not report saving", run_id, exc_info=True)
                 await up
+                if sizes:  # a file: no md5 of it here (studio hashes the take when it is first used)
+                    await events.output(index=index, key=key, bytes=sizes[0], seed=ctx.seed, **meta)
+                    return
                 # the S3 ETag of this single-part PUT, off the loop (a large body takes a while)
                 etag = await asyncio.to_thread(lambda: hashlib.md5(body).hexdigest())
                 await events.output(index=index, key=key, bytes=len(body), etag=etag, seed=ctx.seed, **meta)

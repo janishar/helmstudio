@@ -47,6 +47,7 @@
           ],
           "outputs": [],
           "envs": [
+            "code",
             "fake",
             "mlx",
             "native",
@@ -1709,6 +1710,159 @@
             "fake"
           ],
           "peak_gb": "0.01"
+        },
+        {
+          "kind": "echo/code",
+          "title": "Code shot (fake)",
+          "family": "echo",
+          "params": [
+            {
+              "name": "bundle",
+              "type": "string",
+              "label": "Bundle",
+              "default": "",
+              "max": 300,
+              "help": "Set by studio only."
+            },
+            {
+              "name": "style",
+              "type": "string",
+              "label": "Style",
+              "default": "",
+              "max": 140
+            },
+            {
+              "name": "options",
+              "type": "options",
+              "label": "Options",
+              "default": {}
+            },
+            {
+              "name": "width",
+              "type": "int",
+              "label": "Width",
+              "default": 1280,
+              "min": 1080,
+              "max": 3840,
+              "values": [
+                1080,
+                1280,
+                1920,
+                2160,
+                3840
+              ],
+              "rules": [
+                {
+                  "when": "width * height != 2073600 && width * height != 1166400 && width * height != 921600 && width * height != 8294400",
+                  "error": "{width} × {height} is not a code shot size"
+                }
+              ]
+            },
+            {
+              "name": "height",
+              "type": "int",
+              "label": "Height",
+              "default": 720,
+              "min": 720,
+              "max": 3840,
+              "values": [
+                720,
+                1080,
+                1920,
+                2160,
+                3840
+              ]
+            },
+            {
+              "name": "fps",
+              "type": "int",
+              "label": "fps",
+              "default": 24,
+              "min": 24,
+              "max": 60,
+              "values": [
+                24,
+                25,
+                30,
+                60
+              ]
+            },
+            {
+              "name": "frames",
+              "type": "int",
+              "label": "Frames",
+              "default": 96,
+              "min": 48,
+              "max": 72000,
+              "rules": [
+                {
+                  "when": "frames < fps * 2",
+                  "error": "Under 2 s"
+                },
+                {
+                  "when": "frames > fps * 1200",
+                  "error": "Over 20 min"
+                }
+              ]
+            },
+            {
+              "name": "music",
+              "type": "rows",
+              "label": "Music",
+              "default": [],
+              "min": 0,
+              "max": 1,
+              "item": {
+                "audio": {
+                  "type": "media",
+                  "label": "Music",
+                  "default": null,
+                  "accepts": [
+                    "audio"
+                  ],
+                  "max_s": 1200
+                }
+              }
+            },
+            {
+              "name": "fail_chunk",
+              "type": "int",
+              "label": "Fail chunk",
+              "default": 0,
+              "min": 0,
+              "max": 64
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "video",
+              "type": "Video"
+            }
+          ],
+          "help": "Fake code render: a test pattern at the size, fps and length asked, in two chunks; fail_chunk k fails chunk k.",
+          "phases": [
+            {
+              "id": "write",
+              "label": "Writing"
+            },
+            {
+              "id": "preview",
+              "label": "Preview"
+            },
+            {
+              "id": "fix",
+              "label": "Fixing"
+            },
+            {
+              "id": "render",
+              "label": "Rendering"
+            }
+          ],
+          "peak_gb": "0.01",
+          "envs": [
+            "fake"
+          ]
         }
       ]
     },
@@ -5239,6 +5393,162 @@
           "peak_gb": "7 + 0.18 * width * height / 1e6 * 125 if tiles == 'on' else max(30, 7 + 0.26 * width * height / 1e6 * 125)",
           "envs": [
             "native"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "code",
+      "title": "Code shot",
+      "nodes": [
+        {
+          "kind": "code/render",
+          "title": "Render",
+          "family": "code",
+          "params": [
+            {
+              "name": "bundle",
+              "type": "string",
+              "label": "Bundle",
+              "default": "",
+              "max": 300,
+              "help": "The render bundle's key; set by studio only."
+            },
+            {
+              "name": "style",
+              "type": "string",
+              "label": "Style",
+              "default": "",
+              "max": 140,
+              "help": "pack/name@version."
+            },
+            {
+              "name": "options",
+              "type": "options",
+              "label": "Options",
+              "default": {},
+              "help": "The style's option values."
+            },
+            {
+              "name": "width",
+              "type": "int",
+              "label": "Width",
+              "default": 1920,
+              "min": 1080,
+              "max": 3840,
+              "values": [
+                1080,
+                1280,
+                1920,
+                2160,
+                3840
+              ],
+              "rules": [
+                {
+                  "when": "width * height != 2073600 && width * height != 1166400 && width * height != 921600 && width * height != 8294400",
+                  "error": "{width} × {height} is not a code shot size"
+                }
+              ]
+            },
+            {
+              "name": "height",
+              "type": "int",
+              "label": "Height",
+              "default": 1080,
+              "min": 720,
+              "max": 3840,
+              "values": [
+                720,
+                1080,
+                1920,
+                2160,
+                3840
+              ]
+            },
+            {
+              "name": "fps",
+              "type": "int",
+              "label": "fps",
+              "default": 24,
+              "min": 24,
+              "max": 60,
+              "values": [
+                24,
+                25,
+                30,
+                60
+              ]
+            },
+            {
+              "name": "frames",
+              "type": "int",
+              "label": "Frames",
+              "default": 240,
+              "min": 48,
+              "max": 72000,
+              "rules": [
+                {
+                  "when": "frames < fps * 2",
+                  "error": "Under 2 s"
+                },
+                {
+                  "when": "frames > fps * 1200",
+                  "error": "Over 20 min"
+                }
+              ],
+              "help": "The length in frames at fps: 2 s to 20 min."
+            },
+            {
+              "name": "music",
+              "type": "rows",
+              "label": "Music",
+              "default": [],
+              "min": 0,
+              "max": 1,
+              "item": {
+                "audio": {
+                  "type": "media",
+                  "label": "Music",
+                  "default": null,
+                  "accepts": [
+                    "audio"
+                  ],
+                  "max_s": 1200
+                }
+              },
+              "help": "An audio take, cut or faded to the length."
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "video",
+              "type": "Video"
+            }
+          ],
+          "component": "browser",
+          "help": "Draws the page frame by frame in a headless browser, in parallel chunks, and encodes them. Set by studio.",
+          "phases": [
+            {
+              "id": "write",
+              "label": "Writing"
+            },
+            {
+              "id": "preview",
+              "label": "Preview"
+            },
+            {
+              "id": "fix",
+              "label": "Fixing"
+            },
+            {
+              "id": "render",
+              "label": "Rendering"
+            }
+          ],
+          "peak_gb": "0.5 + 8 * (0.3 + 0.14 * width * height / 1e6)",
+          "envs": [
+            "code"
           ]
         }
       ]

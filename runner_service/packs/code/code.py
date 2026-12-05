@@ -1,0 +1,340 @@
+"""The code pack (plan 59, API 1.136, contracts/README.md "Code shots"; runtime `code`, uv project envs/code): a code
+shot's render bundle drawn by Playwright's chromium-headless-shell, frame by frame, in parallel chunks.
+
+render: the bundle key checked (under the run owner's u/<owner_id>/code/, a .zip), fetched, unpacked (plain paths only),
+its manifest and every file's SHA-256 checked; the page served on a made-up origin by the runner itself, every other
+request aborted, the browser locked (its own sandbox on, a dead proxy, DNS to nothing, WebRTC off twice); W workers
+(one browser each) take the chunks the store does not hold yet (core.chunks), call render(t) per frame and pipe a JPEG
+screenshot into one libx264 encoder per chunk; each chunk is stored as it ends; then the chunks are joined, the music
+muxed and the clip handed to the output node from disk. Caps: a frame, READY, a chunk's time, the browsers' memory.
+Stop kills the browsers and encoders.
+
+Playwright is optional at import, so the registry builds in any env (tests)."""
+
+import asyncio
+import hashlib
+import json
+import mimetypes
+import os
+import shutil
+import subprocess
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+import config
+from core import chunks, media
+from core.graph import Cancelled, RunError
+from messaging import schemas
+
+try:  # the code env's; the registry builds without it (tests in the runner's own venv)
+    from playwright.async_api import Error as PlaywrightError
+except ImportError:
+    PlaywrightError = OSError
+
+ORIGIN = "https://bundle.helm/"
+MANIFEST = schemas.BASE + "code/manifest.schema.json"
+BUNDLE_LIMIT = 200 << 20  # 200 MB packed (plan 59 point 4)
+MAX_ENTRIES = 301  # 300 files and the manifest
+WORKERS = {"2d": int(os.environ.get("RUNNER_CODE_WORKERS_2D", "8")),  # the owner's Mac (plan 59 phase 0)
+           "3d": int(os.environ.get("RUNNER_CODE_WORKERS_3D", "6"))}  # fmt: skip
+MEMORY = {"2d": (0.3, 0.14), "3d": (0.4, 0.15)}  # GB per worker: a + b × megapixels (phase 0, encoders included)
+# the browser's graphics backend: Metal on a Mac (phase 0); vulkan on NVIDIA is plan 59 phase 7
+ANGLE = os.environ.get("RUNNER_CODE_ANGLE") or ("metal" if sys.platform == "darwin" else "swiftshader")
+READY_S, FRAME_S, FRAME_S_4K = 60, 5, 10
+ENCODER = "x264-veryfast-crf16-t2-gop2s-v1"  # in the chunks' fingerprint: a new encoder draws every chunk again
+# the Mac egress locks (plan 59 phase 0): the route rules below, and independently of them these flags
+FLAGS = ["--proxy-server=127.0.0.1:9", "--proxy-bypass-list=<-loopback>", "--host-resolver-rules=MAP * ~NOTFOUND",
+         # the headless shell honours only the force- switch (phase 1: the plain one let a local STUN out there, the
+         # other way round from Chrome for Testing in phase 0), so both
+         "--webrtc-ip-handling-policy=disable_non_proxied_udp", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+         "--ignore-gpu-blocklist",
+         "--js-flags=--max-old-space-size=4096", "--disable-background-networking", "--no-pings"]  # fmt: skip
+NO_RTC = "delete window.RTCPeerConnection; delete window.webkitRTCPeerConnection; delete window.RTCDataChannel;"
+
+
+def browsers() -> Path:
+    return Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or config.CACHE / "playwright")
+
+
+def setup() -> None:
+    """The pinned headless shell (Playwright 1.64.1: Chromium build 1248) into the runner's cache, on first use."""
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers())
+    if any(browsers().glob("chromium_headless_shell-*/INSTALLATION_COMPLETE")):
+        return
+    r = subprocess.run([sys.executable, "-m", "playwright", "install", "chromium-headless-shell"],
+                       capture_output=True, text=True, check=False, timeout=1800)  # fmt: skip
+    if r.returncode:
+        raise RunError(f"render: fetching the browser failed: {(r.stderr or r.stdout).strip()[-200:]}")
+
+
+def workers(dim: str, mp: float, budget_gb: float | None) -> int:
+    """The host's workers for 2D or 3D, lowered until the memory plan fits the run's budget (at least one)."""
+    w = WORKERS[dim]
+    while w > 1 and budget_gb is not None and peak_gb(dim, w, mp) > budget_gb:
+        w -= 1
+    return max(1, w)
+
+
+def peak_gb(dim: str, w: int, mp: float) -> float:
+    a, b = MEMORY[dim]
+    return 0.5 + w * (a + b * mp)
+
+
+def plan_s(frames: int, w: int, mp: float, style_ms: float) -> float:
+    """The render's planned seconds (phase 0): frames ÷ min(workers × 1000 ÷ (25 + 5·mp + style_ms), 300 ÷ √mp) + 1."""
+    return frames / min(w * 1000 / (25 + 5 * mp + style_ms), 300 / mp**0.5) + 1
+
+
+def refuse_key(ctx, key: str) -> None:
+    if not key:
+        raise RunError(f"{ctx.node}: No bundle")
+    if not key.startswith(f"u/{ctx.owner}/code/") or not key.endswith(".zip") or ".." in key or "//" in key:
+        raise RunError(f"{ctx.node}: Bundle not yours")
+
+
+def unpack(ctx, zip_path: Path, site: Path) -> dict:
+    """The bundle's files under `site` and its manifest: plain relative paths only, no links, at most 300 files;
+    every file's size and SHA-256 as the manifest lists them, no file it does not list."""
+    try:
+        z = zipfile.ZipFile(zip_path)
+    except zipfile.BadZipFile:
+        raise RunError(f"{ctx.node}: Bundle broken: not a zip") from None
+    with z:
+        entries = [i for i in z.infolist() if not i.is_dir()]
+        if len(entries) > MAX_ENTRIES:
+            raise RunError(f"{ctx.node}: Bundle broken: {len(entries)} files")
+        for i in entries:
+            parts = i.filename.split("/")
+            link = (i.external_attr >> 16) & 0o170000 == 0o120000
+            if i.filename.startswith("/") or "\\" in i.filename or any(p in ("", ".", "..") for p in parts) or link:
+                raise RunError(f"{ctx.node}: Bundle broken: {i.filename[:80]}")
+        try:
+            if z.getinfo("manifest.json").file_size > 1 << 20:  # never inflated past 1 MB
+                raise ValueError("over 1 MB")
+            manifest = json.loads(z.read("manifest.json"))
+        except KeyError, ValueError:
+            raise RunError(f"{ctx.node}: Bundle broken: no manifest") from None
+        if errs := schemas.errors(MANIFEST, manifest):
+            raise RunError(f"{ctx.node}: Bundle broken: {errs[0][:160]}")
+        listed = {f["path"]: f for f in manifest["files"]}
+        names = {i.filename for i in entries} - {"manifest.json"}
+        sizes = {i.filename: i.file_size for i in entries}
+        # the sizes the zip declares first (a zip bomb is never inflated): reading stops at them
+        if names != set(listed) or any(sizes[p] != f["bytes"] for p, f in listed.items()) or sum(
+                f["bytes"] for f in listed.values()) > BUNDLE_LIMIT:  # fmt: skip
+            raise RunError(f"{ctx.node}: Bundle changed")
+        total = 0
+        for i in entries:
+            if i.filename == "manifest.json":
+                continue
+            want = listed[i.filename]
+            data = z.read(i)  # each at most 200 MB (the manifest's bound); the zip's own size is capped
+            total += len(data)
+            if len(data) != want["bytes"] or hashlib.sha256(data).hexdigest() != want["sha256"] or total > BUNDLE_LIMIT:
+                raise RunError(f"{ctx.node}: Bundle changed")
+            out = site / i.filename
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(data)
+    if manifest["entry"] not in listed:
+        raise RunError(f"{ctx.node}: Bundle broken: no {manifest['entry']}")
+    if any(i["kind"] == "video" for i in manifest["inputs"]):  # plan 59 phase 2 cuts their frames
+        raise RunError(f"{ctx.node}: video inputs come in a later version")
+    return manifest
+
+
+def render(ctx, params: dict, inputs: dict) -> dict:
+    key = params["bundle"]
+    refuse_key(ctx, key)
+    w, h, fps, frames = (int(params[k]) for k in ("width", "height", "fps", "frames"))
+    tmp = chunks.run_dir(ctx)
+    site = tmp / "site"
+    shutil.rmtree(site, ignore_errors=True)
+    site.mkdir()
+    ctx.progress(1, 1, "fetching the bundle", "render")
+    got = ctx._call(ctx.store.download(key, tmp / "bundle.zip", BUNDLE_LIMIT))
+    if got is None:
+        raise RunError(f"{ctx.node}: No bundle at its key")
+    if got[0] > BUNDLE_LIMIT:
+        raise RunError(f"{ctx.node}: Bundle over 200 MB")
+    manifest = unpack(ctx, tmp / "bundle.zip", site)
+    dim, mp = manifest["dim"], w * h / 1e6
+    if dim == "3d" and ANGLE == "swiftshader":
+        raise RunError(f"{ctx.node}: 3D needs a GPU host")
+    seconds = frames / fps
+    helm = {"width": w, "height": h, "fps": fps, "duration_s": seconds, "dim": dim, "seed": manifest["seed"],
+            "supersample": (1.5 if mp > 4 else 2) if dim == "3d" else 1,
+            "options": manifest["options"] | (params.get("options") or {}), "texts": manifest["texts"],
+            "inputs": [{k: i[k] for k in ("path", "kind")} for i in manifest["inputs"]]}  # fmt: skip
+    (site / "helm.json").write_text(json.dumps(helm))
+    n = workers(dim, mp, ctx.budget_gb)
+    ranges = chunks.plan(frames, fps, n)
+    fingerprint = hashlib.sha256(json.dumps([got[1], helm, [len(r) for r in ranges], ENCODER]).encode()).hexdigest()
+    ch = chunks.Chunks(ctx, ranges, fps, fingerprint, tmp)
+    pending = ch.resume()
+    if pending:
+        setup()
+        style_ms = float(manifest.get("draw_ms", 0))
+        asyncio.run(Draw(ctx, ch, site, w, h, fps, mp, style_ms, min(n, len(pending)), dim).run(pending))
+    shot = ch.join(tmp / "shot.mp4")
+    if params["music"]:
+        shot = chunks.mux(shot, params["music"][0]["audio"]["data"], seconds, tmp)
+    shutil.rmtree(site, ignore_errors=True)
+    (tmp / "bundle.zip").unlink(missing_ok=True)
+    return {"video": chunks.video_value(shot, ch)}
+
+
+class Draw:
+    """The browsers: one per worker, each drawing whole chunks off a shared list."""
+
+    def __init__(self, ctx, ch, site: Path, w: int, h: int, fps: int, mp: float, style_ms: float, n: int, dim: str):
+        self.ctx, self.ch, self.site, self.w, self.h, self.fps, self.n = ctx, ch, site, w, h, fps, n
+        self.frame_s = FRAME_S_4K if mp > 4 else FRAME_S
+        self.ms = 25 + 5 * mp + style_ms  # one worker's planned ms per frame
+        self.limit_gb = peak_gb(dim, n, mp) * 1.5
+        self.over: str | None = None  # the memory watch's reason, read at every frame
+        self.reported = 0.0
+        self.queue: asyncio.Queue = asyncio.Queue()
+
+    async def run(self, pending: list[int]) -> None:
+        from playwright.async_api import async_playwright
+
+        for k in pending:
+            self.queue.put_nowait(k)
+        watch = asyncio.create_task(self.watch())
+        try:
+            async with async_playwright() as pw, asyncio.TaskGroup() as tg:
+                for _ in range(self.n):
+                    tg.create_task(self.worker(pw))
+        except BaseExceptionGroup as group:  # the first worker's reason; the others were cancelled by it
+            errs = [e for e in _leaves(group) if not isinstance(e, asyncio.CancelledError)]
+            first = next((e for e in errs if isinstance(e, (RunError, Cancelled))), errs[0] if errs else group)
+            if isinstance(first, (RunError, Cancelled)):
+                raise first from None
+            line = (str(first).strip().splitlines() or [type(first).__name__])[0]
+            raise RunError(f"{self.ctx.node}: the browser failed: {line[:200]}") from None
+        finally:
+            watch.cancel()
+
+    async def watch(self) -> None:
+        """The process tree's resident memory (browsers, encoders) against the plan + 50 %."""
+        import psutil
+
+        me = psutil.Process()
+        while True:
+            total = 0
+            for c in me.children(recursive=True):
+                try:
+                    total += c.memory_info().rss
+                except psutil.Error:
+                    continue
+            if total / 2**30 > self.limit_gb:
+                self.over = f"over {self.limit_gb:.1f} GB"
+            await asyncio.sleep(1)
+
+    async def serve(self, route) -> None:
+        url = route.request.url
+        if not url.startswith(ORIGIN):
+            return await route.abort()
+        rel = url[len(ORIGIN) :].split("?")[0].split("#")[0] or "index.html"
+        f = (self.site / rel).resolve()
+        if not f.is_relative_to(self.site.resolve()) or not f.is_file():
+            return await route.fulfill(status=404, body="")
+        ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+        await route.fulfill(status=200, body=f.read_bytes(), content_type=ctype)
+
+    @staticmethod
+    async def refuse(ws) -> None:
+        await ws.close()
+
+    async def open(self, pw):
+        args = [*FLAGS, f"--use-angle={ANGLE}"] + (["--enable-unsafe-swiftshader"] if ANGLE == "swiftshader" else [])
+        browser = await pw.chromium.launch(args=args, chromium_sandbox=True)
+        context = await browser.new_context(viewport={"width": self.w, "height": self.h}, device_scale_factor=1,
+                                            service_workers="block", java_script_enabled=True)  # fmt: skip
+        await context.add_init_script(NO_RTC)
+        await context.route("**/*", self.serve)
+        await context.route_web_socket("**/*", self.refuse)  # never connected: closed at once
+        page = await context.new_page()
+        errors: list[str] = []
+        page.on("pageerror", lambda e: errors.append(str(e).splitlines()[0][:200] if str(e) else "error"))
+        await page.goto(ORIGIN + "index.html")
+        try:
+            await page.wait_for_function("window.READY === true", timeout=READY_S * 1000)
+        except PlaywrightError:
+            await browser.close()
+            raise RunError(f"{self.ctx.node}: Page error: {errors[0]}" if errors else
+                           f"{self.ctx.node}: Page not ready in {READY_S} s") from None  # fmt: skip
+        if errors:
+            await browser.close()
+            raise RunError(f"{self.ctx.node}: Page error: {errors[0]}")
+        if not await page.evaluate("typeof window.render === 'function' && typeof window.DUR === 'number'"):
+            await browser.close()
+            raise RunError(f"{self.ctx.node}: Page error: no render(t) or DUR")
+        return browser, page, errors
+
+    async def worker(self, pw) -> None:
+        browser, page, errors = await self.open(pw)
+        try:
+            while not self.queue.empty():
+                k = self.queue.get_nowait()
+                r = self.ch.ranges[k - 1]
+                cap = max(60 + 4 * len(r) * self.ms / 1000, 60 + 0.25 * len(r))
+                try:
+                    await asyncio.wait_for(self.chunk(page, errors, k, r), cap)
+                except TimeoutError:
+                    raise RunError(f"{self.ctx.node}: Chunk {k} failed: over {cap:.0f} s") from None
+                await asyncio.to_thread(self.ch.store, k)
+        finally:
+            await browser.close()
+
+    async def chunk(self, page, errors: list[str], k: int, r: range) -> None:
+        out = self.ch.file(k)
+        enc = await asyncio.create_subprocess_exec(*chunks.jpeg_encoder(self.fps, out), stdin=asyncio.subprocess.PIPE,
+                                                   stderr=asyncio.subprocess.PIPE)  # fmt: skip
+        try:
+            for f in r:
+                self.ctx.check()
+                if self.over:
+                    raise RunError(f"{self.ctx.node}: Chunk {k} failed: {self.over}")
+                start = time.monotonic()
+                try:
+                    await asyncio.wait_for(page.evaluate("async t => { await window.render(t); }", f / self.fps),
+                                           self.frame_s)  # fmt: skip
+                except TimeoutError:
+                    raise RunError(f"{self.ctx.node}: Too slow: {self.frame_s} s on one frame") from None
+                except PlaywrightError as e:
+                    first = errors[0] if errors else str(e).splitlines()[0][:200]
+                    raise RunError(f"{self.ctx.node}: Page error: {first}") from None
+                if errors:
+                    raise RunError(f"{self.ctx.node}: Page error: {errors[0]}")
+                left = max(0.5, self.frame_s - (time.monotonic() - start))
+                img = await page.screenshot(type="jpeg", quality=90, timeout=left * 1000)
+                enc.stdin.write(img)
+                await enc.stdin.drain()
+                self.ch.drawn += 1
+                if time.monotonic() - self.reported >= 1:
+                    self.reported = time.monotonic()
+                    await asyncio.to_thread(self.ch.progress, k)
+            enc.stdin.close()
+            _, err = await enc.communicate()
+            if enc.returncode:
+                raise RunError(f"{self.ctx.node}: Chunk {k} failed: {media.last_line(err.decode(errors='replace'))}")
+            self.ch.drawn -= len(r)  # now counted as done when stored
+        finally:
+            if enc.returncode is None:
+                enc.kill()
+                await enc.wait()
+
+
+def _leaves(group: BaseExceptionGroup) -> list[BaseException]:
+    out = []
+    for e in group.exceptions:
+        out += _leaves(e) if isinstance(e, BaseExceptionGroup) else [e]
+    return out
+
+
+if __name__ == "__main__":  # make code-render
+    setup()
+    print(f"code: the headless shell is in {browsers()}")

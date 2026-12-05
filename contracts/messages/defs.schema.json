@@ -267,10 +267,13 @@
       }
     },
     "inputValue": {
-      "description": "a value in the client form (RunRequest.inputs, batch rows, made_with): a scalar, an Image as {take_id}, or a rows value (an ordered list of items, field → scalar, {take_id} or, for a Lora field, {lora_id}); from API 1.17 a frameRef in place of an Image (pipelines → studio.runs.create only); from API 1.19 a Media value as mediaRef and a span as spanValue; from API 1.22 a rows item's media field as mediaRef; from API 1.30 a voice param's value as voiceRef; from API 1.32 a rows item's voice field (a dialogue line) as voiceRef",
+      "description": "a value in the client form (RunRequest.inputs, batch rows, made_with): a scalar, an Image as {take_id}, or a rows value (an ordered list of items, field → scalar, {take_id} or, for a Lora field, {lora_id}); from API 1.17 a frameRef in place of an Image (pipelines → studio.runs.create only); from API 1.19 a Media value as mediaRef and a span as spanValue; from API 1.22 a rows item's media field as mediaRef; from API 1.30 a voice param's value as voiceRef; from API 1.32 a rows item's voice field (a dialogue line) as voiceRef; from API 1.136 an `options` param's value as optionsValue",
       "anyOf": [
         {
           "$ref": "#/$defs/scalarValue"
+        },
+        {
+          "$ref": "#/$defs/optionsValue"
         },
         {
           "$ref": "#/$defs/mediaRef"
@@ -322,10 +325,13 @@
       ]
     },
     "resolvedValue": {
-      "description": "a value in cmd.run.execute: like inputValue, with every Image resolved to `image` and every Lora to `lora`; from API 1.19 every Media value resolved to `media` (from API 1.22 a rows item's media field too); from API 1.30 every voice value resolved to `voice`; from API 1.32 a rows item's voice field too",
+      "description": "a value in cmd.run.execute: like inputValue, with every Image resolved to `image` and every Lora to `lora`; from API 1.19 every Media value resolved to `media` (from API 1.22 a rows item's media field too); from API 1.30 every voice value resolved to `voice`; from API 1.32 a rows item's voice field too; from API 1.136 an `options` param's value as optionsValue",
       "anyOf": [
         {
           "$ref": "#/$defs/scalarValue"
+        },
+        {
+          "$ref": "#/$defs/optionsValue"
         },
         {
           "$ref": "#/$defs/media"
@@ -371,10 +377,13 @@
       ]
     },
     "paramValue": {
-      "description": "a param value in a graph: inputValue (registry workflows, snapshots) or resolvedValue (cmd.run.execute). See registry.schema.json paramSchema for the types. From API 1.19 a `media` param: mediaRef (resolved: media); a `span` param: spanValue; from API 1.22 a rows item's media field: mediaRef (resolved: media); from API 1.30 a `voice` param: voiceRef (resolved: voice); from API 1.32 a rows item's voice field: voiceRef (resolved: voice)",
+      "description": "a param value in a graph: inputValue (registry workflows, snapshots) or resolvedValue (cmd.run.execute). See registry.schema.json paramSchema for the types. From API 1.19 a `media` param: mediaRef (resolved: media); a `span` param: spanValue; from API 1.22 a rows item's media field: mediaRef (resolved: media); from API 1.30 a `voice` param: voiceRef (resolved: voice); from API 1.32 a rows item's voice field: voiceRef (resolved: voice); from API 1.136 an `options` param: optionsValue",
       "anyOf": [
         {
           "$ref": "#/$defs/scalarValue"
+        },
+        {
+          "$ref": "#/$defs/optionsValue"
         },
         {
           "$ref": "#/$defs/mediaRef"
@@ -439,6 +448,36 @@
           }
         }
       ]
+    },
+    "optionsValue": {
+      "type": "object",
+      "maxProperties": 12,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+        "not": {
+          "enum": [
+            "take_id",
+            "key",
+            "url",
+            "in",
+            "out",
+            "start",
+            "end",
+            "voice_id",
+            "lora_id",
+            "crop",
+            "item_id"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean"
+        ]
+      },
+      "description": "API 1.136 (contracts/README.md, Code shots): an `options` param's value, a flat map of a style's option names to scalars (an enum's text, an int or float, a bool), checked against that style's options (its manifest's `options_schema` on a re-render); {} = every option at its default; a name may not be one of a take, range, voice or LoRA value's fields (take_id, key, url, in, out, start, end, voice_id, lora_id, crop, item_id), so those values never read as options"
     },
     "graphNode": {
       "type": "object",

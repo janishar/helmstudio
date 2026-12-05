@@ -1,0 +1,5 @@
+<!doctype html>
+<!-- render(t) never returns from its second second on: the frame cap must stop it (plan 59 Tests, Caps). -->
+<html><body><script>
+window.DUR = 4; window.render = (t) => { if (t >= 1) for (;;) {} }; window.READY = true;
+</script></body></html>

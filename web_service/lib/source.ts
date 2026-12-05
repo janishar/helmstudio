@@ -339,9 +339,10 @@ export function estimateLength(
   for (const [k, v] of Object.entries(inputs)) {
     if (k.endsWith(".seconds") && typeof v === "number")
       return g ? (g.step * Math.max(1, Math.ceil((v * fps) / g.step - 1e-9))) / fps : v;
-    if (v && typeof v === "object" && "start" in v && "end" in v) return v.end - v.start;
-    if (v && typeof v === "object" && "take_id" in v && "out" in v && v.out != null)
-      return Math.min(v.out - (v.in ?? 0), maxS ?? Infinity);
+    if (v && typeof v === "object" && "start" in v && "end" in v && typeof v.start === "number" && typeof v.end === "number")
+      return v.end - v.start;
+    if (v && typeof v === "object" && "take_id" in v && "out" in v && typeof v.out === "number")
+      return Math.min(v.out - (typeof v.in === "number" ? v.in : 0), maxS ?? Infinity);
   }
   return 3;
 }

@@ -511,3 +511,36 @@ def upscale(ctx, params: dict, inputs: dict) -> dict:
             "video": {"mp4": mp4.mp4(poster, src["frames"], fps), "poster": poster, "last": poster,
                       "frames": src["frames"], "fps": fps, "has_audio": bool(src["has_audio"]),
                       "stream": mp4.stream(w, h, fps)}}  # fmt: skip
+
+
+def code(ctx, params: dict, inputs: dict) -> dict:
+    """The fake code render (API 1.136, contracts/README.md "Code shots"; workflow echo-code): a test-pattern clip at
+    the size, fps and length asked, drawn by ffmpeg in two chunks (two fake workers) through the real chunk store
+    (core.chunks: kept under the run's code/ prefix, resumed by a later attempt, joined by stream copy); the music
+    muxed as the real one does. `fail_chunk` k > 0 fails chunk k."""
+    import hashlib
+    import subprocess
+
+    from core import chunks
+
+    w, h, fps, frames = (int(params[k]) for k in ("width", "height", "fps", "frames"))
+    tmp = chunks.run_dir(ctx)
+    ranges = chunks.plan(frames, fps, 2)
+    fingerprint = hashlib.sha256(json.dumps([w, h, fps, frames, [len(r) for r in ranges], "echo-1"]).encode())
+    ch = chunks.Chunks(ctx, ranges, fps, fingerprint.hexdigest(), tmp)
+    for k in ch.resume():
+        ctx.check()
+        if k == params["fail_chunk"]:
+            raise RunError(f"{ctx.node}: Chunk {k} failed: made to fail")
+        r = ranges[k - 1]
+        cmd = [media.FFMPEG or "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={w}x{h}:r={fps}",
+               "-vf", f"trim=start_frame={r.start}:end_frame={r.stop},setpts=PTS-STARTPTS",
+               *chunks.x264(fps), str(ch.file(k))]  # fmt: skip
+        done = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=600)
+        if done.returncode:
+            raise RunError(f"{ctx.node}: Chunk {k} failed: {media.last_line(done.stderr)}")
+        ch.store(k)
+    shot = ch.join(tmp / "shot.mp4")
+    if params["music"]:
+        shot = chunks.mux(shot, params["music"][0]["audio"]["data"], frames / fps, tmp)
+    return {"video": chunks.video_value(shot, ch)}

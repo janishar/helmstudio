@@ -376,6 +376,31 @@ stages:
       delay_ms: {type: int, label: Delay per step (ms), default: 300, min: 0, max: 10000}
     uses: []                      # with peak_gb: published, so studio's Upscale plan uses it (SeedVR2's formula is seedvr2's)
     peak_gb: "0.01"
+  # Code shots (API 1.136, contracts/README.md Code shots; workflow echo-code): the fake code render (fake.py code), the
+  # params of code/render plus fail_chunk; made in two chunks through core.chunks
+  code:
+    title: Code shot (fake)
+    help: "Fake code render: a test pattern at the size, fps and length asked, in two chunks; fail_chunk k fails chunk k."
+    uses: []
+    inputs: {}
+    outputs: {video: Video}
+    params:
+      bundle: {type: string, label: Bundle, default: "", max: 300, help: "Set by studio only."}
+      style: {type: string, label: Style, default: "", max: 140}
+      options: {type: options, label: Options, default: {}}
+      width: {type: int, label: Width, default: 1280, min: 1080, max: 3840, values: [1080, 1280, 1920, 2160, 3840],
+              rules: [{when: "width * height != 2073600 && width * height != 1166400 && width * height != 921600 && width * height != 8294400",
+                       error: "{width} × {height} is not a code shot size"}]}
+      height: {type: int, label: Height, default: 720, min: 720, max: 3840, values: [720, 1080, 1920, 2160, 3840]}
+      fps: {type: int, label: fps, default: 24, min: 24, max: 60, values: [24, 25, 30, 60]}
+      frames: {type: int, label: Frames, default: 96, min: 48, max: 72000,
+               rules: [{when: "frames < fps * 2", error: "Under 2 s"}, {when: "frames > fps * 1200", error: "Over 20 min"}]}
+      music: {type: rows, label: Music, default: [], min: 0, max: 1,
+              item: {audio: {type: media, label: Music, default: null, accepts: [audio], max_s: 1200}}}
+      fail_chunk: {type: int, label: Fail chunk, default: 0, min: 0, max: 64}
+    phases: [{id: write, label: Writing}, {id: preview, label: Preview}, {id: fix, label: Fixing},
+             {id: render, label: Rendering}]
+    peak_gb: "0.01"
 # The fake family takes LoRAs (registry models[].lora): exactly the modules the contract LoRA fixtures
 # (contracts/fixtures/loras) name, so they fit echo on a stack without a GPU. Family detection prefers a family a
 # non-fake env publishes, so a real Qwen LoRA is qwen-image wherever both are published. Model-free: no component is

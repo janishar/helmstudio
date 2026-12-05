@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,6 +24,12 @@ import (
 // nodes are then spliced out and positions dropped: the graph is what a command carries. The second result is the 422
 // detail of the first bad input (in key order), "" when all are good.
 func resolve(workflow registry.Workflow, inputs map[string]any) (map[string]registry.Node, string) {
+	for id, node := range workflow.Nodes { // API 1.136 (contracts/README.md, Code shots): only studio sets a bundle
+		_, wired := node.In["bundle"]
+		if registry.IsCodeKind(node.Kind) && (wired || filled(node.Params["bundle"]) || filled(inputs[id+".bundle"])) {
+			return nil, "bundle: set by studio"
+		}
+	}
 	if extra := optionSets(workflow, inputs); len(extra) > 0 { // API 1.127: a named LoRA sets its steps
 		inputs = maps.Clone(inputs)
 		maps.Copy(inputs, extra)
@@ -271,6 +278,8 @@ func check(param registry.Param, value any) (any, string) {
 		return checkRows(param, value)
 	case "frames":
 		return checkFrames(param, value)
+	case "options": // API 1.136 (contracts/README.md, Code shots): a style's option values; the style checks the rest
+		return checkOptions(value)
 	}
 	return nil, "has an unknown type " + param.Type
 }
@@ -752,3 +761,35 @@ func bounds(param registry.Param, number float64, unit string) string {
 
 // format writes a number the shortest way (10, not 10.000000).
 func format(number float64) string { return strconv.FormatFloat(number, 'f', -1, 64) }
+
+// filled reports a value that is set: anything but absent, null and "".
+func filled(v any) bool {
+	return v != nil && v != ""
+}
+
+// notOptions are a ref value's fields, never an option name (defs optionsValue), so a take or a range never reads as
+// options.
+var notOptions = []string{"take_id", "key", "url", "in", "out", "start", "end", "voice_id", "lora_id", "crop", "item_id"}
+
+// optionName is an option's name (defs optionsValue).
+var optionName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+
+// checkOptions returns an options value (API 1.136): a flat map of up to 12 option names to scalars, or why it is not.
+func checkOptions(value any) (any, string) {
+	const why = "must be a flat map of up to 12 option names to values"
+	m, ok := value.(map[string]any)
+	if !ok || len(m) > 12 {
+		return nil, why
+	}
+	for k, v := range m {
+		switch v.(type) {
+		case string, float64, bool:
+		default:
+			return nil, why
+		}
+		if !optionName.MatchString(k) || slices.Contains(notOptions, k) {
+			return nil, why
+		}
+	}
+	return m, ""
+}

@@ -1,0 +1,188 @@
+"""Chunked renders (API 1.136, contracts/README.md "Code shots"): a clip made in chunks that are kept in the object
+store under u/<owner_id>/code/<run_id>/chunks/<k>.mp4 (k from 1) with an index (`index.json`: the layout's
+fingerprint and each chunk's SHA-256), so a later attempt of the same run renders only the chunks it lacks. Shared by
+the code pack (a page drawn by browsers) and the fake echo/code. Every chunk is encoded with the same libx264
+settings (X264), so the chunks join by stream copy.
+
+Runs on the GPU thread or a thread of its own: the object store is reached through `ctx._call` (the run's loop)."""
+
+import hashlib
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+from PIL import Image
+
+import config
+from core import media
+from core.graph import RunError
+
+MAX_CHUNKS = 64  # evt.run.progress chunk.of
+INDEX = "index.json"
+CHUNK_LIMIT = 4 << 30  # a 30 s 4K60 chunk is ~60 MB; anything near this is not ours
+
+
+def run_dir(ctx) -> Path:
+    """The run's own folder under the runner's cache (its chunks, the joined clip the output node stores, the
+    page); the folders of earlier runs go first. ponytail: one run at a time per env, so the last run's folder stays
+    on disk until the next render (a 20 min 4K take is ~2.5 GB)."""
+    root = config.CACHE / "code-runs"
+    if root.is_dir():
+        for old in root.iterdir():
+            if old.name != ctx.run_id:
+                shutil.rmtree(old, ignore_errors=True)
+    out = root / (ctx.run_id or "run")
+    out.mkdir(parents=True, exist_ok=True)
+    return out
+
+
+def plan(frames: int, fps: int, workers: int) -> list[range]:
+    """The chunks' frame ranges: `clamp(length ÷ workers, 2 s, 30 s)` each (plan 59 phase 0), so a short shot still
+    uses every worker; the last one takes the rest."""
+    seconds = min(30.0, max(2.0, frames / fps / max(1, workers)))
+    n = max(1, round(seconds * fps))
+    return [range(a, min(a + n, frames)) for a in range(0, frames, n)]
+
+
+def x264(fps: int) -> list[str]:
+    """The encoder settings of every chunk (plan 59 phase 0: veryfast, CRF 16, 2 threads, closed GOP of 2 s)."""
+    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-x264-params", "open-gop=0", "-threads", "2",
+            "-g", str(fps * 2), "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709",
+            "-colorspace", "bt709", "-movflags", "+faststart"]  # fmt: skip
+
+
+def jpeg_encoder(fps: int, out: Path) -> list[str]:
+    """ffmpeg reading JPEG frames on stdin (a page's screenshots) into one chunk."""
+    return [media.FFMPEG or "ffmpeg", "-v", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(fps),
+            "-i", "-", *x264(fps), str(out)]  # fmt: skip
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while b := f.read(1 << 22):
+            h.update(b)
+    return h.hexdigest()
+
+
+class Chunks:
+    """One run's chunks: what a resumed attempt keeps, what is left, each finished chunk stored and reported."""
+
+    def __init__(self, ctx, ranges: list[range], fps: int, fingerprint: str, tmp: Path):
+        if len(ranges) > MAX_CHUNKS:
+            raise RunError(f"{ctx.node}: {len(ranges)} chunks; at most {MAX_CHUNKS}")
+        self.ctx, self.ranges, self.fps, self.fingerprint, self.tmp = ctx, ranges, fps, fingerprint, tmp
+        self.prefix = f"u/{ctx.owner}/code/{ctx.run_id}/chunks/"
+        self.frames = sum(len(r) for r in ranges)
+        self.done: dict[int, dict] = {}  # k → {k, key, sha256}
+        self.drawn = 0  # frames of chunks not done yet, drawn so far (progress)
+
+    def file(self, k: int) -> Path:
+        return self.tmp / f"{k}.mp4"
+
+    def resume(self) -> list[int]:
+        """Keep each chunk the stored index lists for this fingerprint whose stored bytes still hash to it; the ks
+        left to render, in order."""
+        ctx = self.ctx
+        raw = ctx._call(ctx.store.get(self.prefix + INDEX, 1 << 20))
+        try:
+            index = json.loads(raw) if raw else {}
+        except ValueError:
+            index = {}
+        if index.get("fingerprint") == self.fingerprint:
+            for entry in index.get("done", []):
+                k = entry.get("k")
+                if not isinstance(k, int) or not 1 <= k <= len(self.ranges) or entry.get("key") != self._key(k):
+                    continue
+                got = ctx._call(ctx.store.download(self._key(k), self.file(k), CHUNK_LIMIT))
+                if got and got[1] == entry.get("sha256"):  # a changed chunk is drawn again
+                    self.done[k] = {"k": k, "key": self._key(k), "sha256": got[1]}
+                else:
+                    self.file(k).unlink(missing_ok=True)
+        return [k for k in range(1, len(self.ranges) + 1) if k not in self.done]
+
+    def _key(self, k: int) -> str:
+        return f"{self.prefix}{k}.mp4"
+
+    def listed(self) -> list[dict]:
+        return [self.done[k] for k in sorted(self.done)]
+
+    def frames_done(self) -> int:
+        return sum(len(self.ranges[k - 1]) for k in self.done) + self.drawn
+
+    def progress(self, k: int) -> None:
+        """Step = frames done of the shot; phase `render chunk k/K · n/frames`."""
+        n = self.frames_done()
+        self.ctx.progress(max(1, n), self.frames, f"render chunk {k}/{len(self.ranges)} · {n}/{self.frames}", "render",
+                          chunk={"k": k, "of": len(self.ranges)}, chunks_done=self.listed())  # fmt: skip
+
+    def store(self, k: int) -> None:
+        """Chunk k is encoded at file(k): check its frames, store it, then the index, then report it."""
+        ctx, path = self.ctx, self.file(k)
+        try:
+            got = media.probe(path)["frames"]
+        except media.MediaError:
+            got = 0
+        if got != len(self.ranges[k - 1]):
+            raise RunError(f"{ctx.node}: Chunk {k} failed: {got} of {len(self.ranges[k - 1])} frames")
+        digest = sha256(path)
+        ctx._call(ctx.store.upload(self._key(k), path, "video/mp4"))
+        self.done[k] = {"k": k, "key": self._key(k), "sha256": digest}
+        index = {"fingerprint": self.fingerprint, "done": self.listed()}
+        ctx._call(ctx.store.put(self.prefix + INDEX, json.dumps(index).encode(), "application/json"))
+        self.progress(k)
+
+    def join(self, out: Path) -> Path:
+        """Every chunk joined by stream copy into `out`, its frame count checked."""
+        if len(self.done) != len(self.ranges):
+            raise RunError(f"{self.ctx.node}: {len(self.ranges) - len(self.done)} chunks missing")
+        if len(self.ranges) == 1:
+            self.file(1).replace(out)
+        else:
+            (self.tmp / "chunks.txt").write_text("".join(f"file '{self.file(k)}'\n" for k in sorted(self.done)))
+            r = subprocess.run([media.FFMPEG or "ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i",
+                                str(self.tmp / "chunks.txt"), "-c", "copy", "-movflags", "+faststart", str(out)],
+                               capture_output=True, text=True, check=False, timeout=600)  # fmt: skip
+            if r.returncode:
+                raise RunError(f"{self.ctx.node}: joining the chunks failed: {media.last_line(r.stderr)}")
+        if (got := media.probe(out)["frames"]) != self.frames:
+            raise RunError(f"{self.ctx.node}: the joined clip has {got} of {self.frames} frames")
+        return out
+
+
+def mux(video: Path, audio: bytes, seconds: float, tmp: Path) -> Path:
+    """The music under the clip: cut to its length, faded out over its last second when the music is longer,
+    silence after it when shorter (AAC 192k); the picture copied."""
+    src, out = tmp / "music.in", tmp / "shot.music.mp4"
+    src.write_bytes(audio)
+    try:
+        longer = media.probe(src)["seconds"] > seconds
+    except media.MediaError:
+        raise RunError("music: the audio take cannot be read") from None
+    fade = f",afade=t=out:st={max(0.0, seconds - 1):.3f}:d={min(1.0, seconds):.3f}" if longer else ""
+    r = subprocess.run([media.FFMPEG or "ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(src), "-map", "0:v",
+                        "-map", "1:a", "-c:v", "copy", "-af", f"apad{fade}", "-c:a", "aac", "-b:a", "192k", "-t",
+                        f"{seconds:.3f}", "-movflags", "+faststart", str(out)],
+                       capture_output=True, text=True, check=False, timeout=1800)  # fmt: skip
+    if r.returncode:
+        raise RunError(f"music: muxing failed: {media.last_line(r.stderr)}")
+    src.unlink(missing_ok=True)
+    return out
+
+
+def video_value(shot: Path, chunks: Chunks) -> dict:
+    """The Video value of the joined shot, kept on disk (`path`): its poster from the first chunk, its last frame
+    from the last chunk (never decoding the whole clip), its stream facts."""
+    info = media.probe(shot)
+    first, last = chunks.file(1), chunks.file(len(chunks.ranges))
+    if not first.exists():  # a one-chunk shot: the chunk became the shot
+        first = last = shot
+    media.frame_png(first, 0, chunks.tmp / "poster.png")
+    media.frame_png(last, len(chunks.ranges[-1]) - 1 if last != shot else info["frames"] - 1, chunks.tmp / "last.png")
+    with Image.open(chunks.tmp / "poster.png") as im:
+        poster = im.copy()
+    with Image.open(chunks.tmp / "last.png") as im:
+        last_frame = im.copy()
+    return {"path": str(shot), "poster": poster, "last": last_frame, "frames": info["frames"], "fps": chunks.fps,
+            "has_audio": info["audio"] is not None, "stream": info["stream"]}  # fmt: skip

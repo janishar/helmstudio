@@ -18,6 +18,9 @@ SCHEMA_FILES = sorted((HERE / "messages").glob("*.schema.json"))
 TOOL_FILES = sorted((HERE / "tools").glob("*.json"))  # the assistant's tools/catalog.json, actions.json and their schema
 PRESETS_SCHEMA = HERE / "providers" / "presets.schema.json"  # API 1.51: the model provider presets' shape
 MANIFEST_SCHEMA = HERE / "plugins" / "manifest.schema.json"  # API 1.61: a plugin's plugin.json
+# an options value's names are never a ref value's fields (defs optionsValue)
+NOT_OPTIONS = {"take_id", "key", "url", "in", "out", "start", "end", "voice_id", "lora_id", "crop", "item_id"}
+CODE_MANIFEST = HERE / "code" / "manifest.schema.json"  # API 1.136: a code shot's render bundle (README, Code shots)
 # Every cmd.*/evt.* schema is an enveloped message; every req.* holds $defs/request and $defs/reply.
 MESSAGE_TYPES = [
     n
@@ -102,6 +105,7 @@ def load_schemas() -> tuple[dict[str, dict], Registry]:
     schemas |= {f"tools/{p.name}": json.loads(p.read_text()) for p in TOOL_FILES}
     schemas["providers/presets.schema.json"] = json.loads(PRESETS_SCHEMA.read_text())
     schemas["plugins/manifest.schema.json"] = json.loads(MANIFEST_SCHEMA.read_text())
+    schemas["code/manifest.schema.json"] = json.loads(CODE_MANIFEST.read_text())
     for name, s in schemas.items():
         try:
             Draft202012Validator.check_schema(s)
@@ -210,6 +214,11 @@ def value_error(param: dict, v) -> str | None:
         ok = v is None or (isinstance(v, dict) and set(v) == {"start", "end"} and all(
             isinstance(x, (int, float)) and not isinstance(x, bool) for x in v.values()) and 0 <= v["start"] < v["end"])
         return None if ok else f"{v!r} is not a range {{start, end}} with 0 <= start < end"
+    if t == "options":  # API 1.136: a flat map of option names to scalars (README, Code shots); the style checks the rest
+        ok = isinstance(v, dict) and len(v) <= 12 and all(
+            re.fullmatch(r"[a-z][a-z0-9_]{0,63}", k) and k not in NOT_OPTIONS and isinstance(x, (str, int, float, bool))
+            for k, x in v.items())
+        return None if ok else f"{v!r} is not a flat map of up to 12 option names to scalars"
     if t == "rows":
         if not isinstance(v, list):
             return f"{v!r} is not a list"

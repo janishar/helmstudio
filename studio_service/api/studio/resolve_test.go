@@ -343,3 +343,38 @@ func TestMagicWordingFallback(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// API 1.136 (contracts/README.md, Code shots): a client never sets a code render's bundle; options are a flat map; the
+// size, fps and length rules hold. The real code-shot workflow (mac.code) and the fake echo-code (fake.fake).
+func TestCodeShotsBundleIsStudiosAndOptionsAreFlat(t *testing.T) {
+	for _, wf := range []registry.Workflow{canonical(t, "code.", "mac.code", "code-shot"), canonical(t, "", "fake.fake", "echo-code")} {
+		if !registry.IsCode(wf.Nodes) {
+			t.Fatalf("%s: not a code workflow", wf.ID)
+		}
+		key := "u/7d1e5c2a-9b3f-4e8d-a1c6-2f4b8e9d0a13/code/3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b35/bundle.zip"
+		for _, body := range []string{`{"render.bundle": "` + key + `"}`, `{"render.bundle": 1}`} {
+			if _, detail := resolve(wf, inputs(t, body)); detail != "bundle: set by studio" {
+				t.Errorf("%s %s: %q", wf.ID, body, detail)
+			}
+		}
+		wired := wf
+		wired.Nodes = maps.Clone(wf.Nodes)
+		node := wired.Nodes["render"]
+		node.In = map[string]string{"bundle": "prompt.text"}
+		wired.Nodes["render"] = node
+		if _, detail := resolve(wired, nil); detail != "bundle: set by studio" {
+			t.Errorf("%s: a wired bundle: %q", wf.ID, detail)
+		}
+		for body, want := range map[string]string{
+			`{"render.bundle": ""}`: "",
+			`{"render.options": {"palette": "paper", "speed": 1.5, "grain": true}}`: "",
+			`{"render.options": {"palette": {"x": 1}}}`:                             "render.options: must be a flat map of up to 12 option names to values",
+			`{"render.options": {"take_id": "x"}}`:                                  "render.options: must be a flat map of up to 12 option names to values",
+			`{"render.fps": 50}`:                                                    "render.fps: must be one of 24, 25, 30, 60",
+		} {
+			if _, detail := resolve(wf, inputs(t, body)); detail != want {
+				t.Errorf("%s %s: %q, want %q", wf.ID, body, detail, want)
+			}
+		}
+	}
+}

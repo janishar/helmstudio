@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helmstudio.local/contracts/code/manifest.schema.json",
+  "title": "a code shot's render bundle: manifest.json (API 1.136)",
+  "description": "contracts/README.md, Code shots (normative). The bundle is a zip of a static page (`entry`, its scripts, fonts and pictures) and this manifest at its root; the runner checks it and every file's hash before it draws a frame (a mismatch fails the run `Bundle changed`). Sizes: 1920x1080, 1080x1920, 1080x1080, 1280x720, 3840x2160, 2160x3840; fps 24, 25, 30 or 60; 2-1200 s; at most 300 files.",
+  "type": "object",
+  "required": ["format", "entry", "width", "height", "fps", "duration_s", "dim", "seed", "style", "writer", "libs", "files", "inputs", "options", "options_schema", "texts"],
+  "additionalProperties": false,
+  "anyOf": [
+    {"properties": {"width": {"const": 1920}, "height": {"const": 1080}}},
+    {"properties": {"width": {"const": 1080}, "height": {"const": 1920}}},
+    {"properties": {"width": {"const": 1080}, "height": {"const": 1080}}},
+    {"properties": {"width": {"const": 1280}, "height": {"const": 720}}},
+    {"properties": {"width": {"const": 3840}, "height": {"const": 2160}}},
+    {"properties": {"width": {"const": 2160}, "height": {"const": 3840}}}
+  ],
+  "properties": {
+    "format": {"const": 1},
+    "entry": {"const": "index.html"},
+    "width": {"enum": [1920, 1080, 1280, 3840, 2160], "description": "with height, one of the six sizes"},
+    "height": {"enum": [1080, 1920, 720, 2160, 3840]},
+    "fps": {"enum": [24, 25, 30, 60]},
+    "duration_s": {"type": "number", "minimum": 2, "maximum": 1200},
+    "dim": {"enum": ["2d", "3d"], "description": "3d renders only on a host whose code runtime has a GPU"},
+    "seed": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "style": {
+      "type": "object",
+      "required": ["pack", "name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "pack": {"$ref": "#/$defs/name"},
+        "name": {"$ref": "#/$defs/name"},
+        "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"}
+      }
+    },
+    "writer": {
+      "type": ["object", "null"],
+      "required": ["provider", "model"],
+      "additionalProperties": false,
+      "description": "the model that wrote the page; null for a re-render",
+      "properties": {
+        "provider": {"type": "string", "minLength": 1, "maxLength": 80},
+        "model": {"type": "string", "minLength": 1, "maxLength": 200}
+      }
+    },
+    "libs": {
+      "type": "array",
+      "maxItems": 8,
+      "description": "pinned libraries inside the bundle (three.js, our helper lib)",
+      "items": {
+        "type": "object",
+        "required": ["name", "version"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"$ref": "#/$defs/name"},
+          "version": {"type": "string", "minLength": 1, "maxLength": 32}
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 300,
+      "description": "every file of the bundle but manifest.json: plain relative paths (no .., no leading /, no links), each with its size and SHA-256",
+      "items": {
+        "type": "object",
+        "required": ["path", "bytes", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "path": {"$ref": "#/$defs/path"},
+          "bytes": {"type": "integer", "minimum": 0, "maximum": 209715200},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        }
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "maxItems": 8,
+      "description": "the user's takes: an image or audio copied into the bundle at `path`; a video stays a store `key` (its frames are cut where they are drawn, under `inputs/<name>/`)",
+      "items": {
+        "type": "object",
+        "required": ["take_id", "path", "kind"],
+        "additionalProperties": false,
+        "properties": {
+          "take_id": {"type": "string", "format": "uuid"},
+          "path": {"$ref": "#/$defs/path"},
+          "kind": {"enum": ["image", "audio", "video"]},
+          "key": {"type": "string", "pattern": "^u/[0-9a-f-]{36}/code/", "description": "a video only"},
+          "needs": {"type": "array", "maxItems": 72000, "items": {"type": "integer", "minimum": 0}, "description": "a video only: the frames the page reads; absent = all at the shot's fps"}
+        }
+      }
+    },
+    "options": {
+      "$ref": "../messages/defs.schema.json#/$defs/optionsValue",
+      "description": "the style's option values"
+    },
+    "options_schema": {
+      "type": "array",
+      "maxItems": 12,
+      "description": "the style's options as they were (registry paramSchema items of type enum, int, float or bool), so a re-render checks new values with the style or its pack off",
+      "items": {"type": "object", "required": ["name", "type", "default"], "properties": {"type": {"enum": ["enum", "int", "float", "bool"]}}}
+    },
+    "texts": {
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_]{0,63}$"},
+      "additionalProperties": {
+        "anyOf": [
+          {"type": "string", "maxLength": 4000},
+          {"type": "array", "maxItems": 200, "items": {"type": "string", "maxLength": 400}}
+        ]
+      },
+      "description": "the user's text fields (a Credits field is rows: a list of lines)"
+    },
+    "segments": {
+      "type": "array",
+      "maxItems": 40,
+      "description": "shots over 60 s: the scene modules by time",
+      "items": {
+        "type": "object",
+        "required": ["from_s", "to_s", "module"],
+        "additionalProperties": false,
+        "properties": {
+          "from_s": {"type": "number", "minimum": 0},
+          "to_s": {"type": "number", "exclusiveMinimum": 0},
+          "module": {"$ref": "#/$defs/path"}
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "maxItems": 2000,
+      "description": "optional, from window.EV: timed cues for sound",
+      "items": {
+        "type": "object",
+        "required": ["t", "type"],
+        "additionalProperties": false,
+        "properties": {
+          "t": {"type": "number", "minimum": 0},
+          "type": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}
+        }
+      }
+    },
+    "draw_ms": {"type": "number", "minimum": 0, "maximum": 5000, "description": "the style's guess of its draw time per frame at this size (the time plan's style_ms until measured)"}
+  },
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"},
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.?(/|$))[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$",
+      "description": "a plain relative path: no leading /, no . or .. part, no backslash"
+    }
+  }
+}

@@ -123,7 +123,7 @@ def test_readme_yaml_quotes_on_and_off():
     assert tiled["enum"] == ["auto", "on", "off"]
 
 
-@pytest.mark.parametrize("env", ["fake", "torch", "mlx", "native"])
+@pytest.mark.parametrize("env", ["fake", "torch", "mlx", "native", "code"])
 def test_published_nodes_equal_the_canonical_palette(env):
     """Each env's node schemas (title and help from model.yaml / nodes.yaml included) are the canonical palette's
     kinds of that env (contracts/fixtures/graphs/palette.json, without its fictional `test` family), and each

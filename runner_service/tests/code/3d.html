@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- A 3D test page for the code pack's tests (plan 59): raw WebGL2 (no library), a ring of coloured triangles turning
+     with t, depth tested, drawn at helm.json's supersample and shown at the viewport's size. -->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block;width:100vw;height:100vh}</style></head>
+<body><canvas id="c"></canvas><script>
+(async () => {
+  const helm = window.helm = await (await fetch('helm.json')).json();
+  const c = document.getElementById('c');
+  c.width = Math.round(helm.width * helm.supersample); c.height = Math.round(helm.height * helm.supersample);
+  const gl = c.getContext('webgl2', {antialias: false, preserveDrawingBuffer: true});
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, `#version 300 es
+    in vec3 p; in vec3 col; uniform float a; uniform float asp; out vec3 v;
+    void main() { float s = sin(a), k = cos(a); vec3 q = vec3(k * p.x + s * p.z, p.y, -s * p.x + k * p.z);
+      gl_Position = vec4(q.x / asp, q.y, q.z * 0.5, 1.0 + q.z * 0.3); v = col; }`));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
+    precision highp float; in vec3 v; out vec4 o; void main() { o = vec4(v, 1.0); }`));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const data = [];
+  for (let i = 0; i < 24; i++) {
+    const a0 = i / 24 * 6.2832, a1 = (i + 1) / 24 * 6.2832, r = 0.6, y = (i % 2 ? 0.3 : -0.3);
+    const col = [0.5 + 0.5 * Math.sin(i), 0.5 + 0.5 * Math.sin(i + 2), 0.5 + 0.5 * Math.sin(i + 4)];
+    for (const [x, yy, z] of [[r * Math.cos(a0), 0, r * Math.sin(a0)], [r * Math.cos(a1), 0, r * Math.sin(a1)], [0, y, 0]])
+      data.push(x, yy, z, ...col);
+  }
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  const lp = gl.getAttribLocation(prog, 'p'), lc = gl.getAttribLocation(prog, 'col');
+  gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(lc); gl.vertexAttribPointer(lc, 3, gl.FLOAT, false, 24, 12);
+  gl.enable(gl.DEPTH_TEST);
+  window.DUR = helm.duration_s;
+  window.render = (t) => {
+    gl.viewport(0, 0, c.width, c.height); gl.clearColor(0.05, 0.06, 0.08, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform1f(gl.getUniformLocation(prog, 'a'), t / window.DUR * 6.2832);
+    gl.uniform1f(gl.getUniformLocation(prog, 'asp'), helm.width / helm.height);
+    gl.drawArrays(gl.TRIANGLES, 0, 72); gl.finish();
+  };
+  window.READY = true;
+})();
+</script></body></html>

@@ -60,6 +60,53 @@
           "minimum": 0,
           "description": "estimated seconds until the run finishes"
         },
+        "chunk": {
+          "type": "object",
+          "required": [
+            "k",
+            "of"
+          ],
+          "additionalProperties": false,
+          "description": "from API 1.136 (contracts/README.md, Code shots): a chunked render's chunk this step belongs to, k of `of` from 1 (a code shot's render: `render chunk k/K · n/frames`)",
+          "properties": {
+            "k": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "of": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            }
+          }
+        },
+        "chunks_done": {
+          "type": "array",
+          "maxItems": 64,
+          "description": "from API 1.136: every chunk stored so far (a resumed run's kept ones included), by k: its object key under u/<owner_id>/code/<run_id>/chunks/ and its SHA-256; a retry renders only the others",
+          "items": {
+            "type": "object",
+            "required": [
+              "k",
+              "key",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "k": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "key": {
+                "$ref": "defs.schema.json#/$defs/objectKey"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        },
         "attempt": {
           "$ref": "defs.schema.json#/$defs/attempt",
           "description": "the attempt of cmd.run.execute this event belongs to; absent = 1. seq restarts at 1 for each attempt; the projector dedupes on (job_id, attempt, seq) and drops events of an attempt that is not the run's current one"

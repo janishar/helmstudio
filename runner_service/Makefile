@@ -1,4 +1,4 @@
-.PHONY: dev test test-torch lint gen image image-cuda h3 zonos3 zonos3-cuda zonos3-get revoice seedvr2
+.PHONY: dev test test-torch test-code lint gen image image-cuda h3 zonos3 zonos3-cuda zonos3-get revoice seedvr2 code-render
 # uv 0.13.8 is required (pyproject [tool.uv] required-version); `uvx --from uv==0.13.8 uv` stands in for an older uv
 UV ?= $(shell uv --version 2>/dev/null | grep -q '^uv 0.13.8' && echo uv || echo 'uvx --from uv==0.13.8 uv')
 
@@ -16,6 +16,11 @@ test-torch:
 	$(UV) sync --extra torch --extra revoice --extra seedvr2
 	$(UV) run --extra torch --extra revoice --extra seedvr2 pytest -q
 
+# the code env (plan 59, uv project envs/code: Playwright): the code pack's tests with real pages, goldens and page
+# escapes (needs the headless shell: make code-render); test_code.py also runs in `make test`
+test-code: code-render
+	$(UV) run --project envs/code pytest -q tests/test_code.py tests/test_code_render.py
+
 lint:
 	$(UV) run ruff check .
 	$(UV) run ruff format --check .
@@ -26,6 +31,7 @@ gen:
 	rm -rf gen && mkdir -p gen/messages
 	cp ../contracts/messages/*.schema.json gen/messages/
 	cp ../contracts/registry.schema.json gen/
+	mkdir -p gen/code && cp ../contracts/code/*.schema.json gen/code/
 
 # the env native's binary (packs/minimax_h3): the pinned h3.c in vendor/h3c (VERSION), Apple clang, about 1 s; it runs
 # with cwd = vendor/h3c (h3_shaders.metal is compiled at run time). Needs Metal: macOS only.
@@ -96,3 +102,9 @@ image:
 # the torch runner for Linux + NVIDIA (deploy/gpu-host/): linux/amd64, torch's CUDA 13 wheels from uv.lock (several GB)
 image-cuda:
 	docker build --platform linux/amd64 -f Dockerfile.cuda --target runtime -t helmstudio/runner-cuda:dev .
+
+# the code pack (packs/code, plan 59): Playwright's chromium-headless-shell for its pinned version (build 1248) into the
+# runner's cache, PLAYWRIGHT_BROWSERS_PATH (default RUNNER_CACHE/playwright); the runner fetches it on the first code
+# render when it is missing (packs/code/code.py setup())
+code-render:
+	$(UV) run --project envs/code python -m packs.code.code

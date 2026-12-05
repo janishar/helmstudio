@@ -212,6 +212,22 @@ type RunProgress struct {
 	EtaS  *float64 `json:"eta_s,omitempty"`
 	// API 1.36: which of the node's phases it is in
 	PhaseID *string `json:"phase_id,omitempty"`
+	// API 1.136: a chunked render's chunk and the chunks stored so far (a code shot)
+	Chunk      *RunChunk      `json:"chunk,omitempty"`
+	ChunksDone []RunChunkDone `json:"chunks_done,omitempty"`
+}
+
+// RunChunk is a chunked render's chunk k of Of (API 1.136).
+type RunChunk struct {
+	K  int `json:"k"`
+	Of int `json:"of"`
+}
+
+// RunChunkDone is one stored chunk (API 1.136).
+type RunChunkDone struct {
+	K      int    `json:"k"`
+	Key    string `json:"key"`
+	SHA256 string `json:"sha256"`
 }
 
 // RunOutput is one stored output with its signed link.

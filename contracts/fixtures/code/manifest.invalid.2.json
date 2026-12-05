@@ -1,0 +1,96 @@
+{
+  "format": 1,
+  "entry": "index.html",
+  "width": 1920,
+  "height": 1080,
+  "fps": 50,
+  "duration_s": 12,
+  "dim": "2d",
+  "seed": 42,
+  "style": {
+    "pack": "code-styles",
+    "name": "cutline",
+    "version": "1.0.0"
+  },
+  "writer": {
+    "provider": "anthropic",
+    "model": "claude-opus-5-5"
+  },
+  "libs": [
+    {
+      "name": "helm",
+      "version": "1.0.0"
+    }
+  ],
+  "files": [
+    {
+      "path": "index.html",
+      "bytes": 1840,
+      "sha256": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
+    },
+    {
+      "path": "scene.js",
+      "bytes": 5120,
+      "sha256": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d"
+    },
+    {
+      "path": "helm.json",
+      "bytes": 310,
+      "sha256": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683"
+    },
+    {
+      "path": "inputs/logo.png",
+      "bytes": 20480,
+      "sha256": "7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451"
+    }
+  ],
+  "inputs": [
+    {
+      "take_id": "1b4e28ba-2fa1-41d2-883f-0016d3cca427",
+      "path": "inputs/logo.png",
+      "kind": "image"
+    }
+  ],
+  "options": {
+    "palette": "paper",
+    "speed": 1.0,
+    "grain": true
+  },
+  "options_schema": [
+    {
+      "name": "palette",
+      "type": "enum",
+      "enum": [
+        "paper",
+        "night"
+      ],
+      "default": "paper"
+    },
+    {
+      "name": "speed",
+      "type": "float",
+      "min": 0.5,
+      "max": 2,
+      "default": 1.0
+    },
+    {
+      "name": "grain",
+      "type": "bool",
+      "default": true
+    }
+  ],
+  "texts": {
+    "title": "The Lost Lamb",
+    "credits": [
+      "Written by A. Writer",
+      "Music by B. Composer"
+    ]
+  },
+  "events": [
+    {
+      "t": 1.5,
+      "type": "hit"
+    }
+  ],
+  "draw_ms": 4
+}

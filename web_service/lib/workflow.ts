@@ -507,7 +507,7 @@ export function visible(fs: Field[], raws: Record<string, Raw>, scope: Field[] =
 /** A value as a form control of param p holds it; a random seed (null or -1) is "", an image its take id. */
 export function toRaw(v: Value, p: Param): Raw {
   if (p.type === "rows") return Array.isArray(v) ? v : [];
-  if (p.type === "image") return v && typeof v === "object" && "take_id" in v ? v.take_id : "";
+  if (p.type === "image") return v && typeof v === "object" && "take_id" in v && typeof v.take_id === "string" ? v.take_id : "";
   if (p.type === "media") return isRef(v) ? v : "";
   if (p.type === "span") return isSpan(v) ? v : "";
   if (p.type === "voice") return isVoice(v) ? v : "";

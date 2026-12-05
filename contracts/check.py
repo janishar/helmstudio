@@ -62,6 +62,7 @@ def main() -> int:
     check_tools(schemas, registry)
     check_presets(schemas, registry)
     check_plugins(schemas, registry)
+    check_code(schemas, registry)
     check_openapi()
     check_names()
     print(f"\n{len(errors)} failure(s)" if errors else "\nall contract checks passed")

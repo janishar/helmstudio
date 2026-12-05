@@ -752,6 +752,22 @@ func IsRevoice(nodes map[string]Node) bool {
 	return false
 }
 
+// IsCodeKind reports a code shot's render node (API 1.136, contracts/README.md "Code shots"): code/render, the fake
+// echo/code. Only studio sets its bundle.
+func IsCodeKind(kind string) bool {
+	return kind == "code/render" || kind == "echo/code"
+}
+
+// IsCode reports a graph with a code render node: not listed for Create and never an offer until plan 59 phase 3.
+func IsCode(nodes map[string]Node) bool {
+	for _, node := range nodes {
+		if IsCodeKind(node.Kind) {
+			return true
+		}
+	}
+	return false
+}
+
 func IsText(nodes map[string]Node) bool {
 	for _, node := range nodes {
 		if _, ok := node.In["text"]; ok && node.Kind == "answer" {

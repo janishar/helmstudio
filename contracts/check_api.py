@@ -504,3 +504,39 @@ def check_plugins(schemas: dict[str, dict], registry: Registry) -> None:
             if not any(re.search(r["match"], model) for r in rules):
                 fail(f"providers/presets.json {pre['id']}: no thinking rule matches {pre['plugin']}'s {model}")
     print(f"ok   plugins ({len(found)} manifests)")
+
+
+def check_code(schemas: dict[str, dict], registry: Registry) -> None:
+    """API 1.136 (README, Code shots): fixtures/code/manifest.{valid,invalid}[.N].json against the bundle manifest
+    schema; a valid one's options also fit its own options_schema (the runner's and studio's re-render check)."""
+    v = Draft202012Validator({"$ref": schemas["code/manifest.schema.json"]["$id"]}, registry=registry,
+                             format_checker=FormatChecker())  # fmt: skip
+    found = {"valid": 0, "invalid": 0}
+    for p in sorted((HERE / "fixtures" / "code").glob("manifest.*.json")):
+        kind = p.name.split(".")[1]
+        doc, w = json.loads(p.read_text()), str(p.relative_to(HERE))
+        errs = [f"{e.json_path}: {e.message}" for e in v.iter_errors(doc)]
+        if not errs and (bad := options_error(doc["options"], doc["options_schema"])):
+            errs = [bad]
+        found[kind] += 1
+        if kind == "valid" and errs:
+            fail(f"{w}: should be valid: {errs[0]}")
+        elif kind == "invalid" and not errs:
+            fail(f"{w}: should be invalid")
+    if not all(found.values()):
+        fail(f"fixtures/code: needs a valid and an invalid manifest, has {found}")
+    print(f"ok   code/manifest.schema.json ({found['valid']} valid, {found['invalid']} invalid)")
+
+
+def options_error(values: dict, schema: list[dict]) -> str | None:
+    """Why a style's option values do not fit its options (README, Code shots): an unknown name, or a value outside
+    its param (value_error); None when they fit. A missing name takes its default."""
+    from check_core import value_error
+
+    by = {o["name"]: o for o in schema}
+    for name, value in values.items():
+        if name not in by:
+            return f"options: {name} is not an option"
+        if err := value_error(by[name], value):
+            return f"options: {name} {err}"
+    return None
