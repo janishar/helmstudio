@@ -24,7 +24,9 @@ class Store:
             # ponytail: path-style always (SeaweedFS needs it; AWS still serves it)
             config=Config(
                 signature_version="s3v4",
-                retries={"max_attempts": 3, "mode": "standard"},
+                # alpha.11 row 7: 5 attempts, adaptive — a flaky link to a remote host backs off and retries
+                # itself instead of dropping the upload
+                retries={"max_attempts": 5, "mode": "adaptive"},
                 s3={"addressing_style": "path"},
             ),
         )
@@ -40,13 +42,15 @@ class Store:
         )
 
     async def upload(self, key: str, path, content_type: str) -> tuple[int, str]:
-        """Stream the file at `path` to `key` from disk (multipart past 1 GiB, so it is never held in memory and may
-        pass S3's 5 GB single-PUT cap): (bytes, the stored object's ETag)."""
+        """Stream the file at `path` to `key` from disk (multipart past 64 MiB, 64 MiB parts: a long export's reel
+        uploads in parts, each part retried on its own, never held in memory and never past S3's 5 GB single-PUT
+        cap): (bytes, the stored object's ETag)."""
         from boto3.s3.transfer import TransferConfig
 
         def send() -> tuple[int, str]:
             self.s3.upload_file(str(path), config.S3_BUCKET, key, ExtraArgs={"ContentType": content_type},
-                                Config=TransferConfig(multipart_threshold=1 << 30, multipart_chunksize=64 << 20))  # fmt: skip
+                                Config=TransferConfig(multipart_threshold=64 << 20,
+                                                      multipart_chunksize=64 << 20))  # fmt: skip
             head = self.s3.head_object(Bucket=config.S3_BUCKET, Key=key)
             return head["ContentLength"], head["ETag"].strip('"')
 

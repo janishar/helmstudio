@@ -4,7 +4,7 @@
 
 ## 58. The six fixes of 0.1.0-alpha.11
 
-Status: rows 1, 5, 6, 8 and 9 built 2026-12-05 (API 1.132, 1.133, 1.134; rows 1 and 8 web-only); row 7 remains. Plan,
+Status: all six rows built 2026-12-05 (API 1.132, 1.133, 1.134; rows 1 and 8 web-only, row 7 runner-only). Plan,
 2026-12-04, on branch
 `fix/alpha-11` (off `alpha.11`). Owner: "create a new fix branch and plan fixes" (2026-12-04). The rows are
 [docs/release/0.1.0-alpha.11.md](../release/0.1.0-alpha.11.md) 1, 5, 6, 7, 8 and 9; the features 2, 3 and 4 are
@@ -148,6 +148,21 @@ Owner: "note this as well" (7:00 vertical reel, 10080 of 10080 frames, then Conn
   job): contract, studio and web.
 - Gates: runner_service `make test lint`, `make contracts-check` if the contract moves, the media-job contract
   tests.
+- **Built 2026-12-05 (runner only, no contract change).** P1: `storage.py` — multipart past 64 MiB in 64 MiB parts
+  (was 1 GiB), so a long reel uploads in parts, each part on its own retry budget; botocore
+  `retries={"max_attempts": 5, "mode": "adaptive"}`. `media.py` — `_upload` wraps the three `store.upload` sites
+  (export, mux, audio): at most 3 attempts, 5 s and 20 s apart, the upload retried alone — never the render, and
+  the verified output stays on disk until the upload lands; a cancel between attempts ends the job. P2: runner
+  pytest — a store failing twice then succeeding (upload tried 3 times, each input downloaded exactly once, so
+  ffmpeg ran once) and one that never lands (the job fails internal after 3 tries, the temp dir still goes); on
+  the test stack, one long export — a noise still held 240 s at 720 × 1280 (5760 frames, conform) rendered,
+  uploaded and became a take in 16 s — and the Store against the stack's SeaweedFS with a 100 MiB file: a two-part
+  multipart (etag `…-2`), the bytes back sha256-identical (the export's own output was 7.2 MB, static content, so
+  the multipart proof is the direct check). Gates: runner `make test` 810 passed — after `make gen` for the gen/
+  stale since API 1.132-1.134 (row 9 moved the schemas; committed separately) — and lint clean; the media-job
+  contract tests on the test stack (test_timeline, test_timeline_audio, test_timeline_clipfit, test_mux,
+  test_thumbs, test_magic_send): 141 passed + 2 serial. P3 (studio re-queue) stays backlog per the owner's option
+  (a) (2026-12-05).
 
 ### 58.5 Row 8 — the export dialog scrolls with many shots (Fix)
 
