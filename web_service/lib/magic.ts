@@ -909,7 +909,7 @@ export const sameShape = (
 /** History's words for a canvas op on `was`: "Canvas 848 × 480 · 24 fps → 1080 × 1920 · 30 fps, crop", the fit
  * alone "Canvas fit: fit width". */
 export function canvasSummary(was: Target, now: Target): string {
-  const fit = FIT_WORDS[now.fit ?? "crop"];
+  const fit = FIT_WORDS[boardFit(now)];
   if (canvasText(was) === canvasText(now)) return `Canvas fit: ${fit}`;
   return `Canvas ${canvasText(was)} → ${canvasText(now)}, ${fit}`;
 }
@@ -936,12 +936,14 @@ export function takeSizeText(t: {
     .filter(Boolean)
     .join(" · ");
 }
+/** A board's fit: absent = crop (contracts/README.md "Magic: canvas"), as studio's Target.FitOf, so the player
+ * shows what Send to Timeline makes. A screen that wants another look passes its own fit. */
+export const boardFit = (t: { fit?: Fit | null }): Fit => t.fit ?? "crop";
+
 /** How a picture of this size fills the canvas by the fit, as CSS object-fit (a take of unknown size: contain, cover
- * for crop). fit_width on a wider take and fit_height on a taller one show it whole; the others cover. The default
- * is contain (alpha.11 row 1, owner's "vertical view not shows in right aspect ration"): a board without its own fit
- * shows the whole picture on its ground, not a crop. */
+ * for crop). fit_width on a wider take and fit_height on a taller one show it whole; the others cover. */
 export function objectFit(t: Target, w?: number | null, h?: number | null): "cover" | "contain" {
-  const fit = t.fit ?? "contain";
+  const fit = boardFit(t);
   if (fit === "crop") return "cover";
   if (fit === "contain") return "contain";
   if (!w || !h) return "contain";
