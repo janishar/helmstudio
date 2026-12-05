@@ -1006,7 +1006,7 @@ function SetupForm({
                   {c.kind === "plugin"
                     ? (SHORT[c.id] ?? c.plugin.description)
                     : c.kind === "local"
-                      ? "Ollama or LM Studio · sends nothing out"
+                      ? "Any local server · sends nothing out"
                       : c.kind === "saved"
                         ? "Remote · saved in Providers"
                         : "Remote · needs a key"}
