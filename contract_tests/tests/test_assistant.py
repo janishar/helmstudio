@@ -331,3 +331,32 @@ def test_auto_mode_runs_a_generation_by_itself_and_asks_past_the_cap(api, api_b,
     ok(admin.put(SETTINGS, json={"enabled": True, "provider": now["provider"],
                                  "limits": now["limits"] | {"auto_takes_per_hour": 8}}))  # fmt: skip
     ok(api.delete(url), 204)
+
+
+def test_the_assistant_deletes_a_take_after_its_card(api, anon, assistant):
+    """alpha.11 row 9 (API 1.134, owner: "I can't delete takes"): delete_take joins the assistant surface; its card
+    names the take, the Yes deletes it (the take is 404 after), and helm mcp's DELETE is unchanged."""
+    take = upload(api, anon, png_bytes(64, 64), filename="fox.png")["id"]
+    fake("POST", "/__script", {assistant: [
+        {"content": "Deleting.", "tool_calls": [{"tool": "delete_take", "args": {"take_id": take}}]},
+        {"content": "Deleted the take."},
+    ]})
+    tid = ok(api.post(THREADS, json={"client_id": TAB}), 201)["id"]
+    url = f"{THREADS}/{tid}"
+    ok(api.post(f"{url}/messages", json={"kind": "message", "client_id": TAB, "text": "delete the fox",
+                                         "screen": screen()}), 202)  # fmt: skip
+
+    def waiting():
+        got = ok(api.get(url))
+        cards = [e["card"] for e in got["entries"] if e["kind"] == "card" and e["card"]["state"] == "waiting"]
+        return cards[0] if cards else None
+
+    card = wait_for(waiting, timeout=60, what="the delete card")
+    assert card["kind"] == "delete" and card["tags"] == ["can't be undone"]
+    assert {"label": "Take", "value": "fox"} in card["rows"] and {"label": "Kind", "value": "Image"} in card["rows"]
+    ok(api.get(f"{STUDIO}/takes/{take}"), 200)  # nothing goes before the Yes
+    ok(api.post(f"{url}/messages", json={"kind": "answer", "client_id": TAB, "card_id": card["id"],
+                                         "answer": "yes"}), 202)  # fmt: skip
+    wait_for(lambda: ok(api.get(url))["state"] == "idle", timeout=60, what="the answer")
+    assert api.get(f"{STUDIO}/takes/{take}").status_code == 404
+    ok(api.delete(url), 204)

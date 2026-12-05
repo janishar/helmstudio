@@ -6051,7 +6051,9 @@ names a card kind), the card kinds (each asked by some action or tool; tags from
 every screen. An action is never named like an assistant tool (an mcp-only tool such as `pick` is helm mcp's own
 namespace) or a shell action; every screen route is a `navigate` target; a
 screen with `roles` registers only for them (`screen_actions`). The server's card kinds in assistant.schema.json are
-the tools' cards plus `delete` (Clear all); from 1.87 the tag `board` (`changes the board`) on Magic's `board_edit`.
+the tools' cards plus `delete` (Clear all; from 1.134 `delete_take` wears it too — the card names the take's title,
+kind and place, tag `can't be undone`, and its Yes runs the take's DELETE; owner, alpha.11 row 9: "I can't delete
+takes"); from 1.87 the tag `board` (`changes the board`) on Magic's `board_edit`.
 
 ### Assistant: the screen summary (API 1.118; plan 46 phase 1, owner 2026-11-29: "yes build it"; normative)
 

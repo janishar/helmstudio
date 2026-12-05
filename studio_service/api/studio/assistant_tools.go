@@ -232,6 +232,8 @@ func (s *Service) assistantTool(ctx context.Context, req *message.ToolsRequest) 
 		out = toolErr("forbidden", "%s needs the %s role", req.Tool, strings.Join(tool.Roles, " and "))
 	case req.Tool == "look_at":
 		return s.lookAt(ctx, caller, req) // it keeps its reply with its run
+	case req.Tool == "delete_take": // API 1.134: the delete card first, then the take leaves the gallery
+		out = s.deleteTakeTool(ctx, caller, req, asked != nil)
 	case asked != nil:
 		return s.magicConfirmed(ctx, caller, req)
 	case req.Tool == "listen": // API 1.107: no card; it costs a model run, the director skill says when
@@ -293,6 +295,44 @@ type toolArgs struct {
 	Skill      *string `json:"skill"` // use_skill, read_skill_file (API 1.64)
 	File       *string `json:"file"`
 	Family     *string `json:"family"` // read_model_guide (API 1.71)
+}
+
+// deleteTakeTool is the Assistant's delete_take (API 1.134, alpha.11 row 9; owner: "I can't delete takes"): asked
+// without the user's Yes it answers its card's preview — the take's title, kind and place; confirmed, the take
+// leaves the gallery through its own route (another user's or a gone take: a 404 as everywhere).
+func (s *Service) deleteTakeTool(ctx context.Context, caller common.Caller, req *message.ToolsRequest, confirmed bool) message.ToolsReply {
+	var a struct {
+		TakeID string `json:"take_id"`
+	}
+	if err := json.Unmarshal(req.Args, &a); err != nil || !utility.IsUUID(a.TakeID) {
+		return toolErr("invalid", "args: take_id is required")
+	}
+	path := "/v1/studio/takes/" + a.TakeID
+	if !confirmed {
+		body, failed := s.localCall(ctx, caller, http.MethodGet, path, nil)
+		if failed != nil {
+			return *failed
+		}
+		var t struct {
+			Title string `json:"title"`
+			Kind  string `json:"kind"`
+			Place *struct {
+				Title string `json:"title"`
+			} `json:"place"`
+		}
+		if json.Unmarshal(body, &t) != nil {
+			return toolErr("internal", "the take did not read")
+		}
+		preview := map[string]any{"title": cmp.Or(t.Title, a.TakeID), "kind": t.Kind}
+		if t.Place != nil {
+			preview["place"] = t.Place.Title
+		}
+		return message.ToolsReply{Preview: preview}
+	}
+	if _, failed := s.localCall(ctx, caller, http.MethodDelete, path, nil); failed != nil {
+		return *failed
+	}
+	return message.ToolsReply{Result: map[string]any{"deleted": a.TakeID}}
 }
 
 // readTool runs one read tool through its routes.

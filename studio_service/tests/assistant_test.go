@@ -715,6 +715,31 @@ func TestAssistantTools(t *testing.T) {
 	if reply := ask(userA, id, "24", "timeline_revisions", map[string]any{"timeline_id": tlID, "revision": 1, "before": 2}); reply.Code != "invalid" {
 		t.Fatal(reply)
 	}
+	// API 1.134 (alpha.11 row 9): delete_take — the card's preview names the take, the Yes deletes it; another
+	// user's take and bad args refuse as everywhere
+	askDel := func(call string, args any, confirmed bool) message.ToolsReply {
+		raw, _ := json.Marshal(args)
+		return e.service.Tool(context.Background(), &message.ToolsRequest{OwnerID: userA, ThreadID: id,
+			CallID: id + ":1:" + call, Tool: "delete_take", Args: raw, Confirmed: confirmed})
+	}
+	prev := askDel("30", map[string]any{"take_id": take}, false)
+	pv, _ := prev.Preview.(map[string]any)
+	if prev.Code != "" || pv == nil || pv["title"] != "ref" || pv["kind"] != "image" || pv["place"] != nil {
+		t.Fatal(prev) // an upload has no place
+	}
+	if again := askDel("30", map[string]any{"take_id": take}, false); again.Preview == nil {
+		t.Fatal(again) // asked again: the first reply
+	}
+	if got := result(askDel("30", map[string]any{"take_id": take}, true)); got["deleted"] != take {
+		t.Fatal(got)
+	}
+	e.call(userA, "GET", "/v1/studio/takes/"+take, nil, 404)
+	if reply := askDel("31", map[string]any{"take_id": other}, false); reply.Code != "not_found" {
+		t.Fatal(reply)
+	}
+	if reply := askDel("32", map[string]any{}, false); reply.Code != "invalid" {
+		t.Fatal(reply)
+	}
 }
 
 // TestAssistantModelWindow (API 1.127): until the admin sets one, a model's window is its own: Claude 1000000 (the

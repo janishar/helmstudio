@@ -4,7 +4,7 @@
 
 ## 58. The six fixes of 0.1.0-alpha.11
 
-Status: rows 5 and 6 built 2026-12-05 (API 1.132, 1.133); rows 9, 8, 1 and 7 remain. Plan, 2026-12-04, on branch
+Status: rows 5, 6 and 9 built 2026-12-05 (API 1.132, 1.133, 1.134); rows 8, 1 and 7 remain. Plan, 2026-12-04, on branch
 `fix/alpha-11` (off `alpha.11`). Owner: "create a new fix branch and plan fixes" (2026-12-04). The rows are
 [docs/release/0.1.0-alpha.11.md](../release/0.1.0-alpha.11.md) 1, 5, 6, 7, 8 and 9; the features 2, 3 and 4 are
 planned separately. One row at a time, each with its own gates and commit; the full suite once at the end (CLAUDE.md).
@@ -125,6 +125,13 @@ Owner: "I can't delete takes" (screenshot: "cancel many export you have put"); h
   unchanged.
 - Gates: `make contracts-check`, pipelines_service `make test lint`, studio_service `make test lint` (gen copy),
   the assistant contract tests.
+- **Built 2026-12-05 (API 1.134).** Contract: `delete_take` surfaces gain `"assistant"`, `card: "delete"` and
+  `mcp_description` (a write on both surfaces needs it, check_api.py). Studio's `deleteTakeTool` answers an
+  unconfirmed call with the take's title, kind and place (GET /takes/{id}); the confirmed call runs
+  DELETE /v1/studio/takes/{take_id}; another user's or a gone take is a 404 as everywhere. Pipelines builds the
+  delete card (Take/Kind/Place, tag "can't be undone") from that preview; the Yes sends `confirmed`, the refusal
+  reaches the model. `delete_run`/`delete_session` stay mcp-only (owner). Web needs no change: the delete card
+  kind is already drawn.
 
 ### 58.4 Row 7 — long export fails at the end (Fix)
 
