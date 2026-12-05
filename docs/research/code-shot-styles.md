@@ -133,7 +133,7 @@ register, bold type, and shapes that hit on a caper score.
   - Read the music take's beat times, or make a grid from Tempo.
 - `render(t)` finds the current beat and scene. It draws the stock, then one pass per ink (field, spot, key) with
   that ink's offset, then the fibre layer. Each element's position comes from its beat time and the easing.
-- Cost: CPU only; fine in the VM fallback. 1080p at 24 fps renders faster than real time.
+- Cost: CPU only; light on the Mac's `code` runner env. 1080p at 24 fps renders faster than real time.
 
 **Sample prompt**
 
@@ -233,7 +233,7 @@ register, bold type, and shapes that hit on a caper score.
   2. Blit the cached layer of finished strokes; draw strokes in progress cut at their progress.
   3. Add the spread for strokes younger than half a second.
   4. Draw the seal and the text.
-- Cost: CPU. Busy frames take ~0.1-0.3 s; fine for 10-30 s shots. 3D is not needed.
+- Cost: CPU. Busy frames take ~0.1-0.3 s; long shots lean on the chunked render. 3D is not needed.
 
 **Sample prompt**
 
@@ -341,7 +341,7 @@ jerky hand-cranked motion, and title cards instead of dialogue.
   3. Run the print pass, seeded by the output frame number.
   4. Draw the black sides.
 - A plate take is decoded to frames before rendering and indexed by `tc`.
-- Cost: light. The print pass runs in Chromium's software GL in the VM, faster on the runner.
+- Cost: light. The print pass runs in Chromium's software GL for the VM's stills, faster on the runner.
 
 **Sample prompt**
 

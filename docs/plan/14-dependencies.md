@@ -39,6 +39,8 @@ This section owns version numbers; other sections name libraries without them.
 | nats-box (stream and KV setup) | 0.20.2 |
 | Alpine (Go, web and SeaweedFS runtime images) | 3.24.3 |
 | Python slim (code_service runtime image; plan 59, not built) | `python:3.14.10-slim-trixie` (Playwright's Chromium needs glibc: no Alpine) |
+| code_service tool set from Debian trixie (plan 59, not built; the AI's scripts and the sandbox) | ffmpeg `7:7.1.5-0+deb13u1`, bubblewrap `0.12.0-1~deb13u1` (apt, exact; moved with the base image) |
+| Node.js in code_service (plan 59, not built; `/opt/tools`, for the AI's scripts) | 26.13.1 LTS, the same as web's (official linux tarball, sha256 checked) |
 | Docker Compose | 2.20 or later (current v5.7.1); no `version:` key |
 
 **Python** (`pyproject` floors plus a committed `uv.lock`)
@@ -68,7 +70,8 @@ This section owns version numbers; other sections name libraries without them.
 | mlx | ≥ 0.32.4 (mlx-lm is not used: the llm pack runs text and images through mlx-vlm) |
 | mlx-vlm | ≥ 0.7.12 (Mac-only: the mlx env's extra `llm`, with llguidance for constrained JSON; `make runners` syncs it) |
 | numpy, pillow | ≥ 2.5.4, ≥ 13.0.0 |
-| playwright (code_service; the runner's `code` extra; plan 59, not built) | 1.64.1 (exact: the same release as web's `@playwright/test`, so the Mac's cached Chromium build 1248 and its `chromium-headless-shell` serve both; move all three together, after the code goldens pass) |
+| code_service tool set (plan 59, not built; its own venv in `/opt/tools` for the AI's scripts, apart from the service's; exact) | numpy 2.5.5, pandas 3.1.2, pillow 13.0.0, shapely 2.2.0, scipy 1.18.1, fonttools 4.69.1 |
+| playwright (code_service; the runner's `code` env, `envs/code`; plan 59, not built) | 1.64.1 (exact: the same release as web's `@playwright/test`, so the Mac's cached Chromium build 1248 and its `chromium-headless-shell` serve both; move all three together, after the code goldens pass) |
 | h3.c (env native) | vendored at commit 4cafd17 in `runner_service/vendor/h3c/` (MIT; built by `make h3` with the Command Line Tools clang); a new pin means new goldens |
 | ZONOS3 ggml server (env native) | vendored at commit 96d9e0e in `runner_service/vendor/zonos3/` (MIT; ggml a05c992 with ZONOS3's 11 patches applied, zyphra-textnorm 170c571 trimmed to the library: no crates); a new pin means new goldens |
 | CMake, cargo (build tools of `make zonos3`) | CMake ≥ 3.18 (4.5.0 here), cargo / rustc ≥ 1.88 (1.99.1 here, Homebrew), with the Command Line Tools clang; offline, nothing fetched |
@@ -91,6 +94,7 @@ This section owns version numbers; other sections name libraries without them.
 | prettier | 3.10.1 (exact) |
 | next-themes, server-only | ^0.4.6, ^0.0.1 |
 | three.js (code shots' 3D styles, shipped as a file in the code workspace and every 3D bundle; plan 59, not built) | 0.187.0 (exact; a bundle records its version in its manifest) |
+| esbuild (code_service tool set, `/opt/tools`; plan 59, not built) | 0.28.2 (exact) |
 
 **Mac app** (`desktop/`, plan 31; exact; downloads checked against each release's sha256 file)
 

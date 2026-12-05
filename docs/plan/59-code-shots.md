@@ -4,8 +4,9 @@
 
 Owner, 2026-12-06: "how can i enable creation of video using the approach of lemo-opuscar", then "plan the feature".
 
-**Status:** design only. Not in a milestone, no release row yet; target after alpha.11. Nothing is built. Build only
-when the owner says. Board first (below), for the owner's OK.
+**Status:** approved 2026-12-06, building in alpha.11 after the owner's go (release row 14 on
+[0.1.0-alpha.11](../release/0.1.0-alpha.11.md); alpha.11 releases only when this is built). Board approved; all 16
+open points answered (Decided by the owner, below). Nothing is built yet.
 
 ## The feature
 
@@ -13,60 +14,63 @@ A **code shot** is a video take drawn by code instead of a video model. The AI w
 function, `render(t)`, that draws the picture at second `t`. A headless browser (Chromium with no window) calls it once
 per frame and saves each frame; ffmpeg joins the frames into an MP4. The look comes from a **style**: a written guide,
 a starter page and its options (five of our own to start). Titles, credits, ink-wash legends, silent-film cards, pop-up
-books and toy-town shots: sharp text, exact timing, any length up to the cap, and the same result every time.
+books and toy-town shots: sharp text, exact timing, up to 20 min at up to 4K 60 fps, and the same result every time.
 
-Flow in one line: Create → the AI writes the page in a locked-down **code workspace** in the VM → still previews →
-fixes → a static **render bundle** (the page and its files) in object storage → the Mac's **render runner** draws it
-frame by frame → a take.
+Flow in one line: Create → the AI writes the page (and runs its data scripts) in a locked-down **code workspace** in
+the VM → still previews → fixes → a static **render bundle** (the page and its files) in object storage → the Mac's
+**`code` runner env** draws it in parallel chunks → a take.
 
 ## Boards
 
-[CodeShots](../mock/CodeShots.dc.html) (styled: the boards server on 8455; drawn 2026-12-06, waiting for the owner's
-OK). Each frame is one 1440 × 900 screen, no scrolling:
+[CodeShots](../mock/CodeShots.dc.html) (styled: the boards server on 8455; approved by the owner 2026-12-06, size and
+length chips updated the same day for points 2 and 3). Each frame is one 1440 × 900 screen, no scrolling:
 
 1. **Create · Code**: style tiles (thumb, name, 2D/3D badge, "+ Styles"), the style's options as setting chips,
-   Text (Title, Credits rows), inputs (Logo, Music) as tiles, size, fps and length chips, Stills first, Advanced
-   (Writer, Seed), the cost on the Generate key ("≈ 3 min · 90k tokens"). The "+ Styles" tile shows for admins only
-   (noted on the board).
+   Text (Title, Credits rows), inputs (Logo, Music) as tiles, size, fps and length chips (here 3840 × 2160, 60 fps,
+   20 min), Stills first, Advanced (Writer, Seed), the cost on the Generate key, the render time in place of the total
+   ("render ≈ 1 h 35 min · 600k tokens"). The "+ Styles" tile shows for admins only (noted on the board).
 2. **Working**: phase chips Writing · Preview · Fixing 2/3 · Rendering, tokens and time left, Stop; the stills strip
    (the latest round ringed, one still still drawing).
 3. **Stills first**: "Preview · waiting", six stills, the change line, Fix (its token guess) and Render.
 4. **Done**: the take with the Code mark, Made with (style and version, writer, tokens, render time, size), Edit… and
-   Code buttons; its right-click menu with Edit code shot…, Re-render… and Download code.
-5. **Edit**: the dialog over Create: Change (optional), the style's options, its Text rows (Title, Credits), size,
-   fps (24, 25, 30), length, the cost on the key.
+   Code buttons; its right-click menu with Edit code shot…, Re-render…, Download code.
+5. **Edit**: the dialog over Create: Change (optional), the style's options, its Text rows (Title, Credits), size (to
+   3840 × 2160), fps (24, 25, 30, 60), length, the cost on the key.
 6. **Hub › Plugins**: style pack rows (name, version, author, licence, styles count, On / Off, a broken one "Over
    25 MB") and the pack's side panel (its styles with 2D/3D).
-7. **Failures**: the run's errors as ErrorNotes, the blocked key's reasons, "Writer can't see".
+7. **Failures**: the run's errors as ErrorNotes (a failed chunk with Retry), the blocked key's reasons ("No render
+   runner", "Over 20 min"), "Writer can't see".
 
 The take menu and the pack row are drawn on this board, not as new frames on ContextMenus and Plugins (a link row
 goes on those boards when built). Design system: **CodeShot** (StyleTile, StillsStrip, Code mark), in
-docs/design-system/components/CodeShot/ and its README; the artifact is republished when the board is OK'd.
+docs/design-system/components/CodeShot/ and its README; the artifact is republished with the build.
 
 ## Sources
 
 - lemo-opuscar, github.com/lemomo-ai/lemo-opuscar: TECHNIQUE.md and core/README.md, read 2026-12-06 (reference data
   only; nothing copied). Its code is MIT; its style docs are CC BY-NC 4.0 (GitHub reports the repo's licence as
   NOASSERTION: mixed licences per folder).
-- Our five styles: [docs/research/code-shot-styles.md](../research/code-shot-styles.md) (in progress; this plan
-  references it and does not repeat it).
-- Repo: contracts/README.md (Plugins, Skills, Phases, Rules), contracts/registry.schema.json (paramSchema, `sets`,
-  `rules`, inspector `choices`, workflow, nodeSchema `phases`), contracts/plugins/manifest.schema.json,
-  contracts/tools/catalog.json, cli/mcp.go, runner_service/packs/README.md, docs/plan/48-upscale.md (a runner pack in
-  the native env), deploy/compose/media-tools.yml (a locked-down container), deploy/nats/nats.conf (a NATS user per
-  service).
+- Our five styles: [docs/research/code-shot-styles.md](../research/code-shot-styles.md) (this plan references it and
+  does not repeat it).
+- Repo: contracts/README.md (Plugins, Skills, Phases, Rules, Two envs on one host), contracts/registry.schema.json
+  (paramSchema, `sets`, `rules`, inspector `choices`, workflow, nodeSchema `phases`),
+  contracts/plugins/manifest.schema.json, contracts/tools/catalog.json, cli/mcp.go, runner_service/packs/README.md,
+  docs/plan/48-upscale.md (a runner pack in the native env), deploy/compose/media-tools.yml (a locked-down container),
+  deploy/nats/nats.conf (a NATS user per service), the root Makefile (`runners`, `runner-<env>`), desktop/stack.json
+  (the Mac app's envs), docs/plan/58-alpha-11-fixes.md row 7 (long exports: parts with progress and resume).
 
 ## Corrections from the scout (2026-12-06, read-only)
 
 1. **The agent loop runs in pipelines_service, not in the new service.** The Egress rule (contracts/README.md, Rules)
    says only pipelines_service ever calls a model provider. So pipelines drives the AI; the new code workspace service
-   only does what the AI asks (write a file, check, stills, pack) and never talks to a model or the internet.
+   only does what the AI asks (write a file, run a script, check, stills, pack) and never talks to a model or the
+   internet.
 2. **Progress steps already exist.** A node may declare ordered `phases` (API 1.36; H3 uses them) and the run strip
    draws one chip per phase (web_service/lib/runs.ts, run-strip tests). Writing · Preview · Fixing · Rendering become
    the render node's phases. No new component. A phase never goes back within an attempt, so a second preview after a
    fix stays in Fixing with its round count (Fixing 2/3).
 3. **There is already an estimate route.** `POST /v1/studio/runs/plan` (API 1.25) answers the host, peak and fit. The
-   cost line extends `RunPlan` with a `code` block (minutes and tokens) instead of a new route.
+   cost line extends `RunPlan` with a `code` block (minutes, render minutes, tokens) instead of a new route.
 4. **Choice tiles come from the runner's registry; styles come from plugins.** Inspector `choices` are at most 4
    tiles of 2–8 static options, published by a pack. Style packs are plugins read by studio, so the style picker is a
    Code-specific tile row fed by `GET /v1/studio/code/styles`. The rest of the form (size, fps, length, Advanced) is
@@ -74,8 +78,8 @@ docs/design-system/components/CodeShot/ and its README; the artifact is republis
 5. **A param value cannot be a free object today.** `paramValue` (messages/defs.schema.json) is a fixed list of shapes
    (scalars, media, span, voice, rows). A style's options need a new value shape: a flat map of name → scalar.
 6. **Skill zips are capped at 5 MB.** A style pack carries fonts and thumbs, so this kind gets its own limits.
-7. **The native env takes one job at a time per host.** A code render on the native runner waits behind an H3 run
-   on the same Mac (open point 6).
+7. **The native env takes one job at a time per host**, so a 20 min code render there would block H3 for an hour or
+   more. Hence the new light `code` env (point 6): its own runner process beside native, the memory gate deciding.
 8. **The render step can add the music itself.** The runner already has ffmpeg; muxing a music take inside the render
    stage gives one take with sound, without the separate mux job (`POST …/takes/{id}/mux`).
 9. **NATS has a user per service with fixed subjects**, so the new service gets its own user that can only answer
@@ -84,15 +88,17 @@ docs/design-system/components/CodeShot/ and its README; the artifact is republis
 ## Facts
 
 - **The page contract** (theirs, which we keep in spirit and write in our own words): `window.DUR` (seconds),
-  `window.render(t)` (pure: same `t`, same picture), `window.READY` (set once fonts and images are loaded), optional
-  `window.EV` (timed cue events for sound) and `window.TEXTS(t)` (every text on screen with its box, for a reading-time
-  check).
+  `window.render(t)` (pure: same `t`, same picture, any `t` in any order), `window.READY` (set once fonts and images
+  are loaded), optional `window.EV` (timed cue events for sound) and `window.TEXTS(t)` (every text on screen with its
+  box, for a reading-time check).
 - **Their capture**: viewport 1920×1080 at scale 1 (or a given size); waits up to 180 s for READY; JPEG screenshots
   (fast); one browser per worker, up to 6 workers; grain added in ffmpeg, never drawn in the page (grain in the page
   makes every frame incompressible).
 - **GPU in the browser**: ANGLE (Chromium's graphics layer) set to `metal` on macOS. A virtual GPU (most VMs) loses the
-  WebGL context, so a VM must ask for `swiftshader` (software drawing): it works, slowly. 3D: three.js on WebGL2,
-  rendered at 2× and scaled down for depth of field.
+  WebGL context, so the VM's stills ask for `swiftshader` (software drawing): it works, slowly. 3D: three.js on WebGL2,
+  rendered at 2× and scaled down for depth of field (at 4K: 1.5×, phase 0 checks the GPU limit).
+- **Scale**: 20 min at 4K 60 fps is 72,000 frames of 8.3 MP; at 1080p 24 fps, 28,800 frames of 2.1 MP. Encoding is as
+  heavy as drawing at 4K, so both run per chunk in parallel.
 - **Our rules for every style** (docs/research/code-shot-styles.md): `render(t)` pure, seeded random numbers, no clock,
   no state between frames; assets loaded in `setup()`; the user's text drawn as text; credits only name what the user
   typed.
@@ -103,13 +109,20 @@ docs/design-system/components/CodeShot/ and its README; the artifact is republis
 
 ## What comes in
 
-- **Create: Code** as a choice in the model picker, with styles, options, chips, Stills first, phase chips, cost line.
-- **The code workspace service** (new, in the VM) and **the render pack** (on the Mac's native runner).
+- **Create: Code** as a choice in the model picker, with styles, options, chips, Stills first, phase chips, cost line
+  with the render time.
+- **Up to 20 min, up to 4K, 24/25/30/60 fps**, rendered in parallel chunks with progress per chunk and a failed chunk
+  resumed, not the whole shot.
+- **The code workspace service** (new, in the VM), where the AI writes files and runs scripts (Python, Node, esbuild,
+  ffmpeg) in a sandbox, and **the render pack** in a new light **`code` runner env** on the Mac.
 - **3D from the start**: three.js shipped with the workspace and inside every 3D bundle; 3D renders only on a runner
   with a GPU.
+- **Inputs**: image, audio and video takes (a video's frames cut by ffmpeg, in the workspace for stills and on the
+  runner for the render).
 - **Edit** on a code take: re-render from its own code (new options, size, fps: no AI, no tokens), or with a one-line
   change (the AI edits the code, then renders).
-- **Style packs as plugins**: kind `code-styles`, the five as the built-in pack, more from `~/.helm/plugins`.
+- **Style packs as plugins**: kind `code-styles`, the five as the built-in pack (on, an admin can turn it off), more
+  from `~/.helm/plugins` (admins add them).
 - **The Assistant and helm mcp**: `code_styles`, `make_code_shot`, `code_shot_go`, `edit_code_shot`.
 - **Sound from our own models** (phase 6): music (ACE-Step) and sound effects (Stable Audio) fitted to the page's cues.
 
@@ -120,13 +133,14 @@ docs/design-system/components/CodeShot/ and its README; the artifact is republis
 - **NVIDIA rendering**: later (backlog), as Upscale's phase 4. The renderer reads its ANGLE backend from the host
   (`metal` on a Mac; `vulkan` on NVIDIA when added), so it is a flag and a test pass, not a redesign. Until then
   NVIDIA hosts never get a code render.
-- **The VM rendering 2D as a fallback**: a later phase (7), after the Mac path is proven. Until then a code shot needs
-  the Mac's native runner up.
+- **Rendering in the VM**: none (owner, point 15). With no `code` runner up, Code shows unavailable with the reason;
+  the VM only draws stills. A VM fallback is a backlog row by name (docs/backlog.md).
 - **A plugin wrapping lemo-opuscar**: dropped by the owner.
 - **Their style docs**: never copied or reworded (CC BY-NC). **Their code**: not copied either; if a later change
   copies any of it (MIT), NOTICE credits them.
-- **npm or pip installs by the AI**, video takes as page inputs (images and audio only in v1), 4K, more than 60 fps,
-  voice lines spoken by TTS inside a code shot (a later plan; Magic will lay voice over it).
+- **Package downloads at run time** (pip, npm: the tool set is pre-installed and the scripts have no network), over
+  4K, over 60 fps, over 20 min, voice lines spoken by TTS inside a code shot (a later plan; Magic will lay voice over
+  it).
 
 ## Design
 
@@ -134,76 +148,92 @@ docs/design-system/components/CodeShot/ and its README; the artifact is republis
 
 1. **Create** posts a normal run (`POST /v1/studio/runs`) of the workflow `code-shot`. A client-sent `bundle` param
    is refused (422 "bundle: set by studio"); only the hold/release path below sets it. Studio sees family `code`,
-   checks the style and its options, and **holds** the run: status `queued`, `Run.code.step` = `write`. "Held" is the
-   dispatcher's existing state for a paused batch's runs (`snap.held` in `look`, dispatcher.go: no host, no
-   position, never released): its query also takes a code run whose step is not `render`. A held run counts against
-   `MaxOpenRuns` (it is `queued`).
+   checks the style, its options, size, fps and length, and **holds** the run: status `queued`, `Run.code.step` =
+   `write`. "Held" is the dispatcher's existing state for a paused batch's runs (`snap.held` in `look`,
+   dispatcher.go: no host, no position, never released): its query also takes a code run whose step is not `render`.
+   A held run counts against `MaxOpenRuns` (it is `queued`).
 2. Studio **copies the input takes** into `u/<owner_id>/code/<run_id>/in/` (with its own key), then its outbox sends
    **`cmd.code.write`** to pipelines (keys only, never bytes): run id, owner, style (pack, name, version), prompt,
-   options, texts, the copied inputs' keys, size, fps, length, stills first, writer model; for an edit, the earlier
-   bundle's key and the change line.
+   options, texts, the copied inputs' keys and kinds (image, audio, video), size, fps, length, stills first, writer
+   model, token and call budgets; for an edit, the earlier bundle's key and the change line.
 3. **pipelines** runs the agent: the system prompt is our page contract and rules plus the style's guide; the tools
-   are the workspace's (`write_file`, `read_file`, `list_files`, `check`, `stills`, `finish`). Caps: 40 tool calls,
-   3 fix rounds after the first preview, a token budget per shot (open point 9). Each step publishes
-   **`evt.code.step`** (phase, round, stills keys, tokens so far). Studio's projector (durable `studio-code`) turns
-   each into the run's `progress` event with `phase_id` (write, preview, fix, render) and `step`/`of` (the round), so
-   the run strip (web_service/lib/runs.ts `track`) draws the phase chips with no new component, and updates
-   `Run.code`.
+   are the workspace's (`write_file`, `read_file`, `list_files`, `run`, `check`, `stills`, `finish`). Caps: a token
+   budget scaled with length (300k up to 60 s, rising in a straight line to 1M at 20 min), 40 tool calls per segment,
+   3 fix rounds after the first preview. **Long shots in segments**: over 60 s the writer first writes `timeline.json`
+   (segments of at most 60 s, each a scene module `scenes/<k>.js` sharing the style's helpers), then writes and checks
+   one segment at a time with its own stills, so no context holds the whole shot; `render(t)` picks the segment by
+   `t`. Each step publishes **`evt.code.step`** (phase, round, segment, stills keys, tokens so far). Studio's
+   projector (durable `studio-code`) turns each into the run's `progress` event with `phase_id` (write, preview, fix,
+   render) and `step`/`of` (the round), so the run strip (web_service/lib/runs.ts `track`) draws the phase chips with
+   no new component, and updates `Run.code`.
 4. The **code workspace** (code_service) answers each tool over core NATS request/reply (`code.ws.<op>`): plain RPC,
    not JetStream, nothing stored; a lost answer is a tool error the agent sees. NATS `max_payload` is 1 MB
-   (deploy/nats/nats.conf), so a written or read file is capped at 256 KB and stills travel as keys, never bytes. It
-   works inside its sandbox. `stills` draws chosen times with SwiftShader and stores JPEGs under the run's key prefix; a model that
-   sees gets them as pictures; every model gets the page's errors, `DUR`, the text-reading check.
-5. **Stills first on**: the run waits in phase Preview with the stills; the user picks Render, or Fix with one line
-   (`POST /v1/studio/runs/{run_id}/code` {action: render | fix, note}). After a Fix round the run waits again with
-   the new stills, every round until Render or the 3-round cap (then Render only). Phases never go back within an
-   attempt, so that wait shows on the Fixing chip ("Fixing 1/3 · waiting"). Off: the agent goes on by itself.
-6. `finish` → the workspace **packs the bundle** (`u/<owner_id>/code/<run_id>/bundle.zip` and `manifest.json`) and
-   pipelines publishes **`evt.code.done`** {bundle key, manifest summary, tokens} or `evt.code.failed` {detail}.
+   (deploy/nats/nats.conf), so a file written or read through a message is capped at 256 KB; larger files (script
+   outputs, input takes, fonts) never travel: they are made in the workspace or fetched from the store by key, and
+   stills travel as keys. `run` executes a script in the sandbox below. `stills` draws chosen times with SwiftShader
+   and stores JPEGs under the run's key prefix; a model that sees gets them as pictures; every model gets the page's
+   errors, `DUR`, the text-reading check.
+5. **Stills first on** (default for 3D styles and shots over 20 s): the run waits in phase Preview with the stills;
+   the user picks Render, or Fix with one line (`POST /v1/studio/runs/{run_id}/code` {action: render | fix, note}).
+   After a Fix round the run waits again with the new stills, every round until Render or the 3-round cap (then
+   Render only). Phases never go back within an attempt, so that wait shows on the Fixing chip ("Fixing 1/3 ·
+   waiting"). Off: the agent goes on by itself.
+6. `finish` → the workspace **packs the bundle** (`u/<owner_id>/code/<run_id>/bundle.zip` and `manifest.json`;
+   multipart upload above 16 MB) and pipelines publishes **`evt.code.done`** {bundle key, manifest summary, tokens} or
+   `evt.code.failed` {detail}.
 7. Studio checks the bundle key is under `u/<owner_id>/code/<run_id>/`, fills the run's `code/render` node `bundle`
    param with it (the only writer of that param), sets step `render` and **releases** the run: the dispatcher places
-   it as any run (queue, host memory gate, native env). The runner refuses a bundle key not under the run owner's
-   `u/<owner_id>/` (failed, "Bundle not yours").
-8. The **render runner** draws it (below) → `evt.run.output` → the take, with `Take.code`.
+   it as any run (queue, host memory gate) on a host's `code` env. The runner refuses a bundle key not under the run
+   owner's `u/<owner_id>/` (failed, "Bundle not yours").
+8. The **render runner** draws it in chunks (below) → `evt.run.output` → the take, with `Take.code`.
 
-Stop at any step cancels the run (writing, fixing, or waiting at the stills): before render, studio sends `cmd.code.stop` (pipelines stops the agent; the
-workspace drops the run's folder); during render, the runner kills the browser. Another user's run or take is 404.
+Stop at any step cancels the run (writing, fixing, or waiting at the stills): before render, studio sends
+`cmd.code.stop` (pipelines stops the agent; the workspace kills the job's scripts and drops its folder); during
+render, the runner kills the browsers and encoders. Another user's run or take is 404.
 
 ### Contract (next API minor: 1.136, or the next free one when built)
 
 - **The page contract and the bundle**: a new README section "Code shots" (normative) and
   `contracts/code/manifest.schema.json`:
   - `format` 1, `entry` (`index.html`), `width`, `height`, `fps`, `duration_s`, `dim` (`2d` | `3d`), `seed`.
+    Enums: size one of 1920×1080, 1080×1920, 1080×1080, 1280×720, 3840×2160, 2160×3840; `fps` one of 24, 25, 30, 60;
+    `duration_s` 2–1200.
   - `style` {pack, name, version}, `writer` {provider, model} (null for a re-render), `libs` [{name, version}]
     (three.js and our helper lib, pinned).
-  - `files` [{path, bytes, sha256}]: plain relative paths, at most 300 files and 50 MB packed (open point 4).
-  - `inputs` [{take_id, path, kind: image | audio}] (copied into the bundle at pack time), `options` (the style's
-    values), `options_schema` (the style's options schema as it was, so a re-render checks new values with the style
-    or its pack off), `texts` (the user's fields).
+  - `files` [{path, bytes, sha256}]: plain relative paths, at most 300 files and 200 MB packed.
+  - `inputs` [{take_id, path, kind: image | audio | video}]: images and audio copied into the bundle at pack time; a
+    video stays a store key (`key`, not copied) and the page reads its frames from `inputs/<name>/<frame>.jpg`, cut
+    by the runner at render (only the frames the page's `needs` list asks for, or all at the shot's fps).
+  - `options` (the style's values), `options_schema` (the style's options schema as it was, so a re-render checks
+    new values with the style or its pack off), `texts` (the user's fields), `segments` [{from_s, to_s, module}]
+    (shots over 60 s).
   - `events` [{t, type}] (optional, from `window.EV`, for sound in phase 6).
   - The page reads `width`, `height`, `DUR` (seconds), options, texts and inputs from `helm.json` in the bundle at
     load and draws in relative units (fractions of width and height, seconds as fractions of `DUR`), so a re-render
     with new options, size, fps, length or texts needs no AI. A style's starter page does this; the guide says so.
-- **The registry**: the `code` family's fixtures (`contracts/fixtures/registry/code.{nodes,workflows}.valid.json`).
-  Node `code/render` {bundle (string, set by studio, hidden in Create), style (string), options (new type `options`:
-  a flat map of scalars checked against the style's schema), width, height, fps, frames, music (media: audio,
-  optional)} → Video; `phases` write, preview, fix, render. Workflow `code-shot` ("Code", media video, `action`
-  "Code"). The value shape `optionsValue` joins `paramValue`.
+    `render(t)` must draw any `t` cold (no state built over earlier frames): chunks start anywhere.
+- **The registry**: the `code` family's fixtures (`contracts/fixtures/registry/code.{nodes,workflows}.valid.json`)
+  on env `code`. Node `code/render` {bundle (string, set by studio, hidden in Create), style (string), options (new
+  type `options`: a flat map of scalars checked against the style's schema), width, height, fps (24, 25, 30, 60),
+  frames, music (media: audio, optional)} → Video; `phases` write, preview, fix, render. Workflow `code-shot`
+  ("Code", media video, `action` "Code"). The value shape `optionsValue` joins `paramValue`.
 - **Messages** (new, each with a valid and an invalid fixture): `cmd.code.write`, `cmd.code.stop`, `evt.code.step`,
-  `evt.code.done`, `evt.code.failed`; `req.code.ws` (one schema, `op` = open | write | read | list | check | stills |
-  pack | drop). NATS (core request/reply, not JetStream): user `code` subscribes `code.ws.*` only, publishes
-  nothing (`allow_responses: true`, so it can answer only the request in hand), no JetStream; pipelines may publish
-  `code.ws.*` and `evt.code.>`; studio publishes `cmd.code.>` and consumes `evt.code.>` (durable `studio-code`).
+  `evt.code.done`, `evt.code.failed`; `req.code.ws` (one schema, `op` = open | write | read | list | run | check |
+  stills | pack | drop). The render's `progress` carries `chunk` {k, of} and `chunks_done` [{k, key, sha256}]. NATS
+  (core request/reply, not JetStream): user `code` subscribes `code.ws.*` only, publishes nothing
+  (`allow_responses: true`, so it can answer only the request in hand), no JetStream; pipelines may publish
+  `code.ws.*` and `evt.code.>`; studio publishes `cmd.code.>` and consumes `evt.code.>` (durable `studio-code`); the
+  Mac's `runner-mac-code` user as the other runner users.
 - **Egress** (contracts/README.md, "What leaves the machine" and `PipelineEgress`): the code agent gets an entry like
   any agent node: `where`, `provider`, `model`, `fields` (`prompt`, `texts`, `options`, `tool:stills` for the still
-  pictures, `tool:check`, the style guide), `per_row {calls: 40, tokens: the shot's budget}`. With a remote provider
-  picked as writer, the prompt, texts and stills go to it (listed in the run's egress). With the
-  deployment's remote switch off, the writer must be a local tool-calling model (a server model that passes the host
-  rule); a remote pick is refused (422 "Writer is remote: remote is off").
+  pictures, `tool:check`, `tool:run` output, the style guide), `per_row {calls: the shot's call cap, tokens: the
+  shot's budget}`. With a remote provider picked as writer, the prompt, texts, script output and stills go to it
+  (listed in the run's egress). With the deployment's remote switch off, the writer must be a local tool-calling
+  model (a server model that passes the host rule); a remote pick is refused (422 "Writer is remote: remote is off").
 - **HTTP** (openapi):
-  - `Run.code` {step: write | preview | fix | wait | render, round, stills: [{t, url}], tokens_in, tokens_out,
-    writer, note}: absent for other runs.
-  - `RunPlan.code` {write_s, render_s, tokens, peak_gb, fits}.
+  - `Run.code` {step: write | preview | fix | wait | render, round, segment, segments, stills: [{t, url}],
+    tokens_in, tokens_out, budget, writer, note, chunks: {done, of}}: absent for other runs.
+  - `RunPlan.code` {write_s, render_s, tokens, budget, workers, peak_gb, fits}.
   - `POST /v1/studio/runs/{run_id}/code` {action: render | fix, note?} → 202 (409 when not waiting).
   - `GET /v1/studio/code/styles` → the styles that are on: name, title, dim, thumb url, pack, version, options
     schema, inputs, texts.
@@ -213,74 +243,113 @@ workspace drops the run's folder); during render, the runner kills the browser. 
     → 202 {run_id} (with `plan: true`, the plan). No `change`: render only, 0 tokens (new options or texts are
     written into the copy's `helm.json`, checked against the manifest's `options_schema`). Not a code take: 422 "Not a
     code shot".
+  - Retry of a failed code run (the existing retry path) renders only the chunks not in `chunks_done`.
   - `POST /v1/studio/runs` with a `bundle` param on a `code/render` node: 422 "bundle: set by studio".
 - **Errors**, always `{"detail"}` in plain words: "Style is off: Plugins", "Options: <name> <reason>", "No render
-  runner: start helmstudio on the Mac", "3D needs a GPU host", "Over 60 s", "Page error: <first line>", "Too slow:
-  5 s on one frame", "Writer can't use tools: pick another model".
+  runner: start helmstudio on the Mac", "3D needs a GPU host", "Over 20 min", "Over 4K", "Page error: <first line>",
+  "Too slow: 5 s on one frame", "Chunk <k> failed: <reason>", "Script: <first line>", "Writer can't use tools: pick
+  another model", "Token budget spent".
 
 ### The code workspace service
 
-- **Name** `code_service` (open point 1), folder `code_service/`, image `helmstudio/code`, compose file
-  `deploy/compose/code.yml`. Python 3.14 on the Debian slim image (Playwright's Chromium does not run on Alpine's musl),
-  Playwright for Python with its `chromium-headless-shell`, three.js and our helper lib (MIT, with their licence
-  files; versions in [14-dependencies.md](14-dependencies.md)). Its own pyproject, lockfile, Dockerfile, Makefile, `.env.example`, tests.
+- **Name** `code_service`, folder `code_service/`, image `helmstudio/code`, compose file `deploy/compose/code.yml`.
+  Python 3.14 on the Debian slim image (Playwright's Chromium does not run on Alpine's musl), Playwright for Python
+  with its `chromium-headless-shell`, three.js and our helper lib (MIT, with their licence files). Its own pyproject,
+  lockfile, Dockerfile, Makefile, `.env.example`, tests. Versions in [14-dependencies.md](14-dependencies.md).
+- **The tool set** for the AI's scripts, pre-installed in the image in `/opt/tools`, apart from the service's own venv:
+  Python (its own venv with numpy, pandas, pillow, shapely, scipy, fonttools), Node with esbuild, ffmpeg, bubblewrap.
+  Nothing is installed at run time: pip and npm have no index and the scripts have no network. A new tool is an image
+  change with a pin.
 - **Object store**: its own scoped identity `code` (keys `s3_code_access_key_id` / `s3_code_secret_access_key` from
   `.tools/make-secrets`, as the `runner-<h>` ones, with a policy `code`): get and put only under `u/*/code/*`, no
   delete, no list, nothing else. Studio copies the input takes into the run's `in/` folder first, so it never needs
   `u/*/runs/*`.
-- **It does**: open a workspace for a run (copies the style's starter, fonts and libs), write/read/list files, `check`
-  (loads the page, collects errors, reads `DUR`, `READY`, `TEXTS`), `stills` (draws given times to JPEG), `pack`
-  (manifest, hashes, zip, upload), `drop`. Style packs are read from the plugin folders mounted read-only (`/plugins`,
-  `/helm-plugins`), the version checked against the request.
-- **The sandbox**, layer by layer:
-  1. **Network**: the container sits only on an internal network (`code-net`, `internal: true`) that reaches NATS and
-     the object store, nothing else: no Kong, no Postgres, no studio, no internet.
-  2. **The page**: Playwright serves the workspace's files on a made-up origin (`https://bundle.helm/`) by answering
+- **It does**: open a workspace for a run (copies the style's starter, fonts and libs; fetches the inputs; cuts a
+  video input's frames for stills), write/read/list files, `run` (a script, below), `check` (loads the page, collects
+  errors, reads `DUR`, `READY`, `TEXTS`), `stills` (draws given times to JPEG), `pack` (manifest, hashes, zip,
+  upload), `drop`. Style packs are read from the plugin folders mounted read-only (`/plugins`, `/helm-plugins`), the
+  version checked against the request.
+- **The sandbox**: two kinds of untrusted code run here, the AI's scripts and its page. Layer by layer:
+  1. **Two sides in one container.** The service process (user `code`) holds the secrets (S3 and NATS files under
+     `/run/secrets`, mode 0400, read only by it) and is the only thing on the network. Every script and every
+     browser runs as a **job user** (`job0`…`job7`, one per job slot, no login, no sudo) through **bubblewrap**:
+     cleared environment (`--clearenv`, then only `PATH`, `HOME`, `LANG`), new network namespace with no interface but
+     loopback (`--unshare-net`), new PID, IPC and UTS namespaces, `--die-with-parent`, `--new-session`, all
+     capabilities dropped. Its file view is the read-only tool set, `/usr`, a private `/tmp`, and its own job folder
+     read-write: no `/run/secrets`, no service code, no other job's folder.
+  2. **Network**: the container sits only on an internal network (`code-net`, `internal: true`) that reaches NATS and
+     the object store; no Kong, no Postgres, no studio, no internet. A script or browser has no network at all (its
+     own empty namespace), so it can reach neither NATS nor the store nor the internet; only the service process
+     moves bytes, by key, under the run owner's prefix.
+  3. **The page**: Playwright serves the workspace's files on a made-up origin (`https://bundle.helm/`) by answering
      each request itself (route fulfil): there is no port to reach. Every other request is aborted; WebSockets
      refused; service workers blocked; a dead proxy (`--proxy-server=127.0.0.1:9`) and DNS mapped to nothing
-     (`--host-resolver-rules`) catch anything that slips past. Fresh profile per run, deleted after.
-  3. **Data prep** runs as JavaScript inside the same locked page (a `prep.js` whose result is saved as JSON), not as
-     a process: no Node, no Python, no shell, no build step for the AI (v1 has none: open point 16). Audio beat times
-     by WebAudio in the page.
-  4. **Files**: plain relative paths only (no `..`, no absolute paths, no links), text types for writes (`.html .js
-     .mjs .json .css .md .txt .svg`), 256 KB a file (under NATS's 1 MB payload), 300 files, 50 MB in all; binaries
-     only from the style pack and the input takes.
-  5. **The browser process**: Chromium runs as a child started with an empty environment (no S3 or NATS secrets,
-     which the service reads from files it alone opens) and its own sandbox on: the container gets a seccomp profile
-     that allows user namespaces (Chromium's sandbox needs them; Docker's default profile blocks them), never
-     `--no-sandbox`. If OrbStack refuses that profile (phase 0 checks), the browser runs as a second unprivileged user
-     that cannot read the service's secret files.
-  6. **Limits**: read-only root, tmpfs work folder, non-root user, `mem_limit` 2 GB, `pids_limit` 256, 2 CPUs; per op:
-     check 30 s, a still 10 s, stills 60 s; a run's workspace is dropped after 1 hour idle.
-  7. **Owner**: every key it reads or writes must start with the request's `u/<owner_id>/`; anything else is refused
-     and logged.
+     (`--host-resolver-rules`) catch anything that slips past. Chromium is started through the same bubblewrap
+     wrapper (Playwright's `executable_path`), Chromium's own sandbox kept on (the container's seccomp profile allows
+     user namespaces; never `--no-sandbox`). Fresh profile per run, deleted after.
+  4. **Scripts** (`run` {tool: python | node | esbuild | ffmpeg, args, timeout_s}): one at a time per job, from the
+     job folder, answering {exit, the last 8 KB of stdout and stderr, files changed}. Per job: CPU 2 cores
+     (`taskset`) and 300 s CPU (`RLIMIT_CPU`), 600 s wall, 2 GB memory (its process tree's RSS watched and killed
+     past it, as the runner does), 128 processes (`RLIMIT_NPROC` on its own job user, so a fork bomb hits only it),
+     no core files, 200 MB a file (`RLIMIT_FSIZE`) and 1 GB per job folder (checked after each script and on a
+     timer; over it the job stops, "Disk cap"). The container's work tmpfs is capped (8 GB) so all jobs together
+     cannot fill the host.
+  5. **Files**: plain relative paths only (no `..`, no absolute paths, no links: links in a job folder are refused at
+     pack), text types for writes over NATS (`.html .js .mjs .json .css .md .txt .svg .py .csv`), 256 KB a written
+     file; scripts may make binaries of the bundle's types (`.png .jpg .webp .svg .json .bin .wav .mp3 .woff2`),
+     checked at pack; at most 300 files and 200 MB in the bundle.
+  6. **Fresh folder per job** (`/work/<slot>/<run_id>/`, mode 0700, owned by the slot's job user), dropped at the
+     end, on Stop, or after 1 hour idle; a slot is reused only after its folder is gone and its processes killed.
+  7. **Container limits**: read-only root, tmpfs work folder, non-root, no Docker socket, `mem_limit` 8 GB,
+     `pids_limit` 1024, 4 CPUs; per op: check 30 s, a still 10 s, stills 60 s.
+  8. **Owner**: every key the service reads or writes must start with the request's `u/<owner_id>/`; anything else
+     is refused and logged.
 
-### The render runner (a pack, `code`)
+  If OrbStack refuses user namespaces inside the container (phase 0 checks), scripts and browsers move to a sibling
+  container `code-exec` with `network_mode: none` and no secrets, sharing only the work volume, driven by the service
+  over a Unix socket on it.
 
-- **Picked: a runner pack in the native env** (as `seedvr2` and `revoice`), so it gets the queue, the host memory gate,
-  progress, Stop and host placement with no new plumbing. Folder `runner_service/packs/code/`: `model.yaml` (no
-  variants: no weights), `native.py`, `workflows/1-code-shot.json`, `GOTCHAS.md`. A `code` extra (Playwright) in the
-  runner's pyproject. The pinned `chromium-headless-shell` fetched on first use (or `make code-render`) into the
-  runner's cache, as ComfyUI is.
+### The render runner (a pack, `code`, in the new `code` env)
+
+- **Picked: a new light runner env `code`** beside native (owner, point 6), so a long code render never waits behind
+  or blocks H3, and still gets the queue, the host memory gate, progress, Stop and host placement as any env. Its
+  own uv project `runner_service/envs/code` (the runner core plus Playwright, no torch: a small venv, its own
+  lockfile); `make runners` gains `runner-code` (`HEALTH_PORT_code` 8094, `runner-mac-code` NATS user and pid/log
+  files as the others); the Mac app's desktop/stack.json gains `{env: code, venv: code, healthPort: 8194}` and
+  bundles the venv; the memory gate ("Two envs on one host" becomes "envs on one host") admits it with its
+  `peak_gb`. Pack folder `runner_service/packs/code/`: `model.yaml` (`runtimes: {code: {env: code}}`, no variants:
+  no weights), `code.py`, `workflows/1-code-shot.json`, `GOTCHAS.md`. The pinned `chromium-headless-shell` fetched on
+  first use (or `make code-render`) into the runner's cache, as ComfyUI is.
 - **Steps**: refuse a bundle key not under the run owner's `u/<owner_id>/`; fetch the bundle; check the manifest
-  and every file's hash (a mismatch fails the run, "Bundle changed"); launch Chromium headless with
-  `--use-angle=metal` (host setting; `vulkan` later on NVIDIA), Chromium's own sandbox kept on, the same request
-  rules as the workspace (made-up origin, all else aborted, dead proxy, DNS to nothing, fresh profile); wait for READY
-  (60 s cap); N pages in parallel (frames are pure, so any order; N is the host's, from phase 0, default 3: no chip in
-  Create), each calls `render(t)` and
-  takes a JPEG; frames piped to ffmpeg (H.264, yuv420p, BT.709, CRF 16; grain added in ffmpeg when the style asks);
-  the music take muxed when given (cut or faded to the length). Progress `render n/frames`.
+  and every file's hash (a mismatch fails the run, "Bundle changed"); cut a video input's frames with ffmpeg; launch
+  Chromium headless with `--use-angle=metal` (host setting; `vulkan` later on NVIDIA), Chromium's own sandbox kept on,
+  the same request rules as the workspace (made-up origin, all else aborted, dead proxy, DNS to nothing, fresh
+  profile); wait for READY (60 s cap).
+- **Chunks**: the frames split into chunks of 30 s (720 frames at 24 fps, 1,800 at 60); W workers (one browser page
+  each) take chunks from the list, call `render(t)` per frame and take a JPEG, piping to an ffmpeg per chunk (H.264,
+  yuv420p, BT.709, CRF 16, closed GOP, the same settings every chunk; grain added in ffmpeg when the style asks). Each
+  finished chunk is put to `u/<owner_id>/code/<run_id>/chunks/<k>.mp4` and reported (`chunks_done` with its hash).
+  At the end the chunks are joined by stream copy (ffmpeg concat) and the music take muxed (cut or faded to the
+  length). Progress `render chunk k/K · n/frames`. A failed chunk fails the run with its number; Retry skips the
+  chunks already done (hash checked), as alpha.11 row 7 does for long exports.
+- **Workers**: a host setting, not in Create: on the owner's Mac (M5 Pro, 20 cores, 64 GB) 6 for 2D and 2 for 3D (one
+  GPU), about 0.5–1 GB each at 1080p; at 4K fewer when the memory gate says so (`RunPlan.code.workers`). Phase 0
+  measures and sets the numbers.
 - **Egress on the Mac** (no container wall here, so three more locks): `--force-webrtc-ip-handling-policy=
   disable_non_proxied_udp` (no UDP around the dead proxy); an init script deletes `RTCPeerConnection` (and its
   `webkit` alias) before the page runs; the browser process runs under a macOS `sandbox-exec` profile that denies
   outbound network (and file writes outside its profile and frame folders), so a fetch from a Web Worker or an
-  iframe that the route rules miss still fails.
-- **Caps**: 5 s for one frame; the whole render at most `120 s + 10 × length` (phase 0 sets the factor); the browser's
-  process tree watched, killed past its planned peak + 50 %; JS heap capped. Any cap → failed with the reason.
+  iframe that the route rules miss still fails. No AI script ever runs on the Mac: only the static bundle.
+- **Caps**: 5 s for one frame (10 s at 4K); a chunk at most `60 s + 10 × chunk length × fps / 24` (phase 0 sets the
+  factor); the browsers' process trees watched, killed past the planned peak + 50 %; JS heap capped. Any cap → failed
+  with the reason.
 - **Memory plan** (`peak_gb`, placeholders until phase 0 measures): 2D `1.5 + 0.6 × mp × workers`, 3D
-  `3 + 1.5 × mp × workers`. **Time** for the estimate: frames × the style's measured ms per frame.
+  `3 + 1.5 × mp × workers`, plus `0.3 × mp` per running encoder; workers lowered until it fits. **Time** for the
+  estimate: frames × the style's measured ms per frame at that size ÷ workers, plus the encode at that size.
 - **3D only with a GPU**: the node's `dim` from the manifest; a 3D run is eligible only on a host whose runtime has a
-  GPU device (the Mac's native runner). The fake runner's `echo-code` makes a fixed MP4 for tests.
+  GPU device (the Mac's `code` env). The fake runner's `echo-code` makes a fixed MP4 (in two chunks) for tests.
+- **No renderer, no Code**: with no `code` env up on any host, Create shows Code greyed with "No render runner" and
+  the key blocked, the usual unavailable way; no VM render.
 
 ### Style packs (plugin kind `code-styles`)
 
@@ -289,15 +358,16 @@ workspace drops the run's folder); during render, the runner kills the browser. 
   (16:9, 480 px), optional `fonts/` (`.woff2 .ttf .otf`, OFL) and `assets/` (`.png .jpg .webp .svg .json`).
 - Each style in the manifest: `name`, `title`, `dim` (`2d` | `3d`), `for` (one line), `options` (ParamSchema subset:
   enum, int, float, bool, with `label`, `default`, `min`/`max`, `option_help`, `sets` and `rules`, at most 12),
-  `inputs` [{name, label, accepts: image | audio, optional}], `texts` [{name, label, max, rows?}].
-- **Static files only**: nothing in a pack ever runs outside the locked render page. Same discovery as skills
-  (built-in `plugins/`, then `~/.helm/plugins/`; Rescan; off until an admin turns it on; `needs_newer`, `broken`
-  rules; yours wins over a built-in of the same name). Limits: 25 MB a zip, 400 entries, 60 MB unpacked, plain
-  relative paths, no links (a zip with a `..` path, an absolute path or a link entry is `broken`, never unpacked).
+  `inputs` [{name, label, accepts: image | audio | video, optional}], `texts` [{name, label, max, rows?}].
+- **Static files only**: nothing in a pack ever runs outside the locked render page (a pack ships no scripts for the
+  workspace's `run`). Same discovery as skills (built-in `plugins/`, then `~/.helm/plugins/`; Rescan; off until an
+  admin turns it on; `needs_newer`, `broken` rules; yours wins over a built-in of the same name). Only admins add or
+  turn on packs, as with every plugin. Limits: 25 MB a zip, 400 entries, 60 MB unpacked, plain relative paths, no
+  links (a zip with a `..` path, an absolute path or a link entry is `broken`, never unpacked).
 - **When**: phase 2 adds the kind, the pack manifest schema and the scan of the built-in `plugins/` only (the
   built-in pack with Cutline). Phase 5 adds `~/.helm/plugins/` (folder and `.zip`) and the Plugins page rows.
 - The **built-in pack** `plugins/code-styles/` holds the five, written from docs/research/code-shot-styles.md. It is
-  on from the first scan (as Magic director): Code needs at least one style. Admins can still turn single packs off.
+  on from the first scan (as Magic director): Code needs at least one style. An admin can turn it off.
 - Studio keeps pack rows in its `plugins` table (as every kind) and answers `GET /v1/studio/code/styles` from the
   packs that are on; options are checked by studio's existing param checker (sets, rules) before a run is held.
 
@@ -307,25 +377,29 @@ workspace drops the run's folder); during render, the runner kills the browser. 
   - **Style tiles** (thumb, name, 2D/3D tag), three to a row; the last, "+ Styles", only for admins (opens Hub ›
     Plugins).
   - **The style's options** as chips with popups (enum, number, slider), `sets` applied on pick, `rules` shown under.
-  - **Size, fps, length** chips (1920×1080, 1080×1920, 1080×1080, 1280×720; 24, 25, 30; 2–60 s).
-  - **Prompt**; the style's **text fields** (Title, Credits rows); its **inputs** (Logo, Music) from the take picker.
-  - **Stills first** toggle; **Advanced**: Writer (model), Seed. No Workers chip: render workers are the host's
-    (phase 0, open point 7).
-  - **Cost line** on the Generate key: `≈ 3 min · 90k tokens` from `RunPlan.code`; the key is disabled with the
-    reason when it does not fit (`No render runner`).
+  - **Size, fps, length** chips with popups (1920×1080, 1080×1920, 1080×1080, 1280×720, 3840×2160, 2160×3840; 24, 25,
+    30, 60; 2 s–20 min).
+  - **Prompt**; the style's **text fields** (Title, Credits rows); its **inputs** (Logo, Music, a video) from the take
+    picker.
+  - **Stills first** toggle: on by default for 3D styles and shots over 20 s, off otherwise; the toggle changes it per
+    shot. **Advanced**: Writer (the Assistant's model by default, another pick here), Seed. No Workers chip: render
+    workers are the host's.
+  - **Cost line** on the Generate key from `RunPlan.code`: `≈ 3 min · 90k tokens`; once the render is over 10 min it
+    shows the render instead of the total: `render ≈ 1 h 35 min · 600k tokens`. The key is disabled with the reason when it does not
+    fit (`No render runner`, `Over 20 min`).
 - **Hidden until phase 3**: from phase 1 studio leaves the `code` family out of the workflows it offers Create's
   model picker (one filter, removed in phase 3); the Assistant and helm mcp reach it from phase 2. (Picked over
   registering the pack only in fake mode: phase 2 needs the real pack on the Mac.)
-- **While it runs**: the phase chips; in Preview with Stills first, the stills strip with Render and Fix.
+- **While it runs**: the phase chips; in Preview with Stills first, the stills strip with Render and Fix; in
+  Rendering, `chunk k/K` with the time left.
 - **Dialogs fit one screen**: options are chips with popups; credits rows are the only list that scrolls.
 
 ### Edit, menus and the Gallery (board frames 4–5)
 
-- **Edit…** on a code take: the change line (optional), the style's options, its Text rows (Title, Credits), size,
-  fps (24, 25, 30), length; the cost on the key. With no change it re-renders from the take's bundle (0 tokens: new
-  options and texts go into `helm.json`, checked against the manifest's `options_schema`); with one, the AI edits that
-  bundle, then renders. The new take
-  has the old one as its parent (same stack).
+- **Edit…** on a code take: the change line (optional), the style's options, its Text rows (Title, Credits), size
+  (to 4K), fps (24, 25, 30, 60), length; the cost on the key. With no change it re-renders from the take's bundle (0
+  tokens: new options and texts go into `helm.json`, checked against the manifest's `options_schema`); with one, the
+  AI edits that bundle, then renders. The new take has the old one as its parent (same stack).
 - **Right-click** (tools/actions.json, plan 46): `take.code_edit` (Edit code shot…: the dialog with Change focused),
   `take.code_rerender` (Re-render…: the same dialog without Change, 0 tokens), `take.code_download` (Download code: the
   bundle zip); greyed reasons "Not a code shot", "Style is off: Plugins" (re-render still allowed: the bundle carries
@@ -339,49 +413,62 @@ In `contracts/tools/catalog.json`, served by studio, surfaces `assistant` and `m
 
 - `code_styles` {} → the styles that are on with their options, inputs and texts (read only).
 - `make_code_shot` {style, prompt, options?, texts?, inputs?, width?, height?, fps?, length_s?, stills_first?, plan?}
-  → {run_id} or the plan; card `run` (the ask rule: tokens and minutes). Then `wait_run`, `get_take` as today.
+  → {run_id} or the plan; card `run` (the ask rule: tokens and minutes, render minutes when long). Then `wait_run`,
+  `get_take` as today.
 - `edit_code_shot` {take_id, change?, options?, texts?, width?, height?, fps?, length_s?, plan?} → {run_id} or the
   plan; card `run` (no `change`: 0 tokens).
 - `code_shot_go` {run_id, action: render | fix, note?}: with Stills first, after looking at the stills (`wait_run`
   returns `code.stills`; `look_at` sees them), Render or Fix; no card (the run was already approved).
 - A one-line card in the Assistant's prompt names the styles that are on; a short guide `code-shots` (skill, built in)
-  tells it when a code shot beats a video model (titles, text, diagrams, exact timing).
+  tells it when a code shot beats a video model (titles, text, diagrams, exact timing, long explainers).
 
 ### Cost and estimate
 
-- **Tokens**: the style's running average from past shots (first: a fixed guess per style in its manifest, e.g. 80k
-  in, 20k out), plus about 1.5k per still to a model that sees; shown as `≈ 3 min · 90k tokens` with the minutes. Spent tokens go to the same
-  spend table as the Assistant's, tagged `code`.
-- **Minutes**: writing (the average) + render (frames × ms per frame of that style at that size) + queue.
-- **Limits**: the Assistant's daily caps count code shots too.
+- **Tokens**: the style's running average per minute of shot from past shots (first: a fixed guess per style in its
+  manifest, e.g. 80k in, 20k out for 60 s), plus about 1.5k per still to a model that sees; capped by the shot's
+  budget (300k up to 60 s, rising in a straight line to 1M at 20 min; over it the run fails "Token budget spent",
+  its bundle kept for a Fix). Spent tokens go to the same spend table as the Assistant's, tagged `code`; the
+  Assistant's daily caps count code shots too.
+- **Minutes**: writing (the average, by segments) + render (frames × ms per frame of that style at that size ÷
+  workers, plus encode) + queue. The render time is always in `RunPlan.code.render_s`; the key's line shows it in place
+  of the total once over 10 min.
+- **Scale, until phase 0 measures** (Mac, 2D at 6 workers): 12 s at 1080p 24 fps ≈ 1 min; 20 min at 1080p 24 fps
+  ≈ 25 min; 20 min at 4K 60 fps ≈ 1 h 30 min – 2 h (72,000 frames; encode and drawing both heavy). 3D at 2 workers is
+  about 3× slower.
 
 ## Phases (each ships alone, smallest useful first)
 
 | # | Phase | Hours | Ships | Gates |
 |---|---|---|---|---|
-| 0 | **Spike**: a 2D and a 3D test page (ours) at 1080p24, 10 s, on the Mac with metal: ms per frame, peak, workers 1–4, JPEG vs PNG, two renders hash-equal; headless shell in a slim container on OrbStack with SwiftShader: still time; the escape checks by hand; Chromium's sandbox in the container (seccomp profile) and `sandbox-exec` on the Mac; confirm the pins in 14-dependencies.md | 6 | numbers for the formulas, the pins | none (no repo code) |
-| 1 | **Render path, dark**: contract (manifest, page contract, `code` family fixtures, `optionsValue`, phases), the `code` pack (fetch, check, render, mux, caps, progress, Stop, the Mac egress locks), `echo-code`, goldens and escape tests; studio leaves `code` out of Create's picker | 14 | a bundle in object storage renders to a take (tests only) | runner `make test lint`, contracts-check, contract tests for runs |
-| 2 | **Workspace and agent, API**: code_service (container, sandbox, its NATS user and S3 identity, ops, stills, pack), plugin kind `code-styles` (manifest schema, scan of the built-in `plugins/` only) with Cutline, pipelines' agent loop, caps and egress entry, studio's input copy, hold (held state), projector and release, `cmd/evt.code.*`, `Run.code`, `Take.code`, `RunPlan.code`, `GET …/code/styles`, `…/runs/{id}/code`, `…/takes/{id}/code`; `code_styles`, `make_code_shot`, `code_shot_go` for the Assistant and helm mcp | 24 | code shots from the Assistant and helm mcp | code, pipelines, studio `make test lint`; contracts-check; new contract tests; full `make test` at the end |
-| 3 | **Create**: board frames 1–4 approved first; Code in the picker (the phase 1 filter removed), style tiles, options with sets and rules, chips, text fields, inputs, Stills first, stills strip, phase chips, cost line; design system | 16 | Code in Create | web `make test lint`; browser check on the test stack |
+| 0 | **Spike**: a 2D and a 3D test page (ours) at 1080p24 and 4K60, 10 s, on the Mac with metal: ms per frame, encode speed, peak, workers 1–8, JPEG vs PNG, two renders hash-equal, a chunked render joined by stream copy plays clean; headless shell in a slim container on OrbStack with SwiftShader: still time; bubblewrap in the container (user namespaces under OrbStack's seccomp) for scripts and for Chromium, the escape checks by hand; `sandbox-exec` on the Mac; confirm the pins in 14-dependencies.md | 8 | numbers for the formulas and workers, the pins, bwrap or `code-exec` | none (no repo code) |
+| 1 | **Render path, dark**: contract (manifest with the size, fps and length enums, page contract, `code` family fixtures on env `code`, `optionsValue`, phases, chunk progress), the `code` env (`envs/code`, `make runner-code`, NATS user, health port, desktop/stack.json and the Mac app's bundle, memory gate with a third env), the `code` pack (fetch, check, chunks, workers, encode, join, mux, resume, caps, progress, Stop, the Mac egress locks), `echo-code`, goldens and escape tests; studio leaves `code` out of Create's picker | 26 | a bundle in object storage renders to a take, in chunks, resumable (tests only) | runner `make test lint`, desktop tests, contracts-check, contract tests for runs |
+| 2 | **Workspace and agent, API**: code_service (container, tool set, bubblewrap sandbox with job users and caps, its NATS user and S3 identity, ops incl. `run`, stills, multipart pack), plugin kind `code-styles` (manifest schema, scan of the built-in `plugins/` only) with Cutline, pipelines' agent loop (segments for long shots, scaled budget and call caps, egress entry), video inputs (frames cut in the workspace and on the runner), studio's input copy, hold (held state), projector and release, `cmd/evt.code.*`, `Run.code`, `Take.code`, `RunPlan.code`, `GET …/code/styles`, `…/runs/{id}/code`, `…/takes/{id}/code`; `code_styles`, `make_code_shot`, `code_shot_go` for the Assistant and helm mcp | 46 | code shots from the Assistant and helm mcp | code, pipelines, studio, runner `make test lint`; contracts-check; new contract tests; script escape tests; full `make test` at the end |
+| 3 | **Create**: board frames 1–4; Code in the picker (the phase 1 filter removed; greyed with the reason when no renderer), style tiles, options with sets and rules, chips to 4K, 60 fps and 20 min, text fields, inputs, Stills first default, stills strip, phase chips with chunks, cost line with render time; design system | 17 | Code in Create | web `make test lint`; browser check on the test stack |
 | 4 | **Edit**: `…/takes/{id}/code-edit`, the Edit dialog, `take.code_edit` and `take.code_download`, Gallery detail, `edit_code_shot`; menus board frame | 8 | Edit and Download code | studio, web, pipelines; contract tests touched |
 | 5 | **Style packs as plugins, the other four styles**: `code-styles` packs from `~/.helm/plugins` (folder, `.zip`), Plugins page rows; Brushtale, Hand Crank, Foldstage, Tabletop (guide, starter, thumb, options) with a golden each | 16 | five styles; packs you can add | studio, web; contracts-check; pack goldens |
 | 6 | **Sound from our models**: a Sound chip (Off · Music · Music + effects): ACE-Step music from the style's sound line fitted to the length, Stable Audio effects at the page's `events`, mixed and muxed, as chained runs (as Draft, then upscale) | 10 | code shots with sound | studio, runner, web; full `make test` |
-| 7 | *Later*: the VM renders 2D when no Mac runner is up (code_service, SwiftShader, slow) | 6 | backlog | — |
-| 8 | *Later*: NVIDIA (`--use-angle=vulkan`, the same goldens on a paid GPU session) | 4 | backlog | — |
+| 7 | *Later*: NVIDIA (`--use-angle=vulkan`, the same goldens on a paid GPU session) | 4 | backlog | — |
 
-**About 94 h for phases 0–6.** Order: 0 → 1 → 2 → 3, then 4 and 5 in parallel (own worktrees), then 6; from the
-backlog, 7 only after 5 (its SwiftShader goldens cover all three 2D styles), then 8. Magic's block is plan 60 after
+**About 131 h for phases 0–6** (was 94 h: +2 phase 0, +12 phase 1 for the `code` env (6) and chunked, resumable
+renders with the new sizes (6), +22 phase 2 for scripts and their sandbox (10), video inputs (6), segmented writing
+(4) and large files (2), +1 phase 3). Order: 0 → 1 → 2 → 3, then 4 and 5 in parallel (own worktrees), then 6, all in
+alpha.11; 7 from the backlog. The VM render fallback is dropped (backlog by name). Magic's block is plan 60 after
 phase 4.
 
 ## Tests
 
-- **Contract**: every new schema with a valid and an invalid fixture; check.py keeps `optionsValue`, the manifest and
-  the style pack manifest honest; `test_packs` checks the `code` fixtures.
+- **Contract**: every new schema with a valid and an invalid fixture (a size, fps or length outside the enums is
+  invalid); check.py keeps `optionsValue`, the manifest and the style pack manifest honest; `test_packs` checks the
+  `code` fixtures on env `code`.
 - **Contract tests** (helmstudio-test, fake mode): make a code shot end to end with the fake writer and `echo-code`;
-  Stills first waits, Render and Fix move on, and after a Fix it waits again; Stop in each phase, including while
-  Fixing and while waiting at the stills; Edit with and without a change (texts too, 0 tokens); a style turned off
-  is refused; options outside the schema 422 with the param named; a held run counts against `MaxOpenRuns` (the next
-  create is 409).
+  Stills first waits, Render and Fix move on, and after a Fix it waits again; Stills first defaults (3D or over 20 s
+  on); Stop in each phase, including while Fixing, while waiting at the stills and mid-chunk; Edit with and without a
+  change (texts too, 0 tokens); a style turned off is refused; options outside the schema 422 with the param named;
+  over 20 min and over 4K 422; a held run counts against `MaxOpenRuns` (the next create is 409); no `code` env up →
+  Code unavailable with "No render runner".
+- **Chunks**: a long fake shot reports chunk progress; a chunk made to fail fails the run with its number; Retry
+  renders only the missing chunks (the done ones' hashes checked, a changed one re-rendered); the joined MP4 has the
+  planned frame count.
 - **Isolation (404)**: another user's run (`…/runs/{id}/code`), take (`…/takes/{id}/code`, `…/code-edit`) and
   bundle; a `cmd.code.write` naming another owner's key is refused by code_service; RLS on the new rows.
 - **Forged bundle**: `POST /v1/studio/runs` with a `bundle` param is 422; a render command whose bundle key is under
@@ -389,85 +476,87 @@ phase 4.
   fails ("Bundle changed").
 - **Scoped access**: code_service's S3 identity cannot get or put outside `u/*/code/*`; NATS user `code` cannot
   publish anything but the reply to the request in hand (a publish to `evt.>`, `cmd.>` or `code.ws.x` is refused);
-  Chromium's environment holds no secret; a write over 256 KB is refused.
-- **Sandbox escapes** (each must fail, in the workspace and in the runner): `fetch` to `127.0.0.1`, to
+  a write over 256 KB through a message is refused.
+- **Script escapes** (each must fail, from Python, Node and an ffmpeg command line): a fetch, DNS lookup or socket to
+  a public site, to `host.docker.internal`, to Kong and Postgres by name, to NATS and the object store (by name and
+  by IP), to `127.0.0.1` of the container; reading `/run/secrets/*`, the service's environment (`/proc/<service
+  pid>/environ`) or its code; reading or writing another job's folder (a second job running at once); a link or
+  `..` out of the job folder, then packed; `pip install` and `npm install` (no index, no network); a fork bomb (only
+  its own job dies, the other job and the service answer); filling the disk (stopped at 200 MB a file and 1 GB a job,
+  the other job unharmed); a memory bomb and a CPU spin (killed, the reason given); a process left behind after
+  the script ends (killed with its namespace); `ptrace` of the service; the Docker socket and host paths not present.
+- **Page escapes** (each must fail, in the workspace and in the runner): `fetch` to `127.0.0.1`, to
   `host.docker.internal`, to Kong and Postgres by name, to a public site; `<img>`, CSS `@import`, `sendBeacon`, a
   WebSocket, WebRTC (STUN, to a literal IP too), a service worker, a fetch from a Web Worker, an iframe with
-  `srcdoc` or a `data:` URL, `<link rel=prefetch>`, `window.open`, `file://`, DNS prefetch; a write with `..`, an
-  absolute path, a link, a binary, an over-size file.
+  `srcdoc` or a `data:` URL, `<link rel=prefetch>`, `window.open`, `file://`, DNS prefetch; Chromium's environment
+  holds no secret.
 - **Style packs**: a zip with a `..` path, an absolute path or a link entry is `broken` and never unpacked; over the
   size or entry limits is `broken` with the reason.
 - **Caps**: an endless loop in `render(t)` (5 s), READY never set (60 s), a memory bomb (killed, the reason given), a
-  page error at load (the first line in the error).
+  page error at load (the first line in the error); a page that only draws right in order (state kept between
+  frames) is caught by the cold-`t` check (`check` draws times out of order and compares).
 - **Goldens** (determinism): each built-in style's sample bundle rendered twice → the same frame hashes on the same
-  host; against the kept golden, mean absolute difference under 1.0 of 255 per frame (GPU drivers may move a bit); a
-  2D golden also in the VM with SwiftShader.
-- **Agent** (pipelines pytest with a scripted fake model): caps hold (40 calls, 3 rounds, token budget), a model
-  without tools is refused, a model that can't see gets text checks only.
-- **Web** (vitest): the Code form from a style schema, sets and rules, the stills strip, the cost line, the menus.
+  host; chunked and unchunked renders the same frames; against the kept golden, mean absolute difference under 1.0 of
+  255 per frame (GPU drivers may move a bit); a 2D golden at 4K60 for 2 s.
+- **Agent** (pipelines pytest with a scripted fake model): caps hold (calls per segment, 3 rounds, the scaled token
+  budget), a long shot is written in segments, a model without tools is refused, a model that can't see gets text
+  checks only.
+- **Web** (vitest): the Code form from a style schema, sets and rules, the size, fps and length chips (4K, 60, 20
+  min), Stills first default, the stills strip, the cost line with render time, chunk progress, the menus.
 
 ## Risks
 
 - **The AI writes weak pages.** Mitigation: strong style guides, starter pages that already work, stills and a fix
-  loop, Stills first. The writer model matters most (open point 8).
-- **A sandbox hole.** Mitigation: five layers (network, made-up origin, no processes for the AI, file rules, limits)
-  and the escape tests in the gate; Chromium kept current with each pin move.
+  loop, Stills first, segments for long shots. The writer model matters most.
+- **A sandbox hole, now wider: the AI runs Python and Node.** Mitigation: the scripts and browsers have no network
+  and no secrets (bubblewrap, job users, the service the only process on the network), per-job caps, a fresh folder
+  per job, no packages at run time, only static files leave for the Mac, and the escape tests in the gate; Chromium
+  and the tool set kept current with each pin move.
+- **Long renders**: 20 min at 4K 60 fps is 1.5–2 h of the Mac's CPU and GPU. Mitigation: the cost line shows the
+  render time first, chunks resume after a failure, the `code` env keeps H3 free, workers fit the memory gate.
 - **GPU differences break the goldens.** Mitigation: a tolerance, hashes only on the same host.
-- **Waiting behind H3** on the native runner (open point 6).
+- **A third env on the Mac** makes memory tighter. Mitigation: the code env is light (no weights), placed by the
+  memory gate with an honest `peak_gb`, fewer workers at 4K.
 - **Chromium updates** may change ANGLE behaviour on Metal: pin the headless shell; move the pin only after the
   goldens pass (GOTCHAS.md).
-- **Token cost** surprises: the cost line, the per-shot budget, the Assistant's caps.
+- **Token cost** surprises: the cost line, the scaled per-shot budget, the Assistant's caps.
 - **Object store reach**: code_service has its own S3 identity limited to `u/*/code/*` (per owner is not possible
-  with a static identity, as for the runners), so a hole in it reaches other users' code folders, not their takes;
-  the service checks the owner prefix itself, and Chromium runs with no secrets in its environment, sandbox on.
+  with a static identity, as for the runners), so a hole in the service reaches other users' code folders, not their
+  takes; the service checks the owner prefix itself, and no script or browser can read its keys.
 
-## Open points (recommended default first)
+## Open points
 
-1. **Service name.** (a) `code_service` (image `helmstudio/code`) · (b) `workshop_service` · (c) `codeshot_service`.
-   Default (a): plain, matches the `code` family and subjects. Cost: none.
-2. **Max length.** (a) 60 s · (b) 120 s · (c) 300 s. Default (a): titles and inserts are short; render time stays
-   minutes. Raising it later is a number.
-3. **Sizes and fps.** (a) up to 1920×1080, 24/25/30 · (b) add 60 fps and 4K. Default (a); (b) doubles to quadruples
-   render time.
-4. **Bundle limits.** (a) 50 MB packed, 300 files, 256 KB a written file (NATS's 1 MB payload) · (b) 200 MB for heavy
-   3D assets, files chunked. Default (a).
-5. **Stills first default.** (a) On for 3D and over 20 s, off otherwise · (b) always On · (c) always Off. Default
-   (a): saves a long render when it matters, no extra click for short 2D.
-6. **Where renders run.** (a) the native env (one job at a time: waits behind H3) · (b) a new light `code` runner env
-   beside it, the memory gate deciding. Default (a) now (no new plumbing); (b) about 6 h more if waits hurt.
-7. **Render workers.** (a) 3 · (b) set by phase 0 per host. Default (b) with 3 as the floor.
-8. **Writer model.** (a) the Assistant's model, with a Writer chip in Advanced to pick another · (b) its own setting in
-   Assistant › In pipelines · (c) fixed to the strongest provider model. Default (a). Tool calling required; seeing
-   recommended (without it, no picture check: Create says "Writer can't see").
-9. **Token budget per shot.** (a) 300k · (b) 150k · (c) none (the daily caps only). Default (a); the cost line shows
-   the estimate first.
-10. **Built-in pack always on?** (a) on from the first scan, can be turned off · (b) always on like Magic director.
-    Default (a).
-11. **Who may add style packs.** (a) admins (as every plugin) · (b) any user for themselves. Default (a).
-12. **Sound in phase 6.** (a) Music, and Music + effects, as chained runs · (b) music only. Default (a).
-13. **Video takes as page inputs.** (a) later (frames pre-cut by the runner) · (b) in phase 2. Default (a).
-14. **Release.** (a) a row on the next alpha's list once the owner says build · (b) its own alpha. Default (a).
-15. **The VM fallback for 2D (phase 7).** (a) backlog, after phase 5 · (b) in phase 2. Default (a): it needs no Mac
-    but is slow and skips the memory gate's placement.
-16. **Allowed build steps** (owner's words). (a) none in v1: data prep runs as JavaScript in the locked page, the AI
-    writes plain files the browser loads · (b) a short allowlist run by code_service (e.g. esbuild to bundle
-    modules), each a pinned binary with no network. Default (a): nothing new runs outside the page; (b) is about 4 h
-    and one more escape surface.
+All 16 answered by the owner on 2026-12-06: see Decided by the owner.
 
-## Calls (mine, 2026-12-06, from the review; the owner may overturn any)
+## Calls (mine, 2026-12-06, from the review and the owner's answers; the owner may overturn any)
 
 - **Files over NATS capped at 256 KB**, not chunked: `code.ws.*` is core NATS request/reply (RPC, not JetStream) under
-  the 1 MB `max_payload`; a page's own files are small, and binaries never travel (keys only).
+  the 1 MB `max_payload`; larger files are made by scripts in the workspace or fetched by key, never sent in a
+  message (point 4).
 - **Code hidden from Create until phase 3** by a studio filter on the `code` family, not by registering the pack
   only in fake mode: phase 2's Assistant and helm mcp shots need the real pack on the Mac.
-- **No build steps in v1** (open point 16 (a)): the owner said "allowed build steps"; data prep stays in the page.
+- **Scripts in bubblewrap, one job user per slot** (point 16): no network namespace for scripts and browsers, so they
+  reach neither NATS nor the store; a sibling `code-exec` container with no network if OrbStack refuses user
+  namespaces. No package index at all (the owner allowed "a pinned, allowlisted index only" as an option; none is
+  simpler and closes a door).
+- **Tool set**: Python with numpy, pandas, pillow, shapely, scipy, fonttools; Node with esbuild; ffmpeg. Others by an
+  image change.
+- **Chunks of 30 s**, joined by stream copy; Retry renders only missing chunks (as row 7's exports).
+- **Long shots written in segments of at most 60 s** with `timeline.json`; calls capped at 40 per segment.
+- **The cost line shows the render time in place of the total once the render is over 10 min** (`render ≈ 1 h 35 min ·
+  600k tokens`: the long form did not fit the key); short shots keep `≈ 3 min · 90k tokens`.
+- **Sizes**: 3840×2160 and its portrait 2160×3840 added; no square 4K.
+- **The `code` env** has its own uv project (`envs/code`, Playwright only), not a torch-venv extra: light, and the
+  Mac app bundles it as a third venv.
+- **Video inputs** stay store keys (not copied into the bundle); frames are cut where they are drawn.
+- **Phase 7 (VM fallback) removed**; NVIDIA renumbered 7.
 - **Waiting after a Fix** shows on the Fixing chip ("Fixing 1/3 · waiting"), not back on Preview: the run strip's
   phases never go back within an attempt.
 - **"Held"** reuses the dispatcher's paused-batch state (no new status), so a held code run is `queued`, has no
   position and counts against `MaxOpenRuns`.
 - **Render workers are the host's**: the Workers chip left Create's Advanced.
 - **Pins**: Playwright for Python 1.64.1, the same as web's `@playwright/test`, so the Mac's cached Chromium build
-  1248 (and its headless shell) serves both; three.js 0.187.0; `python:3.14.10-slim-trixie`
+  1248 (and its headless shell) serves both; three.js 0.187.0; `python:3.14.10-slim-trixie`; the tool set's pins
   ([14-dependencies.md](14-dependencies.md) owns them).
 
 ## Decided by the owner

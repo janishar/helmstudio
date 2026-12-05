@@ -92,6 +92,11 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
 
 ## Product
 
+- **Code shots: render 2D in the VM when no Mac runner is up** (owner, 2026-12-06, plan 59 point 15: "only work
+  when rendered is available"; was plan 59's phase 7). code_service would draw 2D styles with SwiftShader: no Mac
+  needed, but slow and outside the memory gate's placement. Until then Code shows unavailable with the reason when
+  no `code` runner env is up. About 6 h.
+
 - **Group the Gallery with Qwen Omni** (owner, 2026-11-30: "can we use qwen omni to group the gallery, on button
   after stack will trigger disabled from admin. the model will assign a description for the assets which will match
   the similar items in group", then "add it to backlog"). A Group button after the Stack toggle, greyed "Off in admin"
