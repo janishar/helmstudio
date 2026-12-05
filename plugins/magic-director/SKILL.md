@@ -97,7 +97,7 @@ Once the user says yes:
   close-ups), a prop sheet (front, side, back, top, its key detail, a human silhouette for size; `detail` names the
   detail: "the brass clasp"), a place sheet (wide, reverse angle, the key area closer, a top-down layout; `detail`
   names the area). With no model it runs a real image model, never Echo.
-- Every sheet is drafted from its context (plan 57): read the asset's note and every scene it is in, then pass
+- Every sheet is drafted from its context: read the asset's note and every scene it is in, then pass
   make_views a `spec` of boxes, one per pose, state or angle the scenes need, sized to the body:
   - a character: its layout from the body (tall two legs, wide four legs, flying wings, serpent a long body, tiny a
     small creature), the default views plus the poses and expressions the scenes ask for (running, climbing, crying);

@@ -137,8 +137,7 @@ Never Generate a long or final run the user has not seen planned. Generate alway
   simple round shapes.
 - Easing: "slowly turns", "eases to a stop", "snaps quickly". Cartoon timing likes contrast: a slow wind-up and a
   fast snap.
-- Write each prompt in its model's official format (owner, 2026-11-29: "replace our pack guide with MiniMax's
-  official guides"; "same for ltx"): first read the model's official prompt guide with read_model_guide `file`
+- Write each prompt in its model's official format: first read the model's official prompt guide with read_model_guide `file`
   (MiniMax H3: `base-en.txt` for text, first and last frame, `ref-en.txt` for References; LTX-2.5:
   `prompt-guide.md`) and follow it exactly. A designed voice that matters goes as `<Audio n>` (H3 References, bound
   to its subject as ref-en.txt says) or as the sound of LTX Audio to video, never only in words.

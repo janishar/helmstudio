@@ -19,7 +19,7 @@ Plain words, the same description you will reuse in shots. A template:
 > worried. Bottom row, fourth panel from the left: head close-up, angry. Plain light-grey background, even soft
 > studio light, no shadows on the background, photorealistic, 50mm lens, sharp focus.
 
-- Say the grid this way in every multi-panel picture (plan 57): rows, each row's panels as simple fractions, the
+- Say the grid this way in every multi-panel picture: rows, each row's panels as simple fractions, the
   rows' heights, then "Exactly N panels, no more. No borders, no labels or letters.", then each panel by its place.
   Never pixels, percentages or a guide picture.
 

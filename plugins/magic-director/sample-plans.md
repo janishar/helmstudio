@@ -2,7 +2,7 @@
 
 Three boards to start from. Change the beats to the brief; keep the order (the Look, characters, props, places and
 their sheets, frames and their panels, the Animatic, shots, sound). Lengths are at 24 fps. GPU minutes are rough guides for one Mac-class GPU: plan_board's
-estimate for this install wins, and the user's limit (5 min by default) decides what asks.
+estimate for this install wins, and the user's limit (10 min by default) decides what asks.
 
 ## A 30 s ad
 

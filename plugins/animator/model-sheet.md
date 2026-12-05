@@ -20,7 +20,7 @@ Create; an expression on a board is a named view ("smiling").
 
 Qwen Image (recipes cartoon-sheet-draft, then cartoon-sheet), or MiniMax H3 Image (cartoon-sheet-h3) for more detail.
 
-Every multi-panel picture says its grid in words (plan 57, the grid wording rule): the rows, each row's panels as
+Every multi-panel picture says its grid in words: the rows, each row's panels as
 simple fractions (a half, a third, a quarter, two thirds), the rows' heights the same way, then "Exactly N panels, no
 more. No borders, no labels or letters.", then each panel by its place with its pose. Never pixels, percentages or a
 guide picture.
