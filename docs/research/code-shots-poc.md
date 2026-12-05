@@ -186,6 +186,10 @@ a public IP, and through a fresh iframe's `RTCPeerConnection`. A local HTTP and 
   `page.evaluate` fail with "Illegal constructor". The page contract keeps its own names (`DUR`, `render`, `READY`,
   `EV`, `TEXTS`); the style guides say to keep other globals in one `helm` object.
 - Debian trixie's ffmpeg moved to `7:7.1.6-0+deb13u1`.
+- **Phase 1 correction** (2026-12-06 night, plan 59 calls): the escape runs above used Chrome for Testing. In the
+  headless shell `--webrtc-ip-handling-policy` does nothing and `--force-webrtc-ip-handling-policy` is the one that
+  stops a STUN, so the runner passes both. And the "same hashes at every layout" were the captured frames: decoded,
+  each chunk is its own x264 stream, so two layouts match within the tolerance, not by hash.
 
 ## How to run
 

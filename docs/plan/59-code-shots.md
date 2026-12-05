@@ -7,7 +7,8 @@ Owner, 2026-12-06: "how can i enable creation of video using the approach of lem
 **Status:** approved 2026-12-06, building in alpha.11 after the owner's go (release row 14 on
 [0.1.0-alpha.11](../release/0.1.0-alpha.11.md); alpha.11 releases only when this is built). Board approved; all 16
 open points answered (Decided by the owner, below). Phase 0 (the spike) done 2026-12-06 night:
-[code-shots-poc.md](../research/code-shots-poc.md); its numbers and calls are folded in below.
+[code-shots-poc.md](../research/code-shots-poc.md); its numbers and calls are folded in below. Phase 1 (the render
+path, dark: API 1.136) built the same night; its calls are in Calls made while building.
 
 ## The feature
 
@@ -331,11 +332,11 @@ render, the runner kills the browsers and encoders. Another user's run or take i
   no weights), `code.py`, `workflows/1-code-shot.json`, `GOTCHAS.md`. The pinned `chromium-headless-shell` fetched on
   first use (or `make code-render`) into the runner's cache, as ComfyUI is (phase 0: the shell draws with Metal and
   uses a third of new headless's memory).
-- **Steps**: refuse a bundle key not under the run owner's `u/<owner_id>/`; fetch the bundle; check the manifest
+- **Steps**: refuse a bundle key not under the run owner's `u/<owner_id>/code/`; fetch the bundle; check the manifest
   and every file's hash (a mismatch fails the run, "Bundle changed"); cut a video input's frames with ffmpeg; launch
   Chromium headless with `--use-angle=metal` (host setting; `vulkan` later on NVIDIA), Chromium's own sandbox kept on
   (`chromium_sandbox=True`: Playwright passes `--no-sandbox` otherwise), the same request rules as the workspace
-  (made-up origin, all else aborted, dead proxy, DNS to nothing, the WebRTC flag and init script, fresh profile); wait
+  (made-up origin, all else aborted, dead proxy, DNS to nothing, the WebRTC flags and init script, fresh profile); wait
   for READY (60 s cap).
 - **Chunks**: the frames split into chunks of `clamp(length ÷ workers, 2 s, 30 s)` (so a short shot still uses every
   worker; at most 720 frames at 24 fps, 1,800 at 60); W workers (one browser each) take chunks from the list, call
@@ -351,9 +352,9 @@ render, the runner kills the browsers and encoders. Another user's run or take i
 - **Egress on the Mac** (no container wall here; phase 0 tried every path by hand, none got out): Chromium's own
   sandbox on; HTTP and its kin blocked twice (the route rules, and independently the dead proxy with
   `--proxy-bypass-list=<-loopback>` plus DNS to nothing; worker and iframe fetches included); WebRTC blocked twice
-  (`--webrtc-ip-handling-policy=disable_non_proxied_udp`: no ICE candidates, and an init script, which also runs in
-  iframes, deletes `RTCPeerConnection` and its `webkit` alias). The planned `--force-webrtc-ip-handling-policy` let a
-  STUN to a public IP out, and `sandbox-exec` is dropped: it cannot nest with Chromium's sandbox (the renderer
+  (`--webrtc-ip-handling-policy` and `--force-webrtc-ip-handling-policy`, both `disable_non_proxied_udp`: no ICE
+  candidates; Chrome for Testing honours the first, the headless shell only the second (phase 1); and an init script,
+  which also runs in iframes, deletes `RTCPeerConnection` and its `webkit` alias). `sandbox-exec` is dropped: it cannot nest with Chromium's sandbox (the renderer
   crashes). No AI script ever runs on the Mac: only the static bundle.
 - **Caps**: 5 s for one frame (10 s at 4K); a chunk at most 60 s + 4 × its planned time (at least 60 s + 0.25 s a
   frame); the browsers' process trees watched, killed past the planned peak + 50 %; JS heap capped. Any cap → failed
@@ -457,7 +458,7 @@ In `contracts/tools/catalog.json`, served by studio, surfaces `assistant` and `m
 | # | Phase | Hours | Ships | Gates |
 |---|---|---|---|---|
 | 0 | **Spike** (done 2026-12-06 night, ~3 h: [poc](../research/code-shots-poc.md)): a 2D and a 3D test page at 1080p24 and 4K60 on the Mac with Metal, workers 1–12, capture and encoder variants, 30 s chunks joined clean, determinism; SwiftShader stills in a slim container; bubblewrap refused by OrbStack's seccomp → `code-exec`; escape tries by hand; `sandbox-exec` dropped; pins checked | 3 | numbers for the formulas and workers, the pins, `code-exec` | none (no repo code) |
-| 1 | **Render path, dark**: contract (manifest with the size, fps and length enums, page contract, `code` family fixtures on env `code`, `optionsValue`, phases, chunk progress), the `code` env (`envs/code`, `make runner-code`, NATS user, health port, desktop/stack.json and the Mac app's bundle, memory gate with a third env), the `code` pack (fetch, check, chunks, workers, encode, join, mux, resume, caps, progress, Stop, the Mac egress locks), `echo-code`, goldens and escape tests (the spike's `escape.html` as the seed); studio leaves `code` out of Create's picker | 25 | a bundle in object storage renders to a take, in chunks, resumable (tests only) | runner `make test lint`, desktop tests, contracts-check, contract tests for runs |
+| 1 | **Render path, dark** (built 2026-12-06 night, API 1.136; the dispatcher's code lane left open, see Calls made while building): contract (manifest with the size, fps and length enums, page contract, `code` family fixtures on env `code`, `optionsValue`, phases, chunk progress), the `code` env (`envs/code`, `make runner-code`, NATS user, health port, desktop/stack.json and the Mac app's bundle, memory gate with a third env), the `code` pack (fetch, check, chunks, workers, encode, join, mux, resume, caps, progress, Stop, the Mac egress locks), `echo-code`, goldens and escape tests (the spike's `escape.html` as the seed); studio leaves `code` out of Create's picker | 25 | a bundle in object storage renders to a take, in chunks, resumable (tests only) | runner `make test lint`, desktop tests, contracts-check, contract tests for runs |
 | 2 | **Workspace and agent, API**: code_service and its `code-exec` sibling (two containers, tool set, the exec agent on a Unix socket, job users and caps, its NATS user and S3 identity, ops incl. `run`, stills, multipart pack), plugin kind `code-styles` (manifest schema, scan of the built-in `plugins/` only) with Cutline, pipelines' agent loop (segments for long shots, scaled budget and call caps, egress entry), video inputs (frames cut in the workspace and on the runner), studio's input copy, hold (held state), projector and release, `cmd/evt.code.*`, `Run.code`, `Take.code`, `RunPlan.code`, `GET …/code/styles`, `…/runs/{id}/code`, `…/takes/{id}/code`; `code_styles`, `make_code_shot`, `code_shot_go` for the Assistant and helm mcp | 48 | code shots from the Assistant and helm mcp | code, pipelines, studio, runner `make test lint`; contracts-check; new contract tests; script escape tests; full `make test` at the end |
 | 3 | **Create**: board frames 1–4; Code in the picker (the phase 1 filter removed; greyed with the reason when no renderer), style tiles, options with sets and rules, chips to 4K, 60 fps and 20 min, text fields, inputs, Stills first default, stills strip, phase chips with chunks, cost line with render time; design system | 17 | Code in Create | web `make test lint`; browser check on the test stack |
 | 4 | **Edit**: `…/takes/{id}/code-edit`, the Edit dialog, `take.code_edit` and `take.code_download`, Gallery detail, `edit_code_shot`; menus board frame | 8 | Edit and Download code | studio, web, pipelines; contract tests touched |
@@ -600,6 +601,41 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
   namespaces; relaxing it on the container with the secrets was rejected. bubblewrap leaves the tool set.
 - **Goldens**: 2D canvas frames match within the tolerance, not by hash, across chunk layouts (anti-aliasing moves 1
   of 255 on a few pixels on a cold page); 3D on Metal and the encoded chunks are exact.
+
+- **Phase 1 (render path, API 1.136), built 2026-12-06 night:**
+  - **WebRTC flags: both.** In the headless shell only `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`
+    stops a STUN (a local STUN got 6 UDP packets out with the plain switch; none with the force one), the other way
+    round from phase 0's Chrome for Testing. The runner passes both; the escape test checks the flags with the route
+    rules taken away and with the RTC script taken away.
+  - **Bundle keys under `u/<owner_id>/code/`**, not just the owner's prefix (an owner's upload is never a bundle);
+    a `bundle` wired from another node is refused like a typed one (`bundle: set by studio`).
+  - **Resume by an index in the store**: `chunks/index.json` (the layout's fingerprint: bundle hash, helm.json, chunk
+    sizes, encoder) and each chunk's SHA-256; a later attempt of the run keeps the chunks whose stored bytes still
+    match, draws the rest. A user's Retry of a failed code run is phase 2's (studio's retry path); today a lost
+    lease's attempt 2 resumes.
+  - **Determinism, corrected**: decoded frames are byte-identical only within one chunk layout (each chunk is its own
+    x264 stream, so another layout codes a frame differently); across layouts they match within the tolerance (MAD <
+    1.0). Phase 0's "same hashes at every layout" were the captured JPEGs. The goldens say so.
+  - **3D goldens on raw WebGL2**, not three.js: three.js ships with the workspace in phase 2; vendoring it into the
+    runner's tests for one page was not worth 1 MB.
+  - **Music as rows of at most one audio take**: a `media` param is always required in a run, so an optional music
+    take is a rows param (`music: [{audio}]`).
+  - **Long clips stay on disk**: a Video value may name a file (`path`); the output node streams it to the store in
+    parts (no md5 etag: studio hashes it when first used) and the graph never caches it; the run's folder
+    (`<runner cache>/code-runs/<run_id>`) goes at the next render.
+  - **Video inputs refused for now** (`video inputs come in a later version`): cutting their frames is phase 2's.
+  - **Run.code, Take.code, RunPlan.code and the `cmd/evt.code.*` messages stay in phase 2**, as the phase table says
+    (the build note listed some under phase 1; the plan wins).
+  - **Workers are host settings** `RUNNER_CODE_WORKERS_2D` (8) and `RUNNER_CODE_WORKERS_3D` (6), lowered until the
+    memory plan fits the run's `budget_gb`; the JS heap capped at 4 GB a browser; the memory watch sums the RSS of the
+    runner's child processes against the plan + 50 %.
+  - **An option name is never a ref value's field** (`take_id`, `key`, `url`, `in`, `out`, `start`, `end`,
+    `voice_id`, `lora_id`, `crop`, `item_id`), so a malformed take, range or voice is never read as options.
+  - **Open for the owner: one run per host still holds.** The dispatcher's rule "one run at a time per host, across
+    envs" (contracts/README.md, The dispatcher) is unchanged, so today a code render waits for H3 and H3 waits for it,
+    like any two envs on the Mac. Letting the `code` env run beside another env needs that rule changed (a code lane
+    with its own reservation in the memory gate: studio's dispatcher, the reference `simulate`, the dispatch
+    fixtures). Not done unattended: proposed as the first item of phase 2.
 
 ## Decided by the owner
 

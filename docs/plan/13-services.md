@@ -219,6 +219,11 @@ Rules carried over from the reference:
   or MLX, its memory is measured with the child's, and nothing stays resident
   after a run. On a Mac it is the third runner (`make runner-native`, health
   port 8093, NATS user `runner_mac_native`) sharing the host's one budget.
+- The `code` env (plan 59, API 1.136) draws code shots: the runner core plus
+  Playwright (`runner_service/envs/code`, no torch, no weights), its pack
+  driving Playwright's pinned `chromium-headless-shell` with Metal in parallel
+  chunks. On a Mac it is the fourth runner (`make runner-code`, health port
+  8094, NATS user `runner_mac_code`), sharing the host's one budget.
 - A runner connects only to NATS and the object store, never to Postgres. On
   the stack's own machine those two ports are published on `127.0.0.1`;
   another GPU host connects over TLS with its own NATS and S3 credentials: a
