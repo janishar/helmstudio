@@ -38,6 +38,7 @@ This section owns version numbers; other sections name libraries without them.
 | SeaweedFS | 4.53: our image `helmstudio/seaweedfs` (deploy/seaweedfs/Dockerfile) copies only the static `weed` binary and `filer.toml` from `chrislusf/seaweedfs:4.53` onto Alpine 3.24.3, user `seaweed` (uid 1000, as upstream), 1.03 GB → 317 MB (2026-11-23). Upstream's other binaries (weed-volume, weed-worker, weed-vector) are never run by `weed server`. Compose passes upstream's entrypoint flags (`-volume.max=0 -master.volumeSizeLimitMB=1024`); without them it idles at ~210 MB |
 | nats-box (stream and KV setup) | 0.20.2 |
 | Alpine (Go, web and SeaweedFS runtime images) | 3.24.3 |
+| Python slim (code_service runtime image; plan 59, not built) | `python:3.14.10-slim-trixie` (Playwright's Chromium needs glibc: no Alpine) |
 | Docker Compose | 2.20 or later (current v5.7.1); no `version:` key |
 
 **Python** (`pyproject` floors plus a committed `uv.lock`)
@@ -67,6 +68,7 @@ This section owns version numbers; other sections name libraries without them.
 | mlx | ≥ 0.32.4 (mlx-lm is not used: the llm pack runs text and images through mlx-vlm) |
 | mlx-vlm | ≥ 0.7.12 (Mac-only: the mlx env's extra `llm`, with llguidance for constrained JSON; `make runners` syncs it) |
 | numpy, pillow | ≥ 2.5.4, ≥ 13.0.0 |
+| playwright (code_service; the runner's `code` extra; plan 59, not built) | 1.64.1 (exact: the same release as web's `@playwright/test`, so the Mac's cached Chromium build 1248 and its `chromium-headless-shell` serve both; move all three together, after the code goldens pass) |
 | h3.c (env native) | vendored at commit 4cafd17 in `runner_service/vendor/h3c/` (MIT; built by `make h3` with the Command Line Tools clang); a new pin means new goldens |
 | ZONOS3 ggml server (env native) | vendored at commit 96d9e0e in `runner_service/vendor/zonos3/` (MIT; ggml a05c992 with ZONOS3's 11 patches applied, zyphra-textnorm 170c571 trimmed to the library: no crates); a new pin means new goldens |
 | CMake, cargo (build tools of `make zonos3`) | CMake ≥ 3.18 (4.5.0 here), cargo / rustc ≥ 1.88 (1.99.1 here, Homebrew), with the Command Line Tools clang; offline, nothing fetched |
@@ -88,6 +90,7 @@ This section owns version numbers; other sections name libraries without them.
 | @testing-library/react, @testing-library/dom, jsdom | 16.3.3, 10.4.2, 30.1.3 (exact; component tests in `tests/components/`) |
 | prettier | 3.10.1 (exact) |
 | next-themes, server-only | ^0.4.6, ^0.0.1 |
+| three.js (code shots' 3D styles, shipped as a file in the code workspace and every 3D bundle; plan 59, not built) | 0.187.0 (exact; a bundle records its version in its manifest) |
 
 **Mac app** (`desktop/`, plan 31; exact; downloads checked against each release's sha256 file)
 
@@ -108,6 +111,7 @@ This section owns version numbers; other sections name libraries without them.
 - `mlx-vlm` needs `mlx` ≥ 0.32.4 and `transformers` ≥ 5.14.
 - The `aws-sdk-go-v2` modules.
 - `next` with `eslint-config-next`; `react` with `react-dom`.
+- Playwright for Python (code shots) with web's `@playwright/test` (one Chromium build on the Mac).
 
 Each runner env (`mlx`, `torch`) has its own lockfile, so a model that needs an
 older torch gets its own env rather than holding the rest back (section 6).

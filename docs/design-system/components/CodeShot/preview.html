@@ -1,0 +1,37 @@
+<!-- @dsCard group="Create" height=300 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>CodeShot · preview</title>
+<style>
+.cs-st{position:relative;padding:0;border:0;background:transparent;text-align:left;display:flex;flex-direction:column;gap:5px;width:96px;color:var(--t1)}
+.cs-st i{position:relative;display:block;aspect-ratio:16/9;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--s5);background:#efe8d8}
+.cs-st[aria-pressed="true"] i{box-shadow:0 0 0 2px var(--a1)}
+.cs-st b{font-size:12px;font-weight:600;line-height:15px}
+.cs-st u{position:absolute;right:5px;top:5px;text-decoration:none;padding:0 5px;border-radius:5px;font:600 10px/15px Inter,sans-serif;background:color-mix(in srgb,var(--s2) 88%,transparent);color:var(--t1)}
+.cs-st u.d3{background:var(--a2);color:var(--on2)}
+.cs-st.more i{display:grid;place-items:center;border:1px dashed var(--dash);box-shadow:none;background:transparent;font-style:normal;font-size:12px;color:var(--t2)}
+.cs-ss{display:flex;gap:8px}
+.cs-ss .sl{position:relative;width:132px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--s5);background:#efe8d8}
+.cs-ss .sl.new{box-shadow:0 0 0 2px var(--a2)}
+.cs-ss .sl[aria-current]{box-shadow:0 0 0 2px var(--a1)}
+.cs-ss .sl em{position:absolute;left:5px;bottom:4px;padding:0 5px;border-radius:5px;background:rgba(0,0,0,.62);color:#fff;font:500 10px/15px var(--font-mono,monospace);font-style:normal}
+.cs-ss .sl.pend{box-shadow:none;border:1px dashed var(--dash);box-sizing:border-box;display:grid;place-items:center;color:var(--t2);font:11px var(--font-mono,monospace);background:var(--s1)}
+.cs-cm{display:inline-flex;align-items:center;gap:4px;padding:0 6px;border-radius:6px;background:var(--a2);color:var(--on2);font:600 10px/16px var(--font-mono,monospace)}
+</style></head>
+<body>
+<div style="display:flex;flex-direction:column;gap:18px">
+  <div style="display:flex;gap:8px">
+    <button class="cs-st" type="button" aria-pressed="true"><i><u>2D</u></i><b>Cutline</b></button>
+    <button class="cs-st" type="button" aria-pressed="false"><i style="background:linear-gradient(180deg,#f6d7a0 0 58%,#b77a45 58%)"><u class="d3">3D</u></i><b>Foldstage</b></button>
+    <button class="cs-st more" type="button"><i>+ Styles</i><b>&nbsp;</b></button>
+  </div>
+  <div class="cs-ss" aria-label="Stills">
+    <span class="sl"><em>0:00.5</em></span>
+    <span class="sl" aria-current="true"><em>0:02</em></span>
+    <span class="sl new"><em>0:04</em></span>
+    <span class="sl pend">0:06 …</span>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center"><span class="cs-cm">&lt;/&gt; Code</span><span class="cs-cm">&lt;/&gt; 0:12</span></div>
+</div>
+</body>
+</html>
