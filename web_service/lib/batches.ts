@@ -10,8 +10,7 @@ type Row = S<"BatchRow">;
 
 /** A batch has 1 to 500 rows (after seed repeats). */
 export const MAX_ROWS = 500;
-/** The Pipelines list's page of batches (read on the server too, so not in the "use client" module). */
-export const BATCH_PAGE = 20;
+export { BATCH_PAGE } from "@/lib/page-sizes";
 /** A grid has at most this many axes. */
 export const MAX_AXES = 2;
 /** Seeds per row: 1 to this. */

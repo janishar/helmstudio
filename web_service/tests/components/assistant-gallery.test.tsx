@@ -3,7 +3,7 @@
 // and sort send the list's own query (sort is the API 1.44 `order`, shown as a clearable chip); select; star and
 // rename with Undo; Save as pipeline opens it; delete is a card and deletes nothing until its Yes.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { Registry, ToolsContext } from "@/components/assistant/tools";
 import { asked, type Asked, type Outcome } from "@/lib/assistant";
 import { api, type S } from "@/lib/api";
@@ -179,6 +179,52 @@ describe("the Gallery's actions", () => {
     expect(await act(() => o.yes())).toMatchObject({ status: "done", text: "Deleted 2 takes" });
     expect(deletes).toEqual([a.id, b.id]);
     await waitFor(() => expect(screen.queryByText("Rain street")).toBeNull());
+  });
+
+  it("filter kind audio lets go of a selected picture and its tile, as the Audio tab does (row 11)", async () => {
+    const pic = take({ title: "vertical-9x16", width: 576, height: 1024 });
+    const v = take({
+      kind: "audio",
+      sound: "voice",
+      content_type: "audio/wav",
+      title: "Old Tom line",
+      audio: { duration_s: 3, sample_rate: 24000, channels: 1 } as S<"AudioInfo">,
+    });
+    answer("GET", {
+      "/v1/studio/takes": (init) => {
+        const q = (init.params as { query: { kind?: string } }).query;
+        return { data: { takes: q.kind === "audio" ? [v] : [pic], next_cursor: null } };
+      },
+      "/v1/studio/takes/{take_id}": (init) => {
+        const id = (init.params as { path: { take_id: string } }).path.take_id;
+        return { data: { ...(id === pic.id ? pic : v), children: [] } };
+      },
+      "/v1/studio/takes/{take_id}/uses": () => ({ data: { uses: [] } }),
+      "/v1/studio/tools": () => ({ data: { tools: [] } }),
+    });
+    const reg = new Registry();
+    reg.setPath("/gallery");
+    render(
+      <ToolsContext value={reg}>
+        <Gallery initial={{ takes: [pic], next_cursor: null } as S<"TakePage">} />
+      </ToolsContext>,
+    );
+    act(() => screen.getByTitle("vertical-9x16").click());
+    const aside = screen.getByRole("complementary", { name: "Selected take" });
+    expect(aside.textContent).toContain("576 × 1024");
+    const r = await act(() =>
+      reg
+        .run(
+          { id: "11111111-2222-4333-8444-555555555555:9:0", name: "filter", args: { kind: "audio" } as never },
+          () => undefined,
+        )
+        .then((x) => x.out),
+    );
+    expect(out(r as Outcome | Asked)).toMatchObject({ text: "Filtered: Audio" });
+    expect(screen.queryByTitle("vertical-9x16")).toBeNull();
+    const list = screen.getByRole("list", { name: "Takes" });
+    await within(list).findByRole("button", { name: "Play Old Tom line" });
+    expect(aside.textContent).not.toContain("576 × 1024");
   });
 });
 

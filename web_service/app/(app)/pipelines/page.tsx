@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Pipelines } from "@/components/pipelines/pipelines";
-import { BATCH_PAGE } from "@/lib/batches";
+import { BATCH_PAGE } from "@/lib/page-sizes";
 import type { S } from "@/lib/api";
 import { initial, serverApi } from "@/lib/server-api";
 

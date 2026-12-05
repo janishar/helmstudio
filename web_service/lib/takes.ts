@@ -54,9 +54,7 @@ export function takeQuery(f: Filter, q: string, cursor?: string | null) {
 export const soundOf = (t: Take | S<"RunOutput">): S<"SoundClass"> | undefined =>
   t.kind === "audio" && "source" in t ? (t.sound ?? "voice") : undefined;
 
-/** The Gallery's first page (read on the server too: a constant here, never from a "use client" module, whose exports
- * are client references on the server). */
-export const PAGE = 60;
+export { PAGE } from "@/lib/page-sizes";
 
 /** Whether a take is of a kind tab (a take kind or a sound class; none: every kind). */
 export const kindFits = (t: Take, k?: Filter["kind"]) => !k || t.kind === k || soundOf(t) === k;

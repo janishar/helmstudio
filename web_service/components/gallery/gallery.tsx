@@ -623,6 +623,15 @@ export function Gallery({
     takes?.find((t) => t.id === currentId) ??
     (currentId ? lookup(currentId) : null) ??
     (selecting ? undefined : takes?.[0]);
+  // a new kind, from a tab or the Assistant's filter (one path): a selected take of another kind is let go (the aside
+  // shows the tab's own first), and a list drawn in the other layout (tiles, audio rows) goes until the kind's page
+  // comes. Set while rendering, so the old list is never drawn in the new layout.
+  const [shownKind, setShownKind] = useState(filter.kind);
+  if (filter.kind !== shownKind) {
+    setShownKind(filter.kind);
+    if (current && !kindFits(current, filter.kind)) setCurrentId(null);
+    if (isAudioKind(filter.kind) !== isAudioKind(shownKind)) setTakes(null);
+  }
   useFullScreenKey(!!current && !modal && !full, () => setFull(true));
   // Esc closes an opened stack (Gallery2 frame 2)
   useEffect(() => {
@@ -1149,14 +1158,7 @@ export function Gallery({
       ],
     });
   const rows = isAudioKind(filter.kind);
-  /** A kind tab: a selected take of another kind is let go (the aside shows the tab's own first), and a list drawn in
-   * the other layout (tiles, audio rows) goes until the tab's page comes. */
-  const toKind = (k?: Filter["kind"]) => {
-    if (k === filter.kind) return;
-    if (current && !kindFits(current, k)) setCurrentId(null);
-    if (isAudioKind(k) !== rows) setTakes(null);
-    setFilter((f) => ({ ...f, kind: k }));
-  };
+  const toKind = (k?: Filter["kind"]) => setFilter((f) => ({ ...f, kind: k }));
   const filtered = !!(
     filter.kind ||
     filter.starred ||
