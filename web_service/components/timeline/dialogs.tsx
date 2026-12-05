@@ -3,7 +3,7 @@
 // sequence, Re-render (a preset over the selected clips) and Export (the plan first, then the job's progress, cancel
 // and the exported take in the media viewer).
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ErrorNote, Modal } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { FullScreen } from "@/components/media";
@@ -631,14 +631,15 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
     return tl.tracks[0]?.clips[i]?.number ?? i + 1;
   });
   const upscale = !!below && upFirst;
-  // alpha.11 row 8: one line per (code, shape), the shot numbers in the line's popup (design system CountPopup)
+  // alpha.11 row 8: one line per (code, its own detail), the shot numbers in the line's popup (CountPopup)
+  const shapeOf = (clip: string) => {
+    const c = tl.tracks[0]?.clips.find((x) => x.id === clip);
+    const t = c ? tl.takes[c.take_id!] : undefined;
+    return t?.width && t?.height ? `${t.width} × ${t.height}` : null;
+  };
   const lines = groupedReasons(
     plan.reasons,
-    (clip) => {
-      const c = tl.tracks[0]?.clips.find((x) => x.id === clip);
-      const t = c ? tl.takes[c.take_id!] : undefined;
-      return t?.width && t?.height ? `${t.width} × ${t.height}` : null;
-    },
+    (r) => reasonDetail(r, shapeOf, tl.target),
     (clip) => {
       const i = tl.tracks[0]?.clips.findIndex((c) => c.id === clip) ?? -1;
       return tl.tracks[0]?.clips[i]?.number ?? i + 1;
@@ -665,7 +666,7 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
               <CountLine
                 key={i}
                 text={reasonWord(l.code, l.count)}
-                mono={`${l.shape} · canvas ${tl.target.width} × ${tl.target.height}`}
+                mono={l.detail || undefined}
                 numbers={l.numbers}
               />
             ),
@@ -750,20 +751,20 @@ export function planLine(p: S<"ExportPlan"> | null): string {
 // ------------------------------------------------------------------------------------------------ alpha.11 row 8
 
 /** The Export plan's reasons, grouped (design system CountPopup; docs/mock/TimelineDialogs.dc.html, Export frame):
- * reasons sharing a code and shape become one counted line with their shot numbers for the line's popup; a reason
- * that happens once, or one with no clip or no known shape, stays its plain message. */
+ * reasons sharing a code and its detail (reasonDetail) become one counted line with their shot numbers for the
+ * line's popup; a reason that happens once, or one without a detail, stays its plain message. */
 export type ReasonLine =
   | { kind: "line"; message: string }
-  | { kind: "group"; code: string; count: number; shape: string; numbers: number[] };
+  | { kind: "group"; code: string; count: number; detail: string; numbers: number[] };
 export function groupedReasons(
   reasons: { code: string; clip: string | null; message: string }[],
-  shapeOf: (clip: string) => string | null,
+  detailOf: (r: { code: string; clip: string | null; message: string }) => string | null,
   numberOf: (clip: string) => number,
 ): ReasonLine[] {
-  const key = (r: { code: string; clip: string | null }) => {
+  const key = (r: { code: string; clip: string | null; message: string }) => {
     if (!r.clip) return null;
-    const shape = shapeOf(r.clip);
-    return shape === null ? null : `${r.code}|${shape}`;
+    const d = detailOf(r);
+    return d === null ? null : `${r.code}|${d}`;
   };
   const counts = new Map<string, number>();
   for (const r of reasons) {
@@ -784,13 +785,45 @@ export function groupedReasons(
       kind: "group",
       code: r.code,
       count: counts.get(k)!,
-      shape: shapeOf(r.clip!) ?? "",
-      numbers: reasons
-        .filter((o) => key(o) === k)
-        .map((o) => numberOf(o.clip!)),
+      detail: detailOf(r)!,
+      numbers: reasons.filter((o) => key(o) === k).map((o) => numberOf(o.clip!)),
     });
   }
   return out;
+}
+
+/** What a grouped line says after its count, in each code's own words: the take's size against the canvas (size,
+ * aspect), its rate against the sequence's (frame_rate), else a short fact; "" when the count's word says it (a
+ * still, a dissolve, a gap, trimmed); null (stays a plain line) when the detail is not known. */
+const REASON_DETAIL: Record<string, string> = {
+  container: "not MP4 or MOV",
+  codec: "not H.264",
+  pixel_format: "not yuv420p",
+  field_order: "interlaced",
+  not_probed: "no stream facts",
+  speed: "speed fill",
+  profile: "profile differs",
+  level: "level differs",
+  time_base: "time base differs",
+  colour: "colour differs",
+  parameter_sets: "parameter sets differ",
+};
+export function reasonDetail(
+  r: { code: string; clip: string | null; message: string },
+  shapeOf: (clip: string) => string | null,
+  target: { width: number; height: number; fps: number },
+): string | null {
+  if (!r.clip) return null;
+  if (r.code === "size" || r.code === "aspect") {
+    const s = shapeOf(r.clip);
+    if (!s) return null;
+    return r.code === "size" ? `${s} · canvas ${target.width} × ${target.height}` : `${s} · non-square pixels`;
+  }
+  if (r.code === "frame_rate") {
+    const fps = /runs at (\S+) fps/.exec(r.message)?.[1]; // studio's "Shot 3 runs at 30/1 fps; the sequence at 24"
+    return fps ? `${fps.replace(/\/1$/, "")} fps, sequence ${target.fps}` : null;
+  }
+  return REASON_DETAIL[r.code] ?? "";
 }
 
 /** The grouped line's word for its code (the Export key's words, alpha.11 row 8): "3 dissolves", else "shots". */
@@ -820,6 +853,7 @@ function CountLine({
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const pop = useId(); // one per line: several lines show at once
   useEffect(() => {
     if (!open) return;
     const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -838,7 +872,7 @@ function CountLine({
         className={warn ? "upwarn countline" : "countline"}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-controls={open ? "count-pop" : undefined}
+        aria-controls={open ? pop : undefined}
         onClick={() => setOpen((v) => !v)}
       >
         {text}
@@ -848,7 +882,7 @@ function CountLine({
         </svg>
       </button>
       {open && (
-        <div id="count-pop" role="dialog" aria-label={text} className="pop countpop">
+        <div id={pop} role="dialog" aria-label={text} className="pop countpop">
           <div className="nums">{numbers.join(", ")}</div>
         </div>
       )}

@@ -307,7 +307,10 @@ export function Lanes({
   const scroller = useRef<HTMLDivElement>(null);
   const end = g.s(doc.frames);
   // 1.132: a sound tail may run past the picture's end; the lanes reach its end so it shows whole
-  const tail = Math.max(end, ...doc.tracks.slice(1).flatMap((t) => t.clips.map((c) => (g.smp(c.at!) + aLen(c, g)) / g.sr)));
+  const tail = Math.max(
+    end,
+    ...doc.tracks.slice(1).flatMap((t) => t.clips.map((c) => (g.smp(c.at!) + aLen(c, g)) / g.sr)),
+  );
   const width = Math.max(tail * pps + 160, 600);
   // 1.106: Duck music's spans, and a fade handle's drag (the curve follows it)
   const duck = duckOf(doc, facts);
