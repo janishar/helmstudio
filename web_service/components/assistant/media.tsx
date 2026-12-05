@@ -173,7 +173,7 @@ function Video({ take }: { take: Take }) {
         playsInline
         autoPlay={on}
         aria-label={take.title}
-        className={on ? "absolute inset-0 h-full w-full object-cover" : "hidden"}
+        className={on ? "absolute inset-0 h-full w-full object-contain" : "hidden"}
         onPlay={(e) => {
           only(e.currentTarget);
           setPaused(false);

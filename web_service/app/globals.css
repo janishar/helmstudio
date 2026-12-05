@@ -2906,6 +2906,11 @@
   display: block;
   aspect-ratio: 16 / 9;
   background-color: var(--ln);
+  /* alpha.11 row 1 (plan 58, owner's "vertical view not shows in right aspect ration"): the assistant's media
+     shows the whole picture on the tile's ground, not a crop */
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 .ast .med .mt {
   display: flex;

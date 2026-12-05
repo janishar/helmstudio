@@ -143,7 +143,9 @@ describe("the canvas", () => {
     expect(sameShape({ width: 848, height: 480 }, { width: 1696, height: 960 })).toBe(true);
   });
   it("fits a take by the board's fit", () => {
-    expect(objectFit(t, 848, 480)).toBe("cover");
+    // alpha.11 row 1 (plan 58): the default is contain — a board without its own fit shows the whole picture
+    expect(objectFit(t, 848, 480)).toBe("contain");
+    expect(objectFit({ ...t, fit: "crop" }, 848, 480)).toBe("cover");
     expect(objectFit({ ...t, fit: "contain" }, 848, 480)).toBe("contain");
     expect(objectFit({ ...t, fit: "fit_width" }, 848, 480)).toBe("contain");
     expect(objectFit({ ...t, fit: "fit_height" }, 848, 480)).toBe("cover");

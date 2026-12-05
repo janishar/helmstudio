@@ -3631,7 +3631,7 @@ function Stage({
             alt={take?.title || (prompt ? String(prompt) : "The take")}
             videoRef={videoRef}
             onPlaying={(on) => setPlayingKey(on ? outKey : undefined)}
-            className={`rounded-[10px] object-cover ${out.kind === "video" ? "bg-black" : ""}`}
+            className={`rounded-[10px] object-contain ${out.kind === "video" ? "bg-black" : ""}`}
             // as large as fits the stage, keeping its aspect, so the corners round the picture itself
             style={
               size
@@ -3932,7 +3932,7 @@ function TakeTile({
         }`}
         style={{ background: "linear-gradient(160deg, var(--s4), var(--s2))" }}
       >
-        <Thumb take={take} badge={false} className="absolute inset-0 size-full opacity-60" />
+        <Thumb take={take} badge={false} className="absolute inset-0 size-full opacity-60" imgClassName="size-full object-contain" />
         <span className="relative">▶ with sound</span>
       </button>
     );
@@ -3955,7 +3955,7 @@ function TakeTile({
         current ? "border-2 border-a1" : "border border-s5"
       }`}
     >
-      <Thumb take={take} badge={false} className="size-full" />
+      <Thumb take={take} badge={false} className="size-full" imgClassName="size-full object-contain" />
       <span className="absolute bottom-1 left-1 max-w-[calc(100%-8px)] truncate rounded bg-s2/90 px-1 text-t1">
         {take.video ? `${label} · ${secondsText(take.video.duration_s)}` : label}
       </span>
@@ -4032,10 +4032,10 @@ function RunTile({
               alt=""
               loading="lazy"
               decoding="async"
-              className="size-full object-cover"
+              className="size-full object-contain"
             />
           ) : (
-            <Thumb take={out} badge={false} className="size-full" />
+            <Thumb take={out} badge={false} className="size-full" imgClassName="size-full object-contain" />
           )}
           <span className="absolute bottom-1 left-1 rounded bg-s2/90 px-1 text-t1">
             {out.video ? `${label} · ${secondsText(out.video.duration_s)}` : label}

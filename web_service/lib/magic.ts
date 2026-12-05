@@ -937,9 +937,11 @@ export function takeSizeText(t: {
     .join(" · ");
 }
 /** How a picture of this size fills the canvas by the fit, as CSS object-fit (a take of unknown size: contain, cover
- * for crop). fit_width on a wider take and fit_height on a taller one show it whole; the others cover. */
+ * for crop). fit_width on a wider take and fit_height on a taller one show it whole; the others cover. The default
+ * is contain (alpha.11 row 1, owner's "vertical view not shows in right aspect ration"): a board without its own fit
+ * shows the whole picture on its ground, not a crop. */
 export function objectFit(t: Target, w?: number | null, h?: number | null): "cover" | "contain" {
-  const fit = t.fit ?? "crop";
+  const fit = t.fit ?? "contain";
   if (fit === "crop") return "cover";
   if (fit === "contain") return "contain";
   if (!w || !h) return "contain";

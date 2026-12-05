@@ -4,7 +4,7 @@
 
 ## 58. The six fixes of 0.1.0-alpha.11
 
-Status: rows 5, 6, 8 and 9 built 2026-12-05 (API 1.132, 1.133, 1.134; row 8 is web-only); rows 1 and 7 remain. Plan,
+Status: rows 1, 5, 6, 8 and 9 built 2026-12-05 (API 1.132, 1.133, 1.134; rows 1 and 8 web-only); row 7 remains. Plan,
 2026-12-04, on branch
 `fix/alpha-11` (off `alpha.11`). Owner: "create a new fix branch and plan fixes" (2026-12-04). The rows are
 [docs/release/0.1.0-alpha.11.md](../release/0.1.0-alpha.11.md) 1, 5, 6, 7, 8 and 9; the features 2, 3 and 4 are
@@ -194,6 +194,18 @@ Owner: "vertical view not shows in right aspect ration, verify in timeline and m
   Gallery, pickers) plus the ones touched; cropped screenshots of each.
 - Gates: web_service `make test lint`, the vitest for the changed components, `make contracts-check`, browser
   check against the boards.
+- **Built 2026-12-05 (web only, no contract change).** The rule (owner, open point 1 option a): viewers, detail
+  panes, pickers and the Assistant contain the take's aspect on the surface's ground; grid tiles keep the 16:10
+  cover crop. Code: `objectFit` (lib/magic.ts) defaults to contain, so Magic's player, blocks and animatic show
+  the whole picture unless the board sets a fit; the Assistant's media tile contains its picture (video
+  object-contain, thumb background contain in `.pv`); Create's stage and strip contain (stage Media
+  object-contain, TakeTile/RunTile thumbs object-contain). Timeline viewer and Gallery detail already contained
+  (API 1.113 fit and the aspect-boxed stage). Boards: Magic.dc.html and MagicBoard.dc.html `.pic` contain with
+  `.take .pic`/`.inp .pic` still cover; Assistant.dc.html `.med .pic` contain; GalleryPicker.dc.html picked tiles
+  (`.pk i.on`, the picked reference chip) contain, the grid cover. Design system: TakeTile README carries the
+  rule. Browser walk: a 720 × 1280 take uploaded in the Gallery shows whole in the viewer (screenshot); the
+  Assistant is not set up on the dev stack, so its tile is code-and-CSS verified. Gates: web `make test` 1937
+  passed, lint clean, contracts-check green.
 
 ### 58.7 Order, gates and commits
 
