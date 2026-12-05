@@ -734,6 +734,16 @@ func TestAssistantTools(t *testing.T) {
 		t.Fatal(got)
 	}
 	e.call(userA, "GET", "/v1/studio/takes/"+take, nil, 404)
+	// 1.135: the Yes replayed (a redelivery) answers what the first did, never a second DELETE's not found
+	if got := result(askDel("30", map[string]any{"take_id": take}, true)); got["deleted"] != take {
+		t.Fatal(got)
+	}
+	// 1.135: an untitled take's card is its kind (and place), never its id
+	untitled := e.clipTake(userA, 2, true, nil)
+	e.exec(`UPDATE takes SET title = '' WHERE id = $1`, untitled)
+	if pv, _ := askDel("33", map[string]any{"take_id": untitled}, false).Preview.(map[string]any); pv == nil || pv["title"] != nil || pv["kind"] != "video" {
+		t.Fatal(pv)
+	}
 	if reply := askDel("31", map[string]any{"take_id": other}, false); reply.Code != "not_found" {
 		t.Fatal(reply)
 	}

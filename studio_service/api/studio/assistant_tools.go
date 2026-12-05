@@ -232,10 +232,10 @@ func (s *Service) assistantTool(ctx context.Context, req *message.ToolsRequest) 
 		out = toolErr("forbidden", "%s needs the %s role", req.Tool, strings.Join(tool.Roles, " and "))
 	case req.Tool == "look_at":
 		return s.lookAt(ctx, caller, req) // it keeps its reply with its run
-	case req.Tool == "delete_take": // API 1.134: the delete card first, then the take leaves the gallery
-		out = s.deleteTakeTool(ctx, caller, req, asked != nil)
-	case asked != nil:
+	case asked != nil: // delete_take's Yes too (1.135): under the call's lock, its answer kept for a replay
 		return s.magicConfirmed(ctx, caller, req)
+	case req.Tool == "delete_take": // API 1.134: the delete card first, then the take leaves the gallery
+		out = s.deleteTakeTool(ctx, caller, req, false)
 	case req.Tool == "listen": // API 1.107: no card; it costs a model run, the director skill says when
 		out = s.listenTool(ctx, caller, req.Args)
 	case req.Tool == "find_speakers": // API 1.122: no card; seconds of GPU, it answers the scan
@@ -323,7 +323,10 @@ func (s *Service) deleteTakeTool(ctx context.Context, caller common.Caller, req 
 		if json.Unmarshal(body, &t) != nil {
 			return toolErr("internal", "the take did not read")
 		}
-		preview := map[string]any{"title": cmp.Or(t.Title, a.TakeID), "kind": t.Kind}
+		preview := map[string]any{"kind": t.Kind} // 1.135: an untitled take is its kind and place, never its id
+		if t.Title != "" {
+			preview["title"] = t.Title
+		}
 		if t.Place != nil {
 			preview["place"] = t.Place.Title
 		}

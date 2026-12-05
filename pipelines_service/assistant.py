@@ -1158,8 +1158,8 @@ class Assistant:
                                      "tool": "delete_take", "args": a})  # fmt: skip
             if "error" in reply:
                 return None, reply["error"]
-            p = reply["preview"]
-            rows = [{"label": "Take", "value": p["title"][:300]}]
+            p = reply["preview"]  # 1.135: an untitled take has no title (its kind and place say it)
+            rows = [{"label": "Take", "value": p["title"][:300]}] if p.get("title") else []
             if p.get("kind"):
                 rows.append({"label": "Kind", "value": p["kind"].capitalize()})
             if p.get("place"):

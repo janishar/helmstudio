@@ -6054,7 +6054,8 @@ namespace) or a shell action; every screen route is a `navigate` target; a
 screen with `roles` registers only for them (`screen_actions`). The server's card kinds in assistant.schema.json are
 the tools' cards plus `delete` (Clear all; from 1.134 `delete_take` wears it too — the card names the take's title,
 kind and place, tag `can't be undone`, and its Yes runs the take's DELETE; owner, alpha.11 row 9: "I can't delete
-takes"); from 1.87 the tag `board` (`changes the board`) on Magic's `board_edit`.
+takes"; from 1.135 an untitled take's card is its kind and place, never its id, and the Yes is kept with the call as
+Magic's are, so a replayed Yes answers what the first did and deletes nothing twice); from 1.87 the tag `board` (`changes the board`) on Magic's `board_edit`.
 
 ### Assistant: the screen summary (API 1.118; plan 46 phase 1, owner 2026-11-29: "yes build it"; normative)
 

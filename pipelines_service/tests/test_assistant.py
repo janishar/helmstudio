@@ -49,6 +49,7 @@ class Tools:
         self.fail_once: set[str] = set()
         self.results: dict[str, dict] = {}
         self.errors: dict[str, dict] = {}  # tool → {error, code}: studio's refusal
+        self.delete_preview = {"title": "fox", "kind": "image", "place": "Rain project"}  # delete_take's (1.134)
 
     async def __call__(self, req: dict) -> dict:
         assert not schemas.tools_errors("request", req), schemas.tools_errors("request", req)
@@ -61,7 +62,7 @@ class Tools:
         if req["tool"] == "delete_take":  # API 1.134: the card's preview first, then the Yes deletes
             if req.get("confirmed"):
                 return {"tool": req["tool"], "result": {"deleted": req["args"]["take_id"]}}
-            return {"tool": req["tool"], "preview": {"title": "fox", "kind": "image", "place": "Rain project"}}
+            return {"tool": req["tool"], "preview": self.delete_preview}
         if req["tool"] == "look_at":
             res = {"run_id": str(uuid.uuid4()), "session_id": str(uuid.uuid4()), "workflow_id": "qwen-image-ask",
                    "host": "mac", "position": 2}  # fmt: skip
@@ -911,6 +912,15 @@ async def test_the_assistant_deletes_a_take_after_its_card(pool, fake):
     step = await c.say("delete it again")
     step = await c.answer(step["cards"][0]["id"], "not_now")
     assert step["done"] and "confirmed" not in c.tools.asked[-1]
+    # 1.135: an untitled take's card is its kind and place (studio sends no title, never the id)
+    c.tools.delete_preview = {"kind": "video", "place": "Rain project"}
+    c.script(calls(("delete_take", {"take_id": tid})), {"content": "Kept."})
+    step = await c.say("delete the untitled one")
+    assert step["cards"][0]["rows"] == [
+        {"label": "Kind", "value": "Video"},
+        {"label": "Place", "value": "Rain project"},
+    ]
+    step = await c.answer(step["cards"][0]["id"], "not_now")
     # studio's refusal (another user's take, a gone one): the model hears it, no card
     c.tools.errors["delete_take"] = {"error": "no such take", "code": "not_found"}
     c.script(calls(("delete_take", {"take_id": tid})), {"content": "It is gone already."})
