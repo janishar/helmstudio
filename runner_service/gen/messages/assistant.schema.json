@@ -441,7 +441,7 @@
         "state"
       ],
       "additionalProperties": false,
-      "description": "a card the server asks (look_at, web_search, forget, Clear all); a screen action's card is drawn by its screen",
+      "description": "a card the server asks (look_at, web_search, forget, delete_take, Clear all); a screen action's card is drawn by its screen",
       "properties": {
         "id": {
           "$ref": "#/$defs/callId"
