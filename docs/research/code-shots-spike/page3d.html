@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Spike 3D page (plan 59 phase 0): a Tabletop-like toy town with three.js 0.187.0, ours. render(t) is pure. -->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;overflow:hidden;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./three/three.module.js"}}</script></head>
+<body><script type="module">
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search), W = innerWidth, H = innerHeight;
+window.DUR = +(q.get('dur') || 10);
+const ss = +(q.get('ss') || 2);                       // supersample: drawn at ss x, scaled down by the compositor
+const r = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
+r.setPixelRatio(ss); r.setSize(W, H); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(r.domElement);
+const gl = r.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
+window.GPUINFO = {renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '?', maxRB: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+  maxVP: [...gl.getParameter(gl.MAX_VIEWPORT_DIMS)], buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight]};
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#bcd7e6'); scene.fog = new THREE.Fog('#bcd7e6', 40, 120);
+const cam = new THREE.PerspectiveCamera(35, W / H, .1, 300);
+scene.add(new THREE.HemisphereLight('#fff6e0', '#55684a', 1.2));
+const sun = new THREE.DirectionalLight('#fff1d0', 2.5); sun.position.set(30, 50, 20); sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, {left: -60, right: 60, top: 60, bottom: -60}); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({color: '#7fa86a'}));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+const cols = ['#e07a5f', '#f2cc8f', '#81b29a', '#3d405b', '#f4f1de'], cars = [];
+for (let i = 0; i < 300; i++) {
+  const x = (rnd() - .5) * 90, z = (rnd() - .5) * 90; if (Math.abs(x) < 3 || Math.abs(z) < 3) continue;
+  const h = 1 + rnd() * 4, w = 1.5 + rnd() * 2, m = new THREE.MeshStandardMaterial({color: cols[i % 5], roughness: .8});
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), m); b.position.set(x, h / 2, z); b.castShadow = b.receiveShadow = true; scene.add(b);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(w * .8, 1.2, 4), new THREE.MeshStandardMaterial({color: '#9b2226'}));
+  roof.position.set(x, h + .6, z); roof.rotation.y = Math.PI / 4; roof.castShadow = true; scene.add(roof);
+}
+for (let i = 0; i < 40; i++) {
+  const c = new THREE.Mesh(new THREE.SphereGeometry(.6, 24, 16), new THREE.MeshStandardMaterial({color: cols[i % 5], metalness: .3}));
+  c.castShadow = true; scene.add(c); cars.push([c, rnd(), rnd() > .5]);
+}
+window.render = t => {
+  const a = t / window.DUR * Math.PI * .8;
+  cam.position.set(Math.cos(a) * 55, 30 + 6 * Math.sin(a * 2), Math.sin(a) * 55); cam.lookAt(0, 0, 0);
+  for (const [c, p, ax] of cars) { const v = ((p + t * .05) % 1 - .5) * 90; ax ? c.position.set(v, .6, 0) : c.position.set(0, .6, v); }
+  r.render(scene, cam);
+};
+window.READY = true;
+</script></body></html>

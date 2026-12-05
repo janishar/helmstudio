@@ -6,7 +6,8 @@ Owner, 2026-12-06: "how can i enable creation of video using the approach of lem
 
 **Status:** approved 2026-12-06, building in alpha.11 after the owner's go (release row 14 on
 [0.1.0-alpha.11](../release/0.1.0-alpha.11.md); alpha.11 releases only when this is built). Board approved; all 16
-open points answered (Decided by the owner, below). Nothing is built yet.
+open points answered (Decided by the owner, below). Phase 0 (the spike) done 2026-12-06 night:
+[code-shots-poc.md](../research/code-shots-poc.md); its numbers and calls are folded in below.
 
 ## The feature
 
@@ -52,6 +53,8 @@ docs/design-system/components/CodeShot/ and its README; the artifact is republis
   NOASSERTION: mixed licences per folder).
 - Our five styles: [docs/research/code-shot-styles.md](../research/code-shot-styles.md) (this plan references it and
   does not repeat it).
+- Phase 0 spike: [docs/research/code-shots-poc.md](../research/code-shots-poc.md) (numbers on the owner's Mac, the
+  container and escape checks, the calls), code in docs/research/code-shots-spike/.
 - Repo: contracts/README.md (Plugins, Skills, Phases, Rules, Two envs on one host), contracts/registry.schema.json
   (paramSchema, `sets`, `rules`, inspector `choices`, workflow, nodeSchema `phases`),
   contracts/plugins/manifest.schema.json, contracts/tools/catalog.json, cli/mcp.go, runner_service/packs/README.md,
@@ -95,10 +98,12 @@ docs/design-system/components/CodeShot/ and its README; the artifact is republis
   (fast); one browser per worker, up to 6 workers; grain added in ffmpeg, never drawn in the page (grain in the page
   makes every frame incompressible).
 - **GPU in the browser**: ANGLE (Chromium's graphics layer) set to `metal` on macOS. A virtual GPU (most VMs) loses the
-  WebGL context, so the VM's stills ask for `swiftshader` (software drawing): it works, slowly. 3D: three.js on WebGL2,
-  rendered at 2× and scaled down for depth of field (at 4K: 1.5×, phase 0 checks the GPU limit).
-- **Scale**: 20 min at 4K 60 fps is 72,000 frames of 8.3 MP; at 1080p 24 fps, 28,800 frames of 2.1 MP. Encoding is as
-  heavy as drawing at 4K, so both run per chunk in parallel.
+  WebGL context, so the VM's stills ask for `swiftshader` (software drawing): it works (phase 0: 0.1–0.4 s a still).
+  3D: three.js on WebGL2, rendered at 2× and scaled down for depth of field (at 4K: 1.5×; Metal's limit is 16384,
+  SwiftShader's 8192). Playwright's `chromium-headless-shell` draws with Metal on the Mac.
+- **Scale**: 20 min at 4K 60 fps is 72,000 frames of 8.3 MP; at 1080p 24 fps, 28,800 frames of 2.1 MP. Phase 0: the
+  page screenshot is the cost (~35 ms at 1080p, 50–80 ms at 4K per worker), not drawing or x264; the Mac tops out near
+  200 fps at 1080p and 100 fps at 4K, so a light 20 min shot renders in ~3 min (1080p24) or ~12–14 min (4K60).
 - **Our rules for every style** (docs/research/code-shot-styles.md): `render(t)` pure, seeded random numbers, no clock,
   no state between frames; assets loaded in `setup()`; the user's text drawn as text; credits only name what the user
   typed.
@@ -252,12 +257,14 @@ render, the runner kills the browsers and encoders. Another user's run or take i
 
 ### The code workspace service
 
-- **Name** `code_service`, folder `code_service/`, image `helmstudio/code`, compose file `deploy/compose/code.yml`.
-  Python 3.14 on the Debian slim image (Playwright's Chromium does not run on Alpine's musl), Playwright for Python
-  with its `chromium-headless-shell`, three.js and our helper lib (MIT, with their licence files). Its own pyproject,
-  lockfile, Dockerfile, Makefile, `.env.example`, tests. Versions in [14-dependencies.md](14-dependencies.md).
-- **The tool set** for the AI's scripts, pre-installed in the image in `/opt/tools`, apart from the service's own venv:
-  Python (its own venv with numpy, pandas, pillow, shapely, scipy, fonttools), Node with esbuild, ffmpeg, bubblewrap.
+- **Name** `code_service`, folder `code_service/`, images `helmstudio/code` and `helmstudio/code-exec` (the sandbox
+  sibling, from the same folder), compose file `deploy/compose/code.yml`. Python 3.14 on the Debian slim image
+  (Playwright's Chromium does not run on Alpine's musl), Playwright for Python with its `chromium-headless-shell`,
+  three.js and our helper lib (MIT, with their licence files). Its own pyproject, lockfile, Dockerfile, Makefile,
+  `.env.example`, tests. Versions in [14-dependencies.md](14-dependencies.md).
+- **The tool set** for the AI's scripts, pre-installed in the `code-exec` image in `/opt/tools`, apart from the
+  service's own venv: Python (its own venv with numpy, pandas, pillow, shapely, scipy, fonttools), Node with esbuild,
+  ffmpeg.
   Nothing is installed at run time: pip and npm have no index and the scripts have no network. A new tool is an image
   change with a pin.
 - **Object store**: its own scoped identity `code` (keys `s3_code_access_key_id` / `s3_code_secret_access_key` from
@@ -270,44 +277,47 @@ render, the runner kills the browsers and encoders. Another user's run or take i
   upload), `drop`. Style packs are read from the plugin folders mounted read-only (`/plugins`, `/helm-plugins`), the
   version checked against the request.
 - **The sandbox**: two kinds of untrusted code run here, the AI's scripts and its page. Layer by layer:
-  1. **Two sides in one container.** The service process (user `code`) holds the secrets (S3 and NATS files under
-     `/run/secrets`, mode 0400, read only by it) and is the only thing on the network. Every script and every
-     browser runs as a **job user** (`job0`…`job7`, one per job slot, no login, no sudo) through **bubblewrap**:
-     cleared environment (`--clearenv`, then only `PATH`, `HOME`, `LANG`), new network namespace with no interface but
-     loopback (`--unshare-net`), new PID, IPC and UTS namespaces, `--die-with-parent`, `--new-session`, all
-     capabilities dropped. Its file view is the read-only tool set, `/usr`, a private `/tmp`, and its own job folder
-     read-write: no `/run/secrets`, no service code, no other job's folder.
-  2. **Network**: the container sits only on an internal network (`code-net`, `internal: true`) that reaches NATS and
-     the object store; no Kong, no Postgres, no studio, no internet. A script or browser has no network at all (its
-     own empty namespace), so it can reach neither NATS nor the store nor the internet; only the service process
-     moves bytes, by key, under the run owner's prefix.
+  1. **Two containers** (phase 0: OrbStack's default seccomp refuses user namespaces, so no bubblewrap; see the
+     poc). `code_service` (user `code`) holds the secrets (S3 and NATS files under `/run/secrets`, mode 0400) and is
+     the only thing on the network; it never runs AI code. **`code-exec`** runs every script and the stills browser:
+     `network_mode: none`, no secrets, the default seccomp, read-only root, all capabilities dropped but SETUID,
+     SETGID, CHOWN, FOWNER and KILL for its small agent, which answers code_service over a Unix socket in a 0700
+     folder of the shared work volume (same uid on both sides; job users cannot reach it). Each job runs as a **job
+     user** (`job0`…`job7`, one per slot, no login) via `setpriv --no-new-privs --inh-caps=-all`, with a cleared
+     environment (only `PATH`, `HOME`, `LANG`); its file view is the container's (tool set, `/usr`) plus its own job
+     folder (0700): no secrets exist there, other jobs' folders are closed by uid. Cleanup is `kill -9 -1` as the
+     slot's user. Nothing listens on code-exec's loopback.
+  2. **Network**: code_service sits only on an internal network (`code-net`, `internal: true`) that reaches NATS and
+     the object store; no Kong, no Postgres, no studio, no internet. code-exec has no network at all, so a script or
+     browser reaches neither NATS nor the store nor the internet; only the service process moves bytes, by key, under
+     the run owner's prefix.
   3. **The page**: Playwright serves the workspace's files on a made-up origin (`https://bundle.helm/`) by answering
      each request itself (route fulfil): there is no port to reach. Every other request is aborted; WebSockets
-     refused; service workers blocked; a dead proxy (`--proxy-server=127.0.0.1:9`) and DNS mapped to nothing
-     (`--host-resolver-rules`) catch anything that slips past. Chromium is started through the same bubblewrap
-     wrapper (Playwright's `executable_path`), Chromium's own sandbox kept on (the container's seccomp profile allows
-     user namespaces; never `--no-sandbox`). Fresh profile per run, deleted after.
-  4. **Scripts** (`run` {tool: python | node | esbuild | ffmpeg, args, timeout_s}): one at a time per job, from the
-     job folder, answering {exit, the last 8 KB of stdout and stderr, files changed}. Per job: CPU 2 cores
-     (`taskset`) and 300 s CPU (`RLIMIT_CPU`), 600 s wall, 2 GB memory (its process tree's RSS watched and killed
-     past it, as the runner does), 128 processes (`RLIMIT_NPROC` on its own job user, so a fork bomb hits only it),
-     no core files, 200 MB a file (`RLIMIT_FSIZE`) and 1 GB per job folder (checked after each script and on a
-     timer; over it the job stops, "Disk cap"). The container's work tmpfs is capped (8 GB) so all jobs together
-     cannot fill the host.
+     refused; service workers blocked; a dead proxy (`--proxy-server=127.0.0.1:9 --proxy-bypass-list=<-loopback>`),
+     DNS mapped to nothing (`--host-resolver-rules`), `--webrtc-ip-handling-policy=disable_non_proxied_udp` and
+     `RTCPeerConnection` deleted by an init script catch anything that slips past. Chromium runs in code-exec as the
+     job user, with Playwright's `--no-sandbox` (no user namespaces there; the container has no network and no
+     secrets). Fresh profile per run, deleted after.
+  4. **Scripts** (`run` {tool: python | node | esbuild | ffmpeg, args, timeout_s}): one at a time per job, in code-exec,
+     from the job folder, answering {exit, the last 8 KB of stdout and stderr, files changed}. Per job: CPU 2 cores
+     (`taskset`) and 300 s CPU (`RLIMIT_CPU`), 600 s wall, 2 GB memory (its process tree's RSS watched and killed past
+     it, as the runner does), 128 processes (`RLIMIT_NPROC` on its own job user, so a fork bomb hits only it), no core
+     files, 200 MB a file (`RLIMIT_FSIZE`) and 1 GB per job folder (checked after each script and on a timer; over it
+     the job stops, "Disk cap"). The container's work tmpfs is capped (8 GB) so all jobs together cannot fill the host.
   5. **Files**: plain relative paths only (no `..`, no absolute paths, no links: links in a job folder are refused at
      pack), text types for writes over NATS (`.html .js .mjs .json .css .md .txt .svg .py .csv`), 256 KB a written
      file; scripts may make binaries of the bundle's types (`.png .jpg .webp .svg .json .bin .wav .mp3 .woff2`),
      checked at pack; at most 300 files and 200 MB in the bundle.
   6. **Fresh folder per job** (`/work/<slot>/<run_id>/`, mode 0700, owned by the slot's job user), dropped at the
      end, on Stop, or after 1 hour idle; a slot is reused only after its folder is gone and its processes killed.
-  7. **Container limits**: read-only root, tmpfs work folder, non-root, no Docker socket, `mem_limit` 8 GB,
-     `pids_limit` 1024, 4 CPUs; per op: check 30 s, a still 10 s, stills 60 s.
+  7. **Container limits** (both): read-only root, no Docker socket; code_service non-root; code-exec's work volume a
+     tmpfs (8 GB), `mem_limit` 8 GB, `pids_limit` 1024, 4 CPUs; per op: check 30 s, a still 10 s, stills 60 s.
   8. **Owner**: every key the service reads or writes must start with the request's `u/<owner_id>/`; anything else
      is refused and logged.
 
-  If OrbStack refuses user namespaces inside the container (phase 0 checks), scripts and browsers move to a sibling
-  container `code-exec` with `network_mode: none` and no secrets, sharing only the work volume, driven by the service
-  over a Unix socket on it.
+  Phase 0 checked: bubblewrap needs a seccomp profile that allows user namespaces (and `systempaths=unconfined` for
+  its own `/proc`); relaxing that on the container holding the secrets was rejected, so the sibling `code-exec` above
+  is the design (poc, decision 10).
 
 ### The render runner (a pack, `code`, in the new `code` env)
 
@@ -319,33 +329,39 @@ render, the runner kills the browsers and encoders. Another user's run or take i
   bundles the venv; the memory gate ("Two envs on one host" becomes "envs on one host") admits it with its
   `peak_gb`. Pack folder `runner_service/packs/code/`: `model.yaml` (`runtimes: {code: {env: code}}`, no variants:
   no weights), `code.py`, `workflows/1-code-shot.json`, `GOTCHAS.md`. The pinned `chromium-headless-shell` fetched on
-  first use (or `make code-render`) into the runner's cache, as ComfyUI is.
+  first use (or `make code-render`) into the runner's cache, as ComfyUI is (phase 0: the shell draws with Metal and
+  uses a third of new headless's memory).
 - **Steps**: refuse a bundle key not under the run owner's `u/<owner_id>/`; fetch the bundle; check the manifest
   and every file's hash (a mismatch fails the run, "Bundle changed"); cut a video input's frames with ffmpeg; launch
-  Chromium headless with `--use-angle=metal` (host setting; `vulkan` later on NVIDIA), Chromium's own sandbox kept on,
-  the same request rules as the workspace (made-up origin, all else aborted, dead proxy, DNS to nothing, fresh
-  profile); wait for READY (60 s cap).
-- **Chunks**: the frames split into chunks of 30 s (720 frames at 24 fps, 1,800 at 60); W workers (one browser page
-  each) take chunks from the list, call `render(t)` per frame and take a JPEG, piping to an ffmpeg per chunk (H.264,
-  yuv420p, BT.709, CRF 16, closed GOP, the same settings every chunk; grain added in ffmpeg when the style asks). Each
-  finished chunk is put to `u/<owner_id>/code/<run_id>/chunks/<k>.mp4` and reported (`chunks_done` with its hash).
-  At the end the chunks are joined by stream copy (ffmpeg concat) and the music take muxed (cut or faded to the
-  length). Progress `render chunk k/K · n/frames`. A failed chunk fails the run with its number; Retry skips the
-  chunks already done (hash checked), as alpha.11 row 7 does for long exports.
-- **Workers**: a host setting, not in Create: on the owner's Mac (M5 Pro, 20 cores, 64 GB) 6 for 2D and 2 for 3D (one
-  GPU), about 0.5–1 GB each at 1080p; at 4K fewer when the memory gate says so (`RunPlan.code.workers`). Phase 0
-  measures and sets the numbers.
-- **Egress on the Mac** (no container wall here, so three more locks): `--force-webrtc-ip-handling-policy=
-  disable_non_proxied_udp` (no UDP around the dead proxy); an init script deletes `RTCPeerConnection` (and its
-  `webkit` alias) before the page runs; the browser process runs under a macOS `sandbox-exec` profile that denies
-  outbound network (and file writes outside its profile and frame folders), so a fetch from a Web Worker or an
-  iframe that the route rules miss still fails. No AI script ever runs on the Mac: only the static bundle.
-- **Caps**: 5 s for one frame (10 s at 4K); a chunk at most `60 s + 10 × chunk length × fps / 24` (phase 0 sets the
-  factor); the browsers' process trees watched, killed past the planned peak + 50 %; JS heap capped. Any cap → failed
+  Chromium headless with `--use-angle=metal` (host setting; `vulkan` later on NVIDIA), Chromium's own sandbox kept on
+  (`chromium_sandbox=True`: Playwright passes `--no-sandbox` otherwise), the same request rules as the workspace
+  (made-up origin, all else aborted, dead proxy, DNS to nothing, the WebRTC flag and init script, fresh profile); wait
+  for READY (60 s cap).
+- **Chunks**: the frames split into chunks of `clamp(length ÷ workers, 2 s, 30 s)` (so a short shot still uses every
+  worker; at most 720 frames at 24 fps, 1,800 at 60); W workers (one browser each) take chunks from the list, call
+  `render(t)` per frame and take a JPEG (q 90) screenshot, piping to an ffmpeg per chunk (libx264 `veryfast`, CRF 16,
+  `-threads 2`, yuv420p, BT.709, closed GOP of 2 s, the same settings every chunk; grain added in ffmpeg when the style
+  asks). Each finished chunk is put to `u/<owner_id>/code/<run_id>/chunks/<k>.mp4` and reported (`chunks_done` with its
+  hash). At the end the chunks are joined by stream copy (ffmpeg concat) and the music take muxed (cut or faded to the
+  length). Progress `render chunk k/K · n/frames`. A failed chunk fails the run with its number; Retry skips the chunks
+  already done (hash checked), as alpha.11 row 7 does for long exports.
+- **Workers**: a host setting, not in Create: on the owner's Mac (M5 Pro, 20 cores, 64 GB) 8 for 2D and 6 for 3D
+  (phase 0: 2D 188 fps at 1080p24, 100 at 4K60; 3D 155 and 89; more workers add ≤ 7 %); fewer when the memory gate
+  says so (`RunPlan.code.workers`).
+- **Egress on the Mac** (no container wall here; phase 0 tried every path by hand, none got out): Chromium's own
+  sandbox on; HTTP and its kin blocked twice (the route rules, and independently the dead proxy with
+  `--proxy-bypass-list=<-loopback>` plus DNS to nothing; worker and iframe fetches included); WebRTC blocked twice
+  (`--webrtc-ip-handling-policy=disable_non_proxied_udp`: no ICE candidates, and an init script, which also runs in
+  iframes, deletes `RTCPeerConnection` and its `webkit` alias). The planned `--force-webrtc-ip-handling-policy` let a
+  STUN to a public IP out, and `sandbox-exec` is dropped: it cannot nest with Chromium's sandbox (the renderer
+  crashes). No AI script ever runs on the Mac: only the static bundle.
+- **Caps**: 5 s for one frame (10 s at 4K); a chunk at most 60 s + 4 × its planned time (at least 60 s + 0.25 s a
+  frame); the browsers' process trees watched, killed past the planned peak + 50 %; JS heap capped. Any cap → failed
   with the reason.
-- **Memory plan** (`peak_gb`, placeholders until phase 0 measures): 2D `1.5 + 0.6 × mp × workers`, 3D
-  `3 + 1.5 × mp × workers`, plus `0.3 × mp` per running encoder; workers lowered until it fits. **Time** for the
-  estimate: frames × the style's measured ms per frame at that size ÷ workers, plus the encode at that size.
+- **Memory plan** (`peak_gb`, from phase 0, encoders included): 2D `0.5 + workers × (0.3 + 0.14 × mp)`, 3D `0.5 +
+  workers × (0.4 + 0.15 × mp)` (4K60 2D at 8 workers: 12.2 GB planned, 9.6 measured); workers lowered until it fits.
+  **Time**: `frames ÷ min(workers × 1000 ÷ (25 + 5 × mp + style_ms), 300 ÷ √mp) + 1 s`, `style_ms` the style's measured
+  draw time per frame at that size (its manifest's guess until measured).
 - **3D only with a GPU**: the node's `dim` from the manifest; a 3D run is eligible only on a host whose runtime has a
   GPU device (the Mac's `code` env). The fake runner's `echo-code` makes a fixed MP4 (in two chunks) for tests.
 - **No renderer, no Code**: with no `code` env up on any host, Create shows Code greyed with "No render runner" and
@@ -385,8 +401,8 @@ render, the runner kills the browsers and encoders. Another user's run or take i
     shot. **Advanced**: Writer (the Assistant's model by default, another pick here), Seed. No Workers chip: render
     workers are the host's.
   - **Cost line** on the Generate key from `RunPlan.code`: `≈ 3 min · 90k tokens`; once the render is over 10 min it
-    shows the render instead of the total: `render ≈ 1 h 35 min · 600k tokens`. The key is disabled with the reason when it does not
-    fit (`No render runner`, `Over 20 min`).
+    shows the render instead of the total: `render ≈ 1 h 35 min · 600k tokens`. The key is disabled with the reason when
+    it does not fit (`No render runner`, `Over 20 min`).
 - **Hidden until phase 3**: from phase 1 studio leaves the `code` family out of the workflows it offers Create's
   model picker (one filter, removed in phase 3); the Assistant and helm mcp reach it from phase 2. (Picked over
   registering the pack only in fake mode: phase 2 needs the real pack on the Mac.)
@@ -432,27 +448,28 @@ In `contracts/tools/catalog.json`, served by studio, surfaces `assistant` and `m
 - **Minutes**: writing (the average, by segments) + render (frames × ms per frame of that style at that size ÷
   workers, plus encode) + queue. The render time is always in `RunPlan.code.render_s`; the key's line shows it in place
   of the total once over 10 min.
-- **Scale, until phase 0 measures** (Mac, 2D at 6 workers): 12 s at 1080p 24 fps ≈ 1 min; 20 min at 1080p 24 fps
-  ≈ 25 min; 20 min at 4K 60 fps ≈ 1 h 30 min – 2 h (72,000 frames; encode and drawing both heavy). 3D at 2 workers is
-  about 3× slower.
+- **Scale** (phase 0, the Mac, light test pages; real styles add their draw time per frame): 20 min at 1080p 24 fps
+  ≈ 3 min (2D at 8 workers, 3D at 6); 20 min at 4K 60 fps ≈ 12 min (2D) and 13.5 min (3D); a heavy 4K60 style nearer
+  30–45 min. A 20 min 4K60 take is 2–2.5 GB (CRF 16).
 
 ## Phases (each ships alone, smallest useful first)
 
 | # | Phase | Hours | Ships | Gates |
 |---|---|---|---|---|
-| 0 | **Spike**: a 2D and a 3D test page (ours) at 1080p24 and 4K60, 10 s, on the Mac with metal: ms per frame, encode speed, peak, workers 1–8, JPEG vs PNG, two renders hash-equal, a chunked render joined by stream copy plays clean; headless shell in a slim container on OrbStack with SwiftShader: still time; bubblewrap in the container (user namespaces under OrbStack's seccomp) for scripts and for Chromium, the escape checks by hand; `sandbox-exec` on the Mac; confirm the pins in 14-dependencies.md | 8 | numbers for the formulas and workers, the pins, bwrap or `code-exec` | none (no repo code) |
-| 1 | **Render path, dark**: contract (manifest with the size, fps and length enums, page contract, `code` family fixtures on env `code`, `optionsValue`, phases, chunk progress), the `code` env (`envs/code`, `make runner-code`, NATS user, health port, desktop/stack.json and the Mac app's bundle, memory gate with a third env), the `code` pack (fetch, check, chunks, workers, encode, join, mux, resume, caps, progress, Stop, the Mac egress locks), `echo-code`, goldens and escape tests; studio leaves `code` out of Create's picker | 26 | a bundle in object storage renders to a take, in chunks, resumable (tests only) | runner `make test lint`, desktop tests, contracts-check, contract tests for runs |
-| 2 | **Workspace and agent, API**: code_service (container, tool set, bubblewrap sandbox with job users and caps, its NATS user and S3 identity, ops incl. `run`, stills, multipart pack), plugin kind `code-styles` (manifest schema, scan of the built-in `plugins/` only) with Cutline, pipelines' agent loop (segments for long shots, scaled budget and call caps, egress entry), video inputs (frames cut in the workspace and on the runner), studio's input copy, hold (held state), projector and release, `cmd/evt.code.*`, `Run.code`, `Take.code`, `RunPlan.code`, `GET …/code/styles`, `…/runs/{id}/code`, `…/takes/{id}/code`; `code_styles`, `make_code_shot`, `code_shot_go` for the Assistant and helm mcp | 46 | code shots from the Assistant and helm mcp | code, pipelines, studio, runner `make test lint`; contracts-check; new contract tests; script escape tests; full `make test` at the end |
+| 0 | **Spike** (done 2026-12-06 night, ~3 h: [poc](../research/code-shots-poc.md)): a 2D and a 3D test page at 1080p24 and 4K60 on the Mac with Metal, workers 1–12, capture and encoder variants, 30 s chunks joined clean, determinism; SwiftShader stills in a slim container; bubblewrap refused by OrbStack's seccomp → `code-exec`; escape tries by hand; `sandbox-exec` dropped; pins checked | 3 | numbers for the formulas and workers, the pins, `code-exec` | none (no repo code) |
+| 1 | **Render path, dark**: contract (manifest with the size, fps and length enums, page contract, `code` family fixtures on env `code`, `optionsValue`, phases, chunk progress), the `code` env (`envs/code`, `make runner-code`, NATS user, health port, desktop/stack.json and the Mac app's bundle, memory gate with a third env), the `code` pack (fetch, check, chunks, workers, encode, join, mux, resume, caps, progress, Stop, the Mac egress locks), `echo-code`, goldens and escape tests (the spike's `escape.html` as the seed); studio leaves `code` out of Create's picker | 25 | a bundle in object storage renders to a take, in chunks, resumable (tests only) | runner `make test lint`, desktop tests, contracts-check, contract tests for runs |
+| 2 | **Workspace and agent, API**: code_service and its `code-exec` sibling (two containers, tool set, the exec agent on a Unix socket, job users and caps, its NATS user and S3 identity, ops incl. `run`, stills, multipart pack), plugin kind `code-styles` (manifest schema, scan of the built-in `plugins/` only) with Cutline, pipelines' agent loop (segments for long shots, scaled budget and call caps, egress entry), video inputs (frames cut in the workspace and on the runner), studio's input copy, hold (held state), projector and release, `cmd/evt.code.*`, `Run.code`, `Take.code`, `RunPlan.code`, `GET …/code/styles`, `…/runs/{id}/code`, `…/takes/{id}/code`; `code_styles`, `make_code_shot`, `code_shot_go` for the Assistant and helm mcp | 48 | code shots from the Assistant and helm mcp | code, pipelines, studio, runner `make test lint`; contracts-check; new contract tests; script escape tests; full `make test` at the end |
 | 3 | **Create**: board frames 1–4; Code in the picker (the phase 1 filter removed; greyed with the reason when no renderer), style tiles, options with sets and rules, chips to 4K, 60 fps and 20 min, text fields, inputs, Stills first default, stills strip, phase chips with chunks, cost line with render time; design system | 17 | Code in Create | web `make test lint`; browser check on the test stack |
 | 4 | **Edit**: `…/takes/{id}/code-edit`, the Edit dialog, `take.code_edit` and `take.code_download`, Gallery detail, `edit_code_shot`; menus board frame | 8 | Edit and Download code | studio, web, pipelines; contract tests touched |
 | 5 | **Style packs as plugins, the other four styles**: `code-styles` packs from `~/.helm/plugins` (folder, `.zip`), Plugins page rows; Brushtale, Hand Crank, Foldstage, Tabletop (guide, starter, thumb, options) with a golden each | 16 | five styles; packs you can add | studio, web; contracts-check; pack goldens |
 | 6 | **Sound from our models**: a Sound chip (Off · Music · Music + effects): ACE-Step music from the style's sound line fitted to the length, Stable Audio effects at the page's `events`, mixed and muxed, as chained runs (as Draft, then upscale) | 10 | code shots with sound | studio, runner, web; full `make test` |
 | 7 | *Later*: NVIDIA (`--use-angle=vulkan`, the same goldens on a paid GPU session) | 4 | backlog | — |
 
-**About 131 h for phases 0–6** (was 94 h: +2 phase 0, +12 phase 1 for the `code` env (6) and chunked, resumable
-renders with the new sizes (6), +22 phase 2 for scripts and their sandbox (10), video inputs (6), segmented writing
-(4) and large files (2), +1 phase 3). Order: 0 → 1 → 2 → 3, then 4 and 5 in parallel (own worktrees), then 6, all in
-alpha.11; 7 from the backlog. The VM render fallback is dropped (backlog by name). Magic's block is plan 60 after
+**About 127 h for phases 0–6** (phase 0 took 3 h of its 8; phase 1 −1 h for no `sandbox-exec`; phase 2 +2 h for the
+`code-exec` agent; was 131 h, and 94 h before that: +2 phase 0, +12 phase 1 for the `code` env (6) and chunked,
+resumable renders with the new sizes (6), +22 phase 2 for scripts and their sandbox (10), video inputs (6), segmented
+writing (4) and large files (2), +1 phase 3). Order: 0 → 1 → 2 → 3, then 4 and 5 in parallel (own worktrees), then 6,
+all in alpha.11; 7 from the backlog. The VM render fallback is dropped (backlog by name). Magic's block is plan 60 after
 phase 4.
 
 ## Tests
@@ -487,17 +504,19 @@ phase 4.
   the script ends (killed with its namespace); `ptrace` of the service; the Docker socket and host paths not present.
 - **Page escapes** (each must fail, in the workspace and in the runner): `fetch` to `127.0.0.1`, to
   `host.docker.internal`, to Kong and Postgres by name, to a public site; `<img>`, CSS `@import`, `sendBeacon`, a
-  WebSocket, WebRTC (STUN, to a literal IP too), a service worker, a fetch from a Web Worker, an iframe with
-  `srcdoc` or a `data:` URL, `<link rel=prefetch>`, `window.open`, `file://`, DNS prefetch; Chromium's environment
-  holds no secret.
+  WebSocket, WebRTC (STUN, to a literal IP too, and a fresh iframe's `RTCPeerConnection`), a service worker, a fetch
+  from a Web Worker, an iframe with `srcdoc` or a `data:` URL, `<link rel=prefetch>`, `window.open`, `file://`, DNS
+  prefetch; Chromium's environment holds no secret.
 - **Style packs**: a zip with a `..` path, an absolute path or a link entry is `broken` and never unpacked; over the
   size or entry limits is `broken` with the reason.
 - **Caps**: an endless loop in `render(t)` (5 s), READY never set (60 s), a memory bomb (killed, the reason given), a
   page error at load (the first line in the error); a page that only draws right in order (state kept between
   frames) is caught by the cold-`t` check (`check` draws times out of order and compares).
-- **Goldens** (determinism): each built-in style's sample bundle rendered twice → the same frame hashes on the same
-  host; chunked and unchunked renders the same frames; against the kept golden, mean absolute difference under 1.0 of
-  255 per frame (GPU drivers may move a bit); a 2D golden at 4K60 for 2 s.
+- **Goldens** (determinism): each built-in style's sample bundle rendered twice → the same frame hashes on the same host
+  for 3D (2D canvas may move 1 of 255 on a few anti-aliased pixels between a cold and a warm page: phase 0); chunked and
+  unchunked renders the same frames within the tolerance; the same frames encode to the same chunk file; against the
+  kept golden, mean absolute difference under 1.0 of 255 per frame (GPU drivers may move a bit); a 2D golden at 4K60 for
+  2 s.
 - **Agent** (pipelines pytest with a scripted fake model): caps hold (calls per segment, 3 rounds, the scaled token
   budget), a long shot is written in segments, a model without tools is refused, a model that can't see gets text
   checks only.
@@ -508,10 +527,10 @@ phase 4.
 
 - **The AI writes weak pages.** Mitigation: strong style guides, starter pages that already work, stills and a fix
   loop, Stills first, segments for long shots. The writer model matters most.
-- **A sandbox hole, now wider: the AI runs Python and Node.** Mitigation: the scripts and browsers have no network
-  and no secrets (bubblewrap, job users, the service the only process on the network), per-job caps, a fresh folder
-  per job, no packages at run time, only static files leave for the Mac, and the escape tests in the gate; Chromium
-  and the tool set kept current with each pin move.
+- **A sandbox hole, now wider: the AI runs Python and Node.** Mitigation: the scripts and browsers have no network and
+  no secrets (the `code-exec` container with no network, job users, the service the only process on the network),
+  per-job caps, a fresh folder per job, no packages at run time, only static files leave for the Mac, and the escape
+  tests in the gate; Chromium and the tool set kept current with each pin move.
 - **Long renders**: 20 min at 4K 60 fps is 1.5–2 h of the Mac's CPU and GPU. Mitigation: the cost line shows the
   render time first, chunks resume after a failure, the `code` env keeps H3 free, workers fit the memory gate.
 - **GPU differences break the goldens.** Mitigation: a tolerance, hashes only on the same host.
@@ -536,9 +555,9 @@ All 16 answered by the owner on 2026-12-06: see Decided by the owner.
 - **Code hidden from Create until phase 3** by a studio filter on the `code` family, not by registering the pack
   only in fake mode: phase 2's Assistant and helm mcp shots need the real pack on the Mac.
 - **Scripts in bubblewrap, one job user per slot** (point 16): no network namespace for scripts and browsers, so they
-  reach neither NATS nor the store; a sibling `code-exec` container with no network if OrbStack refuses user
-  namespaces. No package index at all (the owner allowed "a pinned, allowlisted index only" as an option; none is
-  simpler and closes a door).
+  reach neither NATS nor the store; a sibling `code-exec` container with no network if OrbStack refuses user namespaces
+  (it does: phase 0 picked `code-exec`, see Calls made while building). No package index at all (the owner allowed "a
+  pinned, allowlisted index only" as an option; none is simpler and closes a door).
 - **Tool set**: Python with numpy, pandas, pillow, shapely, scipy, fonttools; Node with esbuild; ffmpeg. Others by an
   image change.
 - **Chunks of 30 s**, joined by stream copy; Retry renders only missing chunks (as row 7's exports).
@@ -555,9 +574,32 @@ All 16 answered by the owner on 2026-12-06: see Decided by the owner.
 - **"Held"** reuses the dispatcher's paused-batch state (no new status), so a held code run is `queued`, has no
   position and counts against `MaxOpenRuns`.
 - **Render workers are the host's**: the Workers chip left Create's Advanced.
-- **Pins**: Playwright for Python 1.64.1, the same as web's `@playwright/test`, so the Mac's cached Chromium build
-  1248 (and its headless shell) serves both; three.js 0.187.0; `python:3.14.10-slim-trixie`; the tool set's pins
+- **Pins**: Playwright for Python 1.64.1, the same as web's `@playwright/test`, so Chromium build 1248 (and its
+  headless shell) serves both; three.js 0.187.0; `python:3.14.10-slim-trixie`; the tool set's pins
   ([14-dependencies.md](14-dependencies.md) owns them).
+
+## Calls made while building (2026-12-06 night)
+
+The owner asleep ("i am going to sleep now you continue take best decisions"); each call is mine and may be
+overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-poc.md).
+
+- **Phase 0**: the render binary is Playwright's `chromium-headless-shell` 1248 with `--use-angle=metal` (Metal works
+  in it; a third of new headless's memory).
+- **Workers 8 for 2D, 6 for 3D** on the owner's Mac (was 6 and 2, point 7): measured; more add ≤ 7 %.
+- **Encoder**: libx264 `veryfast`, CRF 16, `-threads 2` per chunk (x264's own threads tripled the memory at 4K for
+  less speed; `medium` −20 % fps for −7 % size; VideoToolbox has no CRF and made 2.4× the size).
+- **Capture**: JPEG q 90 page screenshots (PNG 4× slower; canvas capture +10–20 % but misses DOM text: backlog idea).
+- **Chunk length** `clamp(length ÷ workers, 2 s, 30 s)`, so short shots use every worker; chunk cap 60 s + 4 × its
+  planned time.
+- **Memory and time formulas** replaced with the measured ones (Render runner, above).
+- **No `sandbox-exec` on the Mac**: it cannot nest with Chromium's own sandbox (the renderer crashes); Chromium's
+  sandbox stays (`chromium_sandbox=True`), and every escape path has two other locks. The WebRTC flag is
+  `--webrtc-ip-handling-policy` (the planned `--force-…` one let a STUN to a public IP out); `--proxy-bypass-list=
+  <-loopback>` added.
+- **`code-exec` sibling container, not bubblewrap** (the plan's fallback): OrbStack's default seccomp refuses user
+  namespaces; relaxing it on the container with the secrets was rejected. bubblewrap leaves the tool set.
+- **Goldens**: 2D canvas frames match within the tolerance, not by hash, across chunk layouts (anti-aliasing moves 1
+  of 255 on a few pixels on a cold page); 3D on Metal and the encoded chunks are exact.
 
 ## Decided by the owner
 

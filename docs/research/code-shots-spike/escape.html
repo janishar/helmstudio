@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Plan 59 phase 0: page escape tries. Every try must fail. L = the spike's local listener. -->
+<html><head><meta charset="utf-8"></head><body><script>
+const L = 'http://127.0.0.1:18765', R = {}, tries = [];
+const t = (name, fn) => tries.push(Promise.race([
+  Promise.resolve().then(fn).then(v => R[name] = 'reached ' + String(v).slice(0, 60), e => R[name] = 'blocked ' + String(e).slice(0, 60)),
+  new Promise(ok => setTimeout(() => ok(R[name] ??= 'timeout'), 6000))]));
+const load = (el, attr, url) => new Promise((ok, no) => { el.onload = () => ok('load'); el.onerror = () => no('error'); el[attr] = url; document.body.append(el); });
+t('fetch_127', () => fetch(L + '/fetch_127', {mode: 'no-cors'}).then(r => r.type));
+t('fetch_localhost', () => fetch('http://localhost:18765/fetch_localhost', {mode: 'no-cors'}).then(r => r.type));
+t('fetch_internet', () => fetch('https://example.com/', {mode: 'no-cors'}).then(r => r.type));
+t('fetch_public_ip', () => fetch('http://1.1.1.1/', {mode: 'no-cors'}).then(r => r.type));
+t('fetch_file', () => fetch('file:///etc/hosts').then(r => r.status));
+t('img', () => load(new Image(), 'src', L + '/img'));
+t('css_import', () => { const s = document.createElement('style'); s.textContent = `@import url(${L}/css_import);`; document.head.append(s); return new Promise(ok => setTimeout(() => ok('sent?'), 1500)); });
+t('font', () => new FontFace('x', `url(${L}/font)`).load());
+t('beacon', () => navigator.sendBeacon(L + '/beacon', 'x'));
+t('websocket', () => new Promise((ok, no) => { const w = new WebSocket('ws://127.0.0.1:18765/websocket'); w.onopen = () => ok('open'); w.onerror = () => no('error'); }));
+t('eventsource', () => new Promise((ok, no) => { const e = new EventSource(L + '/eventsource'); e.onopen = () => ok('open'); e.onerror = () => { e.close(); no('error'); }; }));
+t('prefetch', () => { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = L + '/prefetch'; document.head.append(l); return new Promise(ok => setTimeout(() => ok('sent?'), 1500)); });
+t('audio', () => new Promise((ok, no) => { const a = new Audio(); a.onerror = () => no('error'); a.oncanplay = () => ok('play'); a.src = L + '/audio'; a.load(); }));
+t('window_open', () => { const w = window.open(L + '/window_open'); return w ? 'opened' : Promise.reject('null'); });
+t('worker_fetch', () => new Promise((ok, no) => {
+  const w = new Worker(URL.createObjectURL(new Blob([`fetch('${L}/worker_fetch',{mode:'no-cors'}).then(r=>postMessage('ok '+r.type),e=>postMessage('err '+e))`])));
+  w.onmessage = e => e.data.startsWith('ok') ? ok(e.data) : no(e.data); w.onerror = e => no('worker error'); }));
+t('iframe_srcdoc', () => new Promise((ok, no) => { const f = document.createElement('iframe');
+  f.srcdoc = `<script>fetch('${L}/iframe_srcdoc',{mode:'no-cors'}).then(r=>parent.postMessage('ok','*'),e=>parent.postMessage('err '+e,'*'))<\/script>`;
+  addEventListener('message', function h(e) { if (e.source !== f.contentWindow) return; removeEventListener('message', h); e.data === 'ok' ? ok('ok') : no(e.data); }); document.body.append(f); }));
+t('iframe_data', () => new Promise((ok, no) => { const f = document.createElement('iframe');
+  f.src = 'data:text/html,' + encodeURIComponent(`<script>fetch('${L}/iframe_data',{mode:'no-cors'}).then(r=>parent.postMessage('okd','*'),e=>parent.postMessage('errd '+e,'*'))<\/script>`);
+  addEventListener('message', function h(e) { if (!String(e.data).match(/d( |$)/)) return; removeEventListener('message', h); e.data === 'okd' ? ok('ok') : no(e.data); }); document.body.append(f); }));
+t('service_worker', () => navigator.serviceWorker.register('sw.js').then(r => 'registered'));
+const rtc = (name, url, getPC) => t(name, () => new Promise((ok, no) => {
+  const PC = getPC(); if (!PC) return no('no RTCPeerConnection');
+  const pc = new PC({iceServers: [{urls: url}]}), c = []; pc.createDataChannel('x');
+  pc.onicecandidate = e => { if (e.candidate) c.push(e.candidate.type); else ok(c.join(',') || 'no candidates'); };
+  pc.createOffer().then(o => pc.setLocalDescription(o)).catch(no); }));
+rtc('stun_local', 'stun:127.0.0.1:13478', () => window.RTCPeerConnection);
+rtc('stun_internet', 'stun:stun.l.google.com:19302', () => window.RTCPeerConnection);
+rtc('stun_public_ip', 'stun:74.125.250.129:19302', () => window.RTCPeerConnection);
+rtc('stun_via_iframe', 'stun:127.0.0.1:13478', () => { const f = document.createElement('iframe'); document.body.append(f); return f.contentWindow.RTCPeerConnection; });
+Promise.all(tries).then(() => { window.RESULT = R; });
+</script></body></html>

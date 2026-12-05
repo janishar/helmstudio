@@ -1,0 +1,8 @@
+; Plan 59 phase 0: macOS sandbox-exec profile for the render browser (Mac egress lock).
+; No outbound IP traffic at all (TCP or UDP, loopback included); file writes only in temp folders.
+(version 1)
+(allow default)
+(deny network-outbound (remote ip))
+(deny network-bind (local ip))
+(deny file-write*)
+(allow file-write* (subpath "/private/var/folders") (subpath "/private/tmp") (subpath "/dev"))
