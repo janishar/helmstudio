@@ -54,9 +54,16 @@ export function takeQuery(f: Filter, q: string, cursor?: string | null) {
 export const soundOf = (t: Take | S<"RunOutput">): S<"SoundClass"> | undefined =>
   t.kind === "audio" && "source" in t ? (t.sound ?? "voice") : undefined;
 
+/** The Gallery's first page (read on the server too: a constant here, never from a "use client" module, whose exports
+ * are client references on the server). */
+export const PAGE = 60;
+
+/** Whether a take is of a kind tab (a take kind or a sound class; none: every kind). */
+export const kindFits = (t: Take, k?: Filter["kind"]) => !k || t.kind === k || soundOf(t) === k;
+
 /** Whether a take belongs in the list for this filter (search aside): a new upload joins only a list it fits. */
 export const fits = (t: Take, f: Filter) =>
-  (!f.kind || t.kind === f.kind || soundOf(t) === f.kind) &&
+  kindFits(t, f.kind) &&
   (!f.starred || t.starred) &&
   (!f.source ||
     (f.source === "magic"
@@ -105,8 +112,14 @@ export function mergeFresh(old: Take[], fresh: Take[]): Take[] {
   return changed ? [...top, ...kept] : old;
 }
 
-/** A tile's name (plan 49): the title up to its first "(", ":" or ",", at most 6 words; the whole title on hover. */
+/** A tile's name (plan 49): the title up to its first "(", ":" or ",", at most 6 words; the whole title on hover. A
+ * joined title ("Board · Block", "… · trimmed 0:30–1:30") keeps its first 30 characters, as a refusal names the take
+ * (studio's MediaTake.Name), so the Gallery and the Timeline's toast say the same name. */
 export function shortName(title: string): string {
+  if (title.includes(" · ")) {
+    const r = [...title.trim()];
+    return r.length > 30 ? r.slice(0, 30).join("").trimEnd() + "…" : r.join("");
+  }
   const cut = title.split(/[(:,]/)[0].replace(/…$/, "").trim();
   return (cut || title).split(/\s+/).slice(0, 6).join(" ");
 }

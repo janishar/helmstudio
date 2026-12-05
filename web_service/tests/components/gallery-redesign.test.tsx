@@ -102,6 +102,34 @@ describe("Gallery tiles (plan 49)", () => {
     });
   });
 
+  it("Audio (row 11): a selected picture is let go, never drawn as a row's tile or in the aside", async () => {
+    const v = voice();
+    const tall = take({ title: "vertical-9x16", width: 576, height: 1024 });
+    answer("GET", {
+      "/v1/studio/takes": (init) => {
+        const q = (init.params as { query: { kind?: string } }).query;
+        return { data: page(...(q.kind === "audio" ? [v] : [tall])) };
+      },
+      "/v1/studio/takes/{take_id}": (init) => {
+        const id = (init.params as { path: { take_id: string } }).path.take_id;
+        return { data: { ...(id === tall.id ? tall : v), children: [] } };
+      },
+      "/v1/studio/takes/{take_id}/uses": () => ({ data: { uses: [] } }),
+      "/v1/studio/tools": () => ({ data: { tools: [] } }),
+    });
+    render(<Gallery initial={page(tall)} />);
+    fireEvent.click(screen.getByTitle("vertical-9x16"));
+    const aside = screen.getByRole("complementary", { name: "Selected take" });
+    expect(aside.textContent).toContain("576 × 1024");
+    fireEvent.click(screen.getByRole("button", { name: "Audio" }));
+    // the picture's tile goes at once (no full-width 16:10 tile while the audio page comes)
+    expect(screen.queryByTitle("vertical-9x16")).toBeNull();
+    const list = screen.getByRole("list", { name: "Takes" });
+    await within(list).findByRole("button", { name: `Play ${v.title}` });
+    expect(aside.textContent).not.toContain("576 × 1024");
+    expect(aside.querySelector("audio")).toBeTruthy();
+  });
+
   it("states: skeletons while loading; Nothing yet + Upload; No match + Clear", async () => {
     const queries = serve([]);
     const { unmount } = render(<Gallery />);

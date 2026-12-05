@@ -3,7 +3,7 @@
 // the action its button or key does. Timeline: a clip, a selection, a gap (Close gap, one edit), a track header, the
 // ruler; Gallery: a take, a selection; Create's session row; an @ chip in a prompt.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import fixture from "../../../contracts/fixtures/http/Timeline.valid.json";
 import { api, type S } from "@/lib/api";
 import { apply, factsOf, type Op } from "@/lib/timeline";
@@ -98,7 +98,6 @@ describe("Timeline", () => {
     let cur: S<"Timeline"> = structuredClone(more.tl ?? TL);
     const edits: Op[][] = [];
     answer("GET", {
-      ...more.get,
       // API 1.122: the revoice workflows asked for one by one (Revoice… greyed without one)
       "/v1/studio/workflows/{workflow_id}": ({ params }) =>
         // API 1.124: and the upscale ones
@@ -120,6 +119,7 @@ describe("Timeline", () => {
       "/v1/studio/timelines/{timeline_id}/clips/{clip_id}/actions": () => ({
         data: { actions: [] },
       }),
+      ...more.get,
     });
     vi.spyOn(api, "POST").mockImplementation(((path: string, init: { body?: unknown }) => {
       const own = more.post?.[path]?.(init);
@@ -402,6 +402,51 @@ describe("Timeline", () => {
     ]);
     fireEvent.click(item("Close gap"));
     await waitFor(() => expect(edits.at(-1)).toEqual([{ op: "move", clip: "m", at: 0 }]));
+  });
+
+  it("Browse gallery (row 11): nothing selected lists every kind, each to its own track; A2's lists sound", async () => {
+    const pic = take({ title: "Lighthouse" });
+    const waves = take({
+      kind: "audio",
+      sound: "sound",
+      title: "Small waves",
+      audio: { duration_s: 2 } as S<"AudioInfo">,
+    });
+    const adds: unknown[] = [];
+    start({
+      get: { "/v1/studio/takes": () => ({ data: { takes: [pic, waves], next_cursor: null } }) },
+      post: {
+        "/v1/studio/timelines/{timeline_id}/clips": ({ body }) => {
+          adds.push(body);
+          return { data: TL };
+        },
+      },
+    });
+    await screen.findByRole("heading", { name: `Timeline: ${TL.name}` });
+    const pick = async (...titles: string[]) => {
+      const dialog = await screen.findByRole("dialog", { name: "Add from gallery" });
+      for (const t of titles)
+        fireEvent.click(
+          await waitFor(() => {
+            const b = dialog.querySelector(`button[title="${t}"]`);
+            if (!b) throw new Error(`no tile ${t}`);
+            return b;
+          }),
+        );
+      return dialog;
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Browse gallery" }));
+    fireEvent.click(
+      within(await pick("Lighthouse", "Small waves")).getByRole("button", { name: "Add 2" }),
+    );
+    await waitFor(() =>
+      expect(adds).toEqual([{ take_ids: [pic.id] }, { take_ids: [waves.id], track: "A2" }]),
+    );
+    // a track's own picker: A2 lists the sound, never the picture
+    rightClick(document.querySelector('[data-head="A2"]')!);
+    fireEvent.click(item("Add clips to A2"));
+    const dialog = await pick("Small waves");
+    expect(dialog.querySelector('button[title="Lighthouse"]')).toBeNull();
   });
 
   it("a track header: Mute; the ruler: Add marker at the pointer, Clear range greyed", async () => {

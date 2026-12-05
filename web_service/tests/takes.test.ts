@@ -133,6 +133,13 @@ describe("plan 49 tile lines", () => {
     );
     expect(shortName("(only brackets)")).toBe("(only brackets)");
   });
+  it("a joined title keeps 30 characters, as studio's refusals name the take (row 11)", () => {
+    // was "The Keeper and the Seal ·": every take of the board read the same, the toast said another name
+    expect(shortName("The Keeper and the Seal · Cove at dusk")).toBe(
+      "The Keeper and the Seal · Cove…",
+    );
+    expect(shortName("Board · Wind")).toBe("Board · Wind");
+  });
   it("place · time: the time today, the weekday this week, else the date", () => {
     const now = new Date(2026, 10, 30, 15, 0);
     const at = (d: Date) => take({ created_at: d.toISOString() });

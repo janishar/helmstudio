@@ -82,6 +82,8 @@ import {
   lyricsOf,
   sizeSeed,
   songLine,
+  kindFits,
+  PAGE,
   soundOf,
   soundTakeOf,
   splitOffers,
@@ -105,9 +107,6 @@ type Upload = {
   stop: AbortController;
   error?: string;
 };
-
-/** A page of the grid. */
-export const PAGE = 60;
 
 /** Plan 49: four kinds; Audio holds Voice, Music and Sound (API 1.79 classes) as a second segment. */
 const KINDS: [NonNullable<Filter["kind"]>, string][] = [
@@ -715,7 +714,8 @@ export function Gallery({
           setUploads((list) => list.filter((x) => x.id !== id));
           if (fits(t, filter) && !query.trim())
             setTakes((list) => list && [t, ...list.filter((x) => x.id !== t.id)]);
-          setCurrentId(t.id);
+          // an image dropped on Audio is not shown there (it is in All and Images)
+          if (kindFits(t, filter.kind)) setCurrentId(t.id);
         })
         .catch((e) => set({ error: message(e) }));
     }
@@ -1149,6 +1149,14 @@ export function Gallery({
       ],
     });
   const rows = isAudioKind(filter.kind);
+  /** A kind tab: a selected take of another kind is let go (the aside shows the tab's own first), and a list drawn in
+   * the other layout (tiles, audio rows) goes until the tab's page comes. */
+  const toKind = (k?: Filter["kind"]) => {
+    if (k === filter.kind) return;
+    if (current && !kindFits(current, k)) setCurrentId(null);
+    if (isAudioKind(k) !== rows) setTakes(null);
+    setFilter((f) => ({ ...f, kind: k }));
+  };
   const filtered = !!(
     filter.kind ||
     filter.starred ||
@@ -1226,11 +1234,7 @@ export function Gallery({
               Place sit in Filter ▾, each on one shows as a clearable chip */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="seg" role="group" aria-label="Kind">
-              <button
-                type="button"
-                aria-pressed={!filter.kind}
-                onClick={() => setFilter((f) => ({ ...f, kind: undefined }))}
-              >
+              <button type="button" aria-pressed={!filter.kind} onClick={() => toKind(undefined)}>
                 All
               </button>
               {KINDS.map(([k, label]) => (
@@ -1238,7 +1242,7 @@ export function Gallery({
                   key={k}
                   type="button"
                   aria-pressed={k === "audio" ? isAudioKind(filter.kind) : filter.kind === k}
-                  onClick={() => setFilter((f) => ({ ...f, kind: k }))}
+                  onClick={() => toKind(k)}
                 >
                   {label}
                 </button>
@@ -1250,7 +1254,7 @@ export function Gallery({
                   type="button"
                   aria-label="All audio"
                   aria-pressed={filter.kind === "audio"}
-                  onClick={() => setFilter((f) => ({ ...f, kind: "audio" }))}
+                  onClick={() => toKind("audio")}
                 >
                   All
                 </button>
@@ -1259,7 +1263,7 @@ export function Gallery({
                     key={k}
                     type="button"
                     aria-pressed={filter.kind === k}
-                    onClick={() => setFilter((f) => ({ ...f, kind: k }))}
+                    onClick={() => toKind(k)}
                   >
                     {label}
                   </button>
@@ -1496,7 +1500,7 @@ export function Gallery({
           {uploads.slice(win.start, win.end).map((u) => (
             <div key={u.id} role="listitem" className="flex flex-col gap-1.5">
               <i
-                className={`relative flex aspect-[16/10] flex-col items-center justify-center gap-1 rounded-[10px] border border-dashed border-dash bg-s1 p-2 text-center text-[11px] not-italic ${u.error ? "text-bad" : "text-t2"}`}
+                className={`relative flex flex-col items-center justify-center gap-1 rounded-[10px] border border-dashed border-dash bg-s1 p-2 text-center text-[11px] not-italic ${rows ? "min-h-11" : "aspect-[16/10]"} ${u.error ? "text-bad" : "text-t2"}`}
               >
                 {u.error ? (
                   <span role="alert">{u.error}</span>

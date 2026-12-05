@@ -230,7 +230,8 @@ export function TimelineEditor({ id }: { id?: string }) {
   const [upShown, setUpShown] = useState<S<"Take"> | null>(null);
   // Re-render at W × H: the clips made at another size (1.113, `size`)
   const [sizeClips, setSizeClips] = useState<string[] | null>(null);
-  const [picker, setPicker] = useState<{ track: string } | null>(null);
+  // the gallery picker: for a track (V1 pictures, an audio track sound), or null: every kind, each to its own track
+  const [picker, setPicker] = useState<{ track: string | null } | null>(null);
   const [shot, setShot] = useState<ShotSlot | null>(null);
   // New line docked at the playhead (API 1.32); what a clip's menu opened in the inspector
   const [line, setLine] = useState(false);
@@ -2119,7 +2120,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             <button
               type="button"
               className="chip bevel w-fit rounded-[10px]"
-              onClick={() => setPicker({ track: track ?? "V1" })}
+              onClick={() => setPicker({ track: track ?? one?.t.name ?? null })}
             >
               Browse gallery
             </button>
@@ -2134,17 +2135,34 @@ export function TimelineEditor({ id }: { id?: string }) {
         onClose={() => setPicker(null)}
         max={50}
         kind={null}
-        // V1 takes pictures; an audio track a video's sound or (API 1.32) an audio take
+        // V1 takes pictures; an audio track a video's sound or (API 1.32) an audio take; no track: every kind
         only={(x) =>
-          picker?.track === "V1" ? x.kind !== "audio" : x.kind === "audio" || !!x.video?.has_audio
+          !picker?.track ||
+          (picker.track === "V1" ? x.kind !== "audio" : x.kind === "audio" || !!x.video?.has_audio)
         }
         onPick={(ts) => {
-          const to = picker?.track ?? "V1";
+          const to = picker?.track;
           setPicker(null);
-          addClips(
-            ts.map((x) => x.id),
-            to,
-          );
+          if (to)
+            return void addClips(
+              ts.map((x) => x.id),
+              to,
+            );
+          // no track: pictures on V1, audio takes on the first audio track (one is added if there is none)
+          addClips(ts.filter((x) => x.kind !== "audio").map((x) => x.id));
+          const sounds = ts.filter((x) => x.kind === "audio").map((x) => x.id);
+          if (sounds.length)
+            server(async (t) => {
+              const a = t.tracks.find((x) => x.kind === "audio")
+                ? t
+                : await editTimeline(t, [{ op: "add_track" }]);
+              return ok(
+                api.POST("/v1/studio/timelines/{timeline_id}/clips", {
+                  params: { path: { timeline_id: a.id } },
+                  body: { take_ids: sounds, track: a.tracks.find((x) => x.kind === "audio")!.name },
+                }),
+              );
+            });
         }}
       />
       <Sequences

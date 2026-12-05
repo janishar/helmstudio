@@ -162,4 +162,12 @@ func TestAudioTailOnA2(t *testing.T) {
 	if got := e.call(userA, "POST", base+"/clips", map[string]any{"take_ids": []string{silent}, "track": "A2"}, 422); got["detail"] != "take_ids[0]: take “a fox” has no sound; put it on V1 or use a take with sound" {
 		t.Fatal(got)
 	}
+	// alpha.11 row 11 (the dev walk): two takes of other titles; past_end names the take added, never the tail
+	// already on the track
+	waves := e.audioTake(userA, 1)
+	e.exec(`UPDATE takes SET title = 'The Keeper and the Seal · Cove at dusk' WHERE id = $1`, music)
+	e.exec(`UPDATE takes SET title = 'Small waves' WHERE id = $1`, waves)
+	if got := e.call(userA, "POST", base+"/clips", map[string]any{"take_ids": []string{waves}, "track": "A2"}, 422); got["detail"] != "timeline has 1 problem: take “Small waves”: it starts after the picture ends; put it earlier or on another audio track" {
+		t.Fatal(got)
+	}
 }

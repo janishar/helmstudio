@@ -19,6 +19,7 @@ import { listTools, type Draft } from "@/components/pipelines/assistant";
 import { useUser } from "@/components/shell";
 import { api, message, ok, type S } from "@/lib/api";
 import {
+  BATCH_PAGE,
   batchState,
   canPause,
   canResume,
@@ -42,8 +43,6 @@ import { followEvents } from "@/lib/runs";
 type Batch = S<"Batch">;
 type Pipeline = S<"Pipeline">;
 
-/** A page of the batches table. */
-export const PAGE = 20;
 /** The batches shown until All batches. */
 export const RECENT = 4;
 
@@ -188,7 +187,7 @@ export function Pipelines({
     setError("");
     // each list on its own: one that can't be read leaves the other shown
     const [p, l] = await Promise.allSettled([
-      ok(api.GET("/v1/studio/batches", { params: { query: { limit: PAGE } } })),
+      ok(api.GET("/v1/studio/batches", { params: { query: { limit: BATCH_PAGE } } })),
       ok(api.GET("/v1/studio/pipelines")),
     ]);
     if (p.status === "fulfilled") {

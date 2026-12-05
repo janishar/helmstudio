@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { PAGE, Pipelines } from "@/components/pipelines/pipelines";
+import { Pipelines } from "@/components/pipelines/pipelines";
+import { BATCH_PAGE } from "@/lib/batches";
 import type { S } from "@/lib/api";
 import { initial, serverApi } from "@/lib/server-api";
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: "Pipelines" };
 export default async function Page() {
   const api = await serverApi();
   const [b, w, p] = await Promise.all([
-    initial(api.GET("/v1/studio/batches", { params: { query: { limit: PAGE } } })),
+    initial(api.GET("/v1/studio/batches", { params: { query: { limit: BATCH_PAGE } } })),
     initial(api.GET("/v1/studio/workflows")),
     initial(api.GET("/v1/studio/pipelines")),
   ]);

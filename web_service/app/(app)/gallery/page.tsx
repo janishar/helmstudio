@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Gallery, PAGE } from "@/components/gallery/gallery";
+import { Gallery } from "@/components/gallery/gallery";
+import { PAGE } from "@/lib/takes";
 import { initial, serverApi } from "@/lib/server-api";
 
 export const metadata: Metadata = { title: "Gallery" };
