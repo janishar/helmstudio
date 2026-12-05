@@ -4330,7 +4330,7 @@
     },
     "delete_take": {
       "description": "Delete a take from your gallery. Cannot be undone.",
-      "mcp_description": "Delete a take from your gallery, at once with no card (over MCP the client asks before the call; its own ask is the Yes). Cannot be undone.",
+      "mcp_description": "Delete a take from your gallery. No card over MCP: it deletes at once (the client asks before the call). Cannot be undone.",
       "surfaces": [
         "assistant",
         "mcp"
