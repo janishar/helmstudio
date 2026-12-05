@@ -4,7 +4,8 @@
 
 ## 58. The six fixes of 0.1.0-alpha.11
 
-Status: all six rows built 2026-12-05 (API 1.132, 1.133, 1.134; rows 1 and 8 web-only, row 7 runner-only). Plan,
+Status: all six rows built 2026-12-05 (API 1.132, 1.133, 1.134; rows 1 and 8 web-only, row 7 runner-only); the
+review's findings fixed the same day on `fix/alpha-11-final` (API 1.135, 58.10). Plan,
 2026-12-04, on branch
 `fix/alpha-11` (off `alpha.11`). Owner: "create a new fix branch and plan fixes" (2026-12-04). The rows are
 [docs/release/0.1.0-alpha.11.md](../release/0.1.0-alpha.11.md) 1, 5, 6, 7, 8 and 9; the features 2, 3 and 4 are
@@ -212,7 +213,7 @@ Owner: "vertical view not shows in right aspect ration, verify in timeline and m
 - **Built 2026-12-05 (web only, no contract change).** The rule (owner, open point 1 option a): viewers, detail
   panes, pickers and the Assistant contain the take's aspect on the surface's ground; grid tiles keep the 16:10
   cover crop. Code: `objectFit` (lib/magic.ts) defaults to contain, so Magic's player, blocks and animatic show
-  the whole picture unless the board sets a fit; the Assistant's media tile contains its picture (video
+  the whole picture unless the board sets a fit (reverted in review, 58.10: a board's absent fit is crop, as Send); the Assistant's media tile contains its picture (video
   object-contain, thumb background contain in `.pv`); Create's stage and strip contain (stage Media
   object-contain, TakeTile/RunTile thumbs object-contain). Timeline viewer and Gallery detail already contained
   (API 1.113 fit and the aspect-boxed stage). Boards: Magic.dc.html and MagicBoard.dc.html `.pic` contain with
@@ -265,3 +266,30 @@ its release-list row (state with the commit).
 - **Open point 5 (row 5), 2026-12-04:** both (owner picked "Both"): audio clips may run past the sequence's end
   (a music/voiceover tail, trimmed at export) — a contract change — and the refusals that still fire (overlap and
   the rest) get a human message naming the take and what to do.
+
+### 58.10 Review fixes (2026-12-05, branch `fix/alpha-11-final`, API 1.135)
+
+Owner: "finalyse the fixes". One commit per finding group; contracts first.
+
+- **Row 5, fill (blocker).** A fill cut or removed every audio-track clip past the new picture end, so a music
+  tail was lost on the next New shot or re-render; with no V1 clips it removed every audio clip. Now a fill cuts
+  only what it displaced: a clip that ended inside the old picture and now passes the new end is cut there, one
+  starting at or after the new end goes, a tail already past the old end keeps its length (edit.go,
+  check_timeline.py, lib/timeline.ts; fixtures: fill keeps a tail, shorter fill keeps a tail, fill with no V1).
+- **Row 5, past_end.** It was dead (V1 never passes its own end). Now: an audio-track clip starting at or after
+  the picture's end, refused by the take's name ("it starts after the picture ends; put it earlier or on another
+  audio track"), so Add to A2 never appends a clip that cannot play; a refusal names the clip the op itself adds.
+  Fixture: a tail kept, a clip at the end frame refused. The lanes reach a tail's end.
+- **Row 5, export.** A tail's `fade_out` sits at the picture's end (the final atrim cut it before); a clip wholly
+  past the end is skipped (TestExportTailFade).
+- **Row 1 (blocker).** `objectFit`'s default goes back to crop (`boardFit`): the contract, studio's FitOf and
+  Send crop, so Magic's player shows what Send makes; the Magic boards' `.pic` back to cover.
+- **CLI.** delete_take's MCP text says "No card over MCP" (TestMCPToolsAreTheCatalogs).
+- **Row 9.** The confirmed delete_take goes through `magicConfirmed` (FOR UPDATE, answer kept): a replayed Yes
+  answers the first, never a second DELETE's "not found"; an untitled take's card shows Kind and Place, not its id.
+- **Row 8.** Grouped lines say each code's own words: size and aspect by the take's size, the frame rate by the
+  take's rate ("30 fps, sequence 24"), the others by a short fact ("not H.264"); each popup has its own id; the
+  board's helper sentence is gone.
+- **Row 7.** `_upload` retries only what can land later (connection, 5xx, 429, throttle); a 403 fails at once.
+- **Row 6.** The 30-day rate reads "Cache 30d", the turn's "Cache".
+- **openapi** gains the 1.132 and 1.133 history lines and 1.135.
