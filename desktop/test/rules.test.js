@@ -73,7 +73,7 @@ test('2f quit: asks only when the stack will stop and runs are going', () => {
 
 test('2c ports: every host port of stack.json, the first one another app holds, the next free one', async () => {
   const ports = r.hostPorts(cfg);
-  assert.deepEqual(ports.map((p) => p.port), [8310, 5466, 4325, 8436, 8446, 8191, 8192, 8193]);
+  assert.deepEqual(ports.map((p) => p.port), [8310, 5466, 4325, 8436, 8446, 8191, 8192, 8193, 8194]);
   assert.equal(ports[0].label, 'the studio');
   const held = { 8310: { name: 'node', ours: false }, 8311: { name: 'x', ours: false }, 5466: { name: 'helmstudio-vm', ours: true } };
   const clash = await r.portClash(ports, async (n) => held[n] || null);
@@ -81,7 +81,7 @@ test('2c ports: every host port of stack.json, the first one another app holds, 
   assert.equal(await r.portClash(ports, async (n) => (n === 5466 ? held[n] : null)), null, 'our own VM holding it is fine');
   const other = await r.portClash(ports, async (n) => (n === 8191 ? { name: null, ours: false } : null));
   assert.equal(other.holder, 'another app');
-  assert.equal(other.suggest, 8194, 'never one of the other ports (8192, 8193)');
+  assert.equal(other.suggest, 8195, 'never one of the other ports (8192, 8193, 8194)');
   assert.deepEqual(r.lsofHolder('p4242\ncnode\nf21\n'), { pid: 4242, name: 'node' });
   assert.equal(r.lsofHolder(''), null);
 });

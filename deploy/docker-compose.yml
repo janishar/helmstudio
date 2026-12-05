@@ -32,6 +32,7 @@ secrets:
   nats_runner_mac_torch_password: {file: "${HELM_SECRETS:-secrets}/nats_runner_mac_torch_password"}   # the native Mac runners (make runners)
   nats_runner_mac_mlx_password: {file: "${HELM_SECRETS:-secrets}/nats_runner_mac_mlx_password"}
   nats_runner_mac_native_password: {file: "${HELM_SECRETS:-secrets}/nats_runner_mac_native_password"}
+  nats_runner_mac_code_password: {file: "${HELM_SECRETS:-secrets}/nats_runner_mac_code_password"}
   nats_admin_url: {file: "${HELM_SECRETS:-secrets}/nats_admin_url"}
   nats_auth_url: {file: "${HELM_SECRETS:-secrets}/nats_auth_url"}
   nats_studio_url: {file: "${HELM_SECRETS:-secrets}/nats_studio_url"}
@@ -98,9 +99,10 @@ services:
     # nats.conf reads the users' passwords from the environment; they come from the secrets here (the remote GPU
     # hosts' from the included secret nats_gpu_hosts). NATS_CONF=nats-tls.conf (compose/tls.yml) adds TLS.
     # /tmp/started marks its start: the root Makefile's nats_reload restarts it when a config file is newer.
-    entrypoint: [sh, -c, 'touch /tmp/started; for u in admin auth studio runner runner_mac_torch runner_mac_mlx runner_mac_native pipelines; do export NATS_$$(echo $$u | tr a-z A-Z)_PASSWORD="$$(cat /run/secrets/nats_$${u}_password)"; done; exec nats-server -c /etc/nats/$${NATS_CONF:-nats.conf}']
+    entrypoint: [sh, -c, 'touch /tmp/started; for u in admin auth studio runner runner_mac_torch runner_mac_mlx runner_mac_native runner_mac_code pipelines; do export NATS_$$(echo $$u | tr a-z A-Z)_PASSWORD="$$(cat /run/secrets/nats_$${u}_password)"; done; exec nats-server -c /etc/nats/$${NATS_CONF:-nats.conf}']
     secrets: [nats_admin_password, nats_auth_password, nats_studio_password, nats_runner_password,
               nats_runner_mac_torch_password, nats_runner_mac_mlx_password, nats_runner_mac_native_password,
+              nats_runner_mac_code_password,
               nats_pipelines_password, nats_gpu_hosts]
     ports: ["127.0.0.1:${NATS_HOST_PORT:-4322}:4222"]   # for native runners (make runners) and the GPU host tunnel
     volumes: [./nats:/etc/nats:ro, natsdata:/data]

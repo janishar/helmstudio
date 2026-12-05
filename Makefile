@@ -21,7 +21,7 @@ PROD := $(PROD_ENV) docker compose -p helmstudio-prod -f deploy/docker-compose.y
 TEST_ADMIN := ADMIN_EMAIL=admin@helm.test ADMIN_PASSWORD="$${HELM_TEST_ADMIN_PASSWORD:-helm test admin pass 1}"
 
 .PHONY: secrets envs build up dev down logs ps contracts-check test resilience test-down prod prod-secrets prod-down \
-        prod-logs prod-ps runners runner-torch runner-mlx runner-native runners-stop runners-nvidia runners-nvidia-stop sglang h3 zonos3 \
+        prod-logs prod-ps runners runner-torch runner-mlx runner-native runner-code runners-stop runners-nvidia runners-nvidia-stop sglang h3 zonos3 \
         gpu-host-secrets gpu-host-reload gpu-host-tunnel gpu-host-tunnel-stop
 
 secrets:          ## deploy/secrets/ (git-ignored); never overwrites
@@ -103,7 +103,8 @@ test-down:        ## stop the test stack; its volumes stay
 
 # The native runners of this Mac outside Docker, host mac: env torch (the torch packs; uv project runner_service/),
 # env mlx (the mlx packs; uv project runner_service/envs/mlx) and env native (packs that run a native binary as a child
-# process, MiniMax H3's h3, Revoice's child; uv project runner_service/, the venv the torch env syncs), joined to the dev stack through the loopback ports
+# process, MiniMax H3's h3, Revoice's child; uv project runner_service/, the venv the torch env syncs) and env code (code
+# shots: a page drawn by a headless browser, plan 59; uv project runner_service/envs/code), joined to the dev stack through the loopback ports
 # compose publishes (NATS_HOST_PORT, S3_HOST_PORT). Each runs in the background with its own pid file and log,
 # runner_service/.run/runner-mac-<env>.{pid,log}; the pid file names a small sh supervisor that restarts the runner
 # after a stall (exit 70) or a SIGKILL (137: jetsam) and stops it on SIGTERM (make runners-stop).
@@ -122,13 +123,15 @@ RUNNER_S3 := $(if $(filter prod,$(STACK)),8435,$${S3_HOST_PORT:-8433})
 UV_RUN_torch := run --extra torch --extra revoice --extra seedvr2
 UV_RUN_mlx := run --project envs/mlx --extra llm
 UV_RUN_native := run
+UV_RUN_code := run --project envs/code
 HEALTH_PORT_torch := 8091   # each runner's GET /health on 0.0.0.0 (envs on one Mac need their own ports)
 HEALTH_PORT_mlx := 8092
 HEALTH_PORT_native := 8093
+HEALTH_PORT_code := 8094
 # API 1.67: the native runner starts the plugins that start themselves (the repo's plugins/, then ~/.helm/plugins)
 PLUGINS_native := RUNNER_PLUGINS=on RUNNER_PLUGINS_DIRS=$(CURDIR)/plugins:$${HELM_HOME:-$$HOME/.helm}/plugins
 
-runners: runner-torch runner-mlx runner-native  ## the native runners in the background (needs make up, or make prod with STACK=prod); make runners-stop stops them
+runners: runner-torch runner-mlx runner-native runner-code  ## the native runners in the background (needs make up, or make prod with STACK=prod); make runners-stop stops them
 
 # the native env runs the vendored h3 (runner_service/vendor/h3c, pinned h3.c) and zonos3-server
 # (runner_service/vendor/zonos3): make rebuilds them only when a source changed
@@ -140,7 +143,7 @@ h3:               ## build the vendored h3 binary (Command Line Tools clang; abo
 zonos3:           ## build the vendored zonos3-server (cmake, offline; under 2 minutes from clean)
 	$(MAKE) -C runner_service zonos3
 
-runner-torch runner-mlx runner-native: runner-%: $(if $(filter prod,$(STACK)),prod-secrets,secrets)  ## one native runner (env torch, mlx or native) in the background
+runner-torch runner-mlx runner-native runner-code: runner-%: $(if $(filter prod,$(STACK)),prod-secrets,secrets)  ## one native runner (env torch, mlx, native or code) in the background
 	@env RUNNER_HOST=mac RUNNER_ENV=$* HEALTH_PORT=$(HEALTH_PORT_$*) NATS_URL_FILE=$(SECRETS)/nats_runner_mac_$*_url \
 	  S3_ENDPOINT=http://127.0.0.1:$(RUNNER_S3) S3_BUCKET=$${S3_BUCKET:-helmstudio} \
 	  S3_ACCESS_KEY_ID_FILE=$(SECRETS)/s3_access_key_id S3_SECRET_ACCESS_KEY_FILE=$(SECRETS)/s3_secret_access_key \
@@ -148,7 +151,7 @@ runner-torch runner-mlx runner-native: runner-%: $(if $(filter prod,$(STACK)),pr
 	  .tools/runner $* runner-mac-$* $(UV) $(UV_RUN_$*) python main.py
 
 runners-stop:     ## stops the native runners (each by its pid file; only a process make started)
-	@for env in torch mlx native; do f=$(RUN_DIR)/runner-mac-$$env.pid; pid=$$(cat $$f 2>/dev/null) || continue; \
+	@for env in torch mlx native code; do f=$(RUN_DIR)/runner-mac-$$env.pid; pid=$$(cat $$f 2>/dev/null) || continue; \
 	if ps -p $$pid -o command= | grep -q 'uv run'; then kill $$pid && echo "stopped runner $$env ($$pid)"; \
 	else echo "runner $$env ($$pid) is not running"; fi; rm -f $$f; done
 	@# API 1.67: plugin groups a killed runner left (pid = group), only while the process's cwd is that plugin's folder

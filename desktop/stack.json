@@ -37,12 +37,14 @@
   ],
   "venvs": [
     { "name": "runner", "project": "runner_service", "extras": ["torch", "revoice", "seedvr2"] },
-    { "name": "mlx", "project": "runner_service/envs/mlx", "extras": ["llm"] }
+    { "name": "mlx", "project": "runner_service/envs/mlx", "extras": ["llm"] },
+    { "name": "code", "project": "runner_service/envs/code", "extras": [] }
   ],
   "runners": [
     { "env": "torch", "venv": "runner", "healthPort": 8191 },
     { "env": "mlx", "venv": "mlx", "healthPort": 8192 },
-    { "env": "native", "venv": "runner", "healthPort": 8193 }
+    { "env": "native", "venv": "runner", "healthPort": 8193 },
+    { "env": "code", "venv": "code", "healthPort": 8194 }
   ],
   "minMacOS": 13,
   "minFreeGB": 6,
