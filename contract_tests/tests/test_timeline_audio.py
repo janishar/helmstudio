@@ -11,7 +11,7 @@ live env with ffmpeg: test_timeline's exports), Re-render of a line (rerender_st
 
 import pytest
 from conftest import headers, make_client
-from helpers import STUDIO, check, new_session, ok, start_run, take_of_run, wait_for, wait_run
+from helpers import STUDIO, check, named, new_session, ok, start_run, take_of_run, wait_for, wait_run
 from test_timeline import (
     TL,
     VIDEO,
@@ -136,11 +136,11 @@ def test_an_audio_take_on_an_audio_track(ut, video, line):
     tl = edit(ut, tl, {"op": "trim", "clip": m["id"], "edge": "out", "delta": -0.5}, takes)
     c = clip(tl, m["id"])
     assert c["out"] < 1.4 and round(c["out"] * 24000) == pytest.approx(c["out"] * 24000, abs=1e-6)
-    # never on V1: neither added nor written
+    # never on V1: neither added nor written; 1.132: the refusal names the take and says what to do
     r = ut.post(f"{TL}/{tl['id']}/clips", json={"take_ids": [video["id"], line["id"]]})
     assert (r.status_code, r.json()["detail"]) == (
         422,
-        "take_ids[1]: an audio take goes on an audio track",
+        f"take_ids[1]: take {named(ut, line['id'])} has no picture; put it on an audio track",
     )
     written = doc(tl)
     v1 = written["tracks"][0]

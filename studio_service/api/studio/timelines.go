@@ -94,10 +94,10 @@ var problemText = map[string]string{
 	"hold_required":    "an image or an empty slot needs hold",
 	"hold":             "hold is under one frame",
 	"wrong_track":      "an image or an empty slot cannot go on an audio track, nor an audio take on V1",
-	"no_audio":         "its take has no sound",
+	"no_audio":         "its take has no sound; put it on V1 or use a take with sound",
 	"at_required":      "an audio clip needs at",
-	"overlap":          "it overlaps the clip before it",
-	"past_end":         "it ends after the sequence",
+	"overlap":          "it overlaps the clip before it; move it after that clip or trim the one before",
+	"past_end":         "it starts after the picture ends; put it earlier or on another audio track", // 1.135: a tail may run past the end
 	"dissolve_track":   "a dissolve goes on V1 only",
 	"dissolve_first":   "the first clip cannot dissolve in",
 	"dissolve_gap":     "a dissolve needs a take on both sides of the cut",
@@ -112,8 +112,40 @@ var problemText = map[string]string{
 	"crossfade_track":  "a crossfade goes on an audio track; V1 dissolves",
 }
 
-// problemsError maps the rules' problems to the 422.
-func problemsError(probs []timeline.Problem) error {
+// takeNames is how a refusal names takes (API 1.117, contracts check.py take_name): each title in quotes, cut to
+// 30 characters with …, else its id.
+func takeNames(rows map[string]gallerymodel.Take) map[string]string {
+	out := make(map[string]string, len(rows))
+	for id, row := range rows {
+		out[id] = gallery.MediaTake{ID: id, Title: row.Title}.Name()
+	}
+	return out
+}
+
+// clipNames names the document's clips for a refusal: the take behind the clip when it has a title (API 1.117); a
+// clip whose take is gone or untitled keeps its own id, as an empty slot does.
+func clipNames(doc timeline.Doc, rows map[string]gallerymodel.Take) map[string]string {
+	out := map[string]string{}
+	for _, t := range doc.Tracks {
+		for _, c := range t.Clips {
+			row, ok := rows[c.Take()]
+			if !ok || strings.TrimSpace(row.Title) == "" {
+				continue
+			}
+			out[c.ID] = gallery.MediaTake{ID: c.Take(), Title: row.Title}.Name()
+		}
+	}
+	return out
+}
+
+// editedNames is clipNames of the document op makes, so a clip the op adds is named by its take too.
+func editedNames(doc timeline.Doc, op timeline.Op, takes map[string]timeline.Take, rows map[string]gallerymodel.Take) map[string]string {
+	raw, _ := timeline.Edit(doc, op, takes)
+	return clipNames(raw, rows)
+}
+
+// problemsError maps the rules' problems to the 422; names (clipNames) say the take behind a clip, when it has one.
+func problemsError(probs []timeline.Problem, names map[string]string) error {
 	out := &TimelineError{Problems: []dto.TimelineProblem{}}
 	for _, p := range probs {
 		text := problemText[p.Code]
@@ -128,6 +160,9 @@ func problemsError(probs []timeline.Problem) error {
 		if p.Clip != "" {
 			q.Clip = &p.Clip
 			q.Message = "clip " + p.Clip + ": " + text
+			if n, ok := names[p.Clip]; ok {
+				q.Message = "take " + n + ": " + text // the take the user knows, not the internal clip id
+			}
 			if strings.Contains(p.Code, "marker") { // 1.50: the clip field holds the marker's id
 				q.Message = "marker " + p.Clip + ": " + text
 			}
@@ -499,35 +534,41 @@ func addOp(doc timeline.Doc, track string, takeIDs []string) timeline.Op {
 	return op
 }
 
-// checkAdd refuses takes that cannot go on track, by position.
-func checkAdd(doc timeline.Doc, track string, takeIDs []string, takes map[string]timeline.Take) error {
+// checkAdd refuses takes that cannot go on track, by position; names (takeNames) name the take in the refusal
+// (API 1.117), and each says what to do instead.
+func checkAdd(doc timeline.Doc, track string, takeIDs []string, takes map[string]timeline.Take, names map[string]string) error {
 	if !slices.ContainsFunc(doc.Tracks, func(t timeline.Track) bool { return t.Name == track }) {
 		return network.NewUnprocessableError("unknown track "+track, nil)
 	}
 	for i, id := range takeIDs {
 		tk, ok := takes[id]
+		name := id
+		if n, has := names[id]; has {
+			name = n
+		}
 		switch {
 		case !ok:
 			return network.NewUnprocessableError(fmt.Sprintf("take_ids[%d]: take %s not found", i, id), nil)
 		case track == "V1" && tk.Kind == "audio": // API 1.32: audio takes go on A2-A9
-			return network.NewUnprocessableError(fmt.Sprintf("take_ids[%d]: an audio take goes on an audio track", i), nil)
+			return network.NewUnprocessableError(fmt.Sprintf("take_ids[%d]: take %s has no picture; put it on an audio track", i, name), nil)
 		case track != "V1" && tk.Kind == "image":
-			return network.NewUnprocessableError(fmt.Sprintf("take_ids[%d]: an image cannot go on an audio track", i), nil)
+			return network.NewUnprocessableError(fmt.Sprintf("take_ids[%d]: take %s is an image; put it on V1", i, name), nil)
 		case track != "V1" && !tk.HasAudio:
-			return network.NewUnprocessableError(fmt.Sprintf("take_ids[%d]: take %s has no sound", i, id), nil)
+			return network.NewUnprocessableError(fmt.Sprintf("take_ids[%d]: take %s has no sound; put it on V1 or use a take with sound", i, name), nil)
 		}
 	}
 	return nil
 }
 
-// apply runs an edit studio makes and normalizes it, or the 422.
-func apply(doc timeline.Doc, op timeline.Op, takes map[string]timeline.Take) (timeline.Doc, error) {
+// apply runs an edit studio makes and normalizes it, or the 422; a refusal names the take behind a clip
+// (editedNames).
+func apply(doc timeline.Doc, op timeline.Op, takes map[string]timeline.Take, rows map[string]gallerymodel.Take) (timeline.Doc, error) {
 	r := timeline.Apply(doc, op, takes)
 	switch {
 	case r.Error != "":
 		return doc, editError(r.Error, op)
 	case len(r.Problems) > 0:
-		return doc, problemsError(r.Problems)
+		return doc, problemsError(r.Problems, editedNames(doc, op, takes, rows))
 	}
 	return *r.Document, nil
 }
@@ -586,11 +627,11 @@ func (s *Service) CreateTimeline(ctx context.Context, caller common.Caller, body
 		doc = timeline.Doc{Target: target, Tracks: []timeline.Track{{Kind: "video", Clips: []timeline.Clip{}}}}
 		n, probs := timeline.Normalize(doc, rules, nil)
 		if probs != nil {
-			return problemsError(probs)
+			return problemsError(probs, clipNames(doc, rows))
 		}
 		doc = *n
 		if len(body.TakeIDs) > 0 {
-			if doc, err = apply(doc, addOp(doc, "V1", body.TakeIDs), rules); err != nil {
+			if doc, err = apply(doc, addOp(doc, "V1", body.TakeIDs), rules, rows); err != nil {
 				return err
 			}
 		}
@@ -657,13 +698,13 @@ func cloneDoc(ctx context.Context, tx pgx.Tx, ownerID string, src timeline.Doc) 
 		}
 	}
 	doc = dropPlaceholders(doc)
-	rules, _, err := loadTakes(ctx, tx, ownerID, docTakeIDs(doc))
+	rules, rows, err := loadTakes(ctx, tx, ownerID, docTakeIDs(doc))
 	if err != nil {
 		return doc, err
 	}
 	n, probs := timeline.Normalize(doc, rules, &src)
 	if probs != nil {
-		return doc, problemsError(probs)
+		return doc, problemsError(probs, clipNames(doc, rows))
 	}
 	return *n, nil
 }
@@ -785,13 +826,13 @@ func (s *Service) UpdateTimeline(ctx context.Context, caller common.Caller, id s
 			return staleRevision(*row)
 		}
 		doc, previous := timeline.Doc{Target: *body.Target, Tracks: body.Tracks, Markers: body.Markers, Ducking: body.Ducking}, row.doc()
-		rules, _, err := loadTakes(ctx, tx, caller.ID, docTakeIDs(doc))
+		rules, rows, err := loadTakes(ctx, tx, caller.ID, docTakeIDs(doc))
 		if err != nil {
 			return err
 		}
 		n, probs := timeline.Normalize(doc, rules, &previous)
 		if probs != nil {
-			return problemsError(probs)
+			return problemsError(probs, clipNames(doc, rows))
 		}
 		return storeUser(ctx, tx, row, *n, userWrite(caller, "edit"))
 	})
@@ -860,14 +901,14 @@ func (s *Service) DeleteTimeline(ctx context.Context, caller common.Caller, id s
 func (s *Service) AddTimelineClips(ctx context.Context, caller common.Caller, id string, body *dto.TimelineAddClips) (dto.Timeline, error) {
 	return s.editTimeline(ctx, caller, id, func(tx pgx.Tx, row *timelineRow) error {
 		doc := row.doc()
-		rules, _, err := loadTakes(ctx, tx, caller.ID, append(docTakeIDs(doc), body.TakeIDs...))
+		rules, rows, err := loadTakes(ctx, tx, caller.ID, append(docTakeIDs(doc), body.TakeIDs...))
 		if err != nil {
 			return err
 		}
-		if err := checkAdd(doc, body.Track, body.TakeIDs, rules); err != nil {
+		if err := checkAdd(doc, body.Track, body.TakeIDs, rules, takeNames(rows)); err != nil {
 			return err
 		}
-		if doc, err = apply(doc, addOp(doc, body.Track, body.TakeIDs), rules); err != nil {
+		if doc, err = apply(doc, addOp(doc, body.Track, body.TakeIDs), rules, rows); err != nil {
 			return err
 		}
 		return storeUser(ctx, tx, row, doc, userWrite(caller, "add"))
@@ -969,13 +1010,13 @@ func reconcile(ctx context.Context, tx pgx.Tx, ownerID string, doc timeline.Doc)
 	for _, f := range fills {
 		ids = append(ids, f.take)
 	}
-	rules, _, err := loadTakes(ctx, tx, ownerID, ids)
+	rules, rows, err := loadTakes(ctx, tx, ownerID, ids)
 	if err != nil {
 		return doc, err
 	}
 	n, probs := timeline.Normalize(doc, rules, &doc)
 	if probs != nil {
-		return doc, problemsError(probs)
+		return doc, problemsError(probs, clipNames(doc, rows))
 	}
 	doc = *n
 	for _, f := range fills {
@@ -999,7 +1040,7 @@ func (s *Service) CreateShot(ctx context.Context, caller common.Caller, id strin
 	var out dto.TimelineShot
 	tl, err := s.editTimeline(ctx, caller, id, func(tx pgx.Tx, row *timelineRow) error {
 		doc := row.doc()
-		rules, _, err := loadTakes(ctx, tx, caller.ID, docTakeIDs(doc))
+		rules, rows, err := loadTakes(ctx, tx, caller.ID, docTakeIDs(doc))
 		if err != nil {
 			return err
 		}
@@ -1024,7 +1065,7 @@ func (s *Service) CreateShot(ctx context.Context, caller common.Caller, id strin
 			if body.Slot.Exact { // API 1.32, Make shot: the slot at exactly frames(at)
 				op.Op, op.GapID = "place", newClipID(doc, clip)
 			}
-			if doc, err = apply(doc, op, rules); err != nil {
+			if doc, err = apply(doc, op, rules, rows); err != nil {
 				return err
 			}
 		}
@@ -1078,7 +1119,7 @@ func (s *Service) CreateLine(ctx context.Context, caller common.Caller, id strin
 			return network.NewUnprocessableError("New line needs a workflow whose media is audio", nil)
 		} // an unknown workflow: createRun's own 422
 		doc := row.doc()
-		rules, _, err := loadTakes(ctx, tx, caller.ID, docTakeIDs(doc))
+		rules, rows, err := loadTakes(ctx, tx, caller.ID, docTakeIDs(doc))
 		if err != nil {
 			return err
 		}
@@ -1111,7 +1152,7 @@ func (s *Service) CreateLine(ctx context.Context, caller common.Caller, id strin
 			doc.Tracks[ti].Clips = append(doc.Tracks[ti].Clips, timeline.Clip{ID: clip, At: sl.At, Hold: sl.Length, Shot: pending})
 			n, probs := timeline.Normalize(doc, rules, &doc)
 			if probs != nil {
-				return problemsError(probs)
+				return problemsError(probs, clipNames(doc, rows))
 			}
 			doc = *n
 		}

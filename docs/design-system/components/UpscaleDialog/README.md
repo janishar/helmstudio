@@ -45,8 +45,11 @@ as web_service/app/globals.css); the steps, waiting and summary rows are Revoice
   "Take 3 · upscaled 1280×736", "Take 2 · draft 832×480".
 - **The Timeline and Export** (built in phase 3): after the dialog, the toast (frame 3C) with the `uptag` glyph,
   "Upscaled · Shot 2", **Use on clip** (`chip bevel`: the clip's replace edit, Undo-able; never a silent replace),
-  Show (the take full screen) and ×. Export (frame 5E): when shots are below the canvas, the amber `upwarn` line "3
-  shots below canvas: 2, 4, 5" (the `#e8c468` ring on `s2`, 12px), the `upsw` row with the `Switch` "Upscale them
+  Show (the take full screen) and ×. Export (frame 5E): when shots are below the canvas, the amber `upwarn` line
+  "139 shots below canvas" (the `#e8c468` ring on `s2`, 13px) with its shot numbers in a CountPopup (alpha.11 row 8,
+  plan 58; docs/mock/TimelineDialogs.dc.html, Export), the `upsw` row with the `Switch` "Upscale them
   first" (on by default), and the foot's estimate in mono ("~16 min", the upscales' sum) before Cancel and Export;
+  the export plan's reasons group the same way, one line per (code, detail) — "139 shots 480 × 864 · canvas
+  720 × 1280" — each opening its numbers in its popup, so the dialog fits one screen at any count;
   while the upscales run the export's line says "upscaling 3 first". Magic's Export key does the same (its line
   "upscaling 3").

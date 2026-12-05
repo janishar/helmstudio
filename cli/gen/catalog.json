@@ -4330,12 +4330,15 @@
     },
     "delete_take": {
       "description": "Delete a take from your gallery. Cannot be undone.",
+      "mcp_description": "Delete a take from your gallery. No card over MCP: it deletes at once (the client asks before the call). Cannot be undone.",
       "surfaces": [
+        "assistant",
         "mcp"
       ],
       "served_by": "studio",
       "read_only": false,
       "roles": [],
+      "card": "delete",
       "routes": [
         "DELETE /v1/studio/takes/{take_id}"
       ],

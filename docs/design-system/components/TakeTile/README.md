@@ -3,7 +3,7 @@
 A take in Create's take strip (create.tsx `TakeTile`): small, labelled by its seed, the current one ringed.
 
 Built:
-- Image or video: `size-take-tile-w` by `size-take-tile-h`, `radius-small`, `s1`, 1px `s5` border, `shadow-bevel`; the picture fills it; a mono 11px label bottom left on 90% `s2` ("seed 7", "seed 8 · 5 s"). Current: 2px `a1` border. An image tile drags into a reference slot.
+- Image or video: `size-take-tile-w` by `size-take-tile-h`, `radius-small`, `s1`, 1px `s5` border, `shadow-bevel`; the picture fills it; a mono 11px label bottom left on 90% `s2` ("seed 7", "seed 8 · 5 s"). Current: 2px `a1` border. An image tile drags into a reference slot. Since alpha.11 row 1 (plan 58): the strip tile shows the WHOLE picture on the tile's ground (`object-contain`, letterboxed on `s1`), never a crop — the stage likewise (the box carries the take's own width/height when known, else it contains on the ground). Grid tiles (Gallery grid, the picker's grid) keep the cover crop.
 - Sound: `size-sound-tile-h` tall, the `wave` over "seed 12 · 0:07". Current: 2px `a2` border.
 - A starred take shows a 12px `a1` star top right. Its ⋯ (Take actions) opens the take's right-click menu.
 

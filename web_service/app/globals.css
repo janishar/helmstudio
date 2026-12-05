@@ -2906,6 +2906,11 @@
   display: block;
   aspect-ratio: 16 / 9;
   background-color: var(--ln);
+  /* alpha.11 row 1 (plan 58, owner's "vertical view not shows in right aspect ration"): the assistant's media
+     shows the whole picture on the tile's ground, not a crop */
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 .ast .med .mt {
   display: flex;
@@ -4727,4 +4732,59 @@
   background: color-mix(in srgb, #e8c468 18%, var(--s2));
   box-shadow: inset 0 0 0 1px #e8c468;
   font-size: 12px;
+}
+
+/* alpha.11 row 8 (plan 58; design system CountPopup; docs/mock/TimelineDialogs.dc.html, Export frame): the export
+   dialog's counted line — one per (code, shape) — and its shot numbers' popup; the below-canvas warning is the
+   same line in the amber upwarn look */
+.countline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--s3);
+  font-size: 13px;
+  text-align: left;
+  color: var(--t1);
+  cursor: pointer;
+}
+.countline[aria-expanded="true"] {
+  background: var(--s5);
+}
+.countline svg {
+  margin-left: auto;
+  color: var(--t2);
+  flex: 0 0 auto;
+}
+.countline[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.countline.upwarn {
+  background: color-mix(in srgb, #e8c468 18%, var(--s2));
+  box-shadow: inset 0 0 0 1px #e8c468;
+  border-radius: 12px;
+}
+.countline.upwarn[aria-expanded="true"] {
+  background: color-mix(in srgb, #e8c468 30%, var(--s2));
+}
+.countpop {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  width: 320px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.countpop .nums {
+  max-height: 160px;
+  overflow-y: auto;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--t2);
 }

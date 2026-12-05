@@ -1232,7 +1232,7 @@ type Result struct {
 
 // Apply is an edit, then normalize against the document before it (t_apply). fill then drops a dissolve the new
 // take cannot carry and cuts an audio-track clip a shorter V1 now ends inside (removed when it starts at or after
-// the end), so a fill never fails.
+// the end; from 1.135 a tail already past the old end keeps its length), so a fill never fails.
 func Apply(doc Doc, op Op, takes map[string]Take) Result {
 	raw, code := Edit(doc, op, takes)
 	if code != "" {
@@ -1244,15 +1244,12 @@ func Apply(doc Doc, op Op, takes map[string]Take) Result {
 		w, _ := canvas(&d, op, takes)
 		return Result{Document: n, Warnings: w}
 	}
-	if op.Op == "fill" && len(probs) > 0 {
+	if op.Op == "fill" {
 		g := NewGrid(raw.Target)
-		bad, past := map[string]bool{}, map[string]bool{}
+		bad := map[string]bool{}
 		for _, p := range probs {
-			switch p.Code {
-			case "dissolve_handles", "dissolve_length":
+			if p.Code == "dissolve_handles" || p.Code == "dissolve_length" {
 				bad[p.Clip] = true
-			case "past_end":
-				past[p.Clip] = true
 			}
 		}
 		overlap := map[string]bool{}
@@ -1280,14 +1277,30 @@ func Apply(doc Doc, op Op, takes map[string]Take) Result {
 			}
 			frames += Len(c, Kind(c, takes), g, false)
 		}
-		end := g.Smp(g.S(frames))
-		for ti := 1; ti < len(raw.Tracks); ti++ {
+		// 1.135: a fill cuts only what it displaced. With V1 clips, an audio-track clip that ended inside the old
+		// picture and now runs past the new end is cut there; one starting at or after the new end goes
+		// (past_end); a tail (already past the old end) keeps its length, the export trims it.
+		end, old := g.Smp(g.S(frames)), 0
+		for _, c := range doc.Tracks[0].Clips {
+			old += Len(c, Kind(c, takes), g, false)
+		}
+		old = g.Smp(g.S(old))
+		was := map[string]int{}
+		for _, t := range doc.Tracks[1:] {
+			for _, c := range t.Clips {
+				was[c.ID] = g.Smp(val(c.At)) + aLen(c, g)
+			}
+		}
+		for ti := 1; ti < len(raw.Tracks) && len(raw.Tracks[0].Clips) > 0; ti++ {
 			t := &raw.Tracks[ti]
-			t.Clips = slices.DeleteFunc(t.Clips, func(c Clip) bool { return past[c.ID] && g.Smp(val(c.At)) >= end })
+			t.Clips = slices.DeleteFunc(t.Clips, func(c Clip) bool { return g.Smp(val(c.At)) >= end })
 			for i, c := range t.Clips {
-				if past[c.ID] && c.Hold != nil { // 1.32: a line placeholder, never longer than it is
+				if was[c.ID] > old {
+					continue
+				}
+				if c.Hold != nil { // 1.32: a line placeholder, never longer than it is
 					t.Clips[i].Hold = new(float64(min(g.Smp(val(c.Hold)), end-g.Smp(val(c.At)))) / float64(g.sr))
-				} else if past[c.ID] { // never past its out (a line already cut at the next clip stays cut)
+				} else if c.Out != nil { // never past its out (a line already cut at the next clip stays cut)
 					t.Clips[i].Out = new(float64(min(g.Smp(val(c.Out)), g.Smp(val(c.In))+end-g.Smp(val(c.At)))) / float64(g.sr))
 				}
 			}

@@ -266,11 +266,11 @@ func (s *Service) sendWaiting(ctx context.Context, tx pgx.Tx, job mediaRow, u ex
 		}
 	}
 	if len(ops) > 0 {
-		rules, _, err := loadTakes(ctx, tx, row.OwnerID, ids)
+		rules, rows, err := loadTakes(ctx, tx, row.OwnerID, ids)
 		if err != nil {
 			return err
 		}
-		next, _, err := applyOps(doc, ops, rules)
+		next, _, err := applyOps(doc, ops, rules, rows)
 		if err != nil {
 			return err
 		}

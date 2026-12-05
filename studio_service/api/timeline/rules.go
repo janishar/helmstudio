@@ -401,7 +401,7 @@ func Normalize(doc Doc, takes map[string]Take, previous *Doc) (*Doc, []Problem) 
 	var out []Track
 	type end struct {
 		track, clip string
-		e           int
+		a, e        int
 	}
 	var ends []end
 	v1ids := map[string]bool{}
@@ -628,7 +628,7 @@ func Normalize(doc Doc, takes map[string]Take, previous *Doc) (*Doc, []Problem) 
 					add("overlap", name, c.n.ID)
 				}
 				prevEnd, seen = max(e, prevEnd), true
-				ends = append(ends, end{name, c.n.ID, e})
+				ends = append(ends, end{name, c.n.ID, a, e})
 			}
 			for i := range clips { // 1.106: fades clamped; a crossfade into the clip on its end frame, else dropped
 				n := &clips[i].n
@@ -661,7 +661,9 @@ func Normalize(doc Doc, takes map[string]Take, previous *Doc) (*Doc, []Problem) 
 		last := v1[len(v1)-1]
 		frames = g.F(*last.At) + Len(last, Kind(last, takes), g, false)
 		for _, e := range ends {
-			if e.e > g.Smp(g.S(frames)) {
+			// alpha.11 row 5: an audio-track clip may run past the picture's end (a music or voiceover tail; the
+			// export trims it to the picture); from 1.135 one starting at or after the end is past_end.
+			if e.a >= g.Smp(g.S(frames)) {
 				add("past_end", e.track, e.clip)
 			}
 		}

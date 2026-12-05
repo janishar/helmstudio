@@ -191,6 +191,7 @@
       "plan_board",
       "run_blocks",
       "cancel_runs",
+      "delete_take",
       "make_views",
       "design_voice",
       "save_voice",
@@ -882,6 +883,22 @@
        }
       }
      }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "delete_take"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/delete_take/input"
+       }
+      }
+     }
     }
    ]
   },
@@ -991,6 +1008,7 @@
       "plan_board",
       "run_blocks",
       "cancel_runs",
+      "delete_take",
       "make_views",
       "design_voice",
       "save_voice",
@@ -1747,6 +1765,22 @@
       "properties": {
        "result": {
         "$ref": "../tools/catalog.json#/tools/send_to_timeline/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "delete_take"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/delete_take/output"
        }
       }
      }

@@ -144,16 +144,18 @@ export function clipUpscaleOff(
   );
 }
 
-/** Export's Upscale them first (frame 5E): "3 shots below canvas: 2, 4, 5" and the upscales' time, from the plan's
- * below_canvas and each clip's shot number; null when none. */
+/** Export's Upscale them first (frame 5E; alpha.11 row 8: the shot numbers move to the line's popup): "3 shots
+ * below canvas", the numbers and the upscales' time, from the plan's below_canvas and each clip's shot number;
+ * null when none. */
 export function belowCanvas(
   below: { clip: string; seconds: number }[] | undefined,
   shot: (clip: string) => number,
-): { text: string; seconds: number } | null {
+): { text: string; numbers: number[]; seconds: number } | null {
   if (!below?.length) return null;
   const n = below.length;
   return {
-    text: `${n} ${n === 1 ? "shot" : "shots"} below canvas: ${below.map((b) => shot(b.clip)).join(", ")}`,
+    text: `${n} ${n === 1 ? "shot" : "shots"} below canvas`,
+    numbers: below.map((b) => shot(b.clip)),
     seconds: below.reduce((s, b) => s + b.seconds, 0),
   };
 }

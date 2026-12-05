@@ -111,6 +111,7 @@ func TestAssistantSettings(t *testing.T) {
 	status := e.call(userA, "GET", "/v1/studio/assistant/threads", nil, 200)["status"].(map[string]any)
 	if status["enabled"] != true || status["web_search"] != "brave" || status["thinks"] != false ||
 		status["provider"].(map[string]any)["remote"] != false || status["provider"].(map[string]any)["title"] != "ollama" ||
+		status["provider"].(map[string]any)["name"] != "ollama" || // 1.133: the chip's Cache matches the 30-day rate with it
 		status["provider"].(map[string]any)["thinking"] != nil || status["provider"].(map[string]any)["window"] != float64(262144) {
 		t.Fatal(status)
 	}
@@ -712,6 +713,41 @@ func TestAssistantTools(t *testing.T) {
 		t.Fatal(got)
 	}
 	if reply := ask(userA, id, "24", "timeline_revisions", map[string]any{"timeline_id": tlID, "revision": 1, "before": 2}); reply.Code != "invalid" {
+		t.Fatal(reply)
+	}
+	// API 1.134 (alpha.11 row 9): delete_take — the card's preview names the take, the Yes deletes it; another
+	// user's take and bad args refuse as everywhere
+	askDel := func(call string, args any, confirmed bool) message.ToolsReply {
+		raw, _ := json.Marshal(args)
+		return e.service.Tool(context.Background(), &message.ToolsRequest{OwnerID: userA, ThreadID: id,
+			CallID: id + ":1:" + call, Tool: "delete_take", Args: raw, Confirmed: confirmed})
+	}
+	prev := askDel("30", map[string]any{"take_id": take}, false)
+	pv, _ := prev.Preview.(map[string]any)
+	if prev.Code != "" || pv == nil || pv["title"] != "ref" || pv["kind"] != "image" || pv["place"] != nil {
+		t.Fatal(prev) // an upload has no place
+	}
+	if again := askDel("30", map[string]any{"take_id": take}, false); again.Preview == nil {
+		t.Fatal(again) // asked again: the first reply
+	}
+	if got := result(askDel("30", map[string]any{"take_id": take}, true)); got["deleted"] != take {
+		t.Fatal(got)
+	}
+	e.call(userA, "GET", "/v1/studio/takes/"+take, nil, 404)
+	// 1.135: the Yes replayed (a redelivery) answers what the first did, never a second DELETE's not found
+	if got := result(askDel("30", map[string]any{"take_id": take}, true)); got["deleted"] != take {
+		t.Fatal(got)
+	}
+	// 1.135: an untitled take's card is its kind (and place), never its id
+	untitled := e.clipTake(userA, 2, true, nil)
+	e.exec(`UPDATE takes SET title = '' WHERE id = $1`, untitled)
+	if pv, _ := askDel("33", map[string]any{"take_id": untitled}, false).Preview.(map[string]any); pv == nil || pv["title"] != nil || pv["kind"] != "video" {
+		t.Fatal(pv)
+	}
+	if reply := askDel("31", map[string]any{"take_id": other}, false); reply.Code != "not_found" {
+		t.Fatal(reply)
+	}
+	if reply := askDel("32", map[string]any{}, false); reply.Code != "invalid" {
 		t.Fatal(reply)
 	}
 }

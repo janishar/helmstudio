@@ -13,6 +13,7 @@ import {
   madeAtText,
   takeSizeText,
   objectFit,
+  boardFit,
   rateOf,
   rescale,
   speedWarning,
@@ -142,8 +143,16 @@ describe("the canvas", () => {
     expect(madeAtText({ width: 1080, height: 1920, fps: 24 }, t)).toBe("made at 24 fps");
     expect(sameShape({ width: 848, height: 480 }, { width: 1696, height: 960 })).toBe(true);
   });
+  it("plays a board without a fit as Send sends it (crop), the summary saying the same", () => {
+    const bare = { ...t, fit: undefined };
+    expect(boardFit(bare)).toBe("crop");
+    expect(objectFit(bare, 720, 1280)).toBe(objectFit({ ...t, fit: "crop" }, 720, 1280));
+    expect(canvasSummary(bare, { ...bare, width: 848 })).toContain("crop");
+  });
   it("fits a take by the board's fit", () => {
+    // absent = crop (contracts "Magic: canvas"): the player shows what Send makes (studio Target.FitOf)
     expect(objectFit(t, 848, 480)).toBe("cover");
+    expect(objectFit({ ...t, fit: "crop" }, 848, 480)).toBe("cover");
     expect(objectFit({ ...t, fit: "contain" }, 848, 480)).toBe("contain");
     expect(objectFit({ ...t, fit: "fit_width" }, 848, 480)).toBe("contain");
     expect(objectFit({ ...t, fit: "fit_height" }, 848, 480)).toBe("cover");

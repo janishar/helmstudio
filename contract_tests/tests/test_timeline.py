@@ -20,6 +20,7 @@ from helpers import (
     STUDIO,
     all_takes,
     check,
+    named,
     new_session,
     ok,
     png_bytes,
@@ -332,13 +333,34 @@ def test_add_clips_in_order(api, live, takes):
     assert [(c["take_id"], c["at"], c["in"], c["out"]) for c in clips(tl, 1)] == [
         (a, 0, 0, 49 / 24), (b, 49 / 24, 0, 49 / 24)]  # fmt: skip
     r = api.post(f"{TL}/{tl['id']}/clips", json={"take_ids": [a, img], "track": "A2"})
-    assert (r.status_code, r.json()["detail"]) == (
+    assert (r.status_code, r.json()["detail"]) == (  # 1.132: the refusal names the take and says what to do
         422,
-        "take_ids[1]: an image cannot go on an audio track",
+        f"take_ids[1]: take {named(api, img)} is an image; put it on V1",
     )
     r = api.post(f"{TL}/{tl['id']}/clips", json={"take_ids": [NO_SUCH_ID]})
     assert (r.status_code, r.json()["detail"]) == (422, f"take_ids[0]: take {NO_SUCH_ID} not found")
     assert get(api, tl)["revision"] == tl["revision"]  # refusals store nothing
+
+
+def test_audio_tail_on_a2(api, live, takes):
+    """alpha.11 row 5 (API 1.132): an audio-track clip may run past the sequence's end — a music or voiceover
+    tail, trimmed at export; the picture stays its length. From 1.135 one starting at or after the end is
+    past_end, the refusal naming the take."""
+    a, b = live["v24a"]["id"], live["v24b"]["id"]
+    tl = create(api, take_ids=[a])
+    tl = edit(api, tl, {"op": "add_track"}, takes)
+    tl = ok(api.post(f"{TL}/{tl['id']}/clips", json={"take_ids": [b], "track": "A2"}))
+    assert [(c["at"], c["in"], c["out"]) for c in clips(tl, 1)] == [(0, 0, 49 / 24)]
+    tl = edit(api, tl, {"op": "trim", "clip": clips(tl, 1)[0]["id"], "edge": "out", "delta": -1.0}, takes)
+    tl = ok(api.post(f"{TL}/{tl['id']}/clips", json={"take_ids": [a], "track": "A2"}))
+    (c,) = clips(tl, 1)[1:]
+    assert (c["at"], c["in"], c["out"]) == (25 / 24, 0, 49 / 24)  # ends past the picture: kept (1.132)
+    assert tl["duration_s"] == 49 / 24  # the tail does not lengthen the sequence
+    r = api.post(f"{TL}/{tl['id']}/clips", json={"take_ids": [a], "track": "A2"})  # it would start at 74/24
+    assert r.status_code == 422, r.text
+    (p,) = r.json()["problems"]
+    assert p["code"] == "past_end" and p["message"].startswith("take ") and "starts after the picture ends" in p["message"]
+    assert ok(api.get(f"{TL}/{tl['id']}"))["revision"] == tl["revision"]
 
 
 # ---------------------------------------------------------------- edits

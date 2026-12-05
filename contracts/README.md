@@ -1780,7 +1780,8 @@ unchanged; a video never fills them.
   declared, `thumb_url` = the file. The runner reads the file itself (a declared length that lies fails the run, never
   more). From 1.30 an audio take made by a run (Voices: `<output_prefix><n>.wav`) goes everywhere an audio upload
   does: media params and rows accepting audio, offers ("Use in…"), `media_fit`. From 1.32 audio takes are clips on the audio tracks A2–A9 (Timeline rules; on V1 `wrong_track`, `POST
-  …/clips`: 422 `take_ids[0]: an audio take goes on an audio track` for the first take: `take_ids[<i>]` counts from 0, as
+  …/clips`: 422 `take_ids[0]: take <name> has no picture; put it on an audio track` for the first take (1.132: the refusal
+  names the take — its title in quotes when it has one, API 1.117 — and says what to do; `take_ids[<i>]` counts from 0, as
   every `…/clips` and `…/shots` text since 1.17 does; a rows item's `[<i>]` and a script's `line <n>` count from 1); 1.19's `… cannot go on the timeline yet` is gone.
 - **Rows of media** (API 1.22, M7 pack 3 step 2; `media_rows`, `fixtures/video/media-rows.json`). A `rows` item field
   may be a `media` param (registry `itemParam`; required in every item, never a wire; from 1.37 one with `optional:
@@ -4243,14 +4244,16 @@ The timeline's fifth generating action (beside New shot, take actions, Replace, 
   workflow's media must be audio (422 `New line needs a workflow whose media is audio`).
 - `slot {track, at, length, id?}`: a **placeholder** `{id, take_id: null, at: snap(at), hold: snap(length), shot
   {run_id}}` on that audio track (the playhead; `length` the client's estimate, the template's planned seconds);
-  normalize checks it like any audio clip (`overlap`, `past_end`: 422 `TimelineError`, nothing stored). `slot {clip}`
+  normalize checks it like any audio clip (`overlap`, from 1.135 `past_end`: 422 `TimelineError`, nothing stored;
+  1.132: a line may run past the sequence's end — the export trims it to the picture). `slot {clip}`
   redoes an audio clip ("Generate from this clip"): it gets the shot and keeps its take until the run's take arrives.
   422 `unknown track A4`, `New line needs an audio track` (V1), `unknown clip <id>`, `clip <id> is not on an audio
   track`; 409 `clip <id> already has a line running`. 202 `{timeline, run}` (`TimelineShot`), revision + 1.
 - **The result fills the slot** (studio, the projector's first take of the run): `fill` on an audio track = the whole
   take at the slot's `at` (`in` 0, `out` its length), appended to `alternatives`, `shot` removed; a take that would run
-  into the next clip of its track is cut at that clip's start, one past the sequence's end at the end (with V1 clips;
-  `t_apply`), so a fill never fails. A failed run keeps the placeholder (`status: failed`, `error`: the board's "New line
+  into the next clip of its track is cut at that clip's start; with V1 clips, an audio-track clip the fill displaced
+  (it ended inside the old picture, now past the new end) is cut at the new end, one starting at or after the new end
+  goes (`past_end`), and a tail already past the old end keeps its length (1.135; `t_apply`), so a fill never fails. A failed run keeps the placeholder (`status: failed`, `error`: the board's "New line
   failed · Retry · Remove"); a cancelled one **removes** the placeholder (an empty slot cannot stay on an audio track;
   a redone clip just loses the shot); undo's reconcile does the same. A placeholder is trimmed by `trim` (its hold, the
   start kept), moved by `move`, never split (`split_shot`), and plays nothing (`frame_at`).
@@ -4403,7 +4406,7 @@ Numbers in fixtures compare by value (1 = 1.0).
 | `no_audio` | a video take without sound on an audio track (an audio take always has sound) |
 | `at_required` | an audio-track clip without `at` |
 | `overlap` | an audio clip starting (in samples) before the previous one on its track ends |
-| `past_end` | an audio clip ending after the sequence (with V1 clips) |
+| `past_end` | (1.135) an audio-track clip starting at or after the sequence's end (in samples, with V1 clips); one starting before it may run past the end (1.132: a music or voiceover tail — the export trims it to the picture, its `fade_out` placed at the picture's end) |
 | `dissolve_track` | a `transition_in` on an audio track |
 | `dissolve_first` | on V1's first clip |
 | `dissolve_gap` | this clip or the previous one is an empty slot |
@@ -4495,7 +4498,7 @@ Numbers in fixtures compare by value (1 = 1.0).
   characters; color red, orange, yellow, green, blue, purple), at most 200. Normalize snaps `at` to frames, sorts by
   `at` then id and leaves the list out when empty. Edits never move them (they mark sequence time). `marker {id, at,
   name?, color?}` puts one (a known id is replaced whole), `remove_marker {id}` (`unknown_marker`). An edit that
-  leaves one past the end is refused (`marker_past_end`), as an audio clip's `past_end`.
+  leaves one past the end is refused (`marker_past_end`).
 - **Snapping** (`snap_point`): a dragged edge or audio clip start lands on the nearest **cut** (0 and every clip's start
   and end on every track, the dragged clip's own excluded; a tie: the earlier cut) when it is within 6 screen pixels
   (`|cut − t| × px_per_s ≤ 6`), else on its frame. Moving a V1 clip reorders by midpoint (`drop_index`: the count of
@@ -5882,7 +5885,11 @@ The prompt is laid out so the provider's prompt cache hits (DeepSeek and OpenAI 
   `evt.assistant.step` of a turn, progress ones too, carries `usage`, the turn's last model call so far (its prompt
   tokens and the hits its reply reported, null when none); studio keeps it on the chat as `AssistantThread.usage`
   and sends the thread event when it changes. `AssistantStatus.provider.window` is the model's window. The
-  composer's model chip shows Context `<prompt> / <window>` (`152k / 1M`) with a bar and Cache `<hits / prompt>` (– when unknown).
+  composer's model chip shows Context `<prompt> / <window>` (`152k / 1M`) with a bar and Cache — from API 1.133
+  (owner, alpha.11 row 6: "the cahce is always 100%"): the model's 30-day rate from GET
+  `/v1/studio/admin/assistant/cache`, matched by the provider's `name` (from 1.133) and the model, labelled
+  `Cache 30d` — the turn's rate (`Cache`) as the fallback, when the admin cache has no row for it or the caller is not an admin (– when neither is
+  known). A cache-heavy turn reads ~100% because it is; the 30-day rate is the number the owner reads.
 - **Hits.** Each model call's row in `assistant_spend` keeps its provider, model, prompt tokens and the hits the
   reply reported (DeepSeek `prompt_cache_hit_tokens` with `prompt_cache_miss_tokens`, OpenAI
   `prompt_tokens_details.cached_tokens`, Anthropic `cache_read_input_tokens`); a reply that reports none is not
@@ -6045,7 +6052,10 @@ names a card kind), the card kinds (each asked by some action or tool; tags from
 every screen. An action is never named like an assistant tool (an mcp-only tool such as `pick` is helm mcp's own
 namespace) or a shell action; every screen route is a `navigate` target; a
 screen with `roles` registers only for them (`screen_actions`). The server's card kinds in assistant.schema.json are
-the tools' cards plus `delete` (Clear all); from 1.87 the tag `board` (`changes the board`) on Magic's `board_edit`.
+the tools' cards plus `delete` (Clear all; from 1.134 `delete_take` wears it too — the card names the take's title,
+kind and place, tag `can't be undone`, and its Yes runs the take's DELETE; owner, alpha.11 row 9: "I can't delete
+takes"; from 1.135 an untitled take's card is its kind and place, never its id, and the Yes is kept with the call as
+Magic's are, so a replayed Yes answers what the first did and deletes nothing twice); from 1.87 the tag `board` (`changes the board`) on Magic's `board_edit`.
 
 ### Assistant: the screen summary (API 1.118; plan 46 phase 1, owner 2026-11-29: "yes build it"; normative)
 

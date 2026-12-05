@@ -390,6 +390,7 @@ type AssistantStatus struct {
 // AssistantProvider names where the model runs.
 type AssistantProvider struct {
 	Title    string `json:"title"`
+	Name     string `json:"name"` // API 1.133: the provider's name (alpha.11 row 6): the chip's Cache matches the model's 30-day rate with it
 	Remote   bool   `json:"remote"`
 	Model    string `json:"model"`              // API 1.72
 	Window   int    `json:"window"`             // API 1.127: the model's chat window (AssistantSettings.window_tokens)
@@ -428,7 +429,7 @@ func (s *Service) assistantConfig(ctx context.Context, tx pgx.Tx) (AssistantStat
 		}
 		status.Enabled = true
 		level := modelThinking(p.Preset, model, p.Thinking)
-		status.Provider = &AssistantProvider{Title: cmp.Or(deref(p.Title), p.Name), Remote: p.Kind == "remote", Model: model,
+		status.Provider = &AssistantProvider{Title: cmp.Or(deref(p.Title), p.Name), Name: p.Name, Remote: p.Kind == "remote", Model: model,
 			Thinking: level, Window: s.window(ctx, set, p, model)}
 		status.Thinks = level != ""
 		status.Sees = modelSees(p.Preset, model)

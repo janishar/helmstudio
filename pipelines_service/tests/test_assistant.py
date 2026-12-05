@@ -49,6 +49,7 @@ class Tools:
         self.fail_once: set[str] = set()
         self.results: dict[str, dict] = {}
         self.errors: dict[str, dict] = {}  # tool → {error, code}: studio's refusal
+        self.delete_preview = {"title": "fox", "kind": "image", "place": "Rain project"}  # delete_take's (1.134)
 
     async def __call__(self, req: dict) -> dict:
         assert not schemas.tools_errors("request", req), schemas.tools_errors("request", req)
@@ -58,6 +59,10 @@ class Tools:
         if req["tool"] in self.fail_once:
             self.fail_once.discard(req["tool"])
             raise RuntimeError("studio went away")
+        if req["tool"] == "delete_take":  # API 1.134: the card's preview first, then the Yes deletes
+            if req.get("confirmed"):
+                return {"tool": req["tool"], "result": {"deleted": req["args"]["take_id"]}}
+            return {"tool": req["tool"], "preview": self.delete_preview}
         if req["tool"] == "look_at":
             res = {"run_id": str(uuid.uuid4()), "session_id": str(uuid.uuid4()), "workflow_id": "qwen-image-ask",
                    "host": "mac", "position": 2}  # fmt: skip
@@ -875,6 +880,52 @@ async def test_another_owners_input_delete_and_memory_are_refused(pool, fake):
     c.script(calls(("forget", {"id": str(uuid.uuid4())})), {"content": "Nothing to forget."})
     step = await c.say("forget that")
     assert not step["cards"] and step["done"]  # no card for an item that is not the owner's
+
+
+async def test_the_assistant_deletes_a_take_after_its_card(pool, fake):
+    """alpha.11 row 9 (API 1.134, owner: "I can't delete takes"): delete_take joins the assistant surface; its card
+    names the take (studio's preview), the Yes runs the delete through studio, Not now keeps it, a refusal reaches
+    the model."""
+    c = Chat(pool, fake)
+    c.tool_names = [*TOOLS, "delete_take"]
+    tid = str(uuid.uuid4())
+    c.script(calls(("delete_take", {"take_id": tid})), {"content": "Deleted."})
+    step = await c.say("delete the fox")
+    card = step["cards"][0]
+    assert (
+        card["kind"] == "delete"
+        and card["tags"] == ["can't be undone"]
+        and card["rows"]
+        == [
+            {"label": "Take", "value": "fox"},
+            {"label": "Kind", "value": "Image"},
+            {"label": "Place", "value": "Rain project"},
+        ]
+    )
+    preview = c.tools.asked[-1]
+    assert preview["tool"] == "delete_take" and preview["args"] == {"take_id": tid} and "confirmed" not in preview
+    step = await c.answer(card["id"])
+    assert step["lines"][0]["text"] == "Deleted the take"
+    assert c.tools.asked[-1]["confirmed"] is True
+    # Not now keeps the take: the call is cancelled, nothing confirmed
+    c.script(calls(("delete_take", {"take_id": tid})), {"content": "Kept."})
+    step = await c.say("delete it again")
+    step = await c.answer(step["cards"][0]["id"], "not_now")
+    assert step["done"] and "confirmed" not in c.tools.asked[-1]
+    # 1.135: an untitled take's card is its kind and place (studio sends no title, never the id)
+    c.tools.delete_preview = {"kind": "video", "place": "Rain project"}
+    c.script(calls(("delete_take", {"take_id": tid})), {"content": "Kept."})
+    step = await c.say("delete the untitled one")
+    assert step["cards"][0]["rows"] == [
+        {"label": "Kind", "value": "Video"},
+        {"label": "Place", "value": "Rain project"},
+    ]
+    step = await c.answer(step["cards"][0]["id"], "not_now")
+    # studio's refusal (another user's take, a gone one): the model hears it, no card
+    c.tools.errors["delete_take"] = {"error": "no such take", "code": "not_found"}
+    c.script(calls(("delete_take", {"take_id": tid})), {"content": "It is gone already."})
+    step = await c.say("delete it")
+    assert not step["cards"] and step["done"]
 
 
 # --- memory

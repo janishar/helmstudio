@@ -238,7 +238,7 @@ def t_normalize(doc: dict, takes: dict, previous: dict | None = None) -> tuple[d
                 if prev_end is not None and a < prev_end:
                     add("overlap", name, n["id"])
                 prev_end = max(e, prev_end or 0)
-                ends.append((name, n["id"], e))
+                ends.append((name, n["id"], a, e))
             for n, _ in clips:  # 1.106: fades clamped; a crossfade into the clip on its end frame, else dropped
                 ln = t_len(n, "video", g, audio=True)
                 t_fades(n, ln, g)
@@ -254,11 +254,13 @@ def t_normalize(doc: dict, takes: dict, previous: dict | None = None) -> tuple[d
     v1 = out[0]["clips"]
     if v1:
         frames = g.f(v1[-1]["at"]) + t_len(v1[-1], t_kind(v1[-1], takes), g)
-        for name, cid, e in ends:
-            if e > g.smp(g.s(frames)):
+        for name, cid, a, _ in ends:
+            # alpha.11 row 5: an audio-track clip may run past the picture's end (a music or voiceover tail; the
+            # export trims it to the picture); from 1.135 one starting at or after the end is past_end.
+            if a >= g.smp(g.s(frames)):
                 add("past_end", name, cid)
     else:
-        frames = max([g.f(e / g.sr) for _, _, e in ends], default=0)
+        frames = max([g.f(e / g.sr) for _, _, _, e in ends], default=0)
     marks, mids = [], set()  # 1.50: markers, snapped to frames, sorted by time then id; none = no `markers`
     if len(doc.get("markers", [])) > T_MAX_MARKERS:
         add("too_many_markers")
@@ -996,7 +998,7 @@ def t_overwrite(d: dict, t: dict, i: int, op: dict, takes: dict, g: Grid) -> dic
 def t_apply(doc: dict, op: dict, takes: dict) -> dict:
     """An edit, then normalize against the edited document as the previous revision. `fill` then drops a dissolve
     the new take cannot carry and cuts an audio-track clip a shorter V1 now ends inside (removed when it starts at
-    or after the end), so a fill never fails."""
+    or after the end; from 1.135 a tail already past the old end keeps its length), so a fill never fails."""
     raw = t_edit(doc, op, takes)
     if isinstance(raw, str):
         return {"error": raw}
@@ -1004,10 +1006,9 @@ def t_apply(doc: dict, op: dict, takes: dict) -> dict:
     if op["op"] == "canvas" and n:  # 1.113: what the new grid changed beyond the op, as the edit's warnings
         if warns := t_canvas(copy.deepcopy(doc), op, takes)[1]:
             return {"document": n, "warnings": warns}
-    if op["op"] == "fill" and probs:
+    if op["op"] == "fill":
         g = Grid(raw["target"])
         bad = {p[2] for p in probs if p[0] in ("dissolve_handles", "dissolve_length")}
-        past = {p[2] for p in probs if p[0] == "past_end"}
         for t in raw["tracks"][1:]:  # 1.32: a filled line running into the next clip of its track is cut at its start
             order = sorted(t["clips"], key=lambda c: g.smp(c["at"]))
             for prev, c in zip(order, order[1:]):
@@ -1017,13 +1018,20 @@ def t_apply(doc: dict, op: dict, takes: dict) -> dict:
         for c in raw["tracks"][0]["clips"]:
             if c["id"] in bad:
                 c.pop("transition_in", None)
-        for t in raw["tracks"][1:]:
-            for c in [c for c in t["clips"] if c["id"] in past]:
-                if (a := g.smp(c["at"])) >= end:
-                    t["clips"].remove(c)
-                elif "hold" in c:  # 1.32: a line placeholder (never longer than it is: it may be cut already)
+        # 1.135: a fill cuts only what it displaced. With V1 clips, an audio-track clip that ended inside the old
+        # picture and now runs past the new end is cut there; one starting at or after the new end goes
+        # (past_end); a tail (already past the old end) keeps its length, the export trims it.
+        old = g.smp(g.s(sum(t_len(c, t_kind(c, takes), g) for c in doc["tracks"][0]["clips"])))
+        was = {c["id"]: g.smp(c["at"]) + a_len(c, g) for t in doc["tracks"][1:] for c in t["clips"]}
+        for t in raw["tracks"][1:] if raw["tracks"][0]["clips"] else []:
+            t["clips"] = [c for c in t["clips"] if g.smp(c["at"]) < end]
+            for c in t["clips"]:
+                if was.get(c["id"], 0) > old:
+                    continue
+                a = g.smp(c["at"])
+                if "hold" in c:  # 1.32: a line placeholder (never longer than it is: it may be cut already)
                     c["hold"] = min(g.smp(c["hold"]), end - a) / g.sr
-                else:  # never past the out it has (a line cut at the next clip above stays cut)
+                elif "out" in c:  # never past the out it has (a line cut at the next clip above stays cut)
                     c["out"] = min(g.smp(c["out"]), g.smp(c["in"]) + end - a) / g.sr
         n, probs = t_normalize(raw, takes, doc)
     return {"document": n} if n else {"problems": probs}

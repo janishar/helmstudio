@@ -81,7 +81,7 @@ FOLD_TOKENS, DIGEST_MAX = 700, 2000
 RESULT_MAX = 32000
 CUT_HINTS = {"show_board": "read less (show_board blocks or lane)"}
 CHAT_KEEP = 400  # transcript entries kept in the thread; past half of it the chat folds too
-CARDS = ("look_at", "web_search", "forget")
+CARDS = ("look_at", "web_search", "forget", "delete_take")  # delete_take: studio answers its card's preview (API 1.134)
 # API 1.96: the built-in skill read on every Magic board, once per chat, without the model asking
 MAGIC_SKILL = "magic-director"
 # API 1.97: a call's line while it runs (short, present tense); done, the same words without the dots
@@ -1153,6 +1153,19 @@ class Assistant:
             return base | {"kind": "look", "title": f"Look at {n} take{'s' * (n != 1)}?",
                            "rows": [{"label": "Question", "value": a["question"][:300]}],
                            "tags": ["uses the GPU"], "take_ids": a["take_ids"]}, None  # fmt: skip
+        if c["name"] == "delete_take":  # API 1.134: studio answers the take's title, kind and place (its preview)
+            reply = await self.tool({"owner_id": s["owner_id"], "thread_id": s["thread_id"], "call_id": c["id"],
+                                     "tool": "delete_take", "args": a})  # fmt: skip
+            if "error" in reply:
+                return None, reply["error"]
+            p = reply["preview"]  # 1.135: an untitled take has no title (its kind and place say it)
+            rows = [{"label": "Take", "value": p["title"][:300]}] if p.get("title") else []
+            if p.get("kind"):
+                rows.append({"label": "Kind", "value": p["kind"].capitalize()})
+            if p.get("place"):
+                rows.append({"label": "Place", "value": p["place"][:300]})
+            return base | {"kind": "delete", "title": "Delete this take?", "rows": rows,
+                           "tags": ["can't be undone"]}, None  # fmt: skip
         it = await mem.find(self.store, s["owner_id"], a["id"])  # forget
         if not it:
             return None, "no such memory item"
@@ -1200,6 +1213,17 @@ class Assistant:
                 "status": "done",
                 "result": reply["result"],
                 "line": line | {"status": "running", "text": text},
+            }
+        if c["name"] == "delete_take":  # API 1.134: the Yes runs the take's DELETE through studio
+            reply = await self.tool({"owner_id": s["owner_id"], "thread_id": s["thread_id"], "call_id": c["id"],
+                                     "tool": "delete_take", "args": a, "confirmed": True})  # fmt: skip
+            if "error" in reply:
+                return {"status": "failed", "error": reply["error"],
+                        "line": line | {"status": "failed", "text": f"Could not delete · {reply['error']}"[:300]}}  # fmt: skip
+            return {
+                "status": "done",
+                "result": reply["result"],
+                "line": line | {"status": "done", "text": "Deleted the take"},
             }
         it = await mem.find(self.store, s["owner_id"], a["id"])  # forget
         gone = await mem.delete(self.store, s["owner_id"], a["id"])
