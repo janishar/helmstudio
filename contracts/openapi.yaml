@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.132.0
+  version: 1.133.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -8148,6 +8148,7 @@ components:
               additionalProperties: false
               properties:
                 title: {type: string, description: '`DeepSeek`'}
+                name: {type: string, description: 'from 1.133: the provider''s name (its `name` on the Admin Providers screen): the chip''s Cache matches the model''s 30-day rate on GET /v1/studio/admin/assistant/cache with it (contracts/README.md, Assistant: context and cache)'}
                 remote: {type: boolean, description: 'true: your messages leave this machine (the notice shows first)'}
                 model: {type: string, description: 'from 1.72: the model it answers with (`deepseek-chat`)'}
                 thinking: {type: string, maxLength: 24, description: 'from 1.127: the model''s thinking level as `thinks` resolves it (`high`; `on` when it always thinks); absent when it does not think (contracts/README.md, Assistant: Thinks)'}

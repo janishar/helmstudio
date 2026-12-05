@@ -111,6 +111,7 @@ func TestAssistantSettings(t *testing.T) {
 	status := e.call(userA, "GET", "/v1/studio/assistant/threads", nil, 200)["status"].(map[string]any)
 	if status["enabled"] != true || status["web_search"] != "brave" || status["thinks"] != false ||
 		status["provider"].(map[string]any)["remote"] != false || status["provider"].(map[string]any)["title"] != "ollama" ||
+		status["provider"].(map[string]any)["name"] != "ollama" || // 1.133: the chip's Cache matches the 30-day rate with it
 		status["provider"].(map[string]any)["thinking"] != nil || status["provider"].(map[string]any)["window"] != float64(262144) {
 		t.Fatal(status)
 	}

@@ -8364,6 +8364,8 @@ export interface components {
             provider: {
                 /** @description `DeepSeek` */
                 title: string;
+                /** @description from 1.133: the provider's name (its `name` on the Admin Providers screen): the chip's Cache matches the model's 30-day rate on GET /v1/studio/admin/assistant/cache with it (contracts/README.md, Assistant: context and cache) */
+                name?: string;
                 /** @description true: your messages leave this machine (the notice shows first) */
                 remote: boolean;
                 /** @description from 1.72: the model it answers with (`deepseek-chat`) */

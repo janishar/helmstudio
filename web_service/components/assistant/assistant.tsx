@@ -279,6 +279,29 @@ export function useAssistant(me: S<"User"> | null) {
     };
   }, [me, rev, setOpen]);
 
+  // the chip's Cache: the model's 30-day rate from the admin cache endpoint (an admin only; anyone else, or no
+  // row for it, falls back to the turn's rate). Read with the status and again when the Assistant page saves;
+  // keyed by provider and model, so a switch shows the fallback until its own row lands.
+  const provider = status?.provider;
+  const [cache, setCache] = useState<{ key: string; rate: number | null } | null>(null);
+  useEffect(() => {
+    if (!status?.can_set_up || !provider?.name || !provider.model) return;
+    const key = `${provider.name}/${provider.model}`;
+    let stop = false;
+    ok(api.GET("/v1/studio/admin/assistant/cache"))
+      .then((c) => {
+        if (!stop) setCache({ key, rate: c.models.find((m) => `${m.provider}/${m.model}` === key)?.hit_rate ?? null });
+      })
+      .catch(() => {
+        if (!stop) setCache({ key, rate: null });
+      });
+    return () => {
+      stop = true;
+    };
+  }, [status, provider, rev]);
+  const modelKey = provider?.name && provider.model ? `${provider.name}/${provider.model}` : null;
+  const cacheRate = cache && modelKey === cache.key ? cache.rate : null;
+
   // a cap notice is checked against the caps read after it (the admin may have raised or lowered them since the
   // status was read): until that read, the notice alone decides
   const capId = capNoticeId(view?.entries);
@@ -722,6 +745,8 @@ export function useAssistant(me: S<"User"> | null) {
     reg,
     cid,
     status,
+    /** the model's 30-day cache rate (an admin's; null: no row for it or not an admin — the chip falls back to the turn's rate) */
+    cacheRate,
     capLimits: capId === capRead ? status?.limits : undefined,
     enabled,
     ready,
@@ -3157,9 +3182,11 @@ function Drawer({ a }: { a: AssistantApi }) {
                 </span>
                 <span>Cache</span>
                 <code>
-                  {t?.usage?.hit_tokens != null && t.usage.prompt_tokens > 0
-                    ? `${Math.round((100 * t.usage.hit_tokens) / t.usage.prompt_tokens)}%`
-                    : "–"}
+                  {a.cacheRate != null
+                    ? `${Math.round(100 * a.cacheRate)}%` // alpha.11 row 6: the model's 30-day rate, not the cache-heavy turn's
+                    : t?.usage?.hit_tokens != null && t.usage.prompt_tokens > 0
+                      ? `${Math.round((100 * t.usage.hit_tokens) / t.usage.prompt_tokens)}%`
+                      : "–"}
                 </code>
               </div>
             )}

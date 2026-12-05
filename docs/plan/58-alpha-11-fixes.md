@@ -4,7 +4,7 @@
 
 ## 58. The six fixes of 0.1.0-alpha.11
 
-Status: row 5 built 2026-12-05 (API 1.132); rows 6, 9, 8, 1 and 7 remain. Plan, 2026-12-04, on branch
+Status: rows 5 and 6 built 2026-12-05 (API 1.132, 1.133); rows 9, 8, 1 and 7 remain. Plan, 2026-12-04, on branch
 `fix/alpha-11` (off `alpha.11`). Owner: "create a new fix branch and plan fixes" (2026-12-04). The rows are
 [docs/release/0.1.0-alpha.11.md](../release/0.1.0-alpha.11.md) 1, 5, 6, 7, 8 and 9; the features 2, 3 and 4 are
 planned separately. One row at a time, each with its own gates and commit; the full suite once at the end (CLAUDE.md).
@@ -98,6 +98,17 @@ Owner: "the cahce is always 100%".
   table.
 - Gates: pipelines_service `make test lint`, studio_service `make test lint` if touched, web vitest,
   `make contracts-check`.
+- **Measured 2026-12-05 (P0, read-only on the dev stack).** `assistant_spend`, 30 days: claude-code-bridge →
+  claude-sonnet 218 calls, 91.2% hits; deepseek 1 call, 0%. The numbers are real — the chip reads the turn's last
+  call, which on a cache-heavy turn is ~100% by truth. The mapping is correct (scout: compute and display read
+  correct end to end). So P1 is open point 2(a), the owner's: the chip shows the model's 30-day rate.
+- **Built 2026-12-05 (API 1.133).** `AssistantStatus.provider.name` (new, from 1.133) lets the chip match the
+  model's row on GET `/v1/studio/admin/assistant/cache`; the chip's Cache shows that 30-day rate for an admin,
+  the turn's rate as the fallback (no row, or not an admin — the endpoint is admin-only), – when neither is
+  known. openapi 1.133.0, README ("Assistant: context and cache", the chip bullet), studio `assistantConfig`
+  sets `Name` (test asserts it), web `useAssistant` reads the cache with the status and `refresh`, vitest: the
+  admin's chip reads 91% where the turn's reads 100%, matched by provider name and model. The admin table and
+  `cache_hits` are unchanged (its pytest branches already covered, test_assistant.py:1654).
 
 ### 58.3 Row 9 — the Assistant cannot delete takes (Fix)
 

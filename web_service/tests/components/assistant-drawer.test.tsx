@@ -61,15 +61,28 @@ const ME = "tabA00000001";
 const T = "11111111-2222-4333-8444-555555555555";
 const id = (n: number, turn = 1) => `${T}:${turn}:${n}`;
 const user = { id: "u1", email: "u@x.test", name: "U", roles: ["user"] } as unknown as S<"User">;
-const status = (remote = false, thinks = false, model?: string, thinking?: string): S<"AssistantStatus"> => ({
+const status = (
+  remote = false,
+  thinks = false,
+  model?: string,
+  thinking?: string,
+  admin = false,
+): S<"AssistantStatus"> => ({
   enabled: true,
   set_up: true,
-  can_set_up: false,
+  can_set_up: admin,
   first_launch: false,
   tools: [],
   thinks,
   sees: false,
-  provider: { title: "DeepSeek", remote, model, window: 200000, ...(thinking ? { thinking } : {}) },
+  provider: {
+    title: "DeepSeek",
+    remote,
+    model,
+    window: 200000,
+    ...(thinking ? { thinking } : {}),
+    ...(admin ? { name: "deepseek" } : {}),
+  },
   web_search: null,
   limits: {
     model_calls_per_day: 200,
@@ -104,22 +117,27 @@ function serve({
   thinks = false,
   model,
   thinking,
+  admin = false,
   existing,
   entries = [],
+  extraGet = {},
 }: {
   remote?: boolean;
   thinks?: boolean;
   model?: string;
   thinking?: string;
+  admin?: boolean;
   existing?: S<"AssistantThread">;
   entries?: S<"AssistantEntry">[];
+  extraGet?: Record<string, (init: { params?: unknown; body?: unknown }) => { status?: number; data?: unknown }>;
 } = {}) {
   const posts: S<"AssistantPost">[] = [];
   answer("GET", {
     "/v1/studio/assistant/threads": () => ({
-      data: { status: status(remote, thinks, model, thinking), threads: existing ? [existing] : [] },
+      data: { status: status(remote, thinks, model, thinking, admin), threads: existing ? [existing] : [] },
     }),
     "/v1/studio/assistant/threads/{thread_id}": () => ({ data: { ...existing, entries } }),
+    ...extraGet,
   });
   answer("POST", {
     "/v1/studio/assistant/threads": ({ body }) => ({
@@ -1394,6 +1412,36 @@ describe("steer while it answers (board frame 8)", () => {
     await waitFor(() => expect(within(card).getByText("157k / 200k")).toBeTruthy());
     expect(within(card).getByText("90%")).toBeTruthy();
     expect((card.querySelector(".bar i") as HTMLElement).style.width).toBe("78.5%");
+  });
+
+  it("the model chip's Cache reads the model's 30-day rate for an admin (alpha.11 row 6)", async () => {
+    serve({
+      model: "deepseek-chat",
+      admin: true,
+      existing: thread({ usage: { prompt_tokens: 100, hit_tokens: 100 } }),
+      extraGet: {
+        "/v1/studio/admin/assistant/cache": () => ({
+          data: {
+            days: 30,
+            models: [
+              { provider: "other", model: "deepseek-chat", calls: 5, prompt_tokens: 100, hit_tokens: 0, hit_rate: 0 },
+              {
+                provider: "deepseek",
+                model: "deepseek-chat",
+                calls: 218,
+                prompt_tokens: 1000,
+                hit_tokens: 912,
+                hit_rate: 0.912,
+              },
+            ],
+          },
+        }),
+      },
+    });
+    await openDrawer();
+    fireEvent.click((await screen.findByText("deepseek-chat")).closest("button")!);
+    const card = await screen.findByRole("dialog", { name: "Model" });
+    await waitFor(() => expect(within(card).getByText("91%")).toBeTruthy()); // the 30-day rate, not the turn's 100%
   });
 
   it("the chip's window reads 1M (API 1.127: Claude's real window)", () => {
