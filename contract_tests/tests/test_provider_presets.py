@@ -38,6 +38,28 @@ def test_a_preset_fetch_takes_only_a_key_file(api, admin):
     assert isinstance(got["models"], list)
 
 
+def test_the_generic_openai_compatible_preset(admin):
+    """alpha.11 row 12: a Local preset for any OpenAI-compatible server (Splash, vLLM, oMLX): after llama-server, no
+    models (Fetch fills them), no key file of its own, no vision rule; its Fetch takes an optional key file (a server
+    such as Splash wants a Bearer key) and asks only the preset's URL."""
+    got = {p["id"]: p for p in ok(admin.get(PRESETS))["presets"]}
+    ids = list(got)
+    assert ids.index("openai-compatible") == ids.index("llama-server") + 1
+    p = got["openai-compatible"]
+    assert p["kind"] == "server" and p["title"] == "OpenAI-compatible" and p["models"] == []
+    assert p["base_url"] == "http://host.docker.internal:8000/v1"
+    assert "key_secret" not in p and "vision" not in p and "thinking" not in p
+    for body in ({}, {"key_secret": KEY_SECRET}):  # the host's port 8000, if anything
+        got = ok(admin.post(f"{PRESETS}/openai-compatible/models", json=body))
+        assert got["failure"] in (None, "network", "refused", "answer"), got
+        assert isinstance(got["models"], list)
+    r = admin.post(
+        f"{PRESETS}/openai-compatible/models",
+        json={"base_url": "http://host.docker.internal:9000/v1"},
+    )
+    assert r.status_code == 422, r.text
+
+
 def test_a_saved_provider_fetches_through_its_test(admin):
     t = tag()
     with provider(admin, f"srv-{t}", server_body(f"m-{t}")) as name:

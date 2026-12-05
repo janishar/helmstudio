@@ -2991,7 +2991,8 @@ a local model (`model_media`): server and remote calls carry **text only** in 1.
 - **Presets** (API 1.51; plan 25): `providers/presets.json` (shape `providers/presets.schema.json`; check.py also
   checks unique ids, a remote preset https to a public host, a server preset on `host.docker.internal`, a loopback or
   a private literal, and each preset as a `ProviderPut` body) holds the common providers: local Ollama, LM Studio,
-  llama-server (no models: Fetch fills them) and remote DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, Groq,
+  llama-server, OpenAI-compatible (any server with `/v1/models`: Splash, vLLM, oMLX; port 8000, no vision rule) (no
+  models: Fetch fills them) and remote DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, Groq,
   Mistral (`key_secret` = the id). Studio embeds it; `GET /v1/studio/admin/provider-presets` (`ProviderPresetList`,
   admin only) serves it with `remote_enabled`. A preset only **fills** the admin's form (kind, name, title, base URL,
   models, key file, `compat`); saving is the usual PUT, which keeps `preset` (display only) and `compat`; a saved

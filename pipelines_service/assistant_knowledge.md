@@ -110,7 +110,7 @@ Studio objects:
 
 Model providers:
 - Local models run on the user's hosts (everything above). Remote or local LLM servers (DeepSeek, OpenAI,
-  Anthropic, Gemini, OpenRouter, Groq, Mistral, Ollama, LM Studio, llama-server...) are set in Hub > Providers
+  Anthropic, Gemini, OpenRouter, Groq, Mistral, Ollama, LM Studio, llama-server, any OpenAI-compatible server...) are set in Hub > Providers
   (key, models, default, thinking level) and only power text jobs: this assistant, pipeline agents,
   session names. They never make images, video or sound.
 

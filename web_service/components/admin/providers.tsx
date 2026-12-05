@@ -546,10 +546,11 @@ function ProviderPanel({
           <Info>
             Pick a preset to fill the form; every field stays editable. Models load from the
             provider: tick the ones to use, pick the default and each one&apos;s thinking. A local
-            server is any OpenAI-compatible endpoint you run (Ollama, LM Studio, llama-server) on a
-            loopback or private address; the host keeps its memory reserved. A remote provider is
-            https and needs the deployment&apos;s remote switch. Paste its key under Key file: it is
-            checked with the provider, saved to that file on the server and never shown again.
+            server is any OpenAI-compatible endpoint you run (Ollama, LM Studio, llama-server,
+            Splash, vLLM…) on a loopback or private address; the host keeps its memory reserved. A
+            remote provider is https and needs the deployment&apos;s remote switch. Paste its key
+            under Key file: it is checked with the provider, saved to that file on the server and
+            never shown again.
           </Info>
         </h2>
         <div className="flex min-w-0 flex-col gap-1.5">

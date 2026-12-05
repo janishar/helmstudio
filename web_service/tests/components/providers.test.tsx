@@ -126,6 +126,30 @@ describe("ProvidersAdmin", () => {
     await waitFor(() => expect(asked()).toBe(before + 1), { timeout: 2000 });
   });
 
+  it("OpenAI-compatible (row 12): Local, a server form, an optional key file Fetch sends", async () => {
+    serve(false);
+    const post = answer("POST", {
+      "/v1/studio/admin/provider-presets/{id}/models": () => fetchOk(["qwen-local"]),
+    });
+    render(<ProvidersAdmin />);
+    await pick("OpenAI-compatible");
+    expect(
+      (screen.getByRole("option", { name: "OpenAI-compatible" }) as HTMLOptionElement).disabled,
+    ).toBe(false);
+    expect(value("Name")).toBe("openai-compatible");
+    expect(value("Base URL")).toBe("http://host.docker.internal:8000/v1");
+    expect(value("Key file (optional)")).toBe("");
+    fireEvent.change(screen.getByLabelText("Key file (optional)"), { target: { value: "splash" } });
+    expect(await screen.findByText("Found", {}, { timeout: 2000 })).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        post.mock.calls.some(
+          (c) => (c[1] as { body?: object }).body?.["key_secret" as never] === "splash",
+        ),
+      ).toBe(true),
+    );
+  });
+
   it("a missing key file says where to put it", async () => {
     serve(true, false);
     render(<ProvidersAdmin />);
@@ -241,7 +265,9 @@ describe("ProvidersAdmin", () => {
       "Use deepseek-v4-pro",
       "Use deepseek-x0",
     ]);
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search models" }), { target: { value: "x1" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search models" }), {
+      target: { value: "x1" },
+    });
     expect(screen.getByText("15 found · 5 match · chosen first")).toBeTruthy();
     expect(within(models()).getAllByRole("checkbox")).toHaveLength(5);
   });

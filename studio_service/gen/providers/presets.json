@@ -46,6 +46,15 @@
       "note": "Default port 9931: change the port if you started it with --port. A key file is optional (--api-key)."
     },
     {
+      "id": "openai-compatible",
+      "title": "OpenAI-compatible",
+      "kind": "server",
+      "base_url": "http://host.docker.internal:8000/v1",
+      "models": [],
+      "docs": "https://platform.openai.com/docs/api-reference/models/list",
+      "note": "Any server with /v1/models (Splash, vLLM, oMLX…). Set its port; a key file if it asks for one."
+    },
+    {
       "id": "deepseek",
       "title": "DeepSeek",
       "kind": "remote",
