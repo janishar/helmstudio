@@ -620,5 +620,7 @@ Next answers go here:
   container's internal network only (NATS and the store, through the service, never from the scripts), CPU, memory,
   time and disk caps per job, and a fresh folder per job. Escape tests cover a script reaching the network, the
   store's key, another job's folder or the host.
+- **2026-12-06, Generate key on long shots:** over 10 min of render the key shows the render time and tokens
+  ("render ≈ 1 h 35 min · 600k tokens"), not the total (owner: "Keep render time").
 
 -
