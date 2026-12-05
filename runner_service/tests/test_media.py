@@ -13,7 +13,8 @@ import types
 from pathlib import Path
 
 import pytest
-from botocore.exceptions import ConnectionClosedError
+from boto3.exceptions import S3UploadFailedError
+from botocore.exceptions import ClientError, ConnectionClosedError
 from conftest import CONTRACTS, FakeJS, FakeKV, FakeMsg, FakeStore
 from PIL import Image
 
@@ -548,6 +549,55 @@ async def test_an_upload_that_never_lands_fails_the_job_after_three_tries(clips,
     assert "ConnectionClosedError" in end["failure"]["detail"]
     assert store.uploads == 3 and store.reads == [f"{U}runs/a/1/0.mp4"]
     assert list(tmp_path.iterdir()) == []
+
+
+def _client_error(status: int, code: str) -> ClientError:
+    return ClientError({"Error": {"Code": code}, "ResponseMetadata": {"HTTPStatusCode": status}}, "PutObject")
+
+
+def _wrapped(status: int, code: str) -> S3UploadFailedError:
+    """What boto3's upload_file raises: S3UploadFailedError while handling the ClientError."""
+    try:
+        raise _client_error(status, code)
+    except ClientError:
+        try:
+            raise S3UploadFailedError("Failed to upload")
+        except S3UploadFailedError as e:
+            return e
+
+
+def test_only_an_upload_that_can_land_later_is_retried():
+    """Review of row 7: a dropped connection, a 5xx, a 429 or a throttle retries; a 403, a missing bucket or a
+    local error fails at once — also when boto3 wraps the ClientError in S3UploadFailedError."""
+    assert media_jobs.retryable(ConnectionClosedError(endpoint_url="https://s3.example", error={}))
+    assert media_jobs.retryable(_client_error(503, "ServiceUnavailable"))
+    assert media_jobs.retryable(_client_error(429, "TooManyRequests"))
+    assert media_jobs.retryable(_client_error(400, "RequestTimeout"))
+    assert media_jobs.retryable(_wrapped(500, "InternalError"))
+    assert not media_jobs.retryable(_client_error(403, "AccessDenied"))
+    assert not media_jobs.retryable(_wrapped(404, "NoSuchBucket"))
+    assert not media_jobs.retryable(FileNotFoundError("export.mp4"))
+
+
+async def test_a_refused_upload_fails_at_once(clips, monkeypatch):
+    """A 403 is not retried: one attempt, the job fails, the render ran once."""
+    monkeypatch.setattr(media_jobs, "UPLOAD_BACKOFF", (0.01, 0.01))
+
+    class Denied(FakeStore):
+        def __init__(self) -> None:
+            super().__init__()
+            self.uploads = 0
+
+        async def upload(self, key, path, content_type):
+            self.uploads += 1
+            raise _wrapped(403, "AccessDenied")
+
+    store = Denied()
+    store.objects[f"{U}runs/a/1/0.mp4"] = (clips["a"], "video/mp4")
+    ex = {"mode": "conform", "frames": 24, "samples": 48000,
+          "args": [*HEAD, "-i", "{in:0}", "-vf", CONFORM, "{venc}", *TAIL]}  # fmt: skip
+    end = (await run(command([("runs/a/1/0.mp4", "video")], ex), store))[-1]["data"]
+    assert end["status"] == "failed" and store.uploads == 1 and store.reads == [f"{U}runs/a/1/0.mp4"], end
 
 
 def test_venc_per_encoder_and_nvenc_only_when_it_encodes(monkeypatch):

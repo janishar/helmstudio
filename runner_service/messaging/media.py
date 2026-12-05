@@ -28,6 +28,8 @@ import time
 from fractions import Fraction
 from pathlib import Path
 
+from botocore.exceptions import ClientError, HTTPClientError
+from botocore.exceptions import ConnectionError as BotoConnectionError
 from PIL import Image
 
 from config import ENV, HOST
@@ -57,6 +59,23 @@ DEADLINE_BASE, DEADLINE_PER_FRAME, DEADLINE_MAX = (
 )  # seconds: how long ffmpeg may run
 UPLOAD_TRIES = 3  # attempts at the final upload: a link that drops at the end of a long export retries the upload…
 UPLOAD_BACKOFF = (5.0, 20.0)  # …seconds before attempts 2 and 3, never the render (alpha.11 row 7)
+THROTTLES = {"SlowDown", "Throttling", "ThrottlingException", "RequestTimeout", "TooManyRequestsException"}
+
+
+def retryable(e: BaseException | None) -> bool:
+    """Whether a failed upload may land on another try: a dropped or timed-out connection, a 5xx, a 429 or a
+    throttle; never a refusal that stays (403, a missing bucket) or a local error. boto3's S3UploadFailedError is
+    raised while handling the ClientError it came from, so the chain is walked."""
+    while e is not None:
+        if isinstance(e, (HTTPClientError, BotoConnectionError)):
+            return True
+        if isinstance(e, ClientError):
+            status = e.response.get("ResponseMetadata", {}).get("HTTPStatusCode") or 0
+            return status >= 500 or status == 429 or e.response.get("Error", {}).get("Code") in THROTTLES
+        e = e.__cause__ or e.__context__
+    return False
+
+
 IMAGE_EXT = {"png": "png", "mjpeg": "jpg", "webp": "webp", "bmp": "bmp", "tiff": "tif"}
 
 
@@ -184,14 +203,15 @@ class MediaJobs:
     async def _upload(self, key: str, path: Path, content_type: str, cancel: asyncio.Event) -> tuple[int, str]:
         """The rendered file at `path` to `key` (alpha.11 row 7): at most UPLOAD_TRIES attempts, UPLOAD_BACKOFF
         apart — a connection that drops at the end of a long export retries the upload alone, never the render, and
-        the verified output stays on disk until the upload lands. A cancel between attempts ends it."""
+        the verified output stays on disk until the upload lands; a permanent refusal fails at once (retryable). A
+        cancel between attempts ends it."""
         for attempt in range(UPLOAD_TRIES):
             if cancel.is_set():
                 raise Cancelled
             try:
                 return await self.store.upload(key, path, content_type)
-            except Exception:
-                if attempt == UPLOAD_TRIES - 1:
+            except Exception as e:
+                if attempt == UPLOAD_TRIES - 1 or not retryable(e):
                     raise
                 wait = UPLOAD_BACKOFF[min(attempt, len(UPLOAD_BACKOFF) - 1)]
                 log.warning(
