@@ -232,3 +232,23 @@ func TestExportOff(t *testing.T) {
 		t.Fatalf("inputs %v args %s", job.Inputs, all)
 	}
 }
+
+// TestExportTailFade: a sound tail past the picture's end (1.132) fades out at the picture's end, not past it where
+// the final atrim would cut the fade away (1.135).
+func TestExportTailFade(t *testing.T) {
+	id := func(s string) *string { return &s }
+	takes := map[string]Take{"A": {Kind: "video", DurationS: 2, HasAudio: true}, "M": {Kind: "audio", DurationS: 3, HasAudio: true}}
+	doc, probs := Normalize(Doc{Target: Target{Width: 256, Height: 128, FPS: 24, SampleRate: 48000}, Tracks: []Track{
+		{Kind: "video", Clips: []Clip{{ID: "a", TakeID: id("A"), In: new(0.0), Out: new(1.0)}}},
+		{Kind: "audio", Clips: []Clip{{ID: "m", TakeID: id("M"), In: new(0.0), Out: new(3.0), At: new(0.0), FadeOut: new(0.75)}}}}}, takes, nil)
+	if probs != nil {
+		t.Fatal(probs)
+	}
+	job, err := BuildExport(*doc, takes, map[string]string{"A": "u/o/a.mp4", "M": "u/o/m.wav"}, ExportPlan(*doc, takes))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if all := strings.Join(job.Args, " "); !strings.Contains(all, "afade=t=out:st=0.25:d=0.75:curve=tri") || strings.Contains(all, "st=2.25") {
+		t.Fatalf("the tail's fade is not at the picture's end:\n%s", all)
+	}
+}

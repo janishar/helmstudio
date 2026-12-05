@@ -2972,7 +2972,8 @@ export interface paths {
          * @description Applies the `add` edit to the current revision (so a gallery action never holds a revision) and stores revision
          *     + 1. V1 (default): a video take whole (`in` 0, `out` its length), an image take held 3 s. An audio track
          *     (`track: A2`…): a video take's sound or (from 1.32) an audio take, whole, at the track's end (from 1.132 it may
-         *     run past the sequence's end — a music or voiceover tail, trimmed at export). 422 `take_ids[2]: take <id> not found`,
+         *     run past the sequence's end — a music or voiceover tail, trimmed at export; from 1.135 one that would start at
+         *     or after the end is `past_end`). 422 `take_ids[2]: take <id> not found`,
          *     `take_ids[1]: take <name> has no sound; put it on V1 or use a take with sound` (on an audio track),
          *     `take_ids[1]: take <name> is an image; put it on V1`, (1.32, replacing 1.19's
          *     `… an audio take cannot go on the timeline yet`) `take_ids[1]: take <name> has no picture; put it on an audio

@@ -239,6 +239,9 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 			if c.Take() == "" || c.Offline || *c.Mute || *t.Mute { // a line placeholder reads nothing
 				continue
 			}
+			if len(v1.Clips) > 0 && g.Smp(*c.At) >= g.Smp(g.S(doc.Frames)) { // 1.135: wholly past the picture (past_end)
+				continue
+			}
 			args = append(args, "-i", in(index[c.Take()]))
 			s := sound{input: next, start: *c.In, end: *c.Out, at: *c.At, gain: *t.GainDB + *c.GainDB,
 				music: duck != nil && takes[c.Take()].Sound == "music"}
@@ -268,6 +271,11 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 				s.outSt, s.outD = length-g.S(x.Frames)/2, g.S(x.Frames)/2
 			default:
 				s.outSt, s.outD = length-val(c.FadeOut), val(c.FadeOut)
+				// 1.135: a tail past the picture's end fades out at the end, where the final atrim cuts it
+				if room := g.S(doc.Frames) - *c.At; len(v1.Clips) > 0 && s.outD > 0 && room < length {
+					s.outD = min(s.outD, room)
+					s.outSt = room - s.outD
+				}
 			}
 			sounds = append(sounds, s)
 			next++

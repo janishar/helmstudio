@@ -211,7 +211,7 @@ export function normalize(
     }
   const ids = new Set<string>();
   const out: Track[] = [];
-  const ends: [string, string, number][] = [];
+  const ends: [string, string, number, number][] = [];
   const v1ids = new Set(tracks[0].clips.map((c) => c.id));
   tracks.forEach((t, ti) => {
     const name = ti === 0 ? "V1" : `A${ti + 1}`;
@@ -376,7 +376,7 @@ export function normalize(
         const e = a + aLen(n, g);
         if (prevEnd !== null && a < prevEnd) add("overlap", name, n.id);
         prevEnd = Math.max(e, prevEnd ?? 0);
-        ends.push([name, n.id, e]);
+        ends.push([name, n.id, a, e]);
       }
       for (const [n] of clips) {
         const ln = lenOf(n, "video", g, true);
@@ -402,10 +402,10 @@ export function normalize(
   if (v1.length) {
     const last = v1[v1.length - 1];
     frames = g.f(last.at!) + lenOf(last, kindOf(last, takes), g);
-    // alpha.11 row 5 (1.132): an audio-track clip may run past the picture's end (a music or voiceover tail);
-    // the export trims it to the picture. Only a V1 clip past the end is a problem.
-    for (const [name, cid, e] of ends) if (name === "V1" && e > g.smp(g.s(frames))) add("past_end", name, cid);
-  } else frames = Math.max(0, ...ends.map(([, , e]) => g.f(e / g.sr)));
+    // alpha.11 row 5: an audio-track clip may run past the picture's end (a music or voiceover tail; the export
+    // trims it to the picture); from 1.135 one starting at or after the end is past_end.
+    for (const [name, cid, a] of ends) if (a >= g.smp(g.s(frames))) add("past_end", name, cid);
+  } else frames = Math.max(0, ...ends.map(([, , , e]) => g.f(e / g.sr)));
   // 1.50: markers snapped to frames, sorted by time then id; none = no `markers`
   const marks: Marker[] = [];
   const mids = new Set<string>();
@@ -1342,7 +1342,7 @@ export type Applied =
 
 /** An edit, then normalize against the edited document as the previous revision (t_apply). `fill` then drops a
  * dissolve the new take cannot carry and cuts an audio-track clip a shorter V1 now ends inside (removed when it
- * starts at or after the end), so a fill never fails. */
+ * starts at or after the end; from 1.135 a tail already past the old end keeps its length), so a fill never fails. */
 export function apply(doc: Doc, op: Op, takes: Takes): Applied {
   const raw = edit(doc, op, takes);
   if (typeof raw === "string") return { error: raw };
@@ -1372,13 +1372,16 @@ export function apply(doc: Doc, op: Op, takes: Takes): Applied {
       if (bad.has(c.id)) delete c.transition_in;
       frames += lenOf(c, kindOf(c, takes), g);
     }
-    // alpha.11 row 5 (1.132): a fill moves the picture, so an audio-track clip that ran past the old end is cut
-    // at the new one (one starting at or after it goes). Computed here, not from past_end: an added clip keeps
-    // its tail (normalize allows it), but a fill trims what it displaces. In-bounds clips are untouched.
+    // 1.135: a fill cuts only what it displaced. With V1 clips, an audio-track clip that ended inside the old
+    // picture and now runs past the new end is cut there; one starting at or after the new end goes (past_end);
+    // a tail (already past the old end) keeps its length, the export trims it.
     const end = g.smp(g.s(frames));
-    for (const t of raw.tracks.slice(1)) {
+    const old = g.smp(g.s(doc.tracks[0].clips.reduce((f, c) => f + lenOf(c, kindOf(c, takes), g), 0)));
+    const was = new Map(doc.tracks.slice(1).flatMap((t) => t.clips.map((c) => [c.id, g.smp(c.at!) + aLen(c, g)])));
+    for (const t of raw.tracks[0].clips.length ? raw.tracks.slice(1) : []) {
       t.clips = t.clips.filter((c) => g.smp(c.at!) < end);
       for (const c of t.clips) {
+        if ((was.get(c.id) ?? 0) > old) continue;
         const a = g.smp(c.at!);
         if ("hold" in c) c.hold = Math.min(g.smp(c.hold!), end - a) / g.sr; // 1.32: a line placeholder
         else if ("out" in c) c.out = Math.min(g.smp(c.out!), g.smp(c.in!) + end - a) / g.sr; // never past its out
@@ -1766,7 +1769,7 @@ const WORDS: Record<string, string> = {
   dissolve_handles: "Not enough footage past the cut for that dissolve: trim the clips first.",
   dissolve_length: "The dissolve is longer than the clip.",
   overlap: "Clips on an audio track cannot overlap.",
-  past_end: "A clip ends past the end of the picture.", // 1.132: sound may run past the end (trimmed at export); V1 only
+  past_end: "A sound starts after the picture ends.", // 1.135: a tail may run past the end (trimmed at export)
   trim: "That trim is outside the take.",
   hold: "A still lasts at least one frame.",
   no_audio: "That take has no sound.",

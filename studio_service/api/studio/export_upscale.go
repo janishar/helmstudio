@@ -270,7 +270,7 @@ func (s *Service) sendWaiting(ctx context.Context, tx pgx.Tx, job mediaRow, u ex
 		if err != nil {
 			return err
 		}
-		next, _, err := applyOps(doc, ops, rules, clipNames(doc, rows))
+		next, _, err := applyOps(doc, ops, rules, rows)
 		if err != nil {
 			return err
 		}

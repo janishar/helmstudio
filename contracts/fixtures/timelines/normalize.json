@@ -3810,6 +3810,73 @@
           "frames": 168
         }
       }
+    },
+    {
+      "description": "1.135: an audio clip may run past the picture's end (t, a tail); one starting at or after the end is past_end (p, e on the end frame)",
+      "document": {
+        "target": {
+          "width": 256,
+          "height": 128,
+          "fps": 24,
+          "sample_rate": 48000
+        },
+        "tracks": [
+          {
+            "kind": "video",
+            "clips": [
+              {
+                "id": "a",
+                "take_id": "aaaaaaaa-0000-4000-8000-000000000001"
+              }
+            ]
+          },
+          {
+            "kind": "audio",
+            "clips": [
+              {
+                "id": "t",
+                "take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+                "at": 1.0,
+                "in": 0,
+                "out": 2.0
+              },
+              {
+                "id": "p",
+                "take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+                "at": 3.0416666666666665,
+                "in": 0,
+                "out": 0.5
+              }
+            ]
+          },
+          {
+            "kind": "audio",
+            "clips": [
+              {
+                "id": "e",
+                "take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+                "at": 2.0416666666666665,
+                "in": 0,
+                "out": 0.5
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "problems": [
+          [
+            "past_end",
+            "A2",
+            "p"
+          ],
+          [
+            "past_end",
+            "A3",
+            "e"
+          ]
+        ]
+      }
     }
   ]
 }

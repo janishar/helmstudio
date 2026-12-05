@@ -97,7 +97,7 @@ var problemText = map[string]string{
 	"no_audio":         "its take has no sound; put it on V1 or use a take with sound",
 	"at_required":      "an audio clip needs at",
 	"overlap":          "it overlaps the clip before it; move it after that clip or trim the one before",
-	"past_end":         "it ends after the sequence", // 1.132: V1 only; sound may run past the end (trimmed at export)
+	"past_end":         "it starts after the picture ends; put it earlier or on another audio track", // 1.135: a tail may run past the end
 	"dissolve_track":   "a dissolve goes on V1 only",
 	"dissolve_first":   "the first clip cannot dissolve in",
 	"dissolve_gap":     "a dissolve needs a take on both sides of the cut",
@@ -136,6 +136,12 @@ func clipNames(doc timeline.Doc, rows map[string]gallerymodel.Take) map[string]s
 		}
 	}
 	return out
+}
+
+// editedNames is clipNames of the document op makes, so a clip the op adds is named by its take too.
+func editedNames(doc timeline.Doc, op timeline.Op, takes map[string]timeline.Take, rows map[string]gallerymodel.Take) map[string]string {
+	raw, _ := timeline.Edit(doc, op, takes)
+	return clipNames(raw, rows)
 }
 
 // problemsError maps the rules' problems to the 422; names (clipNames) say the take behind a clip, when it has one.
@@ -554,14 +560,15 @@ func checkAdd(doc timeline.Doc, track string, takeIDs []string, takes map[string
 	return nil
 }
 
-// apply runs an edit studio makes and normalizes it, or the 422; names (clipNames) say the take behind a clip.
-func apply(doc timeline.Doc, op timeline.Op, takes map[string]timeline.Take, names map[string]string) (timeline.Doc, error) {
+// apply runs an edit studio makes and normalizes it, or the 422; a refusal names the take behind a clip
+// (editedNames).
+func apply(doc timeline.Doc, op timeline.Op, takes map[string]timeline.Take, rows map[string]gallerymodel.Take) (timeline.Doc, error) {
 	r := timeline.Apply(doc, op, takes)
 	switch {
 	case r.Error != "":
 		return doc, editError(r.Error, op)
 	case len(r.Problems) > 0:
-		return doc, problemsError(r.Problems, names)
+		return doc, problemsError(r.Problems, editedNames(doc, op, takes, rows))
 	}
 	return *r.Document, nil
 }
@@ -624,7 +631,7 @@ func (s *Service) CreateTimeline(ctx context.Context, caller common.Caller, body
 		}
 		doc = *n
 		if len(body.TakeIDs) > 0 {
-			if doc, err = apply(doc, addOp(doc, "V1", body.TakeIDs), rules, clipNames(doc, rows)); err != nil {
+			if doc, err = apply(doc, addOp(doc, "V1", body.TakeIDs), rules, rows); err != nil {
 				return err
 			}
 		}
@@ -901,7 +908,7 @@ func (s *Service) AddTimelineClips(ctx context.Context, caller common.Caller, id
 		if err := checkAdd(doc, body.Track, body.TakeIDs, rules, takeNames(rows)); err != nil {
 			return err
 		}
-		if doc, err = apply(doc, addOp(doc, body.Track, body.TakeIDs), rules, clipNames(doc, rows)); err != nil {
+		if doc, err = apply(doc, addOp(doc, body.Track, body.TakeIDs), rules, rows); err != nil {
 			return err
 		}
 		return storeUser(ctx, tx, row, doc, userWrite(caller, "add"))
@@ -1058,7 +1065,7 @@ func (s *Service) CreateShot(ctx context.Context, caller common.Caller, id strin
 			if body.Slot.Exact { // API 1.32, Make shot: the slot at exactly frames(at)
 				op.Op, op.GapID = "place", newClipID(doc, clip)
 			}
-			if doc, err = apply(doc, op, rules, clipNames(doc, rows)); err != nil {
+			if doc, err = apply(doc, op, rules, rows); err != nil {
 				return err
 			}
 		}

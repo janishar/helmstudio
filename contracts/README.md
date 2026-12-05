@@ -4244,15 +4244,16 @@ The timeline's fifth generating action (beside New shot, take actions, Replace, 
   workflow's media must be audio (422 `New line needs a workflow whose media is audio`).
 - `slot {track, at, length, id?}`: a **placeholder** `{id, take_id: null, at: snap(at), hold: snap(length), shot
   {run_id}}` on that audio track (the playhead; `length` the client's estimate, the template's planned seconds);
-  normalize checks it like any audio clip (`overlap`: 422 `TimelineError`, nothing stored; 1.132: a line may run past
-  the sequence's end — the export trims it to the picture, and a fill cuts it there). `slot {clip}`
+  normalize checks it like any audio clip (`overlap`, from 1.135 `past_end`: 422 `TimelineError`, nothing stored;
+  1.132: a line may run past the sequence's end — the export trims it to the picture). `slot {clip}`
   redoes an audio clip ("Generate from this clip"): it gets the shot and keeps its take until the run's take arrives.
   422 `unknown track A4`, `New line needs an audio track` (V1), `unknown clip <id>`, `clip <id> is not on an audio
   track`; 409 `clip <id> already has a line running`. 202 `{timeline, run}` (`TimelineShot`), revision + 1.
 - **The result fills the slot** (studio, the projector's first take of the run): `fill` on an audio track = the whole
   take at the slot's `at` (`in` 0, `out` its length), appended to `alternatives`, `shot` removed; a take that would run
-  into the next clip of its track is cut at that clip's start, one past the sequence's end at the end (with V1 clips;
-  `t_apply`), so a fill never fails. A failed run keeps the placeholder (`status: failed`, `error`: the board's "New line
+  into the next clip of its track is cut at that clip's start; with V1 clips, an audio-track clip the fill displaced
+  (it ended inside the old picture, now past the new end) is cut at the new end, one starting at or after the new end
+  goes (`past_end`), and a tail already past the old end keeps its length (1.135; `t_apply`), so a fill never fails. A failed run keeps the placeholder (`status: failed`, `error`: the board's "New line
   failed · Retry · Remove"); a cancelled one **removes** the placeholder (an empty slot cannot stay on an audio track;
   a redone clip just loses the shot); undo's reconcile does the same. A placeholder is trimmed by `trim` (its hold, the
   start kept), moved by `move`, never split (`split_shot`), and plays nothing (`frame_at`).
@@ -4405,7 +4406,7 @@ Numbers in fixtures compare by value (1 = 1.0).
 | `no_audio` | a video take without sound on an audio track (an audio take always has sound) |
 | `at_required` | an audio-track clip without `at` |
 | `overlap` | an audio clip starting (in samples) before the previous one on its track ends |
-| `past_end` | (1.132) a V1 clip ending after the sequence; an audio-track clip may run past the end (a music or voiceover tail — the export trims it to the picture) |
+| `past_end` | (1.135) an audio-track clip starting at or after the sequence's end (in samples, with V1 clips); one starting before it may run past the end (1.132: a music or voiceover tail — the export trims it to the picture, its `fade_out` placed at the picture's end) |
 | `dissolve_track` | a `transition_in` on an audio track |
 | `dissolve_first` | on V1's first clip |
 | `dissolve_gap` | this clip or the previous one is an empty slot |

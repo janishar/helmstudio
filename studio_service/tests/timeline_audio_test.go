@@ -115,19 +115,20 @@ func TestNewLineAndMakeShot(t *testing.T) {
 
 // TestAudioTailOnA2: alpha.11 row 5 (API 1.132, contracts/README.md "Timeline rules"): an audio-track clip may run
 // past the sequence's end — a music or voiceover tail, trimmed at export. The owner's "add clip to A2 not working"
-// (a longer audio added a second time, refused past_end) stores both; the picture keeps its length. The refusals
-// that still fire name the take (API 1.117) and say what to do.
+// (a longer audio added a second time, refused past_end) stores both; the picture keeps its length. From 1.135 a
+// clip starting at or after the end is past_end. The refusals name the take (API 1.117) and say what to do.
 func TestAudioTailOnA2(t *testing.T) {
 	e := setup(t)
 	v, music := e.clipTake(userA, 2, true, nil), e.audioTake(userA, 3) // "a fox" 2 s with sound; "tone" 3 s
+	short := e.audioTake(userA, 1)                                     // "tone" 1 s
 	silent := e.clipTake(userA, 2, true, nil)
 	e.exec(`UPDATE takes SET video = jsonb_set(video, '{has_audio}', 'false') WHERE id = $1`, silent)
 	tl := e.call(userA, "POST", "/v1/studio/timelines", map[string]any{"take_ids": []string{v}}, 201)
 	base := "/v1/studio/timelines/" + tl["id"].(string)
 	tl = e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": tl["revision"],
 		"ops": []any{map[string]any{"op": "add_track"}}}, 200)
-	// the video's sound at 0-2 on A2, then the 3 s tone at the track's end: its tail runs past the 2 s picture
-	tl = e.call(userA, "POST", base+"/clips", map[string]any{"take_ids": []string{v}, "track": "A2"}, 200)
+	// a 1 s tone at 0-1 on A2, then the 3 s tone at the track's end: its tail runs past the 2 s picture
+	tl = e.call(userA, "POST", base+"/clips", map[string]any{"take_ids": []string{short}, "track": "A2"}, 200)
 	first := track(tl, 1)[0].(map[string]any)["id"].(string)
 	tl = e.call(userA, "POST", base+"/clips", map[string]any{"take_ids": []string{music}, "track": "A2"}, 200)
 	a2 := track(tl, 1)
@@ -135,19 +136,22 @@ func TestAudioTailOnA2(t *testing.T) {
 		t.Fatal(a2)
 	}
 	c0, c1 := a2[0].(map[string]any), a2[1].(map[string]any)
-	if c0["at"] != float64(0) || c0["in"] != float64(0) || c0["out"] != float64(2) ||
-		c1["at"] != float64(2) || c1["in"] != float64(0) || c1["out"] != float64(3) ||
+	if c0["at"] != float64(0) || c0["in"] != float64(0) || c0["out"] != float64(1) ||
+		c1["at"] != float64(1) || c1["in"] != float64(0) || c1["out"] != float64(3) ||
 		tl["duration_s"] != float64(2) { // the tail does not lengthen the picture
 		t.Fatal(a2, tl["duration_s"])
 	}
-	// the same tone once more is fine too (a voiceover tail): at the track's end, running past the end
-	tl = e.call(userA, "POST", base+"/clips", map[string]any{"take_ids": []string{music}, "track": "A2"}, 200)
-	if a2 := track(tl, 1); len(a2) != 3 || a2[2].(map[string]any)["at"] != float64(5) {
-		t.Fatal(a2)
+	// the same tone once more would start at 4 s, after the 2 s picture: past_end (1.135), the clip the add makes
+	// named by its take, nothing stored
+	if got := e.call(userA, "POST", base+"/clips", map[string]any{"take_ids": []string{music}, "track": "A2"}, 422); got["detail"] != "timeline has 1 problem: take “tone”: it starts after the picture ends; put it earlier or on another audio track" {
+		t.Fatal(got)
+	}
+	if got := e.call(userA, "GET", base, nil, 200); got["revision"] != tl["revision"] {
+		t.Fatal("the refusal stored something", got["revision"])
 	}
 	// a move that overlaps is refused by the take's title, with what to do (1.132), and stores nothing
 	bad := e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": tl["revision"],
-		"ops": []any{map[string]any{"op": "move", "clip": first, "at": 1}}}, 422)
+		"ops": []any{map[string]any{"op": "move", "clip": first, "at": 1.5}}}, 422)
 	if bad["detail"] != "ops[0]: timeline has 1 problem: take “tone”: it overlaps the clip before it; move it after that clip or trim the one before" {
 		t.Fatal(bad)
 	}
