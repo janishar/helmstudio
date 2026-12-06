@@ -10,6 +10,9 @@
 - **Services are isolated.** Each `*_service/`, `kong/`, `cli/` and `contract_tests/` has its own dependencies,
   lockfile, `.env` / `.env.example`, Dockerfile and Makefile. Services never import each other's code or read each
   other's `.env`; `deploy/.env` holds only compose-level values. No root virtualenv, `node_modules` or Go workspace.
+- **Go first for a new service.** Every new service is evaluated for Go before anything else (studio's patterns and
+  `helmgo`); another language only where Go can't do the job well, the reason written in its plan (owner, 2026-12-06:
+  "we will first evaluate go for any new service"). code_service stays Python (Playwright stills).
 - **Gates** before calling work done, tiered (owner, 2026-11-24; the full suite takes ~18 min: 4 workers, then the
   serial tests (plan 55); `make test J=1` runs it one test at a time, ~23 min):
   - **Every change:** the touched service's `make test lint`, `make contracts-check`, and only the contract tests
