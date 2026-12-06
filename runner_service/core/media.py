@@ -217,7 +217,7 @@ DENY = re.compile(r"\b(a?movie|subtitles|ass|lut1d|lut3d|haldclutsrc|a?sendcmd|a
 SLOT = re.compile(r"\{in:(\d+)\}")
 
 
-OUTPUT_LIMIT = 32 << 30  # bytes: the largest output ffmpeg may write (studio blocks an export estimated over 16 GiB)
+OUTPUT_LIMIT = 48 << 30  # bytes: the largest output ffmpeg may write (studio blocks an export estimated over 32 GiB)
 
 
 def build(args: list[str], inputs: list[Path], *, out: Path, venc_args: list[str], listfile: Path | None) -> list[str]:

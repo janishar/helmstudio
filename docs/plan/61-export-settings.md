@@ -4,7 +4,7 @@
 
 Owner, 2026-12-07: "Approved, build it" — alpha.11 row 10 (board [ExportSettings](../mock/ExportSettings.dc.html)) and
 row 25 (code shots render yuv420p). The board's two questions, answered by default until the owner says otherwise: no
-ProRes 4444 (ProRes 422 HQ only); the 16 GB export limit stays (a long 4K ProRes is blocked as `too_large`).
+ProRes 4444 (ProRes 422 HQ only); the export limit is 32 GB (owner: "make it 32 gb limit"; a 7-minute 4K ProRes, ~37 GB, is still blocked as `too_large`).
 
 **Status:** Building on feat/export-settings (cut from alpha.11 at 635f1977). Contract done: API **1.140**
 (contracts/README.md, "Timeline: export settings" — the normative rules; this plan points at it and does not repeat

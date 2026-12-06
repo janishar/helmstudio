@@ -358,7 +358,7 @@ func exportReason(r timeline.Reason, doc timeline.Doc, takes map[string]timeline
 	case "empty":
 		out.Message = "the sequence has no clip on V1"
 	case "too_large":
-		out.Message = "the export is too large: at most 2 hours, an estimated 16 GB file and 32 GB of clips to read"
+		out.Message = "the export is too large: at most 2 hours, an estimated 32 GB file and 32 GB of clips to read"
 	case "no_host":
 		out.Message = noHost
 	case "gap":

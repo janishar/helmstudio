@@ -25,8 +25,8 @@ T_MAX_AUDIO_TRACKS, T_MAX_CLIPS, T_MAX_BYTES, T_MAX_ALTERNATIVES, T_MAX_RERENDER
 T_MAX_MARKERS = 200  # 1.50: markers on a sequence
 T_SPEED_MIN, T_SPEED_MAX = 0.25, 4  # 1.113: a fill clip's rate (README, Timeline: canvas, clip fit and speed)
 T_DUCK_DB, T_DUCK_EASE = -12, 0.3  # 1.106: ducking's default amount and the ease each side of a voice span (s)
-# an export: at most 2 hours, an estimated 16 GiB written and 32 GiB of distinct takes read (cmd.media.job, runner)
-T_MAX_EXPORT_S, T_MAX_EXPORT_BYTES, T_MAX_EXPORT_INPUTS = 7200, 16 << 30, 32 << 30
+# an export: at most 2 hours, an estimated 32 GiB written and 32 GiB of distinct takes read (cmd.media.job, runner)
+T_MAX_EXPORT_S, T_MAX_EXPORT_BYTES, T_MAX_EXPORT_INPUTS = 7200, 32 << 30, 32 << 30
 
 
 class Grid:

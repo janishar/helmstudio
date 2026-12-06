@@ -4634,7 +4634,7 @@ New shot machinery (references `make_shot`, `t_edit` `place`, `rerender_steps`; 
   `offline` (per clip; API 1.58: its message and the refusals of export and re-render read `Shot <n> is offline`, the
   clip's own shot number, not its id; an audio-track clip keeps `clip <id> is offline`), `empty`, `no_host`.
   `video_bitrate` (conform) = clamp(rnd(w × h × num / den × 0.15), 1 Mb/s, 40 Mb/s); `estimated_bytes` = copy: Σ clip
-  take bytes + rnd(192000 × duration / 8), else rnd((bitrate + 192000) × duration / 8). `too_large`: longer than 2 hours, `estimated_bytes` over 16 GiB, or the distinct takes it reads (every
+  take bytes + rnd(192000 × duration / 8), else rnd((bitrate + 192000) × duration / 8). `too_large`: longer than 2 hours, `estimated_bytes` over 32 GiB, or the distinct takes it reads (every
   track) over 32 GiB in all. `empty`: no V1 clip (sound alone has no picture). `host` / `env` / `hardware`: the env
   that would run it now.
 - **Export** (`POST …/export {revision, host?}` → 202 `MediaJob`): at most one unfinished export per sequence (409), and
@@ -4690,7 +4690,7 @@ The plan's and the export's `settings` (ExportSettings; `export_settings` and `e
   video_codec, `audio_bitrate`); `frames` and `duration_s` the output's. `estimated_bytes`: copy = Σ V1 take bytes +
   rnd(audio_bitrate × the sequence's seconds / 8); else rnd((video_bitrate + audio_bitrate) × the output's seconds / 8).
   `too_large` as before on the output's seconds and that estimate (a 4K ProRes of 7 minutes, ~37 GB, is blocked: the
-  16 GiB limit stays; owner default 2026-12-07).
+  32 GiB limit; owner 2026-12-07: "make it 32 gb limit").
 - **Hosts**: `hosts` lists every live media env (host, env, encoders); a codec is available when an env has one of its
   encoders: h264 (h264_videotoolbox, h264_nvenc, libx264), hevc (hevc_videotoolbox, hevc_nvenc, libx265), prores
   (prores_ks). The automatic choice is the env order of Media jobs among those that have the codec, its first encoder
