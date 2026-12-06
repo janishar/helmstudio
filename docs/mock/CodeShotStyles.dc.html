@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Code shot styles</title>
+<script src="./support.js"></script>
+<style>
+/* Create kind tabs: the kind orbs, copied from Magic.dc.html (.kt .ki) */
+.ktab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 0}
+.ktab .ki{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;background:radial-gradient(circle at 34% 30%,color-mix(in srgb,var(--k) 30%,#fff) 0,var(--k) 42%,color-mix(in srgb,var(--k) 45%,#000) 100%);box-shadow:0 0 0 3px color-mix(in srgb,var(--k) 16%,transparent),0 0 14px 2px color-mix(in srgb,var(--k) 40%,transparent)}.ktab .ki svg{width:14px;height:14px}.ktab .ki.k-video{--k:#ff9a6e}.ktab .ki.k-image{--k:#b8abff}.ktab .ki.k-board{--k:#e8d88a}.ktab .ki.k-voice,.ktab .ki.k-dialogue{--k:#f2b84b}.ktab .ki.k-sound{--k:#7cc7f2}.ktab .ki.k-music{--k:#d59bf6;border-radius:50%;background:radial-gradient(circle,#e9e2f0 0 3px,#0d0b10 3px 4px,transparent 4px),repeating-radial-gradient(circle,#141018 0 1.5px,#2a2236 1.5px 2.5px);box-shadow:0 0 0 3px #d59bf633,0 0 14px 2px #d59bf666}.ktab .ki.k-music svg{display:none}
+/* the selected kind tab (owner, 2026-11-27: "make selected one more differentiated"): a thin accent ring as Magic's picked chips, its orb and label at full strength; the other tabs' orbs dimmed until hover or focus (their label stays --t2, the dimmest text that keeps AA in every theme); the focus ring stays the outline outside */
+.ktab[aria-selected="true"]{background:var(--s5)!important;color:var(--t1)!important;font-weight:700!important;box-shadow:inset 0 0 0 1px var(--a1)}.ktab[aria-selected="false"] .ki{opacity:.4;filter:saturate(.45)}.ktab[aria-selected="false"]:is(:hover,:focus-visible){color:var(--t1)!important}.ktab[aria-selected="false"]:is(:hover,:focus-visible) .ki{opacity:1;filter:none}.ktab .ki{transition:opacity .12s,filter .12s}
+/* the composer's main text box takes its free height, the chip row stays at the bottom (owner, 2026-11-27: "text only in two line it waster bottom empty area") */
+[aria-label="Output kind"]+div>:is(textarea,[role="combobox"],.grow){flex:1 0 auto}[aria-label="Output kind"]+div>div:has(>textarea,>[aria-label="Expand"]){flex:1 0 auto;display:flex;flex-direction:column}[aria-label="Output kind"]+div>div:has(>textarea,>[aria-label="Expand"])>:not([aria-label="Expand"]){flex:1 0 auto}
+</style>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Bricolage+Grotesque:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* themes */
+[data-theme="forest"]{--g:#0e1512;--in:#090e0c;--p0:#131c17;--s1:#16201b;--s2:#1e2a24;--s3:#26342d;--s4:#2c3b33;--s5:#32433a;--ln:#3d5146;--dash:#5a7265;--t2:#a9b8ab;--t1:#f0f2e8;--t1b:#dfe5d8;--ib:#354a3f;--it:#cfdacb;--a1:#b9e37a;--on1:#17200a;--a2:#ff8552;--on2:#2b0c02;--shd:#000000;--bad:#ff8a80}
+[data-theme="ocean"]{--g:#0c1320;--in:#080d17;--p0:#101a2a;--s1:#131d2e;--s2:#1c2940;--s3:#24344f;--s4:#2b3d5c;--s5:#33486b;--ln:#40587f;--dash:#5e779e;--t2:#9fb0c6;--t1:#eaf0f7;--t1b:#d6dfeb;--ib:#33486b;--it:#cdd8e6;--a1:#ff8a6b;--on1:#2b0d05;--a2:#7cc7f2;--on2:#06202e;--shd:#000000;--bad:#ff8a80}
+[data-theme="aubergine"]{--g:#15101a;--in:#0f0b13;--p0:#1a1421;--s1:#1f1826;--s2:#2b2135;--s3:#352a41;--s4:#3f324d;--s5:#4a3b5a;--ln:#5c4a6e;--dash:#7a678c;--t2:#b3a6b8;--t1:#f3ecf2;--t1b:#e2d8e3;--ib:#4a3b5a;--it:#d9cedc;--a1:#ffb36b;--on1:#2b1500;--a2:#d59bf6;--on2:#230a33;--shd:#000000;--bad:#ff8a80}
+[data-theme="espresso"]{--g:#17110d;--in:#0f0b08;--p0:#1c1510;--s1:#211914;--s2:#2e231c;--s3:#3a2d24;--s4:#45362b;--s5:#514033;--ln:#655141;--dash:#84705e;--t2:#b8a896;--t1:#f5ece0;--t1b:#e5d9c9;--ib:#514033;--it:#dccfbd;--a1:#f2b84b;--on1:#2a1c00;--a2:#ff8552;--on2:#2b0c02;--shd:#000000;--bad:#ff8a80}
+[data-theme="oxblood"]{--g:#170e10;--in:#0f0809;--p0:#1c1113;--s1:#221517;--s2:#301d20;--s3:#3c2529;--s4:#472d31;--s5:#54363a;--ln:#694549;--dash:#896266;--t2:#bfa8a6;--t1:#f6ecea;--t1b:#e6d8d6;--ib:#54363a;--it:#dccccb;--a1:#f6c177;--on1:#2b1a00;--a2:#ff7d96;--on2:#33060f;--shd:#000000;--bad:#ff8a80}
+[data-theme="indigo"]{--g:#0e0f22;--in:#090a18;--p0:#12142b;--s1:#161832;--s2:#20234a;--s3:#292d5c;--s4:#32376c;--s5:#3c417d;--ln:#4b5194;--dash:#6a70b0;--t2:#a5a9cf;--t1:#eceefc;--t1b:#d9dcf3;--ib:#3c417d;--it:#d0d3ee;--a1:#ffc145;--on1:#2b1d00;--a2:#ff7fa8;--on2:#33061a;--shd:#000000;--bad:#ff8a80}
+[data-theme="parchment"]{--g:#f3ede2;--in:#e9e1d3;--p0:#f8f3ea;--s1:#fbf7ef;--s2:#ffffff;--s3:#efe7d9;--s4:#e6ddcd;--s5:#dcd1be;--ln:#cdbfa8;--dash:#a8987f;--t2:#6e6455;--t1:#1f1a14;--t1b:#3a3228;--ib:#dcd1be;--it:#3a3228;--a1:#c8553d;--on1:#ffffff;--a2:#2f5d8a;--on2:#ffffff;--shd:#b8a688;--bad:#b3261e}
+body{margin:0}
+nav button{flex-direction:column!important;width:58px!important;height:54px!important;gap:3px;font-size:10px;font-weight:500}
+nav button::after{content:attr(aria-label)}
+*{text-transform:none!important}
+nav button{height:64px!important;gap:5px!important;background:transparent!important}
+nav button svg{width:36px;height:36px;padding:8px;box-sizing:border-box;border-radius:12px;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -4px 6px color-mix(in srgb, var(--shd) 35%, transparent),0 8px 14px -4px color-mix(in srgb, var(--shd) 70%, transparent)}
+nav button[aria-label="Create"] svg{background:linear-gradient(155deg,#a393ff,#4a2fe0)}
+nav button[aria-label="Pipelines"] svg{background:linear-gradient(155deg,#6cc4ff,#1f5fe0)}
+nav button[aria-label="Gallery"] svg{background:linear-gradient(155deg,#ffb07a,#e0457a)}
+nav button[aria-label="Timeline"] svg{background:linear-gradient(155deg,#ffe07a,#f08a1c)}
+nav button[aria-label="Models"] svg{background:linear-gradient(155deg,#7af5d6,#12967f)}
+nav button[aria-label="Magic"] svg{background:linear-gradient(155deg,#f2a8ff,#8a3fd6)}
+/* the shipped alpha.4 rail (shell.tsx): Hub and System grouped for admins, then a divider, Assistant (the drawer) and Settings */
+nav button[aria-label="Hub"] svg{background:linear-gradient(155deg,#d8f58c,#3c9a2e)}
+nav button[aria-label="System"] svg{background:linear-gradient(155deg,#c9ced9,#5b6478)}
+nav button[aria-label="Assistant"] svg{background:linear-gradient(155deg,#b9f0d0,#2f8f6a)}
+nav button[aria-label="Assistant"][aria-expanded="true"]{color:var(--t1)!important}
+nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
+.rsep{width:32px;height:1px;background:var(--s4);display:block}
+.rgrp{display:flex;flex-direction:column;align-items:center;gap:8px;width:56px;padding:6px 0;box-sizing:border-box;border-radius:16px;background:color-mix(in srgb,var(--s3) 55%,transparent)}
+nav button:not([aria-current]) svg{filter:saturate(.55) brightness(.8)}
+nav button[aria-current]{color:var(--t1)!important}
+nav button[aria-current] svg{outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
+main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 -2px 0 color-mix(in srgb, var(--shd) 30%, transparent),0 2px 5px color-mix(in srgb, var(--shd) 45%, transparent)}
+[style*="border-radius: 16px"],[style*="border-radius: 18px"],[style*="border-radius: 14px"]{box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 28px 48px -18px color-mix(in srgb, var(--shd) 85%, transparent),0 10px 18px -10px color-mix(in srgb, var(--shd) 60%, transparent)}
+aside{box-shadow:-28px 0 48px -28px color-mix(in srgb, var(--shd) 80%, transparent)}
+.n{background:linear-gradient(180deg,var(--s3),var(--s1))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 20px 34px -12px color-mix(in srgb, var(--shd) 85%, transparent)!important}
+.pi,.po{box-shadow:0 0 8px currentColor}
+input[type=range]{filter:drop-shadow(0 2px 3px color-mix(in srgb, var(--shd) 60%, transparent))}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--t2)}a:hover{color:var(--t1)}
+nav{gap:14px!important}
+.i{width:18px;height:18px;margin-left:6px;border-radius:50%;border:0;background:var(--ib);color:var(--it);font:600 11px/18px Inter,sans-serif;padding:0;vertical-align:middle;flex:0 0 auto}
+[style*="border-radius: 16px"],[style*="border-radius: 18px"],.set,.crit,.tile{background-image:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 46%)}
+main .chip{height:36px;padding:0 12px;border-radius:10px;border:0;background:var(--s4);font-size:13px;font-weight:500}
+main .tile{flex:1 1 130px;min-height:48px;text-align:left;padding:6px 12px;border-radius:12px;border:0;background:var(--s3)}
+main .tile small{display:block;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t2)}
+main .tile b{display:block;font-size:13px;font-weight:600}
+main .sbt{width:36px;padding:0}
+main .sbt[aria-expanded="true"]{background:var(--s5);box-shadow:inset 0 0 0 1px var(--a2)!important}
+main .chip[aria-expanded="true"]{background:var(--s5)}
+/* organic layer */
+[style*="min-height: 960px"]{background-image:radial-gradient(1100px 620px at 14% -12%,rgba(255,196,120,.11),transparent 62%),radial-gradient(900px 640px at 108% 112%,color-mix(in srgb, var(--a1) 7%, transparent),transparent 60%),repeating-linear-gradient(118deg,rgba(255,255,255,.014) 0 1px,transparent 1px 4px)}
+nav{margin:14px 0 14px 14px;border:0!important;border-radius:30px;background:var(--s1);align-self:flex-start;padding:14px 4px!important;flex:0 0 68px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 40px -18px color-mix(in srgb, var(--shd) 80%, transparent)}
+aside{margin:14px 14px 14px 0;border:0!important;border-radius:34px 34px 34px 14px;background:var(--p0)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 28px 48px -20px color-mix(in srgb, var(--shd) 85%, transparent)!important}
+main [style*="border-radius: 16px"]{border-radius:28px 28px 28px 12px!important;border-color:transparent!important}
+main [style*="border-radius: 18px"]{border-radius:32px!important;border-color:transparent!important}
+aside [style*="border-radius: 14px"],aside [style*="border-radius: 12px"],.set,.crit{border-radius:18px 18px 18px 8px!important;border-color:transparent!important}
+.n{border-radius:20px 20px 20px 8px!important;border-color:rgba(255,255,255,.08)}
+button[style*="border-radius: 14px"]{border-radius:20px 20px 20px 8px!important}
+main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 color-mix(in srgb, var(--shd) 28%, transparent),0 3px 6px color-mix(in srgb, var(--shd) 35%, transparent)}
+.pic{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.9)}.pic.pnb{border-color:transparent!important}
+</style>
+<style>
+/* Logo A in its own panel above the rail: same form as the rail (width, background, radius, shadow), 14 px apart */
+.rail{flex:0 0 68px;align-self:flex-start;display:flex;flex-direction:column;gap:14px;margin:14px 0 14px 14px}
+.rail>nav,.rail-logo{margin:0!important;flex:none!important;box-sizing:border-box;width:68px;border-radius:30px;background:var(--s1);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 40px -18px color-mix(in srgb, var(--shd) 80%, transparent)}
+.rail-logo{display:flex;justify-content:center;padding:14px 4px}
+.brand{width:36px;height:36px;border-radius:12px 12px 12px 5px;display:flex;align-items:center;justify-content:center;color:var(--on1);background:linear-gradient(155deg,var(--a1),var(--a2));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -4px 6px color-mix(in srgb, var(--shd) 35%, transparent),0 8px 14px -4px color-mix(in srgb, var(--shd) 70%, transparent)}
+</style>
+<style>
+/* the shared right-click menu (ContextMenus.dc.html, design-system ContextMenu) */
+.cm{width:220px;box-sizing:border-box;padding:6px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px color-mix(in srgb,var(--shd) 85%,transparent),0 6px 14px -6px color-mix(in srgb,var(--shd) 70%,transparent);display:flex;flex-direction:column;gap:1px;text-align:left}
+.cm .hd{padding:5px 10px 4px;font-size:12px;font-weight:600;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm .sep{display:block;height:1px;margin:4px 6px;background:var(--s5)}
+.cm .mi{display:flex;align-items:center;gap:9px;height:30px;padding:0 8px 0 9px;border:0;border-radius:9px;background:transparent;box-shadow:none!important;font-size:13px;line-height:16px;color:var(--t1);text-align:left;white-space:nowrap}
+.cm .mi .lb{flex:1 1 auto}
+.cm .mi kbd{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2)}
+.cm .mi .chev{font-size:15px;color:var(--t2)}
+.cm .mi.danger{color:var(--bad)}
+.cm .mi.danger.on{background:color-mix(in srgb,var(--bad) 14%,var(--s3))}
+</style>
+<style>
+/* RAIL-BUILT: the built rail (web_service/components/shell.tsx, globals.css; Rail.dc.html frames 2, 2e, 4), one copy per board:
+   the logo in its own 76 px panel, one menu panel down to the window's foot (tools, a rule, Assistant; a rule at the foot,
+   then Hub, System, Settings, or the Setup wrench under about 805 px), items 58 x 56 with 10 px gaps, tiles 32 px, glyphs 18 px */
+.rail.hr{flex:0 0 76px!important;width:76px;box-sizing:border-box;align-self:stretch!important;display:flex;flex-direction:column;gap:14px;margin:14px 0 14px 14px!important}
+.rail.hr>.rail-logo{width:76px!important;box-sizing:border-box;margin:0!important;flex:none!important;display:flex;justify-content:center;padding:14px 4px!important;border-radius:30px;background:var(--s1);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 40px -18px color-mix(in srgb,var(--shd) 80%,transparent)}
+.rail.hr .brand{position:relative;width:32px!important;height:32px!important;border-radius:12px 12px 12px 5px!important}
+.rail.hr>nav.hr-m{flex:1 1 auto!important;width:76px!important;box-sizing:border-box;margin:0!important;padding:14px 4px!important;gap:10px!important;display:flex!important;flex-direction:column!important;align-items:center!important;align-self:auto!important;border:0!important;border-radius:30px!important;background:var(--s1)!important;background-image:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 46%)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 40px -18px color-mix(in srgb,var(--shd) 80%,transparent)!important}
+.hr-i{position:relative;box-sizing:border-box;width:58px;height:56px;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border-radius:16px;font:500 10px/14px Inter,system-ui,sans-serif;color:var(--t2)!important;text-decoration:none;list-style:none;cursor:pointer}
+.hr-i::-webkit-details-marker{display:none}
+.hr-i[aria-current],.hr-i[aria-expanded="true"],details[open]>.hr-i{color:var(--t1)!important}
+.hr-t{width:32px;height:32px;flex:0 0 32px;box-sizing:border-box;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#fff;background:var(--tile);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -4px 6px color-mix(in srgb,var(--shd) 35%,transparent),0 8px 14px -4px color-mix(in srgb,var(--shd) 70%,transparent);filter:saturate(.55) brightness(.8)}
+.hr-t svg{width:18px;height:18px;padding:0;box-shadow:none;background:none}
+.hr-i[aria-current] .hr-t,.hr-i[aria-expanded="true"] .hr-t,details[open]>.hr-i .hr-t{filter:none;outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
+.hr-i .dot{position:absolute;right:8px;top:4px;width:10px;height:10px;border-radius:50%;background:#f2c14e;box-shadow:0 0 0 2px var(--s1)}
+.hr-r{display:block;width:32px;height:1px;flex:0 0 auto;background:var(--s4)}
+.hr-foot{margin-top:auto}
+.hr-d{position:relative;flex:0 0 auto}
+.rail.hr .logo-dot{position:absolute;right:-3px;top:-3px;width:11px;height:11px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--s1);pointer-events:none}
+</style>
+
+<style>
+/* plan 59 · code shots (design-system CodeShot: StyleTile cs-st, StillsStrip cs-ss, Code mark cs-cm) */
+.app{background-image:radial-gradient(1100px 620px at 14% -12%,rgba(255,196,120,.11),transparent 62%),radial-gradient(900px 640px at 108% 112%,color-mix(in srgb,var(--a1) 7%,transparent),transparent 60%),repeating-linear-gradient(118deg,rgba(255,255,255,.014) 0 1px,transparent 1px 4px)}
+.app .rail.hr{max-height:872px}
+.fcap{flex:0 0 1440px;box-sizing:border-box;padding:28px 32px 10px;display:flex;align-items:baseline;gap:12px;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:20px;font-weight:700}
+.fcap .fn{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9px 9px 9px 4px;background:var(--a1);color:var(--on1);font-size:14px}
+.fcap small{font-family:Inter,sans-serif;font-size:13px;font-weight:400;color:var(--t2)}
+.h{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--t2);display:flex;align-items:center}
+.h .sp{flex-grow:1}
+.mono{font-family:'JetBrains Mono',monospace}
+.set{text-align:left;padding:8px 12px;border-radius:12px;border:0;background:var(--s2);display:flex;flex-direction:column;gap:1px}
+.set small{font-size:12px;color:var(--t2)}
+.set b{font-weight:600;font-size:13px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sw{flex:0 0 auto;width:44px;height:26px;border-radius:999px;border:1px solid var(--ln);background:var(--s1);padding:2px;display:flex;box-shadow:none!important}
+.sw span{width:20px;height:20px;border-radius:999px;background:var(--t2);display:block}
+.sw[aria-checked="true"]{background:var(--a1);justify-content:flex-end}
+.sw[aria-checked="true"] span{background:var(--on1)}
+.sw.sm{width:34px;height:20px}.sw.sm span{width:14px;height:14px}
+.fld{box-sizing:border-box;width:100%;height:34px;padding:0 10px;border-radius:10px;border:0;background:var(--s2);color:var(--t1);font:inherit;font-size:13px;display:flex;align-items:center}
+.fld.ph{color:var(--t2)}
+.crow{display:grid;grid-template-columns:110px minmax(0,1fr) 22px;gap:6px;align-items:center}
+.x{width:22px;height:22px;padding:0;border:0;border-radius:8px;background:var(--s3);color:var(--t2);font-size:12px;box-shadow:none!important}
+.dashb{height:32px;border-radius:10px;border:1px dashed var(--dash);background:transparent;color:var(--t1);font-size:13px;box-shadow:none!important}
+.step{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;background:var(--s1);font-size:13px}
+.step.on{background:var(--s2);border:1px solid var(--s5);font-weight:500;gap:10px}
+.step.todo{color:var(--t2)}
+.step.wait{background:color-mix(in srgb,#f2c14e 16%,var(--s2));border:1px solid color-mix(in srgb,#f2c14e 55%,transparent);font-weight:500}
+.step .bar{width:90px;height:4px;border-radius:2px;background:var(--s5);display:block}
+.step .bar i{display:block;height:4px;border-radius:2px;background:var(--a2)}
+.key{white-space:nowrap;height:56px;padding:0 24px;border-radius:14px;border:0;background:var(--a2);color:var(--on2);background-image:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -5px 0 color-mix(in srgb,var(--shd) 25%,transparent),0 14px 26px -8px color-mix(in srgb,var(--shd) 75%,transparent)!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.key b{font-family:'Bricolage Grotesque',Inter,sans-serif;font-weight:700;font-size:14px;letter-spacing:.04em;text-transform:uppercase!important}
+.key span{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500}
+.key[aria-disabled="true"]{background:var(--s4);color:var(--t2);background-image:none}
+.btn{white-space:nowrap;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--s5);background:var(--s3);font-size:13px;font-weight:500}
+.err{margin:0;padding:10px 12px;border-radius:12px;background:var(--s2);color:var(--bad);font-size:13px;display:flex;align-items:center;gap:10px}
+.err .sp{flex-grow:1}
+/* StyleTile */
+.cs-st{position:relative;padding:0;border:0;background:transparent;box-shadow:none!important;text-align:left;display:flex;flex-direction:column;gap:5px;min-width:0}
+.cs-st i{position:relative;display:block;aspect-ratio:16/9;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--s5)}
+.cs-st[aria-pressed="true"] i{box-shadow:0 0 0 2px var(--a1)}
+.cs-st b{font-size:12px;font-weight:600;line-height:15px}
+.cs-st u{position:absolute;right:5px;top:5px;text-decoration:none;padding:0 5px;border-radius:5px;font:600 10px/15px Inter,sans-serif;background:color-mix(in srgb,var(--s2) 88%,transparent);color:var(--t1)}
+.cs-st u.d3{background:var(--a2);color:var(--on2)}
+.cs-st.more i{display:grid;place-items:center;border:1px dashed var(--dash);box-shadow:none;background:transparent;font-style:normal;font-size:12px;color:var(--t2)}
+/* StillsStrip */
+.cs-ss{display:flex;gap:8px;align-items:flex-start}
+.cs-ss .sl{position:relative;flex:0 0 auto;width:132px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--s5)}
+.cs-ss .sl.new{box-shadow:0 0 0 2px var(--a2)}
+.cs-ss .sl[aria-current]{box-shadow:0 0 0 2px var(--a1)}
+.cs-ss .sl em{position:absolute;left:5px;bottom:4px;padding:0 5px;border-radius:5px;background:rgba(0,0,0,.62);color:#fff;font:500 10px/15px 'JetBrains Mono',monospace;font-style:normal}
+.cs-ss .sl.pend{box-shadow:none;border:1px dashed var(--dash);box-sizing:border-box;display:grid;place-items:center;color:var(--t2);font:11px 'JetBrains Mono',monospace;background:var(--s1)}
+/* Code mark */
+.cs-cm{display:inline-flex;align-items:center;gap:4px;padding:0 6px;border-radius:6px;background:var(--a2);color:var(--on2);font:600 10px/16px 'JetBrains Mono',monospace;white-space:nowrap}
+/* style looks, drawn in CSS (stand-ins for the styles' thumbs and stills) */
+.th{position:absolute;inset:0;overflow:hidden;font-style:normal}
+.cut{background:#efe8d8;color:#141414}
+.cut::before{content:"";position:absolute;left:0;right:0;top:62%;height:13%;background:#d8342c}
+.cut .w{position:absolute;left:8%;top:18%;font:800 1em/1 'Bricolage Grotesque',Inter,sans-serif;letter-spacing:-.02em;transform:rotate(-2deg)}
+.cut .s{position:absolute;left:8%;top:64%;font:600 .42em/1.4 Inter,sans-serif;color:#efe8d8;letter-spacing:.08em}
+.cut .k{position:absolute;right:7%;top:12%;width:18%;aspect-ratio:1;border-radius:50%;border:.12em solid #141414}
+.ink{background:radial-gradient(60% 40% at 30% 72%,rgba(30,34,40,.85),transparent 70%),radial-gradient(45% 30% at 72% 64%,rgba(30,34,40,.55),transparent 70%),radial-gradient(80% 25% at 50% 90%,rgba(40,60,90,.5),transparent 70%),#efe9dc}
+.ink::after{content:"";position:absolute;right:10%;top:14%;width:8%;height:26%;background:#b3261e;border-radius:2px}
+.ink .w{position:absolute;left:12%;top:12%;color:#22262c;font:600 .62em/1.2 'Bricolage Grotesque',serif;writing-mode:vertical-rl}
+.crank{background:radial-gradient(75% 70% at 50% 50%,#c9a978 0,#8a6a42 60%,#2a1c10 100%)}
+.crank .w{position:absolute;inset:22% 16%;border:.08em solid #f4e8d0;display:grid;place-items:center;color:#f4e8d0;font:700 .5em/1.2 Georgia,serif;text-align:center}
+.fold{background:linear-gradient(180deg,#f6d7a0 0 58%,#b77a45 58% 100%)}
+.fold::before{content:"";position:absolute;left:16%;bottom:30%;width:34%;height:40%;background:linear-gradient(135deg,#2f7d5b 50%,#3b956d 50%);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.fold::after{content:"";position:absolute;left:44%;bottom:30%;width:40%;height:52%;background:linear-gradient(135deg,#d0603a 50%,#e07a4f 50%);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.fold .w{position:absolute;left:10%;right:10%;bottom:12%;height:12%;background:#f8efe0;border-radius:2px;transform:skewX(-14deg)}
+.toy{background:conic-gradient(from 90deg at 50% 50%,#7fb36a 0 25%,#9cc77f 0 50%,#7fb36a 0 75%,#9cc77f 0) 0 0/34% 34%,#7fb36a}
+.toy::before{content:"";position:absolute;left:0;right:0;top:44%;height:12%;background:#5aa0c8}
+.toy::after{content:"";position:absolute;left:18%;top:20%;width:14%;height:16%;background:#e63946;border-radius:2px;box-shadow:3.2em .2em 0 #f2c14e,1.4em 3.4em 0 #f4f1e8,4.6em 3em 0 #e63946}
+.toy .w{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.22),transparent 22%,transparent 78%,rgba(0,0,0,.22))}
+.big{font-size:64px}.mid{font-size:22px}.sm{font-size:15px}.xs{font-size:12px}
+/* modal */
+.scrim{position:absolute;inset:0;z-index:30;background:color-mix(in srgb,var(--shd) 55%,transparent);display:grid;place-items:center}
+.dlg{width:720px;box-sizing:border-box;padding:20px 22px;border-radius:18px 18px 18px 8px;background:var(--s2);box-shadow:0 28px 60px -16px color-mix(in srgb,var(--shd) 90%,transparent);display:flex;flex-direction:column;gap:16px}
+.dlg h2{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:18px;font-weight:700;display:flex;align-items:center;gap:10px}
+.dlg .set{background:var(--s3)}
+.chip2{height:34px;padding:0 12px;border-radius:10px;border:0;background:var(--s4);font-size:13px;font-weight:500}
+.chip2[aria-pressed="true"]{background:var(--s1);box-shadow:inset 0 0 0 1px var(--a1)!important}
+/* plugins */
+td,th{padding:10px;text-align:left;font-size:13px;border-bottom:1px solid var(--s3);white-space:nowrap;vertical-align:top}
+th{font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+tbody tr:last-child td{border-bottom:0}
+.m{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t2)}
+.tag{padding:2px 8px;border-radius:999px;background:var(--s4);font-size:11px;font-weight:500;white-space:nowrap}
+.tag.kind{background:color-mix(in srgb,var(--a2) 22%,transparent);color:var(--t1)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.okb{background:#7fd88f}.offb{background:var(--t2)}
+.ok{color:#7fd88f}.off{color:var(--t2)}
+.pt{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:22px;font-weight:700;display:flex;align-items:center;gap:10px}
+.lgp{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:#fff;background:linear-gradient(155deg,#d8f58c,#3c9a2e)}
+.new{white-space:nowrap;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--a1) 26%,var(--s4));font-size:10px;font-weight:600;font-style:normal;color:var(--t1)}
+.notes{margin:0;padding:0 0 0 18px;font-size:13px;color:var(--t2);display:flex;flex-direction:column;gap:4px}
+</style>
+
+
+<style>
+/* code-shot styles picker (design-system CodeShot: StyleCard cs-sc, quick row cs-qr, StyleBrowser cs-sb) */
+.cs-sc{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:8px 12px 8px 8px;border-radius:14px;border:0;background:var(--s1);text-align:left}
+.cs-sc>i{position:relative;flex:0 0 112px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--s5)}
+.cs-sc .tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cs-sc .nm{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
+.cs-sc .fr{font-size:12px;line-height:16px;color:var(--t2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cs-sc>svg{flex:0 0 auto;color:var(--t2)}
+.cs-sc.sm{padding:6px 10px 6px 6px;width:auto;background:var(--s3)}.cs-sc.sm>i{flex-basis:64px;border-radius:6px}
+.cs-sc.gone{opacity:.55}
+.dm{padding:0 5px;border-radius:5px;font:600 10px/15px Inter,sans-serif;background:var(--s3);color:var(--t1)}.dm.d3{background:var(--a2);color:var(--on2)}
+.cs-qr{display:flex;align-items:center;gap:6px}
+.cs-qr .q{position:relative;flex:0 0 46px;aspect-ratio:16/9;padding:0;border:0;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--s5)!important}
+.cs-qr .q[aria-pressed="true"]{box-shadow:0 0 0 2px var(--a1)!important}
+.cs-qr .all{margin-left:auto;height:28px;padding:0 10px;border-radius:9px;border:0;background:var(--s3);font-size:12px;font-weight:500;white-space:nowrap}
+.cs-st small{font-size:11px;line-height:14px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-4px}
+.cs-st.act i{box-shadow:0 0 0 2px var(--a2)}
+.cs-st[aria-pressed="true"].act i{box-shadow:0 0 0 2px var(--a1),0 0 0 4px var(--a2)}
+.cs-st .stm{position:absolute;left:5px;top:5px;width:16px;height:16px;border-radius:5px;display:grid;place-items:center;background:color-mix(in srgb,var(--s2) 88%,transparent);color:var(--a1)}
+.cs-st .pb,.pv .pb{position:absolute;left:0;bottom:0;height:3px;width:42%;background:var(--a2)}
+.cs-st.off{opacity:.42}
+.cs-st.sk i{background:var(--s3);box-shadow:none}.cs-st.sk b{height:10px;width:62%;border-radius:4px;background:var(--s3)}.cs-st.sk small{height:8px;width:80%;border-radius:4px;background:var(--s3);margin-top:0}
+.ph{display:grid;place-items:center;background:var(--s3);color:var(--t2);font:700 1.4em/1 'Bricolage Grotesque',Inter,sans-serif}
+mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:var(--t1);border-radius:3px}
+/* browser */
+.scrim.lt{background:color-mix(in srgb,var(--shd) 38%,transparent)}
+.cs-sb{position:relative;width:1080px;height:720px;box-sizing:border-box;display:flex;border-radius:18px 18px 18px 8px;background:var(--s2);box-shadow:0 28px 60px -16px color-mix(in srgb,var(--shd) 90%,transparent),0 0 0 1px var(--s4);overflow:hidden;text-align:left}
+.cs-sb .lft{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:12px;padding:16px}
+.bar{display:flex;align-items:center;gap:10px}
+.cm .mi.on{background:var(--s4)}
+.cs-sb .pane.end::after{top:auto;bottom:4px}
+.sf{flex:1 1 auto;display:flex;align-items:center;gap:8px;height:38px;box-sizing:border-box;padding:0 8px 0 12px;border-radius:10px;background:var(--s4);font-size:13px;color:var(--t1)}
+.sf.foc{box-shadow:inset 0 0 0 1px var(--a1)}
+.sf svg{color:var(--t2);flex:0 0 auto}.sf .ph2{color:var(--t2);flex:1 1 auto}.sf .q{flex:1 1 auto}
+.sf .k{font:500 11px/18px 'JetBrains Mono',monospace;padding:0 6px;border-radius:5px;background:var(--s5);color:var(--t1)}
+.sf .h2{font:400 11px 'JetBrains Mono',monospace;color:var(--t2)}
+.sf .x{width:22px;height:22px;border-radius:6px;background:var(--s5)}
+.seg{display:flex;padding:3px;border-radius:10px;background:var(--s1);flex:0 0 auto}
+.seg button{height:32px;padding:0 12px;border-radius:8px;border:0;background:transparent;color:var(--t2);font-size:13px;font-weight:500;box-shadow:none!important}
+.seg button[aria-pressed="true"]{background:var(--s5);color:var(--t1)}
+.fcs{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.fc{height:30px;padding:0 12px;border-radius:999px;border:0;background:var(--s3);font-size:13px;font-weight:500;white-space:nowrap}
+.fc[aria-pressed="true"]{background:var(--t1);color:var(--p0);font-weight:600}
+.lnk{border:0;background:transparent;box-shadow:none!important;color:var(--t2);font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:0 4px;white-space:nowrap}
+.cs-sb .pane{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:12px;padding-right:10px}
+.cs-sb .pane::after{content:"";position:absolute;right:0;top:4px;width:4px;height:46%;background:var(--a1)}
+.cs-sb .pane.nosb::after{display:none}
+.sg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px 12px}
+.sh{gap:8px}.sh .mono{font-weight:400}
+.sh.bad{color:var(--bad)}
+.cs-sb .det{flex:0 0 288px;box-sizing:border-box;padding:16px;background:var(--s1);display:flex;flex-direction:column;gap:12px}
+.pv{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--s5)}
+.pv u{position:absolute;right:8px;top:8px;text-decoration:none}
+.det h3{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px}
+.det .fr{margin:-6px 0 0;font-size:13px;color:var(--t2)}
+.kv{display:grid;grid-template-columns:60px 1fr;gap:6px 10px;margin:0;font-size:13px}.kv dt{color:var(--t2)}.kv dd{margin:0}
+.det .acts{margin-top:auto;display:flex;align-items:center;gap:8px}
+.ib{width:44px;height:44px;padding:0;border-radius:12px;border:1px solid var(--s5);background:var(--s3);display:grid;place-items:center;color:var(--t2)}
+.ib[aria-pressed="true"]{color:var(--a1)}
+.none{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;flex:1 1 auto;color:var(--t2);font-size:13px}
+.solo{flex:0 0 1440px;box-sizing:border-box;padding:4px 0 24px;display:flex;justify-content:center}
+.note{flex:0 0 1376px;box-sizing:border-box;margin:0 32px 8px;padding:16px 20px;border-radius:16px;background:var(--s1);display:grid;grid-template-columns:1fr 1fr;gap:6px 32px;font-size:13px;color:var(--t1)}
+.note p{margin:0}.note b{font-weight:600}
+.ecs{flex:0 0 1440px;box-sizing:border-box;padding:0 32px 40px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.ec{padding:14px;border-radius:16px;background:var(--p0);display:flex;flex-direction:column;gap:10px}
+.ec .cap{font-size:12px;color:var(--t2);font-family:'JetBrains Mono',monospace}
+.xxs{font-size:5px}
+/* the new styles' looks (CSS stand-ins for their thumbs) */
+.lamp{background:radial-gradient(70% 80% at 50% 45%,#ffd38a 0,#f0973a 45%,#7a3410 100%)}
+.lamp::before{content:"";position:absolute;left:0;right:0;bottom:0;height:26%;background:#140c06;clip-path:polygon(0 40%,18% 10%,34% 45%,52% 0,70% 38%,86% 15%,100% 35%,100% 100%,0 100%)}
+.lamp .w{position:absolute;left:40%;bottom:18%;width:16%;height:50%;background:#140c06;clip-path:polygon(40% 0,62% 0,66% 18%,92% 30%,70% 42%,64% 70%,82% 100%,60% 100%,50% 76%,38% 100%,18% 100%,36% 66%,34% 36%,8% 48%,6% 38%,36% 18%)}
+.lead{background:conic-gradient(from 20deg at 46% 54%,#b8322a 0 14%,#f2b632 0 27%,#2a6fb0 0 41%,#3c9a5f 0 55%,#7a3f9a 0 68%,#e0703a 0 82%,#2a6fb0 0)}
+.lead::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(62deg,transparent 0 21%,#1a1410 21% 23%),repeating-linear-gradient(-48deg,transparent 0 25%,#1a1410 25% 27%)}
+.lead::after{content:"";position:absolute;inset:0;background:radial-gradient(40% 50% at 30% 20%,rgba(255,255,240,.4),transparent 70%);box-shadow:inset 0 0 0 .3em #1a1410}
+.gouge{background:#efe6d2}
+.gouge::before{content:"";position:absolute;left:0;right:0;bottom:0;height:54%;background:repeating-linear-gradient(172deg,#1b1712 0 1.5px,transparent 1.5px 4px);clip-path:polygon(0 30%,25% 8%,50% 34%,78% 0,100% 22%,100% 100%,0 100%)}
+.gouge::after{content:"";position:absolute;right:16%;top:12%;width:20%;aspect-ratio:1;border-radius:50%;background:repeating-radial-gradient(circle,#1b1712 0 1px,transparent 1px 3px)}
+.noir{background:linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.78)),repeating-linear-gradient(168deg,#d9d9d9 0 7%,#161616 7% 13%)}
+.noir .w{position:absolute;left:30%;bottom:0;width:17%;height:58%;background:#050505;border-radius:40% 40% 0 0}
+.noir .w::before{content:"";position:absolute;left:-34%;right:-34%;top:-6%;height:16%;background:#050505;border-radius:50% 50% 20% 20%}
+.facet{background:linear-gradient(180deg,#7b5ea7 0,#f29e6a 70%)}
+.facet::before{content:"";position:absolute;left:0;right:0;bottom:0;height:64%;background:linear-gradient(115deg,#4a3f6b 0 50%,#5d4f85 50%);clip-path:polygon(0 60%,22% 18%,40% 52%,62% 0,84% 44%,100% 24%,100% 100%,0 100%)}
+.facet::after{content:"";position:absolute;left:0;right:0;bottom:0;height:32%;background:linear-gradient(60deg,#2f6b4f 0 50%,#3f8a63 50%);clip-path:polygon(0 30%,30% 0,58% 40%,80% 10%,100% 34%,100% 100%,0 100%)}
+.deep{background:radial-gradient(1.5px 1.5px at 12% 20%,#fff 99%,transparent),radial-gradient(1.5px 1.5px at 28% 72%,#fff 99%,transparent),radial-gradient(1.5px 1.5px at 46% 30%,#dff 99%,transparent),radial-gradient(1.5px 1.5px at 60% 12%,#fff 99%,transparent),radial-gradient(1.5px 1.5px at 90% 80%,#fff 99%,transparent),radial-gradient(1.5px 1.5px at 66% 88%,#fff 99%,transparent),radial-gradient(60% 50% at 30% 60%,rgba(120,70,200,.6),transparent 70%),radial-gradient(40% 40% at 70% 30%,rgba(40,140,200,.45),transparent 70%),#05060f}
+.deep::after{content:"";position:absolute;right:14%;top:28%;width:30%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f6c27a,#b4583a 55%,#2a0f12 100%);box-shadow:0 0 1em rgba(246,194,122,.35)}
+.pix{background:linear-gradient(180deg,#5c94fc 0 74%,#c84c0c 74% 80%,#e09050 80%)}
+.pix::before{content:"";position:absolute;left:22%;bottom:26%;width:12%;height:30%;background:linear-gradient(180deg,#e52521 0 30%,#f8b878 30% 60%,#2038ec 60%);clip-path:polygon(20% 0,80% 0,80% 30%,100% 30%,100% 100%,0 100%,0 30%,20% 30%)}
+.pix::after{content:"";position:absolute;left:52%;top:30%;width:28%;height:12%;background:repeating-linear-gradient(90deg,#f8b800 0 30%,#a85000 30% 34%);box-shadow:-3.2em -1.2em 0 -.1em #fff}
+.route{background:radial-gradient(30% 40% at 30% 40%,rgba(120,150,90,.38),transparent 70%),radial-gradient(30% 30% at 72% 66%,rgba(120,150,90,.32),transparent 70%),#ead9b0}
+.route::before{content:"";position:absolute;left:14%;top:28%;width:64%;height:52%;border:.14em dashed transparent;border-top-color:#b3261e;border-left-color:#b3261e;border-radius:60% 40% 0 0;transform:rotate(-8deg)}
+.route::after{content:"";position:absolute;left:74%;top:18%;width:.8em;height:.8em;border-radius:50% 50% 50% 0;background:#b3261e;transform:rotate(-45deg)}
+.chalk{background:radial-gradient(80% 60% at 50% 40%,#3c5a48,#22362b)}
+.chalk .w{position:absolute;left:10%;top:20%;color:rgba(240,240,230,.85);font:600 1em/1.3 'Bricolage Grotesque',sans-serif}
+.chalk::after{content:"";position:absolute;left:10%;right:34%;bottom:24%;height:.12em;background:rgba(240,240,230,.6);border-radius:2px;transform:rotate(-2deg)}
+.word{background:#111}
+.word .w{position:absolute;left:8%;top:16%;font:800 1.15em/.95 'Bricolage Grotesque',sans-serif;color:#f4f1e8;letter-spacing:-.02em}
+.word .w em{font-style:normal;color:#f2c14e;display:block;margin-left:1.2em}
+.neon{background:radial-gradient(60% 60% at 50% 50%,#1d1035,#07060f)}
+.neon .w{position:absolute;inset:0;display:grid;place-items:center;font:700 1em/1 'Bricolage Grotesque',sans-serif;color:#ffd6f5;text-shadow:0 0 .2em #ff4fd8,0 0 .6em #ff4fd8,0 0 1.2em #b01aa8;letter-spacing:.04em}
+.grun{background:linear-gradient(180deg,#1a0b2e 0 56%,#12061f 56%)}
+.grun::before{content:"";position:absolute;left:34%;top:14%;width:32%;height:42%;border-radius:999px 999px 0 0;background:repeating-linear-gradient(180deg,#ffd36e 0 18%,#ff7a6e 18% 30%,transparent 30% 34%)}
+.grun::after{content:"";position:absolute;left:-20%;right:-20%;top:56%;bottom:0;background:repeating-linear-gradient(90deg,transparent 0 7%,#ff4fd8 7% 7.6%),repeating-linear-gradient(180deg,transparent 0 22%,#ff4fd8 22% 26%);opacity:.75;transform:perspective(3em) rotateX(38deg);transform-origin:top}
+.dial{background:linear-gradient(135deg,#ff9ad5,#8ad8ff)}
+.dial .w{position:absolute;left:20%;top:22%;width:56%;height:52%;box-sizing:border-box;border:.1em solid #fff;background:linear-gradient(180deg,#1a2a9a 0 20%,#d4d0c8 20%)}
+.crt{background:radial-gradient(80% 80% at 50% 50%,#062a10,#020a04)}
+.crt .w{position:absolute;left:10%;top:22%;color:#4cff7a;font:500 .72em/1.35 'JetBrains Mono',monospace;text-shadow:0 0 .3em #4cff7a}
+.tick{background:linear-gradient(180deg,#2b3550 0 66%,#c8102e 66% 80%,#f4f1e8 80%)}
+.tick .w{position:absolute;left:6%;top:69%;color:#fff;font:700 .6em/1 Inter,sans-serif;letter-spacing:.06em}
+</style>
+</helmet>
+<div data-theme="{{theme}}" style="display: flex; flex-wrap: wrap; width: 1440px; min-height: 960px; background: var(--g); color: var(--t1); font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<h1 class="fcap" style="padding-top: 32px; font-size: 26px">Code shot styles<small>picker for many styles · alpha.11 row 18 · board only, nothing built</small></h1>
+<div class="note" aria-label="For the owner">
+<p><b>Inspector:</b> one Style card and five quick thumbs: the chosen style, then recent ones. Card or "All 18" opens the browser.</p>
+<p><b>Browser:</b> up to 1080 × 720, smaller in a smaller window; only the grid scrolls. Search and 2D/3D.</p>
+<p><b>Order:</b> Recent (from your code takes), then each pack. Search or 2D/3D hides Recent.</p>
+<p><b>Preview:</b> hover or arrows play the tile's loop. Click or Enter uses it and closes.</p>
+<p><b>New style for a take:</b> pick it in Create and Generate; Edit keeps the take's style.</p>
+<p><b>Assistant, helm mcp:</b> same order and fields (id, name, 2D/3D, for, pack). A pack may add <span class="mono">loop.webp</span>.</p>
+</div>
+<h2 class="fcap"><span class="fn">1</span>Inspector · Style card<small>the chosen style; quick picks: chosen, then recent; the card or All opens the browser</small></h2>
+<div class="app" aria-label="Create, Code, Style card" style="position: relative; flex: 0 0 1440px; display: flex; width: 1440px; height: 900px; overflow: hidden; background-color: var(--g)">
+<div class="rail hr">
+<div class="rail-logo"><a class="brand" href="#" aria-label="helmstudio, home (Create)" title="helmstudio"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M8 16C8 12.4 10.4 10.6 13.3 10.6S18.4 12.6 18.4 16V21" style="fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round"/><path d="M8 7V21" style="stroke:currentColor;stroke-width:3.2;stroke-linecap:round"/><path d="M5.3 1.6H10.7A.9.9 0 0 1 11.6 2.5V5L8 8.4L4.4 5V2.5A.9.9 0 0 1 5.3 1.6Z" style="fill:currentColor"/></svg></a></div>
+<nav aria-label="Sections" class="hr-m">
+<a class="hr-i" href="#" aria-current="page"><span class="hr-t" style="--tile:linear-gradient(155deg,#a393ff,#4a2fe0)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></svg></span>Create</a>
+<a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#f2a8ff,#8a3fd6)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></svg></span>Magic</a>
+<a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#ffb07a,#e0457a)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16"/><path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/><circle cx="13" cy="7" r="1" fill="currentColor"/><rect x="8" y="2" width="14" height="14" rx="2"/></svg></span>Gallery</a>
+<a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#ffe07a,#f08a1c)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12.296 3.464 3.02 3.956"/><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m6.18 5.276 3.1 3.899"/></svg></span>Timeline</a>
+<a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#6cc4ff,#1f5fe0)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></svg></span>Pipelines</a>
+<a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#7af5d6,#12967f)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85"/><path d="m7 16.5 5-3"/><path d="M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3"/><path d="m17 16.5 4.74-2.85"/><path d="M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15"/><path d="m12 8 4.74-2.85"/><path d="M12 13.5V8"/></svg></span>Models</a>
+<span class="hr-r" aria-hidden="true"></span>
+<a class="hr-i" href="#" title="Assistant (⌘J)" aria-expanded="false"><span class="hr-t" style="--tile:linear-gradient(155deg,#b9f0d0,#2f8f6a)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></span>Assistant</a>
+<span class="hr-r hr-foot" aria-hidden="true"></span>
+<a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#d8f58c,#3c9a2e)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"/><rect x="14" y="2" width="8" height="8" rx="1"/></svg></span>Hub</a>
+<a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#c9ced9,#5b6478)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>System</a>
+<details class="hr-d"><summary class="hr-i"><span class="hr-t" style="--tile:linear-gradient(155deg,#a7b0c2,#4b5468)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg></span>Settings</summary>
+<div style="position: absolute; left: 70px; bottom: 0; z-index: 5; width: 220px; box-sizing: border-box; padding: 14px; border-radius: 18px 18px 18px 8px; background: var(--s2); box-shadow: 0 24px 40px -12px color-mix(in srgb, var(--shd) 80%, transparent); display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; font-weight: 600; color: var(--t2)">Settings</span>
+<label for="ts1" style="font-size: 13px; color: var(--t1)">Theme</label>
+<select id="ts1" value="{{theme}}" onChange="{{setTheme}}" style="width: 100%; height: 36px; padding: 0 10px; border-radius: 10px; border: 0; background: var(--s4); color: var(--t1); font: inherit; font-size: 13px">
+<option value="forest">Forest ink</option>
+<option value="ocean">Deep ocean</option>
+<option value="aubergine">Aubergine dusk</option>
+<option value="espresso">Espresso</option>
+<option value="oxblood">Oxblood</option>
+<option value="indigo">Indigo night</option>
+<option value="parchment">Parchment (light)</option>
+</select>
+</div>
+</details>
+</nav>
+</div>
+
+<main style="flex: 999 1 560px; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<button style="height: 40px; padding: 0 12px; border-radius: 10px; border: 0; background: transparent; display: flex; align-items: center; gap: 8px; font-family: 'Bricolage Grotesque', Inter, sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0.02em; box-shadow: none">North Pier titles</button>
+<span style="padding: 4px 10px; border-radius: 999px; background: var(--s2); color: var(--t2); font-size: 12px; font-weight: 500">Code · Cutline</span>
+<div style="flex-grow: 1"></div>
+<div role="group" aria-label="View" style="display: flex; padding: 3px; border-radius: 10px; background: var(--s1); border: 1px solid var(--s3)">
+<button aria-pressed="true" style="height: 34px; padding: 0 16px; border-radius: 8px; border: 0; background: var(--s5); font-weight: 500">Studio</button>
+<button aria-pressed="false" style="height: 34px; padding: 0 16px; border-radius: 8px; border: 0; background: transparent; color: var(--t2); font-weight: 500; box-shadow: none">Graph</button>
+</div>
+<button aria-label="Memory" style="height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--s3); background: var(--s1); display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>14 / 64 GB</button>
+</div>
+<div style="flex-grow: 1; min-height: 300px; position: relative; border-radius: 16px; background: var(--in); border: 1px solid var(--s3); display: flex; align-items: center; justify-content: center; padding: 56px 24px 20px; box-sizing: border-box">
+<div style="position: relative; height: 100%; max-height: 330px; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden"><span class="th cut big"><span class="w">NORTH<br>PIER</span><span class="s"></span><span class="k"></span></span></div>
+<span style="position: absolute; left: 16px; top: 16px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--s2) 92%, transparent); font-family: 'JetBrains Mono', monospace; font-size: 12px; display: flex; align-items: center; gap: 8px">Cutline · sample</span>
+</div>
+<div style="display: flex; flex-wrap: nowrap; align-items: stretch; gap: 10px">
+<div role="tablist" aria-label="Output kind" style="flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 16px; background: var(--s1)">
+<button class="ktab" role="tab" aria-selected="false" style="flex: 1 1 0; min-height: 63px; width: 64px; border-radius: 12px; border: 0; background: transparent; color: var(--t2); font-size: 12px; font-weight: 600"><i class="ki k-image" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#14201a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg></i>Image</button>
+<button class="ktab" role="tab" aria-selected="true" style="flex: 1 1 0; min-height: 63px; width: 64px; border-radius: 12px; border: 0; background: var(--s5); color: var(--t1); font-size: 12px; font-weight: 600"><i class="ki k-video" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#14201a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9M12.4 3.4l3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></i>Video</button>
+<button class="ktab" role="tab" aria-selected="false" style="flex: 1 1 0; min-height: 63px; width: 64px; border-radius: 12px; border: 0; background: transparent; color: var(--t2); font-size: 12px; font-weight: 600"><i class="ki k-voice" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#14201a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></i>Voice</button>
+<button class="ktab" role="tab" aria-selected="false" style="flex: 1 1 0; min-height: 63px; width: 64px; border-radius: 12px; border: 0; background: transparent; color: var(--t2); font-size: 12px; font-weight: 600"><i class="ki k-music" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#14201a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></i>Music</button>
+<button class="ktab" role="tab" aria-selected="false" style="flex: 1 1 0; min-height: 63px; width: 64px; border-radius: 12px; border: 0; background: transparent; color: var(--t2); font-size: 12px; font-weight: 600"><i class="ki k-sound" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#14201a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></i>Sound</button>
+</div>
+<div style="flex: 1 1 520px; min-width: 0; border-radius: 18px; background: var(--s2); border: 1px solid var(--s5); box-shadow: 0 16px 40px color-mix(in srgb, var(--shd) 50%, transparent); padding: 10px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button class="tile" style="display: flex; align-items: center; gap: 8px; flex: 0 1 200px"><span aria-hidden="true" style="position: relative; width: 44px; height: 28px; flex: 0 0 auto; border-radius: 6px; overflow: hidden; background: #efe8d8; display: grid; place-items: center"><span style="width: 14px; height: 14px; border-radius: 50%; border: 3px solid #141414"></span></span><span><small>Logo</small><b>Pier mark</b></span></button>
+<button class="tile" style="display: flex; align-items: center; gap: 8px; flex: 0 1 200px"><span aria-hidden="true" style="width: 44px; height: 28px; flex: 0 0 auto; border-radius: 6px; background: linear-gradient(135deg, #d59bf6, #5b2a86)"></span><span><small>Music</small><b>Harbour drums</b></span></button>
+</div>
+<textarea rows="2" aria-label="Prompt" style="width: 100%; box-sizing: border-box; resize: none; border: 0; outline: 0; background: transparent; color: var(--t1); font: inherit; font-size: 15px; line-height: 22px; padding: 2px 6px">The harbour's history in titles, maps and dates, cut on the drum hits, logo last</textarea>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<button class="chip" aria-label="Add image or audio"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+<button class="chip">Code</button>
+<button class="chip" style="display: inline-flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>Mac</button>
+<button class="chip">3840 × 2160</button>
+<button class="chip">60 fps</button>
+<button class="chip">20 min</button>
+<button class="chip">Music + effects</button>
+<span class="chip" style="display: inline-flex; align-items: center; gap: 8px; box-shadow: none">Stills first<button class="sw sm" role="switch" aria-checked="true" aria-label="Stills first"><span></span></button></span>
+<button class="chip sbt" aria-label="All settings" title="All settings" aria-expanded="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="display: block; margin: 0 auto"><path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"></path></svg></button>
+<div style="flex-grow: 1"></div>
+<button class="key"><b>Generate</b><span>render ≈ 1 h 35 min · 600k tokens</span></button>
+</div>
+</div>
+</div>
+</main>
+<aside aria-label="Inspector" style="flex: 0 0 340px; overflow: hidden; box-sizing: border-box; padding: 16px 18px 20px; background: var(--p0); display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 class="h">Style</h2>
+<button class="cs-sc" aria-haspopup="dialog" aria-label="Style: Cutline"><i><span class="th cut xs"><span class="w">NORTH<br>PIER</span><span class="s"></span><span class="k"></span></span></i><span class="tx"><span class="nm">Cutline<span class="dm">2D</span></span><span class="fr">Titles, openings, credits</span></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="cs-qr" role="group" aria-label="Quick styles"><button class="q" aria-pressed="true" aria-label="Cutline" title="Cutline"><span class="th cut xxs"><span class="w">NORTH<br>PIER</span><span class="s"></span><span class="k"></span></span></button><button class="q" aria-pressed="false" aria-label="Brushtale" title="Brushtale"><span class="th ink xxs"><span class="w">墨</span></span></button><button class="q" aria-pressed="false" aria-label="Deepfield" title="Deepfield"><span class="th deep xxs"></span></button><button class="q" aria-pressed="false" aria-label="Chalkline" title="Chalkline"><span class="th chalk xxs"><span class="w">E = mc²</span></span></button><button class="q" aria-pressed="false" aria-label="Wordbeat" title="Wordbeat"><span class="th word xxs"><span class="w">SAY<em>IT</em>LOUD</span></span></button><button class="all">All 18</button></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 class="h">Options<button class="i" aria-label="More information" title="From the style's options schema; a pick may set others (sets), rules show under.">i</button></h2>
+<div class="g2">
+<button class="set"><small>Mode</small><b>Opening</b></button>
+<button class="set"><small>Palette</small><b>Newsprint</b></button>
+<button class="set"><small>Tempo</small><b>120 bpm</b></button>
+<button class="set"><small>Per screen</small><b>1</b></button>
+<button class="set"><small>Misprint</small><b>0.4</b></button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px"><h2 class="h">Text</h2>
+<div class="fld">North Pier</div>
+<div class="crow"><div class="fld">Directed by</div><div class="fld">Mara Okafor</div><button class="x" aria-label="Remove row">×</button></div>
+<div class="crow"><div class="fld">Music</div><div class="fld">Ade Bello</div><button class="x" aria-label="Remove row">×</button></div>
+<button class="dashb">Add credit</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 class="h">Advanced</h2>
+<div class="g2">
+<button class="set"><small>Writer</small><b>Assistant</b></button>
+<button class="set"><small>Seed</small><b>7</b></button>
+</div>
+</div>
+</aside>
+</div>
+<h2 class="fcap"><span class="fn">2</span>Style browser<small>recent, then each pack · opens ringed on the chosen style · hover or arrows play the loop · click or Enter uses it</small></h2>
+<div class="app" aria-label="Create, style browser open" style="position: relative; flex: 0 0 1440px; display: flex; width: 1440px; height: 900px; overflow: hidden; background-color: var(--g)">
+<div class="rail hr">
+<div class="rail-logo"><a class="brand" href="#" aria-label="helmstudio, home (Create)" title="helmstudio"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M8 16C8 12.4 10.4 10.6 13.3 10.6S18.4 12.6 18.4 16V21" style="fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round"/><path d="M8 7V21" style="stroke:currentColor;stroke-width:3.2;stroke-linecap:round"/><path d="M5.3 1.6H10.7A.9.9 0 0 1 11.6 2.5V5L8 8.4L4.4 5V2.5A.9.9 0 0 1 5.3 1.6Z" style="fill:currentColor"/></svg></a></div>
+<nav aria-label="Sections" class="hr-m">
+<a class="hr-i" href="#" aria-current="page"><span class="hr-t" style="--tile:linear-gradient(155deg,#a393ff,#4a2fe0)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></svg></span>Create</a>
+<a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#f2a8ff,#8a3fd6)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></svg></span>Magic</a>
+<a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#ffb07a,#e0457a)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16"/><path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/><circle cx="13" cy="7" r="1" fill="currentColor"/><rect x="8" y="2" width="14" height="14" rx="2"/></svg></span>Gallery</a>
+<a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#ffe07a,#f08a1c)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12.296 3.464 3.02 3.956"/><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m6.18 5.276 3.1 3.899"/></svg></span>Timeline</a>
+<a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#6cc4ff,#1f5fe0)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></svg></span>Pipelines</a>
+<a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#7af5d6,#12967f)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85"/><path d="m7 16.5 5-3"/><path d="M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3"/><path d="m17 16.5 4.74-2.85"/><path d="M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15"/><path d="m12 8 4.74-2.85"/><path d="M12 13.5V8"/></svg></span>Models</a>
+<span class="hr-r" aria-hidden="true"></span>
+<a class="hr-i" href="#" title="Assistant (⌘J)" aria-expanded="false"><span class="hr-t" style="--tile:linear-gradient(155deg,#b9f0d0,#2f8f6a)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></span>Assistant</a>
+<span class="hr-r hr-foot" aria-hidden="true"></span>
+<a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#d8f58c,#3c9a2e)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"/><rect x="14" y="2" width="8" height="8" rx="1"/></svg></span>Hub</a>
+<a class="hr-i" href="#"><span class="hr-t" style="--tile:linear-gradient(155deg,#c9ced9,#5b6478)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>System</a>
+<details class="hr-d"><summary class="hr-i"><span class="hr-t" style="--tile:linear-gradient(155deg,#a7b0c2,#4b5468)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg></span>Settings</summary>
+<div style="position: absolute; left: 70px; bottom: 0; z-index: 5; width: 220px; box-sizing: border-box; padding: 14px; border-radius: 18px 18px 18px 8px; background: var(--s2); box-shadow: 0 24px 40px -12px color-mix(in srgb, var(--shd) 80%, transparent); display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; font-weight: 600; color: var(--t2)">Settings</span>
+<label for="ts2" style="font-size: 13px; color: var(--t1)">Theme</label>
+<select id="ts2" value="{{theme}}" onChange="{{setTheme}}" style="width: 100%; height: 36px; padding: 0 10px; border-radius: 10px; border: 0; background: var(--s4); color: var(--t1); font: inherit; font-size: 13px">
+<option value="forest">Forest ink</option>
+<option value="ocean">Deep ocean</option>
+<option value="aubergine">Aubergine dusk</option>
+<option value="espresso">Espresso</option>
+<option value="oxblood">Oxblood</option>
+<option value="indigo">Indigo night</option>
+<option value="parchment">Parchment (light)</option>
+</select>
+</div>
+</details>
+</nav>
+</div>
+
+<main style="flex: 999 1 560px; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<button style="height: 40px; padding: 0 12px; border-radius: 10px; border: 0; background: transparent; display: flex; align-items: center; gap: 8px; font-family: 'Bricolage Grotesque', Inter, sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0.02em; box-shadow: none">North Pier titles</button>
+<span style="padding: 4px 10px; border-radius: 999px; background: var(--s2); color: var(--t2); font-size: 12px; font-weight: 500">Code · Cutline</span>
+<div style="flex-grow: 1"></div>
+<div role="group" aria-label="View" style="display: flex; padding: 3px; border-radius: 10px; background: var(--s1); border: 1px solid var(--s3)">
+<button aria-pressed="true" style="height: 34px; padding: 0 16px; border-radius: 8px; border: 0; background: var(--s5); font-weight: 500">Studio</button>
+<button aria-pressed="false" style="height: 34px; padding: 0 16px; border-radius: 8px; border: 0; background: transparent; color: var(--t2); font-weight: 500; box-shadow: none">Graph</button>
+</div>
+<button aria-label="Memory" style="height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--s3); background: var(--s1); display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>14 / 64 GB</button>
+</div>
+<div style="flex-grow: 1; min-height: 300px; position: relative; border-radius: 16px; background: var(--in); border: 1px solid var(--s3); display: flex; align-items: center; justify-content: center; padding: 56px 24px 20px; box-sizing: border-box">
+<div style="position: relative; height: 100%; max-height: 330px; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden"><span class="th cut big"><span class="w">NORTH<br>PIER</span><span class="s"></span><span class="k"></span></span></div>
+<span style="position: absolute; left: 16px; top: 16px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--s2) 92%, transparent); font-family: 'JetBrains Mono', monospace; font-size: 12px; display: flex; align-items: center; gap: 8px">Cutline · sample</span>
+</div>
+<div style="display: flex; flex-wrap: nowrap; align-items: stretch; gap: 10px">
+<div role="tablist" aria-label="Output kind" style="flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 16px; background: var(--s1)">
+<button class="ktab" role="tab" aria-selected="false" style="flex: 1 1 0; min-height: 63px; width: 64px; border-radius: 12px; border: 0; background: transparent; color: var(--t2); font-size: 12px; font-weight: 600"><i class="ki k-image" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#14201a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg></i>Image</button>
+<button class="ktab" role="tab" aria-selected="true" style="flex: 1 1 0; min-height: 63px; width: 64px; border-radius: 12px; border: 0; background: var(--s5); color: var(--t1); font-size: 12px; font-weight: 600"><i class="ki k-video" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#14201a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9M12.4 3.4l3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></i>Video</button>
+<button class="ktab" role="tab" aria-selected="false" style="flex: 1 1 0; min-height: 63px; width: 64px; border-radius: 12px; border: 0; background: transparent; color: var(--t2); font-size: 12px; font-weight: 600"><i class="ki k-voice" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#14201a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></i>Voice</button>
+<button class="ktab" role="tab" aria-selected="false" style="flex: 1 1 0; min-height: 63px; width: 64px; border-radius: 12px; border: 0; background: transparent; color: var(--t2); font-size: 12px; font-weight: 600"><i class="ki k-music" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#14201a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></i>Music</button>
+<button class="ktab" role="tab" aria-selected="false" style="flex: 1 1 0; min-height: 63px; width: 64px; border-radius: 12px; border: 0; background: transparent; color: var(--t2); font-size: 12px; font-weight: 600"><i class="ki k-sound" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#14201a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></i>Sound</button>
+</div>
+<div style="flex: 1 1 520px; min-width: 0; border-radius: 18px; background: var(--s2); border: 1px solid var(--s5); box-shadow: 0 16px 40px color-mix(in srgb, var(--shd) 50%, transparent); padding: 10px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button class="tile" style="display: flex; align-items: center; gap: 8px; flex: 0 1 200px"><span aria-hidden="true" style="position: relative; width: 44px; height: 28px; flex: 0 0 auto; border-radius: 6px; overflow: hidden; background: #efe8d8; display: grid; place-items: center"><span style="width: 14px; height: 14px; border-radius: 50%; border: 3px solid #141414"></span></span><span><small>Logo</small><b>Pier mark</b></span></button>
+<button class="tile" style="display: flex; align-items: center; gap: 8px; flex: 0 1 200px"><span aria-hidden="true" style="width: 44px; height: 28px; flex: 0 0 auto; border-radius: 6px; background: linear-gradient(135deg, #d59bf6, #5b2a86)"></span><span><small>Music</small><b>Harbour drums</b></span></button>
+</div>
+<textarea rows="2" aria-label="Prompt" style="width: 100%; box-sizing: border-box; resize: none; border: 0; outline: 0; background: transparent; color: var(--t1); font: inherit; font-size: 15px; line-height: 22px; padding: 2px 6px">The harbour's history in titles, maps and dates, cut on the drum hits, logo last</textarea>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<button class="chip" aria-label="Add image or audio"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+<button class="chip">Code</button>
+<button class="chip" style="display: inline-flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>Mac</button>
+<button class="chip">3840 × 2160</button>
+<button class="chip">60 fps</button>
+<button class="chip">20 min</button>
+<button class="chip">Music + effects</button>
+<span class="chip" style="display: inline-flex; align-items: center; gap: 8px; box-shadow: none">Stills first<button class="sw sm" role="switch" aria-checked="true" aria-label="Stills first"><span></span></button></span>
+<button class="chip sbt" aria-label="All settings" title="All settings" aria-expanded="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="display: block; margin: 0 auto"><path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"></path></svg></button>
+<div style="flex-grow: 1"></div>
+<button class="key"><b>Generate</b><span>render ≈ 1 h 35 min · 600k tokens</span></button>
+</div>
+</div>
+</div>
+</main>
+<aside aria-label="Inspector" style="flex: 0 0 340px; overflow: hidden; box-sizing: border-box; padding: 16px 18px 20px; background: var(--p0); display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 class="h">Style</h2>
+<button class="cs-sc" aria-haspopup="dialog" aria-label="Style: Cutline"><i><span class="th cut xs"><span class="w">NORTH<br>PIER</span><span class="s"></span><span class="k"></span></span></i><span class="tx"><span class="nm">Cutline<span class="dm">2D</span></span><span class="fr">Titles, openings, credits</span></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="cs-qr" role="group" aria-label="Quick styles"><button class="q" aria-pressed="true" aria-label="Cutline" title="Cutline"><span class="th cut xxs"><span class="w">NORTH<br>PIER</span><span class="s"></span><span class="k"></span></span></button><button class="q" aria-pressed="false" aria-label="Brushtale" title="Brushtale"><span class="th ink xxs"><span class="w">墨</span></span></button><button class="q" aria-pressed="false" aria-label="Deepfield" title="Deepfield"><span class="th deep xxs"></span></button><button class="q" aria-pressed="false" aria-label="Chalkline" title="Chalkline"><span class="th chalk xxs"><span class="w">E = mc²</span></span></button><button class="q" aria-pressed="false" aria-label="Wordbeat" title="Wordbeat"><span class="th word xxs"><span class="w">SAY<em>IT</em>LOUD</span></span></button><button class="all">All 18</button></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 class="h">Options<button class="i" aria-label="More information" title="From the style's options schema; a pick may set others (sets), rules show under.">i</button></h2>
+<div class="g2">
+<button class="set"><small>Mode</small><b>Opening</b></button>
+<button class="set"><small>Palette</small><b>Newsprint</b></button>
+<button class="set"><small>Tempo</small><b>120 bpm</b></button>
+<button class="set"><small>Per screen</small><b>1</b></button>
+<button class="set"><small>Misprint</small><b>0.4</b></button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px"><h2 class="h">Text</h2>
+<div class="fld">North Pier</div>
+<div class="crow"><div class="fld">Directed by</div><div class="fld">Mara Okafor</div><button class="x" aria-label="Remove row">×</button></div>
+<div class="crow"><div class="fld">Music</div><div class="fld">Ade Bello</div><button class="x" aria-label="Remove row">×</button></div>
+<button class="dashb">Add credit</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 class="h">Advanced</h2>
+<div class="g2">
+<button class="set"><small>Writer</small><b>Assistant</b></button>
+<button class="set"><small>Seed</small><b>7</b></button>
+</div>
+</div>
+</aside><div class="scrim lt"><section class="cs-sb" role="dialog" aria-label="Styles" style=""><div class="lft"><div class="bar"><div class="sf foc" role="search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="ph2">Search styles</span></div><div class="seg" role="group" aria-label="Dimension"><button aria-pressed="true">All</button><button aria-pressed="false">2D</button><button aria-pressed="false">3D</button></div><button class="x" aria-label="Close" style="width:32px;height:32px">×</button></div><div class="pane"><section style="display:flex;flex-direction:column;gap:8px"><h3 class="h sh ">Recent<span class="sp"></span><span class="mono">3</span></h3><div class="sg"><button class="cs-st" aria-pressed="false" title="Legend, calm, East-Asian tale"><i><span class="th ink xs"><span class="w">墨</span></span><u class="">2D</u></i><b>Brushtale</b><small>Legend, calm, East-Asian tale</small></button><button class="cs-st act" aria-pressed="false" title="Sci-fi, cosmos, dream"><i><span class="th deep xs"></span><u class="d3">3D</u><span class="pb"></span></i><b>Deepfield</b><small>Sci-fi, cosmos, dream</small></button><button class="cs-st" aria-pressed="false" title="Explainer, lesson"><i><span class="th chalk xs"><span class="w">E = mc²</span></span><u class="">2D</u></i><b>Chalkline</b><small>Explainer, lesson</small></button></div></section><section style="display:flex;flex-direction:column;gap:8px"><h3 class="h sh ">helmstudio · 1.1.0<span class="sp"></span><span class="mono">15</span></h3><div class="sg"><button class="cs-st" aria-pressed="true" title="Titles, openings, credits"><i><span class="th cut xs"><span class="w">NORTH<br>PIER</span><span class="s"></span><span class="k"></span></span><u class="">2D</u></i><b>Cutline</b><small>Titles, openings, credits</small></button><button class="cs-st" aria-pressed="false" title="Legend, calm, East-Asian tale"><i><span class="th ink xs"><span class="w">墨</span></span><u class="">2D</u></i><b>Brushtale</b><small>Legend, calm, East-Asian tale</small></button><button class="cs-st" aria-pressed="false" title="Silent film, newsreel"><i><span class="th crank xs"><span class="w">1924</span></span><u class="">2D</u></i><b>Hand Crank</b><small>Silent film, newsreel</small></button><button class="cs-st" aria-pressed="false" title="Storybook, pop-up scenes"><i><span class="th fold xs"><span class="w"></span></span><u class="d3">3D</u></i><b>Foldstage</b><small>Storybook, pop-up scenes</small></button><button class="cs-st" aria-pressed="false" title="Tiny towns, how it works"><i><span class="th toy xs"><span class="w"></span></span><u class="d3">3D</u></i><b>Tabletop</b><small>Tiny towns, how it works</small></button><button class="cs-st" aria-pressed="false" title="Myth, folk tale, prologue"><i><span class="th lamp xs"><span class="w"></span></span><u class="">2D</u></i><b>Lampshade</b><small>Myth, folk tale, prologue</small></button><button class="cs-st" aria-pressed="false" title="Legend, chapter cards"><i><span class="th lead xs"></span><u class="">2D</u></i><b>Leadlight</b><small>Legend, chapter cards</small></button><button class="cs-st" aria-pressed="false" title="Folk tale, war, protest"><i><span class="th gouge xs"></span><u class="">2D</u></i><b>Gougework</b><small>Folk tale, war, protest</small></button><button class="cs-st" aria-pressed="false" title="Crime, night monologue"><i><span class="th noir xs"><span class="w"></span></span><u class="d3">3D</u></i><b>Blackout</b><small>Crime, night monologue</small></button><button class="cs-st" aria-pressed="false" title="Landscape, journey"><i><span class="th facet xs"></span><u class="d3">3D</u></i><b>Facetland</b><small>Landscape, journey</small></button><button class="cs-st" aria-pressed="false" title="Sci-fi, cosmos, dream"><i><span class="th deep xs"></span><u class="d3">3D</u></i><b>Deepfield</b><small>Sci-fi, cosmos, dream</small></button><button class="cs-st" aria-pressed="false" title="Game world, nostalgia, comedy"><i><span class="th pix xs"></span><u class="">2D</u></i><b>Eightfold</b><small>Game world, nostalgia, comedy</small></button><button class="cs-st" aria-pressed="false" title="Travel, history, chase"><i><span class="th route xs"></span><u class="">2D</u></i><b>Routeworn</b><small>Travel, history, chase</small></button><button class="cs-st" aria-pressed="false" title="Explainer, lesson"><i><span class="th chalk xs"><span class="w">E = mc²</span></span><u class="">2D</u></i><b>Chalkline</b><small>Explainer, lesson</small></button><button class="cs-st" aria-pressed="false" title="Lyrics, quotes, speech"><i><span class="th word xs"><span class="w">SAY<em>IT</em>LOUD</span></span><u class="">2D</u></i><b>Wordbeat</b><small>Lyrics, quotes, speech</small></button></div></section></div></div></section></div>
+</div>
+<h2 class="fcap"><span class="fn">3</span>2D/3D and search<small>3D · typed “night” · nothing matches</small></h2>
+<div class="solo"><section class="cs-sb" role="dialog" aria-label="Styles" style=""><div class="lft"><div class="bar"><div class="sf" role="search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="ph2">Search styles</span><span class="k">/</span></div><div class="seg" role="group" aria-label="Dimension"><button aria-pressed="false">All</button><button aria-pressed="false">2D</button><button aria-pressed="true">3D</button></div><button class="x" aria-label="Close" style="width:32px;height:32px">×</button></div><div class="pane nosb"><section style="display:flex;flex-direction:column;gap:8px"><h3 class="h sh ">helmstudio · 1.1.0<span class="sp"></span><span class="mono">5</span></h3><div class="sg"><button class="cs-st act" aria-pressed="false" title="Storybook, pop-up scenes"><i><span class="th fold xs"><span class="w"></span></span><u class="d3">3D</u><span class="pb"></span></i><b>Foldstage</b><small>Storybook, pop-up scenes</small></button><button class="cs-st" aria-pressed="false" title="Tiny towns, how it works"><i><span class="th toy xs"><span class="w"></span></span><u class="d3">3D</u></i><b>Tabletop</b><small>Tiny towns, how it works</small></button><button class="cs-st" aria-pressed="false" title="Crime, night monologue"><i><span class="th noir xs"><span class="w"></span></span><u class="d3">3D</u></i><b>Blackout</b><small>Crime, night monologue</small></button><button class="cs-st" aria-pressed="false" title="Landscape, journey"><i><span class="th facet xs"></span><u class="d3">3D</u></i><b>Facetland</b><small>Landscape, journey</small></button><button class="cs-st" aria-pressed="false" title="Sci-fi, cosmos, dream"><i><span class="th deep xs"></span><u class="d3">3D</u></i><b>Deepfield</b><small>Sci-fi, cosmos, dream</small></button></div></section><section style="display:flex;flex-direction:column;gap:8px"><h3 class="h sh ">Neon pack · 0.3.0<span class="tag">added</span><span class="sp"></span><span class="mono">1</span></h3><div class="sg"><button class="cs-st" aria-pressed="false" title="Night drive, music"><i><span class="th grun xs"></span><u class="d3">3D</u></i><b>Gridrun</b><small>Night drive, music</small></button></div></section></div></div></section></div>
+<div class="solo"><section class="cs-sb" role="dialog" aria-label="Styles" style=""><div class="lft"><div class="bar"><div class="sf foc" role="search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="q">night</span><button class="x" aria-label="Clear search">×</button></div><div class="seg" role="group" aria-label="Dimension"><button aria-pressed="true">All</button><button aria-pressed="false">2D</button><button aria-pressed="false">3D</button></div><button class="x" aria-label="Close" style="width:32px;height:32px">×</button></div><div class="pane nosb"><section style="display:flex;flex-direction:column;gap:8px"><h3 class="h sh ">helmstudio · 1.1.0<span class="sp"></span><span class="mono">1</span></h3><div class="sg"><button class="cs-st act" aria-pressed="false" title="Crime, night monologue"><i><span class="th noir xs"><span class="w"></span></span><u class="d3">3D</u><span class="pb"></span></i><b>Blackout</b><small>Crime, <mark>night</mark> monologue</small></button></div></section><section style="display:flex;flex-direction:column;gap:8px"><h3 class="h sh ">Neon pack · 0.3.0<span class="tag">added</span><span class="sp"></span><span class="mono">2</span></h3><div class="sg"><button class="cs-st" aria-pressed="false" title="Night city, titles"><i><span class="th neon xs"><span class="w">OPEN</span></span><u class="">2D</u></i><b>Neonwork</b><small><mark>Night</mark> city, titles</small></button><button class="cs-st" aria-pressed="false" title="Night drive, music"><i><span class="th grun xs"></span><u class="d3">3D</u></i><b>Gridrun</b><small><mark>Night</mark> drive, music</small></button></div></section></div></div></section></div>
+<div class="solo"><section class="cs-sb" role="dialog" aria-label="Styles" style=""><div class="lft"><div class="bar"><div class="sf foc" role="search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="q">underwater</span><button class="x" aria-label="Clear search">×</button></div><div class="seg" role="group" aria-label="Dimension"><button aria-pressed="false">All</button><button aria-pressed="true">2D</button><button aria-pressed="false">3D</button></div><button class="x" aria-label="Close" style="width:32px;height:32px">×</button></div><div class="pane nosb"><div class="none">No styles match.<button class="btn">Clear</button></div></div></div></section></div>
+<h2 class="fcap"><span class="fn">4</span>Right-click a style<small>tile, Style card, quick thumb · Use, Open guide · Pack › for admins · admins also see off and broken packs, + Styles</small></h2>
+<div class="solo"><section class="cs-sb" role="dialog" aria-label="Styles" style=""><div class="lft"><div class="bar"><div class="sf" role="search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="ph2">Search styles</span><span class="k">/</span></div><div class="seg" role="group" aria-label="Dimension"><button aria-pressed="true">All</button><button aria-pressed="false">2D</button><button aria-pressed="false">3D</button></div><button class="x" aria-label="Close" style="width:32px;height:32px">×</button></div><div class="pane end"><section style="display:flex;flex-direction:column;gap:8px"><h3 class="h sh ">Neon pack · 0.3.0<span class="tag">added</span><span class="sp"></span><span class="mono">3</span></h3><div class="sg"><button class="cs-st" aria-pressed="false" title="Night city, titles"><i><span class="th neon xs"><span class="w">OPEN</span></span><u class="">2D</u></i><b>Neonwork</b><small>Night city, titles</small></button><button class="cs-st act" aria-pressed="false" title="Night drive, music"><i><span class="th grun xs"></span><u class="d3">3D</u><span class="pb"></span></i><b>Gridrun</b><small>Night drive, music</small></button><button class="cs-st" aria-pressed="false" title="Comedy, music, Y2K"><i><span class="th dial xs"><span class="w"></span></span><u class="">2D</u></i><b>Dialup</b><small>Comedy, music, Y2K</small></button></div></section><section style="display:flex;flex-direction:column;gap:8px"><h3 class="h sh ">Retro pack · 1.0.0<span class="tag">off</span><span class="sp"></span><span class="mono">2</span></h3><div class="sg"><button class="cs-st off" aria-pressed="false" title="Pack is off"><i><span class="th crt xs"><span class="w">&gt; RUN_</span></span><u class="">2D</u></i><b>Phosphor</b><small>Hacker, sci-fi</small></button><button class="cs-st off" aria-pressed="false" title="Pack is off"><i><span class="th tick xs"><span class="w">BREAKING</span></span><u class="">2D</u></i><b>Ticker</b><small>News parody, recaps</small></button></div></section><div style="display:flex;flex-direction:column;gap:8px"><h3 class="h sh">Pixel pack<span class="tag" style="color:var(--bad)">can't read</span></h3><p class="err"><span>style.json: options[2] has no name</span><span class="sp"></span><button class="btn">Plugins</button></p></div><div class="sg"><a class="cs-st more" href="#" title="Hub › Plugins"><i>+ Styles</i><b>&nbsp;</b></a></div></div></div><div class="cm" role="menu" aria-label="Gridrun" style="position:absolute;z-index:40;left:300px;top:170px"><span class="hd">Gridrun</span><button class="mi" role="menuitem"><span class=lb>Use</span><kbd>↵</kbd></button><button class="mi" role="menuitem"><span class=lb>Open guide</span></button><span class="sep" role="separator"></span><button class="mi on" role="menuitem"><span class=lb>Pack</span><span class="chev">›</span></button></div><div class="cm" role="menu" aria-label="Neon pack" style="position:absolute;z-index:40;left:524px;top:262px;width:180px"><span class="hd">Neon pack</span><button class="mi" role="menuitem"><span class=lb>Disable</span></button><button class="mi" role="menuitem"><span class=lb>Plugins</span></button></div></section></div>
+<div class="ecs" style="grid-template-columns:repeat(3,minmax(0,1fr));padding-bottom:16px">
+<div class="ec"><span class="cap">a tile, admin</span><div class="cm" role="menu" aria-label="Gridrun" style="position:absolute;z-index:40;position:static"><span class="hd">Gridrun</span><button class="mi" role="menuitem"><span class=lb>Use</span><kbd>↵</kbd></button><button class="mi" role="menuitem"><span class=lb>Open guide</span></button><span class="sep" role="separator"></span><button class="mi" role="menuitem"><span class=lb>Pack</span><span class="chev">›</span></button></div></div>
+<div class="ec"><span class="cap">a tile, not admin</span><div class="cm" role="menu" aria-label="Deepfield" style="position:absolute;z-index:40;position:static"><span class="hd">Deepfield</span><button class="mi" role="menuitem"><span class=lb>Use</span><kbd>↵</kbd></button><button class="mi" role="menuitem"><span class=lb>Open guide</span></button></div></div>
+<div class="ec"><span class="cap">an off pack's tile, admin</span><div class="cm" role="menu" aria-label="Phosphor" style="position:absolute;z-index:40;position:static"><span class="hd">Phosphor</span><button class="mi" role="menuitem"><span class=lb>Open guide</span></button><span class="sep" role="separator"></span><button class="mi" role="menuitem"><span class=lb>Pack</span><span class="chev">›</span></button></div><div class="cm" role="menu" aria-label="Retro pack" style="position:absolute;z-index:40;position:static;width:180px"><span class="hd">Retro pack</span><button class="mi" role="menuitem"><span class=lb>Enable</span></button><button class="mi" role="menuitem"><span class=lb>Plugins</span></button></div></div>
+<div class="ec"><span class="cap">the Style card, admin (chosen: no Use)</span><button class="cs-sc" aria-haspopup="dialog" aria-label="Style: Cutline"><i><span class="th cut xs"><span class="w">NORTH<br>PIER</span><span class="s"></span><span class="k"></span></span></i><span class="tx"><span class="nm">Cutline<span class="dm">2D</span></span><span class="fr">Titles, openings, credits</span></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="cm" role="menu" aria-label="Cutline" style="position:absolute;z-index:40;position:static"><span class="hd">Cutline</span><button class="mi" role="menuitem"><span class=lb>Open guide</span></button><span class="sep" role="separator"></span><button class="mi" role="menuitem"><span class=lb>Pack</span><span class="chev">›</span></button></div></div>
+<div class="ec"><span class="cap">a quick thumb, not admin</span><div class="cs-qr" role="group" aria-label="Quick styles"><button class="q" aria-pressed="true" aria-label="Cutline" title="Cutline"><span class="th cut xxs"><span class="w">NORTH<br>PIER</span><span class="s"></span><span class="k"></span></span></button><button class="q" aria-pressed="false" aria-label="Brushtale" title="Brushtale"><span class="th ink xxs"><span class="w">墨</span></span></button><button class="q" aria-pressed="false" aria-label="Deepfield" title="Deepfield"><span class="th deep xxs"></span></button><button class="q" aria-pressed="false" aria-label="Chalkline" title="Chalkline"><span class="th chalk xxs"><span class="w">E = mc²</span></span></button><button class="q" aria-pressed="false" aria-label="Wordbeat" title="Wordbeat"><span class="th word xxs"><span class="w">SAY<em>IT</em>LOUD</span></span></button><button class="all">All 18</button></div><div class="cm" role="menu" aria-label="Deepfield" style="position:absolute;z-index:40;position:static"><span class="hd">Deepfield</span><button class="mi" role="menuitem"><span class=lb>Use</span></button><button class="mi" role="menuitem"><span class=lb>Open guide</span></button></div></div>
+</div>
+<h2 class="fcap"><span class="fn">5</span>Edge states<small>style off · first use · no thumb · loading · load error · keys</small></h2>
+<div class="ecs">
+<div class="ec"><span class="cap">chosen style's pack turned off</span>
+<button class="cs-sc gone" aria-haspopup="dialog" aria-label="Style: Neonwork"><i><span class="th neon xs"><span class="w">OPEN</span></span></i><span class="tx"><span class="nm">Neonwork<span class="dm">2D</span></span><span class="fr">Night city, titles</span></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+<p class="err" style="padding:8px 10px"><span>Style is off</span><span class="sp"></span><button class="lnk">Plugins</button></p>
+<button class="key" aria-disabled="true" style="align-self:flex-start"><b>Generate</b><span>Style is off</span></button>
+</div>
+<div class="ec"><span class="cap">first use: no code takes yet</span>
+<button class="cs-sc" aria-haspopup="dialog" aria-label="Style: Cutline"><i><span class="th cut xs"><span class="w">NORTH<br>PIER</span><span class="s"></span><span class="k"></span></span></i><span class="tx"><span class="nm">Cutline<span class="dm">2D</span></span><span class="fr">Titles, openings, credits</span></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="cs-qr" role="group" aria-label="Quick styles"><button class="q" aria-pressed="true" aria-label="Cutline" title="Cutline"><span class="th cut xxs"><span class="w">NORTH<br>PIER</span><span class="s"></span><span class="k"></span></span></button><button class="q" aria-pressed="false" aria-label="Brushtale" title="Brushtale"><span class="th ink xxs"><span class="w">墨</span></span></button><button class="q" aria-pressed="false" aria-label="Hand Crank" title="Hand Crank"><span class="th crank xxs"><span class="w">1924</span></span></button><button class="q" aria-pressed="false" aria-label="Foldstage" title="Foldstage"><span class="th fold xxs"><span class="w"></span></span></button><button class="q" aria-pressed="false" aria-label="Tabletop" title="Tabletop"><span class="th toy xxs"><span class="w"></span></span></button><button class="all">All 15</button></div>
+<span class="cap">quick = chosen, then list order · no Recent section</span>
+</div>
+<div class="ec"><span class="cap">no thumb · loading</span>
+<div class="sg" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button class="cs-st" aria-pressed="false" title="Harbour fog"><i><span class="th ph xs">HF</span><u>2D</u></i><b>Harbour fog</b><small>Sea, calm, mystery</small></button><button class="cs-st sk"><i></i><b></b><small></small></button><button class="cs-st sk"><i></i><b></b><small></small></button></div>
+</div>
+<div class="ec" style="grid-column:span 2"><span class="cap">styles didn't load</span>
+<div class="bar"><div class="sf"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="ph2">Search styles</span><span class="k">/</span></div><div class="seg" role="group" aria-label="Dimension"><button aria-pressed="true">All</button><button aria-pressed="false">2D</button><button aria-pressed="false">3D</button></div><button class="x" aria-label="Close" style="width:32px;height:32px">×</button></div>
+<p class="err"><span>Can't load styles: code service not reachable</span><span class="sp"></span><button class="btn">Retry</button></p>
+</div>
+<div class="ec"><span class="cap">keys</span>
+<div class="kv" style="grid-template-columns:96px 1fr">
+<span class="mono">/</span><span>Search</span>
+<span class="mono">↓</span><span>From search: first tile</span>
+<span class="mono">← ↑ → ↓</span><span>Move, play</span>
+<span class="mono">↵</span><span>Use (grid only)</span>
+<span class="mono">Esc</span><span>Menu, then search, then close</span>
+</div>
+<span class="cap">closing returns focus to the Style card</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":8200}}'>
+class Component extends DCLogic {
+state = { theme: null };
+renderVals() {
+return {
+theme: this.state.theme ?? this.props.theme ?? 'forest',
+setTheme: (e) => this.setState({ theme: e.target.value })
+};
+}
+}
+</script>
+</body>
+</html>

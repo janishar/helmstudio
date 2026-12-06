@@ -891,8 +891,8 @@
  },
  "lastChange": {
   "by": "Claude",
-  "at": "2026-12-06T14:10:00Z",
+  "at": "2026-12-06T18:00:00Z",
   "via": "Claude Code",
-  "note": "Code shots (plan 59 phases 1-6): the CodeShot component; README's Code shots and Export dialog lines"
+  "note": "Code-shot style picker (alpha.11 row 18, planned): CodeShot StyleCard, quick row, StyleBrowser, style menu; README line"
  }
 }
