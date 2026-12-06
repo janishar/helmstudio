@@ -405,7 +405,7 @@ func TestCodeShotTools(t *testing.T) {
 		return out
 	}
 	styles := asMap(ask("code_styles", false, map[string]any{}).Result)["styles"].([]any)
-	if st := styles[0].(map[string]any); len(styles) != 6 || st["name"] != "cutline" || styles[5].(map[string]any)["name"] != "free" || !strings.Contains(st["thumb_url"].(string), "/files/plugins/code-styles/code-styles/cutline-") {
+	if st := styles[0].(map[string]any); len(styles) != 16 || st["name"] != "cutline" || styles[15].(map[string]any)["name"] != "free" || !strings.Contains(st["thumb_url"].(string), "/files/plugins/code-styles/code-styles/cutline-") {
 		t.Fatal(styles)
 	}
 	// code_style_guide (alpha.11 row 18): the style's GUIDE.md; an unknown style is not_found
@@ -538,7 +538,7 @@ func TestCodeShotEdit(t *testing.T) {
 	if _, has := raw["writer"]; has || raw["settings"] != nil || raw["fps"] != 60.0 || raw["stills_first"] != false ||
 		fmt.Sprint(raw["edit"]) != fmt.Sprintf("map[bundle_key:u/%s/code/%s/bundle.zip]", userA, first) ||
 		fmt.Sprint(raw["options"]) != "map[palette:Lagoon tempo:132]" || fmt.Sprint(raw["texts"]) != "map[title:South Pier]" ||
-		raw["inputs"].([]any)[0].(map[string]any)["key"] != in || raw["style"].(map[string]any)["version"] != "1.0.0" {
+		raw["inputs"].([]any)[0].(map[string]any)["key"] != in || raw["style"].(map[string]any)["version"] != "1.1.0" {
 		t.Fatal(raw)
 	}
 	if _, err := e.store.Stat(context.Background(), in); err != nil {

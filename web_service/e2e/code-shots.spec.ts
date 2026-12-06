@@ -156,7 +156,7 @@ test("Create › Code: style, text, stills, fix, render, Made with", async () =>
   await wait.getByRole("button", { name: /Render/ }).click();
   const made = inspector.getByRole("region", { name: "Made with" });
   await expect(made).toBeVisible({ timeout: 120_000 });
-  await expect(made).toContainText("Cutline · 1.0.0");
+  await expect(made).toContainText("Cutline · 1.1.0");
   await expect(steps).toContainText(/Fixing\s*1 \/ 3/);
   await expect(made).toContainText("1280 × 720");
   await expect(page.locator(".cs-cm").first()).toBeVisible();
@@ -213,7 +213,7 @@ test("Edit: the take menu, Edit, Re-render, the Gallery, Fix", async () => {
   await page.goto("/gallery");
   await page.getByRole("listitem").first().click();
   const detail = page.locator("#made-with");
-  await expect(detail).toContainText("Cutline · 1.0.0");
+  await expect(detail).toContainText("Cutline · 1.1.0");
   await expect(detail.getByRole("button", { name: /Edit…/ })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/6-gallery.png` });
 
@@ -249,13 +249,13 @@ test("Style packs: the Plugins rows, menu and aside; five styles in Create", asy
   await admin.goto("/hub?tab=plugins");
   const row = (title: string) =>
     admin.getByRole("row").filter({ has: admin.getByRole("button", { name: title, exact: true }) });
-  await expect(row("Code styles")).toContainText("5 styles");
-  await expect(row("Code styles")).toContainText("1.0.0 · helmstudio · Apache-2.0 · built in");
+  await expect(row("Code styles")).toContainText("16 styles");
+  await expect(row("Code styles")).toContainText("1.1.0 · helmstudio · Apache-2.0 · built in");
   await expect(row("Fake styles")).toContainText("Off");
   await expect(row("bad-styles")).toContainText("Can't be read");
   await row("Code styles").getByRole("button", { name: "Code styles", exact: true }).click();
   const aside = admin.getByRole("complementary", { name: "Plugin: Code styles" });
-  await expect(aside.getByLabel("Styles").locator("img")).toHaveCount(5);
+  await expect(aside.getByLabel("Styles").locator("img")).toHaveCount(16);
   await expect(aside.getByRole("switch", { name: "Enabled" })).toHaveAttribute(
     "aria-checked",
     "true",

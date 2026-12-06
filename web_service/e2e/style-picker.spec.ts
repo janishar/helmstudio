@@ -114,7 +114,7 @@ test("the Style card, the browser, search, 2D/3D, arrows and ↵, the menu, Esc"
   await expect(card).toContainText("Titles, openings, credits");
   await expect(inspector.locator(".cs-qr .q")).toHaveCount(5);
   await expect(inspector.locator(".cs-qr .q").nth(1)).toHaveAttribute("aria-label", "Brushtale");
-  await expect(inspector.getByRole("button", { name: "All 5" })).toBeVisible();
+  await expect(inspector.getByRole("button", { name: "All 16" })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/1-inspector.png` });
 
   // frame 2: Recent, then the built-in pack; ringed and focused on the chosen style, its loop playing
@@ -122,7 +122,7 @@ test("the Style card, the browser, search, 2D/3D, arrows and ↵, the menu, Esc"
   const dlg = page.getByRole("dialog", { name: "Styles" });
   await expect(dlg.getByRole("heading", { level: 3 })).toHaveText([
     "Recent1",
-    "helmstudio · 1.0.05",
+    "helmstudio · 1.1.016",
   ]);
   await expect(ringed(page)).toHaveText("Cutline");
   await expect(dlg.locator(".cs-st.rg")).toBeFocused();
@@ -135,7 +135,7 @@ test("the Style card, the browser, search, 2D/3D, arrows and ↵, the menu, Esc"
   const field = dlg.getByRole("searchbox", { name: "Search styles" });
   await expect(field).toBeFocused();
   await page.keyboard.type("silent");
-  await expect(dlg.getByRole("heading", { level: 3 })).toHaveText(["helmstudio · 1.0.01"]);
+  await expect(dlg.getByRole("heading", { level: 3 })).toHaveText(["helmstudio · 1.1.01"]);
   await expect(ringed(page)).toHaveText("Hand Crank");
   await expect(dlg.locator("mark").first()).toHaveText(/silent/i);
   await page.keyboard.press("Enter"); // never uses from the search field
@@ -152,7 +152,7 @@ test("the Style card, the browser, search, 2D/3D, arrows and ↵, the menu, Esc"
   await expect(ringed(page)).toHaveText("Brushtale");
   // 3D: ↓ from search rings the first tile; → moves; ↵ uses it and closes, focus back on the card
   await dlg.getByRole("button", { name: "3D", exact: true }).click();
-  await expect(dlg.getByRole("heading", { level: 3 })).toHaveText(["helmstudio · 1.0.02"]);
+  await expect(dlg.getByRole("heading", { level: 3 })).toHaveText(["helmstudio · 1.1.05"]);
   await page.screenshot({ path: `${SHOTS}/3-3d.png` });
   await field.click();
   await page.keyboard.press("ArrowDown");
@@ -169,7 +169,7 @@ test("the Style card, the browser, search, 2D/3D, arrows and ↵, the menu, Esc"
   );
 
   // frame 4: All opens it again; Esc: the menu, then the search, then the browser
-  await inspector.getByRole("button", { name: "All 5" }).click();
+  await inspector.getByRole("button", { name: "All 16" }).click();
   await page.keyboard.press("/");
   await page.keyboard.type("crank");
   await page.keyboard.press("ArrowDown");

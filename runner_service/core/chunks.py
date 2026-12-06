@@ -72,10 +72,11 @@ def room(ctx, need: int, where: Path) -> None:
 
 def x264(fps: int, w: int, h: int) -> list[str]:
     """The encoder settings of every chunk (plan 59 phase 0: veryfast, CRF 16, 2 threads, closed GOP of 2 s), capped
-    at MAX_BPP (a 2 s buffer)."""
+    at MAX_BPP (a 2 s buffer). Sliced threads: frame threads under the cap code the same frames differently from run
+    to run (alpha.11 row 17: Facetland, Blackout); sliced ones give the same bytes, about 1.5x the encode time."""
     rate = max_kbps(w, h, fps)
     return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-maxrate", f"{rate}k", "-bufsize", f"{2 * rate}k",
-            "-x264-params", "open-gop=0", "-threads", "2", "-g", str(fps * 2), "-pix_fmt", "yuv420p",
+            "-x264-params", "open-gop=0:sliced-threads=1", "-threads", "2", "-g", str(fps * 2), "-pix_fmt", "yuv420p",
             "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+faststart"]  # fmt: skip
 
 

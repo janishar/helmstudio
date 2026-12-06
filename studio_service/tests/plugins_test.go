@@ -291,7 +291,7 @@ func TestCodeStylesPackOnFromItsFirstScan(t *testing.T) {
 			row = p.(map[string]any)
 		}
 	}
-	if row == nil || row["status"] != "on" || row["licence"] != "Apache-2.0" || len(row["styles"].([]any)) != 6 {
+	if row == nil || row["status"] != "on" || row["licence"] != "Apache-2.0" || len(row["styles"].([]any)) != 16 {
 		t.Fatal("its row:", row)
 	}
 	if st := row["styles"].([]any)[3].(map[string]any); st["name"] != "foldstage" || st["dim"] != "3d" || st["thumb_url"] == nil {
@@ -317,7 +317,7 @@ func TestYourCodeStylesCopyStartsOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ := os.ReadFile(filepath.Join(mine, "plugin.json"))
-	if err := os.WriteFile(filepath.Join(mine, "plugin.json"), bytes.Replace(raw, []byte(`"version": "1.0.0"`),
+	if err := os.WriteFile(filepath.Join(mine, "plugin.json"), bytes.Replace(raw, []byte(`"version": "1.1.0"`),
 		[]byte(`"version": "9.9.9"`), 1), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +338,7 @@ func TestYourCodeStylesCopyStartsOff(t *testing.T) {
 		return nil
 	}
 	styles := func() []any { return e.call(userA, "GET", "/v1/studio/code/styles", nil, 200)["styles"].([]any) }
-	if p := scan(""); p["status"] != "on" || len(styles()) != 6 {
+	if p := scan(""); p["status"] != "on" || len(styles()) != 16 {
 		t.Fatal(p)
 	}
 	if p := scan(user); p["origin"] != "yours" || p["version"] != "9.9.9" || p["status"] != "off" || len(styles()) != 0 {
@@ -348,11 +348,11 @@ func TestYourCodeStylesCopyStartsOff(t *testing.T) {
 	if err := os.Remove(filepath.Join(mine, "styles", "cutline", "thumb.webp")); err != nil {
 		t.Fatal(err)
 	}
-	if got := styles(); len(got) != 5 {
+	if got := styles(); len(got) != 15 {
 		t.Fatal(got)
 	}
 	// every thumb gone: no styles and no empty pack (alpha.11 row 18 review)
-	for _, n := range []string{"brushtale", "hand-crank", "foldstage", "tabletop", "free"} {
+	for _, n := range codeStyleNames[1:] {
 		if err := os.Remove(filepath.Join(mine, "styles", n, "thumb.webp")); err != nil {
 			t.Fatal(err)
 		}
@@ -364,6 +364,10 @@ func TestYourCodeStylesCopyStartsOff(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+// the built-in pack's styles in its order (plugins/code-styles/plugin.json)
+var codeStyleNames = []string{"cutline", "brushtale", "hand-crank", "foldstage", "tabletop", "lampshade", "leadlight",
+	"gougework", "blackout", "facetland", "deepfield", "eightfold", "routeworn", "chalkline", "wordbeat", "free"}
 
 // Alpha.11 row 18 (the style picker, docs/mock/CodeShotStyles.dc.html): GET /code/styles lists the built-in pack
 // first, then an added one by name (even one sorting before it), each pack's styles in its own order, `packs` in that
@@ -415,14 +419,17 @@ func TestCodeStylesPickerOrderRecentLoopAndGuide(t *testing.T) {
 		id := s["pack"].(string) + "/" + s["name"].(string)
 		ids, loops[id] = append(ids, id), s["loop_url"] != nil
 	}
-	want := []string{"code-styles/cutline", "code-styles/brushtale", "code-styles/hand-crank", "code-styles/foldstage",
-		"code-styles/tabletop", "code-styles/free", "aaa-styles/cutline", "aaa-styles/brushtale", "aaa-styles/hand-crank",
-		"aaa-styles/foldstage", "aaa-styles/tabletop", "aaa-styles/free"}
+	var want []string
+	for _, pack := range []string{"code-styles", "aaa-styles"} {
+		for _, n := range codeStyleNames {
+			want = append(want, pack+"/"+n)
+		}
+	}
 	if !slices.Equal(ids, want) || !loops["code-styles/brushtale"] || loops["aaa-styles/brushtale"] || !loops["aaa-styles/cutline"] {
 		t.Fatal(ids, loops)
 	}
-	if fmt.Sprint(list["packs"]) != "[map[name:code-styles origin:built_in title:Code styles version:1.0.0] "+
-		"map[name:aaa-styles origin:yours title:Neon pack version:1.0.0]]" || fmt.Sprint(list["recent"]) != "[]" {
+	if fmt.Sprint(list["packs"]) != "[map[name:code-styles origin:built_in title:Code styles version:1.1.0] "+
+		"map[name:aaa-styles origin:yours title:Neon pack version:1.1.0]]" || fmt.Sprint(list["recent"]) != "[]" {
 		t.Fatal(list["packs"], list["recent"])
 	}
 	// code takes: A's, oldest first, then B's newest of all

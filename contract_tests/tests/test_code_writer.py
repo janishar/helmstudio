@@ -282,8 +282,8 @@ def test_helm_mcp_makes_waits_at_the_stills_and_renders(mcp, writer):  # noqa: F
     assert {"code_styles", "code_style_guide", "make_code_shot", "code_shot_go"} <= tools
     styles = structured(mcp.tool("code_styles", {}))["styles"]
     assert (
-        [s["name"] for s in styles][::5] == ["cutline", "free"]
-        and len(styles) == 6
+        [s["name"] for s in styles][::15] == ["cutline", "free"]
+        and len(styles) == 16
         and styles[0]["thumb_url"]
     )
     assert httpx.get(styles[0]["thumb_url"], timeout=10).status_code == 200
@@ -463,6 +463,16 @@ def test_a_style_pack_of_yours_is_listed_turned_on_and_written_from(admin, api, 
         "hand-crank",
         "foldstage",
         "tabletop",
+        "lampshade",
+        "leadlight",
+        "gougework",
+        "blackout",
+        "facetland",
+        "deepfield",
+        "eightfold",
+        "routeworn",
+        "chalkline",
+        "wordbeat",
         "free",
     ]
     assert {s["dim"] for s in built["styles"]} == {"2d", "3d"} and all(
@@ -501,7 +511,7 @@ def test_a_style_pack_of_yours_is_listed_turned_on_and_written_from(admin, api, 
             ("code-styles", "built_in")
         ]
         assert ("fake-styles", "yours") in [(p["name"], p["origin"]) for p in listed["packs"]]
-        assert [s["pack"] for s in listed["styles"]][:6] == ["code-styles"] * 6
+        assert [s["pack"] for s in listed["styles"]][:16] == ["code-styles"] * 16
         by = {s["pack"] + "/" + s["name"]: s for s in listed["styles"]}
         assert "loop_url" not in by["fake-styles/paper"]
         assert httpx.get(by["code-styles/cutline"]["loop_url"], timeout=10).status_code == 200
@@ -528,7 +538,7 @@ CLIP = {"video.steps": 1, "video.delay_ms": 0, "prompt.text": "a harbour, under 
 
 
 def test_free_over_a_clip_is_the_clips_length_and_keeps_its_sound(api, writer):
-    assert ok(api.get(f"{STUDIO}/code/styles"))["styles"][5]["name"] == "free"
+    assert ok(api.get(f"{STUDIO}/code/styles"))["styles"][15]["name"] == "free"
     session = new_session(api, "Contract free")
     made = wait_run(api, start_run(api, session["id"], CLIP, "echo-video")["id"])
     assert made["status"] == "succeeded", made.get("error")

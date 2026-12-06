@@ -52,6 +52,16 @@ STYLE_SHOTS = {
     "hand-crank": ("2d", {"title": "The Cake", "cards": ["Not my cake!"]}, {"wear": 0.6}),
     "foldstage": ("3d", {"title": "The Last Lamp", "captions": ["Every night she climbed."]}, {"scheme": "Harbour"}),
     "tabletop": ("3d", {"place": "Porto Lume"}, {"time": "Dusk"}),
+    "lampshade": ("2d", {"title": "The Lantern Road", "lines": ["He walked until the hills turned blue."]}, {}),
+    "leadlight": ("2d", {"title": "The Lantern Keeper", "chapters": ["I. The first light"]}, {}),
+    "gougework": ("2d", {"title": "The Fox and the Well", "lines": ["The fox came down at dusk."]}, {}),
+    "blackout": ("3d", {"title": "Night Shift", "lines": ["The rain never stopped that year."]}, {}),
+    "facetland": ("3d", {"title": "The Long Road North", "places": ["Ashford Pass"]}, {}),
+    "deepfield": ("3d", {"title": "Beyond the Quiet Sun", "lines": ["We left at first light."]}, {}),
+    "eightfold": ("2d", {"title": "Sprout Run", "lines": ["Find the lost seeds!"]}, {}),
+    "routeworn": ("2d", {"title": "The Salt Road", "stops": ["Port Avel", "Merrow", "Kestle"]}, {}),
+    "chalkline": ("2d", {"title": "How Rain Forms", "steps": ["Sun warms the sea", "Vapour rises", "Clouds form"]}, {}),
+    "wordbeat": ("2d", {"lines": ["Every *light* we chase", "comes home at night"], "by": "Ana Ruiz"}, {}),
 }
 SAMPLES = (0, 47, 95)  # the frames kept, at 160x90
 RUN2 = "3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b36"
@@ -263,7 +273,7 @@ def style_bundle(name: str) -> tuple[dict, dict]:
     if dim == "3d":
         files["lib/three.module.min.js"] = (PAGES / "lib/three.module.min.js").read_bytes()
     m = manifest(files, dim=dim, texts=texts, options=options,
-                 style={"pack": "code-styles", "name": name, "version": "1.0.0"})  # fmt: skip
+                 style={"pack": "code-styles", "name": name, "version": "1.1.0"})  # fmt: skip
     return files, m
 
 
@@ -335,30 +345,32 @@ def write_loop(shot: Path, out: Path) -> None:
     pics[0].save(out, save_all=True, append_images=pics[1:], duration=1000 // 12, loop=0, quality=60, method=6)
 
 
-if __name__ == "__main__":  # write the goldens again; --loops: only the built-in styles' loop.webp
+if __name__ == "__main__":  # write the goldens again; --loops: only the styles' loop.webp; names: only those styles
     import tempfile
 
     import config
 
     config.CACHE = Path(tempfile.mkdtemp())
     os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / ".cache/helmstudio-runner/playwright"))
+    named = [a for a in sys.argv[1:] if a in STYLE_SHOTS]
+    only = named or list(STYLE_SHOTS)
     if "--loops" in sys.argv:
-        for name in STYLE_SHOTS:
+        for name in only:
             files, m = style_bundle(name)
             shot, _ = shoot(name, workers=1, files=files, m=m)
             write_loop(shot, STYLES / name / "loop.webp")
             print("loop", name, (STYLES / name / "loop.webp").stat().st_size)
         sys.exit()
     GOLDEN.mkdir(parents=True, exist_ok=True)
-    for name, page_name, over, picks in (("2d", "2d.html", {}, SAMPLES), ("3d", "3d.html", {"dim": "3d"}, SAMPLES),
-                                         ("2d-4k60", "2d.html", {"width": 3840, "height": 2160, "fps": 60, "frames": 120},
-                                          (0, 59, 119))):  # fmt: skip
+    for name, page_name, over, picks in () if named else (
+            ("2d", "2d.html", {}, SAMPLES), ("3d", "3d.html", {"dim": "3d"}, SAMPLES),
+            ("2d-4k60", "2d.html", {"width": 3840, "height": 2160, "fps": 60, "frames": 120}, (0, 59, 119))):  # fmt: skip
         shot, _ = shoot(page_name, workers=1, **over)
         got = frames(shot)
         for j, i in enumerate(picks):
             Image.fromarray(got[i]).save(GOLDEN / f"{name}.{SAMPLES[j]}.png")
         print(name, json.dumps([hashlib.sha256(got[i].tobytes()).hexdigest()[:12] for i in picks]))
-    for name in STYLE_SHOTS:
+    for name in only:
         files, m = style_bundle(name)
         shot, _ = shoot(name, workers=1, files=files, m=m)
         got = frames(shot)

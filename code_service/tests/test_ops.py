@@ -13,7 +13,7 @@ import ops
 from files import Refused
 
 OWNER, OTHER = str(uuid.uuid4()), str(uuid.uuid4())
-STYLE = {"pack": "code-styles", "name": "cutline", "version": "1.0.0"}
+STYLE = {"pack": "code-styles", "name": "cutline", "version": "1.1.0"}
 HELM = {
     "width": 1920,
     "height": 1080,
@@ -248,6 +248,23 @@ async def test_a_3d_style_gets_three_js(ws, tmp_path, monkeypatch):
     got = await ws.handle(req("open", run, style=STYLE | {"name": "foldstage"}, helm=HELM | {"dim": "3d"}))
     names = {f["path"] for f in got["files"]}
     assert {"lib/three.module.min.js", "foldstage.js", "fonts/Nunito-Bold.ttf"} <= names
+
+
+BUILT_IN = Path(__file__).parents[2] / "plugins/code-styles"
+
+
+@pytest.mark.parametrize("st", json.loads((BUILT_IN / "plugin.json").read_text())["styles"], ids=lambda st: st["name"])
+async def test_each_built_in_style_opens_with_all_its_files(ws, tmp_path, monkeypatch, st):
+    """Every file of every built-in style (fonts, assets) reaches the workspace, the picker's pictures never."""
+    three = tmp_path / "three.module.min.js"
+    three.write_text("export const REVISION = '187';")
+    monkeypatch.setattr(config, "THREE", str(three))
+    got = await ws.handle(
+        req("open", str(uuid.uuid4()), style=STYLE | {"name": st["name"]}, helm=HELM | {"dim": st["dim"]})
+    )
+    folder = BUILT_IN / "styles" / st["name"]
+    want = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()} - {"thumb.webp", "loop.webp"}
+    assert want <= {f["path"] for f in got["files"]}
 
 
 async def test_a_page_that_fails_at_pack_packs_without_cues(ws, monkeypatch):
