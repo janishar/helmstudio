@@ -316,6 +316,21 @@ def test_each_built_in_style_matches_its_golden(name):
         ]
 
 
+LONG = {"title": "The Keeper's Light at the Edge of the World", "narration": ["Every night, a boat came home."]}
+
+
+def test_brushtale_fits_a_long_vertical_title_above_its_narration():
+    """alpha.11 row 34: a long title is set in columns that end above the narration's band, never into it."""
+    files, m = style_bundle("brushtale")
+    one, _ = shoot("brushtale", workers=1, files=files, m=m | {"texts": LONG})
+    got = frames(one, (1280, 720))
+    for i, want in zip(SAMPLES, golden("style-brushtale-long"), strict=True):
+        assert mad(np.asarray(Image.fromarray(got[i]).resize((160, 90), Image.BOX)), want) < 1.0
+    title = got[95][72:597, 64:243].min(axis=2)  # the title's columns, written in by the last frame
+    band = got[95][605:684, 64:243].min(axis=2)  # the narration's band (its cap line, less the margin, to its foot)
+    assert (title < 80).sum() > 2000 and (band < 80).sum() == 0  # dense ink in the columns, none in the band
+
+
 def free_under(run_id: str = RUN) -> tuple[Path, Ctx]:
     """Free with Under (alpha.11 row 20): a 3 s clip with a tone under a 4 s shot (the starter holds its last frame),
     its title as a lower third; the clip is a store key under the run's folder, as studio copies it."""
@@ -413,6 +428,12 @@ if __name__ == "__main__":  # write the goldens again; --loops: only the styles'
         for i in SAMPLES:
             Image.fromarray(got[i]).save(GOLDEN / f"style-{name}.{i}.png")
         print("style", name)
+    files, m = style_bundle("brushtale")
+    shot, _ = shoot("brushtale", workers=1, files=files, m=m | {"texts": LONG})
+    got = frames(shot, (1280, 720))
+    for i in SAMPLES:
+        Image.fromarray(got[i]).resize((160, 90), Image.BOX).save(GOLDEN / f"style-brushtale-long.{i}.png")
+    print("style brushtale-long")
     shot, _ = free_under()
     got = frames(shot)
     for i in SAMPLES:

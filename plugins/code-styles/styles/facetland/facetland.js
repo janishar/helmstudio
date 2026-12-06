@@ -96,10 +96,13 @@ function canvasTex(draw, w, h) {
   return t;
 }
 // a text drawn as text into a texture: its size in screen pixels, its picture at the render's own resolution
-function label(text, px, spacing, ss, rule) {
-  const k = ss * 2, pad = px * 0.6, font = (x) => { x.font = `${px}px ${FONT}`; x.letterSpacing = `${spacing * px}px`; };
+function label(text, px, spacing, ss, rule, maxW = Infinity) {
+  const font = (x) => { x.font = `${px}px ${FONT}`; x.letterSpacing = `${spacing * px}px`; };
   const probe = document.createElement("canvas").getContext("2d");
   font(probe);
+  px *= Math.min(1, maxW / (probe.measureText(text).width + px * 1.2)); // a long text gets smaller, never off the frame
+  font(probe);
+  const k = ss * 2, pad = px * 0.6;
   const tw = probe.measureText(text).width, w = Math.ceil(tw + pad * 2), h = Math.ceil(px * (rule ? 1.9 : 1.6));
   const map = canvasTex((x) => {
     x.scale(k, k);
@@ -300,14 +303,14 @@ async function setup() {
   const titleEnd = title ? Math.min(DUR * 0.45, 5.5) : 0;
   const words = [];
   if (title) {
-    const m = label(title.toUpperCase(), H * 0.082, 0.2, ss, false);
+    const m = label(title.toUpperCase(), H * 0.082, 0.2, ss, false, W * 0.9);
     m.position.set(W / 2, H * 0.72, 0);
     overlay.add(m);
     words.push({ text: title, mesh: m, from: Math.min(0.5, DUR * 0.1), to: titleEnd, rise: H * 0.012, y: m.position.y });
   }
   const slot = places.length ? (DUR - titleEnd - 0.4) / places.length : 0;
   places.forEach((p, i) => {
-    const m = label(p.toUpperCase(), H * 0.032, 0.14, ss, true);
+    const m = label(p.toUpperCase(), H * 0.032, 0.14, ss, true, W * 0.88);
     m.position.set(W * 0.06 + m.userData.size[0] / 2, H * 0.11, 0);
     overlay.add(m);
     const from = titleEnd + 0.3 + i * slot;

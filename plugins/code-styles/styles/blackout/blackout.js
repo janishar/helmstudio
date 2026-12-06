@@ -322,11 +322,9 @@ function words(h, t) {
       let size = H * 0.13;
       ctx.font = `${size}px ${TITLE}`;
       ctx.letterSpacing = `${size * 0.12}px`;
-      while (ctx.measureText(b.text.toUpperCase()).width > W * 0.84 && size > H * 0.04) {
-        size *= 0.92;
-        ctx.font = `${size}px ${TITLE}`;
-        ctx.letterSpacing = `${size * 0.12}px`;
-      }
+      size *= Math.min(1, (W * 0.84) / ctx.measureText(b.text.toUpperCase()).width); // a long title gets smaller, never off the frame
+      ctx.font = `${size}px ${TITLE}`;
+      ctx.letterSpacing = `${size * 0.12}px`;
       ctx.fillStyle = `rgba(242,240,234,${a})`;
       ctx.fillText(b.text.toUpperCase(), W / 2 + size * 0.06, H * 0.62); // the spacing trails the last letter too
       ctx.letterSpacing = "0px";

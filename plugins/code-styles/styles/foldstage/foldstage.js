@@ -192,9 +192,8 @@ function coverArt(title) {
   x.fillStyle = "#F7F1E3";
   x.textAlign = "center";
   x.textBaseline = "middle";
-  let size = 120;
-  x.font = `${size}px ${TITLE}`;
-  while (x.measureText(title).width > 820 && size > 40) x.font = `${(size -= 6)}px ${TITLE}`;
+  x.font = `120px ${TITLE}`;
+  x.font = `${Math.min(120, (120 * 820) / x.measureText(title).width)}px ${TITLE}`; // a long title gets smaller, inside the frame
   x.fillText(title, 512, 384);
   const t = texture(c);
   t.center.set(0.5, 0.5);

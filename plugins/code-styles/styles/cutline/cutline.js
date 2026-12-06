@@ -96,6 +96,8 @@
 
   function text(ctx, s, x, y, size, weight, color, align) {
     ctx.font = `${weight} ${size}px ${FONT}`;
+    const fit = Math.min(1, (ctx.canvas.width * 0.9) / (ctx.measureText(s).width * 0.82)); // never off the frame
+    ctx.font = `${weight} ${size * fit}px ${FONT}`;
     ctx.fillStyle = color;
     ctx.textAlign = align || "center";
     ctx.textBaseline = "middle";

@@ -50,6 +50,8 @@ film, game, character, artwork or a named artist's look.
   sparing washes.
 - Type: `BrushtaleTitle` (Yuji Boku, a brush face with Latin and kanji) for the title, written in a character at a
   time from its first stroke down; `BrushtaleLine` (Cormorant Garamond Italic) for narration.
+- The starter's `layTitle` measures the title: a vertical one goes into columns (a word never split) that end above
+  the narration's band, smaller as it grows; the narration fits the width. Keep it: never a fixed size or step.
 
 ## Motion
 

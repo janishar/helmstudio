@@ -170,7 +170,8 @@
         photo.naturalWidth * s, photo.naturalHeight * s);
     }
     Object.assign(helm, { cfg, W, H, DUR, ctx: canvas.getContext("2d"), paper, strokes, boat, lines, title, titleFrom,
-      titleTo, sealAt, vertical, indigo, horizon, streaks, pale, span, moon });
+      titleTo, sealAt, vertical, indigo, horizon, streaks, pale, span, moon, lineSize: H * 0.04, lineY: H * 0.9 });
+    layTitle(helm.ctx, helm);
     window.DUR = DUR;
     window.EV = strokes.map((s) => ({ t: s.from, type: "brush" })).concat([{ t: sealAt, type: "seal" }]);
     window.READY = true;
@@ -242,34 +243,69 @@
     ctx.globalAlpha = 1;
   }
 
-  function writeTitle(ctx, h, t) {
+  // the title laid out once, measured (fonts loaded): Vertical, a character a row, in columns (a word never split)
+  // that end above the narration's band with a margin, smaller and then more columns as the title grows; Horizontal,
+  // one row scaled to 80 % of the width. Cells in writing order; the seal goes beside the last one.
+  function layTitle(ctx, h) {
     const { W, H, title } = h;
-    if (!title || t < h.titleFrom) return;
-    const chars = [...title];
-    const each = (h.titleTo - h.titleFrom) / chars.length;
-    const steps = chars.reduce((n, c) => n + (c.trim() ? 1 : 0.5), 0); // a space is half a step
-    const size = h.vertical ? Math.min(H * 0.075, (H * 0.74) / (steps * 1.05)) : Math.min(H * 0.07, (W * 0.8) / (steps * 0.62));
+    if (!title) return;
+    ctx.font = `100px ${TITLE}`;
+    ctx.textBaseline = "top";
+    if (!h.vertical) {
+      const size = Math.min(H * 0.07, (W * 0.8 * 100) / ctx.measureText(title).width);
+      ctx.font = `${size}px ${TITLE}`;
+      let x = W * 0.5 - ctx.measureText(title).width / 2;
+      h.titleSize = size;
+      h.cells = [...title].map((c) => { const cell = { c, x, y: H * 0.1 }; x += ctx.measureText(c).width; return cell; });
+      h.titleEnd = [x + size * 0.3, H * 0.1];
+      return;
+    }
+    const top = H * 0.1, bottom = h.lineY - h.lineSize - H * 0.03; // the narration's cap line, less a margin
+    const foot = Math.max(...[...title].map((c) => ctx.measureText(c).actualBoundingBoxDescent)) / 100; // a glyph's depth
+    const step = (c) => (/[\p{L}\p{N}]/u.test(c) ? 1.05 : 0.5); // a space or a mark is half a row
+    const units = (ws) => { const cs = [...ws.join(" ")]; return cs.reduce((n, c) => n + step(c), 0) - step(cs.at(-1)) + foot; };
+    const words = title.split(/\s+/);
+    let cols, size;
+    for (let n = 1; ; n++) { // the fewest columns (up to 6) that keep the type at least 4.5 % of the height
+      for (size = H * 0.075; size >= (n < 6 ? H * 0.045 : 0); size *= 0.97) {
+        cols = [[]]; // words packed into columns as tall as the band
+        for (const w of words) {
+          if (cols.at(-1).length && units(cols.at(-1).concat(w)) * size > bottom - top) cols.push([]);
+          cols.at(-1).push(w);
+        }
+        if (cols.length <= n && Math.max(...cols.map(units)) * size <= bottom - top) break;
+      }
+      if (size >= (n < 6 ? H * 0.045 : 0)) break;
+    }
+    h.titleSize = size;
+    h.cells = [];
+    cols.forEach((ws, k) => {
+      const x = W * 0.09 + k * size * 1.35;
+      let y = top;
+      [...ws.join(" ")].forEach((c) => { h.cells.push({ c, x, y }); y += size * step(c); });
+    });
+    const last = h.cells[h.cells.length - 1];
+    h.titleEnd = [last.x + size * 0.7, Math.min(last.y + size * 0.15, bottom - H * 0.055)];
+  }
+
+  function writeTitle(ctx, h, t) {
+    if (!h.title || t < h.titleFrom) return;
+    const size = h.titleSize, each = (h.titleTo - h.titleFrom) / h.cells.length;
     ctx.font = `${size}px ${TITLE}`;
     ctx.fillStyle = INK.dense;
     ctx.textBaseline = "top";
-    let x = h.vertical ? W * 0.09 : W * 0.5 - ctx.measureText(title).width / 2, y = H * 0.1;
-    chars.forEach((c, i) => {
-      const w = ctx.measureText(c).width;
+    ctx.textAlign = h.vertical ? "center" : "left";
+    h.cells.forEach(({ c, x, y }, i) => {
       const p = smooth((t - h.titleFrom - i * each) / (each * 1.4)); // each character from its first stroke down
-      if (p > 0) {
-        ctx.save();
-        ctx.beginPath();
-        if (h.vertical) ctx.rect(x - size, y, size * 2, size * 1.1 * p);
-        else ctx.rect(x, y - size * 0.1, w * p, size * 1.3);
-        ctx.clip();
-        ctx.textAlign = h.vertical ? "center" : "left";
-        ctx.fillText(c, x, y);
-        ctx.restore();
-      }
-      if (h.vertical) y += size * 1.05 * (c.trim() ? 1 : 0.5);
-      else x += w;
+      if (p <= 0 || !c.trim()) return;
+      ctx.save();
+      ctx.beginPath();
+      if (h.vertical) ctx.rect(x - size, y, size * 2, size * 1.1 * p);
+      else ctx.rect(x, y - size * 0.1, ctx.measureText(c).width * p, size * 1.3);
+      ctx.clip();
+      ctx.fillText(c, x, y);
+      ctx.restore();
     });
-    h.titleEnd = h.vertical ? [x + size * 0.7, y - size * 0.9] : [x + size * 0.3, y];
   }
 
   function seal(ctx, h, t) {
@@ -308,10 +344,13 @@
     const n = Math.ceil(chars.length * clamp(k / 0.4)); // written in over the first 40 %, paled over the last 20 %
     ctx.globalAlpha = 0.85 * (1 - smooth((k - 0.8) / 0.2));
     ctx.fillStyle = INK.dense;
-    ctx.font = `${H * 0.04}px ${LINE}`;
+    const x = W * (h.vertical ? 0.2 : 0.07);
+    ctx.font = `${h.lineSize}px ${LINE}`;
+    const fit = Math.min(1, (W * 0.95 - x) / ctx.measureText(lines[i]).width); // a long line gets smaller, never off the frame
+    ctx.font = `${h.lineSize * fit}px ${LINE}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
-    ctx.fillText(chars.slice(0, n).join(""), W * (h.vertical ? 0.2 : 0.07), H * 0.9);
+    ctx.fillText(chars.slice(0, n).join(""), x, h.lineY);
     ctx.globalAlpha = 1;
     return lines[i];
   }

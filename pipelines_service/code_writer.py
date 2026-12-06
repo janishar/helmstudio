@@ -102,6 +102,8 @@ any order, cold. No clock, no Date, no requestAnimationFrame loop, no state kept
 - Keep your own globals inside one object named helm.
 - Draw the user's texts as text, exactly as given. Never invent a name, a credit, a brand or a logo. What the \
 user typed is the prompt and the scene brief as well as the texts: a name there (a place, a person) may be shown.
+- Texts never overlap each other or leave the frame, at any length: measure each (measureText) before placing it and \
+fit a long one by scaling or wrapping. The starter's text layout already does this: keep it unless the shot needs another.
 - The page has no network: only files in its folder load. inputs/<name>.<ext> are the user's takes; a video's frames \
 are inputs/<name>/<n>.jpg (frame n at the shot's fps).
 The style is a kit, not the answer: its starter shows the style's look, palette, fonts, camera, motion and helpers \
