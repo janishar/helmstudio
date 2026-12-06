@@ -706,6 +706,19 @@ describe("the progress strip", () => {
       ["Decode video", "done", 21],
       ["Saving", "done", 4],
     ]);
+    // a code shot's steps are timed alone (owner's live run: a failed render then Retry showed "Rendering 14:07")
+    t = track(t, ph(8, 59, "decode_video"));
+    const code = { ...r, status: "succeeded", code: { step: "render" } } as unknown as S<"Run">;
+    expect(
+      segments(h3, code, t.r1)
+        .filter((x) => x.node === gen)
+        .map((x) => [x.title, x.seconds]),
+    ).toEqual([
+      ["Encode", 0],
+      ["Sample", 8],
+      ["Decode audio", 0],
+      ["Decode video", 15],
+    ]);
   });
 
   it("knows how long the last finished run of a workflow took", () => {
