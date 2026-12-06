@@ -1,0 +1,9 @@
+{
+  "name": "helmstudio-code-tools",
+  "private": true,
+  "description": "The AI's Node tool set in code-exec (/opt/tools/node_modules; plan 59): esbuild, and three.js for 3D styles (copied into every 3D bundle). Pins: docs/plan/14-dependencies.md",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  }
+}

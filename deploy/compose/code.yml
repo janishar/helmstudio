@@ -1,0 +1,68 @@
+# code_service, the code workspace (plan 59 phase 2, contracts/README.md "Code shots: the writer"): two containers
+# from code_service/. `code` holds the secrets (its NATS user and its own S3 identity, u/*/code/* only) and is the only
+# one on a network: code-net, internal, which reaches NATS and the object store only (no Kong, no Postgres, no studio,
+# no internet); it never runs AI code. `code-exec` runs every AI script and the stills browser: no network at all, no
+# secrets, read-only root, every capability dropped but those its agent needs to start jobs as job0..job7; the two
+# share only the work volume (a tmpfs), where the agent answers code on a Unix socket in a 0700 folder.
+# Paths are relative to deploy/:
+#   docker compose -f deploy/docker-compose.yml up -d --build code
+services:
+  code:
+    build: {context: ../code_service, target: service}
+    image: ${IMAGE_PREFIX:-helmstudio/}code:${IMAGE_TAG:-dev}
+    env_file: [{path: ../code_service/.env, required: false}]
+    environment:                                      # credentials come from the secrets (<VAR>_FILE)
+      NATS_URL_FILE: /run/secrets/nats_code_url
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_BUCKET: ${S3_BUCKET:-helmstudio}
+      S3_ACCESS_KEY_ID_FILE: /run/secrets/s3_code_access_key_id
+      S3_SECRET_ACCESS_KEY_FILE: /run/secrets/s3_code_secret_access_key
+    secrets: [nats_code_url, s3_code_access_key_id, s3_code_secret_access_key]
+    networks: [code-net]
+    # the work volume (shared with code-exec) and the built-in style packs (plugins/, read-only; ~/.helm/plugins in
+    # plan 59 phase 5)
+    volumes: [code-work:/work, ../plugins:/plugins:ro]
+    read_only: true
+    tmpfs: ["/tmp:size=512m"]                         # a bundle while it is zipped and sent (at most 200 MB)
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    restart: unless-stopped
+    healthcheck:                                      # /tmp/healthy is touched every 5 s while NATS is connected
+      test: [CMD, python, -c, "import os, time; exit(time.time() - os.path.getmtime('/tmp/healthy') > 15)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      code-exec: {condition: service_healthy}
+      nats-setup: {condition: service_completed_successfully}
+
+  code-exec:
+    build: {context: ../code_service, target: exec}
+    image: ${IMAGE_PREFIX:-helmstudio/}code-exec:${IMAGE_TAG:-dev}
+    network_mode: none
+    init: true                                        # reaps the jobs' orphans (a zombie still counts as a process)                                # no network at all: a script or the browser reaches nothing
+    volumes: [code-work:/work]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]                # jobs work in their own folder (TMPDIR there; umask 007)
+    # the agent runs as root with only these: start a job as its user (SETUID, SETGID), give it its folder (CHOWN,
+    # FOWNER), kill a job's processes (KILL). Jobs: no capabilities, no new privileges (setpriv)
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, FOWNER, KILL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 8g
+    pids_limit: 2048                                  # 8 jobs × 128 for scripts; the stills browser's threads count too
+    cpus: 4
+    restart: unless-stopped
+    # the per-job caps (CODE_CPU_S 300, CODE_WALL_S 600, CODE_MEM_MB 2048, CODE_NPROC 128, CODE_FILE_MB 200,
+    # CODE_DISK_MB 1024, CODE_CORES 2, CODE_SLOTS 8, CODE_IDLE_S 3600) are the agent's defaults; set any here
+    healthcheck:                                      # /work/.healthy (root's) is touched every 5 s by the agent
+      test: [CMD, python, -c, "import os, time; exit(time.time() - os.path.getmtime('/work/.healthy') > 15)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  # the jobs' folders, the agent's socket and code's notes: memory only, 8 GB at most for every job together
+  code-work:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=8g,mode=0711"}

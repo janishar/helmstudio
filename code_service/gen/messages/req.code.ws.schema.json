@@ -1,0 +1,803 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helmstudio.local/contracts/messages/req.code.ws.schema.json",
+  "title": "NATS request/reply code.ws.<op> (pipelines → code_service: the code workspace)",
+  "description": "API 1.137 (contracts/README.md, Code shots: the workspace). Core NATS request/reply on `code.ws.<op>` (queue group `code`), bare JSON, never JetStream: nothing is stored, a lost answer is a tool error the agent sees. Only pipelines may ask (NATS user `pipelines` publishes `code.ws.*`; user `code` subscribes `code.ws.*` and may only answer). Every request names the run and its owner; every key read or written is under `u/<owner_id>/code/<run_id>/` (else `refused`). Files travel inside a message only as text up to 256 KB (`max_payload` is 1 MB); bigger files are made in the workspace or fetched by key. Timeouts: check 30 s, stills 60 s, run its timeout_s (default 300) + 10 s, others 30 s.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": [
+        "op",
+        "run_id",
+        "owner_id"
+      ],
+      "properties": {
+        "op": {
+          "enum": [
+            "open",
+            "write",
+            "read",
+            "list",
+            "run",
+            "check",
+            "stills",
+            "pack",
+            "drop"
+          ]
+        },
+        "run_id": {
+          "$ref": "defs.schema.json#/$defs/uuid"
+        },
+        "owner_id": {
+          "$ref": "defs.schema.json#/$defs/uuid"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "open"
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "properties": {
+              "op": true,
+              "run_id": true,
+              "owner_id": true,
+              "style": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pack",
+                  "name",
+                  "version"
+                ],
+                "properties": {
+                  "pack": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,22}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,30}$"
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+                  }
+                },
+                "description": "a style: its pack (a code-styles plugin), its name in the pack and the pack's version"
+              },
+              "inputs": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "take_id",
+                    "key",
+                    "kind"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,31}$",
+                      "description": "the style's input name"
+                    },
+                    "take_id": {
+                      "$ref": "defs.schema.json#/$defs/uuid"
+                    },
+                    "key": {
+                      "$ref": "defs.schema.json#/$defs/objectKey",
+                      "description": "the copy under u/<owner_id>/code/<run_id>/in/"
+                    },
+                    "kind": {
+                      "enum": [
+                        "image",
+                        "audio",
+                        "video"
+                      ]
+                    }
+                  }
+                }
+              },
+              "helm": {
+                "type": "object",
+                "description": "helm.json as the page reads it: width, height, fps, duration_s, dim, seed, options, texts, inputs"
+              },
+              "from_bundle": {
+                "$ref": "defs.schema.json#/$defs/objectKey",
+                "description": "Edit: unpack this earlier bundle instead of the style's starter"
+              }
+            },
+            "required": [
+              "style",
+              "helm"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "write"
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "properties": {
+              "op": true,
+              "run_id": true,
+              "owner_id": true,
+              "path": {
+                "allOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^(?!/)(?!.*(^|/)\\.\\.?(/|$))[A-Za-z0-9_][A-Za-z0-9_./-]*$",
+                    "description": "a plain relative path in the job folder: no leading /, no . or .. parts"
+                  },
+                  {
+                    "pattern": "\\.(html|js|mjs|json|css|md|txt|svg|py|csv)$"
+                  }
+                ]
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 262144
+              }
+            },
+            "required": [
+              "path",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "read"
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "properties": {
+              "op": true,
+              "run_id": true,
+              "owner_id": true,
+              "path": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?!/)(?!.*(^|/)\\.\\.?(/|$))[A-Za-z0-9_][A-Za-z0-9_./-]*$",
+                "description": "a plain relative path in the job folder: no leading /, no . or .. parts"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "list"
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "properties": {
+              "op": true,
+              "run_id": true,
+              "owner_id": true
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "run"
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "properties": {
+              "op": true,
+              "run_id": true,
+              "owner_id": true,
+              "tool": {
+                "enum": [
+                  "python",
+                  "node",
+                  "esbuild",
+                  "ffmpeg"
+                ]
+              },
+              "args": {
+                "type": "array",
+                "maxItems": 64,
+                "items": {
+                  "type": "string",
+                  "maxLength": 1000
+                }
+              },
+              "timeout_s": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 600
+              }
+            },
+            "required": [
+              "tool",
+              "args"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "check"
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "properties": {
+              "op": true,
+              "run_id": true,
+              "owner_id": true,
+              "times": {
+                "type": "array",
+                "maxItems": 12,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "description": "drawn out of order, twice, for the cold-t check"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "stills"
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "properties": {
+              "op": true,
+              "run_id": true,
+              "owner_id": true,
+              "times": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "round": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              }
+            },
+            "required": [
+              "times"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "pack"
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "properties": {
+              "op": true,
+              "run_id": true,
+              "owner_id": true,
+              "writer": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "provider",
+                      "model"
+                    ],
+                    "properties": {
+                      "provider": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "description": "the writer model: a provider name and its model"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "style": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pack",
+                  "name",
+                  "version"
+                ],
+                "properties": {
+                  "pack": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,22}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,30}$"
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+                  }
+                },
+                "description": "a style: its pack (a code-styles plugin), its name in the pack and the pack's version"
+              },
+              "segments": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "object"
+                }
+              },
+              "options_schema": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "writer",
+              "style"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "drop"
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "properties": {
+              "op": true,
+              "run_id": true,
+              "owner_id": true
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "reply": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ok"
+        },
+        {
+          "$ref": "#/$defs/error"
+        }
+      ]
+    },
+    "ok": {
+      "anyOf": [
+        {
+          "title": "open",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "files"
+          ],
+          "properties": {
+            "files": {
+              "type": "array",
+              "maxItems": 300,
+              "items": {
+                "$ref": "#/$defs/file"
+              }
+            }
+          }
+        },
+        {
+          "title": "write",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bytes"
+          ],
+          "properties": {
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "title": "read",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "bytes"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 262144
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "title": "list",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "files"
+          ],
+          "properties": {
+            "files": {
+              "type": "array",
+              "maxItems": 2000,
+              "items": {
+                "$ref": "#/$defs/file"
+              }
+            }
+          }
+        },
+        {
+          "title": "run",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "exit",
+            "out",
+            "err",
+            "changed",
+            "seconds"
+          ],
+          "properties": {
+            "exit": {
+              "type": "integer"
+            },
+            "out": {
+              "type": "string",
+              "maxLength": 8192
+            },
+            "err": {
+              "type": "string",
+              "maxLength": 8192
+            },
+            "changed": {
+              "type": "array",
+              "maxItems": 300,
+              "items": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?!/)(?!.*(^|/)\\.\\.?(/|$))[A-Za-z0-9_][A-Za-z0-9_./-]*$",
+                "description": "a plain relative path in the job folder: no leading /, no . or .. parts"
+              }
+            },
+            "seconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "killed": {
+              "enum": [
+                "time",
+                "cpu",
+                "memory",
+                "disk",
+                "processes"
+              ],
+              "description": "the cap that stopped it"
+            }
+          }
+        },
+        {
+          "title": "check",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "errors",
+            "dur",
+            "ready_s",
+            "cold"
+          ],
+          "properties": {
+            "errors": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "maxLength": 500
+              }
+            },
+            "dur": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "ready_s": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "cold": {
+              "type": "boolean",
+              "description": "every time drew the same picture cold and warm"
+            },
+            "texts": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "description": "texts on screen too briefly to read"
+            }
+          }
+        },
+        {
+          "title": "stills",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "stills",
+            "errors"
+          ],
+          "properties": {
+            "stills": {
+              "type": "array",
+              "maxItems": 12,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "t",
+                  "key"
+                ],
+                "properties": {
+                  "t": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "key": {
+                    "$ref": "defs.schema.json#/$defs/objectKey"
+                  }
+                }
+              }
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "maxLength": 500
+              }
+            }
+          }
+        },
+        {
+          "title": "pack",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bundle_key",
+            "manifest_key",
+            "manifest",
+            "sha256"
+          ],
+          "properties": {
+            "bundle_key": {
+              "$ref": "defs.schema.json#/$defs/objectKey"
+            },
+            "manifest_key": {
+              "$ref": "defs.schema.json#/$defs/objectKey"
+            },
+            "manifest": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "width",
+                "height",
+                "fps",
+                "duration_s",
+                "dim",
+                "files",
+                "bytes"
+              ],
+              "properties": {
+                "width": {
+                  "enum": [
+                    1080,
+                    1280,
+                    1920,
+                    2160,
+                    3840
+                  ]
+                },
+                "height": {
+                  "enum": [
+                    720,
+                    1080,
+                    1920,
+                    2160,
+                    3840
+                  ]
+                },
+                "fps": {
+                  "enum": [
+                    24,
+                    25,
+                    30,
+                    60
+                  ]
+                },
+                "duration_s": {
+                  "type": "number",
+                  "minimum": 2,
+                  "maximum": 1200
+                },
+                "dim": {
+                  "enum": [
+                    "2d",
+                    "3d"
+                  ]
+                },
+                "files": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 300
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 209715200
+                },
+                "draw_ms": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            "sha256": {
+              "$ref": "defs.schema.json#/$defs/sha256"
+            }
+          }
+        },
+        {
+          "title": "drop",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dropped"
+          ],
+          "properties": {
+            "dropped": {
+              "type": "boolean"
+            }
+          }
+        }
+      ],
+      "description": "per op (titles): open and list answer the same shape"
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "error",
+        "code"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "code": {
+          "enum": [
+            "refused",
+            "not_found",
+            "caps",
+            "busy",
+            "internal"
+          ],
+          "description": "refused: a key or path outside the run's, a write over 256 KB or not a text type; not_found: no workspace or file; caps: a cap stopped it (the error says which); busy: a script already runs for this job; internal: logged"
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(?!/)(?!.*(^|/)\\.\\.?(/|$))[A-Za-z0-9_][A-Za-z0-9_./-]*$",
+          "description": "a plain relative path in the job folder: no leading /, no . or .. parts"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

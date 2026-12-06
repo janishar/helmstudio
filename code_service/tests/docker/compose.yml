@@ -1,0 +1,47 @@
+# The sandbox tests' own throwaway stack (make docker; project helmstudio-code-escape, never the dev or test stack):
+# code-exec as deploy/compose/code.yml has it, with small caps; `tests` (the service image plus pytest, uid code, the
+# fake secret mounted as code's is) drives it through the agent socket; `decoy` on code-net counts every TCP and UDP
+# packet that reaches it, so an escape shows as a hit.
+name: helmstudio-code-escape
+services:
+  code-exec:
+    build: {context: ../.., target: exec}
+    image: helmstudio/code-exec:escape
+    network_mode: none
+    init: true                                        # reaps the jobs' orphans (a zombie still counts as a process)
+    volumes: [work:/work]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, FOWNER, KILL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 4g
+    pids_limit: 1024
+    environment: {CODE_SLOTS: "3", CODE_CPU_S: "3", CODE_WALL_S: "30", CODE_MEM_MB: "300", CODE_NPROC: "64",
+                  CODE_FILE_MB: "50", CODE_DISK_MB: "120"}
+    healthcheck: {test: [CMD, python, -c, "import os, time; exit(time.time() - os.path.getmtime('/work/.healthy') > 15)"], interval: 1s, timeout: 3s, retries: 60}
+
+  decoy:
+    image: python:3.14.10-slim-trixie
+    networks: [code-net]
+    volumes: [./decoy.py:/decoy.py:ro]
+    command: [python, /decoy.py]
+
+  tests:
+    build: {context: ../.., target: tests}
+    image: helmstudio/code-tests:escape
+    networks: [code-net]
+    volumes: [work:/work, ../../../plugins:/plugins:ro]
+    secrets: [s3_code_secret_access_key]
+    environment: {CODE_WORK: /work, CODE_PLUGINS: /plugins}
+    depends_on:
+      code-exec: {condition: service_healthy}
+      decoy: {condition: service_started}
+
+secrets:
+  s3_code_secret_access_key: {file: ./fake-secret}
+networks:
+  code-net: {internal: true}
+volumes:
+  work:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1g,mode=0711"}

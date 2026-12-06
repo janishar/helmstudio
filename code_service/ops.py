@@ -1,0 +1,288 @@
+"""The workspace's ops (contracts/messages/req.code.ws.schema.json; contracts/README.md "Code shots: the writer"):
+open, write, read, list, run, check, stills, pack, drop. Every key read or written is under the request's
+u/<owner_id>/code/<run_id>/ (an edit's earlier bundle: under u/<owner_id>/code/); the job folder is touched only
+through files.py (never through a link) and every script runs in code-exec through the agent."""
+
+import asyncio
+import hashlib
+import json
+import logging
+import tempfile
+import zipfile
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+
+import agent_client
+import config
+import files
+from files import Refused
+
+log = logging.getLogger("code")
+GEN = Path(__file__).parent / "gen"
+INPUT_MAX = 200 << 20  # one input take, as a bundle's whole size
+STILL_MAX = 16 << 20
+
+
+def _schemas() -> tuple[Draft202012Validator, Draft202012Validator]:
+    docs = {p.relative_to(GEN).as_posix(): json.loads(p.read_text()) for p in GEN.rglob("*.schema.json")}
+    reg = Registry().with_resources((d["$id"], Resource.from_contents(d)) for d in docs.values())
+    ws = docs["messages/req.code.ws.schema.json"]["$id"]
+    man = docs["code/manifest.schema.json"]["$id"]
+    return (
+        Draft202012Validator({"$ref": ws + "#/$defs/request"}, registry=reg),
+        Draft202012Validator({"$ref": man}, registry=reg),
+    )
+
+
+REQUEST, MANIFEST = _schemas()
+
+
+def prefix(owner: str, run: str) -> str:
+    return f"u/{owner}/code/{run}/"
+
+
+def mine(key: str, start: str) -> str:
+    """key when it is under start, else Refused (logged: a request naming another owner's key)."""
+    if not key.startswith(start) or "/../" in key or key.endswith("/.."):
+        log.warning("refused key %s (not under %s)", key, start)
+        raise Refused("Key not under the run's folder")
+    return key
+
+
+def meta_path(run_id: str) -> Path:
+    return config.WORK / ".meta" / f"{run_id}.json"
+
+
+def style_of(ref: dict) -> tuple[Path, dict]:
+    """The style's folder and its manifest entry from a code-styles pack of that version, else Refused."""
+    for root in config.PLUGINS:
+        m = root / ref["pack"] / "plugin.json"
+        try:
+            pack = json.loads(m.read_text())
+        except OSError, ValueError:
+            continue
+        if pack.get("kind") != "code-styles" or pack.get("version") != ref["version"]:
+            continue
+        for st in pack.get("styles", []):
+            if st["name"] == ref["name"]:
+                return m.parent / "styles" / ref["name"], st
+    raise Refused(f"No style {ref['pack']}/{ref['name']}@{ref['version']}")
+
+
+class Workspace:
+    def __init__(self, store) -> None:
+        self.store = store
+
+    async def handle(self, req: dict) -> dict:
+        if bad := next(REQUEST.iter_errors(req), None):
+            raise Refused(f"Bad request: {bad.json_path}: {bad.message[:200]}")
+        op, run, owner = req["op"], req["run_id"], req["owner_id"]
+        if op == "open":
+            return await self.open(req)
+        try:
+            meta = json.loads(meta_path(run).read_text())
+        except FileNotFoundError:
+            if op == "drop":
+                return {"dropped": False}
+            raise agent_client.AgentError("No workspace for this run", "not_found") from None
+        if meta["owner_id"] != owner:
+            log.warning("refused %s of run %s: another owner", op, run)
+            raise Refused("Not your workspace")
+        root = Path(meta["path"])
+        return await getattr(self, op)(req, meta, root)
+
+    async def open(self, req: dict) -> dict:
+        run, owner = req["run_id"], req["owner_id"]
+        if meta_path(run).exists():
+            meta = json.loads(meta_path(run).read_text())
+            if meta["owner_id"] != owner:
+                raise Refused("Not your workspace")
+            if Path(meta["path"]).is_dir():
+                return await self.list(req, meta, Path(meta["path"]))
+            meta_path(run).unlink()  # code-exec restarted (every folder dropped): opened afresh
+        here = prefix(owner, run)
+        for i in req.get("inputs", []):
+            mine(i["key"], here)
+        if "from_bundle" in req:
+            mine(req["from_bundle"], f"u/{owner}/code/")
+        folder, style = style_of(req["style"])
+        root = Path((await agent_client.call("open", run_id=run))["path"])
+        try:
+            inputs = await self.fill(req, root, folder, style)
+        except BaseException:
+            await agent_client.call("drop", run_id=run)  # half made: its slot is free again
+            raise
+        helm = req["helm"] | {"inputs": {i["name"]: i["path"] for i in inputs}}
+        files.write(root, "helm.json", json.dumps(helm, indent=1, ensure_ascii=False).encode())
+        meta = {
+            "run_id": run,
+            "owner_id": owner,
+            "path": str(root),
+            "style": req["style"],
+            "helm": helm,
+            "inputs": inputs,
+            "options_schema": style["options"],
+            "dim": style["dim"],
+            "draw_ms": style.get("draw_ms"),
+        }
+        meta_path(run).write_text(json.dumps(meta))
+        await agent_client.call("own", run_id=run)
+        return await self.list(req, meta, root)
+
+    async def fill(self, req: dict, root: Path, folder: Path, style: dict) -> list[dict]:
+        """A new job folder: the style's starter (or an earlier bundle), three.js for 3D, the input takes."""
+        with tempfile.TemporaryDirectory() as tmp:
+            if "from_bundle" in req:
+                await self.store.fetch(req["from_bundle"], Path(tmp) / "b.zip", files.BUNDLE_BYTES)
+                await asyncio.to_thread(unpack, Path(tmp) / "b.zip", root)
+            else:
+                await asyncio.to_thread(starter, folder, root)
+            if style["dim"] == "3d":
+                await asyncio.to_thread(files.write_from, root, "lib/three.module.min.js", Path(config.THREE))
+            inputs = []
+            for i in req.get("inputs", []):
+                ext = Path(i["key"]).suffix.lower() or {"image": ".png", "audio": ".wav", "video": ".mp4"}[i["kind"]]
+                rel = f"inputs/{i['name']}{ext}"
+                await self.store.fetch(i["key"], Path(tmp) / "in", INPUT_MAX)
+                await asyncio.to_thread(files.write_from, root, rel, Path(tmp) / "in")
+                inputs.append(i | {"path": rel})
+        return inputs
+
+    async def write(self, req: dict, meta: dict, root: Path) -> dict:
+        data = req["text"].encode()
+        if len(data) > files.WRITE_MAX:
+            raise Refused(f"{req['path']}: over 256 KB")
+        n = files.write(root, req["path"], data)
+        await agent_client.call("own", run_id=req["run_id"])
+        return {"bytes": n}
+
+    async def read(self, req: dict, meta: dict, root: Path) -> dict:
+        try:
+            data = files.read(root, req["path"], files.WRITE_MAX)
+        except FileNotFoundError:
+            raise agent_client.AgentError(f"No file {req['path']}", "not_found") from None
+        try:
+            return {"text": data.decode(), "bytes": len(data)}
+        except UnicodeDecodeError:
+            raise Refused(f"Not a text file: {req['path']}") from None
+
+    async def list(self, req: dict, meta: dict, root: Path) -> dict:
+        listed = await asyncio.to_thread(
+            lambda: [{"path": e.path.rstrip("/"), "bytes": e.bytes} for e in files.walk(root)]
+        )
+        return {"files": listed[:2000]}
+
+    async def run(self, req: dict, meta: dict, root: Path) -> dict:
+        t = req.get("timeout_s", 300)
+        return await agent_client.call(
+            "run", t + 10, run_id=req["run_id"], tool=req["tool"], args=req["args"], timeout_s=t
+        )
+
+    async def check(self, req: dict, meta: dict, root: Path) -> dict:
+        return await agent_client.call("page", 40, run_id=req["run_id"], mode="check", times=req.get("times", []))
+
+    async def stills(self, req: dict, meta: dict, root: Path) -> dict:
+        rnd = req.get("round", 0)
+        got = await agent_client.call("page", 70, run_id=req["run_id"], mode="stills", times=req["times"], round=rnd)
+        out = []
+        for i, s in enumerate(got.get("stills", [])):
+            key = prefix(req["owner_id"], req["run_id"]) + f"stills/{rnd}-{i}.jpg"
+            await self.store.put(
+                key, files.read(root, f".helm/stills/{rnd}-{i}.jpg", STILL_MAX, hidden=True), "image/jpeg"
+            )
+            out.append({"t": s["t"], "key": key})
+        return {"stills": out, "errors": got.get("errors", [])}
+
+    async def pack(self, req: dict, meta: dict, root: Path) -> dict:
+        here = prefix(req["owner_id"], req["run_id"])
+        with tempfile.TemporaryDirectory() as tmp:
+            zip_path = Path(tmp) / "bundle.zip"
+            manifest, body, size, sha = await asyncio.to_thread(build, req, meta, root, zip_path)
+            await self.store.upload(here + "bundle.zip", zip_path, "application/zip")
+            await self.store.put(here + "manifest.json", body, "application/json")
+        summary = {k: manifest[k] for k in ("width", "height", "fps", "duration_s", "dim")}
+        summary |= {"files": len(manifest["files"]), "bytes": size}
+        if "draw_ms" in manifest:
+            summary["draw_ms"] = manifest["draw_ms"]
+        return {
+            "bundle_key": here + "bundle.zip",
+            "manifest_key": here + "manifest.json",
+            "manifest": summary,
+            "sha256": sha,
+        }
+
+    async def drop(self, req: dict, meta: dict, root: Path) -> dict:
+        got = await agent_client.call("drop", run_id=req["run_id"])
+        meta_path(req["run_id"]).unlink(missing_ok=True)
+        return got
+
+
+def build(req: dict, meta: dict, root: Path, zip_path: Path) -> tuple[dict, bytes, int, str]:
+    """The bundle at zip_path with its manifest.json (checked against code/manifest.schema.json): (manifest, its
+    bytes, the zip's size, the zip's SHA-256)."""
+    helm = meta["helm"]
+    listed = files.pack(root, helm, zip_path)
+    manifest = {
+        "format": 1,
+        "entry": "index.html",
+        "width": helm["width"],
+        "height": helm["height"],
+        "fps": helm["fps"],
+        "duration_s": helm["duration_s"],
+        "dim": meta["dim"],
+        "seed": helm["seed"],
+        "style": meta["style"],
+        "writer": req["writer"],
+        "libs": [{"name": "three", "version": config.THREE_VERSION}] if meta["dim"] == "3d" else [],
+        "files": listed,
+        "inputs": [
+            {"take_id": i["take_id"], "path": i["path"], "kind": i["kind"]}
+            for i in meta["inputs"]
+            if i["kind"] != "video"
+        ],
+        "options": helm.get("options", {}),
+        "options_schema": meta["options_schema"],
+        "texts": helm.get("texts", {}),
+    }
+    if req.get("segments"):
+        manifest["segments"] = req["segments"]
+    if meta.get("draw_ms") is not None:
+        manifest["draw_ms"] = meta["draw_ms"]
+    if bad := next(MANIFEST.iter_errors(manifest), None):
+        raise Refused(f"Manifest: {bad.json_path}: {bad.message[:200]}")
+    body = json.dumps(manifest, indent=1, ensure_ascii=False).encode()
+    with zipfile.ZipFile(zip_path, "a", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("manifest.json", body)
+    size = zip_path.stat().st_size
+    if size > files.BUNDLE_BYTES:
+        raise Refused("Bundle over 200 MB")
+    h = hashlib.sha256()
+    with open(zip_path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return manifest, body, size, h.hexdigest()
+
+
+def starter(folder: Path, root: Path) -> None:
+    """The style's files into the job folder (its thumb left out; a pack holds no links: contracts check)."""
+    for f in sorted(folder.rglob("*")):
+        rel = f.relative_to(folder).as_posix()
+        if f.is_file() and not f.is_symlink() and rel != "thumb.webp":
+            files.write_from(root, rel, f)
+
+
+def unpack(zip_path: Path, root: Path) -> None:
+    """An earlier bundle (Edit) into the folder: plain paths only, no links, within the bundle limits."""
+    with zipfile.ZipFile(zip_path) as z:
+        infos = z.infolist()
+        if len(infos) > files.BUNDLE_FILES + 1 or sum(i.file_size for i in infos) > files.BUNDLE_BYTES:
+            raise Refused("Bundle over 300 files or 200 MB")
+        for i in infos:
+            if i.is_dir() or i.filename == "manifest.json":
+                continue
+            if (i.external_attr >> 16) & 0o170000 == 0o120000:
+                raise Refused(f"Link in the bundle: {i.filename}")
+            with z.open(i) as src:
+                files.write(root, files.plain(i.filename), src.read())

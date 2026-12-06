@@ -22,6 +22,7 @@ section 16.
 | **files_service** | Go on helmgo | Serves signed `/files/*` links from the object store with range requests; receives uploads; storage janitor | — |
 | **pipelines_service** | Python, LangGraph | Runs pipeline graphs (section 16) and the in-app assistant's agent (section 22): consumes `cmd.pipeline.*` and `cmd.assistant.*`, asks studio to create runs, resumes threads when runs finish or the browser answers; calls remote models | `pipelines` DB (inbox, per-job seq, LangGraph checkpoints and store) |
 | **runner_service** | Python, one process per env (`mlx`, `torch`, `native`) on each GPU host | Executes workflow runs (section 6): node graph, cache, residency manager, loaders, LoRA. Local LLM calls. ffmpeg jobs (thumbnails, export). Publishes its part of the registry and its host state. | no database |
+| **code_service** | Python; two containers: `code` and its sibling `code-exec` | The code workspace (plan 59, contracts/README.md "Code shots: the writer"): answers `code.ws.*` for pipelines only; opens a job folder per code shot, writes and reads its files, runs the AI's scripts and draws stills (SwiftShader) in `code-exec` (no network, no secrets, a job user per slot, caps), packs the render bundle into the object store. Never calls a model or the internet; `code` alone is on a network (`code-net`, internal: NATS and the object store) | no database (job folders on a tmpfs) |
 | **web_service** | Next.js | The UI (section 8) and a backend-for-frontend that holds the web API key and the user's tokens in httpOnly cookies | nothing persistent |
 | **nats** | NATS + JetStream | Streams `CMD`, `EVT`, `DLQ`; KV `registry`, `hosts`, `cancels`; core request/reply and live subjects | streams, KV |
 | **postgres** | Postgres | One instance, one database and owner role per service | — |
@@ -34,12 +35,12 @@ service. `cli/` is `helm`, an API client.
  browser ─▶ kong ─▶ web_service (BFF) ─▶ kong ─┬▶ auth_service ──┐
                                                ├▶ studio_service ─┼─▶ postgres
                                                └▶ files_service   │
-                          studio ◀──▶ NATS JetStream ◀──▶ pipelines_service
+                          studio ◀──▶ NATS JetStream ◀──▶ pipelines_service ──▶ code_service ─▶ code-exec
                                           ▲
                                           └──▶ runner_service (mlx)    ┐ native on a Mac,
                                           └──▶ runner_service (torch)  │ containers on CUDA
                                           └──▶ runner_service (native) ┘ (native: Mac only)
-        studio, files, pipelines, runners ──▶ object store (S3 API)
+        studio, files, pipelines, runners, code ──▶ object store (S3 API; code: u/*/code/* only)
         runners ──▶ model weights on the host's own disk
 ```
 

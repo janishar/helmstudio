@@ -38,9 +38,9 @@ This section owns version numbers; other sections name libraries without them.
 | SeaweedFS | 4.53: our image `helmstudio/seaweedfs` (deploy/seaweedfs/Dockerfile) copies only the static `weed` binary and `filer.toml` from `chrislusf/seaweedfs:4.53` onto Alpine 3.24.3, user `seaweed` (uid 1000, as upstream), 1.03 GB → 317 MB (2026-11-23). Upstream's other binaries (weed-volume, weed-worker, weed-vector) are never run by `weed server`. Compose passes upstream's entrypoint flags (`-volume.max=0 -master.volumeSizeLimitMB=1024`); without them it idles at ~210 MB |
 | nats-box (stream and KV setup) | 0.20.2 |
 | Alpine (Go, web and SeaweedFS runtime images) | 3.24.3 |
-| Python slim (code_service runtime image; plan 59, not built) | `python:3.14.10-slim-trixie` (Playwright's Chromium needs glibc: no Alpine) |
-| code-exec tool set from Debian trixie (plan 59, not built; the AI's scripts) | ffmpeg `7:7.1.6-0+deb13u1` (apt, exact; moved with the base image; checked 2026-12-06). No bubblewrap: phase 0 picked the `code-exec` container |
-| Node.js in code_service (plan 59, not built; `/opt/tools`, for the AI's scripts) | 26.13.1 LTS, the same as web's (official linux tarball, sha256 checked) |
+| Python slim (code_service's images `code` and `code-exec`; plan 59 phase 2) | `python:3.14.10-slim-trixie` (Playwright's Chromium needs glibc: no Alpine) |
+| code-exec tool set from Debian trixie (plan 59 phase 2; the AI's scripts) | ffmpeg `7:7.1.6-0+deb13u1` (apt, exact; moved with the base image; checked 2026-12-06). No bubblewrap: phase 0 picked the `code-exec` container |
+| Node.js in code-exec (plan 59 phase 2; `/opt/tools/node`, for the AI's scripts) | 26.13.1 LTS, the same as web's (the binary copied from the official `node:26.13.1-trixie-slim` image) |
 | Docker Compose | 2.20 or later (current v5.7.1); no `version:` key |
 
 **Python** (`pyproject` floors plus a committed `uv.lock`)
@@ -71,7 +71,7 @@ This section owns version numbers; other sections name libraries without them.
 | mlx-vlm | ≥ 0.7.12 (Mac-only: the mlx env's extra `llm`, with llguidance for constrained JSON; `make runners` syncs it) |
 | numpy, pillow | ≥ 2.5.4, ≥ 13.0.0 |
 | code_service tool set (plan 59, not built; its own venv in `/opt/tools` for the AI's scripts, apart from the service's; exact) | numpy 2.5.5, pandas 3.1.2, pillow 13.0.0, shapely 2.2.0, scipy 1.18.1, fonttools 4.69.1 |
-| playwright (code_service, plan 59 phase 2, not built; the runner's `code` env `runner_service/envs/code`, built in phase 1 with psutil >= 7.2.2 for its memory watch) | 1.64.1 (exact: the same release as web's `@playwright/test`, so Chromium build 1248 and its `chromium-headless-shell` (156.0.8078.4; Metal works in it, phase 0) serve both; move all three together, after the code goldens pass) |
+| playwright (code-exec's agent, `code_service/exec/uv.lock`, plan 59 phase 2; the runner's `code` env `runner_service/envs/code`, built in phase 1 with psutil >= 7.2.2 for its memory watch) | 1.64.1 (exact: the same release as web's `@playwright/test`, so Chromium build 1248 and its `chromium-headless-shell` (156.0.8078.4; Metal works in it, phase 0) serve both; move all three together, after the code goldens pass) |
 | h3.c (env native) | vendored at commit 4cafd17 in `runner_service/vendor/h3c/` (MIT; built by `make h3` with the Command Line Tools clang); a new pin means new goldens |
 | ZONOS3 ggml server (env native) | vendored at commit 96d9e0e in `runner_service/vendor/zonos3/` (MIT; ggml a05c992 with ZONOS3's 11 patches applied, zyphra-textnorm 170c571 trimmed to the library: no crates); a new pin means new goldens |
 | CMake, cargo (build tools of `make zonos3`) | CMake ≥ 3.18 (4.5.0 here), cargo / rustc ≥ 1.88 (1.99.1 here, Homebrew), with the Command Line Tools clang; offline, nothing fetched |
@@ -93,8 +93,8 @@ This section owns version numbers; other sections name libraries without them.
 | @testing-library/react, @testing-library/dom, jsdom | 16.3.3, 10.4.2, 30.1.3 (exact; component tests in `tests/components/`) |
 | prettier | 3.10.1 (exact) |
 | next-themes, server-only | ^0.4.6, ^0.0.1 |
-| three.js (code shots' 3D styles, shipped as a file in the code workspace and every 3D bundle; plan 59, not built) | 0.187.0 (exact; a bundle records its version in its manifest) |
-| esbuild (code_service tool set, `/opt/tools`; plan 59, not built) | 0.28.2 (exact) |
+| three.js (code shots' 3D styles, shipped as a file in the code workspace and every 3D bundle; `code_service/tools/package-lock.json`) | 0.187.0 (exact; a bundle records its version in its manifest) |
+| esbuild (code_service tool set, `/opt/tools`; `code_service/tools/package-lock.json`) | 0.28.2 (exact) |
 
 **Mac app** (`desktop/`, plan 31; exact; downloads checked against each release's sha256 file)
 

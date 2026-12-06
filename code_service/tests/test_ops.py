@@ -1,0 +1,125 @@
+"""The workspace's ops with a fake store and a fake agent: requests are checked against req.code.ws, every key and
+workspace belongs to the request's owner and run, pack writes a manifest that passes code/manifest.schema.json."""
+
+import json
+import uuid
+from pathlib import Path
+
+import pytest
+
+import agent_client
+import config
+import ops
+from files import Refused
+
+OWNER, OTHER = str(uuid.uuid4()), str(uuid.uuid4())
+STYLE = {"pack": "code-styles", "name": "cutline", "version": "1.0.0"}
+HELM = {
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "duration_s": 6,
+    "dim": "2d",
+    "seed": 7,
+    "options": {},
+    "texts": {"title": "Hello"},
+}
+
+
+class FakeStore:
+    def __init__(self) -> None:
+        self.put_keys: dict[str, bytes] = {}
+
+    async def fetch(self, key, path: Path, limit):
+        path.write_bytes(b"\x89PNG fake")
+        return 9
+
+    async def put(self, key, data, content_type):
+        self.put_keys[key] = data
+
+    async def upload(self, key, path: Path, content_type):
+        self.put_keys[key] = path.read_bytes()
+
+
+@pytest.fixture
+def ws(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "WORK", tmp_path)
+    (tmp_path / ".meta").mkdir()
+    plugins = Path(__file__).parent.parent.parent / "plugins"
+    monkeypatch.setattr(config, "PLUGINS", [plugins])
+
+    async def call(op, timeout=30, **args):
+        if op == "open":
+            p = tmp_path / "slot0" / args["run_id"]
+            p.mkdir(parents=True, exist_ok=True)
+            return {"slot": 0, "path": str(p)}
+        if op == "drop":
+            return {"dropped": True}
+        return {"bytes": 0}
+
+    monkeypatch.setattr(agent_client, "call", call)
+    return ops.Workspace(FakeStore())
+
+
+def req(op, run, owner=OWNER, **kw):
+    return {"op": op, "run_id": run, "owner_id": owner, **kw}
+
+
+async def open_run(ws, run, **kw):
+    return await ws.handle(req("open", run, style=STYLE, helm=HELM, **kw))
+
+
+async def test_requests_are_checked(ws):
+    run = str(uuid.uuid4())
+    for bad in (
+        req("write", run, path="../x.js", text="x"),
+        req("run", run, tool="bash", args=["-c", "id"]),
+        req("read", run, path="/etc/passwd"),
+        {"op": "list", "run_id": run},
+    ):
+        with pytest.raises(Refused, match="Bad request"):
+            await ws.handle(bad)
+
+
+async def test_keys_and_workspaces_are_the_owners(ws):
+    run = str(uuid.uuid4())
+    other_key = f"u/{OTHER}/code/{run}/in/logo.png"
+    inputs = [{"name": "logo", "take_id": str(uuid.uuid4()), "key": other_key, "kind": "image"}]
+    with pytest.raises(Refused, match="Key not under"):
+        await open_run(ws, run, inputs=inputs)
+    with pytest.raises(Refused, match="Key not under"):
+        await open_run(ws, run, from_bundle=f"u/{OTHER}/code/{uuid.uuid4()}/bundle.zip")
+    await open_run(ws, run)
+    with pytest.raises(Refused, match="Not your workspace"):
+        await ws.handle(req("read", run, owner=OTHER, path="index.html"))
+    with pytest.raises(Refused, match="Not your workspace"):
+        await ws.handle(req("drop", run, owner=OTHER))
+    with pytest.raises(agent_client.AgentError, match="No workspace"):
+        await ws.handle(req("list", str(uuid.uuid4())))
+
+
+async def test_open_write_read_pack_drop(ws, tmp_path):
+    run = str(uuid.uuid4())
+    key = f"u/{OWNER}/code/{run}/in/logo.png"
+    got = await open_run(ws, run, inputs=[{"name": "logo", "take_id": str(uuid.uuid4()), "key": key, "kind": "image"}])
+    names = {f["path"] for f in got["files"]}
+    assert {"index.html", "helm.json", "GUIDE.md", "inputs/logo.png"} <= names and "thumb.webp" not in names
+    assert (await ws.handle(req("open", run, style=STYLE, helm=HELM)))["files"] == got["files"]  # open again: the same
+    helm = json.loads((await ws.handle(req("read", run, path="helm.json")))["text"])
+    assert helm["inputs"] == {"logo": "inputs/logo.png"} and helm["texts"] == {"title": "Hello"}
+    assert (await ws.handle(req("write", run, path="scenes/1.js", text="export {}")))["bytes"] == 9
+    with pytest.raises(Refused, match="over 256 KB"):
+        await ws.handle(req("write", run, path="big.js", text="é" * 140000))
+    packed = await ws.handle(req("pack", run, writer={"provider": "p", "model": "m"}, style=STYLE))
+    assert packed["bundle_key"] == f"u/{OWNER}/code/{run}/bundle.zip"
+    manifest = json.loads(ws.store.put_keys[packed["manifest_key"]])
+    assert not list(ops.MANIFEST.iter_errors(manifest))
+    assert manifest["inputs"][0]["path"] == "inputs/logo.png" and manifest["options_schema"]
+    assert packed["manifest"]["files"] == len(manifest["files"]) and "GUIDE.md" not in str(manifest["files"])
+    assert await ws.handle(req("drop", run)) == {"dropped": True}
+    assert await ws.handle(req("drop", run)) == {"dropped": False}
+
+
+async def test_an_unknown_style_is_refused(ws):
+    with pytest.raises(Refused, match="No style"):
+        await ws.handle(req("open", str(uuid.uuid4()), style=STYLE | {"version": "9.9.9"}, helm=HELM))

@@ -681,6 +681,35 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
     handler; the Assistant would offer tools whose routes answer 404 until studio serves them).
   - **A style's options are an ordered list of ParamSchema** (each with its `name`), not a map: the registry's
     ParamSchema needs a name, and the list order is the chip order. A run names its style `<pack>/<name>@<version>`.
+  - **code-exec's agent is root with five capabilities** (SETUID, SETGID, CHOWN, FOWNER, KILL) and the group `code`;
+    a job folder is `jobN:code` 2770, so code_service reads and writes it through the group and the agent never needs
+    DAC_OVERRIDE. Before each look (disk, changes, cleanup) the agent takes each folder back top-down (lchown, chmod),
+    so a job closing its own folders hides nothing. Drop removes the same way.
+  - **code_service never follows a link**: every path is walked from an open folder with O_NOFOLLOW; a write unlinks
+    what was there and makes a new file (a job's link or closed file is replaced, never written through); links are
+    refused at pack and at read. The sandbox tests prove a link to code's own secret is never read or packed.
+  - **A job's limits are a command chain, not preexec_fn** (`prlimit … taskset … setpriv … sh -c 'umask 007'`): the
+    agent has threads. Jobs get `TMPDIR` in their own folder and `OMP_NUM_THREADS` / `OPENBLAS_NUM_THREADS` = their
+    cores (numpy started a thread per host CPU and hit the process cap).
+  - **code-exec runs with `init: true`**: orphans became zombies of the agent (PID 1), and a zombie still counts
+    against the job user's 128 processes. The stills browser gets 400 (Chromium's threads count as processes); the
+    container's `pids_limit` is 2048, not 1024 (8 jobs × 128 for scripts, plus a browser).
+  - **Health**: code touches `/tmp/healthy` while NATS is connected; the agent touches `/work/.healthy` (root's, so no
+    job can fake it). Docker's health check cannot reach the agent's 0700 socket folder (no DAC_OVERRIDE).
+  - **The `check` op's cold test** draws the times forward then back in one warm page and compares PNG hashes; the
+    reading-time check samples `TEXTS(t)` at most 2000 times (a 20 min shot every 0.6 s).
+  - **Video inputs are fetched but their frames are not cut yet**: cutting them (workspace and runner) is part B,
+    with the rest of video inputs.
+  - **No helper lib yet**: three.js is copied into 3D workspaces; Cutline's starter carries its own few helpers.
+  - **Cutline's type is Inter** (OFL, variable 100-900, drawn condensed), a copy of the one already on this Mac, in
+    place of the guide's Big Shoulders, Bebas Neue and Archivo Narrow: fetching those was a download the night's rules
+    did not allow. The guide says Inter; swapping fonts later is a pack version.
+  - **Studio reads code-styles packs from the built-in `plugins/` only**; one in `~/.helm/plugins` is listed broken
+    ("come in a later version") until phase 5. The built-in pack is on from its first scan and an admin's off holds;
+    it is left out of `GET …/admin/plugins` until phase 5 adds its rows (PUT still turns it on or off).
+  - **Left for part B**: `GET /v1/studio/code/styles` (thumbs need a served path), the release compose for the Mac app
+    (its setup makes the NATS and S3 identities), the CMD/EVT stream subjects for `cmd.code.>` and `evt.code.>`, and
+    the tools catalog entries with their handlers.
 
 ## Decided by the owner
 

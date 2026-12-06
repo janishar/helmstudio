@@ -1,0 +1,3644 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helmstudio.local/contracts/messages/defs.schema.json",
+  "title": "shared definitions",
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "objectKey": {
+      "description": "claim check: an object-store key under the owner's prefix u/<owner_id>/ (never bytes)",
+      "type": "string",
+      "maxLength": 1024,
+      "pattern": "^u/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[^\\u0000-\\u001f\\u007f]+$",
+      "not": {
+        "pattern": "(^|/)\\.\\.(/|$)"
+      }
+    },
+    "objectPrefix": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/objectKey"
+        },
+        {
+          "pattern": "/$"
+        }
+      ]
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "per-job sequence over every evt.run.* message of one run (= envelope job_id), starting at 1; the projector dedupes on (job_id, seq)"
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "the run's attempt: 1, or 2 after the dispatcher lost the lease of attempt 1 and queued the run again (a run command is delivered once)",
+      "maximum": 2
+    },
+    "hostName": {
+      "type": "string",
+      "pattern": "^[a-z0-9]{1,32}$",
+      "description": "a GPU host's name: lower-case letters and digits (one NATS subject token)"
+    },
+    "envName": {
+      "type": "string",
+      "pattern": "^[a-z0-9]{1,32}$",
+      "description": "a runner env on a host (mlx, torch, native, fake)"
+    },
+    "workflowId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "description": "a registry workflow's slug (echo, qwen-image) or a user workflow's UUID (lower-case, which also fits this pattern)"
+    },
+    "nodeId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "description": "a node's id inside one workflow graph"
+    },
+    "nodeKind": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,63}(/[a-z][a-z0-9_-]{0,63})?$",
+      "description": "a node schema's kind: a core node (prompt, output) or <family>/<node> (echo/echo)"
+    },
+    "portRef": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}\\.[a-z][a-z0-9_]{0,63}$",
+      "description": "<node id>.<output name> of another node in the same graph"
+    },
+    "scalarValue": {
+      "type": [
+        "string",
+        "number",
+        "boolean",
+        "null"
+      ],
+      "description": "an int, float, bool, string, text, enum or seed value; null only for a seed (random) or an image, media, span or (API 1.30) voice param left empty"
+    },
+    "imageRef": {
+      "type": "object",
+      "description": "an Image value as a client writes it (RunRequest.inputs, batch rows, made_with, every pipelines message): a take of the caller, by id. Never an object key or a URL: studio resolves it (contracts/README.md, Image inputs)",
+      "required": [
+        "take_id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "take_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "crop": {
+          "$ref": "#/$defs/imageCrop"
+        }
+      }
+    },
+    "imageCrop": {
+      "type": "object",
+      "description": "API 1.127 (contracts/README.md, Image inputs): the part of the image the run reads, as fractions of its width and height from its top left (x + w and y + h at most 1); the runner cuts it after decoding. Magic sends a sheet's one cell this way (a character's or a prop's front view, a place's wide view)",
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "w": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "h": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "image": {
+      "type": "object",
+      "description": "an Image value as studio resolves it for cmd.run.execute: the take's immutable object, owned by the envelope's owner_id. The runner reads `key` from the object store and nothing else; its cache key for the image is (owner_id, key, etag). From API 1.14 the same form also carries a video take for a rows field of ref kind Media (an ask node's `media`): content_type video/mp4, its MP4 object, width and height of the video",
+      "required": [
+        "take_id",
+        "key",
+        "content_type",
+        "width",
+        "height",
+        "bytes",
+        "etag"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "take_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "key": {
+          "$ref": "#/$defs/objectKey",
+          "description": "the take's object, u/<owner_id>/runs/… or u/<owner_id>/uploads/…"
+        },
+        "content_type": {
+          "enum": [
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+            "video/mp4"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the object's size"
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "the object's ETag (quotes stripped) from studio's HEAD when it resolved the run; with the key, the content's identity for the runner's cache"
+        },
+        "crop": {
+          "$ref": "#/$defs/imageCrop",
+          "description": "API 1.127: the ref's crop, as the client wrote it; width and height stay the whole object's"
+        }
+      }
+    },
+    "loraId": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
+      "description": "a LoRA's id: a shared LoRA's is the lower-case hex SHA-256 of its file (the same file on two hosts is one LoRA); a user's own LoRA's is a UUID (contracts/README.md, LoRAs)"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "lower-case hex SHA-256 of a whole file"
+    },
+    "loraRef": {
+      "type": "object",
+      "description": "a Lora value as a client writes it (a rows item's Lora field in RunRequest.inputs, workflows, presets, batch rows, made_with, every pipelines message): a LoRA the caller can use, by id. Never a path, key or URL: studio resolves it (contracts/README.md, LoRAs)",
+      "required": [
+        "lora_id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "lora_id": {
+          "$ref": "#/$defs/loraId"
+        }
+      }
+    },
+    "lora": {
+      "type": "object",
+      "description": "a Lora value as studio resolves it for cmd.run.execute. shared: the runner finds the file by `sha256` in its own index (the dispatcher sent the run only to a host that lists it). own: the runner fetches `key` (under the envelope owner's u/<owner_id>/loras/) to its LoRA cache on first use and checks `bytes` and `sha256`",
+      "required": [
+        "lora_id",
+        "source",
+        "name",
+        "sha256",
+        "bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "lora_id": {
+          "$ref": "#/$defs/loraId"
+        },
+        "source": {
+          "enum": [
+            "shared",
+            "own"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "for messages only (`LoRA <name>: …`)"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256",
+          "description": "the file's content hash; = lora_id for a shared LoRA. The runner's cache identity for the LoRA"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483648
+        },
+        "key": {
+          "$ref": "#/$defs/objectKey",
+          "description": "own only: u/<owner_id>/loras/<lora_id>.safetensors"
+        }
+      },
+      "if": {
+        "properties": {
+          "source": {
+            "const": "own"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "key"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "key"
+          ]
+        }
+      }
+    },
+    "inputValue": {
+      "description": "a value in the client form (RunRequest.inputs, batch rows, made_with): a scalar, an Image as {take_id}, or a rows value (an ordered list of items, field → scalar, {take_id} or, for a Lora field, {lora_id}); from API 1.17 a frameRef in place of an Image (pipelines → studio.runs.create only); from API 1.19 a Media value as mediaRef and a span as spanValue; from API 1.22 a rows item's media field as mediaRef; from API 1.30 a voice param's value as voiceRef; from API 1.32 a rows item's voice field (a dialogue line) as voiceRef; from API 1.136 an `options` param's value as optionsValue",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/scalarValue"
+        },
+        {
+          "$ref": "#/$defs/optionsValue"
+        },
+        {
+          "$ref": "#/$defs/mediaRef"
+        },
+        {
+          "$ref": "#/$defs/spanValue"
+        },
+        {
+          "$ref": "#/$defs/imageRef"
+        },
+        {
+          "$ref": "#/$defs/frameRef"
+        },
+        {
+          "$ref": "#/$defs/voiceRef"
+        },
+        {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/scalarValue"
+                },
+                {
+                  "$ref": "#/$defs/mediaRef"
+                },
+                {
+                  "$ref": "#/$defs/imageRef"
+                },
+                {
+                  "$ref": "#/$defs/frameRef"
+                },
+                {
+                  "$ref": "#/$defs/loraRef"
+                },
+                {
+                  "$ref": "#/$defs/voiceRef"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "resolvedValue": {
+      "description": "a value in cmd.run.execute: like inputValue, with every Image resolved to `image` and every Lora to `lora`; from API 1.19 every Media value resolved to `media` (from API 1.22 a rows item's media field too); from API 1.30 every voice value resolved to `voice`; from API 1.32 a rows item's voice field too; from API 1.136 an `options` param's value as optionsValue",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/scalarValue"
+        },
+        {
+          "$ref": "#/$defs/optionsValue"
+        },
+        {
+          "$ref": "#/$defs/media"
+        },
+        {
+          "$ref": "#/$defs/spanValue"
+        },
+        {
+          "$ref": "#/$defs/image"
+        },
+        {
+          "$ref": "#/$defs/voice"
+        },
+        {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/scalarValue"
+                },
+                {
+                  "$ref": "#/$defs/media"
+                },
+                {
+                  "$ref": "#/$defs/image"
+                },
+                {
+                  "$ref": "#/$defs/lora"
+                },
+                {
+                  "$ref": "#/$defs/voice"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "paramValue": {
+      "description": "a param value in a graph: inputValue (registry workflows, snapshots) or resolvedValue (cmd.run.execute). See registry.schema.json paramSchema for the types. From API 1.19 a `media` param: mediaRef (resolved: media); a `span` param: spanValue; from API 1.22 a rows item's media field: mediaRef (resolved: media); from API 1.30 a `voice` param: voiceRef (resolved: voice); from API 1.32 a rows item's voice field: voiceRef (resolved: voice); from API 1.136 an `options` param: optionsValue",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/scalarValue"
+        },
+        {
+          "$ref": "#/$defs/optionsValue"
+        },
+        {
+          "$ref": "#/$defs/mediaRef"
+        },
+        {
+          "$ref": "#/$defs/media"
+        },
+        {
+          "$ref": "#/$defs/spanValue"
+        },
+        {
+          "$ref": "#/$defs/imageRef"
+        },
+        {
+          "$ref": "#/$defs/image"
+        },
+        {
+          "$ref": "#/$defs/voiceRef"
+        },
+        {
+          "$ref": "#/$defs/voice"
+        },
+        {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/scalarValue"
+                },
+                {
+                  "$ref": "#/$defs/mediaRef"
+                },
+                {
+                  "$ref": "#/$defs/media"
+                },
+                {
+                  "$ref": "#/$defs/imageRef"
+                },
+                {
+                  "$ref": "#/$defs/image"
+                },
+                {
+                  "$ref": "#/$defs/loraRef"
+                },
+                {
+                  "$ref": "#/$defs/lora"
+                },
+                {
+                  "$ref": "#/$defs/voiceRef"
+                },
+                {
+                  "$ref": "#/$defs/voice"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "optionsValue": {
+      "type": "object",
+      "maxProperties": 12,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+        "not": {
+          "enum": [
+            "take_id",
+            "key",
+            "url",
+            "in",
+            "out",
+            "start",
+            "end",
+            "voice_id",
+            "lora_id",
+            "crop",
+            "item_id"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean"
+        ]
+      },
+      "description": "API 1.136 (contracts/README.md, Code shots): an `options` param's value, a flat map of a style's option names to scalars (an enum's text, an int or float, a bool), checked against that style's options (its manifest's `options_schema` on a re-render); {} = every option at its default; a name may not be one of a take, range, voice or LoRA value's fields (take_id, key, url, in, out, start, end, voice_id, lora_id, crop, item_id), so those values never read as options"
+    },
+    "graphNode": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/nodeKind"
+        },
+        "params": {
+          "type": "object",
+          "description": "param name → value; a param left out takes its node schema's default",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/paramValue"
+          }
+        },
+        "in": {
+          "type": "object",
+          "description": "input port name (or the name of a value param wired from upstream: contracts/README.md, Graph rules) → the output it is wired to",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/portRef"
+          }
+        },
+        "bypass": {
+          "type": "boolean",
+          "description": "true = the node is switched off and passes its inputs through (contracts/README.md, Graph rules); absent = false. Never true in cmd.run.execute: studio splices bypassed nodes out before it sends a graph"
+        },
+        "position": {
+          "type": "object",
+          "description": "the node's place in the Graph view (canvas pixels, top-left of the card); absent = laid out by the client. Never in cmd.run.execute",
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          }
+        },
+        "only": {
+          "type": "object",
+          "description": "API 1.19: enum param → the values this workflow allows (a subset of the schema's `enum`, holding the node's value): the form offers only those; another value is 422 `<node>.<param>: must be one of <values>`. LTX templates on the dev transformer pin `model.variant` to dev. Never in cmd.run.execute",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "optional": {
+          "type": "boolean",
+          "description": "API 1.22: a core `image` node that may be left empty (its image null): studio then drops it and its wires before the run, so the optional inputs it feeds stay unwired (contracts/README.md, Graph rules: optional). Only on kind `image` whose wires all go to optional inputs (else the graph problem not_optional). Never in cmd.run.execute"
+        }
+      }
+    },
+    "graph": {
+      "type": "object",
+      "description": "a workflow's node graph: node id → node",
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/nodeId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/graphNode"
+      }
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "a seed the runner actually used (exact in a JS number)"
+    },
+    "inputs": {
+      "type": "object",
+      "description": "<node id>.<param name> → value (RunRequest.inputs); only the params to change",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,63}\\.[a-z][a-z0-9_]{0,63}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/inputValue"
+      }
+    },
+    "workflowSnapshot": {
+      "type": "object",
+      "description": "a registry workflow or a user workflow as it was when the batch was submitted (a user workflow's nodes keep `bypass`, drop `position`; no `studio`); the batch runs this graph, never the live one",
+      "required": [
+        "id",
+        "title",
+        "family",
+        "env",
+        "nodes"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/workflowId"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "family": {
+          "type": "string",
+          "minLength": 1
+        },
+        "env": {
+          "$ref": "#/$defs/envName"
+        },
+        "nodes": {
+          "$ref": "#/$defs/graph"
+        }
+      }
+    },
+    "batchRow": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500,
+      "description": "a batch row number, from 1 (after seed repetition)"
+    },
+    "rowAttempt": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "a batch row's attempt: 1, +1 on every Retry of the row"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:(0|[1-9][0-9]{0,2}):[1-9][0-9]{0,3}:[a-z][a-z0-9_]{0,63}:(0|[1-9][0-9]{0,4}):[a-z0-9_-]{1,64}$",
+      "description": "<batch_id>:<row>:<row attempt>:<graph node>:<loop count>:<branch>, e.g. …:3:1:step:0:0. A batch of one workflow uses node `step`, loop 0, branch `0`. studio.runs.create returns the same run for the same key. A pipeline batch: <graph node> = the step node id, <loop count> = its visit in the row attempt from 0, <branch> = the seed index from 0. A judge, write or decide node of a pipeline batch (an LLM call): <graph node> = that node id, <loop count> = its visit from 0, <branch> = the call's run: 0, or 1 for the one re-ask after pipelines' own answer checks failed (contracts/README.md, Agent nodes). From API 1.15: a fanned-out step's run: <branch> = `<item index>-<seed index>` (both from 0); an Agent turn: <loop count> = the visit from 0, <branch> = `t<turn from 0>` (`t<turn>r` for its one re-ask); the director's chat: <row> = 0, <row attempt> = 1, <loop count> = the wake from 0, <branch> = `t<turn>` / `t<turn>r`"
+    },
+    "takeIds": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/uuid"
+      },
+      "description": "take ids, by output index"
+    },
+    "terminalRunStatus": {
+      "enum": [
+        "succeeded",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "rowStatus": {
+      "enum": [
+        "queued",
+        "running",
+        "waiting",
+        "succeeded",
+        "failed",
+        "cancelled"
+      ],
+      "description": "pipelines' view of a row: queued = not started; running = its run was requested and has not finished (a pipeline row: anywhere between its steps); waiting = parked on a gate for a pick (pipeline batches only)"
+    },
+    "batchStatus": {
+      "enum": [
+        "running",
+        "paused",
+        "done",
+        "failed",
+        "stopped"
+      ],
+      "description": "set by pipelines_service (queued exists only in studio's record, before the first event)"
+    },
+    "takeIdList": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/uuid"
+      },
+      "description": "at most 8 take ids (a step's seeds, a gate's candidates or pick)"
+    },
+    "pipelineSource": {
+      "type": "string",
+      "pattern": "^(\\$[a-z][a-z0-9_]{0,63}|[a-z][a-z0-9_]{0,63}\\.[a-z][a-z0-9_]{0,63})$",
+      "description": "`$<input>`, `<step>.takes`, `<gate or judge>.picked`, from API 1.14 `<judge>.reasons` and `<memory read node>.notes` (text sources: write, decide and memory write `from` only) (contracts/README.md, Pipeline rules); from API 1.15 `<producer>.item` (in the binds of a step whose `each` is `<producer>.items`: this branch's item) and `<custom>.<output field>` (a custom node's output: a string field is a text source, a list of take ids a takes source). Which are allowed where: contracts/README.md, Pipeline rules; from API 1.17 `<step>.first_frame` / `<step>.last_frame` (a sequence's Re-render snapshot only): the first or last frame of that step's first take of its latest visit, sent to studio.runs.create as a frameRef"
+    },
+    "pipelineNode": {
+      "description": "a node of a pipeline snapshot: the document's node, a step's `inputs` already merged over its preset by studio at Submit, plus `seed_param`; from API 1.14 judge, write and decide nodes add `workflow` (the resolved ask workflow) and a judge's `criteria` is always both lists; from API 1.15 agent and custom nodes, a fanned-out step's `each` / `fanout_max`, a write's `list`, and every model node's `source`",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "inputs"
+          ],
+          "properties": {
+            "kind": {
+              "const": "inputs"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "position": {
+              "type": "object",
+              "description": "the node's place in the Graph view (canvas pixels, top-left of the card); absent = laid out by the client. Never in cmd.run.execute",
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              }
+            },
+            "inputs": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "type"
+                ],
+                "properties": {
+                  "name": {
+                    "$ref": "#/$defs/nodeId"
+                  },
+                  "type": {
+                    "enum": [
+                      "Text",
+                      "Image",
+                      "Int",
+                      "Float",
+                      "Seed"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "workflow",
+            "seeds",
+            "inputs",
+            "bind",
+            "seed_param"
+          ],
+          "properties": {
+            "kind": {
+              "const": "step"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "position": {
+              "type": "object",
+              "description": "the node's place in the Graph view (canvas pixels, top-left of the card); absent = laid out by the client. Never in cmd.run.execute",
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              }
+            },
+            "workflow": {
+              "$ref": "#/$defs/workflowId"
+            },
+            "seeds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "preset": {
+              "type": "string",
+              "description": "for display: already merged into inputs"
+            },
+            "inputs": {
+              "$ref": "#/$defs/inputs",
+              "description": "the fixed values: the preset's, then the document's step inputs; from API 1.17 a sequence's Re-render snapshot may hold takes here (the clip's own images, checked at run as RunRequest.inputs)"
+            },
+            "bind": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]{0,63}\\.[a-z][a-z0-9_]{0,63}(\\[[1-9][0-9]?\\])?$"
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/pipelineSource"
+              },
+              "description": "workflow param ← source; from API 1.17 a key `<node>.<param>[<row>]` (a sequence's Re-render snapshot only) fills the one Image field of that row (from 1) of the rows value in `inputs`, the row's other fields kept"
+            },
+            "looks": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "pattern": "^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z0-9][a-z0-9_-]{0,63}/[a-z0-9][a-z0-9-]{0,63})$"
+              },
+              "description": "the step's look ids (PipelineStepNode.looks), for display: studio applies them from its batch copy when it makes the step's runs; pipelines ignores them"
+            },
+            "seed_param": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,63}\\.[a-z][a-z0-9_]{0,63}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the workflow's one unwired seed param that seeds vary; null without one"
+            },
+            "each": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}\\.items$",
+              "description": "from API 1.15: fan out over this producer's list: one branch per item (Send), at most fanout_max"
+            },
+            "fanout_max": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24,
+              "description": "with each: the producer's list max"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "takes",
+            "keep"
+          ],
+          "properties": {
+            "kind": {
+              "const": "gate"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "position": {
+              "type": "object",
+              "description": "the node's place in the Graph view (canvas pixels, top-left of the card); absent = laid out by the client. Never in cmd.run.execute",
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              }
+            },
+            "takes": {
+              "$ref": "#/$defs/nodeId"
+            },
+            "keep": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "from",
+            "collection"
+          ],
+          "properties": {
+            "kind": {
+              "const": "output"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "position": {
+              "type": "object",
+              "description": "the node's place in the Graph view (canvas pixels, top-left of the card); absent = laid out by the client. Never in cmd.run.execute",
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              }
+            },
+            "from": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}\\.(takes|picked)$"
+            },
+            "collection": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "takes",
+            "criteria",
+            "keep",
+            "mode",
+            "model",
+            "workflow"
+          ],
+          "properties": {
+            "kind": {
+              "const": "judge"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "position": {
+              "type": "object",
+              "description": "the node's place in the Graph view (canvas pixels, top-left of the card); absent = laid out by the client. Never in cmd.run.execute",
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              }
+            },
+            "takes": {
+              "$ref": "#/$defs/nodeId"
+            },
+            "criteria": {
+              "$ref": "#/$defs/judgeCriteria"
+            },
+            "keep": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "mode": {
+              "enum": [
+                "suggest",
+                "auto"
+              ]
+            },
+            "model": {
+              "type": "string",
+              "pattern": "^(auto|[a-z0-9][a-z0-9_-]{0,63}|server:[a-z][a-z0-9-]{0,31}(/[A-Za-z0-9][A-Za-z0-9._:/-]{0,127})?|remote:[a-z][a-z0-9-]{0,31}/[A-Za-z0-9][A-Za-z0-9._:/-]{0,127})$",
+              "description": "as in the document: auto, an ask workflow id, server:<name>[/<model>] or remote:<provider>/<model>"
+            },
+            "workflow": {
+              "$ref": "#/$defs/workflowId",
+              "description": "the ask workflow `model` resolved to at Submit (auto: contracts/README.md, Agent nodes: model); from API 1.15 `server-ask` for a local server, `remote` for a remote provider (no run)"
+            },
+            "memory": {
+              "$ref": "#/$defs/nodeId",
+              "description": "a memory read node: its examples (key = this judge's id) and notes go into the prompt"
+            },
+            "source": {
+              "$ref": "#/$defs/modelSource",
+              "description": "from API 1.15: where it runs (always sent from 1.15)"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "from",
+            "instruction",
+            "model",
+            "workflow"
+          ],
+          "properties": {
+            "kind": {
+              "const": "write"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "position": {
+              "type": "object",
+              "description": "the node's place in the Graph view (canvas pixels, top-left of the card); absent = laid out by the client. Never in cmd.run.execute",
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              }
+            },
+            "from": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/pipelineSource"
+              }
+            },
+            "to": {
+              "type": "string",
+              "pattern": "^\\$[a-z][a-z0-9_]{0,63}$"
+            },
+            "instruction": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "model": {
+              "type": "string",
+              "pattern": "^(auto|[a-z0-9][a-z0-9_-]{0,63}|server:[a-z][a-z0-9-]{0,31}(/[A-Za-z0-9][A-Za-z0-9._:/-]{0,127})?|remote:[a-z][a-z0-9-]{0,31}/[A-Za-z0-9][A-Za-z0-9._:/-]{0,127})$",
+              "description": "as in the document: auto, an ask workflow id, server:<name>[/<model>] or remote:<provider>/<model>"
+            },
+            "workflow": {
+              "$ref": "#/$defs/workflowId",
+              "description": "the ask workflow `model` resolved to at Submit (auto: contracts/README.md, Agent nodes: model); from API 1.15 `server-ask` for a local server, `remote` for a remote provider (no run)"
+            },
+            "source": {
+              "$ref": "#/$defs/modelSource",
+              "description": "from API 1.15: where it runs (always sent from 1.15)"
+            },
+            "list": {
+              "$ref": "#/$defs/listSpec"
+            },
+            "form": {
+              "enum": [
+                "text",
+                "script"
+              ],
+              "description": "from API 1.32: script = the answer is a dialogue script (template write-script/v1, contracts/README.md, Dialogue: agents); absent = text"
+            }
+          },
+          "description": "from API 1.15 a write with `list` has no `to`: it answers a list (its `<write>.items`)"
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "question",
+            "from",
+            "routes",
+            "model",
+            "workflow"
+          ],
+          "properties": {
+            "kind": {
+              "const": "decide"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "position": {
+              "type": "object",
+              "description": "the node's place in the Graph view (canvas pixels, top-left of the card); absent = laid out by the client. Never in cmd.run.execute",
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              }
+            },
+            "question": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "from": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/pipelineSource"
+              }
+            },
+            "routes": {
+              "type": "object",
+              "minProperties": 2,
+              "maxProperties": 6,
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]{0,31}$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "model": {
+              "type": "string",
+              "pattern": "^(auto|[a-z0-9][a-z0-9_-]{0,63}|server:[a-z][a-z0-9-]{0,31}(/[A-Za-z0-9][A-Za-z0-9._:/-]{0,127})?|remote:[a-z][a-z0-9-]{0,31}/[A-Za-z0-9][A-Za-z0-9._:/-]{0,127})$",
+              "description": "as in the document: auto, an ask workflow id, server:<name>[/<model>] or remote:<provider>/<model>"
+            },
+            "workflow": {
+              "$ref": "#/$defs/workflowId",
+              "description": "the ask workflow `model` resolved to at Submit (auto: contracts/README.md, Agent nodes: model); from API 1.15 `server-ask` for a local server, `remote` for a remote provider (no run)"
+            },
+            "source": {
+              "$ref": "#/$defs/modelSource",
+              "description": "from API 1.15: where it runs (always sent from 1.15)"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "op"
+          ],
+          "properties": {
+            "kind": {
+              "const": "memory"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "position": {
+              "type": "object",
+              "description": "the node's place in the Graph view (canvas pixels, top-left of the card); absent = laid out by the client. Never in cmd.run.execute",
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              }
+            },
+            "op": {
+              "enum": [
+                "read",
+                "write"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            },
+            "from": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/pipelineSource"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "from API 1.15: an Agent (contracts/README.md, Agents), every default filled",
+          "required": [
+            "kind",
+            "instruction",
+            "from",
+            "tools",
+            "caps",
+            "director",
+            "model",
+            "workflow",
+            "source"
+          ],
+          "properties": {
+            "kind": {
+              "const": "agent"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "instruction": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "from": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/pipelineSource"
+              }
+            },
+            "tools": {
+              "type": "array",
+              "maxItems": 6,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "tools.schema.json#/$defs/tool"
+              }
+            },
+            "routes": {
+              "type": "object",
+              "minProperties": 2,
+              "maxProperties": 6,
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]{0,31}$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": "label → meaning; with a routes edge"
+            },
+            "list": {
+              "$ref": "#/$defs/listSpec"
+            },
+            "caps": {
+              "$ref": "#/$defs/agentCaps"
+            },
+            "director": {
+              "type": "boolean"
+            },
+            "wake_on_rows": {
+              "enum": [
+                "all",
+                "failed",
+                "none"
+              ],
+              "description": "director: which row ends wake its chat"
+            },
+            "max_wakes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "description": "director: wakes per batch"
+            },
+            "model": {
+              "type": "string",
+              "pattern": "^(auto|[a-z0-9][a-z0-9_-]{0,63}|server:[a-z][a-z0-9-]{0,31}(/[A-Za-z0-9][A-Za-z0-9._:/-]{0,127})?|remote:[a-z][a-z0-9-]{0,31}/[A-Za-z0-9][A-Za-z0-9._:/-]{0,127})$"
+            },
+            "workflow": {
+              "$ref": "#/$defs/workflowId",
+              "description": "the ask workflow (local), `server-ask` or `remote`"
+            },
+            "source": {
+              "$ref": "#/$defs/modelSource"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "from API 1.15: a custom node (a pack's runnable in pipelines_service, contracts/README.md, Custom nodes)",
+          "required": [
+            "kind",
+            "node",
+            "version",
+            "inputs",
+            "bind",
+            "network"
+          ],
+          "properties": {
+            "kind": {
+              "const": "custom"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "node": {
+              "$ref": "#/$defs/customName"
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{12}$",
+              "description": "the registered node's version at Submit"
+            },
+            "inputs": {
+              "type": "object",
+              "maxProperties": 16,
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              },
+              "description": "fixed input field values (JSON)"
+            },
+            "bind": {
+              "type": "object",
+              "maxProperties": 16,
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/pipelineSource"
+              }
+            },
+            "network": {
+              "type": "boolean",
+              "description": "it calls the network: counted as a remote model"
+            }
+          }
+        }
+      ]
+    },
+    "pipelineEdge": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/nodeId"
+        },
+        {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/nodeId"
+            },
+            {
+              "type": "object",
+              "required": [
+                "pass",
+                "fail",
+                "max"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "pass": {
+                  "$ref": "#/$defs/nodeId"
+                },
+                "fail": {
+                  "$ref": "#/$defs/nodeId"
+                },
+                "then": {
+                  "$ref": "#/$defs/nodeId"
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "routes",
+                "max",
+                "then"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "routes": {
+                  "type": "object",
+                  "minProperties": 2,
+                  "maxProperties": 6,
+                  "propertyNames": {
+                    "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/nodeId"
+                  }
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10
+                },
+                "then": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "description": "[from, to], [gate or judge, {pass, fail, max, then}] (API 1.28: a judge may leave then out: Ask me) or (API 1.14) [decide, {routes: {label: to}, max, then: label}]"
+    },
+    "pipelineSnapshot": {
+      "type": "object",
+      "description": "a saved pipeline as it was at Submit, with every workflow its steps use; the batch runs this, never the live documents",
+      "required": [
+        "id",
+        "title",
+        "version",
+        "nodes",
+        "edges",
+        "workflows"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "nodes": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 24,
+          "propertyNames": {
+            "$ref": "#/$defs/nodeId"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/pipelineNode"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/pipelineEdge"
+          }
+        },
+        "workflows": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/workflowId"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/workflowSnapshot"
+          },
+          "description": "workflow id → its snapshot (as for a batch of one workflow)"
+        },
+        "providers": {
+          "type": "object",
+          "maxProperties": 8,
+          "propertyNames": {
+            "$ref": "#/$defs/providerName"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/providerSnapshot"
+          },
+          "description": "from API 1.15: every provider a node's source names, as it was at Submit"
+        },
+        "remote": {
+          "$ref": "#/$defs/remoteSettings",
+          "description": "from API 1.15 (always sent): the pipeline's remote switch and per-batch caps"
+        }
+      }
+    },
+    "cellAttempt": {
+      "type": "object",
+      "required": [
+        "visit",
+        "status",
+        "run_ids",
+        "take_ids"
+      ],
+      "properties": {
+        "visit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "enum": [
+            "running",
+            "succeeded",
+            "failed",
+            "cancelled",
+            "waiting",
+            "picked",
+            "rejected"
+          ],
+          "description": "a step: running (runs requested) then its end; a gate: waiting, picked, rejected; an output: succeeded; a judge: running (its call), then picked (a pass applied: Auto, or the user's pick), waiting (parked in Suggest), rejected (a fail verdict or the user rejected all) or failed (the call failed); write and decide: running, then succeeded or failed; memory: succeeded"
+        },
+        "run_ids": {
+          "$ref": "#/$defs/takeIdList",
+          "description": "a step's runs, by seed index"
+        },
+        "take_ids": {
+          "$ref": "#/$defs/takeIdList",
+          "description": "a step: its takes; a gate: the pick; an output: what it received"
+        },
+        "candidates": {
+          "$ref": "#/$defs/takeIdList",
+          "description": "a gate: what it offered"
+        },
+        "seeds": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/seed"
+          }
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        },
+        "decision_id": {
+          "$ref": "#/$defs/decisionId",
+          "description": "judge, write, decide: the visit's decision"
+        },
+        "judged": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "picked",
+            "of",
+            "keep",
+            "first_failed",
+            "suggested",
+            "agreed",
+            "takes"
+          ],
+          "description": "a judge attempt's verdict summary (the run table's judged cell)",
+          "properties": {
+            "verdict": {
+              "enum": [
+                "pass",
+                "fail"
+              ]
+            },
+            "picked": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8,
+              "description": "takes kept (the user's pick once made)"
+            },
+            "of": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8,
+              "description": "candidates"
+            },
+            "keep": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "first_failed": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/criterion"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "suggested": {
+              "$ref": "#/$defs/takeIdList",
+              "description": "the judge's pick (pre-selected in the review grid)"
+            },
+            "agreed": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "Suggest: the user's pick equalled the suggestion; null before a pick and in Auto"
+            },
+            "takes": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "take_id",
+                  "passes",
+                  "first_failed",
+                  "reason"
+                ],
+                "properties": {
+                  "take_id": {
+                    "$ref": "#/$defs/uuid"
+                  },
+                  "passes": {
+                    "type": "boolean"
+                  },
+                  "first_failed": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/criterion"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "checks": {
+                    "type": "array",
+                    "maxItems": 12,
+                    "items": {
+                      "type": "boolean"
+                    },
+                    "description": "every criterion's answer, musts then nices (additive in 1.14)"
+                  }
+                }
+              },
+              "description": "every candidate with its reason, in candidate order (the attempts side by side)"
+            }
+          }
+        },
+        "route": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "to"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,31}$"
+            },
+            "to": {
+              "$ref": "#/$defs/nodeId"
+            }
+          },
+          "description": "a decide attempt: the route taken"
+        },
+        "branch": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 23,
+          "description": "from API 1.15, a fanned-out step: one attempt per (visit, branch), branch = the item index"
+        },
+        "agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "turns",
+            "tool_calls",
+            "tokens",
+            "items",
+            "route"
+          ],
+          "description": "from API 1.15, an agent attempt: the run table's cell (`4 turns · 6 tools · 14 shots`)",
+          "properties": {
+            "turns": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tool_calls": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 24
+            },
+            "route": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "rowCell": {
+      "type": "object",
+      "required": [
+        "node",
+        "kind",
+        "attempts"
+      ],
+      "properties": {
+        "node": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "kind": {
+          "enum": [
+            "step",
+            "gate",
+            "output",
+            "judge",
+            "write",
+            "decide",
+            "memory",
+            "agent",
+            "custom"
+          ]
+        },
+        "attempts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/cellAttempt"
+          }
+        },
+        "loop": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "turns",
+            "max",
+            "then",
+            "gave_up"
+          ],
+          "description": "a judge with a branch, a decide: its capped loop (retried <turns> of <max>; gave up → then)",
+          "properties": {
+            "turns": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10,
+              "description": "capped turns taken so far (a judge: its fail edge; a decide: its routes other than then)"
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "then": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/nodeId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gave_up": {
+              "type": "boolean",
+              "description": "the cap forced `then`"
+            }
+          }
+        }
+      }
+    },
+    "criterion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "one plain checklist line, e.g. `No extra or missing limbs`"
+    },
+    "judgeCriteria": {
+      "type": "object",
+      "required": [
+        "must",
+        "nice"
+      ],
+      "additionalProperties": false,
+      "description": "a judge's checklist: every `must` passes for a take to pass; `nice` only orders the takes that pass. At most 12 lines in all, none twice (pipeline rule judge_criteria)",
+      "properties": {
+        "must": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/criterion"
+          }
+        },
+        "nice": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/criterion"
+          }
+        }
+      }
+    },
+    "thumbKey": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/objectKey"
+        },
+        {
+          "pattern": "^u/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/llm/thumbs/[0-9a-f]{64}\\.jpg$"
+        }
+      ],
+      "description": "a derived thumbnail an ask run sent to the model: u/<owner_id>/llm/thumbs/<sha256 of the JPEG>.jpg, content-addressed, written once"
+    },
+    "seenItem": {
+      "type": "object",
+      "required": [
+        "take_id",
+        "frame",
+        "key",
+        "sha256",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false,
+      "description": "one thumbnail the model saw, in the order it saw them",
+      "properties": {
+        "take_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "frame": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "a video take's keyframe (frame index) until API 1.104; null for an image take and (1.104) a video's frame grid"
+        },
+        "key": {
+          "$ref": "#/$defs/thumbKey"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 32,
+          "maximum": 1024
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 32,
+          "maximum": 1024
+        }
+      }
+    },
+    "answerTry": {
+      "type": "object",
+      "required": [
+        "text",
+        "error"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string",
+          "maxLength": 32768,
+          "description": "the model's answer as generated"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000,
+          "description": "why it did not pass (`answer did not match the schema: <validator error>`); null: it passed"
+        },
+        "tool_calls": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "from API 1.15, a server-ask run (or a remote call) with `tools`: the native OpenAI tool calls of the answer, as sent (pipelines normalises them into a turn)",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "arguments": {
+                "type": "string",
+                "maxLength": 16384,
+                "description": "the arguments as the model wrote them (JSON text)"
+              }
+            }
+          }
+        }
+      }
+    },
+    "answer": {
+      "type": "object",
+      "required": [
+        "tries",
+        "seen",
+        "tokens_in",
+        "tokens_out",
+        "seconds"
+      ],
+      "additionalProperties": false,
+      "description": "from API 1.14: the result of a run of a text (ask) workflow, stored on the run, never a take. The last try is the answer; a succeeded run's last try has error null and matches its `schema` (an empty schema: plain text). A failed run's tries are both failures (`answer did not match the schema: …`)",
+      "properties": {
+        "tries": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/answerTry"
+          },
+          "description": "1, or 2 when the first did not parse or match the schema and the runner asked once more in the same run"
+        },
+        "seen": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "$ref": "#/$defs/seenItem"
+          },
+          "description": "every thumbnail sent, in order (media items in order; a video until 1.104 its 3 keyframes in frame order, from 1.104 its one frame grid)"
+        },
+        "tokens_in": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "prompt tokens, images included, over the tries"
+        },
+        "tokens_out": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "generation time over the tries (load not included)"
+        }
+      }
+    },
+    "decisionId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[1-9][0-9]{0,2}:[1-9][0-9]{0,3}:[a-z][a-z0-9_]{0,63}:[1-9][0-9]{0,4}$",
+      "description": "<batch_id>:<row>:<row attempt>:<node>:<visit from 1>: one judge, write or decide visit"
+    },
+    "replayKey": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[1-9][0-9]{0,2}:[a-z][a-z0-9_]{0,63}:[1-9][0-9]{0,4}:[0-9a-f]{64}$",
+      "description": "<batch_id>:<row>:<node>:<visit from 1>:<inputs hash> (contracts/README.md, Decisions: replay): a stored decision with this key is reused instead of asking the model"
+    },
+    "modelRef": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "variant",
+            "precision"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "variant": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "precision": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "the ask workflow's <family>/model node as it ran (made_with.model's shape)"
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "replay_key",
+        "node",
+        "kind",
+        "visit",
+        "attempt",
+        "replayed",
+        "replayed_from",
+        "run_ids",
+        "workflow",
+        "model",
+        "template",
+        "system",
+        "prompt",
+        "schema",
+        "seen",
+        "answers",
+        "tokens_in",
+        "tokens_out",
+        "seconds",
+        "memory_read",
+        "error"
+      ],
+      "description": "from API 1.14: what one judge, write or decide visit decided and from what (plan 16.7). Made by pipelines, published in evt.pipeline.step, stored by studio on the batch row and on the takes it affected (a judge: its candidates). `judge`, `write` or `decide` holds the derived result for its kind; absent when `error` is set before one was derived",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/decisionId"
+        },
+        "replay_key": {
+          "$ref": "#/$defs/replayKey"
+        },
+        "node": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "kind": {
+          "enum": [
+            "judge",
+            "write",
+            "decide",
+            "agent"
+          ]
+        },
+        "visit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "$ref": "#/$defs/rowAttempt"
+        },
+        "replayed": {
+          "type": "boolean",
+          "description": "true: taken from a stored decision with the same replay key (Resume, Retry, Run again with the same decisions); no model was asked"
+        },
+        "replayed_from": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/decisionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "with replayed: the decision it reused"
+        },
+        "run_ids": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/uuid"
+          },
+          "description": "the ask runs (branch 0, and 1 after pipelines' own checks failed); empty when replayed; an agent: one per turn (and re-ask)"
+        },
+        "workflow": {
+          "$ref": "#/$defs/workflowId",
+          "description": "the ask workflow that answered (resolved at Submit)"
+        },
+        "model": {
+          "$ref": "#/$defs/modelRef"
+        },
+        "template": {
+          "type": "string",
+          "pattern": "^(judge|write|decide|agent|write-list|write-script)/v[1-9][0-9]{0,2}$",
+          "description": "the prompt template and its version"
+        },
+        "system": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 32768,
+          "description": "the filled prompt of the last run"
+        },
+        "schema": {
+          "type": "string",
+          "maxLength": 16384,
+          "description": "the JSON schema sent (text)"
+        },
+        "seen": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "$ref": "#/$defs/seenItem"
+          },
+          "description": "the thumbnails the model saw on this visit; [] for a replayed decision (its replayed_from holds them)"
+        },
+        "answers": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/answerTry"
+          },
+          "description": "every try of every run, in order; the last one with error null is what was decided"
+        },
+        "tokens_in": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens_out": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "memory_read": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/uuid"
+          },
+          "description": "the memory items (from the batch's snapshot) the prompt used"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000,
+          "description": "the call failed (its run failed, or both answers failed the checks): the row failed with it"
+        },
+        "judge": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "criteria",
+            "keep",
+            "mode",
+            "takes",
+            "picked",
+            "verdict",
+            "first_failed"
+          ],
+          "properties": {
+            "criteria": {
+              "$ref": "#/$defs/judgeCriteria"
+            },
+            "keep": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "mode": {
+              "enum": [
+                "suggest",
+                "auto"
+              ]
+            },
+            "takes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "description": "every candidate, in candidate order",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "take_id",
+                  "checks",
+                  "reason",
+                  "passes",
+                  "rank"
+                ],
+                "properties": {
+                  "take_id": {
+                    "$ref": "#/$defs/uuid"
+                  },
+                  "checks": {
+                    "type": "array",
+                    "maxItems": 24,
+                    "items": {
+                      "type": "boolean"
+                    },
+                    "description": "one per criterion, must lines then nice lines, true = passes"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "passes": {
+                    "type": "boolean",
+                    "description": "every must is true"
+                  },
+                  "rank": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "its place in the derived order (1 = best)"
+                  }
+                }
+              }
+            },
+            "picked": {
+              "$ref": "#/$defs/takeIdList",
+              "description": "the first keep takes of the derived order that pass, when verdict is pass; [] when fail"
+            },
+            "verdict": {
+              "enum": [
+                "pass",
+                "fail"
+              ],
+              "description": "pass: at least keep takes pass"
+            },
+            "first_failed": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/criterion"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the best take's first must that is false; null when it passes"
+            }
+          }
+        },
+        "write": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "to",
+            "before",
+            "after",
+            "note"
+          ],
+          "properties": {
+            "to": {
+              "type": "string",
+              "pattern": "^\\$[a-z][a-z0-9_]{0,63}$"
+            },
+            "before": {
+              "type": "string",
+              "maxLength": 32768
+            },
+            "after": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        },
+        "decide": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "route",
+            "to",
+            "reason",
+            "forced"
+          ],
+          "properties": {
+            "route": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,31}$"
+            },
+            "to": {
+              "$ref": "#/$defs/nodeId"
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "forced": {
+              "type": "boolean",
+              "description": "the loop cap forced the `then` route; the model's route was not followed"
+            }
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/modelSource",
+          "description": "from API 1.15: where the model ran (absent = local)"
+        },
+        "replayable": {
+          "type": "boolean",
+          "description": "from API 1.15: false for a remote decision (never reused: Run again with the same decisions asks it again)"
+        },
+        "network_failures": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "from API 1.15, remote: transport failures retried during the visit (never verdicts)"
+        },
+        "agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "turns",
+            "route",
+            "items",
+            "say",
+            "stopped",
+            "tool_calls",
+            "tokens"
+          ],
+          "description": "from API 1.15, an agent visit: its turns (the execution view's messages and tool calls) and what it ended with",
+          "properties": {
+            "turns": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "turn",
+                  "say",
+                  "calls",
+                  "tokens_in",
+                  "tokens_out"
+                ],
+                "properties": {
+                  "turn": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16
+                  },
+                  "say": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "calls": {
+                    "type": "array",
+                    "maxItems": 4,
+                    "items": {
+                      "$ref": "tools.schema.json#/$defs/toolCall"
+                    }
+                  },
+                  "tokens_in": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "tokens_out": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            },
+            "route": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "the route label taken (forced: then)"
+            },
+            "to": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/nodeId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "forced": {
+              "type": "boolean"
+            },
+            "items": {
+              "type": "array",
+              "maxItems": 24,
+              "items": {
+                "type": "string",
+                "maxLength": 4000
+              }
+            },
+            "say": {
+              "type": "string",
+              "maxLength": 4000,
+              "description": "the final turn's text"
+            },
+            "stopped": {
+              "enum": [
+                null,
+                "turns",
+                "tool_calls",
+                "tokens",
+                "remote_cap"
+              ],
+              "description": "null: it finished; else the cap that ended it (an item failure)"
+            },
+            "tool_calls": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tokens": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "memorySource": {
+      "type": "object",
+      "required": [
+        "kind",
+        "batch_id",
+        "row",
+        "node",
+        "visit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "pick",
+            "node",
+            "user"
+          ],
+          "description": "pick: a pick with a note at a judge; node: a memory write node; user: typed in the Memory panel"
+        },
+        "batch_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "row": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/batchRow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "node": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/nodeId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "visit": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      }
+    },
+    "memoryItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "pipeline_id",
+        "key",
+        "text",
+        "kept",
+        "rejected",
+        "agreed",
+        "source",
+        "created_at",
+        "updated_at"
+      ],
+      "description": "from API 1.14: one item of a pipeline's memory (namespace <owner_id>/pipeline/<pipeline_id>, LangGraph's store in pipelines). Never images: takes by id",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "kind": {
+          "enum": [
+            "judge_example",
+            "note"
+          ]
+        },
+        "pipeline_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+          "description": "a note's key (a memory write node's, or the user's; null = none); a judge example's: its judge node id"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "a note's text; an example's note (the user's words at the pick)"
+        },
+        "kept": {
+          "$ref": "#/$defs/takeIdList",
+          "description": "an example: the takes the user picked ([] when they rejected all)"
+        },
+        "rejected": {
+          "$ref": "#/$defs/takeIdList",
+          "description": "an example: the candidates not picked"
+        },
+        "agreed": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "an example: the pick equalled the judge's suggestion; null for a note"
+        },
+        "source": {
+          "$ref": "#/$defs/memorySource"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "memorySnapshot": {
+      "type": "object",
+      "required": [
+        "examples",
+        "notes",
+        "taken_at"
+      ],
+      "additionalProperties": false,
+      "description": "the copy of the pipeline's memory a batch reads (taken when pipelines starts the batch); every read of the batch uses it",
+      "properties": {
+        "examples": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "taken_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "modelSource": {
+      "description": "from API 1.15: where a judge, write, decide or agent node's model runs, resolved at Submit (contracts/README.md, Model sources). local: an ask workflow run by a runner; server: a local server you run (its calls are runs of the built-in `server-ask` workflow, released by the dispatcher on `host`); remote: a provider outside the machine (calls made by pipelines_service, never a run, never replayed)",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "workflow"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "local"
+            },
+            "workflow": {
+              "$ref": "#/$defs/workflowId"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "provider",
+            "model",
+            "host"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "server"
+            },
+            "provider": {
+              "$ref": "#/$defs/providerName"
+            },
+            "model": {
+              "$ref": "#/$defs/providerModel"
+            },
+            "host": {
+              "$ref": "#/$defs/hostName"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "provider",
+            "model"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "remote"
+            },
+            "provider": {
+              "$ref": "#/$defs/providerName"
+            },
+            "model": {
+              "$ref": "#/$defs/providerModel"
+            }
+          }
+        }
+      ]
+    },
+    "providerName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$",
+      "description": "a model provider's name (a local server or a remote provider), set by the admin"
+    },
+    "providerModel": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "description": "a model name as the provider's OpenAI-compatible API takes it (`qwen2.5vl:7b`, `gpt-4.1-mini`)"
+    },
+    "providerCompat": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "from API 1.51 (contracts/README.md, Model sources: presets): what a provider's OpenAI layer refuses of what pipelines sends, from a preset (contracts/providers/presets.json). temperature false: no temperature is sent; strict_schema true: a schema goes as json_schema with strict true and is never retried as json_object; from API 1.55 headers: fixed extra headers on every call. Absent = the usual calls",
+      "properties": {
+        "temperature": {
+          "type": "boolean"
+        },
+        "strict_schema": {
+          "type": "boolean"
+        },
+        "headers": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 4,
+          "description": "from API 1.55: fixed extra headers pipelines sends on every call to this provider (chat, Test, Fetch, the key check). Only safe names on this allow-list (never authorization, x-api-key, cookie, host): Anthropic's anthropic-version",
+          "propertyNames": {
+            "enum": [
+              "anthropic-version"
+            ]
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[\\x21-\\x7e][\\x20-\\x7e]{0,99}$"
+          }
+        }
+      }
+    },
+    "thinkingLevel": {
+      "enum": [
+        "off",
+        "on",
+        "low",
+        "medium",
+        "high"
+      ],
+      "description": "from API 1.53 (plan 28, contracts/README.md Model sources: thinking): a model's thinking level. A rule (providers/presets.json) has off + on, or some of off, low, medium, high; our high is the provider's high, never its max or xhigh"
+    },
+    "thinkingFragment": {
+      "type": "object",
+      "additionalProperties": false,
+      "maxProperties": 4,
+      "description": "from API 1.53: what pipelines merges into a chat call's body for a thinking level (only these keys: no other body field can be set from the presets file)",
+      "properties": {
+        "reasoning_effort": {
+          "type": "string",
+          "pattern": "^[a-z]{1,16}$"
+        },
+        "thinking": {
+          "type": "object",
+          "maxProperties": 4,
+          "properties": {
+            "type": {
+              "type": "string",
+              "pattern": "^[a-z]{1,16}$"
+            },
+            "budget_tokens": {
+              "type": "integer",
+              "minimum": 1024,
+              "maximum": 32768
+            }
+          },
+          "additionalProperties": false
+        },
+        "reasoning": {
+          "type": "object",
+          "maxProperties": 4,
+          "properties": {
+            "effort": {
+              "type": "string",
+              "pattern": "^[a-z]{1,16}$"
+            },
+            "max_tokens": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32768
+            }
+          },
+          "additionalProperties": false
+        },
+        "reasoning_format": {
+          "enum": [
+            "parsed",
+            "hidden"
+          ]
+        }
+      }
+    },
+    "providerThinking": {
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": {
+        "$ref": "#/$defs/providerModel"
+      },
+      "description": "from API 1.53 (plan 28): each model's thinking as a call sends it, resolved by studio at Submit from the saved level and the preset's rules: `body` the fragment merged into the call's body, `tokens` added to its max_tokens (thinking spends output tokens). A model that is absent gets nothing extra",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "level",
+          "body",
+          "tokens"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "$ref": "#/$defs/thinkingLevel"
+          },
+          "body": {
+            "$ref": "#/$defs/thinkingFragment"
+          },
+          "tokens": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32768
+          }
+        }
+      }
+    },
+    "providerSnapshot": {
+      "type": "object",
+      "required": [
+        "kind",
+        "api",
+        "base_url",
+        "timeout_s"
+      ],
+      "additionalProperties": false,
+      "description": "from API 1.15: a provider as it was at Submit (pipelines calls it from this, never from the live settings). base_url is configuration, not a media link (the claim-check rule is about object keys). key_secret names a file in pipelines_service's secrets directory; the snapshot never carries a key; only `pipelines.providers.key.write` does (API 1.52)",
+      "properties": {
+        "kind": {
+          "enum": [
+            "server",
+            "remote",
+            "search"
+          ],
+          "description": "from API 1.44 also search: the assistant's web search provider (pipelines calls it, never a run)"
+        },
+        "api": {
+          "enum": [
+            "openai",
+            "brave"
+          ],
+          "description": "openai: OpenAI-compatible /v1/chat/completions; from API 1.44 brave: the Brave Search API (kind search only)"
+        },
+        "base_url": {
+          "type": "string",
+          "pattern": "^https?://[^\\s/?#@]+(/[^\\s?#]*)?$",
+          "maxLength": 300
+        },
+        "timeout_s": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 600
+        },
+        "host": {
+          "$ref": "#/$defs/hostName",
+          "description": "server: the GPU host whose memory it shares"
+        },
+        "memory_gb": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1024,
+          "description": "server: the memory reserved for it on host"
+        },
+        "key_secret": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$",
+          "description": "remote: the secret file's name; server: null (no key), from API 1.51 optionally a file's name too (llama-server --api-key: sent as a remote provider's key is)"
+        },
+        "max_in_flight": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "description": "remote: calls in flight at once over every batch (default 2)"
+        },
+        "compat": {
+          "$ref": "#/$defs/providerCompat"
+        },
+        "thinking": {
+          "$ref": "#/$defs/providerThinking"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "search"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "api": {
+                "const": "brave"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "api": {
+                "const": "openai"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "remoteSettings": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "providers",
+        "max_calls",
+        "max_tokens"
+      ],
+      "additionalProperties": false,
+      "description": "from API 1.15: the pipeline's switch for calls that leave the machine, filled by studio (off when the document has none). The caps are per batch, over every row and the director's chat",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "providers": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/providerName"
+          }
+        },
+        "max_calls": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "max_tokens": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 10000000
+        }
+      }
+    },
+    "agentCaps": {
+      "type": "object",
+      "required": [
+        "max_turns",
+        "max_tool_calls",
+        "max_tokens"
+      ],
+      "additionalProperties": false,
+      "description": "from API 1.15: an Agent's hard caps per visit (the director's chat: per wake)",
+      "properties": {
+        "max_turns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "max_tool_calls": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32
+        },
+        "max_tokens": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 200000,
+          "description": "prompt + answer tokens over the visit's turns, as the model reported them"
+        }
+      }
+    },
+    "listSpec": {
+      "type": "object",
+      "required": [
+        "max"
+      ],
+      "additionalProperties": false,
+      "description": "from API 1.15: the node answers a list of texts (a shot list), 1 to max items: `<node>.items`, which a step fans out over (`each`)",
+      "properties": {
+        "max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24
+        }
+      }
+    },
+    "customName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}/[a-z][a-z0-9-]{0,31}$",
+      "description": "a custom node's registered name `<pack>/<node>`"
+    },
+    "frameRef": {
+      "type": "object",
+      "required": [
+        "frame_of",
+        "at"
+      ],
+      "additionalProperties": false,
+      "description": "from API 1.17, only in a studio.runs.create request of a sequence's Re-render (a bound `<step>.first_frame` / `<step>.last_frame` source): the first or last frame of that video take. Studio resolves it to the frame take (POST /v1/studio/takes/{take_id}/frame, made at once from the stored poster or last frame) and the run records `{take_id}` of the frame take; a take without a stored last frame fails the run's row (`… take <id> has no stored last frame`)",
+      "properties": {
+        "frame_of": {
+          "$ref": "#/$defs/uuid"
+        },
+        "at": {
+          "enum": [
+            "first",
+            "last"
+          ]
+        }
+      }
+    },
+    "videoStream": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "from API 1.17: the video stream's facts as ffprobe reads them from the written file (what the export plan compares: contracts/README.md, Timeline: export plan). A runner that writes the MP4 itself (the fake) reports what it wrote",
+      "required": [
+        "container",
+        "codec",
+        "profile",
+        "level",
+        "pix_fmt",
+        "width",
+        "height",
+        "sar",
+        "field_order",
+        "frame_rate",
+        "time_base",
+        "color",
+        "extradata_sha256"
+      ],
+      "properties": {
+        "container": {
+          "type": "string",
+          "description": "the first name of ffprobe's format_name (mov,mp4,… → mp4 for .mp4, mov for .mov)",
+          "examples": [
+            "mp4"
+          ]
+        },
+        "codec": {
+          "type": "string",
+          "examples": [
+            "h264"
+          ]
+        },
+        "profile": {
+          "type": "string",
+          "examples": [
+            "High",
+            "Constrained Baseline"
+          ]
+        },
+        "level": {
+          "type": "integer",
+          "examples": [
+            31
+          ]
+        },
+        "pix_fmt": {
+          "type": "string",
+          "examples": [
+            "yuv420p"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sar": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]+:[0-9]+$",
+          "description": "sample aspect ratio; null when unset"
+        },
+        "field_order": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "progressive, tt, bb, …; null when unknown"
+        },
+        "frame_rate": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*/[1-9][0-9]*$",
+          "description": "r_frame_rate as num/den",
+          "examples": [
+            "24/1",
+            "24000/1001"
+          ]
+        },
+        "time_base": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*/[1-9][0-9]*$",
+          "examples": [
+            "1/12288"
+          ]
+        },
+        "color": {
+          "type": "object",
+          "required": [
+            "range",
+            "space",
+            "primaries",
+            "transfer"
+          ],
+          "additionalProperties": false,
+          "description": "the four colour tags; null = untagged (an untagged value is still compared)",
+          "properties": {
+            "range": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "space": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "primaries": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "transfer": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "extradata_sha256": {
+          "$ref": "#/$defs/sha256",
+          "description": "SHA-256 of the codec header data (SPS/PPS): ffprobe -show_data_hash sha256"
+        }
+      }
+    },
+    "mediaRef": {
+      "type": "object",
+      "description": "a Media value as a client writes it (API 1.19; a `media` param, contracts/README.md, Media inputs): a video or audio take of the caller by id. `in` / `out` (seconds of the take's own time, studio snaps them: a video's frames, audio to the millisecond) only on a param with `trim`: the part it reads (absent: 0 / the take's end). Never an object key or a URL",
+      "required": [
+        "take_id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "take_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "in": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 86400
+        },
+        "out": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 86400
+        }
+      }
+    },
+    "spanValue": {
+      "type": "object",
+      "description": "a `span` param's value (API 1.19): a time range on the workflow's one video source, in that take's own seconds; start < end, end at most the take's duration (contracts/README.md, Media inputs)",
+      "required": [
+        "start",
+        "end"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 86400
+        },
+        "end": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 86400
+        }
+      }
+    },
+    "media": {
+      "type": "object",
+      "description": "a Media value as studio resolves it for cmd.run.execute (API 1.19): the take's immutable object under the envelope owner's prefix and the facts studio checked. The runner reads `key` only; its cache key is (owner_id, key, etag) plus in/out. A video take in an audio input: its MP4, read for its sound",
+      "required": [
+        "take_id",
+        "kind",
+        "key",
+        "content_type",
+        "bytes",
+        "etag",
+        "duration_s",
+        "has_audio"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "take_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "kind": {
+          "enum": [
+            "video",
+            "audio"
+          ]
+        },
+        "key": {
+          "$ref": "#/$defs/objectKey",
+          "description": "u/<owner_id>/runs/…, …/uploads/…, …/imports/… or …/exports/…"
+        },
+        "content_type": {
+          "enum": [
+            "video/mp4",
+            "audio/wav",
+            "audio/mpeg",
+            "audio/mp4"
+          ]
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "video only"
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "video only"
+        },
+        "fps": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "video only"
+        },
+        "frames": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "video only"
+        },
+        "duration_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "has_audio": {
+          "type": "boolean",
+          "description": "an audio take: true"
+        },
+        "in": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 86400,
+          "description": "a `trim` param or rows item field (API 1.22) only, always present there: the snapped start (default 0)"
+        },
+        "out": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 86400,
+          "description": "a `trim` param or rows item field (API 1.22) only, always present there: the snapped end (default min(duration_s, max_s))"
+        }
+      }
+    },
+    "sourceMap": {
+      "type": "object",
+      "description": "API 1.19: how an output's time lines up with the media take it was made from (retake, extend, audio to video): output time t = source time t + offset_s; the part the model generated is [new_in_s, new_out_s) of the output. The Timeline's fill uses it (contracts/README.md, Timeline: take actions)",
+      "required": [
+        "take_id",
+        "offset_s",
+        "new_in_s",
+        "new_out_s"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "take_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "offset_s": {
+          "type": "number",
+          "minimum": -86400,
+          "maximum": 86400
+        },
+        "new_in_s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 86400
+        },
+        "new_out_s": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 86400
+        }
+      }
+    },
+    "voiceRef": {
+      "type": "object",
+      "description": "a voice value as a client writes it (API 1.30; a `voice` param, contracts/README.md, Voices): a saved voice by id, the caller's own (a UUID) or a starter voice (`<family>/<id>`). Never a key, a URL or the voice's fields",
+      "required": [
+        "voice_id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "voice_id": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z0-9][a-z0-9_-]{0,63}/[a-z0-9][a-z0-9-]{0,63})$"
+        }
+      }
+    },
+    "voice": {
+      "type": "object",
+      "description": "a voice value as studio resolves it for cmd.run.execute (API 1.30): the library item's facts at run creation, so the runner reads no library. source preset: a pack's speaker (`family`, `speaker`); design: a voice described in words (`text`); clip (API 1.31): a voice with a clip, cloned or designed (`clip`). Studio sends the first of the voice's own source and then `clip` that the param takes (a designed voice with a clip on a [preset, clip] param: source clip), with only that source's field. The runner's cache key is (item_id, version) plus the fields (a clip: owner, key, etag, in, out)",
+      "required": [
+        "item_id",
+        "version",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "item_id": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z0-9][a-z0-9_-]{0,63}/[a-z0-9][a-z0-9-]{0,63})$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source": {
+          "enum": [
+            "preset",
+            "clip",
+            "design"
+          ]
+        },
+        "family": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+          "description": "preset only: the starter voice's family (= the node's)"
+        },
+        "speaker": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "preset only: the model's speaker id"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "design only: the description of the voice (LibraryItem voice.design)"
+        },
+        "language": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$",
+          "description": "the voice's BCP 47 tag; absent = none recorded (the node's own language param decides)"
+        },
+        "style": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "how it speaks, in words; absent = none"
+        },
+        "clip": {
+          "$ref": "#/$defs/media",
+          "required": [
+            "in",
+            "out"
+          ],
+          "description": "API 1.31, source clip only (required then): the clip as a media value with the claim-check rules of Media inputs (key under u/<owner_id>/, bytes and etag checked, `in` / `out` always present); the take may be deleted from the gallery (its object is kept while the voice uses it)"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "preset"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "required": [
+              "family",
+              "speaker"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "text"
+                  ]
+                },
+                {
+                  "required": [
+                    "clip"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "family"
+                  ]
+                },
+                {
+                  "required": [
+                    "speaker"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "design"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "required": [
+              "text"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "clip"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "required": [
+              "clip"
+            ],
+            "not": {
+              "required": [
+                "text"
+              ]
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "clip"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "cue": {
+      "type": "object",
+      "description": "API 1.32: one dialogue line's place in the take it is part of (evt.run.output audio.cues, Take.audio.cues): lines from 1 in the `lines` rows order, times in the take's own seconds, the line's speaker by voice id and its text as spoken",
+      "required": [
+        "line",
+        "start_s",
+        "end_s",
+        "voice_id",
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "line": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40
+        },
+        "start_s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 600
+        },
+        "end_s": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 600
+        },
+        "voice_id": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z0-9][a-z0-9_-]{0,63}/[a-z0-9][a-z0-9-]{0,63})$"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 600
+        }
+      }
+    },
+    "section": {
+      "type": "object",
+      "description": "API 1.79: one part of a song in its take (evt.run.output audio.sections, Take.audio.sections): its label as the lyrics tag it (verse, chorus, bridge, intro, outro, or the tag's own text), [start_s, end_s) in the take's own seconds; from a music model's lyric timestamps (ACE-Step), in order, never overlapping",
+      "required": [
+        "label",
+        "start_s",
+        "end_s"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "start_s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 600
+        },
+        "end_s": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 600
+        }
+      }
+    },
+    "soundClass": {
+      "enum": [
+        "music",
+        "sound",
+        "voice"
+      ],
+      "description": "API 1.79 (contracts/README.md, Music and sound): what an audio take or workflow is: music (songs, ACE-Step, MiniMax Music 3), sound (effects and ambience, Stable Audio 3, MMAudio) or voice (speech, Qwen3-TTS, ZONOS3); a class on take kind audio, never a take kind of its own"
+    },
+    "takeThumb": {
+      "description": "API 1.48 (contracts/README.md, Thumbnails): a take's thumbnail, a WebP (quality 80, alpha kept) of the image or the poster with its short side 512 px (never upscaled) and its long side at most 1024; made only when it is smaller than the original and the original's short side is over 360 (until 2026-11-23: 512)",
+      "type": "object",
+      "required": [
+        "key",
+        "width",
+        "height",
+        "bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/objectKey"
+            },
+            {
+              "pattern": "\\.webp$"
+            }
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "takeFacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seconds",
+        "sound_seconds",
+        "lufs",
+        "peak_db",
+        "silence_start",
+        "silence_end",
+        "end_lufs",
+        "abrupt"
+      ],
+      "description": "from API 1.104 (contracts/README.md, Take facts): a video or audio take's facts from ffmpeg on its file. The sound facts are null when it has no sound; `cuts` only for a video",
+      "properties": {
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "the file's real length (ffprobe)"
+        },
+        "sound_seconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "its first sound's length"
+        },
+        "lufs": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "integrated loudness (EBU R128), LUFS; -70 is silence"
+        },
+        "peak_db": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "true peak, dBTP"
+        },
+        "silence_start": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "seconds under -50 dB at the start"
+        },
+        "silence_end": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "seconds under -50 dB at the end"
+        },
+        "end_lufs": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "the loudness of the last 0.5 s, LUFS"
+        },
+        "abrupt": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "the sound stops within 10 LU of its loudness, with no silence at the end (no fade out)"
+        },
+        "cuts": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "description": "a video's scene cuts (seconds; scene score over 0.3), the first 32"
+        }
+      }
+    }
+  }
+}

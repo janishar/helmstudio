@@ -1,0 +1,30 @@
+# code_service (plan 59 phase 2): the code workspace's service process. The AI's tool set (tools/) and code-exec's
+# agent (exec/) have their own uv projects and lockfiles; Dockerfile targets `service` and `exec`.
+[project]
+name = "helmstudio-code"
+version = "0.1.0"
+description = "helmstudio code_service: the code workspace (code shots)"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "nats-py>=2.16.0",
+    "boto3>=1.44.3",
+    "jsonschema>=4.26.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=9.2.0", "pytest-asyncio>=1.5.0", "ruff==0.17.5", "psutil>=7.2.2"]  # psutil: the agent's tests
+
+[tool.uv]
+package = false
+required-version = "==0.13.8"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = [".", "exec"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+extend-exclude = ["gen"]
