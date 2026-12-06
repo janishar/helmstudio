@@ -267,8 +267,11 @@ export function downloaded(
   const ms = list?.models.filter((m) => m.family === family) ?? [];
   if (!ms.length) return true;
   const live = new Set(list!.hosts.filter((h) => h.live).map((h) => h.host));
-  return ms.some((m) =>
-    m.variants.some((v) => v.hosts.some((h) => h.state === "present" && live.has(h.host))),
+  // a model with no weights (no variants, e.g. code shots) has nothing to download; its runner's absence is said elsewhere
+  return ms.some(
+    (m) =>
+      !m.variants.length ||
+      m.variants.some((v) => v.hosts.some((h) => h.state === "present" && live.has(h.host))),
   );
 }
 

@@ -242,6 +242,10 @@ describe("Create's model data", () => {
     expect(downloaded(dead, qwen.family)).toBe(false);
     expect(downloaded(null, qwen.family)).toBe(true);
     expect(downloaded(list, null)).toBe(true); // a core workflow
+    // no weights to download (code shots): never "Not downloaded", even with no live host
+    const code = { ...list, models: [{ ...list.models[0], family: "code", variants: [] }] };
+    expect(downloaded(code, "code")).toBe(true);
+    expect(downloaded({ ...code, hosts: [] }, "code")).toBe(true);
   });
 });
 
