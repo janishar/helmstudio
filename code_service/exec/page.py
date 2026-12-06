@@ -2,7 +2,8 @@
 code-exec (no network). Chromium (Playwright's headless shell, SwiftShader) loads the page from the folder only: every
 request is answered from it on the made-up origin https://bundle.helm/, everything else is aborted, WebSockets and
 service workers refused, a dead proxy and DNS to nothing behind that, WebRTC off twice (the render's locks: Code
-shots). Prints one JSON line: check {errors, dur, ready_s, cold, texts}; stills {stills: [{t, path}], errors}."""
+shots). Prints one JSON line: check {errors, dur, ready_s, cold, texts}; stills {stills: [{t, path}], errors}; events
+(plan 59 phase 6, at pack) {events: [{t, type}], errors}: window.EV as the page gives it, kept inside DUR, in order."""
 
 import asyncio
 import base64
@@ -40,6 +41,8 @@ SITE = Path.cwd().resolve()
 
 
 FRAME = re.compile(r"inputs/([a-z][a-z0-9_]{0,31})/(\d{1,6})\.jpg")
+CUE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+MAX_EVENTS = 2000
 VIDEO = (".mp4", ".mov", ".webm", ".mkv")
 
 
@@ -124,17 +127,19 @@ async def main(req: dict) -> dict:
             await page.wait_for_function("window.READY === true", timeout=READY_S * 1000)
         except PlaywrightError:
             msg = f"Page error: {first(errors)}" if errors else f"Page not ready in {READY_S} s"
-            return (
-                {"errors": [msg], "dur": None, "ready_s": None, "cold": False, "texts": []}
-                if req["mode"] == "check"
-                else {"stills": [], "errors": [msg]}
-            )
+            return {
+                "check": {"errors": [msg], "dur": None, "ready_s": None, "cold": False, "texts": []},
+                "events": {"events": [], "errors": [msg]},
+            }.get(req["mode"], {"stills": [], "errors": [msg]})
         ready_s = round(time.monotonic() - start, 3)
         dur = await page.evaluate(
             "typeof window.render === 'function' && typeof window.DUR === 'number' ? window.DUR : null"
         )
         if dur is None:
             errors.append("Page error: no render(t) or DUR")
+        if req["mode"] == "events":
+            raw = await page.evaluate("Array.isArray(window.EV) ? window.EV.slice(0, 20000) : []")
+            return {"events": cues(raw, dur), "errors": errors[:20]}
         times = [t for t in req["times"] if isinstance(t, (int, float)) and t >= 0][:12]
         if req["mode"] == "stills":
             out = Path(".helm/stills")
@@ -172,6 +177,23 @@ async def main(req: dict) -> dict:
             except PlaywrightError as e:
                 errors.append(f"Page error: {first(errors) if errors else str(e).splitlines()[0][:200]}")
         return {"errors": errors[:20], "dur": dur, "ready_s": ready_s, "cold": cold, "texts": texts[:50]}
+
+
+def cues(raw: list, dur: float | None) -> list[dict]:
+    """window.EV kept to the manifest's shape: {t, type} with t a number inside DUR and a cue name, in time order, at
+    most MAX_EVENTS (the rest dropped)."""
+    out = []
+    for x in raw if dur is not None else []:
+        t, kind = (x.get("t"), x.get("type")) if isinstance(x, dict) else (None, None)
+        if (
+            isinstance(t, (int, float))
+            and not isinstance(t, bool)
+            and 0 <= t <= dur
+            and isinstance(kind, str)
+            and CUE.match(kind)
+        ):
+            out.append({"t": round(float(t), 4), "type": kind})
+    return sorted(out, key=lambda e: e["t"])[:MAX_EVENTS]
 
 
 async def short_texts(page, dur: float) -> list[str]:

@@ -237,7 +237,7 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 		"code_styles":    plain(func(ctx context.Context, _ args) (any, error) { return s.get(ctx, "/code/styles") }),
 		"make_code_shot": plain(s.makeCodeShot),
 		"edit_code_shot": plain(func(ctx context.Context, in args) (any, error) { // plan 59 phase 4
-			body := in.pick("change", "options", "texts", "width", "height", "fps", "length_s", "stills_first", "plan")
+			body := in.pick("change", "options", "texts", "width", "height", "fps", "length_s", "stills_first", "sound", "plan")
 			return s.codeShot(ctx, "/takes/"+in.esc("take_id")+"/code-edit", body)
 		}),
 		"code_shot_go": plain(func(ctx context.Context, in args) (any, error) {
@@ -945,7 +945,7 @@ func (s *mcpServer) readResource(ctx context.Context, req *mcp.ReadResourceReque
 // makeCodeShot (API 1.137) posts a code shot: with plan: true its RunPlan, else the held run (tracked as
 // run_workflow's runs; wait_run follows it and returns at its stills when it waits there).
 func (s *mcpServer) makeCodeShot(ctx context.Context, in args) (any, error) {
-	body := in.pick("style", "prompt", "options", "texts", "inputs", "width", "height", "fps", "length_s", "stills_first", "plan")
+	body := in.pick("style", "prompt", "options", "texts", "inputs", "width", "height", "fps", "length_s", "stills_first", "sound", "plan")
 	return s.codeShot(ctx, "/code/shots", body)
 }
 

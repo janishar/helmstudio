@@ -286,3 +286,47 @@ test("Style packs: the Plugins rows, menu and aside; five styles in Create", asy
   );
   await page.screenshot({ path: `${SHOTS}/p5-create-styles.png` });
 });
+
+// plan 59 phase 6: the Sound chip (Off · Music · Music + effects); the shot waits at its Sound step for the chained
+// music and effect runs (the fake host's), then renders with them; Made with says Sound; Edit's chip starts there
+test("Sound: the chip, the Sound step, Made with and Edit", async () => {
+  test.setTimeout(300_000);
+  await page.goto("/");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  if (!(await inspector.isVisible()))
+    await page.getByRole("button", { name: "All settings" }).click();
+  await inspector.getByRole("button", { name: "Cutline" }).click();
+  const composer = page.getByRole("form", { name: "Composer" });
+  await composer.getByLabel("Prompt").fill(`Titles with a caper band ${TOKEN}`);
+  const chip = composer.getByRole("button", { name: "No sound" });
+  await chip.click();
+  const pop = page.getByRole("dialog", { name: "Sound" });
+  await expect(pop.getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({ path: `${SHOTS}/p6-sound-chip.png` });
+  await pop.getByRole("button", { name: "Music + effects" }).click();
+  await expect(composer.getByRole("button", { name: "Music + effects" })).toBeVisible();
+  const stills = composer.getByRole("switch", { name: "Stills first" });
+  if ((await stills.getAttribute("aria-checked")) === "true") await stills.click();
+  const key = composer.getByRole("button", { name: /Generate|Add to queue/ });
+  await expect(key).toContainText(/≈ .* tokens/);
+  await page.screenshot({ path: `${SHOTS}/p6-create-sound.png` });
+  turns("finish");
+  await key.click();
+  const steps = page.getByRole("group", { name: "Run progress" });
+  await expect(steps).toContainText("Sound", { timeout: 120_000 });
+  await page.screenshot({ path: `${SHOTS}/p6-sound-step.png` });
+  const made = inspector.getByRole("region", { name: "Made with" });
+  await expect(made).toContainText("Music + effects", { timeout: 150_000 });
+  await page.screenshot({ path: `${SHOTS}/p6-done.png` });
+
+  // Edit: its Sound chip starts at the take's
+  const tiles = page.getByRole("button", { name: /^Take, / });
+  await tiles.first().click({ button: "right" });
+  await page.getByRole("menu").getByRole("menuitem", { name: "Re-render…" }).click();
+  const dlg = page
+    .getByRole("dialog")
+    .filter({ has: page.getByRole("heading", { name: /Re-render/ }) });
+  await expect(dlg.getByRole("button", { name: "Music + effects" })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/p6-edit-sound.png` });
+  await page.keyboard.press("Escape");
+});

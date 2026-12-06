@@ -1,0 +1,40 @@
+{
+  "id": "3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b35",
+  "session_id": "0b5c1f8e-7a2d-4c1e-9a4f-3d6f2b1c9e10",
+  "workflow_id": "code-shot",
+  "inputs": {
+    "render.style": "code-styles/cutline@1.0.0"
+  },
+  "status": "queued",
+  "progress": null,
+  "error": null,
+  "outputs": [],
+  "host": null,
+  "lane": "interactive",
+  "attempt": 1,
+  "created_at": "2026-11-14T10:15:37Z",
+  "started_at": null,
+  "finished_at": null,
+  "code": {
+    "step": "sound",
+    "round": 1,
+    "style": {
+      "pack": "code-styles",
+      "name": "cutline",
+      "version": "1.0.0"
+    },
+    "tokens_in": 42000,
+    "tokens_out": 9000,
+    "budget": 300000,
+    "writer": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5"
+    },
+    "note": "Sound 1/2",
+    "sound": "music_effects",
+    "sound_runs": [
+      "0b6f1f3e-2c4b-4f7e-9d3a-1a2b3c4d5e6f",
+      "1c7f2f4e-3d5b-4f8e-8e4b-2b3c4d5e6f70"
+    ]
+  }
+}

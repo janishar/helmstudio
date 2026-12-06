@@ -285,6 +285,9 @@ async def test_cutline_checks_and_draws_stills(ws):
     Path("/work/.meta/cutline-still.jpg").write_bytes(ws.store.puts[got["stills"][2]["key"]])  # make thumb reads it
     packed = await ws.handle({"op": "pack", "run_id": r, "owner_id": OWNER, "writer": None, "style": STYLE})
     assert packed["manifest"]["files"] >= 5 and packed["bundle_key"].endswith(f"{r}/bundle.zip")
+    # plan 59 phase 6: the page's cues (window.EV) packed into the manifest for its sound
+    events = json.loads(ws.store.puts[packed["manifest_key"]])["events"]
+    assert events and {e["type"] for e in events} == {"hit"} and all(0 <= e["t"] <= 6 for e in events), events
 
 
 async def test_a_page_with_state_fails_the_cold_check(ws):

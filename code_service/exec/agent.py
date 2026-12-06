@@ -465,18 +465,19 @@ async def op_run(args: dict) -> dict:
 
 
 async def op_page(args: dict) -> dict:
-    """check or stills: page.py as the job user (Chromium with SwiftShader, the page served from the folder only)."""
+    """check, stills or events (plan 59 phase 6: the page's cues, at pack): page.py as the job user (Chromium with
+    SwiftShader, the page served from the folder only)."""
     job = job_of(args)
     mode = args.get("mode")
-    if mode not in ("check", "stills"):
-        raise Refused("mode: check or stills")
+    if mode not in ("check", "stills", "events"):
+        raise Refused("mode: check, stills or events")
     req = {
         "mode": mode,
         "times": args.get("times") or [],
         "round": int(args.get("round") or 0),
         "previews": args.get("previews") is True,
     }
-    cap = 30 if mode == "check" else 60
+    cap = 60 if mode == "stills" else 30
     # our own page.py, not the AI's code: Chromium's processes and threads count against nproc, so it gets PAGE_NPROC
     got = await busy(job, lambda: spawn(job, [*PAGE, json.dumps(req)], cap, max(MEM_MB, 2048), PAGE_NPROC))
     if got.get("killed"):

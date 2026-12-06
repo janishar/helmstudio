@@ -1644,6 +1644,15 @@
             "type": "boolean",
             "description": "wait at the stills for code_shot_go; default on for 3D and over 20 s"
           },
+          "sound": {
+            "type": "string",
+            "enum": [
+              "off",
+              "music",
+              "music_effects"
+            ],
+            "description": "music (and effects at the page's cues) from our models, made after it is written; default off"
+          },
           "plan": {
             "type": "boolean",
             "description": "answer the cost (RunPlan with code) and make nothing"
@@ -1814,6 +1823,15 @@
           "stills_first": {
             "type": "boolean",
             "description": "with change only: wait at the stills for code_shot_go; default on for 3D and over 20 s"
+          },
+          "sound": {
+            "type": "string",
+            "enum": [
+              "off",
+              "music",
+              "music_effects"
+            ],
+            "description": "absent: the take's; at the take's length its music and effects are used again"
           },
           "plan": {
             "type": "boolean",

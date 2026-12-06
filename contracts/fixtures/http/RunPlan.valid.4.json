@@ -1,0 +1,15 @@
+{
+  "host": "mac",
+  "peak_gb": 5.2,
+  "reason": null,
+  "code": {
+    "write_s": 120,
+    "render_s": 2700,
+    "tokens": 90000,
+    "budget": 300000,
+    "workers": 8,
+    "peak_gb": 5.2,
+    "fits": null,
+    "sound_s": 95
+  }
+}

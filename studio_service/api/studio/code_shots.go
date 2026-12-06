@@ -69,6 +69,13 @@ type codeState struct {
 	Prompt      string              `json:"prompt,omitempty"`   // what was asked (an Edit's writer reads it again)
 	EditOf      *string             `json:"edit_of,omitempty"`  // plan 59 phase 4: the take an Edit started from
 	FixedBy     *string             `json:"fixed_by,omitempty"` // a failed write's Fix: the shot it made
+	// plan 59 phase 6: the Sound chip (music | music_effects; absent: off), what its sound is made from (nil: none),
+	// its chained runs, the takes it used and the parts it could not make
+	Sound      string          `json:"sound,omitempty"`
+	SoundPlan  *codeSoundPlan  `json:"sound_plan,omitempty"`
+	SoundRuns  []codeSoundRun  `json:"sound_runs,omitempty"`
+	SoundTakes *codeSoundTakes `json:"sound_takes,omitempty"`
+	SoundNote  string          `json:"sound_note,omitempty"`
 }
 
 // held reports a code shot still being written (studio never releases it).
@@ -261,7 +268,7 @@ func (s *Service) CodeStyles(ctx context.Context, caller common.Caller) (dto.Cod
 		st := o.Style
 		item := dto.CodeStyle{Pack: o.Pack.Name, Name: st.Name, Version: o.Pack.Manifest.Version, Title: st.Title,
 			Dim: st.Dim, For: st.For, Options: st.Options, Inputs: []dto.CodeStyleInput{}, Texts: []dto.CodeStyleText{},
-			StillsFirst: st.StillsFirst}
+			StillsFirst: st.StillsFirst, Sound: soundKinds(st)}
 		if item.Options == nil {
 			item.Options = []map[string]any{}
 		}
@@ -383,6 +390,7 @@ type codeShotPlan struct {
 	frames      int
 	seconds     float64
 	stillsFirst bool
+	sound       *codeSoundPlan // plan 59 phase 6 (nil: none)
 }
 
 // planCodeShot checks a CodeShot against the style that is on and the writer: the run's inputs and its write
@@ -432,6 +440,9 @@ func (s *Service) planCodeShot(ctx context.Context, tx pgx.Tx, body *dto.CodeSho
 	_ = json.Unmarshal(raw, &plain)
 	out.inputs = map[string]any{n + ".style": out.style.refText(), n + ".options": plain, n + ".width": float64(w),
 		n + ".height": float64(h), n + ".fps": float64(fps), n + ".frames": float64(out.frames)}
+	if out.sound, err = planSound(&out.style.Style, st.Title, deref(body.Sound), opts, out.seconds, musicInput(st, body.Inputs)); err != nil {
+		return out, err
+	}
 	settings, writer, err := s.codeWriter(ctx, tx, body.Writer)
 	if err != nil {
 		return out, err
@@ -449,8 +460,9 @@ func (s *Service) planCodeShot(ctx context.Context, tx pgx.Tx, body *dto.CodeSho
 	return out, nil
 }
 
-// codeCost is RunPlan.code for a planned shot on host (its budget in hundredths, -1: none reported).
-func codeCost(p codeShotPlan, budget int, fits *string) *dto.RunPlanCode {
+// codeCost is RunPlan.code for a planned shot on host (its budget in hundredths, -1: none reported) and soundS its
+// sound's seconds.
+func codeCost(p codeShotPlan, budget int, fits *string, soundS int) *dto.RunPlanCode {
 	st := p.style.Style
 	mp := float64(p.write.Width*p.write.Height) / 1e6
 	workers := codeWorkers[st.Dim]
@@ -468,7 +480,7 @@ func codeCost(p codeShotPlan, budget int, fits *string) *dto.RunPlanCode {
 	scale := max(1, p.seconds/60)
 	tokens := int(float64(in+outT)*scale) + 6*1500
 	segments := codeSegments(p.seconds)
-	return &dto.RunPlanCode{WriteS: 90 + 60*(segments-1), RenderS: codeRenderS(p.frames, workers, mp, draw),
+	return &dto.RunPlanCode{WriteS: 90 + 60*(segments-1), RenderS: codeRenderS(p.frames, workers, mp, draw), SoundS: soundS,
 		Tokens: min(tokens, p.write.Budget.Tokens), Budget: p.write.Budget.Tokens, Workers: workers,
 		PeakGB: math.Round(codePeak(st.Dim, workers, mp)*100) / 100, Fits: fits}
 }
@@ -513,6 +525,13 @@ func (s *Service) CodeShot(ctx context.Context, caller common.Caller, body *dto.
 		writer := dto.CodeWriter(*p.write.Writer)
 		state := codeState{Step: "write", Style: p.style.ref(), Dim: p.style.Style.Dim, Budget: p.write.Budget.Tokens,
 			Writer: &writer, StillsFirst: p.stillsFirst, Title: p.style.Style.Title, Prompt: body.Prompt}
+		if p.sound != nil {
+			p.sound.Seed = p.write.Seed
+			state.SoundPlan = p.sound
+		}
+		if snd := deref(body.Sound); snd != "off" {
+			state.Sound = snd
+		}
 		run, copied, err = s.holdCode(ctx, tx, caller, sid, req, p.write, state, func(runID string) ([]message.CodeInput, error) {
 			return s.copyCodeInputs(ctx, tx, caller.ID, runID, p.style.Style, body.Inputs)
 		})
@@ -547,7 +566,7 @@ func (s *Service) codePlan(p codeShotPlan, probe model.Run, fits *string, hosts 
 			plan.PeakGB = &gb
 		}
 	}
-	plan.Code = codeCost(p, budget, fits)
+	plan.Code = codeCost(p, budget, fits, s.soundSeconds(p.sound))
 	return plan
 }
 
@@ -675,7 +694,10 @@ func (s *Service) codeDTO(run model.Run) *dto.RunCode {
 		return nil
 	}
 	out := &dto.RunCode{Step: c.Step, Round: c.Round, Segment: c.Segment, Segments: c.Segments, Style: c.Style,
-		TokensIn: c.TokensIn, TokensOut: c.TokensOut, Budget: c.Budget, Writer: c.Writer, Note: c.Note}
+		TokensIn: c.TokensIn, TokensOut: c.TokensOut, Budget: c.Budget, Writer: c.Writer, Note: c.Note, Sound: c.Sound}
+	for _, r := range c.SoundRuns {
+		out.SoundRuns = append(out.SoundRuns, r.RunID)
+	}
 	out.Kept = run.Status == "failed" && c.Step != "render" && c.BundleKey != nil
 	for _, st := range c.Stills {
 		out.Stills = append(out.Stills, dto.CodeStill{T: st.T, URL: s.signer.Sign(st.Key)})
@@ -783,7 +805,7 @@ func (s *Service) retryCode(ctx context.Context, tx pgx.Tx, caller common.Caller
 
 // stopCode is the cancel of a held code shot: cmd.code.stop after the run ended (finish clears its outbox first).
 func stopCode(ctx context.Context, tx pgx.Tx, run model.Run) error {
-	if !readCode(run.Code).held() {
+	if c := readCode(run.Code); !c.held() || c.Step == "sound" { // at sound the writer has ended
 		return nil
 	}
 	return messaging.Enqueue(ctx, tx, messaging.Command{JobID: run.ID, OwnerID: run.OwnerID,
@@ -883,7 +905,7 @@ func codeNode(run model.Run) string {
 }
 
 // codeLabels are the phase chips' words.
-var codeLabels = map[string]string{"write": "Writing", "preview": "Preview", "fix": "Fixing"}
+var codeLabels = map[string]string{"write": "Writing", "preview": "Preview", "fix": "Fixing", "sound": "Sound"}
 
 // ApplyCodeStep applies the writer's step to a held run: Run.code and its progress event (phase_id, step/of = round
 // of 3). A step older than the last applied, or of a run no longer held, is dropped.
@@ -948,6 +970,15 @@ func (p *Projector) ApplyCodeDone(ctx context.Context, ownerID string, d message
 		params["bundle"] = d.BundleKey
 		nodes[node]["params"] = params
 		c.Step, c.Seq, c.TokensIn, c.TokensOut, c.BundleKey, c.Note = "render", d.Seq, d.TokensIn, d.TokensOut, &d.BundleKey, nil
+		if c.SoundPlan != nil { // plan 59 phase 6: held at step sound while its chained runs work
+			c.Step = "sound"
+			if p.CodeSound != nil {
+				if err := p.CodeSound(ctx, tx, *run, c); err != nil {
+					return err
+				}
+			}
+			return soundDone(ctx, tx, *run, c, nodes)
+		}
 		graph, _ := json.Marshal(nodes)
 		progress := map[string]any{"node": node, "step": max(1, c.Round), "of": codeRounds, "phase": "Rendering", "phase_id": "render"}
 		if _, err := tx.Exec(ctx, `UPDATE runs SET nodes = $2, code = $3, progress = $4, updated_at = clock_timestamp() WHERE id = $1`,

@@ -81,3 +81,6 @@ set, in greys under the print).
 Ask for: a 1920s pit band (upright piano, clarinet, muted cornet, tuba, brushed snare, about 104 bpm), or a slow solo
 piano for soft scenes; no voice. Gags land on the band's accents; cards sit on held notes. Effects: a film projector's
 whirr under everything, a wood block knock, a cymbal swell now and then.
+
+The Sound chip plays an effect at each `window.EV` cue of these types: `card`, `cut`. Keep them; a new kind of moment
+gets no sound.

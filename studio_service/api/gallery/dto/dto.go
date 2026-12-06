@@ -505,6 +505,7 @@ type TakeCode struct {
 		Provider string `json:"provider"`
 		Model    string `json:"model"`
 	} `json:"writer"`
-	Tokens int    `json:"tokens"`
-	RunID  string `json:"run_id"`
+	Tokens int     `json:"tokens"`
+	RunID  string  `json:"run_id"`
+	Sound  *string `json:"sound,omitempty"` // plan 59 phase 6: music or music_effects (absent: off)
 }

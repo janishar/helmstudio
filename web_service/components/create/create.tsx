@@ -82,6 +82,7 @@ import {
 } from "@/components/create/code";
 import {
   NEW_FORM,
+  chainedRuns,
   codeStepText,
   isCode,
   lengthText,
@@ -658,12 +659,14 @@ export function Create({
   });
 
   const known = (id?: string) => (workflows?.some((w) => w.id === id) ? id : undefined);
+  // a code shot's music and effects runs are parts of it (plan 59 phase 6): never followed, not in the strip
+  const chained = useMemo(() => chainedRuns(runs), [runs]);
   // until the session's runs are in, its workflow isn't known: no form rather than a flash of the first one
   const workflowId =
     known(chosen) ??
     (runs === null && sessionId
       ? ""
-      : (known(runs?.[0]?.workflow_id) ??
+      : (known(runs?.find((r) => !chained.has(r.id))?.workflow_id) ??
         // never Code by default: it sorts first by title ("Code") and is picked under Video
         workflows?.find((w) => !isCode(w))?.id ??
         workflows?.[0]?.id ??
@@ -1487,6 +1490,7 @@ export function Create({
   const items = runs
     ? stripItems(runs, takes).filter(
         (i) =>
+          !chained.has(i.take?.run_id ?? i.run?.id ?? "") &&
           !unkept(i.take) &&
           !(!i.take && variations?.runs.includes(i.run.id) && i.run.status === "succeeded"),
       )
@@ -3970,8 +3974,11 @@ function RunStrip({
         </span>
       )}
       {segments(workflow, run, track)
-        // a code shot's steps are its four phases (docs/mock/CodeShots.dc.html frames 2-4): no Saving
-        .filter((s) => !run.code || s.key !== SAVING)
+        // a code shot's steps are its phases (docs/mock/CodeShots.dc.html frames 2-4): no Saving, and Sound only
+        // when it has sound (plan 59 phase 6)
+        .filter(
+          (s) => !run.code || (s.key !== SAVING && (!!run.code.sound || !s.key.endsWith(":sound"))),
+        )
         .map((s) =>
           run.code && s.state === "active" && run.code.step === "wait" ? (
             <span key={s.key} className="step wait" aria-current="step">

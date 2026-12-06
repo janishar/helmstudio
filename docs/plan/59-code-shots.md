@@ -9,7 +9,8 @@ Owner, 2026-12-06: "how can i enable creation of video using the approach of lem
 open points answered (Decided by the owner, below). Phase 0 (the spike) done 2026-12-06 night:
 [code-shots-poc.md](../research/code-shots-poc.md); its numbers and calls are folded in below. Phase 1 (the render
 path, dark: API 1.136) built the same night, phase 2 (the writer, API 1.137), phase 3 (Create), phase 4 (Edit) and
-phase 5 (style packs and the other four styles) the same night; their calls are in Calls made while building.
+phase 5 (style packs and the other four styles) and phase 6 (sound from our models) the same night; their calls are
+in Calls made while building.
 
 ## The feature
 
@@ -464,7 +465,7 @@ In `contracts/tools/catalog.json`, served by studio, surfaces `assistant` and `m
 | 3 | **Create**: board frames 1–4; Code in the picker (the phase 1 filter removed; greyed with the reason when no renderer), style tiles, options with sets and rules, chips to 4K, 60 fps and 20 min, text fields, inputs, Stills first default, stills strip, phase chips with chunks, cost line with render time; design system | 17 | Code in Create | web `make test lint`; browser check on the test stack |
 | 4 | **Edit**: `…/takes/{id}/code-edit`, the Edit dialog, `take.code_edit` and `take.code_download`, Gallery detail, `edit_code_shot`; menus board frame | 8 | Edit and Download code | studio, web, pipelines; contract tests touched |
 | 5 | **Style packs as plugins, the other four styles** (built 2026-12-06 night): `code-styles` packs from `~/.helm/plugins` (folder, `.zip`), Plugins page rows; Brushtale, Hand Crank, Foldstage, Tabletop (guide, starter, thumb, options) with a golden each | 16 | five styles; packs you can add | studio, web; contracts-check; pack goldens |
-| 6 | **Sound from our models**: a Sound chip (Off · Music · Music + effects): ACE-Step music from the style's sound line fitted to the length, Stable Audio effects at the page's `events`, mixed and muxed, as chained runs (as Draft, then upscale) | 10 | code shots with sound | studio, runner, web; full `make test` |
+| 6 | **Sound from our models** (built 2026-12-06 night): a Sound chip (Off · Music · Music + effects): ACE-Step music from the style's sound line fitted to the length, Stable Audio effects at the page's `events`, mixed and muxed, as chained runs (as Draft, then upscale) | 10 | code shots with sound | studio, runner, web; full `make test` |
 | 7 | *Later*: NVIDIA (`--use-angle=vulkan`, the same goldens on a paid GPU session) | 4 | backlog | — |
 
 **About 127 h for phases 0–6** (phase 0 took 3 h of its 8; phase 1 −1 h for no `sandbox-exec`; phase 2 +2 h for the
@@ -1000,6 +1001,46 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
     container picks up the mount and the value at its next `make up` (not restarted tonight).
   - **The design-system artifact is not republished unattended**; docs/design-system has the build (CodeShot: the
     pack row, menu and aside).
+
+- **Phase 6 (sound from our models), built 2026-12-06 night** (API 1.137 amended in place, unreleased):
+  - **The sound runs start once the page is packed** (`evt.code.done`), not beside the writer: a local writer model
+    never shares the Mac's memory with ACE-Step, and a Stop or a failed write wastes no runs. The shot waits at a new
+    held step `sound` (phase chip Sound, "Sound 1/2") until the last ends, then renders. Picked over making the
+    sound after the render (a second take and a mux job): one take, the mix in the render (correction 8).
+  - **One effect per cue type**, not per cue: the style's `sound.effects` maps a `window.EV` type to an effect's prompt
+    (2 s, Stable Audio 3); the render plays it at every cue of that type. A type the style does not name gets
+    nothing; each guide now names its types (Cutline `hit`, Brushtale `brush` and `seal`, Hand Crank `card` and
+    `cut`, Foldstage `creak` and `snap`, Tabletop `ratchet` and `lights`). The sound lines are ours, written from
+    docs/research/code-shot-styles.md.
+  - **The cues are read at pack**: the workspace loads the page once more as packed and keeps `window.EV` (inside the
+    length, in order, at most 2000) as the manifest's `events`; a re-render packs again, so a new length gets its own
+    cues. A page that fails there packs without cues (the writer already checked it).
+  - **The mix**: music looped when shorter (phase 1 padded silence; nothing set `music` before), cut and faded when
+    longer; ACE-Step makes at most 600 s, so a longer shot loops it; effects at half the music's level, a cue under
+    0.12 s after the last of its type skipped, limited to -1 dBFS; all in one ffmpeg graph (no numpy: the fake runner's
+    image has none). ponytail: a hard loop, no crossfade at the seam; a branch per cue (at most 2000).
+  - **Models**: the music is `ace-step-music` with its workflow's defaults (the 2B turbo), instrumental, the style's
+    line, the shot's seed, and the BPM from a style's `bpm_option` (Cutline's Tempo); effects `sa3-sound`; the fake
+    host's `echo-music` and `echo-sound` where those are not published (the test stack). A part that can't be made
+    or fails is left out with a note (`No music: …`); the shot still renders.
+  - **Off by default** (the contract's default): no surprise runs or memory; Create's chip and the Edit dialog's.
+  - **A style's own music input is the music** (Cutline's `music`), whatever the chip: it was copied into the bundle
+    since phase 2 but never heard. No music run is made then.
+  - **The chained runs are normal runs of the session** (their takes in the Gallery), as Draft, then upscale keeps its
+    draft; Stop on the shot stops them. Create leaves them and their takes out of its strip and never follows their
+    workflow (found in the browser check: the session's newest run was the music, so Create switched to Echo sound). An Edit at the take's length, seed and BPM reuses its music; its effects are
+    reused by prompt; only the missing parts run.
+  - **Estimate**: `RunPlan.code.sound_s` is 20 s plus the music model's declared seconds per second of music, plus 15
+    s an effect (a guess, not measured); the key's total adds it.
+  - **Lock order**: a Stop at step sound locks the shot, then its runs; a chained run ending locks itself, then the
+    shot. Both at the same instant can deadlock; Postgres ends one (the projector retries, the Stop answers 500 once).
+    ponytail: rare; a single lock order needs the projector to lock the shot first.
+  - **Plan 59's full `make test`**: 811 passed in the parallel part; in the serial part 7 Assistant tests (test_assistant,
+    test_plugins, test_skills) timed out right after it, and the serial part alone then passed whole (105). Logged as
+    load flakiness, not this phase's (none of them touches code shots).
+  - **No real local check**: ACE-Step's run needs about 24 GB beside the dev runners' resident models on the 64 GB
+    Mac, so it was not run unattended (no download was needed). The mix, the cues and the chain are checked with real
+    ffmpeg, the real workspace and the fake models.
 
 ## Decided by the owner
 

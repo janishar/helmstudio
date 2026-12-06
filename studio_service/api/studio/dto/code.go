@@ -35,6 +35,7 @@ type CodeShot struct {
 	FPS         *int              `json:"fps"`
 	LengthS     *float64          `json:"length_s"`
 	StillsFirst *bool             `json:"stills_first"`
+	Sound       *string           `json:"sound"` // plan 59 phase 6: off (absent), music, music_effects
 	Writer      *CodeWriter       `json:"writer"`
 	Seed        *int64            `json:"seed"`
 	SessionID   *string           `json:"session_id"`
@@ -48,6 +49,8 @@ var (
 	CodeSizes = [][2]int{{1920, 1080}, {1080, 1920}, {1080, 1080}, {1280, 720}, {3840, 2160}, {2160, 3840}}
 	// CodeFPS are a code shot's frame rates.
 	CodeFPS = []int{24, 25, 30, 60}
+	// CodeSounds are the Sound chip's values (plan 59 phase 6).
+	CodeSounds = []string{"off", "music", "music_effects"}
 )
 
 // Validate checks the shape (the style's own options, texts and inputs are the service's).
@@ -65,6 +68,8 @@ func (b *CodeShot) Validate() string {
 		return "length_s: 2 to 1200"
 	case b.Seed != nil && (*b.Seed < 0 || *b.Seed > 4294967295):
 		return "seed: 0 to 4294967295"
+	case b.Sound != nil && !slices.Contains(CodeSounds, *b.Sound):
+		return "sound: off, music or music_effects"
 	case b.Writer != nil && (b.Writer.Provider == "" || b.Writer.Model == "" || len(b.Writer.Provider) > 80 || len(b.Writer.Model) > 200):
 		return "writer: a provider and its model"
 	}
@@ -118,6 +123,7 @@ type CodeEdit struct {
 	FPS         *int           `json:"fps"`
 	LengthS     *float64       `json:"length_s"`
 	StillsFirst *bool          `json:"stills_first"`
+	Sound       *string        `json:"sound"` // plan 59 phase 6: absent, the take's
 	Plan        bool           `json:"plan"`
 }
 
@@ -130,7 +136,7 @@ func (b *CodeEdit) Validate() string {
 		return "Not a code shot size: 1920×1080, 1080×1920, 1080×1080, 1280×720, 3840×2160 or 2160×3840"
 	}
 	shot := CodeShot{Style: "x", Prompt: "x", Options: b.Options, Texts: b.Texts, Width: cmp.Or(b.Width, ptr(1920)),
-		Height: cmp.Or(b.Height, ptr(1080)), FPS: b.FPS, LengthS: b.LengthS}
+		Height: cmp.Or(b.Height, ptr(1080)), FPS: b.FPS, LengthS: b.LengthS, Sound: b.Sound}
 	if b.Width != nil && b.Height == nil || b.Width == nil && b.Height != nil {
 		return "width and height: both or neither"
 	}
@@ -185,6 +191,9 @@ type RunCode struct {
 	Note      *string      `json:"note,omitempty"`
 	Chunks    *CodeChunks  `json:"chunks,omitempty"`
 	Kept      bool         `json:"kept,omitempty"` // plan 59 phase 4: a failed write kept its page (Fix)
+	// plan 59 phase 6: the Sound chip (absent: off) and its chained runs
+	Sound     string   `json:"sound,omitempty"`
+	SoundRuns []string `json:"sound_runs,omitempty"`
 }
 
 // RunPlanCode is RunPlan.code: a code shot's cost.
@@ -196,6 +205,7 @@ type RunPlanCode struct {
 	Workers int     `json:"workers"`
 	PeakGB  float64 `json:"peak_gb"`
 	Fits    *string `json:"fits"`
+	SoundS  int     `json:"sound_s,omitempty"` // plan 59 phase 6: the music and effects runs
 }
 
 // CodeStyleInput is a style's input.
@@ -228,6 +238,8 @@ type CodeStyle struct {
 	Texts    []CodeStyleText  `json:"texts"`
 	// StillsFirst is the style's own default (absent: on for 3D and shots over 20 s; plan 59 phase 5)
 	StillsFirst *bool `json:"stills_first,omitempty"`
+	// Sound is what its Sound chip can make: music, effects (plan 59 phase 6)
+	Sound []string `json:"sound,omitempty"`
 }
 
 // CodeStyleList is GET /code/styles.

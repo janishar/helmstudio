@@ -3,7 +3,8 @@ registry values equal the canonical fixtures; the chunk plan, the worker count a
 numbers; a bundle key outside the owner's prefix, a broken or changed bundle and a video input not under the owner's
 code folder are refused before anything is drawn; a video input's frames are cut at the shot's fps (plan 59 phase 2); the fake echo/code draws two chunks through the real chunk store (core.chunks), reports chunk
 progress on the contract, resumes after a failed chunk with only the missing one and draws a changed chunk again,
-deletes the stored chunks once joined, refuses to fill the disk, muxes the music; chunks stored from many threads
+deletes the stored chunks once joined, refuses to fill the disk, muxes the music (looped when short) and the effects
+at the page's cues (plan 59 phase 6); chunks stored from many threads
 keep a whole index; an `options` value is a flat map; a clip on disk reaches the output node as a file.
 test_code_render.py draws real pages (the code env)."""
 
@@ -272,13 +273,54 @@ def tone(seconds: float, tmp: Path) -> bytes:
     return out.read_bytes()
 
 
+def pcm(path: Path):
+    """A file's sound as float32 stereo at 48 kHz (numpy: the tests only)."""
+    import numpy as np
+
+    r = subprocess.run([media.FFMPEG or "ffmpeg", "-v", "error", "-i", str(path), "-f", "f32le", "-ac", "2", "-ar",
+                        "48000", "-"], capture_output=True, check=True)  # fmt: skip
+    return np.frombuffer(r.stdout, dtype=np.float32).reshape(-1, 2)
+
+
+def rms(a, t0: float, t1: float) -> float:
+    import numpy as np
+
+    part = a[int(t0 * 48000) : int(t1 * 48000)]
+    return float(np.sqrt((part**2).mean())) if len(part) else 0.0
+
+
 @pytest.mark.parametrize("seconds", [2.0, 9.0])
-def test_the_music_is_cut_or_padded_to_the_length(seconds, tmp_path):
+def test_the_music_is_looped_or_cut_to_the_length(seconds, tmp_path):
+    """Plan 59 phase 6: music shorter than the shot loops (it was silence after it), longer is cut."""
     ctx = Ctx()
     music = [{"audio": {"take_id": "1b4e28ba-2fa1-41d2-883f-0016d3cca427", "data": tone(seconds, tmp_path)}}]
     v = echo(ctx, music=music)["video"]
     info = media.probe(Path(v["path"]))
     assert v["has_audio"] and v["frames"] == 96 and abs(info["seconds"] - 4.0) < 0.1
+    a = pcm(Path(v["path"]))
+    assert rms(a, 2.2, 2.8) > 0.02  # past a 2 s tone: its loop
+
+
+def test_effects_land_on_their_cues_once_each(tmp_path):
+    """Each effect at its cues, at half level; a cue under 0.12 s after the last of its type skipped (never stacked);
+    a cue past the end left out; nothing between cues; silence under them without music."""
+    clip = echo(Ctx())["video"]
+    fx = tone(0.5, tmp_path)  # lavfi sine: peak 1/8
+    a = pcm(chunks.mux(Path(clip["path"]), None, 4.0, tmp_path, [(fx, [1.0, 1.05, 3.0, 9.0])]))
+    assert abs(len(a) / 48000 - 4.0) < 0.05
+    assert rms(a, 1.05, 1.4) > 0.02 and rms(a, 3.05, 3.4) > 0.02
+    assert rms(a, 0.1, 0.9) < 0.002 and rms(a, 1.7, 2.9) < 0.002
+    assert abs(a).max() <= 0.0625 * 1.15  # one clip at half its level: the second cue was not added on top
+    assert chunks.cue_times([3.0, 1.0, 1.05, 9.0, -1], 4.0) == [1.0, 3.0]
+    assert chunks.cue_effects([{"audio": {"data": b"x"}, "type": "hit"}, {"audio": {"data": b"y"}, "type": "seal"}],
+                              [{"t": 1, "type": "hit"}, {"t": 2, "type": "brush"}], 2.0) == [(b"x", [2.0])]  # fmt: skip
+
+
+def test_music_and_effects_mix_under_the_picture(tmp_path):
+    clip = echo(Ctx())["video"]
+    shot = chunks.mux(Path(clip["path"]), tone(4.0, tmp_path), 4.0, tmp_path, [(tone(0.3, tmp_path), [2.0])])
+    a = pcm(shot)
+    assert media.probe(shot)["audio"] is not None and rms(a, 2.0, 2.3) > rms(a, 1.0, 1.3) > 0.02
 
 
 @pytest.mark.parametrize(

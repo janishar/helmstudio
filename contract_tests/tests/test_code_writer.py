@@ -10,7 +10,9 @@ container reaches the object store's S3 port only (through code-s3), never Seawe
 take; a shot whose tokens ran out keeps its page and Fix makes a new shot from it (a failed Edit's Fix stays in the
 take's stack); a render made to fail once retries and draws only the chunk it had not stored. Plan 59 phase 5: a page
 that errs keeps its page too, and Fix makes a new shot from it; a style pack of yours (a .zip in the test
-~/.helm/plugins) is listed off, a broken one broken, and once on a shot is written in the workspace from the zip."""
+~/.helm/plugins) is listed off, a broken one broken, and once on a shot is written in the workspace from the zip. Plan
+59 phase 6: a shot with sound waits at step sound for its chained music and effect runs (the fake echo-music and
+echo-sound, runs of its session), then renders with them muxed: its take has sound, its manifest the page's cues."""
 
 import json
 import uuid
@@ -118,6 +120,35 @@ def test_a_code_shot_is_written_and_rendered_into_a_take(api, writer):
         f["path"] for f in m["files"]
     ]
     assert httpx.get(bundle["url"], timeout=10).content[:2] == b"PK"
+
+
+def test_a_code_shot_with_sound_gets_music_and_effects_at_its_cues(api, writer):
+    token = writer_of(writer, call("finish"))
+    body = {"style": "cutline", "prompt": f"Titles with sound {token}", "stills_first": False,
+            "sound": "music_effects", "texts": {"title": "The Keeper"}} | SMALL  # fmt: skip
+    assert ok(api.post(SHOTS, json=body | {"plan": True}))["code"]["sound_s"] > 0
+    run = ok(api.post(SHOTS, json=body), 202)
+    done = ended(api, run["id"])
+    assert done["status"] == "succeeded", done
+    assert done["code"]["sound"] == "music_effects" and len(done["code"]["sound_runs"]) == 2
+    chained = [run_of(api, r) for r in done["code"]["sound_runs"]]
+    assert [c["workflow_id"] for c in chained] == ["echo-music", "echo-sound"]
+    assert all(c["status"] == "succeeded" and c["session_id"] == run["session_id"] for c in chained)
+    take = take_of_run(api, run["id"])
+    assert take["video"]["has_audio"] is True and take["code"]["sound"] == "music_effects"
+    m = ok(api.get(f"{STUDIO}/takes/{take['id']}/code"))["manifest"]
+    assert m["events"] and {e["type"] for e in m["events"]} == {"hit"}  # the page's cues, packed
+    # Off (the default) makes none
+    quiet = ok(
+        api.post(
+            SHOTS,
+            json=body | {"sound": "off", "prompt": f"Quiet {writer_of(writer, call('finish'))}"},
+        ),
+        202,
+    )
+    q = ended(api, quiet["id"])
+    assert q["status"] == "succeeded" and "sound_runs" not in q["code"]
+    assert take_of_run(api, quiet["id"])["video"]["has_audio"] is False
 
 
 def test_stills_first_waits_then_a_fix_round_then_render(api, writer):

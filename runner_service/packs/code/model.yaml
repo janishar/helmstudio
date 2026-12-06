@@ -32,9 +32,14 @@ stages:
                rules: [{when: "frames < fps * 2", error: "Under 2 s"}, {when: "frames > fps * 1200", error: "Over 20 min"}],
                help: "The length in frames at fps: 2 s to 20 min."}
       music: {type: rows, label: Music, default: [], min: 0, max: 1, item: {audio: {type: media, label: Music, default: null, accepts: [audio], max_s: 1200}},
-              help: "An audio take, cut or faded to the length."}
+              help: "An audio take under the shot: looped when shorter, cut and faded when longer."}
+      # plan 59 phase 6: set by studio from the Sound chip's runs; each played at the page's window.EV cues of its type
+      effects: {type: rows, label: Effects, default: [], min: 0, max: 6,
+                item: {audio: {type: media, label: Effect, default: null, accepts: [audio], max_s: 30},
+                       type: {type: string, label: Cue, default: "", max: 32}},
+                help: "Sound effects, each at the page's cues of its type."}
     phases: [{id: write, label: Writing}, {id: preview, label: Preview}, {id: fix, label: Fixing},
-             {id: render, label: Rendering}]
+             {id: sound, label: Sound}, {id: render, label: Rendering}]
     # plan 59 phase 0 (docs/research/code-shots-poc.md): 2D at 8 workers, encoders included; 3D at 6 workers plans
     # less. ponytail: the host's worker count is not a param, so this is the owner's Mac's; the runner lowers its
     # workers until its own plan fits the run's budget_gb

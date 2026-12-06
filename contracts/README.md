@@ -1469,7 +1469,8 @@ store becomes a take, in chunks, resumable); the writer, the workspace, Create a
   map of the style's option names to scalars, defs `optionsValue`, default `{}`, never one of a ref value's field
   names; `width` and `height` int with `values`, a pair outside the six sizes is `<w> × <h> is not a code shot size`;
   `fps` 24, 25, 30, 60; `frames` 48-72000, `Under 2 s` below `2 × fps`, `Over 20 min` above `1200 × fps`; `music` rows
-  of at most one audio take → `video`: Video; phases `write`, `preview`, `fix`, `render`; `uses: []`, peak_gb `0.5 + 8
+  of at most one audio take; from plan 59 phase 6 `effects` rows of at most 6 `{audio, type}` (an audio take up to 30
+  s and a cue type) → `video`: Video; phases `write`, `preview`, `fix`, `sound` (phase 6), `render`; `uses: []`, peak_gb `0.5 + 8
   × (0.3 + 0.14 × MP)`). Workflow `code-shot` (Code, video, action `Code`). The fake: `echo/code` (workflow
   `echo-code`), the same params plus `fail_chunk`: a fixed test-pattern clip at the size, fps and length asked, made
   in two chunks through the same chunk store as the real one; `fail_chunk` k > 0 fails chunk k (`Chunk <k> failed:
@@ -1501,7 +1502,7 @@ store becomes a take, in chunks, resumable); the writer, the workspace, Create a
   `u/<owner_id>/code/<run_id>/chunks/<k>.mp4` (k from 1) and listed in `chunks/index.json` (the chunk layout's
   fingerprint and each chunk's SHA-256); the run's progress carries `chunk {k, of}` and `chunks_done [{k, key,
   sha256}]`, phase `render chunk k/K · n/frames`. The chunks are joined by stream copy (the frame count checked), the
-  music muxed (cut to the length, faded out over its last second when longer), the stored chunks and their index
+  sound muxed (Code shots: sound), the stored chunks and their index
   deleted (best effort: a store key that may not delete leaves them) and the take stored. **Resume**: a
   later attempt of the same run (Several hosts: a lost lease) keeps every chunk the index lists with the same
   fingerprint whose stored bytes still hash to its SHA-256, and renders only the others. **Caps**: 5 s a frame (10 s
@@ -1606,6 +1607,24 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   (`evt.code.failed` `bundle_key`; `Run.code.kept`); `POST …/runs/{run_id}/code` `{action: fix, note}` on it makes a
   new shot from that page with `note` as its change (Edit, above; 202 the new run). Any other failed write: 409 `Not
   waiting`.
+- **Sound** (plan 59 phase 6, owner 2026-12-06 point 12: "Music + effects"). A style's `sound` (plugins/
+  manifest.schema.json `codeStyle.sound`: `music`, the music model's style line; optional `bpm_option`, an int option
+  whose value is the BPM; `effects`, a cue type → an effect's prompt, at most 6) gives `CodeStyle.sound` (`music`,
+  `effects`). `CodeShot.sound` and `CodeEdit.sound` (`CodeSound`: `off`, the default; `music`; `music_effects`; a
+  style without what it asks: 422 `Sound: <title> has no music` or `… no effects`). When the page is packed
+  (`evt.code.done`) a shot with sound is held at step `sound` (`Run.code.sound`, `sound_runs`; progress phase `sound`,
+  `Sound <done>/<of>`) while studio's chained runs work, each a normal run of the shot's session made as its owner:
+  the music (`ace-step-music`, else the fake `echo-music`; instrumental, the style's line, its length the shot's up to
+  600 s, BPM from `bpm_option`, the shot's seed) unless the style's `music` input names a take (that take is the
+  music, whatever the chip), and with `music_effects` one effect per cue type (`sa3-sound`, else `echo-sound`; 2 s).
+  When the last ends, its takes fill the render node's `music` and `effects` (a run that failed or could not be made
+  leaves its part out: `Run.code.note` `No music: <reason>`, the shot still renders) and the run is released. An Edit
+  at the take's length and sound reuses the takes still there and makes only the rest. Stop stops the chained runs
+  too. **The page's cues**: `pack` reads `window.EV` with `helm.json` as packed (the page loaded once more, at most
+  2000 cues, each `{t, type}` inside the length; a page that fails here packs without them) into the manifest's
+  `events`. **The mix** (the render, after the join): the music under the clip, looped when shorter, cut and faded
+  out over its last second when longer; each effect at every cue of its type (a cue under 0.12 s after the last of
+  its type skipped), its last 50 ms faded, at half the music's level; limited to -1 dBFS, AAC 192k at 48 kHz.
 - **Tools** (tools/catalog.json, the Assistant and helm mcp): `code_styles` (GET …/code/styles), `make_code_shot`
   (POST …/code/shots; the Assistant's `magic_run` card when the plan asks, as Upscale), `code_shot_go` (POST
   …/runs/{run_id}/code, no card: the shot was already approved), `edit_code_shot` (POST …/takes/{take_id}/code-edit;

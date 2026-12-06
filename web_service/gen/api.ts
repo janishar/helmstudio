@@ -5760,7 +5760,7 @@ export interface components {
             /** @description from 1.137, a code shot's plan only */
             code?: components["schemas"]["RunPlanCode"];
         };
-        /** @description from 1.137: a code shot's cost (contracts/README.md, Code shots: cost). The Generate key shows `≈ <write_s + render_s> · <tokens>`, or `render ≈ <render_s> · <tokens>` once render_s is over 600 */
+        /** @description from 1.137: a code shot's cost (contracts/README.md, Code shots: cost). The Generate key shows `≈ <write_s + sound_s + render_s> · <tokens>`, or `render ≈ <render_s> · <tokens>` once render_s is over 600 */
         RunPlanCode: {
             /** @description writing and stills (0: a re-render) */
             write_s: number;
@@ -5774,6 +5774,8 @@ export interface components {
             peak_gb: number;
             /** @description why it cannot run (`No render runner`, `Over 20 min`, `3D needs a GPU host`); null when it can */
             fits: string | null;
+            /** @description plan 59 phase 6: the Sound chip's music and effects runs (0 or absent: Off); the key's total adds it */
+            sound_s?: number;
         };
         /**
          * @description a look: one of the caller's own (a UUID) or a starter look `<family>/<pack look id>` (stable across hosts)
@@ -5901,13 +5903,15 @@ export interface components {
             /** @description from 1.137, a code shot's run only (absent otherwise; contracts/README.md, Code shots: the writer) */
             code?: components["schemas"]["RunCode"];
         };
-        /** @description from 1.137: where a code shot is. `write`, `preview`, `fix` and `wait` are held (status queued, no host, no position: the dispatcher never releases it); `render` is a normal run of env code */
+        /** @description from 1.137: where a code shot is. `write`, `preview`, `fix`, `wait` and `sound` are held (status queued, no host, no position: the dispatcher never releases it); `render` is a normal run of env code */
         RunCode: {
             /**
-             * @description wait: Stills first, waiting for Render or Fix (POST …/runs/{run_id}/code)
+             * @description wait: Stills first, waiting for Render or Fix (POST …/runs/{run_id}/code); sound (plan 59 phase 6): its music and effects runs work (runs of the same session), then it renders
              * @enum {string}
              */
-            step: "write" | "preview" | "fix" | "wait" | "render";
+            step: "write" | "preview" | "fix" | "wait" | "sound" | "render";
+            /** @description plan 59 phase 6: the Sound chip (absent: off) */
+            sound?: components["schemas"]["CodeSound"];
             /** @description fix rounds done; after 3 only Render */
             round: number;
             /** @description shots over 60 s: the segment being written */
@@ -5929,6 +5933,8 @@ export interface components {
                 done: number;
                 of: number;
             };
+            /** @description plan 59 phase 6: its music and effects runs (Stop stops them too) */
+            sound_runs?: string[];
             /** @description plan 59 phase 4: a shot that failed while it was written kept its page (Token budget spent; from phase 5 a page error too): {action: fix, note} makes a new shot from it; absent otherwise */
             kept?: boolean;
         };
@@ -6328,7 +6334,14 @@ export interface components {
              * @description the run that wrote its bundle (Download code, Edit)
              */
             run_id: string;
+            /** @description plan 59 phase 6: the Sound chip it was made with (absent: off) */
+            sound?: components["schemas"]["CodeSound"];
         };
+        /**
+         * @description plan 59 phase 6: a code shot's sound from our models (contracts/README.md, Code shots: sound): off, music (the style's music line, fitted to the length) or music_effects (and its sound effects at the page's cues)
+         * @enum {string}
+         */
+        CodeSound: "off" | "music" | "music_effects";
         /** @description from 1.137: GET /v1/studio/takes/{take_id}/code */
         TakeCodeBundle: {
             /** @description the bundle's manifest.json (contracts/code/manifest.schema.json) */
@@ -6366,6 +6379,8 @@ export interface components {
             }[];
             /** @description plan 59 phase 5: the style's own Stills first default (its manifest's); absent: on for 3d and shots over 20 s */
             stills_first?: boolean;
+            /** @description plan 59 phase 6: what its Sound chip can make (absent or empty: Off only) */
+            sound?: ("music" | "effects")[];
         };
         CodeStyleList: {
             styles: components["schemas"]["CodeStyle"][];
@@ -6414,6 +6429,8 @@ export interface components {
             length_s?: number;
             /** @description wait at the stills for Render or Fix; absent: the style's default, else on for 3D and shots over 20 s */
             stills_first?: boolean;
+            /** @description plan 59 phase 6: music (and effects) from our models after it is written; absent: off */
+            sound?: components["schemas"]["CodeSound"];
             /** @description absent: the Assistant's model */
             writer?: components["schemas"]["CodeWriter"];
             /** @description absent: random */
@@ -6455,6 +6472,8 @@ export interface components {
             length_s?: number;
             /** @description with change only: wait at the stills; absent: on for 3D and shots over 20 s */
             stills_first?: boolean;
+            /** @description plan 59 phase 6: absent: the take's; at the take's length its music and effects are used again */
+            sound?: components["schemas"]["CodeSound"];
             /** @description answer the RunPlan (with code) and make nothing */
             plan?: boolean;
         };

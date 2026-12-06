@@ -1114,8 +1114,8 @@ func TestMCPCodeShots(t *testing.T) { // API 1.137 (contracts/README.md, Code sh
 		t.Fatalf("plan %v %s", out, text(res))
 	}
 	res, out = call(t, cs, "make_code_shot", map[string]any{"style": "cutline", "prompt": "titles", "length_s": 4,
-		"texts": map[string]any{"title": "Hi"}, "stills_first": true})
-	if res.IsError || out["id"] != "r9" || fmt.Sprint(body) != "map[length_s:4 prompt:titles stills_first:true style:cutline texts:map[title:Hi]]" {
+		"texts": map[string]any{"title": "Hi"}, "stills_first": true, "sound": "music_effects"})
+	if res.IsError || out["id"] != "r9" || fmt.Sprint(body) != "map[length_s:4 prompt:titles sound:music_effects stills_first:true style:cutline texts:map[title:Hi]]" {
 		t.Fatalf("make %v %s (sent %v)", out, text(res), body)
 	}
 	// wait_run returns at the stills: the shot waits for code_shot_go
@@ -1134,8 +1134,8 @@ func TestMCPCodeShots(t *testing.T) { // API 1.137 (contracts/README.md, Code sh
 		w.WriteHeader(http.StatusAccepted)
 		fmt.Fprint(w, `{"id":"r10","session_id":"s1","workflow_id":"code-shot","status":"queued","code":{"step":"write","writer":null}}`)
 	}
-	res, out = call(t, cs, "edit_code_shot", map[string]any{"take_id": "t1", "fps": 60})
-	if res.IsError || out["id"] != "r10" || fmt.Sprint(body) != "map[fps:60]" {
+	res, out = call(t, cs, "edit_code_shot", map[string]any{"take_id": "t1", "fps": 60, "sound": "off"})
+	if res.IsError || out["id"] != "r10" || fmt.Sprint(body) != "map[fps:60 sound:off]" {
 		t.Fatalf("edit %v %s (sent %v)", out, text(res), body)
 	}
 }

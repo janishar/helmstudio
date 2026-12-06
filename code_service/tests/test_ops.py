@@ -55,6 +55,8 @@ def ws(tmp_path, monkeypatch):
             return {"slot": 0, "path": str(p)}
         if op == "drop":
             return {"dropped": True}
+        if op == "page" and args.get("mode") == "events":
+            return {"events": [{"t": 0.5, "type": "hit"}], "errors": []}
         return {"bytes": 0}
 
     monkeypatch.setattr(agent_client, "call", call)
@@ -116,6 +118,7 @@ async def test_open_write_read_pack_drop(ws, tmp_path):
     assert not list(ops.MANIFEST.iter_errors(manifest))
     assert manifest["inputs"][0]["path"] == "inputs/logo.png" and manifest["options_schema"]
     assert packed["manifest"]["files"] == len(manifest["files"]) and "GUIDE.md" not in str(manifest["files"])
+    assert manifest["events"] == [{"t": 0.5, "type": "hit"}]  # plan 59 phase 6: the page's cues
     assert await ws.handle(req("drop", run)) == {"dropped": True}
     assert await ws.handle(req("drop", run)) == {"dropped": False}
 
@@ -244,3 +247,18 @@ async def test_a_3d_style_gets_three_js(ws, tmp_path, monkeypatch):
     got = await ws.handle(req("open", run, style=STYLE | {"name": "foldstage"}, helm=HELM | {"dim": "3d"}))
     names = {f["path"] for f in got["files"]}
     assert {"lib/three.module.min.js", "foldstage.js", "fonts/Nunito-Bold.ttf"} <= names
+
+
+async def test_a_page_that_fails_at_pack_packs_without_cues(ws, monkeypatch):
+    run = str(uuid.uuid4())
+    await open_run(ws, run)
+    real = agent_client.call
+
+    async def call(op, timeout=30, **args):
+        if op == "page":
+            raise agent_client.AgentError("events: stopped (wall)")
+        return await real(op, timeout, **args)
+
+    monkeypatch.setattr(agent_client, "call", call)
+    packed = await ws.handle(req("pack", run, writer=None, style=STYLE))
+    assert "events" not in json.loads(ws.store.put_keys[packed["manifest_key"]])

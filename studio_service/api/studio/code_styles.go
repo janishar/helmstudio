@@ -24,6 +24,39 @@ type codeStyle struct {
 	Tokens      map[string]int   `json:"tokens"`
 	DrawMS      *float64         `json:"draw_ms,omitempty"`
 	StillsFirst *bool            `json:"stills_first,omitempty"`
+	Sound       *codeStyleSound  `json:"sound,omitempty"` // plan 59 phase 6
+}
+
+// codeStyleSound is a style's sound line (plan 59 phase 6): the music model's style, the int option that is its BPM,
+// and an effect's prompt per cue type of the page's window.EV.
+type codeStyleSound struct {
+	Music     string            `json:"music"`
+	BPMOption string            `json:"bpm_option,omitempty"`
+	Effects   map[string]string `json:"effects"`
+}
+
+var cueTypeRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+
+// soundProblem is why a style's sound can't be used, or "".
+func soundProblem(st codeStyle) string {
+	sd := st.Sound
+	if sd == nil {
+		return ""
+	}
+	if sd.Music == "" || len([]rune(sd.Music)) > 400 || len(sd.Effects) > 6 {
+		return "style " + st.Name + ": sound needs music (up to 400 characters) and at most 6 effects"
+	}
+	for cue, prompt := range sd.Effects {
+		if !cueTypeRe.MatchString(cue) || prompt == "" || len([]rune(prompt)) > 200 {
+			return "style " + st.Name + ": effect " + cue + " needs a cue name and a prompt up to 200 characters"
+		}
+	}
+	if sd.BPMOption != "" && !slices.ContainsFunc(st.Options, func(o map[string]any) bool {
+		return o["name"] == sd.BPMOption && o["type"] == "int"
+	}) {
+		return "style " + st.Name + ": bpm_option " + sd.BPMOption + " is not an int option"
+	}
+	return ""
 }
 
 const (
@@ -57,6 +90,9 @@ func codeStylesProblem(m *manifest) string {
 			return "each style needs a name of its own, title, for, dim 2d or 3d, at most 12 options, 6 inputs, 6 texts"
 		}
 		seen[st.Name] = true
+		if why := soundProblem(st); why != "" {
+			return why
+		}
 	}
 	return ""
 }

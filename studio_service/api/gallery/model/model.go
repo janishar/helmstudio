@@ -47,9 +47,11 @@ const TakeCols = `t.id::text, t.kind, t.source, t.title, t.key, t.content_type, 
 	t.batch_id::text, t.video, t.legacy, t.frame_of, t.export, t.audio, t.source_map, t.thumb, t.tool, t.sound,
 	t.stack_id::text, ` + PlaceCol + `, ` + CodeCol
 
-// CodeCol is a code shot take's Take.code from takes aliased t (API 1.137): its run's style, dim, writer and tokens.
+// CodeCol is a code shot take's Take.code from takes aliased t (API 1.137): its run's style, dim, writer and tokens
+// (plan 59 phase 6: and its sound, absent when off).
 const CodeCol = `(SELECT jsonb_build_object('style', r.code->'style', 'title', r.code->'title', 'dim', r.code->'dim', 'writer', r.code->'writer',
-		'tokens', coalesce((r.code->>'tokens_in')::int, 0) + coalesce((r.code->>'tokens_out')::int, 0), 'run_id', r.id)
+		'tokens', coalesce((r.code->>'tokens_in')::int, 0) + coalesce((r.code->>'tokens_out')::int, 0), 'run_id', r.id,
+		'sound', r.code->'sound')
 		FROM runs r WHERE r.id = t.run_id AND r.code IS NOT NULL)`
 
 // PlaceCol is a take's place from takes aliased t (API 1.126; contracts/README.md, Places): a pipeline take's batch,

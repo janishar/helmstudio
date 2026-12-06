@@ -241,8 +241,11 @@ def render(ctx, params: dict, inputs: dict) -> dict:
         style_ms = float(manifest.get("draw_ms", 0))
         asyncio.run(Draw(ctx, ch, site, w, h, fps, mp, style_ms, min(n, len(pending)), dim).run(pending))
     shot = ch.join(tmp / "shot.mp4")
-    if params["music"]:
-        shot = chunks.mux(shot, params["music"][0]["audio"]["data"], seconds, tmp)
+    # plan 59 phase 6: the music and the effects at the page's cues (packed at its length; scaled if another is asked)
+    music = params["music"][0]["audio"]["data"] if params["music"] else None
+    scale = seconds / manifest["duration_s"] if manifest.get("duration_s") else 1.0
+    effects = chunks.cue_effects(params.get("effects") or [], manifest.get("events") or [], scale)
+    shot = chunks.mux(shot, music, seconds, tmp, effects)
     ch.drop()
     shutil.rmtree(site, ignore_errors=True)
     (tmp / "bundle.zip").unlink(missing_ok=True)

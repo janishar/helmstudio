@@ -98,7 +98,14 @@
         "out": 20000
       },
       "draw_ms": 6,
-      "stills_first": false
+      "stills_first": false,
+      "sound": {
+        "music": "1960s crime caper soundtrack, baritone sax riff, hammond organ, tight snare, finger snaps, electric bass, instrumental",
+        "bpm_option": "tempo",
+        "effects": {
+          "hit": "rubber stamp thud on paper"
+        }
+      }
     },
     {
       "name": "brushtale",
@@ -194,7 +201,14 @@
         "in": 80000,
         "out": 20000
       },
-      "draw_ms": 8
+      "draw_ms": 8,
+      "sound": {
+        "music": "erhu and pipa duet, slow 66 bpm, soft low strings drone, distant temple bells, instrumental, calm",
+        "effects": {
+          "brush": "brush sweeping on rice paper",
+          "seal": "single temple bell far away"
+        }
+      }
     },
     {
       "name": "hand-crank",
@@ -304,7 +318,14 @@
         "in": 80000,
         "out": 20000
       },
-      "draw_ms": 8
+      "draw_ms": 8,
+      "sound": {
+        "music": "1920s theatre pit band, upright piano, clarinet, muted cornet, tuba, brushed snare, 104 bpm, instrumental",
+        "effects": {
+          "card": "wood block knock",
+          "cut": "old film projector click"
+        }
+      }
     },
     {
       "name": "foldstage",
@@ -401,7 +422,14 @@
         "in": 120000,
         "out": 30000
       },
-      "draw_ms": 40
+      "draw_ms": 40,
+      "sound": {
+        "music": "chamber music for a picture book, harp, clarinet, bassoon, light hand percussion, 84 bpm, instrumental, gentle",
+        "effects": {
+          "creak": "old book spine creak",
+          "snap": "card stock snapping upright"
+        }
+      }
     },
     {
       "name": "tabletop",
@@ -505,7 +533,14 @@
         "in": 120000,
         "out": 30000
       },
-      "draw_ms": 30
+      "draw_ms": 30,
+      "sound": {
+        "music": "cheerful steel drums, nylon guitar, shaker, light synth arpeggio, 118 bpm, instrumental",
+        "effects": {
+          "ratchet": "wind-up toy ratchet",
+          "lights": "small light switch click"
+        }
+      }
     }
   ]
 }

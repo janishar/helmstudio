@@ -252,7 +252,8 @@ func Run() error {
 	projector.Workflows = runners // names a take's workflow and model
 	projector.RemoteOn = env.RemoteModels
 	projector.Store = module.store
-	projector.Chain = module.settings.ChainUpscale // API 1.124: a draft's upscale when it succeeds
+	projector.Chain = module.settings.ChainUpscale  // API 1.124: a draft's upscale when it succeeds
+	projector.CodeSound = module.settings.CodeSound // plan 59 phase 6: a code shot's music and effects
 	projector.MountNatsJetStream(events)
 	workers.Go(func() { micro.NatsJetStreamConsume(ctx, client, messaging.ProjectorConsumer, events) })
 	pipelineEvents := &micro.NatsJetStreamGroup{}

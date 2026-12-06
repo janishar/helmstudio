@@ -31,3 +31,9 @@ As built in phase 5 (style packs, board frame 6):
 - **Pack menu** (ContextMenu on the row): **Enable** or **Disable**, then **Remove…** for yours.
 - **Pack aside**: the title and the on/off switch, the description, rows Version, Author, Licence, Folder, then **Styles** with the count at the right and one line per style: its thumb (72 × 40, 6px corners), the title (13px/600), the "2D" / "3D" tag (3D on `a2` / `on2`).
 - **The five styles' thumbs** are stills of their own starter pages (480 × 270 WebP): Cutline, Brushtale, Hand Crank, Foldstage, Tabletop.
+
+As built in phase 6 (sound from our models):
+
+- **Sound chip** (Create's composer after Length; the Edit dialog's chip row after the length chip): a ChipPop whose chip says what it makes, "No sound", "Music" or "Music + effects"; its popup is the heading "Sound" and three `opt` rows, **Off**, **Music**, **Music + effects**, one pressed; a pick the style can't make is disabled (`CodeStyle.sound`). Off by default in Create; in Edit the take's own, sent only when changed.
+- **While it runs**: the run strip gets a **Sound** step between Fixing and Rendering, only for a shot with sound; while its music and effects runs work it reads "Sound 1/2" with the step bar. Those runs are normal runs of the session: their takes go to the Gallery, not Create's strip.
+- **Made with**: a code take made with sound has the row Sound ("Music", "Music + effects"). A part that could not be made leaves the run's note ("No music: …"); the shot still renders.

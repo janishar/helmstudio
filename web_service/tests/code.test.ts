@@ -1,10 +1,12 @@
 // Code shots in Create (lib/code.ts; docs/mock/CodeShots.dc.html frames 1-4): the cost line keeps the render time
 // for long shots, Stills first's default and override, sets and rules, credits as "Role: Name", the body sent; Edit
-// (plan 59 phase 4, frame 5): the take's form from its manifest, the style off, the body (a cleared text clears).
+// (plan 59 phase 4, frame 5): the take's form from its manifest, the style off, the body (a cleared text clears);
+// Sound (plan 59 phase 6): what a style can make, the body, the cost, the step chip.
 import { describe, expect, it } from "vitest";
 import type { S } from "@/lib/api";
 import {
   NEW_FORM,
+  chainedRuns,
   codeStepText,
   costText,
   editBody,
@@ -22,6 +24,9 @@ import {
   optionRules,
   pickOption,
   shotBody,
+  soundFits,
+  soundOf,
+  soundText,
   stillTime,
   stillsOn,
   tokensText,
@@ -311,5 +316,69 @@ describe("Edit (plan 59 phase 4)", () => {
     expect(isCodeTake({ workflow_id: "code-shot" })).toBe(true);
     expect(isCodeTake({ made_with: { workflow_id: "qwen-image" } })).toBe(false);
     expect(isCodeTake({})).toBe(false);
+  });
+});
+
+describe("Sound (plan 59 phase 6)", () => {
+  const both = style({ sound: ["music", "effects"] });
+  const music = style({ sound: ["music"] });
+  const none = style();
+  it("offers what the style can make; a pick it can't is sent as the most it can", () => {
+    expect([
+      soundFits("music_effects", both),
+      soundFits("music_effects", music),
+      soundFits("music", none),
+    ]).toEqual([true, false, false]);
+    expect([soundOf("music_effects", music), soundOf("music", none), soundOf("off", both)]).toEqual(
+      ["music", "off", "off"],
+    );
+    expect([soundText("off"), soundText("music_effects")]).toEqual(["No sound", "Music + effects"]);
+  });
+  it("is sent only when on; off is the default", () => {
+    expect(shotBody(both, form()).sound).toBeUndefined();
+    expect(shotBody(both, form({ sound: "music_effects" })).sound).toBe("music_effects");
+    expect(shotBody(music, form({ sound: "music_effects" })).sound).toBe("music");
+    expect(shotBody(none, form({ sound: "music" })).sound).toBeUndefined();
+  });
+  it("adds its runs to the whole time; the step chip counts them", () => {
+    const c = {
+      write_s: 90,
+      render_s: 90,
+      tokens: 90000,
+      budget: 300000,
+      workers: 8,
+      peak_gb: 4,
+      fits: null,
+    };
+    expect(costText({ ...c, sound_s: 120 })).toBe("≈ 5 min · 90k tokens");
+    const r = {
+      code: {
+        step: "sound",
+        round: 0,
+        style: { pack: "p", name: "n", version: "1" },
+        tokens_in: 0,
+        tokens_out: 0,
+        budget: 0,
+        writer: null,
+        sound: "music",
+      } as S<"RunCode">,
+      progress: {
+        node: "render",
+        step: 1,
+        of: 2,
+        phase: "Sound 1/2",
+        phase_id: "sound",
+      } as S<"RunProgress">,
+    };
+    expect(codeStepText(r, "Sound", "sound")).toBe("Sound 1/2");
+  });
+  it("its chained runs are known from the session's shots", () => {
+    const runs = [{ code: { sound_runs: ["m", "e"] } }, { code: undefined }, {}] as never;
+    expect([...chainedRuns(runs)]).toEqual(["m", "e"]);
+    expect(chainedRuns(null).size).toBe(0);
+  });
+  it("an Edit sends it only when changed", () => {
+    expect(editBody(none, form(), "").sound).toBeUndefined();
+    expect(editBody(none, form(), "", false, "off").sound).toBe("off");
   });
 });

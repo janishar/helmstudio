@@ -397,9 +397,12 @@ stages:
                rules: [{when: "frames < fps * 2", error: "Under 2 s"}, {when: "frames > fps * 1200", error: "Over 20 min"}]}
       music: {type: rows, label: Music, default: [], min: 0, max: 1,
               item: {audio: {type: media, label: Music, default: null, accepts: [audio], max_s: 1200}}}
+      effects: {type: rows, label: Effects, default: [], min: 0, max: 6,
+                item: {audio: {type: media, label: Effect, default: null, accepts: [audio], max_s: 30},
+                       type: {type: string, label: Cue, default: "", max: 32}}}
       fail_chunk: {type: int, label: Fail chunk, default: 0, min: 0, max: 64}
     phases: [{id: write, label: Writing}, {id: preview, label: Preview}, {id: fix, label: Fixing},
-             {id: render, label: Rendering}]
+             {id: sound, label: Sound}, {id: render, label: Rendering}]
     peak_gb: "0.01"
 # The fake family takes LoRAs (registry models[].lora): exactly the modules the contract LoRA fixtures
 # (contracts/fixtures/loras) name, so they fit echo on a stack without a GPU. Family detection prefers a family a

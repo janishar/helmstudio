@@ -64,6 +64,12 @@ cross-fades; a copy of a real film's titles.
 Texts: `title`, and `credits` (one line each, `Role: Name`). Inputs: `logo` (a picture, under the title), `music`
 (its beats may replace the tempo grid when you have them).
 
+## Sound
+
+Ask for: a 1960s crime caper band (baritone sax riff, hammond organ, tight snare, finger snaps, electric bass) at
+the Tempo. Names change on the riff's first note; the title lands on the closing chord. The Sound chip plays a
+stamp's thud at each `window.EV` cue of type `hit`. Keep that type; a new kind of moment gets no sound.
+
 ## Build
 
 - `setup()` reads `helm.json`, loads the font and the logo, gives every scene its seed, bars, spot and ink nudges,

@@ -163,6 +163,13 @@ func (s *Service) codeEdit(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	if p.write.Writer == nil {
 		state.Style = m.Style // a re-render keeps the bundle's style and version
 	}
+	if p.sound != nil { // plan 59 phase 6: the take's sound takes are used again where they still fit
+		p.sound.Seed = m.Seed
+		state.SoundPlan, state.SoundTakes = p.sound, src.state.SoundTakes
+	}
+	if snd := cmp.Or(deref(body.Sound), src.state.Sound); snd != "off" {
+		state.Sound = snd
+	}
 	run, copied, err := s.holdCode(ctx, tx, caller, sid, req, p.write, state, func(runID string) ([]message.CodeInput, error) {
 		return s.copyEditInputs(ctx, src.run, m, runID)
 	})
@@ -234,6 +241,22 @@ func (s *Service) planCodeEdit(ctx context.Context, tx pgx.Tx, src codeFrom, m c
 	}
 	out.frames = max(2*fps, int(math.Round(seconds*float64(fps))))
 	out.seconds = float64(out.frames) / float64(fps)
+	// plan 59 phase 6: the take's sound unless asked; the style's line, else (its pack off) the one it was made with
+	sound := st
+	if sound.Sound == nil && onErr == nil {
+		sound.Sound = on.Style.Sound
+	}
+	was, fromWas := src.state.SoundPlan, false
+	if sound.Sound == nil && was != nil && was.Music != "" {
+		sound.Sound, fromWas = &codeStyleSound{Music: was.Music, Effects: was.Effects}, true
+	}
+	if out.sound, err = planSound(&sound, st.Title, cmp.Or(deref(body.Sound), src.state.Sound), opts, out.seconds,
+		manifestMusic(m)); err != nil {
+		return out, err
+	}
+	if out.sound != nil && fromWas {
+		out.sound.BPM = was.BPM // its BPM option is not known with the pack off
+	}
 	if body.Change != nil {
 		out.stillsFirst = st.Dim == "3d" || out.seconds > codeStillsS
 		if body.StillsFirst != nil {
@@ -265,6 +288,17 @@ func (s *Service) planCodeEdit(ctx context.Context, tx pgx.Tx, src codeFrom, m c
 		out.write.Budget = message.CodeBudget{Tokens: codeBudget(out.seconds), Calls: codeCalls, Rounds: codeRounds}
 	}
 	return out, nil
+}
+
+// manifestMusic is the take a bundle's `music` audio input came from (nil: none).
+func manifestMusic(m codeManifest) *string {
+	for _, in := range m.Inputs {
+		if name, _, _ := strings.Cut(path.Base(in.Path), "."); name == "music" && in.Kind == "audio" && in.TakeID != "" {
+			id := in.TakeID
+			return &id
+		}
+	}
+	return nil
 }
 
 func hasOption(st codeStyle, name string) bool {

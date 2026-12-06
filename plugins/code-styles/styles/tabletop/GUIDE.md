@@ -87,3 +87,6 @@ Text: `place` (the place name on the banner).
 Ask for: cheerful steel drums, nylon guitar, shaker, a light synth arpeggio (about 118 bpm). Set Hold so a world step
 lands on an eighth note at the music's tempo; the lights wave follows its beats. Effects: a wind-up toy's ratchet, a
 small train whistle, a distant busy square, sped up while time runs fast.
+
+The Sound chip plays an effect at each `window.EV` cue of these types: `ratchet`, `lights`. Keep them; a new kind of moment
+gets no sound.

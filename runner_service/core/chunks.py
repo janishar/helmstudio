@@ -192,25 +192,96 @@ class Chunks:
         return out
 
 
-def mux(video: Path, audio: bytes, seconds: float, tmp: Path) -> Path:
-    """The music under the clip: cut to its length, faded out over its last second when the music is longer,
-    silence after it when shorter (AAC 192k); the picture copied."""
-    src, out = tmp / "music.in", tmp / "shot.music.mp4"
-    if shutil.disk_usage(tmp).free < video.stat().st_size + len(audio) + SPARE:
+RATE = 48000  # the shot's sound
+CUE_GAP = 0.12  # a cue this soon after the last one of its type is skipped (s)
+FX_GAIN = 0.5  # effects at half the music's level
+FX_FADE = 0.05  # each effect's last seconds faded out
+MAX_CUES = 2000  # the manifest's events cap
+
+
+def cue_effects(rows: list, events: list, scale: float = 1.0) -> list[tuple[bytes, list[float]]]:
+    """Plan 59 phase 6: each `effects` row ({audio: {data}, type}) with the times of the page's cues of its type
+    (manifest `events`, scaled to the shot's length); rows no cue names are left out."""
+    out = []
+    for row in rows:
+        times = [float(e["t"]) * scale for e in events if e.get("type") == row.get("type")]
+        if times:
+            out.append((row["audio"]["data"], times))
+    return out
+
+
+def cue_times(times: list[float], seconds: float) -> list[float]:
+    """An effect's cues kept: inside the shot, in order, none within CUE_GAP of the last kept."""
+    out: list[float] = []
+    for t in sorted(times):
+        if 0 <= t < seconds and (not out or t - out[-1] >= CUE_GAP):
+            out.append(t)
+    return out
+
+
+def mux(
+    video: Path, audio: bytes | None, seconds: float, tmp: Path, effects: list[tuple[bytes, list[float]]] = ()
+) -> Path:
+    """The sound under the clip (contracts/README.md, Code shots: sound), one ffmpeg graph: the music looped when
+    shorter, cut when longer, faded out over its last second unless it fits (silence without one); each effect at its
+    cues (cue_times; its last FX_FADE faded, at FX_GAIN), mixed over it; limited to -1 dBFS; AAC 192k at 48 kHz; the
+    picture copied. Without music or effects: the clip as it is. ponytail: a branch per cue (at most MAX_CUES), a
+    mix of them all; a premixed track if long cue lists prove slow."""
+    if not audio and not effects:
+        return video
+    out = tmp / "shot.music.mp4"
+    if shutil.disk_usage(tmp).free < video.stat().st_size + len(audio or b"") + sum(len(a) for a, _ in effects) + SPARE:
         raise RunError("music: Disk full")
-    src.write_bytes(audio)
-    try:
-        longer = media.probe(src)["seconds"] > seconds
-    except media.MediaError:
-        raise RunError("music: the audio take cannot be read") from None
-    fade = f",afade=t=out:st={max(0.0, seconds - 1):.3f}:d={min(1.0, seconds):.3f}" if longer else ""
-    r = subprocess.run([media.FFMPEG or "ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(src), "-map", "0:v",
-                        "-map", "1:a", "-c:v", "copy", "-af", f"apad{fade}", "-c:a", "aac", "-b:a", "192k", "-t",
-                        f"{seconds:.3f}", "-movflags", "+faststart", str(out)],
-                       capture_output=True, text=True, check=False, timeout=1800)  # fmt: skip
+    args, parts, mix = [media.FFMPEG or "ffmpeg", "-v", "error", "-y", "-i", str(video)], [], []
+    norm = f"aresample={RATE},aformat=sample_fmts=fltp:channel_layouts=stereo"
+    if audio:
+        src = tmp / "music.in"
+        src.write_bytes(audio)
+        try:
+            length = media.probe(src)["seconds"]
+        except media.MediaError:
+            raise RunError("music: the audio take cannot be read") from None
+        if length < seconds:
+            args += ["-stream_loop", "-1"]
+        args += ["-i", str(src)]
+        fade = (
+            f",afade=t=out:st={max(0.0, seconds - 1):.3f}:d={min(1.0, seconds):.3f}"
+            if abs(length - seconds) > 0.05
+            else ""
+        )
+        parts.append(f"[1:a]{norm},apad,atrim=0:{seconds:.3f}{fade}[m]")
+    else:
+        parts.append(f"anullsrc=r={RATE}:cl=stereo,atrim=0:{seconds:.3f},aformat=sample_fmts=fltp[m]")
+    mix.append("[m]")
+    n, left = (2 if audio else 1), MAX_CUES  # the next input's index (video 0, music 1)
+    for i, (data, times) in enumerate(effects):
+        kept = cue_times(times, seconds)[:left]
+        if not kept:
+            continue
+        left -= len(kept)
+        src = tmp / f"fx{i}.in"
+        src.write_bytes(data)
+        try:
+            d = media.probe(src)["seconds"]
+        except media.MediaError:
+            raise RunError("sound: an effect cannot be read") from None
+        args += ["-i", str(src)]
+        split = "".join(f"[e{i}_{j}]" for j in range(len(kept)))
+        fade = f",afade=t=out:st={max(0.0, d - FX_FADE):.3f}:d={min(FX_FADE, d):.3f}"
+        parts.append(f"[{n}:a]{norm},volume={FX_GAIN}{fade},asplit={len(kept)}{split}")
+        for j, t in enumerate(kept):
+            parts.append(f"[e{i}_{j}]adelay={round(t * 1000)}:all=1[d{i}_{j}]")
+            mix.append(f"[d{i}_{j}]")
+        n += 1
+    parts.append(f"{''.join(mix)}amix=inputs={len(mix)}:normalize=0:duration=first,alimiter=limit=0.891:level=false[a]")
+    (tmp / "sound.graph").write_text(";\n".join(parts))
+    r = subprocess.run([*args, "-/filter_complex", str(tmp / "sound.graph"), "-map", "0:v", "-map", "[a]", "-c:v",
+                        "copy", "-c:a", "aac", "-b:a", "192k", "-ar", str(RATE), "-t", f"{seconds:.3f}", "-movflags",
+                        "+faststart", str(out)], capture_output=True, text=True, check=False, timeout=1800)  # fmt: skip
     if r.returncode:
         raise RunError(f"music: muxing failed: {media.last_line(r.stderr)}")
-    src.unlink(missing_ok=True)
+    for f in [tmp / "music.in", tmp / "sound.graph", *tmp.glob("fx*.in")]:
+        f.unlink(missing_ok=True)
     return out
 
 

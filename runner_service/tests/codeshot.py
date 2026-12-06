@@ -82,7 +82,7 @@ def put_bundle(ctx: Ctx, data: bytes, run_id: str = RUN) -> str:
 
 def params(key: str, **over) -> dict:
     return {"bundle": key, "style": "", "options": {}, "width": 1280, "height": 720, "fps": 24, "frames": 96,
-            "music": []} | over  # fmt: skip
+            "music": [], "effects": []} | over  # fmt: skip
 
 
 def frames(mp4: Path, size: tuple[int, int] = (160, 90)):

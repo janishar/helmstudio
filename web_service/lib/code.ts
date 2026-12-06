@@ -50,7 +50,26 @@ export type CodeForm = {
   writer: S<"CodeWriter"> | null;
   /** "" is random */
   seed: string;
+  /** plan 59 phase 6: the Sound chip */
+  sound: Sound;
 };
+
+/** The Sound chip's values (contracts: CodeSound) and their words. */
+export type Sound = S<"CodeSound">;
+export const SOUNDS: [Sound, string][] = [
+  ["off", "Off"],
+  ["music", "Music"],
+  ["music_effects", "Music + effects"],
+];
+/** The chip's text: what it makes. */
+export const soundText = (v: Sound) =>
+  v === "off" ? "No sound" : SOUNDS.find((x) => x[0] === v)![1];
+/** Whether the style can make v (CodeStyle.sound: music, effects). */
+export const soundFits = (v: Sound, s?: Pick<Style, "sound">) =>
+  v === "off" || (v === "music" ? !!s?.sound?.includes("music") : !!s?.sound?.includes("effects"));
+/** The sound a shot is sent with: the pick, or the most of it the style can make. */
+export const soundOf = (v: Sound, s?: Pick<Style, "sound">): Sound =>
+  soundFits(v, s) ? v : soundFits("music", s) ? "music" : "off";
 
 export const NEW_FORM: CodeForm = {
   style: "",
@@ -65,6 +84,7 @@ export const NEW_FORM: CodeForm = {
   stills: null,
   writer: null,
   seed: "",
+  sound: "off",
 };
 
 export const styleId = (s: Pick<Style, "pack" | "name">) => `${s.pack}/${s.name}`;
@@ -101,7 +121,7 @@ export function tokensText(n: number) {
 export const costText = (c: S<"RunPlanCode">) =>
   c.render_s > 600
     ? `render ≈ ${durText(c.render_s)} · ${tokensText(c.tokens)} tokens`
-    : `≈ ${durText(c.write_s + c.render_s)} · ${tokensText(c.tokens)} tokens`;
+    : `≈ ${durText(c.write_s + (c.sound_s ?? 0) + c.render_s)} · ${tokensText(c.tokens)} tokens`;
 
 /** What an option's control holds now. */
 export const optionRaw = (p: Param, f: CodeForm): Raw => f.options[p.name] ?? toRaw(p.default, p);
@@ -214,6 +234,7 @@ export function shotBody(
     fps: f.fps as S<"CodeShot">["fps"],
     length_s: f.length,
     stills_first: stillsOn(f, s),
+    ...(soundOf(f.sound, s) !== "off" && { sound: soundOf(f.sound, s) }),
     ...(f.writer && { writer: f.writer }),
     ...(f.seed !== "" && Number.isFinite(Number(f.seed)) && { seed: Number(f.seed) }),
     ...(session && { session_id: session }),
@@ -236,10 +257,17 @@ export function codeStepText(
   const c = run.code;
   if (!c) return title;
   if (c.step === "wait") return `${title} · waiting`;
+  // plan 59 phase 6: "Sound 1/2", the chained runs ended of all
+  if (phase === "sound" && run.progress?.phase_id === "sound") return run.progress.phase ?? title;
   if (phase === "render" && run.progress?.chunk)
     return `${title} · chunk ${run.progress.chunk.k}/${run.progress.chunk.of}`;
   return title;
 }
+
+/** The chained sound runs of the session's code shots (Run.code.sound_runs, plan 59 phase 6): parts of their shot,
+ * so Create neither follows their workflow nor puts them or their takes in the strip (the Gallery keeps the takes). */
+export const chainedRuns = (runs: Pick<S<"Run">, "code">[] | null) =>
+  new Set((runs ?? []).flatMap((r) => r.code?.sound_runs ?? []));
 
 /** A still's time on its tile: "0:04", "0:00.5". */
 export function stillTime(t: number) {
@@ -320,8 +348,15 @@ export function editForm(m: CodeManifest, s: Style): CodeForm {
 }
 
 /** POST …/takes/{id}/code-edit's body: every text as shown (an emptied one clears), the options, size, fps and
- * length; the change only when there is one (none: a re-render, 0 tokens). */
-export function editBody(s: Style, f: CodeForm, change: string, plan = false): S<"CodeEdit"> {
+ * length; the change only when there is one (none: a re-render, 0 tokens); the sound only when changed (absent: the
+ * take's). */
+export function editBody(
+  s: Style,
+  f: CodeForm,
+  change: string,
+  plan = false,
+  sound?: Sound,
+): S<"CodeEdit"> {
   const texts: Record<string, string | string[]> = {};
   for (const t of s.texts) {
     const v = f.texts[t.name];
@@ -339,6 +374,7 @@ export function editBody(s: Style, f: CodeForm, change: string, plan = false): S
     height: f.height as S<"CodeEdit">["height"],
     fps: f.fps as S<"CodeEdit">["fps"],
     length_s: f.length,
+    ...(sound && { sound }),
     ...(plan && { plan: true }),
   };
 }

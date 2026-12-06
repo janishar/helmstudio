@@ -513,6 +513,20 @@ def upscale(ctx, params: dict, inputs: dict) -> dict:
                       "stream": mp4.stream(w, h, fps)}}  # fmt: skip
 
 
+def cues(ctx, bundle: str, tmp) -> list:
+    """The page's cues from the manifest beside the bundle (plan 59 phase 6), as the real render reads them from the
+    bundle; none when it can't be read."""
+    if not bundle.endswith("/bundle.zip"):
+        return []
+    try:
+        got = ctx._call(
+            ctx.store.download(bundle[: -len("bundle.zip")] + "manifest.json", tmp / "manifest.json", 1 << 20)
+        )
+        return json.loads((tmp / "manifest.json").read_text()).get("events") or [] if got else []
+    except Exception:  # noqa: BLE001  (a fake: no cues)
+        return []
+
+
 # a code render made to fail once (contract tests write <run_id> holding the chunk's number; the fake reads and removes it)
 FAIL_ONCE = Path("/tmp/echo-code-fail")
 
@@ -551,7 +565,10 @@ def code(ctx, params: dict, inputs: dict) -> dict:
             raise RunError(f"{ctx.node}: Chunk {k} failed: {media.last_line(done.stderr)}")
         ch.store(k)
     shot = ch.join(tmp / "shot.mp4")
-    if params["music"]:
-        shot = chunks.mux(shot, params["music"][0]["audio"]["data"], frames / fps, tmp)
+    music = params["music"][0]["audio"]["data"] if params["music"] else None
+    effects = chunks.cue_effects(
+        params.get("effects") or [], cues(ctx, params["bundle"], tmp) if params.get("effects") else []
+    )
+    shot = chunks.mux(shot, music, frames / fps, tmp, effects)
     ch.drop()
     return {"video": chunks.video_value(shot, ch)}

@@ -82,3 +82,6 @@ Texts: `title` (the cover), `captions` (one per spread). Input: `hero` (a pictur
 Ask for: chamber music for a picture book (harp, clarinet, bassoon, light hand percussion, about 84 bpm). The hero
 stands on a harp note; a page turn sits at a phrase's end. Effects: a page flip, card stock snapping, paper rustling,
 a book's spine creaking.
+
+The Sound chip plays an effect at each `window.EV` cue of these types: `creak`, `snap`. Keep them; a new kind of moment
+gets no sound.

@@ -538,6 +538,31 @@
           }
         },
         {
+          "name": "effects",
+          "type": "rows",
+          "label": "Effects",
+          "default": [],
+          "min": 0,
+          "max": 6,
+          "item": {
+            "audio": {
+              "type": "media",
+              "label": "Effect",
+              "default": null,
+              "accepts": [
+                "audio"
+              ],
+              "max_s": 30
+            },
+            "type": {
+              "type": "string",
+              "label": "Cue",
+              "default": "",
+              "max": 32
+            }
+          }
+        },
+        {
           "name": "fail_chunk",
           "type": "int",
           "label": "Fail chunk",
@@ -566,6 +591,10 @@
         {
           "id": "fix",
           "label": "Fixing"
+        },
+        {
+          "id": "sound",
+          "label": "Sound"
         },
         {
           "id": "render",

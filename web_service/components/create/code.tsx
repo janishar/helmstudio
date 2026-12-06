@@ -21,6 +21,7 @@ import {
   MAX_S,
   MIN_S,
   SIZES,
+  SOUNDS,
   costText,
   fixGuess,
   formWhy,
@@ -30,6 +31,9 @@ import {
   optionValues,
   pickOption,
   shotBody,
+  soundFits,
+  soundOf,
+  soundText,
   stillTime,
   stillsOn,
   styleId,
@@ -38,6 +42,7 @@ import {
   NEW_FORM,
   type CodeForm,
   type Credit,
+  type Sound,
 } from "@/lib/code";
 
 type Style = S<"CodeStyle">;
@@ -429,6 +434,7 @@ export function codeRows(take: Take, styles?: Style[] | null): [string, string][
     ["Style", `${title} · ${c.style.version}`],
     ["Writer", c.writer ? c.writer.model : "—"], // a re-render had none
     ["Tokens", tokensText(c.tokens)],
+    ...(c.sound ? [["Sound", soundText(c.sound)] as [string, string]] : []), // plan 59 phase 6
   ];
 }
 
@@ -648,8 +654,57 @@ export function LengthChip({
   );
 }
 
+/** The Sound chip and its popup (plan 59 phase 6): Off, Music, Music + effects; a pick the style can't make is
+ * greyed (Create's composer, Edit). */
+export function SoundChip({
+  id,
+  value,
+  style,
+  onChange,
+  open,
+  setOpen,
+}: {
+  id: string;
+  value: Sound;
+  style?: Pick<Style, "sound">;
+  onChange: (v: Sound) => void;
+  open: boolean;
+  setOpen: (id: string | null) => void;
+}) {
+  const shown = soundOf(value, style);
+  return (
+    <ChipPop
+      id={id}
+      label="Sound"
+      text={soundText(shown)}
+      open={open}
+      setOpen={setOpen}
+      width="w-60"
+    >
+      <span className="heading">Sound</span>
+      <div className="flex flex-col gap-1.5">
+        {SOUNDS.map(([v, words]) => (
+          <button
+            key={v}
+            type="button"
+            className="opt bevel text-[13px]"
+            aria-pressed={shown === v}
+            disabled={!soundFits(v, style)}
+            onClick={() => {
+              onChange(v);
+              setOpen(null);
+            }}
+          >
+            {words}
+          </button>
+        ))}
+      </div>
+    </ChipPop>
+  );
+}
+
 /** The composer of a code shot (frames 1-2): the style's inputs, the prompt, the chips (Code, the host, size, fps,
- * length, Stills first, All settings) and Generate with its cost, or why it cannot go. */
+ * length, Sound, Stills first, All settings) and Generate with its cost, or why it cannot go. */
 export function CodeComposer({
   style,
   form,
@@ -806,6 +861,14 @@ export function CodeComposer({
           value={form.length}
           onChange={(length) => setForm({ ...form, length })}
           open={pop === "code-length"}
+          setOpen={setPop}
+        />
+        <SoundChip
+          id="code-sound"
+          value={form.sound}
+          style={style}
+          onChange={(sound) => setForm({ ...form, sound })}
+          open={pop === "code-sound"}
           setOpen={setPop}
         />
         <span className="chip bevel inline-flex items-center gap-2 rounded-[10px] bg-s4">

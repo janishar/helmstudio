@@ -244,9 +244,16 @@ class Workspace:
 
     async def pack(self, req: dict, meta: dict, root: Path) -> dict:
         here = prefix(req["owner_id"], req["run_id"])
+        # plan 59 phase 6: the page's cues for its sound, read once more as packed; a page that fails here packs
+        # without them (the writer already checked it)
+        try:
+            events = (await agent_client.call("page", 40, run_id=req["run_id"], mode="events")).get("events") or []
+        except Exception as e:  # noqa: BLE001  (any failure only leaves the cues out)
+            log.info("pack %s: no cues: %s", req["run_id"], e)
+            events = []
         with tempfile.TemporaryDirectory() as tmp:
             zip_path = Path(tmp) / "bundle.zip"
-            manifest, body, size, sha = await asyncio.to_thread(build, req, meta, root, zip_path)
+            manifest, body, size, sha = await asyncio.to_thread(build, req, meta, root, zip_path, events)
             await self.store.upload(here + "bundle.zip", zip_path, "application/zip")
             await self.store.put(here + "manifest.json", body, "application/json")
         summary = {k: manifest[k] for k in ("width", "height", "fps", "duration_s", "dim")}
@@ -266,9 +273,11 @@ class Workspace:
         return got
 
 
-def build(req: dict, meta: dict, root: Path, zip_path: Path) -> tuple[dict, bytes, int, str]:
-    """The bundle at zip_path with its manifest.json (checked against code/manifest.schema.json): (manifest, its
-    bytes, the zip's size, the zip's SHA-256)."""
+def build(
+    req: dict, meta: dict, root: Path, zip_path: Path, events: list | None = None
+) -> tuple[dict, bytes, int, str]:
+    """The bundle at zip_path with its manifest.json (checked against code/manifest.schema.json; `events`: the page's
+    cues): (manifest, its bytes, the zip's size, the zip's SHA-256)."""
     helm = meta["helm"]
     listed = files.pack(root, helm, zip_path)
     manifest = {
@@ -298,6 +307,8 @@ def build(req: dict, meta: dict, root: Path, zip_path: Path) -> tuple[dict, byte
         manifest["segments"] = req["segments"]
     if meta.get("draw_ms") is not None:
         manifest["draw_ms"] = meta["draw_ms"]
+    if events:
+        manifest["events"] = events
     if bad := next(MANIFEST.iter_errors(manifest), None):
         raise Refused(f"Manifest: {bad.json_path}: {bad.message[:200]}")
     body = json.dumps(manifest, indent=1, ensure_ascii=False).encode()

@@ -105,7 +105,8 @@ func setup(t *testing.T) *env {
 	projector.MountNatsJetStream(e.events)
 	studio.NewProjector(pool).MountPipeline(e.events)
 	studio.NewProjector(pool).MountModels(e.events)
-	studio.NewProjector(pool).MountCode(e.events) // API 1.137: code shots' writer
+	codeProjector := studio.NewProjector(pool)
+	codeProjector.MountCode(e.events) // API 1.137: code shots' writer
 	signer := common.NewSigner("test-secret-0123456789", "http://kong", time.Hour)
 	router, err := network.NewRouter(nil)
 	if err != nil {
@@ -129,7 +130,8 @@ func setup(t *testing.T) *env {
 		return nil
 	}
 	e.service = studio.NewService(pool, signer, e.registry, cancel, e.store)
-	projector.Chain = e.service.ChainUpscale // API 1.124: a draft's upscale
+	projector.Chain = e.service.ChainUpscale      // API 1.124: a draft's upscale
+	codeProjector.CodeSound = e.service.CodeSound // plan 59 phase 6: a code shot's music and effects
 	e.gallery = gallery.NewService(pool, signer, e.store, e.registry, e.service.FindWorkflow)
 	e.gallery.SetOffers(e.service.Offerable)
 	e.gallery.SetMeasure(func(ctx context.Context, owner string, ids []string) string {

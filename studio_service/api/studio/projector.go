@@ -40,6 +40,8 @@ type Projector struct {
 	// Chain runs in the transaction that made a run terminal (API 1.124: a draft's upscale, Service.ChainUpscale); nil:
 	// none
 	Chain func(ctx context.Context, tx pgx.Tx, run model.Run) error
+	// CodeSound makes a packed code shot's chained sound runs (plan 59 phase 6: Service.CodeSound); nil: none made
+	CodeSound func(ctx context.Context, tx pgx.Tx, run model.Run, c *codeState) error
 }
 
 // NewProjector returns the projector writing through pool.

@@ -13,6 +13,7 @@ import {
   CodeMark,
   LengthChip,
   Rows,
+  SoundChip,
   fieldOf,
   useCodeStyles,
   usePlan,
@@ -28,9 +29,11 @@ import {
   optionRules,
   optionValues,
   pickOption,
+  soundOf,
   type CodeForm,
   type CodeManifest,
   type Credit,
+  type Sound,
 } from "@/lib/code";
 import type { Raw } from "@/lib/workflow";
 
@@ -48,9 +51,9 @@ export function CodeEdit({
   change: boolean;
   onClose: () => void;
 }) {
-  const [got, setGot] = useState<{ m: CodeManifest; thumb?: string } | { error: string } | null>(
-    null,
-  );
+  const [got, setGot] = useState<
+    { m: CodeManifest; thumb?: string; sound: Sound } | { error: string } | null
+  >(null);
   const { styles, error: stylesError } = useCodeStyles(true);
   useEffect(() => {
     let stop = false;
@@ -60,7 +63,15 @@ export function CodeEdit({
         () => null,
       ),
     ])
-      .then(([b, t]) => !stop && setGot({ m: b.manifest as CodeManifest, thumb: t?.thumb_url }))
+      .then(
+        ([b, t]) =>
+          !stop &&
+          setGot({
+            m: b.manifest as CodeManifest,
+            thumb: t?.thumb_url,
+            sound: t?.code?.sound ?? "off",
+          }),
+      )
       .catch((e) => !stop && setGot({ error: message(e) }));
     return () => {
       stop = true;
@@ -101,6 +112,7 @@ export function CodeEdit({
           m={m}
           base={editStyle(m, on)}
           on={on}
+          sound={got && "sound" in got ? got.sound : "off"}
           withChange={withChange}
           onClose={onClose}
         />
@@ -116,11 +128,14 @@ function EditForm({
   m,
   base,
   on,
+  sound,
   withChange,
   onClose,
 }: {
   take: string;
   m: CodeManifest;
+  /** the take's Sound (plan 59 phase 6) */
+  sound: Sound;
   /** the style as the take was made (its manifest's options) */
   base: Style;
   /** the style on now (a change needs it; its options are the ones the writer's edit is checked against) */
@@ -128,7 +143,16 @@ function EditForm({
   withChange: boolean;
   onClose: () => void;
 }) {
-  const [form, setForm] = useState<CodeForm>(() => editForm(m, base));
+  const [form, setForm] = useState<CodeForm>(() => ({ ...editForm(m, base), sound }));
+  // what its Sound chip can make: the style's, else (its pack off) what the take was made with
+  const sounds = {
+    sound:
+      on?.sound ??
+      (sound === "music_effects" ? ["music", "effects"] : sound === "music" ? ["music"] : []),
+  } as Pick<Style, "sound">;
+  // sent only when changed: absent is the take's
+  const asked = soundOf(form.sound, sounds);
+  const soundAsked = asked !== sound ? asked : undefined;
   const [change, setChange] = useState("");
   // with a change the server checks options against the style on now (one that dropped an option drops it here too)
   const style = change.trim() && on ? { ...base, options: on.options } : base;
@@ -147,7 +171,7 @@ function EditForm({
         ? `${bad.label ?? bad.name}: ${errors[bad.name]}`
         : (rules[0]?.text ?? null);
   const plan = usePlan(
-    why ? null : editBody(style, form, change, true),
+    why ? null : editBody(style, form, change, true, soundAsked),
     (body) =>
       ok(
         api.POST("/v1/studio/takes/{take_id}/code-edit", {
@@ -165,7 +189,7 @@ function EditForm({
       const run = await ok(
         api.POST("/v1/studio/takes/{take_id}/code-edit", {
           params: { path: { take_id: take } },
-          body: editBody(style, form, change),
+          body: editBody(style, form, change, false, soundAsked),
         }),
       );
       onClose();
@@ -272,7 +296,7 @@ function EditForm({
       <div
         className="flex flex-wrap items-center gap-2"
         role="group"
-        aria-label="Size, fps and length"
+        aria-label="Size, fps, length and sound"
       >
         {SIZES.map(([w, h]) => (
           <button
@@ -303,6 +327,14 @@ function EditForm({
           value={form.length}
           onChange={(length) => setForm({ ...form, length })}
           open={pop === "edit-length"}
+          setOpen={setPop}
+        />
+        <SoundChip
+          id="edit-sound"
+          value={form.sound}
+          style={sounds}
+          onChange={(v) => setForm({ ...form, sound: v })}
+          open={pop === "edit-sound"}
           setOpen={setPop}
         />
       </div>

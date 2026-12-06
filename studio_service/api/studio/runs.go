@@ -327,7 +327,10 @@ func (s *Service) cancelRun(ctx context.Context, tx pgx.Tx, run model.Run) (mode
 		return run, err
 	}
 	if run.ReleasedAt == nil || tag.RowsAffected() > 0 {
-		return finish(ctx, tx, run, "cancelled", nil)
+		if run, err = finish(ctx, tx, run, "cancelled", nil); err != nil {
+			return run, err
+		}
+		return run, s.stopSound(ctx, tx, run) // plan 59 phase 6: a code shot's chained sound runs stop too
 	}
 	run, err = one[model.Run](ctx, tx, `UPDATE runs SET cancel_requested_at = coalesce(cancel_requested_at, clock_timestamp())
 		WHERE id = $1 RETURNING `+model.RunCols, run.ID)

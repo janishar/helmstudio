@@ -22,6 +22,9 @@ func runEnded(ctx context.Context, tx pgx.Tx, run model.Run) error {
 	if err := exportUpscaleEnded(ctx, tx, run); err != nil { // API 1.124: Upscale them first's failed upscale
 		return err
 	}
+	if err := codeSoundEnded(ctx, tx, run); err != nil { // plan 59 phase 6: a code shot's sound run moves it on
+		return err
+	}
 	if run.Key == nil || (run.Purpose == nil && (run.BatchID == nil || run.BatchRow == nil)) {
 		return nil
 	}

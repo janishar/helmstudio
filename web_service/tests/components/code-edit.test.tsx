@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Plan 59 phase 4 (docs/mock/CodeShots.dc.html frames 4-5): a code take's menu rows (Edit code shot…, Re-render…,
 // Download code; none on another take), the Edit dialog from the take's manifest (Change, options, text, size, fps,
-// length; the cost on the key), a change sent as Edit, none as a re-render (0 tokens), then Create in its session.
+// length; the cost on the key), a change sent as Edit, none as a re-render (0 tokens), then Create in its session;
+// plan 59 phase 6: its Sound chip starts at the take's and is sent only when changed.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { codeActions, openTakeDialog, takeActions, TakeDialogs } from "@/components/take/dialogs";
@@ -54,6 +55,7 @@ const STYLE = {
   thumb_url: "/files/t.webp",
   options: OPTIONS,
   inputs: [],
+  sound: ["music", "effects"],
   texts: [
     { name: "title", label: "Title", max: 80 },
     { name: "credits", label: "Credits", max: 120, rows: 60 },
@@ -218,5 +220,38 @@ describe("the Edit dialog", () => {
     fireEvent.click(key);
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).not.toHaveProperty("change");
+  });
+
+  it("starts its Sound at the take's and sends it only when changed", async () => {
+    const { t, sent } = serve();
+    const made = { ...t, code: { ...(t as { code?: object }).code, sound: "music" } };
+    answer("GET", {
+      "/v1/studio/takes/{take_id}/code": () => ({
+        data: { manifest: MANIFEST, url: "/files/b.zip" },
+      }),
+      "/v1/studio/takes/{take_id}": () => ({ data: made }),
+      "/v1/studio/code/styles": () => ({ data: { styles: [STYLE] } }),
+    });
+    render(<TakeDialogs />);
+    const open = async () => {
+      act(() => openTakeDialog({ code: t.id, title: t.title, change: false }));
+      const dlg = await screen.findByRole("dialog", { name: "North Pier titles" });
+      const chip = await within(dlg).findByRole("button", { name: "Music" });
+      const key = within(dlg).getByRole("button", { name: /Re-render/ });
+      await waitFor(() => expect(key).toHaveProperty("disabled", false));
+      return { chip, key };
+    };
+    let { chip, key } = await open();
+    fireEvent.click(key);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).not.toHaveProperty("sound");
+    ({ chip, key } = await open());
+    fireEvent.click(chip);
+    const pop = document.getElementById("edit-sound")!; // a popover: hidden to roles in jsdom
+    fireEvent.click(within(pop).getByRole("button", { name: "Music + effects", hidden: true }));
+    await waitFor(() => expect(key).toHaveProperty("disabled", false));
+    fireEvent.click(key);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1].sound).toBe("music_effects");
   });
 });
