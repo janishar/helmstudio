@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -125,8 +126,40 @@ def effort(body):
     return level
 
 
-def run_claude(model, system, prompt, schema, level=None, images=()):
+def read(lines, names):
+    """stream-json lines -> (events without the partial-message deltas, output tokens per message id, cut). With the
+    caller's tools, cut is True at the end of the first message that called one directly: that call is the answer
+    (complete()), and the step after it is only the CLI's "No such tool available" retry, the same call again as JSON
+    (a whole page paid twice). A message's end is its message_stop with every tool_use block it started already out."""
+    events, made, cur = [], {}, None
+    for line in lines:
+        if not line.strip():
+            continue
+        d = json.loads(line)
+        if d.get("type") != "stream_event":
+            events.append(d)
+        else:  # --include-partial-messages: the API's own stream events
+            e = d.get("event") or {}
+            if e.get("type") == "message_start":
+                cur = {"id": e["message"]["id"], "tools": [], "done": False}
+            elif cur and e.get("type") == "content_block_start" and e["content_block"].get("type") == "tool_use":
+                cur["tools"].append(e["content_block"].get("name"))
+            elif cur and e.get("type") == "message_delta":  # the message's real output count, so far
+                made[cur["id"]] = (e.get("usage") or {}).get("output_tokens")
+            elif cur and e.get("type") == "message_stop":
+                cur["done"] = True
+        if cur and cur["done"] and set(cur["tools"]) & set(names):
+            out = [c for a in events if a.get("type") == "assistant" and a["message"].get("id") == cur["id"]
+                   for c in a["message"]["content"] if c.get("type") == "tool_use"]
+            if len(out) >= len(cur["tools"]):
+                return events, made, True
+    return events, made, False
+
+
+def run_claude(model, system, prompt, schema, level=None, images=(), names=()):
     cmd = ["claude", "-p", *LOCKDOWN, "--model", model]
+    if names:  # message ends and output counts, to stop at a direct call of the caller's tool (read())
+        cmd += ["--include-partial-messages"]
     if images:  # pictures go in as one structured user message (stream-json in)
         cmd += ["--input-format", "stream-json"]
         prompt = json.dumps({"type": "user", "message": {"role": "user", "content": [
@@ -137,14 +170,36 @@ def run_claude(model, system, prompt, schema, level=None, images=()):
     if schema is not None:
         cmd += ["--json-schema", json.dumps(schema)]
     env = {k: v for k, v in os.environ.items() if k not in DROP} | QUIET
-    try:
+    late, cut = [], False
+    # stdin and stderr are files, stdout is read as it comes: no pipe can fill up and stall either side
+    with tempfile.TemporaryFile("w+", encoding="utf-8") as stdin, tempfile.TemporaryFile("w+", encoding="utf-8") as err:
+        stdin.write(prompt)
+        stdin.seek(0)
         with SLOTS:  # over the cap: wait in arrival order (inside the request's own timeout)
-            p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=TIMEOUT, cwd=WORK, env=env)
-    except subprocess.TimeoutExpired:
-        raise Fail(504, f"claude did not answer in {TIMEOUT} s")
+            p = subprocess.Popen(cmd, stdin=stdin, stdout=subprocess.PIPE, stderr=err, encoding="utf-8", cwd=WORK,
+                                 env=env)
+            timer = threading.Timer(TIMEOUT, lambda: (late.append(1), p.kill()))
+            timer.start()
+            try:
+                events, made, cut = read(p.stdout, names)
+            except (ValueError, KeyError, TypeError, AttributeError):
+                events = None
+            finally:
+                timer.cancel()
+                if p.poll() is None:
+                    p.kill()  # cut: the JSON retry is never generated
+                p.wait()
+        if late:
+            raise Fail(504, f"claude did not answer in {TIMEOUT} s")
+        err.seek(0)
+        stderr = err.read()
     try:  # stream-json out (always): the last result event, and the tools the model called on its own
-        events = list(map(json.loads, filter(str.strip, p.stdout.splitlines())))
-        out = [d for d in events if d.get("type") == "result"][-1]
+        if cut:  # no result event: the steps' own counts (message_delta's); a step without one is estimated below
+            out = {"subtype": "success", "result": "", "cut": True, "usage": {"output_tokens": sum(
+                made.get(i) or estimate(events, i) for i in dict.fromkeys(
+                    d["message"].get("id") for d in events if d.get("type") == "assistant"))}}
+        else:
+            out = [d for d in events if d.get("type") == "result"][-1]
         # the last model step's input is the real prompt; the result's input adds up every step's (a direct tool
         # call or the JSON answer is one more step, the whole prompt again)
         steps = [d["message"]["usage"] for d in events if d.get("type") == "assistant" and d["message"].get("usage")]
@@ -153,11 +208,18 @@ def run_claude(model, system, prompt, schema, level=None, images=()):
                          for c in d["message"]["content"]
                          if c.get("type") == "tool_use" and c.get("name") != "StructuredOutput"]
     except (ValueError, IndexError, KeyError, TypeError):
-        msg = (p.stderr or p.stdout).strip()[-500:] or f"claude exited {p.returncode}"
+        msg = (stderr or "").strip()[-500:] or f"claude exited {p.returncode}"
         raise Fail(503, msg)
     if out.get("is_error") or out.get("subtype") != "success":
         raise Fail(503, str(out.get("result") or out.get("subtype") or "claude failed")[:500])
     return out
+
+
+def estimate(events, mid):
+    """A step's output tokens when the CLI sent no message_delta count for it: about 4 characters a token of what it
+    wrote (text and tool inputs; hidden thinking is not in the events, so this can be under)."""
+    return sum(len(c.get("text") or c.get("thinking") or json.dumps(c.get("input") or "")) for d in events
+               if d.get("type") == "assistant" and d["message"].get("id") == mid for c in d["message"]["content"]) // 4
 
 
 def native_calls(native, body):
@@ -193,13 +255,13 @@ def complete(body):
     if not prompt.strip():
         raise Fail(400, "no user message")
     t = time.monotonic()
-    out = run_claude(MODELS.get(model, model), system, prompt, schema, level, images)
+    out = run_claude(MODELS.get(model, model), system, prompt, schema, level, images, names)
     u = out.get("usage") or {}
     last = out.get("last_usage") or u  # prompt and cache reads: the last step's; output: every step's (all spent)
     tin = last.get("input_tokens", 0) + last.get("cache_read_input_tokens", 0) + last.get("cache_creation_input_tokens", 0)
     tout = u.get("output_tokens", 0)
     print(f"{time.strftime('%H:%M:%S')} {model} {time.monotonic() - t:.1f}s in={tin} out={tout} "
-          f"cost_usd={out.get('total_cost_usd')}", flush=True)
+          f"cost_usd={out.get('total_cost_usd')}{' cut' if out.get('cut') else ''}", flush=True)
     msg = {"role": "assistant", "content": out.get("result") or ""}
     finish = "stop"
     so = out.get("structured_output")
