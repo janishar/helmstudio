@@ -5,8 +5,9 @@
 Owner, 2026-12-06: "plan integration with magic". Plan 59 (code shots) said "Create first, then Magic": Create is built
 and merged into alpha.11; this is the Magic half.
 
-**Status:** Planned, not built. No release row yet (the owner decides). Board to draw first:
-[MagicCodeShots](../mock/MagicCodeShots.dc.html) (approved by the owner 2026-12-06: "approved"). Open points answered by the owner (Decided by the owner).
+**Status:** Phase 1 built on branch feat/magic-code (API 1.138, 2026-12-06): contract, studio, any even size; phases
+2–4 to come. Release row 19 on alpha.11. Board: [MagicCodeShots](../mock/MagicCodeShots.dc.html) (approved by the owner
+2026-12-06: "approved"). Open points answered by the owner (Decided by the owner).
 
 ## The feature
 
@@ -267,3 +268,35 @@ Owner, 2026-12-06, the open points one by one:
 4. **Smart Run**: yes, 0-token re-render when only options, texts, length or the canvas change (recommended).
 5. **Count**: one take per code block; count above 1 refused 422 (recommended).
 6. **Release**: **alpha.11** (not the next alpha). Row 19 on the alpha.11 list.
+
+## Calls made while building
+
+Phase 1, 2026-12-06 (owner's go-ahead: "approved", then "yes" to "Merge the style picker into alpha.11 and start
+building plan 60?"):
+
+1. **API 1.138**, the next free minor (1.137 is row 18's).
+2. **Code's fields** in GET /magic/kinds are prompt, length, size and seed (the plan said prompt and seed): with any even
+   size the block's size and length are what the shot is made at. Greyed: refs, first, last. Listed last under video,
+   always; its `workflow_id` is `code-shot`, or `echo-code` where only the fake is published.
+3. **`request.code.style` is `<pack>/<name>` only** (no bare name, no version), so the hash never follows a pack update.
+4. **Size on a board**: the block's or the board's, made even (down); a side outside 320–3840 or over 3840 × 2160 pixels
+   is refused `Size: 320 to 3840, at most 3840 × 2160` (never scaled down). fps: the nearest of 24, 25, 30, 60, ties up.
+5. **The seed is in the write part** of the hash (a new seed writes again; a re-render keeps the bundle's seed).
+6. **Re-render texts**: the block's texts go over the take's; a text the block no longer has keeps the take's value
+   (a known limit; clearing it means writing an empty text).
+7. **Plan**: source `style` always (no `yours` from history yet); `writers_busy` counts studio's `CODE_SLOTS` (env,
+   default 8, as code_service's) less the owner's own shots being written or waiting, not other users'.
+8. **Brief**: the Look's palette as `name #hex`; the agent view's `reads` is the brief with no refs.
+9. **`rerender` also on a take made at another canvas** (made_at), so Run's 0-token path is visible before it runs.
+10. **edit_code_shot on a board** takes `board_id`, `block`, `change` (and `take_id` for another take); options, texts,
+    size, fps and length are refused there (edit the block, then Run re-renders).
+11. **Input copies**: a block's run refused inside Run's savepoint drops its copied inputs; if the whole Run then fails,
+    copies stay in the run's folder (ponytail; swept with the run never made only by hand).
+12. **Runner size rule**: even sides as `gcd(width, 2) != 2` (the rule language has no `%`), plus the runner's own
+    backstop `size_error` on the params and the manifest.
+13. **Not in phase 1**: Generate from board with `shot_model` Code (web and Assistant, phases 2–3), the Assistant's
+    skills and `magic_run` card token count (phase 3), Create's custom size chip (phase 2), the web's lib/magic.ts
+    `usedIn` counting code input picks (phase 2).
+14. **Create's newest session skips board sessions**: a code shot made with no `session_id` (Create, the Assistant)
+    went into the newest session, which could be a board's hidden one once its Code shots ran there; it now takes the
+    newest listed session (found by the contract suite: the Assistant's shot landed in a board's session).
