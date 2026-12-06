@@ -110,15 +110,15 @@ type Filter struct {
 	Stack                            bool     // API 1.126: one item per stack, its cover
 	StackID                          string   // API 1.126: only this stack's members
 	Place                            string   // API 1.126: only this place's takes (a session, a board or a batch)
-	Group                            string   // API 1.138: name = one item per name stack, its cover; "" groups nothing
-	NameKey                          string   // API 1.138: only the takes whose title stacks on this name's key (a name stack's members)
+	Group                            string   // API 1.139: name = one item per name stack, its cover; "" groups nothing
+	NameKey                          string   // API 1.139: only the takes whose title stacks on this name's key (a name stack's members)
 	After                            *cursor
 	Limit                            int
 }
 
 // cursor is the last take of a page: the next page starts after it. Order is the page's order (a newest cursor keeps
 // the format of before 1.44); Starred and Name are the sort keys of starred and name. Stack (API 1.126): a page of
-// stacks, whose ID is the last stack_id and CreatedAt, Starred and Name that stack's sort keys. Group (API 1.138): a
+// stacks, whose ID is the last stack_id and CreatedAt, Starred and Name that stack's sort keys. Group (API 1.139): a
 // page of name stacks, whose Name and Kind are the last one's (its key and kind; no ID) and CreatedAt and Starred
 // its sort keys.
 type cursor struct {
@@ -241,7 +241,7 @@ func ParseFilter(query url.Values, sessionParam bool) (Filter, string) {
 			return filter, "stack_id must be a uuid"
 		}
 	}
-	if text := query.Get("group"); sessionParam && text != "" { // API 1.138
+	if text := query.Get("group"); sessionParam && text != "" { // API 1.139
 		if text != "none" && text != "name" {
 			return filter, "group must be none or name"
 		}
@@ -252,7 +252,7 @@ func ParseFilter(query url.Values, sessionParam bool) (Filter, string) {
 			return filter, "group and stack are separate groupings; send one of them"
 		}
 	}
-	if text := query.Get("name_key"); sessionParam && text != "" { // API 1.138: a name stack's members
+	if text := query.Get("name_key"); sessionParam && text != "" { // API 1.139: a name stack's members
 		if utf8.RuneCountInString(text) > 200 {
 			return filter, "name_key must be at most 200 characters"
 		}
@@ -319,7 +319,7 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 	if filter.StackID != "" {
 		where(`t.stack_id = $?`, filter.StackID)
 	}
-	if filter.NameKey != "" { // API 1.138: one name stack's members, exactly (contracts/README.md, Name stacks)
+	if filter.NameKey != "" { // API 1.139: one name stack's members, exactly (contracts/README.md, Name stacks)
 		where(takeKey+` = `+nameKeyArgSQL, filter.NameKey)
 	}
 	for _, word := range filter.Words {

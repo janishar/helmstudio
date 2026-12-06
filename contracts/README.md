@@ -1001,7 +1001,7 @@ A take's versions and seeds show as one Gallery item (owner: "versions and seeds
 - **The Assistant and helm mcp**: `search_takes` takes `stack_id` (a take's versions); every take they read carries
   its `stack_id`.
 
-## Name stacks (API 1.138; board docs/mock/GalleryNameStacks.dc.html; owner: "gallery stack by file name if similarity is very much in name"; normative)
+## Name stacks (API 1.139; alpha.11 row 4, board docs/mock/GalleryNameStacks.dc.html; owner: "gallery stack by file name if similarity is very much in name"; normative)
 
 A second, separate grouping: takes whose **names** are nearly the same show as one Gallery item, whatever made them.
 

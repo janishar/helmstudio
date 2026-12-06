@@ -2,7 +2,7 @@
 action given its take directly) joins that take's stack (`stack_id`); a run given a take as a reference (the fake echo
 workflow's `echo.refs`, offered for no action) stays alone; `stack=true` lists one cover per stack with
 `stack.count`, filters apply to members first, pages follow their own cursor; `stack_id` lists the members;
-`cover: true` makes the cover; another user's stack is empty. Name stacks (API 1.138; contracts/README.md, Name
+`cover: true` makes the cover; another user's stack is empty. Name stacks (API 1.139; contracts/README.md, Name
 stacks): `group=name` lists one cover per name group with `stack.name`; `name_key` lists a group's members exactly."""
 
 import uuid
@@ -116,7 +116,7 @@ def test_bad_params_and_isolation(api, api_b, made):
     for params in (
         {"stack": "maybe"},
         {"stack_id": "not-a-uuid"},
-        {"group": "maybe"},  # API 1.138
+        {"group": "maybe"},  # API 1.139
         {"group": "name", "stack": "true"},  # the two groupings are never sent together
         {"name_key": "x" * 201},
     ):
@@ -132,7 +132,7 @@ def test_bad_params_and_isolation(api, api_b, made):
 
 @pytest.fixture(scope="module")
 def names(api, anon) -> dict:
-    """Uploads whose titles stack by name (API 1.138): shot_01 ×3 (`_v2`, `_final`) and shot_10 alone."""
+    """Uploads whose titles stack by name (API 1.139): shot_01 ×3 (`_v2`, `_final`) and shot_10 alone."""
     return {
         "one": upload(api, anon, png_bytes(8, 8), filename=f"{TOKEN} shot_01.png"),
         "v2": upload(api, anon, png_bytes(9, 9), filename=f"{TOKEN} shot_01_v2.png"),

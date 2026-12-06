@@ -511,7 +511,7 @@ describe("stacks (API 1.126)", () => {
     expect(takeQuery({ stack: true, stack_id: "s" }, "")).toEqual({ stack: true, stack_id: "s" });
     expect([stackCount(a), stackCount(b), stackCount(take())]).toEqual([2, 0, 0]);
   });
-  it("the query sends group=name instead of stack (API 1.138)", () => {
+  it("the query sends group=name instead of stack (API 1.139)", () => {
     expect(takeQuery({ group: "name", stack: true }, "")).toEqual({ group: "name" });
     expect(takeQuery({ group: "none", stack: true }, "")).toEqual({ stack: true });
     expect(takeQuery({ name_key: "shot_01", kind: "image" }, "")).toEqual({
@@ -549,7 +549,7 @@ describe("stacks (API 1.126)", () => {
   });
 });
 
-describe("name stacks (API 1.138)", () => {
+describe("name stacks (API 1.139)", () => {
   // name tiles: each its own stack_id (different lineages), matched by kind and name
   const shot = take({
     id: "s1",

@@ -643,7 +643,7 @@ func TestAssistantTools(t *testing.T) {
 	if reply := ask(userA, id, "91", "search_takes", map[string]any{"stack_id": "x"}); reply.Code != "invalid" {
 		t.Fatal(reply)
 	}
-	// API 1.138: group=name lists name stacks (a lone take stacks alone, with its name)
+	// API 1.139: group=name lists name stacks (a lone take stacks alone, with its name)
 	named := result(ask(userA, id, "12", "search_takes", map[string]any{"group": "name"}))["takes"].([]any)
 	if len(named) != 1 {
 		t.Fatal(named)

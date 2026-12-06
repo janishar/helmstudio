@@ -3275,7 +3275,7 @@
          "none",
          "name"
         ],
-        "description": "the Stack names switch: takes whose names match as one item (API 1.138)"
+        "description": "the Stack names switch: takes whose names match as one item (API 1.139)"
        },
        "stack_id": {
         "type": "string",

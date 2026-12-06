@@ -554,11 +554,11 @@ export function Gallery({
   const [q, setQ] = useState("");
   // Stack (plan 49, API 1.126): on by default, remembered per viewer; an opened stack lists its members
   const [stacked, setStacked] = useStoredFlag(STACK_KEY);
-  // Stack names (API 1.138): on by default (owner, 2026-12-06), its off remembered per viewer; wins over Stack, and
+  // Stack names (API 1.139): on by default (owner, 2026-12-06), its off remembered per viewer; wins over Stack, and
   // never sent with it
   const [byName, setByName] = useStoredFlag(NAMES_KEY);
   const [opened, setOpened] = useState<{ name: string; cover: string } | null>(null);
-  // an opened name stack (API 1.138): its members are the takes that stack on its name and kind, listed by name_key
+  // an opened name stack (API 1.139): its members are the takes that stack on its name and kind, listed by name_key
   const [nameOpen, setNameOpen] = useState<{ name: string; kind: Take["kind"] } | null>(null);
   const inStack = !!filter.stack_id || nameOpen !== null;
   const nameTiles = byName && !inStack; // the list shows name stacks' tiles
@@ -674,7 +674,7 @@ export function Gallery({
     return () => window.removeEventListener("keydown", onKey);
   }, [inStack, modal, full]);
   const madeFrom = takes?.filter((t) => picked.has(t.id) && t.kind === "image");
-  /** A take changed (starred, renamed): its tile keeps its stack; a renamed name stack's tile (API 1.138) has its old
+  /** A take changed (starred, renamed): its tile keeps its stack; a renamed name stack's tile (API 1.139) has its old
    * group, then its new one, read again. */
   const replace = (t: Take) => {
     const old = takes?.find((x) => x.id === t.id);
@@ -693,7 +693,7 @@ export function Gallery({
     if (inStack && !(takes ?? []).some(keep)) closeStack();
     setTakes((list) => list && list.filter(keep));
   };
-  /** A name stack's group read again with the list's filters (API 1.138): `name` a stack.name or a title (the rule
+  /** A name stack's group read again with the list's filters (API 1.139): `name` a stack.name or a title (the rule
    * normalises it), its tile into the list (placeTile); resolves to the tile. */
   const refreshName = (name: string, kind: Take["kind"], drop: string[], from?: string) =>
     ok(
@@ -1094,7 +1094,7 @@ export function Gallery({
    * timeline and Delete N takes… (for Delete); a version adds Show in stack (Stack off) and Make cover (in an opened
    * stack, not on its cover). Before the last group. */
   function withStack(t: Take, items: Item[]): Item[] {
-    // a name stack's tile (API 1.138): Open stack and Unstack lead, then the take's rows (no lineage-stack bulk rows)
+    // a name stack's tile (API 1.139): Open stack and Unstack lead, then the take's rows (no lineage-stack bulk rows)
     if (t.stack?.name && !inStack && stackCount(t))
       return [
         {

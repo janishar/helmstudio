@@ -295,8 +295,8 @@ type toolArgs struct {
 	BatchID    *string `json:"batch_id"`
 	StackID    *string `json:"stack_id"` // search_takes (API 1.126)
 	Place      *string `json:"place"`    // search_takes (API 1.126)
-	Group      *string `json:"group"`    // search_takes (API 1.138)
-	NameKey    *string `json:"name_key"` // search_takes (API 1.138)
+	Group      *string `json:"group"`    // search_takes (API 1.139)
+	NameKey    *string `json:"name_key"` // search_takes (API 1.139)
 	Order      *string `json:"order"`
 	TakeID     *string `json:"take_id"`
 	PipelineID *string `json:"pipeline_id"`

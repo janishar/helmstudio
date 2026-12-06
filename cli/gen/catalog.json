@@ -298,12 +298,12 @@
               "none",
               "name"
             ],
-            "description": "name (API 1.138) = one item per name stack: takes whose titles match once their version or take marker is removed (contracts/README.md, Name stacks); none (default) groups nothing"
+            "description": "name (API 1.139) = one item per name stack: takes whose titles match once their version or take marker is removed (contracts/README.md, Name stacks); none (default) groups nothing"
           },
           "name_key": {
             "type": "string",
             "maxLength": 200,
-            "description": "(API 1.138) one name stack's members: a take's stack.name from group=name; send its kind too"
+            "description": "(API 1.139) one name stack's members: a take's stack.name from group=name; send its kind too"
           },
           "order": {
             "enum": [

@@ -14,7 +14,7 @@ import (
 	"github.com/helmstudio/studio_service/common"
 )
 
-// Name stacks (API 1.138; contracts/README.md, Name stacks): takes of one kind whose titles match once a known media
+// Name stacks (API 1.139; contracts/README.md, Name stacks): takes of one kind whose titles match once a known media
 // file extension and then their trailing version, take or copy markers are removed, spaces and case ignored. The rule
 // is read when GET /takes?group=name or name_key is asked for, never stored, and lives here only, as SQL.
 
@@ -42,7 +42,7 @@ var (
 	nameKeyArgSQL = `(SELECT ` + keyOf("a.v") + ` FROM (SELECT $?::text) a(v))`
 )
 
-// names is List with group=name (API 1.138; contracts/README.md, Name stacks): the takes matching conds grouped by
+// names is List with group=name (API 1.139; contracts/README.md, Name stacks): the takes matching conds grouped by
 // kind and takeKey, each group its cover (the newest starred, else the newest) with its count and shared name (the
 // cover's nameOf), the groups by their newest member (oldest: their oldest; starred: one with a starred member first;
 // name: the key), then the key and kind. ponytail: the window computes every matching take's key per page, as stacks

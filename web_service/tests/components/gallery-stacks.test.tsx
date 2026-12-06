@@ -2,7 +2,7 @@
 // Plan 49 phase 2, stacks (API 1.126; docs/mock/Gallery2.dc.html frames 1, 2 and 5; ContextMenus frame 19): the
 // Stack toggle (on by default, remembered), a stack's tile (×N, Enter, double-click or ×N opens it with a chip; × or
 // Esc goes back), the stack's and a version's menus, Delete N takes…, and the inspector's Versions strip. Name stacks
-// (API 1.138; docs/mock/GalleryNameStacks.dc.html): on by default, Stack greyed; the tile's shared name, Open stack,
+// (API 1.139; docs/mock/GalleryNameStacks.dc.html): on by default, Stack greyed; the tile's shared name, Open stack,
 // Names off, the chip, Esc and Back, a deleted cover read again. The lineage tests run with names off.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -251,7 +251,7 @@ describe("Stacks (plan 49 phase 2)", () => {
   });
 });
 
-describe("Name stacks (API 1.138)", () => {
+describe("Name stacks (API 1.139)", () => {
   beforeEach(() => localStorage.removeItem(NAMES_KEY));
   // three takes of one name, each its own lineage; the newest the cover; and a lone take
   const s1 = take({ title: "shot_01", created_at: "2026-11-01T00:00:00Z" });

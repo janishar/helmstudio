@@ -59,7 +59,7 @@ export type GalleryCtx = {
   /** API 1.126: the Stack toggle */
   stacked?: boolean;
   setStacked?: (on: boolean) => void;
-  /** API 1.138: the Stack names switch */
+  /** API 1.139: the Stack names switch */
   byName?: boolean;
   setByName?: (on: boolean) => void;
   batchTitle?: string;

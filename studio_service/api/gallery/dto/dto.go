@@ -144,7 +144,7 @@ type Take struct {
 	Children    *[]TakeRef `json:"children,omitempty"` // only GET /takes/{id}
 	BatchID     *string    `json:"batch_id,omitempty"`
 	StackID     string     `json:"stack_id"`        // API 1.126 (contracts/README.md, Stacks)
-	Stack       *TakeStack `json:"stack,omitempty"` // API 1.126: only on the items of GET /takes?stack=true (1.138: or group=name)
+	Stack       *TakeStack `json:"stack,omitempty"` // API 1.126: only on the items of GET /takes?stack=true (1.139: or group=name)
 	Place       *TakePlace `json:"place,omitempty"` // API 1.126 (contracts/README.md, Places)
 	Code        *TakeCode  `json:"code,omitempty"`  // API 1.137: a code shot's style, writer and tokens
 	Video       *VideoInfo `json:"video,omitempty"` // kind video only
@@ -168,7 +168,7 @@ type Take struct {
 }
 
 // TakeStack is the stack a cover stands for in GET /takes?stack=true (API 1.126): its matching members; with
-// group=name (API 1.138) also the shared name.
+// group=name (API 1.139) also the shared name.
 type TakeStack struct {
 	Count int    `json:"count"`
 	Name  string `json:"name,omitempty"`

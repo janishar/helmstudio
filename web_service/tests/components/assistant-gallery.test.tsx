@@ -120,7 +120,7 @@ describe("the Gallery's actions", () => {
       text: "Filtered: Video · Starred",
     });
     expect(out(await call("filter", { source: "nowhere" }))).toMatchObject({ status: "failed" });
-    // API 1.138: group is the Stack names switch (on by default), with Undo
+    // API 1.139: group is the Stack names switch (on by default), with Undo
     expect((reg.summary().fields as unknown as { group: string }).group).toBe("name");
     const g = await call("filter", { kind: "video", starred: true, group: "none" });
     expect(out(g)).toMatchObject({ text: "Filtered: Video · Starred · Names off" });
