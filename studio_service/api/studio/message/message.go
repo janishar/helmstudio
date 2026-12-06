@@ -901,3 +901,125 @@ type AssistantMemoryReply struct {
 	Error   string                `json:"error"`
 	Code    string                `json:"code"`
 }
+
+// ------------------------------------------------------------------ code shots (API 1.137)
+
+// CodeStyle is a style: its pack, name and the pack's version.
+type CodeStyle struct {
+	Pack    string `json:"pack"`
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+// CodeWriterModel is the writer: a provider name and its model.
+type CodeWriterModel struct {
+	Provider string `json:"provider"`
+	Model    string `json:"model"`
+}
+
+// CodeInput is one copied input take.
+type CodeInput struct {
+	Name   string `json:"name"`
+	TakeID string `json:"take_id"`
+	Key    string `json:"key"`
+	Kind   string `json:"kind"`
+}
+
+// CodeBudget is a shot's caps.
+type CodeBudget struct {
+	Tokens int `json:"tokens"`
+	Calls  int `json:"calls"`
+	Rounds int `json:"rounds"`
+}
+
+// CodeWrite is cmd.code.write's data: write a code shot's page (keys only).
+type CodeWrite struct {
+	RunID       string            `json:"run_id"`
+	Style       CodeStyle         `json:"style"`
+	Prompt      string            `json:"prompt"`
+	Options     map[string]any    `json:"options"`
+	Texts       map[string]any    `json:"texts"`
+	Inputs      []CodeInput       `json:"inputs"`
+	Width       int               `json:"width"`
+	Height      int               `json:"height"`
+	FPS         int               `json:"fps"`
+	DurationS   float64           `json:"duration_s"`
+	Dim         string            `json:"dim"`
+	Seed        int64             `json:"seed"`
+	StillsFirst bool              `json:"stills_first"`
+	Writer      CodeWriterModel   `json:"writer"`
+	Budget      CodeBudget        `json:"budget"`
+	Settings    AssistantSettings `json:"settings"`
+}
+
+// Type is cmd.code.write.
+func (CodeWrite) Type() string { return "cmd.code.write" }
+
+// Subject is the type.
+func (CodeWrite) Subject() string { return "cmd.code.write" }
+
+// CodeGo is cmd.code.go's data: Render or Fix after the stills.
+type CodeGo struct {
+	RunID  string  `json:"run_id"`
+	Action string  `json:"action"`
+	Round  int     `json:"round"`
+	Note   *string `json:"note,omitempty"`
+}
+
+// Type is cmd.code.go.
+func (CodeGo) Type() string { return "cmd.code.go" }
+
+// Subject is the type.
+func (CodeGo) Subject() string { return "cmd.code.go" }
+
+// CodeStop is cmd.code.stop's data: a held code shot was cancelled.
+type CodeStop struct {
+	RunID string `json:"run_id"`
+}
+
+// Type is cmd.code.stop.
+func (CodeStop) Type() string { return "cmd.code.stop" }
+
+// Subject is the type.
+func (CodeStop) Subject() string { return "cmd.code.stop" }
+
+// CodeStill is a still's time and key.
+type CodeStill struct {
+	T   float64 `json:"t"`
+	Key string  `json:"key"`
+}
+
+// CodeStep is evt.code.<run_id>.step's data.
+type CodeStep struct {
+	RunID     string      `json:"run_id"`
+	Seq       int64       `json:"seq"`
+	Phase     string      `json:"phase"`
+	Round     int         `json:"round"`
+	Segment   *int        `json:"segment"`
+	Segments  *int        `json:"segments"`
+	Stills    []CodeStill `json:"stills"`
+	Waiting   bool        `json:"waiting"`
+	TokensIn  int         `json:"tokens_in"`
+	TokensOut int         `json:"tokens_out"`
+	Note      *string     `json:"note"`
+}
+
+// CodeDone is evt.code.<run_id>.done's data.
+type CodeDone struct {
+	RunID     string         `json:"run_id"`
+	Seq       int64          `json:"seq"`
+	BundleKey string         `json:"bundle_key"`
+	Manifest  map[string]any `json:"manifest"`
+	TokensIn  int            `json:"tokens_in"`
+	TokensOut int            `json:"tokens_out"`
+}
+
+// CodeFailed is evt.code.<run_id>.failed's data.
+type CodeFailed struct {
+	RunID     string  `json:"run_id"`
+	Seq       int64   `json:"seq"`
+	Detail    string  `json:"detail"`
+	BundleKey *string `json:"bundle_key"`
+	TokensIn  int     `json:"tokens_in"`
+	TokensOut int     `json:"tokens_out"`
+}

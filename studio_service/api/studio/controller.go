@@ -153,6 +153,7 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	c.mountTimelines(group)
 	c.mountMagic(group) // API 1.80
 	c.mountAssistant(group)
+	c.mountCode(group) // API 1.137: code shots
 }
 
 // MountNats registers studio.runs.create (the service's group is "studio"), pipelines_service's request for a batch

@@ -1889,6 +1889,7 @@ MAGIC_TOOLS = TOOLS + [
     "save_voice",
     "revoice",
     "upscale",
+    "make_code_shot",
 ]
 ADD = [{"op": "add", "mode": "insert", "block": {"lane": "shots", "at": 96, "length": 48, "kind": "video",
                                                  "name": "Shot 3", "request": {"kind": "video"}, "takes": [],
@@ -1955,6 +1956,17 @@ class MagicTools(Tools):
                 "plan": {"ask": True, "limit_minutes": 2, "ask_text": "“Shot 1” to 1280×736", "seconds": 282},
                 "frames": [], "rest": {"blocks": [], "names": ["3B"], "seconds": 282, "host": "mac",
                                        "ask_text": "“Shot 1” to 1280×736"}}}  # fmt: skip
+        if req["tool"] == "make_code_shot":  # API 1.137: plan: true answers; otherwise upscale's card
+            if req["args"].get("plan"):
+                return {"tool": "make_code_shot", "result": {"host": "mac", "peak_gb": None, "reason": None, "code": {
+                    "write_s": 90, "render_s": 30, "tokens": 109000, "budget": 300000, "workers": 8, "peak_gb": 5.3,
+                    "fits": None}}}  # fmt: skip
+            if req.get("confirmed"):
+                return {"tool": "make_code_shot", "result": {"id": str(uuid.uuid4()), "status": "queued"}}
+            return {"tool": "make_code_shot", "preview": {
+                "plan": {"ask": True, "limit_minutes": 1, "ask_text": "cutline, 10 s at 24 fps · 109k tokens", "seconds": 120},
+                "frames": [], "rest": {"blocks": [], "names": ["Code"], "seconds": 120, "host": "mac",
+                                       "ask_text": "cutline, 10 s at 24 fps · 109k tokens"}}}  # fmt: skip
         if req["tool"] == "save_voice":
             if not req.get("confirmed"):
                 return {"tool": "save_voice", "preview": {"revision": 2, "diff": {}, "warnings": [], "summary": "Changed Mara",
@@ -2587,3 +2599,18 @@ async def test_a_press_of_an_unknown_item_is_asked_again_and_a_known_one_reaches
         ACTIONS = keep
     assert "press: clip.split is not a menu item on this screen" in c.asked()[1]["messages"][1]["content"]
     assert [(a["name"], a["args"]) for a in step["actions"]] == [("press", {"on": "s2", "id": "block.split"})]
+
+
+async def test_a_code_shot_plans_without_a_card_then_asks_on_its_card(pool, fake):
+    # API 1.137 (plan 59 phase 2): make_code_shot as upscale: plan: true answers at once; the shot asks past the limit
+    c = magic_chat(pool, fake)
+    shot = {"style": "cutline", "prompt": "titles"}
+    c.script(calls(("make_code_shot", shot | {"plan": True})), calls(("make_code_shot", shot)), {"content": "Writing."})
+    first = await c.say("make opening titles")
+    (card,) = first["cards"]
+    assert card["kind"] == "magic_run" and card["title"] == "Code shot cutline, 10 s at 24 fps · 109k tokens?"
+    assert card["rows"] == [{"label": "Runs", "value": "Code · about 2 min · mac"}]
+    assert "Code shot plan · about 2 min · 109k tokens" in [x["text"] for x in first["lines"]], first["lines"]
+    step = await c.answer(card["id"])
+    assert step["lines"][0]["text"] == "Started a code shot · writing"
+    assert c.tools.asked[-1]["confirmed"]

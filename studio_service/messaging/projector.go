@@ -31,6 +31,11 @@ var MediaConsumer = micro.NatsJetStreamConsumer{Stream: "EVT", Durable: "studio-
 var AssistantConsumer = micro.NatsJetStreamConsumer{Stream: "EVT", Durable: "studio-assistant", Subject: "evt.assistant.>",
 	AckWait: 30 * time.Second, MaxAckPending: 1, NakDelay: 2 * time.Second}
 
+// CodeConsumer is the durable consumer code shots' writer steps (pipelines' evt.code.>) are read with (API 1.137), one
+// message at a time: each shot's events apply in order (and by seq).
+var CodeConsumer = micro.NatsJetStreamConsumer{Stream: "EVT", Durable: "studio-code", Subject: "evt.code.>",
+	AckWait: 30 * time.Second, MaxAckPending: 1, NakDelay: 2 * time.Second}
+
 // FirstSeen records (jobID, attempt, seq) inside the projector's system transaction and reports whether it is new; a
 // false means the event was projected already (a redelivery) and must be skipped. seq restarts at 1 for each attempt.
 func FirstSeen(ctx context.Context, tx pgx.Tx, jobID string, attempt, seq int) (bool, error) {

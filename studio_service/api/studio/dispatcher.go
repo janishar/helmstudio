@@ -952,8 +952,15 @@ func look(ctx context.Context, tx pgx.Tx, reg *registry.Registry, now time.Time)
 	if err != nil {
 		return snap, err
 	}
-	held := make(map[string]bool, len(heldIDs))
-	for _, id := range heldIDs {
+	// API 1.137: a code shot being written is held too, until its writer's done sets step render
+	rows, _ = tx.Query(ctx, `SELECT id::text FROM runs WHERE status = 'queued' AND released_at IS NULL
+		AND code IS NOT NULL AND code->>'step' <> 'render'`)
+	codeIDs, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return snap, err
+	}
+	held := make(map[string]bool, len(heldIDs)+len(codeIDs))
+	for _, id := range append(heldIDs, codeIDs...) {
 		held[id] = true
 	}
 	snap.held = held

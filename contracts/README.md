@@ -110,7 +110,7 @@ make -C contract_tests check-contracts   # exit 1 on any failure
 | `evt.model.<host>.status`, `.progress` | stream `EVT` | `evt.model.status`, `.progress`, `Nats-Msg-Id <job_id>:<delivery>:<seq>` | runner → studio projector (durable `studio-models`, filter `evt.model.>`; API 1.16) |
 | `cmd.media.<host>.<env>` | stream `CMD` (work queue) | `cmd.media.job`, `Nats-Msg-Id <job_id>:1` | studio outbox relay → the runner of that host and env (durable `media-<host>-<env>`, max_ack_pending 1, ack wait 60 s; API 1.17) |
 | `evt.media.<host>.status`, `.progress` | stream `EVT` | `evt.media.status`, `.progress`, `Nats-Msg-Id <job_id>:<delivery>:<seq>` | runner → studio projector (durable `studio-media`, filter `evt.media.>`; API 1.17) |
-| `cmd.code.write`, `cmd.code.go`, `cmd.code.stop` | stream `CMD` (work queue) | `cmd.code.<same>`, `Nats-Msg-Id <run_id>:write:<attempt>`, `<run_id>:go:<round>`, `<run_id>:stop` | studio outbox relay → pipelines (durable `pipelines-code`, filter `cmd.code.>`, runs handled concurrently, each in order; API 1.137, Code shots: the writer) |
+| `cmd.code.write`, `cmd.code.go`, `cmd.code.stop` | stream `CMD` (work queue) | `cmd.code.<same>`, `Nats-Msg-Id <run_id>:write:<attempt>`, `<run_id>:go:<round>:<seq>` (seq: the waiting step's), `<run_id>:stop` | studio outbox relay → pipelines (durable `pipelines-code`, filter `cmd.code.>`, runs handled concurrently, each in order; API 1.137, Code shots: the writer) |
 | `evt.code.<run_id>.step`, `.done`, `.failed` | stream `EVT` | `evt.code.<same>`, `Nats-Msg-Id <run_id>:<seq>` | pipelines → studio projector (durable `studio-code`, filter `evt.code.>`; API 1.137) |
 | `code.ws.<op>` | core request/reply, queue group `code` | bare JSON (`req.code.ws`) | pipelines → code_service (the workspace; NATS user `code` may only answer; API 1.137) |
 | KV `host_settings` key `<host>` | KV | `registry.schema.json` `$defs/settings` | studio writes (every change, and at start); every runner of the host watches it (API 1.16, Hosts admin) |
@@ -1516,25 +1516,42 @@ store becomes a take, in chunks, resumable); the writer, the workspace, Create a
 The AI writes the page in a locked-down **workspace** (code_service, in the VM), pipelines drives it, studio holds the
 run until the bundle is packed, then releases it to a `code` env (Code shots, above).
 
-- **Hold.** `POST /v1/studio/runs` of a `code/render` workflow is held: status `queued`, `Run.code.step` `write`, no
-  host, no position (The dispatcher: Held). Studio copies the input takes to `u/<owner_id>/code/<run_id>/in/` and
-  its outbox sends `cmd.code.write` (keys only). pipelines runs the agent with the workspace's tools and publishes
+- **Make.** `POST /v1/studio/code/shots` (CodeShot: a style that is on, the prompt, its options, texts and inputs, size,
+  fps, length, Stills first, Writer, seed; `plan: true` answers the RunPlan) makes a run of `code-shot` (the fake
+  `echo-code` only where no `code-shot` is published) in `session_id` or the caller's newest session. A run of a
+  `code/render` workflow by `POST …/sessions/{session_id}/runs` is 422 `Make a code shot with POST
+  /v1/studio/code/shots` (the fake `echo/code` still renders at once: phase 1's tests). The writer is the Assistant's
+  model, or `writer` (an enabled provider of kind server, or remote while remote is on: else 422 `Writer is remote:
+  remote is off`; no Assistant and no writer: 422 `No writer: set up the Assistant`).
+- **Hold.** The run is held: status `queued`, `Run.code.step` `write`, no host, no position (The dispatcher: Held).
+  Studio copies the input takes to `u/<owner_id>/code/<run_id>/in/<name>.<ext>` and its outbox sends
+  `cmd.code.write` (keys only; `settings`: the writer as the Assistant's settings carry a model, its provider's
+  snapshot and the owner's daily limits, which the shot's calls count against). pipelines runs the agent with the workspace's tools and publishes
   `evt.code.step` (phase `write`, `preview`, `fix`; round; segment; stills; tokens; `waiting`); studio's projector
-  (durable `studio-code`) sets `Run.code` and appends the run's `progress` with `phase_id` and `step`/`of` = round/3.
+  (durable `studio-code`) sets `Run.code` and appends the run's `progress` with `phase_id` and `step`/`of` = the round
+  (at least 1) of 3.
   `evt.code.done` → studio checks the bundle key is under `u/<owner_id>/code/<run_id>/`, fills the `bundle` param (its
   only writer), sets step `render` and releases the run; `evt.code.failed` → `failed` with its `detail`.
 - **Stills first** (the style's `stills_first`, else on for 3D and shots over 20 s): after each preview the run waits
   (`Run.code.step` `wait`); `POST /v1/studio/runs/{run_id}/code` `{action: render}` packs and renders, `{action: fix,
   note}` runs one more round (at most 3, then `Render only`), each through `cmd.code.go`. 409 `Not waiting` when it
-  is not waiting. Stop before the render: `cancelled` at once and `cmd.code.stop` (pipelines stops the agent, the
+  is not waiting. `{action: retry}` on a code shot that failed at step `render` (else 409 `Not a failed render`)
+  queues it again as its next attempt (no host, attempt + 1): the render keeps every chunk its index lists and
+  draws the rest (Code shots: Resume). Stop before the render: `cancelled` at once and `cmd.code.stop` (pipelines stops the agent, the
   workspace drops the job's folder and kills its scripts).
 - **Budgets**: tokens 300k up to 60 s, rising in a straight line to 1M at 20 min (`Token budget spent`); 40 tool
-  calls per segment; 3 fix rounds. Shots over 60 s are written in segments of at most 60 s (`timeline.json`, one
+  calls per segment; 3 fix rounds. Every writer call is counted in the Assistant's spend (key `code:<run_id>:…`),
+  so the owner's daily calls and tokens cap code shots too (`Token budget spent` for the shot, the Assistant's own
+  words for the day's caps). Shots over 60 s are written in segments of at most 60 s (`timeline.json`, one
   scene module per segment).
 - **The workspace** (`req.code.ws` on `code.ws.<op>`: open, write, read, list, run, check, stills, pack, drop). Only
   pipelines asks; code_service never calls a model or the internet. Every key it reads or writes is under the
   request's `u/<owner_id>/code/<run_id>/` (else `refused`, logged). Files in messages are text of a listed type up to
-  256 KB; bigger files are made by scripts or fetched by key. `pack` writes `bundle.zip` and `manifest.json` (code/
+  256 KB; bigger files are made by scripts or fetched by key. `stills` with `previews: true` also answers each still
+  small (JPEG, long side 768 px, base64) for a writer that sees. A video input is fetched to `inputs/<name>.mp4`; the
+  page reads its frames from `inputs/<name>/<n>.jpg` (frame n at the shot's fps), cut on demand from it in the
+  workspace; the bundle keeps the video as a store key (manifest `inputs[].key`, never copied) and the render cuts
+  the frames before it draws. `pack` writes `bundle.zip` and `manifest.json` (code/
   manifest.schema.json; at most 300 files, 200 MB, plain relative paths, no links; multipart upload above 16 MB).
 - **The sandbox.** code_service (user `code`) holds the secrets and is the only process on a network: `code-net`,
   internal, reaching only NATS and the object store. Every script and the stills browser run in the sibling container
@@ -1559,7 +1576,12 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   The workspace reads packs from the plugin folders, mounted read-only, the version checked against the request.
 - **HTTP**: `Run.code`, `RunPlan.code` (`write_s`, `render_s`, `tokens`, `budget`, `workers`, `peak_gb`, `fits`),
   `Take.code`, `GET /v1/studio/takes/{take_id}/code` (the manifest and the zip signed for 10 min; 422 `Not a code
-  shot`); another user's run or take is 404.
+  shot`); another user's run or take is 404. Deleting a code run (`DELETE …/runs/{run_id}`) sweeps its folder
+  `u/<owner_id>/code/<run_id>/` (inputs, stills, chunks), keeping `bundle.zip` and `manifest.json` while a take of
+  it is in the gallery (Download code, Edit).
+- **Tools** (tools/catalog.json, the Assistant and helm mcp): `code_styles` (GET …/code/styles), `make_code_shot`
+  (POST …/code/shots; the Assistant's `magic_run` card when the plan asks, as Upscale), `code_shot_go` (POST
+  …/runs/{run_id}/code, no card: the shot was already approved).
 - **Errors**, `{"detail"}`: `Style is off: Plugins`, `Options: <name> <reason>`, `No render runner: start
   helmstudio on the Mac`, `3D needs a GPU host`, `Over 20 min`, `Writer is remote: remote is off`, `Writer can't use
   tools: pick another model`, `Script: <first line>`, `Page error: <first line>`, `Token budget spent`.

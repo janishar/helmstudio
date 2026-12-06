@@ -2,8 +2,9 @@
 
 ## Card
 Code shots are videos drawn by code: titles, credits, diagrams and exact timing, up to 20 min at up to 4K 60 fps,
-the same picture every time. This version only renders a code shot's bundle; there is no tool yet to write or start
-one, so never run the code-shot workflow yourself and do not offer code shots to the user.
+the same picture every time. Make one with make_code_shot in a style from code_styles (plan: true first for the
+cost); never run the code-shot workflow yourself: studio sets its bundle. With Stills first it waits at its stills
+(get_run's code.step wait): look, then code_shot_go render or fix.
 
 ## Good at
 - Sharp text and exact timing: every frame is drawn, never generated. [pack]

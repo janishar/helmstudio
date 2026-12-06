@@ -1002,6 +1002,7 @@ func TakeDTO(signer *common.Signer, row model.Take) dto.Take {
 	}
 	_ = json.Unmarshal(row.SourceMap, &out.SourceMap)
 	_ = json.Unmarshal(row.Place, &out.Place) // API 1.126: null leaves it nil
+	_ = json.Unmarshal(row.Code, &out.Code)   // API 1.137: null leaves it nil
 	if out.Parents == nil {
 		out.Parents = []string{}
 	}

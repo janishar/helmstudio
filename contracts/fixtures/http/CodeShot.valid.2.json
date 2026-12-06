@@ -1,0 +1,8 @@
+{
+  "style": "code-styles/cutline@0.1.0",
+  "prompt": "A logo reveal",
+  "inputs": {"logo": "3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b35"},
+  "writer": {"provider": "openai", "model": "gpt-5.5"},
+  "seed": 7,
+  "plan": true
+}

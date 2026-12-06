@@ -166,6 +166,7 @@ type RunRequest struct {
 	Looks      []string       `json:"looks"` // the chosen looks, every group together; a repeat counts once
 	Host       *string        `json:"host"`  // API 1.35 (Run on): run it on this host only; nil = automatic
 	Ask        bool           `json:"-"`     // a judge test's run (API 1.28): it may run a text workflow
+	CodeShot   bool           `json:"-"`     // API 1.137: POST /code/shots's run (it may run code-shot)
 }
 
 // Validate wants a workflow id, at most 8 look ids and a host name when one is given.
@@ -182,9 +183,10 @@ func (b *RunRequest) Validate() string {
 // RunPlan is POST /runs/plan (API 1.25): the first eligible host by name and the run's planned peak there; null
 // peak = no plan (the whole budget); reason = why no host is eligible.
 type RunPlan struct {
-	Host   *string  `json:"host"`
-	PeakGB *float64 `json:"peak_gb"`
-	Reason *string  `json:"reason"`
+	Host   *string      `json:"host"`
+	PeakGB *float64     `json:"peak_gb"`
+	Reason *string      `json:"reason"`
+	Code   *RunPlanCode `json:"code,omitempty"` // API 1.137: a code shot's cost
 }
 
 // MaxRunLooks is the most look ids a run (a batch row, a step) asks for.
@@ -290,6 +292,8 @@ type Run struct {
 	Answer *RunAnswer `json:"answer,omitempty"`
 	// API 1.43: name = a session's hidden naming run (only the queue lists one)
 	Purpose *string `json:"purpose,omitempty"`
+	// API 1.137: a code shot's run: where it is (held while written)
+	Code *RunCode `json:"code,omitempty"`
 }
 
 // RunAnswer is an ask run's answer: the last try's text, the tokens and the time.

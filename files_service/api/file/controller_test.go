@@ -60,7 +60,11 @@ func TestServe(t *testing.T) {
 		// exactly as narrow as the looks rule: .wav only, the voices folder of a family, 16 lowercase hex
 		"packs/zonos3/voices/savannah-0123456789abcdef.mp3": 403, "packs/zonos3/voice/savannah-0123456789abcdef.wav": 403,
 		"packs/zonos3/voices/savannah-0123456789ABCDEF.wav": 403, "packs/zonos3/voices/a/b-0123456789abcdef.wav": 403,
-		"packs/Zonos3/voices/savannah-0123456789abcdef.wav": 403, "xpacks/zonos3/voices/savannah-0123456789abcdef.wav": 403} {
+		"packs/Zonos3/voices/savannah-0123456789abcdef.wav": 403, "xpacks/zonos3/voices/savannah-0123456789abcdef.wav": 403,
+		// API 1.137: a code shot style's thumb, by its content's hash
+		"plugins/code-styles/code-styles/cutline-0123456789abcdef.webp": 200, "plugins/code-styles/x/a-0123456789abcdef.png": 403,
+		"plugins/code-styles/code-styles/cutline.webp": 403, "plugins/skills/x/a-0123456789abcdef.webp": 403,
+		"plugins/code-styles/a/b/c-0123456789abcdef.webp": 403} {
 		if err := store.Put(context.Background(), k, strings.NewReader("png"), 3, "image/png"); err != nil {
 			t.Fatal(err)
 		}

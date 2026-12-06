@@ -233,6 +233,12 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 		"find_speakers": plain(s.findSpeakers),
 		"revoice":       plain(s.revoice),
 		"upscale":       plain(s.upscale), // API 1.124 (contracts/README.md, Upscale)
+		// API 1.137 (contracts/README.md, Code shots: the writer)
+		"code_styles":    plain(func(ctx context.Context, _ args) (any, error) { return s.get(ctx, "/code/styles") }),
+		"make_code_shot": plain(s.makeCodeShot),
+		"code_shot_go": plain(func(ctx context.Context, in args) (any, error) {
+			return s.send(ctx, http.MethodPost, "/runs/"+in.esc("run_id")+"/code", in.pick("action", "note"), http.StatusAccepted)
+		}),
 		"list_library": plain(func(ctx context.Context, in args) (any, error) {
 			switch k := in.str("kind"); {
 			case in.str("pipeline_id") != "":
@@ -769,7 +775,7 @@ func (s *mcpServer) waitRun(ctx context.Context, req *mcp.CallToolRequest, in ar
 	}
 	p := &progress{ctx: ctx, req: req}
 	since := 0 // the session's replay from the start: the run's own events, however far it got
-	for !ended(r.Status) {
+	for !ended(r.Status) && !r.waiting() {
 		status, seq, err := s.c.stream(ctx, r.SessionID, id, since, p)
 		since = max(since, seq)
 		var apiErr *apiError
@@ -790,6 +796,9 @@ func (s *mcpServer) waitRun(ctx context.Context, req *mcp.CallToolRequest, in ar
 		}
 	}
 	out := map[string]any{"run": raw, "still_running": !ended(r.Status)}
+	if r.waiting() { // API 1.137: a code shot at its stills: look (run.code.stills), then code_shot_go
+		out["waiting"] = true
+	}
 	if dir != "" && r.Status == "succeeded" {
 		var log bytes.Buffer
 		if err := s.c.download(tool, r.run, dir, in.str("format"), &log); err != nil {
@@ -927,4 +936,29 @@ func (s *mcpServer) readResource(ctx context.Context, req *mcp.ReadResourceReque
 		}
 	}
 	return res, nil
+}
+
+// makeCodeShot (API 1.137) posts a code shot: with plan: true its RunPlan, else the held run (tracked as
+// run_workflow's runs; wait_run follows it and returns at its stills when it waits there).
+func (s *mcpServer) makeCodeShot(ctx context.Context, in args) (any, error) {
+	body := in.pick("style", "prompt", "options", "texts", "inputs", "width", "height", "fps", "length_s", "stills_first", "plan")
+	if plan, _ := in["plan"].(bool); plan {
+		return s.send(ctx, http.MethodPost, "/code/shots", body, http.StatusOK)
+	}
+	s.startMu.Lock()
+	defer s.startMu.Unlock()
+	if err := s.roomForRun(ctx); err != nil {
+		return nil, err
+	}
+	raw, err := s.send(ctx, http.MethodPost, "/code/shots", body, http.StatusAccepted)
+	if err != nil {
+		return nil, err
+	}
+	var r run
+	if json.Unmarshal(raw, &r) == nil && !ended(r.Status) {
+		s.mu.Lock()
+		s.runs[r.ID] = true
+		s.mu.Unlock()
+	}
+	return raw, nil
 }

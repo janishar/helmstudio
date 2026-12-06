@@ -783,9 +783,35 @@ export interface paths {
          * From 1.137: Render or Fix a code shot waiting at its stills
          * @description contracts/README.md, Code shots: the writer. Only while `Run.code.step` is `wait`: `render` packs the bundle
          *     and renders it; `fix` runs one more round with `note`, then waits again (after 3 rounds: 409 `Render only`).
-         *     409 `Not waiting` otherwise; 404 for another user's run or a run that is not a code shot.
+         *     409 `Not waiting` otherwise; 404 for another user's run or a run that is not a code shot. `retry`: only a
+         *     code shot that failed at step `render` (else 409 `Not a failed render`): queued again as its next attempt,
+         *     the chunks already stored kept.
          */
         post: operations["studioCodeGo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/code/shots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.137: make a code shot (the writer writes it, then it renders), or its plan
+         * @description contracts/README.md, Code shots: the writer. The style must be on (`Style is off: Plugins`); its options,
+         *     texts and inputs are checked against it; the run is held while it is written (`Run.code`). The workflow is
+         *     `code-shot` (the fake `echo-code` only where no `code-shot` is published: the test stack). `plan: true`
+         *     answers the RunPlan (with `code`) and makes nothing. The run's session is `session_id`, else the caller's
+         *     newest (409 `open Create once first: a code shot needs a session` when none).
+         */
+        post: operations["studioCodeShot"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6313,11 +6339,60 @@ export interface components {
         };
         /** @description from 1.137: POST /v1/studio/runs/{run_id}/code */
         CodeGo: {
-            /** @enum {string} */
-            action: "render" | "fix";
+            /**
+             * @description retry: a code shot that failed while it rendered goes back in line as its next attempt and draws only the chunks it has not stored (contracts/README.md, Code shots: the writer)
+             * @enum {string}
+             */
+            action: "render" | "fix" | "retry";
             /** @description fix: the change, one line (required) */
             note?: string;
         } & unknown;
+        /** @description from 1.137: POST /v1/studio/code/shots (contracts/README.md, Code shots: the writer) */
+        CodeShot: {
+            /** @description a style that is on: `<name>`, `<pack>/<name>` or `<pack>/<name>@<version>` (GET /v1/studio/code/styles); a bare name must name one style */
+            style: string;
+            /** @description what the shot shows */
+            prompt: string;
+            options?: components["schemas"]["OptionsValue"];
+            /** @description the style's text fields: a string, or rows (credits) as lines */
+            texts?: {
+                [key: string]: string | string[];
+            };
+            /** @description the style's inputs: name → one of your takes (image, audio or video, as the input accepts) */
+            inputs?: {
+                [key: string]: string;
+            };
+            /**
+             * @description default 1920; with height one of the six sizes
+             * @enum {integer}
+             */
+            width?: 1080 | 1280 | 1920 | 2160 | 3840;
+            /**
+             * @description default 1080
+             * @enum {integer}
+             */
+            height?: 720 | 1080 | 1920 | 2160 | 3840;
+            /**
+             * @description default 24
+             * @enum {integer}
+             */
+            fps?: 24 | 25 | 30 | 60;
+            /** @description default 10 */
+            length_s?: number;
+            /** @description wait at the stills for Render or Fix; absent: the style's default, else on for 3D and shots over 20 s */
+            stills_first?: boolean;
+            /** @description absent: the Assistant's model */
+            writer?: components["schemas"]["CodeWriter"];
+            /** @description absent: random */
+            seed?: number;
+            /**
+             * Format: uuid
+             * @description absent: your newest session
+             */
+            session_id?: string;
+            /** @description answer the RunPlan (with code) and make nothing */
+            plan?: boolean;
+        };
         /** @description From 1.126 (contracts/README.md, Stacks): a stack shown as one item. */
         TakeStack: {
             /** @description its members that match the list's filters, the cover included */
@@ -13286,6 +13361,44 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    studioCodeShot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeShot"];
+            };
+        };
+        responses: {
+            /** @description plan: true */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPlan"];
+                };
+            };
+            /** @description the held run */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
         };
     };
     studioCodeStyles: {

@@ -244,6 +244,12 @@ func (s *Service) assistantTool(ctx context.Context, req *message.ToolsRequest) 
 		out = s.revoiceTool(ctx, caller, req)
 	case req.Tool == "upscale": // API 1.124: plan: true answers; otherwise the magic_run card's preview first
 		out = s.upscaleTool(ctx, caller, req)
+	case req.Tool == "code_styles": // API 1.137: code shots
+		out = s.codeStylesTool(ctx, caller, req.Args)
+	case req.Tool == "make_code_shot": // plan: true answers; otherwise the magic_run card's preview first when it asks
+		out = s.makeCodeShotTool(ctx, caller, req)
+	case req.Tool == "code_shot_go": // no card: the shot was approved when it was made
+		out = s.codeShotGoTool(ctx, caller, req.Args)
 	case req.Tool == "cancel_runs": // no card: stopping needs no asking
 		out = s.cancelRunsTool(ctx, caller, req.Args)
 	case isMagicTool(req.Tool):

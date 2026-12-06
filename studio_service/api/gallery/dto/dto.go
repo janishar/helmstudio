@@ -146,6 +146,7 @@ type Take struct {
 	StackID     string     `json:"stack_id"`        // API 1.126 (contracts/README.md, Stacks)
 	Stack       *TakeStack `json:"stack,omitempty"` // API 1.126: only on the items of GET /takes?stack=true
 	Place       *TakePlace `json:"place,omitempty"` // API 1.126 (contracts/README.md, Places)
+	Code        *TakeCode  `json:"code,omitempty"`  // API 1.137: a code shot's style, writer and tokens
 	Video       *VideoInfo `json:"video,omitempty"` // kind video only
 	// only GET /takes/{id}: the judge decisions that weighed it, newest first (API 1.14)
 	Decisions *[]TakeDecision `json:"decisions,omitempty"`
@@ -489,4 +490,20 @@ func unknownField(data []byte, allowed ...string) string {
 		}
 	}
 	return ""
+}
+
+// TakeCode is a code shot take's Made with (API 1.137): its style, 2D or 3D, writer (nil: a re-render), tokens and run.
+type TakeCode struct {
+	Style struct {
+		Pack    string `json:"pack"`
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	} `json:"style"`
+	Dim    string `json:"dim"`
+	Writer *struct {
+		Provider string `json:"provider"`
+		Model    string `json:"model"`
+	} `json:"writer"`
+	Tokens int    `json:"tokens"`
+	RunID  string `json:"run_id"`
 }

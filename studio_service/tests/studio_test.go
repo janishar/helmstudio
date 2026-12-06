@@ -105,6 +105,7 @@ func setup(t *testing.T) *env {
 	projector.MountNatsJetStream(e.events)
 	studio.NewProjector(pool).MountPipeline(e.events)
 	studio.NewProjector(pool).MountModels(e.events)
+	studio.NewProjector(pool).MountCode(e.events) // API 1.137: code shots' writer
 	signer := common.NewSigner("test-secret-0123456789", "http://kong", time.Hour)
 	router, err := network.NewRouter(nil)
 	if err != nil {

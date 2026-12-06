@@ -120,6 +120,9 @@ func (s *Service) probeRun(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	if err == nil && !body.Ask {
 		err = refuseText(workflow)
 	}
+	if err == nil && !body.CodeShot && madeByCodeShots(workflow) {
+		err = network.NewUnprocessableError("Make a code shot with POST /v1/studio/code/shots", nil)
+	}
 	if err != nil {
 		return workflow, model.Run{}, nil, err
 	}
@@ -290,7 +293,9 @@ func (s *Service) DeleteRun(ctx context.Context, caller common.Caller, runID str
 	if !utility.IsUUID(runID) {
 		return errNotFound
 	}
-	return s.tx(ctx, caller, func(tx pgx.Tx) error {
+	var deleted *model.Run
+	keep := false
+	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
 		run, err := one[model.Run](ctx, tx, `SELECT `+model.RunCols+` FROM runs WHERE id = $1 AND deleted_at IS NULL
 			AND purpose IS NULL FOR UPDATE`, runID)
 		switch {
@@ -302,8 +307,16 @@ func (s *Service) DeleteRun(ctx context.Context, caller common.Caller, runID str
 			return network.NewConflictError("a batch's run goes with its batch", nil)
 		}
 		_, err = tx.Exec(ctx, `UPDATE runs SET deleted_at = clock_timestamp() WHERE id = $1`, runID)
+		if err == nil && run.Code != nil && string(run.Code) != "null" { // API 1.137: its code folder goes after commit
+			deleted = &run
+			err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM takes WHERE run_id = $1 AND deleted_at IS NULL)`, runID).Scan(&keep)
+		}
 		return err
 	})
+	if err == nil && deleted != nil {
+		s.sweepCode(ctx, *deleted, keep)
+	}
+	return err
 }
 
 // cancelRun stops an open run locked in tx: never sent (not released, or its command still in the outbox) is
@@ -342,6 +355,9 @@ func finish(ctx context.Context, tx pgx.Tx, run model.Run, status string, failur
 	if _, err := tx.Exec(ctx, `DELETE FROM outbox WHERE job_id = $1`, run.ID); err != nil {
 		return run, err
 	}
+	if err := stopCode(ctx, tx, updated); err != nil { // API 1.137: a held code shot's writer stops too
+		return run, err
+	}
 	if err := appendEvent(ctx, tx, updated, "status", time.Now(), statusData(status, failure, updated.Host, updated.Attempt)); err != nil {
 		return run, err
 	}
@@ -376,7 +392,8 @@ func (s *Service) runDTO(run model.Run, outputs []model.Output) dto.Run {
 	out := dto.Run{ID: run.ID, SessionID: run.SessionID, WorkflowID: run.WorkflowID, Inputs: map[string]any{},
 		Status: run.Status, Error: run.Error, Outputs: []dto.RunOutput{}, Host: run.Host, LostHost: run.LostHost, Lane: run.Lane,
 		Attempt: run.Attempt, CreatedAt: run.CreatedAt, StartedAt: run.StartedAt, FinishedAt: run.FinishedAt,
-		BatchID: run.BatchID, BatchRow: run.BatchRow, WorkflowVersion: run.WorkflowVersion, Purpose: run.Purpose}
+		BatchID: run.BatchID, BatchRow: run.BatchRow, WorkflowVersion: run.WorkflowVersion, Purpose: run.Purpose,
+		Code: s.codeDTO(run)}
 	_ = json.Unmarshal(run.Inputs, &out.Inputs)
 	_ = json.Unmarshal(run.Resolved, &out.Resolved) // null or absent leaves it nil (omitted)
 	_ = json.Unmarshal(run.Looks, &out.Looks)

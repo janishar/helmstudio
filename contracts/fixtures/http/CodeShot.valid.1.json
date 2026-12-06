@@ -1,0 +1,11 @@
+{
+  "style": "cutline",
+  "prompt": "A title card for a short film about lighthouses",
+  "texts": {"title": "The Keeper", "credits": ["Written by A. Lee", "Music by R. Ono"]},
+  "options": {"palette": "Lagoon"},
+  "width": 1920,
+  "height": 1080,
+  "fps": 24,
+  "length_s": 8,
+  "stills_first": true
+}

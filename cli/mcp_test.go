@@ -1079,3 +1079,52 @@ func TestMCPStages(t *testing.T) {
 		t.Fatalf("calls:\n%s", strings.Join(got, "\n"))
 	}
 }
+
+func TestMCPCodeShots(t *testing.T) { // API 1.137 (contracts/README.md, Code shots: the writer)
+	f, cs, _ := mcpSession(t, "succeeded")
+	var body map[string]any
+	f.extra["GET /v1/studio/code/styles"] = func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"styles":[{"pack":"code-styles","name":"cutline","version":"1.0.0","title":"Cutline","dim":"2d"}]}`)
+	}
+	f.extra["POST /v1/studio/code/shots"] = func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if body["plan"] == true {
+			fmt.Fprint(w, `{"host":"mac","peak_gb":5.3,"reason":null,"code":{"write_s":90,"render_s":12,"tokens":109000,"budget":300000,"workers":8,"peak_gb":5.3,"fits":null}}`)
+			return
+		}
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"id":"r9","session_id":"s1","workflow_id":"code-shot","status":"queued","code":{"step":"write"}}`)
+	}
+	f.extra["POST /v1/studio/runs/r9/code"] = func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"id":"r9","session_id":"s1","status":"queued","code":{"step":"fix"}}`)
+	}
+	f.extra["GET /v1/studio/runs/r9"] = func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"id":"r9","session_id":"s1","status":"queued","code":{"step":"wait","stills":[{"t":1,"url":"/files/x"}]}}`)
+	}
+	res, out := call(t, cs, "code_styles", map[string]any{})
+	if res.IsError || fmt.Sprint(out["styles"]) == "[]" {
+		t.Fatalf("styles %v %s", out, text(res))
+	}
+	res, out = call(t, cs, "make_code_shot", map[string]any{"style": "cutline", "prompt": "titles", "plan": true})
+	if res.IsError || out["code"].(map[string]any)["budget"] != 300000.0 {
+		t.Fatalf("plan %v %s", out, text(res))
+	}
+	res, out = call(t, cs, "make_code_shot", map[string]any{"style": "cutline", "prompt": "titles", "length_s": 4,
+		"texts": map[string]any{"title": "Hi"}, "stills_first": true})
+	if res.IsError || out["id"] != "r9" || fmt.Sprint(body) != "map[length_s:4 prompt:titles stills_first:true style:cutline texts:map[title:Hi]]" {
+		t.Fatalf("make %v %s (sent %v)", out, text(res), body)
+	}
+	// wait_run returns at the stills: the shot waits for code_shot_go
+	res, out = call(t, cs, "wait_run", map[string]any{"run_id": "r9", "timeout_s": 5})
+	if res.IsError || out["waiting"] != true || out["still_running"] != true {
+		t.Fatalf("wait %v %s", out, text(res))
+	}
+	res, out = call(t, cs, "code_shot_go", map[string]any{"run_id": "r9", "action": "fix", "note": "bigger title"})
+	if res.IsError || out["code"].(map[string]any)["step"] != "fix" || fmt.Sprint(body) != "map[action:fix note:bigger title]" {
+		t.Fatalf("go %v %s (sent %v)", out, text(res), body)
+	}
+}

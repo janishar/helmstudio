@@ -292,6 +292,9 @@ func Run() error {
 	projector.MountAssistant(assistantEvents)
 	workers.Go(func() { micro.NatsJetStreamConsume(ctx, client, messaging.AssistantConsumer, assistantEvents) })
 	workers.Go(func() { module.settings.RunAssistantSweep(ctx) })
+	codeEvents := &micro.NatsJetStreamGroup{} // API 1.137: code shots' writer
+	projector.MountCode(codeEvents)
+	workers.Go(func() { micro.NatsJetStreamConsume(ctx, client, messaging.CodeConsumer, codeEvents) })
 	workers.Go(func() { messaging.Relay(ctx, pool, messaging.NatsJetStreamPublisher(client)) })
 	workers.Go(func() { dispatcher.Run(ctx) })
 	workers.Go(func() { gallery.NewSweeper(pool, module.store).Run(ctx) })

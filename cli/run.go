@@ -56,7 +56,13 @@ type run struct {
 	Host     *string     `json:"host"`
 	Position int         `json:"position"`
 	Outputs  []runOutput `json:"outputs"`
+	Code     *struct {
+		Step string `json:"step"`
+	} `json:"code"` // API 1.137: a code shot's step
 }
+
+// waiting reports a code shot waiting at its stills for Render or Fix.
+func (r run) waiting() bool { return r.Code != nil && r.Code.Step == "wait" }
 
 // pollEvery is how often helm run asks for the queue position while the run waits.
 var pollEvery = time.Second
@@ -475,6 +481,9 @@ func printEvent(e event, stdout io.Writer) string {
 			line += fmt.Sprintf(" (~%.0fs left)", *d.EtaS)
 		}
 		fmt.Fprintln(stdout, line)
+		if strings.HasSuffix(d.Phase, " · waiting") { // API 1.137: a code shot waits at its stills (code_shot_go)
+			return "waiting"
+		}
 	case "output":
 		var d runOutput
 		_ = json.Unmarshal(e.Data, &d)

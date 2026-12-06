@@ -264,6 +264,8 @@ func (s *Service) magicConfirmed(ctx context.Context, caller common.Caller, req 
 			out = s.revoiceTool(ctx, caller, req)
 		} else if req.Tool == "upscale" { // API 1.124: the same card, the take's route
 			out = s.upscaleTool(ctx, caller, req)
+		} else if req.Tool == "make_code_shot" { // API 1.137: the same card, the code shot's route
+			out = s.makeCodeShotTool(ctx, caller, req)
 		} else if req.Tool == "delete_take" { // 1.135: the delete card's Yes, kept so a replay deletes nothing twice
 			out = s.deleteTakeTool(ctx, caller, req, true)
 		} else {

@@ -339,6 +339,21 @@ consumes `evt.run.>` (durable `studio-projector`) and `evt.pipeline.>` (durable 
 | `api/studio/batch*.go` | batches: `batches.go` (Submit, reads, control, events, `studio.runs.create`), `batch_rows.go` (rows from lines/table/grid/seeds), `batch_projector.go` (`evt.pipeline.*`), `batch_record.go` (`run_finished`, the batch log) |
 | `migrations/` | `00001` platform (RLS function, outbox, projector dedupe), `00002` sessions, runs, run_outputs, run_events, … `00007` batches, batch_rows, batch_events, run batch columns, `outbox.msg_id`, … `00012` loras, `runs.loras`, `00013` looks (`library_items.loras`, `from_take_id`, `runs.looks`, `batches.looks`, `batch_rows.looks`), … `00016` providers, batch_chat, tool_calls, stage B columns, `00017` model_jobs, host_settings, takes.import_key / legacy / import_wait, import_edges |
 
+## Code shots: the writer (API 1.137)
+
+Plan 59 phase 2; contracts/README.md "Code shots: the writer". `api/studio/code_shots.go`: `POST …/code/shots` checks
+the style that is on (its options, texts and inputs), resolves the writer (the Assistant's model or the run's pick) and
+makes a run of `code-shot` (the fake `echo-code` where none is published) held while it is written (`runs.code`, step
+`write`/`preview`/`fix`/`wait`; the dispatcher's held runs): the input takes copied under `u/<owner>/code/<run>/in/`,
+`cmd.code.write` in the outbox. The projector (durable `studio-code`, `evt.code.>`) applies the writer's steps by seq
+(Run.code, the run's progress), its done fills the render node's bundle and sets step `render` (then the dispatcher
+places it on a `code` env), its failure fails the run. `POST …/runs/{id}/code`: Render or Fix while it waits
+(`cmd.code.go`), Retry of a failed render (attempt + 1, the stored chunks kept). A held code run that ends sends
+`cmd.code.stop` (`finish`); deleting a code run sweeps its folder, keeping its bundle while a take of it is in the
+gallery. `GET …/code/styles` (each thumb put once in the store, served by files_service) and
+`GET …/takes/{id}/code` (the manifest, the zip signed for 10 min); the Assistant's `code_styles`, `make_code_shot`
+(the `magic_run` card when it asks) and `code_shot_go`.
+
 ## The assistant (API 1.44)
 
 Plan 18 section 22; contracts/README.md "Assistant". `api/studio/assistant.go`: chats (`assistant_threads`, their

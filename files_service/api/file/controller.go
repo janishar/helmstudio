@@ -137,6 +137,10 @@ var lookThumb = regexp.MustCompile(`^packs/[a-z0-9][a-z0-9_-]{0,63}/looks/[a-z0-
 // look thumbnails are (contracts/README.md, Voices).
 var voicePreview = regexp.MustCompile(`^packs/[a-z0-9][a-z0-9_-]{0,63}/voices/[a-z0-9][a-z0-9-]{0,63}-[0-9a-f]{16}\.wav$`)
 
+// styleThumb is a code shot style's thumb (API 1.137, contracts/README.md "Code shots: the writer"), PUT by studio
+// from a code-styles pack that is on, named by its content's hash, served as the look thumbnails are.
+var styleThumb = regexp.MustCompile(`^plugins/code-styles/[a-z][a-z0-9-]{0,22}/[a-z][a-z0-9-]{0,30}-[0-9a-f]{16}\.webp$`)
+
 // serveHandler streams one object, or one byte range of it (Range: 206 with Content-Range; past the end: 416), so a
 // <video> can seek. A bad link, a key outside u/, the starter look thumbnails (packs/<family>/looks/) and the starter
 // voice previews (packs/<family>/voices/), or a missing
@@ -145,7 +149,8 @@ func (c *controller) serveHandler(ctx *gin.Context) {
 	key := strings.TrimPrefix(ctx.Param("path"), "/") // Gin keeps the leading slash of a *path value
 	// u/<owner>/… and the packs' starter look thumbnails and voice previews (packs/<family>/{looks,voices}/…, PUT by the
 	// runners, never by a link)
-	servable := strings.HasPrefix(key, "u/") || lookThumb.MatchString(key) || voicePreview.MatchString(key)
+	servable := strings.HasPrefix(key, "u/") || lookThumb.MatchString(key) || voicePreview.MatchString(key) ||
+		styleThumb.MatchString(key)
 	if strings.Contains(key, "..") || !servable || !c.signer.Verify(key, ctx.Query("exp"), ctx.Query("sig")) {
 		network.SendError(ctx, http.StatusForbidden, "invalid or expired link")
 		return

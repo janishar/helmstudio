@@ -181,6 +181,9 @@
       "find_speakers",
       "revoice",
       "upscale",
+      "code_styles",
+      "make_code_shot",
+      "code_shot_go",
       "list_boards",
       "create_board",
       "show_board",
@@ -600,6 +603,54 @@
      "if": {
       "properties": {
        "tool": {
+        "const": "code_styles"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/code_styles/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "make_code_shot"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/make_code_shot/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "code_shot_go"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/code_shot_go/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
         "const": "use_skill"
        }
       }
@@ -998,6 +1049,9 @@
       "find_speakers",
       "revoice",
       "upscale",
+      "code_styles",
+      "make_code_shot",
+      "code_shot_go",
       "list_boards",
       "create_board",
       "show_board",
@@ -1477,6 +1531,63 @@
       "properties": {
        "result": {
         "$ref": "../tools/catalog.json#/tools/upscale/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "code_styles"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/code_styles/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "make_code_shot"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/make_code_shot/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "code_shot_go"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/code_shot_go/output"
        }
       }
      }

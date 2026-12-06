@@ -1,0 +1,1003 @@
+package studio
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"maps"
+	"math"
+	"math/rand/v2"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/helmstudio/helmgo/network"
+	"github.com/helmstudio/helmgo/storage"
+	"github.com/helmstudio/helmgo/utility"
+
+	"github.com/helmstudio/studio_service/api/studio/dto"
+	"github.com/helmstudio/studio_service/api/studio/message"
+	"github.com/helmstudio/studio_service/api/studio/model"
+	"github.com/helmstudio/studio_service/common"
+	"github.com/helmstudio/studio_service/messaging"
+	"github.com/helmstudio/studio_service/registry"
+)
+
+// Code shots: the writer (API 1.137, plan 59 phase 2; contracts/README.md "Code shots: the writer"). POST /code/shots
+// makes a run of code-shot (the fake echo-code where none is published) and holds it while pipelines' writer works
+// (runs.code, step write, preview, fix, wait): its inputs copied under u/<owner>/code/<run>/in/, cmd.code.write in
+// the outbox. The projector (durable studio-code) applies the writer's steps; its done fills the render node's bundle
+// and sets step render, which the dispatcher then places as any run on a code env.
+
+const (
+	codeCalls, codeRounds = 40, 3
+	codeDefaultS          = 10.0
+	codeStillsS           = 20.0 // Stills first is on by default past this, and for 3D
+	codeStoppedMsg        = "%s:stop"
+)
+
+// codeState is runs.code.
+type codeState struct {
+	Step        string              `json:"step"`
+	Round       int                 `json:"round"`
+	Segment     *int                `json:"segment,omitempty"`
+	Segments    *int                `json:"segments,omitempty"`
+	Stills      []message.CodeStill `json:"stills,omitempty"`
+	Style       dto.CodeStyleRef    `json:"style"`
+	Dim         string              `json:"dim"`
+	TokensIn    int                 `json:"tokens_in"`
+	TokensOut   int                 `json:"tokens_out"`
+	Budget      int                 `json:"budget"`
+	Writer      *dto.CodeWriter     `json:"writer"`
+	Note        *string             `json:"note,omitempty"`
+	Seq         int64               `json:"seq"` // the last step applied (pipelines' millisecond clock)
+	BundleKey   *string             `json:"bundle_key,omitempty"`
+	StillsFirst bool                `json:"stills_first"`
+}
+
+// held reports a code shot still being written (studio never releases it).
+func (c *codeState) held() bool { return c != nil && c.Step != "render" }
+
+func readCode(raw []byte) *codeState {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	c := new(codeState)
+	if json.Unmarshal(raw, c) != nil {
+		return nil
+	}
+	return c
+}
+
+// codeBudget is a shot's token budget: 300k up to 60 s, rising in a straight line to 1M at 20 min.
+func codeBudget(seconds float64) int {
+	if seconds <= 60 {
+		return 300_000
+	}
+	return int(math.Round(300_000 + (min(seconds, 1200)-60)/1140*700_000))
+}
+
+// codeSegments is how many parts a shot is written in (at most 60 s each).
+func codeSegments(seconds float64) int { return max(1, int(math.Ceil(seconds/60))) }
+
+// codeWorkers are the render workers a host plans for 2D and 3D (runner_service packs/code, phase 0).
+var codeWorkers = map[string]int{"2d": 8, "3d": 6}
+
+// codePeak is the render's planned peak in GB (the pack's formula).
+func codePeak(dim string, workers int, mp float64) float64 {
+	a, b := 0.3, 0.14
+	if dim == "3d" {
+		a, b = 0.4, 0.15
+	}
+	return 0.5 + float64(workers)*(a+b*mp)
+}
+
+// codeRenderS is the render's planned seconds (phase 0): frames ÷ min(W × 1000 ÷ (25 + 5·mp + draw_ms), 300 ÷ √mp) + 1.
+func codeRenderS(frames, workers int, mp, drawMS float64) int {
+	return int(math.Ceil(float64(frames)/min(float64(workers)*1000/(25+5*mp+drawMS), 300/math.Sqrt(mp)) + 1))
+}
+
+// ------------------------------------------------------------------ styles
+
+// onStyle is a style of a code-styles pack that is on.
+type onStyle struct {
+	Pack  pluginRow
+	Style codeStyle
+}
+
+func (o onStyle) ref() dto.CodeStyleRef {
+	return dto.CodeStyleRef{Pack: o.Pack.Name, Name: o.Style.Name, Version: o.Pack.Manifest.Version}
+}
+
+func (o onStyle) refText() string {
+	r := o.ref()
+	return r.Pack + "/" + r.Name + "@" + r.Version
+}
+
+func onCodeStyles(ctx context.Context, tx pgx.Tx) ([]onStyle, error) {
+	rows, err := readPlugins(ctx, tx, `WHERE enabled AND blocked = '' AND manifest->>'kind' = 'code-styles'`)
+	var out []onStyle
+	for _, r := range rows {
+		for _, st := range r.Manifest.Styles {
+			out = append(out, onStyle{r, st})
+		}
+	}
+	return out, err
+}
+
+// pickStyle is the style ref names: `<name>`, `<pack>/<name>` or `<pack>/<name>@<version>`, among the on ones.
+func pickStyle(styles []onStyle, ref string) (onStyle, error) {
+	pack, name, found := strings.Cut(ref, "/")
+	if !found {
+		pack, name = "", ref
+	}
+	name, version, _ := strings.Cut(name, "@")
+	var hits []onStyle
+	for _, o := range styles {
+		if o.Style.Name == name && (pack == "" || o.Pack.Name == pack) && (version == "" || o.Pack.Manifest.Version == version) {
+			hits = append(hits, o)
+		}
+	}
+	switch len(hits) {
+	case 0:
+		return onStyle{}, network.NewUnprocessableError("Style is off: Plugins", nil)
+	case 1:
+		return hits[0], nil
+	}
+	return onStyle{}, network.NewUnprocessableError("style: "+name+" is in several packs; name its pack", nil)
+}
+
+// styleParams are a style's options as registry params.
+func styleParams(st codeStyle) []registry.Param {
+	out := make([]registry.Param, 0, len(st.Options))
+	for _, o := range st.Options {
+		var p registry.Param
+		raw, _ := json.Marshal(o)
+		if json.Unmarshal(raw, &p) == nil {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// codeOptions checks values against the style's options (types, bounds, enums, then its rules over the merged
+// values): the values given, or `Options: <name> <reason>`.
+func codeOptions(st codeStyle, values map[string]any) (map[string]any, string) {
+	params := styleParams(st)
+	merged, out := map[string]any{}, map[string]any{}
+	for _, p := range params {
+		merged[p.Name] = p.Default
+	}
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		i := slices.IndexFunc(params, func(p registry.Param) bool { return p.Name == name })
+		if i < 0 {
+			return nil, "Options: " + name + " is not an option of " + st.Title
+		}
+		v, why := check(params[i], values[name])
+		if why != "" {
+			return nil, "Options: " + name + " " + why
+		}
+		merged[name], out[name] = v, v
+	}
+	get := func(ref string) (any, error) {
+		v, ok := merged[ref]
+		if !ok {
+			return nil, errNoRef
+		}
+		if n, isInt := v.(int64); isInt {
+			return float64(n), nil
+		}
+		return v, nil
+	}
+	for _, p := range params {
+		for _, rule := range p.Rules {
+			if text := ruleText(rule, get); text != "" {
+				return nil, "Options: " + p.Name + " " + text
+			}
+		}
+	}
+	return out, ""
+}
+
+// codeTexts checks the texts against the style's fields.
+func codeTexts(st codeStyle, texts map[string]any) string {
+	for _, name := range slices.Sorted(maps.Keys(texts)) {
+		i := slices.IndexFunc(st.Texts, func(t map[string]any) bool { return t["name"] == name })
+		if i < 0 {
+			return "texts: " + name + " is not a text of " + st.Title
+		}
+		field := st.Texts[i]
+		most, _ := field["max"].(float64)
+		rows, hasRows := field["rows"].(float64)
+		switch v := texts[name].(type) {
+		case string:
+			if most > 0 && float64(len([]rune(v))) > most {
+				return fmt.Sprintf("texts: %s over %d characters", name, int(most))
+			}
+		case []any:
+			if !hasRows {
+				return "texts: " + name + " is one line of text"
+			} else if float64(len(v)) > rows {
+				return fmt.Sprintf("texts: %s over %d lines", name, int(rows))
+			}
+			for _, line := range v {
+				if s, _ := line.(string); most > 0 && float64(len([]rune(s))) > most {
+					return fmt.Sprintf("texts: %s lines over %d characters", name, int(most))
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// CodeStyles is GET /code/styles: the styles of the packs that are on, each thumb in the store (stored once by its
+// content: plugins/code-styles/<pack>/<name>-<hash>.webp, served by files_service).
+func (s *Service) CodeStyles(ctx context.Context, caller common.Caller) (dto.CodeStyleList, error) {
+	var styles []onStyle
+	if err := s.tx(ctx, caller, func(tx pgx.Tx) (err error) {
+		styles, err = onCodeStyles(ctx, tx)
+		return err
+	}); err != nil {
+		return dto.CodeStyleList{}, err
+	}
+	out := dto.CodeStyleList{Styles: []dto.CodeStyle{}}
+	for _, o := range styles {
+		st := o.Style
+		item := dto.CodeStyle{Pack: o.Pack.Name, Name: st.Name, Version: o.Pack.Manifest.Version, Title: st.Title,
+			Dim: st.Dim, For: st.For, Options: st.Options, Inputs: []dto.CodeStyleInput{}, Texts: []dto.CodeStyleText{}}
+		if item.Options == nil {
+			item.Options = []map[string]any{}
+		}
+		for _, in := range st.Inputs {
+			name, _ := in["name"].(string)
+			label, _ := in["label"].(string)
+			accepts, _ := in["accepts"].(string)
+			optional, _ := in["optional"].(bool)
+			item.Inputs = append(item.Inputs, dto.CodeStyleInput{Name: name, Label: label, Accepts: accepts, Optional: optional})
+		}
+		for _, t := range st.Texts {
+			name, _ := t["name"].(string)
+			label, _ := t["label"].(string)
+			most, _ := t["max"].(float64)
+			text := dto.CodeStyleText{Name: name, Label: label, Max: int(most)}
+			if rows, ok := t["rows"].(float64); ok {
+				n := int(rows)
+				text.Rows = &n
+			}
+			item.Texts = append(item.Texts, text)
+		}
+		key, err := s.styleThumb(ctx, o)
+		if err != nil {
+			return dto.CodeStyleList{}, err
+		}
+		item.ThumbURL = s.signer.Sign(key)
+		out.Styles = append(out.Styles, item)
+	}
+	return out, nil
+}
+
+// styleThumb is the style's thumb's key in the store, put there the first time.
+func (s *Service) styleThumb(ctx context.Context, o onStyle) (string, error) {
+	data, err := os.ReadFile(filepath.Join(o.Pack.Dir, "styles", o.Style.Name, "thumb.webp"))
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(data)
+	key := fmt.Sprintf("plugins/code-styles/%s/%s-%s.webp", o.Pack.Name, o.Style.Name, hex.EncodeToString(sum[:8]))
+	if _, err := s.store.Stat(ctx, key); errors.Is(err, storage.ErrNotFound) {
+		err = s.store.Put(ctx, key, bytes.NewReader(data), int64(len(data)), "image/webp")
+		return key, err
+	} else if err != nil {
+		return "", err
+	}
+	return key, nil
+}
+
+// ------------------------------------------------------------------ the writer
+
+// codeWriter is the writer's settings as pipelines takes them (the Assistant's, its source the writer): the
+// Assistant's model, or the run's pick (an enabled provider of kind server, or remote while remote is on).
+func (s *Service) codeWriter(ctx context.Context, tx pgx.Tx, pick *dto.CodeWriter) (message.AssistantSettings, dto.CodeWriter, error) {
+	status, snap, err := s.assistantConfig(ctx, tx)
+	if err != nil {
+		return snap, dto.CodeWriter{}, err
+	}
+	if pick == nil {
+		if !status.Enabled {
+			return snap, dto.CodeWriter{}, network.NewUnprocessableError("No writer: set up the Assistant", nil)
+		}
+		snap.Search, snap.Auto = nil, false
+		for name := range snap.Providers {
+			if name != status.Provider.Name {
+				delete(snap.Providers, name)
+			}
+		}
+		return snap, dto.CodeWriter{Provider: status.Provider.Name, Model: status.Provider.Model}, nil
+	}
+	set, err := readAssistantSettings(ctx, tx)
+	if err != nil {
+		return snap, dto.CodeWriter{}, err
+	}
+	rows, err := readProviders(ctx, tx, true)
+	if err != nil {
+		return snap, dto.CodeWriter{}, err
+	}
+	i := slices.IndexFunc(rows, func(p providerRow) bool { return p.Name == pick.Provider })
+	switch {
+	case i < 0 || !slices.Contains(rows[i].Models, pick.Model) || (rows[i].Kind != "server" && rows[i].Kind != "remote"):
+		return snap, dto.CodeWriter{}, network.NewUnprocessableError("writer: no enabled provider "+pick.Provider+" with model "+pick.Model, nil)
+	case rows[i].Kind == "remote" && !s.remoteOn:
+		return snap, dto.CodeWriter{}, network.NewUnprocessableError("Writer is remote: remote is off", nil)
+	}
+	p := rows[i]
+	out := message.AssistantSettings{Providers: map[string]map[string]any{p.Name: p.snapshot()}, Limits: toJSON(set.Limits),
+		Source: map[string]any{"kind": p.Kind, "provider": p.Name, "model": pick.Model}, Sees: modelSees(p.Preset, pick.Model),
+		WindowTokens: s.window(ctx, set, p, pick.Model)}
+	if p.Kind == "server" {
+		out.Source["host"] = deref(p.Host)
+	}
+	return out, *pick, nil
+}
+
+// codeWorkflow is the code shot workflow: code-shot, else the fake echo-code where no code-shot is published (the
+// test stack), with its render node's id.
+func (s *Service) codeWorkflow() (registry.Workflow, string, error) {
+	templates := s.registry.Workflows()
+	for _, id := range []string{"code-shot", "echo-code"} {
+		if i := slices.IndexFunc(templates, func(w registry.Workflow) bool { return w.ID == id }); i >= 0 {
+			for node, n := range templates[i].Nodes {
+				if registry.IsCodeKind(n.Kind) {
+					return templates[i], node, nil
+				}
+			}
+		}
+	}
+	return registry.Workflow{}, "", network.NewConflictError("No render runner: start helmstudio on the Mac", nil)
+}
+
+// codeShotPlan is the shot as asked: its style, the run's inputs and the write message (without the run's id, its
+// copied inputs and seed).
+type codeShotPlan struct {
+	style       onStyle
+	workflow    registry.Workflow
+	node        string
+	inputs      map[string]any
+	write       message.CodeWrite
+	frames      int
+	seconds     float64
+	stillsFirst bool
+}
+
+// planCodeShot checks a CodeShot against the style that is on and the writer: the run's inputs and its write
+// message (inputs and ids filled by the caller).
+func (s *Service) planCodeShot(ctx context.Context, tx pgx.Tx, body *dto.CodeShot) (codeShotPlan, error) {
+	var out codeShotPlan
+	styles, err := onCodeStyles(ctx, tx)
+	if err != nil {
+		return out, err
+	}
+	if out.style, err = pickStyle(styles, body.Style); err != nil {
+		return out, err
+	}
+	st := out.style.Style
+	opts, why := codeOptions(st, body.Options)
+	if why == "" {
+		why = codeTexts(st, body.Texts)
+	}
+	for _, in := range st.Inputs {
+		if name, _ := in["name"].(string); why == "" && in["optional"] != true && body.Inputs[name] == "" {
+			why = "inputs: " + name + " is required"
+		}
+	}
+	if why != "" {
+		return out, network.NewUnprocessableError(why, nil)
+	}
+	if out.workflow, out.node, err = s.codeWorkflow(); err != nil {
+		return out, err
+	}
+	w, h, fps := cmp.Or(deref(body.Width), 1920), cmp.Or(deref(body.Height), 1080), cmp.Or(deref(body.FPS), 24)
+	seconds := codeDefaultS
+	if body.LengthS != nil {
+		seconds = *body.LengthS
+	}
+	out.frames = max(2*fps, int(math.Round(seconds*float64(fps))))
+	out.seconds = float64(out.frames) / float64(fps)
+	out.stillsFirst = st.Dim == "3d" || out.seconds > codeStillsS
+	if st.StillsFirst != nil {
+		out.stillsFirst = *st.StillsFirst || out.seconds > codeStillsS
+	}
+	if body.StillsFirst != nil {
+		out.stillsFirst = *body.StillsFirst
+	}
+	n := out.node
+	var plain map[string]any // the inputs as JSON gives them (ints as numbers)
+	raw, _ := json.Marshal(opts)
+	_ = json.Unmarshal(raw, &plain)
+	out.inputs = map[string]any{n + ".style": out.style.refText(), n + ".options": plain, n + ".width": float64(w),
+		n + ".height": float64(h), n + ".fps": float64(fps), n + ".frames": float64(out.frames)}
+	settings, writer, err := s.codeWriter(ctx, tx, body.Writer)
+	if err != nil {
+		return out, err
+	}
+	texts := body.Texts
+	if texts == nil {
+		texts = map[string]any{}
+	}
+	ref := out.style.ref()
+	out.write = message.CodeWrite{Style: message.CodeStyle(ref), Prompt: body.Prompt, Options: opts, Texts: texts,
+		Inputs: []message.CodeInput{}, Width: w, Height: h, FPS: fps, DurationS: out.seconds, Dim: st.Dim,
+		StillsFirst: out.stillsFirst, Writer: message.CodeWriterModel(writer),
+		Budget: message.CodeBudget{Tokens: codeBudget(out.seconds), Calls: codeCalls, Rounds: codeRounds}, Settings: settings}
+	return out, nil
+}
+
+// codeCost is RunPlan.code for a planned shot on host (its budget in hundredths, -1: none reported).
+func codeCost(p codeShotPlan, budget int, fits *string) *dto.RunPlanCode {
+	st := p.style.Style
+	mp := float64(p.write.Width*p.write.Height) / 1e6
+	workers := codeWorkers[st.Dim]
+	for workers > 1 && budget >= 0 && codePeak(st.Dim, workers, mp) > float64(budget)/100 {
+		workers--
+	}
+	draw := 0.0
+	if st.DrawMS != nil {
+		draw = *st.DrawMS
+	}
+	in, outT := st.Tokens["in"], st.Tokens["out"]
+	if in+outT == 0 {
+		in, outT = 80_000, 20_000
+	}
+	scale := max(1, p.seconds/60)
+	tokens := int(float64(in+outT)*scale) + 6*1500
+	segments := codeSegments(p.seconds)
+	return &dto.RunPlanCode{WriteS: 90 + 60*(segments-1), RenderS: codeRenderS(p.frames, workers, mp, draw),
+		Tokens: min(tokens, p.write.Budget.Tokens), Budget: p.write.Budget.Tokens, Workers: workers,
+		PeakGB: math.Round(codePeak(st.Dim, workers, mp)*100) / 100, Fits: fits}
+}
+
+// CodeShot is POST /code/shots: with plan the RunPlan (with code), else the held run.
+func (s *Service) CodeShot(ctx context.Context, caller common.Caller, body *dto.CodeShot) (*dto.RunPlan, *dto.Run, error) {
+	if !s.registry.Ready() {
+		return nil, nil, network.NewServiceUnavailableError("studio is starting; try again", nil)
+	}
+	if body.SessionID != nil && !utility.IsUUID(*body.SessionID) {
+		return nil, nil, errNotFound
+	}
+	var plan *dto.RunPlan
+	var run *dto.Run
+	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
+		p, err := s.planCodeShot(ctx, tx, body)
+		if err != nil {
+			return err
+		}
+		req := &dto.RunRequest{WorkflowID: p.workflow.ID, Inputs: p.inputs, CodeShot: true}
+		_, probe, _, err := s.probeRun(ctx, tx, caller, req)
+		if err != nil {
+			return err
+		}
+		slots, _, reason := eligible(s.registry, s.registry.Hosts(), probe, time.Now())
+		fits := codeFits(reason, p.style.Style.Dim)
+		if body.Plan {
+			plan = &dto.RunPlan{Reason: fits}
+			budget := -1
+			if fits == nil {
+				host := slices.Sorted(maps.Keys(slots))[0]
+				plan.Host = &host
+				budget, _ = budgets(s.registry.Hosts(), host)
+				if pk := planOf(s.registry, host, probe); pk.peak >= 0 {
+					gb := float64(pk.peak) / 100
+					plan.PeakGB = &gb
+				}
+			}
+			plan.Code = codeCost(p, budget, fits)
+			return nil
+		}
+		if fits != nil {
+			if strings.HasPrefix(*fits, "No render runner") {
+				return network.NewConflictError(*fits, nil)
+			}
+			return network.NewUnprocessableError(*fits, nil)
+		}
+		sid, err := codeSession(ctx, tx, caller.ID, body.SessionID)
+		if err != nil {
+			return err
+		}
+		out, err := s.createRun(ctx, tx, caller, sid, req)
+		if err != nil || out.Status != "queued" {
+			run = &out
+			return err
+		}
+		if p.write.Inputs, err = s.copyCodeInputs(ctx, tx, caller.ID, out.ID, p.style.Style, body.Inputs); err != nil {
+			return err
+		}
+		p.write.RunID = out.ID
+		p.write.Seed = int64(rand.Uint32())
+		if body.Seed != nil {
+			p.write.Seed = *body.Seed
+		}
+		writer := dto.CodeWriter(p.write.Writer)
+		state := codeState{Step: "write", Style: p.style.ref(), Dim: p.style.Style.Dim, Budget: p.write.Budget.Tokens,
+			Writer: &writer, StillsFirst: p.stillsFirst}
+		row, err := one[model.Run](ctx, tx, `UPDATE runs SET code = $2 WHERE id = $1 RETURNING `+model.RunCols, out.ID, state)
+		if err != nil {
+			return err
+		}
+		if err := messaging.Enqueue(ctx, tx, messaging.Command{JobID: out.ID, OwnerID: caller.ID,
+			MsgID: out.ID + ":write:1", Data: p.write}); err != nil {
+			return err
+		}
+		dtoRun := s.runDTO(row, nil)
+		run = &dtoRun
+		return nil
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	if run != nil {
+		return nil, run, s.placeQueued(ctx, run)
+	}
+	return plan, nil, nil
+}
+
+// codeFits is why a code shot can't render now in words (contracts: RunPlanCode.fits), nil when it can.
+func codeFits(reason, dim string) *string {
+	switch {
+	case reason == "":
+		return nil
+	case strings.HasPrefix(reason, "no live host for env"):
+		reason = "No render runner: start helmstudio on the Mac"
+	case strings.Contains(reason, "GPU") && dim == "3d":
+		reason = "3D needs a GPU host"
+	}
+	return &reason
+}
+
+// codeSession is the session asked for (404 when not the caller's), else the caller's newest, else a new one.
+func codeSession(ctx context.Context, tx pgx.Tx, ownerID string, asked *string) (string, error) {
+	if asked != nil {
+		var id string
+		err := tx.QueryRow(ctx, `SELECT id::text FROM sessions WHERE id = $1`, *asked).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", errNotFound
+		}
+		return id, err
+	}
+	var id string
+	err := tx.QueryRow(ctx, `SELECT id::text FROM sessions WHERE owner_id = $1 ORDER BY updated_at DESC LIMIT 1`, ownerID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		id = utility.NewID()
+		_, err = tx.Exec(ctx, `INSERT INTO sessions (id, owner_id, title) VALUES ($1, $2, 'Code shots')`, id, ownerID)
+	}
+	return id, err
+}
+
+// copyCodeInputs copies each input take (the caller's, ready, of the kind the style's input accepts) to
+// u/<owner>/code/<run>/in/<name><ext>.
+func (s *Service) copyCodeInputs(ctx context.Context, tx pgx.Tx, ownerID, runID string, st codeStyle, takes map[string]string) ([]message.CodeInput, error) {
+	out := []message.CodeInput{}
+	for _, name := range slices.Sorted(maps.Keys(takes)) {
+		i := slices.IndexFunc(st.Inputs, func(in map[string]any) bool { return in["name"] == name })
+		if i < 0 {
+			return nil, network.NewUnprocessableError("inputs: "+name+" is not an input of "+st.Title, nil)
+		}
+		accepts, _ := st.Inputs[i]["accepts"].(string)
+		id := takes[name]
+		if !utility.IsUUID(id) {
+			return nil, network.NewUnprocessableError("inputs: "+name+": no such take", nil)
+		}
+		var kind, key string
+		err := tx.QueryRow(ctx, `SELECT kind, key FROM takes WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL
+			AND ready`, id, ownerID).Scan(&kind, &key)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, network.NewUnprocessableError("inputs: "+name+": no such take", nil)
+		} else if err != nil {
+			return nil, err
+		}
+		if kind != accepts {
+			return nil, network.NewUnprocessableError("inputs: "+name+" takes "+map[string]string{"image": "an image",
+				"audio": "an audio take", "video": "a video"}[accepts], nil)
+		}
+		dst := fmt.Sprintf("u/%s/code/%s/in/%s%s", ownerID, runID, name, strings.ToLower(path.Ext(key)))
+		if err := s.store.Copy(ctx, key, dst); err != nil {
+			return nil, err
+		}
+		out = append(out, message.CodeInput{Name: name, TakeID: id, Key: dst, Kind: kind})
+	}
+	return out, nil
+}
+
+// codeDTO is Run.code: the stills signed, a render's chunks from its progress.
+func (s *Service) codeDTO(run model.Run) *dto.RunCode {
+	c := readCode(run.Code)
+	if c == nil {
+		return nil
+	}
+	out := &dto.RunCode{Step: c.Step, Round: c.Round, Segment: c.Segment, Segments: c.Segments, Style: c.Style,
+		TokensIn: c.TokensIn, TokensOut: c.TokensOut, Budget: c.Budget, Writer: c.Writer, Note: c.Note}
+	for _, st := range c.Stills {
+		out.Stills = append(out.Stills, dto.CodeStill{T: st.T, URL: s.signer.Sign(st.Key)})
+	}
+	var p struct {
+		Chunk      *message.Chunk      `json:"chunk"`
+		ChunksDone []message.ChunkDone `json:"chunks_done"`
+	}
+	if c.Step == "render" && json.Unmarshal(run.Progress, &p) == nil && p.Chunk != nil {
+		out.Chunks = &dto.CodeChunks{Done: len(p.ChunksDone), Of: p.Chunk.Of}
+	}
+	return out
+}
+
+// ------------------------------------------------------------------ Render, Fix, Retry
+
+// CodeGo is POST /runs/{id}/code: Render or Fix a shot waiting at its stills, or Retry a failed render.
+func (s *Service) CodeGo(ctx context.Context, caller common.Caller, runID string, body *dto.CodeGo) (dto.Run, error) {
+	if !utility.IsUUID(runID) {
+		return dto.Run{}, errNotFound
+	}
+	var out dto.Run
+	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
+		run, err := one[model.Run](ctx, tx, `SELECT `+model.RunCols+` FROM runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, runID)
+		if err != nil {
+			return err
+		}
+		c := readCode(run.Code)
+		if c == nil {
+			return errNotFound
+		}
+		if body.Action == "retry" {
+			if run, err = s.retryCode(ctx, tx, caller, run, c); err != nil {
+				return err
+			}
+			out = s.runDTO(run, nil)
+			return nil
+		}
+		switch {
+		case run.Status != "queued" || c.Step != "wait":
+			return network.NewConflictError("Not waiting", nil)
+		case body.Action == "fix" && c.Round >= codeRounds:
+			return network.NewConflictError("Render only", nil)
+		}
+		msg := message.CodeGo{RunID: run.ID, Action: body.Action, Round: c.Round, Note: body.Note}
+		if err := messaging.Enqueue(ctx, tx, messaging.Command{JobID: run.ID, OwnerID: run.OwnerID,
+			MsgID: fmt.Sprintf("%s:go:%d:%d", run.ID, c.Round, c.Seq), Data: msg}); err != nil {
+			return err
+		}
+		note := "Packing"
+		c.Step = "preview"
+		if c.Round > 0 {
+			c.Step = "fix"
+		}
+		if body.Action == "fix" {
+			c.Step, note = "fix", "Fixing: "+*body.Note
+		}
+		c.Note = &note
+		if run, err = one[model.Run](ctx, tx, `UPDATE runs SET code = $2 WHERE id = $1 RETURNING `+model.RunCols, run.ID, c); err != nil {
+			return err
+		}
+		out = s.runDTO(run, nil)
+		return nil
+	})
+	return out, err
+}
+
+// retryCode puts a code shot that failed while it rendered back in line as its next attempt: the render keeps every
+// chunk its index lists and draws the rest (Code shots: Resume).
+func (s *Service) retryCode(ctx context.Context, tx pgx.Tx, caller common.Caller, run model.Run, c *codeState) (model.Run, error) {
+	if run.Status != "failed" || c.Step != "render" || c.BundleKey == nil {
+		return run, network.NewConflictError("Not a failed render", nil)
+	}
+	var open int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM runs WHERE owner_id = $1 AND lane = 'interactive'
+		AND status IN ('queued', 'running')`, caller.ID).Scan(&open); err != nil {
+		return run, err
+	} else if open >= MaxOpenRuns {
+		return run, network.NewConflictError(fmt.Sprintf("You have %d runs queued or running; wait for some to finish.", MaxOpenRuns), nil)
+	}
+	run, err := one[model.Run](ctx, tx, `UPDATE runs SET status = 'queued', error = NULL, finished_at = NULL, started_at = NULL,
+		host = NULL, released_at = NULL, cancel_requested_at = NULL, lost_host = NULL, attempt = attempt + 1,
+		updated_at = clock_timestamp() WHERE id = $1 RETURNING `+model.RunCols, run.ID)
+	if err != nil {
+		return run, err
+	}
+	return run, appendEvent(ctx, tx, run, "status", time.Now(), statusData("queued", nil, nil, run.Attempt))
+}
+
+// stopCode is the cancel of a held code shot: cmd.code.stop after the run ended (finish clears its outbox first).
+func stopCode(ctx context.Context, tx pgx.Tx, run model.Run) error {
+	if !readCode(run.Code).held() {
+		return nil
+	}
+	return messaging.Enqueue(ctx, tx, messaging.Command{JobID: run.ID, OwnerID: run.OwnerID,
+		MsgID: fmt.Sprintf(codeStoppedMsg, run.ID), Data: message.CodeStop{RunID: run.ID}})
+}
+
+// sweepCode deletes a deleted code shot's folder: its inputs, stills and chunks; its bundle and manifest stay while a
+// take of the run is in the gallery (Download code, Edit). Errors are logged: the objects stay.
+func (s *Service) sweepCode(ctx context.Context, run model.Run, keepBundle bool) {
+	prefix := fmt.Sprintf("u/%s/code/%s/", run.OwnerID, run.ID)
+	var keys []string
+	for info, err := range s.store.List(ctx, prefix) {
+		if err != nil {
+			log.Printf("code %s: sweep: %v", run.ID, err)
+			return
+		}
+		if keepBundle && (info.Key == prefix+"bundle.zip" || info.Key == prefix+"manifest.json") {
+			continue
+		}
+		keys = append(keys, info.Key)
+	}
+	for i := 0; i < len(keys); i += 500 {
+		if err := s.store.Delete(ctx, keys[i:min(i+500, len(keys))]...); err != nil {
+			log.Printf("code %s: sweep: %v", run.ID, err)
+			return
+		}
+	}
+}
+
+// TakeCode is GET /takes/{id}/code: the take's bundle manifest and the zip signed for 10 minutes.
+func (s *Service) TakeCode(ctx context.Context, caller common.Caller, takeID string) (dto.TakeCodeBundle, error) {
+	if !utility.IsUUID(takeID) {
+		return dto.TakeCodeBundle{}, errNotFound
+	}
+	var raw []byte
+	var runID *string
+	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `SELECT t.run_id::text, r.code FROM takes t LEFT JOIN runs r ON r.id = t.run_id
+			WHERE t.id = $1 AND t.deleted_at IS NULL`, takeID).Scan(&runID, &raw)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errNotFound
+		}
+		return err
+	})
+	if err != nil {
+		return dto.TakeCodeBundle{}, err
+	}
+	c := readCode(raw)
+	if c == nil || c.BundleKey == nil {
+		return dto.TakeCodeBundle{}, network.NewUnprocessableError("Not a code shot", nil)
+	}
+	body, err := s.store.Get(ctx, path.Dir(*c.BundleKey)+"/manifest.json")
+	if err != nil {
+		return dto.TakeCodeBundle{}, err
+	}
+	defer body.Close()
+	var manifest map[string]any
+	if err := json.NewDecoder(io.LimitReader(body, 1<<20)).Decode(&manifest); err != nil {
+		return dto.TakeCodeBundle{}, err
+	}
+	return dto.TakeCodeBundle{Manifest: manifest, URL: s.signer.SignUntil(*c.BundleKey, time.Now().Add(10*time.Minute))}, nil
+}
+
+// ------------------------------------------------------------------ the projector (durable studio-code)
+
+// codeRun locks a code shot's run for an event of owner (nil: not one, another owner's, or ended).
+func codeRun(ctx context.Context, tx pgx.Tx, ownerID, runID string) (*model.Run, *codeState, error) {
+	run, err := one[model.Run](ctx, tx, `SELECT `+model.RunCols+` FROM runs WHERE id = $1 AND owner_id = $2 FOR UPDATE`,
+		runID, ownerID)
+	if errors.Is(err, errNotFound) {
+		return nil, nil, nil
+	} else if err != nil {
+		return nil, nil, err
+	}
+	return &run, readCode(run.Code), nil
+}
+
+// codeNode is the run's code render node's id.
+func codeNode(run model.Run) string {
+	var nodes map[string]struct {
+		Kind string `json:"kind"`
+	}
+	_ = json.Unmarshal(run.Nodes, &nodes)
+	for id, n := range nodes {
+		if registry.IsCodeKind(n.Kind) {
+			return id
+		}
+	}
+	return "render"
+}
+
+// codeLabels are the phase chips' words.
+var codeLabels = map[string]string{"write": "Writing", "preview": "Preview", "fix": "Fixing"}
+
+// ApplyCodeStep applies the writer's step to a held run: Run.code and its progress event (phase_id, step/of = round
+// of 3). A step older than the last applied, or of a run no longer held, is dropped.
+func (p *Projector) ApplyCodeStep(ctx context.Context, ownerID string, d message.CodeStep) error {
+	return common.System(ctx, p.pool, func(tx pgx.Tx) error {
+		run, c, err := codeRun(ctx, tx, ownerID, d.RunID)
+		if err != nil || run == nil || run.Status != "queued" || !c.held() || d.Seq <= c.Seq {
+			return err
+		}
+		c.Seq, c.Round, c.Segment, c.Segments, c.TokensIn, c.TokensOut, c.Note = d.Seq, d.Round, d.Segment, d.Segments,
+			d.TokensIn, d.TokensOut, d.Note
+		c.Step = d.Phase
+		if d.Waiting {
+			c.Step = "wait"
+		}
+		stills := fmt.Sprintf("u/%s/code/%s/stills/", run.OwnerID, run.ID)
+		if d.Stills != nil && !slices.ContainsFunc(d.Stills, func(st message.CodeStill) bool { return !strings.HasPrefix(st.Key, stills) }) {
+			c.Stills = d.Stills
+		}
+		label := codeLabels[d.Phase]
+		switch {
+		case d.Phase == "fix":
+			label = fmt.Sprintf("Fixing %d/%d", d.Round, codeRounds)
+		case d.Segment != nil && d.Segments != nil:
+			label = fmt.Sprintf("Writing part %d/%d", *d.Segment, *d.Segments)
+		}
+		if d.Waiting {
+			label += " · waiting"
+		}
+		// step/of: the round of 3, at least 1 (RunProgress.step's minimum)
+		progress := map[string]any{"node": codeNode(*run), "step": max(1, d.Round), "of": codeRounds, "phase": label, "phase_id": d.Phase}
+		if _, err := tx.Exec(ctx, `UPDATE runs SET code = $2, progress = $3, updated_at = clock_timestamp() WHERE id = $1`,
+			run.ID, c, progress); err != nil {
+			return err
+		}
+		return appendEvent(ctx, tx, *run, "progress", time.Now(), progress)
+	})
+}
+
+// ApplyCodeDone releases a held run with its bundle: the key must be under the run's own folder (else the run fails
+// `Bundle not yours`); it fills the render node's bundle (studio its only writer) and sets step render.
+func (p *Projector) ApplyCodeDone(ctx context.Context, ownerID string, d message.CodeDone) error {
+	return common.System(ctx, p.pool, func(tx pgx.Tx) error {
+		run, c, err := codeRun(ctx, tx, ownerID, d.RunID)
+		if err != nil || run == nil || run.Status != "queued" || !c.held() || d.Seq <= c.Seq {
+			return err
+		}
+		if !strings.HasPrefix(d.BundleKey, fmt.Sprintf("u/%s/code/%s/", run.OwnerID, run.ID)) || !strings.HasSuffix(d.BundleKey, ".zip") {
+			why := "Bundle not yours"
+			_, err := finish(ctx, tx, *run, "failed", &why)
+			return err
+		}
+		var nodes map[string]map[string]any
+		if err := json.Unmarshal(run.Nodes, &nodes); err != nil {
+			return err
+		}
+		node := codeNode(*run)
+		params, _ := nodes[node]["params"].(map[string]any)
+		if params == nil {
+			params = map[string]any{}
+		}
+		params["bundle"] = d.BundleKey
+		nodes[node]["params"] = params
+		c.Step, c.Seq, c.TokensIn, c.TokensOut, c.BundleKey, c.Note = "render", d.Seq, d.TokensIn, d.TokensOut, &d.BundleKey, nil
+		graph, _ := json.Marshal(nodes)
+		_, err = tx.Exec(ctx, `UPDATE runs SET nodes = $2, code = $3, updated_at = clock_timestamp() WHERE id = $1`, run.ID, graph, c)
+		return err
+	})
+}
+
+// ApplyCodeFailed fails a held run with the writer's detail.
+func (p *Projector) ApplyCodeFailed(ctx context.Context, ownerID string, d message.CodeFailed) error {
+	return common.System(ctx, p.pool, func(tx pgx.Tx) error {
+		run, c, err := codeRun(ctx, tx, ownerID, d.RunID)
+		if err != nil || run == nil || run.Status != "queued" || !c.held() || d.Seq <= c.Seq {
+			return err
+		}
+		c.Seq, c.TokensIn, c.TokensOut = d.Seq, d.TokensIn, d.TokensOut
+		if d.BundleKey != nil && strings.HasPrefix(*d.BundleKey, fmt.Sprintf("u/%s/code/%s/", run.OwnerID, run.ID)) {
+			c.BundleKey = d.BundleKey
+		}
+		raw, _ := json.Marshal(c)
+		run.Code = raw
+		if _, err := tx.Exec(ctx, `UPDATE runs SET code = $2 WHERE id = $1`, run.ID, raw); err != nil {
+			return err
+		}
+		detail := d.Detail
+		_, err = finish(ctx, tx, *run, "failed", &detail) // its stop finds the writer ended: dropped there
+		return err
+	})
+}
+
+// madeByCodeShots reports a workflow whose code render only POST /code/shots makes (the real code/render; the fake
+// echo/code still renders at once: phase 1's tests).
+func madeByCodeShots(w registry.Workflow) bool {
+	return slices.ContainsFunc(slices.Collect(maps.Values(w.Nodes)), func(n registry.Node) bool { return n.Kind == "code/render" })
+}
+
+// ------------------------------------------------------------------ the Assistant's tools
+
+// codeStylesTool is code_styles: the styles that are on.
+func (s *Service) codeStylesTool(ctx context.Context, caller common.Caller, raw json.RawMessage) message.ToolsReply {
+	var a struct{}
+	if err := strictArgs(raw, &a); err != nil {
+		return toolErr("invalid", "args: %v", err)
+	}
+	out, err := s.CodeStyles(ctx, caller)
+	if err != nil {
+		return apiRefused(err, "code_styles")
+	}
+	return message.ToolsReply{Result: out}
+}
+
+// makeCodeShotTool is make_code_shot: plan: true answers the plan (no card); otherwise the magic_run card's preview
+// first when Ask is on or the shot's minutes pass the ask rule's limit, then the held run.
+func (s *Service) makeCodeShotTool(ctx context.Context, caller common.Caller, req *message.ToolsRequest) message.ToolsReply {
+	var body dto.CodeShot
+	if err := strictArgs(req.Args, &body); err != nil {
+		return toolErr("invalid", "args: %v", err)
+	}
+	if body.Writer != nil || body.Seed != nil || body.SessionID != nil {
+		return toolErr("invalid", "args: writer, seed and session_id are not the tool's")
+	}
+	if detail := body.Validate(); detail != "" {
+		return toolErr("invalid", "args: %s", detail)
+	}
+	asked := body.Plan
+	body.Plan = true
+	plan, _, err := s.CodeShot(ctx, caller, &body)
+	if err != nil {
+		return apiRefused(err, "make_code_shot")
+	}
+	if asked {
+		return message.ToolsReply{Result: plan}
+	}
+	var limit float64
+	if err := s.tx(ctx, caller, func(tx pgx.Tx) (err error) {
+		limit, err = askAbove(ctx, tx)
+		return err
+	}); err != nil {
+		return apiRefused(err, "make_code_shot")
+	}
+	seconds := float64(plan.Code.WriteS + plan.Code.RenderS)
+	if plan.Reason == nil && !req.Confirmed && (req.Ask || seconds/60 > limit) {
+		text := fmt.Sprintf("%s, %s at %d fps · %dk tokens", body.Style, codeLength(body), cmp.Or(deref(body.FPS), 24),
+			plan.Code.Tokens/1000) // the card: Code shot <text>?
+		return message.ToolsReply{Preview: map[string]any{
+			"plan":   map[string]any{"limit_minutes": limit, "seconds": seconds, "ask": true, "ask_text": text},
+			"frames": []any{}, "rest": map[string]any{"blocks": []string{}, "names": []string{"Code"},
+				"seconds": seconds, "host": plan.Host, "ask_text": text}}}
+	}
+	body.Plan = false
+	_, run, err := s.CodeShot(ctx, caller, &body)
+	if err != nil {
+		return apiRefused(err, "make_code_shot")
+	}
+	return message.ToolsReply{Result: run}
+}
+
+// codeLength is a shot's length in words: "10 s", "2 min".
+func codeLength(b dto.CodeShot) string {
+	sec := codeDefaultS
+	if b.LengthS != nil {
+		sec = *b.LengthS
+	}
+	if sec >= 120 {
+		return fmt.Sprintf("%.0f min", sec/60)
+	}
+	return fmt.Sprintf("%.0f s", sec)
+}
+
+// codeShotGoTool is code_shot_go: Render, Fix or Retry (no card: the shot was approved when it was made).
+func (s *Service) codeShotGoTool(ctx context.Context, caller common.Caller, raw json.RawMessage) message.ToolsReply {
+	var a struct {
+		RunID  string  `json:"run_id"`
+		Action string  `json:"action"`
+		Note   *string `json:"note"`
+	}
+	if err := strictArgs(raw, &a); err != nil {
+		return toolErr("invalid", "args: %v", err)
+	}
+	body := &dto.CodeGo{Action: a.Action, Note: a.Note}
+	if detail := body.Validate(); detail != "" {
+		return toolErr("invalid", "args: %s", detail)
+	}
+	run, err := s.CodeGo(ctx, caller, a.RunID, body)
+	if err != nil {
+		return apiRefused(err, "code_shot_go")
+	}
+	return message.ToolsReply{Result: run}
+}
