@@ -422,7 +422,9 @@ def test_the_fake_reports_the_stream_facts_ffprobe_reads():
 
 def test_detect_names_the_hosts_key_media():
     value = media.detect()
-    assert value["encoders"][-1] == "libx264" and value["ffmpeg"][0].isdigit()
+    enc = value["encoders"]
+    assert "libx264" in enc and value["ffmpeg"][0].isdigit()
+    assert [e for e in enc if e in media.H264] == enc[: len([e for e in enc if e in media.H264])]  # H.264 first
     assert value["thumbs"] is True and value["facts"] is True  # API 1.48, 1.104
 
 
@@ -868,3 +870,87 @@ def test_a_facts_ffmpeg_timeout_fails_only_its_take(monkeypatch):
     monkeypatch.setattr(take_facts.subprocess, "run", slow)
     with pytest.raises(MediaError, match="took over"):
         take_facts._ffmpeg(["-i", "x"], timeout=1)
+
+
+# ---- API 1.140: export settings (contracts/README.md, Timeline: export settings): HEVC and ProRes
+
+
+def test_venc_for_hevc_and_prores():
+    b = 8_000_000
+    assert media.venc("hevc_videotoolbox", b) == ["-c:v", "hevc_videotoolbox", "-profile:v", "main", "-allow_sw", "1",
+                                                  "-b:v", "8000000", "-tag:v", "hvc1"]  # fmt: skip
+    assert media.venc("hevc_nvenc", b) == ["-c:v", "hevc_nvenc", "-preset", "p5", "-profile:v", "main", "-b:v",
+                                           "8000000", "-maxrate", "8000000", "-bufsize", "16000000", "-tag:v", "hvc1"]  # fmt: skip
+    assert media.venc("libx265", b) == ["-c:v", "libx265", "-preset", "medium", "-b:v", "8000000", "-maxrate",
+                                        "8000000", "-bufsize", "16000000", "-tag:v", "hvc1"]  # fmt: skip
+    assert media.venc("prores_ks", b) == ["-c:v", "prores_ks", "-profile:v", "3", "-vendor", "apl0"]
+    assert media.venc("h264_videotoolbox", b)[:2] == ["-c:v", "h264_videotoolbox"]
+
+
+def test_detect_lists_hevc_and_prores_after_h264_when_ffmpeg_has_them(monkeypatch):
+    listing = "\n".join(f" V..... {e} x" for e in ("prores_ks", "libx265", "hevc_nvenc", "hevc_videotoolbox",
+                                                     "h264_nvenc", "libx264", "aac"))  # fmt: skip
+    filters = "\n".join(f" ... {f} x" for f in media.NEEDS)
+    out = {"-version": "ffmpeg version 7.1 x", "-encoders": listing, "-filters": filters}
+    monkeypatch.setattr(media, "_out", lambda *a: out[a[-1]])
+    monkeypatch.setattr(media, "usable", lambda e: not e.endswith("_nvenc"))  # no GPU encodes
+    monkeypatch.setattr(media.sys, "platform", "linux")
+    assert media.detect()["encoders"] == ["libx264", "hevc_videotoolbox", "libx265", "prores_ks"]
+    monkeypatch.setattr(media, "_out", lambda *a: out[a[-1]].replace("libx264", "nope"))
+    assert media.detect() is None  # no H.264: no media jobs
+    assert media.encoder_for(["h264_videotoolbox", "libx264", "libx265", "prores_ks"], "hevc") == "libx265"
+    assert media.encoder_for(["libx264"], "prores") is None
+
+
+def settings_export(codec: str, tail_fmt: str) -> dict:
+    tail = [*TAIL[:-3], "-f", tail_fmt, "{out}"]
+    pix = "yuv422p10le" if codec == "prores" else "yuv420p"
+    return {"mode": "conform", "frames": 10, "samples": 20000, "video_codec": codec,
+            "target": {"width": 64, "height": 32, "fps": 24, "rate": "24/1", "sample_rate": 48000},
+            "args": [*HEAD, "-i", "{in:0}", "-filter_complex",
+                     ("[0:v:0]trim=end_frame=10,setpts=PTS-STARTPTS,scale=64:32,setsar=1[vout];"
+                      "[0:a:0]atrim=end_sample=20000,asetpts=N/SR/TB[aout]"),
+                     "-map", "[vout]", "-map", "[aout]", "{venc}", "-r", "24/1", "-pix_fmt", pix, *tail]}  # fmt: skip
+
+
+async def test_a_prores_export_writes_export_mov_in_prores_422_hq():
+    if "prores_ks" not in (media.detect() or {}).get("encoders", []):
+        pytest.skip("ffmpeg has no prores_ks")
+    d = Path(tempfile.mkdtemp())
+    ff("-f", "lavfi", "-i", "testsrc2=s=128x64:r=24:d=1", "-f", "lavfi", "-i", "sine=d=1:r=48000",
+       "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(d / "a.mp4"))  # fmt: skip
+    store = FakeStore()
+    store.objects[f"{U}runs/a/1/0.mp4"] = ((d / "a.mp4").read_bytes(), "video/mp4")
+    cmd = command([("runs/a/1/0.mp4", "video")], settings_export("prores", "mov"))
+    events = await run(cmd, store, encoders=("libx264", "prores_ks"))
+    end = events[-1]["data"]
+    assert end["status"] == "succeeded" and end["encoder"] == "prores_ks", end
+    assert events[0]["data"]["encoder"] == "prores_ks"
+    r = end["result"]
+    assert r["key"] == f"{PREFIX}export.mov" and store.objects[r["key"]][1] == "video/quicktime"
+    with tempfile.NamedTemporaryFile(suffix=".mov") as f:
+        f.write(store.objects[r["key"]][0])
+        f.flush()
+        v = media.probe(f.name)["video"]
+        tag = media._out(media.FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                         "stream=profile", "-of", "csv=p=0", f.name).strip()  # fmt: skip
+    assert (v["codec_name"], v["pix_fmt"], r["video"]["frames"], tag) == ("prores", "yuv422p10le", 10, "HQ")
+
+
+async def test_an_hevc_export_uses_libx265_and_a_host_without_the_codec_fails_invalid():
+    if "libx265" not in (media.detect() or {}).get("encoders", []):
+        pytest.skip("ffmpeg has no libx265")
+    d = Path(tempfile.mkdtemp())
+    ff("-f", "lavfi", "-i", "testsrc2=s=128x64:r=24:d=1", "-f", "lavfi", "-i", "sine=d=1:r=48000",
+       "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(d / "a.mp4"))  # fmt: skip
+    store = FakeStore()
+    store.objects[f"{U}runs/a/1/0.mp4"] = ((d / "a.mp4").read_bytes(), "video/mp4")
+    cmd = command([("runs/a/1/0.mp4", "video")], settings_export("hevc", "mp4"))
+    end = (await run(cmd, store, encoders=("libx264", "libx265")))[-1]["data"]
+    assert end["status"] == "succeeded" and end["encoder"] == "libx265", end
+    assert end["result"]["key"] == f"{PREFIX}export.mp4" and end["result"]["video"]["stream"]["codec"] == "hevc"
+    end = (await run(cmd, store, encoders=("libx264",)))[-1]["data"]
+    assert end["status"] == "failed" and end["failure"] == {
+        "class": "invalid",
+        "detail": "this host cannot encode hevc",
+    }

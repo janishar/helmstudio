@@ -116,12 +116,12 @@ class MediaJobs:
             else:
                 stop = await cancels.watch(self.cancels_kv, job_id, cancel.set)
                 if data["kind"] == "export":
-                    planned = "copy" if data["export"]["mode"] == "copy" else self.encoders[0]
+                    planned = "copy" if data["export"]["mode"] == "copy" else self.encoder(data["export"])
                     await events.publish("status", {"status": "running", "encoder": planned})
                     result, encoder = await self.export(data, events, tmp, cancel)
                     extra = {"encoder": encoder}
                 elif data["kind"] == "bake":  # API 1.82: an export's conform with studio's own graph
-                    await events.publish("status", {"status": "running", "encoder": self.encoders[0]})
+                    await events.publish("status", {"status": "running", "encoder": self.encoder(data["bake"])})
                     result, encoder = await self.export(data, events, tmp, cancel, "bake")
                     extra = {"encoder": encoder}
                 elif data["kind"] == "mux":
@@ -256,10 +256,12 @@ class MediaJobs:
                 listfile = tmp / "list.txt"
                 listfile.write_text(media.concat_list([paths[i] for i in ex["concat"]],
                                                       [(infos[i]["video"] or {}).get("duration") for i in ex["concat"]]))  # fmt: skip
-        encoder = "copy" if mode == "copy" else self.encoders[0]
-        out = tmp / f"{name}.mp4"
+        chosen = self.encoder(ex)
+        encoder = "copy" if mode == "copy" else chosen
+        ext, mime = ("mov", "video/quicktime") if ex.get("video_codec") == "prores" else ("mp4", "video/mp4")
+        out = tmp / f"{name}.{ext}"
         argv = media.build(args, paths, out=out, listfile=listfile,
-                           venc_args=media.venc(self.encoders[0], ex["video_bitrate"]))  # fmt: skip
+                           venc_args=media.venc(chosen, ex["video_bitrate"]))  # fmt: skip
         await self._ffmpeg(argv, ex["frames"], events, cancel, tmp)
         if cancel.is_set():
             raise Cancelled
@@ -285,8 +287,8 @@ class MediaJobs:
                 "height": v["height"],
                 "bytes": len(body),
             }
-        key = f"{prefix}{job}.mp4"
-        size, etag = await self._upload(key, out, "video/mp4", cancel)
+        key = f"{prefix}{job}.{ext}"
+        size, etag = await self._upload(key, out, mime, cancel)
         fps = float(Fraction(target["rate"]))
         video = {"duration_s": frames / fps, "fps": fps, "frames": frames, "has_audio": info["audio"] is not None,
                  **pictures, "stream": info["stream"]}  # fmt: skip
@@ -295,6 +297,14 @@ class MediaJobs:
         if reason:
             result["reason"] = reason
         return result, encoder
+
+    def encoder(self, ex: dict) -> str:
+        """This env's first encoder of the export's `video_codec` (API 1.140; absent: h264). MediaError invalid when it
+        has none (studio sends a codec only to an env that lists one of its encoders)."""
+        codec = ex.get("video_codec", "h264")
+        if (e := media.encoder_for(self.encoders, codec)) is None:
+            raise MediaError("invalid", f"this host cannot encode {codec}")
+        return e
 
     async def mux(self, data: dict, events: MediaEvents, tmp: Path, cancel: asyncio.Event) -> dict:
         """API 1.79: inputs[0]'s picture copied with inputs[1] as its only sound (core.media.mux's arguments, here on
