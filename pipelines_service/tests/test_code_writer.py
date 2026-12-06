@@ -6,6 +6,7 @@ workspace request on contract."""
 import asyncio
 import copy
 import json
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import FakeJS, fixture
@@ -68,18 +69,45 @@ class FakeWorkspace:
 
 
 class Helper:
-    """The Assistant's spend: every key once; `refuse` answers a day's cap."""
+    """The Assistant's spend: every key once (a key seen again is not checked, as assistant_spend); `refuse` answers a
+    day's cap."""
 
     def __init__(self) -> None:
         self.keys: list[str] = []
+        self.tokens: dict[str, int] = {}
         self.refuse = False
 
     async def spend(self, owner, key, kind, tokens, limits):
         self.keys.append(key)
-        return {"error": {"code": "cap_day", "text": "You used today's 200 model calls."}} if self.refuse else None
+        if key in self.tokens:
+            return None
+        if self.refuse:
+            return {"error": {"code": "cap_day", "text": "You used today's 200 model calls."}}
+        self.tokens[key] = tokens
+        return None
 
     async def _spent(self, key, tokens, src=None, cache=None):
-        pass
+        self.tokens[key] = tokens
+
+    async def spent_under(self, prefix):
+        mine = {int(k[len(prefix) :]): t for k, t in self.tokens.items() if k.startswith(prefix)}
+        return (max(mine) + 1 if mine else 0), sum(mine.values())
+
+
+class Waits:
+    """code_waits stand-in."""
+
+    def __init__(self) -> None:
+        self.rows: dict[str, dict] = {}
+
+    async def get(self, run):
+        return copy.deepcopy(self.rows.get(run))
+
+    async def put(self, run, round_, stills, bundle):
+        self.rows[run] = {"round": round_, "stills": stills, "bundle": bundle}
+
+    async def clear(self, run):
+        self.rows.pop(run, None)
 
 
 def answer(*calls, tokens=(1000, 200)) -> dict:
@@ -105,9 +133,9 @@ def write_cmd(**data) -> dict:
     return cmd
 
 
-def setup(model, ws=None):
+def setup(model, ws=None, helper=None, waits=None):
     js, ws = FakeJS(), ws or FakeWorkspace()
-    w = code_writer.Writer(ws, js, Helper(), chat=model)
+    w = code_writer.Writer(ws, js, helper or Helper(), waits or Waits(), chat=model)
     return w, js, ws
 
 
@@ -195,7 +223,8 @@ async def test_a_long_wait_parks_the_page_and_a_fix_reopens_it(monkeypatch):
     w, js, ws = setup(Model())
     job = w.start(write_cmd(stills_first=True))
     await asyncio.sleep(0.2)
-    assert ws.ops()[-2:] == ["pack", "drop"] and job.waiting  # parked: the workspace is free
+    assert ws.ops()[-1] == "drop" and job.waiting  # parked: the workspace is free (packed when it began to wait)
+    assert w.waits.rows[job.run]["bundle"]["bundle_key"].endswith("/bundle.zip")
     w.go({"owner_id": job.owner, "data": {"run_id": job.run, "action": "fix", "round": 0, "note": "red"}})
     await asyncio.sleep(0.05)
     reopen = [r for r in ws.asked if r["op"] == "open"][-1]
@@ -292,3 +321,87 @@ async def test_a_bad_path_is_a_tool_error_not_a_crash(bad):
     await run_shot(w, write_cmd())
     assert "error: not a workspace request" in model.reqs[1]["prompt"]
     assert events(js)[-1]["type"] == "evt.code.done"
+
+
+async def test_a_restart_goes_on_with_new_spend_keys_and_the_spent_budget():
+    helper = Helper()
+    run = write_cmd()["data"]["run_id"]
+    helper.tokens = {f"code:{run}:0": 120_000, f"code:{run}:1": 150_000}  # the first delivery's calls
+    big = answer(("list_files", {}), tokens=(30_000, 10_000))
+    w, js, _ws = setup(Model(big, big), helper=helper)
+    await run_shot(w, write_cmd())
+    assert helper.keys == [f"code:{run}:2"]  # a new key: the day's caps check it
+    last = events(js)[-1]
+    assert (last["type"], last["data"]["detail"]) == ("evt.code.failed", "Token budget spent")  # 270k + 40k > 300k
+
+
+async def test_a_restart_while_waiting_resumes_the_wait_and_renders_the_kept_page():
+    waits = Waits()
+    w, _js, _ws = setup(Model(), waits=waits)
+    cmd = write_cmd(stills_first=True)
+    job = w.start(cmd)
+    await asyncio.sleep(0.05)
+    assert job.waiting and waits.rows[job.run]["round"] == 0
+    w.close()  # a shutdown: the write goes back, its workspace and wait stay
+    await asyncio.sleep(0.01)
+    model = Model()
+    w2, js2, ws2 = setup(model, waits=waits)
+    job2 = w2.start(cmd)
+    await asyncio.sleep(0.05)
+    assert job2.waiting and job2.round == 0 and model.reqs == [] and "pack" not in ws2.ops()  # nothing written again
+    wait = events(js2)[-1]["data"]
+    assert wait["waiting"] is True and wait["stills"] == waits.rows[job.run]["stills"]
+    assert w2.go({"owner_id": job2.owner, "data": {"run_id": job2.run, "action": "fix", "round": 0, "note": "red"}})
+    await asyncio.sleep(0.05)
+    reopen = next(r for r in ws2.asked if r["op"] == "open")  # the workspace, or the page from its bundle
+    assert reopen["from_bundle"].endswith("/bundle.zip") and job2.round == 1 and job2.waiting
+    assert w2.go({"owner_id": job2.owner, "data": {"run_id": job2.run, "action": "render", "round": 1}})
+    await asyncio.wait_for(job2.task, 5)
+    assert events(js2)[-1]["type"] == "evt.code.done" and job.run not in waits.rows
+
+
+class Pool:
+    """The inbox's stand-in: no row is ever seen."""
+
+    def connection(self):
+        class Conn:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *a):
+                return False
+
+            async def execute(self, *a):
+                class Cur:
+                    async def fetchone(self):
+                        return None
+
+                return Cur()
+
+        return Conn()
+
+
+async def test_a_go_for_a_kept_wait_not_resumed_yet_comes_back():
+    waits = Waits()
+    w, _js, _ws = setup(Model(), waits=waits)
+    cmds = code_writer.Commands(w, Pool(), FakeJS())
+    go = copy.deepcopy(fixture("cmd.code.go.valid"))
+    run = go["data"]["run_id"]
+    go["occurred_at"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    await cmds.dispatch(go)  # no kept wait: dropped
+    waits.rows[run] = {"round": go["data"]["round"], "stills": [], "bundle": {}}
+    with pytest.raises(RuntimeError, match="not resumed yet"):
+        await cmds.dispatch(go)  # nak: it comes back once its write resumes the wait
+    go["occurred_at"] = (datetime.now(UTC) - timedelta(seconds=code_writer.GO_KEEP_S + 1)).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+    await cmds.dispatch(go)  # too old: dropped
+
+
+async def test_a_re_render_packs_the_earlier_page_and_frees_the_workspace():
+    model = Model()
+    cmd = write_cmd()
+    cmd["data"]["edit"] = {"bundle_key": f"u/{cmd['owner_id']}/code/{'1' * 8}-1111-1111-1111-{'1' * 12}/bundle.zip"}
+    w, js, ws = setup(model)
+    await run_shot(w, cmd)
+    assert model.reqs == [] and ws.ops() == ["open", "pack", "drop"] and events(js)[-1]["type"] == "evt.code.done"

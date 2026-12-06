@@ -129,7 +129,9 @@ class Workspace:
             "dim": style["dim"],
             "draw_ms": style.get("draw_ms"),
         }
-        meta_path(run).write_text(json.dumps(meta))
+        tmp = meta_path(run).with_suffix(".tmp")  # written whole, then renamed: a torn file never refuses the run
+        tmp.write_text(json.dumps(meta))
+        tmp.replace(meta_path(run))
         await agent_client.call("own", run_id=run)
         return await self.list(req, meta, root)
 

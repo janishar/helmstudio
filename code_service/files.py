@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 WRITE_MAX = 256 << 10  # a file written or read through a message (NATS max_payload is 1 MB)
-TEXT = {".html", ".js", ".mjs", ".json", ".css", ".md", ".txt", ".svg", ".py", ".csv"}
 # what a bundle may hold (plan 59: the page's text files, pictures, sound, fonts, data)
 BUNDLE = {
     ".html",

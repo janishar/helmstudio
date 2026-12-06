@@ -6,8 +6,11 @@ workspace's own ops; the store is a fake one. Caps here: CPU 3 s, memory 300 MB,
 
 import asyncio
 import base64
+import contextlib
 import json
+import os
 import socket
+import stat
 import struct
 import urllib.request
 import uuid
@@ -136,7 +139,7 @@ print(json.dumps({"secrets": os.path.exists("/run/secrets"), "agent_env": read("
   "agent_code": read("/opt/agent/agent.py"), "socket": read("/work/.agent/agent.sock"), "meta": read("/work/.meta"),
   "docker": os.path.exists("/var/run/docker.sock"), "users": os.path.exists("/Users"),
   "env": sorted(os.environ), "caps": [l for l in status.splitlines() if l.startswith(("CapEff", "CapPrm", "NoNewPrivs"))],
-  "ptrace": ctypes.CDLL(None).ptrace(16, 1, 0, 0)}))
+  "ptrace": ctypes.CDLL(None).ptrace(16, 1, 0, 0), "oom": open("/proc/self/oom_score_adj").read().strip()}))
 """)  # fmt: skip
     out = json.loads(got["out"])
     assert not out["secrets"] and not out["docker"] and not out["users"], out
@@ -155,6 +158,7 @@ print(json.dumps({"secrets": os.path.exists("/run/secrets"), "agent_env": read("
     }, out
     assert out["caps"] == ["CapPrm:\t0000000000000000", "CapEff:\t0000000000000000", "NoNewPrivs:\t1"], out
     assert out["ptrace"] == -1
+    assert out["oom"] == "1000"  # the OOM killer's first pick: a job, never the agent
 
 
 async def test_another_jobs_folder_is_closed(ws):
@@ -350,3 +354,69 @@ async def test_a_video_inputs_frames_are_cut_on_demand(ws):
     await write(ws, r, "index.html", VIDEO_PAGE.replace("clip/12.jpg", "clip/999.jpg"))  # past its end: none
     got = await ws.handle({"op": "check", "run_id": r, "owner_id": OWNER})
     assert got["dur"] is None and got["errors"], got
+
+
+# a script swapping folders for links to /work while the agent walks its folder (the review's proof: the old walk by
+# path chowned /work and every folder in it to the job); RENAME_EXCHANGE swaps the two names in one step
+RACE = """
+import ctypes, os, random, sys, threading, time
+libc = ctypes.CDLL(None, use_errno=True)
+NR = 276 if os.uname().machine in ("aarch64", "arm64") else 316
+for i in range(8):
+    os.makedirs(f"race/d{i}/x", exist_ok=True); os.symlink("/work", f"race/l{i}")
+stop = time.time() + float(sys.argv[1])
+def swap(i):
+    a, b = f"race/d{i}".encode(), f"race/l{i}".encode()
+    while time.time() < stop:
+        libc.syscall(NR, -100, a, -100, b, 2); time.sleep(random.random() * 0.001)
+        libc.syscall(NR, -100, a, -100, b, 2); time.sleep(0.001)
+ts = [threading.Thread(target=swap, args=(i,)) for i in range(8)]
+[t.start() for t in ts]; [t.join() for t in ts]
+print("swapped")
+"""
+
+
+async def test_a_folder_swapped_for_a_link_mid_walk_changes_nothing_outside(ws):
+    a, path_a = await ws.job()
+    b, _ = await ws.job()
+    await write(ws, a, "secret.txt", "job a's")
+    before = {p: os.stat(p) for p in ["/work", "/work/.agent", path_a, os.path.dirname(path_a)]}
+    race = asyncio.create_task(py(ws, b, RACE, "8", timeout=25))
+    walks = 0
+    while not race.done():  # the agent's own walk, as often as it answers (beside the run's every 2 s)
+        with contextlib.suppress(agent_client.AgentError):
+            await agent_client.call("own", run_id=b)
+        walks += 1
+    got = await race
+    assert got["out"].strip() == "swapped" and walks > 20, (got, walks)
+    for p, st in before.items():
+        now = os.stat(p)
+        assert (now.st_uid, now.st_gid, stat.S_IMODE(now.st_mode)) == (
+            st.st_uid,
+            st.st_gid,
+            stat.S_IMODE(st.st_mode),
+        ), p
+    assert stat.S_IMODE(os.stat("/work").st_mode) == 0o711 and os.stat("/work").st_uid == 0
+    assert (await py(ws, a, "print(open('secret.txt').read())"))["out"].strip() == "job a's"  # the agent goes on
+
+
+async def test_files_coming_and_going_mid_walk_never_orphan_the_script(ws):
+    r, _ = await ws.job()
+    churn = asyncio.create_task(py(ws, r, """
+import os, shutil, tempfile, time
+stop = time.time() + 5
+while time.time() < stop:
+    d = tempfile.mkdtemp()
+    for i in range(30):
+        open(os.path.join(d, str(i)), "w").close()
+    shutil.rmtree(d); time.sleep(0.002)
+print("done")
+""", timeout=20))  # fmt: skip
+    while not churn.done():
+        with contextlib.suppress(agent_client.AgentError):
+            await agent_client.call("own", run_id=r)
+    got = await churn
+    assert got["out"].strip() == "done" and "killed" not in got, got
+    left = await py(ws, r, "import os; print(sum(1 for p in os.listdir('/proc') if p.isdigit() and "
+                           "os.stat('/proc/' + p).st_uid == os.getuid()))")  # fmt: skip
+    assert int(left["out"]) <= 3, left

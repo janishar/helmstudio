@@ -18,7 +18,7 @@ ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1
 RUN groupadd --system --gid 10001 code && useradd --system --uid 10001 --gid 10001 -M -s /usr/sbin/nologin code
 COPY --from=build /app/.venv /app/.venv
 COPY gen gen
-COPY config.py store.py files.py ops.py agent_client.py main.py ./
+COPY config.py store.py files.py ops.py agent_client.py main.py s3_proxy.py ./
 USER code
 CMD ["python", "main.py"]
 
@@ -41,7 +41,7 @@ COPY --from=exec-build /opt/agent/.venv /opt/agent/.venv
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg=7:7.1.6-0+deb13u1 \
  && /opt/agent/.venv/bin/python -m playwright install --with-deps --only-shell chromium \
  && rm -rf /var/lib/apt/lists/* \
- && command -v setpriv prlimit taskset >/dev/null
+ && command -v setpriv prlimit taskset choom >/dev/null
 COPY --from=exec-build /opt/tools/venv /opt/tools/venv
 COPY --from=node-tools /usr/local/bin/node /opt/tools/node/bin/node
 COPY --from=node-tools /opt/tools/node_modules /opt/tools/node_modules

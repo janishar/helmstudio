@@ -1374,6 +1374,18 @@ class Assistant:
                                (key, owner, kind, tokens))  # fmt: skip
         return None
 
+    async def spent_under(self, prefix: str) -> tuple[int, int]:
+        """(the next call number, tokens) of the calls already counted under `prefix<n>` (a restarted code shot's
+        earlier calls: its keys go on after them, its budget counts them)."""
+        async with self.pool.connection() as conn:
+            cur = await conn.execute(
+                "SELECT coalesce(max(substr(key, length(%s) + 1)::int) + 1, 0) AS n, coalesce(sum(tokens), 0) AS t "
+                "FROM assistant_spend WHERE starts_with(key, %s)",
+                (prefix, prefix),
+            )
+            r = await cur.fetchone()
+        return int(r["n"]), int(r["t"])
+
     async def _spent(self, key: str, tokens: int, src: dict | None = None, cache: tuple | None = None) -> None:
         """A call's reported tokens; a model call's source and the prompt cache hits its reply reported (API 1.66)."""
         prompt_tokens, hits = cache or (None, None)

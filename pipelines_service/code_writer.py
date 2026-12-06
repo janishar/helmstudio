@@ -4,17 +4,20 @@ code_service's `code.ws.<op>` (core request/reply); each step is evt.code.<run_i
 
 - **The writer** is the model in the command's `settings` (the Assistant's model, or the run's Writer pick): one
   providers.chat_retried call per turn with the workspace's tools (native tool calls), the transcript fenced as data.
-  Every call is counted first in the Assistant's spend (key `code:<run_id>:<n>`, the owner's daily caps).
+  Every call is counted first in the Assistant's spend (key `code:<run_id>:<n>`, the owner's daily caps); a restart
+  picks up the run's earlier calls (their count and tokens), so its keys are new and the budget goes on.
 - **Caps**: the shot's token budget (`Token budget spent`), `budget.calls` tool calls per conversation, `budget.rounds`
   fix rounds. A shot over 60 s is written in segments of at most 60 s: first `timeline.json` and the page that picks a
   scene module by `t`, then one conversation per `scenes/<k>.js`, so no context holds the whole shot.
 - **Preview**: after writing, the loop checks the page and draws 6 stills (a writer that sees gets them as pictures).
-  Stills first: it waits for cmd.code.go (render, or fix with a note: one more round, then waits again); otherwise
-  it packs at once. Done: `pack`, then evt.code.done {bundle_key, manifest}; the workspace is dropped at every end.
+  Stills first: it packs the page, keeps the wait (code_waits: round, stills, bundle) and waits for cmd.code.go
+  (render sends that bundle; fix: one more round, then waits again); otherwise it packs at once. Done:
+  evt.code.done {bundle_key, manifest}; the workspace is dropped and the wait cleared at every end.
 - **Delivery**: the write's message stays unacked while its agent runs (in_progress every BEAT), so a restart
-  redelivers it and the agent starts over in the same workspace. seq is a millisecond clock (never below the last + 1),
-  so a restarted agent's steps still order after the old ones. A stop's inbox row (`<run_id>:stop`) ends a write
-  that comes after it.
+  redelivers it and the agent starts over in the same workspace, or resumes a kept wait (its workspace, or the page
+  from its bundle). A go that comes while the kept wait is not resumed yet goes back (nak) until it is, for GO_KEEP_S.
+  seq is a millisecond clock (never below the last + 1), so a restarted agent's steps still order after the old ones.
+  A stop's inbox row (`<run_id>:stop`) ends a write that comes after it.
 ponytail: agents live in this process (one pipelines process); a restart redoes the writing from the files on disk."""
 
 import asyncio
@@ -23,6 +26,9 @@ import json
 import logging
 import math
 import time
+from datetime import UTC, datetime
+
+from psycopg.types.json import Jsonb
 
 import consumer
 import providers
@@ -41,6 +47,7 @@ MAX_TOKENS = 8192  # each call's output allowance (a page module fits)
 PICTURE_TOKENS = 1500
 PARK_S = 45 * 60  # a wait at the stills longer than this packs and frees the workspace (its idle drop is at 60 min)
 BUSY_S, BUSY_EVERY = 30 * 60, 10
+GO_KEEP_S = 10 * 60  # a go for a kept wait goes back until its write resumes, at most this long
 WS_TIMEOUT = {"check": 45, "stills": 75, "open": 120, "pack": 300}  # each past code_service's own cap
 WS_REF = f"{schemas.BASE}req.code.ws.schema.json#/$defs/"
 
@@ -127,7 +134,8 @@ class Job:
             k: v for k, v in cmd.get("trace", {}).items() if k in ("traceparent", "tracestate", "correlation_id")
         }
         self.tokens_in = self.tokens_out = 0
-        self.calls = 0  # model calls (the spend keys)
+        self.calls = 0  # model calls of this delivery
+        self.base = 0  # the spend keys before this delivery's (a restart's earlier calls)
         self.round = 0
         self.segment: int | None = None
         self.segments = segments_of(d["duration_s"])
@@ -142,11 +150,36 @@ class Job:
         return self.tokens_in + self.tokens_out
 
 
-class Writer:
-    """The agents (one per run) and their events. `nc` asks the workspace; `helper` is the Assistant (its spend)."""
+class Waits:
+    """The shots waiting at their stills (code_waits), so a restart resumes a wait instead of writing again."""
 
-    def __init__(self, nc, js, helper, chat=providers.chat_retried) -> None:
-        self.nc, self.js, self.helper, self.chat = nc, js, helper, chat
+    def __init__(self, pool) -> None:
+        self.pool = pool
+
+    async def get(self, run: str) -> dict | None:
+        async with self.pool.connection() as conn:
+            cur = await conn.execute("SELECT round, stills, bundle FROM code_waits WHERE run_id = %s", (run,))
+            return await cur.fetchone()
+
+    async def put(self, run: str, round_: int, stills: list, bundle: dict) -> None:
+        async with self.pool.connection() as conn:
+            await conn.execute(
+                "INSERT INTO code_waits (run_id, round, stills, bundle) VALUES (%s, %s, %s, %s) ON CONFLICT (run_id) "
+                "DO UPDATE SET round = excluded.round, stills = excluded.stills, bundle = excluded.bundle, at = now()",
+                (run, round_, Jsonb(stills), Jsonb(bundle)),
+            )
+
+    async def clear(self, run: str) -> None:
+        async with self.pool.connection() as conn:
+            await conn.execute("DELETE FROM code_waits WHERE run_id = %s", (run,))
+
+
+class Writer:
+    """The agents (one per run) and their events. `nc` asks the workspace; `helper` is the Assistant (its spend);
+    `waits` keeps the shots waiting at their stills."""
+
+    def __init__(self, nc, js, helper, waits, chat=providers.chat_retried) -> None:
+        self.nc, self.js, self.helper, self.waits, self.chat = nc, js, helper, waits, chat
         self.jobs: dict[str, Job] = {}
         self.last_seq: dict[str, int] = {}
 
@@ -205,7 +238,7 @@ class Writer:
         bound = remote.bound(req) + PICTURE_TOKENS * len(req.get("images") or [])
         if job.spent + bound > job.d["budget"]["tokens"]:
             raise Failed("Token budget spent")
-        key = f"code:{job.run}:{job.calls}"
+        key = f"code:{job.run}:{job.base + job.calls}"
         job.calls += 1
         if err := await self.helper.spend(job.owner, key, "model", bound, s["limits"]):
             raise Failed(err.get("error", {}).get("text") or "The day's model calls are used")
@@ -296,7 +329,8 @@ class Writer:
     # --- a shot
 
     async def write(self, job: Job) -> None:
-        """The whole shot: open, write (in segments), preview, wait or pack, done. Failed → evt.code.failed."""
+        """The whole shot: open, write (in segments), preview, wait or pack, done. Failed → evt.code.failed. A kept
+        wait (a restart while it waited at the stills) is resumed there: the same round, stills and bundle."""
         d = job.d
         try:
             opened = {"style": d["style"], "inputs": d["inputs"], "helm": {k: d[k] for k in (
@@ -304,52 +338,70 @@ class Writer:
             edit = d.get("edit") or {}
             if edit.get("bundle_key"):
                 opened["from_bundle"] = edit["bundle_key"]
-            await self.open(job, opened)
-            if edit.get("bundle_key") and not edit.get("change"):
-                return await self.done(job, await self.bundle(job, None))  # a re-render: no writer, no tokens
-            job.guide = (
-                (await self.ws(job, "read", path="GUIDE.md"))["text"] if await self._has(job, "GUIDE.md") else ""
-            )
-            await self.step(job, "write", "Writing")
-            await self.converse(job, self.task(job, edit.get("change")))
-            for k, seg in enumerate(job.segments, 1):
-                job.segment = k
-                await self.step(job, "write", f"Writing part {k} of {len(job.segments)}")
-                await self.converse(job, self.segment_task(job, k, seg))
-            job.segment = None
-            await self.preview(job)
-            writer, parked = {"provider": d["writer"]["provider"], "model": d["writer"]["model"]}, None
+            job.base, earlier = await self.helper.spent_under(f"code:{job.run}:")
+            job.tokens_in += earlier  # a restart's earlier calls still count against the budget (shown as input)
+            writer = {"provider": d["writer"]["provider"], "model": d["writer"]["model"]}
+            kept = await self.waits.get(job.run) if d["stills_first"] else None
+            parked = bool(kept)  # the workspace may be gone: a fix reopens it from the bundle
+            if kept:
+                job.round, job.last_stills, bundle = kept["round"], kept["stills"], kept["bundle"]
+                log.info("code %s: resuming its wait at round %d", job.run, job.round)
+            else:
+                await self.open(job, opened)
+                if edit.get("bundle_key") and not edit.get("change"):  # a re-render: no writer, no tokens
+                    await self.done(job, await self.bundle(job, None))
+                    return await self.end(job)
+                job.guide = await self.guide(job)
+                await self.step(job, "write", "Writing")
+                await self.converse(job, self.task(job, edit.get("change")))
+                for k, seg in enumerate(job.segments, 1):
+                    job.segment = k
+                    await self.step(job, "write", f"Writing part {k} of {len(job.segments)}")
+                    await self.converse(job, self.segment_task(job, k, seg))
+                job.segment = None
+                await self.preview(job)
+                bundle = None
             while d["stills_first"]:  # waits at every round's stills; after the last round go() takes only render
+                if bundle is None:  # the page as it waits: render sends it, a park or a restart reopens it
+                    bundle = await self.bundle(job, writer)
+                    await self.waits.put(job.run, job.round, job.last_stills, bundle)
                 job.waiting = True
                 await self.step(job, "preview" if job.round == 0 else "fix", "Waiting", job.last_stills)
-                while True:
-                    try:
-                        go = await asyncio.wait_for(job.go.get(), None if parked else PARK_S)
-                        break
-                    except (
-                        TimeoutError
-                    ):  # parked: the page kept as its bundle, the workspace freed before its idle drop
-                        parked = await self.bundle(job, writer)
-                        await self.ws(job, "drop")
+                try:
+                    go = await asyncio.wait_for(job.go.get(), None if parked else PARK_S)
+                except TimeoutError:  # parked: the workspace freed before its idle drop, the page kept as its bundle
+                    await self.ws(job, "drop")
+                    parked = True
+                    go = await job.go.get()
                 job.waiting = False
                 if go["action"] == "render":
                     break
-                if parked:  # a fix after parking starts from the kept bundle
-                    await self.open(job, opened | {"from_bundle": parked["bundle_key"]})
-                    parked = None
+                if parked:  # a fix after parking or a restart starts from the kept bundle
+                    await self.open(job, opened | {"from_bundle": bundle["bundle_key"]})
+                    job.guide, parked = await self.guide(job), False
                 job.round += 1
+                bundle = None
                 await self.step(job, "fix", f"Fixing: {go.get('note', '')}"[:300])
                 await self.converse(job, self.fix_task(job, go.get("note", "")))
                 await self.preview(job)
-            await self.done(job, parked or await self.bundle(job, writer))
+            await self.done(job, bundle or await self.bundle(job, writer))
         except Failed as e:
             await self.fail(job, str(e))
         except Exception as e:  # every other end is a failed shot, never a stuck one
             log.exception("code %s failed", job.run)
             await self.fail(job, f"Writer error: {str(e)[:200]}")
-        # ended (a stop or a shutdown cancels it before this: a shutdown's workspace stays for the redelivery)
+        # ended (a stop or a shutdown cancels it before this: a shutdown's workspace and wait stay for the redelivery)
+        await self.end(job)
+
+    async def end(self, job: Job) -> None:
+        """The shot is over: its workspace dropped, its kept wait cleared."""
         with contextlib.suppress(Exception):
             await self.ws(job, "drop")
+        with contextlib.suppress(Exception):
+            await self.waits.clear(job.run)
+
+    async def guide(self, job: Job) -> str:
+        return (await self.ws(job, "read", path="GUIDE.md"))["text"] if await self._has(job, "GUIDE.md") else ""
 
     async def _has(self, job: Job, path: str) -> bool:
         return any(f["path"] == path for f in (await self.ws(job, "list"))["files"])
@@ -459,15 +511,18 @@ class Writer:
 
     async def stop(self, cmd: dict) -> None:
         job = self.jobs.get(cmd["data"]["run_id"])
-        if not job or job.owner != cmd["owner_id"]:
+        if not job:  # a kept wait of a write not resumed yet: its redelivery is skipped (the stop's inbox row)
+            with contextlib.suppress(Exception):
+                await self.waits.clear(cmd["data"]["run_id"])
+            return
+        if job.owner != cmd["owner_id"]:
             return
         job.stopped = True
         if job.task:
             job.task.cancel()
             with contextlib.suppress(BaseException):
                 await job.task
-        with contextlib.suppress(Exception):
-            await self.ws(job, "drop")
+        await self.end(job)
 
 
 class Commands(consumer.Commands):
@@ -499,6 +554,10 @@ class Commands(consumer.Commands):
             await self.engine.stop(cmd)
         elif kind == "go":
             if not self.engine.go(cmd):
+                kept = await self.engine.waits.get(run)
+                age = (datetime.now(UTC) - datetime.fromisoformat(cmd["occurred_at"])).total_seconds()
+                if kept and kept["round"] == cmd["data"]["round"] and age < GO_KEEP_S:
+                    raise RuntimeError("its kept wait is not resumed yet: the go comes back")  # nak
                 log.info("code %s: a go for nothing waiting dropped", run)
         elif await self._seen(f"{run}:stop"):
             log.info("code %s: stopped before it was written", run)

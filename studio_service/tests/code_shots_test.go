@@ -157,6 +157,9 @@ func TestCodeShotIsHeldWrittenAndReleased(t *testing.T) {
 	if c := e.call(userA, "GET", "/v1/studio/runs/"+id, nil, 200)["code"].(map[string]any); c["step"] != "render" || c["tokens_out"] != 300.0 {
 		t.Fatal(c)
 	}
+	if p := e.call(userA, "GET", "/v1/studio/runs/"+id, nil, 200)["progress"].(map[string]any); p["phase"] != "Rendering" || p["phase_id"] != "render" {
+		t.Fatal(p) // its own progress event: a watcher sees the render begin, not the last step's note
+	}
 	stored := e.stored(id)
 	if stored["render"].Params["bundle"] != bundle {
 		t.Fatal("bundle not filled:", stored["render"].Params)
@@ -307,6 +310,13 @@ func TestCodeShotStopFailAndRetry(t *testing.T) {
 	if d := detailOf(e.call(userA, "POST", "/v1/studio/runs/"+failing+"/code", map[string]any{"action": "retry"}, 409)); d != "Not a failed render" {
 		t.Fatal(d)
 	}
+	// a bundle key that climbs out of the run's folder is not the run's
+	climb := e.shot(userA, map[string]any{"style": "cutline", "prompt": "e"}, 202)["id"].(string)
+	e.codeEvent(userA, climb, "done", map[string]any{"seq": 3, "bundle_key": fmt.Sprintf("u/%s/code/%s/../%s/bundle.zip", userA, climb, failing),
+		"manifest": map[string]any{"width": 1920, "height": 1080, "fps": 24, "duration_s": 10, "dim": "2d", "files": 3, "bytes": 900}})
+	if r := e.call(userA, "GET", "/v1/studio/runs/"+climb, nil, 200); r["status"] != "failed" || r["error"] != "Bundle not yours" {
+		t.Fatal(r)
+	}
 	// a render that failed retries as its next attempt
 	id := e.shot(userA, map[string]any{"style": "cutline", "prompt": "c", "session_id": sid}, 202)["id"].(string)
 	e.codeEvent(userA, id, "done", map[string]any{"seq": 9, "bundle_key": fmt.Sprintf("u/%s/code/%s/bundle.zip", userA, id),
@@ -330,6 +340,24 @@ func TestCodeShotStopFailAndRetry(t *testing.T) {
 	}
 	e.call(userA, "DELETE", "/v1/studio/runs/"+failing, nil, 204)
 	for k, want := range map[string]bool{"in/logo.png": false, "stills/0-0.jpg": false, "bundle.zip": false} {
+		if _, err := e.store.Stat(context.Background(), prefix+k); (err == nil) != want {
+			t.Errorf("%s kept: %v", k, err == nil)
+		}
+	}
+	// with a take in the gallery its bundle, manifest and inputs stay (a re-render or Edit cuts a video's frames
+	// from in/); its stills and chunks go
+	kept := e.shot(userA, map[string]any{"style": "cutline", "prompt": "d"}, 202)["id"].(string)
+	e.codeEvent(userA, kept, "failed", map[string]any{"seq": 3, "detail": "x"})
+	e.exec(`INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, width, height, bytes, ready, run_id)
+		VALUES ($1, $2, 'video', 'create', 'shot', $3, 'video/mp4', 1280, 720, 9, true, $4)`, utility.NewID(), userA,
+		fmt.Sprintf("u/%s/runs/%s/1/0.mp4", userA, kept), kept)
+	prefix = fmt.Sprintf("u/%s/code/%s/", userA, kept)
+	for _, k := range []string{"in/clip.mp4", "stills/0-0.jpg", "chunks/1.mp4", "bundle.zip", "manifest.json"} {
+		_ = e.store.Put(context.Background(), prefix+k, strings.NewReader("x"), 1, "application/octet-stream")
+	}
+	e.call(userA, "DELETE", "/v1/studio/runs/"+kept, nil, 204)
+	for k, want := range map[string]bool{"in/clip.mp4": true, "bundle.zip": true, "manifest.json": true,
+		"stills/0-0.jpg": false, "chunks/1.mp4": false} {
 		if _, err := e.store.Stat(context.Background(), prefix+k); (err == nil) != want {
 			t.Errorf("%s kept: %v", k, err == nil)
 		}

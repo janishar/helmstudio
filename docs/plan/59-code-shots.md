@@ -289,7 +289,7 @@ render, the runner kills the browsers and encoders. Another user's run or take i
      folder (0700): no secrets exist there, other jobs' folders are closed by uid. Cleanup is `kill -9 -1` as the
      slot's user. Nothing listens on code-exec's loopback.
   2. **Network**: code_service sits only on an internal network (`code-net`, `internal: true`) that reaches NATS and
-     the object store; no Kong, no Postgres, no studio, no internet. code-exec has no network at all, so a script or
+     the object store's S3 port (through `code-s3`, a forwarder: SeaweedFS stays off code-net); no Kong, no Postgres, no studio, no internet. code-exec has no network at all, so a script or
      browser reaches neither NATS nor the store nor the internet; only the service process moves bytes, by key, under
      the run owner's prefix.
   3. **The page**: Playwright serves the workspace's files on a made-up origin (`https://bundle.helm/`) by answering
@@ -304,7 +304,7 @@ render, the runner kills the browsers and encoders. Another user's run or take i
      (`taskset`) and 300 s CPU (`RLIMIT_CPU`), 600 s wall, 2 GB memory (its process tree's RSS watched and killed past
      it, as the runner does), 128 processes (`RLIMIT_NPROC` on its own job user, so a fork bomb hits only it), no core
      files, 200 MB a file (`RLIMIT_FSIZE`) and 1 GB per job folder (checked after each script and on a timer; over it
-     the job stops, "Disk cap"). The container's work tmpfs is capped (8 GB) so all jobs together cannot fill the host.
+     the job stops, "Disk cap"). The container's work tmpfs is capped (4 GB, half its memory limit) so all jobs together cannot fill the host or starve the agent.
   5. **Files**: plain relative paths only (no `..`, no absolute paths, no links: links in a job folder are refused at
      pack), text types for writes over NATS (`.html .js .mjs .json .css .md .txt .svg .py .csv`), 256 KB a written
      file; scripts may make binaries of the bundle's types (`.png .jpg .webp .svg .json .bin .wav .mp3 .woff2`),
@@ -312,7 +312,7 @@ render, the runner kills the browsers and encoders. Another user's run or take i
   6. **Fresh folder per job** (`/work/<slot>/<run_id>/`, mode 0700, owned by the slot's job user), dropped at the
      end, on Stop, or after 1 hour idle; a slot is reused only after its folder is gone and its processes killed.
   7. **Container limits** (both): read-only root, no Docker socket; code_service non-root; code-exec's work volume a
-     tmpfs (8 GB), `mem_limit` 8 GB, `pids_limit` 1024, 4 CPUs; per op: check 30 s, a still 10 s, stills 60 s.
+     tmpfs (4 GB), `mem_limit` 8 GB, `pids_limit` 1024, 4 CPUs; per op: check 30 s, a still 10 s, stills 60 s.
   8. **Owner**: every key the service reads or writes must start with the request's `u/<owner_id>/`; anything else
      is refused and logged.
 
@@ -769,6 +769,45 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
   - **Left after part B**: the release compose for the Mac app (its setup makes the `code` NATS and S3 identities);
     the full `make test` at the end of phase 2; remote GPU hosts' runner S3 policy has no put under `u/*/code/*`
     (code renders are the Mac's only, today).
+- **Review of phase 2, fixed (2026-12-06 night):**
+  - **The agent walks a job's folder by handle, never by path** (the blocker: a script swapping a folder for a link
+    to /work made the root walk chown /work and every folder in it, other users' included). Each folder is opened
+    from its parent with `O_PATH|O_NOFOLLOW|O_DIRECTORY`, its owner and mode fixed through `/proc/self/fd/N`, then
+    listed; files are chowned with `follow_symlinks=False`, and only those already the job's or code's. The walk
+    during a run stays (it also chmods, so a folder the job closed still counts against the disk cap): by handle it
+    can no longer reach outside. Folders nested past 64 levels count as over the disk cap. `remove` goes down by
+    handle and back up by `..` (checked against the inode it came from), so any depth needs two handles; it runs
+    only after the job's processes are gone. A sandbox test races swaps against the walk (the old agent failed it).
+  - **The watch never orphans a script**: the kill is in a `finally`, entries gone mid-walk are skipped, and every
+    script starts only after its job user's processes are gone.
+  - **A kill that leaves processes raises** (after ~2 s): the drop leaves the folder, and `open` skips that slot
+    (logged) until its processes die and it can be emptied; the idle sweep logs it and goes on.
+  - **OOM order**: every job runs under `choom -n 1000`, the OOM killer's first pick. The agent cannot lower its own
+    score (no CAP_SYS_RESOURCE), and a job could set its own back to 0, but then the biggest process is still a job.
+    The work tmpfs is 4 GB, half of code-exec's 8 GB: files a kill cannot free never starve the agent. Not slots ×
+    (memory + disk) ≤ the limit (24 GB): the caps stay as the contract says, and RSS past what is left is the OOM
+    killer's, a job first.
+  - **code-net reaches only the store's S3 port**: SeaweedFS left code-net; `code-s3` (the code image running
+    `s3_proxy.py`, a TCP forwarder, no secrets) sits on both networks and forwards :8333 only. Not loopback binds
+    for master, volume and filer: storage-setup and the S3 gateway reach them by the container's name. A contract test
+    checks from the code container that 8888, 9333 and 8080 are unreachable and S3 answers.
+  - **A restart's spend**: the writer reads the run's earlier `assistant_spend` rows first (`code:<run>:` keys): its
+    keys go on after the highest, so the day's caps check them, and their tokens count against the shot's budget
+    (shown as input tokens: the table keeps one total per call).
+  - **A wait survives a restart**: the page is packed when the shot begins to wait (render sends that bundle, so the
+    render path packs once as before; a fix round packs once more), and the wait is kept in pipelines'
+    `code_waits` (round, stills, bundle). A redelivered write resumes there (no writing again); a fix reopens the
+    workspace, or the page from its bundle when code-exec restarted too. A go that comes before the resumed wait goes
+    back (nak, 5 s) while its round matches the kept wait, for at most 10 min. A restart during a fix round resumes
+    the wait before it (the fix note is lost; the user asks again). Parking now only drops the workspace.
+  - **Nits**: the delete sweep keeps `in/` with the bundle (a kept manifest names its video inputs by key); bundle
+    keys must be clean (`path.Clean(key) == key`) as well as under the run's folder; `evt.code.done` appends its own
+    progress (Rendering), so watchers see the render begin (the dispatcher already passes every 0.5 s: no wake
+    added); inputs copied for a run whose transaction rolls back are deleted; the meta file is written whole, then
+    renamed; `files.TEXT` removed; code.yml's comments fixed.
+  - **Left**: /tmp (64 MB) and /dev/shm stay shared by every job, outside the disk cap (a job filling them fails the
+    others' temp files or stills until its folder is dropped; TMPDIR is the job's own folder, so most tools never
+    use /tmp); a retry end to end on the fake runner (builder B's list).
 
 ## Decided by the owner
 

@@ -4,13 +4,15 @@ scripted with `when`) works in code_service's real workspace (Cutline's starter,
 it with its bundle to the fake echo-code render and it becomes a take with Take.code and its bundle. Stills first
 waits, Fix runs a round and waits again, Render goes on; Stop while it waits cancels it; a model without tools fails
 the shot; the Assistant makes one through make_code_shot (its card, then the Yes) and helm mcp through make_code_shot,
-wait_run (back at the stills) and code_shot_go. Serial: it sets the Assistant and scripts the fake server."""
+wait_run (back at the stills) and code_shot_go. Serial: it sets the Assistant and scripts the fake server. The code
+container reaches the object store's S3 port only (through code-s3), never SeaweedFS's other APIs."""
 
+import json
 import uuid
 
 import httpx
 import pytest
-from helpers import STUDIO, ok, take_of_run, wait_for
+from helpers import STUDIO, docker_exec, ok, take_of_run, wait_for
 from test_director import fake, fake_ctl, provider, server_body  # noqa: F401  (fake_ctl is a fixture)
 from test_mcp import helm, mcp, structured  # noqa: F401  (fixtures)
 
@@ -240,3 +242,23 @@ def test_helm_mcp_makes_waits_at_the_stills_and_renders(mcp, writer):  # noqa: F
     structured(mcp.tool("code_shot_go", {"run_id": run["id"], "action": "render"}))
     done = structured(mcp.tool("wait_run", {"run_id": run["id"], "timeout_s": 180}))
     assert done["run"]["status"] == "succeeded", done
+
+
+PORTS = """
+import json, socket
+def tcp(h, p):
+    try:
+        socket.create_connection((h, p), timeout=2).close(); return "open"
+    except Exception as e: return type(e).__name__
+print(json.dumps({str(p): tcp("seaweedfs", p) for p in (8333, 8888, 9333, 8080)} | {"code-s3": tcp("code-s3", 8333)}))
+"""
+
+
+def test_code_reaches_the_stores_s3_port_only():
+    try:
+        out = json.loads(docker_exec("code", "python", "-c", PORTS))
+    except RuntimeError as e:
+        pytest.skip(f"the code container is not reachable with docker exec: {e}")
+    assert out.pop("code-s3") == "open" and "open" not in out.values(), (
+        out
+    )  # filer, master, volume: unreachable

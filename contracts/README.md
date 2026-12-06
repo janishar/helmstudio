@@ -1554,7 +1554,8 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   the frames before it draws. `pack` writes `bundle.zip` and `manifest.json` (code/
   manifest.schema.json; at most 300 files, 200 MB, plain relative paths, no links; multipart upload above 16 MB).
 - **The sandbox.** code_service (user `code`) holds the secrets and is the only process on a network: `code-net`,
-  internal, reaching only NATS and the object store. Every script and the stills browser run in the sibling container
+  internal, reaching only NATS and the object store's S3 port (forwarded by `code-s3`; its other APIs never reach
+  code-net). Every script and the stills browser run in the sibling container
   `code-exec`: no network at all, no secrets, read-only root, every capability dropped but those its small agent needs
   (SETUID, SETGID, CHOWN, FOWNER, KILL), the agent answering code_service on a Unix socket in a 0700 folder of the
   shared work volume. A job runs as its slot's user (`job0`…`job7`) with no new privileges, no capabilities and a

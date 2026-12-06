@@ -1,9 +1,11 @@
-# code_service, the code workspace (plan 59 phase 2, contracts/README.md "Code shots: the writer"): two containers
-# from code_service/. `code` holds the secrets (its NATS user and its own S3 identity, u/*/code/* only) and is the only
-# one on a network: code-net, internal, which reaches NATS and the object store only (no Kong, no Postgres, no studio,
-# no internet); it never runs AI code. `code-exec` runs every AI script and the stills browser: no network at all, no
-# secrets, read-only root, every capability dropped but those its agent needs to start jobs as job0..job7; the two
-# share only the work volume (a tmpfs), where the agent answers code on a Unix socket in a 0700 folder.
+# code_service, the code workspace (plan 59 phase 2, contracts/README.md "Code shots: the writer"): three containers
+# from code_service/. `code` holds the secrets (its NATS user and its own S3 identity, u/*/code/* only) and is on one
+# network only: code-net, internal, which reaches NATS and `code-s3` (no Kong, no Postgres, no studio, no internet);
+# it never runs AI code. `code-s3` forwards the object store's S3 port and nothing else of it (SeaweedFS's master,
+# volume and filer APIs have no auth, so seaweedfs is not on code-net). `code-exec` runs every AI script and the
+# stills browser: no network at all, no secrets, read-only root, every capability dropped but those its agent needs to
+# start jobs as job0..job7; code and code-exec share only the work volume (a tmpfs), where the agent answers code on a
+# Unix socket in a 0700 folder.
 # Paths are relative to deploy/:
 #   docker compose -f deploy/docker-compose.yml up -d --build code
 services:
@@ -13,7 +15,7 @@ services:
     env_file: [{path: ../code_service/.env, required: false}]
     environment:                                      # credentials come from the secrets (<VAR>_FILE)
       NATS_URL_FILE: /run/secrets/nats_code_url
-      S3_ENDPOINT: http://seaweedfs:8333
+      S3_ENDPOINT: http://code-s3:8333
       S3_BUCKET: ${S3_BUCKET:-helmstudio}
       S3_ACCESS_KEY_ID_FILE: /run/secrets/s3_code_access_key_id
       S3_SECRET_ACCESS_KEY_FILE: /run/secrets/s3_code_secret_access_key
@@ -35,13 +37,26 @@ services:
       retries: 20
     depends_on:
       code-exec: {condition: service_healthy}
+      code-s3: {condition: service_started}
       nats-setup: {condition: service_completed_successfully}
+
+  code-s3:                                            # S3 only, from code-net to the object store (s3_proxy.py)
+    image: ${IMAGE_PREFIX:-helmstudio/}code:${IMAGE_TAG:-dev}
+    build: {context: ../code_service, target: service}
+    command: [python, s3_proxy.py]
+    environment: {S3_UPSTREAM: "seaweedfs:8333"}
+    networks: [default, code-net]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    restart: unless-stopped
 
   code-exec:
     build: {context: ../code_service, target: exec}
     image: ${IMAGE_PREFIX:-helmstudio/}code-exec:${IMAGE_TAG:-dev}
-    network_mode: none
-    init: true                                        # reaps the jobs' orphans (a zombie still counts as a process)                                # no network at all: a script or the browser reaches nothing
+    network_mode: none                                # no network at all: a script or the browser reaches nothing
+    init: true                                        # reaps the jobs' orphans (a zombie still counts as a process)
     volumes: [code-work:/work]
     read_only: true
     tmpfs: ["/tmp:size=64m,mode=1777"]                # jobs work in their own folder (TMPDIR there; umask 007)
@@ -50,6 +65,8 @@ services:
     cap_drop: [ALL]
     cap_add: [SETUID, SETGID, CHOWN, FOWNER, KILL]
     security_opt: [no-new-privileges:true]
+    # the jobs' files (the work tmpfs, 4 GB) count here too: they take at most half, so the agent always has room; RSS
+    # past the rest is the OOM killer's, and it takes a job first (choom 1000), never the agent
     mem_limit: 8g
     pids_limit: 2048                                  # 8 jobs × 128 for scripts; the stills browser's threads count too
     cpus: 4
@@ -63,6 +80,7 @@ services:
       retries: 20
 
 volumes:
-  # the jobs' folders, the agent's socket and code's notes: memory only, 8 GB at most for every job together
+  # the jobs' folders, the agent's socket and code's notes: memory only, 4 GB at most for every job together (half of
+  # code-exec's memory limit: files a kill cannot free never starve the agent)
   code-work:
-    driver_opts: {type: tmpfs, device: tmpfs, o: "size=8g,mode=0711"}
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=4g,mode=0711"}

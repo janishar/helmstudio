@@ -179,7 +179,7 @@ async def main() -> None:
         helper = assistant.Assistant(pool, saver, store, js, studio.tool, see=studio.see, passes=studio.plugin_pass)
         asks = await durable(js, "CMD", "pipelines-assistant", "cmd.assistant.>", assistant.ACK_WAIT, 16,
                              max_deliver=-1)  # fmt: skip
-        writer = code_writer.Writer(nc, js, helper)  # API 1.137: code shots
+        writer = code_writer.Writer(nc, js, helper, code_writer.Waits(pool))  # API 1.137: code shots
         # ponytail: a write stays pending while its shot is written or waits at its stills, so the window is wide (a
         # user has at most 100 open runs); a consumer of its own for go and stop if that ever fills
         codes = await durable(js, "CMD", "pipelines-code", "cmd.code.>", code_writer.ACK_WAIT, 1000, max_deliver=-1)

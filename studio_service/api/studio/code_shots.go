@@ -477,6 +477,7 @@ func (s *Service) CodeShot(ctx context.Context, caller common.Caller, body *dto.
 	}
 	var plan *dto.RunPlan
 	var run *dto.Run
+	var copied []message.CodeInput // the inputs copied for the run: deleted when its transaction does not commit
 	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
 		p, err := s.planCodeShot(ctx, tx, body)
 		if err != nil {
@@ -522,6 +523,7 @@ func (s *Service) CodeShot(ctx context.Context, caller common.Caller, body *dto.
 		if p.write.Inputs, err = s.copyCodeInputs(ctx, tx, caller.ID, out.ID, p.style.Style, body.Inputs); err != nil {
 			return err
 		}
+		copied = p.write.Inputs
 		p.write.RunID = out.ID
 		p.write.Seed = int64(rand.Uint32())
 		if body.Seed != nil {
@@ -543,6 +545,7 @@ func (s *Service) CodeShot(ctx context.Context, caller common.Caller, body *dto.
 		return nil
 	})
 	if err != nil {
+		s.dropCodeInputs(ctx, copied) // copied, but the run they were copied for was never made
 		return nil, nil, err
 	}
 	if run != nil {
@@ -611,11 +614,26 @@ func (s *Service) copyCodeInputs(ctx context.Context, tx pgx.Tx, ownerID, runID 
 		}
 		dst := fmt.Sprintf("u/%s/code/%s/in/%s%s", ownerID, runID, name, strings.ToLower(path.Ext(key)))
 		if err := s.store.Copy(ctx, key, dst); err != nil {
+			s.dropCodeInputs(ctx, out)
 			return nil, err
 		}
 		out = append(out, message.CodeInput{Name: name, TakeID: id, Key: dst, Kind: kind})
 	}
 	return out, nil
+}
+
+// dropCodeInputs deletes the copies of a run that was never made (errors logged: the objects stay).
+func (s *Service) dropCodeInputs(ctx context.Context, inputs []message.CodeInput) {
+	keys := make([]string, 0, len(inputs))
+	for _, in := range inputs {
+		keys = append(keys, in.Key)
+	}
+	if len(keys) == 0 {
+		return
+	}
+	if err := s.store.Delete(ctx, keys...); err != nil {
+		log.Printf("code inputs: %v", err)
+	}
 }
 
 // codeDTO is Run.code: the stills signed, a render's chunks from its progress.
@@ -723,8 +741,9 @@ func stopCode(ctx context.Context, tx pgx.Tx, run model.Run) error {
 		MsgID: fmt.Sprintf(codeStoppedMsg, run.ID), Data: message.CodeStop{RunID: run.ID}})
 }
 
-// sweepCode deletes a deleted code shot's folder: its inputs, stills and chunks; its bundle and manifest stay while a
-// take of the run is in the gallery (Download code, Edit). Errors are logged: the objects stay.
+// sweepCode deletes a deleted code shot's folder: its inputs, stills and chunks; its bundle, manifest and video inputs
+// (in/: the manifest keeps them as keys, a re-render or Edit cuts their frames) stay while a take of the run is in the
+// gallery (Download code, Edit). Errors are logged: the objects stay.
 func (s *Service) sweepCode(ctx context.Context, run model.Run, keepBundle bool) {
 	prefix := fmt.Sprintf("u/%s/code/%s/", run.OwnerID, run.ID)
 	var keys []string
@@ -733,7 +752,8 @@ func (s *Service) sweepCode(ctx context.Context, run model.Run, keepBundle bool)
 			log.Printf("code %s: sweep: %v", run.ID, err)
 			return
 		}
-		if keepBundle && (info.Key == prefix+"bundle.zip" || info.Key == prefix+"manifest.json") {
+		if keepBundle && (info.Key == prefix+"bundle.zip" || info.Key == prefix+"manifest.json" ||
+			strings.HasPrefix(info.Key, prefix+"in/")) {
 			continue
 		}
 		keys = append(keys, info.Key)
@@ -781,6 +801,11 @@ func (s *Service) TakeCode(ctx context.Context, caller common.Caller, takeID str
 }
 
 // ------------------------------------------------------------------ the projector (durable studio-code)
+
+// inRunFolder reports key under the run's own folder u/<owner>/code/<run>/, as written (no . or .. parts, no //).
+func inRunFolder(key string, run model.Run) bool {
+	return strings.HasPrefix(key, fmt.Sprintf("u/%s/code/%s/", run.OwnerID, run.ID)) && path.Clean(key) == key
+}
 
 // codeRun locks a code shot's run for an event of owner (nil: not one, another owner's, or ended).
 func codeRun(ctx context.Context, tx pgx.Tx, ownerID, runID string) (*model.Run, *codeState, error) {
@@ -857,7 +882,7 @@ func (p *Projector) ApplyCodeDone(ctx context.Context, ownerID string, d message
 		if err != nil || run == nil || run.Status != "queued" || !c.held() || d.Seq <= c.Seq {
 			return err
 		}
-		if !strings.HasPrefix(d.BundleKey, fmt.Sprintf("u/%s/code/%s/", run.OwnerID, run.ID)) || !strings.HasSuffix(d.BundleKey, ".zip") {
+		if !inRunFolder(d.BundleKey, *run) || !strings.HasSuffix(d.BundleKey, ".zip") {
 			why := "Bundle not yours"
 			_, err := finish(ctx, tx, *run, "failed", &why)
 			return err
@@ -875,8 +900,12 @@ func (p *Projector) ApplyCodeDone(ctx context.Context, ownerID string, d message
 		nodes[node]["params"] = params
 		c.Step, c.Seq, c.TokensIn, c.TokensOut, c.BundleKey, c.Note = "render", d.Seq, d.TokensIn, d.TokensOut, &d.BundleKey, nil
 		graph, _ := json.Marshal(nodes)
-		_, err = tx.Exec(ctx, `UPDATE runs SET nodes = $2, code = $3, updated_at = clock_timestamp() WHERE id = $1`, run.ID, graph, c)
-		return err
+		progress := map[string]any{"node": node, "step": max(1, c.Round), "of": codeRounds, "phase": "Rendering", "phase_id": "render"}
+		if _, err := tx.Exec(ctx, `UPDATE runs SET nodes = $2, code = $3, progress = $4, updated_at = clock_timestamp() WHERE id = $1`,
+			run.ID, graph, c, progress); err != nil {
+			return err
+		}
+		return appendEvent(ctx, tx, *run, "progress", time.Now(), progress)
 	})
 }
 
@@ -888,7 +917,7 @@ func (p *Projector) ApplyCodeFailed(ctx context.Context, ownerID string, d messa
 			return err
 		}
 		c.Seq, c.TokensIn, c.TokensOut = d.Seq, d.TokensIn, d.TokensOut
-		if d.BundleKey != nil && strings.HasPrefix(*d.BundleKey, fmt.Sprintf("u/%s/code/%s/", run.OwnerID, run.ID)) {
+		if d.BundleKey != nil && inRunFolder(*d.BundleKey, *run) {
 			c.BundleKey = d.BundleKey
 		}
 		raw, _ := json.Marshal(c)

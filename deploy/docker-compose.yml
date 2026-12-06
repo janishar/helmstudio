@@ -58,7 +58,8 @@ secrets:
 networks:
   default:
     ipam: {config: [{subnet: "${HELM_NET:-172.30.97}.0/24", ip_range: "${HELM_NET:-172.30.97}.128/25"}]}
-  # plan 59: code_service's only network, internal (no way out): it reaches NATS and the object store, nothing else
+  # plan 59: code_service's only network, internal (no way out): it reaches NATS and code-s3 (the object store's S3
+  # port), nothing else
   code-net:
     internal: true
 
@@ -158,8 +159,7 @@ services:
     ports:
       - "127.0.0.1:${S3_HOST_PORT:-8433}:8333"        # the S3 API, for native runners (make runners)
       - "127.0.0.1:${S3_TLS_HOST_PORT:-8443}:8334"    # the same over https when TLS is on, for the GPU host tunnel
-    networks: [default, code-net]                     # code-net: code_service (plan 59)
-    volumes: [seaweeddata:/data]
+    volumes: [seaweeddata:/data]                      # not on code-net: code reaches its S3 port only, through code-s3
     healthcheck: {test: [CMD, wget, -qO-, http://localhost:8333/healthz], interval: 3s, timeout: 3s, retries: 30}
 
   storage-setup:                                      # one-shot: creates the bucket, idempotent
