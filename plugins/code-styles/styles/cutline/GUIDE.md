@@ -76,8 +76,8 @@ the four inks); credits in a lower-third box; cross-fades. Always: no copy of a 
 - `per_screen`: credits on one screen (1-3).
 - `misprint`: how far the inks sit off register (0-1).
 
-Texts: `title`, and `credits` (one line each, `Role: Name`). Inputs: `logo` (a picture, under the title), `music`
-(its beats may replace the tempo grid when you have them).
+Texts: `title`, and `credits` (one line each, `Role: Name`). Inputs: `logo` (a picture, under the title,
+shown as itself, never redrawn), `music` (its beats may replace the tempo grid when you have them).
 
 ## Sound
 

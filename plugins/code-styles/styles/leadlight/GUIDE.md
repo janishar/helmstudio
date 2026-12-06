@@ -115,7 +115,8 @@ types; a new kind of moment gets no sound.
 - `beam`: the strength of the glow, the sweeps and the shafts (0: none).
 
 Texts: `title` (on the banner), `chapters` (one line each, shown in turn under the title). Input: `picture` (its
-colours, read at each piece, become the glass inside the border; the cut and the lead stay).
+colours, read at each piece, become the glass inside the border; the cut and the lead stay; draw no second copy of
+what it shows).
 
 ## Build
 

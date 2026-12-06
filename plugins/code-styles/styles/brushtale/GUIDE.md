@@ -81,8 +81,9 @@ whole frame; fast cuts; text over a band or a panel.
 - `layout`: the title written down the frame (Vertical) or across it (Horizontal).
 - `pace`: Slow (painted over half the shot) or Very slow (over 70 % of it).
 
-Texts: `title`, `narration` (one line each, written in turn across the shot). Input: `photo` (a picture washed in
-pale ink under the middle ground; trace its edges into strokes when the shot asks for its layout).
+Texts: `title`, `narration` (one line each, written in turn across the shot). Input: `photo` (the subject itself,
+washed in pale ink and revealed by strokes along its own edges; moves happen at its forms: mist over its cliffs, a
+beam from its lamp. Never paint a second copy of what it shows; painted forms go only where it has none).
 
 ## Build
 

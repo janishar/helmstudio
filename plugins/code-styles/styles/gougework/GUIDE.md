@@ -98,7 +98,7 @@ a known print's figures, or gore; a real flag only when the prompt names it.
 
 Texts: `title`, `lines` (one line each, cut in turn across the last two thirds of the shot). Input: `photo` (a
 picture cut into the key block as a line screen, rows of ink as thick as the picture is dark, in place of the sky
-and land).
+and land; it is the subject: cut nothing again that it already shows).
 
 ## Build
 

@@ -4,8 +4,12 @@ conversation, rounds), segments for long shots, a stop, a redelivered write whil
 workspace request on contract."""
 
 import asyncio
+import base64
 import copy
+import io
 import json
+import subprocess
+import sys
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -225,6 +229,72 @@ async def test_a_writer_that_does_not_see_gets_text_only():
     cmd["data"]["settings"]["sees"] = False
     await run_shot(w, cmd)
     assert "images" not in model.reqs[1] and not any(r.get("previews") for r in ws.asked)
+
+
+PHOTO = {
+    "name": "photo",
+    "take_id": "9b2f4c1a-6e3d-4a8b-b7c2-1d5e8f0a3b60",
+    "kind": "image",
+    "key": "u/7d1e5c2a-9b3f-4e8d-a1c6-2f4b8e9d0a13/code/3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b35/in/photo.png",
+}
+
+
+def photo_ws() -> FakeWorkspace:
+    ws = FakeWorkspace()
+    ws.files.append("inputs/photo.png")
+    ws.texts["inputs/photo.png.b64"] = "UEhPVE8=\n"
+    return ws
+
+
+async def test_a_writer_that_sees_gets_the_input_picture_first_in_every_call():
+    # the owner's live run (2026-12-07): a Brushtale writer that never saw the photo drew a second lighthouse beside it
+    model = Model(answer(("stills", {"times": list(range(12))})), answer(("finish", {})))
+    w, _js, ws = setup(model, photo_ws())
+    await run_shot(w, write_cmd(inputs=[PHOTO]))
+    assert model.reqs[0]["images"] == ["UEhPVE8="]
+    assert model.reqs[1]["images"][0] == "UEhPVE8=" and len(model.reqs[1]["images"]) == code_writer.MAX_PICTURES
+    assert "The first 1 pictures you get are these inputs, in order: photo" in model.reqs[0]["prompt"]
+    runs = [r for r in ws.asked if r["op"] == "run"]
+    assert runs[0]["args"] == ["-c", code_writer.SEE_PY, "inputs/photo.png"]  # made small in the workspace
+    assert runs[1]["args"][-1] == "inputs/photo.png.b64"  # then removed: never in the folder the writer works in
+    system = model.reqs[0]["system"]
+    assert "never draw a second copy" in system and "the subject itself" in system
+
+
+async def test_a_writer_that_does_not_see_is_told_so_and_no_picture_is_made():
+    model = Model()
+    w, _js, ws = setup(model, photo_ws())
+    cmd = write_cmd(inputs=[PHOTO])
+    cmd["data"]["settings"]["sees"] = False
+    await run_shot(w, cmd)
+    assert "images" not in model.reqs[0] and "run" not in ws.ops()
+    assert "You don't see the pictures: the prompt says what they show" in model.reqs[0]["prompt"]
+
+
+async def test_an_input_picture_that_cannot_be_made_is_left_out():
+    model = Model()
+    ws = photo_ws()
+    w, _js, ws = setup(model, ws)
+    real = ws.request
+
+    async def failing(subject, body, timeout):
+        if json.loads(body)["op"] == "run" and "Image" in body.decode():
+            return Msg({"exit": 1, "out": "", "err": "cannot identify image file", "changed": [], "seconds": 0.1})
+        return await real(subject, body, timeout)
+
+    ws.request = failing
+    await run_shot(w, write_cmd(inputs=[PHOTO]))
+    assert "images" not in model.reqs[0] and "The first" not in model.reqs[0]["prompt"]
+
+
+def test_the_see_script_makes_a_small_jpeg(tmp_path):
+    pil = pytest.importorskip("PIL.Image")
+    src = tmp_path / "photo.png"
+    pil.new("RGBA", (3000, 2000), (10, 120, 200, 128)).save(src)
+    subprocess.run([sys.executable, "-c", code_writer.SEE_PY, str(src)], check=True)
+    small = base64.b64decode((tmp_path / "photo.png.b64").read_text())
+    im = pil.open(io.BytesIO(small))
+    assert im.format == "JPEG" and max(im.size) == 768 and len(small) <= code_writer.SEE_MAX
 
 
 async def test_stills_first_waits_then_fix_rounds_then_render():

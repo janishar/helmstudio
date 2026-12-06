@@ -81,7 +81,7 @@ picture; camera moves inside a shot (beyond one slow pan); cards over 15 words.
 - `cards`: how many of the user's card lines are used (0-6).
 
 Texts: `title` (the opening card), `cards` (one line each, between the shots). Input: `photo` (a picture used as the
-set, in greys under the print).
+set, in greys under the print; it is the set: never draw again what it shows).
 
 ## Build
 

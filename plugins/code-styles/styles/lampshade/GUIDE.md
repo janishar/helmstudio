@@ -96,7 +96,8 @@ layers drifting at their own small speeds (far least, puppets most). No pans tha
 - `layers`: 1 puppets only, 2 with the middle set, 3 with the far layer.
 
 Texts: `title` (focused onto the screen near the middle of the shot), `lines` (one at a time on the lower rail, each
-an equal share of the shot). Input: `backdrop` (a picture whose darks become the soft far layer).
+an equal share of the shot). Input: `backdrop` (a picture whose darks become the soft far layer; cut no
+second copy of what it shows).
 
 ## Build
 

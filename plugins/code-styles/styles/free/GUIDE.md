@@ -58,7 +58,8 @@ Yours to choose, one look for the whole shot:
 
 ## Inputs and texts
 
-- Inputs: `under` (a video), `image1`, `image2`, `image3` (pictures: logos, photos, a map). Use only those given.
+- Inputs: `under` (a video), `image1`, `image2`, `image3` (pictures: logos, photos, a map). Use only those given:
+  a picture is shown or restyled as itself, never drawn again beside itself.
 - Texts: `title` and `lines` (one row each). The starter is only a start: it shows them one after another, the
   length split evenly. With many lines, group them (several on screen at once) so each stays long enough to read
   twice; keep every one of them on screen somewhere.
