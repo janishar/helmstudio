@@ -1,6 +1,7 @@
 package timeline
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -60,7 +61,7 @@ func TestExportRuns(t *testing.T) {
 		for take, key := range keys {
 			byKey[key] = take
 		}
-		job, err := BuildExport(doc, takes, keys, ExportPlan(doc, takes))
+		job, err := BuildExport(doc, takes, keys, ExportPlan(doc, takes, nil))
 		if err != nil || job.Mode != wantMode {
 			t.Fatalf("%v %s", err, job.Mode)
 		}
@@ -132,7 +133,7 @@ func TestExportRuns(t *testing.T) {
 	if dips := Dips(*faded, takes); len(dips) != 1 || !strings.HasPrefix(dips[0], "crossfade_dip: m2 ") {
 		t.Fatal(dips)
 	}
-	job, _ := BuildExport(*faded, takes, keys, ExportPlan(*faded, takes))
+	job, _ := BuildExport(*faded, takes, keys, ExportPlan(*faded, takes, nil))
 	graph := strings.Join(job.Args, " ")
 	for _, want := range []string{"afade=t=in:st=0:d=0.25:curve=tri", "afade=t=out:st=1.5:d=0.5:curve=tri",
 		"atrim=start=0:end=0.75", "afade=t=out:st=0.5:d=0.25:curve=tri", // m1 blends: 0.25 past its out, faded over it
@@ -155,8 +156,8 @@ func TestExportRuns(t *testing.T) {
 	if probs != nil {
 		t.Fatal(probs)
 	}
-	plan := ExportPlan(*vert, takes)
-	if !slices.Contains(plan.Reasons, Reason{"speed", "f"}) {
+	plan := ExportPlan(*vert, takes, nil)
+	if !slices.Contains(plan.Reasons, Reason{Code: "speed", Clip: "f"}) {
 		t.Fatal(plan.Reasons)
 	}
 	job, _ = BuildExport(*vert, takes, keys, plan)
@@ -223,7 +224,7 @@ func TestExportOff(t *testing.T) {
 	if probs != nil {
 		t.Fatal(probs)
 	}
-	job, err := BuildExport(*doc, takes, map[string]string{"A": "u/o/a.mp4", "B": "u/o/b.mp4"}, ExportPlan(*doc, takes))
+	job, err := BuildExport(*doc, takes, map[string]string{"A": "u/o/a.mp4", "B": "u/o/b.mp4"}, ExportPlan(*doc, takes, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,11 +245,88 @@ func TestExportTailFade(t *testing.T) {
 	if probs != nil {
 		t.Fatal(probs)
 	}
-	job, err := BuildExport(*doc, takes, map[string]string{"A": "u/o/a.mp4", "M": "u/o/m.wav"}, ExportPlan(*doc, takes))
+	job, err := BuildExport(*doc, takes, map[string]string{"A": "u/o/a.mp4", "M": "u/o/m.wav"}, ExportPlan(*doc, takes, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if all := strings.Join(job.Args, " "); !strings.Contains(all, "afade=t=out:st=0.25:d=0.75:curve=tri") || strings.Contains(all, "st=2.25") {
 		t.Fatalf("the tail's fade is not at the picture's end:\n%s", all)
+	}
+}
+
+// TestExportSettingsRuns (1.140, plan 61): an In–out at 30 fps, 720p and 44.1 kHz, and a ProRes master, built from
+// their settings and run through a local ffmpeg (skipped without it), each probed as the runner verifies it.
+func TestExportSettingsRuns(t *testing.T) {
+	var s ExportSettings // null is not absent: the sequence's rate over the preset's 30
+	if err := json.Unmarshal([]byte(`{"preset":"reel","fps":null}`), &s); err != nil || s.Check() != "" {
+		t.Fatal(err, s.Check())
+	}
+	if r, err := ResolveExport(&s, Doc{Target: Target{Width: 720, Height: 1280, FPS: 24, SampleRate: 48000}, Frames: 24}); err != nil ||
+		r.FPS != nil || r.Output.FPS != 24 || r.Output.Width != 1080 {
+		t.Fatalf("%v %+v", err, r)
+	}
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("no ffmpeg")
+	}
+	dir := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command(ffmpeg, args...).CombinedOutput(); err != nil {
+			t.Fatalf("ffmpeg %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+	}
+	src := filepath.Join(dir, "a.mp4")
+	run("-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=256x128:r=24:d=2", "-f", "lavfi",
+		"-i", "sine=f=440:d=2:r=48000", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", src)
+	id := func(s string) *string { return &s }
+	takes := map[string]Take{"A": {Kind: "video", DurationS: 2, HasAudio: true}}
+	doc, probs := Normalize(Doc{Target: Target{Width: 256, Height: 128, FPS: 24, SampleRate: 48000}, Tracks: []Track{{Kind: "video",
+		Clips: []Clip{{ID: "a", TakeID: id("A")}, {ID: "b", TakeID: id("A"), In: new(0.5), Out: new(1.5)}}}}}, takes, nil)
+	if probs != nil {
+		t.Fatal(probs)
+	}
+	for _, c := range []struct{ settings, venc, want, ext string }{
+		{`{"size":"720p","fps":30,"range":{"in":0.5,"out":1.5},"audio":{"sample_rate":44100,"kbps":128}}`, "libx264",
+			"h264,video,1280,640,yuv420p,30/1,30\naac,audio,44100,0/0,", "mp4"},
+		{`{"preset":"prores_master"}`, "prores_ks", "prores,video,256,128,yuv422p10le,24/1,72\naac,audio,48000,0/0,", "mov"},
+	} {
+		var s ExportSettings
+		if err := json.Unmarshal([]byte(c.settings), &s); err != nil {
+			t.Fatal(err)
+		}
+		r, err := ResolveExport(&s, *doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		job, err := BuildExport(*doc, takes, map[string]string{"A": "u/o/a.mp4"}, ExportPlan(*doc, takes, &r))
+		if err != nil || job.Mode != "conform" || job.Frames != r.Output.Frames || job.VideoCodec != r.Video {
+			t.Fatalf("%v %+v", err, job)
+		}
+		out := filepath.Join(dir, "export."+c.ext)
+		var args []string
+		for _, arg := range job.Args {
+			switch {
+			case arg == "{venc}" && c.venc == "prores_ks":
+				args = append(args, "-c:v", "prores_ks", "-profile:v", "3", "-vendor", "apl0")
+			case arg == "{venc}":
+				args = append(args, "-c:v", c.venc, "-b:v", strconv.Itoa(job.VideoBitrate))
+			case arg == "{out}":
+				args = append(args, out)
+			case strings.HasPrefix(arg, "{in:"):
+				args = append(args, src)
+			default:
+				args = append(args, arg)
+			}
+		}
+		run(args...)
+		probe, err := exec.Command("ffprobe", "-v", "error", "-count_frames", "-show_entries",
+			"stream=codec_type,codec_name,width,height,pix_fmt,r_frame_rate,sample_rate,nb_read_frames", "-of", "csv=p=0", out).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.TrimSpace(string(probe)); !strings.HasPrefix(got, c.want) {
+			t.Fatalf("%s: %s\nwant %s", c.settings, got, c.want)
+		}
 	}
 }

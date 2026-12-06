@@ -58,7 +58,8 @@ type fixtureCase struct {
 			Keyframes *FrameParams `json:"keyframes"`
 		} `json:"studio"`
 	} `json:"workflow"`
-	Expect json.RawMessage `json:"expect"`
+	Settings json.RawMessage `json:"settings"` // plan.settings (1.140)
+	Expect   json.RawMessage `json:"expect"`
 }
 
 // media is rerender.json's workflow id → media param paths (API 1.19).
@@ -224,7 +225,26 @@ func TestFrameAtFixtures(t *testing.T) {
 func TestPlanFixtures(t *testing.T) {
 	common, _, cases := load(t, "plan.json")
 	for _, c := range cases {
-		check(t, "plan", c, ExportPlan(c.Document, takesOf(common, c.Takes)))
+		check(t, "plan", c, ExportPlan(c.Document, takesOf(common, c.Takes), nil))
+	}
+}
+
+// TestPlanSettingsFixtures runs the API 1.140 cases (plan 61, export settings): ResolveExport then ExportPlan; a
+// refused one is {error}.
+func TestPlanSettingsFixtures(t *testing.T) {
+	common, _, cases := load(t, "plan.settings.json")
+	for _, c := range cases {
+		var s ExportSettings
+		if err := json.Unmarshal(c.Settings, &s); err != nil || s.Check() != "" {
+			t.Fatalf("%q: %v %s", c.Description, err, s.Check())
+		}
+		var got any
+		if r, err := ResolveExport(&s, c.Document); err != nil {
+			got = map[string]string{"error": err.Error()}
+		} else {
+			got = ExportPlan(c.Document, takesOf(common, c.Takes), &r)
+		}
+		check(t, "plan.settings", c, got)
 	}
 }
 

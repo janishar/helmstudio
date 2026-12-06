@@ -44,6 +44,7 @@ type ExportJob struct {
 	Frames       int
 	Samples      int
 	VideoBitrate int
+	VideoCodec   string // 1.140: with settings (h264, hevc, prores); "" = h264
 	Args         []string
 	Concat       []int    // copy only
 	Expect       []Expect // copy only
@@ -51,16 +52,28 @@ type ExportJob struct {
 }
 
 // BuildExport builds the export of a normalized document. keys: take id → its object key (every take the document
-// names). The plan decides the mode; a copy plan also carries the conform arguments to fall back to.
+// names). The plan decides the mode; a copy plan also carries the conform arguments to fall back to. With the plan's
+// settings (1.140) the graph is built on the output's size and sample rate, then cut to In–out and set to its rate.
 func BuildExport(doc Doc, takes map[string]Take, keys map[string]string, plan Plan) (ExportJob, error) {
 	g := NewGrid(doc.Target)
 	doc = withoutOff(doc, takes, g)
-	job := ExportJob{Mode: "conform", Frames: doc.Frames, VideoBitrate: plan.Bitrate, Inputs: []MediaInput{}, // [] not null: a sequence of empty slots reads nothing
-		Target: ExportTarget{doc.Target.Width, doc.Target.Height, doc.Target.FPS, g.RateString(), doc.Target.SampleRate}}
+	o := ExportOutput{FPS: doc.Target.FPS, Frames: doc.Frames, SampleRate: doc.Target.SampleRate, VideoCodec: "h264",
+		AudioBitrate: 192000, VideoBitrate: plan.Bitrate, End: doc.Frames}
+	if st := plan.Settings; st != nil {
+		o = st.Output
+		doc.Target.Width, doc.Target.Height, doc.Target.SampleRate = o.Width, o.Height, o.SampleRate
+	}
+	og := NewGrid(Target{FPS: o.FPS, SampleRate: o.SampleRate})
+	job := ExportJob{Mode: "conform", Frames: o.Frames, VideoBitrate: o.VideoBitrate, Inputs: []MediaInput{}, // [] not null: a sequence of empty slots reads nothing
+		Target: ExportTarget{doc.Target.Width, doc.Target.Height, o.FPS, og.RateString(), o.SampleRate}}
+	if plan.Settings != nil {
+		job.VideoCodec = o.VideoCodec
+	}
 	if doc.Frames < 1 || len(doc.Tracks[0].Clips) == 0 {
 		return job, errors.New("the sequence is empty")
 	}
-	job.Samples = Rnd(float64(doc.Frames) * float64(doc.Target.SampleRate) * float64(g.den) / float64(g.num))
+	job.Samples = Rnd(float64(o.Frames) * float64(o.SampleRate) * float64(og.den) / float64(og.num))
+	x := exportOut{o: o, rate: og.RateString(), ranged: plan.Settings != nil && plan.Settings.Range != nil}
 	index := map[string]int{}
 	for _, t := range doc.Tracks {
 		for _, c := range t.Clips {
@@ -80,12 +93,12 @@ func BuildExport(doc Doc, takes map[string]Take, keys map[string]string, plan Pl
 			job.Inputs = append(job.Inputs, MediaInput{Key: key, Kind: tk.Kind})
 		}
 	}
-	conform := buildArgs(doc, takes, index, g, false)
+	conform := buildArgs(doc, takes, index, g, false, x)
 	if !plan.StreamCopy {
 		job.Args = conform
 		return job, nil
 	}
-	job.Mode, job.ConformArgs, job.Args = "copy", conform, buildArgs(doc, takes, index, g, true)
+	job.Mode, job.ConformArgs, job.Args = "copy", conform, buildArgs(doc, takes, index, g, true, x)
 	for _, c := range doc.Tracks[0].Clips {
 		n := index[c.Take()]
 		job.Concat = append(job.Concat, n)
@@ -130,8 +143,15 @@ func hasExpect(list []Expect, n int) bool {
 // a fill clip (1.113) is timed by its hold like an image, head and tail its held first and last frames.
 type span struct{ start, end, fadeOut, head, tail float64 }
 
+// exportOut is what buildArgs puts the sequence's graph into (1.140): the output, its rate, and whether In–out cuts it.
+type exportOut struct {
+	o      ExportOutput
+	rate   string
+	ranged bool
+}
+
 // buildArgs is the whole argument list: copy = the picture through the concat demuxer, conform = re-encoded.
-func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, copyMode bool) []string {
+func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, copyMode bool, x exportOut) []string {
 	tg, v1 := doc.Target, doc.Tracks[0]
 	rate, dur := g.RateString(), secs(g.S(doc.Frames))
 	args := []string{"-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-fflags", "+bitexact", "-progress", "pipe:1", "-nostats"}
@@ -297,7 +317,14 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 			}
 			acc = out
 		}
-		chains = append(chains, fmt.Sprintf("[%s]trim=duration=%s,setpts=PTS-STARTPTS[vout]", acc, dur))
+		tail := ""
+		if x.ranged { // 1.140: In–out in sequence frames, then the output's rate
+			tail = fmt.Sprintf(",trim=start_frame=%d:end_frame=%d,setpts=PTS-STARTPTS", x.o.Start, x.o.End)
+		}
+		if x.rate != rate {
+			tail += ",fps=" + x.rate
+		}
+		chains = append(chains, fmt.Sprintf("[%s]trim=duration=%s,setpts=PTS-STARTPTS%s[vout]", acc, dur, tail))
 	}
 	// sound: each clip's trimmed and padded to its picture, laid at its exact sample with a silence prefix (never
 	// adelay), mixed without amix dividing by its input count (normalize=0), encoded once (the 81 ms AAC lesson)
@@ -346,11 +373,16 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 		}
 		alabels = append(alabels, label)
 	}
+	atail := ""
+	if x.ranged { // 1.140: the range's sequence frames on the output's sample grid
+		smp := func(f int) int { return Rnd(float64(f) * float64(tg.SampleRate) * float64(g.den) / float64(g.num)) }
+		atail = fmt.Sprintf(",atrim=start_sample=%d:end_sample=%d,asetpts=N/SR/TB", smp(x.o.Start), smp(x.o.End))
+	}
 	if len(alabels) == 1 {
-		chains = append(chains, fmt.Sprintf("[abase]atrim=duration=%s,asetpts=N/SR/TB[aout]", dur))
+		chains = append(chains, fmt.Sprintf("[abase]atrim=duration=%s,asetpts=N/SR/TB%s[aout]", dur, atail))
 	} else {
-		chains = append(chains, fmt.Sprintf("[%s]amix=inputs=%d:normalize=0:duration=longest,atrim=duration=%s,asetpts=N/SR/TB[aout]",
-			strings.Join(alabels, "]["), len(alabels), dur))
+		chains = append(chains, fmt.Sprintf("[%s]amix=inputs=%d:normalize=0:duration=longest,atrim=duration=%s,asetpts=N/SR/TB%s[aout]",
+			strings.Join(alabels, "]["), len(alabels), dur, atail))
 	}
 	args = append(args, "-filter_complex", strings.Join(chains, ";"))
 	if copyMode {
@@ -358,11 +390,19 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 		args = append(args, "-map", "0:v:0", "-c:v", "copy")
 	} else {
 		// -r: the graph's rate does not always reach the muxer (ffmpeg 7 writes 25 fps after concat/xfade without it)
-		args = append(args, "-map", "[vout]", "{venc}", "-r", rate, "-pix_fmt", "yuv420p", "-fps_mode", "cfr",
+		pix := "yuv420p"
+		if x.o.VideoCodec == "prores" { // 1.140: ProRes 422 HQ is 10-bit 4:2:2
+			pix = "yuv422p10le"
+		}
+		args = append(args, "-map", "[vout]", "{venc}", "-r", x.rate, "-pix_fmt", pix, "-fps_mode", "cfr",
 			"-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv")
 	}
-	return append(args, "-map", "[aout]", "-map_metadata", "-1", "-c:a", "aac", "-b:a", "192k",
-		"-ar", strconv.Itoa(tg.SampleRate), "-ac", "2", "-movflags", "+faststart", "-f", "mp4", "{out}")
+	format := "mp4"
+	if x.o.Container == "mov" {
+		format = "mov"
+	}
+	return append(args, "-map", "[aout]", "-map_metadata", "-1", "-c:a", "aac", "-b:a", strconv.Itoa(x.o.AudioBitrate/1000)+"k",
+		"-ar", strconv.Itoa(tg.SampleRate), "-ac", "2", "-movflags", "+faststart", "-f", format, "{out}")
 }
 
 // pictureSteps put a clip's frames on the target: fitted by fit (FitFilter; its own colour matrix and range read

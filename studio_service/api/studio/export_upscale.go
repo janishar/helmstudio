@@ -138,7 +138,8 @@ func (s *Service) exportUpscales(ctx context.Context, tx pgx.Tx, caller common.C
 	raw, _ := json.Marshal(u)
 	parents, _ := json.Marshal([]string{})
 	job, err := insertMediaJob(ctx, tx, mediaRow{ID: utility.NewID(), OwnerID: caller.ID, Kind: "export", Host: p.env.Host,
-		Env: p.env.Env, TimelineID: &row.ID, TimelineName: &row.Name, Revision: &row.Revision, Parents: parents, Upscale: raw},
+		Env: p.env.Env, TimelineID: &row.ID, TimelineName: &row.Name, Revision: &row.Revision, Parents: parents, Upscale: raw,
+		Settings: settingsJSON(p.rules.Settings)},
 		mediaCommand{}) // not sent: chainExport sends it
 	return job, runs, err
 }
@@ -279,7 +280,8 @@ func (s *Service) sendWaiting(ctx context.Context, tx pgx.Tx, job mediaRow, u ex
 			return err
 		}
 	}
-	p, err := s.plan(ctx, tx, row, row.Revision, row.doc(), &dto.TimelineExportCreate{Host: u.Host})
+	p, err := s.plan(ctx, tx, row, row.Revision, row.doc(), &dto.TimelineExportCreate{Host: u.Host,
+		Settings: exportSettings(job.Settings)})
 	if err != nil {
 		return err
 	}

@@ -3,6 +3,7 @@ package timeline
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"math"
 	"slices"
 	"strconv"
@@ -291,11 +292,15 @@ func Duck(doc Doc, takes map[string]Take) (*float64, [][2]float64) {
 
 func val2(p *bool) bool { return p != nil && *p }
 
-// Reason is a code and the clip it is about ("" for none): why the picture is re-encoded, or why it cannot export.
-type Reason struct{ Code, Clip string }
+// Reason is a code and the clip it is about ("" for none): why the picture is re-encoded, or why it cannot export;
+// from 1.140 a `settings` reason names its Setting (size, video, fps, quality, range).
+type Reason struct{ Code, Clip, Setting string }
 
-// MarshalJSON writes the reference's [code, clip] with null for "".
+// MarshalJSON writes the reference's [code, clip] with null for "" ([settings, null, setting] for a setting).
 func (r Reason) MarshalJSON() ([]byte, error) {
+	if r.Setting != "" {
+		return json.Marshal([]any{r.Code, nil, r.Setting})
+	}
 	if r.Clip == "" {
 		return json.Marshal([]any{r.Code, nil})
 	}
@@ -311,6 +316,9 @@ type Plan struct {
 	EstimatedBytes int         `json:"estimated_bytes"`
 	Sounds         []PlanSound `json:"sounds"`
 	Bitrate        int         `json:"-"` // the conform bitrate, also for a copy plan's fallback
+	// 1.140: with settings, the output (export_plan's) and the settings as resolved
+	Output   *ExportOutput `json:"output,omitempty"`
+	Settings *Resolved     `json:"settings,omitempty"`
 }
 
 // PlanSound is one sound the mix reads (API 1.32): its clip, track and the facts it is resampled from (nil: unknown,
@@ -333,22 +341,39 @@ func ratio(s string) (int, int) {
 }
 
 // ExportPlan is the export plan of a normalized document: stream copy only when every V1 clip is a whole, probed
-// H.264 take in MP4/MOV matching the target and the first clip; sound is always re-encoded.
-func ExportPlan(doc Doc, takes map[string]Take) Plan {
+// H.264 take in MP4/MOV matching the target and the first clip; sound is always re-encoded. st (1.140, ResolveExport):
+// what differs from the sequence is a `settings` reason first, and the bit rates and estimate are the output's; nil =
+// as before.
+func ExportPlan(doc Doc, takes map[string]Take, st *Resolved) Plan {
 	g, tg := NewGrid(doc.Target), doc.Target
-	p := Plan{Reasons: []Reason{}, Blocked: []Reason{}}
+	p := Plan{Reasons: []Reason{}, Blocked: []Reason{}, Settings: st}
 	for _, t := range doc.Tracks {
 		for _, c := range t.Clips {
 			if c.Offline && !c.Off { // 1.115: an off clip is not read
-				p.Blocked = append(p.Blocked, Reason{"offline", c.ID})
+				p.Blocked = append(p.Blocked, Reason{Code: "offline", Clip: c.ID})
 			}
 		}
 	}
 	if len(doc.Tracks[0].Clips) == 0 { // sound alone has no picture to export
 		p.Blocked = append(p.Blocked, Reason{Code: "empty"})
 	}
+	if st != nil {
+		o := st.Output
+		og := NewGrid(Target{FPS: o.FPS})
+		p.Output = &o
+		for _, x := range []struct {
+			item string
+			bad  bool
+		}{{"size", o.Width != tg.Width || o.Height != tg.Height}, {"video", o.VideoCodec != "h264"},
+			{"fps", og.num*g.den != og.den*g.num}, {"quality", st.Quality != nil && *st.Quality != "auto"},
+			{"range", st.Range != nil}} {
+			if x.bad {
+				p.Reasons = append(p.Reasons, Reason{Code: "settings", Setting: x.item})
+			}
+		}
+	}
 	var first *Stream
-	why := func(code, cid string) { p.Reasons = append(p.Reasons, Reason{code, cid}) }
+	why := func(code, cid string) { p.Reasons = append(p.Reasons, Reason{Code: code, Clip: cid}) }
 	for _, c := range doc.Tracks[0].Clips {
 		cid := c.ID
 		if c.Take() == "" || c.Off { // 1.115: an off clip is laid as an empty slot
@@ -409,17 +434,23 @@ func ExportPlan(doc Doc, takes map[string]Take) Plan {
 	}
 	p.StreamCopy = len(p.Reasons) == 0 && len(p.Blocked) == 0
 	p.Bitrate = min(max(Rnd(float64(tg.Width*tg.Height)*float64(g.num)/float64(g.den)*0.15), 1_000_000), 40_000_000)
-	dur := g.S(doc.Frames)
+	dur, abr := g.S(doc.Frames), 192000
+	if st != nil { // 1.140: a copy is the whole sequence at its own rate; a re-encode the output's frames
+		p.Bitrate, abr = st.Output.VideoBitrate, st.Output.AudioBitrate
+		if !p.StreamCopy {
+			dur = NewGrid(Target{FPS: st.Output.FPS}).S(st.Output.Frames)
+		}
+	}
 	if p.StreamCopy {
 		sum := 0
 		for _, c := range doc.Tracks[0].Clips {
 			sum += int(takes[c.Take()].Bytes)
 		}
-		p.EstimatedBytes = sum + Rnd(192000*dur/8)
+		p.EstimatedBytes = sum + Rnd(float64(abr)*dur/8)
 	} else {
 		bitrate := p.Bitrate
 		p.VideoBitrate = &bitrate
-		p.EstimatedBytes = Rnd(float64(bitrate+192000) * dur / 8)
+		p.EstimatedBytes = Rnd(float64(bitrate+abr) * dur / 8)
 	}
 	inputs, seen := int64(0), map[string]bool{}
 	for _, t := range doc.Tracks {
@@ -448,6 +479,206 @@ func ExportPlan(doc Doc, takes map[string]Take) Plan {
 		}
 	}
 	return p
+}
+
+// ExportSettings is the export's settings (API 1.140, openapi ExportSettings): the preset's values, then each field
+// given. FPS and Audio.SampleRate tell null (the sequence's) from absent (the preset's).
+type ExportSettings struct {
+	Preset  *string         `json:"preset,omitempty"`
+	Video   *string         `json:"video,omitempty"`
+	Size    *string         `json:"size,omitempty"`
+	FPS     json.RawMessage `json:"fps,omitempty"`
+	Quality *string         `json:"quality,omitempty"`
+	Audio   *struct {
+		SampleRate json.RawMessage `json:"sample_rate,omitempty"`
+		Kbps       *int            `json:"kbps,omitempty"`
+	} `json:"audio,omitempty"`
+	Range *ExportRange `json:"range,omitempty"`
+	Name  *string      `json:"name,omitempty"`
+}
+
+// ExportRange is In–out in sequence seconds.
+type ExportRange struct {
+	In  float64 `json:"in"`
+	Out float64 `json:"out"`
+}
+
+// Resolved is ExportSettingsResolved, with the output it makes (export_settings).
+type Resolved struct {
+	Preset  string  `json:"preset"`
+	Video   string  `json:"video"`
+	Size    string  `json:"size"`
+	FPS     *int    `json:"fps"`
+	Quality *string `json:"quality"`
+	Audio   struct {
+		SampleRate int `json:"sample_rate"`
+		Kbps       int `json:"kbps"`
+	} `json:"audio"`
+	Range  *ExportRange `json:"range"`
+	Name   *string      `json:"name"`
+	Output ExportOutput `json:"-"`
+}
+
+// ExportOutput is what the file will be: size, rate, its frames (the range at its rate), codecs and bit rates;
+// Start and End the range in sequence frames.
+type ExportOutput struct {
+	Width        int     `json:"width"`
+	Height       int     `json:"height"`
+	FPS          float64 `json:"fps"`
+	Frames       int     `json:"frames"`
+	SampleRate   int     `json:"sample_rate"`
+	Container    string  `json:"container"`
+	VideoCodec   string  `json:"video_codec"`
+	AudioBitrate int     `json:"audio_bitrate"`
+	VideoBitrate int     `json:"-"`
+	Start, End   int     `json:"-"`
+}
+
+type exportPreset struct {
+	video, size, quality  string // quality "": none (ProRes)
+	fps, sampleRate, kbps int    // 0: the sequence's
+}
+
+var (
+	exportPresets = map[string]exportPreset{"match": {"h264", "sequence", "auto", 0, 0, 192},
+		"youtube_1080p": {"h264", "1080p", "auto", 0, 48000, 384}, "youtube_4k": {"h264", "4k", "auto", 0, 48000, 384},
+		"reel": {"h264", "1080p", "auto", 30, 48000, 256}, "prores_master": {"prores", "sequence", "", 0, 48000, 384}}
+	exportBox     = map[string][2]int{"720p": {1280, 720}, "1080p": {1920, 1080}, "4k": {3840, 2160}}
+	exportMbps    = map[string][4]float64{"720p": {2.5, 5, 7.5, 10}, "1080p": {4, 8, 12, 16}, "4k": {20, 40, 50, 60}}
+	exportQuality = []string{"small", "auto", "high", "max"}
+)
+
+// ProResBPP is ProRes 422 HQ's bits per pixel per frame (~220 Mb/s at 1920 × 1080, 29.97 fps), for the estimate.
+const ProResBPP = 3.54
+
+// Check is the settings' shape check ("" when good): the 400's detail.
+func (s *ExportSettings) Check() string {
+	in := func(p *string, ok ...string) bool { return p == nil || slices.Contains(ok, *p) }
+	var fps, sr *int
+	switch {
+	case !in(s.Preset, "match", "youtube_1080p", "youtube_4k", "reel", "prores_master"):
+		return "settings.preset must be match, youtube_1080p, youtube_4k, reel or prores_master"
+	case !in(s.Video, "h264", "hevc", "prores"):
+		return "settings.video must be h264, hevc or prores"
+	case !in(s.Size, "sequence", "720p", "1080p", "4k"):
+		return "settings.size must be sequence, 720p, 1080p or 4k"
+	case len(s.FPS) > 0 && (json.Unmarshal(s.FPS, &fps) != nil || fps != nil && !slices.Contains([]int{24, 25, 30, 60}, *fps)):
+		return "settings.fps must be 24, 25, 30, 60 or null"
+	case !in(s.Quality, exportQuality...):
+		return "settings.quality must be small, auto, high or max"
+	case s.Audio != nil && len(s.Audio.SampleRate) > 0 && (json.Unmarshal(s.Audio.SampleRate, &sr) != nil ||
+		sr != nil && *sr != 44100 && *sr != 48000):
+		return "settings.audio.sample_rate must be 44100, 48000 or null"
+	case s.Audio != nil && s.Audio.Kbps != nil && !slices.Contains([]int{128, 192, 256, 384}, *s.Audio.Kbps):
+		return "settings.audio.kbps must be 128, 192, 256 or 384"
+	case s.Range != nil && (s.Range.In < 0 || s.Range.Out <= 0):
+		return "settings.range: in must be 0 or more and out more than 0"
+	case s.Name != nil && len([]rune(*s.Name)) > 200:
+		return "settings.name must be at most 200 characters"
+	}
+	return ""
+}
+
+// ResolveExport is export_settings (contracts/README.md, Timeline: export settings): s resolved on doc (normalized),
+// with its output. The error is the 422's detail. s must have passed Check.
+func ResolveExport(s *ExportSettings, doc Doc) (Resolved, error) {
+	tg, g := doc.Target, NewGrid(doc.Target)
+	r := Resolved{Preset: "match"}
+	if s.Preset != nil {
+		r.Preset = *s.Preset
+	}
+	p := exportPresets[r.Preset]
+	quality, sr, kbps := p.quality, p.sampleRate, p.kbps
+	r.Video, r.Size = p.video, p.size
+	if p.fps > 0 {
+		r.FPS = &p.fps
+	}
+	if s.Video != nil {
+		r.Video = *s.Video
+	}
+	if s.Size != nil {
+		r.Size = *s.Size
+	}
+	if len(s.FPS) > 0 {
+		r.FPS = nil
+		_ = json.Unmarshal(s.FPS, &r.FPS)
+	}
+	if s.Quality != nil {
+		quality = *s.Quality
+	}
+	if a := s.Audio; a != nil {
+		if len(a.SampleRate) > 0 {
+			var v *int
+			_ = json.Unmarshal(a.SampleRate, &v)
+			sr = 0
+			if v != nil {
+				sr = *v
+			}
+		}
+		if a.Kbps != nil {
+			kbps = *a.Kbps
+		}
+	}
+	if sr == 0 {
+		sr = tg.SampleRate
+	}
+	r.Audio.SampleRate, r.Audio.Kbps = sr, kbps
+	w, h := tg.Width, tg.Height
+	if r.Preset == "reel" && w*16 != h*9 {
+		return r, errors.New("Reel 9:16 needs a 9:16 sequence")
+	}
+	if box, ok := exportBox[r.Size]; ok {
+		bw, bh := box[0], box[1]
+		if w < h {
+			bw, bh = bh, bw
+		}
+		k := min(float64(bw)/float64(w), float64(bh)/float64(h))
+		w, h = 2*Rnd(float64(w)*k/2), 2*Rnd(float64(h)*k/2)
+	}
+	fps := tg.FPS
+	if r.FPS != nil {
+		fps = float64(*r.FPS)
+	}
+	og := NewGrid(Target{FPS: fps, SampleRate: sr})
+	a, b := 0, doc.Frames
+	if s.Range != nil {
+		a, b = g.F(s.Range.In), g.F(s.Range.Out)
+		if a < 0 || b > doc.Frames || b-a < 1 {
+			return r, errors.New("the range must be inside the sequence, at least one frame")
+		}
+		r.Range = &ExportRange{In: g.S(a), Out: g.S(b)}
+	}
+	frames := Rnd(g.S(b-a) * float64(og.num) / float64(og.den))
+	var bitrate int
+	if r.Video == "prores" {
+		bitrate = Rnd(float64(w*h*og.num) / float64(og.den) * ProResBPP)
+	} else {
+		quality = cmp.Or(quality, "auto")
+		r.Quality = &quality
+		class := "4k"
+		if m := min(w, h); m <= 720 {
+			class = "720p"
+		} else if m <= 1080 {
+			class = "1080p"
+		}
+		mbps := exportMbps[class][slices.Index(exportQuality, quality)]
+		if float64(og.num)/float64(og.den) > 30 {
+			mbps *= 1.5
+		}
+		bitrate = min(max(Rnd(mbps*1_000_000), 1_000_000), 100_000_000)
+	}
+	if s.Name != nil {
+		if n := strings.TrimSpace(*s.Name); n != "" {
+			r.Name = &n
+		}
+	}
+	container := "mp4"
+	if r.Video == "prores" {
+		container = "mov"
+	}
+	r.Output = ExportOutput{Width: w, Height: h, FPS: fps, Frames: frames, SampleRate: sr, Container: container,
+		VideoCodec: r.Video, AudioBitrate: kbps * 1000, VideoBitrate: bitrate, Start: a, End: b}
+	return r, nil
 }
 
 // sameColour compares two colour tag sets by value (null tags included).

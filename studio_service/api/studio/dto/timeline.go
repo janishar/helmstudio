@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -421,9 +422,10 @@ func (b *TimelineRerender) Validate() string {
 
 // TimelineExportCreate is the export's and the plan's body.
 type TimelineExportCreate struct {
-	Revision *int           `json:"revision"`
-	Host     *string        `json:"host"`
-	Upscale  *ExportUpscale `json:"upscale"` // API 1.124: Upscale them first
+	Revision *int                     `json:"revision"`
+	Host     *string                  `json:"host"`
+	Upscale  *ExportUpscale           `json:"upscale"`  // API 1.124: Upscale them first
+	Settings *timeline.ExportSettings `json:"settings"` // API 1.140: presets and the dialog's chips
 }
 
 // ExportUpscale is the export's Upscale them first (API 1.124, plan 48 phase 3).
@@ -440,6 +442,8 @@ func (b *TimelineExportCreate) Validate() string {
 		return "host must be a host name"
 	case b.Upscale != nil && b.Upscale.Model != "3b" && b.Upscale.Model != "7b":
 		return "upscale.model must be 3b or 7b"
+	case b.Settings != nil:
+		return b.Settings.Check()
 	}
 	return ""
 }
@@ -585,6 +589,7 @@ type ExportReason struct {
 	Code    string  `json:"code"`
 	Clip    *string `json:"clip"`
 	Message string  `json:"message"`
+	Setting string  `json:"setting,omitempty"` // API 1.140, code settings only
 }
 
 // ExportOutput is the plan's output.
@@ -596,7 +601,15 @@ type ExportOutput struct {
 	Container    string  `json:"container"`
 	VideoCodec   string  `json:"video_codec"`
 	AudioCodec   string  `json:"audio_codec"`
+	AudioBitrate int     `json:"audio_bitrate"` // API 1.140
 	VideoBitrate *int    `json:"video_bitrate"`
+}
+
+// ExportHost is one live env that runs media jobs, with its encoders (API 1.140, Runs on).
+type ExportHost struct {
+	Host     string   `json:"host"`
+	Env      string   `json:"env"`
+	Encoders []string `json:"encoders"`
 }
 
 // ExportPlan is POST …/export/plan.
@@ -613,7 +626,10 @@ type ExportPlan struct {
 	Host           *string              `json:"host"`
 	Env            *string              `json:"env"`
 	Hardware       *bool                `json:"hardware"`
-	BelowCanvas    []BelowCanvas        `json:"below_canvas"` // API 1.124: always sent
+	BelowCanvas    []BelowCanvas        `json:"below_canvas"`       // API 1.124: always sent
+	Settings       *timeline.Resolved   `json:"settings,omitempty"` // API 1.140: when the request had them
+	Encoder        *string              `json:"encoder"`            // API 1.140
+	Hosts          []ExportHost         `json:"hosts"`              // API 1.140: always sent
 }
 
 // BelowCanvas is a V1 clip whose take is smaller than the canvas and could be upscaled to it (API 1.124).
@@ -627,26 +643,27 @@ type BelowCanvas struct {
 
 // MediaJob is an export or frame job.
 type MediaJob struct {
-	ID           string     `json:"id"`
-	Kind         string     `json:"kind"`
-	Status       string     `json:"status"`
-	Host         string     `json:"host"`
-	Env          string     `json:"env"`
-	TimelineID   *string    `json:"timeline_id"`
-	Revision     *int       `json:"revision"`
-	SourceTakeID *string    `json:"source_take_id"`
-	Mode         *string    `json:"mode"`
-	Reason       *string    `json:"reason"`
-	Progress     any        `json:"progress"`
-	TakeID       *string    `json:"take_id"`
-	Failure      any        `json:"failure"`
-	CreatedAt    time.Time  `json:"created_at"`
-	StartedAt    *time.Time `json:"started_at"`
-	FinishedAt   *time.Time `json:"finished_at"`
-	VideoTakeID  *string    `json:"video_take_id,omitempty"` // API 1.79, mux only
-	SendID       *string    `json:"send_id,omitempty"`       // API 1.82, bake only
-	Upscale      any        `json:"upscale,omitempty"`       // API 1.124: an export's Upscale them first
-	Format       *string    `json:"format,omitempty"`        // API 1.131, audio only
+	ID           string          `json:"id"`
+	Kind         string          `json:"kind"`
+	Status       string          `json:"status"`
+	Host         string          `json:"host"`
+	Env          string          `json:"env"`
+	TimelineID   *string         `json:"timeline_id"`
+	Revision     *int            `json:"revision"`
+	SourceTakeID *string         `json:"source_take_id"`
+	Mode         *string         `json:"mode"`
+	Reason       *string         `json:"reason"`
+	Progress     any             `json:"progress"`
+	TakeID       *string         `json:"take_id"`
+	Failure      any             `json:"failure"`
+	CreatedAt    time.Time       `json:"created_at"`
+	StartedAt    *time.Time      `json:"started_at"`
+	FinishedAt   *time.Time      `json:"finished_at"`
+	VideoTakeID  *string         `json:"video_take_id,omitempty"` // API 1.79, mux only
+	SendID       *string         `json:"send_id,omitempty"`       // API 1.82, bake only
+	Upscale      any             `json:"upscale,omitempty"`       // API 1.124: an export's Upscale them first
+	Format       *string         `json:"format,omitempty"`        // API 1.131, audio only
+	Settings     json.RawMessage `json:"settings,omitempty"`      // API 1.140, export only: null for one without settings
 }
 
 // MediaJobList is GET …/exports.
