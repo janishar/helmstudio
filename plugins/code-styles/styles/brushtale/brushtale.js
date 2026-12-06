@@ -245,14 +245,16 @@
 
   // the title laid out once, measured (fonts loaded): Vertical, a character a row, in columns (a word never split)
   // that end above the narration's band with a margin, smaller and then more columns as the title grows; Horizontal,
-  // one row scaled to 80 % of the width. Cells in writing order; the seal goes beside the last one.
+  // one row scaled to 80 % of the width (less in a narrow frame, so its seal fits). Cells in writing order; the seal
+  // goes beside the last one. Both keep the columns or the row and the seal inside the frame.
   function layTitle(ctx, h) {
     const { W, H, title } = h;
     if (!title) return;
     ctx.font = `100px ${TITLE}`;
     ctx.textBaseline = "top";
     if (!h.vertical) {
-      const size = Math.min(H * 0.07, (W * 0.8 * 100) / ctx.measureText(title).width);
+      const room = Math.min(W * 0.8, W * 0.9 - H * 0.15); // the seal beside it stays in the frame
+      const size = Math.min(H * 0.07, (room * 100) / ctx.measureText(title).width);
       ctx.font = `${size}px ${TITLE}`;
       let x = W * 0.5 - ctx.measureText(title).width / 2;
       h.titleSize = size;
@@ -273,7 +275,8 @@
           if (cols.at(-1).length && units(cols.at(-1).concat(w)) * size > bottom - top) cols.push([]);
           cols.at(-1).push(w);
         }
-        if (cols.length <= n && Math.max(...cols.map(units)) * size <= bottom - top) break;
+        const wide = W * 0.09 + (cols.length - 1) * size * 1.35 + size * 0.7 + H * 0.055; // the columns and the seal
+        if (cols.length <= n && Math.max(...cols.map(units)) * size <= bottom - top && wide <= W * 0.95) break;
       }
       if (size >= (n < 6 ? H * 0.045 : 0)) break;
     }
