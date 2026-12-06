@@ -57,11 +57,12 @@ func TestNameRule(t *testing.T) {
 		{"shot", "Shot_Copy"}, {"shot", "shot take 2"}, {"shot_01", "shot_01_v2_final"}, {"Toy Shop", "toyshop v2"},
 		{"shot_01-final", "SHOT_01 v7"}, {"shot_01", "shot_01 copy 2"}, {"shot_01", "shot_01 - Copy (2)"}, {"shot_01", "shot_01.png"},
 		{"Genre: jazz, slow and…", "Genre: jazz, slow and… · trimmed 1:30.00–2:30.00"}, {"Song", "Song · revoiced"},
-		{"Song_v2", "Song · trimmed 0:00.00–1:00.00"}}
+		{"Song_v2", "Song · trimmed 0:00.00–1:00.00"},
+		{"The Keeper and the Seal · Storm", "The Keeper and the Seal · Shot 3"}, {"Board", "Board · Block"}}
 	apart := [][2]string{{"shot_01", "shot_10"}, {"shot_01", "shot_02"}, {"shot_01", "shot_1"}, {"shot", "shot_99"},
 		{"shot", "shotv2"}, {"shot", "shot 2"}, {"shot_01", "shot 01"}, // only spaces are ignored, not _ or -
 		{"IMG_0001", "IMG_0002"}, {"shot_010", "shot_020"}, {"Grand", "Grand final"}, {"Photo", "Photo copy"},
-		{"Board", "Board · Block"}, {"Song", "Song · trimmedness"}}
+		{"The Keeper", "The Keeper and the Seal · Dawn"}}
 	titles := []string{" Toy  Shop_V2 "}
 	for title := range nameCases {
 		titles = append(titles, title)

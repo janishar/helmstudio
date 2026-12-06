@@ -26,11 +26,12 @@ const ext = `\.(?:png|jpe?g|webp|gif|bmp|tiff?|heic|heif|avif|mp4|mov|m4v|webm|m
 // names); `(1)` and `(copy)`. A bare digit run is a name (owner, 2026-12-06): IMG_0001 and IMG_0002 stay apart.
 const markers = `(?:[\s_-]+(?:v[0-9]+|take[\s_-]*[0-9]+|copy[\s_-]*[0-9]+)|\s*[_-][\s_-]*(?:final|copy)|\s*\((?:[0-9]+|copy)\))+\s*$`
 
-// edit is the note a tool's edit adds to its source's title (" · trimmed 0:30.00–1:30.00", " · revoiced"), removed
-// first: an edit stacks with its source by name too (owner, 2026-12-06: "same label why not in same tag").
-const edit = `\s+·\s+(?:trimmed|revoiced|cropped|rotated|padded|reversed|looped|upscaled)\M.*$`
+// edit is what the app joins after a name with " · " (a board's "Board · Block", an edit's " · trimmed 0:30.00–1:30.00",
+// " · revoiced"), removed first from the first " · ": takes of one board or source stack by name (owner, 2026-12-06:
+// "same label why not in same tag", "the keeper and the seal why not is same stack in tag mode").
+const edit = `\s+·\s+.*$`
 
-// nameOf is SQL for the shared name of the text x: x without its edit note, extension and markers; x whole when
+// nameOf is SQL for the shared name of the text x: x up to its first " · ", without extension and markers; x whole when
 // nothing is left.
 func nameOf(x string) string {
 	bare := `regexp_replace(regexp_replace(` + x + `, '` + edit + `', '', 'i'), '` + ext + `', '', 'i')`
