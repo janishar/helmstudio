@@ -149,11 +149,9 @@ def run_claude(model, system, prompt, schema, level=None, images=()):
         # call or the JSON answer is one more step, the whole prompt again)
         steps = [d["message"]["usage"] for d in events if d.get("type") == "assistant" and d["message"].get("usage")]
         out["last_usage"] = steps[-1] if steps else None
-        # the tools it called on its own in its first message that has any (a later one is a retry after "No such
-        # tool available")
-        uses = [(d["message"].get("id"), c) for d in events if d.get("type") == "assistant"
-                for c in d["message"]["content"] if c.get("type") == "tool_use" and c.get("name") != "StructuredOutput"]
-        out["native"] = [c for i, c in uses if i == uses[0][0]]
+        out["native"] = [(d["message"].get("id"), c) for d in events if d.get("type") == "assistant"
+                         for c in d["message"]["content"]
+                         if c.get("type") == "tool_use" and c.get("name") != "StructuredOutput"]
     except (ValueError, IndexError, KeyError, TypeError):
         msg = (p.stderr or p.stdout).strip()[-500:] or f"claude exited {p.returncode}"
         raise Fail(503, msg)
@@ -168,9 +166,12 @@ def native_calls(native, body):
     property is not a string; the caller checks the arguments as always."""
     props = {t["function"]["name"]: (t["function"].get("parameters") or {}).get("properties") or {}
              for t in body.get("tools") or [] if t.get("type") == "function"}
+    # (message id, tool_use) pairs; only the first message that called a caller's tool counts: a later one is a retry
+    # after "No such tool available" (a call to an unknown name, e.g. the CLI's own Write, is skipped first)
+    native = [(i, c) for i, c in native if c.get("name") in props and isinstance(c.get("input"), dict)]
     out = []
-    for c in native:
-        if c.get("name") not in props or not isinstance(c.get("input"), dict):
+    for i, c in native:
+        if i != native[0][0]:
             continue
         args = {}
         for k, v in c["input"].items():

@@ -104,7 +104,9 @@ class DirectCall(unittest.TestCase):
         stub = {"path": "brushtale.js", "text": "// placeholder: replaced in next call\n"}
         tools = [{"type": "function", "function": {"name": "write_file", "description": "d", "parameters": {
             "type": "object", "properties": {"path": {"type": "string"}, "text": {"type": "string"}}}}}]
-        events = [{"type": "assistant", "message": {"id": "m1", "content": [
+        events = [{"type": "assistant", "message": {"id": "m0", "content": [  # not a caller's tool: skipped
+                      {"type": "tool_use", "name": "Write", "input": stub}]}},
+                  {"type": "assistant", "message": {"id": "m1", "content": [
                       {"type": "tool_use", "name": "write_file", "input": page}]}},
                   {"type": "user", "message": {"content": [{"type": "tool_result", "content": "No such tool available"}]}},
                   {"type": "assistant", "message": {"id": "m2", "content": [
