@@ -4665,3 +4665,235 @@ mark {
   line-height: 17px;
   white-space: nowrap;
 }
+
+/* alpha.11 row 10 (plan 61; docs/mock/ExportSettings.dc.html; design system ExportDialog): the file name on the title
+   row, the preset tiles, the setting chips (ChipPopup's setting chip) and their popups, the facts card */
+.fname {
+  width: 580px;
+  max-width: 100%;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--s4);
+  font-size: 13px;
+}
+.fname input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--t1);
+  font: inherit;
+  outline: none;
+}
+.fname:focus-within {
+  box-shadow: 0 0 0 2px var(--a1);
+}
+.fname .ext {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  color: var(--t2);
+}
+.xset .prs {
+  display: flex;
+  gap: 6px;
+}
+.xset .pt {
+  flex: 0 0 80px;
+  height: 62px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--s3);
+  font-size: 11px;
+  line-height: 13px;
+  font-weight: 500;
+  color: var(--t2);
+  text-align: center;
+}
+.xset .pt svg {
+  color: var(--t1);
+}
+.xset .pt.on {
+  background: var(--s5);
+  color: var(--t1);
+  box-shadow: inset 0 0 0 1.5px var(--a1);
+}
+.xset .pt.dis {
+  opacity: 0.45;
+  cursor: default;
+}
+.xset .sets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.xset .sc {
+  height: 40px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--s4);
+  color: var(--t1);
+  text-align: left;
+}
+.xset .sc .v {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.xset .sc .l {
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 500;
+  color: var(--t2);
+}
+.xset .sc b {
+  font:
+    500 12px/16px "JetBrains Mono",
+    monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xset .sc svg {
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: var(--t2);
+}
+.xset .sc[aria-expanded="true"] {
+  background: var(--s5);
+  box-shadow: inset 0 0 0 1px var(--a2);
+}
+.xset .sc.off {
+  opacity: 0.5;
+}
+.xset .cpop {
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 16px 16px 16px 6px;
+  font-size: 13px;
+  color: var(--t1);
+}
+.xset .cpop:popover-open {
+  display: flex;
+}
+.xset .cpop .prow + .prow,
+.xset .cpop .prow + .why {
+  margin-top: 8px;
+}
+.xset .vr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font-size: 13px;
+  text-align: left;
+  color: var(--t1);
+  white-space: nowrap;
+}
+.xset .vr:hover,
+.xset .vr.on {
+  background: var(--s4);
+}
+.xset .vr.on {
+  font-weight: 600;
+}
+.xset .vr.dis {
+  opacity: 0.45;
+  cursor: default;
+}
+.xset .vr .ck {
+  width: 12px;
+  color: var(--a1);
+  font-weight: 700;
+}
+.xset .vr .mono {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--t2);
+}
+.xset .sep2 {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--s5);
+}
+.xset .prow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  font-size: 12px;
+  color: var(--t2);
+}
+.xset .prow > span:first-child {
+  flex: 0 0 36px;
+}
+.xset .prow .seg button {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.xset .prow .seg button[aria-disabled="true"] {
+  opacity: 0.4;
+}
+.xset .cpop .why {
+  padding: 4px 6px;
+  color: var(--t2);
+}
+.xset .facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--s1);
+}
+.xset .fl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.xset .fl .m {
+  margin-left: auto;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  color: var(--t2);
+  white-space: nowrap;
+}
+.xset .fl.bad {
+  color: var(--bad);
+}
+.xset .xline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--s3);
+  font-size: 13px;
+}
+.xset .xline .m {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  color: var(--t2);
+}

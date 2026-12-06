@@ -86,11 +86,12 @@ import {
   NewSequence,
   Rerender,
   Sequences,
-  planLine,
+  keyLine,
 } from "@/components/timeline/dialogs";
 import { api, editTimeline, getTimeline, message, ok, type S } from "@/lib/api";
 import { audioDownloadItem } from "@/lib/audio-download";
 import { safeUrl } from "@/lib/format";
+import { lastPreset } from "@/lib/export-settings";
 import { useLibrary, useLooks, useVoices } from "@/lib/library";
 import { MAX_LOOKS, chosenFrom, type Chosen } from "@/lib/looks";
 import { failWords, followSession, renderTime } from "@/lib/runs";
@@ -456,20 +457,26 @@ export function TimelineEditor({ id }: { id?: string }) {
   // ------------------------------------------------------------------ the export plan (the Export key's line)
   const rev = tl?.revision;
   const tid = tl?.id;
+  const w = tl?.target.width;
+  const h = tl?.target.height;
+  const shape = useMemo(() => (w && h ? { width: w, height: h } : undefined), [w, h]);
+  const exporting = dialog === "export";
   useEffect(() => {
     if (!tid) return;
     const t = setTimeout(() => {
       ok(
         api.POST("/v1/studio/timelines/{timeline_id}/export/plan", {
           params: { path: { timeline_id: tid } },
-          body: { revision: rev },
+          // the last preset (alpha.11 row 10): the key says "<preset> · <plan line>"
+          body: { revision: rev, settings: { preset: lastPreset(shape) } },
         }),
       )
         .then(setPlan)
         .catch(() => undefined);
     }, 400);
     return () => clearTimeout(t);
-  }, [tid, rev]);
+    // exporting: the dialog may have saved another preset; plan again when it closes
+  }, [tid, rev, shape, exporting]);
 
   // ------------------------------------------------------------------ selection and helpers
   const all = doc?.tracks.flatMap((t, ti) => t.clips.map((c) => ({ c, ti, t }))) ?? [];
@@ -1754,8 +1761,8 @@ export function TimelineEditor({ id }: { id?: string }) {
               className="key flex h-14 flex-col items-center justify-center gap-px rounded-[14px] px-6"
             >
               <span className="text-sm">Export</span>
-              <span className="mono text-[11px] font-medium tracking-normal">
-                {planLine(plan?.revision === tl.revision ? plan : null)}
+              <span className="mono max-w-[300px] truncate text-[11px] font-medium tracking-normal">
+                {keyLine(plan?.revision === tl.revision ? plan : null)}
               </span>
             </button>
           </div>
@@ -2192,7 +2199,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           goTo(nt.id);
         }}
       />
-      <Export open={dialog === "export"} onClose={() => setDialog(null)} tl={tl} />
+      <Export open={dialog === "export"} onClose={() => setDialog(null)} tl={tl} range={range} />
       <Modal
         open={!!removing}
         onClose={() => setRemoving(null)}

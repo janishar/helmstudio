@@ -1,0 +1,40 @@
+<!-- @dsCard group="Timeline" height=560 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ExportDialog · preview</title></head>
+<body>
+<div class="pop" role="dialog" aria-label="Export" style="width:760px;box-sizing:border-box;padding:20px">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px">
+    <h2 style="margin:0;font:700 16px 'Bricolage Grotesque',sans-serif">Export</h2>
+    <label class="fname"><input aria-label="File name" value="North Pier titles"><span class="ext">.mp4</span></label>
+  </div>
+  <div class="xset" style="display:flex;flex-direction:column;gap:14px">
+    <div class="prs" role="radiogroup" aria-label="Presets">
+      <button class="pt" type="button" role="radio" aria-checked="false"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>Match sequence</button>
+      <button class="pt on" type="button" role="radio" aria-checked="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7.75a.75.75 0 0 1 1.142-.638l3.664 2.249a.75.75 0 0 1 0 1.278l-3.664 2.25a.75.75 0 0 1-1.142-.64z"/><path d="M12 17v4"/><path d="M8 21h8"/><rect x="2" y="3" width="20" height="14" rx="2"/></svg>YouTube 1080p</button>
+      <button class="pt" type="button" role="radio" aria-checked="false"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7.75a.75.75 0 0 1 1.142-.638l3.664 2.249a.75.75 0 0 1 0 1.278l-3.664 2.25a.75.75 0 0 1-1.142-.64z"/><path d="M12 17v4"/><path d="M8 21h8"/><rect x="2" y="3" width="20" height="14" rx="2"/></svg>YouTube 4K</button>
+      <button class="pt dis" type="button" role="radio" aria-checked="false" aria-disabled="true" title="Needs a 9:16 sequence"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>Reel 9:16</button>
+      <button class="pt" type="button" role="radio" aria-checked="false"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg>ProRes master</button>
+    </div>
+    <div class="sets">
+      <button class="sc " type="button" aria-haspopup="dialog" aria-expanded="false"><span class="v"><span class="l">Video</span> <b>H.264</b></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><button class="sc " type="button" aria-haspopup="dialog" aria-expanded="false"><span class="v"><span class="l">Size</span> <b>1920 × 1080</b></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><button class="sc " type="button" aria-haspopup="dialog" aria-expanded="false"><span class="v"><span class="l">Frame rate</span> <b>Sequence · 24</b></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><button class="sc " type="button" aria-haspopup="dialog" aria-expanded="false"><span class="v"><span class="l">Quality</span> <b>Auto · 8 Mb/s</b></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button class="sc " type="button" aria-haspopup="dialog" aria-expanded="false"><span class="v"><span class="l">Audio</span> <b>AAC 384k · 48 kHz</b></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><button class="sc " type="button" aria-haspopup="dialog" aria-expanded="false"><span class="v"><span class="l">Range</span> <b>Whole · 7:00.00</b></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><button class="sc " type="button" aria-haspopup="dialog" aria-expanded="true"><span class="v"><span class="l">Runs on</span> <b>Auto · studio-mac</b></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div>
+    <div class="pop cpop" role="dialog" aria-label="Runs on" style="display:flex;width:230px;margin:-8px 0 0 auto">
+      <button class="vr on" type="button"><span class="ck">✓</span>Auto<span class="mono">studio-mac</span></button>
+      <span class="sep2"></span>
+      <button class="vr" type="button"><span class="ck"></span>studio-mac<span class="mono">VideoToolbox</span></button>
+      <button class="vr dis" type="button" aria-disabled="true"><span class="ck"></span>gpu-1<span class="mono">—</span></button>
+    </div>
+    <div class="facts">
+      <div class="fl"><b>Re-encode</b><span class="m r">7:00.00 · about 440 MB</span></div>
+      <div class="xline flat">Settings<span class="m">1920 × 1080</span></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px">
+      <button class="chip bevel" type="button">Cancel</button>
+      <button class="key" type="button" style="height:40px;padding:0 18px;border-radius:10px">Export</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

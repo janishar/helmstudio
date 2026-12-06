@@ -4,13 +4,32 @@
 // and the exported take in the media viewer).
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, Film, MonitorPlay, Scan, Smartphone } from "lucide-react";
 import { ErrorNote, Modal } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { FullScreen } from "@/components/media";
 import { Switch } from "@/components/hub";
+import { ChipPop } from "@/components/magic/request";
+import { Seg } from "@/components/gallery/revoice";
 import { about, belowCanvas } from "@/lib/upscale";
 import { api, message, ok, type S } from "@/lib/api";
-import { mb } from "@/lib/format";
+import {
+  CODECS,
+  PRESETS,
+  QUALITIES,
+  bytes,
+  changed,
+  hostsFor,
+  is916,
+  lastPreset,
+  mbps,
+  presetLabel,
+  savePreset,
+  sizeOf,
+  type Preset,
+  type Resolved,
+  type Settings,
+} from "@/lib/export-settings";
 import { presetNames } from "@/lib/studio";
 import { RATES, shortTime, timecode } from "@/lib/timeline";
 
@@ -463,26 +482,138 @@ export function Rerender({
 }
 
 const ended = (j: Job) => j.status !== "queued" && j.status !== "running";
-const size = (b: number) => `${mb(b)} MB`;
 
-/** The Export dialog: the plan (stream copy, or why it re-encodes; what blocks it), then the job. */
+const PRESET_ICON: Record<Preset, typeof Scan> = {
+  match: Scan,
+  youtube_1080p: MonitorPlay,
+  youtube_4k: MonitorPlay,
+  reel: Smartphone,
+  prores_master: Film,
+};
+
+/** The Export dialog (alpha.11 row 10, docs/mock/ExportSettings.dc.html; design system ExportDialog): the file name, a
+ * preset, seven setting chips, the plan's facts; then the job. `range`: the editor's In–out marks. */
 export function Export({
   open,
   onClose,
   tl,
+  range = null,
 }: {
   open: boolean;
   onClose: () => void;
   tl: Timeline;
+  range?: [number, number] | null;
 }) {
+  const [name, setName] = useState(tl.name);
+  const [ext, setExt] = useState(".mp4");
   return (
-    <Modal open={open} onClose={onClose} title={`Export ${tl.name}`} width="w-[min(92vw,480px)]">
-      <ExportBody tl={tl} onClose={onClose} />
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Export"
+      width="w-[min(92vw,760px)]"
+      tools={
+        <label className="fname">
+          <input aria-label="File name" value={name} onChange={(e) => setName(e.target.value)} />
+          <span className="ext">{ext}</span>
+        </label>
+      }
+    >
+      <ExportBody tl={tl} onClose={onClose} range={range} name={name} setExt={setExt} />
     </Modal>
   );
 }
 
-function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
+/** A popup's row: ✓ when picked, a value at the right; a pick closes the popup. */
+function Row({
+  on,
+  off,
+  mono,
+  onPick,
+  children,
+}: {
+  on: boolean;
+  off?: string;
+  mono?: string;
+  onPick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={`vr ${on ? "on" : ""} ${off ? "dis" : ""}`}
+      aria-pressed={on}
+      aria-disabled={off ? true : undefined}
+      title={off}
+      onClick={(e) => {
+        if (off) return;
+        onPick();
+        (e.currentTarget.closest("[popover]") as HTMLElement | null)?.hidePopover?.();
+      }}
+    >
+      <span className="ck">{on ? "✓" : ""}</span>
+      {children}
+      {mono && <span className="mono">{mono}</span>}
+    </button>
+  );
+}
+
+/** A setting chip (ChipPopup's setting chip): its name over its value, the popup under it. */
+function Chip({
+  label,
+  value,
+  off,
+  children,
+}: {
+  label: string;
+  value: string;
+  off?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <ChipPop
+      label={label}
+      value={value}
+      off={off}
+      width={230}
+      below
+      chip={{
+        className: "sc",
+        body: (
+          <>
+            <span className="v">
+              <span className="l">{label}</span> <b>{value}</b>
+            </span>
+            <ChevronDown size={14} aria-hidden />
+          </>
+        ),
+      }}
+    >
+      {children}
+    </ChipPop>
+  );
+}
+
+const Sep = () => <span className="sep2" />;
+const kHz = (r: number) => (r === 44100 ? "44.1" : "48");
+const fpsText = (f: number) => String(+f.toFixed(3));
+
+function ExportBody({
+  tl,
+  onClose,
+  range,
+  name,
+  setExt,
+}: {
+  tl: Timeline;
+  onClose: () => void;
+  range: [number, number] | null;
+  name: string;
+  setExt: (e: string) => void;
+}) {
+  const t = tl.target;
+  const [req, setReq] = useState<Settings>(() => ({ preset: lastPreset(t) }));
+  const [host, setHost] = useState<string | null>(null);
   const [plan, setPlan] = useState<S<"ExportPlan"> | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [take, setTake] = useState<S<"Take"> | null>(null);
@@ -492,31 +623,49 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
   const [upFirst, setUpFirst] = useState(true);
   const id = tl.id;
 
+  // an export already going (opened again while it runs)
   useEffect(() => {
-    const p = { params: { path: { timeline_id: id } } };
-    Promise.all([
-      ok(api.POST("/v1/studio/timelines/{timeline_id}/export/plan", { ...p, body: {} })),
-      ok(api.GET("/v1/studio/timelines/{timeline_id}/exports", p)),
-    ])
-      .then(([pl, list]) => {
-        setPlan(pl);
+    ok(
+      api.GET("/v1/studio/timelines/{timeline_id}/exports", {
+        params: { path: { timeline_id: id } },
+      }),
+    )
+      .then((list) => {
         const going = list.jobs.find((j) => !ended(j));
         if (going) setJob(going);
       })
       .catch((e) => setError(message(e)));
   }, [id]);
 
+  // every change re-plans; a refusal (Reel on 16:9, a host without the codec) keeps the last plan
+  const want = JSON.stringify([req, host]);
+  useEffect(() => {
+    const [settings, h] = JSON.parse(want) as [Settings, string | null];
+    ok(
+      api.POST("/v1/studio/timelines/{timeline_id}/export/plan", {
+        params: { path: { timeline_id: id } },
+        body: { settings, ...(h ? { host: h } : {}) },
+      }),
+    )
+      .then((p) => {
+        setPlan(p);
+        setError("");
+        setExt(p.output.container === "mov" ? ".mov" : ".mp4");
+      })
+      .catch((e) => setError(message(e)));
+  }, [id, want, setExt]);
+
   // follow the job until it ends; then the take it made
   const jobId = job?.id;
   const done = job ? ended(job) : false;
   useEffect(() => {
     if (!jobId || done) return;
-    const t = setInterval(() => {
+    const iv = setInterval(() => {
       ok(api.GET("/v1/studio/media-jobs/{job_id}", { params: { path: { job_id: jobId } } }))
         .then(setJob)
         .catch((e) => setError(message(e)));
     }, 1000);
-    return () => clearInterval(t);
+    return () => clearInterval(iv);
   }, [jobId, done]);
   const takeId = job?.status === "succeeded" ? job.take_id : null;
   useEffect(() => {
@@ -576,7 +725,7 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
           <>
             <p className="m-0 text-[13px]">
               Exported · {job.mode === "copy" ? "stream copy" : "re-encode"}
-              {take ? ` · ${size(take.bytes)}` : ""}
+              {take ? ` · ${bytes(take.bytes)}` : ""}
             </p>
             <div className="flex justify-end gap-2">
               <button type="button" className="chip bevel rounded-[10px]" onClick={onClose}>
@@ -621,10 +770,28 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
 
   if (!plan)
     return error ? <ErrorNote>{error}</ErrorNote> : <p className="m-0 text-t2">Planning…</p>;
+  const s: Resolved = plan.settings ?? {
+    preset: "match",
+    video: "h264",
+    size: "sequence",
+    fps: null,
+    quality: "auto",
+    audio: { sample_rate: t.sample_rate, kbps: 192 },
+    range: null,
+    name: null,
+  };
   const o = plan.output;
-  const host = plan.host
-    ? `${plan.host} · ${plan.hardware ? "VideoToolbox" : "software (libx264)"}`
-    : "no host can run it now";
+  const set = (change: Partial<Settings>) => setReq(changed(s, change));
+  const can = (v: Resolved["video"]) =>
+    plan.hosts?.some((h) => h.encoders.some((e) => CODECS[v].encoders.includes(e))) ?? true;
+  const [sw, sh] = sizeOf("sequence", t);
+  const sizes = (["720p", "1080p", "4k"] as const)
+    .map((z) => [z, sizeOf(z, t)] as const)
+    .filter(([, [w, h]]) => w !== sw || h !== sh);
+  const q = s.quality;
+  const rate = (x: (typeof QUALITIES)[number]) => `${mbps(x, o.width, o.height, o.fps)} Mb/s`;
+  const runs = hostsFor(plan.hosts ?? [], s.video);
+
   const below = belowCanvas(plan.below_canvas, (clip) => {
     // its shot number, else its place (as studio says it)
     const i = tl.tracks[0]?.clips.findIndex((c) => c.id === clip) ?? -1;
@@ -634,71 +801,215 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
   // alpha.11 row 8: one line per (code, its own detail), the shot numbers in the line's popup (CountPopup)
   const shapeOf = (clip: string) => {
     const c = tl.tracks[0]?.clips.find((x) => x.id === clip);
-    const t = c ? tl.takes[c.take_id!] : undefined;
-    return t?.width && t?.height ? `${t.width} × ${t.height}` : null;
+    const tk = c ? tl.takes[c.take_id!] : undefined;
+    return tk?.width && tk?.height ? `${tk.width} × ${tk.height}` : null;
   };
+  const settingsLine = plan.reasons
+    .filter((r) => r.code === "settings")
+    .map((r) => r.message)
+    .join(" · ");
   const lines = groupedReasons(
-    plan.reasons,
-    (r) => reasonDetail(r, shapeOf, tl.target),
+    plan.reasons.filter((r) => r.code !== "settings"),
+    (r) => reasonDetail(r, shapeOf, t),
     (clip) => {
       const i = tl.tracks[0]?.clips.findIndex((c) => c.id === clip) ?? -1;
       return tl.tracks[0]?.clips[i]?.number ?? i + 1;
     },
   );
+  const blocked = plan.blocked[0]?.message;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-s3 px-3 py-2.5 text-[13px]">
-        <b>{plan.stream_copy ? "Stream copy" : "Re-encode"}</b>
-        <span className="mono text-[12px] text-t2">
-          H.264
-          {o.video_bitrate ? ` · ${(o.video_bitrate / 1e6).toFixed(1)} Mb/s` : " · copied"} · AAC
-          192 kb/s
-        </span>
+    <div className="xset flex flex-col gap-3.5">
+      <div className="prs" role="radiogroup" aria-label="Presets">
+        {PRESETS.map(([p, label]) => {
+          const Icon = PRESET_ICON[p];
+          const off = p === "reel" && !is916(t);
+          return (
+            <button
+              key={p}
+              type="button"
+              role="radio"
+              aria-checked={s.preset === p}
+              aria-disabled={off || undefined}
+              title={off ? "Needs a 9:16 sequence" : undefined}
+              className={`pt ${s.preset === p ? "on" : ""} ${off ? "dis" : ""}`}
+              onClick={() => !off && setReq({ preset: p, range: s.range })}
+            >
+              <Icon size={16} aria-hidden />
+              {label}
+            </button>
+          );
+        })}
       </div>
-      {lines.length > 0 && (
-        <div className="m-0 flex flex-col gap-1.5">
-          {lines.map((l, i) =>
-            l.kind === "line" ? (
-              <p key={i} className="m-0 text-[13px]">
-                {l.message}
-              </p>
-            ) : (
-              <CountLine
-                key={i}
-                text={reasonWord(l.code, l.count)}
-                mono={l.detail || undefined}
-                numbers={l.numbers}
-              />
-            ),
-          )}
-        </div>
-      )}
-      {plan.blocked.length > 0 && (
-        <ul role="alert" className="m-0 flex flex-col gap-1 pl-[18px] text-[13px] text-bad">
-          {plan.blocked.map((r, i) => (
-            <li key={i}>{r.message}</li>
+      <div className="sets">
+        <Chip label="Video" value={CODECS[s.video].label}>
+          {(["h264", "hevc", "prores"] as const).map((v) => [
+            v === "prores" && <Sep key="sep" />,
+            <Row
+              key={v}
+              on={s.video === v}
+              off={can(v) ? undefined : `No live host encodes ${CODECS[v].label}`}
+              mono={!can(v) ? "no host" : v === "prores" ? ".mov" : undefined}
+              onPick={() => set({ video: v })}
+            >
+              {CODECS[v].label}
+            </Row>,
+          ])}
+        </Chip>
+        <Chip label="Size" value={`${o.width} × ${o.height}`}>
+          <Row
+            on={s.size === "sequence"}
+            mono={`${sw} × ${sh}`}
+            onPick={() => set({ size: "sequence" })}
+          >
+            Sequence
+          </Row>
+          {sizes.length > 0 && <Sep />}
+          {sizes.map(([z, [w, h]]) => (
+            <Row key={z} on={s.size === z} mono={`${w} × ${h}`} onPick={() => set({ size: z })}>
+              {z === "4k" ? "4K" : z}
+            </Row>
           ))}
-        </ul>
-      )}
-      {below && (
-        <>
-          <CountLine warn text={below.text} numbers={below.numbers} />
-          <label className="upsw">
-            <Switch on={upFirst} label="Upscale them first" onClick={() => setUpFirst((v) => !v)} />
-            <span>Upscale them first</span>
-          </label>
-        </>
-      )}
-      <p className="m-0 text-[12px] text-t2">Sound is always re-encoded, so cuts stay in sync.</p>
-      <div className="flex justify-between gap-2.5 text-[13px]">
-        <span>Length · size</span>
-        <span className="mono text-[12px] text-t2">
-          {timecode(plan.duration_s)} · about {size(plan.estimated_bytes)}
-        </span>
+        </Chip>
+        <Chip label="Frame rate" value={s.fps ? String(s.fps) : `Sequence · ${fpsText(t.fps)}`}>
+          <Row on={s.fps === null} mono={fpsText(t.fps)} onPick={() => set({ fps: null })}>
+            Sequence
+          </Row>
+          <Sep />
+          {([24, 25, 30, 60] as const)
+            .filter((f) => f !== t.fps)
+            .map((f) => (
+              <Row key={f} on={s.fps === f} onPick={() => set({ fps: f })}>
+                {f}
+              </Row>
+            ))}
+        </Chip>
+        <Chip
+          label="Quality"
+          value={q ? `${q[0].toUpperCase()}${q.slice(1)} · ${rate(q)}` : "—"}
+          off={q ? undefined : "ProRes sets its own rate"}
+        >
+          {QUALITIES.map((x) => (
+            <Row key={x} on={q === x} mono={rate(x)} onPick={() => set({ quality: x })}>
+              {x[0].toUpperCase() + x.slice(1)}
+            </Row>
+          ))}
+        </Chip>
+        <Chip label="Audio" value={`AAC ${s.audio.kbps}k · ${kHz(s.audio.sample_rate)} kHz`}>
+          <div className="prow">
+            <span>Rate</span>
+            <Seg
+              label="Rate"
+              value={String(s.audio.sample_rate)}
+              options={[
+                ["44100", "44.1"],
+                ["48000", "48 kHz"],
+              ]}
+              onChange={(v) => set({ audio: { ...s.audio, sample_rate: Number(v) as 44100 } })}
+            />
+          </div>
+          <div className="prow">
+            <span>kb/s</span>
+            <Seg
+              label="kb/s"
+              value={String(s.audio.kbps)}
+              options={(["128", "192", "256", "384"] as const).map((k) => [k, k])}
+              onChange={(v) => set({ audio: { ...s.audio, kbps: Number(v) as 128 } })}
+            />
+          </div>
+        </Chip>
+        <Chip
+          label="Range"
+          value={`${s.range ? "In–out" : "Whole"} · ${timecode(plan.duration_s)}`}
+        >
+          <div className="prow">
+            <div className="seg" role="group" aria-label="Range">
+              <button type="button" aria-pressed={!s.range} onClick={() => set({ range: null })}>
+                Whole
+              </button>
+              <button
+                type="button"
+                aria-pressed={!!s.range}
+                aria-disabled={range ? undefined : true}
+                onClick={() => range && set({ range: { in: range[0], out: range[1] } })}
+              >
+                In–out
+              </button>
+            </div>
+          </div>
+          {s.range ? (
+            <div className="prow mono">
+              {timecode(s.range.in)} – {timecode(s.range.out)}
+            </div>
+          ) : (
+            !range && <div className="why">No in–out marks (I, O)</div>
+          )}
+        </Chip>
+        <Chip label="Runs on" value={host ?? `Auto · ${plan.host ?? "none"}`}>
+          <Row
+            on={!host}
+            mono={host ? undefined : (plan.host ?? undefined)}
+            onPick={() => setHost(null)}
+          >
+            Auto
+          </Row>
+          {runs.length > 0 && <Sep />}
+          {runs.map((r) => (
+            <Row
+              key={r.host}
+              on={host === r.host}
+              off={r.encoder ? undefined : `Can't encode ${CODECS[s.video].label}`}
+              mono={r.encoder ?? "—"}
+              onPick={() => setHost(r.host)}
+            >
+              {r.host}
+            </Row>
+          ))}
+        </Chip>
       </div>
-      <div className="flex justify-between gap-2.5 text-[13px]">
-        <span>Runs on</span>
-        <span className="mono text-[12px] text-t2">{host}</span>
+      <div className="facts">
+        <div className="fl">
+          <b>{plan.stream_copy ? "Stream copy" : "Re-encode"}</b>
+          <span className="m r">
+            {timecode(plan.duration_s)} · about {bytes(plan.estimated_bytes)}
+          </span>
+        </div>
+        {settingsLine && (
+          <div className="xline flat">
+            Settings<span className="m">{settingsLine}</span>
+          </div>
+        )}
+        {lines.map((l, i) =>
+          l.kind === "line" ? (
+            <p key={i} className="m-0 text-[13px]">
+              {l.message}
+            </p>
+          ) : (
+            <CountLine
+              key={i}
+              text={reasonWord(l.code, l.count)}
+              mono={l.detail || undefined}
+              numbers={l.numbers}
+            />
+          ),
+        )}
+        {plan.blocked.map((r, i) => (
+          <div key={i} role="alert" className="fl bad">
+            {r.message}
+          </div>
+        ))}
+        {below && (
+          <>
+            <CountLine warn text={below.text} numbers={below.numbers} />
+            <label className="upsw">
+              <Switch
+                on={upFirst}
+                label="Upscale them first"
+                onClick={() => setUpFirst((v) => !v)}
+              />
+              <span>Upscale them first</span>
+            </label>
+          </>
+        )}
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
       <div className="flex items-center justify-end gap-2">
@@ -708,17 +1019,27 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
         </button>
         <button
           type="button"
-          disabled={plan.blocked.length > 0 || plan.revision !== tl.revision}
+          disabled={!!blocked || plan.revision !== tl.revision}
+          title={blocked}
           className="h-10 rounded-[10px] bg-a1 px-[18px] text-[13px] font-semibold text-on1 disabled:opacity-55"
           onClick={() => {
             setError("");
+            const nm = name.trim();
             ok(
               api.POST("/v1/studio/timelines/{timeline_id}/export", {
                 params: { path: { timeline_id: id } },
-                body: { revision: plan.revision, ...(upscale ? { upscale: { model: "3b" } } : {}) },
+                body: {
+                  revision: plan.revision,
+                  settings: { ...changed(s, {}), ...(nm && nm !== tl.name ? { name: nm } : {}) },
+                  ...(host ? { host } : {}),
+                  ...(upscale ? { upscale: { model: "3b" } } : {}),
+                },
               }),
             )
-              .then(setJob)
+              .then((j) => {
+                savePreset(s.preset);
+                setJob(j);
+              })
               .catch((e) => setError(message(e)));
           }}
         >
@@ -729,6 +1050,9 @@ function ExportBody({ tl, onClose }: { tl: Timeline; onClose: () => void }) {
   );
 }
 
+/** The Export key's second line: "<preset> · <plan line>" ("Match sequence · stream copy"). */
+export const keyLine = (p: S<"ExportPlan"> | null) =>
+  p ? `${presetLabel(p.settings?.preset ?? "match")} · ${planLine(p)}` : planLine(p);
 /** The Export key's second line: "stream copy", "re-encode · 1 still, 3 trimmed", or what blocks it. */
 export function planLine(p: S<"ExportPlan"> | null): string {
   if (!p) return "planning…";
@@ -742,10 +1066,12 @@ export function planLine(p: S<"ExportPlan"> | null): string {
     [n("gap"), "gap", "gaps"],
     [n("trimmed"), "trimmed", "trimmed"],
   ];
-  const other = p.reasons.length - words.reduce((s, [k]) => s + k, 0);
+  // the settings reasons are the key's preset (alpha.11 row 10)
+  const other =
+    p.reasons.filter((r) => r.code !== "settings").length - words.reduce((s, [k]) => s + k, 0);
   words.push([other, "other", "other"]);
   const parts = words.filter(([k]) => k).map(([k, one, many]) => `${k} ${k === 1 ? one : many}`);
-  return `re-encode · ${parts.join(", ")}`;
+  return parts.length ? `re-encode · ${parts.join(", ")}` : "re-encode";
 }
 
 // ------------------------------------------------------------------------------------------------ alpha.11 row 8
@@ -817,7 +1143,9 @@ export function reasonDetail(
   if (r.code === "size" || r.code === "aspect") {
     const s = shapeOf(r.clip);
     if (!s) return null;
-    return r.code === "size" ? `${s} · canvas ${target.width} × ${target.height}` : `${s} · non-square pixels`;
+    return r.code === "size"
+      ? `${s} · canvas ${target.width} × ${target.height}`
+      : `${s} · non-square pixels`;
   }
   if (r.code === "frame_rate") {
     const fps = /runs at (\S+) fps/.exec(r.message)?.[1]; // studio's "Shot 3 runs at 30/1 fps; the sequence at 24"
@@ -877,7 +1205,17 @@ function CountLine({
       >
         {text}
         {mono && <span className="mono text-[12px] font-normal text-t2">{mono}</span>}
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          aria-hidden="true"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
