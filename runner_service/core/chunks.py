@@ -81,9 +81,16 @@ def x264(fps: int, w: int, h: int) -> list[str]:
 
 
 def jpeg_encoder(fps: int, w: int, h: int, out: Path) -> list[str]:
-    """ffmpeg reading JPEG frames on stdin (a page's screenshots) into one chunk."""
+    """ffmpeg reading JPEG frames on stdin (a page's screenshots) into one chunk. A JPEG is full range BT.601 and
+    `-pix_fmt yuv420p` alone kept it full range (yuvj420p, alpha.11 row 25: every export of a code take re-encoded on
+    `pixel_format`): the filter converts it to limited range and tags it BT.709 (as x264's flags meant; ffmpeg 9 no
+    longer applies -color_primaries / -color_trc there). The matrix stays the JPEG's (the goldens' colours)."""
     return [media.FFMPEG or "ffmpeg", "-v", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(fps),
-            "-i", "-", *x264(fps, w, h), str(out)]  # fmt: skip
+            "-i", "-", "-vf", TV709, *x264(fps, w, h), str(out)]  # fmt: skip
+
+
+TV709 = ("scale=out_range=tv,format=yuv420p,"
+         "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709")  # fmt: skip
 
 
 def sha256(path: Path) -> str:

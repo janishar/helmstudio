@@ -118,6 +118,13 @@ def test_2d_in_two_chunk_layouts_matches_its_golden():
         assert mad(got, want) < 1.0
     last = ctx.events[-1]
     assert last["chunk"]["of"] == 1 and last["step"] == last["of"] == 96
+    from core import media  # alpha.11 row 25: limited range yuv420p, and two renders keep an export a stream copy
+
+    fa, fb = media.probe(one)["stream"], media.probe(two)["stream"]
+    assert fa["pix_fmt"] == "yuv420p" and fa["color"] == {"range": "tv", "space": "bt709", "primaries": "bt709",
+                                                          "transfer": "bt709"}  # fmt: skip
+    same = ("container", "codec", "profile", "level", "time_base", "color", "extradata_sha256", "sar", "frame_rate")
+    assert {k: fa[k] for k in same} == {k: fb[k] for k in same}
 
 
 def test_3d_is_exact_on_metal_and_matches_its_golden():
