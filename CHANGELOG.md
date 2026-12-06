@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.1.0-alpha.11 (2026-12-07)
+
+Code shots: short films an AI writes as code, rendered frame by frame. And Export settings with presets.
+
+### What's new
+
+- **Code shots.** Pick a style, write a prompt, get a film: titles, credits, maps, explainers, charts. An AI writes the
+  page, you check its stills (Fix or Render), then it renders frame by frame at any size up to 4K, up to 60 fps and 20
+  minutes. In Create under Video.
+  - **16 styles:** Cutline, Brushtale (ink wash), Hand Crank (silent film), Foldstage (3D pop-up book), Tabletop (3D
+    toy town), Lampshade (shadow puppets), Leadlight (stained glass), Gougework (woodcut), Blackout (3D noir),
+    Facetland (3D low-poly), Deepfield (3D space), Eightfold (pixel art), Routeworn (map journey), Chalkline (chalk),
+    Wordbeat (moving text), and Free (any look from the prompt; an Under clip for overlays). A style browser with
+    search and moving previews.
+  - **Your pictures and clips** as inputs: a photo's subject is restyled and animated, never drawn twice.
+  - **Sound:** Off, Music, or Music + effects, made by our own models and mixed under the shot.
+  - **Edit and Re-render:** change one line, or re-render from its own code at 0 tokens (new size, fps, length, text).
+    Download code from any code take.
+  - **Code shots in Magic:** a Code shot on a shot block, with the scene, cast and Look in its brief.
+  - **Style packs as plugins:** a folder or .zip in `~/.helm/plugins`, turned on by an admin in Hub › Plugins.
+  - Any writer model: an API provider, a local server, or Your Claude subscription. Code shots join model shots by
+    stream copy at export.
+- **Export settings.** Presets (Match sequence, YouTube 1080p and 4K, Reel 9:16, ProRes master) and chips for codec
+  (H.264, H.265, ProRes 422 HQ), size, frame rate, quality, audio, range (whole or in-out) and host; .mp4 or .mov;
+  exports up to 32 GB. One screen, no scrolling.
+- **Magic Send and Export.** Send to Timeline makes the board's sequence once, then opens it; Export opens the Export
+  dialog over the board.
+- **Gallery name stacks.** Takes with nearly the same name (shot_01_v2, shot_01_final) stack together; a Names switch
+  next to Stack.
+- **The Assistant:** a Code shots skill, deletes takes with a card, an OpenAI-compatible preset for any local server,
+  and the 30-day cache rate. On Your Claude subscription a tool call is paid once.
+- **Timeline:** audio clips on A2 and audio tails past the picture's end (faded at export), empty slots striped,
+  long exports no longer fail at the upload, the export dialog groups its reasons.
+- **Everywhere:** vertical (9:16) media keeps its shape, dropdowns use the app's own menu, stale files are swept.
+- **Mac app** rewritten in TypeScript (no change in use).
+- The Assistant and `helm mcp` can do all of the above.
+
+### Known limits
+
+Same as 0.1.0-alpha.10, and:
+
+- Code shots render only on a Mac's code runner (NVIDIA hosts later), not
+  in the Windows and Linux `compose.yml` yet; 3D styles need a GPU host.
+- After an update, restart the Claude subscription bridge.
+- Code shots: single-line texts (narration) get credits' Role and Name boxes; the prompt's "Sound:" line asks only for
+  music, not effects.
+- The memory gate holds a local LLM server's memory even while it is off.
+- The Assistant attaches only pictures (other files: alpha.12).
+
 ## 0.1.0-alpha.10 (2026-12-02)
 
 Magic as film pre-production: sheets, storyboard panels and an animatic before the shots.

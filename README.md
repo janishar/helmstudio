@@ -7,7 +7,8 @@
 <p align="center">
   <strong>Wire the models. Direct the film.</strong><br>
   A local-first AI studio for images, video, voice, music and sound. It runs open-weight models on your own Mac and NVIDIA
-  machines, and keeps every take with how it was made.
+  machines, and keeps every take with how it was made.<br>
+  <strong>New in alpha.11: code shots</strong>, short films an AI writes as code, in 16 styles.
 </p>
 
 <p align="center">
@@ -40,11 +41,17 @@
   with lyrics and sections; Sound makes effects from words or for a video. Call characters and places by name
   with `@`, and set a look (film, camera, colour, lighting) once. Each setting chip under the prompt opens a small
   popup; one button opens them all.
+- **Make code shots.** Titles, credits, maps, explainers and charts as short films: pick one of 16 styles (ink wash,
+  silent film, stained glass, pixel art, 3D pop-up book, map journey…), write a prompt, and an AI writes the page as
+  code. Check its stills, Fix with one line, then Render frame by frame, up to 4K, 60 fps and 20 minutes, with music
+  and effects from our own models. Your photos and clips go in as inputs. Edit a take with one line, or re-render it
+  from its own code at a new size or length for 0 tokens. Use a code shot on a Magic block too, and add your own
+  style packs as plugins. Any writer: an API provider, a local server or your Claude subscription.
 - **Direct a film in Magic.** A board run like a film: a script broken down into characters, props, places and
   freeform assets, each drawn as one sheet whose grid fits it (save your own as a layout); storyboard panels (Action,
   Line, Camera) that send the sheet view their words name; Play as an animatic; then the shots, and voice and music
-  tied to them. Every block shows a preview and can be rerun, stopped or set louder or quieter. Export makes the MP4
-  in one step, or Send to Timeline cuts it further. Ask the Assistant and its built-in Magic director breaks down the
+  tied to them. Every block shows a preview and can be rerun, stopped or set louder or quieter. Export opens the Export
+  settings over the board, or Send to Timeline cuts it further. Ask the Assistant and its built-in Magic director breaks down the
   script, makes the sheets, panels and shots, and gives each speaking character a voice.
 - **Change the size and frame rate later.** A Magic board or a Timeline sequence takes a new size (9:16 1080 × 1920
   among the presets) and any frame rate after it is made, in one undoable edit; shots made at the old size are fitted
@@ -82,7 +89,8 @@
   shows them, **Compare with original** wipes an edit against its source. Send any take to Create, a pipeline or the
   timeline.
 - **Cut on the Timeline.** Put takes in a sequence, direct new shots and voice lines in place, trim, blade and
-  ripple, and export an MP4. Clone a sequence to try another cut; an untitled one is named from its shots.
+  ripple, and export. **Export settings** has presets (YouTube, Reel 9:16, ProRes master) and chips for codec
+  (H.264, H.265, ProRes), size, frame rate, quality, audio and range, as .mp4 or .mov. Clone a sequence to try another cut; an untitled one is named from its shots.
 - **Right-click anything.** Clips, takes, Magic blocks, nodes, chat answers, models and list rows each have their own menu with
   its shortcuts; text fields get Cut, Copy, Paste and Insert @….
 - **Manage models.** Download weights per machine, pick variants (Base, Turbo, Distilled, community fp8 / int8),
@@ -103,6 +111,9 @@
 
 <p><img src="docs/images/readme/magic.jpg" alt="Magic board The Last Tide: the pre-production strip, assets as sheets, the script, storyboard frames with panels, three shots with their joins and sound, Mara's voice lines, the music and sound lanes, the floating player and Shot 2's side panel" width="100%"></p>
 <p><b>Magic.</b> Direct a short film on one board: characters and places, a storyboard, shots, voice, music and sound in lanes, played as an animatic and exported in one step.</p>
+
+<p><img src="docs/images/readme/code-shots.jpg" alt="Create, Code: North Pier titles in the Cutline style at its stills, six stills along the bottom, Fix and Render, the style thumbs, options and credits on the right" width="100%"></p>
+<p><b>Code shots.</b> An AI writes the film as code; check its stills, Fix with one line, then Render.</p>
 
 <table>
   <tr>
@@ -154,6 +165,7 @@ own licence.
 | Qwen3-Omni 30B | Listens to a take for the Assistant (llama.cpp) | GGUF Q8_0 | none |
 | Qwen2.5-Omni-3B | Listens when Qwen3-Omni cannot run (short answers) | GGUF Q8_0 | none |
 | Qwen3-ASR 1.7B | Writes down the speech for listening | Base | none |
+| Code shots | Films written as code (any writer: API provider, local server, Your Claude subscription) | Renders here | Not yet |
 
 Variants, precision, add-ons, LoRAs and licences: [helmstudio.in/models](https://helmstudio.in/models/).
 
