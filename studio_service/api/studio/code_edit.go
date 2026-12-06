@@ -10,6 +10,7 @@ import (
 	"maps"
 	"math"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -107,10 +108,21 @@ func (s *Service) TakeCodeEdit(ctx context.Context, caller common.Caller, takeID
 		if c == nil || c.BundleKey == nil {
 			return network.NewUnprocessableError("Not a code shot", nil)
 		}
-		plan, run, copied, err = s.codeEdit(ctx, tx, caller, codeFrom{run: src, state: c, take: &takeID, session: session}, body)
-		if err == nil && run != nil { // API 1.138: a board's take: the new one joins its block
-			err = copyCodeRow(ctx, tx, src.ID, run.ID)
+		// API 1.138: a take on a board's Code shot is edited as Change… there (its checks; the block's settings)
+		row, b, err := codeBlockOf(ctx, tx, src.ID, true)
+		if err != nil {
+			return err
 		}
+		if b != nil && slices.Contains(b.Takes, takeID) {
+			if body.Options != nil || body.Texts != nil || body.Width != nil || body.Height != nil || body.FPS != nil ||
+				body.LengthS != nil || body.Sound != nil || body.StillsFirst != nil {
+				return network.NewUnprocessableError("On a board: edit the block's options, texts, size, fps and length", nil)
+			}
+			plan, run, copied, err = s.codeEditOnBlock(ctx, tx, caller, row, b,
+				&dto.MagicCodeEdit{Take: &takeID, Change: deref(body.Change), Plan: body.Plan})
+			return err
+		}
+		plan, run, copied, err = s.codeEdit(ctx, tx, caller, codeFrom{run: src, state: c, take: &takeID, session: session}, body)
 		return err
 	})
 	if err != nil {
@@ -205,6 +217,9 @@ func (s *Service) planCodeEdit(ctx context.Context, tx pgx.Tx, src codeFrom, m c
 	}
 	st := out.style.Style
 	values := maps.Clone(m.Options)
+	if body.Block {
+		values = nil
+	}
 	if values == nil {
 		values = map[string]any{}
 	}
@@ -219,6 +234,9 @@ func (s *Service) planCodeEdit(ctx context.Context, tx pgx.Tx, src codeFrom, m c
 	}
 	opts, why := codeOptions(st, values)
 	texts := maps.Clone(m.Texts)
+	if body.Block {
+		texts = nil
+	}
 	if texts == nil {
 		texts = map[string]any{}
 	}
@@ -356,6 +374,15 @@ func (s *Service) fixFailed(ctx context.Context, tx pgx.Tx, caller common.Caller
 			return nil, nil, err
 		}
 	}
+	row, b, err := codeBlockOf(ctx, tx, run.ID, false) // API 1.138: a board's shot: its block must be free (run locked first: no board lock)
+	if err != nil {
+		return nil, nil, err
+	}
+	if b != nil {
+		if err := codeBlockFree(ctx, tx, row, row.doc(), b, false); err != nil {
+			return nil, nil, err
+		}
+	}
 	session := run.SessionID
 	// a failed Edit's page: the new shot joins the stack of the take that Edit came from
 	_, made, copied, err := s.codeEdit(ctx, tx, caller, codeFrom{run: run, state: c, take: c.EditOf, session: &session}, &dto.CodeEdit{Change: &note})
@@ -366,8 +393,10 @@ func (s *Service) fixFailed(ctx context.Context, tx pgx.Tx, caller common.Caller
 	if _, err := tx.Exec(ctx, `UPDATE runs SET code = $2 WHERE id = $1`, run.ID, c); err != nil {
 		return nil, copied, err
 	}
-	if err := copyCodeRow(ctx, tx, run.ID, made.ID); err != nil { // API 1.138: a board's shot: it joins the block
-		return nil, copied, err
+	if b != nil { // API 1.138: it joins the block, with the failed run's hash (it renders that run's page as made)
+		if err := copyCodeRow(ctx, tx, run.ID, made.ID); err != nil {
+			return nil, copied, err
+		}
 	}
 	return made, copied, nil
 }

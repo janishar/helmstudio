@@ -1156,4 +1156,11 @@ func TestMCPCodeShots(t *testing.T) { // API 1.137 (contracts/README.md, Code sh
 	if res.IsError || fmt.Sprint(body) != "map[change:bigger take:t1]" || fmt.Sprint(out["started"]) != "[map[block:b2 run_id:r11]]" {
 		t.Fatalf("board edit %v %s (sent %v)", out, text(res), body)
 	}
+	// no block, or a take's settings on a board: refused here, nothing posted
+	body = nil
+	for _, in := range []map[string]any{{"board_id": "bd1", "change": "x"}, {"board_id": "bd1", "block": "b2", "change": "x", "fps": 30}} {
+		if res, _ = call(t, cs, "edit_code_shot", in); !res.IsError || body != nil {
+			t.Fatalf("not refused %v: %s (sent %v)", in, text(res), body)
+		}
+	}
 }

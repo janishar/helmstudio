@@ -5815,22 +5815,31 @@ held in the board's session and indexed to the block, so the block shows its ste
   off: Plugins`, `Under 2 s`, `Over 20 min`, the size's, `<name> has no take to use yet` (an input pick), and
   CodeShot's own 422s.
 - **Out of date.** Its `inputs_hash` is `<write>:<render>`: write = the style (pack and name, not its version), the
-  prompt, the inputs' takes and the brief; render = the options, texts, length and tail. A take whose run's write part
-  matches but not its render part is out of date with `MagicStatus.rerender`; a take made at another canvas shows
-  `made_at` and `rerender` too (size and fps are not inputs, as for every shot).
+  seed (absent or negative: -1), the inputs' takes and the brief with its beats' words only (no seconds: another fps
+  refits the panels, and a panel's length alone writes nothing again); render = the options, texts (absent: `{}`),
+  length and tail. A take whose run's write part matches but not its render part is out of date with
+  `MagicStatus.rerender`; a take made at another canvas shows `made_at` and `rerender` too (size and fps are not
+  inputs, as for every shot). A re-render or Change… keeps the write part of the take it edits (that take's code was
+  written from the brief as it was then).
 - **Run** (POST …/run, `run_blocks`): a `rerender` block re-renders its shown take from its code as POST
-  …/takes/{take_id}/code-edit with no change does (0 tokens) at the block's options, texts, size, fps and length;
-  any other block is written again. One that is writing, waiting or rendering is running (skipped by a lane's Run).
+  …/takes/{take_id}/code-edit with no change does (0 tokens) at the block's options, texts, size, fps and length (the
+  block's options and texts replace the take's: one the block no longer has is the style's default); any other block
+  is written again. One that is writing, waiting or rendering is running (skipped by a lane's Run).
 - **Its run on the block**: `MagicBlockRun.code` is its Run.code (step, stills, tokens, chunks); the block's status
-  stays `running` while held. Render, Fix and Retry are POST /runs/{run_id}/code; Fix on a failed write and a take's
-  code-edit make their new run on the same block (the source run's index copied), so the take joins it.
+  stays `running` while held. Render, Fix and Retry are POST /runs/{run_id}/code; Fix on a failed write makes its new
+  run on the same block (the failed run's index copied), so the take joins it: 422 `<name> is turned off`, 409 `<name>
+  is already running`. POST /takes/{take_id}/code-edit on a take still on its Code shot is Change… there (no change: a
+  re-render) with the same checks, at the block's settings: `options`, `texts`, `width`, `height`, `fps`, `length_s`,
+  `sound` or `stills_first` are 422 `On a board: edit the block's options, texts, size, fps and length`. Once the
+  board, the block or its take is gone, either is a library shot's (not on the board).
 - **Change…**: POST /v1/studio/magic/boards/{board_id}/blocks/{block}/code-edit `{take?, change, plan?}` (MagicCodeEdit).
-- **Stop when gone.** An edit, undo, redo or restore that removes a Code block or turns it (or its lane) off, and a
-  board's delete, cancel its open code runs as Stop does (`cmd.code.stop` for a held one).
+- **Stop when gone.** An edit, undo, redo or restore that removes a Code block or turns it (or its lane) off cancels
+  its open code runs as Stop does (`cmd.code.stop` for a held one); a board's delete cancels every open code run on
+  it. Runners out of reach don't fail the edit (the cancel stays asked).
 - **Plan** (POST …/plan, `plan_board`): a Code block's entry has `code` (RunPlanCode), `seconds` = write_s + render_s,
   source `style`; `tokens` per lane and in all; render_s counts toward the ask rule, tokens never ask. `writers_busy`:
-  Code blocks to write past the free writer slots (studio's `CODE_SLOTS`, default 8, less the owner's shots being
-  written or waiting).
+  Code blocks to write past the free writer slots (`CODE_SLOTS` in deploy/.env, default 8, passed to code-exec and
+  studio, less the owner's shots being written or waiting; a block already writing or waiting is not counted again).
 - **Agent view**: a Code block's `code` {style, run_id, rerender}. `edit_code_shot` with `board_id` and `block` calls
   the board's code-edit route.
 

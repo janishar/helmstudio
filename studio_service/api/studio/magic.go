@@ -344,7 +344,7 @@ func (s *Service) GetMagicAgent(ctx context.Context, caller common.Caller, id st
 					ac.Style = &style
 				}
 				for _, r := range runs {
-					if r.Block == b.ID {
+					if r.Block == b.ID && readCode(r.Code) != nil { // a code run, not one from before it was a Code shot
 						ac.RunID = &r.RunID
 					}
 				}

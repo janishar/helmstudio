@@ -2546,7 +2546,7 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 				}
 				lane.Tokens += pb.Code.Tokens
 				out.Tokens += pb.Code.Tokens
-				if !rerender {
+				if !rerender && codeStates[b.ID].Status != "running" { // one writing or waiting is in writersFree
 					writes++
 				}
 			}

@@ -283,9 +283,10 @@ building plan 60?"):
    is refused `Size: 320 to 3840, at most 3840 × 2160` (never scaled down). fps: the nearest of 24, 25, 30, 60, ties up.
 5. **The seed is in the write part** of the hash (a new seed writes again; a re-render keeps the bundle's seed).
 6. **Re-render texts**: the block's texts go over the take's; a text the block no longer has keeps the take's value
-   (a known limit; clearing it means writing an empty text).
+   (a known limit; clearing it means writing an empty text). Replaced by review fix 12 below.
 7. **Plan**: source `style` always (no `yours` from history yet); `writers_busy` counts studio's `CODE_SLOTS` (env,
-   default 8, as code_service's) less the owner's own shots being written or waiting, not other users'.
+   default 8, as code_service's) less the owner's own shots being written or waiting, not other users'. Since review
+   fix 6 one compose value (deploy/.env `CODE_SLOTS`) feeds both.
 8. **Brief**: the Look's palette as `name #hex`; the agent view's `reads` is the brief with no refs.
 9. **`rerender` also on a take made at another canvas** (made_at), so Run's 0-token path is visible before it runs.
 10. **edit_code_shot on a board** takes `board_id`, `block`, `change` (and `take_id` for another take); options, texts,
@@ -300,3 +301,36 @@ building plan 60?"):
 14. **Create's newest session skips board sessions**: a code shot made with no `session_id` (Create, the Assistant)
     went into the newest session, which could be a board's hidden one once its Code shots ran there; it now takes the
     newest listed session (found by the contract suite: the Assistant's shot landed in a board's session).
+
+Phase 1 review fixes, 2026-12-06 (same go-ahead; review of d64bb7f0 and b8f15835, every must- and should-fix done):
+
+1. **Change… and a re-render keep the source take's write part** (must-fix 1): their `magic_runs` row is
+   `<write of the run that made the take>:<render now>` (`-`, never current, when no board run made it). Edit the
+   scene, Change… an old take: the block stays out of date, no `rerender`.
+2. **The take route on a board's take** (should-fix 2): a take still on its Code shot is Change… there
+   (`codeEditOnBlock`: 409 running, 422 off, the block's settings, item 1's hash); `options`, `texts`, `width`,
+   `height`, `fps`, `length_s`, `sound` or `stills_first` are 422. Once its board, block or the take itself is off the
+   board, it is a library shot's edit (no board index), not a refusal. Fix on a failed write: 422 off, 409 running;
+   its index stays the failed run's whole hash (it renders that run's page with its options, as made); a gone block
+   makes it a library shot. Fix reads the board unlocked (the run is locked first; Edit locks board then runs).
+3. **A board's delete stops every open code run on it** (should-fix 3), no block filter.
+4. **The write part's brief has no beat seconds** (should-fix 4), not shares as the review suggested: whole frames
+   refit by another fps move a rounded share too (35 of 48 frames is 73%, refit 43 of 60 is 72%). So a panel's
+   length alone writes nothing again; Change… re-times it.
+5. **The hash's seed and maps are normalised** (should-fix 5): no seed or a negative one is -1, no options or texts
+   `{}`.
+6. **`CODE_SLOTS` in deploy/.env** passed to code-exec and studio (should-fix 6); a block already writing or waiting is
+   not counted again in `writers_busy`.
+7. **Tests** (should-fix 7): DB test: fps 24 → 30 with uneven panels (made_at, rerender, 0 tokens, re-render lands),
+   Change… after a scene edit, the take route on a running block (409) and with settings (422), Fix off (422) then on
+   the block, unknown block 404, an @ pick of another board's block, Run lane past 8 slots with every block landing and
+   `writers_busy` not counting them again. Contract: held run stopped by undo, restore and its lane off; nine Code
+   shots Run past the slots, all land.
+8. **Runners out of reach don't fail an edit** (nit 8): a 503 from the cancel is logged and the edit goes on. The
+   cancel is still sent before the edit commits (an edit that then fails leaves its run cancelled): left, ponytail.
+9. **Agent view `code.run_id`** is the newest code run only (nit 9).
+10. **helm mcp `edit_code_shot`** refuses a board call with no block, and a take's settings, before posting (nit 10).
+11. **Left: whyNot doesn't grey `Style is off: Plugins`** (nit 11): it needs the styles from the database; it stays
+    Run's and the plan's refusal until phase 2's greyed reasons need it.
+12. **A re-render or Change… on the board sends the block's options and texts only** (nit 12): one the block no longer
+    has is the style's default, not the take's (`CodeEdit.Block`, internal). Replaces call 6.

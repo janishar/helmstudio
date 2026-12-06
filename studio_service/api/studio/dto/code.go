@@ -124,6 +124,9 @@ type CodeEdit struct {
 	StillsFirst *bool          `json:"stills_first"`
 	Sound       *string        `json:"sound"` // plan 59 phase 6: absent, the take's
 	Plan        bool           `json:"plan"`
+	// Block: a board's Code shot (API 1.138): its options and texts replace the take's, not go over them, so one it
+	// no longer has is the style's default (never in a request)
+	Block bool `json:"-"`
 }
 
 // Validate checks the shape as CodeShot's (the size is checked once the take's is known).

@@ -58,6 +58,7 @@ services:
     network_mode: none                                # no network at all: a script or the browser reaches nothing
     init: true                                        # reaps the jobs' orphans (a zombie still counts as a process)
     volumes: [code-work:/work]
+    environment: {CODE_SLOTS: "${CODE_SLOTS:-8}"}     # deploy/.env: studio's plan counts the same writer slots
     read_only: true
     tmpfs: ["/tmp:size=64m,mode=1777"]                # jobs work in their own folder (TMPDIR there; umask 007)
     # the agent runs as root with only these: start a job as its user (SETUID, SETGID), give it its folder (CHOWN,
@@ -78,8 +79,8 @@ services:
     restart: unless-stopped
     # the per-job caps (CODE_CPU_S 300, CODE_WALL_S 600, CODE_MEM_MB 2048, CODE_NPROC 128, CODE_FILE_MB 200,
     # CODE_DISK_MB 512 and CODE_FILES 20000 (the work volume's 4 GB and 200k inodes over 8 slots), CODE_CORES 2,
-    # CODE_SLOTS 8, CODE_IDLE_S 3600) are the agent's defaults; set any here. Memory counts the processes' RSS only:
-    # memfds and /dev/shm are not (shm is 64 MB; one cgroup per job would count them)
+    # CODE_IDLE_S 3600) are the agent's defaults; set any here (CODE_SLOTS: deploy/.env). Memory counts the processes'
+    # RSS only: memfds and /dev/shm are not (shm is 64 MB; one cgroup per job would count them)
     healthcheck:                                      # /work/.healthy (root's) is touched every 5 s by the agent
       test: [CMD, python, -c, "import os, time; exit(time.time() - os.path.getmtime('/work/.healthy') > 15)"]
       interval: 3s

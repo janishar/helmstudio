@@ -33,8 +33,8 @@ func codeBoard() map[string]any {
 			blk("sc1", "script", 0, 192, "scene", "Scene 1", map[string]any{"heading": "EXT. PIER – DAWN",
 				"text": "Ana walks to the lamp.", "refs": []any{map[string]any{"asset": "a1"}}}),
 			blk("f1", "story", 0, 96, "frame", "Frame 1", map[string]any{"prompt": "the pier", "panels": []any{
-				map[string]any{"id": "p1", "length": 48, "action": "The title fades in", "camera": "Static"},
-				map[string]any{"id": "p2", "length": 48, "action": "It holds", "line": "Welcome"}}}),
+				map[string]any{"id": "p1", "length": 35, "action": "The title fades in", "camera": "Static"},
+				map[string]any{"id": "p2", "length": 61, "action": "It holds", "line": "Welcome"}}}),
 			blk("c1", "shots", 0, 96, "video", "Title", map[string]any{"model": "echo-code", "prompt": "A title card",
 				"code": map[string]any{"style": "code-styles/cutline", "options": map[string]any{"palette": "Lagoon"},
 					"texts": map[string]any{"title": "The Keeper"}}}),
@@ -49,6 +49,20 @@ func codeBoard() map[string]any {
 // codeRendered finishes the held code shot runID of session sid: its bundle and manifest stored, done, released and
 // its take made. It returns the take.
 func (e *env) codeRendered(sid, runID string, w *message.CodeWrite) string {
+	e.t.Helper()
+	prefix, w := e.codeBundle(runID, w)
+	e.codeEvent(userA, runID, "done", map[string]any{"seq": 9, "bundle_key": prefix + "bundle.zip", "manifest": map[string]any{
+		"width": w.Width, "height": w.Height, "fps": w.FPS, "duration_s": w.DurationS, "dim": "2d", "files": 3, "bytes": 900},
+		"tokens_in": 500, "tokens_out": 100})
+	e.relay()
+	take := e.takeOf(userA, sid, runID)
+	e.emit(userA, sid, runID, "status", 3, map[string]any{"status": "succeeded"})
+	return take
+}
+
+// codeBundle stores held code shot runID's bundle and manifest (from w, else its write message); it returns their
+// folder and the write.
+func (e *env) codeBundle(runID string, w *message.CodeWrite) (string, *message.CodeWrite) {
 	e.t.Helper()
 	prefix := fmt.Sprintf("u/%s/code/%s/", userA, runID)
 	var pack struct {
@@ -69,13 +83,7 @@ func (e *env) codeRendered(sid, runID string, w *message.CodeWrite) string {
 		"texts": w.Texts})
 	_ = e.store.Put(context.Background(), prefix+"manifest.json", bytes.NewReader(manifest), int64(len(manifest)), "application/json")
 	_ = e.store.Put(context.Background(), prefix+"bundle.zip", strings.NewReader("PK"), 2, "application/zip")
-	e.codeEvent(userA, runID, "done", map[string]any{"seq": 9, "bundle_key": prefix + "bundle.zip", "manifest": map[string]any{
-		"width": w.Width, "height": w.Height, "fps": w.FPS, "duration_s": w.DurationS, "dim": "2d", "files": 3, "bytes": 900},
-		"tokens_in": 500, "tokens_out": 100})
-	e.relay()
-	take := e.takeOf(userA, sid, runID)
-	e.emit(userA, sid, runID, "status", 3, map[string]any{"status": "succeeded"})
-	return take
+	return prefix, w
 }
 
 func TestMagicCodeShots(t *testing.T) {
@@ -120,7 +128,7 @@ func TestMagicCodeShots(t *testing.T) {
 	sent, _ := e.codeSent()
 	var w message.CodeWrite
 	_ = json.Unmarshal(sent["cmd.code.write "+id].Data, &w)
-	for _, want := range []string{"A title card", "Scene: EXT. PIER – DAWN", "0.0–2.0 s: The title fades in. Camera: Static.",
+	for _, want := range []string{"A title card", "Scene: EXT. PIER – DAWN", "0.0–1.5 s: The title fades in. Camera: Static.",
 		"Line: Welcome.", "- Ana (character): the keeper", "Look: 35 mm film, soft grain.", "Palette: rust #b7410e."} {
 		if !strings.Contains(w.Prompt, want) {
 			t.Fatalf("brief has no %q: %s", want, w.Prompt)
@@ -147,6 +155,9 @@ func TestMagicCodeShots(t *testing.T) {
 		t.Fatal(lane)
 	}
 	c2 := lane["started"].([]any)[0].(map[string]any)["run_id"].(string)
+	sent, _ = e.codeSent()
+	var w2 message.CodeWrite
+	_ = json.Unmarshal(sent["cmd.code.write "+c2].Data, &w2)
 
 	// rendered: its take joins the block; the agent view shows its code and brief
 	sid := r["session_id"].(string)
@@ -201,32 +212,81 @@ func TestMagicCodeShots(t *testing.T) {
 	if e.count(`SELECT count(*) FROM magic_runs WHERE run_id = $1 AND block = 'c1'`, chID) != 1 {
 		t.Fatal("Change… not indexed")
 	}
+	e.call(userA, "POST", base+"/blocks/zz/code-edit", map[string]any{"change": "x"}, 404)
 	if d := e.call(userA, "POST", base+"/blocks/c1/code-edit", map[string]any{"change": "x"}, 409)["detail"]; d != "Title is already running" {
 		t.Fatal(d)
 	}
+	// the take route on a board's take: the board's checks; the block's settings, never the take's
+	if d := detailOf(e.call(userA, "POST", "/v1/studio/takes/"+take+"/code-edit", map[string]any{}, 409)); d != "Title is already running" {
+		t.Fatal(d)
+	}
+	e.call(userA, "POST", "/v1/studio/takes/"+take+"/code-edit", map[string]any{"fps": 30}, 422)
+	e.codeRendered(sid, chID, nil)
+	if st := status("c1"); st["status"] != "done" {
+		t.Fatal(st)
+	}
+
+	// another fps refits the uneven panels: made_at, rerender; Run re-renders for 0 tokens
+	edit(map[string]any{"op": "canvas", "fps": 30})
+	if st := status("c1"); st["made_at"] == nil || st["rerender"] != true {
+		t.Fatal(st)
+	}
+	if p := e.call(userA, "POST", base+"/plan", map[string]any{"blocks": []string{"c1"}}, 200)["blocks"].([]any)[0].(map[string]any); p["code"].(map[string]any)["tokens"] != 0.0 {
+		t.Fatal(p)
+	}
+	fr := run("c1")["started"].([]any)[0].(map[string]any)["run_id"].(string)
+	if c := e.call(userA, "GET", "/v1/studio/runs/"+fr, nil, 200)["code"].(map[string]any); c["writer"] != nil {
+		t.Fatal(c)
+	}
+	e.codeRendered(sid, fr, nil)
+	if st := status("c1"); st["status"] != "done" || st["made_at"] != nil || st["rerender"] != nil {
+		t.Fatal(st)
+	}
+
+	// the scene's words change: written again; Change… on the old take keeps that take's write, so still out of date
+	edit(map[string]any{"op": "block", "id": "sc1", "set": map[string]any{"request": map[string]any{"kind": "scene",
+		"heading": "EXT. PIER – DAWN", "text": "Ana runs to the lamp.", "refs": []any{map[string]any{"asset": "a1"}}}}})
+	ch2 := e.call(userA, "POST", base+"/blocks/c1/code-edit", map[string]any{"change": "slower", "take": again}, 202)
+	e.codeRendered(sid, ch2["started"].([]any)[0].(map[string]any)["run_id"].(string), nil)
+	if st := status("c1"); st["status"] != "out_of_date" || st["rerender"] != nil {
+		t.Fatal(st)
+	}
+
 	// a board take's own code-edit (Create's, the Assistant's take route) lands on its block too
 	tk := e.call(userA, "POST", "/v1/studio/takes/"+take+"/code-edit", map[string]any{}, 202)["id"].(string)
 	if e.count(`SELECT count(*) FROM magic_runs WHERE run_id = $1 AND block = 'c1'`, tk) != 1 {
 		t.Fatal("take route's edit not indexed")
 	}
 
+	// Fix on a failed write that kept its page: refused while its block is off, then on the block with its hash
+	prefix, _ := e.codeBundle(c2, &w2)
+	e.codeEvent(userA, c2, "failed", map[string]any{"seq": 5, "detail": "Token budget spent", "bundle_key": prefix + "bundle.zip"})
+	fix := map[string]any{"action": "fix", "note": "shorter"}
+	edit(map[string]any{"op": "block", "id": "c2", "set": map[string]any{"off": true}})
+	if d := detailOf(e.call(userA, "POST", "/v1/studio/runs/"+c2+"/code", fix, 422)); d != "Map is turned off" {
+		t.Fatal(d)
+	}
+	edit(map[string]any{"op": "block", "id": "c2", "set": map[string]any{"off": nil}})
+	fixed := e.call(userA, "POST", "/v1/studio/runs/"+c2+"/code", fix, 202)["id"].(string)
+	if e.count(`SELECT count(*) FROM magic_runs m JOIN magic_runs f ON f.inputs_hash = m.inputs_hash
+		WHERE m.run_id = $1 AND m.block = 'c2' AND f.run_id = $2`, fixed, c2) != 1 {
+		t.Fatal("Fix not on c2")
+	}
+
 	// a prompt change writes again
 	edit(map[string]any{"op": "block", "id": "c2", "set": map[string]any{"request": map[string]any{"kind": "video",
 		"model": "echo-code", "prompt": "A map of the coast", "code": map[string]any{"style": "code-styles/cutline"}}}})
 
-	// gone: the held Change… stops when c1 is deleted, c2's when its board goes
+	// gone: the held edit stops when c1 is deleted, c2's Fix when its board goes
 	edit(map[string]any{"op": "delete", "ids": []string{"c1"}, "mode": "overwrite"})
-	if s := e.call(userA, "GET", "/v1/studio/runs/"+chID, nil, 200)["status"]; s != "cancelled" {
-		t.Fatal(s)
-	}
-	if sent, _ := e.codeSent(); sent["cmd.code.stop "+chID].Type == "" {
-		t.Fatal("no stop for", chID)
-	}
 	if s := e.call(userA, "GET", "/v1/studio/runs/"+tk, nil, 200)["status"]; s != "cancelled" {
 		t.Fatal(s)
 	}
+	if sent, _ := e.codeSent(); sent["cmd.code.stop "+tk].Type == "" {
+		t.Fatal("no stop for", tk)
+	}
 	e.call(userA, "DELETE", base, nil, 204)
-	if s := e.call(userA, "GET", "/v1/studio/runs/"+c2, nil, 200)["status"]; s != "cancelled" {
+	if s := e.call(userA, "GET", "/v1/studio/runs/"+fixed, nil, 200)["status"]; s != "cancelled" {
 		t.Fatal(s)
 	}
 }
@@ -262,6 +322,17 @@ func TestMagicCodeRules(t *testing.T) {
 	if r := e.call(userA, "POST", base+"/plan", map[string]any{"blocks": []string{"c2"}}, 200)["blocks"].([]any)[0].(map[string]any)["reason"]; r != "Style is off: Plugins" {
 		t.Fatal(r)
 	}
+	// an @ pick naming another board's block is not on this board
+	odoc := codeBoard()
+	odoc["blocks"].([]any)[3].(map[string]any)["id"] = "o9"
+	e.call(userA, "POST", "/v1/studio/magic/boards", map[string]any{"name": "z", "doc": odoc}, 201)
+	e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": board["revision"].(float64) + 1, "ops": []any{
+		map[string]any{"op": "block", "id": "c2", "set": map[string]any{"request": map[string]any{"kind": "video",
+			"model": "echo-code", "prompt": "A map", "code": map[string]any{"style": "code-styles/cutline",
+				"inputs": map[string]any{"logo": map[string]any{"block": "o9", "part": "take"}}}}}}}}, 200)
+	if r := e.call(userA, "POST", base+"/plan", map[string]any{"blocks": []string{"c2"}}, 200)["blocks"].([]any)[0].(map[string]any)["reason"]; r != "logo: its pick is not on the board" {
+		t.Fatal(r)
+	}
 	// nine to write: one waits for a writer (8 slots)
 	doc = codeBoard()
 	blocks := doc["blocks"].([]any)[:3]
@@ -274,7 +345,29 @@ func TestMagicCodeRules(t *testing.T) {
 	doc["blocks"] = blocks
 	board = e.call(userA, "POST", "/v1/studio/magic/boards", map[string]any{"name": "y", "doc": doc}, 201)
 	lane := "shots"
-	if p := e.call(userA, "POST", "/v1/studio/magic/boards/"+board["id"].(string)+"/plan", map[string]any{"lane": lane}, 200); p["writers_busy"] != 1.0 {
+	base = "/v1/studio/magic/boards/" + board["id"].(string)
+	if p := e.call(userA, "POST", base+"/plan", map[string]any{"lane": lane}, 200); p["writers_busy"] != 1.0 {
 		t.Fatal(p["writers_busy"], p["blocks"])
+	}
+	// Run lane past the slots: every one starts (the ninth waits for a writer) and every one lands; once they are
+	// writing, the plan counts none twice
+	b := e.call(userA, "GET", base, nil, 200)
+	started := e.call(userA, "POST", base+"/run", map[string]any{"revision": b["revision"], "lane": lane}, 202)["started"].([]any)
+	if len(started) != 9 {
+		t.Fatal(started)
+	}
+	if p := e.call(userA, "POST", base+"/plan", map[string]any{"lane": lane}, 200); p["writers_busy"] != nil {
+		t.Fatal(p["writers_busy"])
+	}
+	sid := e.call(userA, "GET", base, nil, 200)["session_id"].(string)
+	for _, x := range started {
+		e.codeRendered(sid, x.(map[string]any)["run_id"].(string), nil)
+	}
+	for id, st := range e.call(userA, "GET", base, nil, 200)["status"].(map[string]any) {
+		if strings.HasPrefix(id, "c") || strings.HasPrefix(id, "m") {
+			if st.(map[string]any)["status"] != "done" {
+				t.Fatal(id, st)
+			}
+		}
 	}
 }

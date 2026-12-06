@@ -1423,7 +1423,8 @@ paths:
         tokens; allowed with the style off). Options, texts, size, fps and length are the take's unless given (options
         checked against the manifest's `options_schema`; with `change`, against the style on now, the take's options it no
         longer has dropped). `plan: true` answers the RunPlan (with `code`) and makes
-        nothing. 404 for another user's take; 422 `Not a code shot`.
+        nothing. 404 for another user's take; 422 `Not a code shot`. From 1.138 a take still on a board's Code shot is
+        Change… there, at the block's settings (contracts/README.md, Magic: code shots).
       parameters: [{$ref: '#/components/parameters/TakeId'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CodeEdit'}}}}
       responses:

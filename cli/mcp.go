@@ -240,7 +240,13 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 		}),
 		"make_code_shot": plain(s.makeCodeShot),
 		"edit_code_shot": plain(func(ctx context.Context, in args) (any, error) { // plan 59 phase 4
-			if in.str("board_id") != "" { // API 1.138: Change… on a board's Code shot; its take joins the block
+			if in.str("board_id") != "" || in.str("block") != "" { // API 1.138: Change… on a board's Code shot
+				switch {
+				case in.str("board_id") == "" || in.str("block") == "" || in["change"] == nil:
+					return nil, errors.New("on a board, board_id, block and change")
+				case len(in.pick("options", "texts", "width", "height", "fps", "length_s", "stills_first", "sound")) > 0:
+					return nil, errors.New("on a board the block's options, texts, size, fps and length are used: edit_board them")
+				}
 				body := in.pick("change", "plan")
 				if t := in.str("take_id"); t != "" {
 					body["take"] = t

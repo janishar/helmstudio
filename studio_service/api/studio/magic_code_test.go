@@ -97,6 +97,24 @@ func TestCodeHash(t *testing.T) {
 	if w4, _, _ := strings.Cut(codeHash(d, c), ":"); w4 != write {
 		t.Fatal("canvas")
 	}
+	// another fps refits uneven panels: the beats' seconds move a step, the write part doesn't (shares, not seconds)
+	f := d.Blocks[1]
+	f.Length, f.Request["panels"] = 48, []any{map[string]any{"id": "p1", "length": 35.0, "action": "Fade in", "camera": "Static"},
+		map[string]any{"id": "p2", "length": 13.0, "action": "Hold", "line": "Hi"}}
+	before, _, _ := strings.Cut(codeHash(d, c), ":")
+	timed := codeBrief(d, c)
+	d.Target.FPS, f.Length, f.Request["panels"] = 30, 60, []any{map[string]any{"id": "p1", "length": 43.0, "action": "Fade in", "camera": "Static"},
+		map[string]any{"id": "p2", "length": 17.0, "action": "Hold", "line": "Hi"}}
+	if after, _, _ := strings.Cut(codeHash(d, c), ":"); after != before || codeBrief(d, c) == timed { // 1.5 s → 1.4 s
+		t.Fatal("fps refit wrote again")
+	}
+	// a missing seed is -1, missing options or texts are {}
+	c.Request["code"] = map[string]any{"style": "code-styles/cutline"}
+	h = codeHash(d, c)
+	c.Request["seed"], c.Request["code"] = -1.0, map[string]any{"style": "code-styles/cutline", "options": map[string]any{}, "texts": map[string]any{}}
+	if codeHash(d, c) != h {
+		t.Fatal("absent and -1 or {} hash apart")
+	}
 }
 
 func TestCodeRulesAndSkips(t *testing.T) {

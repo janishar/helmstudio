@@ -200,16 +200,31 @@ def test_a_code_shot_waits_renders_and_joins_its_block(api, api_b, writer):  # n
     assert ended(api, w)["status"] == "succeeded"
 
 
-@pytest.mark.parametrize("how", ["delete", "off", "board"])
+@pytest.mark.parametrize("how", ["delete", "off", "lane_off", "undo", "restore", "board"])
 def test_a_held_code_shot_stops_when_its_block_or_board_goes(api, writer, how):  # noqa: F811
     token = writer_of(writer, call("finish"))
-    base, _ = new_board(api, code_shot("c1", 0, f"A map {token}", stills_first=True))
-    rid = run_blocks(api, base, "c1")["started"][0]["run_id"]
+    if how in ("undo", "restore"):  # the block comes from an edit (revision 2) that is then undone
+        base, _ = new_board(api)
+        shot = code_shot("c1", 0, f"A map {token}", stills_first=True)
+        del shot["id"]
+        added = edit(api, base, {"op": "add", "block": shot, "mode": "insert"})
+        c1 = next(b["id"] for b in added["board"]["doc"]["blocks"] if b["kind"] == "video")
+    else:
+        base, _ = new_board(api, code_shot("c1", 0, f"A map {token}", stills_first=True))
+        c1 = "c1"
+    rid = run_blocks(api, base, c1)["started"][0]["run_id"]
     waiting(api, rid)
+    rev = get(api, base)["revision"]
     if how == "delete":
         edit(api, base, {"op": "delete", "ids": ["c1"], "mode": "overwrite"})
     elif how == "off":
         edit(api, base, {"op": "block", "id": "c1", "set": {"off": True}})
+    elif how == "lane_off":
+        edit(api, base, {"op": "lane", "id": "shots", "set": {"off": True}})
+    elif how == "undo":
+        ok(api.post(f"{base}/undo", json={"revision": rev}))
+    elif how == "restore":
+        ok(api.post(f"{base}/restore", json={"revision": rev, "to": 1}))
     else:
         assert api.delete(base).status_code == 204
     assert run_of(api, rid)["status"] == "cancelled"
@@ -251,7 +266,18 @@ def test_request_code_rules_and_reasons(api):
     }
 
 
-def test_nine_to_write_one_waits_for_a_writer(api):
-    base, _ = new_board(api, *(code_shot(f"m{i}", 48 * i, "A map") for i in range(9)))
+def test_nine_to_write_one_waits_for_a_writer(api, writer):  # noqa: F811
+    token = writer_of(writer, *[call("finish")] * 9)
+    base, _ = new_board(api, *(code_shot(f"m{i}", 48 * i, f"A map {token}") for i in range(9)))
     plan = ok(api.post(f"{base}/plan", json={"lane": "shots"}))
     assert plan["writers_busy"] >= 1 and all(p["code"] for p in plan["blocks"]), plan
+    # Run lane past the slots: every one starts, waits its turn for a writer and lands on its block
+    b = get(api, base)
+    started = ok(api.post(f"{base}/run", json={"revision": b["revision"], "lane": "shots"}), 202)[
+        "started"
+    ]
+    assert len(started) == 9
+    for s in started:
+        assert ended(api, s["run_id"])["status"] == "succeeded"
+    b = get(api, base)
+    assert all(b["status"][f"m{i}"]["status"] == "done" for i in range(9)), b["status"]

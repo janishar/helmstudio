@@ -17,6 +17,7 @@ services:
       S3_ACCESS_KEY_ID_FILE: /run/secrets/s3_access_key_id
       S3_SECRET_ACCESS_KEY_FILE: /run/secrets/s3_secret_access_key
       STUDIO_REMOTE_MODELS: ${REMOTE_MODELS:-off}       # API 1.15: kind remote providers only while on
+      CODE_SLOTS: ${CODE_SLOTS:-8}                      # API 1.138: code-exec's writer slots (plan's writers_busy)
     secrets: [studio_database_url, nats_studio_url, file_url_secret, s3_access_key_id, s3_secret_access_key]
     # API 1.61: plugins/*/plugin.json are read from here (read-only; studio never runs a plugin)
     # API 1.64: yours, ~/.helm/plugins (HELM_HOME overrides ~/.helm): folders and .zip files, read-only
