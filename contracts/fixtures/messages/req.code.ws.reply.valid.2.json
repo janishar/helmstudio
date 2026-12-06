@@ -1,0 +1,4 @@
+{
+  "error": "Disk cap: the job folder is over 1 GB",
+  "code": "caps"
+}

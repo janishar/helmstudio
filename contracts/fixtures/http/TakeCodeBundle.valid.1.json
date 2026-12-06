@@ -1,0 +1,7 @@
+{
+  "manifest": {
+    "format": 1,
+    "entry": "index.html"
+  },
+  "url": "https://files.helm.local/files/u/x/code/y/bundle.zip?sig=abc"
+}

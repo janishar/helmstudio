@@ -674,6 +674,13 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
     the round-robin goes first, so neither lane starves a run waiting for the other.
   - **A code run is planned at its node's `peak_gb`** (the pack's formula, 8 workers): it has no `<family>/model`
     node, so it was P = B before (the whole budget).
+  - **`cmd.code.go` added** to the messages: Render or Fix after the stills has to reach pipelines, and the plan's
+    list (write, stop) had no message for it.
+  - **The tools catalog entries (`code_styles`, `make_code_shot`, `code_shot_go`) move to part B**, with their studio
+    and helm mcp handlers: the catalog drives registration (helm mcp refuses to start on a catalog tool with no
+    handler; the Assistant would offer tools whose routes answer 404 until studio serves them).
+  - **A style's options are an ordered list of ParamSchema** (each with its `name`), not a map: the registry's
+    ParamSchema needs a name, and the list order is the chip order. A run names its style `<pack>/<name>@<version>`.
 
 ## Decided by the owner
 

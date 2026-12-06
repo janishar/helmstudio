@@ -1,0 +1,255 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helmstudio.local/contracts/messages/cmd.code.write.schema.json",
+  "title": "studio → pipelines: write a code shot's page",
+  "description": "API 1.137 (contracts/README.md, Code shots: the writer). Studio's outbox publishes it on `cmd.code.write` (stream CMD; Nats-Msg-Id `<run_id>:write:<attempt>`) once it held the run and copied its inputs under `u/<owner_id>/code/<run_id>/in/`. pipelines_service (durable `pipelines-code`, filter `cmd.code.>`) runs the agent with the workspace's tools (`code.ws.*`) and publishes `evt.code.step`, then `evt.code.done` or `evt.code.failed`. Keys only, never bytes. A redelivery of a write it already runs, or ran, is acked and ignored.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "cmd.code.write"
+    },
+    "version": {
+      "const": 1
+    },
+    "job_id": {
+      "$ref": "defs.schema.json#/$defs/uuid",
+      "description": "the code run's id"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "style",
+        "prompt",
+        "options",
+        "texts",
+        "inputs",
+        "width",
+        "height",
+        "fps",
+        "duration_s",
+        "dim",
+        "seed",
+        "stills_first",
+        "writer",
+        "budget"
+      ],
+      "properties": {
+        "run_id": {
+          "$ref": "defs.schema.json#/$defs/uuid",
+          "description": "= envelope job_id"
+        },
+        "style": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pack",
+            "name",
+            "version"
+          ],
+          "properties": {
+            "pack": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,22}$"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,30}$"
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+            }
+          },
+          "description": "a style: its pack (a code-styles plugin), its name in the pack and the pack's version"
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "options": {
+          "$ref": "defs.schema.json#/$defs/optionsValue"
+        },
+        "texts": {
+          "type": "object",
+          "maxProperties": 6,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "array",
+                "maxItems": 200,
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              }
+            ]
+          },
+          "description": "the style's text fields as the user typed them: a string, or rows (credits) as a list of lines"
+        },
+        "inputs": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "take_id",
+              "key",
+              "kind"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,31}$",
+                "description": "the style's input name"
+              },
+              "take_id": {
+                "$ref": "defs.schema.json#/$defs/uuid"
+              },
+              "key": {
+                "$ref": "defs.schema.json#/$defs/objectKey",
+                "description": "the copy under u/<owner_id>/code/<run_id>/in/"
+              },
+              "kind": {
+                "enum": [
+                  "image",
+                  "audio",
+                  "video"
+                ]
+              }
+            }
+          }
+        },
+        "width": {
+          "enum": [
+            1080,
+            1280,
+            1920,
+            2160,
+            3840
+          ]
+        },
+        "height": {
+          "enum": [
+            720,
+            1080,
+            1920,
+            2160,
+            3840
+          ]
+        },
+        "fps": {
+          "enum": [
+            24,
+            25,
+            30,
+            60
+          ]
+        },
+        "duration_s": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 1200
+        },
+        "dim": {
+          "enum": [
+            "2d",
+            "3d"
+          ]
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "stills_first": {
+          "type": "boolean"
+        },
+        "writer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider",
+            "model"
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "description": "the writer model: a provider name and its model"
+        },
+        "budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tokens",
+            "calls",
+            "rounds"
+          ],
+          "properties": {
+            "tokens": {
+              "type": "integer",
+              "minimum": 1000,
+              "maximum": 1000000,
+              "description": "the shot's token budget: 300k up to 60 s, rising in a straight line to 1M at 20 min"
+            },
+            "calls": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 40,
+              "description": "tool calls per segment"
+            },
+            "rounds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3,
+              "description": "fix rounds after the first preview"
+            }
+          }
+        },
+        "edit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bundle_key"
+          ],
+          "properties": {
+            "bundle_key": {
+              "$ref": "defs.schema.json#/$defs/objectKey",
+              "description": "the earlier bundle (u/<owner_id>/code/<run_id>/bundle.zip of the take's run)"
+            },
+            "change": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "description": "the one-line change; absent: render only (no writer, 0 tokens)"
+            }
+          },
+          "description": "plan 59 phase 4, Edit: start from an earlier bundle"
+        }
+      }
+    }
+  }
+}

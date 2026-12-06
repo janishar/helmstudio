@@ -4,6 +4,7 @@ Moved out of check.py as is; check.py re-exports every name."""
 import ipaddress
 import json
 import re
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import yaml
@@ -446,6 +447,41 @@ def check_presets(schemas: dict[str, dict], registry: Registry) -> None:
     print(f"ok   providers/presets.json ({len(seen)} presets, thinking rules)")
 
 
+CODE_PACK_FILE = re.compile(
+    r"(plugin\.json|README\.md|LICENSE(\.txt|\.md)?|styles/[a-z][a-z0-9-]{0,30}/("
+    r"GUIDE\.md|index\.html|thumb\.webp|[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.(js|mjs|css|json)"
+    r"|fonts/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.(woff2|ttf|otf|txt)"
+    r"|assets/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.(png|jpg|webp|svg|json)))")
+
+
+def code_pack_problems(folder: Path, doc: dict) -> list[str]:
+    """API 1.137 (README, Code shots: style packs): a code-styles pack is static files with plain relative names, no
+    links, at most 400 files and 60 MB; each style of the manifest has styles/<name>/ with GUIDE.md, index.html and
+    thumb.webp, and every styles/ folder is a style of the manifest."""
+    out, files, total = [], [], 0
+    for f in sorted(folder.rglob("*")):
+        rel = f.relative_to(folder).as_posix()
+        if f.is_symlink():
+            out.append(f"{rel}: a link")
+        elif f.is_file():
+            files.append(rel)
+            total += f.stat().st_size
+            if not CODE_PACK_FILE.fullmatch(rel):
+                out.append(f"{rel}: not a style pack file")
+    if len(files) > 400 or total > 60 * 2**20:
+        out.append(f"{len(files)} files, {total} bytes: at most 400 files and 60 MB")
+    names = [st["name"] for st in doc["styles"]]
+    for n in names:
+        for need in ("GUIDE.md", "index.html", "thumb.webp"):
+            if f"styles/{n}/{need}" not in files:
+                out.append(f"style {n}: no styles/{n}/{need}")
+    for d in {r.split("/")[1] for r in files if r.startswith("styles/")} - set(names):
+        out.append(f"styles/{d}: not a style of plugin.json")
+    if len(set(names)) != len(names):
+        out.append("a style name twice")
+    return out
+
+
 def check_plugins(schemas: dict[str, dict], registry: Registry) -> None:
     """API 1.61 (README, Plugins): every plugins/*/plugin.json in the repo (and the test stack's fake plugins) passes
     the manifest schema, names its folder, keeps url on a local server's host, and each tool's input is a
@@ -470,6 +506,10 @@ def check_plugins(schemas: dict[str, dict], registry: Registry) -> None:
             if bad := [f for f in [*extra, "SKILL.md"] if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.(md|txt|json)", f)
                        or (p.parent / f).stat().st_size > 65536]:
                 fail(f"{w}: skill files are .md, .txt or .json under 64 KB with plain names: {bad}")
+            continue
+        if doc["kind"] == "code-styles":  # API 1.137: static files only (README, Code shots: style packs)
+            for why in code_pack_problems(p.parent, doc):
+                fail(f"{w}: {why}")
             continue
         cmd0 = (doc.get("run") or {}).get("cmd", ["x"])[0]  # API 1.67: inside the folder or a program on PATH
         if cmd0.startswith("/") or ".." in cmd0.split("/"):

@@ -1,0 +1,16 @@
+{
+  "styles": [
+    {
+      "pack": "code-styles",
+      "name": "cutline",
+      "version": "1.0.0",
+      "title": "Cutline",
+      "dim": "2.5d",
+      "for": "x",
+      "thumb_url": "https://x/y",
+      "options": [],
+      "inputs": [],
+      "texts": []
+    }
+  ]
+}

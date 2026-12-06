@@ -770,6 +770,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/runs/{run_id}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.137: Render or Fix a code shot waiting at its stills
+         * @description contracts/README.md, Code shots: the writer. Only while `Run.code.step` is `wait`: `render` packs the bundle
+         *     and renders it; `fix` runs one more round with `note`, then waits again (after 3 rounds: 409 `Render only`).
+         *     409 `Not waiting` otherwise; 404 for another user's run or a run that is not a code shot.
+         */
+        post: operations["studioCodeGo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/code/styles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * From 1.137: the code shot styles that are on
+         * @description Every user. The styles of every code-styles pack an admin has on (the built-in pack is on from its first scan), by pack then name.
+         */
+        get: operations["studioCodeStyles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/queue": {
         parameters: {
             query?: never;
@@ -1139,6 +1181,26 @@ export interface paths {
          *     <b> overlap`, `a span must be inside the take` (one that starts past the end; an end past it is held to the take), `at most 512 spans` (64 before 1.130), `at most 8 speakers`.
          */
         post: operations["studioRevoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/takes/{take_id}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * From 1.137: a code shot's bundle (Download code)
+         * @description The take's manifest and its bundle zip signed for 10 min. 404 for another user's take; 422 `Not a code shot`.
+         */
+        get: operations["studioTakeCode"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5640,6 +5702,23 @@ export interface components {
             peak_gb: number | null;
             /** @description why no host is eligible (the text the run would fail with, `no live host for env mlx`); null when one is */
             reason: string | null;
+            /** @description from 1.137, a code shot's plan only */
+            code?: components["schemas"]["RunPlanCode"];
+        };
+        /** @description from 1.137: a code shot's cost (contracts/README.md, Code shots: cost). The Generate key shows `≈ <write_s + render_s> · <tokens>`, or `render ≈ <render_s> · <tokens>` once render_s is over 600 */
+        RunPlanCode: {
+            /** @description writing and stills (0: a re-render) */
+            write_s: number;
+            render_s: number;
+            /** @description the guess, in and out */
+            tokens: number;
+            /** @description the shot's cap: 300k up to 60 s, rising in a straight line to 1M at 20 min */
+            budget: number;
+            /** @description render workers on the host it would use (0: none) */
+            workers: number;
+            peak_gb: number;
+            /** @description why it cannot run (`No render runner`, `Over 20 min`, `3D needs a GPU host`); null when it can */
+            fits: string | null;
         };
         /**
          * @description a look: one of the caller's own (a UUID) or a starter look `<family>/<pack look id>` (stable across hosts)
@@ -5764,6 +5843,51 @@ export interface components {
                 /** @description its resident size: what reloading it costs */
                 gb: number;
             }[];
+            /** @description from 1.137, a code shot's run only (absent otherwise; contracts/README.md, Code shots: the writer) */
+            code?: components["schemas"]["RunCode"];
+        };
+        /** @description from 1.137: where a code shot is. `write`, `preview`, `fix` and `wait` are held (status queued, no host, no position: the dispatcher never releases it); `render` is a normal run of env code */
+        RunCode: {
+            /**
+             * @description wait: Stills first, waiting for Render or Fix (POST …/runs/{run_id}/code)
+             * @enum {string}
+             */
+            step: "write" | "preview" | "fix" | "wait" | "render";
+            /** @description fix rounds done; after 3 only Render */
+            round: number;
+            /** @description shots over 60 s: the segment being written */
+            segment?: number;
+            segments?: number;
+            /** @description the latest round's stills */
+            stills?: components["schemas"]["CodeStill"][];
+            style: components["schemas"]["CodeStyleRef"];
+            tokens_in: number;
+            tokens_out: number;
+            /** @description the shot's token budget */
+            budget: number;
+            /** @description null: a re-render (no writer) */
+            writer: components["schemas"]["CodeWriter"] | null;
+            /** @description what the writer does now */
+            note?: string;
+            /** @description step render: chunks stored / planned */
+            chunks?: {
+                done: number;
+                of: number;
+            };
+        };
+        CodeStill: {
+            /** @description seconds into the shot */
+            t: number;
+            url: components["schemas"]["SignedUrl"];
+        };
+        CodeStyleRef: {
+            pack: string;
+            name: string;
+            version: string;
+        };
+        CodeWriter: {
+            provider: string;
+            model: string;
         };
         /** @description from 1.14, a run of a text (ask) workflow (lane batch: a judge, write or decide call): its answer, stored on the run, never a take (`outputs` stays empty). Sent once it succeeded, and when it failed on the schema */
         RunAnswer: {
@@ -6129,7 +6253,71 @@ export interface components {
             facts?: components["schemas"]["TakeFacts"] | null;
             /** @description from 1.108, only in `GET /v1/studio/takes/{take_id}` asked by the Assistant or helm mcp (X-Helm-Client mcp): why a video or audio take has no facts yet, in plain words: being measured (asked on demand, not done within 20 s) or no runner is on to measure them; absent otherwise (contracts/README.md, Take facts) */
             facts_note?: string;
+            /** @description from 1.137, a code shot's take only (absent otherwise): Made with's style, writer and tokens; the Code mark */
+            code?: components["schemas"]["TakeCode"];
         } & (unknown & unknown);
+        TakeCode: {
+            style: components["schemas"]["CodeStyleRef"];
+            /** @description the style's title when its pack is still there */
+            title?: string;
+            /** @enum {string} */
+            dim: "2d" | "3d";
+            /** @description null: a re-render */
+            writer: components["schemas"]["CodeWriter"] | null;
+            /** @description in and out */
+            tokens: number;
+            /**
+             * Format: uuid
+             * @description the run that wrote its bundle (Download code, Edit)
+             */
+            run_id: string;
+        };
+        /** @description from 1.137: GET /v1/studio/takes/{take_id}/code */
+        TakeCodeBundle: {
+            /** @description the bundle's manifest.json (contracts/code/manifest.schema.json) */
+            manifest: Record<string, never>;
+            /** @description the bundle zip, signed for 10 min */
+            url: components["schemas"]["SignedUrl"];
+        };
+        /** @description from 1.137: a style of a code-styles pack that is on (plugins/manifest.schema.json codeStyle) */
+        CodeStyle: {
+            pack: string;
+            name: string;
+            version: string;
+            title: string;
+            /** @enum {string} */
+            dim: "2d" | "3d";
+            /** @description what it is for, one line */
+            for: string;
+            /** @description its thumb (16:9 WebP, 480 px) */
+            thumb_url: components["schemas"]["SignedUrl"];
+            /** @description enum, int, float and bool params (type, label, default, min, max, option_help, sets, rules), in order */
+            options: components["schemas"]["ParamSchema"][];
+            inputs: {
+                name: string;
+                label: string;
+                /** @enum {string} */
+                accepts: "image" | "audio" | "video";
+                optional: boolean;
+            }[];
+            texts: {
+                name: string;
+                label: string;
+                max: number;
+                /** @description a list of lines (credits): at most this many */
+                rows?: number;
+            }[];
+        };
+        CodeStyleList: {
+            styles: components["schemas"]["CodeStyle"][];
+        };
+        /** @description from 1.137: POST /v1/studio/runs/{run_id}/code */
+        CodeGo: {
+            /** @enum {string} */
+            action: "render" | "fix";
+            /** @description fix: the change, one line (required) */
+            note?: string;
+        } & unknown;
         /** @description From 1.126 (contracts/README.md, Stacks): a stack shown as one item. */
         TakeStack: {
             /** @description its members that match the list's filters, the cover included */
@@ -13069,6 +13257,58 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    studioCodeGo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description run UUID (malformed = 404) */
+                run_id: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeGo"];
+            };
+        };
+        responses: {
+            /** @description sent */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    studioCodeStyles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the styles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeStyleList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     studioGetQueue: {
         parameters: {
             query?: never;
@@ -13548,6 +13788,32 @@ export interface operations {
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    studioTakeCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeCodeBundle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     studioUpscale: {

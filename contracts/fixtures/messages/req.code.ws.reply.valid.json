@@ -1,0 +1,9 @@
+{
+  "exit": 0,
+  "out": "ok\n",
+  "err": "",
+  "changed": [
+    "data/points.json"
+  ],
+  "seconds": 1.2
+}

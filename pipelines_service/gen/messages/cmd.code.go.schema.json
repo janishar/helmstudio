@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helmstudio.local/contracts/messages/cmd.code.go.schema.json",
+  "title": "studio → pipelines: Render or Fix after the stills",
+  "description": "API 1.137. On `cmd.code.go` (Nats-Msg-Id `<run_id>:go:<round>`) when the user answers a run waiting at its stills (POST /v1/studio/runs/{run_id}/code): `render` packs the bundle now; `fix` runs one more round with `note`, then waits again (at most 3 rounds, then Render only). A go for a round the run is not waiting in is acked and ignored.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "cmd.code.go"
+    },
+    "version": {
+      "const": 1
+    },
+    "job_id": {
+      "$ref": "defs.schema.json#/$defs/uuid",
+      "description": "the code run's id"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "action",
+        "round"
+      ],
+      "properties": {
+        "run_id": {
+          "$ref": "defs.schema.json#/$defs/uuid",
+          "description": "= envelope job_id"
+        },
+        "action": {
+          "enum": [
+            "render",
+            "fix"
+          ]
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "the round the run waits in (0: the first preview)"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "fix only: the user's change line"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "fix"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "note"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "note"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

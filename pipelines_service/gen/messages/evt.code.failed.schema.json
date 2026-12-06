@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helmstudio.local/contracts/messages/evt.code.failed.schema.json",
+  "title": "pipelines → studio: a code shot could not be written",
+  "description": "API 1.137. On `evt.code.<run_id>.failed`: the run fails with `detail` (`Token budget spent`, `Writer can't use tools: pick another model`, `Script: <first line>`, `Page error: <first line>`, …). `bundle_key`: the last packed bundle when one was kept for a Fix.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "evt.code.failed"
+    },
+    "version": {
+      "const": 1
+    },
+    "job_id": {
+      "$ref": "defs.schema.json#/$defs/uuid",
+      "description": "the code run's id"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "seq",
+        "detail",
+        "tokens_in",
+        "tokens_out"
+      ],
+      "properties": {
+        "run_id": {
+          "$ref": "defs.schema.json#/$defs/uuid",
+          "description": "= envelope job_id"
+        },
+        "seq": {
+          "$ref": "defs.schema.json#/$defs/seq"
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "bundle_key": {
+          "$ref": "defs.schema.json#/$defs/objectKey"
+        },
+        "tokens_in": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens_out": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helmstudio.local/contracts/messages/evt.code.done.schema.json",
+  "title": "pipelines → studio: a code shot's bundle is packed",
+  "description": "API 1.137. On `evt.code.<run_id>.done` once the workspace packed the bundle: studio checks `bundle_key` is under `u/<owner_id>/code/<run_id>/`, fills the run's `code/render` `bundle` with it, sets Run.code.step `render` and releases the run to a `code` env. A done for a run no longer held (cancelled) is dropped.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "evt.code.done"
+    },
+    "version": {
+      "const": 1
+    },
+    "job_id": {
+      "$ref": "defs.schema.json#/$defs/uuid",
+      "description": "the code run's id"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "seq",
+        "bundle_key",
+        "manifest",
+        "tokens_in",
+        "tokens_out"
+      ],
+      "properties": {
+        "run_id": {
+          "$ref": "defs.schema.json#/$defs/uuid",
+          "description": "= envelope job_id"
+        },
+        "seq": {
+          "$ref": "defs.schema.json#/$defs/seq"
+        },
+        "bundle_key": {
+          "$ref": "defs.schema.json#/$defs/objectKey"
+        },
+        "manifest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "width",
+            "height",
+            "fps",
+            "duration_s",
+            "dim",
+            "files",
+            "bytes"
+          ],
+          "properties": {
+            "width": {
+              "enum": [
+                1080,
+                1280,
+                1920,
+                2160,
+                3840
+              ]
+            },
+            "height": {
+              "enum": [
+                720,
+                1080,
+                1920,
+                2160,
+                3840
+              ]
+            },
+            "fps": {
+              "enum": [
+                24,
+                25,
+                30,
+                60
+              ]
+            },
+            "duration_s": {
+              "type": "number",
+              "minimum": 2,
+              "maximum": 1200
+            },
+            "dim": {
+              "enum": [
+                "2d",
+                "3d"
+              ]
+            },
+            "files": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 209715200
+            },
+            "draw_ms": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "tokens_in": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens_out": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

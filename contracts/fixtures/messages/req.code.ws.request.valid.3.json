@@ -1,0 +1,22 @@
+{
+  "op": "open",
+  "run_id": "3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b35",
+  "owner_id": "7d1e5c2a-9b3f-4e8d-a1c6-2f4b8e9d0a13",
+  "style": {
+    "pack": "code-styles",
+    "name": "cutline",
+    "version": "1.0.0"
+  },
+  "inputs": [],
+  "helm": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "duration_s": 12,
+    "dim": "2d",
+    "seed": 7,
+    "options": {},
+    "texts": {},
+    "inputs": {}
+  }
+}

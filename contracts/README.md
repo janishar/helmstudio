@@ -37,6 +37,8 @@ copies what it needs from here into its `gen/` (`make gen`) and commits it.
 | `messages/cmd.model.job.schema.json`, `evt.model.{status,progress}.schema.json` | (API 1.16) studio → a runner: one model job (download, delete, lora_delete); runner → studio's projector: its lifecycle and download progress (Models and model jobs) |
 | `messages/cmd.media.job.schema.json`, `evt.media.{status,progress}.schema.json` | (API 1.17) studio → a runner: one media job (a sequence's export, a video take's frame) run with ffmpeg outside the GPU loop; runner → studio's projector: its lifecycle and export progress (Timeline: media jobs) |
 | `messages/evt.auth.revoked.schema.json` | auth_service → studio: drop cached token validations |
+| `messages/cmd.code.{write,go,stop}.schema.json`, `evt.code.{step,done,failed}.schema.json` | (API 1.137) studio → pipelines: write a code shot's page, Render or Fix after its stills, stop it; pipelines → studio's projector: its steps, its packed bundle, its failure (Code shots: the writer) |
+| `messages/req.code.ws.schema.json` | (API 1.137) NATS request/reply pipelines → code_service (not enveloped): one workspace op (Code shots: the writer) |
 | `messages/req.runner.unload.schema.json` | NATS request/reply studio's dispatcher → a runner (not enveloped): unload the named components now, reply what was freed and what remains (Two envs on one host: the hand-over) |
 | `messages/req.runner.plugins.key.schema.json` | (API 1.73) NATS request/reply studio → a host's supervising runner (not enveloped): a plugin's key from its file in `~/.helm` (Plugins: a key from its host) |
 | `messages/req.runner.folders.check.schema.json` | (API 1.78) NATS request/reply studio → a host's supervising runner (not enveloped): what each model folder path is on that host now (Model folders) |
@@ -108,6 +110,9 @@ make -C contract_tests check-contracts   # exit 1 on any failure
 | `evt.model.<host>.status`, `.progress` | stream `EVT` | `evt.model.status`, `.progress`, `Nats-Msg-Id <job_id>:<delivery>:<seq>` | runner → studio projector (durable `studio-models`, filter `evt.model.>`; API 1.16) |
 | `cmd.media.<host>.<env>` | stream `CMD` (work queue) | `cmd.media.job`, `Nats-Msg-Id <job_id>:1` | studio outbox relay → the runner of that host and env (durable `media-<host>-<env>`, max_ack_pending 1, ack wait 60 s; API 1.17) |
 | `evt.media.<host>.status`, `.progress` | stream `EVT` | `evt.media.status`, `.progress`, `Nats-Msg-Id <job_id>:<delivery>:<seq>` | runner → studio projector (durable `studio-media`, filter `evt.media.>`; API 1.17) |
+| `cmd.code.write`, `cmd.code.go`, `cmd.code.stop` | stream `CMD` (work queue) | `cmd.code.<same>`, `Nats-Msg-Id <run_id>:write:<attempt>`, `<run_id>:go:<round>`, `<run_id>:stop` | studio outbox relay → pipelines (durable `pipelines-code`, filter `cmd.code.>`, runs handled concurrently, each in order; API 1.137, Code shots: the writer) |
+| `evt.code.<run_id>.step`, `.done`, `.failed` | stream `EVT` | `evt.code.<same>`, `Nats-Msg-Id <run_id>:<seq>` | pipelines → studio projector (durable `studio-code`, filter `evt.code.>`; API 1.137) |
+| `code.ws.<op>` | core request/reply, queue group `code` | bare JSON (`req.code.ws`) | pipelines → code_service (the workspace; NATS user `code` may only answer; API 1.137) |
 | KV `host_settings` key `<host>` | KV | `registry.schema.json` `$defs/settings` | studio writes (every change, and at start); every runner of the host watches it (API 1.16, Hosts admin) |
 | KV `cancels` key `<run_id>` (no schema) | KV | the request time, RFC 3339 text (ignored) | studio writes on `POST /v1/studio/runs/{run_id}/cancel`; the runner checks the key before it starts and at every step. From API 1.16 also key `<job_id>` for a running download (`…/model-jobs/{job_id}/cancel`); from 1.17 key `<job_id>` of a media job (`…/media-jobs/{job_id}/cancel`) |
 
@@ -360,7 +365,9 @@ create, terminal status and cancel, and every few seconds.
 - **Cap**: at most 100 open (queued or running) interactive runs per user; `POST …/runs` above it is a 409. Batch-lane
   runs are not counted (a batch is bounded by its 500 rows and the 5 unfinished batches a user may have).
 - **Held**: a queued batch run whose batch is `paused` or has `control: pause` is skipped by every pass (no
-  `position`); it becomes eligible again on Resume. The no-live-host check still fails it while held.
+  `position`); it becomes eligible again on Resume. The no-live-host check still fails it while held. From API 1.137
+  a code run whose `code.step` is not `render` is held the same way while it is written (Code shots: the writer);
+  it counts against the open-run cap as any queued run.
 - **Attempts in events**: every `evt.run.*` carries `data.attempt` (absent = 1), `seq` restarts at 1 per attempt and
   `Nats-Msg-Id` is `<run_id>:<attempt>:<seq>`. The projector dedupes on `(job_id, attempt, seq)` and drops events of an
   attempt that is not the run's current one, and (API 1.18) events whose subject's `<host>` is not `runs.host` (the
@@ -1503,6 +1510,59 @@ store becomes a take, in chunks, resumable); the writer, the workspace, Create a
   disk for every worker's chunk at its bit-rate cap, the joined copy and the music copy, plus 1 GB (`Disk full: <n> GB
   needed, <m> GB free`); any cap fails the run with its reason, and Stop (seen every second while the page sets up and
   while the browser is fetched) kills the browsers and encoders.
+
+## Code shots: the writer (API 1.137; plan 59 phase 2; normative)
+
+The AI writes the page in a locked-down **workspace** (code_service, in the VM), pipelines drives it, studio holds the
+run until the bundle is packed, then releases it to a `code` env (Code shots, above).
+
+- **Hold.** `POST /v1/studio/runs` of a `code/render` workflow is held: status `queued`, `Run.code.step` `write`, no
+  host, no position (The dispatcher: Held). Studio copies the input takes to `u/<owner_id>/code/<run_id>/in/` and
+  its outbox sends `cmd.code.write` (keys only). pipelines runs the agent with the workspace's tools and publishes
+  `evt.code.step` (phase `write`, `preview`, `fix`; round; segment; stills; tokens; `waiting`); studio's projector
+  (durable `studio-code`) sets `Run.code` and appends the run's `progress` with `phase_id` and `step`/`of` = round/3.
+  `evt.code.done` → studio checks the bundle key is under `u/<owner_id>/code/<run_id>/`, fills the `bundle` param (its
+  only writer), sets step `render` and releases the run; `evt.code.failed` → `failed` with its `detail`.
+- **Stills first** (the style's `stills_first`, else on for 3D and shots over 20 s): after each preview the run waits
+  (`Run.code.step` `wait`); `POST /v1/studio/runs/{run_id}/code` `{action: render}` packs and renders, `{action: fix,
+  note}` runs one more round (at most 3, then `Render only`), each through `cmd.code.go`. 409 `Not waiting` when it
+  is not waiting. Stop before the render: `cancelled` at once and `cmd.code.stop` (pipelines stops the agent, the
+  workspace drops the job's folder and kills its scripts).
+- **Budgets**: tokens 300k up to 60 s, rising in a straight line to 1M at 20 min (`Token budget spent`); 40 tool
+  calls per segment; 3 fix rounds. Shots over 60 s are written in segments of at most 60 s (`timeline.json`, one
+  scene module per segment).
+- **The workspace** (`req.code.ws` on `code.ws.<op>`: open, write, read, list, run, check, stills, pack, drop). Only
+  pipelines asks; code_service never calls a model or the internet. Every key it reads or writes is under the
+  request's `u/<owner_id>/code/<run_id>/` (else `refused`, logged). Files in messages are text of a listed type up to
+  256 KB; bigger files are made by scripts or fetched by key. `pack` writes `bundle.zip` and `manifest.json` (code/
+  manifest.schema.json; at most 300 files, 200 MB, plain relative paths, no links; multipart upload above 16 MB).
+- **The sandbox.** code_service (user `code`) holds the secrets and is the only process on a network: `code-net`,
+  internal, reaching only NATS and the object store. Every script and the stills browser run in the sibling container
+  `code-exec`: no network at all, no secrets, read-only root, every capability dropped but those its small agent needs
+  (SETUID, SETGID, CHOWN, FOWNER, KILL), the agent answering code_service on a Unix socket in a 0700 folder of the
+  shared work volume. A job runs as its slot's user (`job0`…`job7`) with no new privileges, no capabilities and a
+  cleared environment (`PATH`, `HOME`, `LANG`), in `/work/<slot>/<run_id>/` (0700, its own). Per job: 2 CPU cores,
+  300 s of CPU and 600 s wall per script, 2 GB of memory (its processes' RSS, killed past it), 128 processes, no core
+  files, 200 MB a file, 1 GB a folder (`Disk cap`), one script at a time; its folder is dropped at the end, on Stop,
+  or after 1 h idle, and its processes killed before its slot is reused. The tool set is pre-installed (Python with
+  numpy, pandas, pillow, shapely, scipy, fonttools; Node with esbuild; ffmpeg); nothing is installed at run time.
+  Stills: Chromium (SwiftShader) as the job's user, the page served on `https://bundle.helm/` by route fulfil, every
+  other request aborted, as the render (Code shots).
+- **Its identities**: NATS user `code` (subscribes `code.ws.*`, publishes nothing but replies); object store user
+  `code` (policy `code`: get and put under `u/*/code/*` only; no list, no delete).
+- **Style packs** (plugin kind `code-styles`, plugins/manifest.schema.json `codeStyle`): static files only, under
+  `styles/<name>/` (`GUIDE.md`, `index.html` and its `.js`/`.css`, `thumb.webp`, `fonts/`, `assets/`); at most 400
+  files and 60 MB, plain relative names, no links. Studio scans the built-in `plugins/` (phase 2; `~/.helm/plugins`
+  in phase 5); the built-in `code-styles` pack is on from its first scan, an admin may turn it off.
+  `GET /v1/studio/code/styles` lists the styles of the packs that are on; a run's `style` (`<pack>/<name>@<version>`)
+  must name one (`Style is off: Plugins`); its `options` are checked against the style's (`Options: <name> <reason>`).
+  The workspace reads packs from the plugin folders, mounted read-only, the version checked against the request.
+- **HTTP**: `Run.code`, `RunPlan.code` (`write_s`, `render_s`, `tokens`, `budget`, `workers`, `peak_gb`, `fits`),
+  `Take.code`, `GET /v1/studio/takes/{take_id}/code` (the manifest and the zip signed for 10 min; 422 `Not a code
+  shot`); another user's run or take is 404.
+- **Errors**, `{"detail"}`: `Style is off: Plugins`, `Options: <name> <reason>`, `No render runner: start
+  helmstudio on the Mac`, `3D needs a GPU host`, `Over 20 min`, `Writer is remote: remote is off`, `Writer can't use
+  tools: pick another model`, `Script: <first line>`, `Page error: <first line>`, `Token budget spent`.
 
 ## Video (API 1.11, M4 stage A; 1.12, M4 stage B)
 

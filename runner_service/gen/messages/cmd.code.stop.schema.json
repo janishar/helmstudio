@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helmstudio.local/contracts/messages/cmd.code.stop.schema.json",
+  "title": "studio → pipelines: stop a code shot before its render",
+  "description": "API 1.137. On `cmd.code.stop` (Nats-Msg-Id `<run_id>:stop`) when a held code run is cancelled (writing, fixing or waiting at the stills): pipelines stops the agent, asks the workspace to `drop` the run's folder (its scripts killed) and publishes nothing more for it. During the render the runner is stopped as any run (KV cancels).",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "cmd.code.stop"
+    },
+    "version": {
+      "const": 1
+    },
+    "job_id": {
+      "$ref": "defs.schema.json#/$defs/uuid",
+      "description": "the code run's id"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id"
+      ],
+      "properties": {
+        "run_id": {
+          "$ref": "defs.schema.json#/$defs/uuid",
+          "description": "= envelope job_id"
+        }
+      }
+    }
+  }
+}
