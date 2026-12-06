@@ -2,12 +2,25 @@
 action given its take directly) joins that take's stack (`stack_id`); a run given a take as a reference (the fake echo
 workflow's `echo.refs`, offered for no action) stays alone; `stack=true` lists one cover per stack with
 `stack.count`, filters apply to members first, pages follow their own cursor; `stack_id` lists the members;
-`cover: true` makes the cover; another user's stack is empty."""
+`cover: true` makes the cover; another user's stack is empty. Name stacks (API 1.138; contracts/README.md, Name
+stacks): `group=name` lists one cover per name group with `stack.name`; `name_key` lists a group's members exactly."""
 
 import uuid
 
 import pytest
-from helpers import QUICK, STUDIO, all_takes, new_session, ok, ref, start_run, take_of_run, wait_run
+from helpers import (
+    QUICK,
+    STUDIO,
+    all_takes,
+    new_session,
+    ok,
+    png_bytes,
+    ref,
+    start_run,
+    take_of_run,
+    upload,
+    wait_run,
+)
 
 TOKEN = uuid.uuid4().hex[:12]  # a word only this module's prompts contain
 MUSIC, REPAINT = "echo-music", "echo-repaint"
@@ -100,7 +113,13 @@ def test_members_and_cover(api, made):
 
 
 def test_bad_params_and_isolation(api, api_b, made):
-    for params in ({"stack": "maybe"}, {"stack_id": "not-a-uuid"}):
+    for params in (
+        {"stack": "maybe"},
+        {"stack_id": "not-a-uuid"},
+        {"group": "maybe"},  # API 1.138
+        {"group": "name", "stack": "true"},  # the two groupings are never sent together
+        {"name_key": "x" * 201},
+    ):
         r = api.get(f"{STUDIO}/takes", params=params)
         assert r.status_code == 422, f"{params}: {r.status_code} {r.text}"
     # a cursor of the plain list is not one of stacks
@@ -109,3 +128,32 @@ def test_bad_params_and_isolation(api, api_b, made):
     assert r.status_code == 422
     assert all_takes(api_b, stack_id=made["first"]["id"]) == []
     assert all_takes(api_b, stack_id=made["first"]["id"], stack="true") == []
+
+
+@pytest.fixture(scope="module")
+def names(api, anon) -> dict:
+    """Uploads whose titles stack by name (API 1.138): shot_01 ×3 (`_v2`, ` final`) and shot_10 alone."""
+    return {
+        "one": upload(api, anon, png_bytes(8, 8), filename=f"{TOKEN} shot_01.png"),
+        "v2": upload(api, anon, png_bytes(9, 9), filename=f"{TOKEN} shot_01_v2.png"),
+        "fin": upload(api, anon, png_bytes(10, 10), filename=f"{TOKEN} shot_01 final.png"),
+        "ten": upload(api, anon, png_bytes(11, 11), filename=f"{TOKEN} shot_10.png"),
+    }
+
+
+def test_name_stacks(api, names):
+    page = ok(api.get(f"{STUDIO}/takes", params={"q": TOKEN, "kind": "image", "group": "name"}))
+    # one cover per name group, newest member first: shot_10 alone, then the shot_01 stack
+    assert [(t["id"], t["stack"]) for t in page["takes"]] == [
+        (names["ten"]["id"], {"count": 1, "name": f"{TOKEN} shot_10"}),
+        (names["fin"]["id"], {"count": 3, "name": f"{TOKEN} shot_01"}),
+    ]
+    # name_key lists one name stack's members exactly: no near match (shot_10), newest first
+    members = ok(
+        api.get(f"{STUDIO}/takes", params={"name_key": f"{TOKEN} shot_01", "kind": "image"})
+    )
+    assert [t["id"] for t in members["takes"]] == [
+        names["fin"]["id"],
+        names["v2"]["id"],
+        names["one"]["id"],
+    ]

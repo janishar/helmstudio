@@ -3270,6 +3270,13 @@
         "type": "boolean",
         "description": "the Stack toggle: a take's versions and seeds as one item"
        },
+       "group": {
+        "enum": [
+         "none",
+         "name"
+        ],
+        "description": "the Names switch: group by name (API 1.138)"
+       },
        "stack_id": {
         "type": "string",
         "format": "uuid",
@@ -3573,6 +3580,11 @@
      ]
     },
     "stack.open": {
+     "on": [
+      "take"
+     ]
+    },
+    "stack.unstack": {
      "on": [
       "take"
      ]

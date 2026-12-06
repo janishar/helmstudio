@@ -24,12 +24,18 @@ export type Filter = {
   order?: "newest" | "oldest" | "starred" | "name";
   /** API 1.126: one item per stack (the Stack toggle) */
   stack?: boolean;
+  /** API 1.138: one item per name group (the Names switch); sent instead of `stack` */
+  group?: "none" | "name";
   /** API 1.126: an opened stack, its members */
   stack_id?: string;
+  /** API 1.138: an opened name stack, its members (the takes whose title stacks on this key) */
+  name_key?: string;
 };
 
 /** The Stack toggle's key (plan 49: on by default, remembered per viewer). */
 export const STACK_KEY = "helm.gallery.stack";
+/** The Names switch's key (API 1.138: off by default, remembered per viewer). */
+export const NAMES_KEY = "helm.gallery.names";
 
 /** The list query for a filter, a search text and a page cursor: only what is set (a blank search is none). */
 export function takeQuery(f: Filter, q: string, cursor?: string | null) {
@@ -42,8 +48,10 @@ export function takeQuery(f: Filter, q: string, cursor?: string | null) {
     ...(f.batch_id && { batch_id: f.batch_id }),
     ...(f.place && { place: f.place }),
     ...(f.order && f.order !== "newest" && { order: f.order }),
-    ...(f.stack && { stack: true }),
+    ...(f.group && f.group !== "none" && { group: f.group }),
+    ...(f.stack && !(f.group && f.group !== "none") && { stack: true }),
     ...(f.stack_id && { stack_id: f.stack_id }),
+    ...(f.name_key && { name_key: f.name_key }),
     ...(text && { q: text }),
     ...(cursor && { cursor }),
   };

@@ -510,6 +510,14 @@ describe("stacks (API 1.126)", () => {
     expect(takeQuery({ stack: true, stack_id: "s" }, "")).toEqual({ stack: true, stack_id: "s" });
     expect([stackCount(a), stackCount(b), stackCount(take())]).toEqual([2, 0, 0]);
   });
+  it("the query sends group=name instead of stack (API 1.138)", () => {
+    expect(takeQuery({ group: "name", stack: true }, "")).toEqual({ group: "name" });
+    expect(takeQuery({ group: "none", stack: true }, "")).toEqual({ stack: true });
+    expect(takeQuery({ name_key: "shot_01", kind: "image" }, "")).toEqual({
+      kind: "image",
+      name_key: "shot_01",
+    });
+  });
   it("a new version leaves its stack's tile to be read again, else goes after its original", () => {
     const made = take({ id: "m", stack_id: "s" });
     expect(joinStack([b, a], made, "a")).toEqual([b, a]);

@@ -37,18 +37,19 @@ export const stored = {
   },
 };
 
-/** A flag on by default whose "off" is remembered in this browser ("0"): the side panels and the settings drawer.
- * Returns the flag, its setter (remembered) and a setter for this visit only. */
-export function useStoredFlag(key: string) {
+/** A flag on by default whose "off" is remembered in this browser ("0"): the side panels and the settings drawer;
+ * with `on` false it is off by default and its "on" is remembered ("1"). Returns the flag, its setter (remembered)
+ * and a setter for this visit only. */
+export function useStoredFlag(key: string, on = true) {
   const saved = useSyncExternalStore(
     noSubscribe,
-    () => stored.get(key) !== "0",
-    () => true,
+    () => (on ? stored.get(key) !== "0" : stored.get(key) === "1"),
+    () => on,
   );
   const [set, setOnly] = useState<boolean | null>(null);
-  const save = (on: boolean) => {
-    setOnly(on);
-    stored.set(key, on ? "1" : "0");
+  const save = (v: boolean) => {
+    setOnly(v);
+    stored.set(key, v ? "1" : "0");
   };
   return [set ?? saved, save, setOnly as (on: boolean) => void] as const;
 }

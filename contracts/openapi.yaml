@@ -1099,7 +1099,9 @@ paths:
         first, each part newest first), `name` (the title, case-insensitively, then newest first). A cursor belongs to
         its order: one from another order is 422. From 1.126 `stack=true` lists one item per stack, its cover with
         `stack` (contracts/README.md, Stacks); a cursor belongs to its `stack` too. From 1.126 `place` and
-        `source=magic` (contracts/README.md, Places).
+        `source=magic` (contracts/README.md, Places). From 1.138 `group=name` lists one item per name group — takes
+        whose titles match once their version or take marker is removed, and `name_key` lists one name group's members
+        exactly (contracts/README.md, Name stacks).
       parameters:
         - {name: kind, in: query, required: false, schema: {type: string, enum: [image, video, audio, music, sound, voice]}, description: 'a take kind, or from 1.79 a sound class: audio takes of that class (`Take.sound`; contracts/README.md, Music and sound)'}
         - {name: source, in: query, required: false, schema: {type: string, enum: [create, upload, pipeline, import, export, frame, tool, bake, magic]}, description: 'a TakeSource; from 1.126 `magic` (a filter only, no take has it): the takes of a Magic board''s runs and its baked clips (`bake`), and `create` leaves those runs'' takes out (contracts/README.md, Places)'}
@@ -1110,6 +1112,8 @@ paths:
         - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}, description: 'text search over title, prompt and (from 1.27) element handles, workflow and model; blank = no filter'}
         - {name: order, in: query, required: false, schema: {type: string, enum: [newest, oldest, starred, name], default: newest}, description: 'from 1.44: the Gallery''s sort'}
         - {name: stack, in: query, required: false, schema: {type: boolean, default: false}, description: 'from 1.126: true = one item per stack: its cover, with `stack.count` the members that match (contracts/README.md, Stacks)'}
+        - {name: group, in: query, required: false, schema: {type: string, enum: [none, name], default: none}, description: 'from 1.138: `name` = one item per **name group** — takes of one kind whose titles match once their trailing version or take marker is removed (`_v2`, ` v3`, `-final`, ` final`, `_001`, `(1)`, `copy`, `take 2`), spaces and case ignored — its cover with `stack.count` and `stack.name`; `none` (default) groups nothing. Sent instead of `stack` (contracts/README.md, Name stacks)'}
+        - {name: name_key, in: query, required: false, schema: {type: string, maxLength: 200}, description: 'from 1.138: only the takes whose title stacks on this name — one name stack''s members, listed exactly, no near matches (the value is a member''s `stack.name`; the rule normalises both sides); sent when a name stack is opened, with its `kind` (contracts/README.md, Name stacks)'}
         - {name: stack_id, in: query, required: false, schema: {type: string, format: uuid}, description: 'from 1.126: only the members of this stack (`Take.stack_id`); unknown or another user''s matches nothing'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
@@ -6494,6 +6498,7 @@ components:
       additionalProperties: false
       properties:
         count: {type: integer, minimum: 1, description: 'its members that match the list''s filters, the cover included'}
+        name: {type: string, maxLength: 200, description: 'from 1.138, with `group=name`: the shared name the group stacks on — its members'' titles with their trailing version or take marker removed (contracts/README.md, Name stacks)'}
     TakePlace:
       type: object
       description: 'From 1.126 (contracts/README.md, Places): where a take was made.'

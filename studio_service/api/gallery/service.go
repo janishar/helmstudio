@@ -110,25 +110,31 @@ type Filter struct {
 	Stack                            bool     // API 1.126: one item per stack, its cover
 	StackID                          string   // API 1.126: only this stack's members
 	Place                            string   // API 1.126: only this place's takes (a session, a board or a batch)
+	Group                            string   // API 1.138: name = one item per name stack, its cover; "" groups nothing
+	NameKey                          string   // API 1.138: only the takes whose NameKey(title) equals this (a name stack's members)
 	After                            *cursor
 	Limit                            int
 }
 
 // cursor is the last take of a page: the next page starts after it. Order is the page's order (a newest cursor keeps
 // the format of before 1.44); Starred and Name are the sort keys of starred and name. Stack (API 1.126): a page of
-// stacks, whose ID is the last stack_id and CreatedAt, Starred and Name that stack's sort keys.
+// stacks, whose ID is the last stack_id and CreatedAt, Starred and Name that stack's sort keys. Group (API 1.138): a
+// page of name stacks, whose Name and Kind are the last one's (its NameKey and kind; no ID) and CreatedAt and Starred
+// its sort keys.
 type cursor struct {
 	CreatedAt time.Time `json:"at"`
-	ID        string    `json:"id"`
+	ID        string    `json:"id,omitempty"`
 	Order     string    `json:"order"`
 	Starred   bool      `json:"starred,omitempty"`
 	Name      string    `json:"name,omitempty"`
 	Stack     bool      `json:"stack,omitempty"`
+	Group     string    `json:"group,omitempty"`
+	Kind      string    `json:"kind,omitempty"`
 }
 
 // encode makes the opaque next_cursor.
 func (c cursor) encode() string {
-	if c.Order == "newest" && !c.Stack {
+	if c.Order == "newest" && !c.Stack && c.Group == "" {
 		return base64.RawURLEncoding.EncodeToString([]byte(c.CreatedAt.UTC().Format(time.RFC3339Nano) + "|" + c.ID))
 	}
 	data, _ := json.Marshal(c)
@@ -140,8 +146,16 @@ func decodeCursor(text string) (*cursor, bool) {
 	raw, err := base64.RawURLEncoding.DecodeString(text)
 	if err == nil && strings.HasPrefix(string(raw), "{") {
 		var c cursor
-		ok := json.Unmarshal(raw, &c) == nil && utility.IsUUID(c.ID) && (slices.Contains(takeOrders[1:], c.Order) ||
-			c.Stack && c.Order == "newest")
+		ok := json.Unmarshal(raw, &c) == nil && (slices.Contains(takeOrders[1:], c.Order) ||
+			(c.Stack || c.Group != "") && c.Order == "newest")
+		switch c.Group {
+		case "":
+			ok = ok && utility.IsUUID(c.ID)
+		case "name":
+			ok = ok && !c.Stack && c.ID == "" && slices.Contains([]string{"image", "video", "audio"}, c.Kind)
+		default:
+			ok = false
+		}
 		return &c, ok
 	}
 	stamp, id, found := strings.Cut(string(raw), "|")
@@ -165,9 +179,9 @@ var takeSources = []string{"create", "upload", "pipeline", "import", "export", "
 // boardSession is whether takes aliased t ran in a Magic board's session (API 1.126).
 const boardSession = `EXISTS (SELECT 1 FROM magic_boards m WHERE m.session_id = t.session_id)`
 
-// ParseFilter reads kind, source, starred, session_id, batch_id, place, q, order, stack, stack_id, cursor and limit;
-// the second result is the 422 detail. sessionParam false ignores session_id, batch_id, place, order, stack and
-// stack_id (GET /sessions/{id}/takes sets the session from the path).
+// ParseFilter reads kind, source, starred, session_id, batch_id, place, q, order, stack, stack_id, group, name_key,
+// cursor and limit; the second result is the 422 detail. sessionParam false ignores session_id, batch_id, place,
+// order, stack, stack_id, group and name_key (GET /sessions/{id}/takes sets the session from the path).
 func ParseFilter(query url.Values, sessionParam bool) (Filter, string) {
 	filter := Filter{Limit: 60, Kind: query.Get("kind"), Source: query.Get("source")}
 	if !slices.Contains(takeKinds, filter.Kind) {
@@ -227,11 +241,25 @@ func ParseFilter(query url.Values, sessionParam bool) (Filter, string) {
 			return filter, "stack_id must be a uuid"
 		}
 	}
+	if text := query.Get("group"); sessionParam && text != "" { // API 1.138
+		if text != "none" && text != "name" {
+			return filter, "group must be none or name"
+		}
+		if filter.Group = strings.TrimPrefix(text, "none"); filter.Group != "" && filter.Stack {
+			return filter, "group and stack are separate groupings; send one of them"
+		}
+	}
+	if text := query.Get("name_key"); sessionParam && text != "" { // API 1.138: a name stack's members
+		if utf8.RuneCountInString(text) > 200 {
+			return filter, "name_key must be at most 200 characters"
+		}
+		filter.NameKey = text
+	}
 	if text := query.Get("cursor"); text != "" {
 		var ok bool
 		if filter.After, ok = decodeCursor(text); !ok {
 			return filter, "cursor is not a next_cursor"
-		} else if filter.After.Order != filter.Order || filter.After.Stack != filter.Stack {
+		} else if filter.After.Order != filter.Order || filter.After.Stack != filter.Stack || filter.After.Group != filter.Group {
 			return filter, "cursor belongs to another order"
 		}
 	}
@@ -288,6 +316,9 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 	if filter.StackID != "" {
 		where(`t.stack_id = $?`, filter.StackID)
 	}
+	if filter.NameKey != "" { // API 1.138: one name stack's members, exactly (contracts/README.md, Name stacks)
+		where(nameKeySQL+` = `+nameKeyArgSQL, filter.NameKey, filter.NameKey)
+	}
 	for _, word := range filter.Words {
 		pattern := "%" + likeEscaper.Replace(word) + "%"
 		handle := "%" + likeEscaper.Replace(strings.TrimPrefix(word, "@")) + "%"
@@ -298,6 +329,9 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 	}
 	if filter.Stack {
 		return s.stacks(ctx, caller, filter, conds, args)
+	}
+	if filter.Group == "name" {
+		return s.names(ctx, caller, filter, conds, args)
 	}
 	order := `t.created_at DESC, t.id DESC`
 	if after := filter.After; after != nil {

@@ -1001,6 +1001,32 @@ A take's versions and seeds show as one Gallery item (owner: "versions and seeds
 - **The Assistant and helm mcp**: `search_takes` takes `stack_id` (a take's versions); every take they read carries
   its `stack_id`.
 
+## Name stacks (API 1.138; board docs/mock/GalleryNameStacks.dc.html; owner: "gallery stack by file name if similarity is very much in name"; normative)
+
+A second, separate grouping: takes whose **names** are nearly the same show as one Gallery item, whatever made them.
+
+- **The rule**, read when the list is asked for (`GET /v1/studio/takes?group=name`), never stored: two takes stack when
+  their titles match once a **trailing version or take marker** is removed — `_v2`, ` v3`, `-final`, ` final`, `_001`,
+  `(1)`, `copy`, `take 2` — and spaces and case are ignored. A marker is stripped as often as it stacks up
+  (`shot_01_v2_final` → `shot_01`). `shot_01` and `shot_10` do **not** stack: a bare digit run is not a marker, only
+  one of three digits or more (`_001`) is. Takes of another kind never stack (an image named `shot_01` is alone beside
+  a video of the same name).
+- **`group=name`**: the filters (and `q`) apply to members first; each group with a member that matches is one item,
+  its **cover** (the newest starred one, else the newest) with `stack: {count, name}` — `name` the shared name, the
+  group's title with its marker removed. Groups are ordered by their newest matching member (`oldest`: their oldest;
+  `starred`: one with a starred member first; `name`: the shared name), then by the shared name. A cursor belongs to
+  its order and its `group`.
+- **`group` is sent instead of `stack`**, never with it: the two groupings are separate switches in the Gallery.
+- **Members**: a name stack's members are listed exactly by `GET /v1/studio/takes?name_key=<name>` — the takes whose
+  title stacks on that name (the value is a member's `stack.name`; the rule normalises both sides), the list's
+  filters and order applying to them, no near matches (`shot_01`'s group never lists `shot_010`). The Gallery opens a
+  name stack with it and its kind.
+- **The Gallery**: a Names switch (next to Stack) sends `group=name`. A name stack's tile is its cover with `×N` and
+  the two offset edges, and under it the **shared name**, not the cover's own title. Double-click, Enter or `×N` opens
+  it with a "Stack · <name>" chip; × or Esc goes back. Its menu adds Open stack (`stack.open`) and Unstack
+  (`stack.unstack`, the switch off) before the take's usual rows.
+- **The Assistant and helm mcp**: `search_takes` takes `group` (`name`), as `filter` does.
+
 ## Places (API 1.126; plan 49 phase 3, board docs/mock/Gallery2.dc.html frames 1, 3, 4 and 5; owner 2026-11-30; normative)
 
 Where a take was made, so every take says it (the Gallery's second line, place · time).
