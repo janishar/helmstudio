@@ -3,7 +3,8 @@ registry values equal the canonical fixtures; the chunk plan, the worker count a
 numbers; a bundle key outside the owner's prefix, a broken or changed bundle and a video input are refused before
 anything is drawn; the fake echo/code draws two chunks through the real chunk store (core.chunks), reports chunk
 progress on the contract, resumes after a failed chunk with only the missing one and draws a changed chunk again,
-muxes the music; an `options` value is a flat map; a clip on disk reaches the output node as a file.
+deletes the stored chunks once joined, refuses to fill the disk, muxes the music; chunks stored from many threads
+keep a whole index; an `options` value is a flat map; a clip on disk reaches the output node as a file.
 test_code_render.py draws real pages (the code env)."""
 
 import io
@@ -61,7 +62,8 @@ def test_the_echo_code_node_has_the_render_nodes_params_and_phases():
         (1440, 24, 6, [240] * 6),  # 60 s on 6 workers: 10 s each
         (100, 25, 2, [50, 50]),
         (73, 24, 1, [73]),  # one worker: the whole shot, under 30 s
-        (1450, 24, 1, [720, 720, 10]),  # the last one takes the rest
+        (1450, 24, 1, [725, 725]),  # split evenly: no 10-frame tail
+        (97, 24, 2, [48, 49]),  # nor a 1-frame one
     ],
 )
 def test_the_chunk_plan(frames, fps, workers, sizes):
@@ -113,6 +115,13 @@ def link(name: str) -> zipfile.ZipInfo:
 PAGE = {"index.html": b"<script>window.DUR=4;window.render=()=>{};window.READY=true</script>"}
 
 
+def crc_broken() -> bytes:
+    """A bundle whose page fails its CRC when read (the sizes and the manifest still match)."""
+    data = bundle(PAGE)
+    i = data.index(PAGE["index.html"])
+    return data[:i] + b"X" + data[i + 1 :]
+
+
 @pytest.mark.parametrize(
     ("data", "why"),
     [
@@ -129,6 +138,7 @@ PAGE = {"index.html": b"<script>window.DUR=4;window.render=()=>{};window.READY=t
         (bundle(PAGE, manifest(PAGE, inputs=[{"take_id": "1b4e28ba-2fa1-41d2-883f-0016d3cca427", "path": "in/v",
                                               "kind": "video", "key": f"u/{OWNER}/code/x/in/v.mp4"}])),
          "video inputs come in a later version"),
+        (crc_broken(), "Bundle broken: BadZipFile"),
     ],
 )  # fmt: skip
 def test_a_broken_or_changed_bundle_is_refused(data, why, tmp_path):
@@ -158,10 +168,7 @@ def test_echo_code_draws_two_chunks_through_the_store_and_reports_them():
     assert v["frames"] == 96 and v["fps"] == 24 and v["poster"].size == (1280, 720) and not v["has_audio"]
     assert media.probe(Path(v["path"]))["frames"] == 96
     prefix = f"u/{OWNER}/code/{RUN}/chunks/"
-    assert sorted(k for k in ctx.store.objects if k.startswith(prefix)) == [prefix + "1.mp4", prefix + "2.mp4",
-                                                                            prefix + "index.json"]  # fmt: skip
-    index = json.loads(ctx.store.objects[prefix + "index.json"][0])
-    assert [d["k"] for d in index["done"]] == [1, 2]
+    assert [k for k in ctx.store.objects if k.startswith(prefix)] == []  # deleted once joined: the take is the copy
     last = ctx.events[-1]  # every event passed evt.run.progress (codeshot.Ctx)
     assert last["chunk"] == {"k": 2, "of": 2} and last["step"] == last["of"] == 96
     assert last["phase"] == "render chunk 2/2 · 96/96" and last["phase_id"] == "render"
@@ -183,24 +190,59 @@ def test_a_failed_chunk_fails_the_run_and_a_retry_draws_only_the_missing_one(mon
 
 def test_a_changed_stored_chunk_is_drawn_again(monkeypatch):
     ctx = Ctx()
-    echo(ctx)
+    with pytest.raises(RunError):
+        echo(ctx, fail_chunk=2)  # chunk 1 stored
     key = f"u/{OWNER}/code/{RUN}/chunks/1.mp4"
     ctx.store.objects[key] = (b"not the chunk", "video/mp4")
     drawn = []
     real = subprocess.run
     monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: (drawn.append(cmd), real(cmd, **kw))[1])
     assert echo(ctx)["video"]["frames"] == 96
-    assert sum(1 for c in drawn if "lavfi" in c) == 1
-    assert ctx.store.objects[key][0] != b"not the chunk"
+    assert sum(1 for c in drawn if "lavfi" in c) == 2  # both: the changed one and the one never stored
 
 
-def test_another_layout_draws_every_chunk_again():
+def test_another_layout_draws_every_chunk_again(monkeypatch):
     ctx = Ctx()
-    echo(ctx)
-    first = dict(ctx.store.objects)
+    with pytest.raises(RunError):
+        echo(ctx, fail_chunk=2)  # chunk 1 stored for 96 frames
+    drawn = []
+    real = subprocess.run
+    monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: (drawn.append(cmd), real(cmd, **kw))[1])
     echo(ctx, frames=120)  # a new length: another fingerprint
+    assert sum(1 for c in drawn if "lavfi" in c) == 2
+
+
+def test_chunks_stay_when_the_store_may_not_delete(monkeypatch):
+    ctx = Ctx()
+
+    async def denied(keys):
+        raise OSError("AccessDenied")
+
+    monkeypatch.setattr(ctx.store, "delete", denied)
+    assert echo(ctx)["video"]["frames"] == 96  # the shot is not failed for it
+    assert f"u/{OWNER}/code/{RUN}/chunks/index.json" in ctx.store.objects
+
+
+def test_a_full_disk_fails_the_join_before_writing(monkeypatch):
+    monkeypatch.setattr(chunks, "SPARE", 1 << 50)  # a petabyte kept spare: no disk has room
+    with pytest.raises(RunError, match="Disk full"):
+        echo(Ctx())
+
+
+def test_chunks_stored_from_many_threads_keep_a_whole_index(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    ctx = Ctx()
+    ch = chunks.Chunks(ctx, [range(2 * i, 2 * i + 2) for i in range(16)], 24, "f", tmp_path)
+    media.ffmpeg(["-f", "lavfi", "-i", "testsrc2=s=64x64:r=24", "-frames:v", "2", *chunks.x264(24, 64, 64),
+                  str(tmp_path / "one.mp4")])  # fmt: skip
+    for k in range(1, 17):
+        ch.file(k).write_bytes((tmp_path / "one.mp4").read_bytes())
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(ch.store, range(1, 17)))
     index = json.loads(ctx.store.objects[f"u/{OWNER}/code/{RUN}/chunks/index.json"][0])
-    assert index != json.loads(first[f"u/{OWNER}/code/{RUN}/chunks/index.json"][0])
+    assert [d["k"] for d in index["done"]] == list(range(1, 17))
+    assert ch.frames_done() == 32
 
 
 def test_stop_ends_the_render():

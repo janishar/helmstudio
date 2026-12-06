@@ -1,0 +1,11 @@
+<!doctype html>
+<!-- A memory bomb during setup: ArrayBuffers (outside the JS heap cap) filled 128 MB at a time, READY never set; the
+     memory watch must stop it before the READY cap. -->
+<html><body><script>
+window.DUR = 4; window.render = () => {};
+const kept = [];
+const grow = setInterval(() => {
+  if (kept.length >= 32) return clearInterval(grow);  // 4 GB at most
+  kept.push(new Uint8Array(128 << 20).fill(kept.length + 1));
+}, 50);
+</script></body></html>

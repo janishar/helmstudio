@@ -458,8 +458,8 @@ In `contracts/tools/catalog.json`, served by studio, surfaces `assistant` and `m
 | # | Phase | Hours | Ships | Gates |
 |---|---|---|---|---|
 | 0 | **Spike** (done 2026-12-06 night, ~3 h: [poc](../research/code-shots-poc.md)): a 2D and a 3D test page at 1080p24 and 4K60 on the Mac with Metal, workers 1–12, capture and encoder variants, 30 s chunks joined clean, determinism; SwiftShader stills in a slim container; bubblewrap refused by OrbStack's seccomp → `code-exec`; escape tries by hand; `sandbox-exec` dropped; pins checked | 3 | numbers for the formulas and workers, the pins, `code-exec` | none (no repo code) |
-| 1 | **Render path, dark** (built 2026-12-06 night, API 1.136; the dispatcher's code lane left open, see Calls made while building): contract (manifest with the size, fps and length enums, page contract, `code` family fixtures on env `code`, `optionsValue`, phases, chunk progress), the `code` env (`envs/code`, `make runner-code`, NATS user, health port, desktop/stack.json and the Mac app's bundle, memory gate with a third env), the `code` pack (fetch, check, chunks, workers, encode, join, mux, resume, caps, progress, Stop, the Mac egress locks), `echo-code`, goldens and escape tests (the spike's `escape.html` as the seed); studio leaves `code` out of Create's picker | 25 | a bundle in object storage renders to a take, in chunks, resumable (tests only) | runner `make test lint`, desktop tests, contracts-check, contract tests for runs |
-| 2 | **Workspace and agent, API**: code_service and its `code-exec` sibling (two containers, tool set, the exec agent on a Unix socket, job users and caps, its NATS user and S3 identity, ops incl. `run`, stills, multipart pack), plugin kind `code-styles` (manifest schema, scan of the built-in `plugins/` only) with Cutline, pipelines' agent loop (segments for long shots, scaled budget and call caps, egress entry), video inputs (frames cut in the workspace and on the runner), studio's input copy, hold (held state), projector and release, `cmd/evt.code.*`, `Run.code`, `Take.code`, `RunPlan.code`, `GET …/code/styles`, `…/runs/{id}/code`, `…/takes/{id}/code`; `code_styles`, `make_code_shot`, `code_shot_go` for the Assistant and helm mcp | 48 | code shots from the Assistant and helm mcp | code, pipelines, studio, runner `make test lint`; contracts-check; new contract tests; script escape tests; full `make test` at the end |
+| 1 | **Render path, dark** (built 2026-12-06 night, API 1.136; the dispatcher's code lane moved to phase 2's first item, see Calls made while building): contract (manifest with the size, fps and length enums, page contract, `code` family fixtures on env `code`, `optionsValue`, phases, chunk progress), the `code` env (`envs/code`, `make runner-code`, NATS user, health port, desktop/stack.json and the Mac app's bundle, memory gate with a third env), the `code` pack (fetch, check, chunks, workers, encode, join, mux, resume, caps, progress, Stop, the Mac egress locks), `echo-code`, goldens and escape tests (the spike's `escape.html` as the seed); studio leaves `code` out of Create's picker | 25 | a bundle in object storage renders to a take, in chunks, resumable (tests only) | runner `make test lint`, desktop tests, contracts-check, contract tests for runs |
+| 2 | **Workspace and agent, API**: first the dispatcher's code lane (a code run beside another env, its own reservation in the memory gate; `simulate` and the dispatch fixtures), then code_service and its `code-exec` sibling (two containers, tool set, the exec agent on a Unix socket, job users and caps, its NATS user and S3 identity, ops incl. `run`, stills, multipart pack), plugin kind `code-styles` (manifest schema, scan of the built-in `plugins/` only) with Cutline, pipelines' agent loop (segments for long shots, scaled budget and call caps, egress entry), video inputs (frames cut in the workspace and on the runner), studio's input copy, hold (held state), projector and release, `cmd/evt.code.*`, `Run.code`, `Take.code`, `RunPlan.code`, `GET …/code/styles`, `…/runs/{id}/code`, `…/takes/{id}/code`; `code_styles`, `make_code_shot`, `code_shot_go` for the Assistant and helm mcp | 48 | code shots from the Assistant and helm mcp | code, pipelines, studio, runner `make test lint`; contracts-check; new contract tests; script escape tests; full `make test` at the end |
 | 3 | **Create**: board frames 1–4; Code in the picker (the phase 1 filter removed; greyed with the reason when no renderer), style tiles, options with sets and rules, chips to 4K, 60 fps and 20 min, text fields, inputs, Stills first default, stills strip, phase chips with chunks, cost line with render time; design system | 17 | Code in Create | web `make test lint`; browser check on the test stack |
 | 4 | **Edit**: `…/takes/{id}/code-edit`, the Edit dialog, `take.code_edit` and `take.code_download`, Gallery detail, `edit_code_shot`; menus board frame | 8 | Edit and Download code | studio, web, pipelines; contract tests touched |
 | 5 | **Style packs as plugins, the other four styles**: `code-styles` packs from `~/.helm/plugins` (folder, `.zip`), Plugins page rows; Brushtale, Hand Crank, Foldstage, Tabletop (guide, starter, thumb, options) with a golden each | 16 | five styles; packs you can add | studio, web; contracts-check; pack goldens |
@@ -631,11 +631,38 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
     runner's child processes against the plan + 50 %.
   - **An option name is never a ref value's field** (`take_id`, `key`, `url`, `in`, `out`, `start`, `end`,
     `voice_id`, `lora_id`, `crop`, `item_id`), so a malformed take, range or voice is never read as options.
-  - **Open for the owner: one run per host still holds.** The dispatcher's rule "one run at a time per host, across
-    envs" (contracts/README.md, The dispatcher) is unchanged, so today a code render waits for H3 and H3 waits for it,
-    like any two envs on the Mac. Letting the `code` env run beside another env needs that rule changed (a code lane
-    with its own reservation in the memory gate: studio's dispatcher, the reference `simulate`, the dispatch
-    fixtures). Not done unattended: proposed as the first item of phase 2.
+  - **The code lane is phase 2's first item, not an owner question.** The owner already decided point 6 (code renders
+    "beside the native env, the memory gate deciding"), so it is unbuilt work: the dispatcher's rule "one run at a
+    time per host, across envs" (contracts/README.md, The dispatcher) is still unchanged, so today a code render waits
+    for H3 and H3 waits for it. Phase 2 builds it first: a code lane with its own reservation in the memory gate
+    (studio's dispatcher, the reference `simulate`, the dispatch fixtures).
+
+- **Review of phases 0–1, fixed (2026-12-06 night):**
+  - **Memory watched from launch.** The watch is a task beside the workers: past the plan + 50 % it fails the run
+    (`Too much memory: over <n> GB`) and the workers are cancelled, each closing its browser, during the READY wait and
+    inside a long `render(t)` too (it was read once per frame). Test: a page growing ArrayBuffers (outside the JS heap
+    flag) before READY is stopped in seconds; a normal page stays under the same limit.
+  - **Bit-rate cap and free disk.** Each chunk's x264 is capped at 0.16 bits per pixel per frame (`-maxrate`, 2 s
+    `-bufsize`; about 5× a planned chunk: 80 Mbit/s at 4K60, so a noise page writes at most ~12 GB for 20 min, not
+    100+); before each chunk the disk must hold every worker's chunk at that cap, before the join the chunks' bytes,
+    before the music the clip, each plus 1 GB (`Disk full: …`). The encoder's fingerprint moved to v2 (chunks of a
+    v1 attempt are drawn again).
+  - **Chunks deleted once joined.** After the join (and the music), the stored `chunks/*.mp4` and `index.json` are
+    deleted, best effort (a store key that may not delete, a remote host's, leaves them and logs it). A run that
+    fails for good still leaves its chunks: phase 2's studio sweeps `u/<owner>/code/<run_id>/` when a code run is
+    deleted (with Run.code). Picked over deleting only on run delete: a finished take needs no second copy.
+  - **Code kinds out of the Workflows palette** (`GET …/nodes`), like the workflow list, until phase 3.
+  - **Chunk stores and progress under one lock**, so index writes never land out of order and progress never reads
+    the chunk list while a worker adds to it.
+  - **Stop and the stall watchdog during setup**: the browser fetch and the READY wait are a second at a time, each
+    a cancel point. A broken zip entry (bad CRC, unknown method, encrypted) is `Bundle broken: <reason>`.
+  - **Chunks split evenly** (97 frames on 2 workers: 48 + 49, not 48 + 48 + 1).
+  - **Tests added**: every launch flag taken away (the route rules and the RTC script hold), the projector dropping
+    a foreign chunk key, a real-browser resume drawing only the missing chunk.
+  - **API 1.136 amended in place** (not 1.137): it is unreleased and only on this branch.
+  - **Ops for the owner (prod)**: the prod stack mounts this checkout's `deploy/nats`, which now names
+    `runner_mac_code`; `deploy/secrets-prod/` has no `nats_runner_mac_code_password` yet, so a prod NATS restart
+    outside `make prod` fails until `make prod-secrets` (or `make prod`) runs. Not run unattended.
 
 ## Decided by the owner
 

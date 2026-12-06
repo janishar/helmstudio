@@ -203,6 +203,16 @@ func TestPalette(t *testing.T) {
 	if torch := r.PaletteGroups(t0, "torch"); len(torch) != 2 || torch[1].Nodes[0].Kind != "qwen-image/model" {
 		t.Fatalf("%+v", torch)
 	}
+	for _, group := range groups { // API 1.136: echo/code is published but never offered in the palette
+		for _, node := range group.Nodes {
+			if IsCodeKind(node.Kind) {
+				t.Fatal("a code kind in the palette")
+			}
+		}
+	}
+	if _, ok := palette["echo/code"]; !ok {
+		t.Fatal("the fixture publishes echo/code (the palette map keeps it for validation)")
+	}
 	if !r.PublishesKinds("mac.torch", []string{"prompt", "qwen-image/sample"}) || r.PublishesKinds("mac.torch", []string{"echo/echo"}) {
 		t.Fatal("PublishesKinds")
 	}

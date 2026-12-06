@@ -8,8 +8,11 @@ Runs on the GPU thread or a thread of its own: the object store is reached throu
 
 import hashlib
 import json
+import logging
+import math
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 
 from PIL import Image
@@ -21,6 +24,12 @@ from core.graph import RunError
 MAX_CHUNKS = 64  # evt.run.progress chunk.of
 INDEX = "index.json"
 CHUNK_LIMIT = 4 << 30  # a 30 s 4K60 chunk is ~60 MB; anything near this is not ours
+# the encoder's bit-rate cap, in bits per pixel per frame: about 5x a planned chunk (phase 0: a 30 s 4K60 chunk ~60 MB,
+# 0.032), so a page drawing noise every frame writes at most ~12 GB for 20 min at 4K60, not 100+
+MAX_BPP = 0.16
+SPARE = 1 << 30  # free disk always left over
+
+log = logging.getLogger(__name__)
 
 
 def run_dir(ctx) -> Path:
@@ -38,24 +47,42 @@ def run_dir(ctx) -> Path:
 
 
 def plan(frames: int, fps: int, workers: int) -> list[range]:
-    """The chunks' frame ranges: `clamp(length ÷ workers, 2 s, 30 s)` each (plan 59 phase 0), so a short shot still
-    uses every worker; the last one takes the rest."""
+    """The chunks' frame ranges: about `clamp(length ÷ workers, 2 s, 30 s)` each (plan 59 phase 0), so a short shot
+    still uses every worker; the frames split evenly between them (never a 1-frame tail)."""
     seconds = min(30.0, max(2.0, frames / fps / max(1, workers)))
-    n = max(1, round(seconds * fps))
-    return [range(a, min(a + n, frames)) for a in range(0, frames, n)]
+    count = max(1, round(frames / max(1, round(seconds * fps))))
+    return [range(frames * i // count, frames * (i + 1) // count) for i in range(count)]
 
 
-def x264(fps: int) -> list[str]:
-    """The encoder settings of every chunk (plan 59 phase 0: veryfast, CRF 16, 2 threads, closed GOP of 2 s)."""
-    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-x264-params", "open-gop=0", "-threads", "2",
-            "-g", str(fps * 2), "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709",
-            "-colorspace", "bt709", "-movflags", "+faststart"]  # fmt: skip
+def max_kbps(w: int, h: int, fps: int) -> int:
+    return math.ceil(w * h * fps * MAX_BPP / 1000)
 
 
-def jpeg_encoder(fps: int, out: Path) -> list[str]:
+def max_bytes(w: int, h: int, fps: int, frames: int) -> int:
+    """The most a chunk of `frames` can weigh under the bit-rate cap (+10 % for the VBV buffer and the container)."""
+    return int(max_kbps(w, h, fps) * 125 * frames / fps * 1.1) + (1 << 20)
+
+
+def room(ctx, need: int, where: Path) -> None:
+    """`need` bytes free on `where`'s disk, besides SPARE, or the run fails before writing them."""
+    free = shutil.disk_usage(where).free
+    if free < need + SPARE:
+        raise RunError(f"{ctx.node}: Disk full: {(need + SPARE) / 2**30:.1f} GB needed, {free / 2**30:.1f} GB free")
+
+
+def x264(fps: int, w: int, h: int) -> list[str]:
+    """The encoder settings of every chunk (plan 59 phase 0: veryfast, CRF 16, 2 threads, closed GOP of 2 s), capped
+    at MAX_BPP (a 2 s buffer)."""
+    rate = max_kbps(w, h, fps)
+    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-maxrate", f"{rate}k", "-bufsize", f"{2 * rate}k",
+            "-x264-params", "open-gop=0", "-threads", "2", "-g", str(fps * 2), "-pix_fmt", "yuv420p",
+            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+faststart"]  # fmt: skip
+
+
+def jpeg_encoder(fps: int, w: int, h: int, out: Path) -> list[str]:
     """ffmpeg reading JPEG frames on stdin (a page's screenshots) into one chunk."""
     return [media.FFMPEG or "ffmpeg", "-v", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(fps),
-            "-i", "-", *x264(fps), str(out)]  # fmt: skip
+            "-i", "-", *x264(fps, w, h), str(out)]  # fmt: skip
 
 
 def sha256(path: Path) -> str:
@@ -77,6 +104,7 @@ class Chunks:
         self.frames = sum(len(r) for r in ranges)
         self.done: dict[int, dict] = {}  # k → {k, key, sha256}
         self.drawn = 0  # frames of chunks not done yet, drawn so far (progress)
+        self.lock = threading.RLock()  # workers store and report from threads of their own
 
     def file(self, k: int) -> Path:
         return self.tmp / f"{k}.mp4"
@@ -106,16 +134,19 @@ class Chunks:
         return f"{self.prefix}{k}.mp4"
 
     def listed(self) -> list[dict]:
-        return [self.done[k] for k in sorted(self.done)]
+        with self.lock:
+            return [self.done[k] for k in sorted(self.done)]
 
     def frames_done(self) -> int:
-        return sum(len(self.ranges[k - 1]) for k in self.done) + self.drawn
+        with self.lock:
+            return sum(len(self.ranges[k - 1]) for k in self.done) + self.drawn
 
     def progress(self, k: int) -> None:
         """Step = frames done of the shot; phase `render chunk k/K · n/frames`."""
-        n = self.frames_done()
-        self.ctx.progress(max(1, n), self.frames, f"render chunk {k}/{len(self.ranges)} · {n}/{self.frames}", "render",
-                          chunk={"k": k, "of": len(self.ranges)}, chunks_done=self.listed())  # fmt: skip
+        with self.lock:
+            n = self.frames_done()
+            self.ctx.progress(max(1, n), self.frames, f"render chunk {k}/{len(self.ranges)} · {n}/{self.frames}",
+                              "render", chunk={"k": k, "of": len(self.ranges)}, chunks_done=self.listed())  # fmt: skip
 
     def store(self, k: int) -> None:
         """Chunk k is encoded at file(k): check its frames, store it, then the index, then report it."""
@@ -128,10 +159,19 @@ class Chunks:
             raise RunError(f"{ctx.node}: Chunk {k} failed: {got} of {len(self.ranges[k - 1])} frames")
         digest = sha256(path)
         ctx._call(ctx.store.upload(self._key(k), path, "video/mp4"))
-        self.done[k] = {"k": k, "key": self._key(k), "sha256": digest}
-        index = {"fingerprint": self.fingerprint, "done": self.listed()}
-        ctx._call(ctx.store.put(self.prefix + INDEX, json.dumps(index).encode(), "application/json"))
-        self.progress(k)
+        with self.lock:  # one index write at a time, each listing every chunk stored so far
+            self.done[k] = {"k": k, "key": self._key(k), "sha256": digest}
+            index = {"fingerprint": self.fingerprint, "done": self.listed()}
+            ctx._call(ctx.store.put(self.prefix + INDEX, json.dumps(index).encode(), "application/json"))
+            self.progress(k)
+
+    def drop(self) -> None:
+        """The stored chunks and their index deleted once the shot is joined (the take keeps the only copy); best
+        effort: a host whose store key may not delete leaves them (logged)."""
+        try:
+            self.ctx._call(self.ctx.store.delete([self._key(k) for k in sorted(self.done)] + [self.prefix + INDEX]))
+        except Exception as e:  # noqa: BLE001 - never fails a joined shot
+            log.warning("code chunks of run %s left in the store: %s", self.ctx.run_id, e)
 
     def join(self, out: Path) -> Path:
         """Every chunk joined by stream copy into `out`, its frame count checked."""
@@ -140,6 +180,7 @@ class Chunks:
         if len(self.ranges) == 1:
             self.file(1).replace(out)
         else:
+            room(self.ctx, sum(self.file(k).stat().st_size for k in self.done), self.tmp)
             (self.tmp / "chunks.txt").write_text("".join(f"file '{self.file(k)}'\n" for k in sorted(self.done)))
             r = subprocess.run([media.FFMPEG or "ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i",
                                 str(self.tmp / "chunks.txt"), "-c", "copy", "-movflags", "+faststart", str(out)],
@@ -155,6 +196,8 @@ def mux(video: Path, audio: bytes, seconds: float, tmp: Path) -> Path:
     """The music under the clip: cut to its length, faded out over its last second when the music is longer,
     silence after it when shorter (AAC 192k); the picture copied."""
     src, out = tmp / "music.in", tmp / "shot.music.mp4"
+    if shutil.disk_usage(tmp).free < video.stat().st_size + len(audio) + SPARE:
+        raise RunError("music: Disk full")
     src.write_bytes(audio)
     try:
         longer = media.probe(src)["seconds"] > seconds

@@ -535,7 +535,7 @@ def code(ctx, params: dict, inputs: dict) -> dict:
         r = ranges[k - 1]
         cmd = [media.FFMPEG or "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={w}x{h}:r={fps}",
                "-vf", f"trim=start_frame={r.start}:end_frame={r.stop},setpts=PTS-STARTPTS",
-               *chunks.x264(fps), str(ch.file(k))]  # fmt: skip
+               *chunks.x264(fps, w, h), str(ch.file(k))]  # fmt: skip
         done = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=600)
         if done.returncode:
             raise RunError(f"{ctx.node}: Chunk {k} failed: {media.last_line(done.stderr)}")
@@ -543,4 +543,5 @@ def code(ctx, params: dict, inputs: dict) -> dict:
     shot = ch.join(tmp / "shot.mp4")
     if params["music"]:
         shot = chunks.mux(shot, params["music"][0]["audio"]["data"], frames / fps, tmp)
+    ch.drop()
     return {"video": chunks.video_value(shot, ch)}

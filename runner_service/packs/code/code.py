@@ -6,8 +6,9 @@ its manifest and every file's SHA-256 checked; the page served on a made-up orig
 request aborted, the browser locked (its own sandbox on, a dead proxy, DNS to nothing, WebRTC off twice); W workers
 (one browser each) take the chunks the store does not hold yet (core.chunks), call render(t) per frame and pipe a JPEG
 screenshot into one libx264 encoder per chunk; each chunk is stored as it ends; then the chunks are joined, the music
-muxed and the clip handed to the output node from disk. Caps: a frame, READY, a chunk's time, the browsers' memory.
-Stop kills the browsers and encoders.
+muxed, the stored chunks deleted and the clip handed to the output node from disk. Caps: a frame, READY, a chunk's
+time, the browsers' memory (watched every second, READY included), each chunk's bit rate, free disk. Stop kills the
+browsers and encoders.
 
 Playwright is optional at import, so the registry builds in any env (tests)."""
 
@@ -19,8 +20,10 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import zipfile
+import zlib
 from pathlib import Path
 
 import config
@@ -43,7 +46,8 @@ MEMORY = {"2d": (0.3, 0.14), "3d": (0.4, 0.15)}  # GB per worker: a + b × megap
 # the browser's graphics backend: Metal on a Mac (phase 0); vulkan on NVIDIA is plan 59 phase 7
 ANGLE = os.environ.get("RUNNER_CODE_ANGLE") or ("metal" if sys.platform == "darwin" else "swiftshader")
 READY_S, FRAME_S, FRAME_S_4K = 60, 5, 10
-ENCODER = "x264-veryfast-crf16-t2-gop2s-v1"  # in the chunks' fingerprint: a new encoder draws every chunk again
+# in the chunks' fingerprint: a new encoder draws every chunk again
+ENCODER = "x264-veryfast-crf16-max0.16bpp-t2-gop2s-v2"
 # the Mac egress locks (plan 59 phase 0): the route rules below, and independently of them these flags
 FLAGS = ["--proxy-server=127.0.0.1:9", "--proxy-bypass-list=<-loopback>", "--host-resolver-rules=MAP * ~NOTFOUND",
          # the headless shell honours only the force- switch (phase 1: the plain one let a local STUN out there, the
@@ -58,15 +62,32 @@ def browsers() -> Path:
     return Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or config.CACHE / "playwright")
 
 
-def setup() -> None:
-    """The pinned headless shell (Playwright 1.64.1: Chromium build 1248) into the runner's cache, on first use."""
+def setup(ctx=None) -> None:
+    """The pinned headless shell (Playwright 1.64.1: Chromium build 1248) into the runner's cache, on first use; in a
+    run, a cancel point every second (Stop and the stall watchdog see it)."""
     os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers())
     if any(browsers().glob("chromium_headless_shell-*/INSTALLATION_COMPLETE")):
         return
-    r = subprocess.run([sys.executable, "-m", "playwright", "install", "chromium-headless-shell"],
-                       capture_output=True, text=True, check=False, timeout=1800)  # fmt: skip
-    if r.returncode:
-        raise RunError(f"render: fetching the browser failed: {(r.stderr or r.stdout).strip()[-200:]}")
+    if ctx:
+        ctx.progress(1, 1, "fetching the browser", "render")
+    with tempfile.TemporaryFile("w+") as out:
+        p = subprocess.Popen([sys.executable, "-m", "playwright", "install", "chromium-headless-shell"], stdout=out,
+                             stderr=subprocess.STDOUT, text=True)  # fmt: skip
+        start = time.monotonic()
+        try:
+            while p.poll() is None:
+                if ctx:
+                    ctx.check()
+                if time.monotonic() - start > 1800:
+                    raise RunError("render: fetching the browser failed: over 30 min")
+                time.sleep(1)
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+        if p.returncode:
+            out.seek(0)
+            raise RunError(f"render: fetching the browser failed: {out.read().strip()[-200:]}")
 
 
 def workers(dim: str, mp: float, budget_gb: float | None) -> int:
@@ -130,7 +151,10 @@ def unpack(ctx, zip_path: Path, site: Path) -> dict:
             if i.filename == "manifest.json":
                 continue
             want = listed[i.filename]
-            data = z.read(i)  # each at most 200 MB (the manifest's bound); the zip's own size is capped
+            try:
+                data = z.read(i)  # each at most 200 MB (the manifest's bound); the zip's own size is capped
+            except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, zlib.error) as e:
+                raise RunError(f"{ctx.node}: Bundle broken: {type(e).__name__}") from None  # CRC, method, encrypted
             total += len(data)
             if len(data) != want["bytes"] or hashlib.sha256(data).hexdigest() != want["sha256"] or total > BUNDLE_LIMIT:
                 raise RunError(f"{ctx.node}: Bundle changed")
@@ -174,12 +198,13 @@ def render(ctx, params: dict, inputs: dict) -> dict:
     ch = chunks.Chunks(ctx, ranges, fps, fingerprint, tmp)
     pending = ch.resume()
     if pending:
-        setup()
+        setup(ctx)
         style_ms = float(manifest.get("draw_ms", 0))
         asyncio.run(Draw(ctx, ch, site, w, h, fps, mp, style_ms, min(n, len(pending)), dim).run(pending))
     shot = ch.join(tmp / "shot.mp4")
     if params["music"]:
         shot = chunks.mux(shot, params["music"][0]["audio"]["data"], seconds, tmp)
+    ch.drop()
     shutil.rmtree(site, ignore_errors=True)
     (tmp / "bundle.zip").unlink(missing_ok=True)
     return {"video": chunks.video_value(shot, ch)}
@@ -193,7 +218,6 @@ class Draw:
         self.frame_s = FRAME_S_4K if mp > 4 else FRAME_S
         self.ms = 25 + 5 * mp + style_ms  # one worker's planned ms per frame
         self.limit_gb = peak_gb(dim, n, mp) * 1.5
-        self.over: str | None = None  # the memory watch's reason, read at every frame
         self.reported = 0.0
         self.queue: asyncio.Queue = asyncio.Queue()
 
@@ -202,11 +226,10 @@ class Draw:
 
         for k in pending:
             self.queue.put_nowait(k)
-        watch = asyncio.create_task(self.watch())
         try:
             async with async_playwright() as pw, asyncio.TaskGroup() as tg:
-                for _ in range(self.n):
-                    tg.create_task(self.worker(pw))
+                tasks = [tg.create_task(self.worker(pw)) for _ in range(self.n)]
+                tg.create_task(self.watch(tasks))
         except BaseExceptionGroup as group:  # the first worker's reason; the others were cancelled by it
             errs = [e for e in _leaves(group) if not isinstance(e, asyncio.CancelledError)]
             first = next((e for e in errs if isinstance(e, (RunError, Cancelled))), errs[0] if errs else group)
@@ -214,15 +237,15 @@ class Draw:
                 raise first from None
             line = (str(first).strip().splitlines() or [type(first).__name__])[0]
             raise RunError(f"{self.ctx.node}: the browser failed: {line[:200]}") from None
-        finally:
-            watch.cancel()
 
-    async def watch(self) -> None:
-        """The process tree's resident memory (browsers, encoders) against the plan + 50 %."""
+    async def watch(self, tasks: list[asyncio.Task]) -> None:
+        """The process tree's resident memory (browsers, encoders) against the plan + 50 %, every second until the
+        workers end (READY waits and long frames included): past it, the run fails and the workers are cancelled
+        (each closes its browser)."""
         import psutil
 
         me = psutil.Process()
-        while True:
+        while not all(t.done() for t in tasks):
             total = 0
             for c in me.children(recursive=True):
                 try:
@@ -230,7 +253,7 @@ class Draw:
                 except psutil.Error:
                     continue
             if total / 2**30 > self.limit_gb:
-                self.over = f"over {self.limit_gb:.1f} GB"
+                raise RunError(f"{self.ctx.node}: Too much memory: over {self.limit_gb:.1f} GB")
             await asyncio.sleep(1)
 
     async def serve(self, route) -> None:
@@ -251,27 +274,33 @@ class Draw:
     async def open(self, pw):
         args = [*FLAGS, f"--use-angle={ANGLE}"] + (["--enable-unsafe-swiftshader"] if ANGLE == "swiftshader" else [])
         browser = await pw.chromium.launch(args=args, chromium_sandbox=True)
-        context = await browser.new_context(viewport={"width": self.w, "height": self.h}, device_scale_factor=1,
-                                            service_workers="block", java_script_enabled=True)  # fmt: skip
-        await context.add_init_script(NO_RTC)
-        await context.route("**/*", self.serve)
-        await context.route_web_socket("**/*", self.refuse)  # never connected: closed at once
-        page = await context.new_page()
-        errors: list[str] = []
-        page.on("pageerror", lambda e: errors.append(str(e).splitlines()[0][:200] if str(e) else "error"))
-        await page.goto(ORIGIN + "index.html")
         try:
-            await page.wait_for_function("window.READY === true", timeout=READY_S * 1000)
-        except PlaywrightError:
+            context = await browser.new_context(viewport={"width": self.w, "height": self.h}, device_scale_factor=1,
+                                                service_workers="block", java_script_enabled=True)  # fmt: skip
+            await context.add_init_script(NO_RTC)
+            await context.route("**/*", self.serve)
+            await context.route_web_socket("**/*", self.refuse)  # never connected: closed at once
+            page = await context.new_page()
+            errors: list[str] = []
+            page.on("pageerror", lambda e: errors.append(str(e).splitlines()[0][:200] if str(e) else "error"))
+            await page.goto(ORIGIN + "index.html")
+            deadline = time.monotonic() + READY_S
+            while True:  # a second at a time: Stop is seen while the page sets up
+                self.ctx.check()
+                try:
+                    await page.wait_for_function("window.READY === true", timeout=1000)
+                    break
+                except PlaywrightError:
+                    if errors or time.monotonic() >= deadline:
+                        raise RunError(f"{self.ctx.node}: Page error: {errors[0]}" if errors else
+                                       f"{self.ctx.node}: Page not ready in {READY_S} s") from None  # fmt: skip
+            if errors:
+                raise RunError(f"{self.ctx.node}: Page error: {errors[0]}")
+            if not await page.evaluate("typeof window.render === 'function' && typeof window.DUR === 'number'"):
+                raise RunError(f"{self.ctx.node}: Page error: no render(t) or DUR")
+        except BaseException:
             await browser.close()
-            raise RunError(f"{self.ctx.node}: Page error: {errors[0]}" if errors else
-                           f"{self.ctx.node}: Page not ready in {READY_S} s") from None  # fmt: skip
-        if errors:
-            await browser.close()
-            raise RunError(f"{self.ctx.node}: Page error: {errors[0]}")
-        if not await page.evaluate("typeof window.render === 'function' && typeof window.DUR === 'number'"):
-            await browser.close()
-            raise RunError(f"{self.ctx.node}: Page error: no render(t) or DUR")
+            raise
         return browser, page, errors
 
     async def worker(self, pw) -> None:
@@ -291,13 +320,12 @@ class Draw:
 
     async def chunk(self, page, errors: list[str], k: int, r: range) -> None:
         out = self.ch.file(k)
-        enc = await asyncio.create_subprocess_exec(*chunks.jpeg_encoder(self.fps, out), stdin=asyncio.subprocess.PIPE,
-                                                   stderr=asyncio.subprocess.PIPE)  # fmt: skip
+        chunks.room(self.ctx, chunks.max_bytes(self.w, self.h, self.fps, len(r)) * self.n, out.parent)  # every worker's
+        enc = await asyncio.create_subprocess_exec(*chunks.jpeg_encoder(self.fps, self.w, self.h, out),
+                                                   stdin=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)  # fmt: skip
         try:
             for f in r:
                 self.ctx.check()
-                if self.over:
-                    raise RunError(f"{self.ctx.node}: Chunk {k} failed: {self.over}")
                 start = time.monotonic()
                 try:
                     await asyncio.wait_for(page.evaluate("async t => { await window.render(t); }", f / self.fps),

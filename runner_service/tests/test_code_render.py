@@ -5,8 +5,9 @@ Goldens (determinism): a 2D page and a 3D page (raw WebGL2) rendered twice and i
 kept frames in tests/golden/code/ (each frame's mean absolute difference under 1.0 of 255; 3D on Metal in one layout
 and the chunk files exact: each chunk is its own x264 stream, so two layouts code a frame differently); a 2D golden
 at 4K60 for 2 s. Page escapes: every try of tests/code/escape.html reaches nothing,
-with all the locks and with the route rules or the WebRTC script taken away (the other lock holds). Caps: an
-endless render(t), READY never set, an error at load. A forged bundle is refused.
+with all the locks and with the route rules, the WebRTC script or every launch flag taken away (the others hold).
+Caps: an endless render(t), READY never set, an error at load, ArrayBuffers grown before READY (the memory watch). A
+resumed attempt draws only the chunk the store lacks. A forged bundle is refused.
 
 `python tests/test_code_render.py` writes the goldens again (look at them first)."""
 
@@ -17,6 +18,7 @@ import os
 import socket
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -47,12 +49,16 @@ def cache(tmp_path, monkeypatch):
     monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / ".cache/helmstudio-runner/playwright"))
 
 
-def shoot(name: str, run_id: str = RUN, workers: int = 2, files=None, m=None, **over) -> tuple[Path, Ctx]:
-    """Render a test page; the joined clip copied out of the run's folder (the next render clears it)."""
+def shoot(name: str, run_id: str = RUN, workers: int = 2, files=None, m=None, ctx=None, **over) -> tuple[Path, Ctx]:
+    """Render a test page (another attempt of a run with its `ctx`); the joined clip copied out of the run's folder
+    (the next render clears it)."""
     files = files or page(name)
-    ctx = Ctx(run_id=run_id)
-    key = put_bundle(ctx, bundle(files, m or manifest(files, **{k: v for k, v in over.items() if k in ("dim",)})),
-                     run_id)  # fmt: skip
+    if ctx:  # the same bundle bytes (a zip made again has new timestamps: another fingerprint)
+        key = f"u/{ctx.owner}/code/{run_id}/bundle.zip"
+    else:
+        ctx = Ctx(run_id=run_id)
+        key = put_bundle(ctx, bundle(files, m or manifest(files, **{k: v for k, v in over.items() if k in ("dim",)})),
+                         run_id)  # fmt: skip
     old = code.WORKERS.copy()
     code.WORKERS.update({"2d": workers, "3d": workers})
     try:
@@ -60,7 +66,7 @@ def shoot(name: str, run_id: str = RUN, workers: int = 2, files=None, m=None, **
     finally:
         code.WORKERS.update(old)
     shot = Path(out["video"]["path"])
-    keep = shot.parent.parent / f"{run_id}-{workers}-{name}.mp4"
+    keep = shot.parent.parent / f"{run_id}-{workers}-{name}-{len(ctx.events)}.mp4"
     keep.write_bytes(shot.read_bytes())
     return keep, ctx
 
@@ -103,6 +109,20 @@ def test_the_same_frames_encode_to_the_same_chunk_files():
     _, again = shoot("3d.html", run_id=RUN2, workers=2, dim="3d")
     sha = lambda ctx: [c["sha256"] for c in ctx.events[-1]["chunks_done"]]
     assert len(sha(first)) == 2 and sha(first) == sha(again)
+
+
+def test_a_resumed_render_draws_only_the_missing_chunk(monkeypatch):
+    monkeypatch.setattr(code.chunks.Chunks, "drop", lambda self: None)  # the first attempt's chunks kept
+    first, ctx = shoot("2d.html", workers=2)
+    prefix = f"u/{ctx.owner}/code/{RUN}/chunks/"
+    kept = ctx.store.objects[prefix + "1.mp4"]
+    del ctx.store.objects[prefix + "2.mp4"]  # lost: drawn again
+    ctx.events.clear()
+    again, _ = shoot("2d.html", workers=2, ctx=ctx)
+    assert {e["chunk"]["k"] for e in ctx.events if "chunk" in e} == {2}  # chunk 1 never drawn
+    assert ctx.store.objects[prefix + "1.mp4"] == kept
+    a, b = frames(first), frames(again)
+    assert len(b) == 96 and max(mad(x, y) for x, y in zip(a, b, strict=True)) < 1.0
 
 
 def test_a_2d_golden_at_4k60_for_2_s():
@@ -157,10 +177,13 @@ class Listener:
         self.udp.close()
 
 
-@pytest.mark.parametrize("without", ["", "route", "rtc"])
+@pytest.mark.parametrize("without", ["", "route", "rtc", "flags"])
 def test_page_escapes_reach_nothing(monkeypatch, without):
     """All locks; the route rules taken away (the dead proxy, DNS to nothing and the WebRTC flag still hold); the
-    WebRTC init script taken away (the route rules and the flag still hold)."""
+    WebRTC init script taken away (the route rules and the flag still hold); every launch flag taken away (the route
+    rules and the WebRTC script still hold)."""
+    if without == "flags":
+        monkeypatch.setattr(code, "FLAGS", [])
     if without == "route":
 
         async def serve(self, route):  # every request allowed through: only the flags are left
@@ -200,10 +223,19 @@ def test_a_page_error_at_load_is_the_runs_error(monkeypatch):
     caps("error.html", monkeypatch, "Page error: .*boom at load")
 
 
-def test_a_memory_bomb_is_stopped(monkeypatch):
-    monkeypatch.setattr(code, "MEMORY", {"2d": (0.0, 0.0), "3d": (0.0, 0.0)})  # a 0.75 GB limit: the browsers pass it
-    with pytest.raises(RunError, match=r"Chunk \d failed: over 0.8 GB"):
-        shoot("2d.html", frames=480)
+def test_a_memory_bomb_in_setup_is_stopped_before_ready(monkeypatch):
+    """ArrayBuffers (outside the 4 GB JS heap flag) grown before READY: the watch fails the run well inside READY_S."""
+    monkeypatch.setattr(code, "MEMORY", {"2d": (1.0, 0.0), "3d": (1.0, 0.0)})  # one worker: a 2.2 GB limit
+    monkeypatch.setattr(code, "READY_S", 45)
+    start = time.monotonic()
+    with pytest.raises(RunError, match=r"Too much memory: over 2.2 GB"):
+        shoot("bomb.html", workers=1)
+    assert time.monotonic() - start < 40
+
+
+def test_a_normal_page_stays_under_that_limit(monkeypatch):
+    monkeypatch.setattr(code, "MEMORY", {"2d": (1.0, 0.0), "3d": (1.0, 0.0)})
+    shoot("2d.html", workers=1)
 
 
 def test_a_bundle_whose_file_changed_is_refused():

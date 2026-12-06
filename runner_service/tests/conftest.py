@@ -111,6 +111,10 @@ class FakeStore:
         self.objects[key] = (data, content_type)
         return len(data), hashlib.md5(data).hexdigest()
 
+    async def delete(self, keys: list[str]) -> None:
+        for k in keys:
+            self.objects.pop(k, None)
+
     async def get(self, key: str, limit: int, etag: str | None = None) -> bytes | None:
         self.reads.append(key)
         if etag and self.etags.get(key, etag) != etag:

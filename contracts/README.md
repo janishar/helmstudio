@@ -1439,7 +1439,8 @@ store becomes a take, in chunks, resumable); the writer, the workspace, Create a
 - **Studio** (phase 1): a client never sets `bundle` (`POST /v1/studio/runs` or `…/runs/plan` with a non-empty
   `bundle` on a `code/render` or `echo/code` node is 422 `bundle: set by studio`; plan 59 phase 2 makes studio its only
   writer; a `bundle` wired from another node is refused the same); a workflow with such a node is not listed in `GET /v1/studio/workflows` and is never a "Use in…" offer
-  (`GET …/workflows/{id}` still answers it), until Create shows Code (plan 59 phase 3).
+  (`GET …/workflows/{id}` still answers it), and its kinds are left out of the `GET …/nodes` palette, until Create
+  shows Code (plan 59 phase 3).
 - **The env `code`** (host `mac`: durable `runner-mac-code`, subject `cmd.run.mac.code`, registry keys `mac.code.*`,
   hosts key `mac.code`, unload subject `runner.unload.mac.code`, NATS user `runner_mac_code`, health port 8094; the Mac
   app's 8194): the runner core plus Playwright (uv project `runner_service/envs/code`, no torch, no weights), drawing
@@ -1453,20 +1454,24 @@ store becomes a take, in chunks, resumable); the writer, the workspace, Create a
   proxy (`--proxy-server=127.0.0.1:9 --proxy-bypass-list=<-loopback>`), DNS to nothing, `--webrtc-ip-handling-policy` and
   `--force-webrtc-ip-handling-policy` both `disable_non_proxied_udp` (the headless shell honours only the second) and
   `RTCPeerConnection` deleted by an init script, a fresh profile per run. Frames split
-  into **chunks** of `clamp(length ÷ workers, 2 s, 30 s)`; W workers (one browser each; the host's setting, lowered
+  evenly into **chunks** of about `clamp(length ÷ workers, 2 s, 30 s)`; W workers (one browser each; the host's setting, lowered
   until `0.5 + W × (0.3 + 0.14 × MP)` (3D `0.4 + 0.15 × MP`) fits the run's `budget_gb`) take chunks in order, call
   `render(t)` per frame and pipe a JPEG (q 90) screenshot into one libx264 encoder per chunk (`veryfast`, CRF 16,
-  `-threads 2`, yuv420p, BT.709, closed GOP of 2 s). Each finished chunk is stored at
+  capped at 0.16 bits per pixel per frame with a 2 s buffer (`-maxrate`, `-bufsize`), `-threads 2`, yuv420p, BT.709,
+  closed GOP of 2 s). Each finished chunk is stored at
   `u/<owner_id>/code/<run_id>/chunks/<k>.mp4` (k from 1) and listed in `chunks/index.json` (the chunk layout's
   fingerprint and each chunk's SHA-256); the run's progress carries `chunk {k, of}` and `chunks_done [{k, key,
   sha256}]`, phase `render chunk k/K · n/frames`. The chunks are joined by stream copy (the frame count checked), the
-  music muxed (cut to the length, faded out over its last second when longer) and the take stored. **Resume**: a
+  music muxed (cut to the length, faded out over its last second when longer), the stored chunks and their index
+  deleted (best effort: a store key that may not delete leaves them) and the take stored. **Resume**: a
   later attempt of the same run (Several hosts: a lost lease) keeps every chunk the index lists with the same
   fingerprint whose stored bytes still hash to its SHA-256, and renders only the others. **Caps**: 5 s a frame (10 s
   at 4K: `Too slow: <n> s on one frame`), READY within 60 s (`Page not ready in 60 s`), a page error at load (`Page
   error: <first line>`), a chunk at most `60 + 4 ×` its planned seconds (`Chunk <k> failed: over <n> s`), the browsers'
-  memory past the plan + 50 % (`Chunk <k> failed: over <n> GB`); any cap fails the run with its reason, and Stop kills
-  the browsers and encoders.
+  memory past the plan + 50 %, watched every second from launch (READY included: `Too much memory: over <n> GB`), free
+  disk for every worker's chunk at its bit-rate cap, the joined copy and the music copy, plus 1 GB (`Disk full: <n> GB
+  needed, <m> GB free`); any cap fails the run with its reason, and Stop (seen every second while the page sets up and
+  while the browser is fetched) kills the browsers and encoders.
 
 ## Video (API 1.11, M4 stage A; 1.12, M4 stage B)
 

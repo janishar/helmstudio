@@ -746,14 +746,15 @@ type PaletteGroup struct {
 
 // PaletteGroups is the palette for GET /nodes: only kinds env publishes (all when ""), the core kinds first (title
 // Core), then each family by title (its live models entry's title, else the family id); in a group, kinds in the
-// order their newest publisher lists them.
+// order their newest publisher lists them. A code render kind (API 1.136) is left out until plan 59 phase 3: only
+// studio sets its bundle.
 func (r *Registry) PaletteGroups(now time.Time, env string) []PaletteGroup {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	live := func(source string) bool { host, ok := r.hosts[source]; return ok && host.Live(now) }
 	byFamily := map[string][]found{}
 	for _, found := range r.newest(live) {
-		if env == "" || slices.Contains(found.envs, env) {
+		if (env == "" || slices.Contains(found.envs, env)) && !IsCodeKind(found.schema.Kind) {
 			family := Family(found.schema.Kind)
 			byFamily[family] = append(byFamily[family], found)
 		}

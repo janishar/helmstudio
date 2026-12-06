@@ -327,8 +327,18 @@ func TestRunFlow(t *testing.T) {
 	e.emit(userB, sessionID, runID, "status", 1, map[string]any{"status": "running", "host": "fake"}) // not the owner: dropped
 	e.emit(userA, sessionID, runID, "status", 1, map[string]any{"status": "running", "host": "fake"})
 	e.emit(userA, sessionID, runID, "status", 1, map[string]any{"status": "running", "host": "fake"}) // redelivery
-	e.emit(userA, sessionID, runID, "progress", 2, map[string]any{"node": "echo", "step": 1, "of": 2})
-	e.emit(userA, sessionID, runID, "progress", 3, map[string]any{"node": "echo", "step": 2, "of": 2, "phase": "sampling", "eta_s": 1.5})
+	sha := strings.Repeat("0", 64)                                                                    // API 1.136: a chunk key outside the run owner's prefix drops chunks_done, keeps chunk
+	e.emit(userA, sessionID, runID, "progress", 2, map[string]any{"node": "echo", "step": 1, "of": 2, "chunk": map[string]any{"k": 1, "of": 2},
+		"chunks_done": []any{map[string]any{"k": 1, "key": "u/" + userB + "/code/" + runID + "/chunks/1.mp4", "sha256": sha}}})
+	if p := e.call(userA, "GET", "/v1/studio/runs/"+runID, nil, 200)["progress"].(map[string]any); p["chunk"] == nil || p["chunks_done"] != nil {
+		t.Fatal("a foreign chunk key:", p)
+	}
+	e.emit(userA, sessionID, runID, "progress", 3, map[string]any{"node": "echo", "step": 2, "of": 2, "phase": "sampling", "eta_s": 1.5,
+		"chunk":       map[string]any{"k": 2, "of": 2},
+		"chunks_done": []any{map[string]any{"k": 1, "key": "u/" + userA + "/code/" + runID + "/chunks/1.mp4", "sha256": sha}}})
+	if p := e.call(userA, "GET", "/v1/studio/runs/"+runID, nil, 200)["progress"].(map[string]any); len(p["chunks_done"].([]any)) != 1 {
+		t.Fatal("the owner's chunk keys:", p)
+	}
 	e.emit(userA, sessionID, runID, "output", 4, map[string]any{"index": 1, "key": "u/" + userB + "/runs/x/0.png", "kind": "image", "bytes": 5})
 	e.emit(userA, sessionID, runID, "output", 5, map[string]any{"index": 0, "key": "u/" + userA + "/runs/" + runID + "/1/0.png",
 		"kind": "image", "width": 512, "height": 512, "bytes": 1234, "seed": 42})

@@ -94,3 +94,11 @@ class Store:
             return n, h.hexdigest()
 
         return await asyncio.to_thread(read)
+
+    async def delete(self, keys: list[str]) -> None:
+        """Delete `keys` (at most 1000; a missing one is no error)."""
+        if keys:
+            r = await asyncio.to_thread(self.s3.delete_objects, Bucket=config.S3_BUCKET,
+                                        Delete={"Objects": [{"Key": k} for k in keys], "Quiet": True})  # fmt: skip
+            if errs := r.get("Errors"):
+                raise OSError(f"{len(errs)} not deleted: {errs[0].get('Code')}")
