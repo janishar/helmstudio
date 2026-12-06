@@ -97,13 +97,34 @@ class DirectCall(unittest.TestCase):
         self.assertEqual((f["name"], json.loads(f["arguments"])),
                          ("edit_board", {"board_id": "b1", "base_revision": 43, "ops": [{"op": "add"}]}))
 
-    def test_its_own_tool_calls_win(self):
-        got = answered(self.events({"text": "ok", "tool_calls": [
-            {"name": "edit_board", "arguments": {"board_id": "b2", "base_revision": 1, "ops": []}}]}))
+    def test_the_direct_call_wins_over_the_json_retry(self):
+        # dev, 2026-12-07 (Brushtale, 15 s): the whole page written directly, then the JSON answer's write_file a stub;
+        # the stub won twice and the shot spent its budget ("Token budget spent", 258K)
+        page = {"path": "brushtale.js", "text": "// the whole page\n" * 500}
+        stub = {"path": "brushtale.js", "text": "// placeholder: replaced in next call\n"}
+        tools = [{"type": "function", "function": {"name": "write_file", "description": "d", "parameters": {
+            "type": "object", "properties": {"path": {"type": "string"}, "text": {"type": "string"}}}}}]
+        events = [{"type": "assistant", "message": {"id": "m1", "content": [
+                      {"type": "tool_use", "name": "write_file", "input": page}]}},
+                  {"type": "user", "message": {"content": [{"type": "tool_result", "content": "No such tool available"}]}},
+                  {"type": "assistant", "message": {"id": "m2", "content": [
+                      {"type": "tool_use", "name": "write_file", "input": stub}]}},
+                  {"type": "result", "subtype": "success", "result": "", "usage": {},
+                   "structured_output": {"text": "next call writes it", "tool_calls": [
+                       {"name": "write_file", "arguments": stub}]}}]
+        stdout = "\n".join(map(json.dumps, events))
+        with mock.patch.object(subprocess, "run", return_value=mock.Mock(stdout=stdout, stderr="", returncode=0)):
+            got = bridge.complete({"messages": [{"role": "user", "content": "hi"}], "tools": tools})["choices"][0]
+        self.assertIsNone(got["message"]["content"])
+        self.assertEqual([json.loads(c["function"]["arguments"]) for c in got["message"]["tool_calls"]], [page])
+
+    def test_its_json_tool_calls_count_without_a_direct_call(self):
+        events = self.events({"text": "ok", "tool_calls": [
+            {"name": "edit_board", "arguments": {"board_id": "b2", "base_revision": 1, "ops": []}}]})[2:]
+        got = answered(events)
         self.assertEqual(got["message"]["content"], "ok")
         self.assertEqual([json.loads(c["function"]["arguments"])["board_id"] for c in got["message"]["tool_calls"]],
                          ["b2"])
-
 
 if __name__ == "__main__":
     unittest.main()

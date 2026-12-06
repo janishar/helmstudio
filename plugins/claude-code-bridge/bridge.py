@@ -142,15 +142,18 @@ def run_claude(model, system, prompt, schema, level=None, images=()):
             p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=TIMEOUT, cwd=WORK, env=env)
     except subprocess.TimeoutExpired:
         raise Fail(504, f"claude did not answer in {TIMEOUT} s")
-    try:  # stream-json out (always): the last result event, and every tool the model called on its own
+    try:  # stream-json out (always): the last result event, and the tools the model called on its own
         events = list(map(json.loads, filter(str.strip, p.stdout.splitlines())))
         out = [d for d in events if d.get("type") == "result"][-1]
         # the last model step's input is the real prompt; the result's input adds up every step's (a direct tool
         # call or the JSON answer is one more step, the whole prompt again)
         steps = [d["message"]["usage"] for d in events if d.get("type") == "assistant" and d["message"].get("usage")]
         out["last_usage"] = steps[-1] if steps else None
-        out["native"] = [c for d in events if d.get("type") == "assistant" for c in d["message"]["content"]
-                         if c.get("type") == "tool_use" and c.get("name") != "StructuredOutput"]
+        # the tools it called on its own in its first message that has any (a later one is a retry after "No such
+        # tool available")
+        uses = [(d["message"].get("id"), c) for d in events if d.get("type") == "assistant"
+                for c in d["message"]["content"] if c.get("type") == "tool_use" and c.get("name") != "StructuredOutput"]
+        out["native"] = [c for i, c in uses if i == uses[0][0]]
     except (ValueError, IndexError, KeyError, TypeError):
         msg = (p.stderr or p.stdout).strip()[-500:] or f"claude exited {p.returncode}"
         raise Fail(503, msg)
@@ -201,11 +204,12 @@ def complete(body):
     so = out.get("structured_output")
     if names:
         so = so or {}
-        msg["content"] = so.get("text") or None
-        wanted = [c for c in so.get("tool_calls") or [] if c.get("name") in names]
-        if not wanted:  # it called a caller's tool directly ("No such tool available") and then said it was missing
-            wanted = native_calls(out.get("native") or [], body)
-            msg["content"] = None if wanted else msg["content"]  # its text says the tool is missing
+        # a caller's tool it called directly is its answer: claude says "No such tool available" and the JSON answer
+        # after it is a retry that may say the tool is missing or stub what it just wrote (dev, 2026-12-07: a whole
+        # page written directly, then write_file "// placeholder: replaced in next call" in the JSON, twice)
+        wanted = native_calls(out.get("native") or [], body)
+        msg["content"] = None if wanted else so.get("text") or None
+        wanted = wanted or [c for c in so.get("tool_calls") or [] if c.get("name") in names]
         calls = [{"id": "call_" + uuid.uuid4().hex[:24], "type": "function",
                   "function": {"name": c["name"], "arguments": json.dumps(c.get("arguments") or {})}}
                  for c in wanted]
