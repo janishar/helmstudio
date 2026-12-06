@@ -196,7 +196,7 @@ RATE = 48000  # the shot's sound
 CUE_GAP = 0.12  # a cue this soon after the last one of its type is skipped (s)
 FX_GAIN = 0.5  # effects at half the music's level
 FX_FADE = 0.05  # each effect's last seconds faded out
-MAX_CUES = 2000  # the manifest's events cap
+MAX_CUES = 300  # cues mixed in all (the manifest holds up to 2000): 1000 took 68 s to mix on an M5 Pro
 
 
 def cue_effects(rows: list, events: list, scale: float = 1.0) -> list[tuple[bytes, list[float]]]:
@@ -225,8 +225,9 @@ def mux(
     """The sound under the clip (contracts/README.md, Code shots: sound), one ffmpeg graph: the music looped when
     shorter, cut when longer, faded out over its last second unless it fits (silence without one); each effect at its
     cues (cue_times; its last FX_FADE faded, at FX_GAIN), mixed over it; limited to -1 dBFS; AAC 192k at 48 kHz; the
-    picture copied. Without music or effects: the clip as it is. ponytail: a branch per cue (at most MAX_CUES), a
-    mix of them all; a premixed track if long cue lists prove slow."""
+    picture copied. A music or effect take that can't be read is left out (logged). Without music or effects: the
+    clip as it is. ponytail: a branch per cue (at most MAX_CUES), a mix of them all; a premixed track if long cue lists
+    prove slow. The graph goes inline (-filter_complex): `-/filter_complex <file>` needs ffmpeg 7."""
     if not audio and not effects:
         return video
     out = tmp / "shot.music.mp4"
@@ -240,7 +241,9 @@ def mux(
         try:
             length = media.probe(src)["seconds"]
         except media.MediaError:
-            raise RunError("music: the audio take cannot be read") from None
+            log.warning("music: the audio take cannot be read: left out")
+            audio = None
+    if audio:
         if length < seconds:
             args += ["-stream_loop", "-1"]
         args += ["-i", str(src)]
@@ -258,13 +261,14 @@ def mux(
         kept = cue_times(times, seconds)[:left]
         if not kept:
             continue
-        left -= len(kept)
         src = tmp / f"fx{i}.in"
         src.write_bytes(data)
         try:
             d = media.probe(src)["seconds"]
         except media.MediaError:
-            raise RunError("sound: an effect cannot be read") from None
+            log.warning("sound: effect %d cannot be read: left out", i)
+            continue
+        left -= len(kept)
         args += ["-i", str(src)]
         split = "".join(f"[e{i}_{j}]" for j in range(len(kept)))
         fade = f",afade=t=out:st={max(0.0, d - FX_FADE):.3f}:d={min(FX_FADE, d):.3f}"
@@ -274,13 +278,12 @@ def mux(
             mix.append(f"[d{i}_{j}]")
         n += 1
     parts.append(f"{''.join(mix)}amix=inputs={len(mix)}:normalize=0:duration=first,alimiter=limit=0.891:level=false[a]")
-    (tmp / "sound.graph").write_text(";\n".join(parts))
-    r = subprocess.run([*args, "-/filter_complex", str(tmp / "sound.graph"), "-map", "0:v", "-map", "[a]", "-c:v",
+    r = subprocess.run([*args, "-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[a]", "-c:v",
                         "copy", "-c:a", "aac", "-b:a", "192k", "-ar", str(RATE), "-t", f"{seconds:.3f}", "-movflags",
                         "+faststart", str(out)], capture_output=True, text=True, check=False, timeout=1800)  # fmt: skip
     if r.returncode:
         raise RunError(f"music: muxing failed: {media.last_line(r.stderr)}")
-    for f in [tmp / "music.in", tmp / "sound.graph", *tmp.glob("fx*.in")]:
+    for f in [tmp / "music.in", *tmp.glob("fx*.in")]:
         f.unlink(missing_ok=True)
     return out
 

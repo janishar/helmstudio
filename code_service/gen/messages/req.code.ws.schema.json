@@ -408,6 +408,10 @@
               },
               "options_schema": {
                 "type": "object"
+              },
+              "cues": {
+                "type": "boolean",
+                "description": "plan 59 phase 6: read the page's cues (window.EV) into the manifest's events; absent: none read"
               }
             },
             "required": [

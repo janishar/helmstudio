@@ -6369,7 +6369,7 @@ components:
             additionalProperties: false
             properties: {name: {type: string}, label: {type: string, maxLength: 40}, max: {type: integer, minimum: 1, maximum: 2000}, rows: {type: integer, minimum: 1, maximum: 200, description: 'a list of lines (credits): at most this many'}}
         stills_first: {type: boolean, description: 'plan 59 phase 5: the style''s own Stills first default (its manifest''s); absent: on for 3d and shots over 20 s'}
-        sound: {type: array, maxItems: 7, items: {type: string, enum: [music, effects]}, description: 'plan 59 phase 6: what its Sound chip can make (absent or empty: Off only)'}
+        sound: {type: array, maxItems: 2, items: {type: string, enum: [music, effects]}, description: 'plan 59 phase 6: what its Sound chip can make (absent or empty: Off only)'}
     CodeStyleList:
       type: object
       required: [styles]

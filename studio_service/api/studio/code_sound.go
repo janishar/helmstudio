@@ -169,7 +169,7 @@ func soundInputs(w registry.Workflow, prompt string, seconds float64, bpm int, s
 	}
 	if path, ok := st.Fields["length"]; ok {
 		p, _ := findParam(w, path)
-		inputs[path] = onGrid(seconds, p)
+		inputs[path] = onGrid(math.Ceil(seconds), p) // never shorter than the shot: a short one loops in the fade
 	}
 	if path, ok := st.Fields["instrumental"]; ok {
 		inputs[path] = true

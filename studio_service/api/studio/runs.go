@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/helmstudio/helmgo/network"
 	"github.com/helmstudio/helmgo/utility"
@@ -267,24 +268,36 @@ func (s *Service) CancelRun(ctx context.Context, caller common.Caller, runID str
 		return dto.Run{}, errNotFound
 	}
 	var out dto.Run
-	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
-		run, err := one[model.Run](ctx, tx, `SELECT `+model.RunCols+` FROM runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, runID)
-		if err != nil {
+	err := retryDeadlock(func() error {
+		return s.tx(ctx, caller, func(tx pgx.Tx) error {
+			run, err := one[model.Run](ctx, tx, `SELECT `+model.RunCols+` FROM runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, runID)
+			if err != nil {
+				return err
+			}
+			if terminal[run.Status] {
+				return network.NewConflictError("This run has already ended.", nil)
+			}
+			if run, err = s.cancelRun(ctx, tx, run); err != nil {
+				return err
+			}
+			out, err = s.withOutputs(ctx, tx, run)
 			return err
-		}
-		if terminal[run.Status] {
-			return network.NewConflictError("This run has already ended.", nil)
-		}
-		if run, err = s.cancelRun(ctx, tx, run); err != nil {
-			return err
-		}
-		out, err = s.withOutputs(ctx, tx, run)
-		return err
+		})
 	})
 	if err == nil {
 		err = s.placeQueued(ctx, &out)
 	}
 	return out, err
+}
+
+// retryDeadlock runs fn once more when Postgres ended it to break a deadlock (40P01). Plan 59 phase 6: Stop locks a
+// code shot, then its sound runs; a sound run ending locks itself, then its shot (the projector's side is redelivered).
+func retryDeadlock(fn func() error) error {
+	err := fn()
+	if pg := (*pgconn.PgError)(nil); errors.As(err, &pg) && pg.Code == "40P01" {
+		err = fn()
+	}
+	return err
 }
 
 // DeleteRun is DELETE /runs/{id} (API 1.43): a finished run leaves its session (soft; its takes stay). 409 while it is

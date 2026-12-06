@@ -262,7 +262,8 @@ class Writer:
         head = f"{task}\n\nThe folder now:\n" + "\n".join(
             f"- {f['path']} ({f['bytes']} B)" for f in files["files"][:200]
         )
-        system = SYSTEM + "\n\n<<<The style's guide\n" + job.guide + "\n>>>"
+        # the guide can't close its own fence (a pack of yours wrote it)
+        system = SYSTEM + "\n\n<<<The style's guide\n" + job.guide.replace(">>>", "> > >") + "\n>>>"
         turn = 0
         while used < cap:
             turn += 1
@@ -450,6 +451,8 @@ class Writer:
 
     async def bundle(self, job: Job, writer: dict | None) -> dict:
         kw = {"writer": writer, "style": job.d["style"]}
+        if job.d.get("cues"):  # plan 59 phase 6: only a shot with effects reads the page's cues
+            kw["cues"] = True
         if job.segments:
             kw["segments"] = job.segments
         got = await self.ws(job, "pack", **kw)

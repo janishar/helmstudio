@@ -80,9 +80,6 @@ pale ink under the middle ground; trace its edges into strokes when the shot ask
 
 ## Sound
 
-Ask for: erhu and pipa, slow (about 66 bpm), a low string drone, distant temple bells, no voice. The seal lands on a
-bell; a big bloom sits under a held note. Effects: a brush sweeping on paper, rain on paper, bamboo creaking, one far
-bell.
-
-The Sound chip plays an effect at each `window.EV` cue of these types: `brush`, `seal`. Keep them; a new kind of moment
-gets no sound.
+The music is a slow erhu and pipa duet over a low string drone and distant temple bells, made apart from the page:
+never time a stroke to its beat. Effects: a brush sweeping on rice paper at each `brush` cue and one far temple bell at
+each `seal` cue (`window.EV`). Keep those types; a new kind of moment gets no sound.

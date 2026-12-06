@@ -199,7 +199,7 @@ func unzip(file string) (dir, kind, why string) {
 		return "", kind, fmt.Sprintf("it has more than %d files", entries)
 	}
 	sum := sha256.Sum256(raw)
-	dest := filepath.Join(os.TempDir(), "helm-plugins", name+"-"+hex.EncodeToString(sum[:4]), name)
+	dest := filepath.Join(os.TempDir(), "helm-plugins", name+"-"+hex.EncodeToString(sum[:16]), name)
 	if _, err := os.Stat(filepath.Join(dest, "plugin.json")); err == nil {
 		return dest, kind, "" // unpacked before
 	}
@@ -398,13 +398,15 @@ func (s *Service) ScanPlugins(ctx context.Context) ([]string, error) {
 			names = append(names, name)
 			var inserted bool
 			always := name == magicSkill && f.Origin == "built_in" // API 1.96: on from the first scan, kept on
-			// API 1.137: a built-in code-styles pack is on from its first scan; an admin may turn it off
+			// API 1.137: a built-in code-styles pack is on from its first scan; an admin may turn it off. Your copy that
+			// replaces it starts off (its styles reach every user's writer), and the built-in is on again when it goes
 			first := always || f.M.Kind == "code-styles" && f.Origin == "built_in" && f.Blocked == ""
 			if err := tx.QueryRow(ctx, `INSERT INTO plugins (name, manifest, origin, dir, replaces, blocked, problem, enabled)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, $9)
 				ON CONFLICT (name) DO UPDATE SET manifest = excluded.manifest, origin = excluded.origin, dir = excluded.dir,
 				replaces = excluded.replaces, blocked = excluded.blocked, problem = excluded.problem,
-				enabled = plugins.enabled OR $8,
+				enabled = CASE WHEN excluded.manifest->>'kind' = 'code-styles' AND plugins.origin <> excluded.origin
+					THEN $9 ELSE plugins.enabled OR $8 END,
 				updated_at = CASE WHEN plugins.manifest = excluded.manifest AND plugins.blocked = excluded.blocked
 					THEN plugins.updated_at ELSE clock_timestamp() END
 				RETURNING xmax = 0`, name, toJSON(f.M), f.Origin, f.Dir, f.Replaces, f.Blocked, f.Problem, always, first).Scan(&inserted); err != nil {

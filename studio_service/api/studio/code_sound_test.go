@@ -2,7 +2,10 @@ package studio
 
 import (
 	"errors"
+	"fmt"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/helmstudio/helmgo/network"
 )
@@ -43,5 +46,39 @@ func TestPlanSound(t *testing.T) {
 	a, b := codeSoundPlan{Music: "m", Seconds: 700}, codeSoundPlan{Music: "m", Seconds: 900}
 	if a.musicFor() != b.musicFor() {
 		t.Fatal(a.musicFor(), b.musicFor())
+	}
+}
+
+// Plan 59 phases 5-6 review: Stop's transaction is run once more when Postgres ended it for a deadlock, never for
+// another error; Edit and Create read a style's stills_first the same way.
+func TestRetryDeadlockAndStillsFirst(t *testing.T) {
+	calls := 0
+	err := retryDeadlock(func() error {
+		if calls++; calls == 1 {
+			return fmt.Errorf("cancel: %w", &pgconn.PgError{Code: "40P01"})
+		}
+		return nil
+	})
+	if err != nil || calls != 2 {
+		t.Fatal(err, calls)
+	}
+	calls = 0
+	if err := retryDeadlock(func() error { calls++; return &pgconn.PgError{Code: "23505"} }); err == nil || calls != 1 {
+		t.Fatal(err, calls)
+	}
+	no, yes := false, true
+	for _, c := range []struct {
+		st      codeStyle
+		seconds float64
+		asked   *bool
+		want    bool
+	}{
+		{codeStyle{Dim: "2d"}, 6, nil, false}, {codeStyle{Dim: "3d"}, 6, nil, true}, {codeStyle{Dim: "2d"}, 60, nil, true},
+		{codeStyle{Dim: "3d", StillsFirst: &no}, 6, nil, false}, {codeStyle{Dim: "2d", StillsFirst: &yes}, 6, nil, true},
+		{codeStyle{Dim: "3d"}, 60, &no, false},
+	} {
+		if got := stillsFirst(c.st, c.seconds, c.asked); got != c.want {
+			t.Fatalf("%+v: %v", c, got)
+		}
 	}
 }

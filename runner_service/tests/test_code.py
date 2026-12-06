@@ -323,6 +323,14 @@ def test_music_and_effects_mix_under_the_picture(tmp_path):
     assert media.probe(shot)["audio"] is not None and rms(a, 2.0, 2.3) > rms(a, 1.0, 1.3) > 0.02
 
 
+def test_an_unreadable_music_or_effect_take_is_left_out(tmp_path):
+    """A take the render can't read leaves its part out (the plan: never the shot's failure); the rest still mixes."""
+    clip = echo(Ctx())["video"]
+    shot = chunks.mux(Path(clip["path"]), b"not audio", 4.0, tmp_path, [(b"junk", [1.0]), (tone(0.3, tmp_path), [2.0])])
+    a = pcm(shot)
+    assert rms(a, 2.0, 2.3) > 0.02 and rms(a, 0.2, 0.8) < 0.002 and rms(a, 1.0, 1.3) < 0.002
+
+
 @pytest.mark.parametrize(
     ("value", "ok"),
     [({}, True), ({"palette": "paper", "speed": 1.5, "grain": True}, True), ({"palette": {"x": 1}}, False),

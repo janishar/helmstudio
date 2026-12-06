@@ -112,7 +112,7 @@ async def test_open_write_read_pack_drop(ws, tmp_path):
     assert (await ws.handle(req("write", run, path="scenes/1.js", text="export {}")))["bytes"] == 9
     with pytest.raises(Refused, match="over 256 KB"):
         await ws.handle(req("write", run, path="big.js", text="é" * 140000))
-    packed = await ws.handle(req("pack", run, writer={"provider": "p", "model": "m"}, style=STYLE))
+    packed = await ws.handle(req("pack", run, writer={"provider": "p", "model": "m"}, style=STYLE, cues=True))
     assert packed["bundle_key"] == f"u/{OWNER}/code/{run}/bundle.zip"
     manifest = json.loads(ws.store.put_keys[packed["manifest_key"]])
     assert not list(ops.MANIFEST.iter_errors(manifest))
@@ -260,5 +260,62 @@ async def test_a_page_that_fails_at_pack_packs_without_cues(ws, monkeypatch):
         return await real(op, timeout, **args)
 
     monkeypatch.setattr(agent_client, "call", call)
-    packed = await ws.handle(req("pack", run, writer=None, style=STYLE))
+    packed = await ws.handle(req("pack", run, writer=None, style=STYLE, cues=True))
     assert "events" not in json.loads(ws.store.put_keys[packed["manifest_key"]])
+
+
+async def test_a_shot_without_effects_never_loads_the_page_for_cues(ws, monkeypatch):
+    run = str(uuid.uuid4())
+    await open_run(ws, run)
+    real, pages = agent_client.call, []
+
+    async def call(op, timeout=30, **args):
+        if op == "page":
+            pages.append(args)
+        return await real(op, timeout, **args)
+
+    monkeypatch.setattr(agent_client, "call", call)
+    packed = await ws.handle(req("pack", run, writer=None, style=STYLE))
+    assert pages == [] and "events" not in json.loads(ws.store.put_keys[packed["manifest_key"]])
+
+
+MINE = {"pack": "mine", "name": "brushtale", "version": "2.0.0"}
+
+
+async def test_a_linked_pack_folder_is_skipped_for_its_zip(ws, tmp_path):
+    """Studio skips a link in ~/.helm/plugins: mine -> zzz (whose cutline links out) is never read, mine.zip is."""
+    user = tmp_path / "helm-plugins"
+    (user / "zzz" / "styles").mkdir(parents=True)
+    secrets = tmp_path / "secrets"
+    secrets.mkdir()
+    (secrets / "index.html").write_text("TOP-SECRET")
+    real = json.loads((Path(__file__).parent.parent.parent / "plugins/code-styles/plugin.json").read_text())
+    (user / "zzz" / "plugin.json").write_text(json.dumps(real | {"name": "mine", "version": "2.0.0"}))
+    (user / "zzz" / "styles" / "brushtale").symlink_to(secrets)
+    (user / "mine").symlink_to(user / "zzz")
+    _pack_zip(user / "mine.zip", "2.0.0")
+    config.PLUGINS.append(user)
+    run = str(uuid.uuid4())
+    await ws.handle(req("open", run, style=MINE, helm=HELM))
+    assert "TOP-SECRET" not in (await ws.handle(req("read", run, path="index.html")))["text"]
+    (user / "mine.zip").unlink()  # the folder alone: its linked style is refused
+    (user / "mine").unlink()
+    (user / "zzz").rename(user / "mine")
+    with pytest.raises(Refused, match="Link in the style pack"):
+        await ws.handle(req("open", str(uuid.uuid4()), style=MINE, helm=HELM))
+
+
+async def test_a_zip_pack_with_a_huge_plugin_json_or_a_stray_file_is_refused(ws, tmp_path):
+    import zipfile
+
+    user = tmp_path / "helm-plugins"
+    user.mkdir()
+    config.PLUGINS.append(user)
+    _pack_zip(user / "mine.zip", "2.0.0")
+    with zipfile.ZipFile(user / "mine.zip", "a") as z:
+        z.writestr("styles/brushtale/run.sh", "#!/bin/sh")
+    with pytest.raises(Refused, match="Not a style pack file"):
+        await ws.handle(req("open", str(uuid.uuid4()), style=MINE, helm=HELM))
+    with zipfile.ZipFile(user / "big.zip", "w") as z:
+        z.writestr("plugin.json", " " * (ops.MANIFEST_MAX + 1))
+    assert ops._zip_pack(user / "big.zip") is None

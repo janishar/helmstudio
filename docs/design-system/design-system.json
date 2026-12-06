@@ -890,9 +890,9 @@
   "sections": []
  },
  "lastChange": {
-  "by": "owner",
-  "at": "2026-11-28T15:10:00Z",
+  "by": "Claude",
+  "at": "2026-12-06T14:10:00Z",
   "via": "Claude Code",
-  "note": "Sliders: every range input in the accent a1 (accent-color) (owner, 2026-11-28: \"can this slide ui get better everywhere\")"
+  "note": "Code shots (plan 59 phases 1-6): the CodeShot component; README's Code shots and Export dialog lines"
  }
 }

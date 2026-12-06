@@ -1041,6 +1041,45 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
   - **No real local check**: ACE-Step's run needs about 24 GB beside the dev runners' resident models on the 64 GB
     Mac, so it was not run unattended (no download was needed). The mix, the cues and the chain are checked with real
     ffmpeg, the real workspace and the fake models.
+- **Review of phases 5–6, fixed (2026-12-06 night)** (API 1.137 amended in place, unreleased):
+  - **Stop at step sound retries a deadlock once** (40P01) instead of answering 500; the projector's side was already
+    redelivered. Picked over cancelling the sound runs after commit (an outbox command): one wrapper on Stop, no new
+    message. ponytail: StopBatch and Delete session don't retry (no code shot is a batch run or a hidden one).
+  - **The music asked is never shorter than the shot**: its length is rounded up (`ceil`, then the model's grid), so
+    a 12.4 s shot asks 13 s and never loops inside the fade. No slack added in the mix.
+  - **A music or effect take the render can't read is left out** (logged on the runner), never the shot's failure, so
+    Retry works too. The note on the run is not updated from the runner (the plan's note covers parts studio couldn't
+    make); the log says which.
+  - **Cues only for a shot with effects**: `cues` on cmd.code.write and the `pack` request; without it pack loads the
+    page no more. **MAX_CUES 300** mixed (1000 took 68 s on the dev Mac), the manifest still keeps up to 2000.
+  - **The graph goes inline** (`-filter_complex`), so a native runner's ffmpeg 6 still mixes; 300 cues is about 14 KB
+    of argument, under Windows' 32 K line.
+  - **Edit** reads a style's `stills_first` as Create does (one `stillsFirst`), and an Edit that doesn't ask a sound
+    drops to what the style still makes (Music when its effects went, Off when its music went) instead of a 422.
+  - **Style guides** (Brushtale, Hand Crank, Foldstage, Tabletop): their Sound sections now say only what the style's
+    line and effects make, and that the music is made apart from the page (never time a moment to its beat). Cutline
+    keeps bars on its Tempo (its BPM is sent).
+  - **Security (packs of yours)**: code_service skips a pack folder or zip in `~/.helm/plugins` that is a link (as
+    studio's scan does) and refuses a style folder reached through a link; reads plugin.json at most 64 KB (its
+    size header checked first, never unpacked whole); copies only the files studio's scan allows (the same pattern)
+    from a folder or a zip, and a zip that lies about its sizes is Refused. Picked over sending studio's chosen
+    source in the ref (a contract field across three services): with links refused both read the same source.
+  - **Your copy of the built-in code-styles at a new version starts off** (its guides reach every user's writer);
+    the built-in is on again when yours goes. Skills still inherit on (not this plan's).
+  - **A style thumb is read never through a link and at most 2 MB**; a thumb gone since the scan leaves that style
+    out of `GET /code/styles` (logged) instead of a 500 for everyone.
+  - **The guide can't close its fence**: `>>>` inside a guide is written `> > >` in the writer's system prompt. Left:
+    the writer re-reads GUIDE.md from its workspace on resume, and could have rewritten it (its own shot only).
+  - **The unzip cache's folder name** uses 16 bytes of the zip's SHA-256 (was 4). Left: the cache is not pruned
+    (backlog; a zip of yours is at most 25 MB packed, 60 MB unpacked per version).
+  - **Left as nits**: Plugins' Folder shows `~/.helm/plugins/<name>` for a zip of yours (the API doesn't say zip; a
+    field for a nit was not worth a contract change); "5 styles" stays under May do (as the board); the
+    disclaimer link's `https://` and the zip starter's error text were already there; the effect takes (up to 6) and
+    the music still go to the Gallery as session runs (owner check in the morning: hide them as Create does?).
+  - **Shared menu board**: the style pack's menu (Enable / Disable, Remove… for yours) added to
+    docs/mock/ContextMenus.dc.html frame 12.
+  - **Design-system artifact republished** from docs/design-system (it is private to the owner; a new version, the
+    earlier ones kept): the CodeShot component and the README's Code shots and Export dialog lines, which it lacked.
 
 ## Decided by the owner
 

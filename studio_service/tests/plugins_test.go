@@ -3,6 +3,7 @@
 package tests
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -299,5 +300,55 @@ func TestCodeStylesPackOnFromItsFirstScan(t *testing.T) {
 	scan()
 	if enabled() {
 		t.Fatal("an admin's off did not hold over a rescan")
+	}
+}
+
+// Plan 59 phases 5-6 review: your copy of the built-in code-styles pack at a new version replaces it off (its guides
+// reach every user's writer only once an admin turns it on), and the built-in is on again when yours goes; a thumb gone
+// since the scan leaves that style out of GET /code/styles, never a 500.
+func TestYourCodeStylesCopyStartsOff(t *testing.T) {
+	e := setup(t)
+	user := t.TempDir()
+	mine := filepath.Join(user, "code-styles")
+	if err := os.CopyFS(mine, os.DirFS("../../plugins/code-styles")); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(filepath.Join(mine, "plugin.json"))
+	if err := os.WriteFile(filepath.Join(mine, "plugin.json"), bytes.Replace(raw, []byte(`"version": "1.0.0"`),
+		[]byte(`"version": "9.9.9"`), 1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Minute)
+	_ = filepath.WalkDir(user, func(p string, _ os.DirEntry, err error) error { return os.Chtimes(p, old, old) })
+	e.service.SetPluginDirs([]string{"../../plugins"})
+	scan := func(dir string) map[string]any {
+		e.service.SetUserPluginDir(dir)
+		if _, err := e.service.ScanPlugins(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range e.call(admin, "GET", "/v1/studio/admin/plugins", nil, 200)["plugins"].([]any) {
+			if p.(map[string]any)["name"] == "code-styles" {
+				return p.(map[string]any)
+			}
+		}
+		t.Fatal("code-styles not listed")
+		return nil
+	}
+	styles := func() []any { return e.call(userA, "GET", "/v1/studio/code/styles", nil, 200)["styles"].([]any) }
+	if p := scan(""); p["status"] != "on" || len(styles()) != 5 {
+		t.Fatal(p)
+	}
+	if p := scan(user); p["origin"] != "yours" || p["version"] != "9.9.9" || p["status"] != "off" || len(styles()) != 0 {
+		t.Fatal(p)
+	}
+	e.call(admin, "PUT", "/v1/studio/admin/plugins/code-styles", map[string]any{"enabled": true}, 200)
+	if err := os.Remove(filepath.Join(mine, "styles", "cutline", "thumb.webp")); err != nil {
+		t.Fatal(err)
+	}
+	if got := styles(); len(got) != 4 {
+		t.Fatal(got)
+	}
+	if p := scan(""); p["origin"] != "built_in" || p["status"] != "on" {
+		t.Fatal(p)
 	}
 }

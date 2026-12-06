@@ -14,7 +14,6 @@ import (
 	"maps"
 	"math"
 	"math/rand/v2"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -291,8 +290,9 @@ func (s *Service) CodeStyles(ctx context.Context, caller common.Caller) (dto.Cod
 			item.Texts = append(item.Texts, text)
 		}
 		key, err := s.styleThumb(ctx, o)
-		if err != nil {
-			return dto.CodeStyleList{}, err
+		if err != nil { // gone since the scan: the style is left out until the next one
+			log.Printf("style %s/%s's thumb: %v", o.Pack.Name, st.Name, err)
+			continue
 		}
 		item.ThumbURL = s.signer.Sign(key)
 		out.Styles = append(out.Styles, item)
@@ -300,9 +300,14 @@ func (s *Service) CodeStyles(ctx context.Context, caller common.Caller) (dto.Cod
 	return out, nil
 }
 
-// styleThumb is the style's thumb's key in the store, put there the first time.
+const thumbMax = 2 << 20 // a style's thumb.webp
+
+// styleThumb is the style's thumb's key in the store, put there the first time: read never through a link.
 func (s *Service) styleThumb(ctx context.Context, o onStyle) (string, error) {
-	data, err := os.ReadFile(filepath.Join(o.Pack.Dir, "styles", o.Style.Name, "thumb.webp"))
+	data, err := readLimited(filepath.Join(o.Pack.Dir, "styles", o.Style.Name, "thumb.webp"), thumbMax)
+	if err == nil && len(data) > thumbMax {
+		err = errors.New("thumb.webp is over 2 MB")
+	}
 	if err != nil {
 		return "", err
 	}
@@ -427,13 +432,7 @@ func (s *Service) planCodeShot(ctx context.Context, tx pgx.Tx, body *dto.CodeSho
 	}
 	out.frames = max(2*fps, int(math.Round(seconds*float64(fps))))
 	out.seconds = float64(out.frames) / float64(fps)
-	out.stillsFirst = st.Dim == "3d" || out.seconds > codeStillsS
-	if st.StillsFirst != nil {
-		out.stillsFirst = *st.StillsFirst || out.seconds > codeStillsS
-	}
-	if body.StillsFirst != nil {
-		out.stillsFirst = *body.StillsFirst
-	}
+	out.stillsFirst = stillsFirst(st, out.seconds, body.StillsFirst)
 	n := out.node
 	var plain map[string]any // the inputs as JSON gives them (ints as numbers)
 	raw, _ := json.Marshal(opts)
@@ -455,9 +454,21 @@ func (s *Service) planCodeShot(ctx context.Context, tx pgx.Tx, body *dto.CodeSho
 	cw := message.CodeWriterModel(writer)
 	out.write = message.CodeWrite{Style: message.CodeStyle(ref), Prompt: body.Prompt, Options: opts, Texts: texts,
 		Inputs: []message.CodeInput{}, Width: w, Height: h, FPS: fps, DurationS: out.seconds, Dim: st.Dim,
-		StillsFirst: out.stillsFirst, Writer: &cw,
+		StillsFirst: out.stillsFirst, Writer: &cw, Cues: out.sound != nil && len(out.sound.Effects) > 0,
 		Budget: message.CodeBudget{Tokens: codeBudget(out.seconds), Calls: codeCalls, Rounds: codeRounds}, Settings: &settings}
 	return out, nil
+}
+
+// stillsFirst is whether the writer shows stills before the render: asked, else the style's own rule (3D, or its
+// stills_first) or a shot over codeStillsS.
+func stillsFirst(st codeStyle, seconds float64, asked *bool) bool {
+	if asked != nil {
+		return *asked
+	}
+	if st.StillsFirst != nil {
+		return *st.StillsFirst || seconds > codeStillsS
+	}
+	return st.Dim == "3d" || seconds > codeStillsS
 }
 
 // codeCost is RunPlan.code for a planned shot on host (its budget in hundredths, -1: none reported) and soundS its

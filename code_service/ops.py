@@ -8,6 +8,8 @@ import base64
 import hashlib
 import json
 import logging
+import os
+import re
 import tempfile
 import zipfile
 from pathlib import Path
@@ -58,6 +60,25 @@ def meta_path(run_id: str) -> Path:
 
 
 PACK_FILES, PACK_BYTES = 400, 60 << 20  # a style pack's limits (studio's scan refuses bigger ones first)
+MANIFEST_MAX = 64 << 10  # plugin.json
+# a style's files, as studio's scan allows them (code_styles.go codePackFileRe, under styles/<name>/)
+STYLE_FILE = re.compile(
+    r"(GUIDE\.md|index\.html|thumb\.webp|[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.(js|mjs|css|json)"
+    r"|fonts/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.(woff2|ttf|otf|txt)"
+    r"|assets/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.(png|jpg|webp|svg|json))"
+)
+
+
+def _nofollow(path, flags):
+    return os.open(path, flags | os.O_NOFOLLOW)
+
+
+def _plain(path: Path, root: Path) -> bool:
+    """path is under root through no link (studio's scan skips a linked pack and refuses a link in one)."""
+    try:
+        return path.resolve(strict=True) == root.resolve() / path.relative_to(root)
+    except OSError, ValueError:
+        return False
 
 
 def _zip_pack(path: Path) -> tuple[dict, str] | None:
@@ -66,7 +87,11 @@ def _zip_pack(path: Path) -> tuple[dict, str] | None:
         with zipfile.ZipFile(path) as z:
             names = z.namelist()
             top = f"{path.stem}/" if f"{path.stem}/plugin.json" in names else ""
-            return json.loads(z.read(top + "plugin.json")[: 64 << 10]), top
+            info = z.getinfo(top + "plugin.json")
+            if info.file_size > MANIFEST_MAX:
+                return None
+            with z.open(info) as f:
+                return json.loads(f.read(MANIFEST_MAX)), top
     except OSError, KeyError, ValueError, zipfile.BadZipFile:
         return None
 
@@ -78,18 +103,23 @@ def style_of(ref: dict) -> tuple[Path, str | None, dict]:
     them)."""
     for root in config.PLUGINS:
         for src in (root / ref["pack"], root / f"{ref['pack']}.zip"):
+            if not _plain(src, root):
+                continue  # gone, or a link (studio never read it)
             if src.suffix == ".zip":
                 got = _zip_pack(src) if src.is_file() else None
                 pack, top = got if got else (None, None)
             else:
                 try:
-                    pack, top = json.loads((src / "plugin.json").read_text()), None
+                    with open(src / "plugin.json", "rb", opener=_nofollow) as f:
+                        pack, top = json.loads(f.read(MANIFEST_MAX + 1)[:MANIFEST_MAX]), None
                 except OSError, ValueError:
                     pack = None
             if not pack or pack.get("kind") != "code-styles" or pack.get("version") != ref["version"]:
                 continue
             for st in pack.get("styles", []):
                 if st["name"] == ref["name"]:
+                    if top is None and not _plain(src / "styles" / ref["name"], root):
+                        raise Refused(f"Link in the style pack: styles/{ref['name']}")
                     return (src if top is not None else src / "styles" / ref["name"]), top, st
     raise Refused(f"No style {ref['pack']}/{ref['name']}@{ref['version']}")
 
@@ -244,13 +274,14 @@ class Workspace:
 
     async def pack(self, req: dict, meta: dict, root: Path) -> dict:
         here = prefix(req["owner_id"], req["run_id"])
-        # plan 59 phase 6: the page's cues for its sound, read once more as packed; a page that fails here packs
-        # without them (the writer already checked it)
-        try:
-            events = (await agent_client.call("page", 40, run_id=req["run_id"], mode="events")).get("events") or []
-        except Exception as e:  # noqa: BLE001  (any failure only leaves the cues out)
-            log.info("pack %s: no cues: %s", req["run_id"], e)
-            events = []
+        # plan 59 phase 6: a shot with effects (cues) reads the page's cues once more as packed; a page that fails
+        # here packs without them (the writer already checked it)
+        events = []
+        if req.get("cues"):
+            try:
+                events = (await agent_client.call("page", 40, run_id=req["run_id"], mode="events")).get("events") or []
+            except Exception as e:  # noqa: BLE001  (any failure only leaves the cues out)
+                log.info("pack %s: no cues: %s", req["run_id"], e)
         with tempfile.TemporaryDirectory() as tmp:
             zip_path = Path(tmp) / "bundle.zip"
             manifest, body, size, sha = await asyncio.to_thread(build, req, meta, root, zip_path, events)
@@ -340,23 +371,29 @@ def starter(src: Path, top: str | None, name: str, root: Path) -> None:
     scan and the contracts check), or from a .zip of yours (styles/<name>/ entries only: plain paths, no links, within
     the pack's limits)."""
     if top is None:
-        for f in sorted(src.rglob("*")):
+        for f in sorted(src.rglob("*")):  # never into a linked folder (rglob follows none)
             rel = f.relative_to(src).as_posix()
-            if f.is_file() and not f.is_symlink() and rel != "thumb.webp":
+            if f.is_file() and not f.is_symlink() and rel != "thumb.webp" and STYLE_FILE.fullmatch(rel):
                 files.write_from(root, rel, f)
         return
     prefix = f"{top}styles/{name}/"
-    with zipfile.ZipFile(src) as z:
-        infos = z.infolist()
-        if len(infos) > PACK_FILES + 1 or sum(i.file_size for i in infos) > PACK_BYTES:
-            raise Refused("Style pack over 400 files or 60 MB")
-        for i in infos:
-            if i.is_dir() or not i.filename.startswith(prefix) or i.filename == prefix + "thumb.webp":
-                continue
-            if (i.external_attr >> 16) & 0o170000 == 0o120000:
-                raise Refused(f"Link in the style pack: {i.filename}")
-            with z.open(i) as f:
-                files.write(root, files.plain(i.filename[len(prefix) :]), f.read(PACK_BYTES + 1))
+    try:
+        with zipfile.ZipFile(src) as z:
+            infos = z.infolist()
+            if len(infos) > PACK_FILES + 1 or sum(i.file_size for i in infos) > PACK_BYTES:
+                raise Refused("Style pack over 400 files or 60 MB")
+            for i in infos:
+                rel = i.filename[len(prefix) :]
+                if i.is_dir() or not i.filename.startswith(prefix) or rel == "thumb.webp":
+                    continue
+                if (i.external_attr >> 16) & 0o170000 == 0o120000:
+                    raise Refused(f"Link in the style pack: {i.filename}")
+                if not STYLE_FILE.fullmatch(rel):
+                    raise Refused(f"Not a style pack file: {i.filename}")
+                with z.open(i) as f:
+                    files.write(root, files.plain(rel), f.read(PACK_BYTES + 1))
+    except zipfile.BadZipFile:
+        raise Refused("Style pack can't be unpacked") from None
 
 
 def unpack(zip_path: Path, root: Path) -> None:

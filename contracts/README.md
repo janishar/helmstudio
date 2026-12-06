@@ -1620,11 +1620,14 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   When the last ends, its takes fill the render node's `music` and `effects` (a run that failed or could not be made
   leaves its part out: `Run.code.note` `No music: <reason>`, the shot still renders) and the run is released. An Edit
   at the take's length and sound reuses the takes still there and makes only the rest. Stop stops the chained runs
-  too. **The page's cues**: `pack` reads `window.EV` with `helm.json` as packed (the page loaded once more, at most
-  2000 cues, each `{t, type}` inside the length; a page that fails here packs without them) into the manifest's
-  `events`. **The mix** (the render, after the join): the music under the clip, looped when shorter, cut and faded
-  out over its last second when longer; each effect at every cue of its type (a cue under 0.12 s after the last of
-  its type skipped), its last 50 ms faded, at half the music's level; limited to -1 dBFS, AAC 192k at 48 kHz.
+  too. **The page's cues**: with `cues` (cmd.code.write, then the `pack` request: the shot has effects) `pack`
+  reads `window.EV` with `helm.json` as packed (the page loaded once more, at most 2000 cues, each `{t, type}` inside
+  the length; a page that fails here packs without them) into the manifest's `events`; without it none are read. The
+  music asked is never shorter than the shot (its length rounded up on the model's grid). **The mix** (the render,
+  after the join): the music under the clip, looped when shorter, cut and faded out over its last second when longer;
+  each effect at every cue of its type (a cue under 0.12 s after the last of its type skipped; at most 300 cues in
+  all), its last 50 ms faded, at half the music's level; limited to -1 dBFS, AAC 192k at 48 kHz. A music or effect
+  take the render can't read is left out (logged), never the shot's failure.
 - **Tools** (tools/catalog.json, the Assistant and helm mcp): `code_styles` (GET …/code/styles), `make_code_shot`
   (POST …/code/shots; the Assistant's `magic_run` card when the plan asks, as Upscale), `code_shot_go` (POST
   …/runs/{run_id}/code, no card: the shot was already approved), `edit_code_shot` (POST …/takes/{take_id}/code-edit;

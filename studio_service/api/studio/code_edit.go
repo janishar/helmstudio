@@ -250,18 +250,20 @@ func (s *Service) planCodeEdit(ctx context.Context, tx pgx.Tx, src codeFrom, m c
 	if sound.Sound == nil && was != nil && was.Music != "" {
 		sound.Sound, fromWas = &codeStyleSound{Music: was.Music, Effects: was.Effects}, true
 	}
-	if out.sound, err = planSound(&sound, st.Title, cmp.Or(deref(body.Sound), src.state.Sound), opts, out.seconds,
-		manifestMusic(m)); err != nil {
+	mode := cmp.Or(deref(body.Sound), src.state.Sound)
+	if body.Sound == nil && sound.Sound == nil { // the take's sound, not asked: what the style can still make
+		mode = "off"
+	} else if body.Sound == nil && mode == "music_effects" && len(sound.Sound.Effects) == 0 {
+		mode = "music"
+	}
+	if out.sound, err = planSound(&sound, st.Title, mode, opts, out.seconds, manifestMusic(m)); err != nil {
 		return out, err
 	}
 	if out.sound != nil && fromWas {
 		out.sound.BPM = was.BPM // its BPM option is not known with the pack off
 	}
 	if body.Change != nil {
-		out.stillsFirst = st.Dim == "3d" || out.seconds > codeStillsS
-		if body.StillsFirst != nil {
-			out.stillsFirst = *body.StillsFirst
-		}
+		out.stillsFirst = stillsFirst(st, out.seconds, body.StillsFirst)
 	}
 	n := out.node
 	var plain map[string]any
@@ -275,8 +277,9 @@ func (s *Service) planCodeEdit(ctx context.Context, tx pgx.Tx, src codeFrom, m c
 		n + ".height": float64(h), n + ".fps": float64(fps), n + ".frames": float64(out.frames)}
 	out.write = message.CodeWrite{Style: message.CodeStyle(m.Style), Prompt: src.state.Prompt, Options: opts, Texts: texts,
 		Inputs: []message.CodeInput{}, Width: w, Height: h, FPS: fps, DurationS: out.seconds, Dim: st.Dim, Seed: m.Seed,
-		StillsFirst: out.stillsFirst, Budget: message.CodeBudget{Tokens: 1000, Calls: 1, Rounds: 0},
-		Edit: &message.CodeEditFrom{BundleKey: *src.state.BundleKey, Change: body.Change}}
+		StillsFirst: out.stillsFirst, Cues: out.sound != nil && len(out.sound.Effects) > 0,
+		Budget: message.CodeBudget{Tokens: 1000, Calls: 1, Rounds: 0},
+		Edit:   &message.CodeEditFrom{BundleKey: *src.state.BundleKey, Change: body.Change}}
 	if body.Change != nil {
 		settings, writer, err := s.codeWriter(ctx, tx, nil)
 		if err != nil {

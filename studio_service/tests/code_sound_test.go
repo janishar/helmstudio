@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,8 +21,9 @@ import (
 // said in the note) and it renders; an Edit at the same length reuses the takes; Stop stops the chained runs; a
 // style's music input is the music without any run.
 
-// codePacked writes a shot's manifest and bundle as the workspace packs them and applies its done.
-func (e *env) codePacked(id string) {
+// codePacked writes a shot's manifest and bundle as the workspace packs them and applies its done; it returns the
+// shot's cmd.code.write.
+func (e *env) codePacked(id string) message.CodeWrite {
 	e.t.Helper()
 	prefix := fmt.Sprintf("u/%s/code/%s/", userA, id)
 	var w message.CodeWrite
@@ -46,6 +48,7 @@ func (e *env) codePacked(id string) {
 	_ = e.store.Put(context.Background(), prefix+"bundle.zip", strings.NewReader("PK"), 2, "application/zip")
 	e.codeEvent(userA, id, "done", map[string]any{"seq": 9, "bundle_key": prefix + "bundle.zip", "manifest": map[string]any{
 		"width": w.Width, "height": w.Height, "fps": w.FPS, "duration_s": w.DurationS, "dim": "2d", "files": 3, "bytes": 900}})
+	return w
 }
 
 // soundTake ends a released run with one WAV output of seconds (with its content hash, as a runner's) and returns its take.
@@ -191,4 +194,65 @@ func TestCodeShotSound(t *testing.T) {
 	if p := e.stored(mine)["render"].Params; fmt.Sprint(p["music"]) != "[map[audio:map[take_id:"+song+"]]]" {
 		t.Fatal(p)
 	}
+}
+
+// A failed music run and an effect model on no host: the shot still renders, the note says what was left out; music
+// only packs no cues, effects do.
+func TestCodeShotSoundMisses(t *testing.T) {
+	e := setup(t)
+	e.codeSetup()
+	sid := e.call(userA, "POST", "/v1/studio/sessions", nil, 201)["id"].(string)
+	var runs []map[string]any
+	// a failed music run: the shot renders without music and says so
+	// (a 4.21 s shot asks for 5 s of music: never shorter than the shot, so it never loops in the fade)
+	lone := e.shot(userA, map[string]any{"style": "cutline", "prompt": "z", "session_id": sid, "sound": "music",
+		"length_s": 4.2}, 202)["id"].(string)
+	if e.codePacked(lone).Cues { // music only: the pack reads no cues
+		t.Fatal("cues without effects")
+	}
+	if _, runs = e.soundRuns(lone); !strings.Contains(flatInputs(runs[0]), "music.seconds=5 ") {
+		t.Fatal(flatInputs(runs[0]))
+	}
+	e.relay()
+	e.emit(userA, sid, runs[0]["id"].(string), "status", 1, map[string]any{"status": "running", "host": "fake"})
+	e.emit(userA, sid, runs[0]["id"].(string), "status", 2, map[string]any{"status": "failed", "error": "music: made to fail"})
+	if c := e.call(userA, "GET", "/v1/studio/runs/"+lone, nil, 200)["code"].(map[string]any); c["step"] != "render" ||
+		c["note"] != "No music: music: made to fail" {
+		t.Fatal(c)
+	}
+	if p := e.stored(lone)["render"].Params; fmt.Sprint(p["music"]) != "[]" || fmt.Sprint(p["effects"]) != "[]" {
+		t.Fatal(p)
+	}
+	e.relay()
+	e.emit(userA, sid, lone, "status", 1, map[string]any{"status": "running", "host": "fake"})
+	e.emit(userA, sid, lone, "status", 2, map[string]any{"status": "failed", "error": "x"}) // the host is free again
+
+	// an effect model on no host: the music is made, the effect is a note
+	raw, _ := os.ReadFile("../../contracts/fixtures/registry/workflows.valid.json")
+	var wfs map[string]any
+	_ = json.Unmarshal(raw, &wfs)
+	all := wfs["workflows"].([]any)
+	wfs["workflows"] = slices.DeleteFunc(slices.Clone(all), func(w any) bool { return w.(map[string]any)["id"] == "echo-sound" })
+	raw, _ = json.Marshal(wfs)
+	if err := e.registry.SetRegistry("fake.fake.workflows", raw); err != nil {
+		t.Fatal(err)
+	}
+	away := e.shot(userA, map[string]any{"style": "cutline", "prompt": "w", "session_id": sid, "sound": "music_effects"}, 202)["id"].(string)
+	if !e.codePacked(away).Cues {
+		t.Fatal("effects without cues")
+	}
+	_, runs = e.soundRuns(away)
+	if len(runs) != 1 || runs[0]["workflow_id"] != "echo-music" {
+		t.Fatal(runs)
+	}
+	full, _ := os.ReadFile("../../contracts/fixtures/registry/workflows.valid.json")
+	if err := e.registry.SetRegistry("fake.fake.workflows", full); err != nil { // the host as it was: the music placed
+		t.Fatal(err)
+	}
+	e.soundTake(sid, runs[0]["id"].(string), 4)
+	if c := e.call(userA, "GET", "/v1/studio/runs/"+away, nil, 200)["code"].(map[string]any); c["step"] != "render" ||
+		c["note"] != "No hit effect: Stable Audio 3 is on no host" {
+		t.Fatal(c)
+	}
+
 }

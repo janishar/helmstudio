@@ -178,6 +178,10 @@
         "stills_first": {
           "type": "boolean"
         },
+        "cues": {
+          "type": "boolean",
+          "description": "plan 59 phase 6: the shot has effects, so pack reads the page's cues (absent: false)"
+        },
         "writer": {
           "type": "object",
           "additionalProperties": false,
