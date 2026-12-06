@@ -4,12 +4,13 @@
 // its cost in the composer; the stills strip and, while Stills first waits, Fix and Render; Made with on a code take.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Code2, Download, Plus, X } from "lucide-react";
+import { Code2, Download, Pencil, Plus, X } from "lucide-react";
 import { useUser } from "@/components/shell";
 import { hubHref } from "@/components/hub";
 import { ChipPop, Switch, Tile } from "@/components/create/form";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { useTakes } from "@/lib/take-cache";
+import { downloadCode, openTakeDialog } from "@/components/take/dialogs";
 import { api, message, ok, type S } from "@/lib/api";
 import { safeUrl, clock } from "@/lib/format";
 import { isActive, renderTime } from "@/lib/runs";
@@ -61,19 +62,24 @@ export function useCodeStyles(on: boolean) {
   return { styles, error };
 }
 
-/** The shot's cost (POST …/code/shots with plan), asked again 400 ms after the form settles; `error` is studio's
- * refusal in its words ("No writer: set up the Assistant"). */
-export function useCodePlan(body: S<"CodeShot"> | null) {
+/** A plan asked again 400 ms after its body settles (`post` answers it); `error` is studio's refusal in its words
+ * ("No writer: set up the Assistant"). A plan of another body is no plan (its numbers would be wrong). */
+export function usePlan<B>(body: B | null, post: (b: B) => Promise<S<"RunPlan">>) {
   const [plan, setPlan] = useState<{ key: string; plan?: S<"RunPlan">; error?: string } | null>(
     null,
   );
   const key = body ? JSON.stringify(body) : "";
+  const poster = useRef(post);
+  useEffect(() => {
+    poster.current = post;
+  });
   useEffect(() => {
     if (!key) return;
     let stop = false;
     const t = setTimeout(() => {
-      ok(api.POST("/v1/studio/code/shots", { body: JSON.parse(key) }))
-        .then((r) => !stop && setPlan({ key, plan: r as S<"RunPlan"> }))
+      poster
+        .current(JSON.parse(key) as B)
+        .then((r) => !stop && setPlan({ key, plan: r }))
         .catch((e) => !stop && setPlan({ key, error: message(e) }));
     }, 400);
     return () => {
@@ -81,12 +87,15 @@ export function useCodePlan(body: S<"CodeShot"> | null) {
       clearTimeout(t);
     };
   }, [key]);
-  // a plan for another form is no plan (its numbers would be wrong)
   return plan?.key === key ? plan : null;
 }
 
+/** The shot's cost (POST …/code/shots with plan). */
+export const useCodePlan = (body: S<"CodeShot"> | null) =>
+  usePlan(body, (b) => ok(api.POST("/v1/studio/code/shots", { body: b })) as Promise<S<"RunPlan">>);
+
 /** A style's option, its seed or a text as the form's tiles take it. */
-const fieldOf = (p: Param, key: string): Field => ({
+export const fieldOf = (p: Param, key: string): Field => ({
   key,
   node: "code",
   nodeTitle: "",
@@ -257,14 +266,17 @@ export function CodeInspector({
 }
 
 /** A rows text (Credits): a role and a name per line, × to remove, "Add credit"; only this list scrolls. */
-function Rows({
+export function Rows({
   t,
   rows,
   set,
+  height = "max-h-[220px]",
 }: {
   t: Style["texts"][number];
   rows: Credit[];
   set: (rows: Credit[]) => void;
+  /** the list's most height before it scrolls */
+  height?: string;
 }) {
   const one = t.label.toLowerCase().replace(/s$/, "");
   const edit = (i: number, j: 0 | 1, v: string) =>
@@ -273,7 +285,7 @@ function Rows({
     <div
       role="group"
       aria-label={t.label}
-      className="flex max-h-[220px] flex-col gap-2 overflow-y-auto"
+      className={`flex ${height} flex-col gap-2 overflow-y-auto`}
     >
       {rows.map((r, i) => (
         <div key={i} className="cs-crow">
@@ -406,8 +418,54 @@ function Writer({
   );
 }
 
-/** Made with on a code take (frame 4): style and version, writer, tokens, render time and host, size; Code
- * downloads its bundle (GET …/takes/{id}/code). */
+/** A code take's own Made with rows: its style and version, writer and tokens (Create's Made with, the Gallery's). */
+export function codeRows(take: Take, styles?: Style[] | null): [string, string][] {
+  const c = take.code!;
+  const title =
+    c.title ??
+    styles?.find((x) => x.pack === c.style.pack && x.name === c.style.name)?.title ??
+    c.style.name;
+  return [
+    ["Style", `${title} · ${c.style.version}`],
+    ["Writer", c.writer ? c.writer.model : "None"],
+    ["Tokens", tokensText(c.tokens)],
+  ];
+}
+
+/** Edit… (the Edit dialog, Change first) and Code (downloads the bundle, GET …/takes/{id}/code) on a code take. */
+export function CodeButtons({ take }: { take: Take }) {
+  const [error, setError] = useState("");
+  const btn =
+    "bevel inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] border border-s5 bg-s3 text-[13px] font-medium";
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          className={btn}
+          title="Edit code shot"
+          onClick={() => openTakeDialog({ code: take.id, title: take.title, change: true })}
+        >
+          <Pencil size={14} aria-hidden />
+          Edit…
+        </button>
+        <button
+          type="button"
+          className={btn}
+          title="Download code"
+          onClick={() => downloadCode(take.id).catch((e) => setError(message(e)))}
+        >
+          <Download size={14} aria-hidden />
+          Code
+        </button>
+      </div>
+      {error && <p className="m-0 text-[12px] text-bad">{error}</p>}
+    </>
+  );
+}
+
+/** Made with on a code take (frame 4): style and version, writer, tokens, render time and host, size; Edit… and
+ * Code. */
 function MadeWith({
   take,
   styles,
@@ -418,8 +476,6 @@ function MadeWith({
   styles: Style[] | null;
   hostLabel: (h: string) => string;
 }) {
-  const c = take.code!;
-  const [error, setError] = useState("");
   const v = take.video;
   const size = [
     take.width && take.height && `${take.width} × ${take.height}`,
@@ -435,12 +491,9 @@ function MadeWith({
     .filter(Boolean)
     .join(" · ");
   const rows: [string, string, boolean?][] = [
-    [
-      "Style",
-      `${c.title ?? styles?.find((x) => x.pack === c.style.pack && x.name === c.style.name)?.title ?? c.style.name} · ${c.style.version}`,
-    ],
-    ["Writer", c.writer ? c.writer.model : "None"],
-    ["Tokens", tokensText(c.tokens), true],
+    ...codeRows(take, styles).map(
+      ([k, val]) => [k, val, k === "Tokens"] as [string, string, boolean],
+    ),
     ...(render ? [["Render", render, true] as [string, string, boolean]] : []),
     ...(size ? [["Size", size, true] as [string, string, boolean]] : []),
   ];
@@ -462,29 +515,7 @@ function MadeWith({
           </div>
         ))}
       </dl>
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          className="bevel inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] border border-s5 bg-s3 text-[13px] font-medium"
-          title="Download code"
-          onClick={() =>
-            ok(
-              api.GET("/v1/studio/takes/{take_id}/code", {
-                params: { path: { take_id: take.id } },
-              }),
-            )
-              .then((r) => {
-                const u = safeUrl(r.url);
-                if (u) window.location.assign(u);
-              })
-              .catch((e) => setError(message(e)))
-          }
-        >
-          <Download size={14} aria-hidden />
-          Code
-        </button>
-      </div>
-      {error && <p className="m-0 text-[12px] text-bad">{error}</p>}
+      <CodeButtons take={take} />
     </section>
   );
 }
@@ -555,6 +586,65 @@ function InputTile({
         onPick={(ts) => ts[0] && onPick(ts[0].id)}
       />
     </div>
+  );
+}
+
+/** The length chip and its popup: the picks, or any whole second from 2 s to 20 min typed (Create's composer, Edit). */
+export function LengthChip({
+  id,
+  value,
+  onChange,
+  open,
+  setOpen,
+}: {
+  id: string;
+  value: number;
+  onChange: (seconds: number) => void;
+  open: boolean;
+  setOpen: (id: string | null) => void;
+}) {
+  return (
+    <ChipPop
+      id={id}
+      label="Length"
+      text={lengthText(value)}
+      open={open}
+      setOpen={setOpen}
+      width="w-72"
+    >
+      <span className="heading">Length</span>
+      <div className="flex flex-wrap gap-1.5">
+        {LENGTHS.map((s) => (
+          <button
+            key={s}
+            type="button"
+            className="opt bevel min-w-14 text-[13px]"
+            aria-pressed={value === s}
+            onClick={() => {
+              onChange(s);
+              setOpen(null);
+            }}
+          >
+            {lengthText(s)}
+          </button>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-[12px] text-t2">
+        Seconds
+        <input
+          type="number"
+          min={MIN_S}
+          max={MAX_S}
+          step={1}
+          defaultValue={value}
+          onChange={(e) => {
+            const n = Math.round(Number(e.target.value));
+            if (n >= MIN_S && n <= MAX_S) onChange(n);
+          }}
+          className="mono h-9 min-w-0 flex-1 rounded-lg border-0 bg-s4 px-2 text-[13px] font-semibold text-t1"
+        />
+      </label>
+    </ChipPop>
   );
 }
 
@@ -711,47 +801,13 @@ export function CodeComposer({
             ))}
           </div>
         </ChipPop>
-        <ChipPop
+        <LengthChip
           id="code-length"
-          label="Length"
-          text={lengthText(form.length)}
+          value={form.length}
+          onChange={(length) => setForm({ ...form, length })}
           open={pop === "code-length"}
           setOpen={setPop}
-          width="w-72"
-        >
-          <span className="heading">Length</span>
-          <div className="flex flex-wrap gap-1.5">
-            {LENGTHS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                className="opt bevel min-w-14 text-[13px]"
-                aria-pressed={form.length === s}
-                onClick={() => {
-                  setForm({ ...form, length: s });
-                  setPop(null);
-                }}
-              >
-                {lengthText(s)}
-              </button>
-            ))}
-          </div>
-          <label className="flex items-center gap-2 text-[12px] text-t2">
-            Seconds
-            <input
-              type="number"
-              min={MIN_S}
-              max={MAX_S}
-              step={1}
-              defaultValue={form.length}
-              onChange={(e) => {
-                const n = Math.round(Number(e.target.value));
-                if (n >= MIN_S && n <= MAX_S) setForm({ ...form, length: n });
-              }}
-              className="mono h-9 min-w-0 flex-1 rounded-lg border-0 bg-s4 px-2 text-[13px] font-semibold text-t1"
-            />
-          </label>
-        </ChipPop>
+        />
         <span className="chip bevel inline-flex items-center gap-2 rounded-[10px] bg-s4">
           <span id="code-stills-l">Stills first</span>
           <button
@@ -981,6 +1037,67 @@ export function CodeWait({
         <span className="mono text-[11px] font-medium">
           {render != null ? `≈ ${durText(render)} · ` : ""}0 tokens
         </span>
+      </button>
+    </div>
+  );
+}
+
+/** A shot that failed while it was written and kept its page (Token budget spent; Run.code.kept): one line, Fix makes
+ * a new shot from that page (POST …/runs/{id}/code {action: fix}). */
+export function CodeFix({
+  run,
+  onDone,
+  onError,
+}: {
+  run: Run;
+  onDone: (r: Run) => void;
+  onError: (msg: string) => void;
+}) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const fix = async () => {
+    setBusy(true);
+    try {
+      onDone(
+        await ok(
+          api.POST("/v1/studio/runs/{run_id}/code", {
+            params: { path: { run_id: run.id } },
+            body: { action: "fix", note: note.trim() },
+          }),
+        ),
+      );
+      setNote("");
+    } catch (e) {
+      onError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div
+      className="panel flex shrink-0 items-center gap-2.5 bg-s2 p-2.5"
+      role="group"
+      aria-label="Fix"
+    >
+      <input
+        aria-label="Change"
+        placeholder="What to change"
+        disabled={busy}
+        value={note}
+        maxLength={500}
+        onChange={(e) => setNote(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && note.trim()) void fix();
+        }}
+        className="h-11 min-w-0 flex-1 rounded-[10px] border-0 bg-s1 px-2.5 text-[14px] text-t1 outline-0 placeholder:text-t2"
+      />
+      <button
+        type="button"
+        className="bevel h-11 shrink-0 rounded-[10px] border border-s5 bg-s3 px-3.5 text-[13px] font-medium"
+        disabled={busy || !note.trim()}
+        onClick={() => void fix()}
+      >
+        Fix
       </button>
     </div>
   );

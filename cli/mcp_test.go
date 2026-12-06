@@ -1127,4 +1127,15 @@ func TestMCPCodeShots(t *testing.T) { // API 1.137 (contracts/README.md, Code sh
 	if res.IsError || out["code"].(map[string]any)["step"] != "fix" || fmt.Sprint(body) != "map[action:fix note:bigger title]" {
 		t.Fatalf("go %v %s (sent %v)", out, text(res), body)
 	}
+	// plan 59 phase 4: edit_code_shot posts the take's code-edit (the take id in the path, not the body)
+	f.extra["POST /v1/studio/takes/t1/code-edit"] = func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"id":"r10","session_id":"s1","workflow_id":"code-shot","status":"queued","code":{"step":"write","writer":null}}`)
+	}
+	res, out = call(t, cs, "edit_code_shot", map[string]any{"take_id": "t1", "fps": 60})
+	if res.IsError || out["id"] != "r10" || fmt.Sprint(body) != "map[fps:60]" {
+		t.Fatalf("edit %v %s (sent %v)", out, text(res), body)
+	}
 }

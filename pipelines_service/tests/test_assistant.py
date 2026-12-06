@@ -1890,6 +1890,7 @@ MAGIC_TOOLS = TOOLS + [
     "revoice",
     "upscale",
     "make_code_shot",
+    "edit_code_shot",
 ]
 ADD = [{"op": "add", "mode": "insert", "block": {"lane": "shots", "at": 96, "length": 48, "kind": "video",
                                                  "name": "Shot 3", "request": {"kind": "video"}, "takes": [],
@@ -1967,6 +1968,14 @@ class MagicTools(Tools):
                 "plan": {"ask": True, "limit_minutes": 1, "ask_text": "cutline, 10 s at 24 fps · 109k tokens", "seconds": 120},
                 "frames": [], "rest": {"blocks": [], "names": ["Code"], "seconds": 120, "host": "mac",
                                        "ask_text": "cutline, 10 s at 24 fps · 109k tokens"}}}  # fmt: skip
+        if req["tool"] == "edit_code_shot":  # plan 59 phase 4: make_code_shot's card; a re-render has no writer
+            if req.get("confirmed"):
+                return {"tool": "edit_code_shot", "result": {"id": str(uuid.uuid4()), "status": "queued",
+                                                             "code": {"writer": None}}}  # fmt: skip
+            return {"tool": "edit_code_shot", "preview": {
+                "plan": {"ask": True, "limit_minutes": 1, "ask_text": "Re-render · 0k tokens", "seconds": 90},
+                "frames": [], "rest": {"blocks": [], "names": ["Code"], "seconds": 90, "host": "mac",
+                                       "ask_text": "Re-render · 0k tokens"}}}  # fmt: skip
         if req["tool"] == "save_voice":
             if not req.get("confirmed"):
                 return {"tool": "save_voice", "preview": {"revision": 2, "diff": {}, "warnings": [], "summary": "Changed Mara",
@@ -2614,3 +2623,14 @@ async def test_a_code_shot_plans_without_a_card_then_asks_on_its_card(pool, fake
     step = await c.answer(card["id"])
     assert step["lines"][0]["text"] == "Started a code shot · writing"
     assert c.tools.asked[-1]["confirmed"]
+
+
+async def test_a_code_shot_re_render_asks_on_its_card(pool, fake):
+    # plan 59 phase 4: edit_code_shot as make_code_shot; a re-render's line says so
+    c = magic_chat(pool, fake)
+    c.script(calls(("edit_code_shot", {"take_id": str(uuid.uuid4()), "fps": 60})), {"content": "Rendering."})
+    first = await c.say("make it 60 fps")
+    (card,) = first["cards"]
+    assert card["kind"] == "magic_run" and card["title"] == "Code shot Re-render · 0k tokens?"
+    step = await c.answer(card["id"])
+    assert step["lines"][0]["text"] == "Started a re-render"

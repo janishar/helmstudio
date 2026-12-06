@@ -184,6 +184,7 @@
       "code_styles",
       "make_code_shot",
       "code_shot_go",
+      "edit_code_shot",
       "list_boards",
       "create_board",
       "show_board",
@@ -651,6 +652,22 @@
      "if": {
       "properties": {
        "tool": {
+        "const": "edit_code_shot"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/edit_code_shot/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
         "const": "use_skill"
        }
       }
@@ -1052,6 +1069,7 @@
       "code_styles",
       "make_code_shot",
       "code_shot_go",
+      "edit_code_shot",
       "list_boards",
       "create_board",
       "show_board",
@@ -1588,6 +1606,25 @@
       "properties": {
        "result": {
         "$ref": "../tools/catalog.json#/tools/code_shot_go/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "edit_code_shot"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/edit_code_shot/output"
        }
       }
      }

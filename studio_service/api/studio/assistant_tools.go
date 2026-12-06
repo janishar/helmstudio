@@ -250,6 +250,8 @@ func (s *Service) assistantTool(ctx context.Context, req *message.ToolsRequest) 
 		out = s.makeCodeShotTool(ctx, caller, req)
 	case req.Tool == "code_shot_go": // no card: the shot was approved when it was made
 		out = s.codeShotGoTool(ctx, caller, req.Args)
+	case req.Tool == "edit_code_shot": // plan 59 phase 4: as make_code_shot
+		out = s.editCodeShotTool(ctx, caller, req)
 	case req.Tool == "cancel_runs": // no card: stopping needs no asking
 		out = s.cancelRunsTool(ctx, caller, req.Args)
 	case isMagicTool(req.Tool):

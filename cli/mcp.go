@@ -236,6 +236,10 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 		// API 1.137 (contracts/README.md, Code shots: the writer)
 		"code_styles":    plain(func(ctx context.Context, _ args) (any, error) { return s.get(ctx, "/code/styles") }),
 		"make_code_shot": plain(s.makeCodeShot),
+		"edit_code_shot": plain(func(ctx context.Context, in args) (any, error) { // plan 59 phase 4
+			body := in.pick("change", "options", "texts", "width", "height", "fps", "length_s", "stills_first", "plan")
+			return s.codeShot(ctx, "/takes/"+in.esc("take_id")+"/code-edit", body)
+		}),
 		"code_shot_go": plain(func(ctx context.Context, in args) (any, error) {
 			return s.send(ctx, http.MethodPost, "/runs/"+in.esc("run_id")+"/code", in.pick("action", "note"), http.StatusAccepted)
 		}),
@@ -942,15 +946,21 @@ func (s *mcpServer) readResource(ctx context.Context, req *mcp.ReadResourceReque
 // run_workflow's runs; wait_run follows it and returns at its stills when it waits there).
 func (s *mcpServer) makeCodeShot(ctx context.Context, in args) (any, error) {
 	body := in.pick("style", "prompt", "options", "texts", "inputs", "width", "height", "fps", "length_s", "stills_first", "plan")
-	if plan, _ := in["plan"].(bool); plan {
-		return s.send(ctx, http.MethodPost, "/code/shots", body, http.StatusOK)
+	return s.codeShot(ctx, "/code/shots", body)
+}
+
+// codeShot posts a code shot (make or edit) to path: with plan the RunPlan, else the held run, watched as the
+// session's own (wait_run).
+func (s *mcpServer) codeShot(ctx context.Context, path string, body map[string]any) (any, error) {
+	if plan, _ := body["plan"].(bool); plan {
+		return s.send(ctx, http.MethodPost, path, body, http.StatusOK)
 	}
 	s.startMu.Lock()
 	defer s.startMu.Unlock()
 	if err := s.roomForRun(ctx); err != nil {
 		return nil, err
 	}
-	raw, err := s.send(ctx, http.MethodPost, "/code/shots", body, http.StatusAccepted)
+	raw, err := s.send(ctx, http.MethodPost, path, body, http.StatusAccepted)
 	if err != nil {
 		return nil, err
 	}

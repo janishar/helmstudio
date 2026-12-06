@@ -1,8 +1,9 @@
 "use client";
 // Plan 56, take dialogs everywhere: What went in and Compare with original, mounted once (TakeDialogs in the shell),
-// opened from any screen's take menu through takeActions (Gallery, Create, Magic, Timeline, batch review).
+// opened from any screen's take menu through takeActions (Gallery, Create, Magic, Timeline, batch review); plan 59
+// phase 4 adds a code take's Edit code shot…, Re-render… and Download code.
 import { useSyncExternalStore } from "react";
-import { Columns2, FileText } from "lucide-react";
+import { Columns2, Download, FileText, Pencil, RefreshCw } from "lucide-react";
 import type { S } from "@/lib/api";
 import { useTakes } from "@/lib/take-cache";
 import { isUpscaled, UPSCALE_WORKFLOWS } from "@/lib/upscale";
@@ -11,13 +12,19 @@ import { Modal } from "@/components/kit";
 import type { MenuItem } from "@/components/context-menu";
 import { Wipe } from "@/components/create/compare";
 import { WhatWentIn } from "@/components/take/what-went-in";
+import { CodeEdit } from "@/components/take/code-edit";
+import { isCodeTake } from "@/lib/code";
+import { api, message, ok } from "@/lib/api";
+import { safeUrl } from "@/lib/format";
 
 type Take = S<"Take">;
 
 /** What is open: What went in on a take (or a Magic block with none yet), or a take against its original. */
 export type TakeDialog =
   | { title: string; went?: string; board?: string; block?: string; prompt?: string }
-  | { title: string; compare: string; original: string };
+  | { title: string; compare: string; original: string }
+  /** plan 59 phase 4: Edit code shot… (`change`) or Re-render… */
+  | { title?: string; code: string; change: boolean };
 
 let open: TakeDialog | null = null;
 const subs = new Set<() => void>();
@@ -36,6 +43,10 @@ export function TakeDialogs() {
   );
   if (!d) return null;
   const close = () => openTakeDialog(null);
+  if ("code" in d)
+    return (
+      <CodeEdit key={d.code} take={d.code} title={d.title} change={d.change} onClose={close} />
+    );
   return "compare" in d ? (
     <CompareOriginal key={d.compare} take={d.compare} original={d.original} onClose={close} />
   ) : (
@@ -52,6 +63,15 @@ export function TakeDialogs() {
   );
 }
 
+/** Download code: a code take's bundle zip (GET …/takes/{id}/code, signed for 10 min). */
+export async function downloadCode(takeId: string) {
+  const r = await ok(
+    api.GET("/v1/studio/takes/{take_id}/code", { params: { path: { take_id: takeId } } }),
+  );
+  const u = safeUrl(r.url);
+  if (u) window.location.assign(u);
+}
+
 /** A take as each screen holds it: a Take, a Timeline take, a Magic take, or a bare id (a batch candidate). */
 export type TakeRef = {
   id: string;
@@ -65,6 +85,8 @@ export type TakeRef = {
   revoice_of?: string;
   /** a Magic take's upscale source */
   of?: string;
+  /** a code shot's take (Take.code; a Timeline take has only its workflow) */
+  code?: unknown;
 };
 
 const MADE_FROM = [...UPSCALE_WORKFLOWS, ...REVOICE_WORKFLOWS];
@@ -83,7 +105,10 @@ const made = (t: TakeRef) =>
   t.made_with !== undefined ? !!t.made_with : t.workflow_id !== undefined ? !!t.workflow_id : true;
 
 /** A take's two rows, each only when it applies; `went` replaces What went in's (the Gallery's own panel). */
-export function takeActions(t: TakeRef, o: { went?: () => void } = {}): MenuItem[] {
+export function takeActions(
+  t: TakeRef,
+  o: { went?: () => void; onError?: (msg: string) => void } = {},
+): MenuItem[] {
   const title = t.title ?? "Take";
   const original = originalOf(t);
   const rows: (MenuItem | false | undefined)[] = [
@@ -99,6 +124,29 @@ export function takeActions(t: TakeRef, o: { went?: () => void } = {}): MenuItem
       icon: Columns2,
       onPick: () => openTakeDialog({ compare: t.id, original, title }),
     },
+    ...(isCodeTake(t)
+      ? [
+          {
+            id: "take.code_edit",
+            label: "Edit code shot…",
+            icon: Pencil,
+            onPick: () => openTakeDialog({ code: t.id, title, change: true }),
+          },
+          {
+            id: "take.code_rerender",
+            label: "Re-render…",
+            icon: RefreshCw,
+            onPick: () => openTakeDialog({ code: t.id, title, change: false }),
+          },
+          {
+            id: "take.code_download",
+            label: "Download code",
+            icon: Download,
+            yours: true,
+            onPick: () => void downloadCode(t.id).catch((e) => o.onError?.(message(e))),
+          },
+        ]
+      : []),
   ];
   return rows.filter((x): x is MenuItem => !!x);
 }

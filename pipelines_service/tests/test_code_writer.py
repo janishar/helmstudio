@@ -398,10 +398,50 @@ async def test_a_go_for_a_kept_wait_not_resumed_yet_comes_back():
     await cmds.dispatch(go)  # too old: dropped
 
 
+EARLIER = f"{'1' * 8}-1111-1111-1111-{'1' * 12}"
+
+
+def edit_cmd(change: str | None = None, **data) -> dict:
+    """A write from an earlier bundle (plan 59 phase 4): a re-render has no writer and no settings."""
+    cmd = write_cmd(**data)
+    cmd["data"]["edit"] = {"bundle_key": f"u/{cmd['owner_id']}/code/{EARLIER}/bundle.zip"}
+    if change:
+        cmd["data"]["edit"]["change"] = change
+    else:
+        del cmd["data"]["writer"], cmd["data"]["settings"]
+    assert not schemas.message_errors(cmd), schemas.message_errors(cmd)
+    return cmd
+
+
 async def test_a_re_render_packs_the_earlier_page_and_frees_the_workspace():
     model = Model()
-    cmd = write_cmd()
-    cmd["data"]["edit"] = {"bundle_key": f"u/{cmd['owner_id']}/code/{'1' * 8}-1111-1111-1111-{'1' * 12}/bundle.zip"}
     w, js, ws = setup(model)
-    await run_shot(w, cmd)
+    await run_shot(w, edit_cmd())
     assert model.reqs == [] and ws.ops() == ["open", "pack", "drop"] and events(js)[-1]["type"] == "evt.code.done"
+    opened, pack = ws.asked[0], ws.asked[1]
+    assert opened["from_bundle"].endswith(f"/{EARLIER}/bundle.zip") and pack["writer"] is None
+
+
+async def test_an_edit_of_a_long_shot_is_one_conversation_from_the_earlier_page():
+    model = Model()
+    w, js, ws = setup(model)
+    await run_shot(w, edit_cmd("Credits in white on black", duration_s=150))
+    assert len(model.reqs) == 1 and "Credits in white on black" in model.reqs[0]["prompt"]
+    assert not [m for m in events(js) if m["data"].get("segment")] and events(js)[-1]["type"] == "evt.code.done"
+    assert ws.asked[0]["from_bundle"].endswith(f"/{EARLIER}/bundle.zip")
+
+
+async def test_a_spent_budget_keeps_the_page_for_a_fix():
+    big = answer(("list_files", {}), tokens=(200_000, 150_000))
+    w, js, ws = setup(Model(big, big))
+    await run_shot(w, write_cmd())
+    last = events(js)[-1]
+    assert (last["type"], last["data"]["detail"]) == ("evt.code.failed", "Token budget spent")
+    assert last["data"]["bundle_key"] == f"u/{last['owner_id']}/code/{last['job_id']}/bundle.zip"
+    assert ws.ops()[-2:] == ["pack", "drop"]
+
+
+async def test_another_failure_keeps_no_page():
+    w, js, ws = setup(Model({"text": "A page", "tool_calls": [], "tokens_in": 10, "tokens_out": 10, "seconds": 0.1}))
+    await run_shot(w, write_cmd())
+    assert "bundle_key" not in events(js)[-1]["data"] and "pack" not in ws.ops()

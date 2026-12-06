@@ -21,6 +21,9 @@ import { coverage } from "./coverage";
  * take, a detached or linked sound, another size) */
 const TIMELINE_NOT_IN_FIXTURE = [
   "take.compare_original", // an upscaled or revoiced clip: take-dialogs.test.tsx
+  "take.code_edit", // a code shot's clip (plan 59 phase 4): code-edit.test.tsx
+  "take.code_rerender",
+  "take.code_download",
   "clip.offer.*",
   "clip.offers_loading",
   "clip.save_as_voice",

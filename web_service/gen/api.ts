@@ -780,12 +780,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * From 1.137: Render or Fix a code shot waiting at its stills
+         * From 1.137: Render or Fix a code shot waiting at its stills, Retry a failed render, Fix a failed shot
          * @description contracts/README.md, Code shots: the writer. Only while `Run.code.step` is `wait`: `render` packs the bundle
          *     and renders it; `fix` runs one more round with `note`, then waits again (after 3 rounds: 409 `Render only`).
          *     409 `Not waiting` otherwise; 404 for another user's run or a run that is not a code shot. `retry`: only a
          *     code shot that failed at step `render` (else 409 `Not a failed render`): queued again as its next attempt,
          *     the chunks already stored kept.
+         *     `fix` on a code shot that failed while it was written and kept its page (`Run.code.kept`: `Token budget
+         *     spent`) makes a new shot from that page with `note` as its change (202: the new run; plan 59 phase 4).
          */
         post: operations["studioCodeGo"];
         delete?: never;
@@ -1227,6 +1229,31 @@ export interface paths {
         get: operations["studioTakeCode"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/takes/{take_id}/code-edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.137: edit a code shot, or re-render it from its own code
+         * @description contracts/README.md, Code shots: Edit (plan 59 phase 4). A new held code shot from the take's bundle, in the
+         *     take's session; its take joins the take's stack. With `change` the writer edits the page first (the style must
+         *     be on: `Style is off: Plugins`; the Assistant's model); without it the page is only re-rendered (no writer, 0
+         *     tokens; allowed with the style off). Options, texts, size, fps and length are the take's unless given (options
+         *     checked against the manifest's `options_schema`). `plan: true` answers the RunPlan (with `code`) and makes
+         *     nothing. 404 for another user's take; 422 `Not a code shot`.
+         */
+        post: operations["studioTakeCodeEdit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5900,6 +5927,8 @@ export interface components {
                 done: number;
                 of: number;
             };
+            /** @description plan 59 phase 4: a shot that failed while it was written kept its page (Token budget spent): {action: fix, note} makes a new shot from it; absent otherwise */
+            kept?: boolean;
         };
         CodeStill: {
             /** @description seconds into the shot */
@@ -6390,6 +6419,38 @@ export interface components {
              * @description absent: your newest session
              */
             session_id?: string;
+            /** @description answer the RunPlan (with code) and make nothing */
+            plan?: boolean;
+        };
+        /** @description from 1.137 (plan 59 phase 4): POST /v1/studio/takes/{take_id}/code-edit (contracts/README.md, Code shots: Edit); every field absent re-renders the take as it was */
+        CodeEdit: {
+            /** @description one line for the writer; absent: re-render from the take's code (no writer, 0 tokens) */
+            change?: string;
+            /** @description option name → value over the take's, checked against its manifest's options_schema */
+            options?: components["schemas"]["OptionsValue"];
+            /** @description text name → value over the take's (a string, or rows as lines) */
+            texts?: {
+                [key: string]: string | string[];
+            };
+            /**
+             * @description absent: the take's; with height one of the six sizes
+             * @enum {integer}
+             */
+            width?: 1080 | 1280 | 1920 | 2160 | 3840;
+            /**
+             * @description absent: the take's
+             * @enum {integer}
+             */
+            height?: 720 | 1080 | 1920 | 2160 | 3840;
+            /**
+             * @description absent: the take's
+             * @enum {integer}
+             */
+            fps?: 24 | 25 | 30 | 60;
+            /** @description absent: the take's */
+            length_s?: number;
+            /** @description with change only: wait at the stills; absent: on for 3D and shots over 20 s */
+            stills_first?: boolean;
             /** @description answer the RunPlan (with code) and make nothing */
             plan?: boolean;
         };
@@ -13927,6 +13988,47 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    studioTakeCodeEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeEdit"];
+            };
+        };
+        responses: {
+            /** @description plan: true */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPlan"];
+                };
+            };
+            /** @description the held run */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
         };
     };
     studioUpscale: {

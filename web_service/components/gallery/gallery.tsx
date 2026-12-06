@@ -67,6 +67,7 @@ import { RevoiceDialog, RevoiceIcon, useRevoiceFlows } from "@/components/galler
 import { isRevoiced, revoiceOff } from "@/lib/revoice";
 import { UpscaleDialog, UpscaleIcon, useUpscaleFlows } from "@/components/gallery/upscale";
 import { isUpscaled, upscaleOff } from "@/lib/upscale";
+import { CodeButtons, CodeMark, codeRows } from "@/components/create/code";
 import type { LucideIcon } from "lucide-react";
 import {
   AUDIO_ACCEPT,
@@ -864,6 +865,7 @@ export function Gallery({
       items: [
         // plan 54 (Gallery2 frame 8D): What went in is its panel at Made with; plan 56: Compare with original
         ...takeActions(t, {
+          onError: setActionError,
           went: () => {
             setCurrentId(t.id);
             setTimeout(() =>
@@ -1933,7 +1935,16 @@ function TakePanel({
       <Versions take={t} onPick={onPick} />
 
       <div id="made-with" className="flex scroll-mt-2 flex-col gap-1.5">
-        <h2 className="heading">{m ? "Made with" : t.source === "tool" ? "Edited" : "Uploaded"}</h2>
+        <h2 className="heading flex items-center">
+          {m ? "Made with" : t.source === "tool" ? "Edited" : "Uploaded"}
+          {t.code && (
+            // plan 59 phase 4: a code shot's mark (docs/mock/CodeShots.dc.html frame 4)
+            <>
+              <span className="grow" />
+              <CodeMark />
+            </>
+          )}
+        </h2>
         {m?.prompt && (
           // plan 49: three lines; a click shows it whole
           <p
@@ -1958,6 +1969,7 @@ function TakePanel({
           </div>
         )}
         {m && <Row label="Template" value={templateLine(m)} />}
+        {t.code && codeRows(t).map(([k, v]) => <Row key={k} label={k} value={v} />)}
         {m?.host && <Row label="Host" value={m.host} />}
         {!!m?.looks?.length && (
           <Row
@@ -1977,6 +1989,7 @@ function TakePanel({
         {size && <Row label={m?.seed != null ? "Size · seed" : "Size"} value={size} />}
         {m?.render_s != null && <Row label="Render time" value={renderTime(m.render_s)} />}
         {t.video && <Row label="Length" value={videoLine(t.video)} />}
+        {t.code && <CodeButtons take={t} />}
         {song ? (
           <Row label="Song" value={song} />
         ) : (

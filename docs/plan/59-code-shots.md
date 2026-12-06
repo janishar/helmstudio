@@ -8,8 +8,8 @@ Owner, 2026-12-06: "how can i enable creation of video using the approach of lem
 [0.1.0-alpha.11](../release/0.1.0-alpha.11.md); alpha.11 releases only when this is built). Board approved; all 16
 open points answered (Decided by the owner, below). Phase 0 (the spike) done 2026-12-06 night:
 [code-shots-poc.md](../research/code-shots-poc.md); its numbers and calls are folded in below. Phase 1 (the render
-path, dark: API 1.136) built the same night, phase 2 (the writer, API 1.137) and phase 3 (Create) the same night;
-their calls are in Calls made while building.
+path, dark: API 1.136) built the same night, phase 2 (the writer, API 1.137), phase 3 (Create) and phase 4 (Edit)
+the same night; their calls are in Calls made while building.
 
 ## The feature
 
@@ -845,6 +845,50 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
   - **Browser check**: `web_service/e2e/code-shots.spec.ts` on helmstudio-test (fake writer, echo-code), run with
     `PLAYWRIGHT_BROWSERS_PATH=~/.cache/helmstudio-runner/playwright` (the runner's Chromium 1248 headless shell; web's
     own cache was empty and no download was allowed).
+
+- **Phase 4 (Edit), built 2026-12-06 night** (API 1.137 amended in place, unreleased; studio `api/studio/code_edit.go`,
+  web `components/take/code-edit.tsx`):
+  - **Edit answers the held Run, as `POST …/code/shots` does** (202 Run; 200 RunPlan with `plan`), not `{run_id}`:
+    one shape for both makers, and Create, the Assistant and helm mcp already read a Run.
+  - **A re-render goes through the workspace, not straight to the runner**: it opens the take's bundle with the new
+    `helm.json` and packs it again under the new run's folder (pipelines' re-render path from phase 2). The runner
+    takes texts from the manifest only, and a new run owning its own bundle survives the old run's sweep. So
+    `cmd.code.write` has no `writer` or `settings` on a re-render (the schema says so: `edit` without `change`), and
+    needs no Assistant set up; `Run.code.writer` and `Take.code.writer` are null, tokens 0, Stills first off, the
+    plan's write time 15 s.
+  - **A re-render keeps the bundle's own style version**; when that pack version is gone, code_service reads the
+    options schema, 2D or 3D and draw time from the bundle's manifest (the bundle carries its own files). An edit with
+    a change uses the style that is on now (its guide), else 422 `Style is off: Plugins`; options the style no longer
+    has are dropped from it.
+  - **Inputs are copied by key from the earlier run's `in/`** (a video's manifest key), not from the input takes:
+    an input take deleted since does not matter; an input object gone is 422 `inputs: <name> is gone: make it again`.
+  - **The writer's brief needs the shot's prompt**, which was never kept: `Run.code` now keeps the prompt and the
+    style's title (`Take.code.title`, phase 3's gap) for shots made from now on.
+  - **An edit's take is a version of the take**: its first parent, the same stack, the same title (studio's
+    projector, from `Run.code.edit_of`).
+  - **An edit with a change of a long shot is one conversation**, not one per segment (the parts are written already;
+    a 20 min shot's edit would have been 20 conversations).
+  - **Fix after a failed shot is `POST …/runs/{id}/code {action: fix}`** on a shot that failed while written and kept
+    its page (`Run.code.kept`): a new shot from that page with the note as its change (202: the new run). Only
+    `Token budget spent` packs the page (the writer packs what it has before it fails); a second Fix answers the same
+    new shot (`Run.code.fixed_by`).
+  - **The take menu rows are `takeActions`' (the shared take dialogs, plan 56)**, so Create, the Gallery and the
+    Timeline get them at once; a take is a code take by `Take.code`, else its workflow (`code-shot`, the test stack's
+    `echo-code`): a Timeline take carries only that. Not greyed "Style is off": the menu has no styles list; the
+    dialog says it on its key when a change is typed.
+  - **The dialog's sizes and frame rates are all six and all four** as choice chips (the board drew three of each);
+    with the length chip they take two lines and the dialog still fits 1440 × 900. Credits scroll at 160 px.
+  - **After Edit from another screen Create opens in the take's session**, where the shot is watched; from Create it
+    stays.
+  - **The Fix row takes the composer's place** while the failed shot is shown (as the wait at the stills does): over
+    the composer the Generate key fell below 900 px.
+  - **The Edit key's cost is the style's whole-shot estimate**, a ceiling for an edit (RunPlan has no edit figure).
+  - **The stage still says "This run stopped with an error."** for a code shot's failure, its words under Show
+    details (Create's error card as built); frame 7's words on the stage are left for the failures pass.
+  - **The fake render fails a chunk once from a file** (`/tmp/echo-code-fail/<run_id>` in the fake runner), so the
+    contract test can fail a code shot's render, then retry it and see only the missing chunk drawn.
+  - **The design-system artifact is not republished unattended**; docs/design-system has the build. The
+    ContextMenus board gained a link frame (25) to CodeShots frames 4 and 5.
 
 ## Decided by the owner
 

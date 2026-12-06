@@ -352,7 +352,11 @@ places it on a `code` env), its failure fails the run. `POST …/runs/{id}/code`
 `cmd.code.stop` (`finish`); deleting a code run sweeps its folder, keeping its bundle while a take of it is in the
 gallery. `GET …/code/styles` (each thumb put once in the store, served by files_service) and
 `GET …/takes/{id}/code` (the manifest, the zip signed for 10 min); the Assistant's `code_styles`, `make_code_shot`
-(the `magic_run` card when it asks) and `code_shot_go`.
+(the `magic_run` card when it asks) and `code_shot_go`. Edit (plan 59 phase 4, `api/studio/code_edit.go`):
+`POST …/takes/{id}/code-edit` makes a held shot from the take's bundle (a change: the writer; none: a re-render, no
+writer, 0 tokens), its inputs copied by key from the earlier run's `in/`; its take is a version of the take
+(`Run.code.edit_of`: the projector's lineage); Fix on a failed write that kept its page (`Run.code.kept`) makes a new
+shot from it, once (`fixed_by`); the Assistant's `edit_code_shot`.
 
 ## The assistant (API 1.44)
 

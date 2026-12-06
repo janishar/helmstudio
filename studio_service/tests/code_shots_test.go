@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	gomaps "maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -435,5 +436,167 @@ func TestCodeTemplateIsListedForCreate(t *testing.T) {
 	e.call(userA, "POST", "/v1/studio/workflows", doc, 201)
 	if mine := ids("?source=mine"); len(mine) != 0 {
 		t.Fatal("a copy of a code template is listed:", mine)
+	}
+}
+
+// codeTake makes a code shot rendered into a take: held, done with its bundle and manifest (Cutline's options schema,
+// its logo copied in in/), released, then its output. It returns the run and the take.
+func (e *env) codeTake(sid string, body map[string]any) (string, string) {
+	e.t.Helper()
+	shot := map[string]any{"style": "cutline", "prompt": "titles", "session_id": sid}
+	gomaps.Copy(shot, body)
+	id := e.shot(userA, shot, 202)["id"].(string)
+	prefix := fmt.Sprintf("u/%s/code/%s/", userA, id)
+	var pack struct {
+		Styles []struct {
+			Options []map[string]any `json:"options"`
+		} `json:"styles"`
+	}
+	raw, _ := os.ReadFile("../../plugins/code-styles/plugin.json")
+	_ = json.Unmarshal(raw, &pack)
+	var w message.CodeWrite
+	sent, _ := e.codeSent()
+	_ = json.Unmarshal(sent["cmd.code.write "+id].Data, &w)
+	inputs := []map[string]any{}
+	for _, in := range w.Inputs {
+		inputs = append(inputs, map[string]any{"take_id": in.TakeID, "path": "inputs/" + filepath.Base(in.Key), "kind": in.Kind})
+	}
+	manifest, _ := json.Marshal(map[string]any{"format": 1, "entry": "index.html", "width": w.Width, "height": w.Height,
+		"fps": w.FPS, "duration_s": w.DurationS, "dim": "2d", "seed": w.Seed, "style": w.Style, "writer": w.Writer,
+		"libs": []any{}, "files": []any{}, "inputs": inputs, "options": w.Options, "options_schema": pack.Styles[0].Options,
+		"texts": w.Texts})
+	_ = e.store.Put(context.Background(), prefix+"manifest.json", bytes.NewReader(manifest), int64(len(manifest)), "application/json")
+	_ = e.store.Put(context.Background(), prefix+"bundle.zip", strings.NewReader("PK"), 2, "application/zip")
+	e.codeEvent(userA, id, "done", map[string]any{"seq": 9, "bundle_key": prefix + "bundle.zip", "manifest": map[string]any{
+		"width": w.Width, "height": w.Height, "fps": w.FPS, "duration_s": w.DurationS, "dim": "2d", "files": 3, "bytes": 900},
+		"tokens_in": 500, "tokens_out": 100})
+	e.relay()
+	take := e.takeOf(userA, sid, id)
+	e.emit(userA, sid, id, "status", 3, map[string]any{"status": "succeeded"})
+	return id, take
+}
+
+// Edit (plan 59 phase 4): POST /takes/{id}/code-edit re-renders a code take from its own code (no writer, 0 tokens,
+// its options checked against the manifest, its inputs copied by key, the style may be off) or edits it with a change
+// (the writer, the style on); its take is a version of the take (first parent, same stack, same title); another
+// user's take is 404, a picture 422. A failed write that kept its page is fixed into a new shot, once.
+func TestCodeShotEdit(t *testing.T) {
+	e := setup(t)
+	e.codeSetup()
+	sid := e.call(userA, "POST", "/v1/studio/sessions", nil, 201)["id"].(string)
+	logo := e.image(userA)
+	first, take := e.codeTake(sid, map[string]any{"inputs": map[string]any{"logo": logo}, "width": 1280, "height": 720,
+		"length_s": 4, "options": map[string]any{"palette": "Lagoon"}, "texts": map[string]any{"title": "North Pier"}})
+	e.exec(`UPDATE takes SET title = 'North Pier titles' WHERE id = $1`, take)
+	edit := "/v1/studio/takes/" + take + "/code-edit"
+	// the plan: a re-render costs no tokens
+	plan := e.call(userA, "POST", edit, map[string]any{"fps": 60, "plan": true}, 200)
+	if c := plan["code"].(map[string]any); c["tokens"] != 0.0 || c["write_s"] != 15.0 || c["render_s"] == 0.0 {
+		t.Fatal(plan)
+	}
+	e.call(userB, "POST", edit, map[string]any{}, 404)
+	if d := detailOf(e.call(userA, "POST", "/v1/studio/takes/"+logo+"/code-edit", map[string]any{}, 422)); d != "Not a code shot" {
+		t.Fatal(d)
+	}
+	if d := detailOf(e.call(userA, "POST", edit, map[string]any{"options": map[string]any{"palette": "Sky"}}, 422)); !strings.HasPrefix(d, "Options: palette") {
+		t.Fatal(d)
+	}
+	e.call(userA, "POST", edit, map[string]any{"width": 1920}, 422) // a size is both or neither
+	// a re-render with the style off: no writer, the bundle's style, its inputs copied from the earlier run by key
+	e.exec(`UPDATE plugins SET enabled = false WHERE name = 'code-styles'`)
+	e.exec(`UPDATE takes SET deleted_at = now() WHERE id = $1`, logo) // the input take gone: its copy is what counts
+	rerun := e.call(userA, "POST", edit, map[string]any{"fps": 60, "options": map[string]any{"tempo": 132},
+		"texts": map[string]any{"title": "South Pier"}}, 202)
+	rid := rerun["id"].(string)
+	if c := rerun["code"].(map[string]any); c["writer"] != nil || c["step"] != "write" || c["budget"] != 0.0 || rerun["session_id"] != sid {
+		t.Fatal(rerun)
+	}
+	sent, _ := e.codeSent()
+	var raw map[string]any
+	_ = json.Unmarshal(sent["cmd.code.write "+rid].Data, &raw)
+	in := fmt.Sprintf("u/%s/code/%s/in/logo.png", userA, rid)
+	if _, has := raw["writer"]; has || raw["settings"] != nil || raw["fps"] != 60.0 || raw["stills_first"] != false ||
+		fmt.Sprint(raw["edit"]) != fmt.Sprintf("map[bundle_key:u/%s/code/%s/bundle.zip]", userA, first) ||
+		fmt.Sprint(raw["options"]) != "map[palette:Lagoon tempo:132]" || fmt.Sprint(raw["texts"]) != "map[title:South Pier]" ||
+		raw["inputs"].([]any)[0].(map[string]any)["key"] != in || raw["style"].(map[string]any)["version"] != "1.0.0" {
+		t.Fatal(raw)
+	}
+	if _, err := e.store.Stat(context.Background(), in); err != nil {
+		t.Fatal("input not copied:", err)
+	}
+	// with a change the style must be on
+	if d := detailOf(e.call(userA, "POST", edit, map[string]any{"change": "end on the logo"}, 422)); d != "Style is off: Plugins" {
+		t.Fatal(d)
+	}
+	e.exec(`UPDATE plugins SET enabled = true WHERE name = 'code-styles'`)
+	changed := e.call(userA, "POST", edit, map[string]any{"change": "end on the logo"}, 202)
+	cid := changed["id"].(string)
+	sent, _ = e.codeSent()
+	var w message.CodeWrite
+	_ = json.Unmarshal(sent["cmd.code.write "+cid].Data, &w)
+	if w.Writer == nil || w.Settings == nil || w.Edit == nil || *w.Edit.Change != "end on the logo" || w.Budget.Tokens != 300000 ||
+		w.Prompt != "titles" || w.Width != 1280 || w.Options["palette"] != "Lagoon" {
+		t.Fatalf("%+v", w)
+	}
+	// the re-render's take: a version of the take (its first parent, its stack, its title)
+	bundle := fmt.Sprintf("u/%s/code/%s/bundle.zip", userA, rid)
+	e.codeEvent(userA, rid, "done", map[string]any{"seq": 9, "bundle_key": bundle, "manifest": map[string]any{"width": 1280,
+		"height": 720, "fps": 60, "duration_s": 4, "dim": "2d", "files": 3, "bytes": 900}})
+	e.relay()
+	again := e.takeOf(userA, sid, rid)
+	e.emit(userA, sid, rid, "status", 3, map[string]any{"status": "succeeded"})
+	got := e.call(userA, "GET", "/v1/studio/takes/"+again, nil, 200)
+	old := e.call(userA, "GET", "/v1/studio/takes/"+take, nil, 200)
+	if fmt.Sprint(got["parents"]) != "["+take+"]" || got["stack_id"] != old["stack_id"] || got["title"] != "North Pier titles" ||
+		got["code"].(map[string]any)["writer"] != nil || got["code"].(map[string]any)["title"] != "Cutline" {
+		t.Fatal(got)
+	}
+	// a failed write that kept its page: Fix makes a new shot from it, once; one with no page is not waiting
+	spent := e.shot(userA, map[string]any{"style": "cutline", "prompt": "long credits", "session_id": sid}, 202)["id"].(string)
+	page := fmt.Sprintf("u/%s/code/%s/bundle.zip", userA, spent)
+	m, _ := e.store.Get(context.Background(), fmt.Sprintf("u/%s/code/%s/manifest.json", userA, first))
+	var mf map[string]any
+	_ = json.NewDecoder(m).Decode(&mf)
+	m.Close()
+	mf["inputs"] = []any{} // this shot had no logo
+	body, _ := json.Marshal(mf)
+	_ = e.store.Put(context.Background(), fmt.Sprintf("u/%s/code/%s/manifest.json", userA, spent), bytes.NewReader(body), int64(len(body)), "application/json")
+	e.codeEvent(userA, spent, "failed", map[string]any{"seq": 5, "detail": "Token budget spent", "bundle_key": page})
+	if r := e.call(userA, "GET", "/v1/studio/runs/"+spent, nil, 200); r["code"].(map[string]any)["kept"] != true {
+		t.Fatal(r)
+	}
+	fix := map[string]any{"action": "fix", "note": "shorter roll"}
+	fixed := e.call(userA, "POST", "/v1/studio/runs/"+spent+"/code", fix, 202)
+	if fixed["id"] == spent || fixed["code"].(map[string]any)["step"] != "write" {
+		t.Fatal(fixed)
+	}
+	if twice := e.call(userA, "POST", "/v1/studio/runs/"+spent+"/code", fix, 202); twice["id"] != fixed["id"] {
+		t.Fatal("a second Fix made another shot:", twice["id"])
+	}
+	e.call(userB, "POST", "/v1/studio/runs/"+spent+"/code", fix, 404)
+	bare := e.shot(userA, map[string]any{"style": "cutline", "prompt": "x"}, 202)["id"].(string)
+	e.codeEvent(userA, bare, "failed", map[string]any{"seq": 5, "detail": "Writer can't use tools: pick another model"})
+	if r := e.call(userA, "GET", "/v1/studio/runs/"+bare, nil, 200); r["code"].(map[string]any)["kept"] != nil {
+		t.Fatal(r)
+	}
+	if d := detailOf(e.call(userA, "POST", "/v1/studio/runs/"+bare+"/code", fix, 409)); d != "Not waiting" {
+		t.Fatal(d)
+	}
+	// the Assistant's edit_code_shot: plan, then a short re-render at once
+	thread := e.call(userA, "POST", "/v1/studio/assistant/threads", map[string]any{"client_id": tabA}, 201)["id"].(string)
+	n := 0
+	ask := func(args string) message.ToolsReply {
+		n++
+		return e.service.Tool(context.Background(), &message.ToolsRequest{OwnerID: userA, ThreadID: thread,
+			CallID: fmt.Sprintf("%s:1:%d", thread, n), Tool: "edit_code_shot", Args: json.RawMessage(args)})
+	}
+	if r := ask(`{"take_id": "` + take + `", "plan": true}`); r.Result == nil {
+		t.Fatal(r)
+	}
+	if r := ask(`{"take_id": "` + take + `", "prompt": "x"}`); r.Code != "invalid" {
+		t.Fatal(r)
+	}
+	if r := ask(`{"take_id": "` + take + `"}`); r.Result == nil || r.Preview != nil {
+		t.Fatal(r)
 	}
 }

@@ -5,14 +5,17 @@ it with its bundle to the fake echo-code render and it becomes a take with Take.
 waits, Fix runs a round and waits again, Render goes on; Stop while it waits cancels it; a model without tools fails
 the shot; the Assistant makes one through make_code_shot (its card, then the Yes) and helm mcp through make_code_shot,
 wait_run (back at the stills) and code_shot_go. Serial: it sets the Assistant and scripts the fake server. The code
-container reaches the object store's S3 port only (through code-s3), never SeaweedFS's other APIs."""
+container reaches the object store's S3 port only (through code-s3), never SeaweedFS's other APIs. Edit (plan 59 phase
+4): a code take re-rendered from its own code (no writer, 0 tokens) and edited with a change, each a version of the
+take; a shot whose tokens ran out keeps its page and Fix makes a new shot from it; a render made to fail once retries
+and draws only the chunk it had not stored."""
 
 import json
 import uuid
 
 import httpx
 import pytest
-from helpers import STUDIO, docker_exec, ok, take_of_run, wait_for
+from helpers import STUDIO, detail, docker_exec, ok, png_bytes, sse, take_of_run, upload, wait_for
 from test_director import fake, fake_ctl, provider, server_body  # noqa: F401  (fake_ctl is a fixture)
 from test_mcp import helm, mcp, structured  # noqa: F401  (fixtures)
 
@@ -262,3 +265,91 @@ def test_code_reaches_the_stores_s3_port_only():
     assert out.pop("code-s3") == "open" and "open" not in out.values(), (
         out
     )  # filer, master, volume: unreachable
+
+
+def made(api: httpx.Client, writer: str) -> tuple[dict, dict, str]:
+    """A small code shot written by the fake writer and rendered: its run, its take and its writer's token."""
+    token = writer_of(writer, call("finish"))
+    run = ok(api.post(SHOTS, json={"style": "cutline", "prompt": f"Titles {token}", "stills_first": False,
+                                   "texts": {"title": "North Pier"}} | SMALL), 202)  # fmt: skip
+    assert ended(api, run["id"])["status"] == "succeeded"
+    return run, take_of_run(api, run["id"]), token
+
+
+def test_a_code_take_is_re_rendered_and_edited(api, api_b, anon, writer):
+    run, take, token = made(api, writer)
+    edit = f"{STUDIO}/takes/{take['id']}/code-edit"
+    plan = ok(api.post(edit, json={"fps": 30, "plan": True}))
+    assert plan["code"]["tokens"] == 0 and plan["code"]["fits"] is None
+    assert api_b.post(edit, json={}).status_code == 404
+    pic = upload(api, anon, png_bytes(16, 16), "pic.png")["id"]
+    assert detail(api.post(f"{STUDIO}/takes/{pic}/code-edit", json={}), 422) == "Not a code shot"
+    # a re-render: no writer, 0 tokens, the new size; its take a version of the take
+    again = ok(api.post(edit, json={"fps": 30, "texts": {"title": "South Pier"}}), 202)
+    assert again["code"]["writer"] is None and again["session_id"] == run["session_id"]
+    assert ended(api, again["id"])["status"] == "succeeded"
+    t2 = take_of_run(api, again["id"])
+    assert t2["parents"][:1] == [take["id"]] and t2["stack_id"] == take["stack_id"]
+    assert t2["code"]["writer"] is None and t2["code"]["tokens"] == 0 and t2["video"]["fps"] == 30
+    m = ok(api.get(f"{STUDIO}/takes/{t2['id']}/code"))["manifest"]
+    assert m["texts"] == {"title": "South Pier"} and m["fps"] == 30 and m["writer"] is None
+    # with a change: the writer edits the page it had (its brief repeats the shot's prompt, so its token)
+    script(writer, call("finish"), who=token)
+    changed = ok(api.post(edit, json={"change": "end on a black card", "stills_first": False}), 202)
+    assert changed["code"]["writer"]["model"] == writer
+    assert ended(api, changed["id"])["status"] == "succeeded"
+    assert take_of_run(api, changed["id"])["parents"][:1] == [take["id"]]
+
+
+def test_a_spent_budget_keeps_the_page_and_fix_makes_a_new_shot(api, writer):
+    token = writer_of(writer, call("check") | {"usage": {"prompt_tokens": 400_000}}, call("finish"))
+    run = ok(api.post(SHOTS, json={"style": "cutline", "prompt": f"A long roll {token}", "stills_first": False}
+                      | SMALL), 202)  # fmt: skip
+    done = ended(api, run["id"])
+    assert (done["status"], done["error"]) == ("failed", "Token budget spent") and done["code"][
+        "kept"
+    ] is True
+    fix = {"action": "fix", "note": "fewer names"}
+    new = ok(api.post(f"{STUDIO}/runs/{run['id']}/code", json=fix), 202)
+    assert new["id"] != run["id"] and new["code"]["step"] == "write"
+    assert ok(api.post(f"{STUDIO}/runs/{run['id']}/code", json=fix), 202)["id"] == new["id"]  # once
+    assert ended(api, new["id"])["status"] == "succeeded"
+
+
+def test_a_render_made_to_fail_once_retries_only_the_missing_chunk(api, writer):
+    token = writer_of(writer, call("finish"))
+    run = ok(api.post(SHOTS, json={"style": "cutline", "prompt": f"Credits {token}", "stills_first": True}
+                      | SMALL | {"length_s": 4}), 202)  # fmt: skip
+    waiting(api, run["id"])
+    try:  # the fake render fails chunk 2 of this run once (runner_service packs/echo fake.code)
+        docker_exec(
+            "runner",
+            "sh",
+            "-c",
+            f"mkdir -p /tmp/echo-code-fail && echo 2 > /tmp/echo-code-fail/{run['id']}",
+        )
+    except RuntimeError as e:
+        pytest.skip(f"the fake runner is not reachable with docker exec: {e}")
+    ok(api.post(f"{STUDIO}/runs/{run['id']}/code", json={"action": "render"}), 202)
+    failed = ended(api, run["id"])
+    assert (failed["status"], failed["error"]) == ("failed", "render: Chunk 2 failed: made to fail")
+    assert [c["k"] for c in failed["progress"]["chunks_done"]] == [1]
+    retried = ok(api.post(f"{STUDIO}/runs/{run['id']}/code", json={"action": "retry"}), 202)
+    assert retried["attempt"] == 2 and retried["status"] == "queued"
+    sid = run["session_id"]
+
+    def succeeded(frames):
+        return any(f["data"]["run_id"] == run["id"] and f["event"] == "status"
+                   and f["data"]["data"]["status"] == "succeeded" for f in frames)  # fmt: skip
+
+    mine = [f["data"] for f in sse(api, sid, succeeded) if f["data"]["run_id"] == run["id"]]
+    queued = max(
+        i for i, e in enumerate(mine) if e["type"] == "status" and e["data"]["status"] == "queued"
+    )
+    drawn = {
+        e["data"]["chunk"]["k"]
+        for e in mine[queued:]
+        if e["type"] == "progress" and "chunk" in e["data"]
+    }
+    assert drawn == {2}, drawn  # chunk 1 kept from the first attempt
+    assert take_of_run(api, run["id"])["video"]["frames"] == 96  # 4 s at 24 fps: two chunks

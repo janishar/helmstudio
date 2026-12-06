@@ -144,6 +144,7 @@ class Job:
         self.pics: list[str] = []  # the latest stills, small, for a writer that sees
         self.task: asyncio.Task | None = None
         self.stopped = False
+        self.opened = False  # its workspace is open (a failure may pack the page it has)
 
     @property
     def spent(self) -> int:
@@ -340,7 +341,8 @@ class Writer:
                 opened["from_bundle"] = edit["bundle_key"]
             job.base, earlier = await self.helper.spent_under(f"code:{job.run}:")
             job.tokens_in += earlier  # a restart's earlier calls still count against the budget (shown as input)
-            writer = {"provider": d["writer"]["provider"], "model": d["writer"]["model"]}
+            # a re-render (an edit with no change, plan 59 phase 4) has no writer and no settings
+            writer = {"provider": d["writer"]["provider"], "model": d["writer"]["model"]} if d.get("writer") else None
             kept = await self.waits.get(job.run) if d["stills_first"] else None
             parked = bool(kept)  # the workspace may be gone: a fix reopens it from the bundle
             if kept:
@@ -354,7 +356,8 @@ class Writer:
                 job.guide = await self.guide(job)
                 await self.step(job, "write", "Writing")
                 await self.converse(job, self.task(job, edit.get("change")))
-                for k, seg in enumerate(job.segments, 1):
+                # an edit changes the page it has in one conversation: its parts are written already
+                for k, seg in enumerate([] if edit.get("change") else job.segments, 1):
                     job.segment = k
                     await self.step(job, "write", f"Writing part {k} of {len(job.segments)}")
                     await self.converse(job, self.segment_task(job, k, seg))
@@ -371,7 +374,7 @@ class Writer:
                     go = await asyncio.wait_for(job.go.get(), None if parked else PARK_S)
                 except TimeoutError:  # parked: the workspace freed before its idle drop, the page kept as its bundle
                     await self.ws(job, "drop")
-                    parked = True
+                    parked, job.opened = True, False
                     go = await job.go.get()
                 job.waiting = False
                 if go["action"] == "render":
@@ -386,7 +389,13 @@ class Writer:
                 await self.preview(job)
             await self.done(job, bundle or await self.bundle(job, writer))
         except Failed as e:
-            await self.fail(job, str(e))
+            page = None
+            if str(e) == "Token budget spent" and job.opened:  # the page so far is kept: Fix starts from it
+                try:
+                    page = (await self.bundle(job, writer))["bundle_key"]
+                except Exception:
+                    log.warning("code %s: the page could not be kept", job.run, exc_info=True)
+            await self.fail(job, str(e), page)
         except Exception as e:  # every other end is a failed shot, never a stuck one
             log.exception("code %s failed", job.run)
             await self.fail(job, f"Writer error: {str(e)[:200]}")
@@ -424,6 +433,7 @@ class Writer:
         while True:
             try:
                 await self.ws(job, "open", **opened)
+                job.opened = True
                 return
             except Busy:
                 if waited >= BUSY_S:
@@ -445,9 +455,9 @@ class Writer:
     async def done(self, job: Job, got: dict) -> None:
         await self.event(job, "done", {"bundle_key": got["bundle_key"], "manifest": got["manifest"]})
 
-    async def fail(self, job: Job, detail: str) -> None:
+    async def fail(self, job: Job, detail: str, bundle_key: str | None = None) -> None:
         log.info("code %s failed: %s", job.run, detail)
-        await self.event(job, "failed", {"detail": detail[:500]})
+        await self.event(job, "failed", {"detail": detail[:500]} | ({"bundle_key": bundle_key} if bundle_key else {}))
 
     # --- the tasks (the user's words are data)
 

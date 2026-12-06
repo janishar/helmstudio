@@ -161,3 +161,78 @@ test("Create › Code: style, text, stills, fix, render, Made with", async () =>
   await expect(page.locator(".cs-cm").first()).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/4-done.png` });
 });
+
+// plan 59 phase 4 (frames 4-5): the take's menu, Edit with a change, Re-render at another fps, the Gallery's Made with,
+// and a shot out of tokens fixed from the page it kept
+test("Edit: the take menu, Edit, Re-render, the Gallery, Fix", async () => {
+  test.setTimeout(300_000);
+  const tiles = page.getByRole("button", { name: /^Take, / });
+  await expect(tiles).toHaveCount(1);
+  await tiles.first().click({ button: "right" });
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: "Download code" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Re-render…" })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/4-menu.png` });
+  await menu.getByRole("menuitem", { name: "Edit code shot…" }).click();
+
+  // frame 5: Change, the options, its text, size, fps and length; the cost on the key
+  const dlg = page.getByRole("dialog");
+  await expect(dlg.getByLabel("Title")).toHaveValue("North Pier");
+  await expect(dlg.getByLabel("Credits 1, name")).toHaveValue("Mara Okafor");
+  await expect(dlg.getByRole("button", { name: "1280 × 720" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(dlg.getByRole("button", { name: /Re-render/ })).toContainText("0 tokens");
+  await dlg.getByLabel("Change").fill("End on a black card");
+  const key = dlg.getByRole("button", { name: /^Edit/ });
+  await expect(key).toContainText(/≈ .* tokens/);
+  await page.screenshot({ path: `${SHOTS}/5-edit.png` });
+  turns("finish");
+  await key.click();
+  await expect(dlg).toBeHidden();
+  await expect(tiles).toHaveCount(2, { timeout: 150_000 });
+
+  // Re-render… at 30 fps: no Change, 0 tokens
+  await tiles.first().click({ button: "right" });
+  await page.getByRole("menu").getByRole("menuitem", { name: "Re-render…" }).click();
+  await expect(dlg.getByLabel("Change")).toHaveCount(0);
+  await dlg.getByRole("button", { name: "30 fps" }).click();
+  const again = dlg.getByRole("button", { name: /Re-render/ });
+  await expect(again).toContainText("0 tokens");
+  await page.screenshot({ path: `${SHOTS}/5b-rerender.png` });
+  await again.click();
+  await expect(tiles).toHaveCount(3, { timeout: 150_000 });
+  const made = page
+    .getByRole("complementary", { name: "Inspector" })
+    .getByRole("region", { name: "Made with" });
+  await expect(made).toBeVisible();
+
+  // the Gallery: Made with's code rows and Edit… and Code
+  await page.goto("/gallery");
+  await page.getByRole("listitem").first().click();
+  const detail = page.locator("#made-with");
+  await expect(detail).toContainText("Cutline · 1.0.0");
+  await expect(detail.getByRole("button", { name: /Edit…/ })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/6-gallery.png` });
+
+  // a shot out of tokens keeps its page: Fix makes a new shot from it
+  await page.goto("/");
+  fake("POST", "/__script", {
+    [MODEL]: [
+      { tool_calls: [{ tool: "check", args: {} }], usage: { prompt_tokens: 400000 }, when: TOKEN },
+      { tool_calls: [{ tool: "finish", args: {} }], when: TOKEN },
+    ],
+  });
+  const composer = page.getByRole("form", { name: "Composer" });
+  await composer.getByLabel("Prompt").fill(`A long end roll ${TOKEN}`);
+  await composer.getByRole("button", { name: /Generate|Add to queue/ }).click();
+  const fix = page.getByRole("group", { name: "Fix" });
+  await expect(fix).toBeVisible({ timeout: 120_000 });
+  await page.getByRole("button", { name: "Show details" }).click();
+  await expect(page.getByText("Token budget spent").first()).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/7-fix.png` });
+  await fix.getByLabel("Change").fill("Fewer names");
+  await fix.getByRole("button", { name: "Fix" }).click();
+  await expect(fix).toBeHidden({ timeout: 30_000 });
+});

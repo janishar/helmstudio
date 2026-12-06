@@ -513,11 +513,16 @@ def upscale(ctx, params: dict, inputs: dict) -> dict:
                       "stream": mp4.stream(w, h, fps)}}  # fmt: skip
 
 
+# a code render made to fail once (contract tests write <run_id> holding the chunk's number; the fake reads and removes it)
+FAIL_ONCE = Path("/tmp/echo-code-fail")
+
+
 def code(ctx, params: dict, inputs: dict) -> dict:
     """The fake code render (API 1.136, contracts/README.md "Code shots"; workflow echo-code): a test-pattern clip at
     the size, fps and length asked, drawn by ffmpeg in two chunks (two fake workers) through the real chunk store
     (core.chunks: kept under the run's code/ prefix, resumed by a later attempt, joined by stream copy); the music
-    muxed as the real one does. `fail_chunk` k > 0 fails chunk k."""
+    muxed as the real one does. `fail_chunk` k > 0 fails chunk k; so does a file /tmp/echo-code-fail/<run_id> holding
+    k, once (it is removed): a code shot's render made to fail, then retried (plan 59 phase 4's contract test)."""
     import hashlib
     import subprocess
 
@@ -528,9 +533,14 @@ def code(ctx, params: dict, inputs: dict) -> dict:
     ranges = chunks.plan(frames, fps, 2)
     fingerprint = hashlib.sha256(json.dumps([w, h, fps, frames, [len(r) for r in ranges], "echo-1"]).encode())
     ch = chunks.Chunks(ctx, ranges, fps, fingerprint.hexdigest(), tmp)
+    once = FAIL_ONCE / (ctx.run_id or "run")
+    fail = params["fail_chunk"]
+    if once.is_file():
+        fail = int(once.read_text().strip() or 0)
+        once.unlink()
     for k in ch.resume():
         ctx.check()
-        if k == params["fail_chunk"]:
+        if k == fail:
             raise RunError(f"{ctx.node}: Chunk {k} failed: made to fail")
         r = ranges[k - 1]
         cmd = [media.FFMPEG or "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={w}x{h}:r={fps}",

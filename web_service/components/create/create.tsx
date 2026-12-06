@@ -76,6 +76,7 @@ import {
   StillStage,
   StyleSample,
   codeRunLine,
+  CodeFix,
   useCodePlan,
   useCodeStyles,
 } from "@/components/create/code";
@@ -1806,7 +1807,7 @@ export function Create({
             icon: Columns2,
             onPick: () => (setSelected(t.id), setComparing(true)),
           },
-        ...takeActions(t), // plan 56
+        ...takeActions(t, { onError: setError }), // plan 56; plan 59 phase 4: a code take's rows
         uses === null
           ? { id: "take.use_in", label: "Use in", icon: ArrowRight, off: "Reading what it fits" }
           : {
@@ -2941,7 +2942,18 @@ export function Create({
           </div>
         )}
 
-        {codeWaiting && shown ? (
+        {code && shown?.code?.kept && shown.status === "failed" ? (
+          // plan 59 phase 4: a shot that ran out of tokens kept its page: Fix makes a new shot from it (in the
+          // composer's place, as the wait at the stills)
+          <CodeFix
+            run={shown}
+            onDone={(r) => {
+              if (r.session_id === sessionRef.current) put(mergeRuns(runsRef.current, [r]));
+              setSelected(r.id);
+            }}
+            onError={setError}
+          />
+        ) : codeWaiting && shown ? (
           <CodeWait
             run={shown}
             style={codeStyles?.find(

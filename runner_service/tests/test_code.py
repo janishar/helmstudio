@@ -191,6 +191,17 @@ def test_a_failed_chunk_fails_the_run_and_a_retry_draws_only_the_missing_one(mon
     assert v["frames"] == 96
 
 
+def test_a_fail_once_file_fails_one_attempt_then_goes(monkeypatch, tmp_path):
+    # plan 59 phase 4: a contract test fails a code shot's render once, then retries it
+    monkeypatch.setattr(fake, "FAIL_ONCE", tmp_path)
+    (tmp_path / RUN).write_text("2")
+    ctx = Ctx()
+    with pytest.raises(RunError, match="Chunk 2 failed: made to fail"):
+        echo(ctx)
+    assert not (tmp_path / RUN).exists()
+    assert echo(ctx)["video"]["frames"] == 96
+
+
 def test_a_changed_stored_chunk_is_drawn_again(monkeypatch):
     ctx = Ctx()
     with pytest.raises(RunError):

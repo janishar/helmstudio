@@ -1,11 +1,17 @@
 // Code shots in Create (lib/code.ts; docs/mock/CodeShots.dc.html frames 1-4): the cost line keeps the render time
-// for long shots, Stills first's default and override, sets and rules, credits as "Role: Name", the body sent.
+// for long shots, Stills first's default and override, sets and rules, credits as "Role: Name", the body sent; Edit
+// (plan 59 phase 4, frame 5): the take's form from its manifest, the style off, the body (a cleared text clears).
 import { describe, expect, it } from "vitest";
 import type { S } from "@/lib/api";
 import {
   NEW_FORM,
   codeStepText,
   costText,
+  editBody,
+  editForm,
+  editStyle,
+  isCodeTake,
+  type CodeManifest,
   creditLine,
   creditOf,
   durText,
@@ -236,5 +242,69 @@ describe("a code run", () => {
   it("guesses a fix at half a round's tokens", () => {
     expect(fixGuess(run({ round: 0 }).code)).toBe(20000);
     expect(fixGuess(run({ round: 1, tokens_in: 60000, tokens_out: 20000 }).code)).toBe(20000);
+  });
+});
+
+describe("Edit (plan 59 phase 4)", () => {
+  const m: CodeManifest = {
+    width: 3840,
+    height: 2160,
+    fps: 60,
+    duration_s: 12.04,
+    dim: "2d",
+    style: { pack: "code-styles", name: "cutline", version: "1.0.0" },
+    options: { mode: "End roll", per_screen: 3 },
+    options_schema: style().options,
+    texts: { title: "North Pier", credits: ["Directed by: Mara Okafor", "Ade Bello"] },
+  };
+
+  it("starts from the take as it was made", () => {
+    const s = editStyle(m, style());
+    const f = editForm(m, s);
+    expect([f.width, f.height, f.fps, f.length]).toEqual([3840, 2160, 60, 12]);
+    expect(f.options).toEqual({ mode: "End roll", per_screen: "3" });
+    expect(f.texts.credits).toEqual([
+      ["Directed by", "Mara Okafor"],
+      ["", "Ade Bello"],
+    ]);
+  });
+
+  it("with the style off reads its fields from the take's own texts", () => {
+    const s = editStyle(m);
+    expect(s.title).toBe("cutline");
+    expect(s.options.map((p) => p.name)).toEqual(["mode", "per_screen"]);
+    expect(s.texts).toEqual([
+      { name: "title", label: "Title", max: 2000 },
+      { name: "credits", label: "Credits", max: 200, rows: 200 },
+    ]);
+  });
+
+  it("sends every text (an emptied one clears), the change only when there is one", () => {
+    const s = editStyle(m, style());
+    const f = editForm(m, s);
+    const cleared = { ...f, texts: { ...f.texts, title: "  " } };
+    const rerender = editBody(s, cleared, " ");
+    expect(rerender).not.toHaveProperty("change");
+    expect(rerender.texts).toEqual({
+      title: "",
+      credits: ["Directed by: Mara Okafor", "Ade Bello"],
+    });
+    expect(rerender).toMatchObject({
+      width: 3840,
+      fps: 60,
+      length_s: 12,
+      options: { per_screen: 3 },
+    });
+    expect(editBody(s, f, " end on the logo ", true)).toMatchObject({
+      change: "end on the logo",
+      plan: true,
+    });
+  });
+
+  it("knows a code take by its code, else its workflow (a Timeline take)", () => {
+    expect(isCodeTake({ code: { run_id: "r" } })).toBe(true);
+    expect(isCodeTake({ workflow_id: "code-shot" })).toBe(true);
+    expect(isCodeTake({ made_with: { workflow_id: "qwen-image" } })).toBe(false);
+    expect(isCodeTake({})).toBe(false);
   });
 });

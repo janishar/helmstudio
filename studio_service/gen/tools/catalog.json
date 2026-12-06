@@ -1663,8 +1663,8 @@
       }
     },
     "code_shot_go": {
-      "description": "A code shot waiting at its stills (get_run: code.step wait): render it, or fix it with one line (at most 3 fixes). retry: a code shot that failed while it rendered draws again, keeping the chunks it stored.",
-      "mcp_description": "Answer a code shot waiting at its stills (code.step wait): render, or fix with note (at most 3); retry a failed render (its stored chunks kept). Returns the run.",
+      "description": "A code shot waiting at its stills (get_run: code.step wait): render, or fix with one line (at most 3). retry: a failed render draws again, keeping its chunks. fix on a failed shot with code.kept: a new shot from its page.",
+      "mcp_description": "Answer a code shot waiting at its stills (code.step wait): render, or fix with note (at most 3); retry a failed render (its stored chunks kept). Returns the run. fix on a failed shot with code.kept makes a new shot from its page.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -1706,6 +1706,131 @@
       },
       "output": {
         "$ref": "../openapi.yaml#/components/schemas/Run"
+      }
+    },
+    "edit_code_shot": {
+      "description": "Edit a code shot take (get_take: code): change, one line for its writer, and/or new options, texts, size, fps or length; without change it only re-renders from the take's own code (0 tokens). The new take joins the take's stack. plan: true first; past your limit the card asks.",
+      "mcp_description": "Edit a code shot take (Take.code): change (one line; the writer edits the page) and/or options, texts, size, fps, length over the take's; no change: a re-render from its own code, 0 tokens. plan: true answers the cost (RunPlan.code); else the held run (wait_run).",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "card": "magic_run",
+      "routes": [
+        "POST /v1/studio/takes/{take_id}/code-edit"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "take_id"
+        ],
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "a code shot take (it has code)"
+          },
+          "change": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "one line for the writer; absent: re-render only (no writer, 0 tokens)"
+          },
+          "options": {
+            "type": "object",
+            "maxProperties": 12,
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "description": "the style's options by name, over the take's"
+          },
+          "texts": {
+            "type": "object",
+            "maxProperties": 6,
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "type": "array",
+                  "maxItems": 200,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              ]
+            },
+            "description": "the style's text fields over the take's, exactly as the user gave them"
+          },
+          "width": {
+            "type": "integer",
+            "enum": [
+              1080,
+              1280,
+              1920,
+              2160,
+              3840
+            ],
+            "description": "absent: the take's"
+          },
+          "height": {
+            "type": "integer",
+            "enum": [
+              720,
+              1080,
+              1920,
+              2160,
+              3840
+            ],
+            "description": "absent: the take's; sizes 1920x1080, 1080x1920, 1080x1080, 1280x720, 3840x2160, 2160x3840"
+          },
+          "fps": {
+            "type": "integer",
+            "enum": [
+              24,
+              25,
+              30,
+              60
+            ],
+            "description": "absent: the take's"
+          },
+          "length_s": {
+            "type": "number",
+            "minimum": 2,
+            "maximum": 1200,
+            "description": "seconds; absent: the take's"
+          },
+          "stills_first": {
+            "type": "boolean",
+            "description": "with change only: wait at the stills for code_shot_go; default on for 3D and over 20 s"
+          },
+          "plan": {
+            "type": "boolean",
+            "description": "answer the cost (RunPlan with code) and make nothing"
+          }
+        }
+      },
+      "output": {
+        "oneOf": [
+          {
+            "$ref": "../openapi.yaml#/components/schemas/Run"
+          },
+          {
+            "$ref": "../openapi.yaml#/components/schemas/RunPlan"
+          }
+        ],
+        "description": "the held run (Run.code says where it is), or with plan: true the RunPlan"
       }
     },
     "web_search": {

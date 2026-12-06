@@ -48,7 +48,7 @@ const TakeCols = `t.id::text, t.kind, t.source, t.title, t.key, t.content_type, 
 	t.stack_id::text, ` + PlaceCol + `, ` + CodeCol
 
 // CodeCol is a code shot take's Take.code from takes aliased t (API 1.137): its run's style, dim, writer and tokens.
-const CodeCol = `(SELECT jsonb_build_object('style', r.code->'style', 'dim', r.code->'dim', 'writer', r.code->'writer',
+const CodeCol = `(SELECT jsonb_build_object('style', r.code->'style', 'title', r.code->'title', 'dim', r.code->'dim', 'writer', r.code->'writer',
 		'tokens', coalesce((r.code->>'tokens_in')::int, 0) + coalesce((r.code->>'tokens_out')::int, 0), 'run_id', r.id)
 		FROM runs r WHERE r.id = t.run_id AND r.code IS NOT NULL)`
 

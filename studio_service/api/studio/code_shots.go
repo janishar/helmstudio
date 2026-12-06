@@ -65,6 +65,10 @@ type codeState struct {
 	Seq         int64               `json:"seq"` // the last step applied (pipelines' millisecond clock)
 	BundleKey   *string             `json:"bundle_key,omitempty"`
 	StillsFirst bool                `json:"stills_first"`
+	Title       string              `json:"title,omitempty"`    // the style's title when it was made (Take.code.title)
+	Prompt      string              `json:"prompt,omitempty"`   // what was asked (an Edit's writer reads it again)
+	EditOf      *string             `json:"edit_of,omitempty"`  // plan 59 phase 4: the take an Edit started from
+	FixedBy     *string             `json:"fixed_by,omitempty"` // a failed write's Fix: the shot it made
 }
 
 // held reports a code shot still being written (studio never releases it).
@@ -436,10 +440,11 @@ func (s *Service) planCodeShot(ctx context.Context, tx pgx.Tx, body *dto.CodeSho
 		texts = map[string]any{}
 	}
 	ref := out.style.ref()
+	cw := message.CodeWriterModel(writer)
 	out.write = message.CodeWrite{Style: message.CodeStyle(ref), Prompt: body.Prompt, Options: opts, Texts: texts,
 		Inputs: []message.CodeInput{}, Width: w, Height: h, FPS: fps, DurationS: out.seconds, Dim: st.Dim,
-		StillsFirst: out.stillsFirst, Writer: message.CodeWriterModel(writer),
-		Budget: message.CodeBudget{Tokens: codeBudget(out.seconds), Calls: codeCalls, Rounds: codeRounds}, Settings: settings}
+		StillsFirst: out.stillsFirst, Writer: &cw,
+		Budget: message.CodeBudget{Tokens: codeBudget(out.seconds), Calls: codeCalls, Rounds: codeRounds}, Settings: &settings}
 	return out, nil
 }
 
@@ -488,61 +493,29 @@ func (s *Service) CodeShot(ctx context.Context, caller common.Caller, body *dto.
 		if err != nil {
 			return err
 		}
-		slots, _, reason := eligible(s.registry, s.registry.Hosts(), probe, time.Now())
-		fits := codeFits(reason, p.style.Style.Dim)
+		fits, hosts := s.codeFitsNow(probe, p.style.Style.Dim)
 		if body.Plan {
-			plan = &dto.RunPlan{Reason: fits}
-			budget := -1
-			if fits == nil {
-				host := slices.Sorted(maps.Keys(slots))[0]
-				plan.Host = &host
-				budget, _ = budgets(s.registry.Hosts(), host)
-				if pk := planOf(s.registry, host, probe); pk.peak >= 0 {
-					gb := float64(pk.peak) / 100
-					plan.PeakGB = &gb
-				}
-			}
-			plan.Code = codeCost(p, budget, fits)
+			plan = s.codePlan(p, probe, fits, hosts)
 			return nil
 		}
-		if fits != nil {
-			if strings.HasPrefix(*fits, "No render runner") {
-				return network.NewConflictError(*fits, nil)
-			}
-			return network.NewUnprocessableError(*fits, nil)
+		if err := codeBlocked(fits); err != nil {
+			return err
 		}
 		sid, err := codeSession(ctx, tx, caller.ID, body.SessionID)
 		if err != nil {
 			return err
 		}
-		out, err := s.createRun(ctx, tx, caller, sid, req)
-		if err != nil || out.Status != "queued" {
-			run = &out
-			return err
-		}
-		if p.write.Inputs, err = s.copyCodeInputs(ctx, tx, caller.ID, out.ID, p.style.Style, body.Inputs); err != nil {
-			return err
-		}
-		copied = p.write.Inputs
-		p.write.RunID = out.ID
 		p.write.Seed = int64(rand.Uint32())
 		if body.Seed != nil {
 			p.write.Seed = *body.Seed
 		}
-		writer := dto.CodeWriter(p.write.Writer)
+		writer := dto.CodeWriter(*p.write.Writer)
 		state := codeState{Step: "write", Style: p.style.ref(), Dim: p.style.Style.Dim, Budget: p.write.Budget.Tokens,
-			Writer: &writer, StillsFirst: p.stillsFirst}
-		row, err := one[model.Run](ctx, tx, `UPDATE runs SET code = $2 WHERE id = $1 RETURNING `+model.RunCols, out.ID, state)
-		if err != nil {
-			return err
-		}
-		if err := messaging.Enqueue(ctx, tx, messaging.Command{JobID: out.ID, OwnerID: caller.ID,
-			MsgID: out.ID + ":write:1", Data: p.write}); err != nil {
-			return err
-		}
-		dtoRun := s.runDTO(row, nil)
-		run = &dtoRun
-		return nil
+			Writer: &writer, StillsFirst: p.stillsFirst, Title: p.style.Style.Title, Prompt: body.Prompt}
+		run, copied, err = s.holdCode(ctx, tx, caller, sid, req, p.write, state, func(runID string) ([]message.CodeInput, error) {
+			return s.copyCodeInputs(ctx, tx, caller.ID, runID, p.style.Style, body.Inputs)
+		})
+		return err
 	})
 	if err != nil {
 		s.dropCodeInputs(ctx, copied) // copied, but the run they were copied for was never made
@@ -552,6 +525,64 @@ func (s *Service) CodeShot(ctx context.Context, caller common.Caller, body *dto.
 		return nil, run, s.placeQueued(ctx, run)
 	}
 	return plan, nil, nil
+}
+
+// codeFitsNow is why a code shot can't render now (nil when it can) and the hosts it could render on.
+func (s *Service) codeFitsNow(probe model.Run, dim string) (*string, []string) {
+	slots, _, reason := eligible(s.registry, s.registry.Hosts(), probe, time.Now())
+	return codeFits(reason, dim), slices.Sorted(maps.Keys(slots))
+}
+
+// codePlan is a planned shot's RunPlan: its host (the first that fits), peak and cost.
+func (s *Service) codePlan(p codeShotPlan, probe model.Run, fits *string, hosts []string) *dto.RunPlan {
+	plan := &dto.RunPlan{Reason: fits}
+	budget := -1
+	if fits == nil && len(hosts) > 0 {
+		host := hosts[0]
+		plan.Host = &host
+		budget, _ = budgets(s.registry.Hosts(), host)
+		if pk := planOf(s.registry, host, probe); pk.peak >= 0 {
+			gb := float64(pk.peak) / 100
+			plan.PeakGB = &gb
+		}
+	}
+	plan.Code = codeCost(p, budget, fits)
+	return plan
+}
+
+// codeBlocked is a shot that can't render now as its error: no render runner is 409, any other reason 422.
+func codeBlocked(fits *string) error {
+	switch {
+	case fits == nil:
+		return nil
+	case strings.HasPrefix(*fits, "No render runner"):
+		return network.NewConflictError(*fits, nil)
+	}
+	return network.NewUnprocessableError(*fits, nil)
+}
+
+// holdCode makes the shot's run in session sid and holds it: its inputs copied (copyIn), Run.code set to state and
+// cmd.code.write in the outbox. The inputs copied come back so a caller whose transaction fails can drop them.
+func (s *Service) holdCode(ctx context.Context, tx pgx.Tx, caller common.Caller, sid string, req *dto.RunRequest,
+	write message.CodeWrite, state codeState, copyIn func(runID string) ([]message.CodeInput, error)) (*dto.Run, []message.CodeInput, error) {
+	out, err := s.createRun(ctx, tx, caller, sid, req)
+	if err != nil || out.Status != "queued" {
+		return &out, nil, err
+	}
+	if write.Inputs, err = copyIn(out.ID); err != nil {
+		return nil, nil, err
+	}
+	write.RunID = out.ID
+	row, err := one[model.Run](ctx, tx, `UPDATE runs SET code = $2 WHERE id = $1 RETURNING `+model.RunCols, out.ID, state)
+	if err != nil {
+		return nil, write.Inputs, err
+	}
+	if err := messaging.Enqueue(ctx, tx, messaging.Command{JobID: out.ID, OwnerID: caller.ID,
+		MsgID: out.ID + ":write:1", Data: write}); err != nil {
+		return nil, write.Inputs, err
+	}
+	run := s.runDTO(row, nil)
+	return &run, write.Inputs, nil
 }
 
 // codeFits is why a code shot can't render now in words (contracts: RunPlanCode.fits), nil when it can.
@@ -644,6 +675,7 @@ func (s *Service) codeDTO(run model.Run) *dto.RunCode {
 	}
 	out := &dto.RunCode{Step: c.Step, Round: c.Round, Segment: c.Segment, Segments: c.Segments, Style: c.Style,
 		TokensIn: c.TokensIn, TokensOut: c.TokensOut, Budget: c.Budget, Writer: c.Writer, Note: c.Note}
+	out.Kept = run.Status == "failed" && c.Step != "render" && c.BundleKey != nil
 	for _, st := range c.Stills {
 		out.Stills = append(out.Stills, dto.CodeStill{T: st.T, URL: s.signer.Sign(st.Key)})
 	}
@@ -665,6 +697,8 @@ func (s *Service) CodeGo(ctx context.Context, caller common.Caller, runID string
 		return dto.Run{}, errNotFound
 	}
 	var out dto.Run
+	var made *dto.Run              // a failed write's Fix: the new shot
+	var copied []message.CodeInput // its inputs, dropped when the transaction does not commit
 	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
 		run, err := one[model.Run](ctx, tx, `SELECT `+model.RunCols+` FROM runs WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, runID)
 		if err != nil {
@@ -680,6 +714,12 @@ func (s *Service) CodeGo(ctx context.Context, caller common.Caller, runID string
 			}
 			out = s.runDTO(run, nil)
 			return nil
+		}
+		if body.Action == "fix" && run.Status == "failed" && c.Step != "render" && c.BundleKey != nil {
+			if made, copied, err = s.fixFailed(ctx, tx, caller, run, c, strings.TrimSpace(*body.Note)); err == nil {
+				out = *made
+			}
+			return err
 		}
 		switch {
 		case run.Status != "queued" || c.Step != "wait":
@@ -707,7 +747,14 @@ func (s *Service) CodeGo(ctx context.Context, caller common.Caller, runID string
 		out = s.runDTO(run, nil)
 		return nil
 	})
-	return out, err
+	if err != nil {
+		s.dropCodeInputs(ctx, copied)
+		return out, err
+	}
+	if made != nil {
+		return out, s.placeQueued(ctx, made)
+	}
+	return out, nil
 }
 
 // retryCode puts a code shot that failed while it rendered back in line as its next attempt: the render keeps every

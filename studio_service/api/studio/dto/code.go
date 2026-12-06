@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -107,6 +108,37 @@ func (b *CodeShot) Validate() string {
 	return ""
 }
 
+// CodeEdit is POST /takes/{take_id}/code-edit (plan 59 phase 4): fields absent are the take's.
+type CodeEdit struct {
+	Change      *string        `json:"change"`
+	Options     map[string]any `json:"options"`
+	Texts       map[string]any `json:"texts"`
+	Width       *int           `json:"width"`
+	Height      *int           `json:"height"`
+	FPS         *int           `json:"fps"`
+	LengthS     *float64       `json:"length_s"`
+	StillsFirst *bool          `json:"stills_first"`
+	Plan        bool           `json:"plan"`
+}
+
+// Validate checks the shape as CodeShot's (the size is checked once the take's is known).
+func (b *CodeEdit) Validate() string {
+	if b.Change != nil && (strings.TrimSpace(*b.Change) == "" || utf8.RuneCountInString(*b.Change) > 2000) {
+		return "change: 1 to 2000 characters"
+	}
+	if b.Width != nil && b.Height != nil && !slices.Contains(CodeSizes, [2]int{*b.Width, *b.Height}) {
+		return "Not a code shot size: 1920×1080, 1080×1920, 1080×1080, 1280×720, 3840×2160 or 2160×3840"
+	}
+	shot := CodeShot{Style: "x", Prompt: "x", Options: b.Options, Texts: b.Texts, Width: cmp.Or(b.Width, ptr(1920)),
+		Height: cmp.Or(b.Height, ptr(1080)), FPS: b.FPS, LengthS: b.LengthS}
+	if b.Width != nil && b.Height == nil || b.Width == nil && b.Height != nil {
+		return "width and height: both or neither"
+	}
+	return shot.Validate()
+}
+
+func ptr[T any](v T) *T { return &v }
+
 // CodeGo is POST /runs/{run_id}/code.
 type CodeGo struct {
 	Action string  `json:"action"`
@@ -152,6 +184,7 @@ type RunCode struct {
 	Writer    *CodeWriter  `json:"writer"`
 	Note      *string      `json:"note,omitempty"`
 	Chunks    *CodeChunks  `json:"chunks,omitempty"`
+	Kept      bool         `json:"kept,omitempty"` // plan 59 phase 4: a failed write kept its page (Fix)
 }
 
 // RunPlanCode is RunPlan.code: a code shot's cost.

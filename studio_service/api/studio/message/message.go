@@ -934,22 +934,29 @@ type CodeBudget struct {
 
 // CodeWrite is cmd.code.write's data: write a code shot's page (keys only).
 type CodeWrite struct {
-	RunID       string            `json:"run_id"`
-	Style       CodeStyle         `json:"style"`
-	Prompt      string            `json:"prompt"`
-	Options     map[string]any    `json:"options"`
-	Texts       map[string]any    `json:"texts"`
-	Inputs      []CodeInput       `json:"inputs"`
-	Width       int               `json:"width"`
-	Height      int               `json:"height"`
-	FPS         int               `json:"fps"`
-	DurationS   float64           `json:"duration_s"`
-	Dim         string            `json:"dim"`
-	Seed        int64             `json:"seed"`
-	StillsFirst bool              `json:"stills_first"`
-	Writer      CodeWriterModel   `json:"writer"`
-	Budget      CodeBudget        `json:"budget"`
-	Settings    AssistantSettings `json:"settings"`
+	RunID       string             `json:"run_id"`
+	Style       CodeStyle          `json:"style"`
+	Prompt      string             `json:"prompt"`
+	Options     map[string]any     `json:"options"`
+	Texts       map[string]any     `json:"texts"`
+	Inputs      []CodeInput        `json:"inputs"`
+	Width       int                `json:"width"`
+	Height      int                `json:"height"`
+	FPS         int                `json:"fps"`
+	DurationS   float64            `json:"duration_s"`
+	Dim         string             `json:"dim"`
+	Seed        int64              `json:"seed"`
+	StillsFirst bool               `json:"stills_first"`
+	Writer      *CodeWriterModel   `json:"writer,omitempty"` // nil: a re-render (no writer)
+	Budget      CodeBudget         `json:"budget"`
+	Edit        *CodeEditFrom      `json:"edit,omitempty"`
+	Settings    *AssistantSettings `json:"settings,omitempty"` // nil: a re-render
+}
+
+// CodeEditFrom is cmd.code.write's edit (plan 59 phase 4): the earlier bundle, and the change (nil: re-render only).
+type CodeEditFrom struct {
+	BundleKey string  `json:"bundle_key"`
+	Change    *string `json:"change,omitempty"`
 }
 
 // Type is cmd.code.write.

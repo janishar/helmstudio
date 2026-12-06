@@ -16,10 +16,11 @@ MAGIC_CARDS = (
     "revoice",  # API 1.122: a take's revoice run (the same card as a board's run)
     "upscale",  # API 1.124: a take's upscale run (plan: true answers without one)
     "make_code_shot",  # API 1.137: a code shot (plan: true answers without one)
+    "edit_code_shot",  # plan 59 phase 4: a code shot edited or re-rendered (the same card)
 )
 # API 1.93: Magic runs that start without a card count under Auto mode's hourly caps; past them they ask once
 # alpha.6: design_voice too (one voice design run)
-MAGIC_RUNS = ("run_blocks", "make_views", "design_voice", "revoice", "upscale", "make_code_shot")
+MAGIC_RUNS = ("run_blocks", "make_views", "design_voice", "revoice", "upscale", "make_code_shot", "edit_code_shot")
 
 
 def secs_text(seconds: float | None) -> str:
@@ -107,6 +108,7 @@ def magic_card(c: dict, p: dict) -> dict:
             "revoice": "Revoice",
             "upscale": "Upscale",
             "make_code_shot": "Code shot",
+            "edit_code_shot": "Code shot",
         }
         verb = verbs.get(c["name"], "Run")
         return {"card": base | {"kind": "magic_run", "title": _short(f"{verb} {rest['ask_text']}?", 120),
@@ -143,7 +145,8 @@ def magic_done(c: dict, reply: dict) -> dict:
               "run_blocks": "Could not run", "make_views": "Could not make views",
               "send_to_timeline": "Could not send", "design_voice": "Could not design the voice",
               "save_voice": "Could not save the voice", "revoice": "Could not revoice",
-              "upscale": "Could not upscale", "make_code_shot": "Could not make the code shot"}  # fmt: skip
+              "upscale": "Could not upscale", "make_code_shot": "Could not make the code shot",
+              "edit_code_shot": "Could not edit the code shot"}  # fmt: skip
     if "error" in reply:
         return {"status": "failed", "error": reply["error"],
                 "line": line | {"status": "failed", "text": _short(f"{labels[c['name']]} · {reply['error']}")}}  # fmt: skip
@@ -156,9 +159,14 @@ def magic_done(c: dict, reply: dict) -> dict:
         text, status = f"Restored rev {c['args']['to']} · now rev {r['revision']}", "done"
     elif c["name"] == "upscale" and "started" not in r:  # API 1.124: plan: true, nothing run
         text, status = f"Upscale plan · {r['model'].upper()} · {secs_text(r['seconds'])}", "done"
-    elif c["name"] == "make_code_shot":  # API 1.137: the held run, or with plan: true its RunPlan
+    elif c["name"] in ("make_code_shot", "edit_code_shot"):  # API 1.137: the held run, or with plan: true its RunPlan
         if "id" in r:
-            text, status = "Started a code shot · writing", "done"
+            text = (
+                "Started a re-render"
+                if (r.get("code") or {}).get("writer", 1) is None
+                else "Started a code shot · writing"
+            )
+            status = "done"
         else:
             code = r.get("code") or {}
             text = (f"Code shot plan · {secs_text((code.get('write_s') or 0) + (code.get('render_s') or 0))} · "

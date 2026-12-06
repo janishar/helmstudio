@@ -246,3 +246,97 @@ export function stillTime(t: number) {
   const base = `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
   return frac >= 0.05 ? `${base}.${Math.round(frac * 10)}` : base;
 }
+
+// ------------------------------------------------------------------ Edit (plan 59 phase 4; frame 5)
+
+/** The workflows that make code shots (studio's code-shot; the test stack's echo-code): a take of one has a code menu. */
+export const CODE_WORKFLOWS = ["code-shot", "echo-code"];
+
+/** A take from a code shot (Take.code, else its workflow: a Timeline take carries only that). */
+export const isCodeTake = (t: {
+  code?: unknown;
+  workflow_id?: string | null;
+  made_with?: { workflow_id?: string | null } | null;
+}) => !!t.code || CODE_WORKFLOWS.includes(t.made_with?.workflow_id ?? t.workflow_id ?? "");
+
+/** A bundle's manifest as the Edit dialog reads it (contracts/code/manifest.schema.json). */
+export type CodeManifest = {
+  width: number;
+  height: number;
+  fps: number;
+  duration_s: number;
+  dim: "2d" | "3d";
+  style: { pack: string; name: string; version: string };
+  options?: Record<string, string | number | boolean>;
+  options_schema?: Param[];
+  texts?: Record<string, string | string[]>;
+};
+
+/** The style an Edit shows: the one on (its labels and rows), its options as the take's manifest packed them; with the
+ * style off, its text fields from the take's own texts (a list is rows). */
+export function editStyle(m: CodeManifest, on?: Style): Style {
+  const texts =
+    on?.texts ??
+    Object.entries(m.texts ?? {}).map(([name, v]) => ({
+      name,
+      label: name[0].toUpperCase() + name.slice(1).replace(/_/g, " "),
+      max: Array.isArray(v) ? 200 : 2000,
+      ...(Array.isArray(v) && { rows: 200 }),
+    }));
+  return {
+    pack: m.style.pack,
+    name: m.style.name,
+    version: m.style.version,
+    title: on?.title ?? m.style.name,
+    dim: m.dim,
+    for: on?.for ?? "",
+    thumb_url: on?.thumb_url ?? "",
+    options: m.options_schema ?? on?.options ?? [],
+    inputs: [],
+    texts,
+  };
+}
+
+/** The Edit form as the take was made (its manifest). */
+export function editForm(m: CodeManifest, s: Style): CodeForm {
+  const options: Record<string, Raw> = {};
+  for (const p of s.options)
+    if (m.options && p.name in m.options) options[p.name] = toRaw(m.options[p.name], p);
+  const texts: CodeForm["texts"] = {};
+  for (const [k, v] of Object.entries(m.texts ?? {}))
+    texts[k] = Array.isArray(v) ? v.map(creditOf) : v;
+  return {
+    ...NEW_FORM,
+    style: `${m.style.pack}/${m.style.name}`,
+    options,
+    texts,
+    width: m.width,
+    height: m.height,
+    fps: m.fps,
+    length: Math.round(m.duration_s),
+  };
+}
+
+/** POST …/takes/{id}/code-edit's body: every text as shown (an emptied one clears), the options, size, fps and
+ * length; the change only when there is one (none: a re-render, 0 tokens). */
+export function editBody(s: Style, f: CodeForm, change: string, plan = false): S<"CodeEdit"> {
+  const texts: Record<string, string | string[]> = {};
+  for (const t of s.texts) {
+    const v = f.texts[t.name];
+    texts[t.name] = t.rows
+      ? (Array.isArray(v) ? v : []).map(creditLine).filter(Boolean)
+      : typeof v === "string"
+        ? v.trim()
+        : "";
+  }
+  return {
+    ...(change.trim() && { change: change.trim() }),
+    options: optionValues(s, f).values,
+    texts,
+    width: f.width as S<"CodeEdit">["width"],
+    height: f.height as S<"CodeEdit">["height"],
+    fps: f.fps as S<"CodeEdit">["fps"],
+    length_s: f.length,
+    ...(plan && { plan: true }),
+  };
+}

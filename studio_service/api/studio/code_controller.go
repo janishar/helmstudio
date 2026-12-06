@@ -44,6 +44,19 @@ func (c *controller) mountCode(group *gin.RouterGroup) {
 		out, err := c.service.CodeGo(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
 		reply(ctx, http.StatusAccepted, out, err)
 	})
+	group.POST("/takes/:id/code-edit", func(ctx *gin.Context) { // plan 59 phase 4
+		body, err := strictBody[dto.CodeEdit](ctx, false)
+		if err != nil {
+			sendError(ctx, err)
+			return
+		}
+		plan, run, err := c.service.TakeCodeEdit(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
+		if plan != nil {
+			reply(ctx, http.StatusOK, plan, err)
+			return
+		}
+		reply(ctx, http.StatusAccepted, run, err)
+	})
 	group.GET("/takes/:id/code", func(ctx *gin.Context) {
 		out, err := c.service.TakeCode(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"))
 		reply(ctx, http.StatusOK, out, err)

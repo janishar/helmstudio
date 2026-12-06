@@ -902,6 +902,22 @@
      "on": [
       "take"
      ]
+    },
+    "take.code_edit": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.code_rerender": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.code_download": {
+     "on": [
+      "take"
+     ],
+     "yours": true
     }
    }
   },
@@ -3152,6 +3168,22 @@
      "on": [
       "clip"
      ]
+    },
+    "take.code_edit": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.code_rerender": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.code_download": {
+     "on": [
+      "take"
+     ],
+     "yours": true
     }
    }
   },
@@ -3579,6 +3611,22 @@
      "on": [
       "take"
      ]
+    },
+    "take.code_edit": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.code_rerender": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.code_download": {
+     "on": [
+      "take"
+     ],
+     "yours": true
     }
    }
   },

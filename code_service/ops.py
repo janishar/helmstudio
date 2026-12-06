@@ -109,10 +109,15 @@ class Workspace:
             mine(i["key"], here)
         if "from_bundle" in req:
             mine(req["from_bundle"], f"u/{owner}/code/")
-        folder, style = style_of(req["style"])
+        try:
+            folder, style = style_of(req["style"])
+        except Refused:
+            if "from_bundle" not in req:
+                raise
+            folder, style = None, None  # a re-render whose pack version is gone: the bundle's manifest says (fill)
         root = Path((await agent_client.call("open", run_id=run))["path"])
         try:
-            inputs = await self.fill(req, root, folder, style)
+            inputs, style = await self.fill(req, root, folder, style)
         except BaseException:
             await agent_client.call("drop", run_id=run)  # half made: its slot is free again
             raise
@@ -135,12 +140,15 @@ class Workspace:
         await agent_client.call("own", run_id=run)
         return await self.list(req, meta, root)
 
-    async def fill(self, req: dict, root: Path, folder: Path, style: dict) -> list[dict]:
-        """A new job folder: the style's starter (or an earlier bundle), three.js for 3D, the input takes."""
+    async def fill(self, req: dict, root: Path, folder: Path | None, style: dict | None) -> tuple[list[dict], dict]:
+        """A new job folder: the style's starter (or an earlier bundle), three.js for 3D, the input takes; with the
+        style (None: an earlier bundle's, read from its manifest)."""
         with tempfile.TemporaryDirectory() as tmp:
             if "from_bundle" in req:
                 await self.store.fetch(req["from_bundle"], Path(tmp) / "b.zip", files.BUNDLE_BYTES)
                 await asyncio.to_thread(unpack, Path(tmp) / "b.zip", root)
+                if style is None:
+                    style = await asyncio.to_thread(bundle_style, Path(tmp) / "b.zip")
             else:
                 await asyncio.to_thread(starter, folder, root)
             if style["dim"] == "3d":
@@ -153,7 +161,7 @@ class Workspace:
                 await asyncio.to_thread(files.write_from, root, rel, Path(tmp) / "in")
                 # a video's page path is its frames' folder (inputs/<name>/<n>.jpg, cut on demand by page.py)
                 inputs.append(i | {"path": f"inputs/{i['name']}" if i["kind"] == "video" else rel})
-        return inputs
+        return inputs, style
 
     async def write(self, req: dict, meta: dict, root: Path) -> dict:
         data = req["text"].encode()
@@ -280,6 +288,17 @@ def build(req: dict, meta: dict, root: Path, zip_path: Path) -> tuple[dict, byte
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return manifest, body, size, h.hexdigest()
+
+
+def bundle_style(zip_path: Path) -> dict:
+    """An earlier bundle's style as its manifest packed it (options schema, 2D or 3D, draw time): a re-render of a
+    style whose pack version is gone."""
+    try:
+        with zipfile.ZipFile(zip_path) as z:
+            m = json.loads(z.read("manifest.json")[: 1 << 20])
+        return {"options": m["options_schema"], "dim": m["dim"], "draw_ms": m.get("draw_ms")}
+    except KeyError, ValueError, zipfile.BadZipFile:
+        raise Refused("Bundle broken: no manifest") from None
 
 
 def starter(folder: Path, root: Path) -> None:

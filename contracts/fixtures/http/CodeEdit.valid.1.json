@@ -1,0 +1,8 @@
+{
+  "change": "Credits in white on black, end on the logo",
+  "options": {"palette": "plum"},
+  "texts": {"title": "North Pier", "credits": ["Directed by: Mara Okafor", "Music: Ade Bello"]},
+  "width": 3840,
+  "height": 2160,
+  "fps": 60
+}

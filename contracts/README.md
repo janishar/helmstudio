@@ -1581,12 +1581,29 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   shot`); another user's run or take is 404. Deleting a code run (`DELETE …/runs/{run_id}`) sweeps its folder
   `u/<owner_id>/code/<run_id>/` (inputs, stills, chunks), keeping `bundle.zip` and `manifest.json` while a take of
   it is in the gallery (Download code, Edit).
+- **Edit** (plan 59 phase 4). `POST /v1/studio/takes/{take_id}/code-edit` (CodeEdit: `change`, options, texts,
+  size, fps, length, `stills_first`, `plan`) makes a new held code shot in the take's session from the take's bundle
+  (`cmd.code.write` with `edit.bundle_key`); fields absent are the take's (its manifest), options over the take's are
+  checked against the manifest's `options_schema`, texts against the style when it is on. With `change` the writer
+  (the Assistant's model) edits the page, then it previews and renders as a new shot (the style must be on: `Style is
+  off: Plugins`). Without it the page is only re-rendered: the workspace opens the bundle with the new `helm.json`
+  and packs it again, no writer (`writer` and `settings` absent from the write, `Run.code.writer` and
+  `Take.code.writer` null, 0 tokens), Stills first off; the style may be off, and a style whose pack version is gone
+  is read from the bundle's own manifest. Studio copies the earlier run's inputs (`in/`, a video's manifest key) to
+  the new run's `in/` by key, so an input take deleted since does not matter. The new take is a version of the take:
+  its first parent, in its stack, titled as it. 404 for another user's take; 422 `Not a code shot`.
+- **Fix a failed shot.** A shot that fails while it is written with `Token budget spent` packs the page it has
+  (`evt.code.failed` `bundle_key`; `Run.code.kept`); `POST …/runs/{run_id}/code` `{action: fix, note}` on it makes a
+  new shot from that page with `note` as its change (Edit, above; 202 the new run). Any other failed write: 409 `Not
+  waiting`.
 - **Tools** (tools/catalog.json, the Assistant and helm mcp): `code_styles` (GET …/code/styles), `make_code_shot`
   (POST …/code/shots; the Assistant's `magic_run` card when the plan asks, as Upscale), `code_shot_go` (POST
-  …/runs/{run_id}/code, no card: the shot was already approved).
+  …/runs/{run_id}/code, no card: the shot was already approved), `edit_code_shot` (POST …/takes/{take_id}/code-edit;
+  the `magic_run` card when the plan asks).
 - **Errors**, `{"detail"}`: `Style is off: Plugins`, `Options: <name> <reason>`, `No render runner: start
   helmstudio on the Mac`, `3D needs a GPU host`, `Over 20 min`, `Writer is remote: remote is off`, `Writer can't use
-  tools: pick another model`, `Script: <first line>`, `Page error: <first line>`, `Token budget spent`.
+  tools: pick another model`, `Script: <first line>`, `Page error: <first line>`, `Token budget spent`, `Not a code
+  shot`.
 
 ## Video (API 1.11, M4 stage A; 1.12, M4 stage B)
 

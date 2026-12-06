@@ -31,8 +31,8 @@ class FakeStore:
         self.put_keys: dict[str, bytes] = {}
 
     async def fetch(self, key, path: Path, limit):
-        path.write_bytes(b"\x89PNG fake")
-        return 9
+        path.write_bytes(self.put_keys.get(key, b"\x89PNG fake"))  # a bundle packed here, else a picture
+        return path.stat().st_size
 
     async def put(self, key, data, content_type):
         self.put_keys[key] = data
@@ -158,3 +158,20 @@ async def test_stills_answer_small_previews_only_when_asked(ws, monkeypatch):
     assert ops.base64.b64decode(got["previews"][0]).endswith(b"0-0-s.jpg")
     got = await ws.handle(req("stills", run, times=[1]))
     assert asked[-1]["previews"] is False and "previews" not in got
+
+
+async def test_a_re_render_of_a_style_whose_version_is_gone_reads_the_bundles_manifest(ws):
+    # plan 59 phase 4: the bundle carries its own files; its manifest says the options schema and 2D or 3D
+    first, again = str(uuid.uuid4()), str(uuid.uuid4())
+    await open_run(ws, first)
+    bundle = (await ws.handle(req("pack", first, writer={"provider": "p", "model": "m"}, style=STYLE)))["bundle_key"]
+    gone = STYLE | {"version": "0.0.1"}
+    got = await ws.handle(req("open", again, style=gone, helm=HELM | {"options": {}}, from_bundle=bundle))
+    assert {"index.html", "helm.json"} <= {f["path"] for f in got["files"]}
+    packed = await ws.handle(req("pack", again, writer=None, style=gone))
+    manifest = json.loads(ws.store.put_keys[packed["manifest_key"]])
+    assert not list(ops.MANIFEST.iter_errors(manifest))
+    assert manifest["options_schema"] and manifest["style"] == gone and manifest["writer"] is None
+    # a new shot's style must be there: only a bundle may stand in for it
+    with pytest.raises(Refused, match="No style"):
+        await ws.handle(req("open", str(uuid.uuid4()), style=gone, helm=HELM))

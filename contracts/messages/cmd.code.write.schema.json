@@ -36,9 +36,7 @@
         "dim",
         "seed",
         "stills_first",
-        "writer",
-        "budget",
-        "settings"
+        "budget"
       ],
       "properties": {
         "run_id": {
@@ -254,7 +252,34 @@
           "$ref": "cmd.assistant.turn.schema.json#/properties/data/properties/settings",
           "description": "the writer's model as the Assistant's settings carry one (contracts/README.md, Assistant): source (the writer: the Assistant's model, or the run's Writer pick), its provider's snapshot, the owner's daily limits (a code shot's calls count against them), sees and window_tokens; search is always null"
         }
-      }
+      },
+      "if": {
+        "properties": {
+          "edit": {
+            "not": {
+              "required": [
+                "change"
+              ]
+            }
+          }
+        },
+        "required": [
+          "edit"
+        ]
+      },
+      "then": {
+        "properties": {
+          "writer": false,
+          "settings": false
+        }
+      },
+      "else": {
+        "required": [
+          "writer",
+          "settings"
+        ]
+      },
+      "description": "A re-render (`edit` without `change`, plan 59 phase 4) has no writer: `writer` and `settings` are absent; every other write has both."
     }
   }
 }

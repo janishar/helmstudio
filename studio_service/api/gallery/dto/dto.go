@@ -499,7 +499,8 @@ type TakeCode struct {
 		Name    string `json:"name"`
 		Version string `json:"version"`
 	} `json:"style"`
-	Dim    string `json:"dim"`
+	Title  *string `json:"title,omitempty"` // the style's title when it was made (plan 59 phase 4)
+	Dim    string  `json:"dim"`
 	Writer *struct {
 		Provider string `json:"provider"`
 		Model    string `json:"model"`

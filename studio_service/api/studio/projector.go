@@ -233,6 +233,12 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 	if err != nil {
 		return nil, err
 	}
+	editOf := ""
+	if c := readCode(run.Code); c != nil && c.EditOf != nil { // plan 59 phase 4: an Edit's take is a version of the take
+		editOf = *c.EditOf
+		lineage = append([]string{editOf}, slices.DeleteFunc(lineage, func(id string) bool { return id == editOf })...)
+		version = true
+	}
 	var sound string // API 1.79: an audio take's class is its workflow's (contracts/README.md, Music and sound)
 	if data.Kind == "audio" {
 		var graph map[string]registry.Node
@@ -245,6 +251,10 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 		Audio: data.Audio, Thumb: data.Thumb, Sound: sound, Version: version})
 	if err == nil {
 		err = magicTitle(ctx, tx, run, takeID) // API 1.126: "<board> · <block>", "<asset> · <view>"
+	}
+	if err == nil && editOf != "" { // titled as the take it edited
+		_, err = tx.Exec(ctx, `UPDATE takes SET title = p.title FROM takes p WHERE takes.id = $1 AND p.id = $2 AND p.title <> ''`,
+			takeID, editOf)
 	}
 	if err == nil && data.Index == 0 {
 		err = fillShot(ctx, tx, run, takeID) // API 1.17: the run's first take fills its slot
