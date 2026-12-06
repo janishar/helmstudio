@@ -1757,8 +1757,9 @@ export function TimelineEditor({ id }: { id?: string }) {
             <button
               type="button"
               onClick={() => setDialog("export")}
-              className="key rounded-[10px] px-6 py-2 text-sm"
+              className="key flex h-9 items-center gap-1.5 rounded-[10px] px-4 text-sm"
             >
+              <Download size={14} aria-hidden />
               Export
             </button>
           </div>
