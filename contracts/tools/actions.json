@@ -3236,7 +3236,7 @@
      }
     },
     "filter": {
-     "description": "Filter takes; stack groups versions, stack_id opens one, place narrows to a project, board or batch.",
+     "description": "Filter takes; stack groups versions, group=name by name, stack_id opens one, place narrows to a project, board or batch.",
      "effect": "line",
      "input": {
       "type": "object",
@@ -3269,6 +3269,13 @@
        "stack": {
         "type": "boolean",
         "description": "the Stack toggle: a take's versions and seeds as one item"
+       },
+       "group": {
+        "enum": [
+         "none",
+         "name"
+        ],
+        "description": "the Stack names switch: takes whose names match as one item (API 1.139)"
        },
        "stack_id": {
         "type": "string",
@@ -3573,6 +3580,11 @@
      ]
     },
     "stack.open": {
+     "on": [
+      "take"
+     ]
+    },
+    "stack.unstack": {
      "on": [
       "take"
      ]

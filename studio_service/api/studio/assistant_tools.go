@@ -295,6 +295,8 @@ type toolArgs struct {
 	BatchID    *string `json:"batch_id"`
 	StackID    *string `json:"stack_id"` // search_takes (API 1.126)
 	Place      *string `json:"place"`    // search_takes (API 1.126)
+	Group      *string `json:"group"`    // search_takes (API 1.139)
+	NameKey    *string `json:"name_key"` // search_takes (API 1.139)
 	Order      *string `json:"order"`
 	TakeID     *string `json:"take_id"`
 	PipelineID *string `json:"pipeline_id"`
@@ -446,7 +448,8 @@ func (s *Service) readTool(ctx context.Context, caller common.Caller, name strin
 	case "search_takes":
 		query := url.Values{"limit": {fmt.Sprint(limit)}}
 		for key, value := range map[string]*string{"q": args.Q, "kind": args.Kind, "session_id": args.SessionID,
-			"batch_id": args.BatchID, "order": args.Order, "stack_id": args.StackID, "place": args.Place} {
+			"batch_id": args.BatchID, "order": args.Order, "stack_id": args.StackID, "place": args.Place,
+			"group": args.Group, "name_key": args.NameKey} {
 			if value != nil {
 				query.Set(key, *value)
 			}

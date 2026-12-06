@@ -24,6 +24,7 @@ import {
   Plus,
   RotateCcw,
   Star,
+  Tag,
   Trash2,
   UserRound,
   Wand2,
@@ -77,8 +78,10 @@ import {
   fits,
   joinStack,
   mergeFresh,
+  placeTile,
   shortTime,
   stackCount,
+  NAMES_KEY,
   STACK_KEY,
   lyricsOf,
   sizeSeed,
@@ -442,7 +445,9 @@ export function TakeCard({
           />
         )}
       </span>
-      <b className="truncate px-2 text-[12px] font-semibold">{shortName(t.title)}</b>
+      <b className="truncate px-2 text-[12px] font-semibold">
+        {stackCount(t) && t.stack?.name ? t.stack.name : shortName(t.title)}
+      </b>
       <small className="mono truncate px-2 pb-2 text-[10px] text-t2">{sub ?? placeLine(t)}</small>
     </button>
   );
@@ -549,10 +554,26 @@ export function Gallery({
   const [q, setQ] = useState("");
   // Stack (plan 49, API 1.126): on by default, remembered per viewer; an opened stack lists its members
   const [stacked, setStacked] = useStoredFlag(STACK_KEY);
+  // Stack names (API 1.139): on by default (owner, 2026-12-06), its off remembered per viewer; wins over Stack, and
+  // never sent with it
+  const [byName, setByName] = useStoredFlag(NAMES_KEY);
   const [opened, setOpened] = useState<{ name: string; cover: string } | null>(null);
+  // an opened name stack (API 1.139): its members are the takes that stack on its name and kind, listed by name_key
+  const [nameOpen, setNameOpen] = useState<{ name: string; kind: Take["kind"] } | null>(null);
+  const inStack = !!filter.stack_id || nameOpen !== null;
+  const nameTiles = byName && !inStack; // the list shows name stacks' tiles
   const listFilter = useMemo(
-    () => (stacked && !filter.stack_id ? { ...filter, stack: true } : filter),
-    [filter, stacked],
+    () =>
+      nameOpen
+        ? { ...filter, name_key: nameOpen.name, kind: filter.kind || nameOpen.kind }
+        : filter.stack_id
+          ? filter
+          : byName
+            ? { ...filter, group: "name" as const }
+            : stacked
+              ? { ...filter, stack: true }
+              : filter,
+    [filter, stacked, byName, nameOpen],
   );
   const { takes, setTakes, next, loading, error, query, fetchPage, sentinel } = useTakePages(
     listFilter,
@@ -560,6 +581,12 @@ export function Gallery({
     initial,
   );
   const openStack = (t: Take) => {
+    if (t.stack?.name) {
+      setOpened({ name: t.stack.name, cover: t.id });
+      setNameOpen({ name: t.stack.name, kind: t.kind });
+      history.pushState({ galleryStack: t.id }, "");
+      return;
+    }
     // the stack's name: the cover's before " · " (an upscale's size, a revoice's mark)
     setOpened({ name: shortName(t.title.split(" · ")[0]), cover: t.id });
     setFilter((f) => ({ ...f, stack_id: t.stack_id }));
@@ -570,12 +597,17 @@ export function Gallery({
   // ×, Esc and Back close it the same way: back over the stack's history step when it is there
   const closeStack = () => {
     if ((history.state as { galleryStack?: string } | null)?.galleryStack) history.back();
-    else setFilter((f) => ({ ...f, stack_id: undefined }));
+    else {
+      setNameOpen(null);
+      setFilter((f) => ({ ...f, stack_id: undefined }));
+    }
   };
   useEffect(() => {
     const onPop = () => {
-      if (!(history.state as { galleryStack?: string } | null)?.galleryStack)
+      if (!(history.state as { galleryStack?: string } | null)?.galleryStack) {
+        setNameOpen(null);
         setFilter((f) => (f.stack_id ? { ...f, stack_id: undefined } : f));
+      }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -636,47 +668,80 @@ export function Gallery({
   useFullScreenKey(!!current && !modal && !full, () => setFull(true));
   // Esc closes an opened stack (Gallery2 frame 2)
   useEffect(() => {
-    if (!filter.stack_id || modal || full) return;
+    if (!inStack || modal || full) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeStack();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [filter.stack_id, modal, full]);
+  }, [inStack, modal, full]);
   const madeFrom = takes?.filter((t) => picked.has(t.id) && t.kind === "image");
-  const replace = (t: Take) => setTakes((list) => list && list.map((x) => (x.id === t.id ? t : x)));
+  /** A take changed (starred, renamed): its tile keeps its stack; a renamed name stack's tile (API 1.139) has its old
+   * group, then its new one, read again. */
+  const replace = (t: Take) => {
+    const old = takes?.find((x) => x.id === t.id);
+    setTakes((list) => list && list.map((x) => (x.id === t.id ? { ...t, stack: x.stack } : x)));
+    if (nameTiles && old?.stack?.name && old.title !== t.title)
+      void refreshName(old.stack.name, old.kind, []).then((tile) =>
+        refreshName(t.title, t.kind, [t.id], tile?.id),
+      );
+  };
   /** Deleted takes leave the list; a stack's tile whose cover went is read again (its next cover, or gone); an opened
    * stack whose last take went goes back by itself. */
   const remove = (ids: string[]) => {
     const covers = (takes ?? []).filter((x) => ids.includes(x.id) && stackCount(x));
     covers.forEach((x) => void refreshStack(x));
     const keep = (x: Take) => !ids.includes(x.id) || covers.includes(x);
-    if (filter.stack_id && !(takes ?? []).some(keep)) closeStack();
+    if (inStack && !(takes ?? []).some(keep)) closeStack();
     setTakes((list) => list && list.filter(keep));
   };
-  /** A stack's tile read again with the list's filters: its cover now, else it goes. */
-  const refreshStack = (old: Take) =>
+  /** A name stack's group read again with the list's filters (API 1.139): `name` a stack.name or a title (the rule
+   * normalises it), its tile into the list (placeTile); resolves to the tile. */
+  const refreshName = (name: string, kind: Take["kind"], drop: string[], from?: string) =>
     ok(
       api.GET("/v1/studio/takes", {
         params: {
           query: {
-            ...takeQuery({ ...filter, stack: true, stack_id: old.stack_id }, query),
+            ...takeQuery(
+              { ...filter, group: "name", name_key: name, kind: filter.kind || kind },
+              query,
+            ),
             limit: 1,
           },
         },
       }),
     )
-      .then((p) =>
-        setTakes(
-          (list) =>
-            list &&
-            (p.takes[0]
-              ? list.map((x) => (x.id === old.id ? p.takes[0] : x))
-              : list.filter((x) => x.id !== old.id)),
-        ),
-      )
-      .catch((e) => setActionError(message(e)));
+      .then((p) => {
+        setTakes((list) => list && placeTile(list, p.takes[0], drop, from));
+        return p.takes[0];
+      })
+      .catch((e) => void setActionError(message(e)));
+  /** A stack's tile read again with the list's filters: its cover now, else it goes. */
+  const refreshStack = (old: Take) =>
+    old.stack?.name
+      ? refreshName(old.stack.name, old.kind, [old.id])
+      : ok(
+          api.GET("/v1/studio/takes", {
+            params: {
+              query: {
+                ...takeQuery({ ...filter, stack: true, stack_id: old.stack_id }, query),
+                limit: 1,
+              },
+            },
+          }),
+        )
+          .then((p) =>
+            setTakes(
+              (list) =>
+                list &&
+                (p.takes[0]
+                  ? list.map((x) => (x.id === old.id ? p.takes[0] : x))
+                  : list.filter((x) => x.id !== old.id)),
+            ),
+          )
+          .catch((e) => setActionError(message(e)));
 
   /** A new version into the list (joinStack); its stack's tile read again. */
   const joined = (made: Take, from: string) => {
+    if (nameTiles) return void refreshName(made.title, made.kind, [made.id], from);
     const tile = takes?.find((x) => x.stack && x.stack_id === made.stack_id && x.id !== made.id);
     setTakes((list) => list && joinStack(list, made, from));
     if (tile) void refreshStack(tile);
@@ -1003,7 +1068,8 @@ export function Gallery({
     const near = soundTakeOf(t, takes ?? []);
     const first = menu(null, near);
     return {
-      title: stackCount(t) && !filter.stack_id ? `${t.title} ×${stackCount(t)}` : first.title,
+      title:
+        stackCount(t) && !inStack ? `${t.stack?.name ?? t.title} ×${stackCount(t)}` : first.title,
       items: withStack(t, first.items),
       then: () => setCurrentId(t.id),
       load: () => {
@@ -1028,7 +1094,26 @@ export function Gallery({
    * timeline and Delete N takes… (for Delete); a version adds Show in stack (Stack off) and Make cover (in an opened
    * stack, not on its cover). Before the last group. */
   function withStack(t: Take, items: Item[]): Item[] {
-    const n = filter.stack_id ? 0 : stackCount(t);
+    // a name stack's tile (API 1.139): Open stack and Unstack lead, then the take's rows (no lineage-stack bulk rows)
+    if (t.stack?.name && !inStack && stackCount(t))
+      return [
+        {
+          id: "stack.open",
+          label: "Open stack",
+          icon: Layers,
+          keys: "Enter",
+          onPick: () => openStack(t),
+        },
+        {
+          id: "stack.unstack",
+          label: "Names off",
+          icon: Tag,
+          onPick: () => setByName(false),
+        },
+        "-",
+        ...items,
+      ] as Item[];
+    const n = inStack ? 0 : stackCount(t);
     const all = (f: (ids: string[]) => void) => () =>
       void act(async () => f(await membersOf(t.stack_id, filter, query)));
     const extra = (
@@ -1051,7 +1136,7 @@ export function Gallery({
           ]
         : [
             !stacked &&
-              !filter.stack_id && {
+              !inStack && {
                 id: "take.show_in_stack",
                 label: "Show in stack",
                 icon: Layers,
@@ -1116,6 +1201,8 @@ export function Gallery({
       setFilter,
       stacked,
       setStacked,
+      byName,
+      setByName,
       batchTitle: batch?.title,
       placeTitle,
       takes,
@@ -1167,7 +1254,7 @@ export function Gallery({
     filter.source ||
     filter.session_id ||
     filter.batch_id ||
-    filter.stack_id ||
+    inStack ||
     query.trim()
   );
 
@@ -1375,21 +1462,32 @@ export function Gallery({
             <button
               type="button"
               aria-label="Stack"
-              title="Stack"
-              aria-pressed={stacked}
+              title={byName ? "Off: Stack names on" : "Stack"}
+              aria-pressed={stacked && !byName}
+              disabled={byName}
               onClick={() => setStacked(!stacked)}
-              className="chip bevel aria-pressed:bg-t1 aria-pressed:text-panel"
+              className="chip bevel aria-pressed:bg-t1 aria-pressed:text-panel disabled:opacity-40"
             >
               <Layers size={13} aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label="Stack names"
+              title="Stack names"
+              aria-pressed={byName}
+              onClick={() => setByName(!byName)}
+              className="chip bevel aria-pressed:bg-t1 aria-pressed:text-panel"
+            >
+              <Tag size={13} aria-hidden />
             </button>
           </div>
 
           {(narrowed > 0 ||
             (filter.order && filter.order !== "newest") ||
             filter.batch_id ||
-            filter.stack_id) && (
+            inStack) && (
             <div role="group" aria-label="Filters on" className="flex flex-wrap items-center gap-2">
-              {filter.stack_id && (
+              {inStack && (
                 <OnChip
                   label={`Stack · ${opened?.name || "Versions"}`}
                   name="Close stack"
@@ -1567,7 +1665,7 @@ export function Gallery({
                             }
                     }
                     onOpen={selecting ? undefined : () => openStack(t)}
-                    sub={filter.stack_id ? memberLine(t) : undefined}
+                    sub={inStack ? memberLine(t) : undefined}
                   />
                 )}
               </div>

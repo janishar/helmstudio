@@ -1001,6 +1001,39 @@ A take's versions and seeds show as one Gallery item (owner: "versions and seeds
 - **The Assistant and helm mcp**: `search_takes` takes `stack_id` (a take's versions); every take they read carries
   its `stack_id`.
 
+## Name stacks (API 1.139; alpha.11 row 4, board docs/mock/GalleryNameStacks.dc.html; owner: "gallery stack by file name if similarity is very much in name"; normative)
+
+A second, separate grouping: takes whose **names** are nearly the same show as one Gallery item, whatever made them.
+
+- **The rule**, read when the list is asked for (`GET /v1/studio/takes?group=name`), never stored, in studio's SQL
+  only: two takes stack when their titles match once a known image, video or audio **file extension** (`.png`,
+  `.mp4`, `.wav` …) and then their **trailing version, take or copy markers** are removed, and spaces and case are
+  ignored. Markers: `_v2` and ` v3`; `take 2`; `copy 2`; `final` and `copy` only after a `_` or `-` (`_final`,
+  `-final`, ` - copy`), so "Grand final" and "Photo copy" are names; `(1)`, `(copy)` and ` - Copy (2)`. A marker is
+  stripped as often as it stacks up (`shot_01_v2_final` → `shot_01`). **A bare digit run is never a marker** (owner,
+  2026-12-06): `IMG_0001` and `IMG_0002`, `shot_010` and `shot_020`, `shot_01` and `shot_10` stay apart. Takes of
+  another kind never stack (an image named `shot_01` is alone beside a video of the same name); a blank title stacks
+  with nothing.
+- **`group=name`**: the filters (and `q`) apply to members first; each group with a member that matches is one item,
+  its **cover** (the newest starred one, else the newest) with `stack: {count, name}` — `name` the shared name, the
+  group's title with its marker removed. Groups are ordered by their newest matching member (`oldest`: their oldest;
+  `starred`: one with a starred member first; `name`: the shared name), then by the shared name. A cursor belongs to
+  its order and its `group`.
+- **`group` is sent instead of `stack`**, never with it: the two groupings are separate switches in the Gallery.
+- **Members**: a name stack's members are listed exactly by `GET /v1/studio/takes?name_key=<name>` — the takes whose
+  title stacks on that name (the value is a member's `stack.name`; the rule normalises both sides), the list's
+  filters and order applying to them, no near matches (`shot_01`'s group never lists `shot_010`). The Gallery opens a
+  name stack with it and its kind.
+- **The Gallery**: a Stack names switch (next to Stack; **on by default**, owner 2026-12-06, its off remembered per
+  viewer) sends `group=name`; while it is on, Stack is greyed ("Off: Stack names on"). A name stack's tile is its
+  cover with `×N` and the two offset edges, and under it the **shared name**, not the cover's own title. Double-click, Enter or `×N` opens
+  it with a "Stack · <name>" chip; × or Esc goes back. Its menu adds Open stack (`stack.open`) and Names off
+  (`stack.unstack`: the switch off, for the whole Gallery) before the take's usual rows. A lone take shows its own
+  title. Live refresh and edits match a name tile by kind and `stack.name`, and read one again with
+  `group=name&name_key=<stack.name>&kind=<kind>&limit=1`.
+- **The Assistant and helm mcp**: `search_takes` takes `group` (`name`) and `name_key` (one name stack's members);
+  the Gallery's `filter` action takes `group`.
+
 ## Places (API 1.126; plan 49 phase 3, board docs/mock/Gallery2.dc.html frames 1, 3, 4 and 5; owner 2026-11-30; normative)
 
 Where a take was made, so every take says it (the Gallery's second line, place · time).

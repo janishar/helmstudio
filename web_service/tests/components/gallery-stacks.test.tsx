@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 // Plan 49 phase 2, stacks (API 1.126; docs/mock/Gallery2.dc.html frames 1, 2 and 5; ContextMenus frame 19): the
 // Stack toggle (on by default, remembered), a stack's tile (×N, Enter, double-click or ×N opens it with a chip; × or
-// Esc goes back), the stack's and a version's menus, Delete N takes…, and the inspector's Versions strip.
+// Esc goes back), the stack's and a version's menus, Delete N takes…, and the inspector's Versions strip. Name stacks
+// (API 1.139; docs/mock/GalleryNameStacks.dc.html): on by default, Stack greyed; the tile's shared name, Open stack,
+// Names off, the chip, Esc and Back, a deleted cover read again. The lineage tests run with names off.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { S } from "@/lib/api";
 import { closeMenu } from "@/components/context-menu";
-import { STACK_KEY } from "@/lib/takes";
+import { NAMES_KEY, STACK_KEY } from "@/lib/takes";
 import { openTakeDialog, TakeDialogs } from "@/components/take/dialogs";
 import { answer, take } from "./helpers";
 
@@ -34,7 +36,10 @@ beforeAll(() => {
   HTMLElement.prototype.hidePopover ??= () => undefined;
   Element.prototype.scrollIntoView ??= () => undefined;
 });
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem(NAMES_KEY, "0");
+});
 afterEach(() => {
   history.replaceState(null, ""); // no stack history step leaks into the next test
   act(closeMenu);
@@ -243,6 +248,124 @@ describe("Stacks (plan 49 phase 2)", () => {
     await waitFor(() => expect(screen.queryByRole("group", { name: "Versions" })).toBeNull());
     expect(screen.queryByRole("button", { name: "Compare with original" })).toBeNull();
     expect(queries).toContainEqual({ stack_id: lone.stack_id, order: "oldest", limit: 200 });
+  });
+});
+
+describe("Name stacks (API 1.139)", () => {
+  beforeEach(() => localStorage.removeItem(NAMES_KEY));
+  // three takes of one name, each its own lineage; the newest the cover; and a lone take
+  const s1 = take({ title: "shot_01", created_at: "2026-11-01T00:00:00Z" });
+  const s2 = take({ title: "shot_01_v2", created_at: "2026-11-02T00:00:00Z" });
+  const s3 = take({ title: "shot_01_final", created_at: "2026-11-03T00:00:00Z" });
+  const named = { ...s3, stack: { count: 3, name: "shot_01" } };
+  const fox = {
+    ...take({ title: "Fox crossing (at dawn)" }),
+    stack: { count: 1, name: "Fox crossing (at dawn)" },
+  };
+
+  /** group=name: the tiles (after a delete: s2 the cover of 2); name_key: the members. */
+  function serveNames() {
+    const queries: Record<string, unknown>[] = [];
+    const deleted: string[] = [];
+    answer("GET", {
+      "/v1/studio/takes": (init) => {
+        const q = (init.params as { query: Record<string, unknown> }).query;
+        queries.push(q);
+        if (q.name_key && q.group)
+          return { data: page({ ...s2, stack: { count: 2, name: "shot_01" } }) };
+        if (q.name_key) return { data: page(s3, s2, s1) };
+        return { data: q.group ? page(named, fox) : page() };
+      },
+      "/v1/studio/takes/{take_id}": () => ({ data: { ...s3, children: [] } }),
+      "/v1/studio/takes/{take_id}/uses": () => ({ data: { uses: [] } }),
+      "/v1/studio/tools": () => ({ data: { tools: [] } }),
+    });
+    answer("DELETE", {
+      "/v1/studio/takes/{take_id}": (init) => {
+        deleted.push((init.params as { path: { take_id: string } }).path.take_id);
+        return { status: 204 };
+      },
+    });
+    return { queries, deleted };
+  }
+
+  it("on by default: group=name, Stack greyed; the tile shows the shared name and ×N, a lone take its own", async () => {
+    const { queries } = serveNames();
+    render(<Gallery />);
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ group: "name" }));
+    expect(queries.at(-1)).not.toHaveProperty("stack");
+    expect(screen.getByRole("button", { name: "Stack names" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    const stackChip = screen.getByRole("button", { name: "Stack" }) as HTMLButtonElement;
+    expect([stackChip.disabled, stackChip.title]).toEqual([true, "Off: Stack names on"]);
+    const t = await findTile(s3.title);
+    expect(t.querySelector("b")!.textContent).toBe("shot_01");
+    expect(within(t).getByRole("img", { name: "Open stack of 3" }).textContent).toBe("×3");
+    expect(tile(fox.title).querySelector("b")!.textContent).toBe("Fox crossing");
+  });
+
+  it("Enter opens it by name_key and kind with a chip; Esc and Back go back", async () => {
+    const { queries } = serveNames();
+    render(<Gallery initial={page(named, fox)} />);
+    fireEvent.keyDown(tile(s3.title), { key: "Enter" });
+    await waitFor(() =>
+      expect(queries.at(-1)).toMatchObject({ name_key: "shot_01", kind: "image" }),
+    );
+    expect(queries.at(-1)).not.toHaveProperty("group");
+    expect(screen.getByRole("button", { name: "Close stack" }).textContent).toBe("Stack · shot_01");
+    expect(await findTile(s1.title)).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Close stack" })).toBeNull());
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ group: "name" }));
+    expect(queries.at(-1)).not.toHaveProperty("name_key");
+    fireEvent.click(within(await findTile(s3.title)).getByRole("img", { name: /Open stack/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Close stack" })).toBeTruthy());
+    history.back();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Close stack" })).toBeNull());
+    expect(queries.at(-1)).not.toHaveProperty("name_key");
+  });
+
+  it("its menu: Open stack and Names off lead; Open stack opens it, Names off turns names off for the Gallery", async () => {
+    const { queries } = serveNames();
+    render(<Gallery initial={page(named, fox)} />);
+    fireEvent.contextMenu(tile(s3.title), { button: 2, clientX: 10, clientY: 10 });
+    await waitFor(() => expect(labels()).toContain("Open stack"));
+    expect(labels().slice(0, 2)).toEqual(["Open stack", "Names off"]);
+    expect(document.querySelector(".cm")!.textContent).toContain("shot_01 ×3");
+    fireEvent.click(screen.getByRole("menuitem", { name: /Open stack/ }));
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ name_key: "shot_01" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close stack" }));
+    await waitFor(() => expect(grid().queryByTitle(s1.title)).toBeNull());
+    fireEvent.contextMenu(await findTile(s3.title), { button: 2, clientX: 10, clientY: 10 });
+    await act(async () => undefined);
+    fireEvent.click(screen.getByRole("menuitem", { name: /Names off/ }));
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ stack: true }));
+    expect(queries.at(-1)).not.toHaveProperty("group");
+    expect(localStorage.getItem(NAMES_KEY)).toBe("0");
+  });
+
+  it("a deleted cover: the group is read again by name and kind, the tile stays with the new count", async () => {
+    const { queries, deleted } = serveNames();
+    render(<Gallery initial={page(named, fox)} />);
+    fireEvent.contextMenu(tile(s3.title), { button: 2, clientX: 10, clientY: 10 });
+    await act(async () => undefined);
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Delete/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete this take?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(deleted).toEqual([s3.id]));
+    await waitFor(() =>
+      expect(queries).toContainEqual({
+        group: "name",
+        name_key: "shot_01",
+        kind: "image",
+        limit: 1,
+      }),
+    );
+    const t = await findTile(s2.title);
+    expect(t.querySelector("b")!.textContent).toBe("shot_01");
+    expect(within(t).getByRole("img", { name: "Open stack of 2" })).toBeTruthy();
+    expect(noTile(s3.title)).toBeNull();
   });
 });
 

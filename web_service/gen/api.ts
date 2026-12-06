@@ -955,7 +955,9 @@ export interface paths {
          *     first, each part newest first), `name` (the title, case-insensitively, then newest first). A cursor belongs to
          *     its order: one from another order is 422. From 1.126 `stack=true` lists one item per stack, its cover with
          *     `stack` (contracts/README.md, Stacks); a cursor belongs to its `stack` too. From 1.126 `place` and
-         *     `source=magic` (contracts/README.md, Places).
+         *     `source=magic` (contracts/README.md, Places). From 1.139 `group=name` lists one item per name group — takes
+         *     whose titles match once their version or take marker is removed, and `name_key` lists one name group's members
+         *     exactly (contracts/README.md, Name stacks).
          */
         get: operations["studioListTakes"];
         put?: never;
@@ -6551,6 +6553,8 @@ export interface components {
         TakeStack: {
             /** @description its members that match the list's filters, the cover included */
             count: number;
+            /** @description from 1.139, with `group=name`: the shared name the group stacks on — its members' titles with their trailing version or take marker removed (contracts/README.md, Name stacks) */
+            name?: string;
         };
         /** @description From 1.126 (contracts/README.md, Places): where a take was made. */
         TakePlace: {
@@ -13761,6 +13765,10 @@ export interface operations {
                 order?: "newest" | "oldest" | "starred" | "name";
                 /** @description from 1.126: true = one item per stack: its cover, with `stack.count` the members that match (contracts/README.md, Stacks) */
                 stack?: boolean;
+                /** @description from 1.139: `name` = one item per **name group** — takes of one kind whose titles match once a media file extension and their trailing version, take or copy markers are removed (`_v2`, ` v3`, `_final`, ` - copy`, `copy 2`, `(1)`, `(copy)`, `take 2`; a bare digit run is a name), spaces and case ignored — its cover with `stack.count` and `stack.name`; `none` (default) groups nothing. Sent instead of `stack` (contracts/README.md, Name stacks) */
+                group?: "none" | "name";
+                /** @description from 1.139: only the takes whose title stacks on this name — one name stack's members, listed exactly, no near matches (the value is a member's `stack.name`; the rule normalises both sides); sent when a name stack is opened, with its `kind` (contracts/README.md, Name stacks) */
+                name_key?: string;
                 /** @description from 1.126: only the members of this stack (`Take.stack_id`); unknown or another user's matches nothing */
                 stack_id?: string;
                 /** @description `next_cursor` of the previous page; opaque (malformed = 422) */

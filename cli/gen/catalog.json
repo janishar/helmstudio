@@ -241,7 +241,7 @@
       }
     },
     "search_takes": {
-      "description": "Search your takes (the Gallery): words in the title, prompt, @elements, workflow or model; stack_id lists a take's versions; place a project's, board's or batch's (list_places).",
+      "description": "Search your takes (the Gallery): words in the title, prompt, @elements, workflow or model; stack_id lists a take's versions; place a project's, board's or batch's (list_places); group=name lists name stacks, name_key one's members.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -292,6 +292,18 @@
             "type": "string",
             "format": "uuid",
             "description": "only takes made in this place (a take's place.id: a project, a board or a batch; list_places)"
+          },
+          "group": {
+            "enum": [
+              "none",
+              "name"
+            ],
+            "description": "name (API 1.139) = one item per name stack: takes whose titles match once their version or take marker is removed (contracts/README.md, Name stacks); none (default) groups nothing"
+          },
+          "name_key": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "(API 1.139) one name stack's members: a take's stack.name from group=name; send its kind too"
           },
           "order": {
             "enum": [
