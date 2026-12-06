@@ -78,7 +78,8 @@ any order, cold. No clock, no Date, no requestAnimationFrame loop, no state kept
 - Load fonts and pictures and make every random number in setup, from seed; set window.READY = true last.
 - window.TEXTS(t) lists the texts on screen at t (each {text}); window.EV lists cue events [{t, type}] for sound.
 - Keep your own globals inside one object named helm.
-- Draw the user's texts as text, exactly as given. Never invent a name, a credit, a brand or a logo.
+- Draw the user's texts as text, exactly as given. Never invent a name, a credit, a brand or a logo. What the \
+user typed is the prompt and the scene brief as well as the texts: a name there (a place, a person) may be shown.
 - The page has no network: only files in its folder load. inputs/<name>.<ext> are the user's takes; a video's frames \
 are inputs/<name>/<n>.jpg (frame n at the shot's fps).
 The style is a kit, not the answer: its starter shows the style's look, palette, fonts, camera, motion and helpers \

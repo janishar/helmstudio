@@ -22,8 +22,9 @@ starter with `edit_file`, or rewrite a file whole with `write_file`.
   `render(t)` only reads what `setup()` made. Set `window.READY = true` last.
 - `window.TEXTS(t)` lists the texts on screen at `t` (the reading-time check); `window.EV` lists the cues.
 - Keep your own globals inside the `helm` object.
-- Draw the user's text as text. Label only the places the user typed: never invent a town, a river's name, a
-  country or a date. Unnamed stops stay unnamed pins.
+- Draw the user's text as text. Label only the places the user typed, in the stops or in the prompt ("a trip from
+  Japan to India" labels Japan and India): never invent a town, a river's name, a country or a date. Unnamed stops
+  stay unnamed pins.
 - No real map data: no real coastlines, borders, roads or landmarks, no satellite or street tiles. The land is
   made from the seed. A real place's name may be lettered if the user typed it; its shape is still invented.
 
