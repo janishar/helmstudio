@@ -1547,9 +1547,10 @@ store becomes a take, in chunks, resumable); the writer, the workspace, Create a
   `RTCPeerConnection` deleted by an init script, a fresh profile per run. Frames split
   evenly into **chunks** of about `clamp(length ÷ workers, 2 s, 30 s)`; W workers (one browser each; the host's setting, lowered
   until `0.5 + W × (0.3 + 0.14 × MP)` (3D `0.4 + 0.15 × MP`) fits the run's `budget_gb`) take chunks in order, call
-  `render(t)` per frame and pipe a JPEG (q 90) screenshot into one libx264 encoder per chunk (`veryfast`, CRF 16,
-  capped at 0.16 bits per pixel per frame with a 2 s buffer (`-maxrate`, `-bufsize`), `-threads 2`, yuv420p, BT.709,
-  closed GOP of 2 s). Each finished chunk is stored at
+  `render(t)` per frame and pipe a JPEG (q 90) screenshot into one libx264 encoder per chunk (`veryfast`, CRF 18,
+  `ref=3:chroma-qp-offset=-2`, capped at 0.16 bits per pixel per frame with a 2 s buffer (`-maxrate`, `-bufsize`),
+  `-threads 2`, yuv420p limited range BT.601 with no colour tags and no SAR, as the LTX takes, so they stream-copy
+  together; closed GOP of 2 s). Each finished chunk is stored at
   `u/<owner_id>/code/<run_id>/chunks/<k>.mp4` (k from 1) and listed in `chunks/index.json` (the chunk layout's
   fingerprint and each chunk's SHA-256); the run's progress carries `chunk {k, of}` and `chunks_done [{k, key,
   sha256}]`, phase `render chunk k/K · n/frames`. The chunks are joined by stream copy (the frame count checked), the
@@ -1690,10 +1691,11 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   is read from the bundle's own manifest. Studio copies the earlier run's inputs (`in/`, a video's manifest key) to
   the new run's `in/` by key, so an input take deleted since does not matter. The new take is a version of the take:
   its first parent, in its stack, titled as it. 404 for another user's take; 422 `Not a code shot`.
-- **Fix a failed shot.** A shot that fails while it is written with `Token budget spent` or a `Page error: …` (plan
-  59 phase 5) packs the page it has
+- **Fix a failed shot.** A shot whose write fails for any reason (`Token budget spent`, a `Page error: …`, a call that
+  timed out after its retries, a provider error, the day's cap, `Page not ready`) packs its page: the one last shown
+  at its stills, else the workspace's; never a page that is still the style's starter, and never on a re-render
   (`evt.code.failed` `bundle_key`; `Run.code.kept`); `POST …/runs/{run_id}/code` `{action: fix, note}` on it makes a
-  new shot from that page with `note` as its change (Edit, above; 202 the new run). Any other failed write: 409 `Not
+  new shot from that page with `note` as its change (Edit, above; 202 the new run). A failed write that kept no page: 409 `Not
   waiting`.
 - **Sound** (plan 59 phase 6, owner 2026-12-06 point 12: "Music + effects"). A style's `sound` (plugins/
   manifest.schema.json `codeStyle.sound`: `music`, the music model's style line; optional `bpm_option`, an int option
