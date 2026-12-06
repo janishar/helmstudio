@@ -548,7 +548,7 @@ async def test_an_edit_that_makes_the_shot_longer_writes_the_parts_its_page_lack
 
 async def test_a_spent_budget_keeps_the_page_for_a_fix():
     big = answer(("list_files", {}), tokens=(200_000, 150_000))
-    w, js, ws = setup(Model(big, big))
+    w, js, ws = setup(Model(answer(DONE), big, big))  # a page still the starter is not kept (nothing to fix)
     await run_shot(w, write_cmd())
     last = events(js)[-1]
     assert (last["type"], last["data"]["detail"]) == ("evt.code.failed", "Token budget spent")
@@ -564,6 +564,71 @@ async def test_a_page_error_keeps_the_page_for_a_fix():
     last = events(js)[-1]
     assert (last["type"], last["data"]["detail"]) == ("evt.code.failed", "Page error: render is not defined")
     assert last["data"]["bundle_key"].endswith("/bundle.zip") and ws.ops()[-2:] == ["pack", "drop"]
+
+
+async def test_a_call_timeout_is_retried_with_the_same_transcript(monkeypatch):
+    """A timed-out call repeats only that call (providers.chat_retried): the page and the edits so far stay."""
+    monkeypatch.setattr(code_writer.providers, "DELAYS", [0.0, 0.0, 0.0])
+    model, timeouts = Model(answer(DONE), answer(("finish", {}))), [1]
+    asked = []
+
+    async def chat(name, p, req):
+        asked.append(req["prompt"])
+        if len(asked) == 2 and timeouts.pop():
+            raise code_writer.providers.CallError("network", "x: timed out")
+        return (await model("x", p, req))[0]
+
+    monkeypatch.setattr(code_writer.providers, "chat", chat)
+    w, js, ws = setup(code_writer.providers.chat_retried)
+    await run_shot(w, write_cmd())
+    assert len(asked) == 3 and asked[1] == asked[2] and "edit_file" in asked[2]
+    assert ws.texts["index.html"] == "<html>a shot</html>" and ws.ops().count("open") == 1
+    assert events(js)[-1]["type"] == "evt.code.done"
+
+
+async def test_a_call_that_times_out_after_its_retries_keeps_the_page():
+    """2026-12-07: a writer call that timed out failed the shot with its page dropped."""
+    calls = [answer(DONE)]
+
+    async def chat(provider, p, req):
+        if calls:
+            return calls.pop(), 0
+        raise code_writer.providers.CallError("network", "x: timed out")
+
+    w, js, ws = setup(chat)
+    await run_shot(w, write_cmd())
+    last = events(js)[-1]
+    assert (last["type"], last["data"]["detail"]) == ("evt.code.failed", "Writer: x: timed out")
+    assert last["data"]["bundle_key"].endswith("/bundle.zip") and ws.ops()[-2:] == ["pack", "drop"]
+
+
+async def test_a_page_not_ready_keeps_the_page():
+    w, js, ws = setup(Model(answer(DONE)))
+    ws.check_errors = ["Page not ready in 20 s"]
+    await run_shot(w, write_cmd())
+    last = events(js)[-1]
+    assert last["data"]["detail"] == "Page not ready in 20 s" and last["data"]["bundle_key"].endswith("/bundle.zip")
+
+
+async def test_a_fix_round_that_fails_keeps_the_page_last_shown():
+    """The fix's call fails: the page waited at round 0 is kept (not the half-made fix), never dropped."""
+    fail = [False]
+
+    async def chat(provider, p, req):
+        if fail[0]:
+            raise code_writer.providers.CallError("answer", "x: HTTP 500")
+        return answer(DONE, ("finish", {})), 0
+
+    w, js, ws = setup(chat)
+    job = w.start(write_cmd(stills_first=True))
+    await asyncio.sleep(0.05)
+    saved, packs = w.waits.rows[job.run]["bundle"]["bundle_key"], ws.ops().count("pack")
+    fail[0] = True
+    w.go({"owner_id": job.owner, "data": {"run_id": job.run, "action": "fix", "round": 0, "note": "red"}})
+    await asyncio.wait_for(job.task, 5)
+    last = events(js)[-1]
+    assert (last["type"], last["data"]["bundle_key"]) == ("evt.code.failed", saved)
+    assert ws.ops().count("pack") == packs
 
 
 async def test_another_failure_keeps_no_page():

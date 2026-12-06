@@ -21,6 +21,9 @@ code_service's `code.ws.<op>` (core request/reply); each step is evt.code.<run_i
   Stills first: it packs the page, keeps the wait (code_waits: round, stills, bundle) and waits for cmd.code.go
   (render sends that bundle; fix: one more round, then waits again); otherwise it packs at once. Done:
   evt.code.done {bundle_key, manifest}; the workspace is dropped and the wait cleared at every end.
+- **A failed write keeps its page** for Fix (`evt.code.failed` bundle_key): the last one shown at its stills, else
+  the workspace's as it is (a call that timed out after providers' retries, a spent budget, a page error); not a page
+  still the starter, nor a re-render's. A retried call repeats only that call: the page and the transcript stay.
 - **Delivery**: the write's message stays unacked while its agent runs (in_progress every BEAT), so a restart
   redelivers it and the agent starts over in the same workspace, or resumes a kept wait (its workspace, or the page
   from its bundle). A go that comes while the kept wait is not resumed yet goes back (nak) until it is, for GO_KEEP_S.
@@ -222,6 +225,7 @@ class Job:
         self.stopped = False
         self.opened = False  # its workspace is open (a failure may pack the page it has)
         self.starter: dict | None = None  # the starter's page files' hashes (the starter guard), None: no guard
+        self.saved: str | None = None  # the bundle of the page last shown at its stills (kept by a failure)
         self.nudged = False
 
     @property
@@ -458,6 +462,8 @@ class Writer:
         """The whole shot: open, write (in segments), preview, wait or pack, done. Failed → evt.code.failed. A kept
         wait (a restart while it waited at the stills) is resumed there: the same round, stills and bundle."""
         d = job.d
+        # a re-render (an edit with no change, plan 59 phase 4) has no writer and no settings
+        writer = {"provider": d["writer"]["provider"], "model": d["writer"]["model"]} if d.get("writer") else None
         try:
             opened = {"style": d["style"], "inputs": d["inputs"], "helm": {k: d[k] for k in (
                 "width", "height", "fps", "duration_s", "dim", "seed", "options", "texts")}}  # fmt: skip
@@ -466,12 +472,11 @@ class Writer:
                 opened["from_bundle"] = edit["bundle_key"]
             job.base, earlier = await self.helper.spent_under(f"code:{job.run}:")
             job.tokens_in += earlier  # a restart's earlier calls still count against the budget (shown as input)
-            # a re-render (an edit with no change, plan 59 phase 4) has no writer and no settings
-            writer = {"provider": d["writer"]["provider"], "model": d["writer"]["model"]} if d.get("writer") else None
             kept = await self.waits.get(job.run) if d["stills_first"] else None
             parked = bool(kept)  # the workspace may be gone: a fix reopens it from the bundle
             if kept:
                 job.round, job.last_stills, bundle = kept["round"], kept["stills"], kept["bundle"]
+                job.saved = bundle["bundle_key"]
                 log.info("code %s: resuming its wait at round %d", job.run, job.round)
             else:
                 files = await self.open(job, opened)
@@ -500,6 +505,7 @@ class Writer:
                 if bundle is None:  # the page as it waits: render sends it, a park or a restart reopens it
                     bundle = await self.bundle(job, writer)
                     await self.waits.put(job.run, job.round, job.last_stills, bundle)
+                    job.saved = bundle["bundle_key"]
                 job.waiting = True
                 await self.step(job, "preview" if job.round == 0 else "fix", "Waiting", job.last_stills)
                 try:
@@ -521,19 +527,24 @@ class Writer:
                 await self.preview(job)
             await self.done(job, bundle or await self.bundle(job, writer))
         except Failed as e:
-            page = None
-            # the page so far is kept, so Fix starts from it: the budget spent, or a page that errs (plan 59 phase 5)
-            if (str(e) == "Token budget spent" or str(e).startswith("Page error")) and job.opened:
-                try:
-                    page = (await self.bundle(job, writer))["bundle_key"]
-                except Exception:
-                    log.warning("code %s: the page could not be kept", job.run, exc_info=True)
-            await self.fail(job, str(e), page)
+            await self.fail(job, str(e), await self.keep(job, writer))
         except Exception as e:  # every other end is a failed shot, never a stuck one
             log.exception("code %s failed", job.run)
-            await self.fail(job, f"Writer error: {str(e)[:200]}")
+            await self.fail(job, f"Writer error: {str(e)[:200]}", await self.keep(job, writer))
         # ended (a stop or a shutdown cancels it before this: a shutdown's workspace and wait stay for the redelivery)
         await self.end(job)
+
+    async def keep(self, job: Job, writer: dict | None) -> str | None:
+        """The page a failed write keeps, so Fix starts from it (any failure: a call that timed out after its retries,
+        the budget, a page error): the last one shown at its stills, else the workspace's as it is; none for a
+        re-render or a page still the starter."""
+        if job.saved or not job.opened or writer is None:
+            return job.saved
+        try:
+            return None if await self.unchanged(job) else (await self.bundle(job, writer))["bundle_key"]
+        except Exception:
+            log.warning("code %s: the page could not be kept", job.run, exc_info=True)
+            return None
 
     async def end(self, job: Job) -> None:
         """The shot is over: its workspace dropped, its kept wait cleared."""
