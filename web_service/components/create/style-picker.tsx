@@ -2,11 +2,12 @@
 // The code-shot style picker (alpha.11 row 18, docs/mock/CodeShotStyles.dc.html; design system CodeShot: StyleCard
 // cs-sc, quick row cs-qr, StyleBrowser cs-sb; the menu on docs/mock/ContextMenus.dc.html frame 26). The Inspector's
 // Style card and five quick thumbs (the chosen style, then recent ones); the card or All opens the browser: search,
-// 2D/3D, Recent then each pack; hover or the arrows ring a tile and play its loop; a click or ↵ uses it and closes.
+// 2D/3D, Recent then each pack; focus (the arrows) rings a tile, it or hover plays its loop (never under reduced
+// motion); a click or ↵ uses the focused tile and closes.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { useUser } from "@/components/shell";
 import { hubHref } from "@/components/hub";
 import { ErrorNote, Modal } from "@/components/kit";
@@ -40,7 +41,12 @@ export type MenuOf = {
   enter?: boolean;
 };
 
-/** A style's thumb: the loop while `play` and it has one, else the still; the name's initials without either. */
+/** Whether the system asks for reduced motion: loops stay still (alpha.11 row 18 review). */
+const calm = () =>
+  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** A style's thumb: the loop while `play` and it has one, else the still; the name's initials without either (a
+ * failed picture falls back by its own source: a broken loop leaves the still). */
 function Thumb({
   title,
   thumb,
@@ -52,10 +58,12 @@ function Thumb({
   loop?: string;
   play?: boolean;
 }) {
-  const [bad, setBad] = useState(false);
-  const src = safeUrl(play && loop ? loop : thumb);
-  return src && !bad ? (
-    <img src={src} alt="" loading="lazy" onError={() => setBad(true)} />
+  const [bad, setBad] = useState<string[]>([]);
+  const src = [play && !calm() ? loop : undefined, thumb]
+    .map((u) => safeUrl(u))
+    .find((u) => u && !bad.includes(u));
+  return src ? (
+    <img src={src} alt="" loading="lazy" onError={() => setBad((b) => [...b, src])} />
   ) : (
     <span className="ph">{initials(title)}</span>
   );
@@ -216,7 +224,7 @@ export function StylePicker({
             </span>
             <span className="fr">{shown.for}</span>
           </span>
-          <ChevronRight size={16} aria-hidden />
+          <ChevronDown size={16} aria-hidden />
         </button>
       ) : (
         !error && (
@@ -235,10 +243,10 @@ export function StylePicker({
           )}
         </ErrorNote>
       )}
-      {error && !list && <ErrorNote onRetry={reload}>{error}</ErrorNote>}
+      {error && <ErrorNote onRetry={reload}>{error}</ErrorNote>}
       {menu.error && <ErrorNote>{menu.error}</ErrorNote>}
       {list && (
-        <div className="cs-qr">
+        <div className="cs-qr" role="group" aria-label="Quick styles">
           {quick.map((s) => (
             <button
               key={styleId(s)}
@@ -305,6 +313,8 @@ function StyleBrowser({
   const [q, setQ] = useState("");
   const [dim, setDim] = useState<Dim>("all");
   const [ring, setRing] = useState<string | null>(null);
+  // hover only plays a tile's loop; the ring (the one ↵ uses) follows focus
+  const [hover, setHover] = useState<string | null>(null);
   // a new search or filter rings its first result
   const search = (v: string) => (setQ(v), setRing(null));
   const filter = (d: Dim) => (setDim(d), setRing(null));
@@ -320,7 +330,7 @@ function StyleBrowser({
   const secs = useMemo(() => (list ? sections(list, extra, q, dim) : []), [list, extra, q, dim]);
   const tiles = secs.flatMap((s) => s.tiles);
   const filtering = !!q.trim() || dim !== "all";
-  // the ringed tile (hover or arrows; the one ↵ uses): opens on the chosen style in its pack; the first on a search
+  // the ringed tile (focus, the arrows): opens on the chosen style in its pack; the first on a search
   const first = filtering
     ? tiles[0]?.key
     : tiles.find((t) => t.style === chosen && !t.key.startsWith("recent:"))?.key;
@@ -370,8 +380,7 @@ function StyleBrowser({
           value={q}
           onChange={search}
           label="Search styles"
-          count={filtering ? tiles.length : undefined}
-          onMove={(by) => by === 1 && go(ringed ?? tiles[0]?.key)}
+          onMove={(by) => by === 1 && go(tiles[0]?.key)}
           onClose={() => ref.current?.close()}
           className="grow"
         />
@@ -394,7 +403,7 @@ function StyleBrowser({
             e.preventDefault(); // Esc: the search first, then the browser
             search("");
           } else if (e.key === "Enter") {
-            const t = tiles.find((x) => x.key === ringed);
+            const t = tiles.find((x) => x.key === (e.target as HTMLElement).dataset.key);
             if (!t) return;
             e.preventDefault();
             use(t);
@@ -446,7 +455,7 @@ function StyleBrowser({
                 {s.problem !== undefined ? (
                   <ErrorNote>
                     {s.problem}
-                    <Link className="ml-auto text-t1 underline" href={hubHref("plugins")}>
+                    <Link className="chip ml-auto h-7 text-t1" href={hubHref("plugins")}>
                       Plugins
                     </Link>
                   </ErrorNote>
@@ -459,11 +468,11 @@ function StyleBrowser({
                         type="button"
                         tabIndex={t.key === ringed ? 0 : -1}
                         className={`cs-st ${t.key === ringed ? "rg" : ""} ${t.style ? "" : "off"}`}
-                        aria-label={t.title}
                         aria-pressed={!!chosen && t.style === chosen}
                         aria-disabled={!t.style || undefined}
                         title={t.style ? t.for : "Pack is off"}
-                        onMouseEnter={() => setRing(t.key)}
+                        onMouseEnter={() => setHover(t.key)}
+                        onMouseLeave={() => setHover(null)}
                         onFocus={() => setRing(t.key)}
                         onClick={() => use(t)}
                         onContextMenu={(e) =>
@@ -485,12 +494,14 @@ function StyleBrowser({
                             title={t.title}
                             thumb={t.thumb}
                             loop={t.loop}
-                            play={t.key === ringed}
+                            play={t.key === (hover ?? ringed)}
                           />
                           <u className={t.dim === "3d" ? "d3" : ""}>
                             {t.dim === "3d" ? "3D" : "2D"}
                           </u>
-                          {t.key === ringed && t.loop && <span className="pb" aria-hidden />}
+                          {t.key === (hover ?? ringed) && t.loop && !calm() && (
+                            <span className="pb" aria-hidden />
+                          )}
                         </i>
                         <b>
                           <Marked text={t.title} q={q} />

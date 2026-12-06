@@ -5075,6 +5075,11 @@
   gap: 12px;
   padding: 2px 10px 2px 2px;
 }
+/* nothing matches (frame 3): centred in the pane */
+.cs-sb .pane .sf-none {
+  margin: auto;
+  align-items: center;
+}
 .cs-sb .sg {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

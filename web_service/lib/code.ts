@@ -88,10 +88,14 @@ export const NEW_FORM: CodeForm = {
 };
 
 export const styleId = (s: Pick<Style, "pack" | "name">) => `${s.pack}/${s.name}`;
-/** The chosen style among those on: none yet is the first; one no longer on (its pack turned off) is none (alpha.11
- * row 18: "Style is off", never another style in its place). */
+/** The chosen style among those on; one no longer on (its pack turned off) is none (alpha.11 row 18: "Style is off",
+ * never another style in its place). */
 export const styleOf = (styles: Style[] | null, f: CodeForm) =>
-  f.style ? styles?.find((s) => styleId(s) === f.style) : styles?.[0];
+  f.style ? styles?.find((s) => styleId(s) === f.style) : undefined;
+
+/** No pick yet: the form takes the list's first style, so it stays that style when its pack goes off. */
+export const withStyle = (styles: Style[] | null, f: CodeForm): CodeForm =>
+  !f.style && styles?.length ? { ...f, style: styleId(styles[0]) } : f;
 
 /** The owner's point 5: Stills first is on for 3D styles and shots over 20 s unless the toggle says otherwise; a style
  * may set its own default for short shots (its manifest's `stills_first`, plan 59 phase 5), as studio does. */

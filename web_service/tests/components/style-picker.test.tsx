@@ -117,6 +117,14 @@ describe("the Inspector's Style", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(reload).toHaveBeenCalled();
   });
+
+  it("a reload that fails with the list loaded still says why, with Retry", () => {
+    const { reload } = start({ error: "Can't load styles: code service not reachable" });
+    expect(screen.getByRole("alert").textContent).toContain("Can't load styles");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(reload).toHaveBeenCalled();
+    expect(screen.getByRole("group", { name: "Quick styles" })).toBeTruthy();
+  });
 });
 
 describe("the browser", () => {
@@ -129,12 +137,33 @@ describe("the browser", () => {
     expect(tile.getAttribute("aria-pressed")).toBe("true");
     expect(tile.querySelector("img")!.getAttribute("src")).toBe("/files/cutline-loop.webp");
     expect(tile.querySelector(".pb")).toBeTruthy();
-    // only the ringed tile plays: hover moves the ring
+    // hover only plays a loop: the ring (what ↵ uses) stays
     const fold = within(browser()).getByTitle("Storybook, pop-up scenes");
     fireEvent.mouseEnter(fold);
-    expect(ringed()).toBe("Foldstage");
+    expect(ringed()).toBe("Cutline");
     expect(fold.querySelector("img")!.getAttribute("src")).toBe("/files/foldstage-loop.webp");
     expect(tile.querySelector("img")!.getAttribute("src")).toBe("/files/cutline.webp");
+    fireEvent.mouseLeave(fold);
+    expect(tile.querySelector("img")!.getAttribute("src")).toBe("/files/cutline-loop.webp");
+    // a loop that fails leaves the still, which comes back once the loop stops
+    fireEvent.error(tile.querySelector("img")!);
+    expect(tile.querySelector("img")!.getAttribute("src")).toBe("/files/cutline.webp");
+    fireEvent.mouseEnter(fold);
+    expect(tile.querySelector("img")!.getAttribute("src")).toBe("/files/cutline.webp");
+  });
+
+  it("reduced motion: no loop plays", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce") }));
+    try {
+      start();
+      fireEvent.click(screen.getByRole("button", { name: "All 4" }));
+      await waitFor(() => expect(ringed()).toBe("Cutline"));
+      const tile = browser().querySelector(".cs-st.rg")!;
+      expect(tile.querySelector("img")!.getAttribute("src")).toBe("/files/cutline.webp");
+      expect(tile.querySelector(".pb")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("search and 2D/3D hide Recent, ring the first result, mark the hits; nothing: Clear", () => {
@@ -162,12 +191,15 @@ describe("the browser", () => {
     const pane = browser().querySelector(".pane")!;
     fireEvent.keyDown(pane, { key: "ArrowRight" });
     expect(ringed()).toBe("Brushtale");
-    fireEvent.keyDown(pane, { key: "Enter" });
+    fireEvent.mouseEnter(within(browser()).getByTitle("Storybook, pop-up scenes")); // hover never changes ↵
+    fireEvent.keyDown(document.activeElement!, { key: "Enter" });
     expect(onUse.mock.calls.map((c) => c[0].name)).toEqual(["brushtale"]);
     expect(screen.queryByRole("dialog", { name: "Styles" })).toBeNull();
-    // again: ↓ from the search field
+    // again: ↓ from the search field, no filter: the first tile (Recent's), not the chosen one
     fireEvent.click(screen.getByRole("button", { name: "All 4" }));
     const field = within(browser()).getByRole("searchbox", { name: "Search styles" });
+    fireEvent.keyDown(field, { key: "ArrowDown" });
+    expect(document.activeElement?.getAttribute("data-key")).toBe("recent:neon/gridrun");
     fireEvent.change(field, { target: { value: "drive" } });
     fireEvent.keyDown(field, { key: "Enter" }); // never uses from the search field
     expect(onUse).toHaveBeenCalledTimes(1);

@@ -88,6 +88,7 @@ import {
   lengthText,
   shotBody,
   styleOf,
+  withStyle,
   styleId,
   type CodeForm,
 } from "@/lib/code";
@@ -675,13 +676,15 @@ export function Create({
   const workflow = workflows?.find((w) => w.id === workflowId);
   // a code shot (plan 59 phase 3, docs/mock/CodeShots.dc.html): its own form, sent to POST /code/shots
   const code = isCode(workflow);
+  // asked again as a code run ends: its style joins Recent (alpha.11 row 18)
   const {
     list: codeList,
     styles: codeStyles,
     error: codeStylesError,
     reload: reloadStyles,
-  } = useCodeStyles(code);
+  } = useCodeStyles(code, runs?.filter((r) => r.code && !isActive(r.status)).length);
   const [codeForm, setCodeForm] = useState<CodeForm>(NEW_FORM);
+  if (withStyle(codeStyles, codeForm) !== codeForm) setCodeForm(withStyle(codeStyles, codeForm));
   const codeStyle = styleOf(codeStyles, codeForm);
   // the chosen style as last seen, while its pack is off (alpha.11 row 18, CodeShotStyles frame 5)
   const [seenStyles, setSeenStyles] = useState<S<"CodeStyle">[]>([]);

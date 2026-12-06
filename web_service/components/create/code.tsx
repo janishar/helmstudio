@@ -50,8 +50,9 @@ type Run = S<"Run">;
 type Param = S<"ParamSchema">;
 
 /** The styles that are on (GET /v1/studio/code/styles), once `on`; null while loading. `list` adds the packs and
- * your recent styles (alpha.11 row 18); `reload` asks again (a pack turned on or off, Retry). */
-export function useCodeStyles(on: boolean) {
+ * your recent styles (alpha.11 row 18); asked again when `fresh` changes; `reload` asks again (a pack turned on or off,
+ * Retry). */
+export function useCodeStyles(on: boolean, fresh = 0) {
   const [list, setList] = useState<S<"CodeStyleList"> | null>(null);
   const [error, setError] = useState("");
   const [asked, setAsked] = useState(0);
@@ -64,7 +65,7 @@ export function useCodeStyles(on: boolean) {
     return () => {
       stop = true;
     };
-  }, [on, asked]);
+  }, [on, asked, fresh]);
   return { list, styles: list?.styles ?? null, error, reload: () => setAsked((n) => n + 1) };
 }
 

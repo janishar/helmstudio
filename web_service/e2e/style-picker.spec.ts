@@ -145,6 +145,11 @@ test("the Style card, the browser, search, 2D/3D, arrows and ↵, the menu, Esc"
   await expect(field).toHaveValue("");
   await expect(dlg).toBeVisible();
 
+  // ↓ from search, no filter: the first tile (Recent's Brushtale), not the chosen one
+  await field.click();
+  await page.keyboard.press("ArrowDown");
+  await expect(dlg.locator(".cs-st.rg")).toBeFocused();
+  await expect(ringed(page)).toHaveText("Brushtale");
   // 3D: ↓ from search rings the first tile; → moves; ↵ uses it and closes, focus back on the card
   await dlg.getByRole("button", { name: "3D", exact: true }).click();
   await expect(dlg.getByRole("heading", { level: 3 })).toHaveText(["helmstudio · 1.0.02"]);
@@ -180,7 +185,7 @@ test("the Style card, the browser, search, 2D/3D, arrows and ↵, the menu, Esc"
   await expect(field).toHaveValue("");
   await expect(dlg).toBeVisible();
   // Open guide from the menu: the style's GUIDE.md
-  await dlg.getByRole("button", { name: "Hand Crank", exact: true }).click({ button: "right" });
+  await dlg.locator(".cs-st", { hasText: "Hand Crank" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Open guide" }).click();
   const guide = page.getByRole("dialog", { name: "Hand Crank" });
   await expect(guide.locator(".cs-gd")).toContainText("#");
@@ -196,6 +201,7 @@ test("the Style card, the browser, search, 2D/3D, arrows and ↵, the menu, Esc"
   await page.keyboard.press("/");
   await page.keyboard.type("underwater");
   await expect(dlg.getByText("No styles match.")).toBeVisible();
+  await expect(dlg.locator(".sfh")).toHaveCount(0); // no count in the field (frame 3)
   await page.screenshot({ path: `${SHOTS}/3-none.png` });
   await dlg.getByText("Clear search").click();
   await expect(dlg.getByRole("heading", { level: 3 })).toHaveCount(2);

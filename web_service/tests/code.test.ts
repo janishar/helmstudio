@@ -24,6 +24,8 @@ import {
   optionRules,
   pickOption,
   shotBody,
+  styleOf,
+  withStyle,
   soundFits,
   soundOf,
   soundText,
@@ -380,5 +382,19 @@ describe("Sound (plan 59 phase 6)", () => {
   it("an Edit sends it only when changed", () => {
     expect(editBody(none, form(), "").sound).toBeUndefined();
     expect(editBody(none, form(), "", false, "off").sound).toBe("off");
+  });
+});
+
+describe("the default style (alpha.11 row 18 review)", () => {
+  it("no pick takes the first; its pack off later is Style is off, never the next pack's", () => {
+    const first = style({ pack: "code-styles", name: "cutline" });
+    const other = style({ pack: "aaa-styles", name: "paper", title: "Paper" });
+    expect(withStyle(null, NEW_FORM)).toBe(NEW_FORM);
+    const f = withStyle([first, other], NEW_FORM);
+    expect(f.style).toBe("code-styles/cutline");
+    expect(withStyle([other], f)).toBe(f); // a pick is never replaced
+    expect(styleOf([first, other], f)).toBe(first);
+    expect(styleOf([other], f)).toBeUndefined(); // the pack went off: none, so "Style is off"
+    expect(styleOf([other], NEW_FORM)).toBeUndefined();
   });
 });
