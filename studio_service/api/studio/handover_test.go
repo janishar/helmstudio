@@ -88,7 +88,8 @@ func TestAdmitFixtures(t *testing.T) {
 				Env    string   `json:"env"`
 				PeakGB *float64 `json:"peak_gb"`
 			} `json:"beside"`
-			Expect json.RawMessage `json:"expect"`
+			ReservedGB float64         `json:"reserved_gb"` // enabled local servers (decide subtracts them)
+			Expect     json.RawMessage `json:"expect"`
 		}
 		if err := json.Unmarshal(data, &fx); err != nil {
 			t.Fatal(name, err)
@@ -148,9 +149,10 @@ func TestAdmitFixtures(t *testing.T) {
 				referenced[q.Env+" "+componentKey(n)] = true
 			}
 		}
-		got := admission{decision: "release"}
+		got, reserved := admission{decision: "release"}, hundredths(fx.ReservedGB)
 		if budget >= 0 {
-			got = admit(fx.Host, entries, budget, fx.Run.Env, p, referenced, running, holding, ram)
+			budget -= reserved
+			got = admit(fx.Host, entries, budget, fx.Run.Env, p, referenced, running, holding, ram, reserved)
 		}
 		unload := map[string][]message.Component{}
 		for env, victims := range got.unload {
@@ -347,7 +349,7 @@ func TestOrderFixtures(t *testing.T) {
 				for _, c := range p.Components {
 					needs = append(needs, key(chosen.Plan, c))
 				}
-				got := admit("mac", entries, hundredths(fx.BudgetGB), p.Env, plan{needs: needs, peak: hundredths(p.PeakGB), ramPeak: -1}, referenced, "", holding, -1)
+				got := admit("mac", entries, hundredths(fx.BudgetGB), p.Env, plan{needs: needs, peak: hundredths(p.PeakGB), ramPeak: -1}, referenced, "", holding, -1, 0)
 				if got.decision == "busy" {
 					continue // the lane waits for the other lane's run
 				}

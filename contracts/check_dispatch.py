@@ -32,7 +32,7 @@ def lane(env: str) -> str:
 
 def admit(host: str, entries: list[tuple], budget: int | None, env: str, peak: int | None, needs: set,
           referenced: set, running: str | None = None, ram_budget: int | None = None, ram_peak: int | None = None,
-          beside: str | None = None) -> dict:
+          beside: str | None = None, reserved: int = 0) -> dict:
     """The admission decision for releasing a run to `env` of `host`. entries: (env, key, gb, pinned, fresh, used)
     for every resident entry of the host's present keys (gb in hundredths, used sortable, None = oldest); budget: the
     host's (None: no key reports memory); peak: the run's planned peak (None: no plan = the whole budget); needs: the
@@ -41,7 +41,8 @@ def admit(host: str, entries: list[tuple], budget: int | None, env: str, peak: i
     ram_budget / ram_peak (API 1.18, cuda hosts): host_ram's smallest budget_gb and the plan's ram_peak_gb; entries held
     in host RAM (`device: cpu`) are not entries here. beside (API 1.137): the env of the other lane's run holding the
     host (its reservation is an entry of `entries`): a run that still does not fit after every victim waits for it
-    (busy: nothing asked, no clock)."""
+    (busy: nothing asked, no clock). reserved: what the host's enabled local servers hold (already out of budget), for
+    the reason of a run that can never fit by waiting."""
     if budget is None:
         return {"decision": "release", "unload": {}, "budget_gb": None, "error": None}
     p = budget if peak is None else peak
@@ -63,7 +64,8 @@ def admit(host: str, entries: list[tuple], budget: int | None, env: str, peak: i
     if c + p <= budget:
         return released
     tier = lambda x: 0 if x[1][4] and (x[0], x[1]) not in referenced else 1  # an unreferenced baked set first
-    victims = sorted((x for x in counted if x[4]),  # pinned ones last: taken only when nothing else makes it fit
+    # measured excess is never a victim; pinned ones last: taken only when nothing else makes it fit
+    victims = sorted((x for x in counted if x[4] and x[1][0] != "(measured)"),
                      key=lambda x: (x[3], tier(x), x[5] is not None, x[5] or 0, -x[2], x[0], x[1][:4]))
     unload: dict[str, list] = {}
     for x in victims:
@@ -75,6 +77,11 @@ def admit(host: str, entries: list[tuple], budget: int | None, env: str, peak: i
         return released
     if beside and c - own + p > budget:  # victims cannot make room: the other lane's run must end first
         return {"decision": "busy", "unload": {}, "budget_gb": None, "error": None}
+    if not unload and all(x[4] for x in counted):  # nothing to ask and nothing offline: waiting frees nothing
+        error = f"needs {p / 100:.1f} GB at its peak; host {host} has {(budget - c) / 100:.1f} GB free"
+        if reserved > 0:
+            error += f" ({reserved / 100:.1f} GB held for local servers)"
+        return {"decision": "fail", "unload": {}, "budget_gb": None, "error": error}
     return {"decision": "unload" if unload else "wait", "unload": unload, "budget_gb": None, "error": None}
 
 
@@ -108,8 +115,8 @@ def host_view(keys: dict, beside: dict | None = None) -> tuple[list, int | None,
             used = datetime.fromisoformat(e["last_used"].replace("Z", "+00:00")).timestamp() if "last_used" in e else None
             entries.append((env, entry_key(e), cgb(e["gb"]), e["pinned"], fresh, used))
         extra = cgb(k["used_gb"]) - sum(cgb(e["gb"]) for e in on_device) if "used_gb" in k else 0
-        if extra > 0:  # measured beyond the entries: counted (the run's own env too), never a victim
-            entries.append((env, ("(measured)", "", "", "", (), None), extra, False, False, None))
+        if extra > 0:  # measured beyond the entries: counted (the run's own env too), never a victim (admit)
+            entries.append((env, ("(measured)", "", "", "", (), None), extra, False, fresh, None))  # its key's liveness
     running = next((env for env, k in sorted(keys.items())
                     if k["state"] != "gone" and k.get("run_id") and env != holding), None)
     budget = min(budgets) if budgets else None
@@ -126,11 +133,13 @@ def admit_fixture(fx: dict) -> dict:
     beside = fx.get("beside")
     assert not beside or lane(beside["env"]) != lane(run["env"]), "beside is a run of the other lane"
     entries, budget, ram_budget, running = host_view(fx["keys"], beside)
+    reserved = cgb(fx.get("reserved_gb", 0))  # enabled local servers (decide subtracts them, as place does)
+    budget = None if budget is None else budget - reserved
     peak = None if run["peak_gb"] is None else cgb(run["peak_gb"])
     ram_peak = cgb(run["ram_peak_gb"]) if run.get("ram_peak_gb") is not None else None
     referenced = {(q["env"], entry_key(n)) for q in fx.get("queued", []) for n in q["needs"]}
     got = admit(fx["host"], entries, budget, run["env"], peak, {entry_key(n) for n in run["needs"]}, referenced,
-                running, ram_budget, ram_peak, beside and beside["env"])
+                running, ram_budget, ram_peak, beside and beside["env"], reserved)
     got["unload"] = {env: [as_component(k) for k in keys] for env, keys in got["unload"].items()}
     return got
 
@@ -219,7 +228,8 @@ def place(fx: dict) -> dict:
     views = {h: (v[0], None if v[1] is None else v[1] - cgb(hosts[h].get("reserved_gb", 0)), *v[2:])
              for h, v in views.items()}
     decided = {h: admit(h, v[0], v[1], env, peak, needs, set(), v[3], v[2], ram_peak) for h, v in views.items()}
-    eligible = [h for h in with_loras if decided[h]["decision"] != "fail"]
+    # Room is admission step 1 only: a squeeze that waiting cannot free (step 4) fails the run at its release
+    eligible = [h for h in with_loras if decided[h]["decision"] != "fail" or " GB free" in decided[h]["error"]]
     if not eligible:  # too big everywhere: the largest host's reason (budget, then name)
         big = sorted(with_loras, key=lambda h: (-(views[h][1] or 0), h))[0]
         return {"host": None, "eligible": [], "error": gone(decided[big]["error"])}

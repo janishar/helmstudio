@@ -586,7 +586,7 @@ func TestPlanOfALargerRun(t *testing.T) {
 		if p.peak != tc.peak || !slices.Contains(p.needs, ltxKept.key) {
 			t.Fatal(tc.name, p)
 		}
-		got := admit("mac", append(slices.Clone(qwen), ltxKept), 5200, "mlx", p, nil, "", "", -1)
+		got := admit("mac", append(slices.Clone(qwen), ltxKept), 5200, "mlx", p, nil, "", "", -1, 0)
 		var names []string
 		for _, v := range got.unload["torch"] {
 			names = append(names, v.res.Component)
@@ -661,11 +661,11 @@ func TestMinimaxPlan(t *testing.T) {
 	warm := []entry{
 		newEntry("torch", registry.Resident{Component: "transformer", Model: "minimax-h3-image", Variant: "base", Precision: "int8", GB: 35.1}, true),
 		newEntry("torch", registry.Resident{Component: "vae", Model: "minimax-h3-image", Variant: "base", Precision: "fp32", GB: 2.2}, true)}
-	if a := admit("mac", warm, 5200, "torch", got, nil, "", "", -1); a.decision != "release" {
+	if a := admit("mac", warm, 5200, "torch", got, nil, "", "", -1, 0); a.decision != "release" {
 		t.Fatal(a)
 	}
 	qwen := newEntry("torch", registry.Resident{Component: "transformer", Model: "qwen-image-2.1", Variant: "base", Precision: "bf16", GB: 38.1}, true)
-	if a := admit("mac", append(warm, qwen), 5200, "torch", got, nil, "", "", -1); a.decision != "unload" ||
+	if a := admit("mac", append(warm, qwen), 5200, "torch", got, nil, "", "", -1, 0); a.decision != "unload" ||
 		len(a.unload["torch"]) != 1 || a.unload["torch"][0].key != qwen.key {
 		t.Fatal(a)
 	}
@@ -801,5 +801,52 @@ func TestCodeLaneBeside(t *testing.T) {
 	}
 	if slotOf("mac", "code") == slotOf("mac", "native") || slotOf("mac", "mlx") != slotOf("mac", "native") {
 		t.Fatal("two lanes: code, and every other env")
+	}
+}
+
+// API 1.137 (Admission 4): only live idle runners' measured excess in the way (the dev case: budget 58 less 52.5 for
+// local servers, a code render of 5.22): no wait frees it, so the run fails at once with the host's free memory; an
+// offline key's excess still makes it wait (fail closed).
+func TestMeasuredSqueezeFailsAtOnce(t *testing.T) {
+	reg := &registry.Registry{}
+	withHosts(reg, "mac.code")
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "fixtures", "registry", "code.nodes.valid.json"))
+	if err == nil {
+		err = reg.SetRegistry("mac.code.nodes", data)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	codeGraph, _ := json.Marshal(map[string]registry.Node{"render": {Kind: "code/render",
+		Params: map[string]any{"width": 1920.0, "height": 1080.0, "fps": 24.0, "frames": 240.0}}})
+	run := placed{run: model.Run{ID: "c", Env: "code", WorkflowID: "code-shot", Nodes: codeGraph}, host: "mac", env: "code"}
+	hosts := func(torchAt time.Time) []registry.Host {
+		values := &registry.Registry{}
+		memory := `, "memory": {"budget_gb": 58, "used_gb": %s}, "resident": []`
+		for key, value := range map[string][]byte{
+			"mac.code":   hostValue("mac", "code", t0, fmt.Sprintf(memory, "0")),
+			"mac.mlx":    hostValue("mac", "mlx", t0, fmt.Sprintf(memory, "0.1")),
+			"mac.native": hostValue("mac", "native", t0, fmt.Sprintf(memory, "0.1")),
+			"mac.torch":  hostValue("mac", "torch", torchAt, fmt.Sprintf(memory, "0.5"))} {
+			if err := values.SetHost(key, value); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return values.Hosts()
+	}
+	d := NewDispatcher(nil, reg, nil, nil)
+	reserved := map[string]int{"mac": 5250}
+	got := d.decide(snapshot{values: hosts(t0), reserved: reserved}, run, t0)
+	if want := "needs 5.2 GB at its peak; host mac has 4.8 GB free (52.5 GB held for local servers)"; got.decision != "fail" || got.err != want {
+		t.Fatal("fails at once:", got)
+	}
+	if got := d.decide(snapshot{values: hosts(t0), reserved: map[string]int{"mac": 5270}}, run, t0); got.err != "needs 5.2 GB at its peak; host mac has 4.6 GB free (52.7 GB held for local servers)" {
+		t.Fatal("the reason follows S:", got)
+	}
+	if got := d.decide(snapshot{values: hosts(t0)}, run, t0); got.decision != "release" {
+		t.Fatal("no local servers: fits", got)
+	}
+	if got := d.decide(snapshot{values: hosts(t0.Add(-time.Minute)), reserved: reserved}, run, t0); got.decision != "wait" || got.holder != "torch" {
+		t.Fatal("an offline key's excess: waits for it", got)
 	}
 }

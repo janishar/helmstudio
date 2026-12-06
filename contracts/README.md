@@ -442,8 +442,9 @@ holds the reference (`admit`, `simulate`). One run at a time per host and lane (
   of making X wait (its `budget_gb` is B minus those envs' entries anyway), so an idle runner's own footprint in a
   third env never holds it (`admit.no-plan-measured.json`). Fixtures give P directly.
 - **Measured**: a present key whose `memory.used_gb` exceeds Σ `gb` of its entries holds one more entry of that excess
-  (the runtime, device caches, cached node results, a quantized module's real footprint), counted like an offline
-  entry: never a victim (a runner frees its device cache and cached node results after every unload and every run).
+  (the runtime, device caches, cached node results, a quantized module's real footprint), counted, of its key's
+  liveness (an offline key's makes X wait, Admission 4), and never a victim (a runner frees its device cache and
+  cached node results after every unload and every run).
   Not for a key an `ok` reply stands for (its `resident` is newer than the key's `used_gb`). **X's own env counts too**
   (from M4b stage A): P is planned above the declared sizes, while X's runner holds itself to what it measures (Runners,
   below), so leaving its excess out let a release "fit" that the runner then met by evicting inside the run (M4b: torch
@@ -482,7 +483,13 @@ rule extends that reservation to a run whose key outlives its end on the view.
    still have its weights mapped).
 4. One `runner.unload.<H>.<env>` `{for_env: X.env, run_id: X.id, components: [that env's victims, in order]}` per env
    holding victims, **X's own env included** (its idle runner unloads, say, the baked transformer left by a LoRA run).
-   No victims and no fit (only offline entries are in the way): nothing is sent; X waits.
+   No victims and no fit: when an entry of an offline key is counted, nothing is sent and X waits (fail closed: its
+   runner may come back and free it). Else (from API 1.137: nothing in-run, no other-lane run holds H, only the live
+   envs' measured excess is in the way, which no wait or ask frees) X fails at once, `needs <P> GB at its peak; host
+   <H> has <F> GB free` (one decimal), F = B − C with B already less S_H (what H's enabled local servers reserve),
+   followed by ` (<S> GB held for local servers)` when S_H > 0: `needs 5.2 GB at its peak; host mac has 4.8 GB free
+   (52.5 GB held for local servers)` (`admit.measured-cannot-fit.json`; `admit.measured-offline-waits.json` waits;
+   an `admit.*` fixture's `reserved_gb` is S_H).
 5. While X waits it stays queued with `host` H and H releases nothing else ("the host waits for it", as before). Every
    pass decides afresh from the newest state (the order may pick another run, which may fit; requests already sent
    are harmless).
@@ -500,7 +507,8 @@ rule extends that reservation to a run whose key outlives its end on the view.
   A run in progress: `{error, code: busy}`, nothing unloaded; unloading failed: `code: internal` (logged). No
   `components` (by hand only): everything, pinned ones, adapters and cached handles too (stage A). It loads nothing
   until its next `cmd.run.execute`; the fake runner, alone on its host, is never asked.
-- **Time limit**: X fails when it still does not fit 120 s after it first waited (a request sent, or nothing to ask):
+- **Time limit**: X fails when it still does not fit 120 s after it first waited (a request sent, an in-run key, or an
+  offline entry in the way; from 1.137 a squeeze nothing can free fails at once, Admission 4):
   `env <E> on host <H> did not unload its models in 120 s`, E = the first env by name whose key is in-run, else the
   first that still holds a victim or an offline entry. Studio keeps that time in memory: a restart starts the 120 s again. A run failed at admission or on
   the time limit is its owner's **turn** (Order 2), as a release is: their next run waits for the other users' heads.

@@ -228,6 +228,7 @@ func (d *Dispatcher) Pass(ctx context.Context, now time.Time) error {
 						decidedOne = true // line up again: its other runs may go to a free host
 						break
 					}
+					// only a real wait gets here: victims asked to unload, or an offline key's entries (Admission 4)
 					reason = fmt.Sprintf("env %s on host %s did not unload its models in %d s", got.holder, next.host, int(GateTimeout.Seconds()))
 				}
 				if got.decision == "release" {
@@ -357,7 +358,7 @@ func (d *Dispatcher) decide(snap snapshot, next placed, now time.Time) admission
 		}
 	}
 	p := planOf(d.registry, next.host, next.run)
-	return admit(next.host, entries, budget, next.env, p, referenced, running, besideEnv, ram)
+	return admit(next.host, entries, budget, next.env, p, referenced, running, besideEnv, ram, snap.reserved[next.host])
 }
 
 // budgets are host's B and R in hundredths: the smallest memory.budget_gb and host_ram.budget_gb among its present
@@ -512,8 +513,8 @@ func computeOf(found registry.Model, m runModel, c string) string {
 
 // keyEntries are the entries of one present key of env holding resident: fresh only when the key is live and names no
 // run (a key still naming a run is older than that run's end: its pins and sizes wait for the next write); measured
-// (hundredths, -1: none) beyond what the entries declare is one more counted entry that is never a victim (device
-// caches, activations: the runner frees them when it unloads).
+// (hundredths, -1: none) beyond what the entries declare is one more counted entry, of the key's liveness, that is
+// never a victim (device caches, activations: the runner frees them when it unloads; admit).
 func keyEntries(env string, resident []registry.Resident, fresh bool, measured int) []entry {
 	var out []entry
 	declared := 0
@@ -525,7 +526,7 @@ func keyEntries(env string, resident []registry.Resident, fresh bool, measured i
 		out, declared = append(out, e), declared+e.gb
 	}
 	if measured > declared {
-		out = append(out, entry{env: env, key: "(measured)", res: registry.Resident{Component: "(measured)"}, gb: measured - declared})
+		out = append(out, entry{env: env, key: "(measured)", res: registry.Resident{Component: "(measured)"}, gb: measured - declared, fresh: fresh})
 	}
 	return out
 }
@@ -675,8 +676,10 @@ type admission struct {
 // other lane holding the host ("": none; API 1.137): when the run still does not fit after every victim it waits for
 // that run (busy: nothing asked, no clock). ram is the host's host-RAM budget
 // (-1: none): a run whose ram_peak_gb exceeds it fails at once, after the device check; no victims are taken for it.
+// reserved is what the host's enabled local servers hold (already out of budget), named in the reason of a run that
+// can never fit by waiting (API 1.137, Admission 4).
 func admit(host string, entries []entry, budget int, env string, run plan, referenced map[string]bool,
-	running, beside string, ram int) admission {
+	running, beside string, ram, reserved int) admission {
 	p, needs := run.peak, run.needs
 	if p < 0 {
 		p = budget
@@ -723,7 +726,7 @@ func admit(host string, entries []entry, budget int, env string, run plan, refer
 	var victims []entry
 	holders := []string{}
 	for _, e := range counted {
-		if e.fresh && e.res.PinnedWhy != "in_use" {
+		if e.fresh && e.res.PinnedWhy != "in_use" && e.key != "(measured)" {
 			victims = append(victims, e)
 		} else if !e.fresh && !slices.Contains(holders, e.env) && (e.env != env || e.key != "(measured)") {
 			holders = append(holders, e.env)
@@ -751,6 +754,14 @@ func admit(host string, entries []entry, budget int, env string, run plan, refer
 	}
 	if beside != "" && c-own+p > budget { // victims cannot make room: the other lane's run must end first
 		return admission{decision: "busy", holder: beside}
+	}
+	if len(unload) == 0 && !slices.ContainsFunc(counted, func(e entry) bool { return !e.fresh }) {
+		// nothing to ask and nothing offline: only live envs' measured excess is in the way, which waiting never frees
+		why := fmt.Sprintf("needs %.1f GB at its peak; host %s has %.1f GB free", float64(p)/100, host, float64(budget-c)/100)
+		if reserved > 0 {
+			why += fmt.Sprintf(" (%.1f GB held for local servers)", float64(reserved)/100)
+		}
+		return admission{decision: "fail", err: why}
 	}
 	slices.Sort(holders)
 	got := admission{decision: "wait"}

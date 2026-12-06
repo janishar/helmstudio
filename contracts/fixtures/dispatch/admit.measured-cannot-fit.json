@@ -1,0 +1,41 @@
+{
+  "description": "API 1.137: a code render (peak 5.22) on mac, budget 58 less 52.5 held for local servers = 5.5; only the idle runners' measured excess (0.7) is in the way, no victim, nothing in-run, offline or beside: waiting frees nothing, so it fails at once, F = 5.5 - 0.7",
+  "host": "mac",
+  "reserved_gb": 52.5,
+  "keys": {
+    "code": {
+      "state": "fresh",
+      "budget_gb": 58,
+      "resident": []
+    },
+    "mlx": {
+      "state": "fresh",
+      "budget_gb": 58,
+      "used_gb": 0.1,
+      "resident": []
+    },
+    "native": {
+      "state": "fresh",
+      "budget_gb": 58,
+      "used_gb": 0.1,
+      "resident": []
+    },
+    "torch": {
+      "state": "fresh",
+      "budget_gb": 58,
+      "used_gb": 0.5,
+      "resident": []
+    }
+  },
+  "run": {
+    "env": "code",
+    "peak_gb": 5.22,
+    "needs": []
+  },
+  "expect": {
+    "decision": "fail",
+    "unload": {},
+    "budget_gb": null,
+    "error": "needs 5.2 GB at its peak; host mac has 4.8 GB free (52.5 GB held for local servers)"
+  }
+}

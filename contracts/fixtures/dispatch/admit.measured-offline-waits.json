@@ -1,0 +1,41 @@
+{
+  "description": "API 1.137: the same squeeze with torch's key offline: its measured entry counts (fail closed: its runner may come back and free it), so the run waits",
+  "host": "mac",
+  "reserved_gb": 52.5,
+  "keys": {
+    "code": {
+      "state": "fresh",
+      "budget_gb": 58,
+      "resident": []
+    },
+    "mlx": {
+      "state": "fresh",
+      "budget_gb": 58,
+      "used_gb": 0.1,
+      "resident": []
+    },
+    "native": {
+      "state": "fresh",
+      "budget_gb": 58,
+      "used_gb": 0.1,
+      "resident": []
+    },
+    "torch": {
+      "state": "offline",
+      "budget_gb": 58,
+      "used_gb": 0.5,
+      "resident": []
+    }
+  },
+  "run": {
+    "env": "code",
+    "peak_gb": 5.22,
+    "needs": []
+  },
+  "expect": {
+    "decision": "wait",
+    "unload": {},
+    "budget_gb": null,
+    "error": null
+  }
+}
