@@ -205,7 +205,7 @@ services:
     restart: unless-stopped
     logging: *log
     mem_limit: 512m
-    entrypoint: [sh, -c, 'for u in admin auth studio runner runner_mac_torch runner_mac_mlx runner_mac_native runner_mac_code pipelines; do export NATS_$$(echo $$u | tr a-z A-Z)_PASSWORD="$$(cat /run/secrets/nats_$${u}_password)"; done; exec nats-server -c /etc/nats/nats.conf']
+    entrypoint: [sh, -c, 'for u in admin auth studio runner runner_mac_torch runner_mac_mlx runner_mac_native runner_mac_code pipelines code; do export NATS_$$(echo $$u | tr a-z A-Z)_PASSWORD="$$(cat /run/secrets/nats_$${u}_password)"; done; exec nats-server -c /etc/nats/nats.conf']
     volumes:
       - {type: volume, source: keys, target: /run/secrets, read_only: true, volume: {subpath: run/nats}}
       - {type: volume, source: config, target: /etc/nats, read_only: true, volume: {subpath: nats}}

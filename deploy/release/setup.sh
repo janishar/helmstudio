@@ -44,7 +44,7 @@ put pipelines pipelines_database_url nats_pipelines_url
 mkdir -p run/pipelines/providers   # the mount point of providers/ (writable, uid 10001: make-secrets)
 put nats nats_admin_password nats_auth_password nats_studio_password nats_runner_password \
   nats_runner_mac_torch_password nats_runner_mac_mlx_password nats_runner_mac_native_password \
-  nats_runner_mac_code_password nats_pipelines_password \
+  nats_runner_mac_code_password nats_pipelines_password nats_code_password \
   nats_gpu_hosts.conf=nats_gpu_hosts
 put nats-setup nats_admin_url
 put postgres postgres_password auth_db_password studio_db_password pipelines_db_password
