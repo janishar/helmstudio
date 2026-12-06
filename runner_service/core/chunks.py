@@ -167,10 +167,12 @@ class Chunks:
             self.progress(k)
 
     def drop(self) -> None:
-        """The stored chunks and their index deleted once the shot is joined (the take keeps the only copy); best
-        effort: a host whose store key may not delete leaves them (logged)."""
+        """The whole chunks/ folder deleted once the shot is joined (the take keeps the only copy): every k up to
+        MAX_CHUNKS, so an earlier attempt's higher chunks go too; best effort: a host whose store key may not delete
+        leaves them (logged; studio's code sweep deletes a succeeded run's chunks/ later)."""
         try:
-            self.ctx._call(self.ctx.store.delete([self._key(k) for k in sorted(self.done)] + [self.prefix + INDEX]))
+            keys = [self._key(k) for k in range(1, MAX_CHUNKS + 1)] + [self.prefix + INDEX]
+            self.ctx._call(self.ctx.store.delete(keys))
         except Exception as e:  # noqa: BLE001 - never fails a joined shot
             log.warning("code chunks of run %s left in the store: %s", self.ctx.run_id, e)
 

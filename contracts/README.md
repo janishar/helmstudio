@@ -935,7 +935,11 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
 - **Lineage**: see Image inputs: `parents` and, on `GET /v1/studio/takes/{id}`, `children`, stored as edges.
 - **Deleting** a take is soft (gone from every answer at once); a sweep deletes the object later, except (API 1.31)
   while one of the owner's voices keeps it as its clip (Voices: cloned voices; `sweep`). Deleting a session
-  keeps its takes (`session_id`, `run_id` → null).
+  keeps its takes (`session_id`, `run_id` → null). With the take the sweep also deletes the files linked to it but
+  not in its row: its Revoice stems (`takes.speakers` scans' `stems`) unless another live take names them, its MP3
+  and WAV copies (`u/<owner_id>/audio/<job_id>/`, audio media jobs of `source_take_id`), the LLM thumbnails of it
+  that a decision or an ask run's `answer.seen` shows (unless one shows the same of a live take), and a pending
+  video import's poster (from its `import_wait`) when the import expires or is rejected.
 - **Uploads**: `POST /v1/studio/uploads` stores a pending take and returns `upload_url`, a signed `PUT` link to
   files_service for `u/<owner>/uploads/<take_id>.<png|jpg|webp>` (15 minutes). The browser PUTs the bytes through Kong
   with exactly the signed `Content-Type` and `Content-Length`; files_service streams them to the object store and never
@@ -1264,8 +1268,9 @@ the lips still match, the picture copied (its stream is never re-encoded), the b
   in the order they first speak, a speaker's spans merged when under 0.25 s apart; `others` is dialogue-stem sound
   outside every speaker's spans, at least 0.15 s and louder than the dialogue level less 20 dB; `overlaps` where two
   speak at once; levels RMS dBFS over the active parts (-90 = none); `stems` the object keys of the two stems (AAC,
-  `u/<owner_id>/revoice/<hash>/<separator>/{dialogue,background}.m4a`; never takes). The runner keeps the stems for
-  the revoice run on that host and sweeps them after 7 days unused.
+  `u/<owner_id>/revoice/<hash>/<separator>/{dialogue,background}.m4a`; never takes). The runner keeps its own copy
+  for the revoice run on that host and deletes that copy after 7 days unused; the stored stems go with the take's
+  sweep, unless another live take's scan names them.
 - **The revoice run**: every span with a target is converted (Seed-VC v2 timbre only), cut or padded to its exact
   sample count, matched to the original span's loudness with 10 ms fades; everything else keeps the original
   dialogue stem, so a sound not found as speech never drops out; the background at `background_db`; a video's
@@ -1548,8 +1553,8 @@ store becomes a take, in chunks, resumable); the writer, the workspace, Create a
   `u/<owner_id>/code/<run_id>/chunks/<k>.mp4` (k from 1) and listed in `chunks/index.json` (the chunk layout's
   fingerprint and each chunk's SHA-256); the run's progress carries `chunk {k, of}` and `chunks_done [{k, key,
   sha256}]`, phase `render chunk k/K · n/frames`. The chunks are joined by stream copy (the frame count checked), the
-  sound muxed (Code shots: sound), the stored chunks and their index
-  deleted (best effort: a store key that may not delete leaves them) and the take stored. **Resume**: a
+  sound muxed (Code shots: sound), the whole `chunks/` folder deleted (every k up to 64, so an earlier layout's
+  chunks too; best effort: a store key that may not delete leaves them for studio's code sweep) and the take stored. **Resume**: a
   later attempt of the same run (Several hosts: a lost lease) keeps every chunk the index lists with the same
   fingerprint whose stored bytes still hash to its SHA-256, and renders only the others. **Caps**: 5 s a frame (10 s
   at 4K: `Too slow: <n> s on one frame`), READY within 60 s (`Page not ready in 60 s`), a page error at load (`Page
@@ -1653,8 +1658,13 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
 - **HTTP**: `Run.code`, `RunPlan.code` (`write_s`, `render_s`, `tokens`, `budget`, `workers`, `peak_gb`, `fits`),
   `Take.code`, `GET /v1/studio/takes/{take_id}/code` (the manifest and the zip signed for 10 min; 422 `Not a code
   shot`); another user's run or take is 404. Deleting a code run (`DELETE …/runs/{run_id}`) sweeps its folder
-  `u/<owner_id>/code/<run_id>/` (inputs, stills, chunks), keeping `bundle.zip` and `manifest.json` while a take of
-  it is in the gallery (Download code, Edit).
+  `u/<owner_id>/code/<run_id>/` (inputs, stills, chunks), keeping `bundle.zip`, `manifest.json` and `in/` while a
+  take of it is in the gallery (Download code, Edit). A sweep every 10 minutes (studio) does the same for every
+  folder whose run is deleted or gone (a deleted session) or never made, once its newest file is an hour old: all
+  of it when no take of the run is live (or deleted under an hour ago), else all but `bundle.zip`, `manifest.json`
+  and `in/`; a live succeeded run with no such take keeps only `stills/`. A failed or cancelled run's `chunks/` go
+  `CODE_CHUNKS_DAYS` (default 3) days after it ended (a retry before then resumes); at most 100 folders a pass, a
+  store error left for the next pass.
 - **Edit** (plan 59 phase 4). `POST /v1/studio/takes/{take_id}/code-edit` (CodeEdit: `change`, options, texts,
   size, fps, length, `stills_first`, `plan`) makes a new held code shot in the take's session from the take's bundle
   (`cmd.code.write` with `edit.bundle_key`); fields absent are the take's (its manifest), options over the take's are
@@ -5987,7 +5997,8 @@ held in the board's session and indexed to the block, so the block shows its ste
   with a `batch_id`; 404 for an unknown, another user's, an already deleted or a hidden naming run.
 - Soft: `runs.deleted_at` is set. The run leaves `GET …/sessions/{id}/runs`, `GET /runs/{id}` is 404 and its events
   are left out of the session's replay (seqs skip; `last_seq` still moves past them). Its takes stay (they are the
-  gallery's; `made_with` is a snapshot). The rows stay until their session is deleted; there is no sweep.
+  gallery's; `made_with` is a snapshot). The rows stay until their session is deleted; there is no sweep of rows (a
+  code run's folder: Code shots: the writer, HTTP).
 - Create's Clear ("N failed · Clear": failed plus stopped runs) is the client calling this once per run, at most 100
   per session; there is no bulk endpoint. No card for a run's ✕ or Clear (nothing is lost); a take and a session keep
   theirs.
