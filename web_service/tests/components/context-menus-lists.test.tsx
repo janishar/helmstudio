@@ -288,6 +288,25 @@ describe("Hub and System", () => {
     expect(await screen.findByRole("dialog", { name: "Remove Storyboard artist?" })).toBeTruthy();
   });
 
+  it("a style pack: Disable, and Remove only for one of yours (plan 59 phase 5)", async () => {
+    const puts: unknown[] = [];
+    answer("GET", { "/v1/studio/admin/plugins": () => ({ data: plugins }) });
+    answer("PUT", {
+      "/v1/studio/admin/plugins/{plugin}": (init) => {
+        puts.push(init);
+        return { data: { ...plugins.plugins.at(-1)!, enabled: false, status: "off" } };
+      },
+    });
+    render(<PluginsScreen />);
+    const row = (await screen.findByText("Code styles", { selector: "button" })).closest("tr")!;
+    rightClick(row);
+    expect(labels()).toEqual(["Disable"]); // built in: no Remove
+    pick("Disable");
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(within(row).queryByRole("button", { name: "Remove" })).toBeNull();
+    expect(await within(row).findByRole("button", { name: "Enable" })).toBeTruthy();
+  });
+
   it("a user: Roles…, Reset password…, Disable; the root admin's row has none", async () => {
     const user = (id: string, name: string, roles: string[]) =>
       ({

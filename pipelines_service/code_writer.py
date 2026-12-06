@@ -394,7 +394,8 @@ class Writer:
             await self.done(job, bundle or await self.bundle(job, writer))
         except Failed as e:
             page = None
-            if str(e) == "Token budget spent" and job.opened:  # the page so far is kept: Fix starts from it
+            # the page so far is kept, so Fix starts from it: the budget spent, or a page that errs (plan 59 phase 5)
+            if (str(e) == "Token budget spent" or str(e).startswith("Page error")) and job.opened:
                 try:
                     page = (await self.bundle(job, writer))["bundle_key"]
                 except Exception:

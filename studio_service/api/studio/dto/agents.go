@@ -403,6 +403,16 @@ type Plugin struct {
 	Takes       bool              `json:"takes,omitempty"`         // API 1.70
 	Needs       *string           `json:"needs,omitempty"`         // API 1.70
 	KeyFromHost bool              `json:"key_from_host,omitempty"` // API 1.73: Add as provider needs no key
+	Licence     *string           `json:"licence,omitempty"`       // API 1.137: a code-styles pack's
+	Styles      []PluginStyle     `json:"styles,omitempty"`        // API 1.137: a code-styles pack's, in order
+}
+
+// PluginStyle is one style of a code-styles pack on the Plugins page (API 1.137, plan 59 phase 5).
+type PluginStyle struct {
+	Name     string  `json:"name"`
+	Title    string  `json:"title"`
+	Dim      string  `json:"dim"`
+	ThumbURL *string `json:"thumb_url,omitempty"` // absent when its thumb could not be stored
 }
 
 // PluginUse is GET /plugins/{plugin} (API 1.70): a takes plugin that is on, as every user sees it.

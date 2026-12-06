@@ -46,3 +46,29 @@ describe("Plugins: Media tools", () => {
     );
   });
 });
+
+describe("Plugins: a style pack (plan 59 phase 5, CodeShots board frame 6)", () => {
+  it("its row and aside: version, author, licence, its styles with 2D or 3D", async () => {
+    answer("GET", { "/v1/studio/admin/plugins": () => ({ data: list }) });
+    render(<PluginsScreen />);
+    const title = await screen.findByRole("button", { name: "Code styles" });
+    const row = within(title.closest("tr")!);
+    expect(row.getByText("1.0.0 · helmstudio · Apache-2.0 · built in")).toBeTruthy();
+    expect(row.getByText("2 styles")).toBeTruthy();
+    fireEvent.click(title);
+    const aside = within(screen.getByRole("complementary", { name: "Plugin: Code styles" }));
+    const rowOf = (k: string) =>
+      aside.getByText(k, { selector: "span.text-t2" }).nextSibling?.textContent;
+    expect([rowOf("Version"), rowOf("Licence"), rowOf("Folder")]).toEqual([
+      "1.0.0",
+      "Apache-2.0",
+      "plugins/code-styles",
+    ]);
+    const styles = within(aside.getByLabelText("Styles"));
+    expect(styles.getByText("Cutline").nextSibling?.textContent).toBe("2D");
+    expect(styles.getByText("Foldstage").nextSibling?.textContent).toBe("3D");
+    expect(aside.getByRole("switch", { name: "Enabled" }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
+  });
+});

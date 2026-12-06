@@ -260,7 +260,8 @@ func (s *Service) CodeStyles(ctx context.Context, caller common.Caller) (dto.Cod
 	for _, o := range styles {
 		st := o.Style
 		item := dto.CodeStyle{Pack: o.Pack.Name, Name: st.Name, Version: o.Pack.Manifest.Version, Title: st.Title,
-			Dim: st.Dim, For: st.For, Options: st.Options, Inputs: []dto.CodeStyleInput{}, Texts: []dto.CodeStyleText{}}
+			Dim: st.Dim, For: st.For, Options: st.Options, Inputs: []dto.CodeStyleInput{}, Texts: []dto.CodeStyleText{},
+			StillsFirst: st.StillsFirst}
 		if item.Options == nil {
 			item.Options = []map[string]any{}
 		}

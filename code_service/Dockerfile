@@ -12,11 +12,19 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv UV_PROJECT_ENVIRONMENT=/app/.venv uv sync --frozen --no-dev --no-install-project
 
+FROM node:26.13.1-trixie-slim AS node-tools
+WORKDIR /opt/tools
+COPY tools/package.json tools/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund \
+ && node_modules/.bin/esbuild node_modules/three/build/three.module.js --bundle --minify --format=esm \
+      --outfile=/opt/three/three.module.min.js
+
 FROM python:3.14.10-slim-trixie AS service
 WORKDIR /app
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1
 RUN groupadd --system --gid 10001 code && useradd --system --uid 10001 --gid 10001 -M -s /usr/sbin/nologin code
 COPY --from=build /app/.venv /app/.venv
+COPY --from=node-tools /opt/three /app/three
 COPY gen gen
 COPY config.py store.py files.py ops.py agent_client.py main.py s3_proxy.py ./
 USER code
@@ -29,11 +37,6 @@ RUN --mount=type=cache,target=/root/.cache/uv cd /opt/agent && UV_PROJECT_ENVIRO
 COPY tools/pyproject.toml tools/uv.lock /opt/tools/
 RUN --mount=type=cache,target=/root/.cache/uv cd /opt/tools && UV_PROJECT_ENVIRONMENT=/opt/tools/venv \
     uv sync --frozen --no-dev --no-install-project
-
-FROM node:26.13.1-trixie-slim AS node-tools
-WORKDIR /opt/tools
-COPY tools/package.json tools/package-lock.json ./
-RUN npm ci --ignore-scripts --no-audit --no-fund
 
 FROM python:3.14.10-slim-trixie AS exec
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright PYTHONUNBUFFERED=1

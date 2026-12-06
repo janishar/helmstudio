@@ -7,7 +7,7 @@ export const KIND: Record<Plugin["kind"], string> = {
   "model-provider": "Model provider",
   "assistant-tools": "Assistant tools",
   skill: "Skill",
-  "code-styles": "Code styles", // API 1.137: its Plugins page rows come in plan 59 phase 5
+  "code-styles": "Code styles", // API 1.137 (plan 59 phase 5: its rows, licence and styles)
 };
 
 /** The address without the scheme: "host.docker.internal:8420" (the url as is when it doesn't parse). */
@@ -89,11 +89,20 @@ const yours = (p: Plugin) => p.origin === "yours";
 export const sourceOf = (p: Plugin) =>
   p.source ?? (yours(p) ? `~/.helm/plugins/${p.name}` : `plugins/${p.name}`);
 
-/** The row's line under the title: "0.1.0 · built in · plugins/animator" for a skill, else version · author · source. */
+/** The row's line under the title: "0.1.0 · built in · plugins/animator" for a skill; a style pack's "1.0.0 ·
+ * helmstudio · Apache-2.0 · built in" (CodeShots board frame 6); else version · author · source. */
 export const subline = (p: Plugin) =>
-  [p.version, p.kind === "skill" ? (yours(p) ? "yours" : "built in") : p.author, sourceOf(p)].join(
-    " · ",
-  );
+  (p.kind === "code-styles"
+    ? [p.version, p.author, p.licence, yours(p) ? "yours" : "built in"].filter(Boolean)
+    : [p.version, p.kind === "skill" ? (yours(p) ? "yours" : "built in") : p.author, sourceOf(p)]
+  ).join(" · ");
+
+/** Its folder: plugins/<name> (built in) or ~/.helm/plugins/<name> (yours), whatever its manifest's source says. */
+export const folderOf = (p: Plugin) => `${yours(p) ? "~/.helm/plugins" : "plugins"}/${p.name}`;
+
+/** A style pack's May do cell: "5 styles" (its aside lists them). */
+export const stylesCell = (p: Plugin) =>
+  `${p.styles?.length ?? 0} ${p.styles?.length === 1 ? "style" : "styles"}`;
 
 /** A skill's aside Source row: "Built in · plugins/animator" / "Yours · ~/.helm/plugins/x.zip". */
 export const sourceRow = (p: Plugin) => `${yours(p) ? "Yours" : "Built in"} · ${sourceOf(p)}`;

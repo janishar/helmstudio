@@ -8,9 +8,9 @@ import (
 	"strings"
 )
 
-// Plugin kind code-styles (API 1.137, plan 59 phase 2; contracts/README.md "Code shots: the writer"): a pack of code
-// shot styles, static files only. Phase 2 reads the built-in plugins/ only (~/.helm/plugins and the Plugins page rows
-// are phase 5); the built-in pack is on from its first scan and an admin may turn it off.
+// Plugin kind code-styles (API 1.137, plan 59; contracts/README.md "Code shots: the writer"): a pack of code shot
+// styles, static files only, built in (plugins/) or yours (~/.helm/plugins: a folder or a .zip, phase 5). The built-in
+// pack is on from its first scan and an admin may turn it off; yours stays off until an admin turns it on.
 
 // codeStyle is plugins/manifest.schema.json $defs/codeStyle (options, inputs and texts kept as written).
 type codeStyle struct {
@@ -29,6 +29,7 @@ type codeStyle struct {
 const (
 	codePackFiles = 400
 	codePackBytes = 60 << 20
+	codeZipMax    = 25 << 20 // a .zip of yours
 )
 
 var (

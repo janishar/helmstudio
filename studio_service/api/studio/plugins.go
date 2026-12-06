@@ -322,8 +322,19 @@ func (s *Service) pluginDTOs(ctx context.Context, caller common.Caller, rows []p
 			}
 		}
 		out[i] = p
-		if m.Kind == "code-styles" && r.Blocked == "" { // API 1.137: no service
-			p.Status = map[bool]string{true: "on", false: "off"}[r.Enabled]
+		if m.Kind == "code-styles" && r.Blocked == "" { // API 1.137: no service; its licence and styles (phase 5)
+			out[i].Status = map[bool]string{true: "on", false: "off"}[r.Enabled]
+			out[i].Licence = &m.Licence
+			for _, st := range m.Styles {
+				item := dto.PluginStyle{Name: st.Name, Title: st.Title, Dim: st.Dim}
+				if key, err := s.styleThumb(ctx, onStyle{r, st}); err != nil {
+					log.Printf("plugin %s: style %s's thumb: %v", r.Name, st.Name, err)
+				} else {
+					url := s.signer.Sign(key)
+					item.ThumbURL = &url
+				}
+				out[i].Styles = append(out[i].Styles, item)
+			}
 		}
 		if r.Enabled && m.Kind != "skill" && m.Kind != "code-styles" && r.Blocked == "" {
 			wg.Go(func() {
@@ -363,8 +374,7 @@ func (s *Service) ListPlugins(ctx context.Context, caller common.Caller) (dto.Pl
 	}
 	var rows []pluginRow
 	err := common.System(ctx, s.db, func(tx pgx.Tx) (err error) {
-		// ponytail: code-styles packs get their Plugins page rows in plan 59 phase 5; until then they are not listed
-		rows, err = readPlugins(ctx, tx, `WHERE manifest->>'kind' IS DISTINCT FROM 'code-styles'`)
+		rows, err = readPlugins(ctx, tx, "")
 		return err
 	})
 	if err != nil {

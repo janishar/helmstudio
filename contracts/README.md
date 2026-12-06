@@ -1571,11 +1571,19 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   `code` (policy `code`: get and put under `u/*/code/*` only; no list, no delete).
 - **Style packs** (plugin kind `code-styles`, plugins/manifest.schema.json `codeStyle`): static files only, under
   `styles/<name>/` (`GUIDE.md`, `index.html` and its `.js`/`.css`, `thumb.webp`, `fonts/`, `assets/`); at most 400
-  files and 60 MB, plain relative names, no links. Studio scans the built-in `plugins/` (phase 2; `~/.helm/plugins`
-  in phase 5); the built-in `code-styles` pack is on from its first scan, an admin may turn it off.
+  files and 60 MB, plain relative names, no links. Studio scans the built-in `plugins/` and yours in
+  `~/.helm/plugins` (plan 59 phase 5): a folder, or a `.zip` of one (at most 25 MB and 400 entries, 60 MB unpacked,
+  its folders kept; an entry with `..`, an absolute path or a link makes it `broken`, never unpacked), as every
+  plugin (Skills: Where from). The built-in `code-styles` pack is on from its first scan, an admin may turn it off;
+  yours is off until an admin turns it on. A style is named by its pack's version, so a pack of yours replaces a
+  built-in one only with a version of its own: one with the built-in's name and version is not used (the built-in
+  row's `problem`: `Your copy has the built-in's version <v>; give it a new one; using built in`). Their rows on the
+  Plugins page (`GET …/admin/plugins`) carry `licence` and `styles` (name, title, 2D or 3D, thumb).
   `GET /v1/studio/code/styles` lists the styles of the packs that are on; a run's `style` (`<pack>/<name>@<version>`)
   must name one (`Style is off: Plugins`); its `options` are checked against the style's (`Options: <name> <reason>`).
-  The workspace reads packs from the plugin folders, mounted read-only, the version checked against the request.
+  The workspace reads packs from the plugin folders, mounted read-only (`/plugins`, then `/helm-plugins`: a folder
+  before its `.zip`), the version checked against the request; from a `.zip` it copies only its style's entries.
+  three.js for 3D styles is one pinned module (`lib/three.module.min.js`, three's core bundled at image build).
 - **HTTP**: `Run.code`, `RunPlan.code` (`write_s`, `render_s`, `tokens`, `budget`, `workers`, `peak_gb`, `fits`),
   `Take.code`, `GET /v1/studio/takes/{take_id}/code` (the manifest and the zip signed for 10 min; 422 `Not a code
   shot`); another user's run or take is 404. Deleting a code run (`DELETE …/runs/{run_id}`) sweeps its folder
@@ -1593,7 +1601,8 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   is read from the bundle's own manifest. Studio copies the earlier run's inputs (`in/`, a video's manifest key) to
   the new run's `in/` by key, so an input take deleted since does not matter. The new take is a version of the take:
   its first parent, in its stack, titled as it. 404 for another user's take; 422 `Not a code shot`.
-- **Fix a failed shot.** A shot that fails while it is written with `Token budget spent` packs the page it has
+- **Fix a failed shot.** A shot that fails while it is written with `Token budget spent` or a `Page error: …` (plan
+  59 phase 5) packs the page it has
   (`evt.code.failed` `bundle_key`; `Run.code.kept`); `POST …/runs/{run_id}/code` `{action: fix, note}` on it makes a
   new shot from that page with `note` as its change (Edit, above; 202 the new run). Any other failed write: 409 `Not
   waiting`.
@@ -6554,7 +6563,8 @@ animator", "i would want to add a skill into the plugin without upgrading the ap
   from the Assistant's tools and Assistant tools plugins, with their cards.
 - **Where from.** Built in: the app's `plugins/` (mounted read-only at `/plugins`). Yours: `~/.helm/plugins/`
   (`HELM_HOME` overrides `~/.helm`; mounted read-only at `/helm-plugins`): a folder, or a `.zip` of one (at most
-  5 MB, 64 entries and 2 MB unpacked; every entry a plain relative path, no `..`, no absolute path, no symlink, else
+  5 MB, 64 entries and 2 MB unpacked, flat; a code-styles pack's: 25 MB, 400 entries and 60 MB, its folders kept,
+  API 1.137; every entry a plain relative path, no `..`, no absolute path, no symlink, else
   the zip is listed `broken` with its `problem` and nothing in it is used). Studio reads them on start, at Rescan and
   when the folder changes (checked every 10 s; one scan at a time; an entry changed in the last 2 s is still being
   copied and is left as it was until the next scan). Yours wins over a built-in one of the same name while it is

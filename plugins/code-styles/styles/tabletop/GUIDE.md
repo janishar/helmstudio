@@ -1,0 +1,89 @@
+# Tabletop
+
+An establishing shot: a whole town built as a painted toy model, seen from high above through a lens that keeps only
+a strip sharp, its life running in quick steps. 3D (three.js), rendered on a GPU host only.
+
+## The page (never break these)
+
+- `helm.json` (read at load) gives `width`, `height`, `fps`, `duration_s`, `seed`, `supersample`, `options`,
+  `texts`, `inputs`. Render at `supersample` (`renderer.setPixelRatio`) and show at `width` × `height`.
+- three.js is `./lib/three.module.min.js` (one ES module, the workspace puts it there): `import * as THREE from
+  "./lib/three.module.min.js"`. Only its core: no addons (they import a bare `three`).
+- `window.DUR` is the length in seconds. `window.render(t)` draws second `t`: the same `t` always gives the same
+  picture, in any order, cold. Every actor's place is a function of world time; set them, the lights and the camera
+  from `t` alone, then render once. No clock, no animation loop, no state kept between frames.
+- Build the town, its routes and every random choice in `setup()`, from `seed`. Set `window.READY = true` last.
+- `window.TEXTS(t)` lists the place name while it is on screen; `window.EV` lists the ratchet and the lights' waves.
+- Keep your own globals inside the `helm` object.
+- Show only the place name the user typed; no real brands, logos or landmarks.
+
+## Look
+
+| Role | Hex |
+|---|---|
+| Roof brick | `#C8553D` |
+| Wall chalk | `#F4ECDC` |
+| Grass felt | `#7DBE5A` |
+| Water gloss | `#4FA3C7` |
+| Road grey | `#5B5F66` |
+| Hero | option `hero` |
+
+- Low-poly shapes, flat shaded: houses are boxes with pyramid roofs, trees are balls and cones on sticks, people are
+  pegs. Many of one shape are one instanced mesh.
+- Matte paint everywhere; water is the only gloss. Felt on the grass, faint brush streaks on the roads, clear shadows
+  under every object.
+- Grade (in the pass): saturation up, a slight warm cast, the darkest tones kept above 10 % brightness.
+- Only the hero wears the hero colour.
+- Type: `TabletopName` (Barlow Condensed Bold) for the place name, flown on a banner behind a small plane or on a
+  sign by the road.
+
+## Motion
+
+- The world moves in steps: actors, lights and sun are placed at world time rounded down to the last step, each step
+  lasting Hold output frames (`tw = speed × floor(t ÷ step) × step`). The camera moves every frame. At Speed 1 the
+  hold drops to one frame: everything runs smoothly.
+- Moves to use: focus follow (the sharp strip stays on the hero); a lights wave (at dusk and night, windows come on a
+  street a beat); a slow-down (Speed falling to 1 as the hero arrives: keep world time continuous across it); a toy
+  train circling with the camera and the strip riding along; a lift-off (the camera rises until the board's edge and
+  the table show).
+- Cuts: on a bar line, or the strip moves to another part of town and the next shot starts there.
+
+## Camera
+
+High, looking down 35-50°, a long lens (vertical fov 16-22°), 60-150 m up; a slow drift (at most 2 % of the frame a
+second) or a slow turn about the town. The lens is a pass: blur grows with the distance from a horizontal strip
+(option `strip`, % of the frame), up to about 2 % of the frame's height at the edges, the strip at the hero's height
+on screen. One sun (its height and colour from Time of day) with clear shadows, and a sky fill.
+
+## Never
+
+Photoreal textures; the camera under 30 m (but a planned close-up of the hero); a frame sharp from top to bottom;
+smooth world motion while sped up; a shaky camera.
+
+## Options
+
+- `place`: Canal town, Rail junction, Orchard village or Fairground (the town's plan and its hero: a barge, an engine,
+  a cart); Rail junction sets Speed 60, Fairground sets Dusk.
+- `time`: Dawn, Midday, Dusk or Night (the sun; windows light at dusk and night).
+- `speed`: how fast the world runs (1-120×).
+- `hold`: output frames a world step lasts (2-6).
+- `strip`: the sharp strip's height (6-25 % of the frame); Lift-off needs 10 or more.
+- `hero`: Red, Yellow, Blue or White.
+- `lift_off`: the camera rises over the last quarter to show the model on its table.
+
+Text: `place` (the place name on the banner).
+
+## Build
+
+- `setup()` reads `helm.json`, loads the font, plans the town (streets, houses, trees, the place's own feature and the
+  hero's path), builds it as instanced meshes on a felt board on a table, the walkers, the hero, the banner plane,
+  the sun and the render target with the lens pass.
+- `render(t)` works out world time, places the walkers, the hero, the wheel and the plane, lights the windows, moves
+  the camera, puts the strip on the hero, renders the scene into the target and the pass to the screen.
+- GPU only: about 0.1-0.25 s a 1080p frame for a busy town with shadows and the pass.
+
+## Sound
+
+Ask for: cheerful steel drums, nylon guitar, shaker, a light synth arpeggio (about 118 bpm). Set Hold so a world step
+lands on an eighth note at the music's tempo; the lights wave follows its beats. Effects: a wind-up toy's ratchet, a
+small train whistle, a distant busy square, sped up while time runs fast.

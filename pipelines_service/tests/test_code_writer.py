@@ -29,6 +29,7 @@ class FakeWorkspace:
         self.asked: list[dict] = []
         self.busy = busy
         self.files = ["index.html", "GUIDE.md"]  # what open and list answer
+        self.check_errors: list[str] = []  # what check answers (a page that errs: dur None)
 
     async def request(self, subject: str, body: bytes, timeout: float):
         req = json.loads(body)
@@ -47,7 +48,8 @@ class FakeWorkspace:
         elif op == "write":
             reply = {"bytes": len(req["text"].encode())}
         elif op == "check":
-            reply = {"errors": [], "dur": 8, "ready_s": 0.2, "cold": True, "texts": []}
+            reply = {"errors": self.check_errors, "dur": None if self.check_errors else 8, "ready_s": 0.2, "cold": True,
+                     "texts": []}  # fmt: skip
         elif op == "stills":
             r = req.get("round", 0)
             reply = {"stills": [{"t": t, "key": f"{here}stills/{r}-{i}.jpg"} for i, t in enumerate(req["times"])],
@@ -451,6 +453,16 @@ async def test_a_spent_budget_keeps_the_page_for_a_fix():
     assert (last["type"], last["data"]["detail"]) == ("evt.code.failed", "Token budget spent")
     assert last["data"]["bundle_key"] == f"u/{last['owner_id']}/code/{last['job_id']}/bundle.zip"
     assert ws.ops()[-2:] == ["pack", "drop"]
+
+
+async def test_a_page_error_keeps_the_page_for_a_fix():
+    """Plan 59 phase 5: a page that errs at the preview is packed too, so Fix starts from it."""
+    w, js, ws = setup(Model(answer(("write_file", {"path": "index.html", "text": "<html></html>"}))))
+    ws.check_errors = ["Page error: render is not defined"]
+    await run_shot(w, write_cmd())
+    last = events(js)[-1]
+    assert (last["type"], last["data"]["detail"]) == ("evt.code.failed", "Page error: render is not defined")
+    assert last["data"]["bundle_key"].endswith("/bundle.zip") and ws.ops()[-2:] == ["pack", "drop"]
 
 
 async def test_another_failure_keeps_no_page():

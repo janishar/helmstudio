@@ -8,8 +8,8 @@ Owner, 2026-12-06: "how can i enable creation of video using the approach of lem
 [0.1.0-alpha.11](../release/0.1.0-alpha.11.md); alpha.11 releases only when this is built). Board approved; all 16
 open points answered (Decided by the owner, below). Phase 0 (the spike) done 2026-12-06 night:
 [code-shots-poc.md](../research/code-shots-poc.md); its numbers and calls are folded in below. Phase 1 (the render
-path, dark: API 1.136) built the same night, phase 2 (the writer, API 1.137), phase 3 (Create) and phase 4 (Edit)
-the same night; their calls are in Calls made while building.
+path, dark: API 1.136) built the same night, phase 2 (the writer, API 1.137), phase 3 (Create), phase 4 (Edit) and
+phase 5 (style packs and the other four styles) the same night; their calls are in Calls made while building.
 
 ## The feature
 
@@ -463,7 +463,7 @@ In `contracts/tools/catalog.json`, served by studio, surfaces `assistant` and `m
 | 2 | **Workspace and agent, API**: first the dispatcher's code lane (a code run beside another env, its own reservation in the memory gate; `simulate` and the dispatch fixtures), then code_service and its `code-exec` sibling (two containers, tool set, the exec agent on a Unix socket, job users and caps, its NATS user and S3 identity, ops incl. `run`, stills, multipart pack), plugin kind `code-styles` (manifest schema, scan of the built-in `plugins/` only) with Cutline, pipelines' agent loop (segments for long shots, scaled budget and call caps, egress entry), video inputs (frames cut in the workspace and on the runner), studio's input copy, hold (held state), projector and release, `cmd/evt.code.*`, `Run.code`, `Take.code`, `RunPlan.code`, `GET …/code/styles`, `…/runs/{id}/code`, `…/takes/{id}/code`; `code_styles`, `make_code_shot`, `code_shot_go` for the Assistant and helm mcp | 48 | code shots from the Assistant and helm mcp | code, pipelines, studio, runner `make test lint`; contracts-check; new contract tests; script escape tests; full `make test` at the end |
 | 3 | **Create**: board frames 1–4; Code in the picker (the phase 1 filter removed; greyed with the reason when no renderer), style tiles, options with sets and rules, chips to 4K, 60 fps and 20 min, text fields, inputs, Stills first default, stills strip, phase chips with chunks, cost line with render time; design system | 17 | Code in Create | web `make test lint`; browser check on the test stack |
 | 4 | **Edit**: `…/takes/{id}/code-edit`, the Edit dialog, `take.code_edit` and `take.code_download`, Gallery detail, `edit_code_shot`; menus board frame | 8 | Edit and Download code | studio, web, pipelines; contract tests touched |
-| 5 | **Style packs as plugins, the other four styles**: `code-styles` packs from `~/.helm/plugins` (folder, `.zip`), Plugins page rows; Brushtale, Hand Crank, Foldstage, Tabletop (guide, starter, thumb, options) with a golden each | 16 | five styles; packs you can add | studio, web; contracts-check; pack goldens |
+| 5 | **Style packs as plugins, the other four styles** (built 2026-12-06 night): `code-styles` packs from `~/.helm/plugins` (folder, `.zip`), Plugins page rows; Brushtale, Hand Crank, Foldstage, Tabletop (guide, starter, thumb, options) with a golden each | 16 | five styles; packs you can add | studio, web; contracts-check; pack goldens |
 | 6 | **Sound from our models**: a Sound chip (Off · Music · Music + effects): ACE-Step music from the style's sound line fitted to the length, Stable Audio effects at the page's `events`, mixed and muxed, as chained runs (as Draft, then upscale) | 10 | code shots with sound | studio, runner, web; full `make test` |
 | 7 | *Later*: NVIDIA (`--use-angle=vulkan`, the same goldens on a paid GPU session) | 4 | backlog | — |
 
@@ -945,6 +945,61 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
     listens on 127.0.0.1 only (health check unchanged, now `127.0.0.1:8222`). Not done: /proc shows other jobs'
     command lines (hidepid needs a /proc mount option compose cannot set), and a job may widen its own 2-core
     affinity (`cpus: 4` still bounds the container); both need a per-job namespace or cgroup.
+
+- **Phase 5 (style packs, the other four styles), built 2026-12-06 night** (API 1.137 amended in place, unreleased):
+  - **The workspace reads packs of yours itself**: code_service mounts `~/.helm/plugins` read-only at `/helm-plugins`
+    as studio does and reads a folder or a `.zip` (only its style's `styles/<name>/` entries copied, a link refused,
+    the pack limits held), built-in packs first, a folder before its `.zip` (studio's order). Picked over studio
+    sending the files (the 1 MB NATS cap) or a volume shared by the two services.
+  - **A pack of yours with a built-in's name and version is not used** (the built-in row says `Your copy has the
+    built-in's version 1.0.0; give it a new one; using built in`): a style is named `<pack>/<name>@<version>`, so the
+    workspace could not tell the two apart. A new version replaces the built-in as any plugin of yours does.
+  - **Zip limits by the zip's own kind**: a `.zip` whose `plugin.json` says `code-styles` may hold 25 MB, 400 entries
+    and 60 MB unpacked, with its folders; every other kind keeps 5 MB, 64 entries, 2 MB and flat. Over 25 MB is
+    refused before it is read (`it is over 25 MB`).
+  - **The Plugins page keeps its columns**: the mock's Styles column would drop May do from every other kind's row;
+    a pack's May do cell says "5 styles" instead. The row has **Enable** / **Disable** (as the board) and **Remove**
+    only for yours: a built-in pack removed comes back on at the next scan. Its menu: Enable or Disable, Remove… for
+    yours. The aside: Version, Author, Licence, Folder, then Styles (thumb, title, 2D or 3D). A broken pack reads as
+    every broken plugin (faded, "Can't be read", the reason in the cell), not the board's "Over 25 MB" status.
+  - **Fixed on the way**: the admin list set a pack's On/Off on a copy, so a pack that was on read Off.
+  - **Fonts are OFL fonts already on the Mac** (`/Library/Fonts`; no download), in place of the research's picks that
+    are not there: Brushtale Yuji Boku (title, Latin and kanji; 8.4 MB, in every Brushtale bundle) and Cormorant
+    Garamond Italic (narration) for Zhi Mang Xing and Spectral; Hand Crank Cinzel Decorative Bold and Libre Caslon
+    Text Italic for Limelight and Poiret One; Foldstage Fredoka SemiBold and Nunito Bold for Grandstander and Nunito;
+    Tabletop Barlow Condensed Bold. TTF, not WOFF2 (brotli is not in the tool set); each `fonts/OFL.txt` names them.
+  - **Options as designed**: Hand Crank gained **Mood** (Comedy, Drama, Chase) whose `sets` give Crank and Tint;
+    Tabletop's Hero is an enum of four colours (style options are enum, int, float or bool); Brushtale's title option
+    is `layout` (its text is `title`). One rule each: Brushtale `dry_brush > 0.8 && ink < 0.4`, Hand Crank `crank < 18
+    && mood == 'Chase'`, Foldstage `spreads > 2 && focus > 0.8`, Tabletop `lift_off == true && strip < 10`; `sets` on
+    Brushtale's Pace, Hand Crank's Mood, Foldstage's Scheme (Lantern → Late) and Tabletop's Place.
+  - **A starter's defaults are its manifest's**: `helm.json` carries only the options picked, so each page falls back
+    to the same values plugin.json declares.
+  - **3D starters use three.js core only** (an addon imports a bare `three`, which a bundle cannot resolve): depth of
+    field (Foldstage) and the tilt-shift lens with the grade (Tabletop) are their own post passes; three 0.187 has no
+    PCFSoftShadowMap, so PCF with a radius.
+  - **three.js in 3D workspaces, a phase 2 gap fixed**: three 0.187.0 ships no `three.module.min.js` and the service
+    image had no `/opt/tools`, so any 3D open would have failed. The image build bundles three's core into one module
+    (esbuild, its licence comment kept) at `/app/three/three.module.min.js`; a 3D bundle's `lib/three.module.min.js`
+    is that file.
+  - **The runner's style goldens vendor that file** (`tests/code/lib/three.module.min.js`, 731 KB): two real 3D styles
+    now need it (phase 1's call kept it out for one test page).
+  - **Hand Crank's print look is Canvas 2D**, not a WebGL2 pass: grain tiles, pulse, specks, scratches and the corner
+    shade per output frame, then the tint (`color` blend); a few ms a frame.
+  - **Brushtale's starter leaves out the wet spread** (the guide lists it; the writer adds it when a shot needs it).
+  - **`CodeStyle.stills_first`** (HTTP) carries the manifest's field and Create's Stills first default reads it (as
+    studio already did); no built-in style sets it.
+  - **Fix on a page error**: the writer packs the page when a shot fails with `Page error: …`, as with `Token budget
+    spent`, so `Run.code.kept` offers Fix (Create and the contract unchanged otherwise).
+  - **Thumbs are stills of the starters** (480 × 270 WebP) at sample texts.
+  - **A broken `.zip` row shows its own kind** (read from its `plugin.json` before the limits refuse it), not Skill.
+  - **Tests**: a test pack of yours (`contract_tests/fake_helm/plugins/fake-styles.zip`, one style) and a broken one
+    (`bad-styles.zip`, a `..` entry) on the test stack: listed off and broken, turned on, a shot written from the zip
+    by the real workspace; a page error's Fix end to end; the runner renders each built-in style against its golden
+    (3D twice, exact). **Ops**: `CODE_PLUGINS` is `/plugins:/helm-plugins` (`.env.example`); the dev stack's code
+    container picks up the mount and the value at its next `make up` (not restarted tonight).
+  - **The design-system artifact is not republished unattended**; docs/design-system has the build (CodeShot: the
+    pack row, menu and aside).
 
 ## Decided by the owner
 

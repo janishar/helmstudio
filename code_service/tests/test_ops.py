@@ -175,3 +175,72 @@ async def test_a_re_render_of_a_style_whose_version_is_gone_reads_the_bundles_ma
     # a new shot's style must be there: only a bundle may stand in for it
     with pytest.raises(Refused, match="No style"):
         await ws.handle(req("open", str(uuid.uuid4()), style=gone, helm=HELM))
+
+
+def _pack_zip(path: Path, version: str, top: str = "", link: bool = False) -> None:
+    """The built-in pack zipped as a pack of yours named path's stem (its version given), entries under `top`."""
+    import zipfile
+
+    real = Path(__file__).parent.parent.parent / "plugins" / "code-styles"
+    with zipfile.ZipFile(path, "w") as z:
+        for f in sorted(real.rglob("*")):
+            rel = f.relative_to(real).as_posix()
+            if f.is_dir():
+                continue
+            data = f.read_bytes()
+            if rel == "plugin.json":
+                m = json.loads(data)
+                data = json.dumps(m | {"name": path.stem, "version": version}).encode()
+            z.writestr(top + rel, data)
+        if link:
+            info = zipfile.ZipInfo(top + "styles/brushtale/evil.js")
+            info.external_attr = (0o120777 << 16) | 0
+            z.writestr(info, "/etc/passwd")
+
+
+@pytest.mark.parametrize("top", ["", "mine/"])
+async def test_a_zip_pack_of_yours_fills_the_workspace(ws, tmp_path, top):
+    """Plan 59 phase 5: a .zip in ~/.helm/plugins (with or without its own top folder) gives its style's files."""
+    user = tmp_path / "helm-plugins"
+    user.mkdir()
+    _pack_zip(user / "mine.zip", "2.0.0", top)
+    config.PLUGINS.append(user)
+    run = str(uuid.uuid4())
+    got = await ws.handle(req("open", run, style={"pack": "mine", "name": "brushtale", "version": "2.0.0"}, helm=HELM))
+    names = {f["path"] for f in got["files"]}
+    assert {"index.html", "brushtale.js", "GUIDE.md", "fonts/YujiBoku-Regular.ttf", "helm.json"} <= names
+    assert "thumb.webp" not in names and not any(n.startswith("styles/") for n in names)
+
+
+async def test_a_link_in_a_zip_pack_is_refused(ws, tmp_path):
+    user = tmp_path / "helm-plugins"
+    user.mkdir()
+    _pack_zip(user / "mine.zip", "2.0.0", link=True)
+    config.PLUGINS.append(user)
+    with pytest.raises(Refused, match="Link in the style pack"):
+        await ws.handle(
+            req("open", str(uuid.uuid4()), style={"pack": "mine", "name": "brushtale", "version": "2.0.0"}, helm=HELM)
+        )
+
+
+async def test_the_built_in_pack_wins_its_own_version(ws, tmp_path):
+    """A folder of yours with the built-in's name and version is never read (studio does not use it either)."""
+    user = tmp_path / "helm-plugins"
+    (user / "code-styles" / "styles" / "cutline").mkdir(parents=True)
+    real = json.loads((Path(__file__).parent.parent.parent / "plugins/code-styles/plugin.json").read_text())
+    (user / "code-styles" / "plugin.json").write_text(json.dumps(real))
+    (user / "code-styles" / "styles" / "cutline" / "GUIDE.md").write_text("not the built-in guide")
+    config.PLUGINS.append(user)
+    run = str(uuid.uuid4())
+    await open_run(ws, run)
+    assert (await ws.handle(req("read", run, path="GUIDE.md")))["text"].startswith("# Cutline")
+
+
+async def test_a_3d_style_gets_three_js(ws, tmp_path, monkeypatch):
+    three = tmp_path / "three.module.min.js"
+    three.write_text("export const REVISION = '187';")
+    monkeypatch.setattr(config, "THREE", str(three))
+    run = str(uuid.uuid4())
+    got = await ws.handle(req("open", run, style=STYLE | {"name": "foldstage"}, helm=HELM | {"dim": "3d"}))
+    names = {f["path"] for f in got["files"]}
+    assert {"lib/three.module.min.js", "foldstage.js", "fonts/Nunito-Bold.ttf"} <= names

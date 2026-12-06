@@ -8,7 +8,9 @@
   "author": "helmstudio",
   "source": "this repo",
   "licence": "Apache-2.0",
-  "may_do": ["Give the Code writer its styles: guides, starter pages, fonts, thumbs (static files only)"],
+  "may_do": [
+    "Give the Code writer its styles: guides, starter pages, fonts, thumbs (static files only)"
+  ],
   "styles": [
     {
       "name": "cutline",
@@ -16,23 +18,494 @@
       "dim": "2d",
       "for": "Opening titles and end credits",
       "options": [
-        {"name": "mode", "type": "enum", "label": "Mode", "default": "Opening", "enum": ["Opening", "End roll"]},
-        {"name": "palette", "type": "enum", "label": "Palette", "default": "Newsprint", "enum": ["Newsprint", "Lagoon", "Plum"]},
-        {"name": "tempo", "type": "int", "label": "Tempo", "default": 120, "min": 96, "max": 144, "help": "bpm"},
-        {"name": "per_screen", "type": "int", "label": "Per screen", "default": 1, "min": 1, "max": 3},
-        {"name": "misprint", "type": "float", "label": "Misprint", "default": 0.4, "min": 0, "max": 1, "step": 0.1}
+        {
+          "name": "mode",
+          "type": "enum",
+          "label": "Mode",
+          "default": "Opening",
+          "enum": [
+            "Opening",
+            "End roll"
+          ]
+        },
+        {
+          "name": "palette",
+          "type": "enum",
+          "label": "Palette",
+          "default": "Newsprint",
+          "enum": [
+            "Newsprint",
+            "Lagoon",
+            "Plum"
+          ]
+        },
+        {
+          "name": "tempo",
+          "type": "int",
+          "label": "Tempo",
+          "default": 120,
+          "min": 96,
+          "max": 144,
+          "help": "bpm"
+        },
+        {
+          "name": "per_screen",
+          "type": "int",
+          "label": "Per screen",
+          "default": 1,
+          "min": 1,
+          "max": 3
+        },
+        {
+          "name": "misprint",
+          "type": "float",
+          "label": "Misprint",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.1
+        }
       ],
       "inputs": [
-        {"name": "logo", "label": "Logo", "accepts": "image", "optional": true},
-        {"name": "music", "label": "Music", "accepts": "audio", "optional": true}
+        {
+          "name": "logo",
+          "label": "Logo",
+          "accepts": "image",
+          "optional": true
+        },
+        {
+          "name": "music",
+          "label": "Music",
+          "accepts": "audio",
+          "optional": true
+        }
       ],
       "texts": [
-        {"name": "title", "label": "Title", "max": 80},
-        {"name": "credits", "label": "Credits", "max": 120, "rows": 60}
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 80
+        },
+        {
+          "name": "credits",
+          "label": "Credits",
+          "max": 120,
+          "rows": 60
+        }
       ],
-      "tokens": {"in": 80000, "out": 20000},
+      "tokens": {
+        "in": 80000,
+        "out": 20000
+      },
       "draw_ms": 6,
       "stills_first": false
+    },
+    {
+      "name": "brushtale",
+      "title": "Brushtale",
+      "dim": "2d",
+      "for": "A legend, prologue or flashback told in ink",
+      "options": [
+        {
+          "name": "ink",
+          "type": "float",
+          "label": "Ink",
+          "default": 0.6,
+          "min": 0.2,
+          "max": 1,
+          "step": 0.1
+        },
+        {
+          "name": "dry_brush",
+          "type": "float",
+          "label": "Dry brush",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.1,
+          "rules": [
+            {
+              "when": "dry_brush > 0.8 && ink < 0.4",
+              "error": "Dry brush over 0.8 needs Ink 0.4 or more"
+            }
+          ]
+        },
+        {
+          "name": "indigo",
+          "type": "bool",
+          "label": "Indigo",
+          "default": true
+        },
+        {
+          "name": "layout",
+          "type": "enum",
+          "label": "Title",
+          "default": "Vertical",
+          "enum": [
+            "Vertical",
+            "Horizontal"
+          ]
+        },
+        {
+          "name": "pace",
+          "type": "enum",
+          "label": "Pace",
+          "default": "Slow",
+          "enum": [
+            "Slow",
+            "Very slow"
+          ],
+          "option_help": {
+            "Slow": "Painted over half the shot",
+            "Very slow": "Painted over 70 % of it"
+          },
+          "sets": {
+            "Slow": {
+              "dry_brush": 0.4
+            },
+            "Very slow": {
+              "dry_brush": 0.2
+            }
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "photo",
+          "label": "Photo",
+          "accepts": "image",
+          "optional": true
+        }
+      ],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 40
+        },
+        {
+          "name": "narration",
+          "label": "Narration",
+          "max": 120,
+          "rows": 6
+        }
+      ],
+      "tokens": {
+        "in": 80000,
+        "out": 20000
+      },
+      "draw_ms": 8
+    },
+    {
+      "name": "hand-crank",
+      "title": "Hand Crank",
+      "dim": "2d",
+      "for": "A silent-era scene with title cards",
+      "options": [
+        {
+          "name": "mood",
+          "type": "enum",
+          "label": "Mood",
+          "default": "Comedy",
+          "enum": [
+            "Comedy",
+            "Drama",
+            "Chase"
+          ],
+          "sets": {
+            "Comedy": {
+              "crank": 18,
+              "tint": "Straw"
+            },
+            "Drama": {
+              "crank": 16,
+              "tint": "Sepia"
+            },
+            "Chase": {
+              "crank": 24,
+              "tint": "Sepia"
+            }
+          }
+        },
+        {
+          "name": "tint",
+          "type": "enum",
+          "label": "Tint",
+          "default": "Straw",
+          "enum": [
+            "None",
+            "Sepia",
+            "Straw",
+            "Sea",
+            "Dusk"
+          ]
+        },
+        {
+          "name": "crank",
+          "type": "int",
+          "label": "Crank",
+          "default": 18,
+          "min": 14,
+          "max": 26,
+          "help": "fps",
+          "rules": [
+            {
+              "when": "crank < 18 && mood == 'Chase'",
+              "error": "A chase needs Crank 18 or more"
+            }
+          ]
+        },
+        {
+          "name": "wear",
+          "type": "float",
+          "label": "Wear",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.1
+        },
+        {
+          "name": "iris",
+          "type": "bool",
+          "label": "Iris",
+          "default": true
+        },
+        {
+          "name": "cards",
+          "type": "int",
+          "label": "Cards",
+          "default": 3,
+          "min": 0,
+          "max": 6
+        }
+      ],
+      "inputs": [
+        {
+          "name": "photo",
+          "label": "Set",
+          "accepts": "image",
+          "optional": true
+        }
+      ],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 60
+        },
+        {
+          "name": "cards",
+          "label": "Cards",
+          "max": 100,
+          "rows": 6
+        }
+      ],
+      "tokens": {
+        "in": 80000,
+        "out": 20000
+      },
+      "draw_ms": 8
+    },
+    {
+      "name": "foldstage",
+      "title": "Foldstage",
+      "dim": "3d",
+      "for": "A pop-up book scene on a sunlit table",
+      "options": [
+        {
+          "name": "spreads",
+          "type": "int",
+          "label": "Spreads",
+          "default": 1,
+          "min": 1,
+          "max": 3
+        },
+        {
+          "name": "scheme",
+          "type": "enum",
+          "label": "Scheme",
+          "default": "Orchard",
+          "enum": [
+            "Orchard",
+            "Harbour",
+            "Snowfield",
+            "Lantern"
+          ],
+          "sets": {
+            "Lantern": {
+              "light": "Late"
+            }
+          }
+        },
+        {
+          "name": "light",
+          "type": "enum",
+          "label": "Light",
+          "default": "Morning",
+          "enum": [
+            "Morning",
+            "Noon",
+            "Late"
+          ]
+        },
+        {
+          "name": "focus",
+          "type": "float",
+          "label": "Focus",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.1,
+          "help": "0 deep, 1 shallow",
+          "rules": [
+            {
+              "when": "spreads > 2 && focus > 0.8",
+              "error": "Three spreads need Focus 0.8 or less"
+            }
+          ]
+        },
+        {
+          "name": "pop",
+          "type": "enum",
+          "label": "Pop",
+          "default": "Normal",
+          "enum": [
+            "Gentle",
+            "Normal",
+            "Snappy"
+          ]
+        }
+      ],
+      "inputs": [
+        {
+          "name": "hero",
+          "label": "Hero",
+          "accepts": "image",
+          "optional": true
+        }
+      ],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Book title",
+          "max": 40
+        },
+        {
+          "name": "captions",
+          "label": "Captions",
+          "max": 80,
+          "rows": 3
+        }
+      ],
+      "tokens": {
+        "in": 120000,
+        "out": 30000
+      },
+      "draw_ms": 40
+    },
+    {
+      "name": "tabletop",
+      "title": "Tabletop",
+      "dim": "3d",
+      "for": "A town built as a toy model, seen from above",
+      "options": [
+        {
+          "name": "place",
+          "type": "enum",
+          "label": "Place",
+          "default": "Canal town",
+          "enum": [
+            "Canal town",
+            "Rail junction",
+            "Orchard village",
+            "Fairground"
+          ],
+          "sets": {
+            "Rail junction": {
+              "speed": 60
+            },
+            "Fairground": {
+              "time": "Dusk"
+            }
+          }
+        },
+        {
+          "name": "time",
+          "type": "enum",
+          "label": "Time of day",
+          "default": "Midday",
+          "enum": [
+            "Dawn",
+            "Midday",
+            "Dusk",
+            "Night"
+          ]
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "label": "Speed",
+          "default": 30,
+          "min": 1,
+          "max": 120,
+          "help": "×"
+        },
+        {
+          "name": "hold",
+          "type": "int",
+          "label": "Hold",
+          "default": 4,
+          "min": 2,
+          "max": 6,
+          "help": "frames"
+        },
+        {
+          "name": "strip",
+          "type": "int",
+          "label": "Sharp strip",
+          "default": 14,
+          "min": 6,
+          "max": 25,
+          "help": "%",
+          "rules": [
+            {
+              "when": "lift_off == true && strip < 10",
+              "error": "Lift-off needs Sharp strip 10 or more"
+            }
+          ]
+        },
+        {
+          "name": "hero",
+          "type": "enum",
+          "label": "Hero",
+          "default": "Red",
+          "enum": [
+            "Red",
+            "Yellow",
+            "Blue",
+            "White"
+          ]
+        },
+        {
+          "name": "lift_off",
+          "type": "bool",
+          "label": "Lift-off",
+          "default": false
+        }
+      ],
+      "inputs": [],
+      "texts": [
+        {
+          "name": "place",
+          "label": "Place name",
+          "max": 40
+        }
+      ],
+      "tokens": {
+        "in": 120000,
+        "out": 30000
+      },
+      "draw_ms": 30
     }
   ]
 }

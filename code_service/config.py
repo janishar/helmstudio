@@ -19,9 +19,10 @@ S3_SECRET_ACCESS_KEY = os.environ.get("S3_SECRET_ACCESS_KEY", "")
 # the work volume shared with code-exec, and the exec agent's socket in it
 WORK = Path(os.environ.get("CODE_WORK", "/work"))
 AGENT_SOCKET = WORK / ".agent" / "agent.sock"
-# style packs: the built-in plugins/ folder, mounted read-only (plan 59 phase 2; ~/.helm/plugins in phase 5)
-PLUGINS = [Path(p) for p in os.environ.get("CODE_PLUGINS", "/plugins").split(":") if p]
-# three.js for 3D styles, from code-exec's tool set (the same pinned file in every 3D bundle)
-THREE = os.environ.get("CODE_THREE", "/opt/tools/node_modules/three/build/three.module.min.js")
+# style packs: the built-in plugins/, then ~/.helm/plugins (folders and .zip files), both mounted read-only (plan 59)
+PLUGINS = [Path(p) for p in os.environ.get("CODE_PLUGINS", "/plugins:/helm-plugins").split(":") if p]
+# three.js for 3D styles: the pinned module bundled into one file at image build (Dockerfile), the same in every 3D
+# bundle (lib/three.module.min.js)
+THREE = os.environ.get("CODE_THREE", "/app/three/three.module.min.js")
 THREE_VERSION = "0.187.0"
 HEALTH_PORT = int(os.environ.get("HEALTH_PORT", "8085"))

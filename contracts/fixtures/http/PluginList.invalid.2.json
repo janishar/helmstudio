@@ -1,0 +1,29 @@
+{
+  "plugins": [
+    {
+      "name": "code-styles",
+      "title": "Code styles",
+      "version": "1.0.0",
+      "kind": "code-styles",
+      "description": "The built-in styles for code shots.",
+      "author": "helmstudio",
+      "origin": "built_in",
+      "may_do": [
+        "Give the Code writer its styles"
+      ],
+      "personal": false,
+      "enabled": true,
+      "status": "on",
+      "provider": null,
+      "licence": "Apache-2.0",
+      "styles": [
+        {
+          "name": "cutline",
+          "title": "Cutline",
+          "dim": "4d"
+        }
+      ],
+      "updated_at": "2026-12-06T23:00:00Z"
+    }
+  ]
+}

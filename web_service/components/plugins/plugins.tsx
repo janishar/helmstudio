@@ -4,10 +4,12 @@
 // Hub › Assistant (their only home). A row opens its aside: a model-provider plugin's switch, its rows, MAY DO, the disclaimer and, for a
 // model-provider plugin that is on, Add as provider (a personal plugin's provider is its admin's own). From API 1.64
 // skills (board SKILLS): built in or yours (~/.helm/plugins), a faded row with only Remove when it can't be used.
+// From API 1.137 (plan 59 phase 5; docs/mock/CodeShots.dc.html frame 6) style packs: Enable or Disable on the row and in
+// its menu, Remove only for yours (a built-in one comes back on at the next scan), the aside lists its styles.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useState } from "react";
-import { Bot, Plus, Server, Trash2 } from "lucide-react";
+import { Bot, Plus, Power, PowerOff, Server, Trash2 } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
 import { ErrorNote, Info, Modal } from "@/components/kit";
 import { HubHead, hubHref } from "@/components/hub";
@@ -16,6 +18,7 @@ import {
   KEY_REFUSED,
   KIND,
   failedAlert,
+  folderOf,
   hostOf,
   onHost,
   newSkill,
@@ -27,6 +30,7 @@ import {
   sourceOf,
   sourceRow,
   statusOf,
+  stylesCell,
   subline,
   unusable,
   whenLine,
@@ -48,6 +52,9 @@ const path = (plugin: string) => ({ params: { path: { plugin } } });
 const ME_TAG = "tag bg-[color-mix(in_srgb,#f2c14e_22%,transparent)] text-[#f2c14e]";
 const KIND_TAG = "tag whitespace-nowrap bg-[color-mix(in_srgb,var(--a2)_22%,transparent)] text-t1";
 const CHIP = "chip bevel h-[30px] whitespace-nowrap text-[12px]";
+const pack = (p: Plugin) => p.kind === "code-styles";
+/** A built-in style pack has no Remove: the next scan adds it back, on. */
+const removable = (p: Plugin) => !pack(p) || p.origin === "yours";
 
 export function PluginsScreen() {
   const [list, setList] = useState<Plugin[] | null>(null);
@@ -64,28 +71,39 @@ export function PluginsScreen() {
       title: p.title,
       items: unusable(p)
         ? [remove]
-        : [
-            p.provider
-              ? {
-                  label: "Open in Providers",
-                  icon: Server,
-                  onPick: () => router.push(hubHref("providers")),
-                }
-              : {
-                  label: "Add as provider",
-                  icon: Plus,
-                  off:
-                    p.kind !== "model-provider"
-                      ? "Not a model provider"
-                      : p.status !== "running"
-                        ? "Not running"
-                        : undefined,
-                  onPick: () => setSel(p.name),
-                },
-            { label: "Open Assistant", icon: Bot, onPick: () => router.push(hubHref("assistant")) },
-            "-",
-            remove,
-          ],
+        : pack(p)
+          ? [
+              p.enabled
+                ? { label: "Disable", icon: PowerOff, onPick: () => void toggle(p) }
+                : { label: "Enable", icon: Power, onPick: () => void toggle(p) },
+              ...(removable(p) ? ["-" as const, remove] : []),
+            ]
+          : [
+              p.provider
+                ? {
+                    label: "Open in Providers",
+                    icon: Server,
+                    onPick: () => router.push(hubHref("providers")),
+                  }
+                : {
+                    label: "Add as provider",
+                    icon: Plus,
+                    off:
+                      p.kind !== "model-provider"
+                        ? "Not a model provider"
+                        : p.status !== "running"
+                          ? "Not running"
+                          : undefined,
+                    onPick: () => setSel(p.name),
+                  },
+              {
+                label: "Open Assistant",
+                icon: Bot,
+                onPick: () => router.push(hubHref("assistant")),
+              },
+              "-",
+              remove,
+            ],
     });
     if (h) setSel(p.name);
   };
@@ -156,7 +174,8 @@ export function PluginsScreen() {
                 <Info>
                   A plugin is a folder in plugins/ with a manifest: name, kind, version, source,
                   what it may do. The studio lists it on start and never runs it until an admin
-                  turns it on. Kinds: Model provider, Assistant tools, Media tools, Skill.
+                  turns it on. Kinds: Model provider, Assistant tools, Media tools, Skill, Code
+                  styles.
                 </Info>
               </span>
               <button type="button" className="chip bevel" onClick={() => void rescan()}>
@@ -256,7 +275,7 @@ export function PluginsScreen() {
                         <span className={KIND_TAG}>{KIND[p.kind]}</span>
                       </td>
                       <td className={`${cell} max-w-[260px] text-[12px] text-t1b`}>
-                        {dead ? problemCell(p) : p.may_do.join(" · ")}
+                        {dead ? problemCell(p) : pack(p) ? stylesCell(p) : p.may_do.join(" · ")}
                       </td>
                       <td className={cell}>
                         <Dot ok={st.ok} tone={st.tone} />{" "}
@@ -302,9 +321,16 @@ export function PluginsScreen() {
                               </button>
                             )
                           )}
-                          <button type="button" className={CHIP} onClick={() => setRemoving(p)}>
-                            Remove
-                          </button>
+                          {pack(p) && !dead && (
+                            <button type="button" className={CHIP} onClick={() => void toggle(p)}>
+                              {p.enabled ? "Disable" : "Enable"}
+                            </button>
+                          )}
+                          {removable(p) && (
+                            <button type="button" className={CHIP} onClick={() => setRemoving(p)}>
+                              Remove
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -455,28 +481,35 @@ function PluginPanel({
   const cut = rest.indexOf(". ");
   const skill = p.kind === "skill";
   const alert = problemAlert(p);
-  const rows: [string, React.ReactNode][] = skill
+  const rows: [string, React.ReactNode][] = pack(p)
     ? [
-        ["Kind", KIND[p.kind]],
-        ["Version", p.format ? `${p.version} · format ${p.format}` : p.version],
-        ["Source", sourceRow(p)],
-      ]
-    : [
-        ["Kind", KIND[p.kind]],
         ["Version", p.version],
-        ["Source", sourceOf(p)],
         ["Author", p.author],
-        [
-          "Status",
-          <span key="s" className={toneText(st)}>
-            {st.ok
-              ? `Running · ${hostOf(p.url ?? "")}`
-              : p.starts && st.sub
-                ? `${st.text} · ${st.sub}`
-                : st.text}
-          </span>,
-        ],
-      ];
+        ["Licence", p.licence ?? "—"],
+        ["Folder", folderOf(p)],
+      ]
+    : skill
+      ? [
+          ["Kind", KIND[p.kind]],
+          ["Version", p.format ? `${p.version} · format ${p.format}` : p.version],
+          ["Source", sourceRow(p)],
+        ]
+      : [
+          ["Kind", KIND[p.kind]],
+          ["Version", p.version],
+          ["Source", sourceOf(p)],
+          ["Author", p.author],
+          [
+            "Status",
+            <span key="s" className={toneText(st)}>
+              {st.ok
+                ? `Running · ${hostOf(p.url ?? "")}`
+                : p.starts && st.sub
+                  ? `${st.text} · ${st.sub}`
+                  : st.text}
+            </span>,
+          ],
+        ];
   if (p.starts) rows.push(["Starts", `On its own, ${onHost(p.starts.host)}`]);
   // API 1.70 (board MEDIA TOOLS): takes, never asks first, what it needs on its host
   if (p.takes) rows.push(["Takes", "Reads yours, saves new ones"]);
@@ -572,7 +605,8 @@ function PluginPanel({
           ))}
         </div>
       )}
-      {p.may_do.length > 0 && (
+      {pack(p) && p.styles && <PackStyles styles={p.styles} />}
+      {p.may_do.length > 0 && !pack(p) && (
         <div className="flex flex-col gap-1">
           <span className="heading">MAY DO</span>
           <ul className="m-0 list-disc pl-4 text-[12px] leading-[18px] text-t1b">
@@ -617,6 +651,36 @@ function PluginPanel({
         </>
       )}
     </aside>
+  );
+}
+
+/** A style pack's styles in its aside: thumb, title, 2D or 3D (CodeShots board frame 6). */
+function PackStyles({ styles }: { styles: NonNullable<Plugin["styles"]> }) {
+  return (
+    <div className="flex flex-col gap-2" aria-label="Styles">
+      <h3 className="heading flex items-center">
+        Styles
+        <span className="grow" />
+        <span className="mono font-normal">{styles.length}</span>
+      </h3>
+      {styles.map((st) => (
+        <div key={st.name} className="flex items-center gap-2.5">
+          {st.thumb_url ? (
+            <img
+              src={st.thumb_url}
+              alt=""
+              className="h-10 w-[72px] shrink-0 rounded-md object-cover"
+            />
+          ) : (
+            <span className="h-10 w-[72px] shrink-0 rounded-md bg-s3" />
+          )}
+          <b className="grow text-[13px]">{st.title}</b>
+          <span className={`tag ${st.dim === "3d" ? "bg-a2 text-on2" : ""}`}>
+            {st.dim === "3d" ? "3D" : "2D"}
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
 

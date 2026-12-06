@@ -385,7 +385,7 @@ func TestCodeShotTools(t *testing.T) {
 		return out
 	}
 	styles := asMap(ask("code_styles", false, map[string]any{}).Result)["styles"].([]any)
-	if st := styles[0].(map[string]any); len(styles) != 1 || st["name"] != "cutline" || !strings.Contains(st["thumb_url"].(string), "/files/plugins/code-styles/code-styles/cutline-") {
+	if st := styles[0].(map[string]any); len(styles) != 5 || st["name"] != "cutline" || !strings.Contains(st["thumb_url"].(string), "/files/plugins/code-styles/code-styles/cutline-") {
 		t.Fatal(styles)
 	}
 	if r := ask("make_code_shot", false, map[string]any{"style": "cutline", "prompt": "t", "plan": true}); asMap(r.Result)["code"] == nil {

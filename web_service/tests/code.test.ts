@@ -116,6 +116,11 @@ describe("Stills first (owner point 5)", () => {
     expect(stillsOn(form({ length: 21 }), style())).toBe(true);
     expect(stillsOn(form({ length: 5 }), style({ dim: "3d" }))).toBe(true);
   });
+  it("a style's own default holds under 20 s, never over it", () => {
+    expect(stillsOn(form({ length: 5 }), style({ stills_first: true }))).toBe(true);
+    expect(stillsOn(form({ length: 5 }), style({ dim: "3d", stills_first: false }))).toBe(false);
+    expect(stillsOn(form({ length: 30 }), style({ stills_first: false }))).toBe(true);
+  });
   it("the toggle wins either way, and the body sends what is shown", () => {
     expect(stillsOn(form({ length: 600, stills: false }), style())).toBe(false);
     expect(stillsOn(form({ stills: true }), style())).toBe(true);

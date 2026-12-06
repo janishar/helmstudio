@@ -8,10 +8,13 @@ wait_run (back at the stills) and code_shot_go. Serial: it sets the Assistant an
 container reaches the object store's S3 port only (through code-s3), never SeaweedFS's other APIs. Edit (plan 59 phase
 4): a code take re-rendered from its own code (no writer, 0 tokens) and edited with a change, each a version of the
 take; a shot whose tokens ran out keeps its page and Fix makes a new shot from it (a failed Edit's Fix stays in the
-take's stack); a render made to fail once retries and draws only the chunk it had not stored."""
+take's stack); a render made to fail once retries and draws only the chunk it had not stored. Plan 59 phase 5: a page
+that errs keeps its page too, and Fix makes a new shot from it; a style pack of yours (a .zip in the test
+~/.helm/plugins) is listed off, a broken one broken, and once on a shot is written in the workspace from the zip."""
 
 import json
 import uuid
+from pathlib import Path
 
 import httpx
 import pytest
@@ -232,7 +235,11 @@ def test_helm_mcp_makes_waits_at_the_stills_and_renders(mcp, writer):  # noqa: F
     tools = {t["name"] for t in mcp.rpc("tools/list", {})["tools"]}
     assert {"code_styles", "make_code_shot", "code_shot_go"} <= tools
     styles = structured(mcp.tool("code_styles", {}))["styles"]
-    assert [s["name"] for s in styles] == ["cutline"] and styles[0]["thumb_url"]
+    assert (
+        [s["name"] for s in styles][:1] == ["cutline"]
+        and len(styles) == 5
+        and styles[0]["thumb_url"]
+    )
     assert httpx.get(styles[0]["thumb_url"], timeout=10).status_code == 200
     run = structured(
         mcp.tool(
@@ -374,3 +381,71 @@ def test_a_render_made_to_fail_once_retries_only_the_missing_chunk(api, writer):
     }
     assert drawn == {2}, drawn  # chunk 1 kept from the first attempt
     assert take_of_run(api, run["id"])["video"]["frames"] == 96  # 4 s at 24 fps: two chunks
+
+
+PLUGINS = f"{STUDIO}/admin/plugins"
+CUTLINE_JS = (
+    Path(__file__).parents[2] / "plugins/code-styles/styles/cutline/cutline.js"
+).read_text()
+
+
+def test_a_page_error_keeps_the_page_and_fix_makes_a_new_shot(api, writer):
+    # the writer breaks the page (no render(t)); the Fix's writer puts the starter back
+    token = writer_of(writer, call("write_file", path="cutline.js", text="window.READY = true;"), call("finish"),
+                      call("write_file", path="cutline.js", text=CUTLINE_JS), call("finish"))  # fmt: skip
+    run = ok(api.post(SHOTS, json={"style": "cutline", "prompt": f"A card {token}", "stills_first": False}
+                      | SMALL), 202)  # fmt: skip
+    done = ended(api, run["id"])
+    assert done["status"] == "failed" and done["error"].startswith("Page error"), done
+    assert done["code"]["kept"] is True
+    new = ok(
+        api.post(f"{STUDIO}/runs/{run['id']}/code", json={"action": "fix", "note": "draw again"}),
+        202,
+    )
+    assert ended(api, new["id"])["status"] == "succeeded"
+
+
+def test_a_style_pack_of_yours_is_listed_turned_on_and_written_from(admin, api, writer):
+    got = {p["name"]: p for p in ok(admin.get(PLUGINS))["plugins"]}
+    built = got["code-styles"]
+    assert (built["origin"], built["status"], built["licence"]) == ("built_in", "on", "Apache-2.0")
+    assert [s["name"] for s in built["styles"]] == [
+        "cutline",
+        "brushtale",
+        "hand-crank",
+        "foldstage",
+        "tabletop",
+    ]
+    assert {s["dim"] for s in built["styles"]} == {"2d", "3d"} and all(
+        s["thumb_url"] for s in built["styles"]
+    )
+    mine, bad = got["fake-styles"], got["bad-styles"]
+    assert (mine["origin"], mine["status"], [s["name"] for s in mine["styles"]]) == (
+        "yours",
+        "off",
+        ["paper"],
+    )
+    assert (bad["kind"], bad["status"]) == (
+        "code-styles",
+        "broken",
+    ) and "outside its folder" in bad["problem"]
+    styles = lambda: [
+        s["pack"] + "/" + s["name"] for s in ok(api.get(f"{STUDIO}/code/styles"))["styles"]
+    ]
+    assert "fake-styles/paper" not in styles()
+    assert detail(
+        api.post(SHOTS, json={"style": "fake-styles/paper", "prompt": "x"} | SMALL), 422
+    ) == ("Style is off: Plugins")
+    ok(admin.put(f"{PLUGINS}/fake-styles", json={"enabled": True}))
+    try:
+        assert "fake-styles/paper" in styles()
+        token = writer_of(writer, call("check"), call("finish"))
+        run = ok(api.post(SHOTS, json={"style": "fake-styles/paper", "prompt": f"A title {token}",
+                                       "texts": {"title": "Paper"}, "stills_first": False} | SMALL), 202)  # fmt: skip
+        done = ended(api, run["id"])
+        assert done["status"] == "succeeded", done
+        m = ok(api.get(f"{STUDIO}/takes/{take_of_run(api, run['id'])['id']}/code"))["manifest"]
+        assert m["style"] == {"pack": "fake-styles", "name": "paper", "version": "0.1.0"}
+        assert "paper.js" in [f["path"] for f in m["files"]]
+    finally:
+        ok(admin.put(f"{PLUGINS}/fake-styles", json={"enabled": False}))

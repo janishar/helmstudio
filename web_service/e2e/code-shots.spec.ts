@@ -239,3 +239,50 @@ test("Edit: the take menu, Edit, Re-render, the Gallery, Fix", async () => {
   await fix.getByRole("button", { name: "Fix" }).click();
   await expect(fix).toBeHidden({ timeout: 30_000 });
 });
+
+// plan 59 phase 5 (frame 6): Hub › Plugins lists the style packs (the built-in one on; yours from the test
+// ~/.helm/plugins off; a broken .zip faded), a pack's menu and aside with its styles; Create shows the five styles
+test("Style packs: the Plugins rows, menu and aside; five styles in Create", async () => {
+  test.setTimeout(120_000);
+  await admin.setViewportSize({ width: 1440, height: 900 });
+  await admin.goto("/hub?tab=plugins");
+  const row = (title: string) =>
+    admin.getByRole("row").filter({ has: admin.getByRole("button", { name: title, exact: true }) });
+  await expect(row("Code styles")).toContainText("5 styles");
+  await expect(row("Code styles")).toContainText("1.0.0 · helmstudio · Apache-2.0 · built in");
+  await expect(row("Fake styles")).toContainText("Off");
+  await expect(row("bad-styles")).toContainText("Can't be read");
+  await row("Code styles").getByRole("button", { name: "Code styles", exact: true }).click();
+  const aside = admin.getByRole("complementary", { name: "Plugin: Code styles" });
+  await expect(aside.getByLabel("Styles").locator("img")).toHaveCount(5);
+  await expect(aside.getByRole("switch", { name: "Enabled" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await admin.screenshot({ path: `${SHOTS}/p5-plugins.png` });
+  await row("Fake styles").click({ button: "right" });
+  await expect(admin.getByRole("menu").getByRole("menuitem")).toHaveText(["Enable", "Remove…"]);
+  await admin.screenshot({ path: `${SHOTS}/p5-pack-menu.png` });
+  await admin.keyboard.press("Escape");
+  await row("Fake styles").getByRole("button", { name: "Fake styles", exact: true }).click();
+  await expect(admin.getByRole("complementary", { name: "Plugin: Fake styles" })).toContainText(
+    "yours",
+    { ignoreCase: true },
+  );
+  await admin.screenshot({ path: `${SHOTS}/p5-plugins-yours.png` });
+
+  // Create: the five built-in styles; a 3D style turns Stills first on
+  await page.goto("/");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  if (!(await inspector.isVisible()))
+    await page.getByRole("button", { name: "All settings" }).click();
+  for (const name of ["Cutline", "Brushtale", "Hand Crank", "Foldstage", "Tabletop"])
+    await expect(inspector.getByRole("button", { name })).toBeVisible();
+  await inspector.getByRole("button", { name: "Tabletop" }).click();
+  const composer = page.getByRole("form", { name: "Composer" });
+  await expect(composer.getByRole("switch", { name: "Stills first" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.screenshot({ path: `${SHOTS}/p5-create-styles.png` });
+});

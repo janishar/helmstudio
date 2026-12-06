@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -105,9 +106,6 @@ func (s *Service) readPlugin(ctx context.Context, dir, origin string) (foundPlug
 		why = skillFolderProblem(dir)
 	} else if why == "" && m.Kind == "code-styles" {
 		why = codePackFolderProblem(dir, &m)
-		if why == "" && origin == "yours" { // API 1.137: built-in only until plan 59 phase 5
-			why = "code-styles packs from ~/.helm/plugins come in a later version"
-		}
 	}
 	if why != "" {
 		log.Printf("plugin %s (%s) skipped: %s", folder, origin, why)
@@ -166,65 +164,106 @@ func skillFiles(dir string) []string {
 	return out
 }
 
-// unzip unpacks a .zip of yours into the cache (one folder per name and content); a problem says why it can't be used.
-func unzip(file string) (string, string) {
+// unzip unpacks a .zip of yours into the cache (one folder per name and content); a problem says why it can't be used,
+// and kind is its plugin.json's when it could be read (so a broken row shows its kind). A code-styles pack (API 1.137)
+// has its own limits and keeps its folders (styles/<name>/…); every other kind is flat.
+func unzip(file string) (dir, kind, why string) {
 	info, err := os.Stat(file)
-	if err != nil || info.Size() > zipMax {
-		return "", "it is over 5 MB"
+	if err != nil || info.Size() > codeZipMax {
+		return "", "", "it is over 25 MB"
 	}
 	raw, err := os.ReadFile(file)
 	if err != nil {
-		return "", "it can't be read"
+		return "", "", "it can't be read"
 	}
 	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
 	if err != nil {
-		return "", "it is not a zip"
-	}
-	if len(zr.File) > zipEntries {
-		return "", "it has more than 64 files"
+		return "", "", "it is not a zip"
 	}
 	name := strings.TrimSuffix(filepath.Base(file), ".zip")
-	sum := sha256.Sum256(raw)
-	dest := filepath.Join(os.TempDir(), "helm-plugins", name+"-"+hex.EncodeToString(sum[:4]), name)
-	if _, err := os.Stat(filepath.Join(dest, "plugin.json")); err == nil {
-		return dest, "" // unpacked before
-	}
-	// every entry: a plain relative path, no symlink; a single top folder of its name is dropped
+	// a single top folder of its name is dropped
 	prefix := ""
 	if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, name+"/") }) {
 		prefix = name + "/"
 	}
+	kind = zipKind(zr, prefix)
+	code := kind == "code-styles"
+	most, entries, unpacked := int64(zipMax), zipEntries, int64(zipUnpacked)
+	if code {
+		most, entries, unpacked = codeZipMax, codePackFiles, codePackBytes
+	}
+	switch {
+	case int64(len(raw)) > most:
+		return "", kind, "it is over 5 MB"
+	case len(zr.File) > entries:
+		return "", kind, fmt.Sprintf("it has more than %d files", entries)
+	}
+	sum := sha256.Sum256(raw)
+	dest := filepath.Join(os.TempDir(), "helm-plugins", name+"-"+hex.EncodeToString(sum[:4]), name)
+	if _, err := os.Stat(filepath.Join(dest, "plugin.json")); err == nil {
+		return dest, kind, "" // unpacked before
+	}
+	// every entry: a plain relative path, no symlink, no `..`; folders only in a code-styles pack
 	total := int64(0)
 	tmp := dest + ".part"
 	_ = os.RemoveAll(tmp)
 	for _, f := range zr.File {
 		rel := strings.TrimPrefix(f.Name, prefix)
-		if rel == "" || strings.HasSuffix(f.Name, "/") && !strings.Contains(strings.TrimSuffix(rel, "/"), "/") {
-			continue // the top folder, or an empty folder entry
+		folder := strings.HasSuffix(rel, "/")
+		rel = strings.TrimSuffix(rel, "/")
+		if rel == "" {
+			continue // the top folder
 		}
 		clean := path.Clean(rel)
-		if f.Mode()&os.ModeSymlink != 0 || f.Mode().IsDir() || strings.Contains(f.Name, `\`) || path.IsAbs(f.Name) ||
-			clean != rel || strings.HasPrefix(clean, "..") || strings.Contains(clean, "/") {
+		if f.Mode()&os.ModeSymlink != 0 || !folder && f.Mode().IsDir() || strings.Contains(f.Name, `\`) ||
+			path.IsAbs(f.Name) || clean != rel || clean == ".." || strings.HasPrefix(clean, "../") ||
+			!code && strings.Contains(clean, "/") {
 			_ = os.RemoveAll(tmp)
-			return "", "a file in it points outside its folder"
+			return "", kind, "a file in it points outside its folder"
 		}
-		if total += int64(f.UncompressedSize64); total > zipUnpacked {
-			_ = os.RemoveAll(tmp)
-			return "", "it unpacks to over 2 MB"
+		if folder {
+			continue // folders are made with their files
 		}
-		if err := writeEntry(f, filepath.Join(tmp, clean)); err != nil {
+		if total += int64(f.UncompressedSize64); total > unpacked {
 			_ = os.RemoveAll(tmp)
-			return "", "it can't be unpacked"
+			if code {
+				return "", kind, "it unpacks to over 60 MB"
+			}
+			return "", kind, "it unpacks to over 2 MB"
+		}
+		if err := writeEntry(f, filepath.Join(tmp, clean), unpacked); err != nil {
+			_ = os.RemoveAll(tmp)
+			return "", kind, "it can't be unpacked"
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil || os.Rename(tmp, dest) != nil {
 		_ = os.RemoveAll(tmp)
-		return "", "it can't be unpacked"
+		return "", kind, "it can't be unpacked"
 	}
-	return dest, ""
+	return dest, kind, ""
 }
 
-func writeEntry(f *zip.File, to string) error {
+// zipKind is the kind its plugin.json names ("" when it has none or it can't be read).
+func zipKind(zr *zip.Reader, prefix string) string {
+	for _, f := range zr.File {
+		if f.Name != prefix+"plugin.json" {
+			continue
+		}
+		r, err := f.Open()
+		if err != nil {
+			return ""
+		}
+		defer r.Close()
+		var head struct {
+			Kind string `json:"kind"`
+		}
+		_ = json.NewDecoder(io.LimitReader(r, skillFileMax)).Decode(&head)
+		return head.Kind
+	}
+	return ""
+}
+
+func writeEntry(f *zip.File, to string, most int64) error {
 	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 		return err
 	}
@@ -237,7 +276,10 @@ func writeEntry(f *zip.File, to string) error {
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(w, io.LimitReader(r, zipUnpacked+1))
+	n, err := io.Copy(w, io.LimitReader(r, most+1))
+	if err == nil && n > most { // a size its header understated
+		err = errors.New("over the unpacked limit")
+	}
 	return cmp.Or(err, w.Close())
 }
 
@@ -283,8 +325,8 @@ func (s *Service) readManifests(ctx context.Context) (map[string]foundPlugin, []
 					log.Printf("plugin %s skipped: not a plugin's name", e.Name())
 					continue
 				}
-				if dir, why := unzip(full); why != "" {
-					found, ok = blocked(name, "yours", full, "", why), true
+				if dir, kind, why := unzip(full); why != "" {
+					found, ok = blocked(name, "yours", full, kind, why), true
 				} else {
 					found, ok = s.readPlugin(ctx, dir, "yours")
 				}
@@ -314,6 +356,13 @@ func (s *Service) readManifests(ctx context.Context) (map[string]foundPlugin, []
 				// API 1.67: a plugin that starts itself runs the built-in's command (the runner takes the built-in
 				// folder first): your copy is never used, so a dropped folder can't swap the command under one that is on
 				why := "Can't replace a built-in that starts itself; using built in"
+				found.Problem = &why
+				out[found.M.Name] = found
+			case mine.Origin == "yours" && mine.Blocked == "" && mine.M.Kind == "code-styles" && found.M.Kind == "code-styles" &&
+				mine.M.Version == found.M.Version:
+				// API 1.137: a style is named <pack>/<name>@<version>, so yours must be a new version to replace it (the
+				// workspace reads the built-in for that version)
+				why := "Your copy has the built-in's version " + found.M.Version + "; give it a new one; using built in"
 				found.Problem = &why
 				out[found.M.Name] = found
 			case mine.Origin == "yours" && mine.Blocked != "":

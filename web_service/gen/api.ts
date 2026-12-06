@@ -787,7 +787,8 @@ export interface paths {
          *     code shot that failed at step `render` (else 409 `Not a failed render`): queued again as its next attempt,
          *     the chunks already stored kept.
          *     `fix` on a code shot that failed while it was written and kept its page (`Run.code.kept`: `Token budget
-         *     spent`) makes a new shot from that page with `note` as its change (202: the new run; plan 59 phase 4).
+         *     spent`, from phase 5 a `Page error: …` too) makes a new shot from that page with `note` as its change (202: the
+         *     new run; plan 59 phase 4).
          */
         post: operations["studioCodeGo"];
         delete?: never;
@@ -5928,7 +5929,7 @@ export interface components {
                 done: number;
                 of: number;
             };
-            /** @description plan 59 phase 4: a shot that failed while it was written kept its page (Token budget spent): {action: fix, note} makes a new shot from it; absent otherwise */
+            /** @description plan 59 phase 4: a shot that failed while it was written kept its page (Token budget spent; from phase 5 a page error too): {action: fix, note} makes a new shot from it; absent otherwise */
             kept?: boolean;
         };
         CodeStill: {
@@ -6363,6 +6364,8 @@ export interface components {
                 /** @description a list of lines (credits): at most this many */
                 rows?: number;
             }[];
+            /** @description plan 59 phase 5: the style's own Stills first default (its manifest's); absent: on for 3d and shots over 20 s */
+            stills_first?: boolean;
         };
         CodeStyleList: {
             styles: components["schemas"]["CodeStyle"][];
@@ -8235,7 +8238,7 @@ export interface components {
             title: string;
             version: string;
             /**
-             * @description from 1.64 skill; from 1.137 code-styles (not listed by GET …/admin/plugins until plan 59 phase 5; PUT turns it on or off)
+             * @description from 1.64 skill; from 1.137 code-styles (a pack of code shot styles: `licence` and `styles`; status on or off)
              * @enum {string}
              */
             kind: "model-provider" | "assistant-tools" | "skill" | "code-styles";
@@ -8306,6 +8309,17 @@ export interface components {
             takes?: boolean;
             /** @description from 1.70: what it needs on its host, as its manifest says (`ffmpeg (brew install ffmpeg)`) */
             needs?: string;
+            /** @description from 1.137, a code-styles pack's licence */
+            licence?: string;
+            /** @description from 1.137, a code-styles pack's styles in its order (absent while it can't be read) */
+            styles?: {
+                name: string;
+                title: string;
+                /** @enum {string} */
+                dim: "2d" | "3d";
+                /** @description its thumb (16:9 WebP, 480 px); absent when it could not be stored */
+                thumb_url?: components["schemas"]["SignedUrl"];
+            }[];
             /** Format: date-time */
             updated_at: string;
         };

@@ -226,6 +226,8 @@ type CodeStyle struct {
 	Options  []map[string]any `json:"options"`
 	Inputs   []CodeStyleInput `json:"inputs"`
 	Texts    []CodeStyleText  `json:"texts"`
+	// StillsFirst is the style's own default (absent: on for 3D and shots over 20 s; plan 59 phase 5)
+	StillsFirst *bool `json:"stills_first,omitempty"`
 }
 
 // CodeStyleList is GET /code/styles.

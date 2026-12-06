@@ -257,8 +257,8 @@ func TestMagicDirectorIsAlwaysOn(t *testing.T) {
 	}
 }
 
-// API 1.137: the built-in code-styles pack is on from its first scan, an admin's off holds over a rescan, and it is not
-// a row of the Plugins page until plan 59 phase 5.
+// API 1.137: the built-in code-styles pack is on from its first scan, an admin's off holds over a rescan, and its row on
+// the Plugins page carries its licence and its styles with their thumbs (plan 59 phase 5).
 func TestCodeStylesPackOnFromItsFirstScan(t *testing.T) {
 	e := setup(t)
 	e.service.SetPluginDirs([]string{"../../plugins"})
@@ -281,10 +281,17 @@ func TestCodeStylesPackOnFromItsFirstScan(t *testing.T) {
 	if !enabled() {
 		t.Fatal("not on from its first scan")
 	}
+	var row map[string]any
 	for _, p := range e.call(admin, "GET", "/v1/studio/admin/plugins", nil, 200)["plugins"].([]any) {
 		if p.(map[string]any)["name"] == "code-styles" {
-			t.Fatal("listed before phase 5")
+			row = p.(map[string]any)
 		}
+	}
+	if row == nil || row["status"] != "on" || row["licence"] != "Apache-2.0" || len(row["styles"].([]any)) != 5 {
+		t.Fatal("its row:", row)
+	}
+	if st := row["styles"].([]any)[3].(map[string]any); st["name"] != "foldstage" || st["dim"] != "3d" || st["thumb_url"] == nil {
+		t.Fatal("a style:", st)
 	}
 	if got := e.call(admin, "PUT", "/v1/studio/admin/plugins/code-styles", map[string]any{"enabled": false}, 200); got["status"] != "off" {
 		t.Fatal(got)

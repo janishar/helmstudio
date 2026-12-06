@@ -57,19 +57,40 @@ def meta_path(run_id: str) -> Path:
     return config.WORK / ".meta" / f"{run_id}.json"
 
 
-def style_of(ref: dict) -> tuple[Path, dict]:
-    """The style's folder and its manifest entry from a code-styles pack of that version, else Refused."""
+PACK_FILES, PACK_BYTES = 400, 60 << 20  # a style pack's limits (studio's scan refuses bigger ones first)
+
+
+def _zip_pack(path: Path) -> tuple[dict, str] | None:
+    """A .zip pack of yours: its plugin.json and the top folder its entries sit in ("" or "<name>/"), else None."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+            top = f"{path.stem}/" if f"{path.stem}/plugin.json" in names else ""
+            return json.loads(z.read(top + "plugin.json")[: 64 << 10]), top
+    except OSError, KeyError, ValueError, zipfile.BadZipFile:
+        return None
+
+
+def style_of(ref: dict) -> tuple[Path, str | None, dict]:
+    """The style's source and manifest entry from a code-styles pack of that version, else Refused: (folder, None,
+    style) for a folder, (zip, top folder, style) for a .zip of yours. Built-in packs first, then yours (studio never
+    uses a pack of yours that has a built-in's name and version; a folder of yours before its .zip, as studio reads
+    them)."""
     for root in config.PLUGINS:
-        m = root / ref["pack"] / "plugin.json"
-        try:
-            pack = json.loads(m.read_text())
-        except OSError, ValueError:
-            continue
-        if pack.get("kind") != "code-styles" or pack.get("version") != ref["version"]:
-            continue
-        for st in pack.get("styles", []):
-            if st["name"] == ref["name"]:
-                return m.parent / "styles" / ref["name"], st
+        for src in (root / ref["pack"], root / f"{ref['pack']}.zip"):
+            if src.suffix == ".zip":
+                got = _zip_pack(src) if src.is_file() else None
+                pack, top = got if got else (None, None)
+            else:
+                try:
+                    pack, top = json.loads((src / "plugin.json").read_text()), None
+                except OSError, ValueError:
+                    pack = None
+            if not pack or pack.get("kind") != "code-styles" or pack.get("version") != ref["version"]:
+                continue
+            for st in pack.get("styles", []):
+                if st["name"] == ref["name"]:
+                    return (src if top is not None else src / "styles" / ref["name"]), top, st
     raise Refused(f"No style {ref['pack']}/{ref['name']}@{ref['version']}")
 
 
@@ -110,14 +131,15 @@ class Workspace:
         if "from_bundle" in req:
             mine(req["from_bundle"], f"u/{owner}/code/")
         try:
-            folder, style = style_of(req["style"])
+            folder, top, style = style_of(req["style"])
         except Refused:
             if "from_bundle" not in req:
                 raise
-            folder, style = None, None  # a re-render whose pack version is gone: the bundle's manifest says (fill)
+            # a re-render whose pack version is gone: the bundle's manifest says (fill)
+            folder = top = style = None
         root = Path((await agent_client.call("open", run_id=run))["path"])
         try:
-            inputs, style = await self.fill(req, root, folder, style)
+            inputs, style = await self.fill(req, root, (folder, top), style)
         except BaseException:
             await agent_client.call("drop", run_id=run)  # half made: its slot is free again
             raise
@@ -140,7 +162,7 @@ class Workspace:
         await agent_client.call("own", run_id=run)
         return await self.list(req, meta, root)
 
-    async def fill(self, req: dict, root: Path, folder: Path | None, style: dict | None) -> tuple[list[dict], dict]:
+    async def fill(self, req: dict, root: Path, src: tuple, style: dict | None) -> tuple[list[dict], dict]:
         """A new job folder: the style's starter (or an earlier bundle), three.js for 3D, the input takes; with the
         style (None: an earlier bundle's, read from its manifest)."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -150,7 +172,7 @@ class Workspace:
                 if style is None:
                     style = await asyncio.to_thread(bundle_style, Path(tmp) / "b.zip")
             else:
-                await asyncio.to_thread(starter, folder, root)
+                await asyncio.to_thread(starter, *src, req["style"]["name"], root)
             if style["dim"] == "3d":
                 await asyncio.to_thread(files.write_from, root, "lib/three.module.min.js", Path(config.THREE))
             inputs = []
@@ -302,12 +324,28 @@ def bundle_style(zip_path: Path) -> dict:
         raise Refused("Bundle broken: no manifest") from None
 
 
-def starter(folder: Path, root: Path) -> None:
-    """The style's files into the job folder (its thumb left out; a pack holds no links: contracts check)."""
-    for f in sorted(folder.rglob("*")):
-        rel = f.relative_to(folder).as_posix()
-        if f.is_file() and not f.is_symlink() and rel != "thumb.webp":
-            files.write_from(root, rel, f)
+def starter(src: Path, top: str | None, name: str, root: Path) -> None:
+    """The style's files into the job folder, its thumb left out: from its folder (a pack holds no links: studio's
+    scan and the contracts check), or from a .zip of yours (styles/<name>/ entries only: plain paths, no links, within
+    the pack's limits)."""
+    if top is None:
+        for f in sorted(src.rglob("*")):
+            rel = f.relative_to(src).as_posix()
+            if f.is_file() and not f.is_symlink() and rel != "thumb.webp":
+                files.write_from(root, rel, f)
+        return
+    prefix = f"{top}styles/{name}/"
+    with zipfile.ZipFile(src) as z:
+        infos = z.infolist()
+        if len(infos) > PACK_FILES + 1 or sum(i.file_size for i in infos) > PACK_BYTES:
+            raise Refused("Style pack over 400 files or 60 MB")
+        for i in infos:
+            if i.is_dir() or not i.filename.startswith(prefix) or i.filename == prefix + "thumb.webp":
+                continue
+            if (i.external_attr >> 16) & 0o170000 == 0o120000:
+                raise Refused(f"Link in the style pack: {i.filename}")
+            with z.open(i) as f:
+                files.write(root, files.plain(i.filename[len(prefix) :]), f.read(PACK_BYTES + 1))
 
 
 def unpack(zip_path: Path, root: Path) -> None:

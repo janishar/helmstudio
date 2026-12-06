@@ -21,9 +21,9 @@ services:
       S3_SECRET_ACCESS_KEY_FILE: /run/secrets/s3_code_secret_access_key
     secrets: [nats_code_url, s3_code_access_key_id, s3_code_secret_access_key]
     networks: [code-net]
-    # the work volume (shared with code-exec) and the built-in style packs (plugins/, read-only; ~/.helm/plugins in
-    # plan 59 phase 5)
-    volumes: [code-work:/work, ../plugins:/plugins:ro]
+    # the work volume (shared with code-exec) and the style packs, read-only: built in (plugins/) and yours
+    # (~/.helm/plugins, as studio mounts it; plan 59 phase 5)
+    volumes: [code-work:/work, ../plugins:/plugins:ro, "${HELM_HOME:-~/.helm}/plugins:/helm-plugins:ro"]
     read_only: true
     tmpfs: ["/tmp:size=512m"]                         # a bundle while it is zipped and sent (at most 200 MB)
     cap_drop: [ALL]

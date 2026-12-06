@@ -9,6 +9,11 @@ with all the locks and with the route rules, the WebRTC script or every launch f
 Caps: an endless render(t), READY never set, an error at load, ArrayBuffers grown before READY (the memory watch). A
 resumed attempt draws only the chunk the store lacks. A forged bundle is refused.
 
+Style goldens (plan 59 phase 5): each built-in style's starter page (plugins/code-styles) with sample texts, against
+its kept frames (MAD under 1.0); a 3D style twice in one layout gives the same frames (Metal). Its 3D bundles carry
+three.js as the workspace packs it: tests/code/lib/three.module.min.js, three 0.187.0's core bundled into one module
+(MIT, its licence comment kept), the file code_service's image builds.
+
 `python tests/test_code_render.py` writes the goldens again (look at them first)."""
 
 import hashlib
@@ -30,13 +35,22 @@ pytestmark = pytest.mark.skipif(
     reason="the headless shell (make code-render) on a Mac")  # fmt: skip
 
 import numpy as np
-from codeshot import RUN, Ctx, bundle, frames, manifest, page, params, put_bundle
+from codeshot import PAGES, RUN, Ctx, bundle, frames, manifest, page, params, put_bundle
 from PIL import Image
 
 from core.graph import RunError
 from packs.code import code
 
 GOLDEN = Path(__file__).parent / "golden/code"
+STYLES = Path(__file__).parents[2] / "plugins/code-styles/styles"
+# the built-in styles with sample texts and options (the goldens' bundles)
+STYLE_SHOTS = {
+    "cutline": ("2d", {"title": "North Pier", "credits": ["Story: Ana Ruiz", "Music: Teo Lind"]}, {}),
+    "brushtale": ("2d", {"title": "The River Keeper", "narration": ["The river remembers every boat."]}, {}),
+    "hand-crank": ("2d", {"title": "The Cake", "cards": ["Not my cake!"]}, {"wear": 0.6}),
+    "foldstage": ("3d", {"title": "The Last Lamp", "captions": ["Every night she climbed."]}, {"scheme": "Harbour"}),
+    "tabletop": ("3d", {"place": "Porto Lume"}, {"time": "Dusk"}),
+}
 SAMPLES = (0, 47, 95)  # the frames kept, at 160x90
 RUN2 = "3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b36"
 
@@ -238,6 +252,34 @@ def test_a_normal_page_stays_under_that_limit(monkeypatch):
     shoot("2d.html", workers=1)
 
 
+def style_bundle(name: str) -> tuple[dict, dict]:
+    """A built-in style's starter as the workspace packs it (no guide, no thumb; three.js for 3D) and its manifest."""
+    dim, texts, options = STYLE_SHOTS[name]
+    folder = STYLES / name
+    files = {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*"))
+             if p.is_file() and p.name not in ("GUIDE.md", "thumb.webp")}  # fmt: skip
+    if dim == "3d":
+        files["lib/three.module.min.js"] = (PAGES / "lib/three.module.min.js").read_bytes()
+    m = manifest(files, dim=dim, texts=texts, options=options,
+                 style={"pack": "code-styles", "name": name, "version": "1.0.0"})  # fmt: skip
+    return files, m
+
+
+@pytest.mark.parametrize("name", list(STYLE_SHOTS))
+def test_each_built_in_style_matches_its_golden(name):
+    files, m = style_bundle(name)
+    one, ctx = shoot(name, workers=1, files=files, m=m)
+    got = frames(one)
+    assert len(got) == 96 and not any("error" in str(e).lower() for e in ctx.events)
+    for i, want in zip(SAMPLES, golden(f"style-{name}"), strict=True):
+        assert mad(got[i], want) < 1.0
+    if m["dim"] == "3d":  # Metal: the same layout again gives the same frames
+        two, _ = shoot(name, run_id=RUN2, workers=1, files=files, m=m)
+        assert [hashlib.sha256(f.tobytes()).hexdigest() for f in frames(one, (1280, 720))] == [
+            hashlib.sha256(f.tobytes()).hexdigest() for f in frames(two, (1280, 720))
+        ]
+
+
 def test_a_bundle_whose_file_changed_is_refused():
     files = page("2d.html")
     m = manifest(files)
@@ -264,3 +306,10 @@ if __name__ == "__main__":  # write the goldens again
         for j, i in enumerate(picks):
             Image.fromarray(got[i]).save(GOLDEN / f"{name}.{SAMPLES[j]}.png")
         print(name, json.dumps([hashlib.sha256(got[i].tobytes()).hexdigest()[:12] for i in picks]))
+    for name in STYLE_SHOTS:
+        files, m = style_bundle(name)
+        shot, _ = shoot(name, workers=1, files=files, m=m)
+        got = frames(shot)
+        for i in SAMPLES:
+            Image.fromarray(got[i]).save(GOLDEN / f"style-{name}.{i}.png")
+        print("style", name)
