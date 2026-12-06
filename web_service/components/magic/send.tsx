@@ -212,7 +212,7 @@ export function SendButton({
     <>
       <button
         type="button"
-        className="chip bevel h-12 w-12 justify-center rounded-xl bg-s4 px-0"
+        className="chip bevel h-9 w-9 justify-center rounded-[10px] bg-s4 px-0"
         disabled={!sends}
         aria-label={current ? "Open in Timeline" : "Send to Timeline"}
         title={
@@ -299,7 +299,7 @@ export function ExportButton({
     <>
       <button
         type="button"
-        className="key flex h-12 flex-col items-center justify-center gap-px rounded-xl px-5 text-sm"
+        className="key flex h-9 flex-col items-center justify-center rounded-[10px] px-4 text-sm leading-tight"
         disabled={!sends || line !== null}
         title={sends ? undefined : "Exports need a board in studio"}
         onClick={() => void go()}
