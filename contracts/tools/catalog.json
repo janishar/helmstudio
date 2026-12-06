@@ -8975,8 +8975,8 @@
       }
     },
     "send_to_timeline": {
-      "description": "Send the board as it is to the Timeline as a new sequence (shots on V1, lines and music on audio tracks, fades and wipes baked), after the user's Yes on the card. Baking ones answer 202: await nothing, the sends list shows it.",
-      "mcp_description": "Send the board as it is to the Timeline as a new sequence (shots on V1, lines and music on audio tracks, fades and wipes baked). No card over MCP: it sends at once; the answer has the plan (what went, the bakes). With bakes the sequence comes when they finish.",
+      "description": "Send the board as it is to the Timeline (shots on V1, lines and music on audio tracks, fades and wipes baked), after the user's Yes on the card: a new sequence, or its last send again if the board is unchanged. Baking: 202, await nothing.",
+      "mcp_description": "Send the board as it is to the Timeline (shots on V1, lines and music on audio tracks, fades and wipes baked): a new sequence, or its last send again if the board is unchanged. No card over MCP; the answer has the plan. With bakes the sequence comes when they finish.",
       "surfaces": [
         "assistant",
         "mcp"

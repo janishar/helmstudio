@@ -56,6 +56,7 @@ import {
   MorphDialog,
   ExportButton,
   SendButton,
+  currentSend,
   SendToast,
   SendsChip,
   useSends,
@@ -925,6 +926,7 @@ function Editor({ board }: { board: Board }) {
           <SendButton
             doc={doc}
             sends={board.sends}
+            current={currentSend(sendsList.list, board.revision)}
             onSent={(s) => {
               setSent(s);
               sendsList.reload();

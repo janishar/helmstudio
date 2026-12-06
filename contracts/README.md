@@ -5174,6 +5174,11 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
   export (ffmpeg)` when it needs bakes and no env can run them, `This board is still sending; wait for it.` while a
   send of the board bakes; 422 `Nothing to send: add a shot with a take first.` (no shot or sound with a take).
   The name is `<board> · send <n>` (n counts the board's sends), or `name`; its session as the Timeline's own.
+  **From 1.141** (alpha.11, owner 2026-12-07: "send to timeline creeate timeline sequence if not exists else take to
+  that sequence") a send of a board that has not changed since a listed send (the same `revision`; that send `done`
+  with its sequence not deleted, or `baking`) answers that send again, 200, with nothing made: one sequence per board
+  revision, never overwritten. The web's Send to Timeline opens it; Magic's Export exports it (the Timeline's Export
+  dialog over the board). The 409 `This board is still sending` is then only for a send of an older revision baking.
 - **The doc builder** (`studio_service/api/magic` `BuildSend`, a pure function of the document, its takes and
   statuses): the board's first `shots` lane goes on V1 in time, each block's shown take (pinned, else latest): a
   video from its start for the block's length (a take shorter than its block leaves the rest an empty slot, with a

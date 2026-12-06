@@ -4078,11 +4078,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * From 1.82: send the board to the Timeline as a new sequence (a dry run answers what goes)
-         * @description contracts/README.md, Magic: Send to Timeline. Always a new sequence, built from the board at `revision`: the
+         * From 1.82: send the board to the Timeline as a new sequence (a dry run answers what goes; 1.141: an unchanged board's send again)
+         * @description contracts/README.md, Magic: Send to Timeline. A new sequence, built from the board at `revision`: the
          *     first Shots lane on V1, voice, music and sound on audio tracks linked to their shots, cut and dissolve as the
          *     Timeline's, fade, wipe and lane fades baked (and effects into their shot's clip), a morph as its own clip.
-         *     `dry_run: true`: 200 with the plan only, nothing stored. Without bakes: 201 with the send and its sequence; with
+         *     `dry_run: true`: 200 with the plan only, nothing stored. From 1.141 a listed send of this same revision (done
+         *     with its sequence still there, or baking) is answered again, 200, never a second sequence. Without bakes: 201 with the send and its sequence; with
          *     bakes: 202 with the send `baking` and its media jobs (kind `bake`), the sequence made when the last one
          *     succeeds. 409 `You have 100 sequences; delete some first.` (the Timeline's), 409 when `revision` is not the
          *     current one, 409 `no live host can export (ffmpeg)` when bakes are needed and no env can run them, 409 `This
@@ -18458,7 +18459,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description the dry run's plan */
+            /** @description the dry run's plan, or (1.141) this revision's send again */
             200: {
                 headers: {
                     [name: string]: unknown;

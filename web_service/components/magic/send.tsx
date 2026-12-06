@@ -11,8 +11,8 @@ import { ErrorNote, Modal } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { DissolveIcon, FadeIcon, KIND_NAME, MorphIcon } from "@/components/magic/icons";
 import { LENGTHS, joinMenu, sendMenu, type Act } from "@/components/magic/menus";
-import { api, ApiError, message, ok, type S } from "@/lib/api";
-import { is916, lastPreset } from "@/lib/export-settings";
+import { api, ApiError, getTimeline, message, ok, type S } from "@/lib/api";
+import { Export } from "@/components/timeline/dialogs";
 import {
   joins,
   secs,
@@ -186,15 +186,25 @@ function cutsOf(d: Doc): number {
   return shots ? joins(d, shots.id).filter((j) => j.kind === "cut" && j.between).length : 0;
 }
 
-/** Send to Timeline: the icon button beside Export (the Timeline rail's icon) and its dialog. `onSent` gets the send
- * it made. */
+/** The board's own sequence: its listed send of `revision` (the board unchanged since), done with its sequence still
+ * there. Send to Timeline opens it; a send at this revision gets it back from studio (API 1.141). */
+export function currentSend(list: Send[], revision: number): Send | undefined {
+  return list.find(
+    (s) => s.revision === revision && s.status === "done" && s.timeline_id && !s.timeline_gone,
+  );
+}
+
+/** Send to Timeline: the icon button beside Export (the Timeline rail's icon). The board unchanged since a send: opens
+ * that sequence; else its dialog (a new sequence). `onSent` gets the send it made. */
 export function SendButton({
   doc,
   sends,
+  current,
   onSent,
 }: {
   doc: Doc;
   sends: SendApi | null;
+  current?: Send;
   onSent: (s: Send) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -204,9 +214,17 @@ export function SendButton({
         type="button"
         className="chip bevel h-12 w-12 justify-center rounded-xl bg-s4 px-0"
         disabled={!sends}
-        aria-label="Send to Timeline"
-        title={sends ? "Send to Timeline (a new sequence)" : "Sends need a board in studio"}
-        onClick={() => setOpen(true)}
+        aria-label={current ? "Open in Timeline" : "Send to Timeline"}
+        title={
+          sends
+            ? current
+              ? `Open in Timeline · ${current.name}`
+              : "Send to Timeline"
+            : "Sends need a board in studio"
+        }
+        onClick={() =>
+          current ? window.location.assign(timelineHref(current.timeline_id!)) : setOpen(true)
+        }
       >
         <Clapperboard size={18} aria-hidden />
       </button>
@@ -226,17 +244,15 @@ export function SendButton({
   );
 }
 
-type Job = S<"MediaJob">;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Export in one step: a send with studio's name (a new sequence), its bakes waited for, then the Timeline's export
- * with its defaults (the current revision, the automatic host, stream copy or re-encode as its plan decides).
- * `say` gets each step's line; it ends with the job ended (succeeded, failed or cancelled). */
-export async function exportBoard(
+/** The board's sequence for Export: a send with studio's name, which studio answers with the board's current send
+ * when the board has not changed since (API 1.141), its bakes waited for. `say` gets each step's line. */
+export async function boardSequence(
   sends: SendApi,
   say: (line: string) => void,
   onSent: (s: Send) => void = () => undefined,
-): Promise<{ send: Send; job: Job }> {
+): Promise<Send> {
   say("sending");
   let s = await sends.send();
   onSent(s);
@@ -251,50 +267,11 @@ export async function exportBoard(
   if (s.status === "failed" || !s.timeline_id)
     throw new Error(`Not sent${s.failure ? `: ${s.failure}` : ""}`);
   onSent(s);
-  const path = { params: { path: { timeline_id: s.timeline_id } } };
-  say("planning");
-  // the last preset (alpha.11 row 10); Reel only when the new sequence is 9:16
-  let preset = lastPreset({ width: 9, height: 16 });
-  if (
-    preset === "reel" &&
-    !is916((await ok(api.GET("/v1/studio/timelines/{timeline_id}", path))).target)
-  )
-    preset = "match";
-  const settings = { preset };
-  const plan = await ok(
-    api.POST("/v1/studio/timelines/{timeline_id}/export/plan", { ...path, body: { settings } }),
-  );
-  // a blocked plan: the export's 409 says why (the plan's first reason); API 1.124: shots below the canvas are
-  // upscaled first (Upscale them first, on by default)
-  const up = (plan.below_canvas?.length ?? 0) > 0;
-  let job = await ok(
-    api.POST("/v1/studio/timelines/{timeline_id}/export", {
-      ...path,
-      body: {
-        revision: plan.revision,
-        settings,
-        ...(up ? { upscale: { model: "3b" as const } } : {}),
-      },
-    }),
-  );
-  while (job.status === "queued" || job.status === "running") {
-    say(
-      job.upscale?.waiting
-        ? `upscaling ${job.upscale.runs.length}`
-        : job.progress
-          ? `frame ${job.progress.frames} / ${job.progress.total}`
-          : job.status,
-    );
-    await wait(1000);
-    const jid = job.id;
-    job = await ok(
-      api.GET("/v1/studio/media-jobs/{job_id}", { params: { path: { job_id: jid } } }),
-    );
-  }
-  return { send: s, job };
+  return s;
 }
 
-/** Export (the header's key): send, then export; its line follows the steps, a toast says how it ended. */
+/** Export (the header's key): the board's sequence (sent first when the board changed), then the Timeline's Export
+ * dialog over the board (alpha.11 row 30). */
 export function ExportButton({
   sends,
   onSent,
@@ -303,27 +280,17 @@ export function ExportButton({
   onSent: (s: Send) => void;
 }) {
   const [line, setLine] = useState<string | null>(null);
-  const [end, setEnd] = useState<{ text: string; timeline?: string; bad?: boolean } | null>(null);
+  const [tl, setTl] = useState<S<"Timeline"> | null>(null);
+  const [error, setError] = useState("");
   const go = async () => {
     if (!sends) return;
-    setEnd(null);
+    setError("");
     setLine("sending");
     try {
-      const { send, job } = await exportBoard(sends, setLine, onSent);
-      setEnd(
-        job.status === "succeeded"
-          ? { text: `Exported · ${send.name}`, timeline: send.timeline_id! }
-          : {
-              text:
-                job.status === "cancelled"
-                  ? `Export cancelled · ${send.name}`
-                  : `Export failed: ${job.failure?.detail ?? "the runner gave no reason"}`,
-              timeline: send.timeline_id!,
-              bad: true,
-            },
-      );
+      const s = await boardSequence(sends, setLine, onSent);
+      setTl(await getTimeline(s.timeline_id!));
     } catch (e) {
-      setEnd({ text: message(e), bad: true });
+      setError(message(e));
     } finally {
       setLine(null);
     }
@@ -334,12 +301,12 @@ export function ExportButton({
         type="button"
         className="key flex h-12 flex-col items-center justify-center gap-px rounded-xl px-5 text-sm"
         disabled={!sends || line !== null}
-        title={sends ? "Sends to a new sequence, then exports" : "Exports need a board in studio"}
+        title={sends ? undefined : "Exports need a board in studio"}
         onClick={() => void go()}
       >
         <span className="flex items-center gap-1.5">
           <Download size={14} aria-hidden className="max-md:hidden" />
-          {line === null ? "Export" : "Exporting…"}
+          Export
         </span>
         {line !== null && (
           <small
@@ -350,25 +317,18 @@ export function ExportButton({
           </small>
         )}
       </button>
-      {end && (
+      {tl && <Export open tl={tl} onClose={() => setTl(null)} />}
+      {error && (
         <div
-          role={end.bad ? "alert" : "status"}
+          role="alert"
           className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
         >
-          <span className={`min-w-0 grow ${end.bad ? "text-bad" : ""}`}>{end.text}</span>
-          {end.timeline && (
-            <Link
-              className="chip bevel h-7 rounded-[9px] text-[12px]"
-              href={timelineHref(end.timeline)}
-            >
-              Open in Timeline
-            </Link>
-          )}
+          <span className="min-w-0 grow text-bad">{error}</span>
           <button
             type="button"
             className="chip h-7 rounded-[9px] text-[12px]"
             aria-label="Close"
-            onClick={() => setEnd(null)}
+            onClick={() => setError("")}
           >
             ×
           </button>

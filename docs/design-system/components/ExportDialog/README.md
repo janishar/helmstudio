@@ -33,6 +33,8 @@ first): one screen at 1440 × 900, nothing scrolls.
 - **Foot**: Cancel and Export (`a1`); the upscale time in `mono` at the left when it is on. Export disabled says why
   in its title.
 - **Export key** (Timeline): second line "<preset> · <plan line>" ("YouTube 1080p · re-encode", "Match sequence ·
-  stream copy"); Magic: "<preset> · new sequence".
+  stream copy").
+- **Magic's Export key** (owner, 2026-12-07): opens this same dialog over the board, on the board's sequence (its
+  send at this revision, else sent first); while it gets it, the key's second line is "sending" or "baking 1/2".
 
 No right-click menu: nothing new to act on.

@@ -1,6 +1,6 @@
 """Magic: Send to Timeline (API 1.82, plan 39 phase G; contracts/README.md "Magic: Send to Timeline"): through Kong
 in fake mode, two shots run into takes, a dry run's plan (what goes, nothing stored), a send with no bakes (201, the
-new sequence at once, the shots on V1 in order), a send with a wipe (202, one bake media job on the fake runner's
+new sequence at once, the shots on V1 in order; sent again unchanged: the same send, 200), a send with a wipe (202, one bake media job on the fake runner's
 ffmpeg, the sequence made when it is in: the baked clip between the shots, its take source bake), the sends list
 with each revision, Remove from list (the sequence stays), and user B 404 on another user's board's send, sends and
 remove. Every JSON answer is checked against openapi.yaml with CONTRACT_SCHEMAS=1. No GPU."""
@@ -68,6 +68,9 @@ def test_a_board_is_sent_as_a_new_sequence(api, api_b):
     blocks = {x["id"]: x for x in board["doc"]["blocks"]}
     assert takes == [blocks["s1"]["takes"][-1], blocks["s2"]["takes"][-1]]
     assert seq["name"] == "Tide · send 1" and seq["frames"] == 48
+    # API 1.141: the board unchanged, the same send again (200), no second sequence
+    again = ok(api.post(f"{base}/send", json={"revision": rev}), 200)["send"]
+    assert again["id"] == sent["id"] and again["timeline_id"] == sent["timeline_id"]
 
     # a wipe: baked by a media job, the sequence once it is in
     edited = ok(

@@ -8,7 +8,6 @@ import fixture from "../../../contracts/fixtures/http/Timeline.valid.json";
 import cases from "../../../contracts/fixtures/timelines/plan.settings.json";
 import { api, type S } from "@/lib/api";
 import { Export } from "@/components/timeline/dialogs";
-import { exportBoard, type SendApi } from "@/components/magic/send";
 import { bytes, hostsFor, lastPreset, mbps, savePreset, sizeOf } from "@/lib/export-settings";
 
 beforeAll(() => {
@@ -297,37 +296,5 @@ describe("export settings maths", () => {
     savePreset("reel");
     expect(lastPreset({ width: 1920, height: 1080 })).toBe("match");
     expect(lastPreset({ width: 1080, height: 1920 })).toBe("reel");
-  });
-});
-
-describe("Magic's Export: one click with the last preset", () => {
-  it("sends the last preset; Reel on a sequence that is not 9:16 exports as Match", async () => {
-    savePreset("reel");
-    const sends = {
-      key: "b1",
-      send: async () => ({
-        id: "s1",
-        name: "B",
-        revision: 3,
-        bakes: 0,
-        failure: null,
-        status: "done",
-        timeline_id: TL.id,
-      }),
-      list: async () => [],
-    } as unknown as SendApi;
-    const posts: unknown[] = [];
-    vi.spyOn(api, "POST").mockImplementation(((path: string, init: { body: unknown }) => {
-      posts.push(init.body);
-      return path.endsWith("/plan")
-        ? reply({ revision: 7, blocked: [] })
-        : reply({ id: "j1", status: "succeeded" });
-    }) as never);
-    vi.spyOn(api, "GET").mockImplementation((() => reply(TL)) as never);
-    await exportBoard(sends, () => undefined);
-    expect(posts).toEqual([
-      { settings: { preset: "match" } },
-      { revision: 7, settings: { preset: "match" } },
-    ]);
   });
 });

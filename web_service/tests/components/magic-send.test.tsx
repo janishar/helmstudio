@@ -12,12 +12,13 @@ import {
   morphStatus,
   morphTake,
   when,
-  exportBoard,
+  boardSequence,
+  currentSend,
+  SendButton,
   type SendApi,
   type Send,
   type SendPlan,
 } from "@/components/magic/send";
-import { api } from "@/lib/api";
 import { joins, type Doc } from "@/lib/magic";
 import { sampleBoard } from "@/lib/magic-fixture";
 
@@ -194,8 +195,8 @@ describe("a morph", () => {
   });
 });
 
-describe("Export (one step)", () => {
-  it("sends with studio's name, waits out the bakes, exports the plan's revision and follows the job", async () => {
+describe("Export: the board's sequence", () => {
+  it("sends with studio's name and waits out the bakes", async () => {
     const base = { id: "s1", name: "Board · send 1", revision: 3, bakes: 1, failure: null };
     const sent: (string | undefined)[] = [];
     const sends = {
@@ -206,65 +207,53 @@ describe("Export (one step)", () => {
       ),
       list: async () => [{ ...base, status: "done", baked: 1, timeline_id: T1 }],
     } as unknown as SendApi;
-    const reply = (data: unknown) =>
-      Promise.resolve({ data, error: undefined, response: new Response(null, { status: 200 }) });
-    const posts: [string, unknown][] = [];
-    vi.spyOn(api, "POST").mockImplementation(((path: string, init: { body: unknown }) => {
-      posts.push([path, init.body]);
-      return path.endsWith("/plan")
-        ? reply({ revision: 7, blocked: [] })
-        : reply({ id: "j1", status: "queued" });
-    }) as never);
-    vi.spyOn(api, "GET").mockImplementation((() =>
-      reply({ id: "j1", status: "succeeded", take_id: T2 })) as never);
     const lines: string[] = [];
-    const { send, job } = await exportBoard(sends, (l) => lines.push(l));
+    const s = await boardSequence(sends, (l) => lines.push(l));
     expect(sent).toEqual([undefined]);
-    expect(send.timeline_id).toBe(T1);
-    expect(posts).toEqual([
-      ["/v1/studio/timelines/{timeline_id}/export/plan", { settings: { preset: "match" } }],
-      ["/v1/studio/timelines/{timeline_id}/export", { revision: 7, settings: { preset: "match" } }],
-    ]);
-    expect(job.status).toBe("succeeded");
-    expect(lines).toEqual(["sending", "baking 0/1", "planning", "queued"]);
-    vi.restoreAllMocks();
+    expect(s.timeline_id).toBe(T1);
+    expect(lines).toEqual(["sending", "baking 0/1"]);
   }, 10_000);
-  it("API 1.124: shots below the canvas are upscaled first (Upscale them first)", async () => {
+  it("a failed send says why", async () => {
     const sends = {
       key: "b1",
-      send: async () => ({
-        id: "s1",
-        name: "B",
-        revision: 3,
-        bakes: 0,
-        failure: null,
-        status: "done",
-        timeline_id: T1,
-      }),
-      list: async () => [],
+      send: async () => ({ id: "s1", status: "failed", failure: "a bake failed: boom" }),
     } as unknown as SendApi;
-    const reply = (data: unknown) =>
-      Promise.resolve({ data, error: undefined, response: new Response(null, { status: 200 }) });
-    const posts: [string, unknown][] = [];
-    vi.spyOn(api, "POST").mockImplementation(((path: string, init: { body: unknown }) => {
-      posts.push([path, init.body]);
-      return path.endsWith("/plan")
-        ? reply({ revision: 7, blocked: [], below_canvas: [{ clip: "a", seconds: 60 }] })
-        : reply({
-            id: "j1",
-            status: "queued",
-            upscale: { model: "3b", waiting: true, runs: [{ clip: "a", run_id: "r1" }] },
-          });
-    }) as never);
-    vi.spyOn(api, "GET").mockImplementation((() =>
-      reply({ id: "j1", status: "succeeded", take_id: T2 })) as never);
-    const lines: string[] = [];
-    await exportBoard(sends, (l) => lines.push(l));
-    expect(posts[1]).toEqual([
-      "/v1/studio/timelines/{timeline_id}/export",
-      { revision: 7, settings: { preset: "match" }, upscale: { model: "3b" } },
-    ]);
-    expect(lines).toContain("upscaling 1");
-    vi.restoreAllMocks();
-  }, 10_000);
+    await expect(boardSequence(sends, () => undefined)).rejects.toThrow(
+      "Not sent: a bake failed: boom",
+    );
+  });
+});
+
+describe("Send to Timeline: the board's current send", () => {
+  const s = (over: Partial<Send>) =>
+    ({
+      id: "s",
+      name: "B · send 1",
+      revision: 3,
+      status: "done",
+      timeline_id: T1,
+      timeline_gone: false,
+      ...over,
+    }) as Send;
+  it("is a done send of this revision with its sequence", () => {
+    expect(currentSend([s({ revision: 2, id: "old" }), s({})], 3)?.id).toBe("s");
+    expect(currentSend([s({})], 4)).toBeUndefined();
+    expect(currentSend([s({ status: "baking", timeline_id: null })], 3)).toBeUndefined();
+    expect(currentSend([s({ timeline_gone: true })], 3)).toBeUndefined();
+  });
+  it("opens it instead of the dialog", () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    render(
+      <SendButton
+        doc={sampleBoard().doc}
+        sends={{ key: "b1" } as SendApi}
+        current={s({})}
+        onSent={() => undefined}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open in Timeline" }));
+    expect(assign).toHaveBeenCalledWith(`/timeline?t=${T1}`);
+    vi.unstubAllGlobals();
+  });
 });

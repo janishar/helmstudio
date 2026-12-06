@@ -58,6 +58,10 @@ func TestMagicSend(t *testing.T) {
 	if sent["status"] != "done" || tlID == "" || sent["name"] != "Tide · send 1" {
 		t.Fatal(sent)
 	}
+	// the board unchanged: the same send again, no second sequence
+	if again := send(userA, map[string]any{"revision": rev}, 200)["send"].(map[string]any); again["id"] != sent["id"] {
+		t.Fatal(again)
+	}
 	tl := e.call(userA, "GET", "/v1/studio/timelines/"+tlID, nil, 200)
 	tracks := tl["tracks"].([]any)
 	v1 := tracks[0].(map[string]any)["clips"].([]any)
@@ -83,7 +87,8 @@ func TestMagicSend(t *testing.T) {
 	if job["kind"] != "bake" || job["send_id"] != sent["id"] {
 		t.Fatal(job)
 	}
-	if again := send(userA, map[string]any{"revision": rev}, 409); again["detail"] != "This board is still sending; wait for it." {
+	if again := send(userA, map[string]any{"revision": rev}, 200)["send"].(map[string]any); again["id"] != sent["id"] ||
+		again["status"] != "baking" {
 		t.Fatal(again)
 	}
 	_, msgs := e.relay()
