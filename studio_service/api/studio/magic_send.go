@@ -136,7 +136,7 @@ func bakeEstimate(ctx context.Context, tx pgx.Tx, ownerID string, bakes []magic.
 }
 
 // SendMagicBoard answers POST …/send: the plan (a dry run), the new sequence (201), the send baking (202), or this
-// revision's send again (200).
+// revision's send again (200, reused; a dry run too).
 func (s *Service) SendMagicBoard(ctx context.Context, caller common.Caller, id string, body *dto.MagicSendCreate) (dto.MagicSendResult, int, error) {
 	var out dto.MagicSendResult
 	code := 200
@@ -197,19 +197,17 @@ func (s *Service) SendMagicBoard(ctx context.Context, caller common.Caller, id s
 			plan.Host = &env.Host
 		}
 		out.Plan = plan
-		// a listed send of this revision (done with its sequence still there, or baking) is answered again (200): the
-		// board has not changed since, so never a second sequence for it (owner, 2026-12-07)
-		if !body.DryRun {
-			r, err := one[sendRow](ctx, tx, `SELECT `+sendCols+` FROM magic_sends s WHERE s.board_id = $1 AND s.revision = $2
-				AND s.removed_at IS NULL AND (s.status = 'baking' OR (s.status = 'done' AND EXISTS (SELECT 1 FROM timelines t
-				WHERE t.id = s.timeline_id AND t.deleted_at IS NULL))) ORDER BY s.made_at DESC, s.n DESC LIMIT 1`, row.ID, row.Revision)
-			if err == nil {
-				sd := r.dto()
-				out.Plan.Name, out.Send = r.Name, &sd
-				return nil
-			} else if !errors.Is(err, errNotFound) {
-				return err
-			}
+		// a listed send of this revision (done with its sequence still there, or baking) is answered again (200,
+		// `reused`), a dry run too: the board has not changed since, so never a second sequence for it (owner, 2026-12-07)
+		r, err := one[sendRow](ctx, tx, `SELECT `+sendCols+` FROM magic_sends s WHERE s.board_id = $1 AND s.revision = $2
+			AND s.removed_at IS NULL AND (s.status = 'baking' OR (s.status = 'done' AND EXISTS (SELECT 1 FROM timelines t
+			WHERE t.id = s.timeline_id AND t.deleted_at IS NULL))) ORDER BY s.made_at DESC, s.n DESC LIMIT 1`, row.ID, row.Revision)
+		if err == nil {
+			sd := r.dto()
+			out.Plan.Name, out.Send, out.Reused = r.Name, &sd, true
+			return nil
+		} else if !errors.Is(err, errNotFound) {
+			return err
 		}
 		if err := timelinesFull(ctx, tx, row.OwnerID); err != nil {
 			return err

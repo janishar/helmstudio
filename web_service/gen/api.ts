@@ -4083,7 +4083,8 @@ export interface paths {
          *     first Shots lane on V1, voice, music and sound on audio tracks linked to their shots, cut and dissolve as the
          *     Timeline's, fade, wipe and lane fades baked (and effects into their shot's clip), a morph as its own clip.
          *     `dry_run: true`: 200 with the plan only, nothing stored. From 1.141 a listed send of this same revision (done
-         *     with its sequence still there, or baking) is answered again, 200, never a second sequence. Without bakes: 201 with the send and its sequence; with
+         *     with its sequence still there, or baking) is answered again, 200, never a second sequence; from 1.143 with
+         *     `reused: true`, a dry run too (that send, never the 409 below). Without bakes: 201 with the send and its sequence; with
          *     bakes: 202 with the send `baking` and its media jobs (kind `bake`), the sequence made when the last one
          *     succeeds. 409 `You have 100 sequences; delete some first.` (the Timeline's), 409 when `revision` is not the
          *     current one, 409 `no live host can export (ffmpeg)` when bakes are needed and no env can run them, 409 `This
@@ -11526,8 +11527,13 @@ export interface components {
         };
         MagicSendResult: {
             plan: components["schemas"]["MagicSendPlan"];
-            /** @description absent on a dry run */
+            /** @description absent on a dry run, unless reused */
             send?: components["schemas"]["MagicSend"];
+            /**
+             * @description from 1.143: `send` is this revision's listed send, answered again (a dry run too); nothing made
+             * @constant
+             */
+            reused?: true;
         };
         MagicSendList: {
             sends: components["schemas"]["MagicSend"][];
@@ -18469,7 +18475,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description the dry run's plan, or (1.141) this revision's send again */
+            /** @description the dry run's plan, or (1.141) this revision's send again (1.143: `reused`, a dry run too) */
             200: {
                 headers: {
                     [name: string]: unknown;

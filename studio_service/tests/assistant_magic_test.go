@@ -243,6 +243,11 @@ func TestAssistantMagic(t *testing.T) {
 	if l := e.call(userA, "GET", base+"/sends", nil, 200)["sends"].([]any); len(l) != 1 {
 		t.Fatal(l)
 	}
+	// 1.143: asked again, the board unchanged: that send, no card
+	if again := ask(userA, fresh(), "send_to_timeline", false, map[string]any{"board_id": id, "revision": 3}); again.Preview != nil ||
+		asMap(again.Result)["summary"] != "Already sent: "+asMap(s0)["name"].(string) || asMap(again.Result)["timeline_id"] == nil {
+		t.Fatal(again)
+	}
 
 	// API 1.93: a failed block says why; a dialogue's turns; an asset's sheet, voice and where it is used
 	s2run := r["started"].([]any)[0].(map[string]any)["run_id"].(string)

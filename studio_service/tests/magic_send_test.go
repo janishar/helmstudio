@@ -59,8 +59,14 @@ func TestMagicSend(t *testing.T) {
 		t.Fatal(sent)
 	}
 	// the board unchanged: the same send again, no second sequence
-	if again := send(userA, map[string]any{"revision": rev}, 200)["send"].(map[string]any); again["id"] != sent["id"] {
+	if again := send(userA, map[string]any{"revision": rev}, 200); again["send"].(map[string]any)["id"] != sent["id"] ||
+		again["reused"] != true {
 		t.Fatal(again)
+	}
+	// 1.143: a dry run says so too
+	if dry := send(userA, map[string]any{"revision": rev, "dry_run": true}, 200); dry["reused"] != true ||
+		dry["send"].(map[string]any)["id"] != sent["id"] {
+		t.Fatal(dry)
 	}
 	tl := e.call(userA, "GET", "/v1/studio/timelines/"+tlID, nil, 200)
 	tracks := tl["tracks"].([]any)
@@ -96,6 +102,11 @@ func TestMagicSend(t *testing.T) {
 	if again := send(userA, map[string]any{"revision": rev}, 200)["send"].(map[string]any); again["id"] != sent["id"] ||
 		again["status"] != "baking" {
 		t.Fatal(again)
+	}
+	// a dry run while it bakes: that send, not the 409
+	if dry := send(userA, map[string]any{"revision": rev, "dry_run": true}, 200); dry["reused"] != true ||
+		dry["send"].(map[string]any)["id"] != sent["id"] {
+		t.Fatal(dry)
 	}
 	_, msgs := e.relay()
 	var command struct {

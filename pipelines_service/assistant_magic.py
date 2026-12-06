@@ -209,6 +209,9 @@ def magic_done(c: dict, reply: dict) -> dict:
     else:
         send = r.get("send") or {}
         baking = send.get("status") == "baking"
-        text = f"{'Sending' if baking else 'Sent'} to Timeline · {send.get('name') or r['plan']['name']}"
+        text = (
+            r.get("summary")
+            or f"{'Sending' if baking else 'Sent'} to Timeline · {send.get('name') or r['plan']['name']}"
+        )
         status = "running" if baking else "done"
     return {"status": "done", "result": r, "line": line | {"status": status, "text": _short(text)}}

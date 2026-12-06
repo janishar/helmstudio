@@ -27,13 +27,14 @@ import type { Estimate, Kinds } from "@/lib/magic-standard";
 
 export type Send = S<"MagicSend">;
 export type SendPlan = S<"MagicSendPlan">;
+export type SendResult = S<"MagicSendResult">;
 
 /** What the page sends through: studio's routes for one board (null: none). */
 export type SendApi = {
   /** the board's id: a new SendApi each render is the same one */
   key: string;
-  /** the dry run: what a send would make, nothing stored */
-  plan: () => Promise<SendPlan>;
+  /** the dry run: what a send would make, nothing stored; `reused`: this revision's send (API 1.143) */
+  plan: () => Promise<SendResult>;
   /** name absent: studio's `<board> · send <n>` */
   send: (name?: string) => Promise<Send>;
   list: () => Promise<Send[]>;
@@ -50,15 +51,13 @@ export function studioSends(id: string, revision: number): SendApi {
   return {
     key: id,
     plan: async () =>
-      (
-        await ok(
-          api.POST("/v1/studio/magic/boards/{board_id}/send", {
-            ...path,
-            headers: web,
-            body: { revision, dry_run: true },
-          }),
-        )
-      ).plan,
+      await ok(
+        api.POST("/v1/studio/magic/boards/{board_id}/send", {
+          ...path,
+          headers: web,
+          body: { revision, dry_run: true },
+        }),
+      ),
     send: async (name) => {
       const r = await ok(
         api.POST("/v1/studio/magic/boards/{board_id}/send", {
@@ -195,7 +194,8 @@ export function currentSend(list: Send[], revision: number): Send | undefined {
 }
 
 /** Send to Timeline: the icon button beside Export (the Timeline rail's icon). The board unchanged since a send: opens
- * that sequence; else its dialog (a new sequence). `onSent` gets the send it made. */
+ * that sequence once studio's dry run still has it (API 1.143: deleted in another tab, the dialog); else its dialog (a
+ * new sequence). `onSent` gets the send it made. */
 export function SendButton({
   doc,
   sends,
@@ -222,9 +222,11 @@ export function SendButton({
               : "Send to Timeline"
             : "Sends need a board in studio"
         }
-        onClick={() =>
-          current ? window.location.assign(timelineHref(current.timeline_id!)) : setOpen(true)
-        }
+        onClick={async () => {
+          const s = current && (await sends?.plan().catch(() => null))?.send;
+          if (s?.status === "done" && s.timeline_id) window.location.assign(timelineHref(s.timeline_id));
+          else setOpen(true);
+        }}
       >
         <Clapperboard size={18} aria-hidden />
       </button>
@@ -384,7 +386,7 @@ function SendBody({
   useEffect(() => {
     let gone = false;
     sends.plan().then(
-      (p) => {
+      ({ plan: p }) => {
         if (gone) return;
         setPlan(p);
         setName(p.name);

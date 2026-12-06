@@ -5182,6 +5182,10 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
   with its sequence not deleted, or `baking`) answers that send again, 200, with nothing made: one sequence per board
   revision, never overwritten. The web's Send to Timeline opens it; Magic's Export exports it (the Timeline's Export
   dialog over the board). The 409 `This board is still sending` is then only for a send of an older revision baking.
+  **From 1.143** that answer carries `reused: true`, and a `dry_run` runs the same lookup: it answers that send with
+  `reused` (never the 409). The Assistant's `send_to_timeline` then asks no card: its result is `Already sent: <name>`
+  (`Still sending: <name>` while it bakes) with the send and its `timeline_id`. The web's clapperboard asks the dry run
+  before it opens the sequence (a sequence deleted elsewhere: the dialog instead).
 - **The doc builder** (`studio_service/api/magic` `BuildSend`, a pure function of the document, its takes and
   statuses): the board's first `shots` lane goes on V1 in time, each block's shown take (pinned, else latest): a
   video from its start for the block's length (a take shorter than its block leaves the rest an empty slot, with a

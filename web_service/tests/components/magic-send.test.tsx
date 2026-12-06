@@ -26,6 +26,12 @@ afterEach(() => {
   act(closeMenu);
   cleanup();
 });
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.open = false;
+};
 
 const labels = (items: Item[]) =>
   items.filter((x): x is MenuItem | "-" => !!x).map((x) => (x === "-" ? "-" : x.label));
@@ -241,19 +247,52 @@ describe("Send to Timeline: the board's current send", () => {
     expect(currentSend([s({ status: "baking", timeline_id: null })], 3)).toBeUndefined();
     expect(currentSend([s({ timeline_gone: true })], 3)).toBeUndefined();
   });
-  it("opens it instead of the dialog", () => {
+  it("opens it instead of the dialog once studio still has it", async () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });
     render(
       <SendButton
         doc={sampleBoard().doc}
-        sends={{ key: "b1" } as SendApi}
+        sends={{ key: "b1", plan: async () => ({ plan, send: s({}), reused: true }) } as SendApi}
         current={s({})}
         onSent={() => undefined}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Open in Timeline" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Open in Timeline" })));
     expect(assign).toHaveBeenCalledWith(`/timeline?t=${T1}`);
     vi.unstubAllGlobals();
+  });
+  it("its sequence deleted in another tab: the dialog, not the gone sequence", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    render(
+      <SendButton
+        doc={sampleBoard().doc}
+        sends={{ key: "b1", plan: async () => ({ plan }) } as SendApi}
+        current={s({})}
+        onSent={() => undefined}
+      />,
+    );
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Open in Timeline" })));
+    expect(assign).not.toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: "Send" })).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+  it("a send still baking at this revision: the dialog's Send gets it, no 409", async () => {
+    const baking = s({ status: "baking", timeline_id: null });
+    const send = vi.fn(async () => baking);
+    const onSent = vi.fn();
+    render(
+      <SendButton
+        doc={sampleBoard().doc}
+        sends={{ key: "b1", plan: async () => ({ plan, send: baking, reused: true }), send } as unknown as SendApi}
+        onSent={onSent}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send to Timeline" }));
+    const go = await screen.findByRole("button", { name: "Send" });
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => fireEvent.click(go));
+    expect(onSent).toHaveBeenCalledWith(baking);
   });
 });

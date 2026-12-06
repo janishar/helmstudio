@@ -8983,8 +8983,8 @@
       }
     },
     "send_to_timeline": {
-      "description": "Send the board as it is to the Timeline (shots on V1, lines and music on audio tracks, fades and wipes baked), after the user's Yes on the card: a new sequence, or its last send again if the board is unchanged. Baking: 202, await nothing.",
-      "mcp_description": "Send the board as it is to the Timeline (shots on V1, lines and music on audio tracks, fades and wipes baked): a new sequence, or its last send again if the board is unchanged. No card over MCP; the answer has the plan. With bakes the sequence comes when they finish.",
+      "description": "Send the board as it is to the Timeline (shots on V1, lines and music on audio tracks, fades and wipes baked), after the user's Yes on the card: a new sequence. The board unchanged since a send: no card, `Already sent: <name>` with its timeline_id. Baking: 202, await nothing.",
+      "mcp_description": "Send the board as it is to the Timeline (shots on V1, lines and music on audio tracks, fades and wipes baked): a new sequence, or its last send again (reused: true) if the board is unchanged. No card over MCP; the answer has the plan. With bakes the sequence comes when they finish.",
       "surfaces": [
         "assistant",
         "mcp"

@@ -55,6 +55,8 @@ type MagicSend struct {
 type MagicSendResult struct {
 	Plan MagicSendPlan `json:"plan"`
 	Send *MagicSend    `json:"send,omitempty"`
+	// Reused (1.143): Send is this revision's listed send, answered again (a dry run too); nothing made
+	Reused bool `json:"reused,omitempty"`
 }
 
 // MagicSendList is GET …/sends.

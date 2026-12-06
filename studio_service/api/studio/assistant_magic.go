@@ -229,9 +229,17 @@ func (s *Service) magicTool(ctx context.Context, caller common.Caller, req *mess
 		if a.Name != nil {
 			body["name"] = *a.Name
 		}
-		var out json.RawMessage
+		var out dto.MagicSendResult
 		if refused := call(http.MethodPost, base+"/send", body, &out); refused != nil {
 			return *refused
+		}
+		if out.Reused { // 1.143: the board unchanged since a send: that send, no card
+			said := "Already sent: "
+			if out.Send.Status == "baking" {
+				said = "Still sending: "
+			}
+			return message.ToolsReply{Result: map[string]any{"summary": said + out.Send.Name,
+				"timeline_id": out.Send.TimelineID, "send": out.Send}}
 		}
 		if !req.Confirmed {
 			return message.ToolsReply{Preview: out}
