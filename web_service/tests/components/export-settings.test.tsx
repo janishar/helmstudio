@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import fixture from "../../../contracts/fixtures/http/Timeline.valid.json";
 import cases from "../../../contracts/fixtures/timelines/plan.settings.json";
 import { api, type S } from "@/lib/api";
-import { Export, keyLine } from "@/components/timeline/dialogs";
+import { Export } from "@/components/timeline/dialogs";
 import { exportBoard, type SendApi } from "@/components/magic/send";
 import { bytes, hostsFor, lastPreset, mbps, savePreset, sizeOf } from "@/lib/export-settings";
 
@@ -163,7 +163,7 @@ describe("Export settings dialog", () => {
     const { plans } = open();
     await screen.findByText("Re-encode");
     // HEVC: no live host has an encoder
-    const hevc = row("Video", /HEVC/);
+    const hevc = row("Video", /H\.265/);
     expect(hevc.getAttribute("aria-disabled")).toBe("true");
     expect(hevc.textContent).toContain("no host");
     fireEvent.click(hevc);
@@ -291,22 +291,6 @@ describe("export settings maths", () => {
       { host: "mac", encoder: "VideoToolbox" },
       { host: "pc", encoder: null },
     ]);
-  });
-  it("the key's line: <preset> · <plan line>; settings reasons are the preset's", () => {
-    const plan = (over: object) =>
-      ({ blocked: [], stream_copy: false, reasons: [], ...over }) as unknown as S<"ExportPlan">;
-    expect(keyLine(plan({ stream_copy: true, settings: { preset: "match" } }))).toBe(
-      "Match sequence · stream copy",
-    );
-    expect(
-      keyLine(
-        plan({
-          settings: { preset: "youtube_1080p" },
-          reasons: [{ code: "settings", clip: null, message: "1920 × 1080" }],
-        }),
-      ),
-    ).toBe("YouTube 1080p · re-encode");
-    expect(keyLine(null)).toBe("planning…");
   });
   it("the last preset: Reel falls back to Match on a sequence that is not 9:16", () => {
     expect(lastPreset()).toBe("match");

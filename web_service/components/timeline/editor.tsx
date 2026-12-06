@@ -86,7 +86,6 @@ import {
   NewSequence,
   Rerender,
   Sequences,
-  keyLine,
 } from "@/components/timeline/dialogs";
 import { api, editTimeline, getTimeline, message, ok, type S } from "@/lib/api";
 import { audioDownloadItem } from "@/lib/audio-download";
@@ -454,7 +453,7 @@ export function TimelineEditor({ id }: { id?: string }) {
     [shots, runProgress],
   );
 
-  // ------------------------------------------------------------------ the export plan (the Export key's line)
+  // ------------------------------------------------------------------ the export plan (the Assistant reads it)
   const rev = tl?.revision;
   const tid = tl?.id;
   const w = tl?.target.width;
@@ -467,7 +466,7 @@ export function TimelineEditor({ id }: { id?: string }) {
       ok(
         api.POST("/v1/studio/timelines/{timeline_id}/export/plan", {
           params: { path: { timeline_id: tid } },
-          // the last preset (alpha.11 row 10): the key says "<preset> · <plan line>"
+          // the last preset (alpha.11 row 10); the Assistant reads this plan
           body: { revision: rev, settings: { preset: lastPreset(shape) } },
         }),
       )
@@ -1758,12 +1757,9 @@ export function TimelineEditor({ id }: { id?: string }) {
             <button
               type="button"
               onClick={() => setDialog("export")}
-              className="key flex h-14 flex-col items-center justify-center gap-px rounded-[14px] px-6"
+              className="key rounded-[10px] px-6 py-2 text-sm"
             >
-              <span className="text-sm">Export</span>
-              <span className="mono max-w-[300px] truncate text-[11px] font-medium tracking-normal">
-                {keyLine(plan?.revision === tl.revision ? plan : null)}
-              </span>
+              Export
             </button>
           </div>
         </div>

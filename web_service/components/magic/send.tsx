@@ -12,8 +12,7 @@ import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { DissolveIcon, FadeIcon, KIND_NAME, MorphIcon } from "@/components/magic/icons";
 import { LENGTHS, joinMenu, sendMenu, type Act } from "@/components/magic/menus";
 import { api, ApiError, message, ok, type S } from "@/lib/api";
-import { is916, lastPreset, presetLabel } from "@/lib/export-settings";
-import { useHydrated } from "@/lib/hydrated";
+import { is916, lastPreset } from "@/lib/export-settings";
 import {
   joins,
   secs,
@@ -305,7 +304,6 @@ export function ExportButton({
 }) {
   const [line, setLine] = useState<string | null>(null);
   const [end, setEnd] = useState<{ text: string; timeline?: string; bad?: boolean } | null>(null);
-  const hydrated = useHydrated(); // the last preset is this browser's
   const go = async () => {
     if (!sends) return;
     setEnd(null);
@@ -343,13 +341,14 @@ export function ExportButton({
           <Download size={14} aria-hidden className="max-md:hidden" />
           {line === null ? "Export" : "Exporting…"}
         </span>
-        <small
-          className="mono text-[11px] font-medium tracking-normal max-md:hidden"
-          aria-live="polite"
-        >
-          {line ??
-            `${hydrated ? presetLabel(lastPreset({ width: 9, height: 16 })) : "Match sequence"} · new sequence`}
-        </small>
+        {line !== null && (
+          <small
+            className="mono text-[11px] font-medium tracking-normal max-md:hidden"
+            aria-live="polite"
+          >
+            {line}
+          </small>
+        )}
       </button>
       {end && (
         <div

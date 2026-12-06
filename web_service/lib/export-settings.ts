@@ -59,7 +59,7 @@ export function mbps(q: (typeof QUALITIES)[number], w: number, h: number, fps: n
 
 export const CODECS: Record<Resolved["video"], { label: string; encoders: Encoder[] }> = {
   h264: { label: "H.264", encoders: ["h264_videotoolbox", "h264_nvenc", "libx264"] },
-  hevc: { label: "HEVC", encoders: ["hevc_videotoolbox", "hevc_nvenc", "libx265"] },
+  hevc: { label: "H.265", encoders: ["hevc_videotoolbox", "hevc_nvenc", "libx265"] },
   prores: { label: "ProRes 422 HQ", encoders: ["prores_ks"] },
 };
 const ENCODER_LABEL: Record<Encoder, string> = {

@@ -5469,9 +5469,13 @@
 /* Dropdowns (owner, 2026-12-06: "use our own theme"): every native <select> opens our menu, not the system's, where
    the browser can style it (Chromium 135+: the web app in Chrome and the Mac app's Electron). Others keep their own. */
 @supports (appearance: base-select) {
+  /* !important: a select styled as a chip sets appearance: none (Magic's .dd, Tailwind appearance-none), which hid our menu */
   select,
   select::picker(select) {
-    appearance: base-select;
+    appearance: base-select !important;
+  }
+  .bdlg .dd::picker-icon {
+    display: none; /* it draws its own arrow */
   }
   select::picker(select) {
     margin-block: 6px;

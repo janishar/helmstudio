@@ -23,7 +23,6 @@ import {
   is916,
   lastPreset,
   mbps,
-  presetLabel,
   savePreset,
   sizeOf,
   type Preset,
@@ -1050,9 +1049,6 @@ function ExportBody({
   );
 }
 
-/** The Export key's second line: "<preset> · <plan line>" ("Match sequence · stream copy"). */
-export const keyLine = (p: S<"ExportPlan"> | null) =>
-  p ? `${presetLabel(p.settings?.preset ?? "match")} · ${planLine(p)}` : planLine(p);
 /** The Export key's second line: "stream copy", "re-encode · 1 still, 3 trimmed", or what blocks it. */
 export function planLine(p: S<"ExportPlan"> | null): string {
   if (!p) return "planning…";
