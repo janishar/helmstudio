@@ -52,7 +52,7 @@
       }
     },
     "list_workflows": {
-      "description": "The workflows you can run (templates and yours), with their params.",
+      "description": "The workflows you can run (templates and yours), with their params. A code shot (family code): make_code_shot, never run_workflow.",
       "surfaces": [
         "assistant",
         "mcp"

@@ -356,8 +356,12 @@ class Writer:
                 job.guide = await self.guide(job)
                 await self.step(job, "write", "Writing")
                 await self.converse(job, self.task(job, edit.get("change")))
-                # an edit changes the page it has in one conversation: its parts are written already
-                for k, seg in enumerate([] if edit.get("change") else job.segments, 1):
+                # an edit changes the page it has in one conversation; only a part its page lacks (the shot made
+                # longer) is written after it, as a new shot's are
+                has = {f["path"] for f in (await self.ws(job, "list"))["files"]} if edit.get("change") else set()
+                for k, seg in enumerate(job.segments, 1):
+                    if seg["module"] in has:
+                        continue
                     job.segment = k
                     await self.step(job, "write", f"Writing part {k} of {len(job.segments)}")
                     await self.converse(job, self.segment_task(job, k, seg))
@@ -470,8 +474,12 @@ class Writer:
 
     def task(self, job: Job, change: str | None) -> str:
         if change:
+            parts = ""
+            if job.segments:  # a part the page lacks is written next, one conversation each
+                plan = "; ".join(f"{s['module']} {s['from_s']}-{s['to_s']} s" for s in job.segments)
+                parts = f" The shot is in parts: {plan}; keep timeline.json and index.html to them."
             return (f"{self._brief(job)}\nThe page in the folder is an earlier version of this shot. Change it: "
-                    f"<<<{change}>>>. Check, look at stills, then finish.")  # fmt: skip
+                    f"<<<{change}>>>.{parts} Check, look at stills, then finish.")  # fmt: skip
         if job.segments:
             plan = "; ".join(f"{s['module']} {s['from_s']}-{s['to_s']} s" for s in job.segments)
             return (

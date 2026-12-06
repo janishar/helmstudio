@@ -4,7 +4,7 @@
 // length; the cost on the key), a change sent as Edit, none as a re-render (0 tokens), then Create in its session.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { openTakeDialog, takeActions, TakeDialogs } from "@/components/take/dialogs";
+import { codeActions, openTakeDialog, takeActions, TakeDialogs } from "@/components/take/dialogs";
 import { answer, video } from "./helpers";
 
 const push = vi.fn();
@@ -107,6 +107,16 @@ describe("a code take's menu", () => {
     ]);
     expect(ids({ id: "t", workflow_id: "ltx-video" })).toEqual(["take.what_went_in"]);
     expect(takeActions({ id: "t", workflow_id: "code-shot" })[3].yours).toBe(true);
+    // Create puts them after Star (frame 4): without them, then on their own
+    expect(
+      takeActions({ id: "t", workflow_id: "code-shot" }, { code: false }).map((x) => x.id),
+    ).toEqual(["take.what_went_in"]);
+    expect(codeActions({ id: "t", workflow_id: "code-shot" }).map((x) => x.id)).toEqual([
+      "take.code_edit",
+      "take.code_rerender",
+      "take.code_download",
+    ]);
+    expect(codeActions({ id: "t", workflow_id: "ltx-video" })).toEqual([]);
   });
 });
 
@@ -150,6 +160,50 @@ describe("the Edit dialog", () => {
       texts: { title: "North Pier", credits: ["Directed by: Mara Okafor"] },
     });
     await waitFor(() => expect(push).toHaveBeenCalledWith("/?s=s1"));
+  });
+
+  it("with a change, options are the style on now (one it dropped is not sent)", async () => {
+    const { t, sent } = serve();
+    // the style's new version has no tempo
+    answer("GET", {
+      "/v1/studio/takes/{take_id}/code": () => ({
+        data: { manifest: MANIFEST, url: "/files/b.zip" },
+      }),
+      "/v1/studio/takes/{take_id}": () => ({ data: t }),
+      "/v1/studio/code/styles": () => ({ data: { styles: [{ ...STYLE, options: [OPTIONS[0]] }] } }),
+    });
+    render(<TakeDialogs />);
+    act(() => openTakeDialog({ code: t.id, title: t.title, change: true }));
+    const dlg = await screen.findByRole("dialog", { name: "North Pier titles" });
+    await within(dlg).findByRole("textbox", { name: "Title" });
+    fireEvent.change(within(dlg).getByRole("textbox", { name: "Change" }), {
+      target: { value: "end on the logo" },
+    });
+    const key = await within(dlg).findByRole("button", { name: /^Edit/ });
+    await waitFor(() => expect(key).toHaveProperty("disabled", false));
+    fireEvent.click(key);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].options).toEqual({ mode: "Opening" });
+  });
+
+  it("a styles list that fails says why", async () => {
+    const { t } = serve();
+    answer("GET", {
+      "/v1/studio/takes/{take_id}/code": () => ({
+        data: { manifest: MANIFEST, url: "/files/b.zip" },
+      }),
+      "/v1/studio/takes/{take_id}": () => ({ data: t }),
+      "/v1/studio/code/styles": () => ({
+        status: 503,
+        error: { detail: "studio is starting; try again" },
+      }),
+    });
+    render(<TakeDialogs />);
+    act(() => openTakeDialog({ code: t.id, title: t.title, change: true }));
+    const dlg = await screen.findByRole("dialog", { name: "North Pier titles" });
+    expect((await within(dlg).findByRole("alert")).textContent).toBe(
+      "studio is starting; try again",
+    );
   });
 
   it("Re-render… has no Change and sends none", async () => {

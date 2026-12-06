@@ -751,8 +751,9 @@ func (s *Service) CodeGo(ctx context.Context, caller common.Caller, runID string
 		s.dropCodeInputs(ctx, copied)
 		return out, err
 	}
-	if made != nil {
-		return out, s.placeQueued(ctx, made)
+	if made != nil { // placed first: the answer carries its host and position
+		err := s.placeQueued(ctx, made)
+		return *made, err
 	}
 	return out, nil
 }

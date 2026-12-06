@@ -427,7 +427,7 @@ export function codeRows(take: Take, styles?: Style[] | null): [string, string][
     c.style.name;
   return [
     ["Style", `${title} · ${c.style.version}`],
-    ["Writer", c.writer ? c.writer.model : "None"],
+    ["Writer", c.writer ? c.writer.model : "—"], // a re-render had none
     ["Tokens", tokensText(c.tokens)],
   ];
 }

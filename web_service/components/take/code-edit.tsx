@@ -51,7 +51,7 @@ export function CodeEdit({
   const [got, setGot] = useState<{ m: CodeManifest; thumb?: string } | { error: string } | null>(
     null,
   );
-  const { styles } = useCodeStyles(true);
+  const { styles, error: stylesError } = useCodeStyles(true);
   useEffect(() => {
     let stop = false;
     Promise.all([
@@ -91,16 +91,16 @@ export function CodeEdit({
       heading={heading}
       width="w-[720px]"
     >
-      {got && "error" in got ? (
+      {(got && "error" in got) || stylesError ? (
         <p role="alert" className="m-0 text-[13px] text-bad">
-          {got.error}
+          {got && "error" in got ? got.error : stylesError}
         </p>
       ) : m && styles ? (
         <EditForm
           take={take}
           m={m}
-          style={editStyle(m, on)}
-          on={!!on}
+          base={editStyle(m, on)}
+          on={on}
           withChange={withChange}
           onClose={onClose}
         />
@@ -114,21 +114,24 @@ export function CodeEdit({
 function EditForm({
   take,
   m,
-  style,
+  base,
   on,
   withChange,
   onClose,
 }: {
   take: string;
   m: CodeManifest;
-  style: Style;
-  /** the style is on (a change needs it) */
-  on: boolean;
+  /** the style as the take was made (its manifest's options) */
+  base: Style;
+  /** the style on now (a change needs it; its options are the ones the writer's edit is checked against) */
+  on?: Style;
   withChange: boolean;
   onClose: () => void;
 }) {
-  const [form, setForm] = useState<CodeForm>(() => editForm(m, style));
+  const [form, setForm] = useState<CodeForm>(() => editForm(m, base));
   const [change, setChange] = useState("");
+  // with a change the server checks options against the style on now (one that dropped an option drops it here too)
+  const style = change.trim() && on ? { ...base, options: on.options } : base;
   const [pop, setPop] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

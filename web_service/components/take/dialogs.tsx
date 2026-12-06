@@ -104,10 +104,11 @@ export function originalOf(t: TakeRef): string | undefined {
 const made = (t: TakeRef) =>
   t.made_with !== undefined ? !!t.made_with : t.workflow_id !== undefined ? !!t.workflow_id : true;
 
-/** A take's two rows, each only when it applies; `went` replaces What went in's (the Gallery's own panel). */
+/** A take's two rows, each only when it applies; `went` replaces What went in's (the Gallery's own panel); then a code
+ * take's rows (codeActions) unless `code: false` (Create puts them after Star, CodeShots frame 4). */
 export function takeActions(
   t: TakeRef,
-  o: { went?: () => void; onError?: (msg: string) => void } = {},
+  o: { went?: () => void; onError?: (msg: string) => void; code?: boolean } = {},
 ): MenuItem[] {
   const title = t.title ?? "Take";
   const original = originalOf(t);
@@ -124,31 +125,38 @@ export function takeActions(
       icon: Columns2,
       onPick: () => openTakeDialog({ compare: t.id, original, title }),
     },
-    ...(isCodeTake(t)
-      ? [
-          {
-            id: "take.code_edit",
-            label: "Edit code shot…",
-            icon: Pencil,
-            onPick: () => openTakeDialog({ code: t.id, title, change: true }),
-          },
-          {
-            id: "take.code_rerender",
-            label: "Re-render…",
-            icon: RefreshCw,
-            onPick: () => openTakeDialog({ code: t.id, title, change: false }),
-          },
-          {
-            id: "take.code_download",
-            label: "Download code",
-            icon: Download,
-            yours: true,
-            onPick: () => void downloadCode(t.id).catch((e) => o.onError?.(message(e))),
-          },
-        ]
-      : []),
   ];
-  return rows.filter((x): x is MenuItem => !!x);
+  return [
+    ...rows.filter((x): x is MenuItem => !!x),
+    ...(o.code === false ? [] : codeActions(t, o)),
+  ];
+}
+
+/** A code take's rows (plan 59 phase 4): Edit code shot…, Re-render…, Download code; none for another take. */
+export function codeActions(t: TakeRef, o: { onError?: (msg: string) => void } = {}): MenuItem[] {
+  if (!isCodeTake(t)) return [];
+  const title = t.title ?? "Take";
+  return [
+    {
+      id: "take.code_edit",
+      label: "Edit code shot…",
+      icon: Pencil,
+      onPick: () => openTakeDialog({ code: t.id, title, change: true }),
+    },
+    {
+      id: "take.code_rerender",
+      label: "Re-render…",
+      icon: RefreshCw,
+      onPick: () => openTakeDialog({ code: t.id, title, change: false }),
+    },
+    {
+      id: "take.code_download",
+      label: "Download code",
+      icon: Download,
+      yours: true,
+      onPick: () => void downloadCode(t.id).catch((e) => o.onError?.(message(e))),
+    },
+  ];
 }
 
 /** The same rows as chips (a panel, the clip inspector). */

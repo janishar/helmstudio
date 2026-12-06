@@ -93,7 +93,7 @@ import { DeleteCard, SessionMenu, TileMenu, firstHint } from "@/components/creat
 import { openMenu, type Item } from "@/components/context-menu";
 import { FrameIn } from "@/components/create/frame-in";
 import { Compare, ExplainDrawer } from "@/components/create/compare";
-import { takeActions } from "@/components/take/dialogs";
+import { codeActions, takeActions } from "@/components/take/dialogs";
 import { ElementsPicker } from "@/components/create/elements";
 import { AddToTimeline, AddedNote, addToTimeline } from "@/components/timeline/add";
 import { LooksPicker, LooksSection, QuickTiles } from "@/components/create/looks";
@@ -1938,7 +1938,7 @@ export function Create({
           icon: Columns2,
           onPick: () => setComparing((c) => !c),
         },
-      ...(t ? takeActions(t) : []), // plan 56
+      ...(t ? takeActions(t, { code: false }) : []), // plan 56
       stage &&
         shownWorkflow &&
         (t?.made_with || shown) && {
@@ -1955,6 +1955,7 @@ export function Create({
           checked: t.starred,
           onPick: () => void star(t),
         },
+      ...(t ? codeActions(t, { onError: setError }) : []), // plan 59 phase 4: after Star (frame 4)
       "-",
       stage &&
         extendOffer && {
@@ -3879,7 +3880,8 @@ const useDetails = () =>
   );
 
 /** A failed run on the stage (docs/mock/ErrorStates.dc.html c2): "This run stopped", one plain sentence from the raw
- * error, Show details (the raw text, mono, selectable, Copy) and Retry. */
+ * error, Show details (the raw text, mono, selectable, Copy) and Retry. A code shot's (docs/mock/CodeShots.dc.html
+ * frame 7): its error as is ("Token budget spent", "Page error: …"), and Retry. */
 function FailCard({
   run,
   onRetry,
@@ -3891,19 +3893,22 @@ function FailCard({
 }) {
   const open = useDetails() === run.id;
   const raw = failDetails(run);
+  const code = !!run.code && !!run.error;
   return (
     <div className="fpanel" role="alert">
-      <b className="ft">This run stopped</b>
-      <p>{failWords(run.error, hostLabel)}</p>
+      <b className="ft">{code ? run.error : "This run stopped"}</b>
+      {!code && <p>{failWords(run.error, hostLabel)}</p>}
       <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          className="chip h-8 border border-s5 bg-transparent"
-          aria-expanded={open}
-          onClick={() => showDetails(run.id)}
-        >
-          Show details
-        </button>
+        {!code && (
+          <button
+            type="button"
+            className="chip h-8 border border-s5 bg-transparent"
+            aria-expanded={open}
+            onClick={() => showDetails(run.id)}
+          >
+            Show details
+          </button>
+        )}
         {onRetry && (
           <button type="button" className="chip h-8 bg-a1 text-[var(--on1)]" onClick={onRetry}>
             <RefreshCw size={14} strokeWidth={1.75} aria-hidden />
@@ -3911,7 +3916,7 @@ function FailCard({
           </button>
         )}
       </div>
-      {open && (
+      {open && !code && (
         <div className="raw">
           <pre className="mono">{raw}</pre>
           <button

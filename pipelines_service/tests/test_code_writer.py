@@ -28,6 +28,7 @@ class FakeWorkspace:
     def __init__(self, busy: int = 0) -> None:
         self.asked: list[dict] = []
         self.busy = busy
+        self.files = ["index.html", "GUIDE.md"]  # what open and list answer
 
     async def request(self, subject: str, body: bytes, timeout: float):
         req = json.loads(body)
@@ -40,7 +41,7 @@ class FakeWorkspace:
             self.busy -= 1
             reply = {"error": "Every workspace is busy", "code": "busy"}
         elif op in ("open", "list"):
-            reply = {"files": [{"path": "index.html", "bytes": 200}, {"path": "GUIDE.md", "bytes": 40}]}
+            reply = {"files": [{"path": p, "bytes": 200} for p in self.files]}
         elif op == "read":
             reply = {"text": "# Guide\nflat inks", "bytes": 17}
         elif op == "write":
@@ -425,10 +426,21 @@ async def test_a_re_render_packs_the_earlier_page_and_frees_the_workspace():
 async def test_an_edit_of_a_long_shot_is_one_conversation_from_the_earlier_page():
     model = Model()
     w, js, ws = setup(model)
+    ws.files += ["scenes/1.js", "scenes/2.js", "scenes/3.js"]  # the earlier page has every part
     await run_shot(w, edit_cmd("Credits in white on black", duration_s=150))
     assert len(model.reqs) == 1 and "Credits in white on black" in model.reqs[0]["prompt"]
     assert not [m for m in events(js) if m["data"].get("segment")] and events(js)[-1]["type"] == "evt.code.done"
     assert ws.asked[0]["from_bundle"].endswith(f"/{EARLIER}/bundle.zip")
+
+
+async def test_an_edit_that_makes_the_shot_longer_writes_the_parts_its_page_lacks():
+    model = Model()
+    w, js, ws = setup(model)
+    ws.files += ["scenes/1.js"]  # a 60 s page made 150 s: parts 2 and 3 are new
+    await run_shot(w, edit_cmd("Twice as long", duration_s=150))
+    assert len(model.reqs) == 3 and "scenes/3.js 100.0-150 s" in model.reqs[0]["prompt"]
+    parts = [m["data"]["segment"] for m in events(js) if m["data"].get("segment")]
+    assert sorted(set(parts)) == [2, 3] and events(js)[-1]["type"] == "evt.code.done"
 
 
 async def test_a_spent_budget_keeps_the_page_for_a_fix():

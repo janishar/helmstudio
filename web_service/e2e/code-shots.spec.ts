@@ -229,8 +229,11 @@ test("Edit: the take menu, Edit, Re-render, the Gallery, Fix", async () => {
   await composer.getByRole("button", { name: /Generate|Add to queue/ }).click();
   const fix = page.getByRole("group", { name: "Fix" });
   await expect(fix).toBeVisible({ timeout: 120_000 });
-  await page.getByRole("button", { name: "Show details" }).click();
-  await expect(page.getByText("Token budget spent").first()).toBeVisible();
+  // frame 7: the run's error as is, no Show details
+  await expect(
+    page.getByRole("alert").getByText("Token budget spent", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show details" })).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/7-fix.png` });
   await fix.getByLabel("Change").fill("Fewer names");
   await fix.getByRole("button", { name: "Fix" }).click();

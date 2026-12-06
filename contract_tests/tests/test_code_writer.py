@@ -7,8 +7,8 @@ the shot; the Assistant makes one through make_code_shot (its card, then the Yes
 wait_run (back at the stills) and code_shot_go. Serial: it sets the Assistant and scripts the fake server. The code
 container reaches the object store's S3 port only (through code-s3), never SeaweedFS's other APIs. Edit (plan 59 phase
 4): a code take re-rendered from its own code (no writer, 0 tokens) and edited with a change, each a version of the
-take; a shot whose tokens ran out keeps its page and Fix makes a new shot from it; a render made to fail once retries
-and draws only the chunk it had not stored."""
+take; a shot whose tokens ran out keeps its page and Fix makes a new shot from it (a failed Edit's Fix stays in the
+take's stack); a render made to fail once retries and draws only the chunk it had not stored."""
 
 import json
 import uuid
@@ -314,6 +314,27 @@ def test_a_spent_budget_keeps_the_page_and_fix_makes_a_new_shot(api, writer):
     assert new["id"] != run["id"] and new["code"]["step"] == "write"
     assert ok(api.post(f"{STUDIO}/runs/{run['id']}/code", json=fix), 202)["id"] == new["id"]  # once
     assert ended(api, new["id"])["status"] == "succeeded"
+
+
+def test_a_fix_of_a_failed_edit_stays_in_the_takes_stack(api, writer):
+    _, take, token = made(api, writer)
+    # the Edit's writer spends its budget (its brief repeats the shot's prompt, so its token); the Fix's finishes
+    script(writer, call("check") | {"usage": {"prompt_tokens": 400_000}}, call("finish"), who=token)
+    edit = ok(api.post(f"{STUDIO}/takes/{take['id']}/code-edit", json={"change": "a longer roll",
+                                                                      "stills_first": False}), 202)  # fmt: skip
+    failed = ended(api, edit["id"])
+    assert (failed["status"], failed["code"]["kept"]) == ("failed", True), failed
+    fixed = ok(
+        api.post(f"{STUDIO}/runs/{edit['id']}/code", json={"action": "fix", "note": "fewer names"}),
+        202,
+    )
+    # placed before it is answered: host and position as a read has them
+    seen = run_of(api, fixed["id"])
+    placed = (seen.get("host"), seen.get("position"))
+    assert (fixed.get("host"), fixed.get("position")) == placed, (fixed, seen)
+    assert ended(api, fixed["id"])["status"] == "succeeded"
+    t3 = take_of_run(api, fixed["id"])
+    assert t3["parents"][:1] == [take["id"]] and t3["stack_id"] == take["stack_id"], t3
 
 
 def test_a_render_made_to_fail_once_retries_only_the_missing_chunk(api, writer):

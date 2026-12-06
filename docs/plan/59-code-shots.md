@@ -867,7 +867,8 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
   - **An edit's take is a version of the take**: its first parent, the same stack, the same title (studio's
     projector, from `Run.code.edit_of`).
   - **An edit with a change of a long shot is one conversation**, not one per segment (the parts are written already;
-    a 20 min shot's edit would have been 20 conversations).
+    a 20 min shot's edit would have been 20 conversations). Amended in the review fixes below: a part the page lacks
+    (the shot made longer) is written after it, one conversation each.
   - **Fix after a failed shot is `POST …/runs/{id}/code {action: fix}`** on a shot that failed while written and kept
     its page (`Run.code.kept`): a new shot from that page with the note as its change (202: the new run). Only
     `Token budget spent` packs the page (the writer packs what it has before it fails); a second Fix answers the same
@@ -883,12 +884,67 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
   - **The Fix row takes the composer's place** while the failed shot is shown (as the wait at the stills does): over
     the composer the Generate key fell below 900 px.
   - **The Edit key's cost is the style's whole-shot estimate**, a ceiling for an edit (RunPlan has no edit figure).
-  - **The stage still says "This run stopped with an error."** for a code shot's failure, its words under Show
-    details (Create's error card as built); frame 7's words on the stage are left for the failures pass.
+  - ~~**The stage still says "This run stopped with an error."** for a code shot's failure~~: fixed in the review
+    fixes below (frame 7).
   - **The fake render fails a chunk once from a file** (`/tmp/echo-code-fail/<run_id>` in the fake runner), so the
     contract test can fail a code shot's render, then retry it and see only the missing chunk drawn.
   - **The design-system artifact is not republished unattended**; docs/design-system has the build. The
     ContextMenus board gained a link frame (25) to CodeShots frames 4 and 5.
+
+- **Phases 3–4 review and the code_service security check, fixed 2026-12-06 night** (UI review of 1e043319 and
+  86f414cc; the sandbox attacked in a throwaway project):
+  - **Frame 7 (failures) is built with these fixes** (it belonged to no phase): a code shot's error card shows the
+    run's error as is as its title ("Token budget spent", "Page error: …", "render: Chunk 2 failed: …"), no generic
+    sentence and no Show details. **Fix stays on "Token budget spent" only**: the board also offers Fix on a page
+    error, but only a spent budget packs the page today; a page error's Fix needs the writer to pack on that failure
+    too, left for phase 5 (logged, not built).
+  - **A Fix of a failed Edit joins the take's stack** (`fixFailed` passes the Edit's `edit_of`); the Fix's answer is
+    placed before it is sent (host and position as a read has them).
+  - **An Edit with a change sends the options of the style on now** (the dialog switches its option tiles to them as
+    soon as a change is typed); studio keeps dropping only the take's options the style lost and still refuses an
+    option a client names that the style does not have (422: an API caller learns its name is wrong). The contract's
+    wording says so (CodeEdit.options, README Edit).
+  - **The Edit dialog says why when the styles list fails** (it hung on "Loading…").
+  - **Create's take menu puts the code rows after Star** (frame 4): `codeActions` apart from `takeActions` (other
+    screens keep them after the take's own rows).
+  - **Made with's Writer is the model id; "—" for a re-render.** Frame 4 says "Assistant's model": a take does not
+    record whether its writer was the Assistant's default (CodeShot.writer absent), and the model's name says more.
+    The owner may overturn.
+  - **list_workflows tells a client a code shot is make_code_shot** (its tool description, the Assistant's and helm
+    mcp's), so an outside mcp client does not hit 422 `bundle: set by studio` on run_workflow.
+  - **The test_assistant flake** (4 failures once after test_code_writer): not reproduced. test_code_writer then
+    test_assistant in one process, in that order (`make test J=1 T=…`): 20 passed. Neither candidate holds:
+    test_assistant's module fixture sets its own provider and turns the Assistant on before its tests (the writer
+    fixture's teardown is undone), and every run makes new users (today's busiest on the test stack: 977k of the
+    20M daily tokens), so the budget tests' 400k cannot reach the cap. Left as a one-off; the next full run repeats it.
+  - **Left for the owner** (the board is the spec): the Inspector keeps Text with Made with (frame 4 drops it), and
+    the Edit dialog has six sizes and four frame rates (the board drew three of each). Both stay as built until the
+    owner says.
+  - **The design-system artifact is not republished unattended** (it changes a shared page); docs/design-system has
+    the build (CodeShot: frame 7's card, the menu order, the Writer row). Open item: republish once the owner OKs it.
+  - **Sandbox: a FIFO never holds up code_service.** Files are opened with `O_NONBLOCK`, checked as plain files on
+    the open handle before a byte is read, and every read runs in a thread (read, the stills); pack refuses a FIFO
+    swapped in mid-walk.
+  - **Sandbox: nothing a job leaves outside its folder survives its slot.** code-exec gets `shm_size: 64m` and
+    `kernel.shm_rmid_forced=1`; when a slot is freed (drop, and before an open reuses it) the agent removes the job
+    user's files and folders in /tmp and /dev/shm and runs `ipcrm -a` as that user (message queues, semaphores).
+    Top-level entries only: a file one job put in another's world-writable /tmp folder goes with that folder's owner.
+  - **Sandbox: a file cap and a disk kill that frees the space.** Per job 20000 files and folders (`CODE_FILES`,
+    counted as the walk reads them) and 512 MB (`CODE_DISK_MB`: the 4 GB volume over 8 slots; was 1 GB, so 8 jobs
+    could ask for twice the volume); the work volume gets `nr_inodes=200k`. Over either cap the script is killed and
+    what it wrote since it started (files newer than a mark the agent stamps in the slot's folder) is removed, so
+    every other job has the space back at once; if that is not enough (a backdated file, folders too deep) the folder
+    is emptied. A listing stops at 20000 entries. The check stays every 2 s: a fast script can still fill the volume
+    for those 2 s, then it is freed. **Ops**: an existing `code-work` volume keeps the options it was made with
+    (compose asks, a non-interactive `make up` keeps it): stop code and code-exec and remove the volume to take
+    `nr_inodes` (it is memory only, nothing is lost).
+  - **Sandbox: the memory cap counts RSS only** (memfds and shared memory are not a process's RSS); one cgroup per
+    job would count them. Left as the cap's stated limit (code.yml, README); /dev/shm is now 64 MB.
+  - **Sandbox nits**: no job may bind a port under 1024 (`net.ipv4.ip_unprivileged_port_start=1024`: the page's
+    dead proxy 127.0.0.1:9 stays dead); `pids_limit` 4096 (8 slots × 400 for the stills browser); NATS monitoring
+    listens on 127.0.0.1 only (health check unchanged, now `127.0.0.1:8222`). Not done: /proc shows other jobs'
+    command lines (hidepid needs a /proc mount option compose cannot set), and a job may widen its own 2-core
+    affinity (`cpus: 4` still bounds the container); both need a per-job namespace or cgroup.
 
 ## Decided by the owner
 

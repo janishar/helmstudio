@@ -1250,7 +1250,8 @@ export interface paths {
          *     take's session; its take joins the take's stack. With `change` the writer edits the page first (the style must
          *     be on: `Style is off: Plugins`; the Assistant's model); without it the page is only re-rendered (no writer, 0
          *     tokens; allowed with the style off). Options, texts, size, fps and length are the take's unless given (options
-         *     checked against the manifest's `options_schema`). `plan: true` answers the RunPlan (with `code`) and makes
+         *     checked against the manifest's `options_schema`; with `change`, against the style on now, the take's options it no
+         *     longer has dropped). `plan: true` answers the RunPlan (with `code`) and makes
          *     nothing. 404 for another user's take; 422 `Not a code shot`.
          */
         post: operations["studioTakeCodeEdit"];
@@ -6426,7 +6427,7 @@ export interface components {
         CodeEdit: {
             /** @description one line for the writer; absent: re-render from the take's code (no writer, 0 tokens) */
             change?: string;
-            /** @description option name → value over the take's, checked against its manifest's options_schema */
+            /** @description option name → value over the take's, checked against its manifest's options_schema (with change: the style on now; the take's options it no longer has dropped) */
             options?: components["schemas"]["OptionsValue"];
             /** @description text name → value over the take's (a string, or rows as lines) */
             texts?: {

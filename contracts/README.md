@@ -1584,7 +1584,8 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
 - **Edit** (plan 59 phase 4). `POST /v1/studio/takes/{take_id}/code-edit` (CodeEdit: `change`, options, texts,
   size, fps, length, `stills_first`, `plan`) makes a new held code shot in the take's session from the take's bundle
   (`cmd.code.write` with `edit.bundle_key`); fields absent are the take's (its manifest), options over the take's are
-  checked against the manifest's `options_schema`, texts against the style when it is on. With `change` the writer
+  checked against the manifest's `options_schema` (with `change`: against the style on now, the take's options it no
+  longer has dropped), texts against the style when it is on. With `change` the writer
   (the Assistant's model) edits the page, then it previews and renders as a new shot (the style must be on: `Style is
   off: Plugins`). Without it the page is only re-rendered: the workspace opens the bundle with the new `helm.json`
   and packs it again, no writer (`writer` and `settings` absent from the write, `Run.code.writer` and

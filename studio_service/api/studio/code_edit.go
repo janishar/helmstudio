@@ -317,7 +317,8 @@ func (s *Service) fixFailed(ctx context.Context, tx pgx.Tx, caller common.Caller
 		}
 	}
 	session := run.SessionID
-	_, made, copied, err := s.codeEdit(ctx, tx, caller, codeFrom{run: run, state: c, session: &session}, &dto.CodeEdit{Change: &note})
+	// a failed Edit's page: the new shot joins the stack of the take that Edit came from
+	_, made, copied, err := s.codeEdit(ctx, tx, caller, codeFrom{run: run, state: c, take: c.EditOf, session: &session}, &dto.CodeEdit{Change: &note})
 	if err != nil || made == nil {
 		return made, copied, err
 	}
