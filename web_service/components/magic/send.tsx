@@ -12,6 +12,8 @@ import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { DissolveIcon, FadeIcon, KIND_NAME, MorphIcon } from "@/components/magic/icons";
 import { LENGTHS, joinMenu, sendMenu, type Act } from "@/components/magic/menus";
 import { api, ApiError, message, ok, type S } from "@/lib/api";
+import { is916, lastPreset, presetLabel } from "@/lib/export-settings";
+import { useHydrated } from "@/lib/hydrated";
 import {
   joins,
   secs,
@@ -252,8 +254,16 @@ export async function exportBoard(
   onSent(s);
   const path = { params: { path: { timeline_id: s.timeline_id } } };
   say("planning");
+  // the last preset (alpha.11 row 10); Reel only when the new sequence is 9:16
+  let preset = lastPreset({ width: 9, height: 16 });
+  if (
+    preset === "reel" &&
+    !is916((await ok(api.GET("/v1/studio/timelines/{timeline_id}", path))).target)
+  )
+    preset = "match";
+  const settings = { preset };
   const plan = await ok(
-    api.POST("/v1/studio/timelines/{timeline_id}/export/plan", { ...path, body: {} }),
+    api.POST("/v1/studio/timelines/{timeline_id}/export/plan", { ...path, body: { settings } }),
   );
   // a blocked plan: the export's 409 says why (the plan's first reason); API 1.124: shots below the canvas are
   // upscaled first (Upscale them first, on by default)
@@ -261,7 +271,11 @@ export async function exportBoard(
   let job = await ok(
     api.POST("/v1/studio/timelines/{timeline_id}/export", {
       ...path,
-      body: { revision: plan.revision, ...(up ? { upscale: { model: "3b" as const } } : {}) },
+      body: {
+        revision: plan.revision,
+        settings,
+        ...(up ? { upscale: { model: "3b" as const } } : {}),
+      },
     }),
   );
   while (job.status === "queued" || job.status === "running") {
@@ -291,6 +305,7 @@ export function ExportButton({
 }) {
   const [line, setLine] = useState<string | null>(null);
   const [end, setEnd] = useState<{ text: string; timeline?: string; bad?: boolean } | null>(null);
+  const hydrated = useHydrated(); // the last preset is this browser's
   const go = async () => {
     if (!sends) return;
     setEnd(null);
@@ -321,11 +336,7 @@ export function ExportButton({
         type="button"
         className="key flex h-12 flex-col items-center justify-center gap-px rounded-xl px-5 text-sm"
         disabled={!sends || line !== null}
-        title={
-          sends
-            ? "Export an MP4 (sends to a new sequence, then exports)"
-            : "Exports need a board in studio"
-        }
+        title={sends ? "Sends to a new sequence, then exports" : "Exports need a board in studio"}
         onClick={() => void go()}
       >
         <span className="flex items-center gap-1.5">
@@ -336,7 +347,8 @@ export function ExportButton({
           className="mono text-[11px] font-medium tracking-normal max-md:hidden"
           aria-live="polite"
         >
-          {line ?? "MP4 · new sequence"}
+          {line ??
+            `${hydrated ? presetLabel(lastPreset({ width: 9, height: 16 })) : "Match sequence"} · new sequence`}
         </small>
       </button>
       {end && (

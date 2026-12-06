@@ -469,3 +469,25 @@ def test_any_even_size_up_to_4k_pixels():
     assert code.size_error(1921, 1080) == "1921 × 1080: even sides, 320 to 3840"
     assert code.size_error(318, 720) == "318 × 720: even sides, 320 to 3840"
     assert code.size_error(3840, 3840) == "3840 × 3840 is over 3840 × 2160 pixels"
+
+
+def test_code_chunks_are_limited_range_yuv420p_and_two_renders_stay_copyable(tmp_path):
+    """alpha.11 row 25: a page's JPEG screenshots came out yuvj420p (full range), so an export of code takes always
+    re-encoded (pixel_format). Two renders of one style, different pictures: the facts the export plan compares."""
+    from PIL import Image, ImageDraw
+
+    facts = []
+    for n, colour in enumerate(("#1d2b53", "#ff004d")):
+        frames = io.BytesIO()
+        for i in range(12):
+            im = Image.new("RGB", (320, 180), colour)
+            ImageDraw.Draw(im).rectangle((i * 20, 40, i * 20 + 60, 120), fill="#fff1e8")
+            im.save(frames, "JPEG", quality=90)
+        out = tmp_path / f"r{n}.mp4"
+        subprocess.run(chunks.jpeg_encoder(24, 320, 180, out), input=frames.getvalue(), check=True)
+        facts.append(media.probe(out)["stream"])
+    a, b = facts
+    assert (a["pix_fmt"], a["sar"], a["field_order"], a["frame_rate"]) == ("yuv420p", "1:1", "progressive", "24/1")
+    assert a["color"] == {"range": "tv", "space": "bt709", "primaries": "bt709", "transfer": "bt709"}
+    same = ("container", "codec", "profile", "level", "time_base", "color", "extradata_sha256")
+    assert {k: a[k] for k in same} == {k: b[k] for k in same}

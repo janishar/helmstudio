@@ -3033,10 +3033,14 @@
                 "enum": [
                   "h264_videotoolbox",
                   "h264_nvenc",
-                  "libx264"
+                  "libx264",
+                  "hevc_videotoolbox",
+                  "hevc_nvenc",
+                  "libx265",
+                  "prores_ks"
                 ]
               },
-              "description": "the H.264 encoders it will use, preferred first (h264_videotoolbox, from API 1.18 h264_nvenc: hardware; libx264: software)"
+              "description": "the video encoders it will use, H.264 first, each codec's preferred first (h264_videotoolbox, from API 1.18 h264_nvenc: hardware; libx264: software); from API 1.140 then HEVC (hevc_videotoolbox, hevc_nvenc, libx265) and ProRes 422 HQ (prores_ks), each listed only when this ffmpeg has it and it encodes here (VideoToolbox on macOS, NVENC by a test encode). Studio sends a job of a codec only to an env listing one of its encoders (contracts/README.md, Timeline: export settings)"
             },
             "thumbs": {
               "const": true,

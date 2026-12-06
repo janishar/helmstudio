@@ -854,7 +854,8 @@ def test_export_plan(api, live):
     assert (p["revision"], p["stream_copy"], p["reasons"], p["frames"]) == (1, True, [], 98)
     assert reasons(p, "blocked") <= {("no_host", None)}
     assert p["output"] == {"width": 256, "height": 128, "fps": 24, "sample_rate": 48000, "container": "mp4",
-                           "video_codec": "h264", "audio_codec": "aac", "video_bitrate": None}  # fmt: skip
+                           "video_codec": "h264", "audio_codec": "aac", "audio_bitrate": 192000,
+                           "video_bitrate": None}  # fmt: skip
     assert p["estimated_bytes"] == a["bytes"] + b["bytes"] + check.rnd(192000 * 98 / 24 / 8)
     # re-encode, with the reason per clip
     size = create(api, take_ids=[a["id"], w["id"]], target={"width": 256, "height": 128})
@@ -956,6 +957,92 @@ def test_export_stream_copy(api, anon, live, media):
     take = ok(api.get(f"{STUDIO}/takes/{done['take_id']}"))
     assert take["export"]["mode"] == done["mode"] and abs(take["video"]["frames"] - 98) <= 1
     mp4_ok(anon, take)
+
+
+CODEC_ENCODERS = {"h264": ("h264_videotoolbox", "h264_nvenc", "libx264"),
+                  "hevc": ("hevc_videotoolbox", "hevc_nvenc", "libx265"), "prores": ("prores_ks",)}  # fmt: skip
+
+
+def test_export_settings_plan(api, live):
+    """API 1.140 (plan 61): presets resolved and echoed, the `settings` reasons first, the output's size, rate, frames
+    and estimate; Reel refused off 9:16, a bad range or field 422; a codec no live env encodes is blocked."""
+    tl = create(api, take_ids=[live["v24a"]["id"], live["v24b"]["id"]])
+    url = f"{TL}/{tl['id']}/export/plan"
+    p = ok(api.post(url, json={"settings": {}}))
+    assert p["stream_copy"] and p["reasons"] == [] and p["settings"] == {
+        "preset": "match", "video": "h264", "size": "sequence", "fps": None, "quality": "auto",
+        "audio": {"sample_rate": 48000, "kbps": 192}, "range": None, "name": None}  # fmt: skip
+    assert isinstance(p["hosts"], list) and "encoder" in p
+    p = ok(
+        api.post(url, json={"settings": {"preset": "youtube_1080p", "fps": 30, "quality": "high"}})
+    )
+    sets = [
+        (r["code"], r["clip"], r["setting"], r["message"])
+        for r in p["reasons"]
+        if r["code"] == "settings"
+    ]
+    assert sets == [("settings", None, "size", "1920 × 960"), ("settings", None, "fps", "30 fps, sequence 24"),
+                    ("settings", None, "quality", "Quality High")]  # fmt: skip
+    assert p["reasons"][: len(sets)] == [
+        r for r in p["reasons"] if r["code"] == "settings"
+    ]  # first
+    o = p["output"]
+    assert (o["width"], o["height"], o["fps"], o["audio_bitrate"], o["video_bitrate"]) == (
+        1920,
+        960,
+        30,
+        384000,
+        12_000_000,
+    )
+    assert not p["stream_copy"] and p["frames"] == check.rnd(98 / 24 * 30)
+    assert p["estimated_bytes"] == check.rnd((12_000_000 + 384000) * p["frames"] / 30 / 8)
+    p = ok(api.post(url, json={"settings": {"range": {"in": 0.5, "out": 1.5}}}))
+    assert p["frames"] == 24 and p["settings"]["range"] == {"in": 0.5, "out": 1.5}
+    assert (p["reasons"][0]["setting"], p["reasons"][0]["message"]) == ("range", "In–out")
+    r = api.post(url, json={"settings": {"preset": "reel"}})
+    assert (r.status_code, r.json()["detail"]) == (422, "Reel 9:16 needs a 9:16 sequence")
+    r = api.post(url, json={"settings": {"range": {"in": 1, "out": 9}}})
+    assert (r.status_code, r.json()["detail"]) == (
+        422,
+        "the range must be inside the sequence, at least one frame",
+    )
+    assert api.post(url, json={"settings": {"video": "av1"}}).status_code == 422
+    has = {
+        c: any(e in es for h in p["hosts"] for e in h["encoders"])
+        for c, es in CODEC_ENCODERS.items()
+    }
+    for codec, word in (("hevc", "HEVC"), ("prores", "ProRes")):
+        p = ok(api.post(url, json={"settings": {"video": codec}}))
+        if has[codec]:
+            assert p["encoder"] in CODEC_ENCODERS[codec] and p["output"]["video_codec"] == codec
+        else:
+            assert {
+                "code": "no_host",
+                "clip": None,
+                "message": f"no live host can export {word}",
+            } in p["blocked"]
+
+
+def test_export_settings_runs(api, anon, live, media):
+    """API 1.140: an In–out at 30 fps lands with the output's frames; a ProRes master is a .mov take titled by its name."""
+    tl = create(api, name="Contract settings", take_ids=[live["v24a"]["id"], live["v24b"]["id"]])
+    settings = {"fps": 30, "range": {"in": 0.5, "out": 1.5}}
+    job = ok(api.post(f"{TL}/{tl['id']}/export", json={"revision": 1, "settings": settings}), 202)
+    assert job["settings"]["fps"] == 30 and job["settings"]["range"] == {"in": 0.5, "out": 1.5}
+    done = wait_job(api, job["id"])
+    assert done["status"] == "succeeded", done
+    take = ok(api.get(f"{STUDIO}/takes/{done['take_id']}"))
+    assert take["video"]["fps"] == 30 and abs(take["video"]["frames"] - 30) <= 1
+    mp4_ok(anon, take)
+    if not any("prores_ks" in h["encoders"] for h in media["hosts"]):
+        return
+    s = {"preset": "prores_master", "range": {"in": 0, "out": 1}, "name": " Contract master "}
+    job = ok(api.post(f"{TL}/{tl['id']}/export", json={"revision": 1, "settings": s}), 202)
+    done = wait_job(api, job["id"])
+    assert done["status"] == "succeeded", done
+    take = ok(api.get(f"{STUDIO}/takes/{done['take_id']}"))
+    assert (take["content_type"], take["title"]) == ("video/quicktime", "Contract master")
+    assert abs(take["video"]["frames"] - 24) <= 1 and anon.get(take["url"]).content[4:8] == b"ftyp"
 
 
 def test_cancel_mid_export(api, media):

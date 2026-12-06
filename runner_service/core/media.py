@@ -17,6 +17,8 @@ from pathlib import Path
 FFMPEG, FFPROBE = shutil.which("ffmpeg"), shutil.which("ffprobe")
 # preferred first: the Mac's media engine, NVIDIA's (a cuda container whose GPU encodes), then software
 H264 = ("h264_videotoolbox", "h264_nvenc", "libx264")
+HEVC = ("hevc_videotoolbox", "hevc_nvenc", "libx265")  # API 1.140: export settings' HEVC and ProRes, after H.264
+CODECS_OF = {"h264": H264, "hevc": HEVC, "prores": ("prores_ks",)}
 NEEDS = ("xfade", "apad", "amix")  # filters the export graph uses
 
 
@@ -50,15 +52,21 @@ def detect() -> dict | None:
     h264 = [e for e in H264 if e in encoders and usable(e)]
     if not h264 or "aac" not in encoders or not all(f in filters for f in NEEDS):
         return None
-    return {"ffmpeg": m.group(1)[:40], "encoders": h264, "thumbs": True, "facts": True}
+    more = [e for e in (*HEVC, "prores_ks") if e in encoders and usable(e)]
+    return {"ffmpeg": m.group(1)[:40], "encoders": h264 + more, "thumbs": True, "facts": True}
+
+
+def encoder_for(encoders: list[str], codec: str) -> str | None:
+    """The first of `encoders` (the env's order, preferred first) that makes `codec` (h264, hevc or prores)."""
+    return next((e for e in encoders if e in CODECS_OF.get(codec, ())), None)
 
 
 def usable(encoder: str) -> bool:
     """videotoolbox only on macOS; NVENC only when a tiny encode works (ffmpeg lists it wherever it was built in,
     GPU or not); libx264 always."""
-    if encoder == "h264_videotoolbox":
+    if encoder.endswith("_videotoolbox"):
         return sys.platform == "darwin"
-    if encoder == "h264_nvenc":
+    if encoder.endswith("_nvenc"):
         argv = [FFMPEG, "-hide_banner", "-v", "error", "-f", "lavfi", "-i", "color=s=256x256:d=0.2",
                 *venc(encoder, 1_000_000), "-f", "null", "-"]  # fmt: skip
         return subprocess.run(argv, capture_output=True, check=False, timeout=30).returncode == 0
@@ -66,7 +74,19 @@ def usable(encoder: str) -> bool:
 
 
 def venc(encoder: str, bitrate: int) -> list[str]:
-    """`{venc}`: the video encoder arguments (README, Timeline: media jobs)."""
+    """`{venc}`: the video encoder arguments (README, Timeline: media jobs; HEVC and ProRes: Timeline: export
+    settings). ProRes has no rate: `bitrate` is only studio's estimate."""
+    b = str(bitrate)
+    if encoder == "prores_ks":
+        return ["-c:v", encoder, "-profile:v", "3", "-vendor", "apl0"]
+    if encoder == "hevc_videotoolbox":
+        return ["-c:v", encoder, "-profile:v", "main", "-allow_sw", "1", "-b:v", b, "-tag:v", "hvc1"]
+    if encoder == "hevc_nvenc":
+        return ["-c:v", encoder, "-preset", "p5", "-profile:v", "main", "-b:v", b, "-maxrate", b,
+                "-bufsize", str(2 * bitrate), "-tag:v", "hvc1"]  # fmt: skip
+    if encoder == "libx265":
+        return ["-c:v", encoder, "-preset", "medium", "-b:v", b, "-maxrate", b, "-bufsize", str(2 * bitrate),
+                "-tag:v", "hvc1"]  # fmt: skip
     if encoder == "h264_videotoolbox":
         return ["-c:v", encoder, "-profile:v", "high", "-allow_sw", "1", "-b:v", str(bitrate)]
     preset = "p5" if encoder == "h264_nvenc" else "medium"
@@ -197,7 +217,7 @@ DENY = re.compile(r"\b(a?movie|subtitles|ass|lut1d|lut3d|haldclutsrc|a?sendcmd|a
 SLOT = re.compile(r"\{in:(\d+)\}")
 
 
-OUTPUT_LIMIT = 32 << 30  # bytes: the largest output ffmpeg may write (studio blocks an export estimated over 16 GiB)
+OUTPUT_LIMIT = 48 << 30  # bytes: the largest output ffmpeg may write (studio blocks an export estimated over 32 GiB)
 
 
 def build(args: list[str], inputs: list[Path], *, out: Path, venc_args: list[str], listfile: Path | None) -> list[str]:

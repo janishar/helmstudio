@@ -3424,7 +3424,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Export the sequence to an MP4 take (a queued media job)
+         * Export the sequence to a video take (a queued media job; MP4, or from 1.140 a ProRes .mov)
          * @description Plans the stated revision (it must be the current one: 409 stale), builds the ffmpeg arguments and sends
          *     `cmd.media.job` (kind `export`) to the chosen runner env (contracts/README.md, Timeline: export). 409 when the
          *     plan is `blocked` (the first reason's text: `Shot <n> is offline` (1.58, a V1 clip; before, and an audio clip:
@@ -3432,6 +3432,9 @@ export interface paths {
          *     sequence is already running`, or `revision`. 422 `host <h> cannot export` for a named host with no media env.
          *     From 1.124 (plan 48 phase 3) `upscale` upscales the plan's `below_canvas` clips first (the job waits queued,
          *     MediaJob.upscale); a clip the upscale refuses is 422 `Shot <n>: <why>` (409 for no runner or no Upscale model).
+         *     From 1.140 `settings` (plan and export alike): 422 `Reel 9:16 needs a 9:16 sequence`, `the range must be inside
+         *     the sequence, at least one frame`, `host <h> cannot export HEVC` (or `ProRes`); 409 blocked `no live host can
+         *     export HEVC` (or `ProRes`) (contracts/README.md, Timeline: export settings).
          */
         post: operations["studioExportTimeline"];
         delete?: never;
@@ -10283,14 +10286,94 @@ export interface components {
             upscale?: {
                 model: components["schemas"]["UpscaleModel"];
             };
+            settings?: components["schemas"]["ExportSettings"];
+        };
+        /** @description from 1.140 (alpha.11 row 10, plan 61; contracts/README.md, Timeline: export settings): the preset's values, then each field given. Absent on the request = the export as before 1.140 (the old bit rate, AAC 192 kb/s, no `output` rules) */
+        ExportSettings: {
+            /**
+             * @description absent = match. match: H.264, the sequence's size and rate, Auto, AAC 192 kb/s at the sequence's rate; youtube_1080p and youtube_4k: H.264, 1080p or 4k, the sequence's rate, Auto, AAC 384 kb/s 48 kHz; reel (a 9:16 sequence only): H.264, 1080p, 30 fps, Auto, AAC 256 kb/s 48 kHz; prores_master: ProRes 422 HQ, the sequence's size and rate, AAC 384 kb/s 48 kHz
+             * @enum {string}
+             */
+            preset?: "match" | "youtube_1080p" | "youtube_4k" | "reel" | "prores_master";
+            /**
+             * @description prores = ProRes 422 HQ (prores_ks profile 3, 10-bit 4:2:2) in a .mov
+             * @enum {string}
+             */
+            video?: "h264" | "hevc" | "prores";
+            /**
+             * @description the sequence's shape fitted in 1280 × 720, 1920 × 1080 or 3840 × 2160 (turned for a portrait sequence), each side rounded to even
+             * @enum {string}
+             */
+            size?: "sequence" | "720p" | "1080p" | "4k";
+            /**
+             * @description null = the sequence's
+             * @enum {integer|null}
+             */
+            fps?: 24 | 25 | 30 | 60 | null;
+            /**
+             * @description the Mb/s of the output's size class (contracts/README.md, Timeline: export settings); ProRes has none (dropped)
+             * @enum {string}
+             */
+            quality?: "small" | "auto" | "high" | "max";
+            audio?: {
+                /**
+                 * @description null = the sequence's
+                 * @enum {integer|null}
+                 */
+                sample_rate?: 44100 | 48000 | null;
+                /**
+                 * @description AAC-LC stereo
+                 * @enum {integer}
+                 */
+                kbps?: 128 | 192 | 256 | 384;
+            };
+            /** @description In–out: sequence seconds, snapped to its frames; at least one frame inside the sequence (else 422). null = Whole */
+            range?: {
+                in: number;
+                out: number;
+            } | null;
+            /** @description the take's title, trimmed; blank = the sequence's name */
+            name?: string;
+        };
+        /** @description from 1.140: ExportSettings as studio resolved them (fixtures/timelines/plan.settings.json); send it back with one field changed */
+        ExportSettingsResolved: {
+            /** @enum {string} */
+            preset: "match" | "youtube_1080p" | "youtube_4k" | "reel" | "prores_master";
+            /** @enum {string} */
+            video: "h264" | "hevc" | "prores";
+            /** @enum {string} */
+            size: "sequence" | "720p" | "1080p" | "4k";
+            /** @enum {integer|null} */
+            fps: 24 | 25 | 30 | 60 | null;
+            /**
+             * @description null for ProRes
+             * @enum {string|null}
+             */
+            quality: "small" | "auto" | "high" | "max" | null;
+            audio: {
+                /** @enum {integer} */
+                sample_rate: 44100 | 48000;
+                /** @enum {integer} */
+                kbps: 128 | 192 | 256 | 384;
+            };
+            range: {
+                in: number;
+                out: number;
+            } | null;
+            name: string | null;
         };
         ExportReason: {
             /**
-             * @description contracts/README.md, Timeline: export plan (may grow in a minor version)
+             * @description contracts/README.md, Timeline: export plan (may grow in a minor version); from 1.140 `settings`: a setting that differs from the sequence (`setting`), first, clip null
              * @enum {string}
              */
-            code: "gap" | "image" | "transition" | "not_probed" | "container" | "codec" | "pixel_format" | "size" | "aspect" | "field_order" | "frame_rate" | "speed" | "trimmed" | "profile" | "level" | "time_base" | "colour" | "parameter_sets" | "offline" | "empty" | "too_large" | "no_host";
+            code: "settings" | "gap" | "image" | "transition" | "not_probed" | "container" | "codec" | "pixel_format" | "size" | "aspect" | "field_order" | "frame_rate" | "speed" | "trimmed" | "profile" | "level" | "time_base" | "colour" | "parameter_sets" | "offline" | "empty" | "too_large" | "no_host";
             clip: components["schemas"]["TimelineClipId"] | null;
+            /**
+             * @description from 1.140, code settings only (absent otherwise): which one; message `3840 × 2160`, `HEVC` or `ProRes 422 HQ`, `30 fps, sequence 24`, `Quality High`, `In–out`
+             * @enum {string}
+             */
+            setting?: "size" | "video" | "fps" | "quality" | "range";
             /** @example Shot 2 is 704 × 448; the sequence is 1280 × 704 */
             message: string;
         };
@@ -10302,25 +10385,52 @@ export interface components {
             reasons: components["schemas"]["ExportReason"][];
             /** @description why it cannot export now (offline clips, empty, no host); empty = it can */
             blocked: components["schemas"]["ExportReason"][];
+            /** @description what the file will be (from 1.140 the settings': size, rate, codecs) */
             output: {
                 width: number;
                 height: number;
                 fps: number;
                 sample_rate: number;
-                /** @constant */
-                container: "mp4";
-                /** @constant */
-                video_codec: "h264";
                 /**
-                 * @description AAC-LC 192 kb/s stereo
+                 * @description from 1.140 mov: ProRes
+                 * @enum {string}
+                 */
+                container: "mp4" | "mov";
+                /**
+                 * @description from 1.140 hevc and prores (ProRes 422 HQ)
+                 * @enum {string}
+                 */
+                video_codec: "h264" | "hevc" | "prores";
+                /**
+                 * @description AAC-LC stereo, 192 kb/s (from 1.140 `audio_bitrate`)
                  * @constant
                  */
                 audio_codec: "aac";
-                /** @description re-encode: bits per second; null for a stream copy */
+                /**
+                 * @description from 1.140 (always sent): bits per second
+                 * @enum {integer}
+                 */
+                audio_bitrate: 128000 | 192000 | 256000 | 384000;
+                /** @description re-encode: bits per second (from 1.140 ProRes: its nominal rate, for the estimate only); null for a stream copy */
                 video_bitrate: number | null;
             };
+            /** @description the sequence's frames; from 1.140 with settings, the output's (its range at its rate) */
             frames: number;
+            /** @description from 1.140 with settings: the output's */
             duration_s: number;
+            /** @description from 1.140, sent when the request had settings */
+            settings?: components["schemas"]["ExportSettingsResolved"];
+            /**
+             * @description from 1.140 (always sent): the encoder the env that would run it uses for the codec (re-encode or a copy's fallback); null without a host
+             * @enum {string|null}
+             */
+            encoder: "h264_videotoolbox" | "h264_nvenc" | "libx264" | "hevc_videotoolbox" | "hevc_nvenc" | "libx265" | "prores_ks" | null;
+            /** @description from 1.140 (always sent): every live env that runs media jobs (Runs on), host then env, with its encoders (registry media.encoders, preferred first): a codec none of them has is greyed */
+            hosts: {
+                host: string;
+                env: string;
+                encoders: ("h264_videotoolbox" | "h264_nvenc" | "libx264" | "hevc_videotoolbox" | "hevc_nvenc" | "libx265" | "prores_ks")[];
+            }[];
             estimated_bytes: number;
             /** @description from 1.32 (always sent): every sound the mix reads, V1 then the audio tracks in order (V1 video clips with sound and audio-track clips with a take; not muted, not offline), with the facts each is resampled from: every one is resampled to `output.sample_rate` and up-mixed to stereo before the mix (contracts/README.md, Timeline: export) */
             sounds?: {
@@ -10334,7 +10444,7 @@ export interface components {
             /** @description the env that would run it now (automatic choice, or the named host's); null when none */
             host: string | null;
             env: string | null;
-            /** @description true: a hardware encoder (VideoToolbox or, from 1.18, NVENC); false: software (libx264); null without a host */
+            /** @description true: a hardware encoder (VideoToolbox or, from 1.18, NVENC); false: software (libx264, from 1.140 libx265 and prores_ks); null without a host */
             hardware: boolean | null;
             /** @description from 1.124 (plan 48 phase 3, always sent): the V1 clips (on, not offline) whose video take is smaller than the canvas on a side and could be upscaled to it (up to 20 s), in order, with the take's size and the upscale's time (`upscale.model`'s, else 3B; Upscale them first; contracts/README.md, Upscale: the Timeline and Export) */
             below_canvas?: {
@@ -10388,6 +10498,8 @@ export interface components {
              * @enum {string}
              */
             format?: "mp3" | "wav";
+            /** @description from 1.140, export only (absent otherwise): the settings it was sent with; null for an export without them */
+            settings?: components["schemas"]["ExportSettingsResolved"] | null;
             /** @description from 1.124 (plan 48 phase 3), an export with Upscale them first (absent otherwise): the clips' upscale runs. While `waiting` the job is queued and not sent: when the last run succeeds studio replaces those clips' takes (one revision) and sends the export at that revision; one that fails or stops fails the job (failure.detail `Upscale of Shot <n>: <why>`); cancelling the job leaves the runs */
             upscale?: {
                 model: components["schemas"]["UpscaleModel"];
@@ -17196,6 +17308,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             503: components["responses"]["Unavailable"];
         };
     };

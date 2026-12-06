@@ -469,7 +469,7 @@ describe("the Timeline's actions", () => {
         expect.stringMatching(/about 0\.05 MB$/),
       ]);
       fireEvent.click(screen.getByRole("button", { name: /^Export/ }));
-      const dlg = await screen.findByRole("dialog", { name: `Export ${TL.name}` });
+      const dlg = await screen.findByRole("dialog", { name: "Export" });
       await waitFor(() => expect(dlg.textContent).toMatch(/about 0\.05 MB/));
     } finally {
       plan.estimated_bytes = was;

@@ -25,6 +25,7 @@ import (
 	"github.com/helmstudio/studio_service/api/studio/dto"
 	"github.com/helmstudio/studio_service/api/studio/message"
 	"github.com/helmstudio/studio_service/api/studio/model"
+	"github.com/helmstudio/studio_service/api/timeline"
 	"github.com/helmstudio/studio_service/common"
 	"github.com/helmstudio/studio_service/gen"
 	"github.com/helmstudio/studio_service/registry"
@@ -254,6 +255,8 @@ func (s *Service) assistantTool(ctx context.Context, req *message.ToolsRequest) 
 		out = s.codeShotGoTool(ctx, caller, req.Args)
 	case req.Tool == "edit_code_shot": // plan 59 phase 4: as make_code_shot
 		out = s.editCodeShotTool(ctx, caller, req)
+	case req.Tool == "export_timeline": // API 1.140: no card (ffmpeg only, nothing lost)
+		out = s.exportTimelineTool(ctx, caller, req.Args)
 	case req.Tool == "cancel_runs": // no card: stopping needs no asking
 		out = s.cancelRunsTool(ctx, caller, req.Args)
 	case isMagicTool(req.Tool):
@@ -685,4 +688,43 @@ func (s *Service) lookAt(ctx context.Context, caller common.Caller, req *message
 		})
 	}
 	return out
+}
+
+// exportTimelineTool is the Assistant's export_timeline (API 1.140, plan 61): the plan of the current revision, then
+// its export with host and settings; plan_only answers the plan. upscale and out are helm mcp's only.
+func (s *Service) exportTimelineTool(ctx context.Context, caller common.Caller, raw json.RawMessage) message.ToolsReply {
+	var a struct {
+		TimelineID string                   `json:"timeline_id"`
+		Settings   *timeline.ExportSettings `json:"settings"`
+		Host       *string                  `json:"host"`
+		PlanOnly   bool                     `json:"plan_only"`
+		Upscale    json.RawMessage          `json:"upscale"`
+		Out        *string                  `json:"out"`
+	}
+	if err := strictArgs(raw, &a); err != nil {
+		return toolErr("invalid", "args: %v", err)
+	}
+	if len(a.Upscale) > 0 || a.Out != nil {
+		return toolErr("invalid", "args: upscale and out are helm mcp only")
+	}
+	if !utility.IsUUID(a.TimelineID) {
+		return toolErr("invalid", "args: timeline_id must be a sequence id")
+	}
+	body := &dto.TimelineExportCreate{Host: a.Host, Settings: a.Settings}
+	if detail := body.Validate(); detail != "" {
+		return toolErr("invalid", "args: %s", detail)
+	}
+	plan, err := s.PlanExport(ctx, caller, a.TimelineID, body)
+	if err != nil {
+		return apiRefused(err, "export_timeline")
+	}
+	if a.PlanOnly {
+		return message.ToolsReply{Result: map[string]any{"plan": plan}}
+	}
+	body.Revision = &plan.Revision
+	job, err := s.ExportTimeline(ctx, caller, a.TimelineID, body)
+	if err != nil {
+		return apiRefused(err, "export_timeline")
+	}
+	return message.ToolsReply{Result: map[string]any{"plan": plan, "job": job}}
 }

@@ -23,6 +23,16 @@ afterEach(() => {
 });
 
 const TL = fixture as unknown as S<"Timeline">;
+// what the dialog sends back (alpha.11 row 10): the plan's resolved settings
+const MATCH = {
+  preset: "match",
+  video: "h264",
+  size: "sequence",
+  fps: null,
+  quality: "auto",
+  audio: { sample_rate: 48000, kbps: 192 },
+  range: null,
+};
 const reply = (data: unknown) =>
   Promise.resolve({ data, error: undefined, response: new Response(null, { status: 200 }) });
 
@@ -33,7 +43,19 @@ function open(reasons: unknown[] = []) {
     stream_copy: true,
     reasons,
     blocked: [],
-    output: { width: 256, height: 128, fps: 24, sample_rate: 48000, video_bitrate: null },
+    output: {
+      width: 256,
+      height: 128,
+      fps: 24,
+      sample_rate: 48000,
+      container: "mp4",
+      video_codec: "h264",
+      audio_bitrate: 192000,
+      video_bitrate: null,
+    },
+    settings: { ...MATCH, name: null },
+    encoder: "libx264",
+    hosts: [{ host: "fake", env: "fake", encoders: ["libx264"] }],
     frames: 72,
     duration_s: 3,
     estimated_bytes: 1000,
@@ -62,8 +84,7 @@ function open(reasons: unknown[] = []) {
   vi.spyOn(api, "GET").mockImplementation(((path: string) =>
     reply(
       path.endsWith("/exports") ? { jobs: [] } : { id: "j1", status: "queued", progress: null },
-    )) as never
-  );
+    )) as never);
   render(<Export open tl={TL} onClose={() => undefined} />);
   return { bodies, clips };
 }
@@ -78,7 +99,9 @@ describe("Export: Upscale them first", () => {
     expect(screen.getByText("~16 min")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
     await waitFor(() =>
-      expect(bodies).toEqual([{ revision: TL.revision, upscale: { model: "3b" } }]),
+      expect(bodies).toEqual([
+        { revision: TL.revision, settings: MATCH, upscale: { model: "3b" } },
+      ]),
     );
     expect(await screen.findByText("upscaling 0 first")).toBeTruthy();
   });
@@ -87,7 +110,7 @@ describe("Export: Upscale them first", () => {
     fireEvent.click(await screen.findByRole("switch", { name: "Upscale them first" }));
     expect(screen.queryByText("~16 min")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    await waitFor(() => expect(bodies).toEqual([{ revision: TL.revision }]));
+    await waitFor(() => expect(bodies).toEqual([{ revision: TL.revision, settings: MATCH }]));
   });
   it("row 8: the below-canvas numbers open from the line's popup", async () => {
     open();

@@ -75,7 +75,7 @@ Writes (your client may ask, depending on its settings):
 | `cancel_run` | Stops a run |
 | `upload` | A local png, jpeg or webp image becomes a take |
 | `start_batch`, `pick`, `batch_chat` | Start a batch; answer a gate or judge; talk to the director |
-| `add_to_timeline`, `export_timeline` | Append takes (a new sequence without an id); export the MP4 (`out` waits and saves it) |
+| `add_to_timeline`, `export_timeline` | Append takes (a new sequence without an id); export it (`out` waits and saves it; a path without an extension gets the file's, `.mov` for ProRes). `settings` (below) |
 
 Marked `destructiveHint` (the client asks before each one). The deletes cannot be undone; a sequence edit can
 (Undo in the app, or `restore_timeline`):
@@ -136,6 +136,13 @@ call: 100 revisions are kept. The history shows these edits as `via mcp`.
 
 Local paths (`upload`'s `path`, `out_dir`, `out`) must be absolute or start with `~/`: the server runs in the
 client's folder (Claude Desktop starts it in `/`), not yours.
+
+`export_timeline` takes the Export dialog's `settings`: a `preset` (`match`, `youtube_1080p`, `youtube_4k`, `reel` on a
+9:16 sequence only, `prores_master`), then any field to change: `video` (`h264`, `hevc`, `prores`), `size` (`sequence`,
+`720p`, `1080p`, `4k`), `fps` (24, 25, 30, 60), `quality` (`small`, `auto`, `high`, `max`; none for ProRes), `audio` {`sample_rate`,
+`kbps`}, `range` {`in`, `out`} in seconds, `name`. No `settings` exports as before. `plan_only` shows the plan first:
+re-encode or stream copy, the size estimate, the reasons and the hosts that can encode it. Example: "export it as
+YouTube 4K to ~/Desktop/cut".
 
 Resources: `helm://take/{id}` (metadata and thumbnail) and `helm://workflow/{id}`. No prompts. Admin tools are not
 offered. Errors come back as the API's own text (for example `404: take not found`).

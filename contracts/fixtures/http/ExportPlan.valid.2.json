@@ -17,12 +17,15 @@
     "container": "mp4",
     "video_codec": "h264",
     "audio_codec": "aac",
-    "video_bitrate": 1000000
+    "video_bitrate": 1000000,
+    "audio_bitrate": 192000
   },
   "frames": 98,
   "duration_s": 4.083333333333333,
   "estimated_bytes": 608417,
   "host": null,
   "env": null,
-  "hardware": null
+  "hardware": null,
+  "encoder": null,
+  "hosts": []
 }

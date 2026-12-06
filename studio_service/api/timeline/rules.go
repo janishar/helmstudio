@@ -27,9 +27,9 @@ const (
 	SpeedMin       = 0.25 // 1.113: a fill clip's rate, what it plays ÷ its length
 	SpeedMax       = 4
 
-	// an export: at most 2 hours, an estimated 16 GiB written and 32 GiB of distinct takes read
+	// an export: at most 2 hours, an estimated 32 GiB written and 32 GiB of distinct takes read
 	MaxExportS      = 7200
-	MaxExportBytes  = 16 << 30
+	MaxExportBytes  = 32 << 30
 	MaxExportInputs = 32 << 30
 )
 

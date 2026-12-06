@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -439,7 +441,8 @@ func (c *client) exportTimeline(base, out, host string, planOnly bool, stdout io
 		}
 		switch j.Status {
 		case "succeeded":
-			return c.saveExport(context.Background(), deref(j.TakeID), out, stdout)
+			_, err := c.saveExport(context.Background(), deref(j.TakeID), out, stdout)
+			return err
 		case "failed", "cancelled":
 			if j.Failure != nil {
 				return fmt.Errorf("export %s: %s: %s", j.Status, j.Failure.Class, j.Failure.Detail)
@@ -461,29 +464,33 @@ func (c *client) exportTimeline(base, out, host string, planOnly bool, stdout io
 	}
 }
 
-// saveExport prints the export's take and, with out, saves its MP4 through the signed link.
-func (c *client) saveExport(ctx context.Context, takeID, out string, stdout io.Writer) error {
+// saveExport prints the export's take and, with out, saves its file (MP4, or .mov for ProRes: API 1.140) through
+// the signed link; out without an extension gets the file's. It returns the path saved.
+func (c *client) saveExport(ctx context.Context, takeID, out string, stdout io.Writer) (string, error) {
 	fmt.Fprintf(stdout, "take %s\n", takeID)
 	if out == "" {
-		return nil
+		return "", nil
 	}
 	var t struct {
 		URL string `json:"url"`
 	}
 	if err := c.callCtx(ctx, http.MethodGet, "/v1/studio/takes/"+url.PathEscape(takeID), nil, http.StatusOK, &t); err != nil {
-		return err
+		return "", err
 	}
 	base, err := url.Parse(c.cfg.URL + "/")
 	if err != nil {
-		return err
+		return "", err
 	}
 	link, err := base.Parse(t.URL)
 	if err != nil {
-		return err
+		return "", err
+	}
+	if filepath.Ext(out) == "" {
+		out += path.Ext(link.Path)
 	}
 	if err := fetch(ctx, c.http, link.String(), out); err != nil {
-		return err
+		return "", err
 	}
 	fmt.Fprintln(stdout, out)
-	return nil
+	return out, nil
 }

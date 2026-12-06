@@ -868,14 +868,14 @@ func (s *mcpServer) pick(ctx context.Context, in args) (any, error) {
 	return s.send(ctx, http.MethodPost, fmt.Sprintf("/batches/%s/rows/%d/pick", in.esc("batch_id"), int(row)), body, http.StatusAccepted)
 }
 
-// exportTimeline plans, then exports the current revision; with out it waits (bounded) and saves the MP4.
+// exportTimeline plans, then exports the current revision; with out it waits (bounded) and saves the file.
 func (s *mcpServer) exportTimeline(ctx context.Context, req *mcp.CallToolRequest, in args) (any, []mcp.Content, error) {
 	out, err := in.localPath("out")
 	if err != nil {
 		return nil, nil, err
 	}
 	base := "/timelines/" + in.esc("timeline_id")
-	body := in.pick("host", "upscale") // API 1.124: Upscale them first
+	body := in.pick("host", "upscale", "settings") // API 1.124: Upscale them first; 1.140: the Export dialog's settings
 	plan, err := s.send(ctx, http.MethodPost, base+"/export/plan", body, http.StatusOK)
 	if err != nil {
 		return nil, nil, err
@@ -911,10 +911,11 @@ func (s *mcpServer) exportTimeline(ctx context.Context, req *mcp.CallToolRequest
 		}
 		switch j.Status {
 		case "succeeded":
-			if err := s.c.saveExport(tool, deref(j.TakeID), out, io.Discard); err != nil {
+			saved, err := s.c.saveExport(tool, deref(j.TakeID), out, io.Discard)
+			if err != nil {
 				return nil, nil, err
 			}
-			return map[string]any{"plan": plan, "job": raw, "saved": out}, nil, nil
+			return map[string]any{"plan": plan, "job": raw, "saved": saved}, nil, nil
 		case "failed", "cancelled":
 			return map[string]any{"plan": plan, "job": raw}, nil, nil
 		}

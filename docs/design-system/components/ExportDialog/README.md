@@ -1,7 +1,9 @@
 # ExportDialog
 
-alpha.11 row 10; docs/mock/ExportSettings.dc.html frames 1 to 4. Planned, not built: board first, its classes land
-with the web build. Replaces the Timeline's Export dialog (TimelineDialogs, Export); its job states, upscale first and
+alpha.11 row 10, plan 61; docs/mock/ExportSettings.dc.html frames 1 to 4. Built: web_service
+`components/timeline/dialogs.tsx` (Export, ExportBody, keyLine), `lib/export-settings.ts` (presets, sizes, Mb/s, last
+preset in `helm.export.preset`); classes `fname` and `.xset` (`prs`, `pt`, `sets`, `sc`, `cpop`, `vr`, `sep2`, `prow`,
+`facts`, `fl`, `xline`) in `app/globals.css`; the chips are ChipPop (`below`). Replaces the Timeline's Export dialog (TimelineDialogs, Export); its job states, upscale first and
 blocked lines stay as they are there. Magic's Export key stays one click, with the last preset.
 
 A Modal (`s2`, `radius-pop` 18 with an 8 tail, `shadow-pop`), 760px wide, about 440px tall (about 500 with upscale
@@ -26,6 +28,8 @@ first): one screen at 1440 × 900, nothing scrolls.
 - **Facts** (`s1`, radius 12): "Stream copy" or "Re-encode" in bold, length · size at the right in `mono` `t2`; under
   it the plan's CountPopup lines, a flat "Settings" line naming the settings that stop a copy, the below-canvas
   warning with its Upscale them first switch, and a blocking reason in `bad`.
+- **Every change re-plans**: a preset sends `{preset}` (the range kept); a chip sends the plan's resolved settings
+  with that one change; Export sends the same with the name, host and upscale, and saves the preset.
 - **Foot**: Cancel and Export (`a1`); the upscale time in `mono` at the left when it is on. Export disabled says why
   in its title.
 - **Export key** (Timeline): second line "<preset> · <plan line>" ("YouTube 1080p · re-encode", "Match sequence ·

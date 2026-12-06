@@ -222,8 +222,8 @@ describe("Export (one step)", () => {
     expect(sent).toEqual([undefined]);
     expect(send.timeline_id).toBe(T1);
     expect(posts).toEqual([
-      ["/v1/studio/timelines/{timeline_id}/export/plan", {}],
-      ["/v1/studio/timelines/{timeline_id}/export", { revision: 7 }],
+      ["/v1/studio/timelines/{timeline_id}/export/plan", { settings: { preset: "match" } }],
+      ["/v1/studio/timelines/{timeline_id}/export", { revision: 7, settings: { preset: "match" } }],
     ]);
     expect(job.status).toBe("succeeded");
     expect(lines).toEqual(["sending", "baking 0/1", "planning", "queued"]);
@@ -262,7 +262,7 @@ describe("Export (one step)", () => {
     await exportBoard(sends, (l) => lines.push(l));
     expect(posts[1]).toEqual([
       "/v1/studio/timelines/{timeline_id}/export",
-      { revision: 7, upscale: { model: "3b" } },
+      { revision: 7, settings: { preset: "match" }, upscale: { model: "3b" } },
     ]);
     expect(lines).toContain("upscaling 1");
     vi.restoreAllMocks();

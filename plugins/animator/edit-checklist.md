@@ -36,5 +36,6 @@
 
 ## Export
 
-- export (an MP4 take). It shows a card first; the result is a take in the Gallery named after the sequence.
+- export (an MP4 take) with the match preset, or the one the user asks for (youtube_1080p, youtube_4k, reel for a
+  9:16 sequence, prores_master). It shows a card first; the result is a take in the Gallery named after the sequence.
 - A blocked export says why (an offline clip after a take was deleted, an empty V1): fix that and export again.

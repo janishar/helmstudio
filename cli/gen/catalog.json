@@ -2767,8 +2767,9 @@
       }
     },
     "export_timeline": {
-      "description": "Export a sequence's current revision as an MP4 take. plan_only: only the plan (below_canvas: the shots smaller than the canvas). upscale: upscale those first (then it exports). out: wait (up to 10 min, with progress) and save the MP4 there; else returns the job at once (show_timeline lists exports).",
+      "description": "Export a sequence as a video take. settings: a preset (match, youtube_1080p, youtube_4k, reel for 9:16, prores_master) and fields to change. plan_only: the plan (reasons, size, hosts, resolved settings). Returns the job (show_timeline lists exports).",
       "surfaces": [
+        "assistant",
         "mcp"
       ],
       "served_by": "studio",
@@ -2789,6 +2790,119 @@
             "format": "uuid",
             "description": "the sequence"
           },
+          "settings": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "from 1.140, the Export dialog's choices: the preset's values, then each field given; absent = the export as before",
+            "properties": {
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "match",
+                  "youtube_1080p",
+                  "youtube_4k",
+                  "reel",
+                  "prores_master"
+                ],
+                "description": "absent = match"
+              },
+              "video": {
+                "type": "string",
+                "enum": [
+                  "h264",
+                  "hevc",
+                  "prores"
+                ],
+                "description": "prores: ProRes 422 HQ in a .mov (no quality); hevc needs a host that has it (the plan's hosts)"
+              },
+              "size": {
+                "type": "string",
+                "enum": [
+                  "sequence",
+                  "720p",
+                  "1080p",
+                  "4k"
+                ],
+                "description": "the sequence's shape in that box"
+              },
+              "fps": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "enum": [
+                  24,
+                  25,
+                  30,
+                  60,
+                  null
+                ],
+                "description": "null = the sequence's"
+              },
+              "quality": {
+                "type": "string",
+                "enum": [
+                  "small",
+                  "auto",
+                  "high",
+                  "max"
+                ]
+              },
+              "audio": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "sample_rate": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "enum": [
+                      44100,
+                      48000,
+                      null
+                    ]
+                  },
+                  "kbps": {
+                    "type": "integer",
+                    "enum": [
+                      128,
+                      192,
+                      256,
+                      384
+                    ]
+                  }
+                }
+              },
+              "range": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "required": [
+                  "in",
+                  "out"
+                ],
+                "description": "In–out in sequence seconds; null = whole",
+                "properties": {
+                  "in": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "out": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                }
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "the take's title; absent = the sequence's name"
+              }
+            }
+          },
           "host": {
             "type": "string",
             "pattern": "^[a-z0-9]{1,32}$",
@@ -2800,7 +2914,7 @@
             "required": [
               "model"
             ],
-            "description": "from 1.124, Upscale them first: the plan's below_canvas clips upscaled to the canvas with model (3b or 7b), their takes replaced in one revision, then the export (the job waits queued meanwhile)",
+            "description": "from 1.124, Upscale them first: the plan's below_canvas clips upscaled to the canvas with model (3b or 7b), their takes replaced in one revision, then the export (the job waits queued meanwhile) (helm mcp only)",
             "properties": {
               "model": {
                 "type": "string",
@@ -2817,7 +2931,7 @@
           "out": {
             "type": "string",
             "minLength": 1,
-            "description": "a local .mp4 path"
+            "description": "helm mcp only: a local path (.mp4, or .mov for ProRes)"
           }
         },
         "required": [
@@ -2838,7 +2952,8 @@
             "type": "string"
           }
         }
-      }
+      },
+      "mcp_description": "Export a sequence as a video take. settings: a preset (match, youtube_1080p, youtube_4k, reel for 9:16, prores_master: ProRes .mov) and fields to change. plan_only: only the plan. upscale: below_canvas shots first. out: wait up to 10 min and save the file there."
     },
     "try_timeline_edit": {
       "description": "Try edits on a sequence without saving: the result it would have (diff, warnings, the new timeline) or the op that fails and why. Then apply the same ops with edit_timeline.",

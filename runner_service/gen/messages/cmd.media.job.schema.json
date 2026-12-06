@@ -70,7 +70,7 @@
               "$ref": "defs.schema.json#/$defs/objectPrefix"
             }
           ],
-          "description": "export: u/<owner_id>/exports/<job_id>/ (export.mp4, export.poster.png, export.last.png); frame: u/<owner_id>/frames/<job_id>/ (frame.png); (1.48) thumbs: u/<owner_id>/thumbs/<job_id>/ (<i>.webp per input index); (1.79) mux: u/<owner_id>/muxes/<job_id>/ (mux.mp4, mux.poster.png, mux.last.png); (1.82) bake: u/<owner_id>/bakes/<job_id>/ (bake.mp4, bake.poster.png, bake.last.png, bake.thumb.webp); (1.104) facts: u/<owner_id>/facts/<job_id>/ (<i>.jpg per video input); (1.131) audio: u/<owner_id>/audio/<job_id>/ (audio.mp3 or audio.wav)"
+          "description": "export: u/<owner_id>/exports/<job_id>/ (export.mp4 or, from API 1.140 for ProRes, export.mov, export.poster.png, export.last.png); frame: u/<owner_id>/frames/<job_id>/ (frame.png); (1.48) thumbs: u/<owner_id>/thumbs/<job_id>/ (<i>.webp per input index); (1.79) mux: u/<owner_id>/muxes/<job_id>/ (mux.mp4, mux.poster.png, mux.last.png); (1.82) bake: u/<owner_id>/bakes/<job_id>/ (bake.mp4, bake.poster.png, bake.last.png, bake.thumb.webp); (1.104) facts: u/<owner_id>/facts/<job_id>/ (<i>.jpg per video input); (1.131) audio: u/<owner_id>/audio/<job_id>/ (audio.mp3 or audio.wav)"
         },
         "export": {
           "type": "object",
@@ -136,13 +136,14 @@
                     48000
                   ]
                 }
-              }
+              },
+              "description": "the output (from API 1.140 the settings' size, frame rate and sample rate: what the runner verifies)"
             },
             "frames": {
               "type": "integer",
               "minimum": 1,
               "maximum": 432000,
-              "description": "the sequence's length in frames (the progress total; the output must be within one frame of it); at most 2 hours at 60 fps (an export is at most 2 hours: contracts/README.md, Timeline: export plan)"
+              "description": "the sequence's length in frames (the progress total; the output must be within one frame of it); at most 2 hours at 60 fps (an export is at most 2 hours: contracts/README.md, Timeline: export plan); from API 1.140 the output's frames (its In–out range at its frame rate)"
             },
             "samples": {
               "type": "integer",
@@ -152,8 +153,16 @@
             "video_bitrate": {
               "type": "integer",
               "minimum": 1000000,
-              "maximum": 40000000,
-              "description": "bits per second for {venc}"
+              "maximum": 2000000000,
+              "description": "bits per second for {venc} (from API 1.140 up to 100 Mb/s for H.264 and HEVC; ProRes: its nominal rate, not passed to the encoder)"
+            },
+            "video_codec": {
+              "enum": [
+                "h264",
+                "hevc",
+                "prores"
+              ],
+              "description": "from API 1.140 (absent = h264): the codec {venc} expands to, the env's first encoder of it (h264_videotoolbox, h264_nvenc, libx264; hevc_videotoolbox, hevc_nvenc, libx265; prores_ks). prores writes export.mov (studio's args say -f mov and -pix_fmt yuv422p10le); else export.mp4"
             },
             "args": {
               "type": "array",

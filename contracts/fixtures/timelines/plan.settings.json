@@ -1,0 +1,1055 @@
+{
+ "description": "1.140 (plan 61, README Timeline: export settings): export_settings(settings, document) then export_plan(document, takes, settings) → the plan, its `output` and the settings as resolved (`settings`); a refused one → {error} (the 422's detail). Takes as plan.json's.",
+ "takes": {
+  "aaaaaaaa-0000-4000-8000-000000000001": {
+   "kind": "video",
+   "duration_s": 2.0416666666666665,
+   "fps": 24,
+   "frames": 49,
+   "has_audio": true,
+   "width": 256,
+   "height": 128,
+   "bytes": 400000,
+   "stream": {
+    "container": "mp4",
+    "codec": "h264",
+    "profile": "High",
+    "level": 21,
+    "pix_fmt": "yuv420p",
+    "width": 256,
+    "height": 128,
+    "sar": "1:1",
+    "field_order": "progressive",
+    "frame_rate": "24/1",
+    "time_base": "1/12288",
+    "color": {
+     "range": null,
+     "space": null,
+     "primaries": null,
+     "transfer": null
+    },
+    "extradata_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+   }
+  },
+  "aaaaaaaa-0000-4000-8000-000000000002": {
+   "kind": "video",
+   "duration_s": 2.0416666666666665,
+   "fps": 24,
+   "frames": 49,
+   "has_audio": true,
+   "width": 256,
+   "height": 128,
+   "bytes": 380000,
+   "stream": {
+    "container": "mp4",
+    "codec": "h264",
+    "profile": "High",
+    "level": 21,
+    "pix_fmt": "yuv420p",
+    "width": 256,
+    "height": 128,
+    "sar": "1:1",
+    "field_order": "progressive",
+    "frame_rate": "24/1",
+    "time_base": "1/12288",
+    "color": {
+     "range": null,
+     "space": null,
+     "primaries": null,
+     "transfer": null
+    },
+    "extradata_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+   }
+  },
+  "aaaaaaaa-0000-4000-8000-000000000003": {
+   "kind": "video",
+   "duration_s": 5.041666666666667,
+   "fps": 24,
+   "frames": 121,
+   "has_audio": true,
+   "width": 704,
+   "height": 448,
+   "bytes": 400000,
+   "stream": {
+    "container": "mp4",
+    "codec": "h264",
+    "profile": "High",
+    "level": 30,
+    "pix_fmt": "yuv420p",
+    "width": 704,
+    "height": 448,
+    "sar": "1:1",
+    "field_order": "progressive",
+    "frame_rate": "24/1",
+    "time_base": "1/12288",
+    "color": {
+     "range": null,
+     "space": null,
+     "primaries": null,
+     "transfer": null
+    },
+    "extradata_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+   }
+  },
+  "bbbbbbbb-0000-4000-8000-000000000001": {
+   "kind": "image",
+   "width": 256,
+   "height": 128,
+   "bytes": 90000
+  },
+  "aaaaaaaa-0000-4000-8000-000000000004": {
+   "kind": "video",
+   "duration_s": 1.0416666666666667,
+   "fps": 24,
+   "frames": 25,
+   "has_audio": false,
+   "width": 256,
+   "height": 128,
+   "bytes": 400000,
+   "stream": {
+    "container": "mp4",
+    "codec": "h264",
+    "profile": "High",
+    "level": 21,
+    "pix_fmt": "yuv420p",
+    "width": 256,
+    "height": 128,
+    "sar": "1:1",
+    "field_order": "progressive",
+    "frame_rate": "24/1",
+    "time_base": "1/12288",
+    "color": {
+     "range": null,
+     "space": null,
+     "primaries": null,
+     "transfer": null
+    },
+    "extradata_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+   }
+  },
+  "aaaaaaaa-0000-4000-8000-000000000005": {
+   "kind": "video",
+   "duration_s": 2.0,
+   "fps": 25,
+   "frames": 50,
+   "has_audio": true,
+   "width": 256,
+   "height": 128,
+   "bytes": 400000,
+   "stream": {
+    "container": "mp4",
+    "codec": "h264",
+    "profile": "High",
+    "level": 21,
+    "pix_fmt": "yuv420p",
+    "width": 256,
+    "height": 128,
+    "sar": "1:1",
+    "field_order": "progressive",
+    "frame_rate": "25/1",
+    "time_base": "1/12288",
+    "color": {
+     "range": null,
+     "space": null,
+     "primaries": null,
+     "transfer": null
+    },
+    "extradata_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+   }
+  },
+  "eeeeeeee-0000-4000-8000-000000000001": {
+   "kind": "video",
+   "duration_s": 2.0416666666666665,
+   "fps": 24,
+   "frames": 49,
+   "has_audio": true,
+   "width": 256,
+   "height": 128,
+   "bytes": 400000,
+   "stream": {
+    "container": "mp4",
+    "codec": "h264",
+    "profile": "High",
+    "level": 21,
+    "pix_fmt": "yuv420p",
+    "width": 256,
+    "height": 128,
+    "sar": "1:1",
+    "field_order": "progressive",
+    "frame_rate": "24/1",
+    "time_base": "1/12288",
+    "color": {
+     "range": null,
+     "space": null,
+     "primaries": null,
+     "transfer": null
+    },
+    "extradata_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+   }
+  },
+  "eeeeeeee-0000-4000-8000-000000000002": {
+   "kind": "video",
+   "duration_s": 2.0416666666666665,
+   "fps": 24,
+   "frames": 49,
+   "has_audio": true,
+   "width": 256,
+   "height": 128,
+   "bytes": 400000
+  }
+ },
+ "cases": [
+  {
+   "description": "1.140: Match sequence (the default) with clips that match: stream copy, as before; the sound at 192 kb/s",
+   "document": {
+    "target": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000001"
+        ],
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000002"
+        ],
+        "at": 2.0416666666666665
+       }
+      ]
+     }
+    ],
+    "duration_s": 4.083333333333333,
+    "frames": 98
+   },
+   "settings": {
+    "preset": "match"
+   },
+   "expect": {
+    "stream_copy": true,
+    "reasons": [],
+    "blocked": [],
+    "video_bitrate": null,
+    "estimated_bytes": 878000,
+    "sounds": [
+     {
+      "clip": "a",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     },
+     {
+      "clip": "b",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     }
+    ],
+    "output": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "frames": 98,
+     "sample_rate": 48000,
+     "container": "mp4",
+     "video_codec": "h264",
+     "audio_bitrate": 192000
+    },
+    "settings": {
+     "preset": "match",
+     "video": "h264",
+     "size": "sequence",
+     "fps": null,
+     "quality": "auto",
+     "audio": {
+      "sample_rate": 48000,
+      "kbps": 192
+     },
+     "range": null,
+     "name": null
+    }
+   }
+  },
+  {
+   "description": "1.140: Match sequence with Quality High re-encodes: a settings reason, the 720p row's High (7.5 Mb/s)",
+   "document": {
+    "target": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000001"
+        ],
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000002"
+        ],
+        "at": 2.0416666666666665
+       }
+      ]
+     }
+    ],
+    "duration_s": 4.083333333333333,
+    "frames": 98
+   },
+   "settings": {
+    "quality": "high"
+   },
+   "expect": {
+    "stream_copy": false,
+    "reasons": [
+     [
+      "settings",
+      null,
+      "quality"
+     ]
+    ],
+    "blocked": [],
+    "video_bitrate": 7500000,
+    "estimated_bytes": 3926125,
+    "sounds": [
+     {
+      "clip": "a",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     },
+     {
+      "clip": "b",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     }
+    ],
+    "output": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "frames": 98,
+     "sample_rate": 48000,
+     "container": "mp4",
+     "video_codec": "h264",
+     "audio_bitrate": 192000
+    },
+    "settings": {
+     "preset": "match",
+     "video": "h264",
+     "size": "sequence",
+     "fps": null,
+     "quality": "high",
+     "audio": {
+      "sample_rate": 48000,
+      "kbps": 192
+     },
+     "range": null,
+     "name": null
+    }
+   }
+  },
+  {
+   "description": "1.140: YouTube 1080p on a 2:1 sequence: 1920 × 960 (its shape in the 1920 × 1080 box), Auto 8 Mb/s, AAC 384 kb/s at 48 kHz",
+   "document": {
+    "target": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000001"
+        ],
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000002"
+        ],
+        "at": 2.0416666666666665
+       }
+      ]
+     }
+    ],
+    "duration_s": 4.083333333333333,
+    "frames": 98
+   },
+   "settings": {
+    "preset": "youtube_1080p"
+   },
+   "expect": {
+    "stream_copy": false,
+    "reasons": [
+     [
+      "settings",
+      null,
+      "size"
+     ]
+    ],
+    "blocked": [],
+    "video_bitrate": 8000000,
+    "estimated_bytes": 4279333,
+    "sounds": [
+     {
+      "clip": "a",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     },
+     {
+      "clip": "b",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     }
+    ],
+    "output": {
+     "width": 1920,
+     "height": 960,
+     "fps": 24,
+     "frames": 98,
+     "sample_rate": 48000,
+     "container": "mp4",
+     "video_codec": "h264",
+     "audio_bitrate": 384000
+    },
+    "settings": {
+     "preset": "youtube_1080p",
+     "video": "h264",
+     "size": "1080p",
+     "fps": null,
+     "quality": "auto",
+     "audio": {
+      "sample_rate": 48000,
+      "kbps": 384
+     },
+     "range": null,
+     "name": null
+    }
+   }
+  },
+  {
+   "description": "1.140: YouTube 4K with HEVC at 60 fps: 3840 × 1920, the 4K row's Auto × 1.5 (60 Mb/s); settings reasons size, video, fps",
+   "document": {
+    "target": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000001"
+        ],
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000002"
+        ],
+        "at": 2.0416666666666665
+       }
+      ]
+     }
+    ],
+    "duration_s": 4.083333333333333,
+    "frames": 98
+   },
+   "settings": {
+    "preset": "youtube_4k",
+    "video": "hevc",
+    "fps": 60
+   },
+   "expect": {
+    "stream_copy": false,
+    "reasons": [
+     [
+      "settings",
+      null,
+      "size"
+     ],
+     [
+      "settings",
+      null,
+      "video"
+     ],
+     [
+      "settings",
+      null,
+      "fps"
+     ]
+    ],
+    "blocked": [],
+    "video_bitrate": 60000000,
+    "estimated_bytes": 30821000,
+    "sounds": [
+     {
+      "clip": "a",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     },
+     {
+      "clip": "b",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     }
+    ],
+    "output": {
+     "width": 3840,
+     "height": 1920,
+     "fps": 60,
+     "frames": 245,
+     "sample_rate": 48000,
+     "container": "mp4",
+     "video_codec": "hevc",
+     "audio_bitrate": 384000
+    },
+    "settings": {
+     "preset": "youtube_4k",
+     "video": "hevc",
+     "size": "4k",
+     "fps": 60,
+     "quality": "auto",
+     "audio": {
+      "sample_rate": 48000,
+      "kbps": 384
+     },
+     "range": null,
+     "name": null
+    }
+   }
+  },
+  {
+   "description": "1.140: ProRes master: .mov, no Quality (a Quality sent is dropped), its nominal rate (w × h × fps × 3.54) for the estimate; reason video",
+   "document": {
+    "target": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000001"
+        ],
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000002"
+        ],
+        "at": 2.0416666666666665
+       }
+      ]
+     }
+    ],
+    "duration_s": 4.083333333333333,
+    "frames": 98
+   },
+   "settings": {
+    "preset": "prores_master",
+    "quality": "max"
+   },
+   "expect": {
+    "stream_copy": false,
+    "reasons": [
+     [
+      "settings",
+      null,
+      "video"
+     ]
+    ],
+    "blocked": [],
+    "video_bitrate": 2783969,
+    "estimated_bytes": 1616984,
+    "sounds": [
+     {
+      "clip": "a",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     },
+     {
+      "clip": "b",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     }
+    ],
+    "output": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "frames": 98,
+     "sample_rate": 48000,
+     "container": "mov",
+     "video_codec": "prores",
+     "audio_bitrate": 384000
+    },
+    "settings": {
+     "preset": "prores_master",
+     "video": "prores",
+     "size": "sequence",
+     "fps": null,
+     "quality": null,
+     "audio": {
+      "sample_rate": 48000,
+      "kbps": 384
+     },
+     "range": null,
+     "name": null
+    }
+   }
+  },
+  {
+   "description": "1.140: In–out 1 s to 3 s: 48 frames, a settings reason range, the clips' own reasons after it; AAC 128 kb/s at 44.1 kHz; the name trimmed",
+   "document": {
+    "target": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000001"
+        ],
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000003",
+        "in": 0.0,
+        "out": 5.041666666666667,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000003"
+        ],
+        "at": 2.0416666666666665
+       }
+      ]
+     }
+    ],
+    "duration_s": 7.083333333333333,
+    "frames": 170
+   },
+   "settings": {
+    "range": {
+     "in": 1.0,
+     "out": 3.0
+    },
+    "audio": {
+     "kbps": 128,
+     "sample_rate": 44100
+    },
+    "name": "  Cut A  "
+   },
+   "expect": {
+    "stream_copy": false,
+    "reasons": [
+     [
+      "settings",
+      null,
+      "range"
+     ],
+     [
+      "size",
+      "b"
+     ],
+     [
+      "level",
+      "b"
+     ],
+     [
+      "parameter_sets",
+      "b"
+     ]
+    ],
+    "blocked": [],
+    "video_bitrate": 5000000,
+    "estimated_bytes": 1282000,
+    "sounds": [
+     {
+      "clip": "a",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     },
+     {
+      "clip": "b",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     }
+    ],
+    "output": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "frames": 48,
+     "sample_rate": 44100,
+     "container": "mp4",
+     "video_codec": "h264",
+     "audio_bitrate": 128000
+    },
+    "settings": {
+     "preset": "match",
+     "video": "h264",
+     "size": "sequence",
+     "fps": null,
+     "quality": "auto",
+     "audio": {
+      "sample_rate": 44100,
+      "kbps": 128
+     },
+     "range": {
+      "in": 1.0,
+      "out": 3.0
+     },
+     "name": "Cut A"
+    }
+   }
+  },
+  {
+   "description": "1.140: Reel 9:16 on a 2:1 sequence is refused",
+   "document": {
+    "target": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000001"
+        ],
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000002"
+        ],
+        "at": 2.0416666666666665
+       }
+      ]
+     }
+    ],
+    "duration_s": 4.083333333333333,
+    "frames": 98
+   },
+   "settings": {
+    "preset": "reel"
+   },
+   "expect": {
+    "error": "Reel 9:16 needs a 9:16 sequence"
+   }
+  },
+  {
+   "description": "1.140: Reel 9:16 on a 720 × 1280 sequence: 1080 × 1920 at 30 fps, AAC 256 kb/s",
+   "document": {
+    "target": {
+     "width": 720,
+     "height": 1280,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000001"
+        ],
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000002"
+        ],
+        "at": 2.0416666666666665
+       }
+      ]
+     }
+    ],
+    "duration_s": 4.083333333333333,
+    "frames": 98
+   },
+   "settings": {
+    "preset": "reel"
+   },
+   "expect": {
+    "stream_copy": false,
+    "reasons": [
+     [
+      "settings",
+      null,
+      "size"
+     ],
+     [
+      "settings",
+      null,
+      "fps"
+     ],
+     [
+      "size",
+      "a"
+     ],
+     [
+      "size",
+      "b"
+     ]
+    ],
+    "blocked": [],
+    "video_bitrate": 8000000,
+    "estimated_bytes": 4196800,
+    "sounds": [
+     {
+      "clip": "a",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     },
+     {
+      "clip": "b",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     }
+    ],
+    "output": {
+     "width": 1080,
+     "height": 1920,
+     "fps": 30,
+     "frames": 122,
+     "sample_rate": 48000,
+     "container": "mp4",
+     "video_codec": "h264",
+     "audio_bitrate": 256000
+    },
+    "settings": {
+     "preset": "reel",
+     "video": "h264",
+     "size": "1080p",
+     "fps": 30,
+     "quality": "auto",
+     "audio": {
+      "sample_rate": 48000,
+      "kbps": 256
+     },
+     "range": null,
+     "name": null
+    }
+   }
+  },
+  {
+   "description": "1.140: a range past the sequence's end is refused",
+   "document": {
+    "target": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000001"
+        ],
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000002"
+        ],
+        "at": 2.0416666666666665
+       }
+      ]
+     }
+    ],
+    "duration_s": 4.083333333333333,
+    "frames": 98
+   },
+   "settings": {
+    "range": {
+     "in": 3.0,
+     "out": 9.0
+    }
+   },
+   "expect": {
+    "error": "the range must be inside the sequence, at least one frame"
+   }
+  }
+ ]
+}

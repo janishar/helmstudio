@@ -35,7 +35,8 @@
 
 ## Export
 - Watch the whole cut with the user first.
-- export, with no preset (it exports at the sequence's size). The card shows the mode, size and fps, the length
+- export with the match preset (the sequence's size and rate) unless the user asks for another (youtube_1080p,
+  youtube_4k, reel for a 9:16 sequence, prores_master). The card shows the mode, size and fps, the length
   and the machine. It makes an MP4 take: stream copy when every clip matches,
   else re-encode. Keeping one size and frame rate (24 fps) for every shot keeps it fast.
 - Update the project note: done, the sequence name, the export. The shot list's take_ids are the cut's takes.

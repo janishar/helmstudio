@@ -1165,3 +1165,32 @@ func TestMCPCodeShots(t *testing.T) { // API 1.137 (contracts/README.md, Code sh
 		}
 	}
 }
+
+// API 1.140: export_timeline passes settings to the plan and the export, and out without an extension gets the
+// file's (.mov for ProRes).
+func TestMCPExportSettingsAndMovOut(t *testing.T) {
+	f, cs, _ := mcpSession(t, "")
+	var plan, export map[string]any
+	f.extra["POST /v1/studio/timelines/tl1/export/plan"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&plan)
+		fmt.Fprint(w, `{"revision":3}`)
+	}
+	f.extra["POST /v1/studio/timelines/tl1/export"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&export)
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"id":"j1","status":"succeeded","take_id":"tx"}`)
+	}
+	f.extra["GET /v1/studio/takes/tx"] = func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"id":"tx","url":"/files/u/o1/media/j1/export.mov?exp=1&sig=ok"}`)
+	}
+	settings := map[string]any{"preset": "prores_master", "range": map[string]any{"in": 0, "out": 48}}
+	out := t.TempDir() + "/cut"
+	res, got := call(t, cs, "export_timeline", map[string]any{"timeline_id": "tl1", "settings": settings, "out": out})
+	want := "map[preset:prores_master range:map[in:0 out:48]]"
+	if res.IsError || fmt.Sprint(plan["settings"]) != want || fmt.Sprint(export["settings"]) != want || export["revision"] != 3.0 {
+		t.Fatalf("export %s (sent %v %v)", text(res), plan, export)
+	}
+	if b, err := os.ReadFile(out + ".mov"); err != nil || string(b) != "mov" || got["saved"] != out+".mov" {
+		t.Fatalf("saved %v %q %v", got["saved"], b, err)
+	}
+}

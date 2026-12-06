@@ -68,14 +68,19 @@ type mediaRow struct {
 	SendID                               *string         // bake (API 1.82): the Magic send it bakes for
 	Upscale                              json.RawMessage // export (API 1.124): Upscale them first (exportUpscale)
 	Format                               *string         // audio (API 1.131): mp3 or wav
+	Settings                             json.RawMessage // export (API 1.140): its settings as resolved
 }
 
 const mediaCols = `id::text, owner_id::text, kind, status, host, env, timeline_id::text, timeline_name, revision, parents,
 	source_take_id::text, at, mode, reason, frames, progress, take_id::text, failure, created_at, heard_at, started_at,
-	finished_at, take_ids::text[], video_take_id::text, send_id::text, upscale, format`
+	finished_at, take_ids::text[], video_take_id::text, send_id::text, upscale, format, settings`
 
 func (r mediaRow) dto() dto.MediaJob {
-	return dto.MediaJob{ID: r.ID, Kind: r.Kind, Status: r.Status, Host: r.Host, Env: r.Env, TimelineID: r.TimelineID,
+	settings := r.Settings
+	if r.Kind == "export" && settings == nil {
+		settings = json.RawMessage("null")
+	}
+	return dto.MediaJob{Settings: settings, ID: r.ID, Kind: r.Kind, Status: r.Status, Host: r.Host, Env: r.Env, TimelineID: r.TimelineID,
 		Revision: r.Revision, SourceTakeID: r.SourceTakeID, Mode: r.Mode, Reason: r.Reason, Progress: nullable(r.Progress),
 		TakeID: r.TakeID, Failure: nullable(r.Failure), CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
 		VideoTakeID: r.VideoTakeID, SendID: r.SendID, Upscale: nullable(r.Upscale), Format: r.Format}
@@ -101,6 +106,7 @@ type mediaExport struct {
 	Frames       int                   `json:"frames"`
 	Samples      int                   `json:"samples"`
 	VideoBitrate int                   `json:"video_bitrate"`
+	VideoCodec   string                `json:"video_codec,omitempty"` // API 1.140; absent = h264
 	Args         []string              `json:"args"`
 	Concat       []int                 `json:"concat,omitempty"`
 	Expect       []timeline.Expect     `json:"expect,omitempty"`
@@ -128,27 +134,62 @@ func (s *Service) mediaEnv(host *string) (registry.Host, bool) {
 
 // mediaEnvOf is mediaEnv over reg; thumbs: only an env whose runner runs thumbs jobs (API 1.48).
 func mediaEnvOf(reg *registry.Registry, host *string, can func(registry.Media) bool) (registry.Host, bool) {
+	h, _, ok := codecEnvOf(reg, host, can, "h264")
+	return h, ok
+}
+
+// codecEncoders are each export codec's encoders (API 1.140; registry media.encoders).
+var codecEncoders = map[string][]string{"h264": {"h264_videotoolbox", "h264_nvenc", "libx264"},
+	"hevc": {"hevc_videotoolbox", "hevc_nvenc", "libx265"}, "prores": {"prores_ks"}}
+
+// codecWords name a codec in a refusal (API 1.140); H.264 keeps the old texts.
+var codecWords = map[string]string{"hevc": "HEVC", "prores": "ProRes"}
+
+// encoderOf is m's first encoder of codec, "" for none.
+func encoderOf(m registry.Media, codec string) string {
+	i := slices.IndexFunc(m.Encoders, func(e string) bool { return slices.Contains(codecEncoders[codec], e) })
+	if i < 0 {
+		return ""
+	}
+	return m.Encoders[i]
+}
+
+// mediaEnvs are the live envs that run media jobs (never a server env), host then env.
+func mediaEnvs(reg *registry.Registry) []registry.Host {
 	now := time.Now()
 	var envs []registry.Host
 	for _, h := range reg.Hosts() {
-		if h.Media != nil && len(h.Media.Encoders) > 0 && h.Live(now) && h.Env != "server" && (host == nil || h.Host == *host) &&
-			(can == nil || can(*h.Media)) {
+		if h.Media != nil && len(h.Media.Encoders) > 0 && h.Live(now) && h.Env != "server" {
 			envs = append(envs, h)
 		}
 	}
-	rank := func(h registry.Host) int { // VideoToolbox, NVENC, then software
-		if i := slices.Index([]string{"h264_videotoolbox", "h264_nvenc"}, h.Media.Encoders[0]); i >= 0 {
-			return i
+	slices.SortFunc(envs, func(a, b registry.Host) int { return strings.Compare(a.Host+"."+a.Env, b.Host+"."+b.Env) })
+	return envs
+}
+
+// codecEnvOf is mediaEnvOf among the envs that have an encoder of codec (API 1.140), and that encoder: VideoToolbox,
+// then NVENC, then software.
+func codecEnvOf(reg *registry.Registry, host *string, can func(registry.Media) bool, codec string) (registry.Host, string, bool) {
+	var envs []registry.Host
+	for _, h := range mediaEnvs(reg) {
+		if (host == nil || h.Host == *host) && (can == nil || can(*h.Media)) && encoderOf(*h.Media, codec) != "" {
+			envs = append(envs, h)
+		}
+	}
+	rank := func(h registry.Host) int {
+		switch e := encoderOf(*h.Media, codec); {
+		case strings.HasSuffix(e, "_videotoolbox"):
+			return 0
+		case strings.HasSuffix(e, "_nvenc"):
+			return 1
 		}
 		return 2
 	}
-	slices.SortFunc(envs, func(a, b registry.Host) int {
-		return cmp.Or(cmp.Compare(rank(a), rank(b)), strings.Compare(a.Host+"."+a.Env, b.Host+"."+b.Env))
-	})
+	slices.SortStableFunc(envs, func(a, b registry.Host) int { return cmp.Compare(rank(a), rank(b)) })
 	if len(envs) == 0 {
-		return registry.Host{}, false
+		return registry.Host{}, "", false
 	}
-	return envs[0], true
+	return envs[0], encoderOf(*envs[0].Media, codec), true
 }
 
 // insertMediaJob stores a queued job and sends its command; past MaxOpenMediaJobs open ones of the owner it is 409
@@ -166,10 +207,10 @@ func insertMediaJob(ctx context.Context, tx pgx.Tx, j mediaRow, command mediaCom
 			MaxOpenMediaJobs), nil)
 	}
 	row, err := one[mediaRow](ctx, tx, `INSERT INTO media_jobs (id, owner_id, kind, host, env, timeline_id, timeline_name,
-		revision, parents, source_take_id, at, mode, reason, frames, take_ids, video_take_id, send_id, upscale, format) VALUES ($1,
-		$2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) RETURNING `+mediaCols, j.ID, j.OwnerID,
-		j.Kind, j.Host, j.Env, j.TimelineID, j.TimelineName, j.Revision, j.Parents, j.SourceTakeID, j.At, j.Mode, j.Reason, j.Frames,
-		j.TakeIDs, j.VideoTakeID, j.SendID, j.Upscale, j.Format)
+		revision, parents, source_take_id, at, mode, reason, frames, take_ids, video_take_id, send_id, upscale, format, settings)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) RETURNING `+mediaCols,
+		j.ID, j.OwnerID, j.Kind, j.Host, j.Env, j.TimelineID, j.TimelineName, j.Revision, j.Parents, j.SourceTakeID, j.At, j.Mode,
+		j.Reason, j.Frames, j.TakeIDs, j.VideoTakeID, j.SendID, j.Upscale, j.Format, j.Settings)
 	if err != nil || command.Kind == "" { // API 1.124: an export waiting for its upscales is sent when they end
 		return row, err
 	}
@@ -205,17 +246,42 @@ func (s *Service) plan(ctx context.Context, tx pgx.Tx, row timelineRow, revision
 	if n, probs := timeline.Normalize(doc, rules, &doc); probs == nil {
 		doc = *n
 	}
-	p := timeline.ExportPlan(doc, rules)
-	g := timeline.NewGrid(doc.Target)
+	var st *timeline.Resolved // API 1.140: the export's settings
+	codec := "h264"
+	if body.Settings != nil {
+		r, err := timeline.ResolveExport(body.Settings, doc)
+		if err != nil {
+			return planned{}, network.NewUnprocessableError(err.Error(), nil)
+		}
+		st, codec = &r, r.Video
+	}
+	if host != nil && codec != "h264" {
+		if _, _, ok := codecEnvOf(s.registry, host, nil, codec); !ok {
+			return planned{}, network.NewUnprocessableError("host "+*host+" cannot export "+codecWords[codec], nil)
+		}
+	}
+	p := timeline.ExportPlan(doc, rules, st)
+	o := timeline.ExportOutput{Width: doc.Target.Width, Height: doc.Target.Height, FPS: doc.Target.FPS, Frames: doc.Frames,
+		SampleRate: doc.Target.SampleRate, Container: "mp4", VideoCodec: "h264", AudioBitrate: 192000}
+	if st != nil {
+		o = st.Output
+	}
 	out := dto.ExportPlan{Revision: revision, StreamCopy: p.StreamCopy, Reasons: []dto.ExportReason{}, Blocked: []dto.ExportReason{},
-		Frames: doc.Frames, DurationS: g.S(doc.Frames), EstimatedBytes: p.EstimatedBytes,
-		Output: dto.ExportOutput{Width: doc.Target.Width, Height: doc.Target.Height, FPS: doc.Target.FPS,
-			SampleRate: doc.Target.SampleRate, Container: "mp4", VideoCodec: "h264", AudioCodec: "aac", VideoBitrate: p.VideoBitrate},
-		Sounds: p.Sounds}
+		Frames: o.Frames, DurationS: timeline.NewGrid(timeline.Target{FPS: o.FPS}).S(o.Frames), EstimatedBytes: p.EstimatedBytes,
+		Output: dto.ExportOutput{Width: o.Width, Height: o.Height, FPS: o.FPS, SampleRate: o.SampleRate, Container: o.Container,
+			VideoCodec: o.VideoCodec, AudioCodec: "aac", AudioBitrate: o.AudioBitrate, VideoBitrate: p.VideoBitrate},
+		Sounds: p.Sounds, Settings: st, Hosts: []dto.ExportHost{}}
 	if out.Sounds == nil {
 		out.Sounds = []timeline.PlanSound{}
 	}
+	for _, h := range mediaEnvs(s.registry) {
+		out.Hosts = append(out.Hosts, dto.ExportHost{Host: h.Host, Env: h.Env, Encoders: h.Media.Encoders})
+	}
 	for _, r := range p.Reasons {
+		if r.Code == "settings" {
+			out.Reasons = append(out.Reasons, settingsReason(r.Setting, st, doc.Target))
+			continue
+		}
 		out.Reasons = append(out.Reasons, exportReason(r, doc, rules))
 	}
 	for _, r := range p.Blocked {
@@ -227,14 +293,35 @@ func (s *Service) plan(ctx context.Context, tx pgx.Tx, row timelineRow, revision
 	}
 	out.BelowCanvas = belowCanvas(doc, rows, model) // API 1.124
 	result := planned{rules: p, doc: doc, takes: rules, rows: rows}
-	if env, ok := s.mediaEnv(host); ok {
-		hardware := env.Media.Encoders[0] != "libx264" // VideoToolbox or (API 1.18) NVENC
-		out.Host, out.Env, out.Hardware, result.env = &env.Host, &env.Env, &hardware, &env
+	if env, encoder, ok := codecEnvOf(s.registry, host, nil, codec); ok {
+		hardware := !slices.Contains([]string{"libx264", "libx265", "prores_ks"}, encoder) // VideoToolbox or (API 1.18) NVENC
+		out.Host, out.Env, out.Hardware, out.Encoder, result.env = &env.Host, &env.Env, &hardware, &encoder, &env
+	} else if codec != "h264" {
+		out.Blocked = append(out.Blocked, dto.ExportReason{Code: "no_host", Message: "no live host can export " + codecWords[codec]})
 	} else {
 		out.Blocked = append(out.Blocked, dto.ExportReason{Code: "no_host", Message: noHost})
 	}
 	result.out = out
 	return result, nil
+}
+
+// settingsReason is a `settings` reason with its message (API 1.140): the output's size, codec, rate against the
+// sequence's, Quality or In–out.
+func settingsReason(setting string, st *timeline.Resolved, tg timeline.Target) dto.ExportReason {
+	out, o := dto.ExportReason{Code: "settings", Setting: setting}, st.Output
+	switch setting {
+	case "size":
+		out.Message = fmt.Sprintf("%d × %d", o.Width, o.Height)
+	case "video":
+		out.Message = map[string]string{"hevc": "HEVC", "prores": "ProRes 422 HQ"}[o.VideoCodec]
+	case "fps":
+		out.Message = fmt.Sprintf("%v fps, sequence %v", o.FPS, tg.FPS)
+	case "quality":
+		out.Message = "Quality " + strings.ToUpper((*st.Quality)[:1]) + (*st.Quality)[1:]
+	case "range":
+		out.Message = "In–out"
+	}
+	return out
 }
 
 // exportReason is a reason with its message (Shot n is the clip's own shot number, as the lanes show it; API 1.29).
@@ -271,7 +358,7 @@ func exportReason(r timeline.Reason, doc timeline.Doc, takes map[string]timeline
 	case "empty":
 		out.Message = "the sequence has no clip on V1"
 	case "too_large":
-		out.Message = "the export is too large: at most 2 hours, an estimated 16 GB file and 32 GB of clips to read"
+		out.Message = "the export is too large: at most 2 hours, an estimated 32 GB file and 32 GB of clips to read"
 	case "no_host":
 		out.Message = noHost
 	case "gap":
@@ -408,11 +495,30 @@ func exportJob(p planned, row timelineRow, jobID string) (mediaRow, mediaCommand
 	}
 	parentsJSON, _ := json.Marshal(parents)
 	return mediaRow{ID: jobID, OwnerID: row.OwnerID, Kind: "export", Host: p.env.Host, Env: p.env.Env, TimelineID: &row.ID,
-			TimelineName: &row.Name, Revision: &row.Revision, Parents: parentsJSON, Mode: &job.Mode, Frames: &job.Frames},
+			TimelineName: &row.Name, Revision: &row.Revision, Parents: parentsJSON, Mode: &job.Mode, Frames: &job.Frames,
+			Settings: settingsJSON(p.rules.Settings)},
 		mediaCommand{Kind: "export", Inputs: job.Inputs, OutputPrefix: common.OwnerPrefix(row.OwnerID) + "exports/" + jobID + "/",
 			Export: &mediaExport{TimelineID: row.ID, Revision: row.Revision, Mode: job.Mode, Target: job.Target,
-				Frames: job.Frames, Samples: job.Samples, VideoBitrate: job.VideoBitrate, Args: job.Args, Concat: job.Concat,
-				Expect: job.Expect, ConformArgs: job.ConformArgs}}, nil
+				Frames: job.Frames, Samples: job.Samples, VideoBitrate: job.VideoBitrate, VideoCodec: job.VideoCodec, Args: job.Args,
+				Concat: job.Concat, Expect: job.Expect, ConformArgs: job.ConformArgs}}, nil
+}
+
+// settingsJSON is an export's settings as stored (media_jobs.settings, API 1.140); nil without them.
+func settingsJSON(st *timeline.Resolved) json.RawMessage {
+	if st == nil {
+		return nil
+	}
+	raw, _ := json.Marshal(st)
+	return raw
+}
+
+// exportSettings reads stored settings back as a request's (nil without them): re-resolving them gives the same.
+func exportSettings(raw json.RawMessage) *timeline.ExportSettings {
+	var st *timeline.ExportSettings
+	if len(raw) == 0 || json.Unmarshal(raw, &st) != nil {
+		return nil
+	}
+	return st
 }
 
 // ListExports is the sequence's exports, newest first.
@@ -1029,7 +1135,20 @@ func storeMediaTake(ctx context.Context, tx pgx.Tx, store storage.Store, job med
 	}
 	prefix := common.OwnerPrefix(job.OwnerID) + "exports/" + job.ID + "/"
 	v := r.Video
-	if !inside(r.Key, prefix, "export.mp4") || v == nil || !inside(v.Poster.Key, prefix, ".poster.png") ||
+	file, mime, title := "export.mp4", "video/mp4", deref(job.TimelineName)
+	var st struct { // API 1.140: ProRes writes export.mov; the take's title is the settings' name
+		Video string  `json:"video"`
+		Name  *string `json:"name"`
+	}
+	if len(job.Settings) > 0 && json.Unmarshal(job.Settings, &st) == nil {
+		if st.Video == "prores" {
+			file, mime = "export.mov", "video/quicktime"
+		}
+		if st.Name != nil {
+			title = *st.Name
+		}
+	}
+	if !inside(r.Key, prefix, file) || v == nil || !inside(v.Poster.Key, prefix, ".poster.png") ||
 		v.Last == nil || !inside(v.Last.Key, prefix, ".last.png") {
 		return "", "the result is outside the job's prefix", nil
 	}
@@ -1044,8 +1163,8 @@ func storeMediaTake(ctx context.Context, tx pgx.Tx, store storage.Store, job med
 	export, _ := json.Marshal(map[string]any{"timeline_id": job.TimelineID, "timeline_name": job.TimelineName,
 		"revision": job.Revision, "job_id": job.ID, "mode": mode})
 	if _, err := tx.Exec(ctx, `INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, width, height, bytes,
-		etag, video, ready, export, thumb) VALUES ($1, $2, 'video', 'export', $3, $4, 'video/mp4', $5, $6, $7, $8, $9, true, $10,
-		$11)`, id, job.OwnerID, deref(job.TimelineName), r.Key, r.Width, r.Height, r.Bytes, r.Etag, v, export, thumb); err != nil {
+		etag, video, ready, export, thumb) VALUES ($1, $2, 'video', 'export', $3, $4, $12, $5, $6, $7, $8, $9, true, $10,
+		$11)`, id, job.OwnerID, title, r.Key, r.Width, r.Height, r.Bytes, r.Etag, v, export, thumb, mime); err != nil {
 		return "", "", err
 	}
 	_, err := tx.Exec(ctx, `INSERT INTO take_parents (take_id, parent_id, owner_id, idx)

@@ -13,6 +13,7 @@ import type { VoiceCtx } from "@/components/create/voices";
 import type { ShotSlot } from "@/components/timeline/shot";
 import { mb, plural } from "@/lib/format";
 import { withIds } from "@/lib/timeline-tools";
+import { PRESETS } from "@/lib/export-settings";
 import {
   Grid,
   apply,
@@ -567,16 +568,19 @@ export function timelineTools(c: TimelineCtx): ScreenSpec {
         }),
       export: ({ preset }) =>
         need(async (tl, doc) => {
-          if (preset !== undefined)
-            return failed("Export · there are no presets: it exports at the sequence's size");
+          // alpha.11 row 10: a preset (the dialog's); none = the export as before
+          const id = PRESETS.find(([k]) => k === preset)?.[0];
+          if (preset !== undefined && !id)
+            return failed(`Export · presets: ${PRESETS.map(([k]) => k).join(", ")}`);
+          const settings = id ? { settings: { preset: id } } : {};
           const p = await ok(
             api.POST("/v1/studio/timelines/{timeline_id}/export/plan", {
               params: { path: { timeline_id: tl.id } },
-              body: {},
+              body: { ...settings },
             }),
           );
           if (p.blocked.length) return failed(`Export · ${p.blocked[0].message}`);
-          const t = doc.target;
+          const t = id ? p.output : doc.target;
           return {
             card: {
               kind: "export",
@@ -598,7 +602,7 @@ export function timelineTools(c: TimelineCtx): ScreenSpec {
               const j = await ok(
                 api.POST("/v1/studio/timelines/{timeline_id}/export", {
                   params: { path: { timeline_id: cur.id } },
-                  body: { revision: p.revision },
+                  body: { revision: p.revision, ...settings },
                 }),
               );
               return done(`You clicked EXPORT · ${tl.name}`, { result: { job_id: j.id } });
