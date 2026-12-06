@@ -34,7 +34,7 @@ export function sizeWhy(w: number, h: number): string {
 }
 export const FPS = [24, 25, 30, 60] as const;
 /** The Length popup's picks (s); any whole second from 2 s to 20 min may be typed. */
-export const LENGTHS = [5, 10, 20, 30, 60, 300, 600, 1200];
+export const LENGTHS = [5, 10, 15, 20, 30, 60, 300, 600, 1200];
 export const MIN_S = 2;
 export const MAX_S = 1200;
 /** A shot as long as a clip picked into a video input (alpha.11 row 20: Free's Under), in whole seconds, never past

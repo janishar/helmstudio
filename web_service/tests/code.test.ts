@@ -22,6 +22,7 @@ import {
   formWhy,
   isCode,
   lengthText,
+  LENGTHS,
   optionRules,
   pickOption,
   shotBody,
@@ -109,6 +110,8 @@ describe("the cost line", () => {
       "1 min 30 s",
       "20 min",
     ]);
+    // the Length popup's picks: 15 s between 10 s and 20 s (alpha.11)
+    expect(LENGTHS.map(lengthText).slice(0, 5)).toEqual(["5 s", "10 s", "15 s", "20 s", "30 s"]);
     expect([tokensText(800), tokensText(41_400), tokensText(1_250_000)]).toEqual([
       "800",
       "41k",
