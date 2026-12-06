@@ -3465,6 +3465,7 @@ paths:
         '200': {description: the plan, content: {application/json: {schema: {$ref: '#/components/schemas/ExportPlan'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
         '503': {$ref: '#/components/responses/Unavailable'}
 
   /v1/studio/timelines/{timeline_id}/export:
