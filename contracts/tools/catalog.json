@@ -1527,6 +1527,42 @@
         "$ref": "../openapi.yaml#/components/schemas/CodeStyleList"
       }
     },
+    "code_style_guide": {
+      "description": "A code shot style's guide (its GUIDE.md: what it draws, its options, how to prompt it), the picker's Open guide. pack and name from code_styles.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": true,
+      "roles": [],
+      "routes": [
+        "GET /v1/studio/code/styles/{pack}/{name}/guide"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pack",
+          "name"
+        ],
+        "properties": {
+          "pack": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,22}$",
+            "description": "the style's pack, from code_styles"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,30}$",
+            "description": "the style's name, from code_styles"
+          }
+        }
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/CodeStyleGuide"
+      }
+    },
     "make_code_shot": {
       "description": "Make a code shot: video drawn by code, for titles, credits, text, diagrams and exact timing (a video model for real footage), in a style from code_styles. Stills first waits at code.step wait (get_run): code_shot_go. plan: true first; past your limit the card asks.",
       "mcp_description": "Make a code shot (a video drawn by code: titles, credits, text, diagrams, exact timing) in a style from code_styles: plan: true answers the cost (RunPlan.code); else the held run (wait_run; with stills_first it waits at code.step wait: code_shot_go render or fix).",

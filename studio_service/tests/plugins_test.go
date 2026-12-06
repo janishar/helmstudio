@@ -308,7 +308,7 @@ func TestCodeStylesPackOnFromItsFirstScan(t *testing.T) {
 
 // Plan 59 phases 5-6 review: your copy of the built-in code-styles pack at a new version replaces it off (its guides
 // reach every user's writer only once an admin turns it on), and the built-in is on again when yours goes; a thumb gone
-// since the scan leaves that style out of GET /code/styles, never a 500.
+// since the scan leaves that style out of GET /code/styles, never a 500; every thumb gone, its pack too.
 func TestYourCodeStylesCopyStartsOff(t *testing.T) {
 	e := setup(t)
 	user := t.TempDir()
@@ -350,6 +350,15 @@ func TestYourCodeStylesCopyStartsOff(t *testing.T) {
 	}
 	if got := styles(); len(got) != 4 {
 		t.Fatal(got)
+	}
+	// every thumb gone: no styles and no empty pack (alpha.11 row 18 review)
+	for _, n := range []string{"brushtale", "hand-crank", "foldstage", "tabletop"} {
+		if err := os.Remove(filepath.Join(mine, "styles", n, "thumb.webp")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if l := e.call(userA, "GET", "/v1/studio/code/styles", nil, 200); len(l["styles"].([]any)) != 0 || len(l["packs"].([]any)) != 0 {
+		t.Fatal(l["styles"], l["packs"])
 	}
 	if p := scan(""); p["origin"] != "built_in" || p["status"] != "on" {
 		t.Fatal(p)

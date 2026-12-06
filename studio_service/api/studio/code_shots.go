@@ -292,10 +292,6 @@ func (s *Service) CodeStyles(ctx context.Context, caller common.Caller) (dto.Cod
 	}
 	out := dto.CodeStyleList{Styles: []dto.CodeStyle{}, Packs: []dto.CodeStylePack{}, Recent: []string{}}
 	for _, o := range styles {
-		if n := len(out.Packs); n == 0 || out.Packs[n-1].Name != o.Pack.Name {
-			out.Packs = append(out.Packs, dto.CodeStylePack{Name: o.Pack.Name, Title: o.Pack.Manifest.Title,
-				Version: o.Pack.Manifest.Version, Origin: o.Pack.Origin})
-		}
 		st := o.Style
 		item := dto.CodeStyle{Pack: o.Pack.Name, Name: st.Name, Version: o.Pack.Manifest.Version, Title: st.Title,
 			Dim: st.Dim, For: st.For, Options: st.Options, Inputs: []dto.CodeStyleInput{}, Texts: []dto.CodeStyleText{},
@@ -334,6 +330,11 @@ func (s *Service) CodeStyles(ctx context.Context, caller common.Caller) (dto.Cod
 			item.LoopURL = &url
 		case !errors.Is(err, fs.ErrNotExist): // optional: a broken one leaves the still thumb
 			log.Printf("style %s/%s's loop: %v", o.Pack.Name, st.Name, err)
+		}
+		// a pack is listed once a style of it is kept: never an empty section
+		if n := len(out.Packs); n == 0 || out.Packs[n-1].Name != o.Pack.Name {
+			out.Packs = append(out.Packs, dto.CodeStylePack{Name: o.Pack.Name, Title: o.Pack.Manifest.Title,
+				Version: o.Pack.Manifest.Version, Origin: o.Pack.Origin})
 		}
 		out.Styles = append(out.Styles, item)
 	}
@@ -1121,6 +1122,22 @@ func (s *Service) codeStylesTool(ctx context.Context, caller common.Caller, raw 
 	out, err := s.CodeStyles(ctx, caller)
 	if err != nil {
 		return apiRefused(err, "code_styles")
+	}
+	return message.ToolsReply{Result: out}
+}
+
+// codeStyleGuideTool is code_style_guide: a style's GUIDE.md, as GET /code/styles/{pack}/{name}/guide answers it.
+func (s *Service) codeStyleGuideTool(ctx context.Context, caller common.Caller, raw json.RawMessage) message.ToolsReply {
+	var a struct {
+		Pack string `json:"pack"`
+		Name string `json:"name"`
+	}
+	if err := strictArgs(raw, &a); err != nil {
+		return toolErr("invalid", "args: %v", err)
+	}
+	out, err := s.CodeStyleGuide(ctx, caller, a.Pack, a.Name)
+	if err != nil {
+		return apiRefused(err, "code_style_guide")
 	}
 	return message.ToolsReply{Result: out}
 }

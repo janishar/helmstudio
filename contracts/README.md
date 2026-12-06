@@ -1649,7 +1649,8 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   all), its last 50 ms faded, at half the music's level; limited to -1 dBFS, AAC 192k at 48 kHz. A music or effect
   take the render can't read is left out (logged), never the shot's failure.
 - **Tools** (tools/catalog.json, the Assistant and helm mcp): `code_styles` (GET …/code/styles, in the picker's
-  order with `packs` and `recent`), `make_code_shot`
+  order with `packs` and `recent`), `code_style_guide` (GET …/code/styles/{pack}/{name}/guide: a style's GUIDE.md,
+  as Open guide answers it; alpha.11 row 18), `make_code_shot`
   (POST …/code/shots; the Assistant's `magic_run` card when the plan asks, as Upscale), `code_shot_go` (POST
   …/runs/{run_id}/code, no card: the shot was already approved), `edit_code_shot` (POST …/takes/{take_id}/code-edit;
   the `magic_run` card when the plan asks).
