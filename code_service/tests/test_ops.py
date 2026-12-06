@@ -105,7 +105,8 @@ async def test_open_write_read_pack_drop(ws, tmp_path):
     key = f"u/{OWNER}/code/{run}/in/logo.png"
     got = await open_run(ws, run, inputs=[{"name": "logo", "take_id": str(uuid.uuid4()), "key": key, "kind": "image"}])
     names = {f["path"] for f in got["files"]}
-    assert {"index.html", "helm.json", "GUIDE.md", "inputs/logo.png"} <= names and "thumb.webp" not in names
+    assert {"index.html", "helm.json", "GUIDE.md", "inputs/logo.png"} <= names
+    assert not {"thumb.webp", "loop.webp"} & names  # the picker's pictures (alpha.11 row 18)
     assert (await ws.handle(req("open", run, style=STYLE, helm=HELM)))["files"] == got["files"]  # open again: the same
     helm = json.loads((await ws.handle(req("read", run, path="helm.json")))["text"])
     assert helm["inputs"] == {"logo": "inputs/logo.png"} and helm["texts"] == {"title": "Hello"}
@@ -212,7 +213,7 @@ async def test_a_zip_pack_of_yours_fills_the_workspace(ws, tmp_path, top):
     got = await ws.handle(req("open", run, style={"pack": "mine", "name": "brushtale", "version": "2.0.0"}, helm=HELM))
     names = {f["path"] for f in got["files"]}
     assert {"index.html", "brushtale.js", "GUIDE.md", "fonts/YujiBoku-Regular.ttf", "helm.json"} <= names
-    assert "thumb.webp" not in names and not any(n.startswith("styles/") for n in names)
+    assert not {"thumb.webp", "loop.webp"} & names and not any(n.startswith("styles/") for n in names)
 
 
 async def test_a_link_in_a_zip_pack_is_refused(ws, tmp_path):

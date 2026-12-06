@@ -1,4 +1,4 @@
-<!-- @dsCard group="Create" height=470 -->
+<!-- @dsCard group="Create" height=830 -->
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>CodeShot · preview</title>
@@ -17,21 +17,40 @@
 .cs-ss .sl em{position:absolute;left:5px;bottom:4px;padding:0 5px;border-radius:5px;background:rgba(0,0,0,.62);color:#fff;font:500 10px/15px var(--font-mono,monospace);font-style:normal}
 .cs-ss .sl.pend{box-shadow:none;border:1px dashed var(--dash);box-sizing:border-box;display:grid;place-items:center;color:var(--t2);font:11px var(--font-mono,monospace);background:var(--s1)}
 .cs-cm{display:inline-flex;align-items:center;gap:4px;padding:0 6px;border-radius:6px;background:var(--a2);color:var(--on2);font:600 10px/16px var(--font-mono,monospace)}
+.cs-st small{font-size:11px;line-height:14px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-4px}
+.cs-st.rg i{box-shadow:0 0 0 2px var(--a2)}
+.cs-st[aria-pressed="true"].rg i{box-shadow:0 0 0 2px var(--a1),0 0 0 4px var(--a2)}
+.cs-st .pb{position:absolute;left:0;bottom:0;height:3px;width:60%;background:var(--a2)}
+.cs-st.off{opacity:.42}
+.cs-sc{display:flex;align-items:center;gap:12px;width:320px;box-sizing:border-box;padding:8px 12px 8px 8px;border-radius:14px;border:0;background:var(--s1);text-align:left;color:var(--t1)}
+.cs-sc>i{flex:0 0 112px;aspect-ratio:16/9;border-radius:8px;box-shadow:0 0 0 1px var(--s5);background:#efe8d8}
+.cs-sc .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cs-sc .nm{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
+.cs-sc .fr{font-size:12px;line-height:16px;color:var(--t2)}
+.cs-sc .dm{text-decoration:none;padding:0 5px;border-radius:5px;font:600 10px/15px Inter,sans-serif;background:var(--s3);color:var(--t1)}
+.cs-sc>svg{color:var(--t2)}
+.cs-sc.gone{opacity:.55}
+.cs-qr{display:flex;align-items:center;gap:6px;width:320px}
+.cs-qr .q{flex:0 1 46px;aspect-ratio:16/9;padding:0;border:0;border-radius:6px;background:var(--s3);box-shadow:0 0 0 1px var(--s5)}
+.cs-qr .q[aria-pressed="true"]{box-shadow:0 0 0 2px var(--a1)}
+.cs-qr .all{margin-left:auto;height:28px;padding:0 10px;border-radius:9px;border:0;background:var(--s3);color:var(--t1);font-size:12px;font-weight:500}
+.cs-sb{display:flex;flex-direction:column;gap:12px;width:640px;box-sizing:border-box;padding:16px;border-radius:18px 18px 18px 8px;background:var(--s2);box-shadow:0 0 0 1px var(--s4)}
+.cs-sb .bar{display:flex;align-items:center;gap:10px}
+.cs-sb .sf{flex:1;height:32px;display:flex;align-items:center;padding:0 10px;border-radius:9px;background:var(--s1);font-size:13px;color:var(--t2)}
+.cs-sb .seg{display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--s3)}
+.cs-sb .seg button{height:28px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--t1);font-size:12px}
+.cs-sb .seg button[aria-pressed="true"]{background:var(--s1)}
+.cs-sb .x{width:32px;height:32px;border:0;border-radius:8px;background:var(--s3);color:var(--t2)}
+.cs-sb .sg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px 12px}
+.cs-sb .sg .cs-st{width:auto}
+.cs-sb .sh{margin:0;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+.cs-sb .sh .sp{flex:1}
+.cs-sb .err{display:flex;align-items:center;gap:12px;margin:0;padding:8px 12px;border-radius:12px;background:var(--s1);font-size:13px;color:var(--bad)}
+.cs-sb .chip{height:28px;padding:0 10px;border:0;border-radius:9px;background:var(--s3);color:var(--t1);font-size:12px}
+.cs-gd{margin:0;width:400px;padding:12px;border-radius:14px;background:var(--s2);box-shadow:0 0 0 1px var(--s4);white-space:pre-wrap;font:12px/18px "JetBrains Mono",monospace;color:var(--t1)}
 </style></head>
 <body>
 <div style="display:flex;flex-direction:column;gap:18px">
-  <div style="display:flex;gap:8px">
-    <button class="cs-st" type="button" aria-pressed="true"><i><u>2D</u></i><b>Cutline</b></button>
-    <button class="cs-st" type="button" aria-pressed="false"><i style="background:linear-gradient(180deg,#f6d7a0 0 58%,#b77a45 58%)"><u class="d3">3D</u></i><b>Foldstage</b></button>
-    <button class="cs-st more" type="button"><i>+ Styles</i><b>&nbsp;</b></button>
-  </div>
-  <div class="cs-ss" aria-label="Stills">
-    <span class="sl"><em>0:00.5</em></span>
-    <span class="sl" aria-current="true"><em>0:02</em></span>
-    <span class="sl new"><em>0:04</em></span>
-    <span class="sl pend">0:06 …</span>
-  </div>
-  <div style="display:flex;gap:10px;align-items:center"><span class="cs-cm">&lt;/&gt; Code</span><span class="cs-cm">&lt;/&gt; 0:12</span></div>
   <div aria-label="Code shot on a Magic board (planned, plan 60)" style="display:flex;flex-direction:column;gap:8px">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <span style="padding:0 5px;border-radius:5px;font:600 10px/15px var(--font-mono,monospace);color:#111;background:#ff9a6e">&lt;/&gt;</span>
@@ -46,6 +65,41 @@
       <span style="color:var(--a1)">● Done</span>
     </div>
   </div>
+  <div style="display:flex;gap:24px;align-items:flex-start">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button class="cs-sc" type="button" aria-haspopup="dialog" aria-label="Style: Cutline"><i></i><span class="tx"><span class="nm">Cutline<u class="dm">2D</u></span><span class="fr">Titles, openings, credits</span></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="cs-qr" role="group" aria-label="Quick styles"><button class="q" aria-pressed="true" aria-label="Cutline"></button><button class="q" aria-pressed="false" aria-label="Brushtale"></button><button class="q" aria-pressed="false" aria-label="Foldstage" style="background:linear-gradient(180deg,#f6d7a0 0 58%,#b77a45 58%)"></button><button class="q" aria-pressed="false" aria-label="Tabletop" style="background:linear-gradient(180deg,#9cc 0 40%,#7dbe5a 40%)"></button><button class="q" aria-pressed="false" aria-label="Hand Crank" style="background:#cfc6b4"></button><button class="all" type="button">All 5</button></div>
+      <button class="cs-sc gone" type="button" aria-haspopup="dialog" aria-label="Style: Paper"><i></i><span class="tx"><span class="nm">Paper<u class="dm">2D</u></span><span class="fr">Paper cutouts</span></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+      <p style="margin:0;width:320px;box-sizing:border-box;padding:8px 12px;border-radius:12px;background:var(--s2);font-size:13px;color:var(--bad);display:flex">Style is off<span style="margin-left:auto;color:var(--t1);text-decoration:underline">Plugins</span></p>
+    </div>
+    <pre class="cs-gd" aria-label="Guide"># Cutline
+Kinetic titles cut from paper.
+Options: mode, per_screen.</pre>
+  </div>
+  <section class="cs-sb" role="dialog" aria-label="Styles">
+    <div class="bar"><span class="sf">Search styles</span><div class="seg" role="group" aria-label="Dimension"><button aria-pressed="true">All</button><button aria-pressed="false">2D</button><button aria-pressed="false">3D</button></div><button class="x" aria-label="Close">×</button></div>
+    <h3 class="sh">Recent<span class="sp"></span><span>1</span></h3>
+    <div class="sg"><button class="cs-st" type="button" aria-pressed="false"><i><u>2D</u></i><b>Brushtale</b><small>Legend, calm</small></button></div>
+    <h3 class="sh">helmstudio · 1.0.0<span class="sp"></span><span>5</span></h3>
+    <div class="sg">
+      <button class="cs-st rg" type="button" aria-pressed="true"><i><u>2D</u><span class="pb"></span></i><b>Cutline</b><small>Titles, credits</small></button>
+      <button class="cs-st" type="button" aria-pressed="false"><i><u>2D</u></i><b>Brushtale</b><small>Legend, calm</small></button>
+      <button class="cs-st" type="button" aria-pressed="false"><i style="background:#cfc6b4"><u>2D</u></i><b>Hand Crank</b><small>Silent film</small></button>
+      <button class="cs-st" type="button" aria-pressed="false"><i style="background:linear-gradient(180deg,#f6d7a0 0 58%,#b77a45 58%)"><u class="d3">3D</u></i><b>Foldstage</b><small>Storybook</small></button>
+      <button class="cs-st" type="button" aria-pressed="false"><i style="background:linear-gradient(180deg,#9cc 0 40%,#7dbe5a 40%)"><u class="d3">3D</u></i><b>Tabletop</b><small>Toy town</small></button>
+    </div>
+    <h3 class="sh">Retro pack · 1.0.0<span>off</span><span class="sp"></span><span>1</span></h3>
+    <div class="sg"><button class="cs-st off" type="button" aria-pressed="false" aria-disabled="true"><i><u>2D</u></i><b>Phosphor</b><small>Hacker, sci-fi</small></button><button class="cs-st more" type="button"><i>+ Styles</i><b>&nbsp;</b></button></div>
+    <h3 class="sh" style="color:var(--bad)">Pixel pack<span>can't read</span></h3>
+    <p class="err">style.json: options[2] has no name<button class="chip" style="margin-left:auto">Plugins</button></p>
+  </section>
+  <div class="cs-ss" aria-label="Stills">
+    <span class="sl"><em>0:00.5</em></span>
+    <span class="sl" aria-current="true"><em>0:02</em></span>
+    <span class="sl new"><em>0:04</em></span>
+    <span class="sl pend">0:06 …</span>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center"><span class="cs-cm">&lt;/&gt; Code</span><span class="cs-cm">&lt;/&gt; 0:12</span></div>
   <div aria-label="Styles" style="display:flex;flex-direction:column;gap:8px;width:300px">
     <div style="display:flex;align-items:center;gap:10px"><span style="width:72px;height:40px;border-radius:6px;background:#efe8d8"></span><b style="flex:1;font-size:13px">Brushtale</b><span class="cs-cm" style="background:var(--s3);color:var(--t1)">2D</span></div>
     <div style="display:flex;align-items:center;gap:10px"><span style="width:72px;height:40px;border-radius:6px;background:linear-gradient(180deg,#9cc 0 40%,#7dbe5a 40%)"></span><b style="flex:1;font-size:13px">Tabletop</b><span class="cs-cm">3D</span></div>

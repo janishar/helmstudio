@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"maps"
 	"math"
@@ -136,8 +137,13 @@ func (o onStyle) refText() string {
 	return r.Pack + "/" + r.Name + "@" + r.Version
 }
 
+// onCodeStyles are the styles of the packs that are on in the picker's order (alpha.11 row 18): the built-in pack
+// first, then the added ones by name (byte order, as the web's), each pack's styles in its own order.
 func onCodeStyles(ctx context.Context, tx pgx.Tx) ([]onStyle, error) {
 	rows, err := readPlugins(ctx, tx, `WHERE enabled AND blocked = '' AND manifest->>'kind' = 'code-styles'`)
+	slices.SortFunc(rows, func(a, b pluginRow) int {
+		return cmp.Or(cmpBool(a.Origin != "built_in", b.Origin != "built_in"), strings.Compare(a.Name, b.Name))
+	})
 	var out []onStyle
 	for _, r := range rows {
 		for _, st := range r.Manifest.Styles {
@@ -252,17 +258,39 @@ func codeTexts(st codeStyle, texts map[string]any) string {
 	return ""
 }
 
-// CodeStyles is GET /code/styles: the styles of the packs that are on, each thumb in the store (stored once by its
-// content: plugins/code-styles/<pack>/<name>-<hash>.webp, served by files_service).
+func cmpBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	}
+	return -1
+}
+
+// recentMax is how many styles the picker's Recent holds (alpha.11 row 18).
+const recentMax = 3
+
+// CodeStyles is GET /code/styles: the styles of the packs that are on in the picker's order, each thumb (and loop) in
+// the store (stored once by its content: plugins/code-styles/<pack>/<name>-<hash>.webp, served by files_service); the
+// packs in that order and the caller's recent styles (alpha.11 row 18).
 func (s *Service) CodeStyles(ctx context.Context, caller common.Caller) (dto.CodeStyleList, error) {
 	var styles []onStyle
+	var used []string // <pack>/<name> of the caller's code takes, newest first
 	if err := s.tx(ctx, caller, func(tx pgx.Tx) (err error) {
-		styles, err = onCodeStyles(ctx, tx)
+		if styles, err = onCodeStyles(ctx, tx); err != nil {
+			return err
+		}
+		// no new storage: a code take's style is its run's (Take.code.style); a few more than kept, for styles now off
+		used, err = collect[string](ctx, tx, `SELECT (r.code->'style'->>'pack') || '/' || (r.code->'style'->>'name')
+			FROM takes t JOIN runs r ON r.id = t.run_id
+			WHERE t.owner_id = $1 AND t.deleted_at IS NULL AND r.code->'style' IS NOT NULL
+			GROUP BY 1 ORDER BY max(t.created_at) DESC LIMIT 32`, caller.ID)
 		return err
 	}); err != nil {
 		return dto.CodeStyleList{}, err
 	}
-	out := dto.CodeStyleList{Styles: []dto.CodeStyle{}}
+	out := dto.CodeStyleList{Styles: []dto.CodeStyle{}, Packs: []dto.CodeStylePack{}, Recent: []string{}}
 	for _, o := range styles {
 		st := o.Style
 		item := dto.CodeStyle{Pack: o.Pack.Name, Name: st.Name, Version: o.Pack.Manifest.Version, Title: st.Title,
@@ -295,24 +323,79 @@ func (s *Service) CodeStyles(ctx context.Context, caller common.Caller) (dto.Cod
 			continue
 		}
 		item.ThumbURL = s.signer.Sign(key)
+		// ponytail: each list reads and hashes every thumb and loop (≤ 64 styles); cache by the pack's scan if it shows
+		switch key, err := s.stylePicture(ctx, o, "loop.webp"); {
+		case err == nil:
+			url := s.signer.Sign(key)
+			item.LoopURL = &url
+		case !errors.Is(err, fs.ErrNotExist): // optional: a broken one leaves the still thumb
+			log.Printf("style %s/%s's loop: %v", o.Pack.Name, st.Name, err)
+		}
+		// a pack is listed once a style of it is kept: never an empty section
+		if n := len(out.Packs); n == 0 || out.Packs[n-1].Name != o.Pack.Name {
+			out.Packs = append(out.Packs, dto.CodeStylePack{Name: o.Pack.Name, Title: o.Pack.Manifest.Title,
+				Version: o.Pack.Manifest.Version, Origin: o.Pack.Origin})
+		}
 		out.Styles = append(out.Styles, item)
+	}
+	for _, id := range used {
+		if len(out.Recent) < recentMax && slices.ContainsFunc(out.Styles, func(x dto.CodeStyle) bool { return x.Pack+"/"+x.Name == id }) {
+			out.Recent = append(out.Recent, id)
+		}
 	}
 	return out, nil
 }
 
-const thumbMax = 2 << 20 // a style's thumb.webp
+// CodeStyleGuide is GET /code/styles/{pack}/{name}/guide (alpha.11 row 18): a style's GUIDE.md, of a pack that is on;
+// for an admin also of one that is off.
+func (s *Service) CodeStyleGuide(ctx context.Context, caller common.Caller, pack, name string) (dto.CodeStyleGuide, error) {
+	gone := network.NewNotFoundError("No style "+pack+"/"+name, nil)
+	var rows []pluginRow
+	if err := s.tx(ctx, caller, func(tx pgx.Tx) (err error) {
+		rows, err = readPlugins(ctx, tx, `WHERE name = $1 AND blocked = '' AND manifest->>'kind' = 'code-styles'`, pack)
+		return err
+	}); err != nil {
+		return dto.CodeStyleGuide{}, err
+	}
+	if len(rows) != 1 || !rows[0].Enabled && !caller.IsAdmin() {
+		return dto.CodeStyleGuide{}, gone
+	}
+	i := slices.IndexFunc(rows[0].Manifest.Styles, func(st codeStyle) bool { return st.Name == name })
+	if i < 0 {
+		return dto.CodeStyleGuide{}, gone
+	}
+	st := rows[0].Manifest.Styles[i]
+	data, err := readLimited(filepath.Join(rows[0].Dir, "styles", st.Name, "GUIDE.md"), guideMax)
+	if err != nil || len(data) > guideMax {
+		log.Printf("style %s/%s's guide: %v", pack, name, err)
+		return dto.CodeStyleGuide{}, gone
+	}
+	return dto.CodeStyleGuide{Pack: pack, Name: st.Name, Title: st.Title, Text: string(data)}, nil
+}
+
+const (
+	thumbMax = 2 << 20 // a style's thumb.webp or loop.webp
+	guideMax = 64 << 10
+)
 
 // styleThumb is the style's thumb's key in the store, put there the first time: read never through a link.
 func (s *Service) styleThumb(ctx context.Context, o onStyle) (string, error) {
-	data, err := readLimited(filepath.Join(o.Pack.Dir, "styles", o.Style.Name, "thumb.webp"), thumbMax)
+	return s.stylePicture(ctx, o, "thumb.webp")
+}
+
+// stylePicture is the key in the store of a style's thumb.webp or loop.webp (alpha.11 row 18), put there the first
+// time: read never through a link; a loop's key ends -loop-<hash>.webp.
+func (s *Service) stylePicture(ctx context.Context, o onStyle, file string) (string, error) {
+	data, err := readLimited(filepath.Join(o.Pack.Dir, "styles", o.Style.Name, file), thumbMax)
 	if err == nil && len(data) > thumbMax {
-		err = errors.New("thumb.webp is over 2 MB")
+		err = errors.New(file + " is over 2 MB")
 	}
 	if err != nil {
 		return "", err
 	}
 	sum := sha256.Sum256(data)
-	key := fmt.Sprintf("plugins/code-styles/%s/%s-%s.webp", o.Pack.Name, o.Style.Name, hex.EncodeToString(sum[:8]))
+	kind := map[string]string{"thumb.webp": "", "loop.webp": "loop-"}[file]
+	key := fmt.Sprintf("plugins/code-styles/%s/%s-%s%s.webp", o.Pack.Name, o.Style.Name, kind, hex.EncodeToString(sum[:8]))
 	if _, err := s.store.Stat(ctx, key); errors.Is(err, storage.ErrNotFound) {
 		err = s.store.Put(ctx, key, bytes.NewReader(data), int64(len(data)), "image/webp")
 		return key, err
@@ -1039,6 +1122,22 @@ func (s *Service) codeStylesTool(ctx context.Context, caller common.Caller, raw 
 	out, err := s.CodeStyles(ctx, caller)
 	if err != nil {
 		return apiRefused(err, "code_styles")
+	}
+	return message.ToolsReply{Result: out}
+}
+
+// codeStyleGuideTool is code_style_guide: a style's GUIDE.md, as GET /code/styles/{pack}/{name}/guide answers it.
+func (s *Service) codeStyleGuideTool(ctx context.Context, caller common.Caller, raw json.RawMessage) message.ToolsReply {
+	var a struct {
+		Pack string `json:"pack"`
+		Name string `json:"name"`
+	}
+	if err := strictArgs(raw, &a); err != nil {
+		return toolErr("invalid", "args: %v", err)
+	}
+	out, err := s.CodeStyleGuide(ctx, caller, a.Pack, a.Name)
+	if err != nil {
+		return apiRefused(err, "code_style_guide")
 	}
 	return message.ToolsReply{Result: out}
 }

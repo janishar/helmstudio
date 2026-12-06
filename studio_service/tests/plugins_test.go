@@ -9,11 +9,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/helmstudio/helmgo/utility"
 
 	"github.com/helmstudio/studio_service/common"
 )
@@ -305,7 +308,7 @@ func TestCodeStylesPackOnFromItsFirstScan(t *testing.T) {
 
 // Plan 59 phases 5-6 review: your copy of the built-in code-styles pack at a new version replaces it off (its guides
 // reach every user's writer only once an admin turns it on), and the built-in is on again when yours goes; a thumb gone
-// since the scan leaves that style out of GET /code/styles, never a 500.
+// since the scan leaves that style out of GET /code/styles, never a 500; every thumb gone, its pack too.
 func TestYourCodeStylesCopyStartsOff(t *testing.T) {
 	e := setup(t)
 	user := t.TempDir()
@@ -348,7 +351,107 @@ func TestYourCodeStylesCopyStartsOff(t *testing.T) {
 	if got := styles(); len(got) != 4 {
 		t.Fatal(got)
 	}
+	// every thumb gone: no styles and no empty pack (alpha.11 row 18 review)
+	for _, n := range []string{"brushtale", "hand-crank", "foldstage", "tabletop"} {
+		if err := os.Remove(filepath.Join(mine, "styles", n, "thumb.webp")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if l := e.call(userA, "GET", "/v1/studio/code/styles", nil, 200); len(l["styles"].([]any)) != 0 || len(l["packs"].([]any)) != 0 {
+		t.Fatal(l["styles"], l["packs"])
+	}
 	if p := scan(""); p["origin"] != "built_in" || p["status"] != "on" {
 		t.Fatal(p)
+	}
+}
+
+// Alpha.11 row 18 (the style picker, docs/mock/CodeShotStyles.dc.html): GET /code/styles lists the built-in pack
+// first, then an added one by name (even one sorting before it), each pack's styles in its own order, `packs` in that
+// order; a style's loop.webp is its loop_url (absent without one); `recent` is the caller's own last code takes'
+// styles, newest first, at most 3, a style now off or a deleted take left out, another user's never seen. A style's
+// guide: every user for a pack that is on, only an admin for one that is off, 404 for an unknown style.
+func TestCodeStylesPickerOrderRecentLoopAndGuide(t *testing.T) {
+	e := setup(t)
+	user := t.TempDir()
+	mine := filepath.Join(user, "aaa-styles") // sorts before code-styles: still listed after it
+	if err := os.CopyFS(mine, os.DirFS("../../plugins/code-styles")); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(filepath.Join(mine, "plugin.json"))
+	raw = bytes.Replace(raw, []byte(`"name": "code-styles"`), []byte(`"name": "aaa-styles"`), 1)
+	raw = bytes.Replace(raw, []byte(`"title": "Code styles"`), []byte(`"title": "Neon pack"`), 1)
+	if err := os.WriteFile(filepath.Join(mine, "plugin.json"), raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(mine, "styles", "brushtale", "loop.webp")); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Minute)
+	_ = filepath.WalkDir(user, func(p string, _ os.DirEntry, err error) error { return os.Chtimes(p, old, old) })
+	e.service.SetPluginDirs([]string{"../../plugins"})
+	e.service.SetUserPluginDir(user)
+	if _, err := e.service.ScanPlugins(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	guide := func(who, pack, name string, code int) map[string]any {
+		return e.call(who, "GET", "/v1/studio/code/styles/"+pack+"/"+name+"/guide", nil, code)
+	}
+	guide(userA, "aaa-styles", "cutline", 404) // off: an admin's only
+	if g := guide(admin, "aaa-styles", "cutline", 200); g["title"] != "Cutline" || !strings.HasPrefix(g["text"].(string), "#") {
+		t.Fatal(g)
+	}
+	if detailOf(guide(userA, "code-styles", "nope", 404)) != "No style code-styles/nope" {
+		t.Fatal("unknown style")
+	}
+	if g := guide(userA, "code-styles", "foldstage", 200); g["name"] != "foldstage" || g["pack"] != "code-styles" {
+		t.Fatal(g)
+	}
+	e.call(admin, "PUT", "/v1/studio/admin/plugins/aaa-styles", map[string]any{"enabled": true}, 200)
+	list := e.call(userA, "GET", "/v1/studio/code/styles", nil, 200)
+	var ids []string
+	loops := map[string]bool{}
+	for _, x := range list["styles"].([]any) {
+		s := x.(map[string]any)
+		id := s["pack"].(string) + "/" + s["name"].(string)
+		ids, loops[id] = append(ids, id), s["loop_url"] != nil
+	}
+	want := []string{"code-styles/cutline", "code-styles/brushtale", "code-styles/hand-crank", "code-styles/foldstage",
+		"code-styles/tabletop", "aaa-styles/cutline", "aaa-styles/brushtale", "aaa-styles/hand-crank",
+		"aaa-styles/foldstage", "aaa-styles/tabletop"}
+	if !slices.Equal(ids, want) || !loops["code-styles/brushtale"] || loops["aaa-styles/brushtale"] || !loops["aaa-styles/cutline"] {
+		t.Fatal(ids, loops)
+	}
+	if fmt.Sprint(list["packs"]) != "[map[name:code-styles origin:built_in title:Code styles version:1.0.0] "+
+		"map[name:aaa-styles origin:yours title:Neon pack version:1.0.0]]" || fmt.Sprint(list["recent"]) != "[]" {
+		t.Fatal(list["packs"], list["recent"])
+	}
+	// code takes: A's, oldest first, then B's newest of all
+	take := func(owner, pack, name string, ago int) string {
+		run, id, session := utility.NewID(), utility.NewID(), utility.NewID()
+		e.exec(`INSERT INTO sessions (id, owner_id, title) VALUES ($1, $2, 'Shots')`, session, owner)
+		e.exec(`INSERT INTO runs (id, owner_id, session_id, workflow_id, env, inputs, status, code)
+			VALUES ($1, $2, $3, 'code-shot', 'code', '{}', 'succeeded', jsonb_build_object('style', jsonb_build_object('pack', $4::text, 'name', $5::text, 'version', '1.0.0')))`,
+			run, owner, session, pack, name)
+		e.exec(`INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, bytes, ready, run_id, created_at)
+			VALUES ($1, $2, 'video', 'create', 'shot', 'k', 'video/mp4', 9, true, $3, now() - make_interval(mins => $4))`,
+			id, owner, run, ago)
+		return id
+	}
+	take(userA, "code-styles", "tabletop", 60)
+	take(userA, "code-styles", "cutline", 50)
+	take(userA, "gone-styles", "paper", 40) // a style that is off now
+	take(userA, "aaa-styles", "foldstage", 30)
+	take(userA, "code-styles", "cutline", 20) // again: once, at its newest
+	gone := take(userA, "code-styles", "brushtale", 10)
+	e.exec(`UPDATE takes SET deleted_at = now() WHERE id = $1`, gone)
+	take(userB, "code-styles", "hand-crank", 1)
+	recent := func(who string) string {
+		return fmt.Sprint(e.call(who, "GET", "/v1/studio/code/styles", nil, 200)["recent"])
+	}
+	if got := recent(userA); got != "[code-styles/cutline aaa-styles/foldstage code-styles/tabletop]" {
+		t.Fatal(got)
+	}
+	if got := recent(userB); got != "[code-styles/hand-crank]" {
+		t.Fatal(got)
 	}
 }

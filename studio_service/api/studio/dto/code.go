@@ -240,11 +240,31 @@ type CodeStyle struct {
 	StillsFirst *bool `json:"stills_first,omitempty"`
 	// Sound is what its Sound chip can make: music, effects (plan 59 phase 6)
 	Sound []string `json:"sound,omitempty"`
+	// LoopURL is its pack's loop.webp, the picker's 3 s loop (alpha.11 row 18); absent without one
+	LoopURL *string `json:"loop_url,omitempty"`
+}
+
+// CodeStylePack is a pack of the list, its section in the picker (alpha.11 row 18).
+type CodeStylePack struct {
+	Name    string `json:"name"`
+	Title   string `json:"title"`
+	Version string `json:"version"`
+	Origin  string `json:"origin"` // built_in | yours
+}
+
+// CodeStyleGuide is GET /code/styles/{pack}/{name}/guide (alpha.11 row 18).
+type CodeStyleGuide struct {
+	Pack  string `json:"pack"`
+	Name  string `json:"name"`
+	Title string `json:"title"`
+	Text  string `json:"text"`
 }
 
 // CodeStyleList is GET /code/styles.
 type CodeStyleList struct {
-	Styles []CodeStyle `json:"styles"`
+	Styles []CodeStyle     `json:"styles"`
+	Packs  []CodeStylePack `json:"packs"`  // alpha.11 row 18: the styles' packs in the list's order
+	Recent []string        `json:"recent"` // alpha.11 row 18: <pack>/<name> of the caller's last code takes, newest first
 }
 
 // TakeCodeBundle is GET /takes/{take_id}/code.

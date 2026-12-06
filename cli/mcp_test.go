@@ -1109,6 +1109,13 @@ func TestMCPCodeShots(t *testing.T) { // API 1.137 (contracts/README.md, Code sh
 	if res.IsError || fmt.Sprint(out["styles"]) == "[]" {
 		t.Fatalf("styles %v %s", out, text(res))
 	}
+	f.extra["GET /v1/studio/code/styles/code-styles/cutline/guide"] = func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"pack":"code-styles","name":"cutline","title":"Cutline","text":"# Cutline"}`)
+	}
+	res, out = call(t, cs, "code_style_guide", map[string]any{"pack": "code-styles", "name": "cutline"})
+	if res.IsError || out["text"] != "# Cutline" {
+		t.Fatalf("guide %v %s", out, text(res))
+	}
 	res, out = call(t, cs, "make_code_shot", map[string]any{"style": "cutline", "prompt": "titles", "plan": true})
 	if res.IsError || out["code"].(map[string]any)["budget"] != 300000.0 {
 		t.Fatalf("plan %v %s", out, text(res))

@@ -830,9 +830,29 @@ export interface paths {
         };
         /**
          * From 1.137: the code shot styles that are on
-         * @description Every user. The styles of every code-styles pack an admin has on (the built-in pack is on from its first scan), by pack then name.
+         * @description Every user. The styles of every code-styles pack an admin has on (the built-in pack is on from its first scan): the built-in pack first, then the added ones by name, each pack's styles in its own order; `packs` in that order; `recent` the styles of the caller's own last code takes (alpha.11 row 18: the style picker; contracts/README.md, Code shots: the writer).
          */
         get: operations["studioCodeStyles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/code/styles/{pack}/{name}/guide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * From 1.137 (alpha.11 row 18): a style's guide (its GUIDE.md), the picker's Open guide
+         * @description Every user for a pack that is on; an admin also for a pack that is off. 404 `No style <pack>/<name>` otherwise (unknown, off for a user, or a pack that can't be read).
+         */
+        get: operations["studioCodeStyleGuide"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6361,6 +6381,8 @@ export interface components {
             for: string;
             /** @description its thumb (16:9 WebP, 480 px) */
             thumb_url: components["schemas"]["SignedUrl"];
+            /** @description alpha.11 row 18: its 3 s loop (the pack's optional loop.webp, an animated 16:9 WebP, 480 px, made from its golden render's first 3 s): the picker plays it on the ringed tile; absent: the still thumb */
+            loop_url?: components["schemas"]["SignedUrl"];
             /** @description enum, int, float and bool params (type, label, default, min, max, option_help, sets, rules), in order */
             options: components["schemas"]["ParamSchema"][];
             inputs: {
@@ -6383,7 +6405,29 @@ export interface components {
             sound?: ("music" | "effects")[];
         };
         CodeStyleList: {
+            /** @description the built-in pack first, then the added ones by name; each pack's styles in its own order */
             styles: components["schemas"]["CodeStyle"][];
+            /** @description alpha.11 row 18: the packs of `styles` in the same order (the picker's sections) */
+            packs: {
+                name: string;
+                title: string;
+                version: string;
+                /**
+                 * @description yours: added by an admin (~/.helm/plugins), the picker's "added"
+                 * @enum {string}
+                 */
+                origin: "built_in" | "yours";
+            }[];
+            /** @description alpha.11 row 18: `<pack>/<name>` of the styles of the caller's own last code takes (Take.code.style, takes not deleted), newest first, only styles in `styles`; empty before a first code take */
+            recent: string[];
+        };
+        /** @description from 1.137 (alpha.11 row 18): GET /v1/studio/code/styles/{pack}/{name}/guide */
+        CodeStyleGuide: {
+            pack: string;
+            name: string;
+            title: string;
+            /** @description its GUIDE.md (Markdown) */
+            text: string;
         };
         /** @description from 1.137: POST /v1/studio/runs/{run_id}/code */
         CodeGo: {
@@ -8336,6 +8380,8 @@ export interface components {
                 title: string;
                 /** @enum {string} */
                 dim: "2d" | "3d";
+                /** @description alpha.11 row 18: what it is for, one line (the picker's off-pack tiles) */
+                for?: string;
                 /** @description its thumb (16:9 WebP, 480 px); absent when it could not be stored */
                 thumb_url?: components["schemas"]["SignedUrl"];
             }[];
@@ -13515,6 +13561,31 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    studioCodeStyleGuide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pack: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the guide */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeStyleGuide"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     studioGetQueue: {

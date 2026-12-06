@@ -449,7 +449,7 @@ def check_presets(schemas: dict[str, dict], registry: Registry) -> None:
 
 CODE_PACK_FILE = re.compile(
     r"(plugin\.json|README\.md|LICENSE(\.txt|\.md)?|styles/[a-z][a-z0-9-]{0,30}/("
-    r"GUIDE\.md|index\.html|thumb\.webp|[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.(js|mjs|css|json)"
+    r"GUIDE\.md|index\.html|thumb\.webp|loop\.webp|[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.(js|mjs|css|json)"
     r"|fonts/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.(woff2|ttf|otf|txt)"
     r"|assets/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.(png|jpg|webp|svg|json)))")
 

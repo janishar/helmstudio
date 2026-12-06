@@ -1507,7 +1507,7 @@
       }
     },
     "code_styles": {
-      "description": "The code shot styles that are on: each style's name, what it is for, 2D or 3D, its options, inputs and texts. Read it before make_code_shot.",
+      "description": "The code shot styles that are on, in the picker's order (built-in pack, then added packs by name): each style's pack, name, title, what it is for, 2D or 3D, options, inputs and texts; `packs`; `recent`: your last code takes' styles (pack/name, newest first). Read it before make_code_shot.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -1525,6 +1525,42 @@
       },
       "output": {
         "$ref": "../openapi.yaml#/components/schemas/CodeStyleList"
+      }
+    },
+    "code_style_guide": {
+      "description": "A code shot style's guide (its GUIDE.md: what it draws, its options, how to prompt it), the picker's Open guide. pack and name from code_styles.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": true,
+      "roles": [],
+      "routes": [
+        "GET /v1/studio/code/styles/{pack}/{name}/guide"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pack",
+          "name"
+        ],
+        "properties": {
+          "pack": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,22}$",
+            "description": "the style's pack, from code_styles"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,30}$",
+            "description": "the style's name, from code_styles"
+          }
+        }
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/CodeStyleGuide"
       }
     },
     "make_code_shot": {

@@ -326,7 +326,7 @@ func (s *Service) pluginDTOs(ctx context.Context, caller common.Caller, rows []p
 			out[i].Status = map[bool]string{true: "on", false: "off"}[r.Enabled]
 			out[i].Licence = &m.Licence
 			for _, st := range m.Styles {
-				item := dto.PluginStyle{Name: st.Name, Title: st.Title, Dim: st.Dim}
+				item := dto.PluginStyle{Name: st.Name, Title: st.Title, Dim: st.Dim, For: st.For}
 				if key, err := s.styleThumb(ctx, onStyle{r, st}); err != nil {
 					log.Printf("plugin %s: style %s's thumb: %v", r.Name, st.Name, err)
 				} else {

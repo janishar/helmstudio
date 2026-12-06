@@ -264,7 +264,7 @@ def test_the_assistant_makes_a_code_shot(api, writer):
 def test_helm_mcp_makes_waits_at_the_stills_and_renders(mcp, writer):  # noqa: F811
     token = writer_of(writer, call("finish"))
     tools = {t["name"] for t in mcp.rpc("tools/list", {})["tools"]}
-    assert {"code_styles", "make_code_shot", "code_shot_go"} <= tools
+    assert {"code_styles", "code_style_guide", "make_code_shot", "code_shot_go"} <= tools
     styles = structured(mcp.tool("code_styles", {}))["styles"]
     assert (
         [s["name"] for s in styles][:1] == ["cutline"]
@@ -272,6 +272,8 @@ def test_helm_mcp_makes_waits_at_the_stills_and_renders(mcp, writer):  # noqa: F
         and styles[0]["thumb_url"]
     )
     assert httpx.get(styles[0]["thumb_url"], timeout=10).status_code == 200
+    guide = structured(mcp.tool("code_style_guide", {"pack": "code-styles", "name": "cutline"}))
+    assert guide["title"] == "Cutline" and guide["text"].startswith("#"), guide
     run = structured(
         mcp.tool(
             "make_code_shot",
@@ -448,7 +450,7 @@ def test_a_style_pack_of_yours_is_listed_turned_on_and_written_from(admin, api, 
         "tabletop",
     ]
     assert {s["dim"] for s in built["styles"]} == {"2d", "3d"} and all(
-        s["thumb_url"] for s in built["styles"]
+        s["thumb_url"] and s["for"] for s in built["styles"]
     )
     mine, bad = got["fake-styles"], got["bad-styles"]
     assert (mine["origin"], mine["status"], [s["name"] for s in mine["styles"]]) == (
@@ -467,9 +469,26 @@ def test_a_style_pack_of_yours_is_listed_turned_on_and_written_from(admin, api, 
     assert detail(
         api.post(SHOTS, json={"style": "fake-styles/paper", "prompt": "x"} | SMALL), 422
     ) == ("Style is off: Plugins")
+    # alpha.11 row 18: a style's guide (Open guide): a user's only while its pack is on, an admin's also while off
+    guide = lambda who, pack, name: who.get(f"{STUDIO}/code/styles/{pack}/{name}/guide")
+    assert detail(guide(api, "fake-styles", "paper"), 404) == "No style fake-styles/paper"
+    assert ok(guide(admin, "fake-styles", "paper"))["name"] == "paper"
+    g = ok(guide(api, "code-styles", "cutline"))
+    assert (g["title"], g["text"].startswith("#")) == ("Cutline", True)
+    detail(guide(api, "code-styles", "nope"), 404)
     ok(admin.put(f"{PLUGINS}/fake-styles", json={"enabled": True}))
     try:
         assert "fake-styles/paper" in styles()
+        # the picker's order: the built-in pack, then yours; the built-in styles' loops, none on paper
+        listed = ok(api.get(f"{STUDIO}/code/styles"))
+        assert [(p["name"], p["origin"]) for p in listed["packs"]][:1] == [
+            ("code-styles", "built_in")
+        ]
+        assert ("fake-styles", "yours") in [(p["name"], p["origin"]) for p in listed["packs"]]
+        assert [s["pack"] for s in listed["styles"]][:5] == ["code-styles"] * 5
+        by = {s["pack"] + "/" + s["name"]: s for s in listed["styles"]}
+        assert "loop_url" not in by["fake-styles/paper"]
+        assert httpx.get(by["code-styles/cutline"]["loop_url"], timeout=10).status_code == 200
         token = writer_of(writer, call("check"), call("finish"))
         run = ok(api.post(SHOTS, json={"style": "fake-styles/paper", "prompt": f"A title {token}",
                                        "texts": {"title": "Paper"}, "stills_first": False} | SMALL), 202)  # fmt: skip
@@ -478,5 +497,10 @@ def test_a_style_pack_of_yours_is_listed_turned_on_and_written_from(admin, api, 
         m = ok(api.get(f"{STUDIO}/takes/{take_of_run(api, run['id'])['id']}/code"))["manifest"]
         assert m["style"] == {"pack": "fake-styles", "name": "paper", "version": "0.1.0"}
         assert "paper.js" in [f["path"] for f in m["files"]]
+        # your newest code take's style is first in Recent (Take.code.style)
+        assert ok(api.get(f"{STUDIO}/code/styles"))["recent"][0] == "fake-styles/paper"
     finally:
         ok(admin.put(f"{PLUGINS}/fake-styles", json={"enabled": False}))
+    assert (
+        "fake-styles/paper" not in ok(api.get(f"{STUDIO}/code/styles"))["recent"]
+    )  # off: left out

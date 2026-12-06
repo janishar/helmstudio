@@ -16,7 +16,7 @@
       "name": "cutline",
       "title": "Cutline",
       "dim": "2d",
-      "for": "Opening titles and end credits",
+      "for": "Titles, openings, credits",
       "options": [
         {
           "name": "mode",
@@ -111,7 +111,7 @@
       "name": "brushtale",
       "title": "Brushtale",
       "dim": "2d",
-      "for": "A legend, prologue or flashback told in ink",
+      "for": "Legend, prologue, flashback",
       "options": [
         {
           "name": "ink",
@@ -214,7 +214,7 @@
       "name": "hand-crank",
       "title": "Hand Crank",
       "dim": "2d",
-      "for": "A silent-era scene with title cards",
+      "for": "Silent film, title cards",
       "options": [
         {
           "name": "mood",
@@ -331,7 +331,7 @@
       "name": "foldstage",
       "title": "Foldstage",
       "dim": "3d",
-      "for": "A pop-up book scene on a sunlit table",
+      "for": "Pop-up book, storybook",
       "options": [
         {
           "name": "spreads",
@@ -435,7 +435,7 @@
       "name": "tabletop",
       "title": "Tabletop",
       "dim": "3d",
-      "for": "A town built as a toy model, seen from above",
+      "for": "Toy town from above",
       "options": [
         {
           "name": "place",

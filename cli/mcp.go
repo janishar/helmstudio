@@ -234,7 +234,10 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 		"revoice":       plain(s.revoice),
 		"upscale":       plain(s.upscale), // API 1.124 (contracts/README.md, Upscale)
 		// API 1.137 (contracts/README.md, Code shots: the writer)
-		"code_styles":    plain(func(ctx context.Context, _ args) (any, error) { return s.get(ctx, "/code/styles") }),
+		"code_styles": plain(func(ctx context.Context, _ args) (any, error) { return s.get(ctx, "/code/styles") }),
+		"code_style_guide": plain(func(ctx context.Context, in args) (any, error) { // alpha.11 row 18
+			return s.get(ctx, "/code/styles/"+in.esc("pack")+"/"+in.esc("name")+"/guide")
+		}),
 		"make_code_shot": plain(s.makeCodeShot),
 		"edit_code_shot": plain(func(ctx context.Context, in args) (any, error) { // plan 59 phase 4
 			body := in.pick("change", "options", "texts", "width", "height", "fps", "length_s", "stills_first", "sound", "plan")
