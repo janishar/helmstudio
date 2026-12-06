@@ -6,7 +6,7 @@ Owner, 2026-12-06: "plan integration with magic". Plan 59 (code shots) said "Cre
 and merged into alpha.11; this is the Magic half.
 
 **Status:** Planned, not built. No release row yet (the owner decides). Board to draw first:
-[MagicCodeShots](../mock/MagicCodeShots.dc.html) (not drawn yet). Open points answered by the owner (Decided by the owner).
+[MagicCodeShots](../mock/MagicCodeShots.dc.html) (drawn 2026-12-06, waiting for the owner's OK). Open points answered by the owner (Decided by the owner).
 
 ## The feature
 
@@ -176,8 +176,8 @@ Script → Breakdown → Look → Sheets → Storyboard → Animatic → Shots.
 - Block menu, a Code shot: **Render** (only at the wait), **Fix…** (at the wait or failed), **Retry** (failed),
   **Change…** (has a code take: the code-edit route with the change line focused), **Style ›** (the picker),
   **Download code** (the shown take's bundle), with the usual Run, Pin, Compare takes, What went in. Greyed:
-  Upscale… "Change size", Sound › Revoice and detach "No sound". Other greyed reasons: "Not waiting", "No code take",
-  "Style is off: Plugins".
+  Upscale… "Change size"; no Sound › (a code take has no sound, as any silent shot). Other greyed reasons: "Not waiting",
+  "No code take"; Run "No render runner", "Style is off: Plugins", "Under 2 s".
 - Take menu on the board: **adds** `take.code_edit` and `take.code_rerender` (the board route, so the take joins the
   block) and `take.code_download` (none are on the board's take menu today).
 - tools/actions.json: the new ids, so the Assistant can press them (plan 46).

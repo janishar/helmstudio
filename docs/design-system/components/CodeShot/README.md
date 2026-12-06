@@ -51,3 +51,11 @@ Planned, alpha.11 row 18 (board `docs/mock/CodeShotStyles.dc.html`, not built): 
 - **Loading**: skeleton tiles (`sk`). **Load error**: an ErrorNote in the grid pane with the reason and Retry. **No thumb**: the name's initials on `s3` (`ph`).
 - **A new style for a take**: pick it in Create and Generate. Edit keeps the take's style (plan 59); Restyle would need its own plan row and a contract change.
 - Packs may add per style a 3 s `loop.webp` (480 × 270), made from the golden render's first 3 s, not by hand; without it the still thumb shows.
+
+Planned, alpha.11 row 19 (plan 60, Code shots in Magic; board `docs/mock/MagicCodeShots.dc.html`, not built): a Code shot is a Video block whose model is Code.
+
+- **Code block badge** (`cs-kb` on the kind badge `kb k-video`): on a lane block the kind badge reads `</>` (mono 10px/600, the video fill `#ff9a6e`, title "Video · Code"); in the side panel, where there is room, `</> Code`; the block dialog's title keeps `</>` beside Model Code. No separate Code mark on the block.
+- **Step badge** (the block's `st` in its foot, from its run's `code.step`): **Writing** (`run`, `a2`; the filmstrip shows faint `a2` code lines on `s2`), **Stills · waiting** (amber `#f2c14e` with a pause mark; the block's outline amber 1.5px, `blk wt`; its stills side by side in the filmstrip), **Rendering 3/8** (`run`; the take's look dimmed, a 3px `a2` bar under it at the chunk's share), **Out of date · re-render** (`old`; "· re-render" at 85% when only options, texts, length or canvas changed: Run is 0 tokens), **Failed** (`fail`, coral outline), **Done** (`done`).
+- **Side panel at the wait**: the current still big with the amber step pill on it, the stills in a row (latest round ringed `a2`), Style, Length, Size, Tokens, Open, then **Fix…** (its token guess) and **Stop**, **Render** under them (`key sm`, "≈ 2 min · 0 tokens").
+- **Menus**: the block menu's Render, Fix…, Retry, Change…, Style ›, Download code and the take menu's Edit code shot…, Re-render…, Download code (ContextMenu; ContextMenus frame 27). Run greyed "No render runner", "Style is off: Plugins", "Under 2 s"; no Sound › (a code take has no sound). See MagicBlockDialog (Code mode).
+

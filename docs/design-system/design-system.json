@@ -891,8 +891,8 @@
  },
  "lastChange": {
   "by": "Claude",
-  "at": "2026-12-06T18:00:00Z",
+  "at": "2026-12-06T21:00:00Z",
   "via": "Claude Code",
-  "note": "Code-shot style picker (alpha.11 row 18, planned): CodeShot StyleCard, quick row, StyleBrowser, style menu; README line"
+  "note": "Code shots in Magic (alpha.11 row 19, plan 60, planned): MagicBlockDialog Code mode, CodeShot block badge; README line; review fixes"
  }
 }
