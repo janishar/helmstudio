@@ -3,5 +3,7 @@
 
 /** The Gallery's first page of takes. */
 export const PAGE = 60;
+/** The Gallery's first page is read grouped by name (Stack names, on by default; API 1.139): the list it shows first. */
+export const PAGE_GROUP = "name" as const;
 /** The Pipelines list's page of batches. */
 export const BATCH_PAGE = 20;

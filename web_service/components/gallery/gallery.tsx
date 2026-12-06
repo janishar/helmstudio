@@ -57,6 +57,7 @@ import { useScreenTools } from "@/components/assistant/tools";
 import { useLibraryDialog } from "@/components/assistant/library";
 import { ORDERS, galleryTools } from "@/components/gallery/assistant";
 import { sliceFrom, useGridWindow } from "@/components/gallery/window";
+import { PAGE_GROUP } from "@/lib/page-sizes";
 import {
   EditPanel,
   SavedToast,
@@ -209,12 +210,26 @@ const patch = (id: string, body: S<"TakePatch">) =>
   ok(api.PATCH("/v1/studio/takes/{take_id}", { params: { path: { take_id: id } }, body }));
 
 /** The take list for a filter and a search (typed text, waited on): pages load as `sentinel` nears the view, a new
- * filter or search replaces the list. `initial` stands for the first page of `filter` with no search. Shared by the
- * Gallery and the gallery picker. */
-export function useTakePages(filter: Filter, q: string, initial?: S<"TakePage">, limit = PAGE) {
+ * filter or search replaces the list. `initial` stands for the first page of `filter` with no search; `from`, when
+ * given, is the filter it was read with: a first list of another query loads its own page (the initial one shows until
+ * it comes, its cursor unused). Shared by the Gallery and the gallery picker. */
+export function useTakePages(
+  filter: Filter,
+  q: string,
+  initial?: S<"TakePage">,
+  limit = PAGE,
+  from?: Filter,
+) {
   const [query, setQuery] = useState(q);
   const [takes, setTakes] = useState<Take[] | null>(initial?.takes ?? null);
-  const [next, setNext] = useState<string | null>(initial?.next_cursor ?? null);
+  // the server's page stands for this list only when read with the same query (owner, 2026-12-06: a plain first page
+  // under Stack names reshuffled at the first live read and paged on with another order's cursor)
+  const [stands] = useState(
+    () =>
+      !!initial &&
+      (!from || JSON.stringify(takeQuery(from, "")) === JSON.stringify(takeQuery(filter, q))),
+  );
+  const [next, setNext] = useState<string | null>(stands ? (initial?.next_cursor ?? null) : null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const sentinel = useRef<HTMLDivElement>(null);
@@ -249,7 +264,7 @@ export function useTakePages(filter: Filter, q: string, initial?: S<"TakePage">,
   );
   // a new filter or search: the first page replaces the list (the old one stays until it comes)
   // the server's first page stands for the unfiltered list (the first fetchPage) until the filter or search changes
-  const serverPage = useRef(initial ? fetchPage : null);
+  const serverPage = useRef(stands ? fetchPage : null);
   useEffect(() => {
     if (fetchPage !== serverPage.current) fetchPage(null);
   }, [fetchPage]);
@@ -385,7 +400,9 @@ export function TakeCard({
       title={t.title}
       className="group bevel flex w-full flex-col gap-1.5 rounded-[10px] bg-transparent text-left disabled:opacity-50"
     >
-      <span className={`relative block w-full ${count ? "mt-2.5" : ""}`}>
+      {/* the edges' 10px of room on every tile of a grid with stacks: one row height, so the edges stay in their own
+          tile and the window's row stride holds (a taller stack row made the grid jump on scroll) */}
+      <span className={`relative block w-full ${onOpen ? "mt-2.5" : ""}`}>
         {count > 0 && (
           // two cards behind the cover, offset up, lighter and ringed so a stack reads as a pile (Gallery2 frame 1;
           // owner, 2026-11-30: "stack is not visibly differentiable")
@@ -579,6 +596,9 @@ export function Gallery({
     listFilter,
     q,
     initial,
+    PAGE,
+    // what the page read on the server is (app/(app)/gallery/page.tsx)
+    { ...(batch && { batch_id: batch.id }), group: PAGE_GROUP },
   );
   const openStack = (t: Take) => {
     if (t.stack?.name) {

@@ -388,6 +388,87 @@ describe("Name stacks (API 1.139)", () => {
     expect(within(t).getByRole("img", { name: "Open stack of 2" })).toBeTruthy();
     expect(noTile(s3.title)).toBeNull();
   });
+
+  // owner, 2026-12-06: "ui flikering" "on scroll". The server's page (read by name) stood for any first list: under
+  // another list the first live read reshuffled the grid and the next page went with that page's cursor (422).
+  describe("the server's first page (read by name) and paging", () => {
+    let seen: (() => void) | null = null;
+    beforeEach(() => {
+      vi.useFakeTimers();
+      seen = null;
+      // the sentinel in view: its callback fires when `seen()` is called
+      vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+          constructor(private cb: (es: { isIntersecting: boolean }[]) => void) {}
+          observe() {
+            seen = () => this.cb([{ isIntersecting: true }]);
+          }
+          disconnect() {
+            seen = null;
+          }
+        },
+      );
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+    const more = { ...take({ title: "Owl (at night)" }), stack: { count: 1, name: "Owl" } };
+    function servePages() {
+      const queries: Record<string, unknown>[] = [];
+      answer("GET", {
+        "/v1/studio/takes": (init) => {
+          const q = (init.params as { query: Record<string, unknown> }).query;
+          queries.push(q);
+          if (q.cursor) return { data: page(more) };
+          return { data: { takes: [named, fox], next_cursor: q.group ? "names-2" : "plain-2" } };
+        },
+        "/v1/studio/takes/{take_id}": () => ({ data: { ...s3, children: [] } }),
+        "/v1/studio/takes/{take_id}/uses": () => ({ data: { uses: [] } }),
+        "/v1/studio/tools": () => ({ data: { tools: [] } }),
+      });
+      const firsts = () => queries.filter((q) => !q.cursor && !q.name_key && !q.stack_id);
+      return { queries, firsts };
+    }
+    const ids = () =>
+      screen.getAllByRole("listitem").map((li) => li.querySelector("button")?.title ?? "");
+
+    it("names on: it stands; only the 5 s live read reads the first page again, and it keeps the list", async () => {
+      const { queries, firsts } = servePages();
+      render(<Gallery initial={{ takes: [named, fox], next_cursor: "names-2" }} />);
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(firsts()).toEqual([]);
+      await act(async () => seen?.());
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(queries.filter((q) => q.cursor)).toEqual([
+        { group: "name", cursor: "names-2", limit: 60 },
+      ]);
+      expect(firsts()).toHaveLength(3); // one live read per 5 s, no first-page loop
+      expect(firsts().every((q) => q.group === "name")).toBe(true);
+      expect(ids()).toEqual([s3.title, fox.title, more.title]);
+    });
+
+    it("names off: the viewer's own first page is read once, and never with the server page's cursor", async () => {
+      localStorage.setItem(NAMES_KEY, "0");
+      localStorage.setItem(STACK_KEY, "0");
+      const { queries, firsts } = servePages();
+      render(<Gallery initial={{ takes: [named, fox], next_cursor: "names-2" }} />);
+      await act(async () => seen?.()); // the sentinel in view before the page comes
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(firsts()).toEqual([{ limit: 60 }]);
+      await act(async () => seen?.());
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(queries.filter((q) => q.cursor)).toEqual([{ cursor: "plain-2", limit: 60 }]);
+    });
+  });
+
+  it("every tile of the grid keeps the edges' room, a stack's or not (one row height)", async () => {
+    serveNames();
+    render(<Gallery initial={page(named, fox)} />);
+    const room = (title: string) => tile(title).firstElementChild!.className.includes("mt-2.5");
+    expect([room(s3.title), room(fox.title)]).toEqual([true, true]);
+  });
 });
 
 // plan 49 phase 3 (API 1.126): a Magic name's last part labels a version ("Toy shop · Front": Front)
