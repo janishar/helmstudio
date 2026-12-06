@@ -34,7 +34,9 @@ def test_save_as_layout_rename_delete_and_make_views(api, api_b):
     lid = saved["id"]
     r = api.post(LAYOUTS, json={"name": name.upper(), "spec": WINGS})
     assert r.status_code == 409 and r.json()["detail"] == "Name taken"
-    r = api.post(LAYOUTS, json={"name": "Bad", "spec": {"layout": "tall", "boxes": [box("A", 0, 0, 0.5, 1)]}})
+    r = api.post(
+        LAYOUTS, json={"name": "Bad", "spec": {"layout": "tall", "boxes": [box("A", 0, 0, 0.5, 1)]}}
+    )
     assert r.status_code == 422 and r.json()["detail"].startswith("spec: ")
 
     # the owner's only
@@ -60,8 +62,15 @@ def test_save_as_layout_rename_delete_and_make_views(api, api_b):
     r = api.post(views, json={"revision": 1, "saved_layout": name, "layout": "wide"})
     assert r.status_code == 422 and r.json()["detail"] == "saved_layout takes no spec or layout"
     r = api.post(views, json={"revision": 1, "saved_layout": "no such one"})
-    assert r.status_code == 422 and r.json()["detail"] == "no saved layout no such one for a character"
-    v = ok(api.post(views, json={"revision": 1, "saved_layout": name.lower(), "width": 256, "height": 256}), 202)
+    assert (
+        r.status_code == 422 and r.json()["detail"] == "no saved layout no such one for a character"
+    )
+    v = ok(
+        api.post(
+            views, json={"revision": 1, "saved_layout": name.lower(), "width": 256, "height": 256}
+        ),
+        202,
+    )
     run = ok(api.get(f"{STUDIO}/runs/{v['started'][0]['run_id']}"))
     assert "The sheet is three panels in two rows" in run["inputs"]["prompt.text"]
 

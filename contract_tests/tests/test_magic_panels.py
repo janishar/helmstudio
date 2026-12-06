@@ -245,7 +245,12 @@ def test_stack_by_block(api):
     stacks."""
     b = ok(api.post(BOARDS, json={"name": "Panel stacks", "doc": doc()}), 201)
     base = f"{BOARDS}/{b['id']}"
-    ok(api.post(f"{base}/edits", json={"base_revision": 1, "ops": [frame(72, {"prompt": "Night, rain"})]}))
+    ok(
+        api.post(
+            f"{base}/edits",
+            json={"base_revision": 1, "ops": [frame(72, {"prompt": "Night, rain"})]},
+        )
+    )
 
     def draw(panels: list, takes: int) -> None:
         board = ok(api.get(base))

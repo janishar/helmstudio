@@ -87,7 +87,9 @@ def test_a_turn_reads_through_studio(api, api_b, assistant):
     words = [e["text"] for e in got["entries"] if e["kind"] == "assistant"]
     assert any("no takes matching" in w for w in words), got["entries"]
     # API 1.127: the chat keeps its last model call's prompt tokens and cache hits (the fake reports none)
-    assert got["usage"]["prompt_tokens"] >= 0 and got["usage"]["hit_tokens"] is None, got.get("usage")
+    assert got["usage"]["prompt_tokens"] >= 0 and got["usage"]["hit_tokens"] is None, got.get(
+        "usage"
+    )
     assert status["provider"]["window"] >= 1
     # the second model call saw the tool's result, the API's own TakePage
     calls = [r for r in fake("GET", "/__requests") if r["model"] == assistant]
@@ -164,7 +166,9 @@ def test_the_window_per_model_and_the_cache_hit_rate(api, admin, assistant):
     """API 1.66 (alpha.2 item 30): the chat window is the model's own; each reply's cache hits are kept and the
     admin reads the hit rate per provider and model."""
     now = ok(admin.get(SETTINGS))
-    assert now["window_tokens"] == 262144  # API 1.127: a server that reports none (the fake): the Qwen default
+    assert (
+        now["window_tokens"] == 262144
+    )  # API 1.127: a server that reports none (the fake): the Qwen default
     body = {"enabled": True, "provider": now["provider"]}
     assert admin.put(SETTINGS, json=body | {"window_tokens": 100}).status_code == 422
     assert ok(admin.put(SETTINGS, json=body | {"window_tokens": 128000}))["window_tokens"] == 128000
@@ -337,10 +341,19 @@ def test_the_assistant_deletes_a_take_after_its_card(api, anon, assistant):
     """alpha.11 row 9 (API 1.134, owner: "I can't delete takes"): delete_take joins the assistant surface; its card
     names the take, the Yes deletes it (the take is 404 after), and helm mcp's DELETE is unchanged."""
     take = upload(api, anon, png_bytes(64, 64), filename="fox.png")["id"]
-    fake("POST", "/__script", {assistant: [
-        {"content": "Deleting.", "tool_calls": [{"tool": "delete_take", "args": {"take_id": take}}]},
-        {"content": "Deleted the take."},
-    ]})
+    fake(
+        "POST",
+        "/__script",
+        {
+            assistant: [
+                {
+                    "content": "Deleting.",
+                    "tool_calls": [{"tool": "delete_take", "args": {"take_id": take}}],
+                },
+                {"content": "Deleted the take."},
+            ]
+        },
+    )
     tid = ok(api.post(THREADS, json={"client_id": TAB}), 201)["id"]
     url = f"{THREADS}/{tid}"
     ok(api.post(f"{url}/messages", json={"kind": "message", "client_id": TAB, "text": "delete the fox",
@@ -348,12 +361,19 @@ def test_the_assistant_deletes_a_take_after_its_card(api, anon, assistant):
 
     def waiting():
         got = ok(api.get(url))
-        cards = [e["card"] for e in got["entries"] if e["kind"] == "card" and e["card"]["state"] == "waiting"]
+        cards = [
+            e["card"]
+            for e in got["entries"]
+            if e["kind"] == "card" and e["card"]["state"] == "waiting"
+        ]
         return cards[0] if cards else None
 
     card = wait_for(waiting, timeout=60, what="the delete card")
     assert card["kind"] == "delete" and card["tags"] == ["can't be undone"]
-    assert {"label": "Take", "value": "fox"} in card["rows"] and {"label": "Kind", "value": "Image"} in card["rows"]
+    assert {"label": "Take", "value": "fox"} in card["rows"] and {
+        "label": "Kind",
+        "value": "Image",
+    } in card["rows"]
     ok(api.get(f"{STUDIO}/takes/{take}"), 200)  # nothing goes before the Yes
     ok(api.post(f"{url}/messages", json={"kind": "answer", "client_id": TAB, "card_id": card["id"],
                                          "answer": "yes"}), 202)  # fmt: skip

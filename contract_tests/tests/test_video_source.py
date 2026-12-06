@@ -966,7 +966,10 @@ def test_an_audio_take_is_not_a_v1_clip(api, src, sound):
     """1.32: an audio take goes on an audio track only (test_timeline_audio covers the audio track)."""
     tl = create(api, take_ids=[src["id"]])
     r = api.post(f"{TL}/{tl['id']}/clips", json={"take_ids": [src["id"], sound["id"]]})
-    assert (r.status_code, r.json()["detail"]) == (  # 1.132: the refusal names the take and says what to do
+    assert (
+        r.status_code,
+        r.json()["detail"],
+    ) == (  # 1.132: the refusal names the take and says what to do
         422,
         f"take_ids[1]: take {named(api, sound['id'])} has no picture; put it on an audio track",
     )
