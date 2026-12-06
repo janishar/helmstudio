@@ -38,10 +38,17 @@ export type Field = {
  * take id ("" for none), a rows param's items, or a media, span or voice param's value ("" for none). */
 export type Raw =
   string | boolean | S<"RowItem">[] | S<"MediaRef"> | S<"SpanValue"> | S<"VoiceRef">;
-/** Create's form as it was left (its session, the workflow picked, the values, the looks): Create opened again on
- * that session starts from it, so going to Models and back keeps what was set. In memory: a reload starts afresh. */
+/** Create's form as it was left (its session, the workflow picked, the values, the looks, a code shot's form):
+ * Create opened again on that session starts from it, so going to Models and back keeps what was set. In memory: a
+ * reload starts afresh. */
 export const leftForm: {
-  current: { session: string; chosen: string; held: Record<string, Raw>; looks: unknown } | null;
+  current: {
+    session: string;
+    chosen: string;
+    held: Record<string, Raw>;
+    looks: unknown;
+    code: unknown;
+  } | null;
 } = { current: null };
 /** A new value for a control, or how to make it from what it holds (undefined: the field's initial value). Uploads
  * and picks finish late, so they add to the list as it is then. */
@@ -507,7 +514,10 @@ export function visible(fs: Field[], raws: Record<string, Raw>, scope: Field[] =
 /** A value as a form control of param p holds it; a random seed (null or -1) is "", an image its take id. */
 export function toRaw(v: Value, p: Param): Raw {
   if (p.type === "rows") return Array.isArray(v) ? v : [];
-  if (p.type === "image") return v && typeof v === "object" && "take_id" in v && typeof v.take_id === "string" ? v.take_id : "";
+  if (p.type === "image")
+    return v && typeof v === "object" && "take_id" in v && typeof v.take_id === "string"
+      ? v.take_id
+      : "";
   if (p.type === "media") return isRef(v) ? v : "";
   if (p.type === "span") return isSpan(v) ? v : "";
   if (p.type === "voice") return isVoice(v) ? v : "";

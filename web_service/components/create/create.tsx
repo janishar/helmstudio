@@ -425,9 +425,6 @@ export function Create({
   useEffect(() => {
     ok(api.GET("/v1/studio/models")).then(setModelList, () => undefined);
   }, [liveHosts]);
-  useEffect(() => {
-    if (sessionId) leftForm.current = { session: sessionId, chosen, held, looks: looksPicked };
-  }, [sessionId, chosen, held, looksPicked]);
   // Run on (docs/mock/RunOn.dc.html): the host every run is set to, "" = Auto; kept across workflows like the form
   const [runOnHost, setRunOnHost] = useState("");
   // why a version pick set Run on back to Auto ("Run on set to Auto: Base fp8 is NVIDIA only")
@@ -683,7 +680,12 @@ export function Create({
     error: codeStylesError,
     reload: reloadStyles,
   } = useCodeStyles(code, runs?.filter((r) => r.code && !isActive(r.status)).length);
-  const [codeForm, setCodeForm] = useState<CodeForm>(NEW_FORM);
+  // kept with the left form: a code run's style, texts and settings survive going to another page (alpha.11)
+  const [codeForm, setCodeForm] = useState<CodeForm>((back?.code as CodeForm) ?? NEW_FORM);
+  useEffect(() => {
+    if (sessionId)
+      leftForm.current = { session: sessionId, chosen, held, looks: looksPicked, code: codeForm };
+  }, [sessionId, chosen, held, looksPicked, codeForm]);
   if (withStyle(codeStyles, codeForm) !== codeForm) setCodeForm(withStyle(codeStyles, codeForm));
   const codeStyle = styleOf(codeStyles, codeForm);
   // the chosen style as last seen, while its pack is off (alpha.11 row 18, CodeShotStyles frame 5)
