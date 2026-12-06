@@ -256,7 +256,8 @@ def _classify(name: str, e: Exception) -> CallError:
 
 async def chat(name: str, p: dict, req: dict) -> dict:
     """One chat completion: req {model, system, prompt, max_tokens, schema? (JSON text), tools? (OpenAI tool
-    definitions)} → {text, tool_calls [{id, name, arguments}], tokens_in, tokens_out, seconds}; CallError else."""
+    definitions), args_max? (characters of a tool call's arguments kept, default 16384)} → {text, tool_calls [{id,
+    name, arguments}], tokens_in, tokens_out, seconds}; CallError else."""
     await check_host(name, p)
     strict = (p.get("compat") or {}).get("strict_schema") is True  # API 1.51: never retried as json_object
     kw = {}
@@ -304,7 +305,8 @@ async def chat(name: str, p: dict, req: dict) -> dict:
     # the calls as the model wrote them: parsed ones re-serialised, unparsable ones as sent (an invalid turn)
     raw = [(c["id"], c["name"], json.dumps(c["args"])) for c in msg.tool_calls]
     raw += [(c["id"], c["name"], c["args"] or "") for c in msg.invalid_tool_calls]
-    calls = [{"id": str(i or n)[:200], "name": (name_ or "")[:64], "arguments": a[:16384]}
+    amax = req.get("args_max", 16384)  # a run's answer keeps 16 KB; the code writer's files need more
+    calls = [{"id": str(i or n)[:200], "name": (name_ or "")[:64], "arguments": a[:amax]}
              for n, (i, name_, a) in enumerate(raw[:MAX_TOOL_CALLS])]  # fmt: skip
     text = msg.content if isinstance(msg.content, str) else json.dumps(msg.content)
     usage = msg.usage_metadata or {}

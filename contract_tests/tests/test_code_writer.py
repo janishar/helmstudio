@@ -76,6 +76,16 @@ def call(tool: str, **args) -> dict:
     return {"tool_calls": [{"tool": tool, "args": args}]}
 
 
+def finish() -> dict:
+    """A writer's last turn: it changes the page (every style's index.html has one </body>), then finishes; a finish
+    with the starter unchanged is refused (the starter guard)."""
+    edit = {
+        "path": "index.html",
+        "edits": [{"find": "</body>", "replace": "<!-- the shot -->\n</body>"}],
+    }
+    return {"tool_calls": [{"tool": "edit_file", "args": edit}, {"tool": "finish", "args": {}}]}
+
+
 def run_of(client: httpx.Client, run_id: str) -> dict:
     return ok(client.get(f"{STUDIO}/runs/{run_id}"))
 
@@ -103,7 +113,7 @@ def ended(client: httpx.Client, run_id: str) -> dict:
 
 
 def test_a_code_shot_is_written_and_rendered_into_a_take(api, writer):
-    token = writer_of(writer, call("check"), call("finish"))
+    token = writer_of(writer, call("check"), finish())
     body = {"style": "cutline", "prompt": f"Opening titles for a film about a lighthouse keeper {token}",
             "texts": {"title": "The Keeper"}, "stills_first": False} | SMALL  # fmt: skip
     plan = ok(api.post(SHOTS, json=body | {"plan": True}))
@@ -138,7 +148,7 @@ def test_a_code_shot_is_written_and_rendered_into_a_take(api, writer):
 
 
 def test_a_code_shot_with_sound_gets_music_and_effects_at_its_cues(api, writer):
-    token = writer_of(writer, call("finish"))
+    token = writer_of(writer, finish())
     body = {"style": "cutline", "prompt": f"Titles with sound {token}", "stills_first": False,
             "sound": "music_effects", "texts": {"title": "The Keeper"}} | SMALL  # fmt: skip
     assert ok(api.post(SHOTS, json=body | {"plan": True}))["code"]["sound_s"] > 0
@@ -157,7 +167,7 @@ def test_a_code_shot_with_sound_gets_music_and_effects_at_its_cues(api, writer):
     quiet = ok(
         api.post(
             SHOTS,
-            json=body | {"sound": "off", "prompt": f"Quiet {writer_of(writer, call('finish'))}"},
+            json=body | {"sound": "off", "prompt": f"Quiet {writer_of(writer, finish())}"},
         ),
         202,
     )
@@ -167,7 +177,7 @@ def test_a_code_shot_with_sound_gets_music_and_effects_at_its_cues(api, writer):
 
 
 def test_stills_first_waits_then_a_fix_round_then_render(api, writer):
-    token = writer_of(writer, call("finish"), call("finish"))
+    token = writer_of(writer, finish(), finish())
     run = ok(api.post(SHOTS, json={"style": "cutline", "prompt": f"End credits {token}", "stills_first": True,
                                    "texts": {"credits": ["Written by Ana", "Music by Leo"]}} | SMALL), 202)  # fmt: skip
     first = waiting(api, run["id"])
@@ -191,7 +201,7 @@ def test_stills_first_waits_then_a_fix_round_then_render(api, writer):
 
 
 def test_stop_while_it_waits_cancels_it(api, api_b, writer):
-    token = writer_of(writer, call("finish"))
+    token = writer_of(writer, finish())
     run = ok(
         api.post(
             SHOTS,
@@ -238,7 +248,7 @@ def test_the_assistant_makes_a_code_shot(api, writer):
     script(
         writer, call("make_code_shot", **shot), {"content": "It is being written."}, who=ASSISTANT
     )
-    script(writer, call("finish"), who=token)
+    script(writer, finish(), who=token)
     try:
         ok(api.put(magic, json={"ask_above_gpu_minutes": 0}))  # every run asks first
         chat = ok(api.post(f"{STUDIO}/assistant/threads", json={"client_id": "code-tab"}), 201)
@@ -277,7 +287,7 @@ def test_the_assistant_makes_a_code_shot(api, writer):
 
 
 def test_helm_mcp_makes_waits_at_the_stills_and_renders(mcp, writer):  # noqa: F811
-    token = writer_of(writer, call("finish"))
+    token = writer_of(writer, finish())
     tools = {t["name"] for t in mcp.rpc("tools/list", {})["tools"]}
     assert {"code_styles", "code_style_guide", "make_code_shot", "code_shot_go"} <= tools
     styles = structured(mcp.tool("code_styles", {}))["styles"]
@@ -324,7 +334,7 @@ def test_code_reaches_the_stores_s3_port_only():
 
 def made(api: httpx.Client, writer: str) -> tuple[dict, dict, str]:
     """A small code shot written by the fake writer and rendered: its run, its take and its writer's token."""
-    token = writer_of(writer, call("finish"))
+    token = writer_of(writer, finish())
     run = ok(api.post(SHOTS, json={"style": "cutline", "prompt": f"Titles {token}", "stills_first": False,
                                    "texts": {"title": "North Pier"}} | SMALL), 202)  # fmt: skip
     assert ended(api, run["id"])["status"] == "succeeded"
@@ -349,7 +359,7 @@ def test_a_code_take_is_re_rendered_and_edited(api, api_b, anon, writer):
     m = ok(api.get(f"{STUDIO}/takes/{t2['id']}/code"))["manifest"]
     assert m["texts"] == {"title": "South Pier"} and m["fps"] == 30 and m["writer"] is None
     # with a change: the writer edits the page it had (its brief repeats the shot's prompt, so its token)
-    script(writer, call("finish"), who=token)
+    script(writer, finish(), who=token)
     changed = ok(api.post(edit, json={"change": "end on a black card", "stills_first": False}), 202)
     assert changed["code"]["writer"]["model"] == writer
     assert ended(api, changed["id"])["status"] == "succeeded"
@@ -357,7 +367,7 @@ def test_a_code_take_is_re_rendered_and_edited(api, api_b, anon, writer):
 
 
 def test_a_spent_budget_keeps_the_page_and_fix_makes_a_new_shot(api, writer):
-    token = writer_of(writer, call("check") | {"usage": {"prompt_tokens": 400_000}}, call("finish"))
+    token = writer_of(writer, call("check") | {"usage": {"prompt_tokens": 400_000}}, finish())
     run = ok(api.post(SHOTS, json={"style": "cutline", "prompt": f"A long roll {token}", "stills_first": False}
                       | SMALL), 202)  # fmt: skip
     done = ended(api, run["id"])
@@ -374,7 +384,7 @@ def test_a_spent_budget_keeps_the_page_and_fix_makes_a_new_shot(api, writer):
 def test_a_fix_of_a_failed_edit_stays_in_the_takes_stack(api, writer):
     _, take, token = made(api, writer)
     # the Edit's writer spends its budget (its brief repeats the shot's prompt, so its token); the Fix's finishes
-    script(writer, call("check") | {"usage": {"prompt_tokens": 400_000}}, call("finish"), who=token)
+    script(writer, call("check") | {"usage": {"prompt_tokens": 400_000}}, finish(), who=token)
     edit = ok(api.post(f"{STUDIO}/takes/{take['id']}/code-edit", json={"change": "a longer roll",
                                                                       "stills_first": False}), 202)  # fmt: skip
     failed = ended(api, edit["id"])
@@ -393,7 +403,7 @@ def test_a_fix_of_a_failed_edit_stays_in_the_takes_stack(api, writer):
 
 
 def test_a_render_made_to_fail_once_retries_only_the_missing_chunk(api, writer):
-    token = writer_of(writer, call("finish"))
+    token = writer_of(writer, finish())
     run = ok(api.post(SHOTS, json={"style": "cutline", "prompt": f"Credits {token}", "stills_first": True}
                       | SMALL | {"length_s": 4}), 202)  # fmt: skip
     waiting(api, run["id"])
@@ -439,8 +449,8 @@ CUTLINE_JS = (
 
 def test_a_page_error_keeps_the_page_and_fix_makes_a_new_shot(api, writer):
     # the writer breaks the page (no render(t)); the Fix's writer puts the starter back
-    token = writer_of(writer, call("write_file", path="cutline.js", text="window.READY = true;"), call("finish"),
-                      call("write_file", path="cutline.js", text=CUTLINE_JS), call("finish"))  # fmt: skip
+    token = writer_of(writer, call("write_file", path="cutline.js", text="window.READY = true;"), finish(),
+                      call("write_file", path="cutline.js", text=CUTLINE_JS), finish())  # fmt: skip
     run = ok(api.post(SHOTS, json={"style": "cutline", "prompt": f"A card {token}", "stills_first": False}
                       | SMALL), 202)  # fmt: skip
     done = ended(api, run["id"])
@@ -515,7 +525,7 @@ def test_a_style_pack_of_yours_is_listed_turned_on_and_written_from(admin, api, 
         by = {s["pack"] + "/" + s["name"]: s for s in listed["styles"]}
         assert "loop_url" not in by["fake-styles/paper"]
         assert httpx.get(by["code-styles/cutline"]["loop_url"], timeout=10).status_code == 200
-        token = writer_of(writer, call("check"), call("finish"))
+        token = writer_of(writer, call("check"), finish())
         run = ok(api.post(SHOTS, json={"style": "fake-styles/paper", "prompt": f"A title {token}",
                                        "texts": {"title": "Paper"}, "stills_first": False} | SMALL), 202)  # fmt: skip
         done = ended(api, run["id"])
@@ -543,7 +553,7 @@ def test_free_over_a_clip_is_the_clips_length_and_keeps_its_sound(api, writer):
     made = wait_run(api, start_run(api, session["id"], CLIP, "echo-video")["id"])
     assert made["status"] == "succeeded", made.get("error")
     clip = made["outputs"][0]["take_id"]
-    token = writer_of(writer, call("check"), call("finish"))
+    token = writer_of(writer, call("check"), finish())
     body = {"style": "free", "prompt": f"A lower third over the clip: Pier 4 {token}", "inputs": {"under": clip},
             "texts": {"title": "Pier 4"}, "width": 1280, "height": 720, "fps": 24, "stills_first": True,
             "session_id": session["id"]}  # fmt: skip
@@ -565,3 +575,16 @@ def test_free_over_a_clip_is_the_clips_length_and_keeps_its_sound(api, writer):
         ("inputs/under", "video")
     ]
     assert f"/code/{run['id']}/in/under" in m["inputs"][0]["key"]
+
+
+def test_a_writer_that_leaves_the_starter_is_asked_once_then_the_shot_fails(api, writer):
+    """2026-12-06: a Foldstage shot rendered the starter's sample scene: a finish with the page as the style gave it
+    is answered once, a second fails the shot."""
+    token = writer_of(writer, call("check"), call("finish"), call("finish"))
+    run = ok(api.post(SHOTS, json={"style": "cutline", "prompt": f"A laptop reveal {token}",
+                                   "stills_first": False} | SMALL), 202)  # fmt: skip
+    done = ended(api, run["id"])
+    assert (done["status"], done["error"]) == (
+        "failed",
+        "Page unchanged: the writer did not use the prompt",
+    ), done

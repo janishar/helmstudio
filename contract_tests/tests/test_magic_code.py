@@ -9,7 +9,7 @@ import uuid
 
 import pytest
 from helpers import STUDIO, detail, ok, wait_for
-from test_code_writer import call, ended, run_of, script, waiting, writer, writer_of  # noqa: F401  (writer: a fixture)
+from test_code_writer import call, ended, finish, run_of, script, waiting, writer, writer_of  # noqa: F401  (writer: a fixture)
 from test_director import fake_ctl  # noqa: F401  (a fixture)
 
 KINDS = f"{STUDIO}/magic/kinds"
@@ -127,7 +127,7 @@ def test_code_is_a_video_model(api):
 
 
 def test_a_code_shot_waits_renders_and_joins_its_block(api, api_b, writer):  # noqa: F811
-    token = writer_of(writer, call("finish"))
+    token = writer_of(writer, finish())
     base, _ = new_board(api, code_shot("c1", 0, f"A title card {token}", stills_first=True,
                                        texts={"title": "The Keeper"}))  # fmt: skip
     plan = ok(api.post(f"{base}/plan", json={"blocks": ["c1"]}))
@@ -176,7 +176,7 @@ def test_a_code_shot_waits_renders_and_joins_its_block(api, api_b, writer):  # n
     assert b["status"]["c1"]["status"] == "done" and "rerender" not in b["status"]["c1"]
 
     # Change…: the writer edits the shown take; the new take joins the block, a version of the old one
-    script(writer, call("finish"), who=token)
+    script(writer, finish(), who=token)
     ch = ok(api.post(f"{base}/blocks/c1/code-edit", json={"change": "end on a black card"}), 202)
     cid = ch["started"][0]["run_id"]
     assert run_of(api, cid)["code"]["writer"]["model"] == writer
@@ -189,7 +189,7 @@ def test_a_code_shot_waits_renders_and_joins_its_block(api, api_b, writer):  # n
     assert take in block(b, "c1")["takes"]
 
     # a prompt change writes it again (the writer); Stills first off: it renders straight on
-    token2 = writer_of(writer, call("finish"))
+    token2 = writer_of(writer, finish())
     req = block(b, "c1")["request"]
     edit(api, base, {"op": "block", "id": "c1", "set": {"request": req | {
         "prompt": f"A darker title {token2}", "code": req["code"] | {"stills_first": False}}}})  # fmt: skip
@@ -202,7 +202,7 @@ def test_a_code_shot_waits_renders_and_joins_its_block(api, api_b, writer):  # n
 
 @pytest.mark.parametrize("how", ["delete", "off", "lane_off", "undo", "restore", "board"])
 def test_a_held_code_shot_stops_when_its_block_or_board_goes(api, writer, how):  # noqa: F811
-    token = writer_of(writer, call("finish"))
+    token = writer_of(writer, finish())
     if how in ("undo", "restore"):  # the block comes from an edit (revision 2) that is then undone
         base, _ = new_board(api)
         shot = code_shot("c1", 0, f"A map {token}", stills_first=True)
@@ -267,7 +267,7 @@ def test_request_code_rules_and_reasons(api):
 
 
 def test_nine_to_write_one_waits_for_a_writer(api, writer):  # noqa: F811
-    token = writer_of(writer, *[call("finish")] * 9)
+    token = writer_of(writer, *[finish()] * 9)
     base, _ = new_board(api, *(code_shot(f"m{i}", 48 * i, f"A map {token}") for i in range(9)))
     plan = ok(api.post(f"{base}/plan", json={"lane": "shots"}))
     assert plan["writers_busy"] >= 1 and all(p["code"] for p in plan["blocks"]), plan

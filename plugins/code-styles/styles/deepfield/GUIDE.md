@@ -3,6 +3,13 @@
 Deep space for sci-fi, cosmos and dream moments: a still field of stars, a nebula of soft layered gas, planets made in
 the shader, the camera drifting slowly past them while a title lights up. 3D (three.js), rendered on a GPU host only.
 
+## The starter is a kit
+
+The starter shows this style's look, palette, fonts, camera, motion and helpers with a sample scene. Keep the look
+and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
+texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
+starter with `edit_file`, or rewrite a file whole with `write_file`.
+
 ## The page (never break these)
 
 - `helm.json` (read at load) gives `width`, `height`, `fps`, `duration_s`, `seed`, `supersample`, `options`,

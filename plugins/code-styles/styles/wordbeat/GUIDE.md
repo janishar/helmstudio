@@ -4,6 +4,13 @@ Lyrics, a quote or a speech as kinetic type: each word lands on its own moment, 
 wide type space, and the camera travels from block to block, then pulls back to show the whole text. 2D, canvas only.
 Not for titles or credits (that is Cutline).
 
+## The starter is a kit
+
+The starter shows this style's look, palette, fonts, camera, motion and helpers with a sample scene. Keep the look
+and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
+texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
+starter with `edit_file`, or rewrite a file whole with `write_file`.
+
 ## The page (never break these)
 
 - `helm.json` (read at load) gives `width`, `height`, `fps`, `duration_s`, `seed`, `options`, `texts`, `inputs`.

@@ -30,7 +30,8 @@ class FakeWorkspace:
         self.busy = busy
         self.files = ["index.html", "GUIDE.md"]  # what open and list answer
         self.check_errors: list[str] = []  # what check answers (a page that errs: dur None)
-        self.guide = "# Guide\nflat inks"  # what read answers
+        self.guide = "# Guide\nflat inks"  # what read answers for GUIDE.md
+        self.texts = {"index.html": "<html>starter</html>"}  # the other files read and written
 
     async def request(self, subject: str, body: bytes, timeout: float):
         req = json.loads(body)
@@ -45,8 +46,12 @@ class FakeWorkspace:
         elif op in ("open", "list"):
             reply = {"files": [{"path": p, "bytes": 200} for p in self.files]}
         elif op == "read":
-            reply = {"text": self.guide, "bytes": len(self.guide.encode())}
+            text = self.guide if req["path"] == "GUIDE.md" else self.texts.get(req["path"], "")
+            reply = {"text": text, "bytes": len(text.encode())}
         elif op == "write":
+            self.texts[req["path"]] = req["text"]
+            if req["path"] not in self.files:
+                self.files.append(req["path"])
             reply = {"bytes": len(req["text"].encode())}
         elif op == "check":
             reply = {"errors": self.check_errors, "dur": None if self.check_errors else 8, "ready_s": 0.2, "cold": True,
@@ -119,15 +124,18 @@ def answer(*calls, tokens=(1000, 200)) -> dict:
             enumerate(calls)], "tokens_in": tokens[0], "tokens_out": tokens[1], "seconds": 0.1}  # fmt: skip
 
 
+DONE = ("edit_file", {"path": "index.html", "edits": [{"find": "starter", "replace": "a shot"}]})
+
+
 class Model:
-    """A scripted writer: the next answer per call; when the script ends, finish."""
+    """A scripted writer: the next answer per call; when the script ends, change the page (once) and finish."""
 
     def __init__(self, *script) -> None:
         self.script, self.reqs = list(script), []
 
     async def __call__(self, provider, p, req):
         self.reqs.append(req)
-        return (self.script.pop(0) if self.script else answer(("finish", {}))), 0
+        return (self.script.pop(0) if self.script else answer(DONE, ("finish", {}))), 0
 
 
 def write_cmd(**data) -> dict:
@@ -284,11 +292,12 @@ async def test_the_days_cap_ends_the_shot():
 
 
 async def test_calls_per_conversation_are_capped():
-    forever = [answer(("list_files", {}), ("list_files", {})) for _ in range(40)]
+    forever = [answer(DONE, ("list_files", {}))] + [answer(("list_files", {}), ("list_files", {})) for _ in range(39)]
     model = Model(*forever)
     w, js, ws = setup(model)
     await run_shot(w, write_cmd())
-    assert ws.ops().count("list") == 2 + 40  # the guide's look and the conversation's, then 40 tool calls
+    # the guide's look and the conversation's, 39 tool calls, the starter guard's look at the end
+    assert ws.ops().count("list") == 2 + 39 + 1
     assert len(model.reqs) == 20 and events(js)[-1]["type"] == "evt.code.done"
 
 
@@ -350,13 +359,14 @@ async def test_a_bad_path_is_a_tool_error_not_a_crash(bad):
 async def test_a_restart_goes_on_with_new_spend_keys_and_the_spent_budget():
     helper = Helper()
     run = write_cmd()["data"]["run_id"]
-    helper.tokens = {f"code:{run}:0": 120_000, f"code:{run}:1": 150_000}  # the first delivery's calls
+    helper.tokens = {f"code:{run}:0": 120_000, f"code:{run}:1": 130_000}  # the first delivery's calls
     big = answer(("list_files", {}), tokens=(30_000, 10_000))
     w, js, _ws = setup(Model(big, big), helper=helper)
     await run_shot(w, write_cmd())
     assert helper.keys == [f"code:{run}:2"]  # a new key: the day's caps check it
     last = events(js)[-1]
-    assert (last["type"], last["data"]["detail"]) == ("evt.code.failed", "Token budget spent")  # 270k + 40k > 300k
+    # 250k + 40k, then the next call's bound (its prompt and MAX_TOKENS) is past 300k
+    assert (last["type"], last["data"]["detail"]) == ("evt.code.failed", "Token budget spent")
 
 
 async def test_a_restart_while_waiting_resumes_the_wait_and_renders_the_kept_page():
@@ -490,3 +500,123 @@ async def test_another_failure_keeps_no_page():
     w, js, ws = setup(Model({"text": "A page", "tool_calls": [], "tokens_in": 10, "tokens_out": 10, "seconds": 0.1}))
     await run_shot(w, write_cmd())
     assert "bundle_key" not in events(js)[-1]["data"] and "pack" not in ws.ops()
+
+
+# --- edit_file, the starter guard, the output allowance (2026-12-06: a Foldstage shot rendered the starter's scene)
+
+
+def test_edits_apply_in_order_or_write_nothing():
+    text = "a = 1;\nb = 2;\nb = 2;\n"
+    assert (
+        code_writer.apply_edits(text, [{"find": "a = 1", "replace": "a = 3"}, {"find": "a = 3;\nb", "replace": "c"}])
+        == "c = 2;\nb = 2;\n"
+    )  # the second edit finds what the first wrote
+    for edits, why in [
+        ([{"find": "zz", "replace": ""}], "edit 1: find is not in the file"),
+        (
+            [{"find": "a", "replace": "x"}, {"find": "b = 2", "replace": ""}],
+            "edit 2: find is in the file more than once",
+        ),
+        ([{"find": "aa", "replace": ""}], "edit 1: find is not in the file"),
+        ([{"find": "", "replace": "x"}], "edit 1: needs find"),
+        ([], "edits: 1 to 50"),
+        ([{"find": "a", "replace": "b"}] * 51, "edits: 1 to 50"),
+        ([{"find": "a = 1", "replace": "x" * (256 << 10)}], "over 256 KB"),
+    ]:
+        with pytest.raises(RuntimeError, match=why):
+            code_writer.apply_edits(text, edits)
+    assert code_writer.apply_edits("aaa", [{"find": "aaa", "replace": "b"}]) == "b"
+    with pytest.raises(RuntimeError, match="more than once"):  # overlapping matches count too
+        code_writer.apply_edits("aaa", [{"find": "aa", "replace": "b"}])
+
+
+async def test_edit_file_changes_the_file_and_a_failed_edit_writes_nothing():
+    bad = (
+        "edit_file",
+        {"path": "index.html", "edits": [{"find": "starter", "replace": "x"}, {"find": "nope", "replace": "y"}]},
+    )
+    model = Model(answer(bad), answer(DONE, ("finish", {})))
+    w, js, ws = setup(model)
+    await run_shot(w, write_cmd())
+    assert "error: edit 2: find is not in the file" in model.reqs[1]["prompt"]
+    writes = [r for r in ws.asked if r["op"] == "write"]
+    assert [r["text"] for r in writes] == ["<html>a shot</html>"]  # the failed call wrote nothing
+    assert events(js)[-1]["type"] == "evt.code.done"
+
+
+async def test_a_finish_with_the_starter_unchanged_is_asked_again_then_goes_on():
+    model = Model(answer(("finish", {})), answer(DONE, ("finish", {})))
+    w, js, _ws = setup(model)
+    await run_shot(w, write_cmd())
+    assert code_writer.NUDGE in model.reqs[1]["prompt"] and len(model.reqs) == 2
+    assert events(js)[-1]["type"] == "evt.code.done"
+
+
+async def test_a_second_unchanged_finish_fails_the_shot():
+    model = Model(answer(("finish", {})), answer(("write_file", {"path": "helm.json", "text": "{}"}), ("finish", {})))
+    w, js, ws = setup(model)
+    await run_shot(w, write_cmd())
+    last = events(js)[-1]
+    # helm.json is not the page: the second finish still has the starter's page
+    assert (last["type"], last["data"]["detail"]) == ("evt.code.failed", code_writer.UNCHANGED)
+    assert "bundle_key" not in last["data"] and "pack" not in ws.ops() and ws.ops()[-1] == "drop"
+
+
+async def test_calls_used_up_with_the_starter_unchanged_fail_the_shot():
+    model = Model(*[answer(("list_files", {}), ("list_files", {})) for _ in range(20)])
+    w, js, _ws = setup(model)
+    await run_shot(w, write_cmd())
+    assert events(js)[-1]["data"]["detail"] == code_writer.UNCHANGED
+
+
+async def test_a_long_shot_needs_its_main_page_changed_and_each_part_is_a_change():
+    model = Model(answer(("finish", {})), answer(("finish", {})))
+    w, js, _ws = setup(model)
+    await run_shot(w, write_cmd(duration_s=150))
+    assert events(js)[-1]["data"]["detail"] == code_writer.UNCHANGED  # timeline.json alone is no change
+    model = Model(
+        answer(("write_file", {"path": "timeline.json", "text": "[]"}), DONE, ("finish", {})),
+        *[answer(("write_file", {"path": f"scenes/{k}.js", "text": "x"}), ("finish", {})) for k in (1, 2, 3)],
+    )
+    w, js, _ws = setup(model)
+    await run_shot(w, write_cmd(duration_s=150))
+    assert events(js)[-1]["type"] == "evt.code.done" and len(model.reqs) == 4
+
+
+async def test_edits_fixes_and_restarts_have_no_guard():
+    w, js, _ws = setup(Model(answer(("finish", {}))))
+    await run_shot(w, edit_cmd("Bigger"))  # an earlier page: unchanged is fine
+    assert events(js)[-1]["type"] == "evt.code.done"
+    helper = Helper()
+    run = write_cmd()["data"]["run_id"]
+    helper.tokens = {f"code:{run}:0": 1000}  # a restart: its page may be written already
+    w, js, _ws = setup(Model(answer(("finish", {}))), helper=helper)
+    await run_shot(w, write_cmd())
+    assert events(js)[-1]["type"] == "evt.code.done"
+
+
+async def test_the_writer_asks_32k_and_a_provider_that_refuses_it_is_asked_at_8k():
+    asked = []
+
+    async def chat(provider, p, req):
+        asked.append(req["max_tokens"])
+        if req["max_tokens"] > 8192:
+            raise code_writer.providers.CallError("answer", "deepseek: HTTP 400")
+        return answer(DONE, ("finish", {})), 0
+
+    w, js, ws = setup(chat)
+    await run_shot(w, write_cmd())
+    assert asked == [32000, 8192] and events(js)[-1]["type"] == "evt.code.done"
+    ws.texts["index.html"] = "<html>starter</html>"  # the next shot's starter
+    await run_shot(w, write_cmd(run_id="2" * 8 + "-2222-2222-2222-" + "2" * 12))
+    assert asked[2:] == [8192]  # remembered for that model
+    assert code_writer.MAX_TOKENS == 32000
+
+
+async def test_a_400_that_is_not_the_allowance_still_fails():
+    async def chat(provider, p, req):
+        raise code_writer.providers.CallError("answer", "x: HTTP 400")
+
+    w, js, _ws = setup(chat)
+    await run_shot(w, write_cmd())
+    assert events(js)[-1]["data"]["detail"] == "Writer: x: HTTP 400" and not w.small

@@ -1593,6 +1593,19 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   so the owner's daily calls and tokens cap code shots too (`Token budget spent` for the shot, the Assistant's own
   words for the day's caps). Shots over 60 s are written in segments of at most 60 s (`timeline.json`, one
   scene module per segment).
+- **The writer's tools** (pipelines code_writer, over the workspace's ops; 2026-12-06): `edit_file {path, edits: [{find,
+  replace}]}` (1-50 edits, in order, each `find` exactly once in the file as the edits before it left it; else an error
+  naming the edit, 0 or more than one match, and nothing is written; read then one `write`, 256 KB), `write_file`,
+  `read_file`, `list_files`, `run`, `check`, `stills`, `finish`. Each call may write up to 32000 output tokens (a
+  provider that answers HTTP 400 to that is asked once at 8192 and kept at it in that process, logged); a tool call's
+  arguments are kept up to 600k characters (a run's answer keeps 16 KB). The style's starter is a kit: the writer keeps
+  its look and helpers and replaces its sample scene (the system prompt and each style's GUIDE.md say so).
+- **The starter guard.** A new shot's page files (`.html .js .mjs .css` outside `lib/`, `inputs/`, `fonts/`) are
+  hashed as the style's starter gave them. A `finish` with them unchanged is answered once `The page is still the
+  style's starter: change it to show the prompt` (the conversation goes on within its caps); a second such finish, or a
+  conversation that used its calls with them unchanged, fails the shot: `Page unchanged: the writer did not use the
+  prompt`. `helm.json`, `GUIDE.md` and other files never count; an added page file (a long shot's `scenes/<k>.js`)
+  does. Not for an edit (an earlier page), a fix round, or a redelivered write whose earlier calls may have written.
 - **The workspace** (`req.code.ws` on `code.ws.<op>`: open, write, read, list, run, check, stills, pack, drop). Only
   pipelines asks; code_service never calls a model or the internet. Every key it reads or writes is under the
   request's `u/<owner_id>/code/<run_id>/` (else `refused`, logged). Files in messages are text of a listed type up to
@@ -1704,8 +1717,8 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   the `magic_run` card when the plan asks).
 - **Errors**, `{"detail"}`: `Style is off: Plugins`, `Options: <name> <reason>`, `No render runner: start
   helmstudio on the Mac`, `3D needs a GPU host`, `Over 20 min`, `Writer is remote: remote is off`, `Writer can't use
-  tools: pick another model`, `Script: <first line>`, `Page error: <first line>`, `Token budget spent`, `Not a code
-  shot`.
+  tools: pick another model`, `Script: <first line>`, `Page error: <first line>`, `Token budget spent`, `Page
+  unchanged: the writer did not use the prompt`, `Not a code shot`.
 
 ## Video (API 1.11, M4 stage A; 1.12, M4 stage B)
 

@@ -165,7 +165,11 @@ docs/design-system/components/CodeShot/ and its README; the artifact is republis
    options, texts, the copied inputs' keys and kinds (image, audio, video), size, fps, length, stills first, writer
    model, token and call budgets; for an edit, the earlier bundle's key and the change line.
 3. **pipelines** runs the agent: the system prompt is our page contract and rules plus the style's guide; the tools
-   are the workspace's (`write_file`, `read_file`, `list_files`, `run`, `check`, `stills`, `finish`). Caps: a token
+   are the workspace's (`edit_file` (find and replace, each find exactly once, nothing written on a failed edit;
+   2026-12-06), `write_file`, `read_file`, `list_files`, `run`, `check`, `stills`, `finish`); each call may write
+   32000 output tokens (8192 for a provider that refuses that). The starter guard: a finish with the style's starter
+   page unchanged is answered once, then fails the shot (`Page unchanged: the writer did not use the prompt`;
+   contracts/README.md "Code shots: the writer"). Caps: a token
    budget scaled with length (300k up to 60 s, rising in a straight line to 1M at 20 min), 40 tool calls per segment,
    3 fix rounds after the first preview. **Long shots in segments**: over 60 s the writer first writes `timeline.json`
    (segments of at most 60 s, each a scene module `scenes/<k>.js` sharing the style's helpers), then writes and checks

@@ -8,6 +8,13 @@ block landing with a thump. 2D, canvas only.
 Openings, chapter cards and story beats that should feel told by hand and handed round: a village tale, a march, a
 war remembered, a crowd with one demand. Good for a title over a scene and a few short lines under it.
 
+## The starter is a kit
+
+The starter shows this style's look, palette, fonts, camera, motion and helpers with a sample scene. Keep the look
+and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
+texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
+starter with `edit_file`, or rewrite a file whole with `write_file`.
+
 ## The page (never break these)
 
 - `helm.json` (read at load) gives `width`, `height`, `fps`, `duration_s`, `seed`, `options`, `texts`, `inputs`.

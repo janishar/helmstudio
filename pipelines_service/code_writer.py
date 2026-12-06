@@ -6,6 +6,12 @@ code_service's `code.ws.<op>` (core request/reply); each step is evt.code.<run_i
   providers.chat_retried call per turn with the workspace's tools (native tool calls), the transcript fenced as data.
   Every call is counted first in the Assistant's spend (key `code:<run_id>:<n>`, the owner's daily caps); a restart
   picks up the run's earlier calls (their count and tokens), so its keys are new and the budget goes on.
+- **Edits**: edit_file is read, then find/replace each edit in order (each find exactly once), then write: one write or
+  none (no new workspace op).
+- **The starter guard**: a new shot's page files (.html .js .mjs .css outside lib/, inputs/, fonts/) are hashed as the
+  style's starter gave them; a finish with them unchanged is answered once (NUDGE), a second one, or a conversation
+  that used its calls with them unchanged, fails the shot (UNCHANGED). helm.json, texts, GUIDE.md and other files never
+  count. Not for an edit, a fix (its page is changed already) or a restart's delivery (its page may be).
 - **Caps**: the shot's token budget (`Token budget spent`), `budget.calls` tool calls per conversation, `budget.rounds`
   fix rounds. A shot over 60 s is written in segments of at most 60 s: first `timeline.json` and the page that picks a
   scene module by `t`, then one conversation per `scenes/<k>.js`, so no context holds the whole shot.
@@ -22,6 +28,7 @@ ponytail: agents live in this process (one pipelines process); a restart redoes 
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import logging
 import math
@@ -44,7 +51,14 @@ STILLS = 6
 MAX_PICTURES = 8  # pictures per model call, as the Assistant's (Claude takes at most 8 through the bridge)
 RESULT_MAX = 4000  # characters of a tool result kept in the transcript
 KEEP = 60  # transcript entries kept (the oldest drop first; the task and files stay)
-MAX_TOKENS = 8192  # each call's output allowance (a page module fits)
+MAX_TOKENS = 32000  # each call's output allowance (a whole starter rewritten fits; the shot's budget is unchanged)
+MAX_TOKENS_SMALL = 8192  # a provider that refuses MAX_TOKENS (HTTP 400) is asked once at this, then kept at it
+ARGS_MAX = 600_000  # characters of a tool call's arguments kept (a 256 KB file, JSON-escaped)
+MAX_EDITS = 50
+WRITE_MAX = 256 << 10
+PAGE_EXT, NOT_PAGE = (".html", ".js", ".mjs", ".css"), ("lib/", "inputs/", "fonts/")
+NUDGE = "The page is still the style's starter: change it to show the prompt"
+UNCHANGED = "Page unchanged: the writer did not use the prompt"
 PICTURE_TOKENS = 1500
 PARK_S = 45 * 60  # a wait at the stills longer than this packs and frees the workspace (its idle drop is at 60 min)
 BUSY_S, BUSY_EVERY = 30 * 60, 10
@@ -67,10 +81,15 @@ any order, cold. No clock, no Date, no requestAnimationFrame loop, no state kept
 - Draw the user's texts as text, exactly as given. Never invent a name, a credit, a brand or a logo.
 - The page has no network: only files in its folder load. inputs/<name>.<ext> are the user's takes; a video's frames \
 are inputs/<name>/<n>.jpg (frame n at the shot's fps).
-Your tools work in the page's folder: write_file, read_file, list_files, run (python, node, esbuild or ffmpeg on \
-files there; no network, nothing to install), check (loads the page: errors, DUR, the cold-t check, texts too short \
-to read), stills (pictures at times). Start from the style's starter files, follow the style's guide, check, look at \
-stills, fix, then call finish. Use few calls: you have a fixed number."""
+The style is a kit, not the answer: its starter shows the style's look, palette, fonts, camera, motion and helpers \
+with a sample scene. Keep the look and the helpers; replace the sample scene and its objects with what the shot, its \
+scene brief, cast and texts ask for. Anything can be built on top (a laptop reveal in a paper style is a pop-up paper \
+laptop). A page that still draws the sample scene is not done.
+Your tools work in the page's folder: edit_file (find and replace in a file: use it to change an existing file), \
+write_file (a new file or a whole rewrite), read_file, list_files, run (python, node, esbuild or ffmpeg on files \
+there; no network, nothing to install), check (loads the page: errors, DUR, the cold-t check, texts too short to \
+read), stills (pictures at times). Read the starter, change it, follow the style's guide, check, look at stills, fix, \
+then call finish. Use few calls: you have a fixed number."""
 
 
 def budget_tokens(duration_s: float) -> int:
@@ -102,6 +121,12 @@ PATH = {"type": "string", "maxLength": 200, "description": "a plain relative pat
 TOOLS = [
     _fn("write_file", "Write a text file (.html .js .mjs .json .css .md .txt .svg .py .csv, up to 256 KB).",
         {"path": PATH, "text": {"type": "string"}}, ["path", "text"]),
+    _fn("edit_file", "Change an existing text file: each edit's find (exactly once in the file as the edits before it "
+        "left it) becomes its replace, in order. Nothing is written if one fails.",
+        {"path": PATH, "edits": {"type": "array", "minItems": 1, "maxItems": MAX_EDITS, "items": {
+            "type": "object", "additionalProperties": False, "required": ["find", "replace"],
+            "properties": {"find": {"type": "string", "minLength": 1}, "replace": {"type": "string"}}}}},
+        ["path", "edits"]),
     _fn("read_file", "Read a text file.", {"path": PATH}, ["path"]),
     _fn("list_files", "List the folder's files.", {}, []),
     _fn("run", "Run python, node, esbuild or ffmpeg in the folder (no network, nothing to install).",
@@ -116,6 +141,25 @@ TOOLS = [
     _fn("finish", "The page (or this part) is done.", {}, []),
 ]  # fmt: skip
 NAMES = {t["function"]["name"] for t in TOOLS}
+
+
+def apply_edits(text: str, edits) -> str:
+    """edit_file's edits on text, in order; RuntimeError (nothing written) names the edit that failed and why."""
+    if not isinstance(edits, list) or not 1 <= len(edits) <= MAX_EDITS:
+        raise RuntimeError(f"edits: 1 to {MAX_EDITS} {{find, replace}}; nothing written")
+    for i, e in enumerate(edits, 1):
+        find, new = (e.get("find"), e.get("replace")) if isinstance(e, dict) else (None, None)
+        if not isinstance(find, str) or not find or not isinstance(new, str):
+            raise RuntimeError(f"edit {i}: needs find (not empty) and replace; nothing written")
+        at = text.find(find)
+        if at < 0:
+            raise RuntimeError(f"edit {i}: find is not in the file (read it again); nothing written")
+        if text.find(find, at + 1) >= 0:
+            raise RuntimeError(f"edit {i}: find is in the file more than once (add text around it); nothing written")
+        text = text[:at] + new + text[at + len(find) :]
+    if len(text.encode()) > WRITE_MAX:
+        raise RuntimeError("the file would be over 256 KB; nothing written")
+    return text
 
 
 class Busy(RuntimeError):
@@ -146,6 +190,8 @@ class Job:
         self.task: asyncio.Task | None = None
         self.stopped = False
         self.opened = False  # its workspace is open (a failure may pack the page it has)
+        self.starter: dict | None = None  # the starter's page files' hashes (the starter guard), None: no guard
+        self.nudged = False
 
     @property
     def spent(self) -> int:
@@ -184,6 +230,7 @@ class Writer:
         self.nc, self.js, self.helper, self.waits, self.chat = nc, js, helper, waits, chat
         self.jobs: dict[str, Job] = {}
         self.last_seq: dict[str, int] = {}
+        self.small: set[tuple[str, str]] = set()  # (provider, model) that refused MAX_TOKENS: asked at the smaller
 
     # --- the workspace
 
@@ -234,7 +281,10 @@ class Writer:
         p = s["providers"].get(src["provider"])
         if not p:
             raise Failed("Writer is off: set up the Assistant")
-        req = {"model": src["model"], "system": system, "prompt": prompt, "max_tokens": MAX_TOKENS, "tools": TOOLS}
+        which = (src["provider"], src["model"])
+        big = which not in self.small
+        req = {"model": src["model"], "system": system, "prompt": prompt, "tools": TOOLS, "args_max": ARGS_MAX,
+               "max_tokens": MAX_TOKENS if big else MAX_TOKENS_SMALL}  # fmt: skip
         if job.pics and s.get("sees"):
             req["images"] = job.pics
         bound = remote.bound(req) + PICTURE_TOKENS * len(req.get("images") or [])
@@ -245,7 +295,15 @@ class Writer:
         if err := await self.helper.spend(job.owner, key, "model", bound, s["limits"]):
             raise Failed(err.get("error", {}).get("text") or "The day's model calls are used")
         try:
-            got, _ = await self.chat(src["provider"], p, req)
+            try:
+                got, _ = await self.chat(src["provider"], p, req)
+            except providers.CallError as e:
+                if not big or e.kind != "answer" or "HTTP 400" not in str(e):
+                    raise
+                got, _ = await self.chat(src["provider"], p, req | {"max_tokens": MAX_TOKENS_SMALL})
+                self.small.add(which)  # kept only once the smaller allowance answered
+                log.warning("code %s: %s %s refused max_tokens %d, asked at %d", job.run, *which, MAX_TOKENS,
+                            MAX_TOKENS_SMALL)  # fmt: skip
         except providers.CallError as e:
             await self.helper._spent(key, bound, src)
             raise Failed(f"Writer: {str(e)[:200]}") from None
@@ -288,11 +346,35 @@ class Writer:
                 except ValueError:
                     args = None
                 if name == "finish":
-                    return
+                    if not await self.unchanged(job):
+                        return
+                    if job.nudged:
+                        raise Failed(UNCHANGED)
+                    job.nudged = True
+                    log.info("code %s: finish with the starter unchanged, asked again", job.run)
+                    log_.append(f"[turn {turn}] finish → refused: {NUDGE}")
+                    continue
                 result = await self.tool(job, name, args)
                 shown = json.dumps(args, ensure_ascii=False)[:300] if isinstance(args, dict) else "?"
                 log_.append(f"[turn {turn}] {name} {shown} → {result[:RESULT_MAX]}")
+        if await self.unchanged(job):  # its calls used up with the starter as it was: nothing to go on with
+            raise Failed(UNCHANGED)
         log.info("code %s: %d calls used, going on", job.run, cap)
+
+    async def page(self, job: Job, files: list[dict] | None = None) -> dict[str, str]:
+        """The page's files (the starter guard's) and their hashes; one too big to read counts by its size."""
+        out = {}
+        for f in files if files is not None else (await self.ws(job, "list"))["files"]:
+            p = f["path"]
+            if p.endswith(PAGE_EXT) and not p.startswith(NOT_PAGE):
+                try:
+                    out[p] = hashlib.sha256((await self.ws(job, "read", path=p))["text"].encode()).hexdigest()
+                except RuntimeError:
+                    out[p] = f"{f['bytes']} B"
+        return out
+
+    async def unchanged(self, job: Job) -> bool:
+        return job.starter is not None and await self.page(job) == job.starter
 
     async def tool(self, job: Job, name: str, args) -> str:
         """One tool call's result as text (an error is a result the writer reads)."""
@@ -301,6 +383,10 @@ class Writer:
         try:
             if name == "write_file":
                 got = await self.ws(job, "write", path=str(args.get("path", "")), text=str(args.get("text", "")))
+            elif name == "edit_file":
+                path = str(args.get("path", ""))
+                text = apply_edits((await self.ws(job, "read", path=path))["text"], args.get("edits"))
+                got = await self.ws(job, "write", path=path, text=text) | {"edits": len(args["edits"])}
             elif name == "read_file":
                 got = await self.ws(job, "read", path=str(args.get("path", "")))
                 return got["text"]
@@ -357,11 +443,13 @@ class Writer:
                 job.round, job.last_stills, bundle = kept["round"], kept["stills"], kept["bundle"]
                 log.info("code %s: resuming its wait at round %d", job.run, job.round)
             else:
-                await self.open(job, opened)
+                files = await self.open(job, opened)
                 if edit.get("bundle_key") and not edit.get("change"):  # a re-render: no writer, no tokens
                     await self.done(job, await self.bundle(job, None))
                     return await self.end(job)
                 job.guide = await self.guide(job)
+                if not edit.get("bundle_key") and job.base == 0:  # a new shot's first delivery: the starter as given
+                    job.starter = await self.page(job, files)
                 await self.step(job, "write", "Writing")
                 await self.converse(job, self.task(job, edit.get("change")))
                 # an edit changes the page it has in one conversation; only a part its page lacks (the shot made
@@ -440,14 +528,14 @@ class Writer:
         if not job.d["stills_first"]:
             await self.step(job, "preview" if job.round == 0 else "fix", "Preview", shot["stills"])
 
-    async def open(self, job: Job, opened: dict) -> None:
-        """open, waiting while every workspace is busy (at most BUSY_S)."""
+    async def open(self, job: Job, opened: dict) -> list[dict]:
+        """open, waiting while every workspace is busy (at most BUSY_S); the folder's files."""
         waited = 0
         while True:
             try:
-                await self.ws(job, "open", **opened)
+                got = await self.ws(job, "open", **opened)
                 job.opened = True
-                return
+                return got["files"]
             except Busy:
                 if waited >= BUSY_S:
                     raise Failed("Every workspace is busy: try again later") from None
@@ -498,7 +586,8 @@ class Writer:
                 f"(the parts: {plan}, each with what it shows) and index.html, which loads every scene module "
                 "and draws the one whose range holds t (t minus its from_s). Then finish; each part comes next."
             )
-        return f"{self._brief(job)}\nWrite the page from the style's starter. Check, look at stills, fix, then finish."
+        return (f"{self._brief(job)}\nMake the page from the style's starter: keep its look and helpers, replace its "
+                "sample scene with this shot. Check, look at stills, fix, then finish.")  # fmt: skip
 
     def segment_task(self, job: Job, k: int, seg: dict) -> str:
         return (f"{self._brief(job)}\nPart {k} of {len(job.segments)}: write {seg['module']} for {seg['from_s']}-"

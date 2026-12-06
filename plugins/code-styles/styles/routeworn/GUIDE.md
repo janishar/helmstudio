@@ -3,6 +3,13 @@
 A journey told on a hand-drawn map: a route inks itself across land that never existed, a pin drops at each stop,
 its name is lettered in and a stamp lands beside it. For travel, history and chases. 2D, canvas only.
 
+## The starter is a kit
+
+The starter shows this style's look, palette, fonts, camera, motion and helpers with a sample scene. Keep the look
+and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
+texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
+starter with `edit_file`, or rewrite a file whole with `write_file`.
+
 ## The page (never break these)
 
 - `helm.json` (read at load) gives `width`, `height`, `fps`, `duration_s`, `seed`, `options`, `texts`, `inputs`.

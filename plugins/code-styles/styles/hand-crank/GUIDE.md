@@ -3,6 +3,13 @@
 A silent-era scene inside a modern film (a flashback, a dream, a film within a film): a worn tinted print, jerky
 hand-cranked motion and title cards in place of dialogue. 2D, canvas only.
 
+## The starter is a kit
+
+The starter shows this style's look, palette, fonts, camera, motion and helpers with a sample scene. Keep the look
+and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
+texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
+starter with `edit_file`, or rewrite a file whole with `write_file`.
+
 ## The page (never break these)
 
 - `helm.json` (read at load) gives `width`, `height`, `fps`, `duration_s`, `seed`, `options`, `texts`, `inputs`.
