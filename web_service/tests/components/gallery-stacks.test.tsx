@@ -2,7 +2,7 @@
 // Plan 49 phase 2, stacks (API 1.126; docs/mock/Gallery2.dc.html frames 1, 2 and 5; ContextMenus frame 19): the
 // Stack toggle (on by default, remembered), a stack's tile (×N, Enter, double-click or ×N opens it with a chip; × or
 // Esc goes back), the stack's and a version's menus, Delete N takes…, and the inspector's Versions strip. Name stacks
-// (API 1.139; docs/mock/GalleryNameStacks.dc.html): on by default, Stack greyed; the tile's shared name, Open stack,
+// (API 1.139; docs/mock/GalleryNameStacks.dc.html): on by default, one choice with Stack; the tile's shared name, Open stack,
 // Names off, the chip, Esc and Back, a deleted cover read again. The lineage tests run with names off.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -289,7 +289,7 @@ describe("Name stacks (API 1.139)", () => {
     return { queries, deleted };
   }
 
-  it("on by default: group=name, Stack greyed; the tile shows the shared name and ×N, a lone take its own", async () => {
+  it("on by default: group=name, Stack not lit; the tile shows the shared name and ×N, a lone take its own", async () => {
     const { queries } = serveNames();
     render(<Gallery />);
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ group: "name" }));
@@ -298,11 +298,32 @@ describe("Name stacks (API 1.139)", () => {
       "true",
     );
     const stackChip = screen.getByRole("button", { name: "Stack" }) as HTMLButtonElement;
-    expect([stackChip.disabled, stackChip.title]).toEqual([true, "Off: Stack names on"]);
+    expect([stackChip.disabled, stackChip.getAttribute("aria-pressed")]).toEqual([false, "false"]);
     const t = await findTile(s3.title);
     expect(t.querySelector("b")!.textContent).toBe("shot_01");
     expect(within(t).getByRole("img", { name: "Open stack of 3" }).textContent).toBe("×3");
     expect(tile(fox.title).querySelector("b")!.textContent).toBe("Fox crossing");
+  });
+
+  it("Stack and Stack names are one choice: either switches the other off; the lit one turns grouping off", async () => {
+    // owner, 2026-12-06: "i would want to move between stack and tag right now i have to switch off one to go to other"
+    const { queries } = serveNames();
+    render(<Gallery />);
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ group: "name" }));
+    const stack = () => screen.getByRole("button", { name: "Stack" });
+    const names = () => screen.getByRole("button", { name: "Stack names" });
+    const lit = () => [stack().getAttribute("aria-pressed"), names().getAttribute("aria-pressed")];
+    fireEvent.click(stack()); // names → stack in one click
+    expect(lit()).toEqual(["true", "false"]);
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ stack: true }));
+    expect(queries.at(-1)).not.toHaveProperty("group");
+    fireEvent.click(names()); // stack → names in one click
+    expect(lit()).toEqual(["false", "true"]);
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ group: "name" }));
+    fireEvent.click(names()); // the lit one: no grouping, and no lineage stacks coming back
+    expect(lit()).toEqual(["false", "false"]);
+    await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("group"));
+    expect(queries.at(-1)).not.toHaveProperty("stack");
   });
 
   it("Enter opens it by name_key and kind with a chip; Esc and Back go back", async () => {

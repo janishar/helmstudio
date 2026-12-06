@@ -1025,7 +1025,7 @@ A second, separate grouping: takes whose **names** are nearly the same show as o
   filters and order applying to them, no near matches (`shot_01`'s group never lists `shot_010`). The Gallery opens a
   name stack with it and its kind.
 - **The Gallery**: a Stack names switch (next to Stack; **on by default**, owner 2026-12-06, its off remembered per
-  viewer) sends `group=name`; while it is on, Stack is greyed ("Off: Stack names on"). A name stack's tile is its
+  viewer) sends `group=name`; it and Stack are one choice (either switches the other off; the lit one turns grouping off). A name stack's tile is its
   cover with `×N` and the two offset edges, and under it the **shared name**, not the cover's own title. Double-click, Enter or `×N` opens
   it with a "Stack · <name>" chip; × or Esc goes back. Its menu adds Open stack (`stack.open`) and Names off
   (`stack.unstack`: the switch off, for the whole Gallery) before the take's usual rows. A lone take shows its own

@@ -555,7 +555,7 @@ export function Gallery({
   // Stack (plan 49, API 1.126): on by default, remembered per viewer; an opened stack lists its members
   const [stacked, setStacked] = useStoredFlag(STACK_KEY);
   // Stack names (API 1.139): on by default (owner, 2026-12-06), its off remembered per viewer; wins over Stack, and
-  // never sent with it
+  // never sent with it. The two chips are one choice: picking either switches the other off
   const [byName, setByName] = useStoredFlag(NAMES_KEY);
   const [opened, setOpened] = useState<{ name: string; cover: string } | null>(null);
   // an opened name stack (API 1.139): its members are the takes that stack on its name and kind, listed by name_key
@@ -1462,11 +1462,15 @@ export function Gallery({
             <button
               type="button"
               aria-label="Stack"
-              title={byName ? "Off: Stack names on" : "Stack"}
+              title="Stack"
               aria-pressed={stacked && !byName}
-              disabled={byName}
-              onClick={() => setStacked(!stacked)}
-              className="chip bevel aria-pressed:bg-t1 aria-pressed:text-panel disabled:opacity-40"
+              // one choice with Stack names (owner, 2026-12-06): Stack switches names off; the lit one turns grouping off
+              onClick={() => {
+                const on = stacked && !byName;
+                setByName(false);
+                setStacked(!on);
+              }}
+              className="chip bevel aria-pressed:bg-t1 aria-pressed:text-panel"
             >
               <Layers size={13} aria-hidden />
             </button>
@@ -1475,7 +1479,10 @@ export function Gallery({
               aria-label="Stack names"
               title="Stack names"
               aria-pressed={byName}
-              onClick={() => setByName(!byName)}
+              onClick={() => {
+                setStacked(false);
+                setByName(!byName);
+              }}
               className="chip bevel aria-pressed:bg-t1 aria-pressed:text-panel"
             >
               <Tag size={13} aria-hidden />
