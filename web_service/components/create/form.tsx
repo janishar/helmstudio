@@ -1042,7 +1042,7 @@ const choiceField = (c: Choice): Field => ({
 });
 
 /** A label-over-value tile; it opens its editor below its row. */
-function Tile({
+export function Tile({
   f,
   raw,
   error,
@@ -1538,7 +1538,7 @@ function Line({
 /** A chip and its popup, anchored under it (alpha.5 item 10, docs/mock/TextToVideo.dc.html frames 2-5): one open at
  * a time (`open` is the parent's), Esc or a click outside closes it and focus goes back to the chip; `all` adds the
  * All settings link at its foot. */
-function ChipPop({
+export function ChipPop({
   id,
   label,
   text,

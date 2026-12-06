@@ -3,6 +3,7 @@
 // inspector), the rows as pasted lines, a CSV table or a grid, seeds per row, and Submit. Rows are built and checked
 // here; the server's 422 is shown against its row. A pipeline's Submit shows what leaves the machine and the memory
 // local servers keep reserved (docs/mock/SubmitEgress.dc.html), as POST /pipelines/validate answers for it.
+import { isCode } from "@/lib/code";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
@@ -135,8 +136,10 @@ export function NewBatch({
     if (!open || workflows || pipeline) return;
     ok(api.GET("/v1/studio/workflows"))
       .then((w) => {
-        setWorkflows(w.workflows);
-        setWorkflowId((id) => id || (w.workflows[0]?.id ?? ""));
+        // a code shot is Create's (POST /code/shots), never a batch step
+        const ws = w.workflows.filter((x) => !isCode(x));
+        setWorkflows(ws);
+        setWorkflowId((id) => id || (ws[0]?.id ?? ""));
       })
       .catch((e) => setLoadError(message(e)));
   }, [open, workflows, pipeline]);

@@ -1476,9 +1476,10 @@ store becomes a take, in chunks, resumable); the writer, the workspace, Create a
   made to fail`).
 - **Studio** (phase 1): a client never sets `bundle` (`POST /v1/studio/runs` or `…/runs/plan` with a non-empty
   `bundle` on a `code/render` or `echo/code` node is 422 `bundle: set by studio`; plan 59 phase 2 makes studio its only
-  writer; a `bundle` wired from another node is refused the same); a workflow with such a node is not listed in `GET /v1/studio/workflows` and is never a "Use in…" offer
-  (`GET …/workflows/{id}` still answers it), and its kinds are left out of the `GET …/nodes` palette, until Create
-  shows Code (plan 59 phase 3).
+  writer; a `bundle` wired from another node is refused the same); a workflow with such a node is never a "Use in…" offer and its kinds are left out of the `GET …/nodes` palette (only
+  studio fills its render node). From plan 59 phase 3 (API 1.137) `GET /v1/studio/workflows` lists the template (Create's
+  Code, made with `POST /v1/studio/code/shots`); a user's own workflow holding such a node is not listed. Before it
+  (API 1.136) none was listed.
 - **The env `code`** (host `mac`: durable `runner-mac-code`, subject `cmd.run.mac.code`, registry keys `mac.code.*`,
   hosts key `mac.code`, unload subject `runner.unload.mac.code`, NATS user `runner_mac_code`, health port 8094; the Mac
   app's 8194): the runner core plus Playwright (uv project `runner_service/envs/code`, no torch, no weights), drawing

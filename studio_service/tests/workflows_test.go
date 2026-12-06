@@ -69,11 +69,11 @@ func TestUserWorkflowCRUD(t *testing.T) {
 	e.call(userA, "POST", path, with(echoDoc("x", 4), map[string]any{"extra": 1}), 422)
 	e.call(userA, "POST", path, with(echoDoc("x", 4), map[string]any{"based_on": "nope"}), 404)
 
-	// list: templates by title (Echo, Echo audio to video, Echo dialogue, Echo extend, Echo image to video, Echo retake,
-	// Echo tiny, Echo video, Echo voice-over and, from 1.79, the six music and sound fakes), then mine newest first;
-	// never problems
+	// list: templates by title (from plan 59 phase 3 Code (fake), then Echo, Echo audio to video, Echo dialogue, Echo
+	// extend, Echo image to video, Echo retake, Echo tiny, Echo video, Echo voice-over and, from 1.79, the six music and
+	// sound fakes), then mine newest first; never problems
 	list := e.call(userA, "GET", path, nil, 200)["workflows"].([]any)
-	if len(list) != 18 || list[14].(map[string]any)["source"] != "template" || list[15].(map[string]any)["title"] != "Two" {
+	if len(list) != 19 || list[15].(map[string]any)["source"] != "template" || list[16].(map[string]any)["title"] != "Two" {
 		t.Fatal(list)
 	}
 	for _, item := range list {
@@ -81,7 +81,7 @@ func TestUserWorkflowCRUD(t *testing.T) {
 			t.Fatal("problems in a list")
 		}
 	}
-	if only := e.call(userA, "GET", path+"?source=template", nil, 200)["workflows"].([]any); len(only) != 15 {
+	if only := e.call(userA, "GET", path+"?source=template", nil, 200)["workflows"].([]any); len(only) != 16 {
 		t.Fatal(only)
 	}
 	e.call(userA, "GET", path+"?source=other", nil, 422)

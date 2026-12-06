@@ -53,6 +53,7 @@ export function WorkflowPicker({
   onDeleted,
   onError,
   available = () => true,
+  why = () => null,
 }: {
   workflows: Workflow[];
   current?: Workflow;
@@ -64,6 +65,8 @@ export function WorkflowPicker({
   onError: (msg: string) => void;
   /** false: no variant of its model is on a live host (greyed, "Not downloaded · Models"; still opens) */
   available?: (w: Workflow) => boolean;
+  /** why it cannot run now, in place of "Not downloaded" (Code: "No render runner"); greyed, still opens */
+  why?: (w: Workflow) => string | null;
 }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Workflow | null>(null);
@@ -99,7 +102,7 @@ export function WorkflowPicker({
         role="menuitemradio"
         id={search.rowId(w)}
         aria-checked={w.id === current?.id}
-        className={`flex min-w-0 flex-1 items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[13px] hover:bg-s3 aria-checked:bg-s4 aria-checked:font-semibold ${available(w) ? "" : "text-t2"} ${search.rows[search.active] === w ? "sf-on" : ""}`}
+        className={`flex min-w-0 flex-1 items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[13px] hover:bg-s3 aria-checked:bg-s4 aria-checked:font-semibold ${available(w) && !why(w) ? "" : "text-t2"} ${search.rows[search.active] === w ? "sf-on" : ""}`}
         onClick={() => {
           hide();
           onPick(w.id);
@@ -111,15 +114,20 @@ export function WorkflowPicker({
         </span>
       </button>
     );
-    if (available(w)) return pick;
+    const reason = why(w);
+    if (available(w) && !reason) return pick;
     return (
       <div className="flex min-w-0 flex-1 flex-col">
         {pick}
         <span className="px-3 pb-1.5 text-[11px] text-t2">
-          Not downloaded ·{" "}
-          <Link href="/models" className="underline" onClick={hide}>
-            Models
-          </Link>
+          {reason ?? (
+            <>
+              Not downloaded ·{" "}
+              <Link href="/models" className="underline" onClick={hide}>
+                Models
+              </Link>
+            </>
+          )}
         </span>
       </div>
     );

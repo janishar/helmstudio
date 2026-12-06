@@ -1,0 +1,248 @@
+// Code shots in Create (plan 59 phase 3, API 1.137; docs/mock/CodeShots.dc.html frames 1-4; contracts/README.md
+// "Code shots"): the form a code shot is made from, its POST /v1/studio/code/shots body, the cost line, the phase
+// chips' words and the Fix guess.
+import type { S } from "@/lib/api";
+import { evaluate, readValue, toRaw, type Raw } from "@/lib/workflow";
+
+type Style = S<"CodeStyle">;
+type Param = S<"ParamSchema">;
+
+/** The render node kinds of a code shot: the real one and the test stack's fake (studio's registry.IsCodeKind). */
+const KINDS = ["code/render", "echo/code"];
+/** A workflow that makes code shots: Create shows the Code form for it. */
+export const isCode = (w?: Pick<S<"Workflow">, "nodes"> | null) =>
+  !!w && Object.values(w.nodes ?? {}).some((n) => KINDS.includes(n.kind));
+
+/** The six sizes (contracts: CodeShot width × height), as the Size popup lists them. */
+export const SIZES: [number, number][] = [
+  [1920, 1080],
+  [1080, 1920],
+  [1080, 1080],
+  [1280, 720],
+  [3840, 2160],
+  [2160, 3840],
+];
+export const FPS = [24, 25, 30, 60] as const;
+/** The Length popup's picks (s); any whole second from 2 s to 20 min may be typed. */
+export const LENGTHS = [5, 10, 20, 30, 60, 300, 600, 1200];
+export const MIN_S = 2;
+export const MAX_S = 1200;
+
+/** A credits line: its two fields (role, name). */
+export type Credit = [string, string];
+export type CodeForm = {
+  /** `<pack>/<name>` ("" until the styles are in: the first) */
+  style: string;
+  prompt: string;
+  /** option name → what its control holds */
+  options: Record<string, Raw>;
+  /** a text's line, or a rows text's credits */
+  texts: Record<string, string | Credit[]>;
+  /** input name → take id */
+  inputs: Record<string, string>;
+  width: number;
+  height: number;
+  fps: number;
+  length: number;
+  /** null: the default (on for 3D and over 20 s) */
+  stills: boolean | null;
+  /** null: the Assistant's model */
+  writer: S<"CodeWriter"> | null;
+  /** "" is random */
+  seed: string;
+};
+
+export const NEW_FORM: CodeForm = {
+  style: "",
+  prompt: "",
+  options: {},
+  texts: {},
+  inputs: {},
+  width: 1920,
+  height: 1080,
+  fps: 24,
+  length: 10,
+  stills: null,
+  writer: null,
+  seed: "",
+};
+
+export const styleId = (s: Pick<Style, "pack" | "name">) => `${s.pack}/${s.name}`;
+export const styleOf = (styles: Style[] | null, f: CodeForm) =>
+  styles?.find((s) => styleId(s) === f.style) ?? styles?.[0];
+
+/** The owner's point 5: Stills first is on for 3D styles and shots over 20 s unless the toggle says otherwise. */
+export const stillsOn = (f: CodeForm, s?: Style) => f.stills ?? (s?.dim === "3d" || f.length > 20);
+
+/** "12 s", "20 min", "1 min 30 s". */
+export function lengthText(s: number) {
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  return s % 60 ? `${m} min ${s % 60} s` : `${m} min`;
+}
+
+/** A cost's time: "45 s", "3 min", "1 h 35 min". */
+export function durText(s: number) {
+  if (s < 60) return `${Math.max(1, Math.round(s))} s`;
+  const m = Math.round(s / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
+}
+
+/** "90k", "600k", "1.2M", "800". */
+export function tokensText(n: number) {
+  if (n >= 1e6) return `${+(n / 1e6).toFixed(1)}M`;
+  return n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
+}
+
+/** The Generate key's line (contracts: RunPlanCode): the whole time, or once the render is over 10 min the render
+ * alone (owner, 2026-12-06: "Keep render time"). */
+export const costText = (c: S<"RunPlanCode">) =>
+  c.render_s > 600
+    ? `render ≈ ${durText(c.render_s)} · ${tokensText(c.tokens)} tokens`
+    : `≈ ${durText(c.write_s + c.render_s)} · ${tokensText(c.tokens)} tokens`;
+
+/** What an option's control holds now. */
+export const optionRaw = (p: Param, f: CodeForm): Raw => f.options[p.name] ?? toRaw(p.default, p);
+
+/** The style's option values as sent, and why any is not one (the option's label first, studio's words). */
+export function optionValues(s: Style, f: CodeForm) {
+  const values: Record<string, string | number | boolean> = {};
+  const errors: Record<string, string> = {};
+  for (const p of s.options) {
+    const r = readValue(p, optionRaw(p, f));
+    if ("error" in r) errors[p.name] = r.error;
+    else values[p.name] = r.value as string | number | boolean;
+  }
+  return { values, errors };
+}
+
+/** The style's rules its option values break (contracts: Param rules, over the style's own options). */
+export function optionRules(s: Style, f: CodeForm): { name: string; text: string }[] {
+  const { values } = optionValues(s, f);
+  const get = (ref: string) => {
+    if (!(ref in values)) throw new Error(`no ${ref}`);
+    return values[ref];
+  };
+  return s.options.flatMap((p) =>
+    (p.rules ?? []).flatMap((r) => {
+      try {
+        const v = evaluate(r.when, get);
+        if (!(Array.isArray(v) ? v.length : v)) return [];
+        return [
+          {
+            name: p.name,
+            text: r.error.replace(/\{([^{}]+)\}/g, (_, e: string) => String(evaluate(e, get))),
+          },
+        ];
+      } catch {
+        return [];
+      }
+    }),
+  );
+}
+
+/** An option picked: its value, and the others its `sets` names for that value (contracts: Option sets). */
+export function pickOption(s: Style, f: CodeForm, name: string, raw: Raw): CodeForm {
+  const p = s.options.find((x) => x.name === name);
+  const sets = p?.type === "enum" ? (p.sets?.[String(raw)] ?? {}) : {};
+  const options = { ...f.options, [name]: raw };
+  for (const [k, v] of Object.entries(sets)) {
+    const q = s.options.find((x) => x.name === k);
+    if (q) options[k] = toRaw(v, q);
+  }
+  return { ...f, options };
+}
+
+/** A credits line as sent: "Role: Name" (the style's guide), or the one field that is filled. */
+export const creditLine = ([role, name]: Credit) =>
+  role.trim() && name.trim() ? `${role.trim()}: ${name.trim()}` : role.trim() || name.trim();
+/** A sent line back as its two fields. */
+export function creditOf(line: string): Credit {
+  const i = line.indexOf(": ");
+  return i < 0 ? ["", line] : [line.slice(0, i), line.slice(i + 2)];
+}
+
+/** The texts as sent: a line trimmed (left out when empty), rows as their filled lines. */
+export function textsOf(s: Style, f: CodeForm): Record<string, string | string[]> {
+  const out: Record<string, string | string[]> = {};
+  for (const t of s.texts) {
+    const v = f.texts[t.name];
+    if (t.rows) {
+      const lines = (Array.isArray(v) ? v : []).map(creditLine).filter(Boolean);
+      if (lines.length) out[t.name] = lines;
+    } else if (typeof v === "string" && v.trim()) out[t.name] = v.trim();
+  }
+  return out;
+}
+
+/** Why Generate cannot send yet, in the key's words; null when it can. */
+export function formWhy(s: Style | undefined, f: CodeForm): string | null {
+  if (!s) return "No styles";
+  const missing = s.inputs.find((i) => !i.optional && !f.inputs[i.name]);
+  if (missing) return `Pick ${missing.label}`;
+  const { errors } = optionValues(s, f);
+  const bad = s.options.find((p) => errors[p.name]);
+  if (bad) return `${bad.label ?? bad.name}: ${errors[bad.name]}`;
+  const rule = optionRules(s, f)[0];
+  if (rule) return rule.text;
+  if (!f.prompt.trim()) return "Write a prompt";
+  return null;
+}
+
+/** POST /v1/studio/code/shots's body (plan: the cost only). Stills first is always sent as the toggle shows it, so
+ * what Create shows is what the shot does. */
+export function shotBody(
+  s: Style,
+  f: CodeForm,
+  session?: string | null,
+  plan = false,
+): S<"CodeShot"> {
+  const inputs = Object.fromEntries(
+    s.inputs.flatMap((i) => (f.inputs[i.name] ? [[i.name, f.inputs[i.name]]] : [])),
+  );
+  return {
+    style: `${s.pack}/${s.name}@${s.version}`,
+    // a plan's cost does not read the prompt: a fixed one keeps it from being asked again on every key
+    prompt: plan ? "plan" : f.prompt.trim(),
+    options: optionValues(s, f).values,
+    texts: textsOf(s, f),
+    ...(Object.keys(inputs).length && { inputs }),
+    width: f.width as S<"CodeShot">["width"],
+    height: f.height as S<"CodeShot">["height"],
+    fps: f.fps as S<"CodeShot">["fps"],
+    length_s: f.length,
+    stills_first: stillsOn(f, s),
+    ...(f.writer && { writer: f.writer }),
+    ...(f.seed !== "" && Number.isFinite(Number(f.seed)) && { seed: Number(f.seed) }),
+    ...(session && { session_id: session }),
+    ...(plan && { plan: true }),
+  };
+}
+
+/** The Fix button's guess: half the tokens a round has cost so far (writing counts as the first round).
+ * ponytail: a running average, not the style's numbers; a fix-only figure in RunPlan.code would be exact. */
+export const fixGuess = (c: S<"RunCode">) =>
+  Math.round((c.tokens_in + c.tokens_out) / (c.round + 1) / 2);
+
+/** The phase chips' words for a code run (the run strip's pieces, contracts: Code shots phases): the waiting one
+ * says so ("Preview · waiting", "Fixing 1/3 · waiting"); rendering counts chunks. */
+export function codeStepText(
+  run: Pick<S<"Run">, "code" | "progress">,
+  title: string,
+  phase: string,
+) {
+  const c = run.code;
+  if (!c) return title;
+  if (c.step === "wait") return `${title} · waiting`;
+  if (phase === "render" && run.progress?.chunk)
+    return `${title} · chunk ${run.progress.chunk.k}/${run.progress.chunk.of}`;
+  return title;
+}
+
+/** A still's time on its tile: "0:04", "0:00.5". */
+export function stillTime(t: number) {
+  const whole = Math.floor(t);
+  const frac = t - whole;
+  const base = `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+  return frac >= 0.05 ? `${base}.${Math.round(frac * 10)}` : base;
+}

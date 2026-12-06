@@ -1,3 +1,4 @@
+import { isCode } from "@/lib/code";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PipelineEditor } from "@/components/pipelines/editor";
@@ -46,7 +47,7 @@ export default async function Page({
   return (
     <PipelineEditor
       pipeline={pipeline as S<"Pipeline">}
-      workflows={w?.workflows ?? []}
+      workflows={(w?.workflows ?? []).filter((x) => !isCode(x))}
       asks={asks}
       nodes={n}
       sources={sources}

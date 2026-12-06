@@ -1,3 +1,4 @@
+import { isCode } from "@/lib/code";
 import type { Metadata } from "next";
 import { Pipelines } from "@/components/pipelines/pipelines";
 import { BATCH_PAGE } from "@/lib/page-sizes";
@@ -18,7 +19,7 @@ export default async function Page() {
   return (
     <Pipelines
       initial={b ?? undefined}
-      workflows={w?.workflows}
+      workflows={w?.workflows.filter((x) => !isCode(x))}
       pipelines={p?.pipelines as S<"Pipeline">[] | undefined}
     />
   );

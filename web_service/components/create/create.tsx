@@ -67,6 +67,27 @@ import { actionOffers, mediaItem, offerLabel, partOf, soundActions, videoOf } fr
 import { useTakes, useUses } from "@/lib/take-cache";
 import { clipOf, placeRows, positionOf } from "@/lib/video";
 import { WorkflowPicker } from "@/components/create/workflows";
+import {
+  CodeComposer,
+  CodeInspector,
+  CodeMark,
+  CodeStills,
+  CodeWait,
+  StillStage,
+  StyleSample,
+  codeRunLine,
+  useCodePlan,
+  useCodeStyles,
+} from "@/components/create/code";
+import {
+  NEW_FORM,
+  codeStepText,
+  isCode,
+  lengthText,
+  shotBody,
+  styleOf,
+  type CodeForm,
+} from "@/lib/code";
 import { DeleteCard, SessionMenu, TileMenu, firstHint } from "@/components/create/sessions";
 import { openMenu, type Item } from "@/components/context-menu";
 import { FrameIn } from "@/components/create/frame-in";
@@ -162,6 +183,7 @@ import {
   renderTime,
   seedOf,
   segments,
+  SAVING,
   track,
   waitText,
   type RunTrack,
@@ -617,6 +639,13 @@ export function Create({
     setTracks((t) => track(t, e));
     const r = applyEvent(runsRef.current, e);
     put(r.runs);
+    // a code shot's step (writing, stills, a wait) is on Run.code, which no event carries: read the run
+    if (
+      e.type === "progress" &&
+      e.data.phase_id !== "render" &&
+      runsRef.current.some((x) => x.id === e.run_id && x.code)
+    )
+      void refetchRun(e.run_id);
     if (r.ended && sessionId) {
       void refetchRun(e.run_id);
       void loadTakes(sessionId);
@@ -631,8 +660,24 @@ export function Create({
   // until the session's runs are in, its workflow isn't known: no form rather than a flash of the first one
   const workflowId =
     known(chosen) ??
-    (runs === null && sessionId ? "" : (known(runs?.[0]?.workflow_id) ?? workflows?.[0]?.id ?? ""));
+    (runs === null && sessionId
+      ? ""
+      : (known(runs?.[0]?.workflow_id) ??
+        // never Code by default: it sorts first by title ("Code") and is picked under Video
+        workflows?.find((w) => !isCode(w))?.id ??
+        workflows?.[0]?.id ??
+        ""));
   const workflow = workflows?.find((w) => w.id === workflowId);
+  // a code shot (plan 59 phase 3, docs/mock/CodeShots.dc.html): its own form, sent to POST /code/shots
+  const code = isCode(workflow);
+  const { styles: codeStyles, error: codeStylesError } = useCodeStyles(code);
+  const [codeForm, setCodeForm] = useState<CodeForm>(NEW_FORM);
+  const codeStyle = styleOf(codeStyles, codeForm);
+  const codePlan = useCodePlan(
+    code && codeStyle ? shotBody(codeStyle, codeForm, null, true) : null,
+  );
+  // the still on the stage while a code run shows its stills
+  const [still, setStill] = useState(0);
   const unpinned = useMemo(() => (workflow ? fieldsOf(workflow) : []), [workflow]);
   // a variant that loads at one precision (fp8) fixes the Precision tile to it, and the run sends it
   // and a variant that loads at some precisions offers only those (Base: bf16 or int8, never Base fp8's fp8)
@@ -1299,6 +1344,28 @@ export function Create({
 
   // set at once (state lags a render), so a second ⌘Enter while a queue is being sent does nothing
   const sending = useRef(false);
+  /** Makes the code shot the form holds (POST /v1/studio/code/shots) in the open session, else a new one. */
+  async function sendCode() {
+    if (!codeStyle || sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const sid = sessionId ?? (await newSession(codeForm.prompt.trim().slice(0, 60) || undefined));
+      const run = await ok(
+        api.POST("/v1/studio/code/shots", { body: shotBody(codeStyle, codeForm, sid) }),
+      );
+      if (sid === sessionRef.current) put(mergeRuns(runsRef.current, [run as Run]));
+      setSelected((run as Run).id);
+      setLastRun((run as Run).id);
+      setStill(0);
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
   async function generate(e: React.FormEvent) {
     e.preventDefault();
     if (workflow && !blocked && !notDownloaded && !runOnOffline && !heldBlock && !noRunner && !down)
@@ -1460,6 +1527,25 @@ export function Create({
   async function retryRun(r: Run) {
     if (retrying.current.has(r.id)) return;
     retrying.current.add(r.id);
+    // a code shot that failed while it rendered goes back in line as the same run (POST …/code retry)
+    if (r.code) {
+      try {
+        const n = await ok(
+          api.POST("/v1/studio/runs/{run_id}/code", {
+            params: { path: { run_id: r.id } },
+            body: { action: "retry" },
+          }),
+        );
+        if (r.session_id === sessionRef.current)
+          put(runsRef.current.map((x) => (x.id === n.id ? n : x)));
+        setSelected(n.id);
+      } catch (err) {
+        setError(message(err));
+      } finally {
+        retrying.current.delete(r.id);
+      }
+      return;
+    }
     const w = workflows?.find((x) => x.id === r.workflow_id);
     const key = seedKeyOf(w);
     const seed = r.resolved?.seed;
@@ -1994,6 +2080,23 @@ export function Create({
       )}
     </>
   );
+  // a code shot being written: its latest stills (the strip, one on the stage) and, with Stills first, its wait
+  const shownStills =
+    shown?.code && isActive(shown.status) && shown.code.stills?.length ? shown.code.stills : null;
+  const codeWaiting = !!shown?.code && isActive(shown.status) && shown.code.step === "wait";
+  const settingsButton = (
+    <button
+      type="button"
+      className="chip bevel grid w-9 place-items-center rounded-[10px] bg-s4 px-0 aria-expanded:bg-s5 aria-expanded:shadow-[inset_0_0_0_1px_var(--a2)]"
+      aria-label="All settings"
+      title="All settings"
+      aria-expanded={inspector}
+      aria-controls="create-settings"
+      onClick={() => setDrawer(!inspector)}
+    >
+      <SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden />
+    </button>
+  );
   const shownWorkflow =
     workflows?.find((w) => w.id === (shown?.workflow_id ?? shownTake?.made_with?.workflow_id)) ??
     workflow;
@@ -2010,7 +2113,7 @@ export function Create({
   const bypass = choiceBypass(groups, fields, raws);
   // the estimate follows Run on: the plan there and the last run on that host (under Auto, the host the plan picks)
   const plan = usePlan(
-    workflow && !blocked && !runOnOffline
+    workflow && !code && !blocked && !runOnOffline
       ? {
           workflow_id: workflow.id,
           inputs: formInputs,
@@ -2027,9 +2130,8 @@ export function Create({
   // docs/mock/ErrorStates.dc.html: the studio down (a1), no runner for the workflow's env (b1: the hosts now, else
   // the plan's reason), its model only on a drive not connected (f)
   const down = useHealth().down;
-  const noRunner = runOnOffline
-    ? null
-    : (runnerWhy(hosts, workflow?.env, runOn) ?? planWhy(plan.reason));
+  const noRunner =
+    runOnOffline || code ? null : (runnerWhy(hosts, workflow?.env, runOn) ?? planWhy(plan.reason));
   const drive = notDownloaded ? unpluggedDrive(modelList, workflow?.family) : null;
   // a song's time is per 30 s of it (2b: "≈ 2:30 per 30 s · 26.6 GB"), from this workflow's last take; music and
   // sound show the planned peak to one decimal, as the drawer's Memory
@@ -2095,7 +2197,14 @@ export function Create({
           // the kind tabs are a filter on what the chip offers
           workflows={workflows.filter((w) => kindOf(w) === kind)}
           current={workflow}
-          label={badge ?? (workflow ? workflowLabel : "Workflow")}
+          label={
+            badge ??
+            (code
+              ? ["Code", codeStyle?.title].filter(Boolean).join(" · ")
+              : workflow
+                ? workflowLabel
+                : "Workflow")
+          }
           onPick={switchTo}
           onChanged={(w) => onWorkflow(w, false)}
           onDeleted={(id) => {
@@ -2104,6 +2213,12 @@ export function Create({
           }}
           onError={setError}
           available={(w) => downloaded(modelList, w.family)}
+          // a code shot renders only on a code runner (owner, point 15): none up, greyed with why
+          why={(w) =>
+            isCode(w) && hosts && !hosts.some((h) => h.env === w.env && h.state !== "offline")
+              ? "No render runner"
+              : null
+          }
         />
       )}
       {/* a family with a voice-over and a dialogue template: the switch between them (docs/mock/CreateAudio.dc.html) */}
@@ -2128,7 +2243,8 @@ export function Create({
       )}
       <div className="grow" />
       {extra}
-      {workflow && (
+      {/* a code shot has no graph to edit: studio fills its render node */}
+      {workflow && !code && (
         <div
           role="group"
           aria-label="View"
@@ -2157,27 +2273,29 @@ export function Create({
   const cannot = (): string | null =>
     !workflow
       ? "no workflow"
-      : busy
-        ? "Generate is already sending"
-        : blocked
-          ? `${blocked} problem${blocked === 1 ? "" : "s"} in the graph`
-          : rules.length
-            ? `fix ${rules.length} problem${rules.length === 1 ? "" : "s"}`
-            : noVoice
-              ? "pick a voice first"
-              : badLine
-                ? `fix line ${badLine} first`
-                : down
-                  ? "Studio isn’t answering"
-                  : notDownloaded
-                    ? drive
-                      ? `On ${drive} · not connected · Models`
-                      : "not downloaded · Models"
-                    : runOnOffline
-                      ? `${runOn.label} is offline`
-                      : noRunner
-                        ? noRunner.key
-                        : null;
+      : code
+        ? "a code shot: use make_code_shot"
+        : busy
+          ? "Generate is already sending"
+          : blocked
+            ? `${blocked} problem${blocked === 1 ? "" : "s"} in the graph`
+            : rules.length
+              ? `fix ${rules.length} problem${rules.length === 1 ? "" : "s"}`
+              : noVoice
+                ? "pick a voice first"
+                : badLine
+                  ? `fix line ${badLine} first`
+                  : down
+                    ? "Studio isn’t answering"
+                    : notDownloaded
+                      ? drive
+                        ? `On ${drive} · not connected · Models`
+                        : "not downloaded · Models"
+                      : runOnOffline
+                        ? `${runOn.label} is offline`
+                        : noRunner
+                          ? noRunner.key
+                          : null;
   // what Run on's rows are greyed by: the chosen variants and the add-ons of the nodes that run
   const runOnPicks = chosenVariants(all, raws, modelList);
   const runOnNeeds = [
@@ -2290,7 +2408,7 @@ export function Create({
   });
   useScreenTools(tools);
 
-  if (view === "graph" && workflow)
+  if (view === "graph" && workflow && !code)
     return (
       <>
         <GraphView
@@ -2486,6 +2604,14 @@ export function Create({
                 })}
             </div>
           </div>
+        ) : shownStills ? (
+          <StillStage still={shownStills[Math.min(still, shownStills.length - 1)]} />
+        ) : empty && code ? (
+          codeStyle ? (
+            <StyleSample style={codeStyle} />
+          ) : (
+            <div className="grow" />
+          )
         ) : empty ? (
           <div className="flex flex-col items-center gap-2 pt-7 pb-1 text-center">
             <h1 className="m-0 font-display text-[40px] leading-[44px] font-bold tracking-[0.01em]">
@@ -2530,7 +2656,13 @@ export function Create({
             }
             onDrop={refField && intoRefs}
             onRetry={
-              shown?.status === "failed" && !shown.batch_id ? () => void retryRun(shown) : undefined
+              // a code shot retries only a failed render (its stored chunks kept); one that failed while written is
+              // made again from Create
+              shown?.status === "failed" &&
+              !shown.batch_id &&
+              (!shown.code || shown.code.step === "render")
+                ? () => void retryRun(shown)
+                : undefined
             }
             hostLabel={hostLabel}
             compare={
@@ -2588,12 +2720,19 @@ export function Create({
             paused={livePaused}
           />
         )}
+        {shownStills && (
+          <CodeStills
+            stills={shownStills}
+            current={Math.min(still, shownStills.length - 1)}
+            onPick={setStill}
+          />
+        )}
         {/* music and sound show the plan in the drawer (docs/mock/CreateMusicSound.dc.html frame 1) */}
         {shown && shownWorkflow && !["music", "sound"].includes(kindOf(shownWorkflow) ?? "") && (
           <ResolvedTexts run={shown} workflow={shownWorkflow} />
         )}
 
-        {!!items.length && (
+        {!!items.length && !(shownStills && items.length === 1) && (
           <div
             role="group"
             aria-label="Takes"
@@ -2802,464 +2941,497 @@ export function Create({
           </div>
         )}
 
-        <div
-          className={`flex shrink-0 flex-wrap items-stretch gap-2.5 ${empty ? "w-full max-w-[980px] self-center" : ""}`}
-        >
-          {kinds.length > 1 && (
-            <MediaSwitch
-              kinds={kinds}
-              kind={kind}
-              onPick={(m) => {
-                const id = workflows && workflowFor(workflows, runs ?? [], m, workflow?.id);
-                if (id) switchTo(id);
-              }}
+        {codeWaiting && shown ? (
+          <CodeWait
+            run={shown}
+            style={codeStyles?.find(
+              (x) => x.pack === shown.code!.style.pack && x.name === shown.code!.style.name,
+            )}
+            onDone={(r) => put(runsRef.current.map((x) => (x.id === r.id ? r : x)))}
+            onError={setError}
+          />
+        ) : code ? (
+          <div className="flex shrink-0 flex-wrap items-stretch gap-2.5">
+            {kinds.length > 1 && (
+              <MediaSwitch
+                kinds={kinds}
+                kind={kind}
+                onPick={(m) => {
+                  const id = workflows && workflowFor(workflows, runs ?? [], m, workflow?.id);
+                  if (id) switchTo(id);
+                }}
+              />
+            )}
+            <CodeComposer
+              style={codeStyle}
+              form={codeForm}
+              setForm={setCodeForm}
+              plan={codePlan}
+              host={codePlan?.plan?.host ? hostLabel(codePlan.plan.host) : undefined}
+              busy={busy}
+              queue={anyActive}
+              blocked={
+                down
+                  ? "Studio isn’t answering"
+                  : codeStylesError || (codeStyles?.length === 0 ? "No styles: Plugins" : null)
+              }
+              settings={settingsButton}
+              onSend={() => void sendCode()}
             />
-          )}
-          <form
-            onSubmit={generate}
-            onPaste={(e) => {
-              if (!e.defaultPrevented && intoRefs(e.clipboardData)) e.preventDefault();
-            }}
-            noValidate
-            aria-label="Composer"
-            className="panel flex min-w-0 flex-[1_1_520px] flex-col gap-3 bg-s2 px-4 py-3.5 [box-shadow:0_16px_40px_color-mix(in_srgb,var(--shd)_45%,transparent)]"
+          </div>
+        ) : (
+          <div
+            className={`flex shrink-0 flex-wrap items-stretch gap-2.5 ${empty ? "w-full max-w-[980px] self-center" : ""}`}
           >
-            {(refField ||
-              textFields.length > 0 ||
-              tiles.length > 0 ||
-              mediaFields.length > 0 ||
-              mediaRowFields.length > 0 ||
-              voiceFields.length > 0 ||
-              !!scriptField ||
-              paramCards.length > 0) && (
-              // the empty screen's big tiles: equal columns, so a tile that wraps keeps their width; the cards of a
-              // video or audio workflow too, one width per line however they wrap (alpha.2 item 16)
-              <div
-                // empty:hidden: a row whose tiles all render nothing (a song's, until the prompt has an @mention) takes
-                // no place and no gap (owner, 2026-11-27: "switch between audio, video etc make blank spaces")
-                className={`empty:hidden ${
-                  empty
-                    ? "grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2"
-                    : card
-                      ? "grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2 [&>*]:max-w-none [&>*]:min-w-0"
-                      : "flex flex-wrap items-center gap-2"
-                }`}
-              >
-                {scriptField && linesKey && (
-                  <CastTile
-                    cast={cast}
-                    label={fields.find((f) => f.key === linesKey)?.param.label ?? "Cast"}
-                    onVoice={setVoiceFor}
-                  />
-                )}
-                {voiceCtx &&
-                  voiceFields.map((f) => (
-                    <VoiceTile
+            {kinds.length > 1 && (
+              <MediaSwitch
+                kinds={kinds}
+                kind={kind}
+                onPick={(m) => {
+                  const id = workflows && workflowFor(workflows, runs ?? [], m, workflow?.id);
+                  if (id) switchTo(id);
+                }}
+              />
+            )}
+            <form
+              onSubmit={generate}
+              onPaste={(e) => {
+                if (!e.defaultPrevented && intoRefs(e.clipboardData)) e.preventDefault();
+              }}
+              noValidate
+              aria-label="Composer"
+              className="panel flex min-w-0 flex-[1_1_520px] flex-col gap-3 bg-s2 px-4 py-3.5 [box-shadow:0_16px_40px_color-mix(in_srgb,var(--shd)_45%,transparent)]"
+            >
+              {(refField ||
+                textFields.length > 0 ||
+                tiles.length > 0 ||
+                mediaFields.length > 0 ||
+                mediaRowFields.length > 0 ||
+                voiceFields.length > 0 ||
+                !!scriptField ||
+                paramCards.length > 0) && (
+                // the empty screen's big tiles: equal columns, so a tile that wraps keeps their width; the cards of a
+                // video or audio workflow too, one width per line however they wrap (alpha.2 item 16)
+                <div
+                  // empty:hidden: a row whose tiles all render nothing (a song's, until the prompt has an @mention) takes
+                  // no place and no gap (owner, 2026-11-27: "switch between audio, video etc make blank spaces")
+                  className={`empty:hidden ${
+                    empty
+                      ? "grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2"
+                      : card
+                        ? "grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2 [&>*]:max-w-none [&>*]:min-w-0"
+                        : "flex flex-wrap items-center gap-2"
+                  }`}
+                >
+                  {scriptField && linesKey && (
+                    <CastTile
+                      cast={cast}
+                      label={fields.find((f) => f.key === linesKey)?.param.label ?? "Cast"}
+                      onVoice={setVoiceFor}
+                    />
+                  )}
+                  {voiceCtx &&
+                    voiceFields.map((f) => (
+                      <VoiceTile
+                        key={f.key}
+                        f={f}
+                        raws={raws}
+                        onChange={(k, v) => change(k, v)}
+                        ctx={voiceCtx}
+                      />
+                    ))}
+                  {paramCards.map((f) => {
+                    const raw = raws[f.key] ?? toRaw(f.initial, f.param);
+                    const d = display(f, raw);
+                    return (
+                      <button
+                        key={f.key}
+                        type="button"
+                        className={tileClass("card")}
+                        onClick={() => show(f.key)}
+                      >
+                        <TileWords
+                          big="card"
+                          label={d.label}
+                          value={f.param.type === "seed" && raw === "" ? "Random" : d.value || "—"}
+                        />
+                      </button>
+                    );
+                  })}
+                  {mediaFields.map((f, i) => (
+                    <MediaTile
                       key={f.key}
                       f={f}
+                      fields={fields}
                       raws={raws}
-                      onChange={(k, v) => change(k, v)}
-                      ctx={voiceCtx}
+                      onChange={change}
+                      openerRef={i === 0 ? firstPicker : undefined}
+                      clearable={musical}
                     />
                   ))}
-                {paramCards.map((f) => {
-                  const raw = raws[f.key] ?? toRaw(f.initial, f.param);
-                  const d = display(f, raw);
-                  return (
-                    <button
-                      key={f.key}
-                      type="button"
-                      className={tileClass("card")}
-                      onClick={() => show(f.key)}
+                  {/* another model's tiles this one lacks, greyed in place (2b: Reference on MiniMax Music 3) */}
+                  {lacks.tiles.map((t) => (
+                    <span
+                      key={t.label}
+                      aria-disabled
+                      title={t.why}
+                      className="bevel flex min-h-12 cursor-not-allowed flex-col justify-center rounded-xl bg-s3 px-3 py-1.5 opacity-45"
                     >
-                      <TileWords
-                        big="card"
-                        label={d.label}
-                        value={f.param.type === "seed" && raw === "" ? "Random" : d.value || "—"}
-                      />
+                      <small className="mono text-[10px] text-t2">{t.label}</small>
+                      <b className="text-[13px] font-semibold text-t2">Drop one</b>
+                    </span>
+                  ))}
+                  {/* Match a video (frame 4): Sound's video workflow (MMAudio) with its video picker open */}
+                  {matchVideo && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        pickOnOpen.current = true;
+                        switchTo(matchVideo.id);
+                      }}
+                      className="bevel flex min-h-12 flex-col justify-center rounded-xl bg-s3 px-3 py-1.5 text-left"
+                    >
+                      <small className="mono text-[10px] text-t2">Match a video</small>
+                      <b className="text-[13px] font-semibold">Pick a take</b>
                     </button>
-                  );
-                })}
-                {mediaFields.map((f, i) => (
-                  <MediaTile
-                    key={f.key}
-                    f={f}
-                    fields={fields}
-                    raws={raws}
-                    onChange={change}
-                    openerRef={i === 0 ? firstPicker : undefined}
-                    clearable={musical}
+                  )}
+                  {spanField && (
+                    <SpanTile
+                      f={spanField}
+                      raws={raws}
+                      onOpen={() => {
+                        setSourceView(true);
+                        document
+                          .querySelector(
+                            `[aria-labelledby="sec-g${groups?.findIndex((g) => g.fields.includes(spanField)) ?? -1}"]`,
+                          )
+                          ?.scrollIntoView({ block: "nearest" });
+                      }}
+                    />
+                  )}
+                  {!empty && refsAndMentions}
+                  {mediaRowFields.map((f) => (
+                    <MediaRows
+                      key={f.key}
+                      f={f}
+                      raw={raws[f.key]}
+                      error={errors[f.key]}
+                      onChange={change}
+                      compact
+                    />
+                  ))}
+                  <QuickTiles
+                    tiles={tiles}
+                    chosen={looksChosen}
+                    mentioned={handles.length}
+                    onElements={() => setElementsOpen(true)}
+                    onLook={empty ? setInlineGroup : setLookGroup}
+                    open={empty ? openGroup : undefined}
+                    card={card}
                   />
-                ))}
-                {/* another model's tiles this one lacks, greyed in place (2b: Reference on MiniMax Music 3) */}
-                {lacks.tiles.map((t) => (
-                  <span
-                    key={t.label}
-                    aria-disabled
-                    title={t.why}
-                    className="bevel flex min-h-12 cursor-not-allowed flex-col justify-center rounded-xl bg-s3 px-3 py-1.5 opacity-45"
-                  >
-                    <small className="mono text-[10px] text-t2">{t.label}</small>
-                    <b className="text-[13px] font-semibold text-t2">Drop one</b>
-                  </span>
-                ))}
-                {/* Match a video (frame 4): Sound's video workflow (MMAudio) with its video picker open */}
-                {matchVideo && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      pickOnOpen.current = true;
-                      switchTo(matchVideo.id);
-                    }}
-                    className="bevel flex min-h-12 flex-col justify-center rounded-xl bg-s3 px-3 py-1.5 text-left"
-                  >
-                    <small className="mono text-[10px] text-t2">Match a video</small>
-                    <b className="text-[13px] font-semibold">Pick a take</b>
-                  </button>
-                )}
-                {spanField && (
-                  <SpanTile
-                    f={spanField}
-                    raws={raws}
-                    onOpen={() => {
-                      setSourceView(true);
-                      document
-                        .querySelector(
-                          `[aria-labelledby="sec-g${groups?.findIndex((g) => g.fields.includes(spanField)) ?? -1}"]`,
-                        )
-                        ?.scrollIntoView({ block: "nearest" });
-                    }}
-                  />
-                )}
-                {!empty && refsAndMentions}
-                {mediaRowFields.map((f) => (
-                  <MediaRows
-                    key={f.key}
-                    f={f}
-                    raw={raws[f.key]}
-                    error={errors[f.key]}
-                    onChange={change}
-                    compact
-                  />
-                ))}
-                <QuickTiles
-                  tiles={tiles}
-                  chosen={looksChosen}
-                  mentioned={handles.length}
-                  onElements={() => setElementsOpen(true)}
-                  onLook={empty ? setInlineGroup : setLookGroup}
-                  open={empty ? openGroup : undefined}
-                  card={card}
-                />
-              </div>
-            )}
-            {scriptField && (
-              <ScriptEditor
-                f={scriptField}
-                value={script}
-                onChange={(v) => change(scriptField.key, v)}
-                errors={lineErrors}
-                cast={cast}
-                onVoice={setVoiceFor}
-              />
-            )}
-            <TextFields
-              fields={(layout ? fields.filter((f) => layout.text.includes(f)) : fields).filter(
-                (f) => !f.param.script && f !== lyricsAll,
+                </div>
               )}
-              raws={raws}
-              errors={errors}
-              onChange={change}
-              spoken={audio && !musical}
-              kind={musical ? (kind as "music" | "sound") : undefined}
-            />
-            {lyricsAll && (
-              <LyricsBox
-                id={idOf(lyricsAll.key)}
-                label={lyricsAll.param.label ?? lyricsAll.param.name}
-                tags={lyricsAll.param.tags ?? []}
-                value={String(raws[lyricsAll.key] ?? toRaw(lyricsAll.initial, lyricsAll.param))}
-                onChange={(v) => change(lyricsAll.key, v)}
-                hidden={!fields.includes(lyricsAll)}
-                error={errors[lyricsAll.key]}
-                instrumental={
-                  instrumental && {
-                    on: instrumentalOn,
-                    set: (on) => change(instrumental.key, on),
+              {scriptField && (
+                <ScriptEditor
+                  f={scriptField}
+                  value={script}
+                  onChange={(v) => change(scriptField.key, v)}
+                  errors={lineErrors}
+                  cast={cast}
+                  onVoice={setVoiceFor}
+                />
+              )}
+              <TextFields
+                fields={(layout ? fields.filter((f) => layout.text.includes(f)) : fields).filter(
+                  (f) => !f.param.script && f !== lyricsAll,
+                )}
+                raws={raws}
+                errors={errors}
+                onChange={change}
+                spoken={audio && !musical}
+                kind={musical ? (kind as "music" | "sound") : undefined}
+              />
+              {lyricsAll && (
+                <LyricsBox
+                  id={idOf(lyricsAll.key)}
+                  label={lyricsAll.param.label ?? lyricsAll.param.name}
+                  tags={lyricsAll.param.tags ?? []}
+                  value={String(raws[lyricsAll.key] ?? toRaw(lyricsAll.initial, lyricsAll.param))}
+                  onChange={(v) => change(lyricsAll.key, v)}
+                  hidden={!fields.includes(lyricsAll)}
+                  error={errors[lyricsAll.key]}
+                  instrumental={
+                    instrumental && {
+                      on: instrumentalOn,
+                      set: (on) => change(instrumental.key, on),
+                    }
                   }
-                }
-              />
-            )}
-            {/* a short text on the composer (Avoid, frame 4) */}
-            {shortTexts.map((f) => (
-              <input
-                key={f.key}
-                id={idOf(f.key)}
-                aria-label={f.param.label ?? f.param.name}
-                placeholder={f.param.label ?? f.param.name}
-                maxLength={f.param.max}
-                value={String(raws[f.key] ?? toRaw(f.initial, f.param))}
-                onChange={(e) => change(f.key, e.target.value)}
-                className="h-8 border-0 border-t border-s4 bg-transparent text-[13px] text-t1 outline-0 placeholder:text-t2"
-              />
-            ))}
-            {note && (
-              <p
-                role={preview?.errors.length ? "alert" : "status"}
-                className={`mono m-0 text-[12px] whitespace-pre-line ${preview?.errors.length ? "text-bad" : "text-t2"}`}
-              >
-                {note}
-              </p>
-            )}
-            {reuseNote && (
-              <p role="status" className="m-0 text-[12px] text-t2">
-                {reuseNote}
-              </p>
-            )}
-            {runNote && (
-              <p
-                role="status"
-                className="m-0 flex items-center gap-2 self-start rounded-[10px] bg-s4 px-2.5 py-1.5 text-[12px]"
-              >
-                <InfoIcon size={14} aria-hidden />
-                {runNote}
-              </p>
-            )}
-            {blocked > 0 && (
-              <p role="status" className="text-[12px] text-bad">
-                This workflow has {blocked} problem{blocked === 1 ? "" : "s"}: open Graph to fix{" "}
-                {blocked === 1 ? "it" : "them"}.
-              </p>
-            )}
-            {fields.some((f) => f.param.type !== "text" && errors[f.key]) && (
-              <ErrorNote>Some settings are not valid: see the Inspector.</ErrorNote>
-            )}
-            {/* why Generate is greyed, as a line (ErrorStates b1, f); the banner says the studio's own */}
-            {!down && drive ? (
-              <p role="status" className="why">
-                <TriangleAlert size={14} aria-hidden />
-                <span>
-                  On {drive} · not connected ·{" "}
-                  <Link href="/models" className="text-t1">
-                    Models
-                  </Link>
-                </span>
-              </p>
-            ) : (
-              !down &&
-              !notDownloaded &&
-              noRunner && (
+                />
+              )}
+              {/* a short text on the composer (Avoid, frame 4) */}
+              {shortTexts.map((f) => (
+                <input
+                  key={f.key}
+                  id={idOf(f.key)}
+                  aria-label={f.param.label ?? f.param.name}
+                  placeholder={f.param.label ?? f.param.name}
+                  maxLength={f.param.max}
+                  value={String(raws[f.key] ?? toRaw(f.initial, f.param))}
+                  onChange={(e) => change(f.key, e.target.value)}
+                  className="h-8 border-0 border-t border-s4 bg-transparent text-[13px] text-t1 outline-0 placeholder:text-t2"
+                />
+              ))}
+              {note && (
+                <p
+                  role={preview?.errors.length ? "alert" : "status"}
+                  className={`mono m-0 text-[12px] whitespace-pre-line ${preview?.errors.length ? "text-bad" : "text-t2"}`}
+                >
+                  {note}
+                </p>
+              )}
+              {reuseNote && (
+                <p role="status" className="m-0 text-[12px] text-t2">
+                  {reuseNote}
+                </p>
+              )}
+              {runNote && (
+                <p
+                  role="status"
+                  className="m-0 flex items-center gap-2 self-start rounded-[10px] bg-s4 px-2.5 py-1.5 text-[12px]"
+                >
+                  <InfoIcon size={14} aria-hidden />
+                  {runNote}
+                </p>
+              )}
+              {blocked > 0 && (
+                <p role="status" className="text-[12px] text-bad">
+                  This workflow has {blocked} problem{blocked === 1 ? "" : "s"}: open Graph to fix{" "}
+                  {blocked === 1 ? "it" : "them"}.
+                </p>
+              )}
+              {fields.some((f) => f.param.type !== "text" && errors[f.key]) && (
+                <ErrorNote>Some settings are not valid: see the Inspector.</ErrorNote>
+              )}
+              {/* why Generate is greyed, as a line (ErrorStates b1, f); the banner says the studio's own */}
+              {!down && drive ? (
                 <p role="status" className="why">
                   <TriangleAlert size={14} aria-hidden />
-                  {noRunner.line}
+                  <span>
+                    On {drive} · not connected ·{" "}
+                    <Link href="/models" className="text-t1">
+                      Models
+                    </Link>
+                  </span>
                 </p>
-              )
-            )}
-            <div className="flex flex-wrap items-center gap-2">
-              {empty && refsAndMentions}
-              {plusAt && (
-                <>
-                  {/* the first tile that opens a picker: the first frame, the source video or the audio */}
-                  {(refField || firstFrameIn || mediaFields.length > 0) && (
+              ) : (
+                !down &&
+                !notDownloaded &&
+                noRunner && (
+                  <p role="status" className="why">
+                    <TriangleAlert size={14} aria-hidden />
+                    {noRunner.line}
+                  </p>
+                )
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {empty && refsAndMentions}
+                {plusAt && (
+                  <>
+                    {/* the first tile that opens a picker: the first frame, the source video or the audio */}
+                    {(refField || firstFrameIn || mediaFields.length > 0) && (
+                      <button
+                        type="button"
+                        className="chip bevel rounded-[10px] bg-s4"
+                        aria-label="Add image, video or audio"
+                        onClick={() => firstPicker.current?.()}
+                      >
+                        <Plus size={14} aria-hidden />
+                      </button>
+                    )}
+                    {textFields[0] && (
+                      <button
+                        type="button"
+                        className="chip bevel rounded-[10px] bg-s4"
+                        aria-label="Insert element"
+                        onClick={() => setElementsOpen(true)}
+                      >
+                        <AtSign size={14} aria-hidden />
+                      </button>
+                    )}
+                  </>
+                )}
+                {scriptField && (
+                  <button
+                    type="button"
+                    className="chip bevel rounded-[10px] bg-s4"
+                    aria-label="Insert element"
+                    onClick={() => setElementsOpen(true)}
+                  >
+                    <AtSign size={14} aria-hidden />
+                  </button>
+                )}
+                <Chips
+                  fields={fields}
+                  raws={raws}
+                  onChange={change}
+                  show={show}
+                  compact={video || audio}
+                  toggles={toggles}
+                  models={chipModels}
+                  family={familyName}
+                  spoken={audio}
+                  kindModels={kindModels}
+                  values={valueChips}
+                  autoTexts={autoTexts}
+                  groups={chipGroups}
+                  greyed={lacks.chips}
+                  off={offChips}
+                  versions={(f, o) => versionRow(modelList, runOn, f, o, allNeeds)}
+                  blocks={blocks}
+                  valueBlocks={valueBlocks}
+                  stage1={stage1}
+                  runOn={
+                    <RunOnChip
+                      list={machineList}
+                      chosen={runOn}
+                      env={workflow?.env}
+                      picks={runOnPicks}
+                      needs={runOnNeeds}
+                      why={noRunner?.line}
+                      onPick={(h) => {
+                        setRunOnHost(h);
+                        setRunNote("");
+                      }}
+                    />
+                  }
+                />
+                {/* the shown take's sample rate (docs/mock/CreateAudio.dc.html: "24 kHz"; none before a take) */}
+                {audio && !musical && rateTake?.audio?.sample_rate && (
+                  <span className="chip bevel rounded-[10px] bg-s4">
+                    {+(rateTake.audio.sample_rate / 1000).toFixed(1)} kHz
+                  </span>
+                )}
+                {seedField && (
+                  <div
+                    role="group"
+                    aria-label={several ? "How many variations" : "Seeds to queue"}
+                    className="bevel flex h-9 items-center rounded-[10px] bg-s4 text-[13px] font-medium"
+                  >
+                    {several && <span className="pl-3 text-t2">Variations</span>}
                     <button
                       type="button"
-                      className="chip bevel rounded-[10px] bg-s4"
-                      aria-label="Add image, video or audio"
-                      onClick={() => firstPicker.current?.()}
+                      aria-label="Fewer seeds"
+                      disabled={count <= 1}
+                      onClick={() => setCount((n) => n - 1)}
+                      className="grid size-9 place-items-center rounded-[10px] disabled:text-t2 disabled:opacity-60"
+                    >
+                      <Minus size={14} aria-hidden />
+                    </button>
+                    <span className="mono" aria-live="polite">
+                      {count} / {maxCount}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="More seeds"
+                      disabled={count >= maxCount}
+                      onClick={() => setCount((n) => n + 1)}
+                      className="grid size-9 place-items-center rounded-[10px] disabled:text-t2 disabled:opacity-60"
                     >
                       <Plus size={14} aria-hidden />
                     </button>
-                  )}
-                  {textFields[0] && (
-                    <button
-                      type="button"
-                      className="chip bevel rounded-[10px] bg-s4"
-                      aria-label="Insert element"
-                      onClick={() => setElementsOpen(true)}
-                    >
-                      <AtSign size={14} aria-hidden />
-                    </button>
-                  )}
-                </>
-              )}
-              {scriptField && (
-                <button
-                  type="button"
-                  className="chip bevel rounded-[10px] bg-s4"
-                  aria-label="Insert element"
-                  onClick={() => setElementsOpen(true)}
-                >
-                  <AtSign size={14} aria-hidden />
-                </button>
-              )}
-              <Chips
-                fields={fields}
-                raws={raws}
-                onChange={change}
-                show={show}
-                compact={video || audio}
-                toggles={toggles}
-                models={chipModels}
-                family={familyName}
-                spoken={audio}
-                kindModels={kindModels}
-                values={valueChips}
-                autoTexts={autoTexts}
-                groups={chipGroups}
-                greyed={lacks.chips}
-                off={offChips}
-                versions={(f, o) => versionRow(modelList, runOn, f, o, allNeeds)}
-                blocks={blocks}
-                valueBlocks={valueBlocks}
-                stage1={stage1}
-                runOn={
-                  <RunOnChip
-                    list={machineList}
-                    chosen={runOn}
-                    env={workflow?.env}
-                    picks={runOnPicks}
-                    needs={runOnNeeds}
-                    why={noRunner?.line}
-                    onPick={(h) => {
-                      setRunOnHost(h);
-                      setRunNote("");
-                    }}
-                  />
-                }
-              />
-              {/* the shown take's sample rate (docs/mock/CreateAudio.dc.html: "24 kHz"; none before a take) */}
-              {audio && !musical && rateTake?.audio?.sample_rate && (
-                <span className="chip bevel rounded-[10px] bg-s4">
-                  {+(rateTake.audio.sample_rate / 1000).toFixed(1)} kHz
-                </span>
-              )}
-              {seedField && (
-                <div
-                  role="group"
-                  aria-label={several ? "How many variations" : "Seeds to queue"}
-                  className="bevel flex h-9 items-center rounded-[10px] bg-s4 text-[13px] font-medium"
-                >
-                  {several && <span className="pl-3 text-t2">Variations</span>}
-                  <button
-                    type="button"
-                    aria-label="Fewer seeds"
-                    disabled={count <= 1}
-                    onClick={() => setCount((n) => n - 1)}
-                    className="grid size-9 place-items-center rounded-[10px] disabled:text-t2 disabled:opacity-60"
-                  >
-                    <Minus size={14} aria-hidden />
-                  </button>
-                  <span className="mono" aria-live="polite">
-                    {count} / {maxCount}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="More seeds"
-                    disabled={count >= maxCount}
-                    onClick={() => setCount((n) => n + 1)}
-                    className="grid size-9 place-items-center rounded-[10px] disabled:text-t2 disabled:opacity-60"
-                  >
-                    <Plus size={14} aria-hidden />
-                  </button>
-                </div>
-              )}
-              <button
-                type="button"
-                className="chip bevel grid w-9 place-items-center rounded-[10px] bg-s4 px-0 aria-expanded:bg-s5 aria-expanded:shadow-[inset_0_0_0_1px_var(--a2)]"
-                aria-label="All settings"
-                title="All settings"
-                aria-expanded={inspector}
-                aria-controls="create-settings"
-                onClick={() => setDrawer(!inspector)}
-              >
-                <SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden />
-              </button>
-              {/* the Seeds stepper sits with the chips, Generate at the end, bottom right even when the row wraps
+                  </div>
+                )}
+                {settingsButton}
+                {/* the Seeds stepper sits with the chips, Generate at the end, bottom right even when the row wraps
                   (docs/mock/Direct.dc.html) */}
-              <button
-                type="submit"
-                title="Generate (⌘ or Ctrl + Enter)"
-                // a video workflow's key is the second accent (docs/mock/TextToVideo.dc.html)
-                className={`key ml-auto flex h-14 flex-col items-center justify-center gap-px px-6 ${video || audio ? "bg-a2 text-[var(--on2)]" : ""}`}
-                disabled={
-                  !workflow ||
-                  busy ||
-                  blocked > 0 ||
-                  // a broken rule: its line says why (docs/mock/H3Options.dc.html frames 4 and 6)
-                  rules.length > 0 ||
-                  noVoice ||
-                  badLine > 0 ||
-                  notDownloaded ||
-                  runOnOffline ||
-                  !!noRunner ||
-                  down ||
-                  noPrompt ||
-                  !!heldBlock
-                }
-              >
-                <span className="text-sm">
-                  {busy
-                    ? "Sending…"
-                    : notDownloaded
-                      ? drive
-                        ? "Generate"
-                        : "Not downloaded"
-                      : blocked
-                        ? `${blocked} problem${blocked === 1 ? "" : "s"}`
-                        : noVoice
-                          ? "Pick a voice"
-                          : badLine || down || noRunner
-                            ? "Generate"
-                            : noPrompt && rules.length === 0 && !runOnOffline && !heldBlock
-                              ? "Write a prompt"
-                              : anyActive
-                                ? "Add to queue"
-                                : "Generate"}
-                </span>
-                {badLine > 0 && !busy ? (
-                  <span className="mono text-[11px] font-medium">Fix line {badLine} first</span>
-                ) : rules.length > 0 && !busy ? (
-                  <span className="mono text-[11px] font-medium">
-                    fix {rules.length} problem{rules.length === 1 ? "" : "s"}
+                <button
+                  type="submit"
+                  title="Generate (⌘ or Ctrl + Enter)"
+                  // a video workflow's key is the second accent (docs/mock/TextToVideo.dc.html)
+                  className={`key ml-auto flex h-14 flex-col items-center justify-center gap-px px-6 ${video || audio ? "bg-a2 text-[var(--on2)]" : ""}`}
+                  disabled={
+                    !workflow ||
+                    busy ||
+                    blocked > 0 ||
+                    // a broken rule: its line says why (docs/mock/H3Options.dc.html frames 4 and 6)
+                    rules.length > 0 ||
+                    noVoice ||
+                    badLine > 0 ||
+                    notDownloaded ||
+                    runOnOffline ||
+                    !!noRunner ||
+                    down ||
+                    noPrompt ||
+                    !!heldBlock
+                  }
+                >
+                  <span className="text-sm">
+                    {busy
+                      ? "Sending…"
+                      : notDownloaded
+                        ? drive
+                          ? "Generate"
+                          : "Not downloaded"
+                        : blocked
+                          ? `${blocked} problem${blocked === 1 ? "" : "s"}`
+                          : noVoice
+                            ? "Pick a voice"
+                            : badLine || down || noRunner
+                              ? "Generate"
+                              : noPrompt && rules.length === 0 && !runOnOffline && !heldBlock
+                                ? "Write a prompt"
+                                : anyActive
+                                  ? "Add to queue"
+                                  : "Generate"}
                   </span>
-                ) : heldBlock && !busy && !runOnOffline ? (
-                  <span className="mono text-[11px] font-medium">{heldBlock}</span>
-                ) : down && !busy ? (
-                  // ErrorStates a1, f, b1: why the key is greyed
-                  <span className="mono text-[11px] font-medium">Studio isn’t answering</span>
-                ) : drive && !busy ? (
-                  <span className="mono text-[11px] font-medium">On {drive} · not connected</span>
-                ) : noRunner && !busy && !notDownloaded ? (
-                  <span className="mono text-[11px] font-medium">{noRunner.key}</span>
-                ) : runOnOffline && !busy ? (
-                  <span className="mono text-[11px] font-medium">{runOn.label} is offline</span>
-                ) : pinned && !busy ? (
-                  <span className="mono text-[11px] font-medium" title={`The queued run ${pinned}`}>
-                    {pinned}
-                  </span>
-                ) : wholeClip && !busy ? (
-                  // a retake runs over the whole source clip, whatever the span (docs/mock/VideoSource.dc.html)
-                  <span className="mono text-[11px] font-medium">{wholeClip}</span>
-                ) : (
-                  estimate &&
-                  !busy && (
+                  {badLine > 0 && !busy ? (
+                    <span className="mono text-[11px] font-medium">Fix line {badLine} first</span>
+                  ) : rules.length > 0 && !busy ? (
+                    <span className="mono text-[11px] font-medium">
+                      fix {rules.length} problem{rules.length === 1 ? "" : "s"}
+                    </span>
+                  ) : heldBlock && !busy && !runOnOffline ? (
+                    <span className="mono text-[11px] font-medium">{heldBlock}</span>
+                  ) : down && !busy ? (
+                    // ErrorStates a1, f, b1: why the key is greyed
+                    <span className="mono text-[11px] font-medium">Studio isn’t answering</span>
+                  ) : drive && !busy ? (
+                    <span className="mono text-[11px] font-medium">On {drive} · not connected</span>
+                  ) : noRunner && !busy && !notDownloaded ? (
+                    <span className="mono text-[11px] font-medium">{noRunner.key}</span>
+                  ) : runOnOffline && !busy ? (
+                    <span className="mono text-[11px] font-medium">{runOn.label} is offline</span>
+                  ) : pinned && !busy ? (
                     <span
                       className="mono text-[11px] font-medium"
-                      title={[
-                        took != null && `The last run of this workflow took ${clock(took)}`,
-                        plan.gb != null && `Planned peak ${plan.gb} GB`,
-                      ]
-                        .filter(Boolean)
-                        .join("; ")}
+                      title={`The queued run ${pinned}`}
                     >
-                      {estimate}
+                      {pinned}
                     </span>
-                  )
-                )}
-              </button>
-            </div>
-          </form>
-        </div>
+                  ) : wholeClip && !busy ? (
+                    // a retake runs over the whole source clip, whatever the span (docs/mock/VideoSource.dc.html)
+                    <span className="mono text-[11px] font-medium">{wholeClip}</span>
+                  ) : (
+                    estimate &&
+                    !busy && (
+                      <span
+                        className="mono text-[11px] font-medium"
+                        title={[
+                          took != null && `The last run of this workflow took ${clock(took)}`,
+                          plan.gb != null && `Planned peak ${plan.gb} GB`,
+                        ]
+                          .filter(Boolean)
+                          .join("; ")}
+                      >
+                        {estimate}
+                      </span>
+                    )
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
         {empty && openGroup && current && (
           <LooksSection
             group={openGroup}
@@ -3300,46 +3472,58 @@ export function Create({
         <aside
           id="create-settings"
           aria-label="Inspector"
-          className="aside m-3.5 flex flex-[1_1_320px] flex-col gap-[22px] px-[18px] pt-4 pb-6 md:ml-0"
+          // a code shot's Inspector (Made with, Style, Options, Text, Advanced) scrolls in itself past the window
+          className={`aside m-3.5 flex flex-[1_1_320px] flex-col gap-[22px] px-[18px] pt-4 pb-6 md:ml-0 ${code ? "min-h-0 overflow-y-auto" : ""}`}
         >
-          <Inspector
-            groups={
-              musical
-                ? // what the composer already holds (the lyrics, Instrumental, Avoid) is not repeated here
-                  groups
-                    ?.map((g) => ({
-                      ...g,
-                      fields: g.fields.filter(
-                        (f) => !shortTexts.includes(f) && f !== instrumental && f !== lyricsAll,
-                      ),
-                    }))
-                    .filter((g) => g.fields.length || g.choices?.length)
-                : groups
-            }
-            resolved={shown?.workflow_id === workflow?.id ? shown?.resolved?.params : undefined}
-            presets={workflow?.studio?.presets}
-            presetOrder={presetNames(workflow?.studio)}
-            presetHelp={presetHelp(workflow?.studio, all, raws)}
-            presetScope={all}
-            fields={fields}
-            raws={raws}
-            errors={errors}
-            onChange={change}
-            open={openKey}
-            setOpen={setOpenKey}
-            uploads={uploads}
-            compact={video}
-            grid={grid}
-            stage1={stage1}
-            familyTitle={
-              palette?.groups.find((g) => g.family === workflow?.family)?.title ??
-              (workflow?.source === "mine" ? undefined : workflow?.title)
-            }
-            voice={audio ? voiceCtx : undefined}
-            blocks={blocks}
-            valueBlocks={valueBlocks}
-            addonOwner={modelList?.models.find((m) => m.family === workflow?.family)?.title}
-          />
+          {code ? (
+            <CodeInspector
+              styles={codeStyles}
+              style={codeStyle}
+              form={codeForm}
+              setForm={setCodeForm}
+              take={shownTake}
+              hostLabel={hostLabel}
+            />
+          ) : (
+            <Inspector
+              groups={
+                musical
+                  ? // what the composer already holds (the lyrics, Instrumental, Avoid) is not repeated here
+                    groups
+                      ?.map((g) => ({
+                        ...g,
+                        fields: g.fields.filter(
+                          (f) => !shortTexts.includes(f) && f !== instrumental && f !== lyricsAll,
+                        ),
+                      }))
+                      .filter((g) => g.fields.length || g.choices?.length)
+                  : groups
+              }
+              resolved={shown?.workflow_id === workflow?.id ? shown?.resolved?.params : undefined}
+              presets={workflow?.studio?.presets}
+              presetOrder={presetNames(workflow?.studio)}
+              presetHelp={presetHelp(workflow?.studio, all, raws)}
+              presetScope={all}
+              fields={fields}
+              raws={raws}
+              errors={errors}
+              onChange={change}
+              open={openKey}
+              setOpen={setOpenKey}
+              uploads={uploads}
+              compact={video}
+              grid={grid}
+              stage1={stage1}
+              familyTitle={
+                palette?.groups.find((g) => g.family === workflow?.family)?.title ??
+                (workflow?.source === "mine" ? undefined : workflow?.title)
+              }
+              voice={audio ? voiceCtx : undefined}
+              blocks={blocks}
+              valueBlocks={valueBlocks}
+              addonOwner={modelList?.models.find((m) => m.family === workflow?.family)?.title}
+            />
+          )}
           {audio && !musical && <SpeechOutput take={rateTake} text={texts[0] ?? ""} />}
           {musical && (
             <SoundOutput
@@ -3480,7 +3664,8 @@ function Stage({
   const said = node ? `Running ${node}` : label;
   return (
     <div
-      className={`panel relative min-h-[400px] grow bg-inset ${over ? "outline-2 -outline-offset-4 outline-a1 outline-dashed" : ""}`}
+      // a code shot's stage is 300 px at least (docs/mock/CodeShots.dc.html frame 4: its strips and composer fit 900)
+      className={`panel relative ${run?.code || take?.code ? "min-h-[300px]" : "min-h-[400px]"} grow bg-inset ${over ? "outline-2 -outline-offset-4 outline-a1 outline-dashed" : ""}`}
       onContextMenu={onMenu}
       onDragOver={(e) => {
         if (!onDrop || !carriesImage(e.dataTransfer)) return;
@@ -3522,8 +3707,9 @@ function Stage({
               </span>
             )}
             <span
-              className={`mono rounded-lg bg-s2/90 px-2.5 py-1.5 text-[12px] ${run?.status === "failed" ? "text-bad" : ""}`}
+              className={`mono flex items-center gap-2 rounded-lg bg-s2/90 px-2.5 py-1.5 text-[12px] ${run?.status === "failed" ? "text-bad" : ""}`}
             >
+              {take?.code && <CodeMark />}
               {label}
               {took && (
                 <span className="text-t2" title="Render time (start to file)">
@@ -3766,57 +3952,74 @@ function RunStrip({
           {wait.line}
         </span>
       )}
-      {segments(workflow, run, track).map((s) =>
-        s.state === "done" ? (
-          <span key={s.key} className="step">
-            <Check size={14} strokeWidth={2.5} className="text-a1" aria-label="done" />
-            {s.title}
-            {s.seconds != null && (
-              <span className="mono text-t2">
-                {s.seconds >= 60 ? clock(s.seconds) : `${s.seconds.toFixed(1)} s`}
-              </span>
-            )}
-          </span>
-        ) : s.state === "active" && p ? (
-          <span
-            key={s.key}
-            className="step gap-2.5 border border-s5 bg-s2 font-medium"
-            aria-current="step"
-          >
-            {s.bar ? s.title : `${s.title}…`}
-            {s.bar && (
-              <>
-                <span
-                  role="progressbar"
-                  aria-label={`${s.title} progress`}
-                  aria-valuemin={0}
-                  aria-valuemax={p.of}
-                  aria-valuenow={p.step}
-                  className="block h-1 w-[120px] rounded-[2px] bg-s5"
-                >
+      {segments(workflow, run, track)
+        // a code shot's steps are its four phases (docs/mock/CodeShots.dc.html frames 2-4): no Saving
+        .filter((s) => !run.code || s.key !== SAVING)
+        .map((s) =>
+          run.code && s.state === "active" && run.code.step === "wait" ? (
+            <span key={s.key} className="step wait" aria-current="step">
+              {codeStepText(run, s.title, "")}
+            </span>
+          ) : run.code && s.state === "done" && s.key.endsWith(":fix") && run.code.round > 0 ? (
+            <span key={s.key} className="step">
+              <Check size={14} strokeWidth={2.5} className="text-a1" aria-label="done" />
+              {s.title}
+              <span className="mono text-t2">{run.code.round} / 3</span>
+            </span>
+          ) : s.state === "done" ? (
+            <span key={s.key} className="step">
+              <Check size={14} strokeWidth={2.5} className="text-a1" aria-label="done" />
+              {s.title}
+              {s.seconds != null && (
+                <span className="mono text-t2">
+                  {s.seconds >= 60 ? clock(s.seconds) : `${s.seconds.toFixed(1)} s`}
+                </span>
+              )}
+            </span>
+          ) : s.state === "active" && p ? (
+            <span
+              key={s.key}
+              className="step gap-2.5 border border-s5 bg-s2 font-medium"
+              aria-current="step"
+            >
+              {run.code
+                ? codeStepText(run, s.title, s.key.split(":")[1] ?? "")
+                : s.bar
+                  ? s.title
+                  : `${s.title}…`}
+              {s.bar && (
+                <>
                   <span
-                    className="block h-1 rounded-[2px] bg-a1 transition-[width]"
-                    style={{ width: `${fraction(run) * 100}%` }}
-                  />
-                </span>
-                <span className="mono font-normal">
-                  {p.step} / {p.of}
-                </span>
-              </>
-            )}
-          </span>
-        ) : (
-          <span
-            key={s.key}
-            className={`step text-t2 ${s.state === "stopped" || s.state === "bypassed" ? "line-through" : ""}`}
-          >
-            {s.title}
-            {s.state === "pending" && s.steps != null && (
-              <span className="mono">{s.steps} steps</span>
-            )}
-          </span>
-        ),
-      )}
+                    role="progressbar"
+                    aria-label={`${s.title} progress`}
+                    aria-valuemin={0}
+                    aria-valuemax={p.of}
+                    aria-valuenow={p.step}
+                    className="block h-1 w-[120px] rounded-[2px] bg-s5"
+                  >
+                    <span
+                      className="block h-1 rounded-[2px] bg-a1 transition-[width]"
+                      style={{ width: `${fraction(run) * 100}%` }}
+                    />
+                  </span>
+                  <span className="mono font-normal">
+                    {p.step} / {p.of}
+                  </span>
+                </>
+              )}
+            </span>
+          ) : (
+            <span
+              key={s.key}
+              className={`step text-t2 ${s.state === "stopped" || s.state === "bypassed" ? "line-through" : ""}`}
+            >
+              {s.title}
+              {s.state === "pending" && s.steps != null && (
+                <span className="mono">{s.steps} steps</span>
+              )}
+            </span>
+          ),
+        )}
       <div className="grow" />
       {paused && !down && isActive(run.status) && (
         <button
@@ -3830,7 +4033,9 @@ function RunStrip({
           Live updates paused · retrying
         </button>
       )}
-      {etaText(run) && <span className="mono text-t2">{etaText(run)}</span>}
+      {run.code
+        ? codeRunLine(run) && <span className="mono text-t2">{codeRunLine(run)}</span>
+        : etaText(run) && <span className="mono text-t2">{etaText(run)}</span>}
       {isActive(run.status) && (
         <button
           type="button"
@@ -3932,7 +4137,12 @@ function TakeTile({
         }`}
         style={{ background: "linear-gradient(160deg, var(--s4), var(--s2))" }}
       >
-        <Thumb take={take} badge={false} className="absolute inset-0 size-full opacity-60" imgClassName="size-full object-contain" />
+        <Thumb
+          take={take}
+          badge={false}
+          className="absolute inset-0 size-full opacity-60"
+          imgClassName="size-full object-contain"
+        />
         <span className="relative">▶ with sound</span>
       </button>
     );
@@ -3955,10 +4165,22 @@ function TakeTile({
         current ? "border-2 border-a1" : "border border-s5"
       }`}
     >
-      <Thumb take={take} badge={false} className="size-full" imgClassName="size-full object-contain" />
-      <span className="absolute bottom-1 left-1 max-w-[calc(100%-8px)] truncate rounded bg-s2/90 px-1 text-t1">
-        {take.video ? `${label} · ${secondsText(take.video.duration_s)}` : label}
-      </span>
+      <Thumb
+        take={take}
+        badge={false}
+        className="size-full"
+        imgClassName="size-full object-contain"
+      />
+      {take.code && take.video ? (
+        // a code shot: the Code mark with its length (docs/mock/CodeShots.dc.html frame 4)
+        <span className="absolute bottom-1 left-1">
+          <CodeMark>{lengthText(Math.round(take.video.duration_s))}</CodeMark>
+        </span>
+      ) : (
+        <span className="absolute bottom-1 left-1 max-w-[calc(100%-8px)] truncate rounded bg-s2/90 px-1 text-t1">
+          {take.video ? `${label} · ${secondsText(take.video.duration_s)}` : label}
+        </span>
+      )}
       {take.starred && (
         <Star size={12} aria-hidden className="absolute top-1 right-1 fill-a1 text-a1" />
       )}
@@ -4035,7 +4257,12 @@ function RunTile({
               className="size-full object-contain"
             />
           ) : (
-            <Thumb take={out} badge={false} className="size-full" imgClassName="size-full object-contain" />
+            <Thumb
+              take={out}
+              badge={false}
+              className="size-full"
+              imgClassName="size-full object-contain"
+            />
           )}
           <span className="absolute bottom-1 left-1 rounded bg-s2/90 px-1 text-t1">
             {out.video ? `${label} · ${secondsText(out.video.duration_s)}` : label}

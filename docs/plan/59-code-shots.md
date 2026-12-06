@@ -8,7 +8,8 @@ Owner, 2026-12-06: "how can i enable creation of video using the approach of lem
 [0.1.0-alpha.11](../release/0.1.0-alpha.11.md); alpha.11 releases only when this is built). Board approved; all 16
 open points answered (Decided by the owner, below). Phase 0 (the spike) done 2026-12-06 night:
 [code-shots-poc.md](../research/code-shots-poc.md); its numbers and calls are folded in below. Phase 1 (the render
-path, dark: API 1.136) built the same night; its calls are in Calls made while building.
+path, dark: API 1.136) built the same night, phase 2 (the writer, API 1.137) and phase 3 (Create) the same night;
+their calls are in Calls made while building.
 
 ## The feature
 
@@ -808,6 +809,42 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
   - **Left**: /tmp (64 MB) and /dev/shm stay shared by every job, outside the disk cap (a job filling them fails the
     others' temp files or stills until its folder is dropped; TMPDIR is the job's own folder, so most tools never
     use /tmp); a retry end to end on the fake runner (builder B's list).
+
+- **Phase 3 (Create), built 2026-12-06 night** (web `components/create/code.tsx`, `lib/code.ts`; API 1.137 amended in
+  place, unreleased):
+  - **Listed as a template only.** `GET /v1/studio/workflows` lists the code template (Video › Code); a user's copy of
+    one is not listed. Its kinds stay out of the `GET …/nodes` palette and it stays out of "Use in…": a graph holding
+    `code/render` can never run (only studio fills `bundle`), so the palette would only offer a dead node.
+  - **Never the default.** "Code" sorts first by title, so Create opens on the first other workflow; Pipelines (New
+    batch, the pipeline pages) and the Timeline leave code out of their workflow lists (a run of it is 422).
+  - **Greyed in the picker** "No render runner" when no host of the workflow's env is up (the hosts list); the key's
+    own reason is the plan's `fits` ("No render runner", "Over 20 min"), its full words on the line above the chips.
+  - **Options are Inspector tiles** (`set` with its inline editor, as the board draws them), not composer chips; a pick
+    applies the option's `sets`; rules are checked in the browser (studio checks again).
+  - **Credits as Role and Name fields**, sent as `Role: Name` (Cutline's guide); a line with one field sends it alone.
+  - **Stills first is always sent as the toggle shows** (on for 3D and over 20 s until switched), so the screen and the
+    shot agree. CodeStyle has no `stills_first`, so a style whose own default is on would show off under 20 s: phase 5
+    adds the field if one of its styles needs it (Cutline's is off).
+  - **Writer**: admins pick an enabled server or remote model (the providers list is admin only); others see
+    Assistant. Seed as Create's seed tile (Random or a number).
+  - **The Fix guess is half a round's tokens so far** (writing counts as a round; ponytail: RunPlan has no fix
+    figure). The Render key's time is a plan of the run's own size, fps and length.
+  - **While it is written** the stills strip replaces the takes strip when the shot is the session's only item, and
+    a still clicked is on the stage (board frames 2-3); at the wait the change row replaces the composer (frame 3).
+    `Run.code` is read again on each progress event before the render (no event carries it).
+  - **Made with's Code button** (download the bundle) came with frame 4; the take menu rows are phase 4's.
+  - **Retry** on a code run is offered only for a failed render (`POST …/code {action: retry}`); one that failed
+    while written is made again.
+  - **No Graph view for Code**, and the Assistant's Create `generate` action says "use make_code_shot".
+  - **The design-system artifact is not republished unattended**: docs/design-system (CodeShot README) has the build.
+  - **The Inspector keeps Text with Made with and scrolls in itself** (board frame 4 leaves Text out to fit): the next
+    shot's title and credits stay editable while a take is shown. A code shot's stage is at least 300 px (not Create's
+    400), so its strips and composer fit 900 px.
+  - **Made with's style title** comes from the styles that are on: studio's Take.code has no `title` yet (a phase 2
+    gap, the contract's optional field); the pack's name otherwise.
+  - **Browser check**: `web_service/e2e/code-shots.spec.ts` on helmstudio-test (fake writer, echo-code), run with
+    `PLAYWRIGHT_BROWSERS_PATH=~/.cache/helmstudio-runner/playwright` (the runner's Chromium 1248 headless shell; web's
+    own cache was empty and no download was allowed).
 
 ## Decided by the owner
 

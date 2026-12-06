@@ -210,9 +210,11 @@ func (s *Service) ListWorkflows(ctx context.Context, caller common.Caller, sourc
 		return false
 	}
 	keep := func(workflow dto.Workflow) {
-		// text workflows are internal; from API 1.122 so are Revoice's (their own routes and dialog); from 1.136 code
-		// shots until Create shows them (plan 59 phase 3)
-		if workflow.Media != "text" && !registry.IsRevoice(workflow.Nodes) && !registry.IsCode(workflow.Nodes) && fits(workflow) {
+		// text workflows are internal; from API 1.122 so are Revoice's (their own routes and dialog); a code shot is
+		// Create's Code from plan 59 phase 3 (POST /code/shots makes it), a template only: a user's copy of one is not
+		// listed (its render node is studio's to fill)
+		code := registry.IsCode(workflow.Nodes)
+		if workflow.Media != "text" && !registry.IsRevoice(workflow.Nodes) && (!code || workflow.Source == "template") && fits(workflow) {
 			out.Workflows = append(out.Workflows, workflow)
 		}
 	}

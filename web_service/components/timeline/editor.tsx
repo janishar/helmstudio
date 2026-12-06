@@ -5,6 +5,7 @@
 // Every edit is lib/timeline's `apply` drawn at once, then its op saved through POST …/edits with the revision it
 // was made on (plan 24 28.8 A; the server's answer replaces the draft); a 409 reloads, says so and re-applies the
 // edit to the new revision once.
+import { isCode } from "@/lib/code";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStoredFlag } from "@/lib/hydrated";
@@ -301,7 +302,7 @@ export function TimelineEditor({ id }: { id?: string }) {
 
   useEffect(() => {
     ok(api.GET("/v1/studio/workflows"))
-      .then((r) => setWorkflows(r.workflows))
+      .then((r) => setWorkflows(r.workflows.filter((x) => !isCode(x))))
       .catch(() => undefined);
     ok(api.GET("/v1/studio/takes", { params: { query: { limit: 3 } } }))
       .then((r) => setRecent(r.takes.filter((x) => x.kind !== "audio")))

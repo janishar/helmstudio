@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -412,5 +413,27 @@ func TestCodeShotTools(t *testing.T) {
 	}
 	if r := ask("code_shot_go", false, map[string]any{"run_id": short["id"], "action": "render"}); r.Code != "conflict" || r.Error != "Not waiting" {
 		t.Fatal(r)
+	}
+}
+
+// Create's Code (plan 59 phase 3): GET /workflows lists the code template under Video, never under Image; a user's
+// own copy of it is not listed (its render node is studio's to fill), nor is it a "Use in…" offer.
+func TestCodeTemplateIsListedForCreate(t *testing.T) {
+	e := setup(t)
+	ids := func(query string) []string {
+		var out []string
+		for _, w := range e.call(userA, "GET", "/v1/studio/workflows"+query, nil, 200)["workflows"].([]any) {
+			out = append(out, w.(map[string]any)["id"].(string))
+		}
+		return out
+	}
+	if !slices.Contains(ids("?media=video"), "echo-code") || slices.Contains(ids("?media=image"), "echo-code") {
+		t.Fatal(ids("?media=video"))
+	}
+	wf := e.call(userA, "GET", "/v1/studio/workflows/echo-code", nil, 200)
+	doc := map[string]any{"title": "My code", "family": wf["family"], "env": wf["env"], "nodes": wf["nodes"]}
+	e.call(userA, "POST", "/v1/studio/workflows", doc, 201)
+	if mine := ids("?source=mine"); len(mine) != 0 {
+		t.Fatal("a copy of a code template is listed:", mine)
 	}
 }

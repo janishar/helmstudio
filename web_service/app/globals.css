@@ -4788,3 +4788,159 @@
   line-height: 20px;
   color: var(--t2);
 }
+/* plan 59 · code shots (docs/mock/CodeShots.dc.html; design system CodeShot): StyleTile cs-st, StillsStrip cs-ss,
+   the Code mark cs-cm, and the Inspector's text fields and credit rows */
+.cs-st {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  color: var(--t1);
+  text-decoration: none;
+}
+.cs-st i {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--s5);
+  background: var(--s1);
+}
+.cs-st i img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.cs-st[aria-pressed="true"] i {
+  box-shadow: 0 0 0 2px var(--a1);
+}
+.cs-st b {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 15px;
+}
+.cs-st u {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  text-decoration: none;
+  padding: 0 5px;
+  border-radius: 5px;
+  font: 600 10px/15px Inter, sans-serif;
+  background: color-mix(in srgb, var(--s2) 88%, transparent);
+  color: var(--t1);
+}
+.cs-st u.d3 {
+  background: var(--a2);
+  color: var(--on2);
+}
+.cs-st.more i {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--dash);
+  box-shadow: none;
+  background: transparent;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--t2);
+}
+.cs-ss {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  overflow-x: auto;
+  padding: 2px;
+}
+.cs-ss .sl {
+  position: relative;
+  flex: 0 0 auto;
+  width: 132px;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--s1);
+  box-shadow: 0 0 0 1px var(--s5);
+}
+.cs-ss .sl img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.cs-ss .sl[aria-current] {
+  box-shadow: 0 0 0 2px var(--a1);
+}
+.cs-ss .sl em {
+  position: absolute;
+  left: 5px;
+  bottom: 4px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font: 500 10px/15px "JetBrains Mono", monospace;
+  font-style: normal;
+}
+.cs-cm {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--a2);
+  color: var(--on2);
+  font: 600 10px/16px "JetBrains Mono", monospace;
+  white-space: nowrap;
+}
+.cs-fld {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--s2);
+  color: var(--t1);
+  font: inherit;
+  font-size: 13px;
+  outline: 0;
+}
+.cs-fld::placeholder {
+  color: var(--t2);
+}
+.cs-crow {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 22px;
+  gap: 6px;
+  align-items: center;
+}
+.cs-x {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--s3);
+  color: var(--t2);
+}
+.cs-add {
+  flex: 0 0 auto;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px dashed var(--dash);
+  background: transparent;
+  color: var(--t1);
+  font-size: 13px;
+}

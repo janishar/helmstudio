@@ -1,0 +1,240 @@
+// Code shots in Create (lib/code.ts; docs/mock/CodeShots.dc.html frames 1-4): the cost line keeps the render time
+// for long shots, Stills first's default and override, sets and rules, credits as "Role: Name", the body sent.
+import { describe, expect, it } from "vitest";
+import type { S } from "@/lib/api";
+import {
+  NEW_FORM,
+  codeStepText,
+  costText,
+  creditLine,
+  creditOf,
+  durText,
+  fixGuess,
+  formWhy,
+  isCode,
+  lengthText,
+  optionRules,
+  pickOption,
+  shotBody,
+  stillTime,
+  stillsOn,
+  tokensText,
+  type CodeForm,
+} from "@/lib/code";
+
+const style = (over: Partial<S<"CodeStyle">> = {}): S<"CodeStyle"> => ({
+  pack: "code-styles",
+  name: "cutline",
+  version: "1.0.0",
+  title: "Cutline",
+  dim: "2d",
+  for: "Titles",
+  thumb_url: "/files/t.webp",
+  options: [
+    {
+      name: "mode",
+      type: "enum",
+      label: "Mode",
+      default: "Opening",
+      enum: ["Opening", "End roll"],
+      sets: { "End roll": { per_screen: 3 } },
+    },
+    {
+      name: "per_screen",
+      type: "int",
+      label: "Per screen",
+      default: 1,
+      min: 1,
+      max: 3,
+      rules: [
+        { when: "mode == 'Opening' && per_screen > 2", error: "Opening: at most 2 a screen" },
+      ],
+    },
+  ] as S<"ParamSchema">[],
+  inputs: [{ name: "logo", label: "Logo", accepts: "image", optional: true }],
+  texts: [
+    { name: "title", label: "Title", max: 80 },
+    { name: "credits", label: "Credits", max: 120, rows: 60 },
+  ],
+  ...over,
+});
+const form = (over: Partial<CodeForm> = {}): CodeForm => ({
+  ...NEW_FORM,
+  prompt: "Titles",
+  ...over,
+});
+
+describe("the cost line", () => {
+  const c = (write_s: number, render_s: number, tokens: number): S<"RunPlanCode"> => ({
+    write_s,
+    render_s,
+    tokens,
+    budget: 300000,
+    workers: 8,
+    peak_gb: 4,
+    fits: null,
+  });
+  it("shows the whole time up to 10 min of render", () => {
+    expect(costText(c(90, 90, 90000))).toBe("≈ 3 min · 90k tokens");
+    expect(costText(c(90, 600, 90000))).toBe("≈ 12 min · 90k tokens");
+  });
+  it("shows the render alone once it is over 10 min (owner: Keep render time)", () => {
+    expect(costText(c(1200, 5700, 600000))).toBe("render ≈ 1 h 35 min · 600k tokens");
+    expect(costText(c(90, 601, 1_000_000))).toBe("render ≈ 10 min · 1M tokens");
+  });
+  it("words times, lengths and tokens", () => {
+    expect([durText(0.2), durText(45), durText(3600), durText(5400)]).toEqual([
+      "1 s",
+      "45 s",
+      "1 h",
+      "1 h 30 min",
+    ]);
+    expect([lengthText(12), lengthText(60), lengthText(90), lengthText(1200)]).toEqual([
+      "12 s",
+      "1 min",
+      "1 min 30 s",
+      "20 min",
+    ]);
+    expect([tokensText(800), tokensText(41_400), tokensText(1_250_000)]).toEqual([
+      "800",
+      "41k",
+      "1.3M",
+    ]);
+    expect([stillTime(0.5), stillTime(4), stillTime(75.25)]).toEqual(["0:00.5", "0:04", "1:15.3"]);
+  });
+});
+
+describe("Stills first (owner point 5)", () => {
+  it("is on for 3D and for shots over 20 s, off otherwise", () => {
+    expect(stillsOn(form({ length: 20 }), style())).toBe(false);
+    expect(stillsOn(form({ length: 21 }), style())).toBe(true);
+    expect(stillsOn(form({ length: 5 }), style({ dim: "3d" }))).toBe(true);
+  });
+  it("the toggle wins either way, and the body sends what is shown", () => {
+    expect(stillsOn(form({ length: 600, stills: false }), style())).toBe(false);
+    expect(stillsOn(form({ stills: true }), style())).toBe(true);
+    expect(shotBody(style(), form({ length: 30 })).stills_first).toBe(true);
+    expect(shotBody(style(), form({ length: 30, stills: false })).stills_first).toBe(false);
+  });
+});
+
+describe("options", () => {
+  it("a pick applies its sets; the user may change them after", () => {
+    const f = pickOption(style(), form(), "mode", "End roll");
+    expect(f.options).toEqual({ mode: "End roll", per_screen: "3" });
+    expect(pickOption(style(), f, "per_screen", "2").options).toEqual({
+      mode: "End roll",
+      per_screen: "2",
+    });
+  });
+  it("a broken rule blocks Generate with its words; values in range send as numbers", () => {
+    const f = form({ options: { per_screen: "3" } });
+    expect(optionRules(style(), f)).toEqual([
+      { name: "per_screen", text: "Opening: at most 2 a screen" },
+    ]);
+    expect(formWhy(style(), f)).toBe("Opening: at most 2 a screen");
+    expect(formWhy(style(), form({ options: { per_screen: "9" } }))).toMatch(/^Per screen: /);
+    expect(shotBody(style(), form({ options: { per_screen: "2" } })).options).toEqual({
+      mode: "Opening",
+      per_screen: 2,
+    });
+  });
+  it("a required input, then the prompt, are asked for", () => {
+    const s = style({
+      inputs: [{ name: "logo", label: "Logo", accepts: "image", optional: false }],
+    });
+    expect(formWhy(s, form())).toBe("Pick Logo");
+    expect(formWhy(s, form({ inputs: { logo: "t1" } }))).toBeNull();
+    expect(formWhy(style(), form({ prompt: "  " }))).toBe("Write a prompt");
+    expect(formWhy(undefined, form())).toBe("No styles");
+  });
+});
+
+describe("the body", () => {
+  it("credits are Role: Name lines, empty ones left out; a line reads back", () => {
+    const b = shotBody(
+      style(),
+      form({
+        texts: {
+          title: "  North Pier ",
+          credits: [
+            ["Directed by", "Mara Okafor"],
+            ["", ""],
+            ["", "Lin Hart"],
+          ],
+        },
+      }),
+      "s1",
+    );
+    expect(b.texts).toEqual({
+      title: "North Pier",
+      credits: ["Directed by: Mara Okafor", "Lin Hart"],
+    });
+    expect(b.session_id).toBe("s1");
+    expect(creditLine(creditOf("Music: Ade Bello"))).toBe("Music: Ade Bello");
+    expect(creditOf("Lin Hart")).toEqual(["", "Lin Hart"]);
+  });
+  it("names the style with its version; a plan asks the cost only; no writer is the Assistant's", () => {
+    const b = shotBody(
+      style(),
+      form({ prompt: "", seed: "7", width: 3840, height: 2160, fps: 60, length: 1200 }),
+      null,
+      true,
+    );
+    expect(b).toMatchObject({
+      style: "code-styles/cutline@1.0.0",
+      prompt: "plan",
+      plan: true,
+      seed: 7,
+      width: 3840,
+      height: 2160,
+      fps: 60,
+      length_s: 1200,
+    });
+    expect("writer" in b || "session_id" in b || "inputs" in b).toBe(false);
+    expect(shotBody(style(), form({ writer: { provider: "p", model: "m" } })).writer).toEqual({
+      provider: "p",
+      model: "m",
+    });
+  });
+});
+
+describe("a code run", () => {
+  const run = (code: Partial<S<"RunCode">>, progress?: Partial<S<"RunProgress">>) => ({
+    code: {
+      step: "write",
+      round: 0,
+      style: { pack: "code-styles", name: "cutline", version: "1.0.0" },
+      tokens_in: 30000,
+      tokens_out: 10000,
+      budget: 300000,
+      writer: null,
+      ...code,
+    } as S<"RunCode">,
+    progress: (progress ?? null) as S<"RunProgress"> | null,
+  });
+  it("is a workflow with a code render node", () => {
+    expect(isCode({ nodes: { render: { kind: "echo/code" } } } as never)).toBe(true);
+    expect(isCode({ nodes: { r: { kind: "code/render" }, o: { kind: "output" } } } as never)).toBe(
+      true,
+    );
+    expect(isCode({ nodes: { s: { kind: "echo/sample" } } } as never)).toBe(false);
+    expect(isCode(null)).toBe(false);
+  });
+  it("its chips say a wait and the chunk being drawn", () => {
+    expect(codeStepText(run({ step: "wait" }), "Preview", "preview")).toBe("Preview · waiting");
+    expect(codeStepText(run({ step: "wait", round: 1 }), "Fixing", "fix")).toBe("Fixing · waiting");
+    expect(
+      codeStepText(
+        run({ step: "render" }, { node: "render", step: 3, of: 9, chunk: { k: 2, of: 3 } }),
+        "Rendering",
+        "render",
+      ),
+    ).toBe("Rendering · chunk 2/3");
+    expect(codeStepText(run({ step: "fix", round: 2 }), "Fixing", "fix")).toBe("Fixing");
+  });
+  it("guesses a fix at half a round's tokens", () => {
+    expect(fixGuess(run({ round: 0 }).code)).toBe(20000);
+    expect(fixGuess(run({ round: 1, tokens_in: 60000, tokens_out: 20000 }).code)).toBe(20000);
+  });
+});

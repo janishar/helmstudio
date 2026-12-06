@@ -180,7 +180,7 @@ func TestWorkflowMediaAndFrames(t *testing.T) {
 		slices.Sort(out)
 		return out
 	}
-	if got := ids("?media=video"); !slices.Equal(got, []string{"echo-a2v:video", "echo-extend:video", "echo-image-to-video:video", "echo-retake:video",
+	if got := ids("?media=video"); !slices.Equal(got, []string{"echo-a2v:video", "echo-code:video", "echo-extend:video", "echo-image-to-video:video", "echo-retake:video",
 		"echo-video:video", "ltx-audio-to-video:video", "ltx-extend:video", "ltx-image-to-video:video", "ltx-retake:video",
 		"ltx-text-to-video:video"}) {
 		t.Fatal(got)

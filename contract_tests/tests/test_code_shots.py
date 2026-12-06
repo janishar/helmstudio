@@ -1,19 +1,25 @@
 """Code shots, the render path (API 1.136, plan 59 phase 1; contracts/README.md "Code shots") on the fake runner's
-echo-code: a code workflow is not listed for Create (it still answers by id); a client never sets a bundle, on a run
-or a plan, for its own key or another user's; the options, size, fps and length rules; a fake code shot is made in
-two chunks with chunk progress on the run and the stream and becomes a video take; a chunk made to fail fails the run
-with its number."""
+echo-code: a code template is listed for Create (plan 59 phase 3), a user's copy never; a client never sets a bundle,
+on a run or a plan, for its own key or another user's; the options, size, fps and length rules; a fake code shot is
+made in two chunks with chunk progress on the run and the stream and becomes a video take; a chunk made to fail fails
+the run with its number."""
 
 from helpers import STUDIO, detail, new_session, ok, run_events, start_run, take_of_run, wait_run
 
 KEY = "u/{owner}/code/3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b35/bundle.zip"
 
 
-def test_a_code_workflow_is_not_listed_but_answers_by_id(api):
+def test_a_code_template_is_listed_for_create(api):
+    # plan 59 phase 3: Create's Code (the fake echo-code here), under Video; never a user's copy
     ids = [w["id"] for w in ok(api.get(f"{STUDIO}/workflows"))["workflows"]]
-    assert "echo-code" not in ids and "echo" in ids
+    assert "echo-code" in ids and "echo" in ids
+    video = ok(api.get(f"{STUDIO}/workflows", params={"media": "video"}))["workflows"]
+    assert "echo-code" in [w["id"] for w in video]
     assert "echo-code" not in [
-        w["id"] for w in ok(api.get(f"{STUDIO}/workflows", params={"media": "video"}))["workflows"]
+        w["id"] for w in ok(api.get(f"{STUDIO}/workflows", params={"media": "image"}))["workflows"]
+    ]
+    assert "echo-code" not in [
+        w["id"] for w in ok(api.get(f"{STUDIO}/workflows", params={"source": "mine"}))["workflows"]
     ]
     wf = ok(api.get(f"{STUDIO}/workflows/echo-code"))
     assert wf["id"] == "echo-code" and wf["media"] == "video"
