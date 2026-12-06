@@ -22,12 +22,25 @@
     "container": "mp4",
     "video_codec": "h264",
     "audio_codec": "aac",
-    "video_bitrate": 1000000
+    "video_bitrate": 1000000,
+    "audio_bitrate": 192000
   },
   "frames": 133,
   "duration_s": 5.541666666666667,
   "estimated_bytes": 825417,
   "host": "mac",
   "env": "mlx",
-  "hardware": true
+  "hardware": true,
+  "encoder": "h264_videotoolbox",
+  "hosts": [
+    {
+      "host": "mac",
+      "env": "mlx",
+      "encoders": [
+        "h264_videotoolbox",
+        "hevc_videotoolbox",
+        "prores_ks"
+      ]
+    }
+  ]
 }

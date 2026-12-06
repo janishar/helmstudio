@@ -185,6 +185,7 @@
       "code_style_guide",
       "make_code_shot",
       "code_shot_go",
+      "export_timeline",
       "edit_code_shot",
       "list_boards",
       "create_board",
@@ -669,6 +670,22 @@
      "if": {
       "properties": {
        "tool": {
+        "const": "export_timeline"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/export_timeline/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
         "const": "edit_code_shot"
        }
       }
@@ -1087,6 +1104,7 @@
       "code_style_guide",
       "make_code_shot",
       "code_shot_go",
+      "export_timeline",
       "edit_code_shot",
       "list_boards",
       "create_board",
@@ -1643,6 +1661,25 @@
       "properties": {
        "result": {
         "$ref": "../tools/catalog.json#/tools/code_shot_go/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "export_timeline"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/export_timeline/output"
        }
       }
      }

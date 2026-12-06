@@ -1319,14 +1319,81 @@ def frame_at_time(doc: dict, t: float, takes: dict) -> dict:
     return out
 
 
-def export_plan(doc: dict, takes: dict) -> dict:
+# API 1.140 (plan 61, README Timeline: export settings): presets, sizes (a box the sequence's shape fits in, turned
+# for a portrait sequence) and Quality's Mb/s per size class (Small, Auto, High, Max; at 24-30 fps)
+X_PRESETS = {
+    "match": {"video": "h264", "size": "sequence", "fps": None, "quality": "auto", "sample_rate": None, "kbps": 192},
+    "youtube_1080p": {"video": "h264", "size": "1080p", "fps": None, "quality": "auto", "sample_rate": 48000, "kbps": 384},
+    "youtube_4k": {"video": "h264", "size": "4k", "fps": None, "quality": "auto", "sample_rate": 48000, "kbps": 384},
+    "reel": {"video": "h264", "size": "1080p", "fps": 30, "quality": "auto", "sample_rate": 48000, "kbps": 256},
+    "prores_master": {"video": "prores", "size": "sequence", "fps": None, "quality": None, "sample_rate": 48000,
+                      "kbps": 384},
+}
+X_BOX = {"720p": (1280, 720), "1080p": (1920, 1080), "4k": (3840, 2160)}
+X_MBPS = {"720p": (2.5, 5, 7.5, 10), "1080p": (4, 8, 12, 16), "4k": (20, 40, 50, 60)}
+X_QUALITY = ("small", "auto", "high", "max")
+X_PRORES_BPP = 3.54  # ProRes 422 HQ: ~220 Mb/s at 1920 × 1080, 29.97 fps (Apple's white paper), per pixel per frame
+
+
+def export_settings(settings: dict, doc: dict) -> dict | str:
+    """An export's settings resolved on a sequence (README, Timeline: export settings): the preset's (default match),
+    then each field given; the output size, rate, frames, sample rate and bit rates. A string is the 422 message."""
+    tg, g = doc["target"], Grid(doc["target"])
+    preset = settings.get("preset", "match")
+    r = dict(X_PRESETS[preset]) | {k: v for k, v in settings.items() if k in ("video", "size", "fps", "quality")}
+    audio = settings.get("audio", {})
+    r["sample_rate"] = audio.get("sample_rate", r["sample_rate"]) or tg["sample_rate"]
+    r["kbps"] = audio.get("kbps", r["kbps"])
+    w, h = tg["width"], tg["height"]
+    if preset == "reel" and w * 16 != h * 9:
+        return "Reel 9:16 needs a 9:16 sequence"
+    if r["size"] != "sequence":
+        bw, bh = X_BOX[r["size"]] if w >= h else X_BOX[r["size"]][::-1]
+        k = min(bw / w, bh / h)
+        w, h = 2 * rnd(w * k / 2), 2 * rnd(h * k / 2)
+    fps = r["fps"] or tg["fps"]
+    og = Grid({"fps": fps, "sample_rate": r["sample_rate"]})
+    a, b = 0, doc["frames"]
+    if settings.get("range"):
+        a, b = g.f(settings["range"]["in"]), g.f(settings["range"]["out"])
+        if a < 0 or b > doc["frames"] or b - a < 1:
+            return "the range must be inside the sequence, at least one frame"
+    frames = rnd(g.s(b - a) * og.num / og.den)
+    if r["video"] == "prores":
+        r["quality"], bitrate = None, rnd(w * h * og.num / og.den * X_PRORES_BPP)
+    else:
+        r["quality"] = r["quality"] or "auto"
+        size = "720p" if min(w, h) <= 720 else "1080p" if min(w, h) <= 1080 else "4k"
+        mbps = X_MBPS[size][X_QUALITY.index(r["quality"])] * (1.5 if og.num / og.den > 30 else 1)
+        bitrate = min(max(rnd(mbps * 1_000_000), 1_000_000), 100_000_000)
+    name = (settings.get("name") or "").strip() or None
+    return {"preset": preset, "video": r["video"], "size": r["size"], "fps": r["fps"], "quality": r["quality"],
+            "audio": {"sample_rate": r["sample_rate"], "kbps": r["kbps"]},
+            "range": {"in": g.s(a), "out": g.s(b)} if settings.get("range") else None, "name": name,
+            "output": {"width": w, "height": h, "fps": fps, "frames": frames, "sample_rate": r["sample_rate"],
+                       "container": "mov" if r["video"] == "prores" else "mp4", "video_codec": r["video"],
+                       "video_bitrate": bitrate, "audio_bitrate": r["kbps"] * 1000, "start": a, "end": b}}
+
+
+def export_plan(doc: dict, takes: dict, settings: dict | None = None) -> dict:
     """The export plan of a normalized document (README, Timeline: export): stream copy only when every V1 clip is a
-    whole, probed H.264 take in MP4/MOV matching the target and the first clip; sound is always re-encoded."""
+    whole, probed H.264 take in MP4/MOV matching the target and the first clip; sound is always re-encoded. From
+    1.140 `settings` (export_settings, resolved): what differs from the sequence is a `settings` reason
+    [settings, null, size|video|fps|quality|range] first, and the output, bit rates and estimate are the settings';
+    absent = as before (and no `output` in the result)."""
     g, tg = Grid(doc["target"]), doc["target"]
     blocked = [["offline", c["id"]] for t in doc["tracks"] for c in t["clips"] if c.get("offline") and not c.get("off")]
     if not doc["tracks"][0]["clips"]:  # sound alone has no picture to export
         blocked.append(["empty", None])
     reasons, first = [], None
+    if settings:
+        o = settings["output"]
+        for item, bad in (("size", (o["width"], o["height"]) != (tg["width"], tg["height"])),
+                          ("video", o["video_codec"] != "h264"),
+                          ("fps", Grid(o).num * g.den != Grid(o).den * g.num),
+                          ("quality", settings["quality"] not in (None, "auto")), ("range", settings["range"] is not None)):
+            if bad:
+                reasons.append(["settings", None, item])
     why = lambda code, cid: reasons.append([code, cid])
     for c in doc["tracks"][0]["clips"]:
         cid, tk = c["id"], takes.get(c.get("take_id"))
@@ -1363,10 +1430,15 @@ def export_plan(doc: dict, takes: dict) -> dict:
                 why(code, cid)
     copy_ok = not reasons and not blocked
     bitrate = min(max(rnd(tg["width"] * tg["height"] * g.num / g.den * 0.15), 1_000_000), 40_000_000)
-    dur = g.s(doc["frames"])
-    audio = rnd(192000 * dur / 8)
+    dur, abr = g.s(doc["frames"]), 192000
+    if settings:  # 1.140: a copy is the whole sequence at its own rate; a re-encode the output's frames
+        o = settings["output"]
+        bitrate, abr = o["video_bitrate"], o["audio_bitrate"]
+        if not copy_ok:
+            dur = Grid(o).s(o["frames"])
+    audio = rnd(abr * dur / 8)
     est = (sum(takes[c["take_id"]]["bytes"] for c in doc["tracks"][0]["clips"]) + audio if copy_ok
-           else rnd((bitrate + 192000) * dur / 8))
+           else rnd((bitrate + abr) * dur / 8))
     inputs = sum(takes[x]["bytes"] for x in {c.get("take_id") for t in doc["tracks"] for c in t["clips"] if not c.get("off")}
                  if x in takes)
     if dur > T_MAX_EXPORT_S or est > T_MAX_EXPORT_BYTES or inputs > T_MAX_EXPORT_INPUTS:
@@ -1380,8 +1452,11 @@ def export_plan(doc: dict, takes: dict) -> dict:
                 continue
             sounds.append({"clip": c["id"], "track": t["name"], "sample_rate": tk.get("sample_rate"),
                            "channels": 1 if tk["kind"] == "audio" else None})
-    return {"stream_copy": copy_ok, "reasons": reasons, "blocked": blocked,
-            "video_bitrate": None if copy_ok else bitrate, "estimated_bytes": est, "sounds": sounds}
+    out = {"stream_copy": copy_ok, "reasons": reasons, "blocked": blocked,
+           "video_bitrate": None if copy_ok else bitrate, "estimated_bytes": est, "sounds": sounds}
+    if settings:
+        out["output"] = {k: v for k, v in settings["output"].items() if k not in ("start", "end", "video_bitrate")}
+    return out
 
 
 def shot_keyframes(nodes: dict, palette: dict, studio: dict | None = None) -> dict | None:
@@ -1533,7 +1608,11 @@ def check_timelines(registry: Registry, palette: dict) -> None:
             elif p.name.startswith("frame_time."):  # 1.49
                 got = frame_at_time(c["document"], c["t"], takes)
             elif p.name.startswith("plan."):
-                got = export_plan(c["document"], takes)
+                st = export_settings(c["settings"], c["document"]) if "settings" in c else None  # 1.140
+                got = ({"error": st} if isinstance(st, str) else export_plan(c["document"], takes, st) | (
+                    {"settings": {k: v for k, v in st.items() if k != "output"}} if st else {}))
+                if isinstance(got.get("settings"), dict) and not shape(where, ref("ExportSettingsResolved"), got["settings"]):
+                    continue
             elif p.name.startswith("shot-keyframes."):
                 got = {"keyframes": shot_keyframes(c["workflow"]["nodes"], palette, c["workflow"].get("studio"))}
             elif p.name.startswith("rerender."):

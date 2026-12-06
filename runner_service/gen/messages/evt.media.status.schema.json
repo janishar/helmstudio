@@ -48,9 +48,13 @@
             "h264_videotoolbox",
             "h264_nvenc",
             "libx264",
+            "hevc_videotoolbox",
+            "hevc_nvenc",
+            "libx265",
+            "prores_ks",
             "copy"
           ],
-          "description": "running and succeeded exports: the video encoder used (h264_nvenc from API 1.18: a cuda container whose GPU encodes)"
+          "description": "running and succeeded exports: the video encoder used (h264_nvenc from API 1.18: a cuda container whose GPU encodes; the HEVC encoders and prores_ks from API 1.140)"
         },
         "failure": {
           "type": "object",
@@ -89,7 +93,7 @@
                   "$ref": "defs.schema.json#/$defs/objectKey"
                 },
                 {
-                  "pattern": "/(export\\.mp4|frame\\.png|mux\\.mp4|bake\\.mp4|audio\\.mp3|audio\\.wav)$"
+                  "pattern": "/(export\\.mp4|export\\.mov|frame\\.png|mux\\.mp4|bake\\.mp4|audio\\.mp3|audio\\.wav)$"
                 }
               ]
             },

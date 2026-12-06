@@ -59,7 +59,7 @@ copies what it needs from here into its `gen/` (`make gen`) and commits it.
 | `fixtures/registry/pipelines.custom.valid.json` | (API 1.15) **canonical** custom-node registry value with the one shipped example `text/prefix` (Custom nodes) |
 | `fixtures/decisions/` | the **shared decision fixtures** (API 1.14): `verdict.json` (a judge answer → `judge_verdict`), `replay.json` (a call → `inputs_hash`); (API 1.15) `agent-turn.json` (a turn's answer, local or native, → `agent_turn`: the calls to run, final, route, or the re-ask error), `agent-schema.json` (a node → the canonical turn schema `turn_schema`). pipelines_service runs them |
 | `fixtures/dispatch/` | the **shared dispatcher fixtures** (Two envs on one host: the hand-over): `admit.*.json` (one admission decision: the host's keys, the run, the other queued runs → `{decision, unload, budget_gb, error}`), `order.*.json` (a simulated queue on one host: plans, runs, batches → `{releases, unloads, loads}`), (API 1.18) `place.*.json` (several hosts: a run's eligible hosts and the one it is lined up on, or its error; Several hosts). studio_service's Go tests run them |
-| `fixtures/timelines/` | the **shared timeline fixtures** (API 1.17, Timeline rules, below): `rates.json`, `normalize.json`, `edits.json`, `snap.json`, `frame-at.json`, `plan.json`, `shot-keyframes.json`, `rerender.json`, each `{description, takes?, cases: [{description, …, expect}]}`. studio_service (Go) and the web (TypeScript) both run them | (API 1.32) `make-shot.json` (an audio clip → `make_shot`)
+| `fixtures/timelines/` | the **shared timeline fixtures** (API 1.17, Timeline rules, below): `rates.json`, `normalize.json`, `edits.json`, `snap.json`, `frame-at.json`, `plan.json`, `shot-keyframes.json`, `rerender.json`, (API 1.140) `plan.settings.json`, each `{description, takes?, cases: [{description, …, expect}]}`. studio_service (Go) and the web (TypeScript) both run them | (API 1.32) `make-shot.json` (an audio clip → `make_shot`)
 | `fixtures/video/` | the **shared video-rule fixtures** (Video, below): `auto-frames.json` (predicted seconds → frames), `keyframes.json` (a graph with merged values → the keyframe position errors); `sources.json` and `uses.json` (Media inputs); (API 1.21) `minimax-h3.json` (minimax-h3/generate's refusals → the run's error text: the native runner runs it; 1.22 adds the reference cases); (API 1.22) `media-rows.json` (rows of media, `not_with`, optional nodes → studio's 422 text or the values it sends). studio_service, the web and the mlx runner run them |
 | `fixtures/graphs/` | the **shared graph-rule fixtures** (Graph rules, below): `palette.json` (a `NodePalette`), `valid.*` / `invalid.*` (a `WorkflowDoc` and its expected problems), `autowire.*`, `wiredrop.*`. studio_service (Go) and the web editor (TypeScript) both run them |
 | `fixtures/pipelines/` | the **shared pipeline-rule fixtures** (Pipeline rules, below): `workflows.json` (the workflows the caller can run), `valid.*` / `invalid.*` `{description, pipeline, problems}`, optionally `looks` and `loras` (the caller's usable looks and LoRAs, as the look fixtures take them), (API 1.15) `providers` (the enabled providers: `{name, kind, models, default_model, host?, memory_gb?}`), `remote_deployment` (the deployment's remote switch, absent = off), `custom` (the registered custom nodes, absent = `pipelines.custom.valid.json`'s), (API 1.74) `auto_model` (the pipelines default model as resolved, usable: `server:<n>/<m>` or `remote:<p>/<m>`; absent = the local LLM) and the expected `bounds`, `models`, `egress`, `reserved`. studio_service and the web editor both run them |
@@ -4652,6 +4652,68 @@ New shot machinery (references `make_shot`, `t_edit` `place`, `rerender_steps`; 
   `parents` = the distinct takes of its clips in order (V1, then audio tracks), the video fields, poster, last frame
   and stream facts from `result.video`. Objects `u/<owner>/exports/<job_id>/export.{mp4,poster.png,last.png}`.
 - Delete a sequence: its unfinished exports are cancelled; an export take keeps naming it.
+
+### Timeline: export settings (API 1.140; alpha.11 row 10, plan 61, board docs/mock/ExportSettings.dc.html; normative)
+
+The plan's and the export's `settings` (ExportSettings; `export_settings` and `export_plan(doc, takes, settings)`,
+`fixtures/timelines/plan.settings.json`). Absent = the export exactly as before 1.140 (old callers).
+
+- **Resolve**: the `preset`'s values (absent: `match`), then each field given. `match`: h264, size `sequence`, fps
+  null, Auto, AAC 192 kb/s at the sequence's rate; `youtube_1080p` / `youtube_4k`: h264, `1080p` / `4k`, fps null,
+  Auto, AAC 384 kb/s 48 kHz; `reel`: h264, `1080p`, 30 fps, Auto, AAC 256 kb/s 48 kHz, only on a 9:16 sequence (w × 16
+  = h × 9; else 422 `Reel 9:16 needs a 9:16 sequence`); `prores_master`: prores, `sequence`, fps null, no Quality, AAC
+  384 kb/s 48 kHz. ProRes drops any Quality (null). `name` trimmed, blank = none (the sequence's name). The plan echoes
+  the result as `settings` (ExportSettingsResolved) and the export stores it on the job (`MediaJob.settings`).
+- **Size**: `sequence`, or the sequence's shape fitted in the box 1280 × 720 (`720p`), 1920 × 1080 (`1080p`), 3840 ×
+  2160 (`4k`), turned to 720 × 1280… when the sequence is taller than wide: k = min(bw / w, bh / h), each side `2 ×
+  rnd(side × k / 2)` (up or down). **Frame rate**: `fps` (24, 25, 30, 60) or the sequence's. **Range**: `{in, out}`
+  sequence seconds → frames a = frames(in), b = frames(out) on the sequence grid; 0 ≤ a, b ≤ the sequence's frames,
+  b − a ≥ 1, else 422 `the range must be inside the sequence, at least one frame`. The output's frames = rnd(seconds(b
+  − a) × num′ / den′) (seconds on the sequence's grid, then the output's rate, in that order); samples = rnd(frames ×
+  sample_rate × den′ / num′).
+- **Bit rate**: H.264 and HEVC: Quality's Mb/s of the output's size class (its short side ≤ 720: 720p, ≤ 1080: 1080p,
+  else 4K), × 1.5 when its rate is over 30 fps, then clamped to 1–100 Mb/s:
+
+  | Class | Small | Auto | High | Max |
+  |---|---|---|---|---|
+  | 720p | 2.5 | 5 | 7.5 | 10 |
+  | 1080p | 4 | 8 | 12 | 16 |
+  | 4K | 20 | 40 | 50 | 60 |
+
+  ProRes 422 HQ: rnd(w × h × num′ / den′ × 3.54) b/s (≈ 220 Mb/s at 1920 × 1080, 29.97 fps), for the estimate only.
+  Audio: `kbps` × 1000.
+- **Plan**: each setting that differs from the sequence is a reason `settings` (clip null, `setting`), first, in the
+  order `size` (output size ≠ the sequence's; message `3840 × 2160`), `video` (not h264; `HEVC`, `ProRes 422 HQ`),
+  `fps` (another rate; `30 fps, sequence 24`), `quality` (not Auto, not ProRes; `Quality High`), `range` (In–out;
+  `In–out`); the clips' own reasons follow. Any `settings` reason means no stream copy; the audio settings and the host
+  never stop one. `output` is the settings' (size, fps, sample_rate, container `mov` for ProRes else `mp4`,
+  video_codec, `audio_bitrate`); `frames` and `duration_s` the output's. `estimated_bytes`: copy = Σ V1 take bytes +
+  rnd(audio_bitrate × the sequence's seconds / 8); else rnd((video_bitrate + audio_bitrate) × the output's seconds / 8).
+  `too_large` as before on the output's seconds and that estimate (a 4K ProRes of 7 minutes, ~37 GB, is blocked: the
+  16 GiB limit stays; owner default 2026-12-07).
+- **Hosts**: `hosts` lists every live media env (host, env, encoders); a codec is available when an env has one of its
+  encoders: h264 (h264_videotoolbox, h264_nvenc, libx264), hevc (hevc_videotoolbox, hevc_nvenc, libx265), prores
+  (prores_ks). The automatic choice is the env order of Media jobs among those that have the codec, its first encoder
+  of the codec preferred (`encoder`, `hardware`: VideoToolbox and NVENC). None: blocked `no_host` `no live host can
+  export HEVC` (or `ProRes`); a named host without it: 422 `host <h> cannot export HEVC` (or `ProRes`).
+- **The graph** (studio, `BuildExport`): the sequence's graph is built as before but on the output's **size** (the
+  target's width and height replaced: one scale per clip) and the output's **sample rate** (every sound chain
+  resamples to it); then on `[vout]`, in order: In–out `trim=start_frame=a:end_frame=b,setpts=PTS-STARTPTS` (sequence
+  frames), `fps=<rate′>` when the rate differs; on `[aout]`: `atrim=start_sample=<a′>:end_sample=<b′>,asetpts=N/SR/TB`
+  (a′ = rnd(a × sample_rate′ × den / num), b′ likewise: sequence frames on the output's sample grid). Output: `{venc} -r <rate′> -pix_fmt yuv420p` (h264,
+  hevc) or `-pix_fmt yuv422p10le` (prores), `-c:a aac -b:a <kbps>k -ar <rate> -ac 2 -movflags +faststart -f mp4`
+  (`-f mov` for ProRes). `cmd.media.job` `export.video_codec` names the codec, `target` is the output (what the runner
+  verifies), `frames` / `samples` the output's. ponytail: the trim decodes from the sequence's start; a long sequence's
+  late range costs that decode.
+- **{venc}** per encoder (the runner): `hevc_videotoolbox`: `-c:v hevc_videotoolbox -profile:v main -allow_sw 1 -b:v
+  <b> -tag:v hvc1`; `hevc_nvenc`: `-c:v hevc_nvenc -preset p5 -profile:v main -b:v <b> -maxrate <b> -bufsize <2b> -tag:v
+  hvc1`; `libx265`: `-c:v libx265 -preset medium -b:v <b> -maxrate <b> -bufsize <2b> -tag:v hvc1`; `prores_ks`: `-c:v
+  prores_ks -profile:v 3 -vendor apl0` (no rate). The file is `export.mov` for prores, else `export.mp4`.
+- **The take**: title = `settings.name`, else the sequence's name; the projector takes the key from the result
+  (`export.mov` is video/quicktime). A browser cannot play ProRes: the Gallery shows its poster.
+- **Tools**: `export_timeline` (the Assistant from 1.140, no card: ffmpeg only; and helm mcp) takes `settings`; the
+  Assistant's refuses `upscale` and `out` (helm mcp only).
+- Phase 2 (not in 1.140): audio only, saved presets, PCM, MP3, ProRes 4444.
 
 ### Media jobs (cmd.media.job; the model-job path, for users)
 
