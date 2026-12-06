@@ -11,3 +11,11 @@ A text field or select (`in`): `size-field` tall, full width, `s4`, `radius-fiel
 - A list's search is the SearchField (the Field look with a glyph, count, × and the `/` hint), not a plain field.
 
 The consumer provides the label, value and placeholder.
+
+## Dropdown (native select)
+
+Its open menu is ours, not the system's (owner, 2026-12-06: "use our own theme"): `s2` panel, 1px `s5` border, 12px
+radius, 4px padding, a soft shadow; rows 6 × 10px, 13px text, 8px radius, `s4` on hover or focus, the picked row
+600 weight with an `a1` check; group headings as the browser draws them. Done in CSS (`appearance: base-select`,
+web_service/app/globals.css), so every `<select>` gets it where the browser can style it (Chromium 135+: Chrome and the
+Mac app); others keep their own menu.

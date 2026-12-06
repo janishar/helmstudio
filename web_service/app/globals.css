@@ -5213,3 +5213,39 @@
   color: var(--t1);
   font-size: 13px;
 }
+
+/* Dropdowns (owner, 2026-12-06: "use our own theme"): every native <select> opens our menu, not the system's, where
+   the browser can style it (Chromium 135+: the web app in Chrome and the Mac app's Electron). Others keep their own. */
+@supports (appearance: base-select) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+  select::picker(select) {
+    margin-block: 6px;
+    padding: 4px;
+    border: 1px solid var(--s5);
+    border-radius: 12px;
+    background: var(--s2);
+    color: var(--t1);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+  }
+  select option {
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  select option:hover,
+  select option:focus-visible {
+    background: var(--s4);
+  }
+  select option:checked {
+    font-weight: 600;
+  }
+  select option::checkmark {
+    color: var(--a1);
+  }
+  select::picker-icon {
+    color: var(--t2);
+  }
+}
