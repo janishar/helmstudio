@@ -2726,16 +2726,21 @@
      "card": "batch"
     },
     "export": {
-     "description": "Export the sequence.",
+     "description": "Export the sequence (API 1.140: a preset; none = as the sequence, stream copy when the clips allow).",
      "effect": "card",
      "input": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
        "preset": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 40
+        "enum": [
+         "match",
+         "youtube_1080p",
+         "youtube_4k",
+         "reel",
+         "prores_master"
+        ],
+        "description": "reel: a 9:16 sequence only"
        }
       }
      },
