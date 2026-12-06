@@ -50,7 +50,19 @@
           "rows": 60
         }
       ],
-      "stills_first": false
+      "stills_first": false,
+      "loop_url": "https://files.helm.local/files/plugins/code-styles/cutline-loop-1a2b3c4d5e6f7a8b.webp?sig=abc"
     }
+  ],
+  "packs": [
+    {
+      "name": "code-styles",
+      "title": "Code styles",
+      "version": "1.0.0",
+      "origin": "built_in"
+    }
+  ],
+  "recent": [
+    "code-styles/cutline"
   ]
 }

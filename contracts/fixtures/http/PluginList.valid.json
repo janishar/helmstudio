@@ -228,6 +228,7 @@
           "name": "cutline",
           "title": "Cutline",
           "dim": "2d",
+          "for": "Opening titles and end credits",
           "thumb_url": "/files/plugins/code-styles/code-styles/cutline-0123456789abcdef.webp?exp=1765000000&sig=abc"
         },
         {

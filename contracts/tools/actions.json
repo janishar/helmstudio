@@ -918,6 +918,31 @@
       "take"
      ],
      "yours": true
+    },
+    "style.use": {
+     "on": [
+      "style"
+     ]
+    },
+    "style.guide": {
+     "on": [
+      "style"
+     ]
+    },
+    "style.pack_enable": {
+     "on": [
+      "style"
+     ]
+    },
+    "style.pack_disable": {
+     "on": [
+      "style"
+     ]
+    },
+    "style.pack_plugins": {
+     "on": [
+      "style"
+     ]
     }
    }
   },

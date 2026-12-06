@@ -1,0 +1,68 @@
+{
+  "styles": [
+    {
+      "pack": "code-styles",
+      "name": "cutline",
+      "version": "1.0.0",
+      "title": "Cutline",
+      "dim": "2d",
+      "for": "Titles and credits",
+      "thumb_url": "https://files.helm.local/files/plugins/code-styles/cutline/thumb.webp?sig=abc",
+      "options": [
+        {
+          "type": "enum",
+          "label": "Palette",
+          "default": "ink",
+          "enum": [
+            "ink",
+            "paper",
+            "neon"
+          ],
+          "name": "palette"
+        },
+        {
+          "type": "float",
+          "label": "Pace",
+          "default": 1.0,
+          "min": 0.5,
+          "max": 2.0,
+          "name": "pace"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "logo",
+          "label": "Logo",
+          "accepts": "image",
+          "optional": true
+        }
+      ],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 80
+        },
+        {
+          "name": "credits",
+          "label": "Credits",
+          "max": 120,
+          "rows": 60
+        }
+      ],
+      "stills_first": false,
+      "loop_url": "https://files.helm.local/files/plugins/code-styles/cutline-loop-1a2b3c4d5e6f7a8b.webp?sig=abc"
+    }
+  ],
+  "packs": [
+    {
+      "name": "code-styles",
+      "title": "Code styles",
+      "version": "1.0.0",
+      "origin": "built_in"
+    }
+  ],
+  "recent": [
+    "code-styles/cutline@1.0.0"
+  ]
+}

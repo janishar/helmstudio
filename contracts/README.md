@@ -1579,7 +1579,8 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
 - **Its identities**: NATS user `code` (subscribes `code.ws.*`, publishes nothing but replies); object store user
   `code` (policy `code`: get and put under `u/*/code/*` only; no list, no delete).
 - **Style packs** (plugin kind `code-styles`, plugins/manifest.schema.json `codeStyle`): static files only, under
-  `styles/<name>/` (`GUIDE.md`, `index.html` and its `.js`/`.css`, `thumb.webp`, `fonts/`, `assets/`); at most 400
+  `styles/<name>/` (`GUIDE.md`, `index.html` and its `.js`/`.css`, `thumb.webp`, an optional `loop.webp`, `fonts/`,
+  `assets/`); at most 400
   files and 60 MB, plain relative names, no links. Studio scans the built-in `plugins/` and yours in
   `~/.helm/plugins` (plan 59 phase 5): a folder, or a `.zip` of one (at most 25 MB and 400 entries, 60 MB unpacked,
   its folders kept; an entry with `..`, an absolute path or a link makes it `broken`, never unpacked), as every
@@ -1590,6 +1591,17 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   Plugins page (`GET …/admin/plugins`) carry `licence` and `styles` (name, title, 2D or 3D, thumb).
   `GET /v1/studio/code/styles` lists the styles of the packs that are on; a run's `style` (`<pack>/<name>@<version>`)
   must name one (`Style is off: Plugins`); its `options` are checked against the style's (`Options: <name> <reason>`).
+- **The style picker** (alpha.11 row 18, board docs/mock/CodeShotStyles.dc.html): `GET /v1/studio/code/styles` lists
+  the built-in pack first, then the added ones (`origin` yours) by name, each pack's styles in its manifest's order;
+  `packs` names them in that order (name, title, version, origin). `recent` is `<pack>/<name>` of the styles of the
+  caller's own last code takes (their runs' `code.style`, takes not deleted; no new storage), newest first, at most 3,
+  only styles in the list. The Assistant's and helm mcp's `code_styles` answer the same. A style's `loop_url` is its
+  pack's `loop.webp` (a 3 s animated 16:9 WebP, 480 px, at most 2 MB, made from the style's golden render's first 3 s
+  by runner_service `tests/test_code_render.py --loops`, never by hand; stored as the thumb is, by its content); without
+  one the picker shows the still thumb. Neither picture ever goes into a job folder or a bundle. `GET
+  /v1/studio/code/styles/{pack}/{name}/guide` answers a style's `GUIDE.md` (Open guide): every user for a pack that
+  is on, an admin also for one that is off; 404 `No style <pack>/<name>` otherwise. The Plugins page's style rows add
+  `for`, so an admin's picker shows off packs' tiles.
   The workspace reads packs from the plugin folders, mounted read-only (`/plugins`, then `/helm-plugins`: a folder
   before its `.zip`), the version checked against the request; from a `.zip` it copies only its style's entries.
   three.js for 3D styles is one pinned module (`lib/three.module.min.js`, three's core bundled at image build).
@@ -1636,7 +1648,8 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   each effect at every cue of its type (a cue under 0.12 s after the last of its type skipped; at most 300 cues in
   all), its last 50 ms faded, at half the music's level; limited to -1 dBFS, AAC 192k at 48 kHz. A music or effect
   take the render can't read is left out (logged), never the shot's failure.
-- **Tools** (tools/catalog.json, the Assistant and helm mcp): `code_styles` (GET …/code/styles), `make_code_shot`
+- **Tools** (tools/catalog.json, the Assistant and helm mcp): `code_styles` (GET …/code/styles, in the picker's
+  order with `packs` and `recent`), `make_code_shot`
   (POST …/code/shots; the Assistant's `magic_run` card when the plan asks, as Upscale), `code_shot_go` (POST
   …/runs/{run_id}/code, no card: the shot was already approved), `edit_code_shot` (POST …/takes/{take_id}/code-edit;
   the `magic_run` card when the plan asks).

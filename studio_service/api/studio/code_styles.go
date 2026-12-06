@@ -68,7 +68,7 @@ const (
 var (
 	styleNameRe    = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)
 	codePackFileRe = regexp.MustCompile(`^(plugin\.json|README\.md|LICENSE(\.txt|\.md)?|styles/[a-z][a-z0-9-]{0,30}/(` +
-		`GUIDE\.md|index\.html|thumb\.webp|[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.(js|mjs|css|json)` +
+		`GUIDE\.md|index\.html|thumb\.webp|loop\.webp|[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.(js|mjs|css|json)` +
 		`|fonts/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.(woff2|ttf|otf|txt)` +
 		`|assets/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.(png|jpg|webp|svg|json)))$`)
 )

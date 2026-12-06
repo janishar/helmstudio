@@ -412,6 +412,7 @@ type PluginStyle struct {
 	Name     string  `json:"name"`
 	Title    string  `json:"title"`
 	Dim      string  `json:"dim"`
+	For      string  `json:"for,omitempty"`       // alpha.11 row 18: the picker's off-pack tiles
 	ThumbURL *string `json:"thumb_url,omitempty"` // absent when its thumb could not be stored
 }
 

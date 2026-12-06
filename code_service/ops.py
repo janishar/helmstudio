@@ -62,8 +62,10 @@ def meta_path(run_id: str) -> Path:
 PACK_FILES, PACK_BYTES = 400, 60 << 20  # a style pack's limits (studio's scan refuses bigger ones first)
 MANIFEST_MAX = 64 << 10  # plugin.json
 # a style's files, as studio's scan allows them (code_styles.go codePackFileRe, under styles/<name>/)
+# the picker's pictures (alpha.11 row 18: loop.webp): never in a job folder or a bundle
+PICKER_ONLY = ("thumb.webp", "loop.webp")
 STYLE_FILE = re.compile(
-    r"(GUIDE\.md|index\.html|thumb\.webp|[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.(js|mjs|css|json)"
+    r"(GUIDE\.md|index\.html|thumb\.webp|loop\.webp|[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.(js|mjs|css|json)"
     r"|fonts/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.(woff2|ttf|otf|txt)"
     r"|assets/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.(png|jpg|webp|svg|json))"
 )
@@ -367,13 +369,13 @@ def bundle_style(zip_path: Path) -> dict:
 
 
 def starter(src: Path, top: str | None, name: str, root: Path) -> None:
-    """The style's files into the job folder, its thumb left out: from its folder (a pack holds no links: studio's
+    """The style's files into the job folder, its thumb and loop left out: from its folder (a pack holds no links: studio's
     scan and the contracts check), or from a .zip of yours (styles/<name>/ entries only: plain paths, no links, within
     the pack's limits)."""
     if top is None:
         for f in sorted(src.rglob("*")):  # never into a linked folder (rglob follows none)
             rel = f.relative_to(src).as_posix()
-            if f.is_file() and not f.is_symlink() and rel != "thumb.webp" and STYLE_FILE.fullmatch(rel):
+            if f.is_file() and not f.is_symlink() and rel not in PICKER_ONLY and STYLE_FILE.fullmatch(rel):
                 files.write_from(root, rel, f)
         return
     prefix = f"{top}styles/{name}/"
@@ -384,7 +386,7 @@ def starter(src: Path, top: str | None, name: str, root: Path) -> None:
                 raise Refused("Style pack over 400 files or 60 MB")
             for i in infos:
                 rel = i.filename[len(prefix) :]
-                if i.is_dir() or not i.filename.startswith(prefix) or rel == "thumb.webp":
+                if i.is_dir() or not i.filename.startswith(prefix) or rel in PICKER_ONLY:
                     continue
                 if (i.external_attr >> 16) & 0o170000 == 0o120000:
                     raise Refused(f"Link in the style pack: {i.filename}")

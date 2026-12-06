@@ -253,11 +253,11 @@ def test_a_normal_page_stays_under_that_limit(monkeypatch):
 
 
 def style_bundle(name: str) -> tuple[dict, dict]:
-    """A built-in style's starter as the workspace packs it (no guide, no thumb; three.js for 3D) and its manifest."""
+    """A built-in style's starter as the workspace packs it (no guide, thumb or loop; three.js for 3D) and its manifest."""
     dim, texts, options = STYLE_SHOTS[name]
     folder = STYLES / name
     files = {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*"))
-             if p.is_file() and p.name not in ("GUIDE.md", "thumb.webp")}  # fmt: skip
+             if p.is_file() and p.name not in ("GUIDE.md", "thumb.webp", "loop.webp")}  # fmt: skip
     if dim == "3d":
         files["lib/three.module.min.js"] = (PAGES / "lib/three.module.min.js").read_bytes()
     m = manifest(files, dim=dim, texts=texts, options=options,
@@ -290,13 +290,28 @@ def test_a_bundle_whose_file_changed_is_refused():
         code.render(ctx, params(key), {})
 
 
-if __name__ == "__main__":  # write the goldens again
+def write_loop(shot: Path, out: Path) -> None:
+    """A style's loop.webp (alpha.11 row 18, the picker's): its golden render's first 3 s at 12 fps, 480 × 270,
+    an animated WebP that loops."""
+    got = frames(shot, (480, 270))[: 3 * 24 : 2]
+    pics = [Image.fromarray(f) for f in got]
+    pics[0].save(out, save_all=True, append_images=pics[1:], duration=1000 // 12, loop=0, quality=60, method=6)
+
+
+if __name__ == "__main__":  # write the goldens again; --loops: only the built-in styles' loop.webp
     import tempfile
 
     import config
 
     config.CACHE = Path(tempfile.mkdtemp())
     os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / ".cache/helmstudio-runner/playwright"))
+    if "--loops" in sys.argv:
+        for name in STYLE_SHOTS:
+            files, m = style_bundle(name)
+            shot, _ = shoot(name, workers=1, files=files, m=m)
+            write_loop(shot, STYLES / name / "loop.webp")
+            print("loop", name, (STYLES / name / "loop.webp").stat().st_size)
+        sys.exit()
     GOLDEN.mkdir(parents=True, exist_ok=True)
     for name, page_name, over, picks in (("2d", "2d.html", {}, SAMPLES), ("3d", "3d.html", {"dim": "3d"}, SAMPLES),
                                          ("2d-4k60", "2d.html", {"width": 3840, "height": 2160, "fps": 60, "frames": 120},

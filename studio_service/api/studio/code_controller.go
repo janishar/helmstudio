@@ -35,6 +35,10 @@ func (c *controller) mountCode(group *gin.RouterGroup) {
 		out, err := c.service.CodeStyles(ctx.Request.Context(), common.MustCaller(ctx))
 		reply(ctx, http.StatusOK, out, err)
 	})
+	group.GET("/code/styles/:pack/:name/guide", func(ctx *gin.Context) { // alpha.11 row 18: Open guide
+		out, err := c.service.CodeStyleGuide(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("pack"), ctx.Param("name"))
+		reply(ctx, http.StatusOK, out, err)
+	})
 	group.POST("/runs/:id/code", func(ctx *gin.Context) {
 		body, err := strictBody[dto.CodeGo](ctx, false)
 		if err != nil {
