@@ -377,3 +377,36 @@ building plan 60?"):
     guess until Run saves and the plan is asked again); studio's reason shows only for the saved request.
 17. **Greyed menu rows say why on the right** (Change… and Download code "No code take", Fix… "Not waiting", Upscale…
     "Change size"), as every Magic menu row.
+
+Phases 2–3 review fixes, 2026-12-06 (same go-ahead; review of 29fbddfc, every must- and should-fix done, the nits
+too):
+
+1. **Generate from board** (must-fix 1): the board loads the code styles once studio lists Code (a frame's Generate
+   may make a Code shot), not only once it has one. A made shot moved to another model goes through `withModel`
+   (lib/magic-code): to Code it keeps its own `request.code` or takes the first style; off Code it drops it (422).
+2. **Run's time and tokens on the real stack** (must-fix 2): the cause was older than plan 60. The board's plan sent
+   every block id, scenes too, and studio refuses the whole plan when a scene is named (API 1.127); use-board swallowed
+   the 422, so a board with a script had no estimates at all. The web now leaves scenes out (the mock refuses them as
+   studio does). CodeWait takes the board plan's render time when its own plan gives none. The dialog's Run still
+   shows the saved request's cost (call 16): a new block's cost shows once its prompt is saved.
+3. **One Stop at the wait** (should-fix 3): the header's status chip has none there; the foot's stays.
+4. **Side panel at the wait** (should-fix 4): the still as its picture with the amber pill, the stills under it
+   (CodeStills; a click shows one), a Size row; no Status row (the pill says it), no Run or Run up to here (Render is
+   there). A Code shot's Run is greyed with studio's reason, said under it. Tokens hides with nothing to show.
+5. **Download code is yours** on the block menu too (should-fix 5).
+6. **One popup at a time** (should-fix 6): CodeOptions takes the screen's `open`/`setOpen`.
+7. **Edit code shot… on a take made on a board** (should-fix 7): Create and the Gallery show only the change line and
+   "On its board", and send only the change. "Made on a board" is the take's `place.kind` magic (no contract change):
+   a take whose block is gone also gets only the line (its settings could be edited there; ponytail, a plan field
+   when wanted).
+8. **Screenshots** (should-fix 8): the e2e now shoots Writing, Rendering, the side panel at the wait, the dialog's
+   cost, Tabletop (7 options: the foot one row, the dialog inside 1440 × 900), Change, Re-render, Style ›, Out of date ·
+   re-render with its 0-token menu row, the ask card and the Assistant's magic_run card. Not shot: Failed (the fake
+   writer has no failing turn), Create's Size › Custom.
+9. **Design system** (should-fix 9): docs and the artifact together; the artifact had the Free style's lines from
+   row 20, so its files were edited, not replaced.
+10. **Nits**: the ask card's rows GPU (the total less writing), Code, Tokens and the amber writers line (replaces call
+    9's one line; `planCodeLine` and its unused `only` are gone); Fix… focuses the change line; Length reads "5.0 s";
+    the sample's caption, "No take yet." and the foot's dividers; no running row in Takes at the wait; Pin take before
+    Edit code shot…; the card's "write ≈ 7 min" (none with no writing); Retry after a failed newest run with an older
+    take; helm mcp's Instructions and mcp.md name Code shots; greyed Pin take and Compare takes say why on the right.

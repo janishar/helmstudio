@@ -21,16 +21,19 @@ PLAN = {
 
 def test_code_rows_count_the_code_shots_it_runs():
     assert code_rows(PLAN, ["c1", "c2", "s1"]) == [
-        {"label": "Code", "value": "2 · write about 5 min"},
+        {"label": "Code", "value": "2 · write ≈ 5 min"},
         {"label": "Tokens", "value": "180k"},
         {"label": "Writers", "value": "1 waits for a writer"},
     ]
     # only the blocks the card runs; a block that can't run is not counted
     assert code_rows(PLAN, ["c1", "c3"])[:2] == [
-        {"label": "Code", "value": "1 · write about 2 min"},
+        {"label": "Code", "value": "1 · write ≈ 2 min"},
         {"label": "Tokens", "value": "90k"},
     ]
     assert code_rows(PLAN, ["s1"]) == []
+    # a re-render writes nothing: no write time
+    rerender = {"blocks": [{"block": "c1", "reason": None, "code": CODE | {"write_s": 0, "tokens": 0}}]}
+    assert code_rows(rerender, None)[0] == {"label": "Code", "value": "1"}
     assert code_rows({"blocks": []}, None) == []
 
 

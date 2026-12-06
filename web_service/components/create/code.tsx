@@ -153,7 +153,16 @@ export function CodeInspector({
         // a new style starts from its own options and texts
         onUse={(s) => setForm({ ...form, style: styleId(s), options: {}, texts: {}, inputs: {} })}
       />
-      {style && <CodeOptions style={style} form={form} setForm={setForm} prefix="opt" />}
+      {style && (
+        <CodeOptions
+          style={style}
+          form={form}
+          setForm={setForm}
+          prefix="opt"
+          open={open}
+          setOpen={setOpen}
+        />
+      )}
       {style && <CodeTexts style={style} form={form} setForm={setForm} />}
       <section className="flex flex-col gap-2" aria-label="Advanced">
         <h2 className="heading">Advanced</h2>
@@ -865,6 +874,8 @@ export function CodeWait({
   onDone,
   onError,
   stop,
+  focus,
+  renderS,
 }: {
   run: Run;
   style?: Style;
@@ -872,6 +883,10 @@ export function CodeWait({
   onError: (msg: string) => void;
   /** Magic's block dialog (MagicCodeShots frame 3): Stop beside Render */
   stop?: () => void;
+  /** Magic's Fix… opens the dialog at the change line */
+  focus?: boolean;
+  /** Magic: the board plan's render time, when this shot's own plan gives none */
+  renderS?: number;
 }) {
   const c = run.code!;
   const [note, setNote] = useState("");
@@ -901,7 +916,7 @@ export function CodeWait({
         }
       : null;
   const plan = useCodePlan(body);
-  const render = plan?.plan?.code?.render_s;
+  const render = plan?.plan?.code?.render_s ?? renderS;
   const go = async (action: "render" | "fix") => {
     setBusy(true);
     try {
@@ -928,6 +943,7 @@ export function CodeWait({
       aria-label="Stills first"
     >
       <input
+        autoFocus={focus}
         aria-label="Change"
         placeholder={canFix ? "What to change" : "Fixes used: Render"}
         disabled={!canFix || busy}

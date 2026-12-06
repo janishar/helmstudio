@@ -925,13 +925,14 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
             icon: PinOff,
             onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: null } }),
           }
-        : {
-            id: "block.pin",
-            label: "Pin take",
-            icon: Pin,
-            off: take ? undefined : "No take yet",
-            onPick: () => take && a.edit({ op: "block", id: b.id, set: { pinned: take.id } }),
-          },
+        : take
+          ? {
+              id: "block.pin",
+              label: "Pin take",
+              icon: Pin,
+              onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: take.id } }),
+            }
+          : why({ id: "block.pin", label: "Pin take", icon: Pin }, "No take yet"),
       referencesItem(a, b),
       hasSound(b, a.takes) && {
         id: "block.sound",
@@ -1802,6 +1803,19 @@ export function takeMenu(
             { code: false },
           )
         : []),
+      pinned
+        ? {
+            id: "take.unpin",
+            label: "Unpin",
+            icon: Pin,
+            onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: null } }),
+          }
+        : {
+            id: "take.pin",
+            label: `Pin take ${n}`,
+            icon: Pin,
+            onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: take } }),
+          },
       // API 1.138 (MagicCodeShots frame 4): a Code shot's take, edited through the board so the new take joins it
       ...(info?.status === "done" && isCodeBlock(b)
         ? ([
@@ -1828,19 +1842,6 @@ export function takeMenu(
             },
           ] as MenuItem[])
         : []),
-      pinned
-        ? {
-            id: "take.unpin",
-            label: "Unpin",
-            icon: Pin,
-            onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: null } }),
-          }
-        : {
-            id: "take.pin",
-            label: `Pin take ${n}`,
-            icon: Pin,
-            onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: take } }),
-          },
       info?.status === "done" &&
         info.kind === "audio" &&
         audioDownloadItem({ id: "take.download", label: "Download", icon: Download }, take, (x) =>
@@ -1873,7 +1874,7 @@ export function codeShotItems(
   const kept = a.runs ? keptRunOf(a.runs, b.id) : undefined;
   const waiting = live?.code?.step === "wait";
   const take = shown(b, a.takes);
-  const failed = !take && !going && a.runs?.findLast((r) => r.block === b.id)?.status === "failed";
+  const failed = !going && a.runs?.findLast((r) => r.block === b.id)?.status === "failed";
   const cost = a.codeCost?.(b.id);
   const reason = a.reasonOf?.(b.id);
   const rerender = !!take && !!a.rerender?.(b.id);
@@ -1970,9 +1971,13 @@ export function codeShotItems(
           id: "block.code_download",
           label: "Download code",
           icon: Download,
+          yours: true,
           onPick: () => void downloadCode(take.id).catch((e) => a.fail?.(String(e?.message ?? e))),
         }
-      : why({ id: "block.code_download", label: "Download code", icon: Download }, "No code take"),
+      : why(
+          { id: "block.code_download", label: "Download code", icon: Download, yours: true },
+          "No code take",
+        ),
   ];
   return { top, after };
 }
@@ -1994,13 +1999,10 @@ export function upscaleItem(a: Act, b: Block): MenuItem | false {
 /** Compare takes (frame 10): its dialog's two takes side by side; off with fewer than two. */
 export function compareItem(a: Act, b: Block): MenuItem {
   const n = b.takes.filter((id) => a.takes[id]?.status === "done").length;
-  return {
-    id: "block.compare_takes",
-    label: "Compare takes",
-    icon: Columns2,
-    off: n > 1 ? (a.compare ? undefined : SOON.dialog) : n ? "Only one take yet" : "No takes yet",
-    onPick: () => a.compare?.(b.id),
-  };
+  const item: MenuItem = { id: "block.compare_takes", label: "Compare takes", icon: Columns2 };
+  const off =
+    n > 1 ? (a.compare ? undefined : SOON.dialog) : n ? "Only one take yet" : "No takes yet";
+  return off ? why(item, off) : { ...item, onPick: () => a.compare?.(b.id) };
 }
 
 /** A dialogue's line in its form (API 1.89): move it, remove it; from 1.120 use its take as a shot's reference. */

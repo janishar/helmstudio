@@ -53,7 +53,8 @@ def code_rows(plan: dict, blocks: list | None) -> list[dict]:
     if not code:
         return []
     write = sum(b["code"].get("write_s") or 0 for b in code)
-    rows = [{"label": "Code", "value": f"{len(code)} · write {secs_text(write)}"},
+    head = f"{len(code)} · write ≈ {secs_text(write).removeprefix('about ')}" if write else str(len(code))
+    rows = [{"label": "Code", "value": head},
             {"label": "Tokens", "value": tokens_text(sum(b["code"].get("tokens") or 0 for b in code))}]  # fmt: skip
     if plan.get("writers_busy"):
         n = plan["writers_busy"]

@@ -299,9 +299,9 @@ export function useApiBoard():
   useEffect(() => {
     if (!wire || !wire.doc.blocks.length) return;
     let gone = false;
-    // the blocks and (API 1.82) the morphs
+    // the blocks and (API 1.82) the morphs; never a scene (API 1.127: one named refuses the whole plan)
     const ids = [
-      ...wire.doc.blocks.map((b) => b.id),
+      ...wire.doc.blocks.filter((b) => b.kind !== "scene").map((b) => b.id),
       ...wire.doc.transitions.filter((t) => t.kind === "morph" && t.between).map((t) => t.id),
     ].slice(0, 200);
     ok(

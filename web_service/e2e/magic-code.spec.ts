@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { ADMIN, newUser, signIn, type Creds } from "./users";
-import { fake } from "./fake";
+import { fake, script } from "./fake";
 
 test.describe.configure({ mode: "serial" });
 
@@ -34,6 +34,7 @@ let ctx: BrowserContext;
 let page: Page;
 let boardId = "";
 let snapshot: Record<string, unknown> | null = null;
+let askWas: number | null = null;
 
 const put = async (p: Page, path: string, data: unknown) => {
   const r = await p.request.put(`/api${path}`, { data });
@@ -109,10 +110,16 @@ test.beforeAll(async ({ browser }) => {
   });
   expect(r.ok(), `POST board: ${r.status()} ${await r.text()}`).toBeTruthy();
   boardId = (await r.json()).id;
+  const st = await page.request.get("/api/v1/studio/magic/settings");
+  askWas = st.ok() ? ((await st.json()).ask_above_gpu_minutes ?? null) : null;
 });
 
 test.afterAll(async () => {
   try {
+    if (askWas != null)
+      await page.request.put("/api/v1/studio/magic/settings", {
+        data: { ask_above_gpu_minutes: askWas },
+      });
     const s = snapshot as { enabled?: boolean; provider?: string | null; model?: string | null };
     const back = s?.enabled
       ? { enabled: true, provider: s.provider, model: s.model }
@@ -157,6 +164,22 @@ test("Add › Video › Code: the Code shot's dialog (frame 2)", async () => {
   await page.screenshot({ path: `${SHOTS}/2b-size.png` });
   await page.getByRole("group", { name: "Size" }).getByRole("button", { name: "Board" }).click();
   await page.keyboard.press("Escape");
+  // saved on leaving: open again, Run says its time and tokens (the saved request's plan)
+  await dlg.getByRole("button", { name: "Close" }).click();
+  await expect(dlg).toBeHidden();
+  await page
+    .getByRole("group", { name: "Lane Shots" })
+    .getByRole("button", { name: /^Code block Code 1/ })
+    .dblclick();
+  await expect(dlg.locator(".bb .key")).toContainText(/≈ .* · .* tokens/, { timeout: 30_000 });
+  await page.screenshot({ path: `${SHOTS}/2-dialog-cost.png` });
+  await dlg.getByRole("button", { name: "Close" }).click();
+  // the dialog opens again for Run
+  await page
+    .getByRole("group", { name: "Lane Shots" })
+    .getByRole("button", { name: /^Code block Code 1/ })
+    .dblclick();
+  await expect(dlg).toBeVisible();
 });
 
 test("Run: Writing, then the stills (frames 1 and 3); Render; Done", async () => {
@@ -164,6 +187,10 @@ test("Run: Writing, then the stills (frames 1 and 3); Render; Done", async () =>
   const dlg = page.getByRole("dialog", { name: "Code · Code 1" });
   turns("finish", "finish");
   await dlg.locator(".bb .key").click();
+  await expect(dlg.getByText("Writing").first())
+    .toBeVisible({ timeout: 30_000 })
+    .then(() => page.screenshot({ path: `${SHOTS}/1-writing.png` }))
+    .catch(() => undefined); // a quick writer may be past it
   // the block waits at its stills: amber, its stills in the strip
   const blk = page.getByRole("group", { name: "Lane Shots" }).getByRole("button", {
     name: /^Code block Code 1/,
@@ -173,11 +200,26 @@ test("Run: Writing, then the stills (frames 1 and 3); Render; Done", async () =>
   });
   await expect(dlg.getByRole("group", { name: "Stills first" })).toBeVisible();
   await expect(dlg.locator(".mst.wait")).toHaveText("Stills · waiting");
+  const wait = dlg.getByRole("group", { name: "Stills first" });
+  await expect(wait.getByRole("button", { name: /^Render/ })).toContainText(/≈ .* · 0 tokens/, {
+    timeout: 30_000,
+  });
+  // no Stop in the header: the foot's only
+  await expect(
+    dlg.locator(".mst.wait").locator("xpath=..").getByRole("button", { name: "Stop" }),
+  ).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/3-waiting-dialog.png` });
   await dlg.getByRole("button", { name: "Close" }).click();
   await expect(dlg).toBeHidden();
   await expect(blk).toContainText("Stills · waiting");
   await expect(blk).toHaveClass(/\bwt\b/);
+  // the side panel: the stills, Size; Render (its time) in Run's place
+  await blk.click();
+  const side = page.getByRole("complementary", { name: "Block details" });
+  await expect(side.getByRole("group", { name: "Stills" })).toBeVisible();
+  await expect(side.getByText("Size")).toBeVisible();
+  await expect(side.getByRole("button", { name: "Run", exact: true })).toHaveCount(0);
+  await expect(side.getByRole("button", { name: /^Render/ })).toContainText("≈");
   await page.screenshot({ path: `${SHOTS}/1-board-waiting.png` });
   // frame 4: the waiting block's menu: Render, Fix…, Stop; Change… needs a take
   await blk.click({ button: "right" });
@@ -186,8 +228,13 @@ test("Run: Writing, then the stills (frames 1 and 3); Render; Done", async () =>
   await expect(menu.getByRole("menuitem", { name: /^Fix…/ })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: /^Change…/ })).toContainText("No code take");
   await expect(menu.getByRole("menuitem", { name: /^Upscale…/ })).toContainText("Change size");
+  await expect(menu.getByRole("menuitem", { name: /^Render/ })).toContainText("≈");
   await page.screenshot({ path: `${SHOTS}/4-menu-waiting.png` });
   await menu.getByRole("menuitem", { name: /^Render/ }).click();
+  await expect(blk)
+    .toContainText("Rendering", { timeout: 30_000 })
+    .then(() => page.screenshot({ path: `${SHOTS}/1-board-rendering.png` }))
+    .catch(() => undefined); // a short render may be past it
   await expect(blk).toContainText("Done", { timeout: 150_000 });
   await page.screenshot({ path: `${SHOTS}/1-board-done.png` });
 });
@@ -201,8 +248,23 @@ test("Done: its menu and the take's (frame 4); Send to Timeline takes it", async
   await expect(menu.getByRole("menuitem", { name: /^Change…/ })).not.toContainText("No code take");
   await expect(menu.getByRole("menuitem", { name: "Download code" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: /^Fix…/ })).toContainText("Not waiting");
+  await expect(menu.getByRole("menuitem", { name: /^Run/ }).first()).toContainText(/≈ .* · /);
   await page.screenshot({ path: `${SHOTS}/4-menu-done.png` });
+  await menu.getByRole("menuitem", { name: /^Style/ }).hover();
+  await expect(page.getByRole("menuitem", { name: /^All \d+…/ })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/4-style-menu.png` });
   await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  // Change…: one line, its token guess
+  await blk.click({ button: "right" });
+  await page
+    .getByRole("menu")
+    .getByRole("menuitem", { name: /^Change…/ })
+    .click();
+  const change = page.getByRole("dialog", { name: /^Change · / });
+  await expect(change).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/4-change.png` });
+  await change.getByRole("button", { name: "Cancel" }).click();
   // its take in the dialog: Edit code shot…, Re-render…, Download code
   await blk.dblclick();
   const dlg = page.getByRole("dialog", { name: "Code · Code 1" });
@@ -212,9 +274,24 @@ test("Done: its menu and the take's (frame 4); Send to Timeline takes it", async
   ).toBeVisible();
   await expect(page.getByRole("menu").getByRole("menuitem", { name: "Re-render…" })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/4-take-menu.png` });
-  await page.keyboard.press("Escape");
+  await page.getByRole("menu").getByRole("menuitem", { name: "Re-render…" }).click();
+  const rerender = page.getByRole("dialog", { name: /^Re-render · / });
+  await expect(rerender).toContainText("0 tokens");
+  await page.screenshot({ path: `${SHOTS}/4-rerender.png` });
+  await rerender.getByRole("button", { name: "Cancel" }).click();
+  // a text changed: out of date, re-rendered at 0 tokens
+  await dlg.getByRole("textbox", { name: "Title" }).fill("Night Tide");
   await dlg.getByRole("button", { name: "Close" }).click();
   await expect(dlg).toBeHidden();
+  await expect(blk).toContainText("re-render", { timeout: 30_000 });
+  await page.screenshot({ path: `${SHOTS}/1-board-rerender.png` });
+  await blk.click({ button: "right" });
+  await expect(page.getByRole("menu").getByRole("menuitem", { name: /^Re-render/ })).toContainText(
+    "0 tokens",
+    { timeout: 30_000 },
+  );
+  await page.screenshot({ path: `${SHOTS}/4-menu-rerender.png` });
+  await page.keyboard.press("Escape");
   // Send to Timeline: a new sequence with the Code shot's take
   await page.getByRole("button", { name: "Send to Timeline" }).click();
   const send = page.getByRole("dialog", { name: /Send to Timeline/ });
@@ -225,4 +302,85 @@ test("Done: its menu and the take's (frame 4); Send to Timeline takes it", async
   const r = await page.request.get(`/api/v1/studio/magic/boards/${boardId}/sends`);
   expect(r.ok()).toBeTruthy();
   expect((await r.json()).sends.length).toBe(1);
+});
+
+test("Tabletop, the widest foot: one row, the dialog inside 1440 × 900", async () => {
+  const b = await (await page.request.get(`/api/v1/studio/magic/boards/${boardId}`)).json();
+  const r = await page.request.post(`/api/v1/studio/magic/boards/${boardId}/edits`, {
+    data: {
+      base_revision: b.revision,
+      ops: [
+        {
+          op: "add",
+          mode: "insert",
+          block: {
+            id: "tab",
+            lane: "shots",
+            at: 240,
+            length: 120,
+            kind: "video",
+            name: "Tabletop",
+            request: {
+              kind: "video",
+              model: "echo-code",
+              prompt: `Toy harbour ${TOKEN}`,
+              code: { style: "code-styles/tabletop" },
+            },
+            takes: [],
+            effects: [],
+          },
+        },
+      ],
+    },
+  });
+  expect(r.ok(), `edit: ${r.status()} ${await r.text()}`).toBeTruthy();
+  await page.reload();
+  // Tabletop, the widest foot: one row, the dialog inside 1440 × 900
+  await page
+    .getByRole("group", { name: "Lane Shots" })
+    .getByRole("button", { name: /^Code block Tabletop/ })
+    .dblclick();
+  const tab = page.getByRole("dialog", { name: "Code · Tabletop" });
+  await expect(tab.getByRole("button", { name: "Style: Tabletop" })).toBeVisible();
+  const tabFoot = (await tab.locator(".bb").boundingBox())!;
+  expect(tabFoot.height, "the foot wraps").toBeLessThan(64);
+  const box = (await tab.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(900);
+  await page.screenshot({ path: `${SHOTS}/2c-tabletop.png` });
+  await tab.getByRole("button", { name: "Close" }).click();
+});
+
+test("Run board above the limit: the ask card's rows (frame 5); the Assistant's magic_run card", async () => {
+  await page.request.put("/api/v1/studio/magic/settings", { data: { ask_above_gpu_minutes: 0 } });
+  await page.reload();
+  await page.getByRole("button", { name: /^Run board/ }).click();
+  const card = page.getByRole("alertdialog", { name: "Run the board?" });
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await expect(card).toContainText("Tokens");
+  await page.screenshot({ path: `${SHOTS}/5-ask.png` });
+  await card.getByRole("button", { name: "Cancel" }).click();
+  // the Assistant: run_blocks on the Tabletop shot, its card with Code and Tokens
+  const b = await (await page.request.get(`/api/v1/studio/magic/boards/${boardId}`)).json();
+  script(
+    MODEL,
+    {
+      content: "Running it.",
+      tool_calls: [
+        {
+          tool: "run_blocks",
+          args: { board_id: boardId, revision: b.revision, blocks: ["tab"] },
+        },
+      ],
+    },
+    { content: "Asked." },
+  );
+  const dock = page
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("button", { name: /^Assistant/ });
+  if ((await dock.getAttribute("aria-expanded")) !== "true") await dock.click();
+  const drawer = page.getByRole("complementary", { name: "Assistant" });
+  await drawer.getByLabel("Message the assistant").fill("run the tabletop shot");
+  await drawer.getByLabel("Message the assistant").press("Enter");
+  await expect(drawer.getByText("Tokens").last()).toBeVisible({ timeout: 60_000 });
+  await page.screenshot({ path: `${SHOTS}/5-assistant-card.png` });
 });

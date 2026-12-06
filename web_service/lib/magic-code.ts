@@ -21,6 +21,7 @@ import {
   type Block,
   type Doc,
   type MagicCode,
+  type MagicRequest,
   type Ref,
 } from "@/lib/magic";
 import { kindOf, type BlockRun, type Kinds, type Plan } from "@/lib/magic-standard";
@@ -31,6 +32,18 @@ type RunCode = S<"RunCode">;
 /** A Code shot: a video block on a code workflow (studio's magic.IsCode). */
 export const isCodeBlock = (b: Pick<Block, "kind" | "request">) =>
   b.kind === "video" && CODE_WORKFLOWS.includes(b.request.model ?? "");
+
+/** A shot's request moved to `model` (Generate from a frame, the dialog's Model): a Code model keeps its own
+ * request.code or starts with `style`; any other model drops it (studio: 422). */
+export function withModel(req: MagicRequest, model: string, style?: string): MagicRequest {
+  const { code, ...rest } = req;
+  const keep = CODE_WORKFLOWS.includes(model)
+    ? code?.style || !style
+      ? code
+      : { ...code, style }
+    : undefined;
+  return { ...rest, model, ...(keep && { code: keep }) };
+}
 
 /** Code in GET /magic/kinds (`MagicModel.code`), undefined when studio lists none. */
 export const codeModel = (kinds: Kinds | null) =>
@@ -167,19 +180,19 @@ export function codeStepText(c: RunCode): { cls: "run" | "wait"; text: string } 
   return { cls: "run", text: "Writing" };
 }
 
-/** The plan's code line under a Run card (frame 5): "Code 3 · write ≈ 7 min · 270k tokens · 1 waits for a writer";
- * "" with no Code shot in it. `only`: the blocks the card runs. */
-export function planCodeLine(p: Plan, only?: string[]): string {
-  const code = p.blocks.filter((b) => b.code && !b.reason && (!only || only.includes(b.block)));
-  if (!code.length) return "";
+/** The Run card's Code rows (frame 5): GPU (every run's render time), Code "3 · write ≈ 7 min", Tokens; `wait` "1 waits
+ * for a writer" (amber). No rows with no Code shot in it. */
+export function planCodeRows(p: Plan): { rows: [string, string][]; wait: string } {
+  const code = p.blocks.filter((b) => b.code && !b.reason);
+  if (!code.length) return { rows: [], wait: "" };
   const write = code.reduce((n, b) => n + b.code!.write_s, 0);
   const tokens = p.tokens ?? code.reduce((n, b) => n + b.code!.tokens, 0);
-  return [
-    `Code ${code.length}`,
-    write ? `write ≈ ${durText(write)}` : "",
-    `${tokensText(tokens)} tokens`,
-    p.writers_busy ? `${p.writers_busy} wait${p.writers_busy > 1 ? "" : "s"} for a writer` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const rows: [string, string][] = [];
+  if (p.seconds != null) rows.push(["GPU", `≈ ${durText(Math.max(p.seconds - write, 0))}`]);
+  rows.push(
+    ["Code", write ? `${code.length} · write ≈ ${durText(write)}` : `${code.length}`],
+    ["Tokens", tokensText(tokens)],
+  );
+  const n = p.writers_busy ?? 0;
+  return { rows, wait: n ? `${n} wait${n > 1 ? "" : "s"} for a writer` : "" };
 }

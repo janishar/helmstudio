@@ -81,6 +81,8 @@ export function CodeOptions({
   cols = "grid-cols-2",
   heading: H = "h2",
   gap = "gap-2",
+  open,
+  setOpen,
 }: {
   style: Style;
   form: CodeForm;
@@ -89,8 +91,10 @@ export function CodeOptions({
   cols?: string;
   heading?: "h2" | "h3";
   gap?: string;
+  /** the open popup, shared with the screen's other tiles (one open at a time) */
+  open: string | null;
+  setOpen: (k: string | null) => void;
 }) {
-  const [open, setOpen] = useState<string | null>(null);
   if (!style.options.length) return null;
   return (
     <section className={`flex flex-col ${gap}`} aria-label="Options">

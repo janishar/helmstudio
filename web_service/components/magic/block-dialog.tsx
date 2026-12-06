@@ -587,6 +587,7 @@ function Body({
     run,
   }: RequestParts & Partial<CodeParts>) => {
     const all: Partial<Record<string, ReqChip>> = { ...chips, ...blockChips(a, b) };
+    const code = isCodeBlock(b) && a.runs ? codeRunOf(a.runs, b.id)?.code : undefined;
     const tools = (
       <>
         <span className="mono text-[12px] whitespace-nowrap text-t2">
@@ -597,9 +598,10 @@ function Body({
           b={b}
           takes={a.takes}
           step={a.step?.(b.id)}
-          code={isCodeBlock(b) && a.runs ? codeRunOf(a.runs, b.id)?.code : undefined}
+          code={code}
           rerender={isCodeBlock(b) && a.rerender?.(b.id)}
-          onStop={a.stop && (() => a.stop!([b.id]))}
+          // at its stills the foot has Stop (frame 3)
+          onStop={code?.step === "wait" ? undefined : a.stop && (() => a.stop!([b.id]))}
         />
         {/* API 1.115: an off block (or its lane) says so with Turn on */}
         {off && (
@@ -738,11 +740,17 @@ function Body({
               <div className="flex min-h-0 grow flex-col gap-1.5 overflow-y-auto">
                 {tab === "takes" && (
                   <div className="flex flex-col gap-1.5" role="list" aria-label="Takes">
-                    {running.map((t) => (
+                    {/* a Code shot at its stills has no take running yet (frame 3) */}
+                    {(code?.step === "wait" ? [] : running).map((t) => (
                       <div key={t.id} className="nr" role="listitem">
                         <span className="mst run">Running · {Math.round(t.progress ?? 0)}%</span>
                       </div>
                     ))}
+                    {isCodeBlock(b) &&
+                      !takes.length &&
+                      (code?.step === "wait" || !running.length) && (
+                        <span className="text-[12px] text-t2">No take yet.</span>
+                      )}
                     {[...takes].reverse().map((id) => {
                       const t = a.takes[id];
                       const label = `Take ${n(id)}${t.seed != null && t.seed >= 0 ? ` · seed ${t.seed}` : ""}${t.variant ? ` · ${t.variant}` : ""}`;
@@ -798,10 +806,17 @@ function Body({
                 ...ORDER.filter((k) => k !== "advanced"),
                 ...Object.keys(all).filter((k) => !ORDER.includes(k)),
                 "advanced",
-              ].map((k) => {
+              ].map((k, i, keys) => {
                 const c = all[k];
+                // a Code shot's foot: base chips | its options | Stills first · Advanced (frame 2)
+                const bar = isCodeBlock(b) &&
+                  c &&
+                  (c.toggle || (!ORDER.includes(k) && ORDER.includes(keys[i - 1]))) && (
+                    <span key={`${k}-vs`} className="vs" aria-hidden />
+                  );
                 if (c?.toggle)
-                  return (
+                  return [
+                    bar,
                     <span key={k} className="cp tg">
                       <span className="cl">{c.label}</span>
                       <button
@@ -812,14 +827,15 @@ function Body({
                         className="dk-tog"
                         onClick={() => c.toggle!.set(!c.toggle!.on)}
                       />
-                    </span>
-                  );
+                    </span>,
+                  ];
                 return (
-                  c && (
+                  c && [
+                    bar,
                     <ChipPop key={k} label={c.label} value={c.value} off={c.off} width={c.width}>
                       {c.body}
-                    </ChipPop>
-                  )
+                    </ChipPop>,
+                  ]
                 );
               })}
               <span className="grow" />

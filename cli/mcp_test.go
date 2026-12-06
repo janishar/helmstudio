@@ -1000,7 +1000,8 @@ func TestMCPScenes(t *testing.T) {
 func TestMCPStages(t *testing.T) {
 	f, cs, _ := mcpSession(t, "")
 	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "Work like a film, each stage before the next") ||
-		!strings.Contains(in, "a block's or scene's own Look") || !strings.Contains(in, "one box per pose, state or angle they need") {
+		!strings.Contains(in, "a block's or scene's own Look") || !strings.Contains(in, "one box per pose, state or angle they need") ||
+		!strings.Contains(in, "A Code shot is a video block") {
 		t.Fatal(in)
 	}
 	const id = "bbbbbbbb-0000-4000-8000-000000000004"

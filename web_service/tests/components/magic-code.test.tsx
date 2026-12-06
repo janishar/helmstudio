@@ -18,7 +18,8 @@ import {
   formOf,
   inputPicks,
   isCodeBlock,
-  planCodeLine,
+  planCodeRows,
+  withModel,
 } from "@/lib/magic-code";
 
 vi.mock("@/lib/api", async (orig) => ({
@@ -196,6 +197,21 @@ describe("lib/magic-code", () => {
     expect(formOf(CUT, rows).texts.credits).toEqual([["Music", "Ines"]]);
   });
 
+  it("a shot moved to Code takes a style (or keeps its own); moved off Code drops request.code", () => {
+    const ltx = { kind: "video" as const, model: "ltx-image-to-video", prompt: "rain" };
+    expect(withModel(ltx, "echo-code", "base/cutline")).toEqual({
+      ...ltx,
+      model: "echo-code",
+      code: { style: "base/cutline" },
+    });
+    const code = codeBlock().request;
+    expect(withModel(code, "echo-code", "base/routeworn").code).toEqual({ style: "base/cutline" });
+    const off = withModel(code, "ltx-image-to-video", "base/cutline");
+    expect(off.model).toBe("ltx-image-to-video");
+    expect("code" in off).toBe(false);
+    expect(off.prompt).toBe("Slow open");
+  });
+
   it("an input's picks match its kind", () => {
     const { doc } = sampleBoard();
     const pics = inputPicks(doc, "c1", "image");
@@ -236,7 +252,7 @@ describe("lib/magic-code", () => {
     );
   });
 
-  it("the plan's code line, the step badges, the size rule", () => {
+  it("the plan's code rows, the step badges, the size rule", () => {
     const plan = {
       blocks: [
         {
@@ -277,9 +293,18 @@ describe("lib/magic-code", () => {
       ],
       tokens: 180000,
       writers_busy: 1,
+      seconds: 840,
     } as unknown as S<"MagicPlan">;
-    expect(planCodeLine(plan)).toBe("Code 2 · write ≈ 7 min · 180k tokens · 1 waits for a writer");
-    expect(planCodeLine({ ...plan, blocks: [plan.blocks[2]] })).toBe("");
+    // GPU is the render time: the total less the writing
+    expect(planCodeRows(plan)).toEqual({
+      rows: [
+        ["GPU", "≈ 7 min"],
+        ["Code", "2 · write ≈ 7 min"],
+        ["Tokens", "180k"],
+      ],
+      wait: "1 waits for a writer",
+    });
+    expect(planCodeRows({ ...plan, blocks: [plan.blocks[2]] }).rows).toEqual([]);
     expect(codeStepText(CODE({ step: "wait" }))).toEqual({ cls: "wait", text: "Stills · waiting" });
     expect(codeStepText(CODE({ step: "render", chunks: { done: 3, of: 8 } })).text).toBe(
       "Rendering 3/8",
@@ -379,6 +404,20 @@ describe("a Code shot's menu (frame 4)", () => {
     expect(item(re.items, "block.rerender").keys).toBe("≈ 2 min · 0 tokens");
     item(re.items, "block.code_change").onPick!();
     expect(a.codeChange).toHaveBeenCalledWith("c1");
+    // Download code is yours (the Assistant never presses it); an older take with a newest run failed: Retry
+    expect(item(m.items, "block.code_download").yours).toBe(true);
+    const failed = blockMenu(
+      {
+        ...a,
+        takes: { ...a.takes, ...takes },
+        runs: [
+          RUN({ status: "succeeded", takes: ["t1"] }),
+          RUN({ run_id: "rc2", status: "failed" }),
+        ],
+      },
+      b,
+    );
+    expect(labels(failed.items)).toContain("Retry");
   });
 
   it("failed: Retry; greyed with studio's reason; Style › picks a style and starts from its own settings", () => {
@@ -431,7 +470,9 @@ describe("a Code shot's menu (frame 4)", () => {
     item(m.items, "take.code_rerender").onPick!();
     expect(a.codeChange).toHaveBeenNthCalledWith(1, "c1", "t1");
     expect(a.codeChange).toHaveBeenNthCalledWith(2, "c1", "t1", true);
-    expect(labels(m.items)).toContain("Download code");
+    const l = labels(m.items);
+    expect(l.indexOf("Pin take 1")).toBeLessThan(l.indexOf("Edit code shot…"));
+    expect(l.indexOf("Edit code shot…")).toBeLessThan(l.indexOf("Download code"));
   });
 });
 
@@ -507,6 +548,28 @@ describe("the Code block dialog (frames 2 and 3)", () => {
     );
   });
 
+  it("a board with a script: the plan leaves its scenes out, so Run still says its time and tokens", async () => {
+    await board((d) => {
+      d.lanes.unshift({ id: "script", name: "Script", role: "script" } as Doc["lanes"][number]);
+      d.blocks.push({
+        id: "sc1",
+        lane: "script",
+        at: 0,
+        length: 240,
+        kind: "scene",
+        name: "Scene 1",
+        request: { kind: "scene", heading: "EXT. BUS STOP – NIGHT", text: "Rain." },
+        takes: [],
+        effects: [],
+      } as unknown as Block);
+    });
+    fireEvent.doubleClick(await screen.findByRole("button", { name: /^Code block Title/ }));
+    const dlg = await screen.findByRole("dialog", { name: /Code · Title/ });
+    await waitFor(() =>
+      expect(dlg.querySelector(".bb .key")!.textContent).toBe("Run≈ 3 min · 90k tokens"),
+    );
+  });
+
   it("an option picked writes request.code.options only; Run saves it", async () => {
     const w = await board();
     fireEvent.doubleClick(await screen.findByRole("button", { name: /^Code block Title/ }));
@@ -551,12 +614,24 @@ describe("the Code block dialog (frames 2 and 3)", () => {
     const blk = await screen.findByRole("button", { name: /^Code block Title/ });
     expect(blk.className).toContain("wt");
     expect(within(blk).getByText("Stills · waiting")).toBeTruthy();
+    // the side panel (frame 1): a still as its picture, the stills, Size; Render in Run's place
+    fireEvent.pointerDown(blk, { button: 0, clientX: 100, clientY: 10 });
+    fireEvent.pointerUp(window, { clientX: 100, clientY: 10 });
+    const side = screen.getByRole("complementary", { name: "Block details" });
+    expect(within(side).getByText("Stills · waiting")).toBeTruthy();
+    expect(side.querySelector<HTMLElement>(".pic")!.style.backgroundImage).toContain("s0.webp");
+    expect(within(side).getByRole("group", { name: "Stills" })).toBeTruthy();
+    expect(within(side).getByText("Size")).toBeTruthy();
+    expect(within(side).queryByRole("button", { name: "Run" })).toBeNull();
+    expect(within(side).queryByRole("button", { name: "Run up to here" })).toBeNull();
+    expect(within(side).getByRole("button", { name: /^Render/ })).toBeTruthy();
     fireEvent.doubleClick(blk);
     const dlg = await screen.findByRole("dialog", { name: /Code · Title/ });
     expect(await within(dlg).findByRole("img", { name: "Still at 0:00.5" })).toBeTruthy();
     expect(within(dlg).getByRole("group", { name: "Stills" })).toBeTruthy();
     const wait = await within(dlg).findByRole("group", { name: "Stills first" });
     expect(within(wait).getByRole("button", { name: "Stop" })).toBeTruthy();
+    expect(within(dlg).getAllByRole("button", { name: "Stop" })).toHaveLength(1); // none in the header
     fireEvent.click(within(wait).getByRole("button", { name: /^Render/ }));
     await waitFor(() =>
       expect(
@@ -581,13 +656,37 @@ describe("Add and Run", () => {
     );
   });
 
-  it("Run board above the limit: the card says the Code shots' write time, tokens and writers busy", async () => {
+  it("Generate from board on a board with no Code shot: a frame's Code shot gets the first style", async () => {
+    studio.kinds = KINDS;
+    studio.codeStyles = LIST;
+    const w = seedSample((d) => {
+      d.blocks.find((b) => b.id === "f3")!.request.shot_model = "echo-code";
+    });
+    render(<MagicBoard />);
+    await screen.findByRole("toolbar", { name: "Board tools" });
+    await act(async () => {});
+    fireEvent.keyDown(screen.getByRole("button", { name: /Board block Frame 3/ }), {
+      key: "Enter",
+    });
+    const dlg = screen.getByRole("dialog", { name: /Board · Frame 3/ });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Generate from board" }));
+    await waitFor(() =>
+      expect(w.docs[w.at].blocks.find((b) => b.from_frame === "f3")?.request.code).toEqual({
+        style: "base/cutline",
+      }),
+    );
+  });
+
+  it("Run board above the limit: the card's GPU, Code, Tokens rows and writers busy", async () => {
     studio.ask = true;
     studio.writersBusy = 1;
     await board();
     fireEvent.click(screen.getByRole("button", { name: /^Run board/ }));
-    expect(
-      await screen.findByText("Code 1 · write ≈ 1 min · 90k tokens · 1 waits for a writer"),
-    ).toBeTruthy();
+    const card = (await screen.findByText("1 waits for a writer")).closest<HTMLElement>(
+      '[aria-label="Run the board?"]',
+    )!;
+    expect(within(card).getByText("1 · write ≈ 1 min")).toBeTruthy();
+    expect(within(card).getByText("90k")).toBeTruthy();
+    expect(within(card).getByText("GPU")).toBeTruthy();
   });
 });

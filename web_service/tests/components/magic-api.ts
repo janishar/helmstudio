@@ -498,6 +498,9 @@ export const api = {
       }
       case "/v1/studio/magic/boards/{board_id}/plan": {
         const ids = (body.blocks as string[] | undefined) ?? docOf(b).blocks.map((x) => x.id);
+        // studio: a scene named in blocks refuses the whole plan (API 1.127)
+        if (docOf(b).blocks.some((x) => x.kind === "scene" && ids.includes(x.id)))
+          return res(422, { detail: "A scene doesn't run: break it down into frames." });
         // API 1.138: a Code shot (echo-code) has its cost, or why it can't run with no style
         const code = (x: Doc["blocks"][number]) => x.request.model === "echo-code";
         const blocks = docOf(b)

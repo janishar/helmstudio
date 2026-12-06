@@ -32,7 +32,6 @@ import {
 import { costText, durText, optionRaw, pickOption, styleId, tokensText } from "@/lib/code";
 import {
   lookFor,
-  secs,
   shown,
   withLook,
   type Block,
@@ -420,6 +419,7 @@ export function CodeRequest({
     </>
   );
 
+  const len = `${(b.length / fps).toFixed(1)} s`; // "5.0 s" (frame 2, call 5)
   // the right pane: at the wait the stills (the newest round's; a click shows one), with no take the style's sample
   const shownStill = stills[still] ?? stills[0];
   const stage =
@@ -436,19 +436,24 @@ export function CodeRequest({
         </span>
       </div>
     ) : !take && style ? (
-      <div className="flex h-[min(430px,46vh)] shrink-0">
-        <StyleSample style={style} />
+      <div className="flex shrink-0 flex-col gap-1.5">
+        <div className="flex h-[min(430px,46vh)]">
+          <StyleSample style={style} />
+        </div>
+        <span className="tl">
+          Sample · {style.title} {style.version} · {w} × {h} · {len}
+        </span>
       </div>
     ) : undefined;
 
   const chips: Partial<Record<string, ReqChip>> = {
     length: {
       label: "Length",
-      value: secs(b.length, fps),
+      value: len,
       width: 220,
       body: (
         <span className="nm2">
-          {secs(b.length, fps)} · {b.length} f
+          {len} · {b.length} f
         </span>
       ),
     },
@@ -588,6 +593,8 @@ export function CodeRequest({
       onDone={() => setErr("")}
       onError={setErr}
       stop={a.stop && (() => a.stop!([b.id]))}
+      focus
+      renderS={estimate?.code?.render_s}
     />
   );
   return slots({ top, left, chips, stage, foot: waiting ? foot || <span /> : undefined, run });
