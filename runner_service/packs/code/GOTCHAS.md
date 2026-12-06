@@ -7,7 +7,8 @@
   `--webrtc-ip-handling-policy`. Both are passed, and the init script deletes `RTCPeerConnection`. The escape test
   takes each lock away in turn: keep it that way.
 - **Determinism.** Each chunk is its own x264 stream: the same layout gives the same bytes, another layout the same
-  frames within the tolerance (MAD < 1.0), never the same hashes. 2D canvas may move 1 of 255 on a few pixels on a
+  frames within the tolerance (MAD < 1.0), never the same hashes. The same bytes need sliced threads: frame threads
+  under the bit-rate cap code the same frames differently from run to run. 2D canvas may move 1 of 255 on a few pixels on a
   cold page.
 - **Page globals.** A global named like a browser interface (`window.GPU`) breaks `page.evaluate`; pages keep theirs
   in `window.helm`.

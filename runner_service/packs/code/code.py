@@ -48,7 +48,7 @@ MEMORY = {"2d": (0.3, 0.14), "3d": (0.4, 0.15)}  # GB per worker: a + b × megap
 ANGLE = os.environ.get("RUNNER_CODE_ANGLE") or ("metal" if sys.platform == "darwin" else "swiftshader")
 READY_S, FRAME_S, FRAME_S_4K = 60, 5, 10
 # in the chunks' fingerprint: a new encoder draws every chunk again
-ENCODER = "x264-veryfast-crf16-max0.16bpp-t2-gop2s-v2"
+ENCODER = "x264-veryfast-crf16-max0.16bpp-t2sliced-gop2s-v3"
 # the Mac egress locks (plan 59 phase 0): the route rules below, and independently of them these flags
 FLAGS = ["--proxy-server=127.0.0.1:9", "--proxy-bypass-list=<-loopback>", "--host-resolver-rules=MAP * ~NOTFOUND",
          # the headless shell honours only the force- switch (phase 1: the plain one let a local STUN out there, the
