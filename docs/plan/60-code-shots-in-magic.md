@@ -5,8 +5,9 @@
 Owner, 2026-12-06: "plan integration with magic". Plan 59 (code shots) said "Create first, then Magic": Create is built
 and merged into alpha.11; this is the Magic half.
 
-**Status:** Planned, not built. No release row yet (the owner decides). Board to draw first:
-[MagicCodeShots](../mock/MagicCodeShots.dc.html) (approved by the owner 2026-12-06: "approved"). Open points answered by the owner (Decided by the owner).
+**Status:** Built, merged into alpha.11 2026-12-06 (owner: "Yes, merge it too"); phases 1–4 (API 1.138, 2026-12-06): contract, studio, any even size; the
+web (Code shots on the board); the Assistant and helm mcp; phase 4 (close): full `make test` green 2026-12-06. Release row 19 on alpha.11. Board: [MagicCodeShots](../mock/MagicCodeShots.dc.html) (approved by the owner
+2026-12-06: "approved"). Open points answered by the owner (Decided by the owner).
 
 ## The feature
 
@@ -267,3 +268,148 @@ Owner, 2026-12-06, the open points one by one:
 4. **Smart Run**: yes, 0-token re-render when only options, texts, length or the canvas change (recommended).
 5. **Count**: one take per code block; count above 1 refused 422 (recommended).
 6. **Release**: **alpha.11** (not the next alpha). Row 19 on the alpha.11 list.
+
+## Calls made while building
+
+Phase 1, 2026-12-06 (owner's go-ahead: "approved", then "yes" to "Merge the style picker into alpha.11 and start
+building plan 60?"):
+
+1. **API 1.138**, the next free minor (1.137 is row 18's).
+2. **Code's fields** in GET /magic/kinds are prompt, length, size and seed (the plan said prompt and seed): with any even
+   size the block's size and length are what the shot is made at. Greyed: refs, first, last. Listed last under video,
+   always; its `workflow_id` is `code-shot`, or `echo-code` where only the fake is published.
+3. **`request.code.style` is `<pack>/<name>` only** (no bare name, no version), so the hash never follows a pack update.
+4. **Size on a board**: the block's or the board's, made even (down); a side outside 320–3840 or over 3840 × 2160 pixels
+   is refused `Size: 320 to 3840, at most 3840 × 2160` (never scaled down). fps: the nearest of 24, 25, 30, 60, ties up.
+5. **The seed is in the write part** of the hash (a new seed writes again; a re-render keeps the bundle's seed).
+6. **Re-render texts**: the block's texts go over the take's; a text the block no longer has keeps the take's value
+   (a known limit; clearing it means writing an empty text). Replaced by review fix 12 below.
+7. **Plan**: source `style` always (no `yours` from history yet); `writers_busy` counts studio's `CODE_SLOTS` (env,
+   default 8, as code_service's) less the owner's own shots being written or waiting, not other users'. Since review
+   fix 6 one compose value (deploy/.env `CODE_SLOTS`) feeds both.
+8. **Brief**: the Look's palette as `name #hex`; the agent view's `reads` is the brief with no refs.
+9. **`rerender` also on a take made at another canvas** (made_at), so Run's 0-token path is visible before it runs.
+10. **edit_code_shot on a board** takes `board_id`, `block`, `change` (and `take_id` for another take); options, texts,
+    size, fps and length are refused there (edit the block, then Run re-renders).
+11. **Input copies**: a block's run refused inside Run's savepoint drops its copied inputs; if the whole Run then fails,
+    copies stay in the run's folder (ponytail; swept with the run never made only by hand).
+12. **Runner size rule**: even sides as `gcd(width, 2) != 2` (the rule language has no `%`), plus the runner's own
+    backstop `size_error` on the params and the manifest.
+13. **Not in phase 1**: Generate from board with `shot_model` Code (web and Assistant, phases 2–3), the Assistant's
+    skills and `magic_run` card token count (phase 3), Create's custom size chip (phase 2), the web's lib/magic.ts
+    `usedIn` counting code input picks (phase 2).
+14. **Create's newest session skips board sessions**: a code shot made with no `session_id` (Create, the Assistant)
+    went into the newest session, which could be a board's hidden one once its Code shots ran there; it now takes the
+    newest listed session (found by the contract suite: the Assistant's shot landed in a board's session).
+
+Phase 1 review fixes, 2026-12-06 (same go-ahead; review of d64bb7f0 and b8f15835, every must- and should-fix done):
+
+1. **Change… and a re-render keep the source take's write part** (must-fix 1): their `magic_runs` row is
+   `<write of the run that made the take>:<render now>` (`-`, never current, when no board run made it). Edit the
+   scene, Change… an old take: the block stays out of date, no `rerender`.
+2. **The take route on a board's take** (should-fix 2): a take still on its Code shot is Change… there
+   (`codeEditOnBlock`: 409 running, 422 off, the block's settings, item 1's hash); `options`, `texts`, `width`,
+   `height`, `fps`, `length_s`, `sound` or `stills_first` are 422. Once its board, block or the take itself is off the
+   board, it is a library shot's edit (no board index), not a refusal. Fix on a failed write: 422 off, 409 running;
+   its index stays the failed run's whole hash (it renders that run's page with its options, as made); a gone block
+   makes it a library shot. Fix reads the board unlocked (the run is locked first; Edit locks board then runs).
+3. **A board's delete stops every open code run on it** (should-fix 3), no block filter.
+4. **The write part's brief has no beat seconds** (should-fix 4), not shares as the review suggested: whole frames
+   refit by another fps move a rounded share too (35 of 48 frames is 73%, refit 43 of 60 is 72%). So a panel's
+   length alone writes nothing again; Change… re-times it.
+5. **The hash's seed and maps are normalised** (should-fix 5): no seed or a negative one is -1, no options or texts
+   `{}`.
+6. **`CODE_SLOTS` in deploy/.env** passed to code-exec and studio (should-fix 6); a block already writing or waiting is
+   not counted again in `writers_busy`.
+7. **Tests** (should-fix 7): DB test: fps 24 → 30 with uneven panels (made_at, rerender, 0 tokens, re-render lands),
+   Change… after a scene edit, the take route on a running block (409) and with settings (422), Fix off (422) then on
+   the block, unknown block 404, an @ pick of another board's block, Run lane past 8 slots with every block landing and
+   `writers_busy` not counting them again. Contract: held run stopped by undo, restore and its lane off; nine Code
+   shots Run past the slots, all land.
+8. **Runners out of reach don't fail an edit** (nit 8): a 503 from the cancel is logged and the edit goes on. The
+   cancel is still sent before the edit commits (an edit that then fails leaves its run cancelled): left, ponytail.
+9. **Agent view `code.run_id`** is the newest code run only (nit 9).
+10. **helm mcp `edit_code_shot`** refuses a board call with no block, and a take's settings, before posting (nit 10).
+11. **Left: whyNot doesn't grey `Style is off: Plugins`** (nit 11): it needs the styles from the database; it stays
+    Run's and the plan's refusal until phase 2's greyed reasons need it.
+12. **A re-render or Change… on the board sends the block's options and texts only** (nit 12): one the block no longer
+    has is the style's default, not the take's (`CodeEdit.Block`, internal). Replaces call 6.
+
+Phases 2 and 3, 2026-12-06 (same go-ahead: "approved", then "yes" to "Merge the style picker into alpha.11 and start
+building plan 60?"):
+
+1. **The shared style form** is `components/create/code-form.tsx`: OptionControl, CodeOptions (tiles and the rules'
+   red lines), CodeTexts (a line, or Rows of credits), CustomSize. Create's Inspector and Edit code shot use
+   CodeOptions and CodeTexts (Edit's copy of both is gone); Magic uses CodeTexts, the rules and CustomSize. Magic's
+   options are foot chips whose popups are the choices themselves (an enum's rows, Off · On, a number): a Tile in a
+   chip's popup would be a popup in a popup.
+2. **request.code holds only what the user set**: opening a block writes no defaults (the render hash reads options
+   and texts as written, so a default written on open would make the take out of date).
+3. **Add**: Code is a chip under Video (beside "Start from … last frame"), not a ninth tile (the kind grid stays 4 × 2).
+   It adds the block as a draft named "Code N" and opens its dialog; the style is the list's first until picked.
+4. **Model** in the dialog lists every video model; picking another drops request.code (studio's 422 otherwise).
+5. **Length** is read-only "5.0 s · 120 f": a video block has no tail (magic.Tail is music and sound only), so the
+   board's "renders 5.5 s · 0.5 s tail" does not apply.
+6. **Advanced** shows Writer · Assistant, read-only: MagicCode has no writer; a board's code shots use the Assistant's
+   model.
+7. **Fix…** in the menu (and the side panel) opens the dialog, where the change line is at the wait; a failed write
+   that kept its page shows the Fix line in the dialog's left pane; Retry is Run.
+8. **Change…** (block menu) and the take's **Edit code shot…** open a small Change dialog: one line, the token guess
+   from the board route's plan, Change. **Re-render…** posts the take route with nothing (a board re-render, 0
+   tokens). The shared Edit dialog is not used on a board (its options, texts and size are 422 there); the board's
+   take menu has its own three rows with the same ids.
+9. **The Run card** says the Code shots under the ask line: "Code 3 · write ≈ 7 min · 270k tokens · 1 waits for a
+   writer". The board's "Writers 2 of 4 free" is left out: the plan says who waits, not how many slots are free (a
+   plan field when wanted). The Run board key's title adds the tokens ("About 19 min on mac-studio and 270k tokens").
+10. **Style ›**: the quick picks (the chosen one, your recent ones, the list), then "All N…" (the dialog). A pick
+    starts from the style's own options, texts and inputs (Create's).
+11. **Estimates keep studio's reason**: a block the plan can't run keeps its `reason`; a Code shot's Run (dialog,
+    menu) is greyed with it ("Pick a style", "No render runner", "Under 2 s").
+12. **Generate from board** with the frame's `shot_model` Code gives the shot the picker's first style.
+13. **The input picks** are pick tiles; a click lists the board's picks of the input's kind (pictures: assets, shots'
+    first and last frames, stills' and frames' takes; a video: shots; audio: lines, cues, sounds) and None.
+14. **The Assistant's card**: run_blocks' magic_run card adds Code, Tokens and Writers rows from the plan
+    (pipelines `code_rows`); no new tools. The director skill and the code pack's guide say how to make, run, wait at
+    the stills and Change… a board's code shot.
+15. **Edit code shot** (Create, Gallery) keeps its six size buttons; a take of a custom size shows none pressed and
+    keeps its size. Create's Size chip has the six and Custom.
+16. **The Run key keeps the saved request's cost while the dialog edits it** (style, size and length set it; a fair
+    guess until Run saves and the plan is asked again); studio's reason shows only for the saved request.
+17. **Greyed menu rows say why on the right** (Change… and Download code "No code take", Fix… "Not waiting", Upscale…
+    "Change size"), as every Magic menu row.
+
+Phases 2–3 review fixes, 2026-12-06 (same go-ahead; review of 29fbddfc, every must- and should-fix done, the nits
+too):
+
+1. **Generate from board** (must-fix 1): the board loads the code styles once studio lists Code (a frame's Generate
+   may make a Code shot), not only once it has one. A made shot moved to another model goes through `withModel`
+   (lib/magic-code): to Code it keeps its own `request.code` or takes the first style; off Code it drops it (422).
+2. **Run's time and tokens on the real stack** (must-fix 2): the cause was older than plan 60. The board's plan sent
+   every block id, scenes too, and studio refuses the whole plan when a scene is named (API 1.127); use-board swallowed
+   the 422, so a board with a script had no estimates at all. The web now leaves scenes out (the mock refuses them as
+   studio does). CodeWait takes the board plan's render time when its own plan gives none. The dialog's Run still
+   shows the saved request's cost (call 16): a new block's cost shows once its prompt is saved.
+3. **One Stop at the wait** (should-fix 3): the header's status chip has none there; the foot's stays.
+4. **Side panel at the wait** (should-fix 4): the still as its picture with the amber pill, the stills under it
+   (CodeStills; a click shows one), a Size row; no Status row (the pill says it), no Run or Run up to here (Render is
+   there). A Code shot's Run is greyed with studio's reason, said under it. Tokens hides with nothing to show.
+5. **Download code is yours** on the block menu too (should-fix 5).
+6. **One popup at a time** (should-fix 6): CodeOptions takes the screen's `open`/`setOpen`.
+7. **Edit code shot… on a take made on a board** (should-fix 7): Create and the Gallery show only the change line and
+   "On its board", and send only the change. "Made on a board" is the take's `place.kind` magic (no contract change):
+   a take whose block is gone also gets only the line (its settings could be edited there; ponytail, a plan field
+   when wanted).
+8. **Screenshots** (should-fix 8): the e2e now shoots Writing, Rendering, the side panel at the wait, the dialog's
+   cost, Tabletop (7 options: the foot one row, the dialog inside 1440 × 900), Change, Re-render, Style ›, Out of date ·
+   re-render with its 0-token menu row, the ask card and the Assistant's magic_run card. Not shot: Failed (the fake
+   writer has no failing turn), Create's Size › Custom.
+9. **Design system** (should-fix 9): docs and the artifact together; the artifact had the Free style's lines from
+   row 20, so its files were edited, not replaced.
+10. **Nits**: the ask card's rows GPU (the total less writing), Code, Tokens and the amber writers line (replaces call
+    9's one line; `planCodeLine` and its unused `only` are gone); Fix… focuses the change line; Length reads "5.0 s";
+    the sample's caption, "No take yet." and the foot's dividers; no running row in Takes at the wait; Pin take before
+    Edit code shot…; the card's "write ≈ 7 min" (none with no writing); Retry after a failed newest run with an older
+    take; helm mcp's Instructions and mcp.md name Code shots; greyed Pin take and Compare takes say why on the right.
+
+Phase 4, 2026-12-06: the full `make test` on feat/magic-code passed first time (811 passed, 117 skipped in the 4
+workers; 115 passed, 1 skipped serial); nothing to fix.

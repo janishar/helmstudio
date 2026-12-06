@@ -62,8 +62,8 @@ const STYLE = {
   ],
 };
 
-function serve() {
-  const t = video(12, 24, { title: "North Pier titles", session_id: "s1" });
+function serve(over: Record<string, unknown> = {}) {
+  const t = video(12, 24, { title: "North Pier titles", session_id: "s1", ...over });
   answer("GET", {
     "/v1/studio/takes/{take_id}/code": () => ({
       data: { manifest: MANIFEST, url: "/files/b.zip" },
@@ -220,6 +220,36 @@ describe("the Edit dialog", () => {
     fireEvent.click(key);
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).not.toHaveProperty("change");
+  });
+
+  it("a take made on a board: only the change line, and only the change is sent", async () => {
+    const { t, sent } = serve({ place: { kind: "magic", id: "b1", title: "The Last Tide" } });
+    render(<TakeDialogs />);
+    act(() => openTakeDialog({ code: t.id, title: t.title, change: true }));
+    const dlg = await screen.findByRole("dialog", { name: "North Pier titles" });
+    expect(await within(dlg).findByText("On its board")).toBeTruthy();
+    expect(within(dlg).queryByRole("textbox", { name: "Title" })).toBeNull();
+    expect(within(dlg).queryByRole("button", { name: "60 fps" })).toBeNull();
+    fireEvent.change(within(dlg).getByRole("textbox", { name: "Change" }), {
+      target: { value: "end on the logo" },
+    });
+    const key = await within(dlg).findByRole("button", { name: /^Edit/ });
+    await waitFor(() => expect(key.textContent).toContain("25k tokens"));
+    fireEvent.click(key);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toEqual({ change: "end on the logo" });
+  });
+
+  it("one popup at a time: an option tile closes when Length opens", async () => {
+    const { t } = serve();
+    render(<TakeDialogs />);
+    act(() => openTakeDialog({ code: t.id, title: t.title, change: false }));
+    const dlg = await screen.findByRole("dialog", { name: "North Pier titles" });
+    const mode = await within(dlg).findByRole("button", { name: /^Mode/ });
+    fireEvent.click(mode);
+    expect(mode.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(within(dlg).getByRole("button", { name: "12 s" }));
+    expect(mode.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("starts its Sound at the take's and sends it only when changed", async () => {

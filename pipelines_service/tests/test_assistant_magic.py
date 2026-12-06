@@ -1,0 +1,58 @@
+"""run_blocks' card with Code shots (plan 60, API 1.138; MagicCodeShots frame 5): tokens and writing time beside the
+GPU time, writers busy; the other cards unchanged."""
+
+from assistant_magic import code_rows, magic_card, tokens_text
+
+CODE = {"write_s": 140, "render_s": 120, "tokens": 90000, "budget": 300000, "workers": 4, "peak_gb": 1, "fits": None}
+PLAN = {
+    "blocks": [
+        {"block": "c1", "seconds": 260, "source": "style", "host": "mac", "reason": None, "code": CODE},
+        {"block": "c2", "seconds": 260, "source": "style", "host": "mac", "reason": None, "code": CODE},
+        {"block": "c3", "seconds": None, "source": "unknown", "host": None, "reason": "Pick a style"},
+        {"block": "s1", "seconds": 300, "source": "yours", "host": "mac", "reason": None},
+    ],
+    "tokens": 180000,
+    "writers_busy": 1,
+    "limit_minutes": 5,
+    "seconds": 820,
+    "ask": True,
+}
+
+
+def test_code_rows_count_the_code_shots_it_runs():
+    assert code_rows(PLAN, ["c1", "c2", "s1"]) == [
+        {"label": "Code", "value": "2 · write ≈ 5 min"},
+        {"label": "Tokens", "value": "180k"},
+        {"label": "Writers", "value": "1 waits for a writer"},
+    ]
+    # only the blocks the card runs; a block that can't run is not counted
+    assert code_rows(PLAN, ["c1", "c3"])[:2] == [
+        {"label": "Code", "value": "1 · write ≈ 2 min"},
+        {"label": "Tokens", "value": "90k"},
+    ]
+    assert code_rows(PLAN, ["s1"]) == []
+    # a re-render writes nothing: no write time
+    rerender = {"blocks": [{"block": "c1", "reason": None, "code": CODE | {"write_s": 0, "tokens": 0}}]}
+    assert code_rows(rerender, None)[0] == {"label": "Code", "value": "1"}
+    assert code_rows({"blocks": []}, None) == []
+
+
+def test_tokens_text():
+    assert [tokens_text(n) for n in (800, 90000, 1_200_000, 1_000_000)] == ["800", "90k", "1.2M", "1M"]
+
+
+def test_the_run_blocks_card_adds_them_after_runs():
+    c = {"id": "k1", "name": "run_blocks", "args": {"board_id": "b", "revision": 2}}
+    rest = {
+        "blocks": ["c1", "s1"],
+        "names": ["Title", "Shot 1"],
+        "seconds": 560,
+        "host": "mac",
+        "ask_text": "2 shots, about 9 min",
+    }
+    card = magic_card(c, {"plan": PLAN, "rest": rest, "frames": []})["card"]
+    assert card["title"] == "Run 2 shots, about 9 min?"
+    assert [r["label"] for r in card["rows"]] == ["Runs", "Code", "Tokens", "Writers"]
+    # make_views has no code rows
+    views = magic_card({**c, "name": "make_views"}, {"plan": PLAN, "rest": rest, "frames": []})["card"]
+    assert [r["label"] for r in views["rows"]] == ["Runs"]

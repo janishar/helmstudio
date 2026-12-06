@@ -10,6 +10,7 @@ import (
 	"maps"
 	"math"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -107,6 +108,20 @@ func (s *Service) TakeCodeEdit(ctx context.Context, caller common.Caller, takeID
 		if c == nil || c.BundleKey == nil {
 			return network.NewUnprocessableError("Not a code shot", nil)
 		}
+		// API 1.138: a take on a board's Code shot is edited as Change… there (its checks; the block's settings)
+		row, b, err := codeBlockOf(ctx, tx, src.ID, true)
+		if err != nil {
+			return err
+		}
+		if b != nil && slices.Contains(b.Takes, takeID) {
+			if body.Options != nil || body.Texts != nil || body.Width != nil || body.Height != nil || body.FPS != nil ||
+				body.LengthS != nil || body.Sound != nil || body.StillsFirst != nil {
+				return network.NewUnprocessableError("On a board: edit the block's options, texts, size, fps and length", nil)
+			}
+			plan, run, copied, err = s.codeEditOnBlock(ctx, tx, caller, row, b,
+				&dto.MagicCodeEdit{Take: &takeID, Change: deref(body.Change), Plan: body.Plan})
+			return err
+		}
 		plan, run, copied, err = s.codeEdit(ctx, tx, caller, codeFrom{run: src, state: c, take: &takeID, session: session}, body)
 		return err
 	})
@@ -202,6 +217,9 @@ func (s *Service) planCodeEdit(ctx context.Context, tx pgx.Tx, src codeFrom, m c
 	}
 	st := out.style.Style
 	values := maps.Clone(m.Options)
+	if body.Block {
+		values = nil
+	}
 	if values == nil {
 		values = map[string]any{}
 	}
@@ -216,6 +234,9 @@ func (s *Service) planCodeEdit(ctx context.Context, tx pgx.Tx, src codeFrom, m c
 	}
 	opts, why := codeOptions(st, values)
 	texts := maps.Clone(m.Texts)
+	if body.Block {
+		texts = nil
+	}
 	if texts == nil {
 		texts = map[string]any{}
 	}
@@ -353,6 +374,15 @@ func (s *Service) fixFailed(ctx context.Context, tx pgx.Tx, caller common.Caller
 			return nil, nil, err
 		}
 	}
+	row, b, err := codeBlockOf(ctx, tx, run.ID, false) // API 1.138: a board's shot: its block must be free (run locked first: no board lock)
+	if err != nil {
+		return nil, nil, err
+	}
+	if b != nil {
+		if err := codeBlockFree(ctx, tx, row, row.doc(), b, false); err != nil {
+			return nil, nil, err
+		}
+	}
 	session := run.SessionID
 	// a failed Edit's page: the new shot joins the stack of the take that Edit came from
 	_, made, copied, err := s.codeEdit(ctx, tx, caller, codeFrom{run: run, state: c, take: c.EditOf, session: &session}, &dto.CodeEdit{Change: &note})
@@ -363,6 +393,11 @@ func (s *Service) fixFailed(ctx context.Context, tx pgx.Tx, caller common.Caller
 	if _, err := tx.Exec(ctx, `UPDATE runs SET code = $2 WHERE id = $1`, run.ID, c); err != nil {
 		return nil, copied, err
 	}
+	if b != nil { // API 1.138: it joins the block, with the failed run's hash (it renders that run's page as made)
+		if err := copyCodeRow(ctx, tx, run.ID, made.ID); err != nil {
+			return nil, copied, err
+		}
+	}
 	return made, copied, nil
 }
 
@@ -370,7 +405,9 @@ func (s *Service) fixFailed(ctx context.Context, tx pgx.Tx, caller common.Caller
 // first when Ask is on or the shot's minutes pass the ask rule's limit, then the held run.
 func (s *Service) editCodeShotTool(ctx context.Context, caller common.Caller, req *message.ToolsRequest) message.ToolsReply {
 	var a struct {
-		TakeID string `json:"take_id"`
+		TakeID  string `json:"take_id"`
+		BoardID string `json:"board_id"` // API 1.138: Change… on a board's Code shot
+		Block   string `json:"block"`
 		dto.CodeEdit
 	}
 	if err := strictArgs(req.Args, &a); err != nil {
@@ -380,9 +417,34 @@ func (s *Service) editCodeShotTool(ctx context.Context, caller common.Caller, re
 	if detail := body.Validate(); detail != "" {
 		return toolErr("invalid", "args: %s", detail)
 	}
+	onBoard := a.BoardID != "" || a.Block != ""
+	switch {
+	case onBoard && (a.BoardID == "" || a.Block == "" || body.Change == nil):
+		return toolErr("invalid", "args: on a board, board_id, block and change")
+	case onBoard && (body.Options != nil || body.Texts != nil || body.Width != nil || body.Height != nil ||
+		body.FPS != nil || body.LengthS != nil || body.Sound != nil || body.StillsFirst != nil):
+		return toolErr("invalid", "args: on a board the block's options, texts, size, fps and length are used: edit_board them")
+	case !onBoard && a.TakeID == "":
+		return toolErr("invalid", "args: take_id, or board_id and block")
+	}
+	edit := func(plan bool) (*dto.RunPlan, any, error) {
+		body.Plan = plan
+		if onBoard {
+			me := &dto.MagicCodeEdit{Change: *body.Change, Plan: plan}
+			if a.TakeID != "" {
+				me.Take = &a.TakeID
+			}
+			if detail := me.Validate(); detail != "" {
+				return nil, nil, network.NewUnprocessableError(detail, nil)
+			}
+			p, started, err := s.MagicCodeEdit(ctx, caller, a.BoardID, a.Block, me)
+			return p, started, err
+		}
+		p, run, err := s.TakeCodeEdit(ctx, caller, a.TakeID, &body)
+		return p, run, err
+	}
 	asked := body.Plan
-	body.Plan = true
-	plan, _, err := s.TakeCodeEdit(ctx, caller, a.TakeID, &body)
+	plan, _, err := edit(true)
 	if err != nil {
 		return apiRefused(err, "edit_code_shot")
 	}
@@ -408,10 +470,9 @@ func (s *Service) editCodeShotTool(ctx context.Context, caller common.Caller, re
 			"frames": []any{}, "rest": map[string]any{"blocks": []string{}, "names": []string{"Code"},
 				"seconds": seconds, "host": plan.Host, "ask_text": text}}}
 	}
-	body.Plan = false
-	_, run, err := s.TakeCodeEdit(ctx, caller, a.TakeID, &body)
+	_, made, err := edit(false)
 	if err != nil {
 		return apiRefused(err, "edit_code_shot")
 	}
-	return message.ToolsReply{Result: run}
+	return message.ToolsReply{Result: made}
 }

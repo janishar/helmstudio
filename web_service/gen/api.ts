@@ -1273,7 +1273,8 @@ export interface paths {
          *     tokens; allowed with the style off). Options, texts, size, fps and length are the take's unless given (options
          *     checked against the manifest's `options_schema`; with `change`, against the style on now, the take's options it no
          *     longer has dropped). `plan: true` answers the RunPlan (with `code`) and makes
-         *     nothing. 404 for another user's take; 422 `Not a code shot`.
+         *     nothing. 404 for another user's take; 422 `Not a code shot`. From 1.138 a take still on a board's Code shot is
+         *     Change… there, at the block's settings (contracts/README.md, Magic: code shots).
          */
         post: operations["studioTakeCodeEdit"];
         delete?: never;
@@ -3875,6 +3876,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/magic/boards/{board_id}/blocks/{block}/code-edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.138: Change… a Code shot's take (one line for the writer); the new take joins the block
+         * @description contracts/README.md, Magic: code shots. The writer edits the bundle of `take` (absent: the shown take) as POST
+         *     …/takes/{take_id}/code-edit does with `change`, at the block's current options, texts, size, fps and length;
+         *     the run is held in the board's session and indexed to the block, so its take joins the block (its parent the
+         *     old take). `plan: true` → 200 RunPlan with code (nothing run). 404 an unknown board or block (another user's);
+         *     409 the block is running; 422 `Not a code shot`, `<name> has no take yet`, `<name> is turned off`, `take: not
+         *     one of <name>'s takes`, and the take route's 422s.
+         */
+        post: operations["studioMagicCodeEdit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/magic/boards/{board_id}/plan": {
         parameters: {
             query?: never;
@@ -5518,6 +5544,18 @@ export interface components {
                 timeline_id: string;
             };
         };
+        /** @description from 1.138: POST …/magic/boards/{board_id}/blocks/{block}/code-edit */
+        MagicCodeEdit: {
+            /**
+             * Format: uuid
+             * @description one of the block's takes; absent: the shown one
+             */
+            take?: string;
+            /** @description one line for the writer */
+            change: string;
+            /** @description answer the RunPlan (with code) and make nothing */
+            plan?: boolean;
+        };
         /** @description from 1.124: POST …/magic/boards/{board_id}/blocks/{block}/upscale: UpscaleRequest with the board's revision; size absent: canvas */
         MagicUpscale: {
             revision: number;
@@ -6454,16 +6492,10 @@ export interface components {
             inputs?: {
                 [key: string]: string;
             };
-            /**
-             * @description default 1920; with height one of the six sizes
-             * @enum {integer}
-             */
-            width?: 1080 | 1280 | 1920 | 2160 | 3840;
-            /**
-             * @description default 1080
-             * @enum {integer}
-             */
-            height?: 720 | 1080 | 1920 | 2160 | 3840;
+            /** @description default 1920; from 1.138 any even size, 320 to 3840 a side and at most 3840 × 2160 pixels (`<w> × <h> is over 3840 × 2160 pixels`); before, one of six sizes */
+            width?: number;
+            /** @description default 1080 */
+            height?: number;
             /**
              * @description default 24
              * @enum {integer}
@@ -6497,16 +6529,10 @@ export interface components {
             texts?: {
                 [key: string]: string | string[];
             };
-            /**
-             * @description absent: the take's; with height one of the six sizes
-             * @enum {integer}
-             */
-            width?: 1080 | 1280 | 1920 | 2160 | 3840;
-            /**
-             * @description absent: the take's
-             * @enum {integer}
-             */
-            height?: 720 | 1080 | 1920 | 2160 | 3840;
+            /** @description absent: the take's; from 1.138 any even size as CodeShot's */
+            width?: number;
+            /** @description absent: the take's */
+            height?: number;
             /**
              * @description absent: the take's
              * @enum {integer}
@@ -10669,8 +10695,10 @@ export interface components {
             height?: number;
             /** @description from 1.81: -1 or absent: random */
             seed?: number;
-            /** @description from 1.81: how many runs one Generate makes (seeds seed, seed + 1, …) */
+            /** @description from 1.81: how many runs one Generate makes (seeds seed, seed + 1, …); from 1.138 a Code shot makes one (above 1: 422 `blocks[<i>]: Code shots make one take`) */
             count?: number;
+            /** @description from 1.138, a Code shot only (a video block whose `model` is a code workflow, MagicModel.code; another kind or model: 422 `blocks[<i>]: request.code is a Code shot's`; contracts/README.md, Magic: code shots) */
+            code?: components["schemas"]["MagicCode"];
             /** @description from 1.81: a saved voice (library item of kind voice) when `voice` names no asset with one */
             voice_id?: string;
             /** @description from 1.85: a music block's lyrics ([verse], [chorus] tags); empty or absent: an instrumental */
@@ -10705,6 +10733,23 @@ export interface components {
              * @enum {string}
              */
             panels_look?: "film" | "sketch";
+        };
+        /** @description from 1.138: a Code shot's style and what the style takes (contracts/README.md, Magic: code shots). The prompt and seed are the request's; the brief (scene, panels, cast and props, the Look) comes from the board */
+        MagicCode: {
+            /** @description `<pack>/<name>` of a style that is on (GET /v1/studio/code/styles); absent: the block cannot run (`Pick a style`). No version: a pack update keeps its takes current */
+            style?: string;
+            /** @description the style's option values, checked as CodeShot's at the run */
+            options?: components["schemas"]["OptionsValue"];
+            /** @description the style's text fields, as CodeShot's */
+            texts?: {
+                [key: string]: string | string[];
+            };
+            /** @description the style's inputs as @ picks of this board, each resolved to its take at the run (an asset's picture, a block's first or last frame or take); its kind must be the input's */
+            inputs?: {
+                [key: string]: components["schemas"]["MagicRef"];
+            };
+            /** @description wait at the stills for Render or Fix; absent: off (a block waiting holds a writer) */
+            stills_first?: boolean;
         };
         /** @description from 1.127: one beat of a frame (contracts/README.md, Magic: storyboard panels): its length, what we see, what is said and the camera (empty: the same shot goes on; filled: a cut, a new [Shot N]); its take per look */
         MagicPanel: {
@@ -11388,6 +11433,11 @@ export interface components {
              * @constant
              */
             steps?: 2;
+            /**
+             * @description from 1.138, a Code shot only: out of date by its options, texts or length alone, or made at another canvas (`made_at`): Run re-renders its take from its code (0 tokens); absent: Run writes it again
+             * @constant
+             */
+            rerender?: true;
             /** @description from 1.127, a frame only: each panel's own status in the frame's look, in its panels' order (the frame's is running when one is, failed when one failed with no take, draft when none has a take, out of date when one is out of date or has no take, else done); a panel is out of date when the run that made its take ran on other inputs (its words, the frame's words and picks, the look, the Look book's parts; not its length) */
             panels?: {
                 id: string;
@@ -11494,6 +11544,8 @@ export interface components {
              * @constant
              */
             draft?: true;
+            /** @description from 1.138, a Code shot's run only: its step (`wait`: at its stills), stills, tokens and chunks, as Run.code. Render, Fix and Retry are POST /v1/studio/runs/{run_id}/code */
+            code?: components["schemas"]["RunCode"];
             /** @description from 1.89: a dialogue's run of this turn (its index in `turns`); from 1.90 the turn it ran for while its inputs match that turn's, else the turn whose inputs it matches now (a line moved, or one before it removed), else the turn it ran for; `current` is against that turn */
             turn?: number;
         };
@@ -11606,8 +11658,13 @@ export interface components {
         };
         MagicModel: {
             workflow_id: string;
-            /** @description the model's name (`standard.model`) */
+            /** @description the model's name (`standard.model`; from 1.138 `Code` for the code workflow) */
             name: string;
+            /**
+             * @description from 1.138: the code workflow (Code shots, always listed under video; fields prompt, length, size and seed; its styles from GET /v1/studio/code/styles); a block of it with no code runner gets its reason `No render runner` from the run
+             * @constant
+             */
+            code?: true;
             /** @description the workflow's title */
             title: string;
             /** @description from 1.89: the workflow's env (Run on greys a host without it) */
@@ -11721,10 +11778,10 @@ export interface components {
             /** @description the estimate in GPU seconds (every run of its count); null: unknown */
             seconds: number | null;
             /**
-             * @description yours: your recent runs of that workflow on that host (from 1.94 at the request's model variant); pack: the pack's declared rate (from 1.94 only for the workflow's own variant)
+             * @description from 1.138 style: a Code shot's guess from its style; yours: your recent runs of that workflow on that host (from 1.94 at the request's model variant); pack: the pack's declared rate (from 1.94 only for the workflow's own variant)
              * @enum {string}
              */
-            source: "yours" | "pack" | "unknown";
+            source: "yours" | "pack" | "style" | "unknown";
             /** @description the host it would run on */
             host: string | null;
             peak_gb: number | null;
@@ -11735,6 +11792,8 @@ export interface components {
              * @constant
              */
             steps?: 2;
+            /** @description from 1.138, a Code shot: its cost (`seconds` = write_s + render_s, source `style`; a re-render: write_s 15 and 0 tokens) */
+            code?: components["schemas"]["RunPlanCode"];
         };
         MagicPlan: {
             blocks: components["schemas"]["MagicPlanBlock"][];
@@ -11742,12 +11801,18 @@ export interface components {
                 lane: components["schemas"]["MagicId"];
                 seconds: number | null;
                 blocks: number;
+                /** @description from 1.138: its Code shots' tokens (absent: none) */
+                tokens?: number;
             }[];
+            /** @description from 1.138: the Code shots' tokens together (shown, never asked on; absent: none) */
+            tokens?: number;
+            /** @description from 1.138: Code shots past the free writer slots, which wait for a writer (`N wait for a writer`; absent: none) */
+            writers_busy?: number;
             /** @description the whole pick; null when a block's is unknown */
             seconds: number | null;
             /** @description the run order: storyboard frames first, then lane by lane, each in time */
             order: components["schemas"]["MagicId"][];
-            /** @description the ask rule: true when a run (not a board frame) has no estimate or the total of those runs is above ask_above_gpu_minutes (from 1.88 board frames are left out of that total; they never ask) */
+            /** @description the ask rule: true when a run (not a board frame) has no estimate or the total of those runs is above ask_above_gpu_minutes (from 1.88 board frames are left out of that total; they never ask; from 1.138 a Code shot counts its render_s, not its writing) */
             ask: boolean;
             /** @description the ask card's line: `3 shots, about 6 min` */
             ask_text: string;
@@ -11821,7 +11886,16 @@ export interface components {
                 };
                 status: components["schemas"]["MagicStatusName"];
             }[];
-            /** @description from 1.127, a shot made from a frame, and (plan 54) a picture or shot with no take yet: what its model will read (one not from a frame: its tags as made_with.sent's, `what` its cell's or asset's name): the prompt (its own, else built from the panels) and each picture's tag and what it is (`<Picture 3>` · `Panel 2 · Film`; LTX: `At 1.5 s`; `First`, `Last`; the Look's key last); `why` when it can't run yet */
+            /** @description from 1.138, a Code shot only: its style, its newest run (look at its step and stills with wait_run; code_shot_go renders or fixes it) and whether Run re-renders; its brief is `reads.prompt` */
+            code?: {
+                /** @description <pack>/<name>; null: none picked */
+                style: string | null;
+                /** Format: uuid */
+                run_id: string | null;
+                /** @constant */
+                rerender?: true;
+            };
+            /** @description from 1.138 a Code shot: its brief as the writer reads it (refs empty); from 1.127, a shot made from a frame, and (plan 54) a picture or shot with no take yet: what its model will read (one not from a frame: its tags as made_with.sent's, `what` its cell's or asset's name): the prompt (its own, else built from the panels) and each picture's tag and what it is (`<Picture 3>` · `Panel 2 · Film`; LTX: `At 1.5 s`; `First`, `Last`; the Look's key last); `why` when it can't run yet */
             reads?: {
                 prompt: string;
                 refs: {
@@ -17920,6 +17994,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpscalePlan"];
+                };
+            };
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MagicRunStarted"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioMagicCodeEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.80: a Magic board's UUID (another user's or malformed = 404) */
+                board_id: components["parameters"]["MagicBoardId"];
+                block: components["schemas"]["MagicId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MagicCodeEdit"];
+            };
+        };
+        responses: {
+            /** @description plan: true: the cost, nothing run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPlan"];
                 };
             };
             /** @description started */

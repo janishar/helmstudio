@@ -23,10 +23,11 @@ stages:
                help: "The render bundle's key; set by studio only."}
       style: {type: string, label: Style, default: "", max: 140, help: "pack/name@version."}
       options: {type: options, label: Options, default: {}, help: "The style's option values."}
-      width: {type: int, label: Width, default: 1920, min: 1080, max: 3840, values: [1080, 1280, 1920, 2160, 3840],
-              rules: [{when: "width * height != 2073600 && width * height != 1166400 && width * height != 921600 && width * height != 8294400",
-                       error: "{width} × {height} is not a code shot size"}]}
-      height: {type: int, label: Height, default: 1080, min: 720, max: 3840, values: [720, 1080, 1920, 2160, 3840]}
+      # API 1.138: any even size, 320 to 3840 a side, at most 3840 × 2160 pixels
+      width: {type: int, label: Width, default: 1920, min: 320, max: 3840, step: 2,
+              rules: [{when: "gcd(width, 2) != 2 || gcd(height, 2) != 2", error: "{width} × {height}: even sides only"},
+                      {when: "width * height > 8294400", error: "{width} × {height} is over 3840 × 2160 pixels"}]}
+      height: {type: int, label: Height, default: 1080, min: 320, max: 3840, step: 2}
       fps: {type: int, label: fps, default: 24, min: 24, max: 60, values: [24, 25, 30, 60]}
       frames: {type: int, label: Frames, default: 240, min: 48, max: 72000,
                rules: [{when: "frames < fps * 2", error: "Under 2 s"}, {when: "frames > fps * 1200", error: "Over 20 min"}],

@@ -4,8 +4,9 @@
 // its cost in the composer; the stills strip and, while Stills first waits, Fix and Render; Made with on a code take.
 import { useEffect, useRef, useState } from "react";
 import { Code2, Download, Pencil, Plus, X } from "lucide-react";
+import { CodeOptions, CodeTexts, CustomSize, fieldOf } from "@/components/create/code-form";
 import { useUser } from "@/components/shell";
-import { ChipPop, Switch, Tile } from "@/components/create/form";
+import { ChipPop, Tile } from "@/components/create/form";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { StylePicker } from "@/components/create/style-picker";
 import { useTakes } from "@/lib/take-cache";
@@ -13,7 +14,6 @@ import { downloadCode, openTakeDialog } from "@/components/take/dialogs";
 import { api, message, ok, type S } from "@/lib/api";
 import { safeUrl, clock } from "@/lib/format";
 import { isActive, renderTime } from "@/lib/runs";
-import type { Field, Raw } from "@/lib/workflow";
 import {
   FPS,
   LENGTHS,
@@ -26,10 +26,6 @@ import {
   fixGuess,
   formWhy,
   lengthText,
-  optionRaw,
-  optionRules,
-  optionValues,
-  pickOption,
   shotBody,
   soundFits,
   soundOf,
@@ -41,7 +37,6 @@ import {
   durText,
   NEW_FORM,
   type CodeForm,
-  type Credit,
   type Sound,
 } from "@/lib/code";
 
@@ -102,16 +97,7 @@ export function usePlan<B>(body: B | null, post: (b: B) => Promise<S<"RunPlan">>
 export const useCodePlan = (body: S<"CodeShot"> | null) =>
   usePlan(body, (b) => ok(api.POST("/v1/studio/code/shots", { body: b })) as Promise<S<"RunPlan">>);
 
-/** A style's option, its seed or a text as the form's tiles take it. */
-export const fieldOf = (p: Param, key: string): Field => ({
-  key,
-  node: "code",
-  nodeTitle: "",
-  param: p,
-  initial: p.default,
-  canvas: false,
-  model: false,
-});
+export { fieldOf };
 const SEED: Param = {
   name: "seed",
   type: "seed",
@@ -156,8 +142,6 @@ export function CodeInspector({
 }) {
   const admin = !!useUser()?.roles.includes("admin");
   const [open, setOpen] = useState<string | null>(null);
-  const { errors } = style ? optionValues(style, form) : { errors: {} as Record<string, string> };
-  const rules = style ? optionRules(style, form) : [];
   return (
     <>
       {take?.code && <MadeWith take={take} styles={list?.styles ?? null} hostLabel={hostLabel} />}
@@ -170,63 +154,17 @@ export function CodeInspector({
         // a new style starts from its own options and texts
         onUse={(s) => setForm({ ...form, style: styleId(s), options: {}, texts: {}, inputs: {} })}
       />
-      {style && style.options.length > 0 && (
-        <section className="flex flex-col gap-2" aria-label="Options">
-          <h2 className="heading">Options</h2>
-          <div className="grid grid-cols-2 gap-2">
-            {style.options.map((p) => {
-              const f = fieldOf(p, `opt.${p.name}`);
-              const raw = optionRaw(p, form);
-              const set = (_: string, r: Raw) => setForm(pickOption(style, form, p.name, r));
-              return p.type === "bool" ? (
-                <Switch key={f.key} f={f} raw={raw} onChange={set} error={errors[p.name]} />
-              ) : (
-                <Tile
-                  key={f.key}
-                  f={f}
-                  raw={raw}
-                  error={errors[p.name]}
-                  open={open === f.key}
-                  setOpen={setOpen}
-                  onChange={set}
-                />
-              );
-            })}
-          </div>
-          {rules.map((r) => (
-            <p key={r.name + r.text} role="alert" className="m-0 text-[12px] text-bad">
-              {r.text}
-            </p>
-          ))}
-        </section>
+      {style && (
+        <CodeOptions
+          style={style}
+          form={form}
+          setForm={setForm}
+          prefix="opt"
+          open={open}
+          setOpen={setOpen}
+        />
       )}
-      {style && style.texts.length > 0 && (
-        <section className="flex flex-col gap-2" aria-label="Text">
-          <h2 className="heading">Text</h2>
-          {style.texts.map((t) =>
-            t.rows ? (
-              <Rows
-                key={t.name}
-                t={t}
-                rows={(form.texts[t.name] as Credit[] | undefined) ?? []}
-                set={(rows) => setForm({ ...form, texts: { ...form.texts, [t.name]: rows } })}
-              />
-            ) : (
-              <input
-                key={t.name}
-                aria-label={t.label}
-                placeholder={t.label}
-                maxLength={t.max}
-                value={(form.texts[t.name] as string | undefined) ?? ""}
-                onChange={(e) =>
-                  setForm({ ...form, texts: { ...form.texts, [t.name]: e.target.value } })
-                }
-                className="cs-fld"
-              />
-            ),
-          )}
-        </section>
-      )}
+      {style && <CodeTexts style={style} form={form} setForm={setForm} />}
       <section className="flex flex-col gap-2" aria-label="Advanced">
         <h2 className="heading">Advanced</h2>
         <div className="grid grid-cols-2 gap-2">
@@ -247,65 +185,6 @@ export function CodeInspector({
         </div>
       </section>
     </>
-  );
-}
-
-/** A rows text (Credits): a role and a name per line, × to remove, "Add credit"; only this list scrolls. */
-export function Rows({
-  t,
-  rows,
-  set,
-  height = "max-h-[220px]",
-}: {
-  t: Style["texts"][number];
-  rows: Credit[];
-  set: (rows: Credit[]) => void;
-  /** the list's most height before it scrolls */
-  height?: string;
-}) {
-  const one = t.label.toLowerCase().replace(/s$/, "");
-  const edit = (i: number, j: 0 | 1, v: string) =>
-    set(rows.map((r, k) => (k === i ? ((j ? [r[0], v] : [v, r[1]]) as Credit) : r)));
-  return (
-    <div
-      role="group"
-      aria-label={t.label}
-      className={`flex ${height} flex-col gap-2 overflow-y-auto`}
-    >
-      {rows.map((r, i) => (
-        <div key={i} className="cs-crow">
-          <input
-            aria-label={`${t.label} ${i + 1}, role`}
-            placeholder="Role"
-            maxLength={t.max}
-            value={r[0]}
-            onChange={(e) => edit(i, 0, e.target.value)}
-            className="cs-fld"
-          />
-          <input
-            aria-label={`${t.label} ${i + 1}, name`}
-            placeholder="Name"
-            maxLength={t.max}
-            value={r[1]}
-            onChange={(e) => edit(i, 1, e.target.value)}
-            className="cs-fld"
-          />
-          <button
-            type="button"
-            aria-label={`Remove ${one} ${i + 1}`}
-            className="cs-x"
-            onClick={() => set(rows.filter((_, k) => k !== i))}
-          >
-            <X size={12} aria-hidden />
-          </button>
-        </div>
-      ))}
-      {rows.length < (t.rows ?? 0) && (
-        <button type="button" className="cs-add" onClick={() => set([...rows, ["", ""]])}>
-          Add {one}
-        </button>
-      )}
-    </div>
   );
 }
 
@@ -818,6 +697,14 @@ export function CodeComposer({
               </button>
             ))}
           </div>
+          {/* API 1.138 (MagicCodeShots 2b): six sizes and a custom one */}
+          <span className="heading">Custom</span>
+          <CustomSize
+            key={pop === "code-size" ? "open" : "shut"} // each open starts from the size now
+            width={form.width}
+            height={form.height}
+            onChange={(width, height) => setForm({ ...form, width, height })}
+          />
         </ChipPop>
         <ChipPop
           id="code-fps"
@@ -996,11 +883,20 @@ export function CodeWait({
   style,
   onDone,
   onError,
+  stop,
+  focus,
+  renderS,
 }: {
   run: Run;
   style?: Style;
   onDone: (r: Run) => void;
   onError: (msg: string) => void;
+  /** Magic's block dialog (MagicCodeShots frame 3): Stop beside Render */
+  stop?: () => void;
+  /** Magic's Fix… opens the dialog at the change line */
+  focus?: boolean;
+  /** Magic: the board plan's render time, when this shot's own plan gives none */
+  renderS?: number;
 }) {
   const c = run.code!;
   const [note, setNote] = useState("");
@@ -1030,7 +926,7 @@ export function CodeWait({
         }
       : null;
   const plan = useCodePlan(body);
-  const render = plan?.plan?.code?.render_s;
+  const render = plan?.plan?.code?.render_s ?? renderS;
   const go = async (action: "render" | "fix") => {
     setBusy(true);
     try {
@@ -1057,6 +953,7 @@ export function CodeWait({
       aria-label="Stills first"
     >
       <input
+        autoFocus={focus}
         aria-label="Change"
         placeholder={canFix ? "What to change" : "Fixes used: Render"}
         disabled={!canFix || busy}
@@ -1079,6 +976,16 @@ export function CodeWait({
           · ≈ {tokensText(fixGuess(c))} tokens
         </span>
       </button>
+      {stop && (
+        <button
+          type="button"
+          className="bevel h-11 shrink-0 rounded-[10px] border border-s5 bg-s3 px-3.5 text-[13px] font-medium"
+          disabled={busy}
+          onClick={stop}
+        >
+          Stop
+        </button>
+      )}
       <button
         type="button"
         className="key flex h-14 shrink-0 flex-col items-center justify-center gap-px bg-a2 px-6 text-[var(--on2)]"

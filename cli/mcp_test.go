@@ -1000,7 +1000,8 @@ func TestMCPScenes(t *testing.T) {
 func TestMCPStages(t *testing.T) {
 	f, cs, _ := mcpSession(t, "")
 	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "Work like a film, each stage before the next") ||
-		!strings.Contains(in, "a block's or scene's own Look") || !strings.Contains(in, "one box per pose, state or angle they need") {
+		!strings.Contains(in, "a block's or scene's own Look") || !strings.Contains(in, "one box per pose, state or angle they need") ||
+		!strings.Contains(in, "A Code shot is a video block") {
 		t.Fatal(in)
 	}
 	const id = "bbbbbbbb-0000-4000-8000-000000000004"
@@ -1144,5 +1145,23 @@ func TestMCPCodeShots(t *testing.T) { // API 1.137 (contracts/README.md, Code sh
 	res, out = call(t, cs, "edit_code_shot", map[string]any{"take_id": "t1", "fps": 60, "sound": "off"})
 	if res.IsError || out["id"] != "r10" || fmt.Sprint(body) != "map[fps:60 sound:off]" {
 		t.Fatalf("edit %v %s (sent %v)", out, text(res), body)
+	}
+	// API 1.138: Change… on a board's Code shot posts the board route (the take as take)
+	f.extra["POST /v1/studio/magic/boards/bd1/blocks/b2/code-edit"] = func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"board":{},"started":[{"block":"b2","run_id":"r11"}],"skipped":[]}`)
+	}
+	res, out = call(t, cs, "edit_code_shot", map[string]any{"board_id": "bd1", "block": "b2", "take_id": "t1", "change": "bigger"})
+	if res.IsError || fmt.Sprint(body) != "map[change:bigger take:t1]" || fmt.Sprint(out["started"]) != "[map[block:b2 run_id:r11]]" {
+		t.Fatalf("board edit %v %s (sent %v)", out, text(res), body)
+	}
+	// no block, or a take's settings on a board: refused here, nothing posted
+	body = nil
+	for _, in := range []map[string]any{{"board_id": "bd1", "change": "x"}, {"board_id": "bd1", "block": "b2", "change": "x", "fps": 30}} {
+		if res, _ = call(t, cs, "edit_code_shot", in); !res.IsError || body != nil {
+			t.Fatalf("not refused %v: %s (sent %v)", in, text(res), body)
+		}
 	}
 }

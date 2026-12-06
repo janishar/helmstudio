@@ -5,7 +5,15 @@
 import { askName } from "@/components/name-dialog";
 import { useStoredFlag } from "@/lib/hydrated";
 import { readView, saveView } from "@/lib/magic-view";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   Camera,
   Square,
@@ -21,6 +29,11 @@ import {
 import { mod, openMenu, type MenuItem } from "@/components/context-menu";
 import { ItemButton, useItemKeys } from "@/components/item-button";
 import { ErrorNote } from "@/components/kit";
+import { CodeStills, useCodeStyles } from "@/components/create/code";
+import { safeUrl } from "@/lib/format";
+import { CodeChangeDialog, type Changing } from "@/components/magic/code-change";
+import { codeModel, codeRunOf, isCodeBlock, planCodeRows, withModel } from "@/lib/magic-code";
+import { durText, fixGuess, styleId, tokensText } from "@/lib/code";
 import { AddDialog, type AddAt } from "@/components/magic/add";
 import { AssetDialog } from "@/components/magic/asset-dialog";
 import { LookChip, LookPanel } from "@/components/magic/look-book";
@@ -197,8 +210,13 @@ function Editor({ board }: { board: Board }) {
   const upscaleFlows = useUpscaleFlows();
   /** a block Generate made: it runs once the board has it */
   const toRun = useRef<string | null>(null);
-  /** the ask card: a run of the board above the limit (plan 39 §45.8) */
+  /** the ask card: a run of the board above the limit (plan 39 §45.8); API 1.138: its Code shots' line */
   const [asking, setAsking] = useState<string | null>(null);
+  const [askCode, setAskCode] = useState<ReturnType<typeof planCodeRows> | null>(null);
+  /** API 1.138 (plan 60): Change… or Re-render… on a Code shot; the code styles once studio lists Code (a frame's
+   * Generate may make a Code shot) or the board has one */
+  const [changing, setChanging] = useState<Changing | null>(null);
+  const codeStyles = useCodeStyles(!!codeModel(board.kinds) || doc.blocks.some(isCodeBlock)).list;
   /** Stop runs (N) asks first */
   const [stopAsk, setStopAsk] = useState(false);
   // API 1.112 (MagicCanvas): the Canvas dialog, the toast after Apply (its new canvas; Undo puts it back), and the ask
@@ -376,6 +394,24 @@ function Editor({ board }: { board: Board }) {
       stop,
       madeAt: (id) => board.madeAt[id],
       step: (id) => board.steps[id],
+      // API 1.138 (plan 60): Code shots
+      runs: board.runs,
+      rerender: (id) => !!board.rerender[id],
+      reasonOf: (id) => board.estimate(id)?.reason,
+      codeCost: (id) => board.estimate(id)?.code,
+      codeStyles,
+      codeRender: (run_id) =>
+        void ok(
+          api.POST("/v1/studio/runs/{run_id}/code", {
+            params: { path: { run_id } },
+            body: { action: "render" },
+          }),
+        ).then(board.reload, (e) => setError(message(e))),
+      codeChange: (block, take, rerender) => {
+        const b = doc.blocks.find((x) => x.id === block);
+        const t = take ?? (b && shown(b, takes)?.id);
+        if (b && t) setChanging({ block, name: b.name, take: t, rerender });
+      },
       runWhenAdded: (id) => (toRun.current = id),
       kinds: board.kinds, // API 1.116: which models take references
       // API 1.85: studio's models per kind (Music's Model ›, a sound from a shot's video) and their names
@@ -523,6 +559,7 @@ function Editor({ board }: { board: Board }) {
         // API 1.127: a frame's shot defaults to References (MiniMax H3 References) when a host has it
         const model = f.request.shot_model ?? referencesModel(board.kinds)?.workflow_id;
         const made = d.blocks.find((b) => b.from_frame === fid);
+        const first = codeStyles?.styles[0] && styleId(codeStyles.styles[0]);
         if (made) {
           const ops = [
             ...before,
@@ -531,7 +568,8 @@ function Editor({ board }: { board: Board }) {
                   {
                     op: "block" as const,
                     id: made.id,
-                    set: { request: { ...made.request, model } },
+                    // API 1.138: to Code takes a style, from Code drops request.code (422)
+                    set: { request: withModel(made.request, model, first) },
                   },
                 ]
               : []),
@@ -551,7 +589,8 @@ function Editor({ board }: { board: Board }) {
             kind: "video",
             name: `Shot ${d.blocks.filter((b) => b.kind === "video").length + 1}`,
             from_frame: f.id,
-            request: { kind: "video", ...(model ? { model } : {}) },
+            // API 1.138: a frame's Code shot starts with the picker's first style
+            request: model ? withModel({ kind: "video" }, model, first) : { kind: "video" },
             takes: [],
             effects: [],
           },
@@ -579,6 +618,7 @@ function Editor({ board }: { board: Board }) {
       clip,
       revoiceFlows,
       upscaleFlows,
+      codeStyles,
     ],
   );
   useEffect(() => {
@@ -605,10 +645,12 @@ function Editor({ board }: { board: Board }) {
     ? null
     : ests.reduce((n, e) => n + (e?.seconds ?? 0), 0);
   const boardHost = ests.find((e) => e?.host)?.host ?? "";
+  const boardTokens = ests.reduce((n, e) => n + (e?.code?.tokens ?? 0), 0); // API 1.138: Code shots'
   /** Run board: every block that isn't done; in studio, asking first above the limit */
   const runBoard = async () => {
     try {
       const p = await board.plan({ stale: true });
+      setAskCode(planCodeRows(p));
       if (p.ask) setAsking(`${p.ask_text} · above your ${p.limit_minutes} min limit`);
       else run("stale");
     } catch {
@@ -987,7 +1029,7 @@ function Editor({ board }: { board: Board }) {
                 style={{ anchorName: "--magic-runboard" } as React.CSSProperties}
                 title={
                   boardEst != null && runnable.length
-                    ? `About ${estText(boardEst)}${boardHost ? ` on ${boardHost}` : ""}, from your own recent runs of these models`
+                    ? `About ${estText(boardEst)}${boardHost ? ` on ${boardHost}` : ""}${boardTokens ? ` and ${tokensText(boardTokens)} tokens` : ""}, from your own recent runs of these models`
                     : "Runs every block that isn't done"
                 }
                 glyph={<Play10 />}
@@ -1006,6 +1048,17 @@ function Editor({ board }: { board: Board }) {
                 >
                   <b>Run the board?</b>
                   <span>{asking}</span>
+                  {!!askCode?.rows.length && (
+                    <span className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                      {askCode.rows.map(([k, v]) => (
+                        <Fragment key={k}>
+                          <span className="text-t2">{k}</span>
+                          <b className="mono font-medium">{v}</b>
+                        </Fragment>
+                      ))}
+                    </span>
+                  )}
+                  {askCode?.wait && <span className="text-[#f2c14e]">{askCode.wait}</span>}
                   <span className="flex justify-end gap-2">
                     <button type="button" className="chip" onClick={() => setAsking(null)}>
                       Cancel
@@ -1471,10 +1524,17 @@ function Editor({ board }: { board: Board }) {
               edit({ op: "add", block, mode: m });
               const made = r.doc.blocks.filter((b) => !before.has(b.id)).map((b) => b.id);
               setSel(made);
-              if (block.kind === "frame" && made.length === 1) setOpened(made[0]);
+              // a board frame, and a Code shot (API 1.138: set up in its dialog before its run)
+              if ((block.kind === "frame" || isCodeBlock(block)) && made.length === 1)
+                setOpened(made[0]);
             } else setError(r.error);
             setAdding(null);
           }}
+        />
+        <CodeChangeDialog
+          changing={changing}
+          onEdit={board.codeEdit}
+          onClose={() => setChanging(null)}
         />
       </main>
 
@@ -2073,11 +2133,22 @@ function BlockPanel({
     t ? `${t.kind[0].toUpperCase()}${t.kind.slice(1)} ${secs(t.length, fps)}` : "Cut";
   const look = soundLook(b, take);
   const short = (id: string) => d.blocks.find((x) => x.id === id)?.name ?? "";
+  // API 1.138: a Code shot's held run (its step, stills, tokens)
+  const code = isCodeBlock(b);
+  const held = code && act.runs ? codeRunOf(act.runs, b.id) : undefined;
+  const wait = held?.code?.step === "wait" ? held : undefined;
+  // at the wait (frame 1): a still as its picture, the stills under it
+  const stills = wait?.code?.stills ?? [];
+  const [pick, setPick] = useState(0);
+  const still = safeUrl(stills[Math.min(pick, stills.length - 1)]?.url);
+  const art = still ? `url("${still}")` : take?.art;
   return (
     <>
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <span className={`kb k-${b.kind}`}>{KIND_NAME[b.kind]}</span>
+          <span className={`kb k-${b.kind} ${code ? "cs-kb" : ""}`}>
+            {code ? "</>" : KIND_NAME[b.kind]}
+          </span>
           <h2>{b.name}</h2>
         </div>
         <span className="text-[12px] text-t2">
@@ -2089,14 +2160,16 @@ function BlockPanel({
       </div>
       <div
         className="pic isolate"
-        style={{ backgroundColor: "var(--s2)", backgroundImage: look ? undefined : take?.art }}
+        style={{ backgroundColor: "var(--s2)", backgroundImage: look ? undefined : art }}
       >
         {look && (
           <span className="absolute inset-0 -z-10 grid place-items-center">
             <SoundMark look={look} art={take?.art} large />
           </span>
         )}
-        {runningTake ? (
+        {wait ? (
+          <span className="mst wait">Stills · waiting</span>
+        ) : runningTake ? (
           <span className="mst run rounded-full bg-black/60 px-2 py-0.5">
             {nth(runningTake.id) ? `Take ${nth(runningTake.id)}` : "Running"} ·{" "}
             {Math.round(runningTake.progress ?? 0)}%
@@ -2111,6 +2184,7 @@ function BlockPanel({
           <span className="text-[12px] text-t2">No take yet</span>
         )}
       </div>
+      {stills.length > 0 && <CodeStills stills={stills} current={pick} onPick={setPick} />}
       {(b.request.refs?.length ?? 0) > 0 && (
         <div className="flex flex-col gap-1.5">
           <h3>Inputs</h3>
@@ -2152,12 +2226,50 @@ function BlockPanel({
             </div>
           </>
         )}
-        <div>
-          <span>Status</span>
-          <b>
-            <StatusChip d={d} b={b} takes={takes} />
-          </b>
-        </div>
+        {/* at the wait its picture says it */}
+        {!wait && (
+          <div>
+            <span>Status</span>
+            <b>
+              <StatusChip
+                d={d}
+                b={b}
+                takes={takes}
+                code={held?.code}
+                rerender={code && act.rerender?.(b.id)}
+              />
+            </b>
+          </div>
+        )}
+        {/* API 1.138 (MagicCodeShots frame 1): a Code shot's style and tokens */}
+        {code && (
+          <>
+            <div>
+              <span>Style</span>
+              <b>
+                {act.codeStyles?.styles.find((x) => styleId(x) === b.request.code?.style)?.title ??
+                  b.request.code?.style?.split("/")[1] ??
+                  "Pick one"}
+              </b>
+            </div>
+            <div>
+              <span>Size</span>
+              <b className="mono">
+                {b.request.width ?? d.target.width} × {b.request.height ?? d.target.height}
+              </b>
+            </div>
+            {(held?.code || est?.code) && (
+              <div>
+                <span>Tokens</span>
+                <b className="mono">
+                  {held?.code
+                    ? tokensText(held.code.tokens_in + held.code.tokens_out)
+                    : `≈ ${tokensText(est!.code!.tokens)}`}
+                </b>
+              </div>
+            )}
+          </>
+        )}
       </div>
       {tied.length > 0 && (
         <div className="flex flex-col gap-1.5">
@@ -2222,33 +2334,69 @@ function BlockPanel({
       <button type="button" className="act" onClick={() => act.open(b.id)}>
         Open
       </button>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          className="chip bevel flex-1 justify-center rounded-[10px] bg-s4"
-          disabled={!!act.runOff || isOff(d, b)}
-          title={act.runOff ?? (isOff(d, b) ? "Turned off" : undefined)}
-          onClick={() => act.run([b.id])}
-        >
-          {isOff(d, b) ? "Turned off" : "Run"}
-        </button>
-        <button
-          type="button"
-          className="chip bevel flex-1 justify-center rounded-[10px] bg-s4"
-          disabled={!!act.runOff}
-          title={act.runOff}
-          onClick={() =>
-            act.run(
-              onOnly(d, inLane(d, b.lane))
-                .filter((x) => x.at <= b.at)
-                .map((x) => x.id),
-            )
-          }
-        >
-          Run up to here
-        </button>
-      </div>
-      {!act.runOff && est && (
+      {/* API 1.138 (MagicCodeShots frame 1): at the wait, Fix… (the dialog's change line), Stop and Render */}
+      {wait && (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="chip bevel flex-1 justify-center rounded-[10px] bg-s4"
+            onClick={() => act.open(b.id)}
+          >
+            Fix…
+            <span className="mono text-t2">≈ {tokensText(fixGuess(wait.code!))}</span>
+          </button>
+          <button
+            type="button"
+            className="chip bevel justify-center rounded-[10px] bg-s4"
+            onClick={() => act.stop?.([b.id])}
+          >
+            Stop
+          </button>
+          <button
+            type="button"
+            className="key flex h-10 flex-1 flex-col items-center justify-center rounded-xl px-3 text-[13px] leading-4"
+            onClick={() => act.codeRender?.(wait.run_id)}
+          >
+            Render
+            {est?.code && (
+              <small className="font-normal opacity-75">
+                ≈ {durText(est.code.render_s)} · 0 tokens
+              </small>
+            )}
+          </button>
+        </div>
+      )}
+      {/* at the wait Render runs it (frame 1) */}
+      {!wait && (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="chip bevel flex-1 justify-center rounded-[10px] bg-s4"
+            disabled={!!act.runOff || isOff(d, b) || (code && !!est?.reason)}
+            title={act.runOff ?? (isOff(d, b) ? "Turned off" : code ? est?.reason : undefined)}
+            onClick={() => act.run([b.id])}
+          >
+            {isOff(d, b) ? "Turned off" : "Run"}
+          </button>
+          <button
+            type="button"
+            className="chip bevel flex-1 justify-center rounded-[10px] bg-s4"
+            disabled={!!act.runOff}
+            title={act.runOff}
+            onClick={() =>
+              act.run(
+                onOnly(d, inLane(d, b.lane))
+                  .filter((x) => x.at <= b.at)
+                  .map((x) => x.id),
+              )
+            }
+          >
+            Run up to here
+          </button>
+        </div>
+      )}
+      {!wait && code && est?.reason && <span className="text-[12px] text-t2">{est.reason}</span>}
+      {!wait && !act.runOff && est && !est.reason && (
         <span className="est" title="From your own recent runs of this model">
           <Clock3 size={13} aria-hidden />
           <b>{est.seconds == null ? "Time unknown" : estText(est.seconds)}</b>

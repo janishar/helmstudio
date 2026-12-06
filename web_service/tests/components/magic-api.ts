@@ -22,6 +22,9 @@ type Run = {
   /** API 1.127: a frame's panel run and its look */
   panel?: string;
   style?: "film" | "sketch";
+  /** API 1.138: a Code shot's held run (RunCode) */
+  code?: unknown;
+  status_error?: string;
 };
 type AssetRun = {
   asset: string;
@@ -53,6 +56,8 @@ export type Wire = {
   snapshots: Snap[];
   /** API 1.112: blocks whose shown take was made at another canvas (studio's status made_at) */
   madeAt?: Record<string, { width: number; height: number; fps: number }>;
+  /** API 1.138: Code shots out of date by options, texts, length or canvas alone (studio's status rerender) */
+  rerender?: string[];
 };
 
 export const studio = {
@@ -63,6 +68,11 @@ export const studio = {
   ask: false,
   /** API 1.129: the user's saved sheet layouts */
   layouts: [] as { id: string; name: string; kind: string; spec: unknown; made_at: string }[],
+  /** API 1.138 (plan 60): GET /magic/kinds in place of FAKE_KINDS, the code styles (GET /code/styles), and the
+   * plan's writers busy */
+  kinds: null as unknown,
+  codeStyles: null as unknown,
+  writersBusy: 0,
 };
 let n = 0;
 const AT = "2026-11-27T05:00:00Z";
@@ -73,6 +83,9 @@ export function reset() {
   studio.onEvent = null;
   studio.ask = false;
   studio.layouts = [];
+  studio.kinds = null;
+  studio.codeStyles = null;
+  studio.writersBusy = 0;
   n = 0;
 }
 
@@ -220,9 +233,12 @@ const answer = (b: Wire) => ({
   runs: b.runs,
   asset_runs: b.assetRuns,
   takes: b.takes,
-  status: Object.fromEntries(
-    Object.entries(b.madeAt ?? {}).map(([id, m]) => [id, { status: "done", made_at: m }]),
-  ),
+  status: {
+    ...Object.fromEntries(
+      Object.entries(b.madeAt ?? {}).map(([id, m]) => [id, { status: "done", made_at: m }]),
+    ),
+    ...Object.fromEntries((b.rerender ?? []).map((id) => [id, { status: "old", rerender: true }])),
+  },
 });
 const res = (status: number, data?: unknown) => ({
   data: status < 300 ? data : undefined,
@@ -297,7 +313,27 @@ export const api = {
           boards: [...studio.boards].reverse().map((x) => ({ id: x.id, name: x.name })),
         });
       case "/v1/studio/magic/kinds":
-        return res(200, (await import("@/lib/magic-standard")).FAKE_KINDS);
+        return res(200, studio.kinds ?? (await import("@/lib/magic-standard")).FAKE_KINDS);
+      case "/v1/studio/code/styles":
+        return studio.codeStyles ? res(200, studio.codeStyles) : res(404, { detail: "Not found." });
+      case "/v1/studio/runs/{run_id}": {
+        const r = studio.boards
+          .flatMap((x) => x.runs)
+          .find((x) => x.run_id === o?.params?.path?.run_id);
+        return r
+          ? res(200, {
+              id: r.run_id,
+              status: r.status,
+              inputs: {
+                "code.width": 1280,
+                "code.height": 720,
+                "code.fps": 24,
+                "code.frames": 120,
+              },
+              code: r.code,
+            })
+          : res(404, { detail: "Not found." });
+      }
       case "/v1/studio/magic/settings":
         return res(200, { ask_above_gpu_minutes: 5 });
       case "/v1/studio/magic/boards/{board_id}":
@@ -345,6 +381,8 @@ export const api = {
       studio.layouts.push(l);
       return res(201, l);
     }
+    if (path === "/v1/studio/runs/{run_id}/code") return res(200, { id: o.params?.path?.run_id });
+    if (path === "/v1/studio/takes/{take_id}/code-edit") return res(202, { id: "r-edit" });
     if (path === "/v1/studio/runs/{run_id}/cancel") {
       for (const x of studio.boards)
         for (const r of x.runs)
@@ -440,21 +478,69 @@ export const api = {
         b.revision++;
         return res(202, { board: answer(b) });
       }
+      case "/v1/studio/magic/boards/{board_id}/blocks/{block}/code-edit": {
+        if (body.plan)
+          return res(200, {
+            code: {
+              write_s: 30,
+              render_s: 60,
+              tokens: 20000,
+              budget: 300000,
+              workers: 4,
+              peak_gb: 1,
+              fits: null,
+            },
+          });
+        const block = o.params?.path?.block as string;
+        start(b, [block]);
+        b.revision++;
+        return res(202, { board: answer(b), started: [{ block, run_id: `r${n}` }], skipped: [] });
+      }
       case "/v1/studio/magic/boards/{board_id}/plan": {
         const ids = (body.blocks as string[] | undefined) ?? docOf(b).blocks.map((x) => x.id);
+        // studio: a scene named in blocks refuses the whole plan (API 1.127)
+        if (docOf(b).blocks.some((x) => x.kind === "scene" && ids.includes(x.id)))
+          return res(422, { detail: "A scene doesn't run: break it down into frames." });
+        // API 1.138: a Code shot (echo-code) has its cost, or why it can't run with no style
+        const code = (x: Doc["blocks"][number]) => x.request.model === "echo-code";
         const blocks = docOf(b)
           .blocks.filter((x) => ids.includes(x.id))
-          .map((x) => ({
-            block: x.id,
-            seconds: EST_S[x.kind],
-            source: "yours",
-            host: "mac-studio",
-            peak_gb: null,
-            reason: null,
-          }));
-        const seconds = blocks.reduce((s, x) => s + x.seconds, 0);
+          .map((x) =>
+            code(x) && !x.request.code?.style
+              ? {
+                  block: x.id,
+                  seconds: null,
+                  source: "unknown",
+                  host: null,
+                  peak_gb: null,
+                  reason: "Pick a style",
+                }
+              : {
+                  block: x.id,
+                  seconds: code(x) ? 180 : EST_S[x.kind],
+                  source: code(x) ? "style" : "yours",
+                  host: "mac-studio",
+                  peak_gb: null,
+                  reason: null,
+                  ...(code(x) && {
+                    code: {
+                      write_s: 60,
+                      render_s: 120,
+                      tokens: 90000,
+                      budget: 300000,
+                      workers: 4,
+                      peak_gb: 1,
+                      fits: null,
+                    },
+                  }),
+                },
+          );
+        const seconds = blocks.reduce((s, x) => s + (x.seconds ?? 0), 0);
+        const tokens = blocks.reduce((s, x) => s + (("code" in x && x.code?.tokens) || 0), 0);
         return res(200, {
           blocks,
+          ...(tokens && { tokens }),
+          ...(studio.writersBusy && { writers_busy: studio.writersBusy }),
           lanes: [],
           seconds,
           order: [],

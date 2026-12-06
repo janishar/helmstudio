@@ -40,7 +40,8 @@ var (
 		"host", "loop", // API 1.89: Run on, a sound's Loop
 		"look_book",                     // API 1.127: false leaves the Look out, a Look is the block's own
 		"panels", "look", "panels_look", // API 1.127: a frame's panels and look, a shot's panel set
-		"heading", "text"} // API 1.127: a scene's
+		"heading", "text", // API 1.127: a scene's
+		"code"} // API 1.138: a Code shot's
 )
 
 // CheckTarget is "" or why t is not a board's target.
@@ -184,6 +185,9 @@ func Check(d Doc) string {
 			return where + ": " + why
 		}
 		if why := checkPanels(where, b); why != "" { // API 1.127
+			return why
+		}
+		if why := checkCode(where, b); why != "" { // API 1.138
 			return why
 		}
 	}
@@ -487,6 +491,15 @@ type AgentBlock struct {
 	// models)
 	Panels []AgentPanel `json:"panels,omitempty"`
 	Reads  *Reads       `json:"reads,omitempty"`
+	// API 1.138: a Code shot's style, newest run and whether Run re-renders (the caller fills it: it needs the runs)
+	Code *AgentCode `json:"code,omitempty"`
+}
+
+// AgentCode is a Code shot's part of the agent view (API 1.138).
+type AgentCode struct {
+	Style    *string `json:"style"`
+	RunID    *string `json:"run_id"`
+	Rerender *bool   `json:"rerender,omitempty"`
 }
 
 // PanelStatus is one storyboard panel's status in its frame's look (API 1.127, MagicStatus.panels).

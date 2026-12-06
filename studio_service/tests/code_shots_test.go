@@ -251,7 +251,9 @@ func TestCodeShotRefusals(t *testing.T) {
 		`{"inputs": {"logo": "` + e.image(userB) + `"}}`: "inputs: logo: no such take",
 		`{"inputs": {"poster": "` + audio + `"}}`:        "inputs: poster is not an input of Cutline",
 		`{"inputs": {"logo": "not-a-take"}}`:             "inputs: logo: no such take",
-		`{"width": 1920, "height": 1920}`:                "Not a code shot size: 1920×1080, 1080×1920, 1080×1080, 1280×720, 3840×2160 or 2160×3840",
+		`{"width": 1921, "height": 1080}`:                "Size: 1921 × 1080: even sides, 320 to 3840",
+		`{"width": 3840, "height": 3840}`:                "Size: 3840 × 3840 is over 3840 × 2160 pixels",
+		`{"width": 318, "height": 1080}`:                 "Size: 318 × 1080: even sides, 320 to 3840",
 		`{"length_s": 1201}`:                             "length_s: 2 to 1200",
 		`{"writer": {"provider": "nope", "model": "x"}}`: "writer: no enabled provider nope with model x",
 	} {

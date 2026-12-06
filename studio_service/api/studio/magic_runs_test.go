@@ -126,7 +126,8 @@ func TestMagicH3References(t *testing.T) {
 	ws := []registry.Workflow{canonical(t, "minimax-h3.", "mac.native", "minimax-h3-image-to-video"),
 		canonical(t, "minimax-h3.", "mac.native", "minimax-h3-references")}
 	video := magicKinds(ws).Kinds[0]
-	if len(video.Models) != 2 || video.Models[0].Name != "MiniMax H3" || video.Models[1].Name != "MiniMax H3 References" {
+	if len(video.Models) != 3 || video.Models[0].Name != "MiniMax H3" || video.Models[1].Name != "MiniMax H3 References" ||
+		!video.Models[2].Code { // API 1.138: Code, always listed last
 		t.Fatal(video.Models)
 	}
 	plain, refs := video.Models[0], video.Models[1]
@@ -249,7 +250,8 @@ func TestMagicKindsGreying(t *testing.T) {
 	want := map[string]string{
 		"video": "Echo keyframes[prompt first last length size]map[refs:Echo keyframes can't take references seed:Echo keyframes can't take a seed]; " +
 			"Echo video[prompt length size]map[first:Echo video can't take a first frame last:Echo video can't take a last frame refs:Echo video can't take references seed:Echo video can't take a seed]; " +
-			"LTX 2.5[prompt first last length size seed]map[refs:LTX 2.5 can't take references]|",
+			"LTX 2.5[prompt first last length size seed]map[refs:LTX 2.5 can't take references]; " +
+			"Code[prompt length size seed]map[first:Code can't take a first frame last:Code can't take a last frame refs:Code can't take references]|",
 		"image": "Echo[prompt refs]map[seed:Echo can't take a seed size:Echo can't take a size]|",
 		"voice": "|", "music": "|", "sound": "|",
 		"frame": "Echo[prompt refs]map[seed:Echo can't take a seed size:Echo can't take a size]|",
@@ -281,7 +283,7 @@ func TestMagicKindsGreying(t *testing.T) {
 			if m.Family != "ltx" {
 				t.Fatal(m.Family)
 			}
-		} else if m.Family != "" { // echo has no model node
+		} else if m.Family != "" && !m.Code { // echo has no model node
 			t.Fatal(m)
 		}
 	}

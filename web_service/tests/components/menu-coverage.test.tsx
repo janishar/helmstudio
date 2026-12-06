@@ -210,6 +210,19 @@ describe("every Magic menu item has an Assistant twin", () => {
       "ref.show",
       "take.compare_original", // plan 56, an upscale take: take-dialogs.test.tsx
       "view.remake", // a freeform asset's picture (plan 52): magic-assets.test
+      // API 1.138 (plan 60): a Code shot's rows and its take's: magic-code.test
+      "block.render",
+      "block.fix",
+      "block.retry",
+      "block.rerender",
+      "block.code_change",
+      "block.code_style",
+      "block.code_style.*",
+      "block.code_style.all",
+      "block.code_download",
+      "take.code_edit",
+      "take.code_rerender",
+      "take.code_download",
     ];
     // the toolbar (board.*) and the name menu (boards.*) are built by the board itself: magic-assistant.test checks it against its buttons
     expect(c.stale.filter((k) => !NOT_IN_SAMPLE.includes(k) && !k.startsWith("board"))).toEqual([]);

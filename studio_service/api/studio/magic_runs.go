@@ -242,6 +242,9 @@ func magicKinds(ws []registry.Workflow) dto.MagicKinds {
 			info.Models = append(info.Models, dto.MagicModel{WorkflowID: w.ID, Name: w.Standard.Model, Title: w.Title, Env: w.Env, Family: modelFamily(w),
 				Fields: fields, Greyed: greyed, Seconds: w.Standard.Seconds, Advanced: advancedParams(w), Video: video, Refs: refs})
 		}
+		if kind == "video" { // API 1.138: Code, always listed
+			info.Models = append(info.Models, codeModel(ws))
+		}
 		out.Kinds = append(out.Kinds, info)
 	}
 	return out
@@ -427,6 +430,9 @@ func magicModel(ws []registry.Workflow, kind string, req map[string]any) (regist
 
 // whyNot is why block b of d cannot run ("" when it can): its kind, a dialogue, no model, a pick its model needs.
 func whyNot(ws []registry.Workflow, d magic.Doc, b *magic.Block) string {
+	if isCodeShot(b) { // API 1.138
+		return codeWhyNot(ws, d, b)
+	}
 	if t := findMorph(d, b.ID); t != nil { // API 1.106: a morph between sound blocks plays as a crossfade
 		if a, _ := magic.SoundJoin(d, t); a != nil {
 			return "A morph is for shots."
@@ -1109,6 +1115,9 @@ func sameInputs(d magic.Doc, b *magic.Block, kept string) bool {
 // hashInputs: an asset counts by its first view and voice (a new view after the first changes nothing a pick sends;
 // owner, 2026-11-28: "Yes, change it"); wholeSheet is the hash kept before then.
 func hashInputs(d magic.Doc, b *magic.Block, wholeSheet bool) string {
+	if isCodeShot(b) { // API 1.138: "<write>:<render>"
+		return codeHash(d, b)
+	}
 	pick := func(r map[string]any) any {
 		if r == nil {
 			return nil
@@ -1454,16 +1463,17 @@ type magicRunRow struct {
 	Takes                    []string
 	TakeKinds                []string // each take's kind, in Takes' order
 	RenderS                  *float64
-	Turn                     *int        // API 1.89: a dialogue's turn
-	ModelKind, Variant       *string     // API 1.94: its <family>/model node's kind and the variant it loaded
-	Tail                     *float64    // API 1.106: seconds it ran past its block for a crossfade
-	TakeSeconds              []float64   // API 1.106: each take's seconds, in Takes' order (0 unknown)
-	Width, Height, FPS       *int        // API 1.112: the canvas it was made for (nil: an asset's run)
-	RevoiceOf                *string     // API 1.123: a revoice run's source take
-	UpscaleOf                *string     // API 1.124: an upscale run's source take
-	Draft                    bool        // API 1.124: a Draft, then upscale pair's draft run
-	Upscale                  *upscaleKey // API 1.124: an upscale run's key, or the upscale a draft run queues
-	Panel                    *string     // API 1.127: a frame's panel
+	Turn                     *int            // API 1.89: a dialogue's turn
+	ModelKind, Variant       *string         // API 1.94: its <family>/model node's kind and the variant it loaded
+	Tail                     *float64        // API 1.106: seconds it ran past its block for a crossfade
+	TakeSeconds              []float64       // API 1.106: each take's seconds, in Takes' order (0 unknown)
+	Width, Height, FPS       *int            // API 1.112: the canvas it was made for (nil: an asset's run)
+	RevoiceOf                *string         // API 1.123: a revoice run's source take
+	UpscaleOf                *string         // API 1.124: an upscale run's source take
+	Draft                    bool            // API 1.124: a Draft, then upscale pair's draft run
+	Upscale                  *upscaleKey     // API 1.124: an upscale run's key, or the upscale a draft run queues
+	Panel                    *string         // API 1.127: a frame's panel
+	Code                     json.RawMessage // API 1.138: a Code shot's run's runs.code
 }
 
 // takeFits is whether a take of kind takeKind joins a block of kind (API 1.85): a voice, music or sound block takes
@@ -1501,7 +1511,7 @@ func boardRuns(ctx context.Context, tx pgx.Tx, boardID string, d magic.Doc) ([]m
 			ORDER BY n.key LIMIT 1), m.tail::float8,
 		coalesce((SELECT array_agg(coalesce((coalesce(t.video, t.audio)->>'duration_s')::float8, 0) ORDER BY o.idx)
 			FROM run_outputs o JOIN takes t ON t.id = o.take_id AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'),
-		m.width, m.height, m.fps, m.revoice_of::text, m.upscale_of::text, m.draft, m.upscale, m.panel
+		m.width, m.height, m.fps, m.revoice_of::text, m.upscale_of::text, m.draft, m.upscale, m.panel, r.code
 		FROM (SELECT *, row_number() OVER (PARTITION BY block, turn, panel, label ORDER BY created_at DESC) AS n FROM magic_runs
 			WHERE board_id = $1 AND asset IS NULL) m
 		JOIN runs r ON r.id = m.run_id AND r.deleted_at IS NULL
@@ -1597,6 +1607,9 @@ func blockStatuses(d magic.Doc, runs []magicRunRow) map[string]dto.MagicStatus {
 				st := out[b.ID]
 				st.MadeAt = madeAt(d, b, mine)
 				upscaleStatus(&st, b, mine) // API 1.124
+				if isCodeShot(b) {          // API 1.138
+					codeStatus(&st, d, b, mine)
+				}
 				out[b.ID] = st
 			}
 		}
@@ -1785,7 +1798,7 @@ func (s *Service) boardExtras(ctx context.Context, tx pgx.Tx, row boardRow, out 
 			Status: r.Status, Progress: runPercent(r.Progress), Error: r.Error, Takes: r.Takes, Seed: r.Seed,
 			Current: current, By: by, CreatedAt: r.CreatedAt, RenderS: r.RenderS, Style: r.Label, Turn: r.Turn, Panel: r.Panel,
 			Variant: s.variantTitle(r.ModelKind, r.Variant), Tail: r.Tail, RevoiceOf: r.RevoiceOf, UpscaleOf: r.UpscaleOf,
-			Draft: map[bool]*bool{true: new(true)}[r.Draft]})
+			Draft: map[bool]*bool{true: new(true)}[r.Draft], Code: s.codeDTO(model.Run{Code: r.Code, Status: r.Status, Progress: r.Progress})})
 		for _, t := range r.Takes {
 			byTake[t] = r.RunID
 		}
@@ -2040,6 +2053,9 @@ func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	}
 	if b.Kind == "frame" { // API 1.127: one run per panel
 		return s.runPanels(ctx, tx, caller, row, session, d, b, draw)
+	}
+	if isCodeShot(b) { // API 1.138
+		return s.runCode(ctx, tx, caller, row, session, d, b)
 	}
 	// API 1.124: Draft, then upscale: a current draft is upscaled again when the canvas or the model changed, else
 	// the request runs at the draft size and its take is upscaled when it succeeds (ChainUpscale)
@@ -2492,6 +2508,8 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 	anyRun := false                                         // a run that is not a board frame: a limit of 0 always asks for it
 	lanes := map[string]*dto.MagicPlanLane{}
 	var kinds []string
+	var codeStates map[string]dto.MagicStatus // API 1.138: a Code shot re-renders or writes
+	writes := 0                               // Code shots to write
 	for _, b := range blocks {
 		pb := dto.MagicPlanBlock{Block: b.ID, Source: "unknown"}
 		out.Order = append(out.Order, b.ID)
@@ -2503,6 +2521,35 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 		lane.Blocks++
 		if why := whyNot(ws, d, b); why != "" {
 			pb.Reason = &why
+			out.Blocks = append(out.Blocks, pb)
+			continue
+		}
+		if isCodeShot(b) { // API 1.138: its cost; render seconds ask, tokens never do
+			if codeStates == nil {
+				brs, err := boardRuns(ctx, tx, boardID, d)
+				if err != nil {
+					return err
+				}
+				codeStates = blockStatuses(d, brs)
+			}
+			rerender := codeStates[b.ID].Rerender != nil
+			if err := s.planCode(ctx, tx, caller, ownerID, d, b, rerender, &pb); err != nil {
+				return err
+			}
+			if pb.Code != nil && pb.Reason == nil {
+				kinds = append(kinds, b.Kind)
+				anyRun = true
+				total += *pb.Seconds
+				runs += float64(pb.Code.RenderS + pb.Code.SoundS)
+				if lane.Seconds != nil {
+					*lane.Seconds += *pb.Seconds
+				}
+				lane.Tokens += pb.Code.Tokens
+				out.Tokens += pb.Code.Tokens
+				if !rerender && codeStates[b.ID].Status != "running" { // one writing or waiting is in writersFree
+					writes++
+				}
+			}
 			out.Blocks = append(out.Blocks, pb)
 			continue
 		}
@@ -2617,6 +2664,13 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 	if known {
 		out.Seconds = &total
 	}
+	if writes > 0 { // API 1.138: past the free writer slots they wait for one
+		free, err := writersFree(ctx, tx, ownerID)
+		if err != nil {
+			return err
+		}
+		out.WritersBusy = max(writes-free, 0)
+	}
 	out.Ask = unknownRun || runs > out.LimitMinutes*60 || (anyRun && out.LimitMinutes == 0)
 	out.AskText = askText(kinds, out.Seconds)
 	return nil
@@ -2636,7 +2690,7 @@ func (s *Service) bigWarnings(ctx context.Context, tx pgx.Tx, caller common.Call
 	ws, hosts, out := s.registry.Workflows(), s.registry.Hosts(), []string{}
 	status := blockStatuses(d, runs)
 	for _, b := range d.Blocks {
-		if status[b.ID].Status == "done" || slices.Contains(magic.AudioKinds, b.Kind) || whyNot(ws, d, b) != "" {
+		if status[b.ID].Status == "done" || slices.Contains(magic.AudioKinds, b.Kind) || isCodeShot(b) || whyNot(ws, d, b) != "" {
 			continue
 		}
 		w, _ := magicModel(ws, b.Kind, b.Request)

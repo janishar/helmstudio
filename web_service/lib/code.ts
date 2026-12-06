@@ -22,6 +22,16 @@ export const SIZES: [number, number][] = [
   [3840, 2160],
   [2160, 3840],
 ];
+/** API 1.138 (plan 60): any even size, 320 to 3840 a side, at most 3840 × 2160 pixels (studio's dto.CodeSize). */
+export const MIN_SIDE = 320;
+export const MAX_SIDE = 3840;
+const MAX_PIXELS = 3840 * 2160;
+/** Why a code shot can't be w × h, in the size chip's words ("" when it can). */
+export function sizeWhy(w: number, h: number): string {
+  if (![w, h].every((n) => Number.isInteger(n) && n >= MIN_SIDE && n <= MAX_SIDE && n % 2 === 0))
+    return `Even sides, ${MIN_SIDE} to ${MAX_SIDE}`;
+  return w * h > MAX_PIXELS ? "Over 3840 × 2160 pixels" : "";
+}
 export const FPS = [24, 25, 30, 60] as const;
 /** The Length popup's picks (s); any whole second from 2 s to 20 min may be typed. */
 export const LENGTHS = [5, 10, 20, 30, 60, 300, 600, 1200];

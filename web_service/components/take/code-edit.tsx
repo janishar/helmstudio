@@ -2,22 +2,15 @@
 // Edit code shot (plan 59 phase 4; docs/mock/CodeShots.dc.html frame 5; design system CodeShot): a code take edited by
 // its writer with one line (Change), or re-rendered from its own code (no Change: 0 tokens), with its options, text,
 // size, fps and length; the cost on the key. Opened from any screen's take menu (takeActions) and Made with's Edit….
-// One screen: options as tiles, the credits the only list that scrolls.
+// One screen: options as tiles, the credits the only list that scrolls. API 1.138: a take made on a board has only
+// the change line (its settings are its block's).
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api, message, ok, type S } from "@/lib/api";
 import { safeUrl } from "@/lib/format";
 import { Modal } from "@/components/kit";
-import { Switch, Tile } from "@/components/create/form";
-import {
-  CodeMark,
-  LengthChip,
-  Rows,
-  SoundChip,
-  fieldOf,
-  useCodeStyles,
-  usePlan,
-} from "@/components/create/code";
+import { CodeOptions, CodeTexts } from "@/components/create/code-form";
+import { CodeMark, LengthChip, SoundChip, useCodeStyles, usePlan } from "@/components/create/code";
 import {
   FPS,
   SIZES,
@@ -25,17 +18,13 @@ import {
   editBody,
   editForm,
   editStyle,
-  optionRaw,
   optionRules,
   optionValues,
-  pickOption,
   soundOf,
   type CodeForm,
   type CodeManifest,
-  type Credit,
   type Sound,
 } from "@/lib/code";
-import type { Raw } from "@/lib/workflow";
 
 type Style = S<"CodeStyle">;
 
@@ -52,7 +41,7 @@ export function CodeEdit({
   onClose: () => void;
 }) {
   const [got, setGot] = useState<
-    { m: CodeManifest; thumb?: string; sound: Sound } | { error: string } | null
+    { m: CodeManifest; thumb?: string; sound: Sound; board: boolean } | { error: string } | null
   >(null);
   const { styles, error: stylesError } = useCodeStyles(true);
   useEffect(() => {
@@ -70,6 +59,7 @@ export function CodeEdit({
             m: b.manifest as CodeManifest,
             thumb: t?.thumb_url,
             sound: t?.code?.sound ?? "off",
+            board: t?.place?.kind === "magic",
           }),
       )
       .catch((e) => !stop && setGot({ error: message(e) }));
@@ -113,6 +103,7 @@ export function CodeEdit({
           base={editStyle(m, on)}
           on={on}
           sound={got && "sound" in got ? got.sound : "off"}
+          board={got && "board" in got ? got.board : false}
           withChange={withChange}
           onClose={onClose}
         />
@@ -129,11 +120,14 @@ function EditForm({
   base,
   on,
   sound,
+  board,
   withChange,
   onClose,
 }: {
   take: string;
   m: CodeManifest;
+  /** API 1.138: made on a board: its settings are the block's (studio: 422), so only the change line */
+  board: boolean;
   /** the take's Sound (plan 59 phase 6) */
   sound: Sound;
   /** the style as the take was made (its manifest's options) */
@@ -164,14 +158,19 @@ function EditForm({
   const { errors } = optionValues(style, form);
   const rules = optionRules(style, form);
   const bad = style.options.find((p) => errors[p.name]);
-  const why =
-    change.trim() && !on
+  const why = board
+    ? null
+    : change.trim() && !on
       ? "Style is off: Plugins"
       : bad
         ? `${bad.label ?? bad.name}: ${errors[bad.name]}`
         : (rules[0]?.text ?? null);
+  const body = (plan: boolean): S<"CodeEdit"> =>
+    board
+      ? { ...(change.trim() && { change: change.trim() }), ...(plan && { plan: true }) }
+      : editBody(style, form, change, plan, soundAsked);
   const plan = usePlan(
-    why ? null : editBody(style, form, change, true, soundAsked),
+    why ? null : body(true),
     (body) =>
       ok(
         api.POST("/v1/studio/takes/{take_id}/code-edit", {
@@ -189,7 +188,7 @@ function EditForm({
       const run = await ok(
         api.POST("/v1/studio/takes/{take_id}/code-edit", {
           params: { path: { take_id: take } },
-          body: editBody(style, form, change, false, soundAsked),
+          body: body(false),
         }),
       );
       onClose();
@@ -201,7 +200,6 @@ function EditForm({
       setBusy(false);
     }
   }
-  const set = (name: string, r: Raw) => setForm(pickOption(style, form, name, r));
   const sizeOn = (w: number, h: number) => form.width === w && form.height === h;
   return (
     <form
@@ -230,114 +228,76 @@ function EditForm({
           />
         </label>
       )}
-      {style.options.length > 0 && (
-        <section aria-label="Options" className="flex flex-col gap-1.5">
-          <h3 className="heading">Options</h3>
-          <div className="grid grid-cols-5 gap-2">
-            {style.options.map((p) => {
-              const f = fieldOf(p, `edit.${p.name}`);
-              const raw = optionRaw(p, form);
-              return p.type === "bool" ? (
-                <Switch
-                  key={f.key}
-                  f={f}
-                  raw={raw}
-                  onChange={(_, r) => set(p.name, r)}
-                  error={errors[p.name]}
-                />
-              ) : (
-                <Tile
-                  key={f.key}
-                  f={f}
-                  raw={raw}
-                  error={errors[p.name]}
-                  open={pop === f.key}
-                  setOpen={setPop}
-                  onChange={(_, r) => set(p.name, r)}
-                />
-              );
-            })}
+      {board ? (
+        <p className="m-0 text-[13px] text-t2">On its board</p>
+      ) : (
+        <>
+          <CodeOptions
+            style={style}
+            form={form}
+            setForm={setForm}
+            prefix="edit"
+            cols="grid-cols-5"
+            heading="h3"
+            gap="gap-1.5"
+            open={pop}
+            setOpen={setPop}
+          />
+          <CodeTexts
+            style={style}
+            form={form}
+            setForm={setForm}
+            height="max-h-[160px]"
+            heading="h3"
+            gap="gap-1.5"
+          />
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Size, fps, length and sound"
+          >
+            {SIZES.map(([w, h]) => (
+              <button
+                key={`${w}x${h}`}
+                type="button"
+                className="opt bevel mono text-[12px]"
+                aria-pressed={sizeOn(w, h)}
+                onClick={() => setForm({ ...form, width: w, height: h })}
+              >
+                {w} × {h}
+              </button>
+            ))}
+            <span className="w-2.5" />
+            {FPS.map((n) => (
+              <button
+                key={n}
+                type="button"
+                className="opt bevel text-[13px]"
+                aria-pressed={form.fps === n}
+                onClick={() => setForm({ ...form, fps: n })}
+              >
+                {n} fps
+              </button>
+            ))}
+            <span className="w-2.5" />
+            <LengthChip
+              id="edit-length"
+              value={form.length}
+              onChange={(length) => setForm({ ...form, length })}
+              open={pop === "edit-length"}
+              setOpen={setPop}
+            />
+            <SoundChip
+              id="edit-sound"
+              value={form.sound}
+              style={sounds}
+              onChange={(v) => setForm({ ...form, sound: v })}
+              open={pop === "edit-sound"}
+              setOpen={setPop}
+            />
           </div>
-          {rules.map((r) => (
-            <p key={r.name + r.text} role="alert" className="m-0 text-[12px] text-bad">
-              {r.text}
-            </p>
-          ))}
-        </section>
+        </>
       )}
-      {style.texts.length > 0 && (
-        <section aria-label="Text" className="flex flex-col gap-1.5">
-          <h3 className="heading">Text</h3>
-          {style.texts.map((t) =>
-            t.rows ? (
-              <Rows
-                key={t.name}
-                t={t}
-                height="max-h-[160px]"
-                rows={(form.texts[t.name] as Credit[] | undefined) ?? []}
-                set={(rows) => setForm({ ...form, texts: { ...form.texts, [t.name]: rows } })}
-              />
-            ) : (
-              <input
-                key={t.name}
-                aria-label={t.label}
-                placeholder={t.label}
-                maxLength={t.max}
-                value={(form.texts[t.name] as string | undefined) ?? ""}
-                onChange={(e) =>
-                  setForm({ ...form, texts: { ...form.texts, [t.name]: e.target.value } })
-                }
-                className="cs-fld"
-              />
-            ),
-          )}
-        </section>
-      )}
-      <div
-        className="flex flex-wrap items-center gap-2"
-        role="group"
-        aria-label="Size, fps, length and sound"
-      >
-        {SIZES.map(([w, h]) => (
-          <button
-            key={`${w}x${h}`}
-            type="button"
-            className="opt bevel mono text-[12px]"
-            aria-pressed={sizeOn(w, h)}
-            onClick={() => setForm({ ...form, width: w, height: h })}
-          >
-            {w} × {h}
-          </button>
-        ))}
-        <span className="w-2.5" />
-        {FPS.map((n) => (
-          <button
-            key={n}
-            type="button"
-            className="opt bevel text-[13px]"
-            aria-pressed={form.fps === n}
-            onClick={() => setForm({ ...form, fps: n })}
-          >
-            {n} fps
-          </button>
-        ))}
-        <span className="w-2.5" />
-        <LengthChip
-          id="edit-length"
-          value={form.length}
-          onChange={(length) => setForm({ ...form, length })}
-          open={pop === "edit-length"}
-          setOpen={setPop}
-        />
-        <SoundChip
-          id="edit-sound"
-          value={form.sound}
-          style={sounds}
-          onChange={(v) => setForm({ ...form, sound: v })}
-          open={pop === "edit-sound"}
-          setOpen={setPop}
-        />
-      </div>
       {error && (
         <p role="alert" className="m-0 text-[13px] text-bad">
           {error}

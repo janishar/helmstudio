@@ -4966,6 +4966,68 @@
      "on": [
       "layout"
      ]
+    },
+    "block.render": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.fix": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.retry": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.rerender": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.code_change": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.code_style": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.code_style.*": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.code_style.all": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.code_download": {
+     "on": [
+      "block"
+     ],
+     "yours": true
+    },
+    "take.code_edit": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.code_rerender": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.code_download": {
+     "on": [
+      "take"
+     ],
+     "yours": true
     }
    }
   }

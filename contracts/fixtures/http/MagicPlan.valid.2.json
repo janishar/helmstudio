@@ -1,0 +1,56 @@
+{
+  "blocks": [
+    {
+      "block": "b1",
+      "seconds": 110,
+      "source": "yours",
+      "host": "mac",
+      "peak_gb": 21.5,
+      "reason": null
+    },
+    {
+      "block": "b2",
+      "seconds": null,
+      "source": "unknown",
+      "host": "mac",
+      "peak_gb": null,
+      "reason": null
+    },
+    {
+      "block": "b3",
+      "seconds": 133,
+      "source": "style",
+      "host": "mac",
+      "peak_gb": 3.1,
+      "reason": null,
+      "code": {
+        "write_s": 90,
+        "render_s": 43,
+        "tokens": 109000,
+        "budget": 300000,
+        "workers": 8,
+        "peak_gb": 3.1,
+        "fits": null
+      }
+    }
+  ],
+  "lanes": [
+    {
+      "lane": "l1",
+      "seconds": null,
+      "blocks": 3,
+      "tokens": 109000
+    }
+  ],
+  "seconds": null,
+  "order": [
+    "b1",
+    "b2",
+    "b3"
+  ],
+  "ask": true,
+  "ask_text": "3 shots, time unknown",
+  "limit_minutes": 5,
+  "tokens": 109000,
+  "writers_busy": 1
+}

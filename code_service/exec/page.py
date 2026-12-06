@@ -36,7 +36,7 @@ FLAGS = [
     "--disable-dev-shm-usage",
 ]
 NO_RTC = "delete window.RTCPeerConnection; delete window.webkitRTCPeerConnection; delete window.RTCDataChannel;"
-SIZES = {(1920, 1080), (1080, 1920), (1080, 1080), (1280, 720), (3840, 2160), (2160, 3840)}
+MAX_PIXELS = 3840 * 2160  # API 1.138: any even size, 320 to 3840 a side (contracts/code/manifest.schema.json)
 SITE = Path.cwd().resolve()
 
 
@@ -92,8 +92,9 @@ def helm_value(key: str, default):
 def size() -> tuple[int, int]:
     try:
         helm = json.loads((SITE / "helm.json").read_text())
-        if (helm["width"], helm["height"]) in SIZES:
-            return helm["width"], helm["height"]
+        w, h = helm["width"], helm["height"]
+        if all(type(v) is int and 320 <= v <= 3840 and v % 2 == 0 for v in (w, h)) and w * h <= MAX_PIXELS:
+            return w, h
     except OSError, ValueError, KeyError, TypeError:
         pass
     return 1920, 1080

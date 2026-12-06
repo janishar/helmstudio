@@ -116,6 +116,17 @@ export type MagicRequest = {
   text?: string;
   refs?: Ref[];
   advanced?: Record<string, unknown>;
+  /** API 1.138 (plan 60): a Code shot's style and what it takes (MagicCode); its model is the code workflow */
+  code?: MagicCode;
+};
+/** API 1.138: a Code shot's request.code (openapi MagicCode): `<pack>/<name>`, option values, texts, @ picks into
+ * the style's inputs, Stills first (absent: off). */
+export type MagicCode = {
+  style?: string;
+  options?: Record<string, string | number | boolean>;
+  texts?: Record<string, string | string[]>;
+  inputs?: Record<string, Ref>;
+  stills_first?: boolean;
 };
 /** The kinds that carry a level (gain_db, API 1.101). */
 export const AUDIO_KINDS: readonly Kind[] = ["voice", "music", "sound"];
@@ -1179,7 +1190,8 @@ export const usedIn = (d: Doc, asset: string) => {
       !!b.request.turns?.some((t) => t.speaker === asset) || // a dialogue's speaker (API 1.89)
       picks(b.request.first) ||
       picks(b.request.last) ||
-      (b.request.refs ?? []).some(picks),
+      (b.request.refs ?? []).some(picks) ||
+      Object.values(b.request.code?.inputs ?? {}).some(picks), // API 1.138: a Code shot's input pick
   );
 };
 
@@ -1271,7 +1283,10 @@ export function inputsOf(d: Doc, b: Block, takes: Takes): string {
             ? (byId.get(r.block)?.request.panels?.find((p) => p.id === r.panel)?.takes?.film ??
               null)
             : take(r.block);
-  const picks = (b.request.refs ?? []).map(pick);
+  // API 1.138: a Code shot's input picks follow their takes too
+  const picks = [...(b.request.refs ?? []), ...Object.values(b.request.code?.inputs ?? {})].map(
+    pick,
+  );
   // API 1.127: a shot made from a frame follows the frame's words, assets and panels in its set (studio's frameInputs)
   const frame = b.from_frame ? byId.get(b.from_frame) : undefined;
   const set = b.request.panels_look ?? "film";
