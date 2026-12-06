@@ -1005,6 +1005,14 @@
   .tl-clip > small {
     position: relative;
   }
+  .tl-clip.tl-empty {
+    border: 1px dashed var(--t2);
+    background: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--dash) 55%, transparent) 0 5px,
+      transparent 5px 10px
+    );
+  }
   .tl-clip.fs {
     justify-content: flex-start;
     gap: 1px;

@@ -676,7 +676,7 @@ export function Lanes({
     const look = c.shot
       ? "border border-a2 bg-s2"
       : !c.take_id
-        ? "border border-dashed border-dash bg-transparent text-t2"
+        ? "tl-empty text-t2" // an empty slot: grey stripes, dashed edge (owner, 2026-12-07: "empty shot should be distinct color")
         : c.offline
           ? "border border-dashed border-bad bg-transparent text-bad"
           : audio
