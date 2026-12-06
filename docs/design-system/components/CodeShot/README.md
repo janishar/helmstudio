@@ -27,10 +27,10 @@ As built in phase 4 (Edit, menus, the Gallery):
 
 As built in phase 5 (style packs, board frame 6):
 
-- **Pack row** (Hub › Plugins table): the title, under it "1.0.0 · helmstudio · Apache-2.0 · built in" (mono 12px `t2`; "yours" for one in `~/.helm/plugins`), the kind tag "Code styles", "5 styles" in the third cell, Status On / Off (or the scan's problem, faded, Remove only, when it can't be read), and the row's chips: **Enable** / **Disable**, then **Remove** for yours only (a built-in pack comes back on at the next scan).
+- **Pack row** (Hub › Plugins table): the title, under it "1.0.0 · helmstudio · Apache-2.0 · built in" (mono 12px `t2`; "yours" for one in `~/.helm/plugins`), the kind tag "Code styles", "6 styles" in the third cell, Status On / Off (or the scan's problem, faded, Remove only, when it can't be read), and the row's chips: **Enable** / **Disable**, then **Remove** for yours only (a built-in pack comes back on at the next scan).
 - **Pack menu** (ContextMenu on the row): **Enable** or **Disable**, then **Remove…** for yours.
 - **Pack aside**: the title and the on/off switch, the description, rows Version, Author, Licence, Folder, then **Styles** with the count at the right and one line per style: its thumb (72 × 40, 6px corners), the title (13px/600), the "2D" / "3D" tag (3D on `a2` / `on2`).
-- **The five styles' thumbs** are stills of their own starter pages (480 × 270 WebP): Cutline, Brushtale, Hand Crank, Foldstage, Tabletop.
+- **The six styles' thumbs** are stills of their own starter pages (480 × 270 WebP): Cutline, Brushtale, Hand Crank, Foldstage, Tabletop, Free.
 
 As built in phase 6 (sound from our models):
 
@@ -60,3 +60,7 @@ Planned, alpha.11 row 19 (plan 60, Code shots in Magic; board `docs/mock/MagicCo
 - **Side panel at the wait**: the current still big with the amber step pill on it, the stills in a row (latest round ringed `a2`), Style, Length, Size, Tokens, Open, then **Fix…** (its token guess) and **Stop**, **Render** under them (`key sm`, "≈ 2 min · 0 tokens").
 - **Menus**: the block menu's Render, Fix…, Retry, Change…, Style ›, Download code and the take menu's Edit code shot…, Re-render…, Download code (ContextMenu; ContextMenus frame 27). Run greyed "No render runner", "Style is off: Plugins", "Under 2 s"; no Sound › (a code take has no sound). See MagicBlockDialog (Code mode).
 
+As built, alpha.11 row 20 (Free):
+
+- **Free** is the built-in pack's last style (never the default): 2D, no options, for line "Fillers, overlays"; in the browser it is the helmstudio section's last tile, and the quick row's last when nothing is recent. Its thumb and loop are its starter page (a title on a plain ground).
+- **Inputs** (the Inspector's input tiles): **Under** (a video) and **Image 1**-**3**. Picking a clip into Under sets the Length chip to the clip's whole seconds (2 s to 20 min, rounded down); clearing it puts Length back to 10 s. Texts: **Title** and **Lines**.

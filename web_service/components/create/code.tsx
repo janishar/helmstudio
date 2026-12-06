@@ -21,6 +21,7 @@ import {
   MIN_S,
   SIZES,
   SOUNDS,
+  clipLength,
   costText,
   fixGuess,
   formWhy,
@@ -514,7 +515,8 @@ function InputTile({
 }: {
   input: Style["inputs"][number];
   takeId?: string;
-  onPick: (id: string) => void;
+  /** the take picked ("" when cleared) */
+  onPick: (id: string, take?: Take) => void;
   openerRef?: React.MutableRefObject<(() => void) | null>;
 }) {
   const [open, setOpen] = useState(false);
@@ -568,7 +570,7 @@ function InputTile({
         kind={input.accepts === "audio" ? null : input.accepts}
         only={(x) => x.kind === input.accepts}
         audioUpload={input.accepts === "audio"}
-        onPick={(ts) => ts[0] && onPick(ts[0].id)}
+        onPick={(ts) => ts[0] && onPick(ts[0].id, ts[0])}
       />
     </div>
   );
@@ -736,7 +738,15 @@ export function CodeComposer({
               input={i}
               takeId={form.inputs[i.name]}
               openerRef={k === 0 ? firstPicker : undefined}
-              onPick={(id) => setForm({ ...form, inputs: { ...form.inputs, [i.name]: id } })}
+              onPick={(id, t) =>
+                setForm({
+                  ...form,
+                  inputs: { ...form.inputs, [i.name]: id },
+                  // a clip under the shot: the shot as long as the clip; cleared: the default length
+                  ...(i.accepts === "video" && t?.video ? { length: clipLength(t.video.duration_s) } : {}),
+                  ...(i.accepts === "video" && !id ? { length: NEW_FORM.length } : {}),
+                })
+              }
             />
           ))}
         </div>

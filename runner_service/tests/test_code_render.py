@@ -10,7 +10,8 @@ Caps: an endless render(t), READY never set, an error at load, ArrayBuffers grow
 resumed attempt draws only the chunk the store lacks. A forged bundle is refused.
 
 Style goldens (plan 59 phase 5): each built-in style's starter page (plugins/code-styles) with sample texts, against
-its kept frames (MAD under 1.0); a 3D style twice in one layout gives the same frames (Metal). Its 3D bundles carry
+its kept frames (MAD under 1.0); a 3D style twice in one layout gives the same frames (Metal). Free over a clip
+(alpha.11 row 20): Under's frames under the title, its last frame held past its end, its sound kept. Its 3D bundles carry
 three.js as the workspace packs it: tests/code/lib/three.module.min.js, three 0.187.0's core bundled into one module
 (MIT, its licence comment kept), the file code_service's image builds.
 
@@ -45,6 +46,7 @@ GOLDEN = Path(__file__).parent / "golden/code"
 STYLES = Path(__file__).parents[2] / "plugins/code-styles/styles"
 # the built-in styles with sample texts and options (the goldens' bundles)
 STYLE_SHOTS = {
+    "free": ("2d", {"title": "Harbour Lights", "lines": ["Every night at nine", "the lamps come on"]}, {}),
     "cutline": ("2d", {"title": "North Pier", "credits": ["Story: Ana Ruiz", "Music: Teo Lind"]}, {}),
     "brushtale": ("2d", {"title": "The River Keeper", "narration": ["The river remembers every boat."]}, {}),
     "hand-crank": ("2d", {"title": "The Cake", "cards": ["Not my cake!"]}, {"wear": 0.6}),
@@ -280,6 +282,41 @@ def test_each_built_in_style_matches_its_golden(name):
         ]
 
 
+def free_under(run_id: str = RUN) -> tuple[Path, Ctx]:
+    """Free with Under (alpha.11 row 20): a 3 s clip with a tone under a 4 s shot (the starter holds its last frame),
+    its title as a lower third; the clip is a store key under the run's folder, as studio copies it."""
+    import subprocess
+
+    import config
+    from core import media
+
+    files, m = style_bundle("free")
+    ctx = Ctx(run_id=run_id)
+    clip = Path(config.CACHE) / "under.mp4"
+    subprocess.run([media.FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30", "-f",
+                    "lavfi", "-i", "sine=f=440:d=3", "-t", "3", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-threads",
+                    "1", "-c:a", "aac", str(clip)], check=True)  # fmt: skip
+    key = f"u/{ctx.owner}/code/{run_id}/in/under.mp4"
+    ctx._call(ctx.store.put(key, clip.read_bytes(), "video/mp4"))
+    m = m | {"texts": {"title": "Pier 4, 6 am"},
+             "inputs": [{"take_id": "1b4e28ba-2fa1-41d2-883f-0016d3cca427", "path": "inputs/under", "kind": "video",
+                         "key": key}]}  # fmt: skip
+    put_bundle(ctx, bundle(files, m), run_id)
+    return shoot("free-under", run_id=run_id, workers=1, files=files, m=m, ctx=ctx)
+
+
+def test_free_over_a_clip_matches_its_golden_and_keeps_its_sound():
+    from core import media
+
+    shot, ctx = free_under()
+    got = frames(shot)
+    assert len(got) == 96 and not any("error" in str(e).lower() for e in ctx.events)
+    for i, want in zip(SAMPLES, golden("style-free-under"), strict=True):
+        assert mad(got[i], want) < 1.0
+    assert mad(got[80], got[95]) < 1.0  # past the clip's 3 s: its last frame held, the title still
+    assert media.probe(shot)["audio"] is not None  # the clip's own sound
+
+
 def test_a_bundle_whose_file_changed_is_refused():
     files = page("2d.html")
     m = manifest(files)
@@ -328,3 +365,8 @@ if __name__ == "__main__":  # write the goldens again; --loops: only the built-i
         for i in SAMPLES:
             Image.fromarray(got[i]).save(GOLDEN / f"style-{name}.{i}.png")
         print("style", name)
+    shot, _ = free_under()
+    got = frames(shot)
+    for i in SAMPLES:
+        Image.fromarray(got[i]).save(GOLDEN / f"style-free-under.{i}.png")
+    print("style free-under")

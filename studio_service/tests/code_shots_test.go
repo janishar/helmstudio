@@ -79,6 +79,26 @@ func (e *env) shot(user string, body map[string]any, want int) map[string]any {
 
 func detailOf(m map[string]any) string { s, _ := m["detail"].(string); return s }
 
+// builtInOptions is a built-in style's options schema (plugins/code-styles/plugin.json).
+func builtInOptions(t *testing.T, name string) []map[string]any {
+	t.Helper()
+	var pack struct {
+		Styles []struct {
+			Name    string           `json:"name"`
+			Options []map[string]any `json:"options"`
+		} `json:"styles"`
+	}
+	raw, _ := os.ReadFile("../../plugins/code-styles/plugin.json")
+	_ = json.Unmarshal(raw, &pack)
+	for _, s := range pack.Styles {
+		if s.Name == name {
+			return s.Options
+		}
+	}
+	t.Fatal("no built-in style", name)
+	return nil
+}
+
 func TestCodeShotIsHeldWrittenAndReleased(t *testing.T) {
 	e := setup(t)
 	e.codeSetup()
@@ -385,7 +405,7 @@ func TestCodeShotTools(t *testing.T) {
 		return out
 	}
 	styles := asMap(ask("code_styles", false, map[string]any{}).Result)["styles"].([]any)
-	if st := styles[0].(map[string]any); len(styles) != 5 || st["name"] != "cutline" || !strings.Contains(st["thumb_url"].(string), "/files/plugins/code-styles/code-styles/cutline-") {
+	if st := styles[0].(map[string]any); len(styles) != 6 || st["name"] != "cutline" || styles[5].(map[string]any)["name"] != "free" || !strings.Contains(st["thumb_url"].(string), "/files/plugins/code-styles/code-styles/cutline-") {
 		t.Fatal(styles)
 	}
 	// code_style_guide (alpha.11 row 18): the style's GUIDE.md; an unknown style is not_found
@@ -454,13 +474,6 @@ func (e *env) codeTake(sid string, body map[string]any) (string, string) {
 	gomaps.Copy(shot, body)
 	id := e.shot(userA, shot, 202)["id"].(string)
 	prefix := fmt.Sprintf("u/%s/code/%s/", userA, id)
-	var pack struct {
-		Styles []struct {
-			Options []map[string]any `json:"options"`
-		} `json:"styles"`
-	}
-	raw, _ := os.ReadFile("../../plugins/code-styles/plugin.json")
-	_ = json.Unmarshal(raw, &pack)
 	var w message.CodeWrite
 	sent, _ := e.codeSent()
 	_ = json.Unmarshal(sent["cmd.code.write "+id].Data, &w)
@@ -470,7 +483,7 @@ func (e *env) codeTake(sid string, body map[string]any) (string, string) {
 	}
 	manifest, _ := json.Marshal(map[string]any{"format": 1, "entry": "index.html", "width": w.Width, "height": w.Height,
 		"fps": w.FPS, "duration_s": w.DurationS, "dim": "2d", "seed": w.Seed, "style": w.Style, "writer": w.Writer,
-		"libs": []any{}, "files": []any{}, "inputs": inputs, "options": w.Options, "options_schema": pack.Styles[0].Options,
+		"libs": []any{}, "files": []any{}, "inputs": inputs, "options": w.Options, "options_schema": builtInOptions(e.t, "cutline"),
 		"texts": w.Texts})
 	_ = e.store.Put(context.Background(), prefix+"manifest.json", bytes.NewReader(manifest), int64(len(manifest)), "application/json")
 	_ = e.store.Put(context.Background(), prefix+"bundle.zip", strings.NewReader("PK"), 2, "application/zip")
@@ -605,5 +618,86 @@ func TestCodeShotEdit(t *testing.T) {
 	}
 	if r := ask(`{"take_id": "` + take + `"}`); r.Result == nil || r.Preview != nil {
 		t.Fatal(r)
+	}
+}
+
+// Alpha.11 row 20 (Free): Free is the last style; a shot whose style has a video input given and no length_s is as
+// long as the video (2 to 1200 s), a given length_s wins, another user's video or a video without a length leaves the
+// default, and the Under clip is copied in as a video input.
+func TestCodeShotLengthFromItsVideoInput(t *testing.T) {
+	e := setup(t)
+	e.codeSetup()
+	e.call(userA, "POST", "/v1/studio/sessions", nil, 201)
+	clip := func(owner string, seconds any) string {
+		id := e.image(owner, "video")
+		if seconds != nil {
+			e.exec(`UPDATE takes SET video = jsonb_build_object('duration_s', $2::float8) WHERE id = $1`, id, seconds)
+		}
+		return id
+	}
+	frames := func(body map[string]any) float64 {
+		t.Helper()
+		run := e.shot(userA, gomaps.Clone(body), 202)
+		for k, v := range run["inputs"].(map[string]any) {
+			if strings.HasSuffix(k, ".frames") {
+				return v.(float64)
+			}
+		}
+		t.Fatal("no frames:", run["inputs"])
+		return 0
+	}
+	under := clip(userA, 3.04)
+	shot := map[string]any{"style": "free", "prompt": "a lower third", "width": 1280, "height": 720, "fps": 24,
+		"inputs": map[string]any{"under": under}, "texts": map[string]any{"title": "Pier 4"}}
+	if got := frames(shot); got != 73 { // 3.04 s at 24 fps
+		t.Fatal("from the clip:", got)
+	}
+	sent, _ := e.codeSent()
+	var w message.CodeWrite
+	for k, env := range sent {
+		if strings.HasPrefix(k, "cmd.code.write ") {
+			_ = json.Unmarshal(env.Data, &w)
+		}
+	}
+	if w.Style.Name != "free" || len(w.Inputs) != 1 || w.Inputs[0].Kind != "video" || !strings.HasSuffix(w.Inputs[0].Key, "/in/under.png") ||
+		w.DurationS < 3.04 || w.DurationS > 3.05 || w.StillsFirst {
+		t.Fatalf("%+v", w)
+	}
+	cases := map[string]struct {
+		body map[string]any
+		want float64
+	}{
+		"a given length wins":       {map[string]any{"length_s": 5}, 120},
+		"a short clip: 2 s":         {map[string]any{"inputs": map[string]any{"under": clip(userA, 0.5)}}, 48},
+		"a long clip: 20 min":       {map[string]any{"inputs": map[string]any{"under": clip(userA, 3600)}}, 28800},
+		"no length known: 10 s":     {map[string]any{"inputs": map[string]any{"under": clip(userA, nil)}}, 240},
+		"no under: 10 s":            {map[string]any{"inputs": map[string]any{}}, 240},
+		"an image input only: 10 s": {map[string]any{"inputs": map[string]any{"image1": e.image(userA)}}, 240},
+	}
+	for name, c := range cases {
+		body := gomaps.Clone(shot)
+		gomaps.Copy(body, c.body)
+		if got := frames(body); got != c.want {
+			t.Fatal(name, got)
+		}
+	}
+	// another user's clip: refused when copied, never read for its length
+	body := gomaps.Clone(shot)
+	body["inputs"] = map[string]any{"under": clip(userB, 7)}
+	if d := detailOf(e.shot(userA, body, 422)); d != "inputs: under: no such take" {
+		t.Fatal(d)
+	}
+	// a filler: Free with only a prompt, no texts and no inputs: 10 s, an empty texts map to the writer
+	filler := e.shot(userA, map[string]any{"style": "free", "prompt": "a filler", "width": 1280, "height": 720, "fps": 24}, 202)
+	for k, v := range filler["inputs"].(map[string]any) {
+		if strings.HasSuffix(k, ".frames") && v != 240.0 {
+			t.Fatal("a filler:", k, v)
+		}
+	}
+	sent, _ = e.codeSent()
+	var fw map[string]any
+	_ = json.Unmarshal(sent["cmd.code.write "+filler["id"].(string)].Data, &fw)
+	if texts, ok := fw["texts"].(map[string]any); !ok || len(texts) != 0 || len(fw["inputs"].([]any)) != 0 {
+		t.Fatalf("a filler's write: %v", fw)
 	}
 }

@@ -1081,6 +1081,32 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
   - **Design-system artifact republished** from docs/design-system (it is private to the owner; a new version, the
     earlier ones kept): the CodeShot component and the README's Code shots and Export dialog lines, which it lacked.
 
+## Free (alpha.11 row 20, 2026-12-06; owner: "style may not always be feasible for the assistant to pick from prebuilt, e.g. i want a filler short video, or i want to add overlay")
+
+- **The style.** `free` (Free), last in the built-in pack (review: first made it every default): 2D, no options, texts Title and Lines (rows), inputs Under
+  (a video) and Image 1-3, sound a neutral underscore with one `hit` whoosh, Stills first by the default rule. Its
+  guide keeps only the page contract and the drawing rules; the writer picks look, palette, fonts (four OFL faces
+  copied in from the other styles: Inter, Barlow Condensed, Libre Caslon Text, Nunito), motion and camera. Its
+  starter draws a gradient (or the Under frame), then the title and lines one after another; over a clip, as a lower
+  third. Thumb and loop from its own golden render.
+- **2D only** (call): 3D needs a GPU host and Free's point is to go anywhere; a 3D look is a prebuilt 3D style.
+- **Under.** The page draws `inputs/under/<floor(t × fps)>.jpg` under everything (cut by the workspace on demand and by
+  the render up front, as phase 2 built); `setup()` finds the clip's last frame once (one probe, a binary search when
+  the clip is shorter), so render(t) holds it past the clip's end and stays pure. `render(t)` is async (the runner
+  and the workspace already await it).
+- **The length** (call): studio defaults it when `length_s` is absent: the first of the style's video inputs given,
+  its take's `video.duration_s`, held to 2-1200 s (generic, not Free-only). The Assistant need not pass it; Create sets
+  its Length chip to the clip's whole seconds, rounded down, when a clip is picked, and back to 10 s when it is cleared
+  (the web always sends a length).
+- **The clip's sound** (call, beyond the ask: an overlay that went silent would be wrong): the render keeps the
+  video input `under`'s own sound under the shot whatever the Sound chip (any other video input stays silent: a
+  pack's background clip), music at half over it, effects at half the music; the fake echo/code too.
+- **No API version bump**: 1.137 is unreleased (alpha.11); the defaults are written on `CodeShot.length_s`, the
+  catalog and contracts/README.md (Code shots: the writer, Free and the mix).
+- **Magic (plan 60)**: its inputs are @ picks whose kind must match the slot, so Under takes a block's video take;
+  its length comes from the block, so the default above never applies there. Generate from board's "picker's first
+  style" stays Cutline (Free is last).
+
 ## Decided by the owner
 
 All 2026-12-06 (design notes: the code-shots design memory):

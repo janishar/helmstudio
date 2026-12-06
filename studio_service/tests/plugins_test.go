@@ -291,7 +291,7 @@ func TestCodeStylesPackOnFromItsFirstScan(t *testing.T) {
 			row = p.(map[string]any)
 		}
 	}
-	if row == nil || row["status"] != "on" || row["licence"] != "Apache-2.0" || len(row["styles"].([]any)) != 5 {
+	if row == nil || row["status"] != "on" || row["licence"] != "Apache-2.0" || len(row["styles"].([]any)) != 6 {
 		t.Fatal("its row:", row)
 	}
 	if st := row["styles"].([]any)[3].(map[string]any); st["name"] != "foldstage" || st["dim"] != "3d" || st["thumb_url"] == nil {
@@ -338,7 +338,7 @@ func TestYourCodeStylesCopyStartsOff(t *testing.T) {
 		return nil
 	}
 	styles := func() []any { return e.call(userA, "GET", "/v1/studio/code/styles", nil, 200)["styles"].([]any) }
-	if p := scan(""); p["status"] != "on" || len(styles()) != 5 {
+	if p := scan(""); p["status"] != "on" || len(styles()) != 6 {
 		t.Fatal(p)
 	}
 	if p := scan(user); p["origin"] != "yours" || p["version"] != "9.9.9" || p["status"] != "off" || len(styles()) != 0 {
@@ -348,11 +348,11 @@ func TestYourCodeStylesCopyStartsOff(t *testing.T) {
 	if err := os.Remove(filepath.Join(mine, "styles", "cutline", "thumb.webp")); err != nil {
 		t.Fatal(err)
 	}
-	if got := styles(); len(got) != 4 {
+	if got := styles(); len(got) != 5 {
 		t.Fatal(got)
 	}
 	// every thumb gone: no styles and no empty pack (alpha.11 row 18 review)
-	for _, n := range []string{"brushtale", "hand-crank", "foldstage", "tabletop"} {
+	for _, n := range []string{"brushtale", "hand-crank", "foldstage", "tabletop", "free"} {
 		if err := os.Remove(filepath.Join(mine, "styles", n, "thumb.webp")); err != nil {
 			t.Fatal(err)
 		}
@@ -416,8 +416,8 @@ func TestCodeStylesPickerOrderRecentLoopAndGuide(t *testing.T) {
 		ids, loops[id] = append(ids, id), s["loop_url"] != nil
 	}
 	want := []string{"code-styles/cutline", "code-styles/brushtale", "code-styles/hand-crank", "code-styles/foldstage",
-		"code-styles/tabletop", "aaa-styles/cutline", "aaa-styles/brushtale", "aaa-styles/hand-crank",
-		"aaa-styles/foldstage", "aaa-styles/tabletop"}
+		"code-styles/tabletop", "code-styles/free", "aaa-styles/cutline", "aaa-styles/brushtale", "aaa-styles/hand-crank",
+		"aaa-styles/foldstage", "aaa-styles/tabletop", "aaa-styles/free"}
 	if !slices.Equal(ids, want) || !loops["code-styles/brushtale"] || loops["aaa-styles/brushtale"] || !loops["aaa-styles/cutline"] {
 		t.Fatal(ids, loops)
 	}

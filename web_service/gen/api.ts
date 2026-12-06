@@ -6469,7 +6469,7 @@ export interface components {
              * @enum {integer}
              */
             fps?: 24 | 25 | 30 | 60;
-            /** @description default 10 */
+            /** @description absent: the length of the first of the style's video inputs given (Free's Under; held to 2-1200 s; alpha.11 row 20), else 10 */
             length_s?: number;
             /** @description wait at the stills for Render or Fix; absent: the style's default, else on for 3D and shots over 20 s */
             stills_first?: boolean;

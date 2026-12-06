@@ -220,18 +220,25 @@ def cue_times(times: list[float], seconds: float) -> list[float]:
 
 
 def mux(
-    video: Path, audio: bytes | None, seconds: float, tmp: Path, effects: list[tuple[bytes, list[float]]] = ()
+    video: Path,
+    audio: bytes | None,
+    seconds: float,
+    tmp: Path,
+    effects: list[tuple[bytes, list[float]]] = (),
+    bed: Path | None = None,
 ) -> Path:
     """The sound under the clip (contracts/README.md, Code shots: sound), one ffmpeg graph: the music looped when
     shorter, cut when longer, faded out over its last second unless it fits (silence without one); each effect at its
     cues (cue_times; its last FX_FADE faded, at FX_GAIN), mixed over it; limited to -1 dBFS; AAC 192k at 48 kHz; the
-    picture copied. A music or effect take that can't be read is left out (logged). Without music or effects: the
-    clip as it is. ponytail: a branch per cue (at most MAX_CUES), a mix of them all; a premixed track if long cue lists
-    prove slow. The graph goes inline (-filter_complex): `-/filter_complex <file>` needs ffmpeg 7."""
-    if not audio and not effects:
+    picture copied. `bed` (alpha.11 row 20): a video input's own sound from 0 at its level, padded or cut to the
+    length, the music at FX_GAIN over it and the effects at half that. A music or effect take that can't be read is left out (logged). Without
+    music, effects or bed: the clip as it is. ponytail: a branch per cue (at most MAX_CUES), a mix of them all; a
+    premixed track if long cue lists prove slow. The graph goes inline (-filter_complex): `-/filter_complex <file>` needs ffmpeg 7."""
+    if not audio and not effects and not bed:
         return video
     out = tmp / "shot.music.mp4"
-    if shutil.disk_usage(tmp).free < video.stat().st_size + len(audio or b"") + sum(len(a) for a, _ in effects) + SPARE:
+    extra = len(audio or b"") + sum(len(a) for a, _ in effects) + (bed.stat().st_size if bed else 0)
+    if shutil.disk_usage(tmp).free < video.stat().st_size + extra + SPARE:
         raise RunError("music: Disk full")
     args, parts, mix = [media.FFMPEG or "ffmpeg", "-v", "error", "-y", "-i", str(video)], [], []
     norm = f"aresample={RATE},aformat=sample_fmts=fltp:channel_layouts=stereo"
@@ -252,11 +259,18 @@ def mux(
             if abs(length - seconds) > 0.05
             else ""
         )
-        parts.append(f"[1:a]{norm},apad,atrim=0:{seconds:.3f}{fade}[m]")
+        level = f",volume={FX_GAIN}" if bed else ""
+        parts.append(f"[1:a]{norm},apad,atrim=0:{seconds:.3f}{level}{fade}[m]")
     else:
         parts.append(f"anullsrc=r={RATE}:cl=stereo,atrim=0:{seconds:.3f},aformat=sample_fmts=fltp[m]")
     mix.append("[m]")
+    fx_gain = FX_GAIN * FX_GAIN if bed else FX_GAIN  # effects at half the music, which a bed halves too
     n, left = (2 if audio else 1), MAX_CUES  # the next input's index (video 0, music 1)
+    if bed:
+        args += ["-i", str(bed)]
+        parts.append(f"[{n}:a]{norm},apad,atrim=0:{seconds:.3f}[b]")
+        mix.append("[b]")
+        n += 1
     for i, (data, times) in enumerate(effects):
         kept = cue_times(times, seconds)[:left]
         if not kept:
@@ -272,7 +286,7 @@ def mux(
         args += ["-i", str(src)]
         split = "".join(f"[e{i}_{j}]" for j in range(len(kept)))
         fade = f",afade=t=out:st={max(0.0, d - FX_FADE):.3f}:d={min(FX_FADE, d):.3f}"
-        parts.append(f"[{n}:a]{norm},volume={FX_GAIN}{fade},asplit={len(kept)}{split}")
+        parts.append(f"[{n}:a]{norm},volume={fx_gain}{fade},asplit={len(kept)}{split}")
         for j, t in enumerate(kept):
             parts.append(f"[e{i}_{j}]adelay={round(t * 1000)}:all=1[d{i}_{j}]")
             mix.append(f"[d{i}_{j}]")

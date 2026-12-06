@@ -1527,7 +1527,8 @@ The AI writes the page in a locked-down **workspace** (code_service, in the VM),
 run until the bundle is packed, then releases it to a `code` env (Code shots, above).
 
 - **Make.** `POST /v1/studio/code/shots` (CodeShot: a style that is on, the prompt, its options, texts and inputs, size,
-  fps, length, Stills first, Writer, seed; `plan: true` answers the RunPlan) makes a run of `code-shot` (the fake
+  fps, length, Stills first, Writer, seed; `plan: true` answers the RunPlan; `length_s` absent: the length of the
+  first of the style's video inputs given, held to 2-1200 s, else 10 s: alpha.11 row 20) makes a run of `code-shot` (the fake
   `echo-code` only where no `code-shot` is published) in `session_id` or the caller's newest session. A run of a
   `code/render` workflow by `POST …/sessions/{session_id}/runs` is 422 `Make a code shot with POST
   /v1/studio/code/shots` (the fake `echo/code` still renders at once: phase 1's tests). The writer is the Assistant's
@@ -1578,6 +1579,12 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   other request aborted, as the render (Code shots).
 - **Its identities**: NATS user `code` (subscribes `code.ws.*`, publishes nothing but replies); object store user
   `code` (policy `code`: get and put under `u/*/code/*` only; no list, no delete).
+- **Free** (alpha.11 row 20, owner 2026-12-06: "style may not always be feasible for the assistant to pick from
+  prebuilt"): the built-in pack's last style (a fallback, never the default), `free`, 2D, no options, texts `title` and `lines`, inputs `under` (a
+  video: its frame at `t` drawn under everything, the writer's overlay on top, the clip's sound kept) and
+  `image1`-`image3`. Its guide keeps only the page contract and the drawing rules; the writer picks look, palette,
+  fonts (its four bundled OFL faces), motion and camera from the prompt, the Look and the inputs. The Assistant picks
+  a prebuilt style when one fits, else Free (fillers, overlays).
 - **Style packs** (plugin kind `code-styles`, plugins/manifest.schema.json `codeStyle`): static files only, under
   `styles/<name>/` (`GUIDE.md`, `index.html` and its `.js`/`.css`, `thumb.webp`, an optional `loop.webp`, `fonts/`,
   `assets/`); at most 400
@@ -1647,7 +1654,10 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   after the join): the music under the clip, looped when shorter, cut and faded out over its last second when longer;
   each effect at every cue of its type (a cue under 0.12 s after the last of its type skipped; at most 300 cues in
   all), its last 50 ms faded, at half the music's level; limited to -1 dBFS, AAC 192k at 48 kHz. A music or effect
-  take the render can't read is left out (logged), never the shot's failure.
+  take the render can't read is left out (logged), never the shot's failure. **A video input's own sound** (alpha.11
+  row 20: Free's Under, an overlay on a clip): the video input named `under`, when it has sound, plays under the shot
+  from 0 at its level (any other video input stays silent), padded with silence or cut to the length, whatever the
+  Sound chip; the music over it at half its level, the effects at half the music's; the fake echo/code keeps it too.
 - **Tools** (tools/catalog.json, the Assistant and helm mcp): `code_styles` (GET …/code/styles, in the picker's
   order with `packs` and `recent`), `code_style_guide` (GET …/code/styles/{pack}/{name}/guide: a style's GUIDE.md,
   as Open guide answers it; alpha.11 row 18), `make_code_shot`

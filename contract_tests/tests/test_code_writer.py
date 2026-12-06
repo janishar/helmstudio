@@ -12,7 +12,9 @@ take's stack); a render made to fail once retries and draws only the chunk it ha
 that errs keeps its page too, and Fix makes a new shot from it; a style pack of yours (a .zip in the test
 ~/.helm/plugins) is listed off, a broken one broken, and once on a shot is written in the workspace from the zip. Plan
 59 phase 6: a shot with sound waits at step sound for its chained music and effect runs (the fake echo-music and
-echo-sound, runs of its session), then renders with them muxed: its take has sound, its manifest the page's cues."""
+echo-sound, runs of its session), then renders with them muxed: its take has sound, its manifest the page's cues.
+Alpha.11 row 20: Free, the last style, over an echo-video clip: as long as the clip, its stills drawn over the clip's
+frames in the workspace, its take keeping the clip's sound."""
 
 import json
 import uuid
@@ -20,7 +22,20 @@ from pathlib import Path
 
 import httpx
 import pytest
-from helpers import STUDIO, detail, docker_exec, ok, png_bytes, sse, take_of_run, upload, wait_for
+from helpers import (
+    STUDIO,
+    detail,
+    docker_exec,
+    new_session,
+    ok,
+    png_bytes,
+    sse,
+    start_run,
+    take_of_run,
+    upload,
+    wait_for,
+    wait_run,
+)
 from test_director import fake, fake_ctl, provider, server_body  # noqa: F401  (fake_ctl is a fixture)
 from test_mcp import helm, mcp, structured  # noqa: F401  (fixtures)
 
@@ -267,8 +282,8 @@ def test_helm_mcp_makes_waits_at_the_stills_and_renders(mcp, writer):  # noqa: F
     assert {"code_styles", "code_style_guide", "make_code_shot", "code_shot_go"} <= tools
     styles = structured(mcp.tool("code_styles", {}))["styles"]
     assert (
-        [s["name"] for s in styles][:1] == ["cutline"]
-        and len(styles) == 5
+        [s["name"] for s in styles][::5] == ["cutline", "free"]
+        and len(styles) == 6
         and styles[0]["thumb_url"]
     )
     assert httpx.get(styles[0]["thumb_url"], timeout=10).status_code == 200
@@ -448,6 +463,7 @@ def test_a_style_pack_of_yours_is_listed_turned_on_and_written_from(admin, api, 
         "hand-crank",
         "foldstage",
         "tabletop",
+        "free",
     ]
     assert {s["dim"] for s in built["styles"]} == {"2d", "3d"} and all(
         s["thumb_url"] and s["for"] for s in built["styles"]
@@ -485,7 +501,7 @@ def test_a_style_pack_of_yours_is_listed_turned_on_and_written_from(admin, api, 
             ("code-styles", "built_in")
         ]
         assert ("fake-styles", "yours") in [(p["name"], p["origin"]) for p in listed["packs"]]
-        assert [s["pack"] for s in listed["styles"]][:5] == ["code-styles"] * 5
+        assert [s["pack"] for s in listed["styles"]][:6] == ["code-styles"] * 6
         by = {s["pack"] + "/" + s["name"]: s for s in listed["styles"]}
         assert "loop_url" not in by["fake-styles/paper"]
         assert httpx.get(by["code-styles/cutline"]["loop_url"], timeout=10).status_code == 200
@@ -504,3 +520,38 @@ def test_a_style_pack_of_yours_is_listed_turned_on_and_written_from(admin, api, 
     assert (
         "fake-styles/paper" not in ok(api.get(f"{STUDIO}/code/styles"))["recent"]
     )  # off: left out
+
+
+# an echo-video clip with sound: 73 frames at 24 fps (3.04 s)
+CLIP = {"video.steps": 1, "video.delay_ms": 0, "prompt.text": "a harbour, under a code shot", "canvas.width": 1024,
+        "canvas.height": 576, "duration.frames": 73}  # fmt: skip
+
+
+def test_free_over_a_clip_is_the_clips_length_and_keeps_its_sound(api, writer):
+    assert ok(api.get(f"{STUDIO}/code/styles"))["styles"][5]["name"] == "free"
+    session = new_session(api, "Contract free")
+    made = wait_run(api, start_run(api, session["id"], CLIP, "echo-video")["id"])
+    assert made["status"] == "succeeded", made.get("error")
+    clip = made["outputs"][0]["take_id"]
+    token = writer_of(writer, call("check"), call("finish"))
+    body = {"style": "free", "prompt": f"A lower third over the clip: Pier 4 {token}", "inputs": {"under": clip},
+            "texts": {"title": "Pier 4"}, "width": 1280, "height": 720, "fps": 24, "stills_first": True,
+            "session_id": session["id"]}  # fmt: skip
+    run = ok(api.post(SHOTS, json=body), 202)
+    # no length_s: the clip's length
+    assert [v for k, v in run["inputs"].items() if k.endswith(".frames")] == [73]
+    first = waiting(api, run["id"])
+    # drawn in the workspace over the clip's frames, cut on demand
+    assert len(first["code"]["stills"]) == 6
+    assert httpx.get(first["code"]["stills"][0]["url"], timeout=10).content[:3] == b"\xff\xd8\xff"
+    ok(api.post(f"{STUDIO}/runs/{run['id']}/code", json={"action": "render"}), 202)
+    done = ended(api, run["id"])
+    assert done["status"] == "succeeded", done
+    take = take_of_run(api, run["id"])
+    # Sound off: the clip's own sound
+    assert take["video"]["frames"] == 73 and take["video"]["has_audio"] is True
+    m = ok(api.get(f"{STUDIO}/takes/{take['id']}/code"))["manifest"]
+    assert m["style"]["name"] == "free" and [(i["path"], i["kind"]) for i in m["inputs"]] == [
+        ("inputs/under", "video")
+    ]
+    assert f"/code/{run['id']}/in/under" in m["inputs"][0]["key"]
