@@ -107,6 +107,7 @@ type mediaExport struct {
 	Samples      int                   `json:"samples"`
 	VideoBitrate int                   `json:"video_bitrate"`
 	VideoCodec   string                `json:"video_codec,omitempty"` // API 1.140; absent = h264
+	Container    string                `json:"container,omitempty"`   // API 1.142; absent = mov for prores, else mp4
 	Args         []string              `json:"args"`
 	Concat       []int                 `json:"concat,omitempty"`
 	Expect       []timeline.Expect     `json:"expect,omitempty"`
@@ -499,7 +500,7 @@ func exportJob(p planned, row timelineRow, jobID string) (mediaRow, mediaCommand
 			Settings: settingsJSON(p.rules.Settings)},
 		mediaCommand{Kind: "export", Inputs: job.Inputs, OutputPrefix: common.OwnerPrefix(row.OwnerID) + "exports/" + jobID + "/",
 			Export: &mediaExport{TimelineID: row.ID, Revision: row.Revision, Mode: job.Mode, Target: job.Target,
-				Frames: job.Frames, Samples: job.Samples, VideoBitrate: job.VideoBitrate, VideoCodec: job.VideoCodec, Args: job.Args,
+				Frames: job.Frames, Samples: job.Samples, VideoBitrate: job.VideoBitrate, VideoCodec: job.VideoCodec, Container: job.Container, Args: job.Args,
 				Concat: job.Concat, Expect: job.Expect, ConformArgs: job.ConformArgs}}, nil
 }
 
@@ -1136,12 +1137,13 @@ func storeMediaTake(ctx context.Context, tx pgx.Tx, store storage.Store, job med
 	prefix := common.OwnerPrefix(job.OwnerID) + "exports/" + job.ID + "/"
 	v := r.Video
 	file, mime, title := "export.mp4", "video/mp4", deref(job.TimelineName)
-	var st struct { // API 1.140: ProRes writes export.mov; the take's title is the settings' name
-		Video string  `json:"video"`
-		Name  *string `json:"name"`
+	var st struct { // API 1.140: ProRes writes export.mov (1.142: a mov container); the take's title is the settings' name
+		Video     string  `json:"video"`
+		Container string  `json:"container"`
+		Name      *string `json:"name"`
 	}
 	if len(job.Settings) > 0 && json.Unmarshal(job.Settings, &st) == nil {
-		if st.Video == "prores" {
+		if st.Container == "mov" || st.Container == "" && st.Video == "prores" {
 			file, mime = "export.mov", "video/quicktime"
 		}
 		if st.Name != nil {

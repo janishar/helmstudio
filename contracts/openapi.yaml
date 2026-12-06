@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.141.0
+  version: 1.142.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -9882,6 +9882,7 @@ components:
       properties:
         preset: {type: string, enum: [match, youtube_1080p, youtube_4k, reel, prores_master], description: 'absent = match. match: H.264, the sequence''s size and rate, Auto, AAC 192 kb/s at the sequence''s rate; youtube_1080p and youtube_4k: H.264, 1080p or 4k, the sequence''s rate, Auto, AAC 384 kb/s 48 kHz; reel (a 9:16 sequence only): H.264, 1080p, 30 fps, Auto, AAC 256 kb/s 48 kHz; prores_master: ProRes 422 HQ, the sequence''s size and rate, AAC 384 kb/s 48 kHz'}
         video: {type: string, enum: [h264, hevc, prores], description: 'prores = ProRes 422 HQ (prores_ks profile 3, 10-bit 4:2:2) in a .mov'}
+        container: {type: string, enum: [mp4, mov], description: 'from 1.142: the file. Absent = mov for ProRes, else mp4 (a preset''s). ProRes with mp4: 422 `ProRes needs .mov`'}
         size: {type: string, enum: [sequence, 720p, 1080p, 4k], description: 'the sequence''s shape fitted in 1280 × 720, 1920 × 1080 or 3840 × 2160 (turned for a portrait sequence), each side rounded to even'}
         fps: {type: [integer, 'null'], enum: [24, 25, 30, 60, null], description: 'null = the sequence''s'}
         quality: {type: string, enum: [small, auto, high, max], description: 'the Mb/s of the output''s size class (contracts/README.md, Timeline: export settings); ProRes has none (dropped)'}
@@ -9903,11 +9904,12 @@ components:
     ExportSettingsResolved:
       type: object
       additionalProperties: false
-      required: [preset, video, size, fps, quality, audio, range, name]
+      required: [preset, video, container, size, fps, quality, audio, range, name]
       description: 'from 1.140: ExportSettings as studio resolved them (fixtures/timelines/plan.settings.json); send it back with one field changed'
       properties:
         preset: {type: string, enum: [match, youtube_1080p, youtube_4k, reel, prores_master]}
         video: {type: string, enum: [h264, hevc, prores]}
+        container: {type: string, enum: [mp4, mov], description: 'from 1.142'}
         size: {type: string, enum: [sequence, 720p, 1080p, 4k]}
         fps: {type: [integer, 'null'], enum: [24, 25, 30, 60, null]}
         quality: {type: [string, 'null'], enum: [small, auto, high, max, null], description: 'null for ProRes'}
@@ -9951,7 +9953,7 @@ components:
             height: {type: integer}
             fps: {type: number}
             sample_rate: {type: integer}
-            container: {type: string, enum: [mp4, mov], description: 'from 1.140 mov: ProRes'}
+            container: {type: string, enum: [mp4, mov], description: 'from 1.140 mov: ProRes; from 1.142 the settings'' container'}
             video_codec: {type: string, enum: [h264, hevc, prores], description: 'from 1.140 hevc and prores (ProRes 422 HQ)'}
             audio_codec: {type: string, const: aac, description: 'AAC-LC stereo, 192 kb/s (from 1.140 `audio_bitrate`)'}
             audio_bitrate: {type: integer, enum: [128000, 192000, 256000, 384000], description: 'from 1.140 (always sent): bits per second'}

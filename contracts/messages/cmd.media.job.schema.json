@@ -70,7 +70,7 @@
               "$ref": "defs.schema.json#/$defs/objectPrefix"
             }
           ],
-          "description": "export: u/<owner_id>/exports/<job_id>/ (export.mp4 or, from API 1.140 for ProRes, export.mov, export.poster.png, export.last.png); frame: u/<owner_id>/frames/<job_id>/ (frame.png); (1.48) thumbs: u/<owner_id>/thumbs/<job_id>/ (<i>.webp per input index); (1.79) mux: u/<owner_id>/muxes/<job_id>/ (mux.mp4, mux.poster.png, mux.last.png); (1.82) bake: u/<owner_id>/bakes/<job_id>/ (bake.mp4, bake.poster.png, bake.last.png, bake.thumb.webp); (1.104) facts: u/<owner_id>/facts/<job_id>/ (<i>.jpg per video input); (1.131) audio: u/<owner_id>/audio/<job_id>/ (audio.mp3 or audio.wav)"
+          "description": "export: u/<owner_id>/exports/<job_id>/ (export.mp4 or, from API 1.140 for ProRes and from 1.142 a mov container, export.mov, export.poster.png, export.last.png); frame: u/<owner_id>/frames/<job_id>/ (frame.png); (1.48) thumbs: u/<owner_id>/thumbs/<job_id>/ (<i>.webp per input index); (1.79) mux: u/<owner_id>/muxes/<job_id>/ (mux.mp4, mux.poster.png, mux.last.png); (1.82) bake: u/<owner_id>/bakes/<job_id>/ (bake.mp4, bake.poster.png, bake.last.png, bake.thumb.webp); (1.104) facts: u/<owner_id>/facts/<job_id>/ (<i>.jpg per video input); (1.131) audio: u/<owner_id>/audio/<job_id>/ (audio.mp3 or audio.wav)"
         },
         "export": {
           "type": "object",
@@ -163,6 +163,13 @@
                 "prores"
               ],
               "description": "from API 1.140 (absent = h264): the codec {venc} expands to, the env's first encoder of it (h264_videotoolbox, h264_nvenc, libx264; hevc_videotoolbox, hevc_nvenc, libx265; prores_ks). prores writes export.mov (studio's args say -f mov and -pix_fmt yuv422p10le); else export.mp4"
+            },
+            "container": {
+              "enum": [
+                "mp4",
+                "mov"
+              ],
+              "description": "from API 1.142 (absent = mov for prores, else mp4): the file, export.<container> (studio's args say -f <container>, a stream copy too)"
             },
             "args": {
               "type": "array",

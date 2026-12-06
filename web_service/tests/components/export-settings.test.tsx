@@ -54,6 +54,7 @@ function open({
     const s = {
       preset: r.preset ?? "match",
       video: prores ? "prores" : (r.video ?? "h264"),
+      container: r.container ?? (prores ? "mov" : "mp4"),
       size: big ? "4k" : (r.size ?? "sequence"),
       fps: r.fps ?? null,
       quality: prores ? null : (r.quality ?? "auto"),
@@ -85,7 +86,7 @@ function open({
         height: big ? 1920 : 128,
         fps: s.fps ?? 24,
         sample_rate: 48000,
-        container: prores ? "mov" : "mp4",
+        container: s.container,
         video_codec: s.video,
         audio_codec: "aac",
         audio_bitrate: 192000,
@@ -144,18 +145,34 @@ describe("Export settings dialog", () => {
     expect(screen.getByText("0:03.00 · about 440 MB")).toBeTruthy();
     expect(screen.queryByText("Settings")).toBeNull();
     expect(screen.getByText("Shot 1 dissolves")).toBeTruthy();
-    expect(screen.getByText(".mp4")).toBeTruthy();
+    expect(screen.getByText(".mp4", { selector: ".ext" })).toBeTruthy();
   });
 
   it("a preset sends the preset alone; ProRes: .mov, Quality off, the Settings line", async () => {
     const { plans } = open();
     await screen.findByText("Re-encode");
     fireEvent.click(screen.getByRole("radio", { name: "ProRes master" }));
-    await waitFor(() => expect(screen.getByText(".mov")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(".mov", { selector: ".ext" })).toBeTruthy());
     expect(plans.at(-1)).toEqual({ settings: { preset: "prores_master", range: null } });
     expect(chip("Quality").className).toContain("off");
     expect(chip("Quality").textContent).toContain("—");
     expect(screen.getByText("Settings").textContent).toBe("SettingsProRes 422 HQ");
+  });
+
+  it("H.264 in a .mov: the Video popup's .mp4 · .mov, the chip and the file name follow (API 1.142)", async () => {
+    const { plans } = open();
+    await screen.findByText("Re-encode");
+    const box = within(popup("Video")).getByRole("group", { name: "File", hidden: true });
+    fireEvent.click(within(box).getByRole("button", { name: ".mov", hidden: true }));
+    await waitFor(() => expect(plans.at(-1)?.settings?.container).toBe("mov"));
+    await waitFor(() => expect(chip("Video").textContent).toContain("H.264 · .mov"));
+    expect(screen.getByText(".mov", { selector: ".ext" })).toBeTruthy();
+    // into ProRes the container goes back to the codec's (.mov); no choice shown
+    fireEvent.click(row("Video", /ProRes/));
+    await waitFor(() => expect(plans.at(-1)?.settings?.video).toBe("prores"));
+    expect(plans.at(-1)?.settings).not.toHaveProperty("container");
+    await waitFor(() => expect(chip("Video").textContent).toBe("Video ProRes 422 HQ"));
+    expect(within(popup("Video")).queryByRole("group", { name: "File", hidden: true })).toBeNull();
   });
 
   it("a chip change sends the plan's settings with that one change; the popups' rows", async () => {
@@ -180,6 +197,7 @@ describe("Export settings dialog", () => {
       settings: {
         preset: "match",
         video: "h264",
+        container: "mp4",
         size: "4k",
         fps: null,
         quality: "auto",
@@ -229,6 +247,7 @@ describe("Export settings dialog", () => {
       settings: {
         preset: "youtube_4k",
         video: "h264",
+        container: "mp4",
         size: "4k",
         fps: null,
         quality: "auto",

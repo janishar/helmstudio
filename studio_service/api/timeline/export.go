@@ -45,6 +45,7 @@ type ExportJob struct {
 	Samples      int
 	VideoBitrate int
 	VideoCodec   string // 1.140: with settings (h264, hevc, prores); "" = h264
+	Container    string // 1.142: with settings (mp4, mov); "" = mp4
 	Args         []string
 	Concat       []int    // copy only
 	Expect       []Expect // copy only
@@ -67,7 +68,7 @@ func BuildExport(doc Doc, takes map[string]Take, keys map[string]string, plan Pl
 	job := ExportJob{Mode: "conform", Frames: o.Frames, VideoBitrate: o.VideoBitrate, Inputs: []MediaInput{}, // [] not null: a sequence of empty slots reads nothing
 		Target: ExportTarget{doc.Target.Width, doc.Target.Height, o.FPS, og.RateString(), o.SampleRate}}
 	if plan.Settings != nil {
-		job.VideoCodec = o.VideoCodec
+		job.VideoCodec, job.Container = o.VideoCodec, o.Container
 	}
 	if doc.Frames < 1 || len(doc.Tracks[0].Clips) == 0 {
 		return job, errors.New("the sequence is empty")

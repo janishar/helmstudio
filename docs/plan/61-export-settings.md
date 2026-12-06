@@ -129,3 +129,6 @@ Auto with Match sequence keeps today's stream copy (no `settings` reason, so a c
 settings, `output`, `settings` reasons, the estimate), Reel refused on 16:9, a range export that lands with the
 output's frames, a ProRes export making a `.mov` take titled by `name`, HEVC blocked when the fake env has none.
 Full `make test` once at the end of the build.
+
+(alpha.11, API 1.142; owner 2026-12-07: "yes add mov for h.264 and h.265") Settings `container` mp4 | mov for H.264
+and HEVC (ProRes mov only, else 422); the Video popup's `.mp4 | .mov`; a stream copy goes into either.

@@ -1347,6 +1347,9 @@ def export_settings(settings: dict, doc: dict) -> dict | str:
     w, h = tg["width"], tg["height"]
     if preset == "reel" and w * 16 != h * 9:
         return "Reel 9:16 needs a 9:16 sequence"
+    container = settings.get("container", "mov" if r["video"] == "prores" else "mp4")  # 1.142
+    if r["video"] == "prores" and container != "mov":
+        return "ProRes needs .mov"
     if r["size"] != "sequence":
         bw, bh = X_BOX[r["size"]] if w >= h else X_BOX[r["size"]][::-1]
         k = min(bw / w, bh / h)
@@ -1367,11 +1370,11 @@ def export_settings(settings: dict, doc: dict) -> dict | str:
         mbps = X_MBPS[size][X_QUALITY.index(r["quality"])] * (1.5 if og.num / og.den > 30 else 1)
         bitrate = min(max(rnd(mbps * 1_000_000), 1_000_000), 100_000_000)
     name = (settings.get("name") or "").strip() or None
-    return {"preset": preset, "video": r["video"], "size": r["size"], "fps": r["fps"], "quality": r["quality"],
+    return {"preset": preset, "video": r["video"], "container": container, "size": r["size"], "fps": r["fps"], "quality": r["quality"],
             "audio": {"sample_rate": r["sample_rate"], "kbps": r["kbps"]},
             "range": {"in": g.s(a), "out": g.s(b)} if settings.get("range") else None, "name": name,
             "output": {"width": w, "height": h, "fps": fps, "frames": frames, "sample_rate": r["sample_rate"],
-                       "container": "mov" if r["video"] == "prores" else "mp4", "video_codec": r["video"],
+                       "container": container, "video_codec": r["video"],
                        "video_bitrate": bitrate, "audio_bitrate": r["kbps"] * 1000, "start": a, "end": b}}
 
 

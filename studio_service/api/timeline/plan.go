@@ -484,12 +484,13 @@ func ExportPlan(doc Doc, takes map[string]Take, st *Resolved) Plan {
 // ExportSettings is the export's settings (API 1.140, openapi ExportSettings): the preset's values, then each field
 // given. FPS and Audio.SampleRate tell null (the sequence's) from absent (the preset's).
 type ExportSettings struct {
-	Preset  *string         `json:"preset,omitempty"`
-	Video   *string         `json:"video,omitempty"`
-	Size    *string         `json:"size,omitempty"`
-	FPS     json.RawMessage `json:"fps,omitempty"`
-	Quality *string         `json:"quality,omitempty"`
-	Audio   *struct {
+	Preset    *string         `json:"preset,omitempty"`
+	Video     *string         `json:"video,omitempty"`
+	Container *string         `json:"container,omitempty"` // 1.142: mp4 | mov
+	Size      *string         `json:"size,omitempty"`
+	FPS       json.RawMessage `json:"fps,omitempty"`
+	Quality   *string         `json:"quality,omitempty"`
+	Audio     *struct {
 		SampleRate json.RawMessage `json:"sample_rate,omitempty"`
 		Kbps       *int            `json:"kbps,omitempty"`
 	} `json:"audio,omitempty"`
@@ -505,12 +506,13 @@ type ExportRange struct {
 
 // Resolved is ExportSettingsResolved, with the output it makes (export_settings).
 type Resolved struct {
-	Preset  string  `json:"preset"`
-	Video   string  `json:"video"`
-	Size    string  `json:"size"`
-	FPS     *int    `json:"fps"`
-	Quality *string `json:"quality"`
-	Audio   struct {
+	Preset    string  `json:"preset"`
+	Video     string  `json:"video"`
+	Container string  `json:"container"` // 1.142
+	Size      string  `json:"size"`
+	FPS       *int    `json:"fps"`
+	Quality   *string `json:"quality"`
+	Audio     struct {
 		SampleRate int `json:"sample_rate"`
 		Kbps       int `json:"kbps"`
 	} `json:"audio"`
@@ -560,6 +562,8 @@ func (s *ExportSettings) Check() string {
 		return "settings.preset must be match, youtube_1080p, youtube_4k, reel or prores_master"
 	case !in(s.Video, "h264", "hevc", "prores"):
 		return "settings.video must be h264, hevc or prores"
+	case !in(s.Container, "mp4", "mov"):
+		return "settings.container must be mp4 or mov"
 	case !in(s.Size, "sequence", "720p", "1080p", "4k"):
 		return "settings.size must be sequence, 720p, 1080p or 4k"
 	case len(s.FPS) > 0 && (json.Unmarshal(s.FPS, &fps) != nil || fps != nil && !slices.Contains([]int{24, 25, 30, 60}, *fps)):
@@ -627,6 +631,16 @@ func ResolveExport(s *ExportSettings, doc Doc) (Resolved, error) {
 	if r.Preset == "reel" && w*16 != h*9 {
 		return r, errors.New("Reel 9:16 needs a 9:16 sequence")
 	}
+	r.Container = "mp4" // 1.142: absent = mov for ProRes, else mp4
+	if r.Video == "prores" {
+		r.Container = "mov"
+	}
+	if s.Container != nil {
+		if r.Video == "prores" && *s.Container != "mov" {
+			return r, errors.New("ProRes needs .mov")
+		}
+		r.Container = *s.Container
+	}
 	if box, ok := exportBox[r.Size]; ok {
 		bw, bh := box[0], box[1]
 		if w < h {
@@ -672,11 +686,7 @@ func ResolveExport(s *ExportSettings, doc Doc) (Resolved, error) {
 			r.Name = &n
 		}
 	}
-	container := "mp4"
-	if r.Video == "prores" {
-		container = "mov"
-	}
-	r.Output = ExportOutput{Width: w, Height: h, FPS: fps, Frames: frames, SampleRate: sr, Container: container,
+	r.Output = ExportOutput{Width: w, Height: h, FPS: fps, Frames: frames, SampleRate: sr, Container: r.Container,
 		VideoCodec: r.Video, AudioBitrate: kbps * 1000, VideoBitrate: bitrate, Start: a, End: b}
 	return r, nil
 }

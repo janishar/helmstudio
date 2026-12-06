@@ -937,6 +937,20 @@ async def test_a_prores_export_writes_export_mov_in_prores_422_hq():
     assert (v["codec_name"], v["pix_fmt"], r["video"]["frames"], tag) == ("prores", "yuv422p10le", 10, "HQ")
 
 
+async def test_an_h264_export_in_a_mov_container_writes_export_mov():
+    d = Path(tempfile.mkdtemp())
+    ff("-f", "lavfi", "-i", "testsrc2=s=128x64:r=24:d=1", "-f", "lavfi", "-i", "sine=d=1:r=48000",
+       "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(d / "a.mp4"))  # fmt: skip
+    store = FakeStore()
+    store.objects[f"{U}runs/a/1/0.mp4"] = ((d / "a.mp4").read_bytes(), "video/mp4")
+    cmd = command([("runs/a/1/0.mp4", "video")], settings_export("h264", "mov") | {"container": "mov"})  # API 1.142
+    end = (await run(cmd, store, encoders=("libx264",)))[-1]["data"]
+    assert end["status"] == "succeeded", end
+    r = end["result"]
+    assert r["key"] == f"{PREFIX}export.mov" and store.objects[r["key"]][1] == "video/quicktime"
+    assert r["video"]["stream"]["container"] == "mov" and r["video"]["stream"]["codec"] == "h264"
+
+
 async def test_an_hevc_export_uses_libx265_and_a_host_without_the_codec_fails_invalid():
     if "libx265" not in (media.detect() or {}).get("encoders", []):
         pytest.skip("ffmpeg has no libx265")

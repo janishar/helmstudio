@@ -10302,6 +10302,11 @@ export interface components {
              */
             video?: "h264" | "hevc" | "prores";
             /**
+             * @description from 1.142: the file. Absent = mov for ProRes, else mp4 (a preset's). ProRes with mp4: 422 `ProRes needs .mov`
+             * @enum {string}
+             */
+            container?: "mp4" | "mov";
+            /**
              * @description the sequence's shape fitted in 1280 × 720, 1920 × 1080 or 3840 × 2160 (turned for a portrait sequence), each side rounded to even
              * @enum {string}
              */
@@ -10342,6 +10347,11 @@ export interface components {
             preset: "match" | "youtube_1080p" | "youtube_4k" | "reel" | "prores_master";
             /** @enum {string} */
             video: "h264" | "hevc" | "prores";
+            /**
+             * @description from 1.142
+             * @enum {string}
+             */
+            container: "mp4" | "mov";
             /** @enum {string} */
             size: "sequence" | "720p" | "1080p" | "4k";
             /** @enum {integer|null} */
@@ -10393,7 +10403,7 @@ export interface components {
                 fps: number;
                 sample_rate: number;
                 /**
-                 * @description from 1.140 mov: ProRes
+                 * @description from 1.140 mov: ProRes; from 1.142 the settings' container
                  * @enum {string}
                  */
                 container: "mp4" | "mov";

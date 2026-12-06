@@ -4662,8 +4662,10 @@ The plan's and the export's `settings` (ExportSettings; `export_settings` and `e
   null, Auto, AAC 192 kb/s at the sequence's rate; `youtube_1080p` / `youtube_4k`: h264, `1080p` / `4k`, fps null,
   Auto, AAC 384 kb/s 48 kHz; `reel`: h264, `1080p`, 30 fps, Auto, AAC 256 kb/s 48 kHz, only on a 9:16 sequence (w × 16
   = h × 9; else 422 `Reel 9:16 needs a 9:16 sequence`); `prores_master`: prores, `sequence`, fps null, no Quality, AAC
-  384 kb/s 48 kHz. ProRes drops any Quality (null). `name` trimmed, blank = none (the sequence's name). The plan echoes
-  the result as `settings` (ExportSettingsResolved) and the export stores it on the job (`MediaJob.settings`).
+  384 kb/s 48 kHz. ProRes drops any Quality (null). (1.142; owner 2026-12-07: "yes add mov for h.264 and h.265")
+  `container` `mp4` or `mov`: absent = `mov` for ProRes, else `mp4`; ProRes with `mp4`: 422 `ProRes needs .mov`.
+  `name` trimmed, blank = none (the sequence's name). The plan echoes the result as `settings`
+  (ExportSettingsResolved) and the export stores it on the job (`MediaJob.settings`).
 - **Size**: `sequence`, or the sequence's shape fitted in the box 1280 × 720 (`720p`), 1920 × 1080 (`1080p`), 3840 ×
   2160 (`4k`), turned to 720 × 1280… when the sequence is taller than wide: k = min(bw / w, bh / h), each side `2 ×
   rnd(side × k / 2)` (up or down). **Frame rate**: `fps` (24, 25, 30, 60) or the sequence's. **Range**: `{in, out}`
@@ -4686,7 +4688,7 @@ The plan's and the export's `settings` (ExportSettings; `export_settings` and `e
   order `size` (output size ≠ the sequence's; message `3840 × 2160`), `video` (not h264; `HEVC`, `ProRes 422 HQ`),
   `fps` (another rate; `30 fps, sequence 24`), `quality` (not Auto, not ProRes; `Quality High`), `range` (In–out;
   `In–out`); the clips' own reasons follow. Any `settings` reason means no stream copy; the audio settings and the host
-  never stop one. `output` is the settings' (size, fps, sample_rate, container `mov` for ProRes else `mp4`,
+  never stop one. `output` is the settings' (size, fps, sample_rate, `container` (1.142: the settings'; before, `mov` for ProRes else `mp4`),
   video_codec, `audio_bitrate`); `frames` and `duration_s` the output's. `estimated_bytes`: copy = Σ V1 take bytes +
   rnd(audio_bitrate × the sequence's seconds / 8); else rnd((video_bitrate + audio_bitrate) × the output's seconds / 8).
   `too_large` as before on the output's seconds and that estimate (a 4K ProRes of 7 minutes, ~37 GB, is blocked: the
@@ -4702,15 +4704,16 @@ The plan's and the export's `settings` (ExportSettings; `export_settings` and `e
   frames), `fps=<rate′>` when the rate differs; on `[aout]`: `atrim=start_sample=<a′>:end_sample=<b′>,asetpts=N/SR/TB`
   (a′ = rnd(a × sample_rate′ × den / num), b′ likewise: sequence frames on the output's sample grid). Output: `{venc} -r <rate′> -pix_fmt yuv420p` (h264,
   hevc) or `-pix_fmt yuv422p10le` (prores), `-c:a aac -b:a <kbps>k -ar <rate> -ac 2 -movflags +faststart -f mp4`
-  (`-f mov` for ProRes). `cmd.media.job` `export.video_codec` names the codec, `target` is the output (what the runner
+  (`-f mov` for a `mov` container, a stream copy too: `-c:v copy … -movflags +faststart -f mov`). `cmd.media.job`
+  `export.video_codec` names the codec, (1.142) `export.container` the file, `target` is the output (what the runner
   verifies), `frames` / `samples` the output's. ponytail: the trim decodes from the sequence's start; a long sequence's
   late range costs that decode.
 - **{venc}** per encoder (the runner): `hevc_videotoolbox`: `-c:v hevc_videotoolbox -profile:v main -allow_sw 1 -b:v
   <b> -tag:v hvc1`; `hevc_nvenc`: `-c:v hevc_nvenc -preset p5 -profile:v main -b:v <b> -maxrate <b> -bufsize <2b> -tag:v
   hvc1`; `libx265`: `-c:v libx265 -preset medium -b:v <b> -maxrate <b> -bufsize <2b> -tag:v hvc1`; `prores_ks`: `-c:v
-  prores_ks -profile:v 3 -vendor apl0` (no rate). The file is `export.mov` for prores, else `export.mp4`.
+  prores_ks -profile:v 3 -vendor apl0` (no rate). The file is `export.<container>` (`export.mov` or `export.mp4`).
 - **The take**: title = `settings.name`, else the sequence's name; the projector takes the key from the result
-  (`export.mov` is video/quicktime). A browser cannot play ProRes: the Gallery shows its poster.
+  (`export.mov` is video/quicktime: the settings' `container`, or ProRes before 1.142). A browser cannot play ProRes: the Gallery shows its poster.
 - **Tools**: `export_timeline` (the Assistant from 1.140, no card: ffmpeg only; and helm mcp) takes `settings`; the
   Assistant's refuses `upscale` and `out` (helm mcp only).
 - Phase 2 (not in 1.140): audio only, saved presets, PCM, MP3, ProRes 4444.

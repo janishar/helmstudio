@@ -10,7 +10,7 @@ A Modal (`s2`, `radius-pop` 18 with an 8 tail, `shadow-pop`), 760px wide, about 
 first): one screen at 1440 × 900, nothing scrolls.
 
 - **Title row**: "Export", then the file name as a Field (`s4`, 36px) with the extension in `mono` `t2` (".mp4",
-  ".mov": the codec sets it); the default is the sequence's name.
+  ".mov": the container sets it); the default is the sequence's name.
 - **Presets**: a row of 80 × 62 tiles (`s3`, `radius-field`, 16px lucide icon over an 11px name, at most two lines):
   Match sequence (`scan`), YouTube 1080p and YouTube 4K (`monitor-play`), Reel 9:16 (`smartphone`, title "Instagram
   reel"), ProRes master (`film`). Picked: `s5` with a 1.5px `a1` ring (as FitTiles). Reel on a sequence that is not
@@ -20,8 +20,9 @@ first): one screen at 1440 × 900, nothing scrolls.
   Runs on. Each opens its popup under it (ChipPopup; rows as ContextMenu rows with a ✓ and a `mono` value on the
   right, or Segmented rows). A chip that can't apply is `off` (0.5) with its reason as title (Quality on ProRes: "—",
   "ProRes sets its own rate").
-- **Popups**: Video (H.264, HEVC, a rule, ProRes 422 HQ tagged `.mov`; HEVC greyed "no host" when no live host
-  encodes it) · Size (Sequence, then 720p, 1080p, 4K in the sequence's shape; a row equal to Sequence is hidden) ·
+- **Popups**: Video (H.264, HEVC, under them a Segmented `.mp4 | .mov` (API 1.142; hidden on ProRes), a rule, ProRes
+  422 HQ tagged `.mov`; HEVC greyed "no host" when no live host encodes it; the chip's value adds " · .mov" when
+  picked: "H.264 · .mov") · Size (Sequence, then 720p, 1080p, 4K in the sequence's shape; a row equal to Sequence is hidden) ·
   Frame rate (Sequence, then 24, 25, 30, 60 less the sequence's own) · Quality (Small, Auto, High, Max with their
   Mb/s) · Audio (Rate 44.1 | 48 kHz, kb/s 128 | 192 | 256 | 384; AAC) · Range (Whole | In–out and its times; In–out
   greyed "No in–out marks (I, O)") · Runs on (Auto, then each live host with its encoder).

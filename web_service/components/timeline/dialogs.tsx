@@ -772,6 +772,7 @@ function ExportBody({
   const s: Resolved = plan.settings ?? {
     preset: "match",
     video: "h264",
+    container: "mp4",
     size: "sequence",
     fps: null,
     quality: "auto",
@@ -840,8 +841,24 @@ function ExportBody({
         })}
       </div>
       <div className="sets">
-        <Chip label="Video" value={CODECS[s.video].label}>
+        <Chip
+          label="Video"
+          value={`${CODECS[s.video].label}${s.video !== "prores" && s.container === "mov" ? " · .mov" : ""}`}
+        >
           {(["h264", "hevc", "prores"] as const).map((v) => [
+            v === "prores" && s.video !== "prores" && (
+              <div key="box" className="prow">
+                <Seg
+                  label="File"
+                  value={s.container}
+                  options={[
+                    ["mp4", ".mp4"],
+                    ["mov", ".mov"],
+                  ]}
+                  onChange={(c) => set({ container: c })}
+                />
+              </div>
+            ),
             v === "prores" && <Sep key="sep" />,
             <Row
               key={v}

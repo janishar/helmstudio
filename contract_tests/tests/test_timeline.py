@@ -970,9 +970,14 @@ def test_export_settings_plan(api, live):
     url = f"{TL}/{tl['id']}/export/plan"
     p = ok(api.post(url, json={"settings": {}}))
     assert p["stream_copy"] and p["reasons"] == [] and p["settings"] == {
-        "preset": "match", "video": "h264", "size": "sequence", "fps": None, "quality": "auto",
+        "preset": "match", "video": "h264", "container": "mp4", "size": "sequence", "fps": None, "quality": "auto",
         "audio": {"sample_rate": 48000, "kbps": 192}, "range": None, "name": None}  # fmt: skip
     assert isinstance(p["hosts"], list) and "encoder" in p
+    # API 1.142: H.264 in a .mov is still a stream copy; ProRes is .mov only
+    p = ok(api.post(url, json={"settings": {"container": "mov"}}))
+    assert p["stream_copy"] and p["output"]["container"] == p["settings"]["container"] == "mov"
+    r = api.post(url, json={"settings": {"preset": "prores_master", "container": "mp4"}})
+    assert (r.status_code, r.json()["detail"]) == (422, "ProRes needs .mov")
     p = ok(
         api.post(url, json={"settings": {"preset": "youtube_1080p", "fps": 30, "quality": "high"}})
     )
@@ -1024,7 +1029,8 @@ def test_export_settings_plan(api, live):
 
 
 def test_export_settings_runs(api, anon, live, media):
-    """API 1.140: an In–out at 30 fps lands with the output's frames; a ProRes master is a .mov take titled by its name."""
+    """API 1.140: an In–out at 30 fps lands with the output's frames; (1.142) a stream copy into a .mov is a QuickTime
+    take; a ProRes master is a .mov take titled by its name."""
     tl = create(api, name="Contract settings", take_ids=[live["v24a"]["id"], live["v24b"]["id"]])
     settings = {"fps": 30, "range": {"in": 0.5, "out": 1.5}}
     job = ok(api.post(f"{TL}/{tl['id']}/export", json={"revision": 1, "settings": settings}), 202)
@@ -1034,6 +1040,14 @@ def test_export_settings_runs(api, anon, live, media):
     take = ok(api.get(f"{STUDIO}/takes/{done['take_id']}"))
     assert take["video"]["fps"] == 30 and abs(take["video"]["frames"] - 30) <= 1
     mp4_ok(anon, take)
+    job = ok(
+        api.post(f"{TL}/{tl['id']}/export", json={"revision": 1, "settings": {"container": "mov"}}),
+        202,
+    )
+    done = wait_job(api, job["id"])
+    assert done["status"] == "succeeded" and done["mode"] == "copy", done
+    take = ok(api.get(f"{STUDIO}/takes/{done['take_id']}"))
+    assert take["content_type"] == "video/quicktime" and mp4_ok(anon, take)[4:12] == b"ftypqt  "
     if not any("prores_ks" in h["encoders"] for h in media["hosts"]):
         return
     s = {"preset": "prores_master", "range": {"in": 0, "out": 1}, "name": " Contract master "}

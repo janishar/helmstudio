@@ -87,7 +87,8 @@
         "mov",
         "{out}"
       ],
-      "video_codec": "prores"
+      "video_codec": "prores",
+      "container": "mov"
     }
   }
 }

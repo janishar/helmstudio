@@ -86,11 +86,14 @@ export function hostsFor(
   return [...out].map(([host, encoder]) => ({ host, encoder }));
 }
 
-/** The request a chip change sends: the resolved settings with that change (studio echoes them back). */
+/** The request a chip change sends: the resolved settings with that change (studio echoes them back). Into or out
+ * of ProRes the container goes back to the codec's default (ProRes: .mov; else .mp4). */
 export function changed(s: Resolved, change: Partial<Settings>): Settings {
+  const prores = s.video === "prores" || change.video === "prores";
   return {
     preset: s.preset,
     video: s.video,
+    ...(prores ? {} : { container: s.container }),
     size: s.size,
     fps: s.fps,
     quality: s.quality ?? "auto",

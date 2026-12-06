@@ -255,7 +255,8 @@ func TestExportTailFade(t *testing.T) {
 }
 
 // TestExportSettingsRuns (1.140, plan 61): an In–out at 30 fps, 720p and 44.1 kHz, and a ProRes master, built from
-// their settings and run through a local ffmpeg (skipped without it), each probed as the runner verifies it.
+// their settings and run through a local ffmpeg (skipped without it), each probed as the runner verifies it; (1.142)
+// an H.264 re-encode and a stream copy into a .mov, probed for the QuickTime brand.
 func TestExportSettingsRuns(t *testing.T) {
 	var s ExportSettings // null is not absent: the sequence's rate over the preset's 30
 	if err := json.Unmarshal([]byte(`{"preset":"reel","fps":null}`), &s); err != nil || s.Check() != "" {
@@ -280,27 +281,47 @@ func TestExportSettingsRuns(t *testing.T) {
 	run("-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=256x128:r=24:d=2", "-f", "lavfi",
 		"-i", "sine=f=440:d=2:r=48000", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", src)
 	id := func(s string) *string { return &s }
-	takes := map[string]Take{"A": {Kind: "video", DurationS: 2, HasAudio: true}}
+	takes := map[string]Take{"A": {Kind: "video", DurationS: 2, HasAudio: true, Stream: &Stream{Container: "mp4",
+		Codec: "h264", Profile: "High", Level: 12, PixFmt: "yuv420p", Width: 256, Height: 128, FrameRate: "24/1",
+		TimeBase: "1/12288", Color: map[string]any{}, ExtradataSHA256: "x"}}}
 	doc, probs := Normalize(Doc{Target: Target{Width: 256, Height: 128, FPS: 24, SampleRate: 48000}, Tracks: []Track{{Kind: "video",
 		Clips: []Clip{{ID: "a", TakeID: id("A")}, {ID: "b", TakeID: id("A"), In: new(0.5), Out: new(1.5)}}}}}, takes, nil)
 	if probs != nil {
 		t.Fatal(probs)
 	}
-	for _, c := range []struct{ settings, venc, want, ext string }{
+	whole, probs := Normalize(Doc{Target: doc.Target, Tracks: []Track{{Kind: "video",
+		Clips: []Clip{{ID: "a", TakeID: id("A")}, {ID: "b", TakeID: id("A")}}}}}, takes, nil)
+	if probs != nil {
+		t.Fatal(probs)
+	}
+	list := filepath.Join(dir, "list.txt")
+	if err := os.WriteFile(list, []byte("file '"+src+"'\nfile '"+src+"'\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		settings, venc, want, ext string
+		copy                      bool
+	}{
 		{`{"size":"720p","fps":30,"range":{"in":0.5,"out":1.5},"audio":{"sample_rate":44100,"kbps":128}}`, "libx264",
-			"h264,video,1280,640,yuv420p,30/1,30\naac,audio,44100,0/0,", "mp4"},
-		{`{"preset":"prores_master"}`, "prores_ks", "prores,video,256,128,yuv422p10le,24/1,72\naac,audio,48000,0/0,", "mov"},
+			"h264,video,1280,640,yuv420p,30/1,30\naac,audio,44100,0/0,", "mp4", false},
+		{`{"preset":"prores_master"}`, "prores_ks", "prores,video,256,128,yuv422p10le,24/1,72\naac,audio,48000,0/0,", "mov", false},
+		{`{"container":"mov","quality":"high"}`, "libx264", "h264,video,256,128,yuv420p,24/1,72\naac,audio,48000,0/0,", "mov", false},
+		{`{"container":"mov"}`, "libx264", "h264,video,256,128,yuv420p,24/1,96\naac,audio,48000,0/0,", "mov", true},
 	} {
 		var s ExportSettings
 		if err := json.Unmarshal([]byte(c.settings), &s); err != nil {
 			t.Fatal(err)
 		}
-		r, err := ResolveExport(&s, *doc)
-		if err != nil {
-			t.Fatal(err)
+		d, mode := *doc, "conform"
+		if c.copy {
+			d, mode = *whole, "copy"
 		}
-		job, err := BuildExport(*doc, takes, map[string]string{"A": "u/o/a.mp4"}, ExportPlan(*doc, takes, &r))
-		if err != nil || job.Mode != "conform" || job.Frames != r.Output.Frames || job.VideoCodec != r.Video {
+		r, err := ResolveExport(&s, d)
+		if err != nil || r.Container != c.ext {
+			t.Fatal(err, r.Container)
+		}
+		job, err := BuildExport(d, takes, map[string]string{"A": "u/o/a.mp4"}, ExportPlan(d, takes, &r))
+		if err != nil || job.Mode != mode || job.Frames != r.Output.Frames || job.VideoCodec != r.Video || job.Container != c.ext {
 			t.Fatalf("%v %+v", err, job)
 		}
 		out := filepath.Join(dir, "export."+c.ext)
@@ -313,6 +334,8 @@ func TestExportSettingsRuns(t *testing.T) {
 				args = append(args, "-c:v", c.venc, "-b:v", strconv.Itoa(job.VideoBitrate))
 			case arg == "{out}":
 				args = append(args, out)
+			case arg == "{list}":
+				args = append(args, list)
 			case strings.HasPrefix(arg, "{in:"):
 				args = append(args, src)
 			default:
@@ -327,6 +350,10 @@ func TestExportSettingsRuns(t *testing.T) {
 		}
 		if got := strings.TrimSpace(string(probe)); !strings.HasPrefix(got, c.want) {
 			t.Fatalf("%s: %s\nwant %s", c.settings, got, c.want)
+		}
+		brand, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "format_tags=major_brand", "-of", "csv=p=0", out).Output()
+		if want := map[string]string{"mov": "qt", "mp4": "isom"}[c.ext]; err != nil || strings.TrimSpace(string(brand)) != want {
+			t.Fatalf("%s: brand %q, want %s (%v)", c.settings, brand, want, err)
 		}
 	}
 }

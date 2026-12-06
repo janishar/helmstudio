@@ -258,7 +258,9 @@ class MediaJobs:
                                                       [(infos[i]["video"] or {}).get("duration") for i in ex["concat"]]))  # fmt: skip
         chosen = self.encoder(ex)
         encoder = "copy" if mode == "copy" else chosen
-        ext, mime = ("mov", "video/quicktime") if ex.get("video_codec") == "prores" else ("mp4", "video/mp4")
+        # API 1.142: H.264 and HEVC may be mov too
+        ext = ex.get("container") or ("mov" if ex.get("video_codec") == "prores" else "mp4")
+        mime = "video/quicktime" if ext == "mov" else "video/mp4"
         out = tmp / f"{name}.{ext}"
         argv = media.build(args, paths, out=out, listfile=listfile,
                            venc_args=media.venc(chosen, ex["video_bitrate"]))  # fmt: skip

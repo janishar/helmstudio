@@ -281,6 +281,7 @@
     "settings": {
      "preset": "match",
      "video": "h264",
+     "container": "mp4",
      "size": "sequence",
      "fps": null,
      "quality": "auto",
@@ -381,6 +382,7 @@
     "settings": {
      "preset": "match",
      "video": "h264",
+     "container": "mp4",
      "size": "sequence",
      "fps": null,
      "quality": "high",
@@ -481,6 +483,7 @@
     "settings": {
      "preset": "youtube_1080p",
      "video": "h264",
+     "container": "mp4",
      "size": "1080p",
      "fps": null,
      "quality": "auto",
@@ -593,6 +596,7 @@
     "settings": {
      "preset": "youtube_4k",
      "video": "hevc",
+     "container": "mp4",
      "size": "4k",
      "fps": 60,
      "quality": "auto",
@@ -694,6 +698,7 @@
     "settings": {
      "preset": "prores_master",
      "video": "prores",
+     "container": "mov",
      "size": "sequence",
      "fps": null,
      "quality": null,
@@ -814,6 +819,7 @@
     "settings": {
      "preset": "match",
      "video": "h264",
+     "container": "mp4",
      "size": "sequence",
      "fps": null,
      "quality": "auto",
@@ -983,6 +989,7 @@
     "settings": {
      "preset": "reel",
      "video": "h264",
+     "container": "mp4",
      "size": "1080p",
      "fps": 30,
      "quality": "auto",
@@ -1049,6 +1056,156 @@
    },
    "expect": {
     "error": "the range must be inside the sequence, at least one frame"
+   }
+  },
+  {
+   "description": "1.142: Match sequence in a .mov: still a stream copy (copied into a mov), the file export.mov",
+   "document": {
+    "target": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000001"
+        ],
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000002"
+        ],
+        "at": 2.0416666666666665
+       }
+      ]
+     }
+    ],
+    "duration_s": 4.083333333333333,
+    "frames": 98
+   },
+   "settings": {
+    "preset": "match",
+    "container": "mov"
+   },
+   "expect": {
+    "stream_copy": true,
+    "reasons": [],
+    "blocked": [],
+    "video_bitrate": null,
+    "estimated_bytes": 878000,
+    "sounds": [
+     {
+      "clip": "a",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     },
+     {
+      "clip": "b",
+      "track": "V1",
+      "sample_rate": null,
+      "channels": null
+     }
+    ],
+    "output": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "frames": 98,
+     "sample_rate": 48000,
+     "container": "mov",
+     "video_codec": "h264",
+     "audio_bitrate": 192000
+    },
+    "settings": {
+     "preset": "match",
+     "video": "h264",
+     "container": "mov",
+     "size": "sequence",
+     "fps": null,
+     "quality": "auto",
+     "audio": {
+      "sample_rate": 48000,
+      "kbps": 192
+     },
+     "range": null,
+     "name": null
+    }
+   }
+  },
+  {
+   "description": "1.142: ProRes in an mp4: refused",
+   "document": {
+    "target": {
+     "width": 256,
+     "height": 128,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000001",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000001"
+        ],
+        "at": 0.0
+       },
+       {
+        "id": "b",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000002",
+        "in": 0.0,
+        "out": 2.0416666666666665,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000002"
+        ],
+        "at": 2.0416666666666665
+       }
+      ]
+     }
+    ],
+    "duration_s": 4.083333333333333,
+    "frames": 98
+   },
+   "settings": {
+    "preset": "prores_master",
+    "container": "mp4"
+   },
+   "expect": {
+    "error": "ProRes needs .mov"
    }
   }
  ]

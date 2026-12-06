@@ -2767,7 +2767,7 @@
       }
     },
     "export_timeline": {
-      "description": "Export a sequence as a video take. settings: a preset (match, youtube_1080p, youtube_4k, reel for 9:16, prores_master) and fields to change. plan_only: the plan (reasons, size, hosts, resolved settings). Returns the job (show_timeline lists exports).",
+      "description": "Export a sequence as a video take. settings: a preset (match, youtube_1080p, youtube_4k, reel for 9:16, prores_master) and fields to change (container: mp4 or mov). plan_only: the plan (reasons, size, hosts, resolved settings). Returns the job (show_timeline lists exports).",
       "surfaces": [
         "assistant",
         "mcp"
@@ -2814,6 +2814,14 @@
                   "prores"
                 ],
                 "description": "prores: ProRes 422 HQ in a .mov (no quality); hevc needs a host that has it (the plan's hosts)"
+              },
+              "container": {
+                "type": "string",
+                "enum": [
+                  "mp4",
+                  "mov"
+                ],
+                "description": "from 1.142, the file: absent = mov for ProRes, else mp4; ProRes is mov only"
               },
               "size": {
                 "type": "string",
@@ -2931,7 +2939,7 @@
           "out": {
             "type": "string",
             "minLength": 1,
-            "description": "helm mcp only: a local path (.mp4, or .mov for ProRes)"
+            "description": "helm mcp only: a local path (.mp4 or .mov, the container's)"
           }
         },
         "required": [
@@ -2953,7 +2961,7 @@
           }
         }
       },
-      "mcp_description": "Export a sequence as a video take. settings: a preset (match, youtube_1080p, youtube_4k, reel for 9:16, prores_master: ProRes .mov) and fields to change. plan_only: only the plan. upscale: below_canvas shots first. out: wait up to 10 min and save the file there."
+      "mcp_description": "Export a sequence as a video take. settings: a preset (match, youtube_1080p, youtube_4k, reel for 9:16, prores_master: ProRes .mov) and fields to change (container: mp4 or mov). plan_only: only the plan. upscale: below_canvas shots first. out: wait up to 10 min and save the file there."
     },
     "try_timeline_edit": {
       "description": "Try edits on a sequence without saving: the result it would have (diff, warnings, the new timeline) or the op that fails and why. Then apply the same ops with edit_timeline.",

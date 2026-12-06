@@ -464,7 +464,7 @@ func (c *client) exportTimeline(base, out, host string, planOnly bool, stdout io
 	}
 }
 
-// saveExport prints the export's take and, with out, saves its file (MP4, or .mov for ProRes: API 1.140) through
+// saveExport prints the export's take and, with out, saves its file (.mp4 or .mov: API 1.140, 1.142) through
 // the signed link; out without an extension gets the file's. It returns the path saved.
 func (c *client) saveExport(ctx context.Context, takeID, out string, stdout io.Writer) (string, error) {
 	fmt.Fprintf(stdout, "take %s\n", takeID)
