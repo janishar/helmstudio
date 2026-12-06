@@ -111,7 +111,7 @@ type Filter struct {
 	StackID                          string   // API 1.126: only this stack's members
 	Place                            string   // API 1.126: only this place's takes (a session, a board or a batch)
 	Group                            string   // API 1.138: name = one item per name stack, its cover; "" groups nothing
-	NameKey                          string   // API 1.138: only the takes whose NameKey(title) equals this (a name stack's members)
+	NameKey                          string   // API 1.138: only the takes whose title stacks on this name's key (a name stack's members)
 	After                            *cursor
 	Limit                            int
 }
@@ -119,7 +119,7 @@ type Filter struct {
 // cursor is the last take of a page: the next page starts after it. Order is the page's order (a newest cursor keeps
 // the format of before 1.44); Starred and Name are the sort keys of starred and name. Stack (API 1.126): a page of
 // stacks, whose ID is the last stack_id and CreatedAt, Starred and Name that stack's sort keys. Group (API 1.138): a
-// page of name stacks, whose Name and Kind are the last one's (its NameKey and kind; no ID) and CreatedAt and Starred
+// page of name stacks, whose Name and Kind are the last one's (its key and kind; no ID) and CreatedAt and Starred
 // its sort keys.
 type cursor struct {
 	CreatedAt time.Time `json:"at"`
@@ -245,7 +245,10 @@ func ParseFilter(query url.Values, sessionParam bool) (Filter, string) {
 		if text != "none" && text != "name" {
 			return filter, "group must be none or name"
 		}
-		if filter.Group = strings.TrimPrefix(text, "none"); filter.Group != "" && filter.Stack {
+		if text == "name" {
+			filter.Group = text
+		}
+		if filter.Group != "" && filter.Stack {
 			return filter, "group and stack are separate groupings; send one of them"
 		}
 	}
@@ -317,7 +320,7 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 		where(`t.stack_id = $?`, filter.StackID)
 	}
 	if filter.NameKey != "" { // API 1.138: one name stack's members, exactly (contracts/README.md, Name stacks)
-		where(nameKeySQL+` = `+nameKeyArgSQL, filter.NameKey, filter.NameKey)
+		where(takeKey+` = `+nameKeyArgSQL, filter.NameKey)
 	}
 	for _, word := range filter.Words {
 		pattern := "%" + likeEscaper.Replace(word) + "%"

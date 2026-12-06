@@ -25,10 +25,10 @@ Stacks (built, alpha.9 row 48 phase 2, API 1.126; Gallery2 frames 1 and 2):
 - The inspector's Versions strip is the take's stack, oldest first (`GET /takes?stack_id=`); hidden for a lone take.
 
 Name stacks (built on feat/gallery-stacks, alpha.11 row 4; docs/mock/GalleryNameStacks.dc.html; owner: "gallery stack by file name if similarity is very much in name"):
-- Takes of one kind stack when their names match after a trailing version or take marker (`_v2`, ` v3`, `-final`, ` final`, `_001`, `(1)`, `copy`, `take 2`) is cut, ignoring spaces and case: `shot_01_v2`, `shot_01 final` and `Shot_01 Copy` stack with `shot_01`; `shot_01` and `shot_10` do not. Different kinds never stack.
+- Takes of one kind stack when their titles match once a known image, video or audio extension (`.png`, `.jpg`, `.mp4`, `.wav` …) and then the trailing markers are removed, ignoring spaces and case. Markers: `_v2` / ` v3`; `final` and `copy` only after `_` or `-` (`_final`, `-final`, ` - final`, `_copy`, ` - copy`), so "Grand final" and "Photo copy" stay whole; `copy 2`; `(1)`, `(copy)`, ` - Copy (2)`; `take 2`. A bare digit run is not a marker: `IMG_0001` / `IMG_0002`, `shot_010` / `shot_020`, `shot_01` / `shot_10` never stack; `shot_01 copy 2` and `shot_01 - Copy (2)` stack with `shot_01`. Different kinds never stack. A lone take (count 1) shows its own short title, not the stack name.
 - The tile is the stack tile above (newest take's picture, `×N`, two offset edges), its name line is the shared name (`shot_01`), not the cover's title; the sub-line stays place · time.
 - Enter, a double-click or `×N` opens it: members fill the grid, each with its own name, and a "Stack · shot_01" chip (`aria-label` "Close stack") sits in the filter row; × or Esc goes back.
-- Right-click: Open stack, Unstack, then the take's rows (ContextMenu, Name stacks). The Names switch in FilterChips turns it off.
+- Right-click: Open stack, Names off, then the take's rows (ContextMenu, Name stacks; ContextMenus frame 28). The Stack names switch in FilterChips turns it off too.
 
 Places (built, alpha.9 row 48 phase 3, API 1.126; Gallery2 frames 1, 3 and 4):
 - The sub-line's place is the project, board or batch title. Magic takes are named when made ("Toy shop · Shot 3", "Toy repair shop · Front"); an opened stack's member and a Versions thumb show the name's last part (Front, Side) when it has no mark.

@@ -644,7 +644,18 @@ func TestAssistantTools(t *testing.T) {
 		t.Fatal(reply)
 	}
 	// API 1.138: group=name lists name stacks (a lone take stacks alone, with its name)
-	if got := result(ask(userA, id, "12", "search_takes", map[string]any{"group": "name"})); len(got["takes"].([]any)) != 1 {
+	named := result(ask(userA, id, "12", "search_takes", map[string]any{"group": "name"}))["takes"].([]any)
+	if len(named) != 1 {
+		t.Fatal(named)
+	}
+	// name_key opens a name stack: its members (here the lone take); another name lists nothing
+	cover := named[0].(map[string]any)
+	name := cover["stack"].(map[string]any)["name"]
+	got := result(ask(userA, id, "14", "search_takes", map[string]any{"name_key": name, "kind": cover["kind"]}))["takes"].([]any)
+	if name == "" || len(got) != 1 || got[0].(map[string]any)["id"] != take {
+		t.Fatal(name, got)
+	}
+	if got := result(ask(userA, id, "15", "search_takes", map[string]any{"name_key": "nothing like it"})); len(got["takes"].([]any)) != 0 {
 		t.Fatal(got)
 	}
 	if reply := ask(userA, id, "13", "search_takes", map[string]any{"group": "x"}); reply.Code == "" {

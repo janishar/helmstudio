@@ -120,6 +120,15 @@ describe("the Gallery's actions", () => {
       text: "Filtered: Video · Starred",
     });
     expect(out(await call("filter", { source: "nowhere" }))).toMatchObject({ status: "failed" });
+    // API 1.138: group is the Stack names switch (on by default), with Undo
+    expect((reg.summary().fields as unknown as { group: string }).group).toBe("name");
+    const g = await call("filter", { kind: "video", starred: true, group: "none" });
+    expect(out(g)).toMatchObject({ text: "Filtered: Video · Starred · Names off" });
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ stack: true }));
+    expect(queries.at(-1)).not.toHaveProperty("group");
+    await act(async () => void (await out(g).undo!.undo()));
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ group: "name" }));
+    expect(out(await call("filter", { group: "x" }))).toMatchObject({ status: "failed" });
     const o = await call("sort", { order: "oldest" });
     expect(out(o)).toMatchObject({ text: "Sorted: Oldest" });
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ order: "oldest", kind: "video" }));
@@ -215,7 +224,11 @@ describe("the Gallery's actions", () => {
     const r = await act(() =>
       reg
         .run(
-          { id: "11111111-2222-4333-8444-555555555555:9:0", name: "filter", args: { kind: "audio" } as never },
+          {
+            id: "11111111-2222-4333-8444-555555555555:9:0",
+            name: "filter",
+            args: { kind: "audio" } as never,
+          },
           () => undefined,
         )
         .then((x) => x.out),

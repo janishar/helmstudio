@@ -21,6 +21,7 @@ import {
   placeOf,
   joinStack,
   mergeFresh,
+  placeTile,
   shortName,
   stackCount,
   shortTime,
@@ -545,6 +546,75 @@ describe("stacks (API 1.126)", () => {
       "x",
       "y",
     ]);
+  });
+});
+
+describe("name stacks (API 1.138)", () => {
+  // name tiles: each its own stack_id (different lineages), matched by kind and name
+  const shot = take({
+    id: "s1",
+    kind: "image",
+    stack_id: "s1",
+    stack: { count: 2, name: "shot_01" },
+  });
+  const toy = take({ id: "t1", kind: "image", stack_id: "t1", stack: { count: 1, name: "Toy" } });
+  const clip = take({
+    id: "v1",
+    kind: "video",
+    stack_id: "v1",
+    stack: { count: 1, name: "shot_01" },
+  });
+  it("a new take while names are on: its group shows once, on top, with the new count", () => {
+    const grown = take({
+      id: "s3",
+      kind: "image",
+      stack_id: "s3",
+      stack: { count: 3, name: "Shot_01" },
+    });
+    expect(
+      mergeFresh([toy, shot, clip], [grown, toy, clip]).map((t) => [t.id, t.stack?.count]),
+    ).toEqual([
+      ["s3", 3],
+      ["t1", 1],
+      ["v1", 1],
+    ]);
+    // a lineage tile with the same stack_id as a new name tile stays
+    const lineage = take({ id: "x", stack_id: "s3", stack: { count: 2 } });
+    expect(mergeFresh([lineage], [grown]).map((t) => t.id)).toEqual(["s3", "x"]);
+  });
+  it("a deleted cover: the group's next cover takes the tile's place with its count, else the tile goes", () => {
+    const next = take({
+      id: "s0",
+      kind: "image",
+      stack_id: "s0",
+      stack: { count: 1, name: "shot_01" },
+    });
+    expect(placeTile([toy, shot, clip], next, ["s1"]).map((t) => [t.id, t.stack?.count])).toEqual([
+      ["t1", 1],
+      ["s0", 1],
+      ["v1", 1],
+    ]);
+    expect(placeTile([toy, shot, clip], undefined, ["s1"]).map((t) => t.id)).toEqual(["t1", "v1"]);
+  });
+  it("an edited cover: a made take that joins its group redraws the tile; else it goes after its original", () => {
+    const made = take({ id: "m", kind: "image", stack_id: "s1" });
+    const tile = { ...made, stack: { count: 3, name: "shot_01" } };
+    expect(
+      placeTile([toy, shot, clip], tile, ["m"], "s1").map((t) => [t.id, t.stack?.count]),
+    ).toEqual([
+      ["t1", 1],
+      ["m", 3],
+      ["v1", 1],
+    ]);
+    const own = { ...made, stack: { count: 1, name: "shot_01 upscaled" } };
+    expect(placeTile([toy, shot, clip], own, ["m"], "s1").map((t) => t.id)).toEqual([
+      "t1",
+      "s1",
+      "m",
+      "v1",
+    ]);
+    // joinStack never takes a name tile for a lineage stack's tile
+    expect(joinStack([toy, shot], made, "s1").map((t) => t.id)).toEqual(["t1", "s1", "m"]);
   });
 });
 

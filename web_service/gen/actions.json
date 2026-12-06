@@ -3236,7 +3236,7 @@
      }
     },
     "filter": {
-     "description": "Filter takes; stack groups versions, stack_id opens one, place narrows to a project, board or batch.",
+     "description": "Filter takes; stack groups versions, group=name by name, stack_id opens one, place narrows to a project, board or batch.",
      "effect": "line",
      "input": {
       "type": "object",
@@ -3275,7 +3275,7 @@
          "none",
          "name"
         ],
-        "description": "the Names switch: group by name (API 1.138)"
+        "description": "the Stack names switch: takes whose names match as one item (API 1.138)"
        },
        "stack_id": {
         "type": "string",

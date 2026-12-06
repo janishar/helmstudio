@@ -132,11 +132,11 @@ def test_bad_params_and_isolation(api, api_b, made):
 
 @pytest.fixture(scope="module")
 def names(api, anon) -> dict:
-    """Uploads whose titles stack by name (API 1.138): shot_01 ×3 (`_v2`, ` final`) and shot_10 alone."""
+    """Uploads whose titles stack by name (API 1.138): shot_01 ×3 (`_v2`, `_final`) and shot_10 alone."""
     return {
         "one": upload(api, anon, png_bytes(8, 8), filename=f"{TOKEN} shot_01.png"),
         "v2": upload(api, anon, png_bytes(9, 9), filename=f"{TOKEN} shot_01_v2.png"),
-        "fin": upload(api, anon, png_bytes(10, 10), filename=f"{TOKEN} shot_01 final.png"),
+        "fin": upload(api, anon, png_bytes(10, 10), filename=f"{TOKEN} shot_01_final.png"),
         "ten": upload(api, anon, png_bytes(11, 11), filename=f"{TOKEN} shot_10.png"),
     }
 

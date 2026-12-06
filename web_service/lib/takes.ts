@@ -34,7 +34,7 @@ export type Filter = {
 
 /** The Stack toggle's key (plan 49: on by default, remembered per viewer). */
 export const STACK_KEY = "helm.gallery.stack";
-/** The Names switch's key (API 1.138: off by default, remembered per viewer). */
+/** The Stack names switch's key (API 1.138: on by default, its off remembered per viewer; owner, 2026-12-06). */
 export const NAMES_KEY = "helm.gallery.names";
 
 /** The list query for a filter, a search text and a page cursor: only what is set (a blank search is none). */
@@ -89,29 +89,54 @@ export function appendPage(list: Take[], page: Take[]): Take[] {
 /** A stack's tile when it stands for more than one take (API 1.126). */
 export const stackCount = (t: Take) => (t.stack && t.stack.count > 1 ? t.stack.count : 0);
 
+/** A stack tile's identity: a name stack's (API 1.138) its kind and shared name, spaces and case ignored (a new cover
+ * may spell it otherwise); else its stack_id. */
+export const tileKey = (t: Take) =>
+  t.stack?.name ? `${t.kind}:${t.stack.name.replace(/\s+/g, "").toLowerCase()}` : t.stack_id;
+
 /** A new version (an edit, an upscale, a revoice) into the list: when its stack's tile shows, the tile stays for the
- * caller to read again (the server knows a made cover and the filters' count); else it goes next to its original. */
+ * caller to read again (the server knows a made cover and the filters' count); else it goes next to its original.
+ * Name stacks' tiles (API 1.138) are read again with placeTile instead. */
 export function joinStack(list: Take[], made: Take, from: string): Take[] {
   const rest = list.filter((x) => x.id !== made.id);
-  if (rest.some((x) => x.stack && x.stack_id === made.stack_id)) return rest;
+  if (rest.some((x) => x.stack && !x.stack.name && x.stack_id === made.stack_id)) return rest;
   const j = rest.findIndex((x) => x.id === from) + 1;
   return [...rest.slice(0, j), made, ...rest.slice(j)];
 }
 
+/** A name stack's tile read again (API 1.138) into the list: it takes the place of the first of its group's tiles and
+ * of `drop` (an old tile, a new take), which go; else it goes after `from`, else on top. No tile (nothing of the group
+ * matches now): `drop` just goes. */
+export function placeTile(
+  list: Take[],
+  tile: Take | undefined,
+  drop: string[],
+  from?: string,
+): Take[] {
+  const gone = (x: Take) =>
+    drop.includes(x.id) ||
+    (!!tile && (x.id === tile.id || (!!x.stack && tileKey(x) === tileKey(tile))));
+  const at = list.findIndex(gone);
+  const rest = list.filter((x) => !gone(x));
+  if (!tile) return rest;
+  const j = at >= 0 ? at : rest.findIndex((x) => x.id === from) + 1;
+  return [...rest.slice(0, j), tile, ...rest.slice(j)];
+}
+
 /** The live refresh's first page into the list: new takes and stacks that grew go on top, in the server's order; a
- * stack whose cover changed shows once (its old tile goes); a tile whose count changed takes the new one. The same
- * list when nothing changed. */
+ * stack whose cover changed shows once (its old tile goes; a name stack's by kind and name, API 1.138); a tile whose
+ * count changed takes the new one. The same list when nothing changed. */
 export function mergeFresh(old: Take[], fresh: Take[]): Take[] {
   const was = new Map(old.map((t) => [t.id, t]));
   const byId = new Map(fresh.map((t) => [t.id, t]));
   const n = (t?: Take) => t?.stack?.count ?? 0;
   const top = fresh.filter((t) => !was.has(t.id) || n(t) > n(was.get(t.id)));
   const up = new Set(top.map((t) => t.id));
-  const moved = new Set(top.filter((t) => t.stack && !was.has(t.id)).map((t) => t.stack_id));
+  const moved = new Set(top.filter((t) => t.stack && !was.has(t.id)).map(tileKey));
   let changed = top.length > 0;
   const kept = old.flatMap((t) => {
     const f = byId.get(t.id);
-    if (up.has(t.id) || (t.stack && moved.has(t.stack_id))) return ((changed = true), []);
+    if (up.has(t.id) || (t.stack && moved.has(tileKey(t)))) return ((changed = true), []);
     if (f && n(f) !== n(t)) return ((changed = true), [f]);
     return [t];
   });

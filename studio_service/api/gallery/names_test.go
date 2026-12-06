@@ -3,7 +3,6 @@ package gallery
 import (
 	"cmp"
 	"context"
-	"math/rand/v2"
 	"net/url"
 	"strings"
 	"testing"
@@ -17,45 +16,74 @@ import (
 	"github.com/helmstudio/studio_service/common"
 )
 
-// nameCases are titles and their shared names (contracts/README.md, Name stacks); TestNameKeySQL runs them through
-// the database too.
+// nameCases are titles and their shared names (contracts/README.md, Name stacks), run through the database's rule.
 var nameCases = map[string]string{
-	"shot_01": "shot_01", "Toy shop": "Toy shop", // no marker
-	"shot_01_v2": "shot_01", "shot_01 v3": "shot_01", "shot_01-final": "shot_01", "shot_01 final": "shot_01",
-	"shot_001": "shot", "shot_1234": "shot", "shot (1)": "shot", "shot(12)": "shot", "shot copy": "shot",
+	"shot_01": "shot_01", "Toy shop": "Toy shop", "Grand final": "Grand final", "Photo copy": "Photo copy", // no marker
+	"shot_01_v2": "shot_01", "shot_01 v3": "shot_01", "shot_01-final": "shot_01", "shot_01_final": "shot_01",
+	"shot_01 - final": "shot_01", "shot (1)": "shot", "shot(12)": "shot", "shot_copy": "shot", "shot - copy": "shot",
+	"shot (copy)": "shot", "shot_01 copy 2": "shot_01", "shot_01 - Copy (2)": "shot_01", "shot copy2": "shot",
 	"shot take 2": "shot", "shot_take_12": "shot", "shot take2": "shot",
-	"shot_01_v2_final": "shot_01", "shot (1) copy": "shot", "shot_001 (2) take 3 v4": "shot", // stacked up
-	"Shot_V2": "Shot", "shot FINAL": "shot", "shot_Copy": "shot", "shot TAKE 2": "shot", "shot__v2 ": "shot", // case, separators
-	"shot_10": "shot_10", "shot 2": "shot 2", "shot_99": "shot_99", // a bare digit run under three is a name
-	"shotv2": "shotv2", "finalcopy": "finalcopy", "re-final cut": "re-final cut", // a marker inside or without a separator
-	"_v2": "_v2", "(1)": "(1)", "v2": "v2", // nothing but markers stays whole
+	"shot_01_v2_final": "shot_01", "shot (1) - copy": "shot", "shot (2) take 3 v4": "shot", // stacked up
+	"Shot_V2": "Shot", "shot-FINAL": "shot", "shot_Copy": "shot", "shot TAKE 2": "shot", "shot__v2 ": "shot", // case, separators
+	"shot_01_v2.png": "shot_01", "shot_01.PNG": "shot_01", "take.mp4": "take", "a.b": "a.b", "beat v2.wav": "beat", // extensions
+	"shot_10": "shot_10", "shot 2": "shot 2", "shot_001": "shot_001", "IMG_0001": "IMG_0001", // a bare digit run is a name
+	"shotv2": "shotv2", "finalcopy": "finalcopy", "re-final cut": "re-final cut", "shot final": "shot final", "shot copy": "shot copy",
+	"_v2": "_v2", "(1)": "(1)", "v2": "v2", ".png": ".png", // nothing but markers stays whole
 	"Café v2": "Café",
 }
 
-// The rule: every marker, stacked markers, case and spaces, digit runs that are names, and what never stacks.
-func TestNameKey(t *testing.T) {
-	for title, want := range nameCases {
-		if got := NameOf(title); got != want {
-			t.Errorf("NameOf(%q) = %q, want %q", title, got, want)
-		}
+// rule runs titles through the database's nameOf and keyOf.
+func rule(t *testing.T, f *fixture, titles []string) (names, keys map[string]string) {
+	names, keys = map[string]string{}, map[string]string{}
+	err := common.System(context.Background(), f.pool, func(tx pgx.Tx) error {
+		rows, _ := tx.Query(context.Background(), `SELECT a.v, `+nameOf("a.v")+`, `+keyOf("a.v")+` FROM unnest($1::text[]) a(v)`, titles)
+		var title, name, key string
+		_, err := pgx.ForEachRow(rows, []any{&title, &name, &key}, func() error {
+			names[title], keys[title] = name, key
+			return nil
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
-	stack := [][2]string{{"shot_01", "shot_01_v2"}, {"shot_01", "Shot_01 FINAL"}, {"shot 01", "Shot01 v2"}, {"shot", "shot_001"}, {"shot", "shot (1)"},
-		{"shot", "Shot Copy"}, {"shot", "shot take 2"}, {"shot_01", "shot_01_v2_final"}, {"Toy Shop", "toyshop v2"},
-		{"shot_01-final", "SHOT_01 v7"}}
-	for _, pair := range stack {
-		if NameKey(pair[0]) != NameKey(pair[1]) {
-			t.Errorf("%q and %q do not stack: %q, %q", pair[0], pair[1], NameKey(pair[0]), NameKey(pair[1]))
-		}
-	}
+	return names, keys
+}
+
+// The rule: every marker, stacked markers, case and spaces, extensions, digit runs that are names, what never stacks.
+func TestNameRule(t *testing.T) {
+	f := setup(t)
+	stack := [][2]string{{"shot_01", "shot_01_v2"}, {"shot_01", "Shot_01-FINAL"}, {"shot 01", "Shot01 v2"}, {"shot", "shot (1)"},
+		{"shot", "Shot_Copy"}, {"shot", "shot take 2"}, {"shot_01", "shot_01_v2_final"}, {"Toy Shop", "toyshop v2"},
+		{"shot_01-final", "SHOT_01 v7"}, {"shot_01", "shot_01 copy 2"}, {"shot_01", "shot_01 - Copy (2)"}, {"shot_01", "shot_01.png"}}
 	apart := [][2]string{{"shot_01", "shot_10"}, {"shot_01", "shot_02"}, {"shot_01", "shot_1"}, {"shot", "shot_99"},
-		{"shot", "shotv2"}, {"shot", "shot 2"}, {"shot_01", "shot 01"}} // only spaces are ignored, not _ or -
-	for _, pair := range apart {
-		if NameKey(pair[0]) == NameKey(pair[1]) {
-			t.Errorf("%q and %q stack on %q", pair[0], pair[1], NameKey(pair[0]))
+		{"shot", "shotv2"}, {"shot", "shot 2"}, {"shot_01", "shot 01"}, // only spaces are ignored, not _ or -
+		{"IMG_0001", "IMG_0002"}, {"shot_010", "shot_020"}, {"Grand", "Grand final"}, {"Photo", "Photo copy"}}
+	titles := []string{" Toy  Shop_V2 "}
+	for title := range nameCases {
+		titles = append(titles, title)
+	}
+	for _, pair := range append(stack, apart...) {
+		titles = append(titles, pair[0], pair[1])
+	}
+	names, keys := rule(t, f, titles)
+	for title, want := range nameCases {
+		if names[title] != want {
+			t.Errorf("name of %q = %q, want %q", title, names[title], want)
 		}
 	}
-	if got := NameKey(" Toy  Shop_V2 "); got != "toyshop" {
-		t.Errorf("NameKey = %q", got)
+	for _, pair := range stack {
+		if keys[pair[0]] != keys[pair[1]] {
+			t.Errorf("%q and %q do not stack: %q, %q", pair[0], pair[1], keys[pair[0]], keys[pair[1]])
+		}
+	}
+	for _, pair := range apart {
+		if keys[pair[0]] == keys[pair[1]] {
+			t.Errorf("%q and %q stack on %q", pair[0], pair[1], keys[pair[0]])
+		}
+	}
+	if got := keys[" Toy  Shop_V2 "]; got != "toyshop" {
+		t.Errorf("key = %q", got)
 	}
 }
 
@@ -88,40 +116,6 @@ func TestParseGroup(t *testing.T) {
 	}
 }
 
-// The database's rule is NameOf and NameKey exactly: every case above and thousands of titles made of markers'
-// pieces, run through nameSQL and nameKeySQL.
-func TestNameKeySQL(t *testing.T) {
-	f := setup(t)
-	pieces := []string{"shot", "Shot", "_", "-", " ", "  ", "\t", "v", "V", "2", "01", "001", "1234", "final", "FINAL", "Final",
-		"copy", "COPY", "take", "Take", "(1)", "(", "12", ")", "é", "É", "x", ".", "ß"}
-	random := rand.New(rand.NewPCG(1, 38))
-	titles := []string{}
-	for title := range nameCases {
-		titles = append(titles, title)
-	}
-	for range 5000 {
-		var title strings.Builder
-		for range 1 + random.IntN(7) {
-			title.WriteString(pieces[random.IntN(len(pieces))])
-		}
-		titles = append(titles, title.String())
-	}
-	err := common.System(context.Background(), f.pool, func(tx pgx.Tx) error {
-		rows, _ := tx.Query(context.Background(), `SELECT t.title, `+nameSQL+`, `+nameKeySQL+` FROM unnest($1::text[]) AS t(title)`, titles)
-		var title, name, key string
-		_, err := pgx.ForEachRow(rows, []any{&title, &name, &key}, func() error {
-			if name != NameOf(title) || key != NameKey(title) {
-				t.Errorf("%q: database %q %q, Go %q %q", title, name, key, NameOf(title), NameKey(title))
-			}
-			return nil
-		})
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
 // group=name (contracts/README.md, Name stacks): one cover per kind and name key with its count and shared name;
 // filters apply to members first; every order pages without gaps; another user's takes never join.
 func TestNameStacks(t *testing.T) {
@@ -137,12 +131,12 @@ func TestNameStacks(t *testing.T) {
 	}
 	first := insert(userA, "image", "shot_01", 0, false)
 	v2 := insert(userA, "image", "Shot_01_v2", 1, false)
-	final := insert(userA, "image", "shot_01 final", 2, true)
+	final := insert(userA, "image", "shot_01_final.png", 2, true)
 	v3 := insert(userA, "image", "shot_01_v3", 3, false)
 	ten := insert(userA, "image", "shot_10", 4, false)
 	video := insert(userA, "video", "shot_01", 5, false)
 	insert(userA, "image", "toy shop (1)", 6, false)
-	toy := insert(userA, "image", "Toy Shop copy", 7, false)
+	toy := insert(userA, "image", "Toy Shop - copy", 7, false)
 	insert(userB, "image", "shot_01_v9", 8, true)
 
 	list := func(filter Filter) dto.TakePage {
@@ -176,7 +170,7 @@ func TestNameStacks(t *testing.T) {
 	if _, detail := ParseFilter(url.Values{"name_key": {strings.Repeat("x", 201)}}, true); detail != "name_key must be at most 200 characters" {
 		t.Fatal(detail)
 	}
-	page, err := f.service.List(ctx, callerA, Filter{Limit: 60, NameKey: "Shot_01 FINAL"})
+	page, err := f.service.List(ctx, callerA, Filter{Limit: 60, NameKey: "Shot_01-FINAL"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +179,7 @@ func TestNameStacks(t *testing.T) {
 		t.Fatal("name_key", got)
 	}
 	kind := "image"
-	page, err = f.service.List(ctx, callerA, Filter{Limit: 60, Kind: kind, NameKey: "Shot_01 FINAL"})
+	page, err = f.service.List(ctx, callerA, Filter{Limit: 60, Kind: kind, NameKey: "Shot_01-FINAL"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,5 +214,11 @@ func TestNameStacks(t *testing.T) {
 	// the stack_id grouping is untouched by it
 	if page, _ := f.service.List(ctx, callerA, Filter{Limit: 60, Stack: true}); len(page.Takes) != 8 || page.Takes[0].Stack.Name != "" {
 		t.Fatal("stack=true", ids(page))
+	}
+	// a blank title is its own key: two untitled takes never stack
+	blank1, blank2 := insert(userA, "image", "", 20, false), insert(userA, "image", " ", 21, false)
+	if page := list(Filter{Limit: 2}); len(page.Takes) != 2 || page.Takes[0].ID != blank2 || page.Takes[1].ID != blank1 ||
+		page.Takes[0].Stack.Count != 1 || page.Takes[1].Stack.Count != 1 {
+		t.Fatal("blank titles", ids(page))
 	}
 }

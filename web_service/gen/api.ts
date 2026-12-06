@@ -13691,7 +13691,7 @@ export interface operations {
                 order?: "newest" | "oldest" | "starred" | "name";
                 /** @description from 1.126: true = one item per stack: its cover, with `stack.count` the members that match (contracts/README.md, Stacks) */
                 stack?: boolean;
-                /** @description from 1.138: `name` = one item per **name group** — takes of one kind whose titles match once their trailing version or take marker is removed (`_v2`, ` v3`, `-final`, ` final`, `_001`, `(1)`, `copy`, `take 2`), spaces and case ignored — its cover with `stack.count` and `stack.name`; `none` (default) groups nothing. Sent instead of `stack` (contracts/README.md, Name stacks) */
+                /** @description from 1.138: `name` = one item per **name group** — takes of one kind whose titles match once a media file extension and their trailing version, take or copy markers are removed (`_v2`, ` v3`, `_final`, ` - copy`, `copy 2`, `(1)`, `(copy)`, `take 2`; a bare digit run is a name), spaces and case ignored — its cover with `stack.count` and `stack.name`; `none` (default) groups nothing. Sent instead of `stack` (contracts/README.md, Name stacks) */
                 group?: "none" | "name";
                 /** @description from 1.138: only the takes whose title stacks on this name — one name stack's members, listed exactly, no near matches (the value is a member's `stack.name`; the rule normalises both sides); sent when a name stack is opened, with its `kind` (contracts/README.md, Name stacks) */
                 name_key?: string;
