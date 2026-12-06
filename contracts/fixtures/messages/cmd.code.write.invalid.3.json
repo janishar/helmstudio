@@ -49,6 +49,32 @@
       "tokens": 300000,
       "calls": 40,
       "rounds": 3
+    },
+    "settings": {
+      "source": {
+        "kind": "remote",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5"
+      },
+      "providers": {
+        "anthropic": {
+          "kind": "remote",
+          "api": "openai",
+          "base_url": "https://api.anthropic.com/v1",
+          "timeout_s": 120,
+          "key_secret": "provider-anthropic",
+          "max_in_flight": 2
+        }
+      },
+      "search": null,
+      "limits": {
+        "model_calls_per_day": 200,
+        "tokens_per_day": 2000000,
+        "look_at_per_hour": 20,
+        "messages_per_minute": 6
+      },
+      "sees": true,
+      "window_tokens": 200000
     }
   }
 }

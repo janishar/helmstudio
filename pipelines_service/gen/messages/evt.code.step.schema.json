@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://helmstudio.local/contracts/messages/evt.code.step.schema.json",
   "title": "pipelines → studio: one step of a code shot's writing",
-  "description": "API 1.137. On `evt.code.<run_id>.step` (stream EVT; Nats-Msg-Id `<run_id>:<seq>`): pipelines' agent moved on. Studio's projector (durable `studio-code`) dedupes on (job_id, seq), updates Run.code and appends the run's `progress` event with `phase_id` (write, preview, fix) and `step`/`of` = round/rounds. A phase never goes back: a second preview after a fix stays `fix`. `waiting`: Stills first, the run waits for Render or Fix (cmd.code.go).",
+  "description": "API 1.137. On `evt.code.<run_id>.step` (stream EVT; Nats-Msg-Id `<run_id>:<seq>`): pipelines' agent moved on. Studio's projector (durable `studio-code`) applies a step only when its seq is above the last applied (seq: pipelines' millisecond clock, so a restarted writer's steps still order after the old ones), updates Run.code and appends the run's `progress` event with `phase_id` (write, preview, fix) and `step`/`of` = the round (at least 1) of rounds. A phase never goes back: a second preview after a fix stays `fix`. `waiting`: Stills first, the run waits for Render or Fix (cmd.code.go).",
   "allOf": [
     {
       "$ref": "envelope.schema.json"

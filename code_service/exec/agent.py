@@ -317,7 +317,12 @@ async def op_page(args: dict) -> dict:
     mode = args.get("mode")
     if mode not in ("check", "stills"):
         raise Refused("mode: check or stills")
-    req = {"mode": mode, "times": args.get("times") or [], "round": int(args.get("round") or 0)}
+    req = {
+        "mode": mode,
+        "times": args.get("times") or [],
+        "round": int(args.get("round") or 0),
+        "previews": args.get("previews") is True,
+    }
     cap = 30 if mode == "check" else 60
     # our own page.py, not the AI's code: Chromium's processes and threads count against nproc, so it gets PAGE_NPROC
     got = await busy(job, lambda: spawn(job, [*PAGE, json.dumps(req)], cap, max(MEM_MB, 2048), PAGE_NPROC))

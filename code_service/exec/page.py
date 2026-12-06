@@ -5,9 +5,11 @@ service workers refused, a dead proxy and DNS to nothing behind that, WebRTC off
 shots). Prints one JSON line: check {errors, dur, ready_s, cold, texts}; stills {stills: [{t, path}], errors}."""
 
 import asyncio
+import base64
 import hashlib
 import json
 import mimetypes
+import re
 import sys
 import time
 from pathlib import Path
@@ -17,6 +19,7 @@ from playwright.async_api import async_playwright
 
 ORIGIN = "https://bundle.helm/"
 READY_S, FRAME_S = 20, 10
+PREVIEW = 768  # a small still's long side
 FLAGS = [
     "--proxy-server=127.0.0.1:9",
     "--proxy-bypass-list=<-loopback>",
@@ -36,12 +39,35 @@ SIZES = {(1920, 1080), (1080, 1920), (1080, 1080), (1280, 720), (3840, 2160), (2
 SITE = Path.cwd().resolve()
 
 
+FRAME = re.compile(r"inputs/([a-z][a-z0-9_]{0,31})/(\d{1,6})\.jpg")
+VIDEO = (".mp4", ".mov", ".webm", ".mkv")
+
+
+async def frame(name: str, n: int) -> bytes | None:
+    """A video input's frame n at the shot's fps (inputs/<name>/<n>.jpg), cut from inputs/<name>.<ext> by ffmpeg."""
+    src = next((SITE / "inputs" / f"{name}{e}" for e in VIDEO if (SITE / "inputs" / f"{name}{e}").is_file()), None)
+    if src is None or src.is_symlink():
+        return None
+    w, _ = size()
+    fps = helm_value("fps", 24)
+    p = await asyncio.create_subprocess_exec(
+        "/usr/bin/ffmpeg", "-nostdin", "-v", "error", "-ss", f"{n / fps:.4f}", "-i", str(src), "-frames:v", "1",
+        "-vf", f"scale='min({w},iw)':-2", "-q:v", "3", "-f", "image2pipe", "-vcodec", "mjpeg", "-",
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+    )  # fmt: skip
+    out, _ = await asyncio.wait_for(p.communicate(), FRAME_S)
+    return out or None
+
+
 async def serve(route) -> None:
     url = route.request.url
     if not url.startswith(ORIGIN):
         return await route.abort()
     rel = url[len(ORIGIN) :].split("?")[0].split("#")[0] or "index.html"
     f = (SITE / rel).resolve()
+    if (m := FRAME.fullmatch(rel)) and not f.is_file():
+        body = await frame(m[1], int(m[2]))
+        return await route.fulfill(status=200 if body else 404, body=body or b"", content_type="image/jpeg")
     if not f.is_relative_to(SITE) or not f.is_file() or any(p.startswith(".") for p in f.relative_to(SITE).parts):
         return await route.fulfill(status=404, body="")
     await route.fulfill(
@@ -51,6 +77,13 @@ async def serve(route) -> None:
 
 async def refuse(ws) -> None:
     await ws.close()
+
+
+def helm_value(key: str, default):
+    try:
+        return json.loads((SITE / "helm.json").read_text()).get(key, default)
+    except OSError, ValueError, AttributeError:
+        return default
 
 
 def size() -> tuple[int, int]:
@@ -106,12 +139,17 @@ async def main(req: dict) -> dict:
         if req["mode"] == "stills":
             out = Path(".helm/stills")
             out.mkdir(parents=True, exist_ok=True)
+            cdp = await context.new_cdp_session(page) if req.get("previews") else None
             stills = []
             for i, t in enumerate(times if dur is not None else []):
                 try:
                     await draw(page, min(t, dur))
                     path = out / f"{req['round']}-{i}.jpg"
                     path.write_bytes(await page.screenshot(type="jpeg", quality=85))
+                    if req.get("previews"):  # small, for a writer that sees: the same picture scaled by Chromium
+                        shot = await cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": 70, "clip": {
+                            "x": 0, "y": 0, "width": w, "height": h, "scale": PREVIEW / max(w, h)}})  # fmt: skip
+                        (out / f"{req['round']}-{i}-s.jpg").write_bytes(base64.b64decode(shot["data"]))
                     stills.append({"t": t, "path": str(path)})
                 except TimeoutError:
                     errors.append(f"Too slow: {FRAME_S} s on one frame (t {t})")

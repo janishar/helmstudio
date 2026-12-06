@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://helmstudio.local/contracts/messages/cmd.code.go.schema.json",
   "title": "studio → pipelines: Render or Fix after the stills",
-  "description": "API 1.137. On `cmd.code.go` (Nats-Msg-Id `<run_id>:go:<round>`) when the user answers a run waiting at its stills (POST /v1/studio/runs/{run_id}/code): `render` packs the bundle now; `fix` runs one more round with `note`, then waits again (at most 3 rounds, then Render only). A go for a round the run is not waiting in is acked and ignored.",
+  "description": "API 1.137. On `cmd.code.go` (Nats-Msg-Id `<run_id>:go:<round>:<seq>`, seq the waiting step's: a wait after a restart of pipelines is answered anew) when the user answers a run waiting at its stills (POST /v1/studio/runs/{run_id}/code): `render` packs the bundle now; `fix` runs one more round with `note`, then waits again (at most 3 rounds, then Render only). A go for a round the run is not waiting in is acked and ignored.",
   "allOf": [
     {
       "$ref": "envelope.schema.json"

@@ -1,7 +1,7 @@
 """Code shots, the render path without a browser (plan 59 phase 1; contracts/README.md "Code shots"): the code pack's
 registry values equal the canonical fixtures; the chunk plan, the worker count and the time plan follow phase 0's
-numbers; a bundle key outside the owner's prefix, a broken or changed bundle and a video input are refused before
-anything is drawn; the fake echo/code draws two chunks through the real chunk store (core.chunks), reports chunk
+numbers; a bundle key outside the owner's prefix, a broken or changed bundle and a video input not under the owner's
+code folder are refused before anything is drawn; a video input's frames are cut at the shot's fps (plan 59 phase 2); the fake echo/code draws two chunks through the real chunk store (core.chunks), reports chunk
 progress on the contract, resumes after a failed chunk with only the missing one and draws a changed chunk again,
 deletes the stored chunks once joined, refuses to fill the disk, muxes the music; chunks stored from many threads
 keep a whole index; an `options` value is a flat map; a clip on disk reaches the output node as a file.
@@ -136,8 +136,11 @@ def crc_broken() -> bytes:
         (bundle(PAGE, extra={"more.js": b"x"}), "Bundle changed"),
         (zip_with([("index.html", PAGE["index.html"])]), "Bundle broken: no manifest"),
         (bundle(PAGE, manifest(PAGE, inputs=[{"take_id": "1b4e28ba-2fa1-41d2-883f-0016d3cca427", "path": "in/v",
+                                              "kind": "video", "key": f"u/{OTHER}/code/x/in/v.mp4"}])),
+         "Bundle broken: video input in/v"),
+        (bundle(PAGE, manifest(PAGE, inputs=[{"take_id": "1b4e28ba-2fa1-41d2-883f-0016d3cca427", "path": "index.html",
                                               "kind": "video", "key": f"u/{OWNER}/code/x/in/v.mp4"}])),
-         "video inputs come in a later version"),
+         "Bundle broken: video input index.html"),
         (crc_broken(), "Bundle broken: BadZipFile"),
     ],
 )  # fmt: skip
@@ -295,3 +298,29 @@ def test_a_clip_on_disk_reaches_the_output_as_a_file(tmp_path):
     nodes.output(Out(), {}, {"media": {"path": str(clip), "poster": poster, "last": poster, "frames": 2, "fps": 24,
                                        "has_audio": False}})  # fmt: skip
     assert got["data"] == clip and got["kw"]["video"]["frames"] == 2
+
+
+def test_a_video_inputs_frames_are_cut_at_the_shots_fps(tmp_path):
+    ctx = Ctx()
+    clip = tmp_path / "clip.mp4"
+    subprocess.run([media.FFMPEG, "-v", "error", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=30", "-t", "3",
+                    "-pix_fmt", "yuv420p", str(clip)], check=True)  # fmt: skip
+    key = f"u/{OWNER}/code/{RUN}/in/clip.mp4"
+    ctx._call(ctx.store.put(key, clip.read_bytes(), "video/mp4"))
+    m = manifest(PAGE, inputs=[{"take_id": "1b4e28ba-2fa1-41d2-883f-0016d3cca427", "path": "inputs/clip", "kind": "video",
+                                "key": key}])  # fmt: skip
+    site = tmp_path / "site"
+    code.cut_frames(ctx, m, site, tmp_path, 320, 180, 24, 2.0)
+    got = sorted(int(p.stem) for p in (site / "inputs/clip").glob("*.jpg"))
+    assert got == list(range(48))  # 2 s at 24 fps, from 0
+    assert subprocess.run([media.FFPROBE, "-v", "error", "-show_entries", "stream=width", "-of", "csv=p=0",
+                           str(site / "inputs/clip/0.jpg")], check=True, capture_output=True, text=True).stdout.strip() == "320"  # fmt: skip
+    assert not (tmp_path / "in-clip").exists()
+    assert code.input_name("inputs/logo.png") == "logo" and code.input_name("inputs/clip") == "clip"
+
+
+def test_a_missing_video_input_fails_the_run(tmp_path):
+    m = manifest(PAGE, inputs=[{"take_id": "1b4e28ba-2fa1-41d2-883f-0016d3cca427", "path": "inputs/clip", "kind": "video",
+                                "key": f"u/{OWNER}/code/{RUN}/in/gone.mp4"}])  # fmt: skip
+    with pytest.raises(RunError, match="No video input at its key"):
+        code.cut_frames(Ctx(), m, tmp_path / "site", tmp_path, 320, 180, 24, 2.0)

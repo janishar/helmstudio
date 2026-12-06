@@ -5,8 +5,10 @@ workspace's own ops; the store is a fake one. Caps here: CPU 3 s, memory 300 MB,
 120 MB a folder (compose.yml)."""
 
 import asyncio
+import base64
 import json
 import socket
+import struct
 import urllib.request
 import uuid
 from pathlib import Path
@@ -314,3 +316,37 @@ async def test_a_busy_job_refuses_a_second_script(ws):
         await run(ws, r, "python", ["-c", "1"])
     assert e.value.code == "busy"
     await slow
+
+
+async def test_stills_previews_are_small_jpegs(ws):
+    r, _ = await ws.job()
+    got = await ws.handle({"op": "stills", "run_id": r, "owner_id": OWNER, "times": [1, 4], "previews": True})
+    assert got["errors"] == [] and len(got["previews"]) == 2
+    small = base64.b64decode(got["previews"][0])
+    assert small[:3] == b"\xff\xd8\xff" and len(small) < len(ws.store.puts[got["stills"][0]["key"]])
+    i = small.index(b"\xff\xc0")  # the frame header: height then width
+    h, w = struct.unpack(">HH", small[i + 5 : i + 9])
+    assert (w, h) == (768, 432)
+
+
+VIDEO_PAGE = """<!doctype html><canvas id=c width=1280 height=720></canvas><script>
+window.DUR = 2; const helm = {img: new Image(), ok: false};
+helm.img.onload = () => { helm.ok = true; window.READY = true; };
+helm.img.onerror = () => { throw new Error('no frame'); };
+helm.img.src = 'inputs/clip/12.jpg';
+window.render = t => { const g = document.getElementById('c').getContext('2d'); g.drawImage(helm.img, 0, 0, 1280, 720); };
+</script>"""
+
+
+async def test_a_video_inputs_frames_are_cut_on_demand(ws):
+    r, _ = await ws.job()
+    await write(ws, r, "inputs/about.txt", "a video input as open fetches it")  # makes inputs/
+    got = await run(ws, r, "ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=24", "-t", "1",
+                                      "-pix_fmt", "yuv420p", "inputs/clip.mp4"])  # fmt: skip
+    assert got["exit"] == 0, got
+    await write(ws, r, "index.html", VIDEO_PAGE)
+    got = await ws.handle({"op": "check", "run_id": r, "owner_id": OWNER})
+    assert got["errors"] == [] and got["dur"] == 2, got
+    await write(ws, r, "index.html", VIDEO_PAGE.replace("clip/12.jpg", "clip/999.jpg"))  # past its end: none
+    got = await ws.handle({"op": "check", "run_id": r, "owner_id": OWNER})
+    assert got["dur"] is None and got["errors"], got

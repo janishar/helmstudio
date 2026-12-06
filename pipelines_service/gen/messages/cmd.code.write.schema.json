@@ -37,7 +37,8 @@
         "seed",
         "stills_first",
         "writer",
-        "budget"
+        "budget",
+        "settings"
       ],
       "properties": {
         "run_id": {
@@ -248,6 +249,10 @@
             }
           },
           "description": "plan 59 phase 4, Edit: start from an earlier bundle"
+        },
+        "settings": {
+          "$ref": "cmd.assistant.turn.schema.json#/properties/data/properties/settings",
+          "description": "the writer's model as the Assistant's settings carry one (contracts/README.md, Assistant): source (the writer: the Assistant's model, or the run's Writer pick), its provider's snapshot, the owner's daily limits (a code shot's calls count against them), sees and window_tokens; search is always null"
         }
       }
     }

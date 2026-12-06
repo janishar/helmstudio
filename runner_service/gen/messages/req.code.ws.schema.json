@@ -319,6 +319,10 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 3
+              },
+              "previews": {
+                "type": "boolean",
+                "description": "also answer each still small (JPEG, long side 768 px, base64) for a writer that sees; absent = false"
               }
             },
             "required": [
@@ -647,6 +651,15 @@
                 "type": "string",
                 "maxLength": 500
               }
+            },
+            "previews": {
+              "type": "array",
+              "maxItems": 12,
+              "items": {
+                "type": "string",
+                "maxLength": 120000
+              },
+              "description": "with previews: true, each still small, in order (JPEG, long side 768 px, base64)"
             }
           }
         },

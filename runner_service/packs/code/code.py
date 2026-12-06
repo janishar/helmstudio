@@ -15,6 +15,7 @@ Playwright is optional at import, so the registry builds in any env (tests)."""
 import asyncio
 import hashlib
 import json
+import math
 import mimetypes
 import os
 import shutil
@@ -163,9 +164,45 @@ def unpack(ctx, zip_path: Path, site: Path) -> dict:
             out.write_bytes(data)
     if manifest["entry"] not in listed:
         raise RunError(f"{ctx.node}: Bundle broken: no {manifest['entry']}")
-    if any(i["kind"] == "video" for i in manifest["inputs"]):  # plan 59 phase 2 cuts their frames
-        raise RunError(f"{ctx.node}: video inputs come in a later version")
+    for i in manifest["inputs"]:  # a video stays a store key under the owner's code folder; its frames are cut later
+        if i["kind"] == "video" and (
+            not i.get("key", "").startswith(f"u/{ctx.owner}/code/")
+            or ".." in i["key"]
+            or i["path"] in listed
+            or any(p.startswith(i["path"] + "/") for p in listed)
+        ):
+            raise RunError(f"{ctx.node}: Bundle broken: video input {i['path'][:60]}")  # fmt: skip
     return manifest
+
+
+def input_name(path: str) -> str:
+    """An input's name from its bundle path: inputs/logo.png → logo, a video's inputs/clip → clip."""
+    return Path(path).name.split(".")[0]
+
+
+def cut_frames(ctx, manifest: dict, site: Path, tmp: Path, w: int, h: int, fps: int, seconds: float) -> None:
+    """Each video input's frames at the shot's fps under site/<path>/<n>.jpg (n from 0), at most the shot's width,
+    for the shot's length. The free disk must hold them at the shot's size (half a byte a pixel, a generous JPEG)
+    plus 1 GB.
+    ponytail: every frame up front (the manifest's `needs` is not read); per chunk if a long 4K input fills disks."""
+    for i in (x for x in manifest["inputs"] if x["kind"] == "video"):
+        src = tmp / f"in-{input_name(i['path'])}"
+        ctx.progress(1, 1, "fetching a video input", "render")
+        if ctx._call(ctx.store.download(i["key"], src, BUNDLE_LIMIT)) is None:
+            raise RunError(f"{ctx.node}: No video input at its key")
+        out = site / i["path"]
+        out.mkdir(parents=True, exist_ok=True)
+        need = int(math.ceil(seconds * fps) * w * h * 0.5) + (1 << 30)
+        free = shutil.disk_usage(site).free
+        if free < need:
+            raise RunError(f"{ctx.node}: Disk full: {need / 1e9:.1f} GB needed, {free / 1e9:.1f} GB free")
+        ctx.progress(1, 1, "cutting a video input's frames", "render")
+        r = subprocess.run([media.FFMPEG, "-nostdin", "-v", "error", "-i", str(src), "-t", f"{seconds:.3f}", "-vf",
+                            f"fps={fps},scale='min({w},iw)':-2", "-q:v", "3", "-start_number", "0",
+                            str(out / "%d.jpg")], check=False, capture_output=True, text=True, timeout=3600)  # fmt: skip
+        src.unlink(missing_ok=True)
+        if r.returncode:
+            raise RunError(f"{ctx.node}: Video input: {(r.stderr.strip().splitlines() or ['ffmpeg failed'])[-1][:160]}")
 
 
 def render(ctx, params: dict, inputs: dict) -> dict:
@@ -190,8 +227,10 @@ def render(ctx, params: dict, inputs: dict) -> dict:
     helm = {"width": w, "height": h, "fps": fps, "duration_s": seconds, "dim": dim, "seed": manifest["seed"],
             "supersample": (1.5 if mp > 4 else 2) if dim == "3d" else 1,
             "options": manifest["options"] | (params.get("options") or {}), "texts": manifest["texts"],
-            "inputs": [{k: i[k] for k in ("path", "kind")} for i in manifest["inputs"]]}  # fmt: skip
+            # as the workspace wrote it: name → path (a video's: its frames' folder)
+            "inputs": {input_name(i["path"]): i["path"] for i in manifest["inputs"]}}  # fmt: skip
     (site / "helm.json").write_text(json.dumps(helm))
+    cut_frames(ctx, manifest, site, tmp, w, h, fps, seconds)
     n = workers(dim, mp, ctx.budget_gb)
     ranges = chunks.plan(frames, fps, n)
     fingerprint = hashlib.sha256(json.dumps([got[1], helm, [len(r) for r in ranges], ENCODER]).encode()).hexdigest()

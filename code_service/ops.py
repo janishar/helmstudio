@@ -4,6 +4,7 @@ u/<owner_id>/code/<run_id>/ (an edit's earlier bundle: under u/<owner_id>/code/)
 through files.py (never through a link) and every script runs in code-exec through the agent."""
 
 import asyncio
+import base64
 import hashlib
 import json
 import logging
@@ -23,6 +24,7 @@ log = logging.getLogger("code")
 GEN = Path(__file__).parent / "gen"
 INPUT_MAX = 200 << 20  # one input take, as a bundle's whole size
 STILL_MAX = 16 << 20
+PREVIEW_MAX = 88 << 10  # a small still: base64 under the reply's 120000 characters
 
 
 def _schemas() -> tuple[Draft202012Validator, Draft202012Validator]:
@@ -147,7 +149,8 @@ class Workspace:
                 rel = f"inputs/{i['name']}{ext}"
                 await self.store.fetch(i["key"], Path(tmp) / "in", INPUT_MAX)
                 await asyncio.to_thread(files.write_from, root, rel, Path(tmp) / "in")
-                inputs.append(i | {"path": rel})
+                # a video's page path is its frames' folder (inputs/<name>/<n>.jpg, cut on demand by page.py)
+                inputs.append(i | {"path": f"inputs/{i['name']}" if i["kind"] == "video" else rel})
         return inputs
 
     async def write(self, req: dict, meta: dict, root: Path) -> dict:
@@ -184,16 +187,27 @@ class Workspace:
         return await agent_client.call("page", 40, run_id=req["run_id"], mode="check", times=req.get("times", []))
 
     async def stills(self, req: dict, meta: dict, root: Path) -> dict:
-        rnd = req.get("round", 0)
-        got = await agent_client.call("page", 70, run_id=req["run_id"], mode="stills", times=req["times"], round=rnd)
-        out = []
+        rnd, small = req.get("round", 0), bool(req.get("previews"))
+        got = await agent_client.call(
+            "page", 70, run_id=req["run_id"], mode="stills", times=req["times"], round=rnd, previews=small
+        )
+        out, previews = [], []
         for i, s in enumerate(got.get("stills", [])):
             key = prefix(req["owner_id"], req["run_id"]) + f"stills/{rnd}-{i}.jpg"
             await self.store.put(
                 key, files.read(root, f".helm/stills/{rnd}-{i}.jpg", STILL_MAX, hidden=True), "image/jpeg"
             )
             out.append({"t": s["t"], "key": key})
-        return {"stills": out, "errors": got.get("errors", [])}
+            if small:  # a writer that sees: each still small, in order (a missing one sends none at all)
+                try:
+                    previews.append(base64.b64encode(files.read(root, f".helm/stills/{rnd}-{i}-s.jpg", PREVIEW_MAX,
+                                                                hidden=True)).decode())  # fmt: skip
+                except FileNotFoundError, Refused:
+                    small = False
+        reply = {"stills": out, "errors": got.get("errors", [])}
+        if small and previews:
+            reply["previews"] = previews
+        return reply
 
     async def pack(self, req: dict, meta: dict, root: Path) -> dict:
         here = prefix(req["owner_id"], req["run_id"])
@@ -237,10 +251,11 @@ def build(req: dict, meta: dict, root: Path, zip_path: Path) -> tuple[dict, byte
         "writer": req["writer"],
         "libs": [{"name": "three", "version": config.THREE_VERSION}] if meta["dim"] == "3d" else [],
         "files": listed,
+        # a video stays a store key: the render cuts its frames into inputs/<name>/ (never copied into the bundle)
         "inputs": [
             {"take_id": i["take_id"], "path": i["path"], "kind": i["kind"]}
+            | ({"key": i["key"]} if i["kind"] == "video" else {})
             for i in meta["inputs"]
-            if i["kind"] != "video"
         ],
         "options": helm.get("options", {}),
         "options_schema": meta["options_schema"],

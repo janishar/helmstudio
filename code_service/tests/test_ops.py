@@ -123,3 +123,38 @@ async def test_open_write_read_pack_drop(ws, tmp_path):
 async def test_an_unknown_style_is_refused(ws):
     with pytest.raises(Refused, match="No style"):
         await ws.handle(req("open", str(uuid.uuid4()), style=STYLE | {"version": "9.9.9"}, helm=HELM))
+
+
+async def test_a_video_input_stays_a_key_and_its_page_path_is_a_folder(ws):
+    run, take = str(uuid.uuid4()), str(uuid.uuid4())
+    key = f"u/{OWNER}/code/{run}/in/clip.mp4"
+    got = await open_run(ws, run, inputs=[{"name": "clip", "take_id": take, "key": key, "kind": "video"}])
+    assert "inputs/clip.mp4" in {f["path"] for f in got["files"]}
+    helm = json.loads((await ws.handle(req("read", run, path="helm.json")))["text"])
+    assert helm["inputs"] == {"clip": "inputs/clip"}  # the page reads inputs/clip/<n>.jpg
+    packed = await ws.handle(req("pack", run, writer=None, style=STYLE))
+    manifest = json.loads(ws.store.put_keys[packed["manifest_key"]])
+    assert not list(ops.MANIFEST.iter_errors(manifest))
+    assert manifest["inputs"] == [{"take_id": take, "path": "inputs/clip", "kind": "video", "key": key}]
+    assert not any(f["path"].endswith(".mp4") for f in manifest["files"])  # never copied into the bundle
+
+
+async def test_stills_answer_small_previews_only_when_asked(ws, monkeypatch):
+    run = str(uuid.uuid4())
+    await open_run(ws, run)
+    root = Path(json.loads(ops.meta_path(run).read_text())["path"])
+    (root / ".helm/stills").mkdir(parents=True)
+    for name in ("0-0.jpg", "0-0-s.jpg"):
+        (root / ".helm/stills" / name).write_bytes(b"\xff\xd8\xff" + name.encode())
+    asked = []
+
+    async def call(op, timeout=30, **args):
+        asked.append(args)
+        return {"stills": [{"t": 1, "path": ".helm/stills/0-0.jpg"}], "errors": []}
+
+    monkeypatch.setattr(agent_client, "call", call)
+    got = await ws.handle(req("stills", run, times=[1], previews=True))
+    assert asked[-1]["previews"] is True and len(got["previews"]) == 1
+    assert ops.base64.b64decode(got["previews"][0]).endswith(b"0-0-s.jpg")
+    got = await ws.handle(req("stills", run, times=[1]))
+    assert asked[-1]["previews"] is False and "previews" not in got

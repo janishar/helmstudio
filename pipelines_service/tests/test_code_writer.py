@@ -1,0 +1,294 @@
+"""The code shot writer (code_writer.py; contracts/README.md "Code shots: the writer") with a scripted model and a
+fake workspace: the steps and the done, Stills first (fix rounds, then render), the caps (tools, budget, calls per
+conversation, rounds), segments for long shots, a stop, a redelivered write while its shot runs, and every event and
+workspace request on contract."""
+
+import asyncio
+import copy
+import json
+
+import pytest
+from conftest import FakeJS, fixture
+
+import code_writer
+from messaging import schemas
+
+WS_REF = schemas.BASE + "req.code.ws.schema.json#/$defs/"
+
+
+class Msg:
+    def __init__(self, data: dict) -> None:
+        self.data = json.dumps(data).encode()
+
+
+class FakeWorkspace:
+    """code.ws.* stand-in: answers each op on contract and records the requests."""
+
+    def __init__(self, busy: int = 0) -> None:
+        self.asked: list[dict] = []
+        self.busy = busy
+
+    async def request(self, subject: str, body: bytes, timeout: float):
+        req = json.loads(body)
+        assert subject == f"code.ws.{req['op']}"
+        assert not schemas.errors(WS_REF + "request", req), schemas.errors(WS_REF + "request", req)
+        self.asked.append(req)
+        here = f"u/{req['owner_id']}/code/{req['run_id']}/"
+        op = req["op"]
+        if op == "open" and self.busy:
+            self.busy -= 1
+            reply = {"error": "Every workspace is busy", "code": "busy"}
+        elif op in ("open", "list"):
+            reply = {"files": [{"path": "index.html", "bytes": 200}, {"path": "GUIDE.md", "bytes": 40}]}
+        elif op == "read":
+            reply = {"text": "# Guide\nflat inks", "bytes": 17}
+        elif op == "write":
+            reply = {"bytes": len(req["text"].encode())}
+        elif op == "check":
+            reply = {"errors": [], "dur": 8, "ready_s": 0.2, "cold": True, "texts": []}
+        elif op == "stills":
+            r = req.get("round", 0)
+            reply = {"stills": [{"t": t, "key": f"{here}stills/{r}-{i}.jpg"} for i, t in enumerate(req["times"])],
+                     "errors": []}  # fmt: skip
+            if req.get("previews"):
+                reply["previews"] = ["/9j/AA" for _ in req["times"]]
+        elif op == "pack":
+            m = {"width": 1920, "height": 1080, "fps": 24, "duration_s": 8, "dim": "2d", "files": 3, "bytes": 900}
+            reply = {"bundle_key": here + "bundle.zip", "manifest_key": here + "manifest.json", "manifest": m,
+                     "sha256": "a" * 64}  # fmt: skip
+        elif op == "run":
+            reply = {"exit": 0, "out": "", "err": "", "changed": [], "seconds": 0.1}
+        else:
+            reply = {"dropped": True}
+        assert not schemas.errors(WS_REF + "reply", reply), schemas.errors(WS_REF + "reply", reply)
+        return Msg(reply)
+
+    def ops(self) -> list[str]:
+        return [r["op"] for r in self.asked]
+
+
+class Helper:
+    """The Assistant's spend: every key once; `refuse` answers a day's cap."""
+
+    def __init__(self) -> None:
+        self.keys: list[str] = []
+        self.refuse = False
+
+    async def spend(self, owner, key, kind, tokens, limits):
+        self.keys.append(key)
+        return {"error": {"code": "cap_day", "text": "You used today's 200 model calls."}} if self.refuse else None
+
+    async def _spent(self, key, tokens, src=None, cache=None):
+        pass
+
+
+def answer(*calls, tokens=(1000, 200)) -> dict:
+    return {"text": "", "tool_calls": [{"id": f"c{i}", "name": n, "arguments": json.dumps(a)} for i, (n, a) in
+            enumerate(calls)], "tokens_in": tokens[0], "tokens_out": tokens[1], "seconds": 0.1}  # fmt: skip
+
+
+class Model:
+    """A scripted writer: the next answer per call; when the script ends, finish."""
+
+    def __init__(self, *script) -> None:
+        self.script, self.reqs = list(script), []
+
+    async def __call__(self, provider, p, req):
+        self.reqs.append(req)
+        return (self.script.pop(0) if self.script else answer(("finish", {}))), 0
+
+
+def write_cmd(**data) -> dict:
+    cmd = copy.deepcopy(fixture("cmd.code.write.valid"))
+    cmd["data"] |= {"stills_first": False, "duration_s": 8, "inputs": []} | data
+    assert not schemas.message_errors(cmd), schemas.message_errors(cmd)
+    return cmd
+
+
+def setup(model, ws=None):
+    js, ws = FakeJS(), ws or FakeWorkspace()
+    w = code_writer.Writer(ws, js, Helper(), chat=model)
+    return w, js, ws
+
+
+def events(js) -> list[dict]:
+    out = []
+    for subject, body, headers in js.sent:
+        msg = json.loads(body)
+        assert not schemas.message_errors(msg), schemas.message_errors(msg)
+        assert subject == f"evt.code.{msg['job_id']}.{msg['type'].rsplit('.', 1)[1]}"
+        assert headers["Nats-Msg-Id"] == f"{msg['job_id']}:{msg['data']['seq']}"
+        out.append(msg)
+    seqs = [m["data"]["seq"] for m in out]
+    assert seqs == sorted(seqs) and len(set(seqs)) == len(seqs)
+    return out
+
+
+async def run_shot(w, cmd) -> None:
+    job = w.start(cmd)
+    await asyncio.wait_for(job.task, 5)
+
+
+async def test_a_short_shot_is_written_previewed_and_packed():
+    model = Model(answer(("write_file", {"path": "index.html", "text": "<html></html>"}), ("check", {})))
+    w, js, ws = setup(model)
+    await run_shot(w, write_cmd())
+    got = events(js)
+    assert [(m["type"], m["data"].get("phase")) for m in got] == [
+        ("evt.code.step", "write"),
+        ("evt.code.step", "preview"),
+        ("evt.code.done", None),
+    ]
+    assert len(got[1]["data"]["stills"]) == code_writer.STILLS
+    assert got[2]["data"]["bundle_key"].endswith("/bundle.zip")
+    assert got[2]["data"]["tokens_in"] == 2000 and got[2]["data"]["tokens_out"] == 400
+    assert ws.ops()[:2] == ["open", "list"] and ws.ops()[-2:] == ["pack", "drop"]
+    # the writer saw its first tool's result, the turn line the fake model reads, and the style's guide
+    assert "write_file" in model.reqs[1]["prompt"] and "This is turn 2 of 40." in model.reqs[1]["prompt"]
+    assert "flat inks" in model.reqs[0]["system"] and model.reqs[0]["tools"] == code_writer.TOOLS
+    pack = next(r for r in ws.asked if r["op"] == "pack")
+    assert pack["writer"] == {"provider": "anthropic", "model": "claude-sonnet-5"} and "segments" not in pack
+
+
+async def test_a_writer_that_sees_gets_the_stills_as_pictures():
+    model = Model(answer(("stills", {"times": [1, 2]})), answer(("finish", {})))
+    w, _js, ws = setup(model)
+    await run_shot(w, write_cmd())
+    assert "images" not in model.reqs[0] and model.reqs[1]["images"] == ["/9j/AA", "/9j/AA"]
+    assert all(r.get("previews") for r in ws.asked if r["op"] == "stills")
+
+
+async def test_a_writer_that_does_not_see_gets_text_only():
+    model = Model(answer(("stills", {"times": [1]})), answer(("finish", {})))
+    w, _js, ws = setup(model)
+    cmd = write_cmd()
+    cmd["data"]["settings"]["sees"] = False
+    await run_shot(w, cmd)
+    assert "images" not in model.reqs[1] and not any(r.get("previews") for r in ws.asked)
+
+
+async def test_stills_first_waits_then_fix_rounds_then_render():
+    w, js, ws = setup(Model())
+    job = w.start(write_cmd(stills_first=True))
+    await asyncio.sleep(0.05)
+    assert job.waiting and events(js)[-1]["data"]["waiting"] is True
+    assert not w.go({"owner_id": job.owner, "data": {"run_id": job.run, "action": "fix", "round": 1, "note": "x"}})
+    assert not w.go({"owner_id": "0" * 36, "data": {"run_id": job.run, "action": "render", "round": 0}})
+    for r in range(3):
+        assert w.go({"owner_id": job.owner, "data": {"run_id": job.run, "action": "fix", "round": r, "note": "bigger"}})
+        await asyncio.sleep(0.05)
+        assert job.waiting and job.round == r + 1
+    # after 3 rounds: Render only
+    assert not w.go({"owner_id": job.owner, "data": {"run_id": job.run, "action": "fix", "round": 3, "note": "more"}})
+    assert w.go({"owner_id": job.owner, "data": {"run_id": job.run, "action": "render", "round": 3}})
+    await asyncio.wait_for(job.task, 5)
+    got = events(js)
+    waits = [m["data"] for m in got if m["data"].get("waiting")]
+    assert [(x["phase"], x["round"]) for x in waits] == [("preview", 0), ("fix", 1), ("fix", 2), ("fix", 3)]
+    assert all(len(x["stills"]) == 6 for x in waits)
+    assert got[-1]["type"] == "evt.code.done"
+    assert sorted({r["round"] for r in ws.asked if r["op"] == "stills"}) == [0, 1, 2, 3]
+
+
+async def test_a_long_wait_parks_the_page_and_a_fix_reopens_it(monkeypatch):
+    monkeypatch.setattr(code_writer, "PARK_S", 0.05)
+    w, js, ws = setup(Model())
+    job = w.start(write_cmd(stills_first=True))
+    await asyncio.sleep(0.2)
+    assert ws.ops()[-2:] == ["pack", "drop"] and job.waiting  # parked: the workspace is free
+    w.go({"owner_id": job.owner, "data": {"run_id": job.run, "action": "fix", "round": 0, "note": "red"}})
+    await asyncio.sleep(0.05)
+    reopen = [r for r in ws.asked if r["op"] == "open"][-1]
+    assert reopen["from_bundle"].endswith("/bundle.zip")
+    await asyncio.sleep(0.2)  # parked again
+    w.go({"owner_id": job.owner, "data": {"run_id": job.run, "action": "render", "round": 1}})
+    await asyncio.wait_for(job.task, 5)
+    assert events(js)[-1]["type"] == "evt.code.done"
+
+
+async def test_a_model_without_tools_is_refused():
+    no_tools = {"text": "Here is a page", "tool_calls": [], "tokens_in": 10, "tokens_out": 10, "seconds": 0.1}
+    w, js, ws = setup(Model(no_tools))
+    await run_shot(w, write_cmd())
+    last = events(js)[-1]
+    assert last["type"] == "evt.code.failed" and last["data"]["detail"] == "Writer can't use tools: pick another model"
+    assert ws.ops()[-1] == "drop"
+
+
+async def test_the_token_budget_holds():
+    big = answer(("list_files", {}), tokens=(200_000, 150_000))
+    w, js, _ws = setup(Model(big, big))
+    await run_shot(w, write_cmd())
+    last = events(js)[-1]
+    assert (last["type"], last["data"]["detail"]) == ("evt.code.failed", "Token budget spent")
+
+
+async def test_the_days_cap_ends_the_shot():
+    w, js, _ws = setup(Model())
+    w.helper.refuse = True
+    await run_shot(w, write_cmd())
+    assert events(js)[-1]["data"]["detail"] == "You used today's 200 model calls."
+
+
+async def test_calls_per_conversation_are_capped():
+    forever = [answer(("list_files", {}), ("list_files", {})) for _ in range(40)]
+    model = Model(*forever)
+    w, js, ws = setup(model)
+    await run_shot(w, write_cmd())
+    assert ws.ops().count("list") == 2 + 40  # the guide's look and the conversation's, then 40 tool calls
+    assert len(model.reqs) == 20 and events(js)[-1]["type"] == "evt.code.done"
+
+
+async def test_a_long_shot_is_written_in_segments():
+    model = Model()
+    w, js, ws = setup(model)
+    await run_shot(w, write_cmd(duration_s=150))
+    parts = [m["data"] for m in events(js) if m["data"].get("segment")]
+    assert [(x["segment"], x["segments"]) for x in parts] == [(1, 3), (2, 3), (3, 3)]
+    assert len(model.reqs) == 4  # the timeline, then one conversation per part
+    assert "timeline.json" in model.reqs[0]["prompt"] and "scenes/2.js" in model.reqs[2]["prompt"]
+    pack = next(r for r in ws.asked if r["op"] == "pack")
+    assert [s["module"] for s in pack["segments"]] == ["scenes/1.js", "scenes/2.js", "scenes/3.js"]
+    assert pack["segments"][-1]["to_s"] == 150
+
+
+def test_the_budget_and_segments_scale_with_length():
+    assert code_writer.budget_tokens(8) == 300_000 and code_writer.budget_tokens(60) == 300_000
+    assert code_writer.budget_tokens(1200) == 1_000_000 and code_writer.budget_tokens(630) == 650_000
+    assert code_writer.segments_of(60) == [] and len(code_writer.segments_of(61)) == 2
+    assert len(code_writer.segments_of(1200)) == 20
+
+
+async def test_a_stop_ends_the_shot_and_sends_nothing_more():
+    w, js, ws = setup(Model())
+    job = w.start(write_cmd(stills_first=True))
+    await asyncio.sleep(0.05)
+    n = len(js.sent)
+    await w.stop({"owner_id": job.owner, "data": {"run_id": job.run}})
+    assert job.task.cancelled() and len(js.sent) == n and ws.ops()[-1] == "drop"
+    assert job.run not in w.jobs
+
+
+async def test_a_busy_workspace_is_waited_for(monkeypatch):
+    monkeypatch.setattr(code_writer, "BUSY_EVERY", 0.01)
+    w, js, ws = setup(Model(), FakeWorkspace(busy=2))
+    await run_shot(w, write_cmd())
+    assert ws.ops().count("open") == 3 and events(js)[-1]["type"] == "evt.code.done"
+    assert events(js)[0]["data"]["note"] == "Waiting for a workspace"
+
+
+async def test_a_redelivered_write_rides_the_running_shot():
+    w, _js, _ws = setup(Model())
+    cmd = write_cmd(stills_first=True)
+    job = w.start(cmd)
+    assert w.start(cmd) is None and w.jobs[job.run] is job
+    await w.stop({"owner_id": job.owner, "data": {"run_id": job.run}})
+
+
+@pytest.mark.parametrize("bad", ["../x.js", "/etc/passwd"])
+async def test_a_bad_path_is_a_tool_error_not_a_crash(bad):
+    model = Model(answer(("write_file", {"path": bad, "text": "x"})), answer(("finish", {})))
+    w, js, _ws = setup(model)
+    await run_shot(w, write_cmd())
+    assert "error: not a workspace request" in model.reqs[1]["prompt"]
+    assert events(js)[-1]["type"] == "evt.code.done"
