@@ -1,0 +1,269 @@
+# 60 · Code shots in Magic
+
+[← Plan index](../README.md)
+
+Owner, 2026-12-06: "plan integration with magic". Plan 59 (code shots) said "Create first, then Magic": Create is built
+and merged into alpha.11; this is the Magic half.
+
+**Status:** Planned, not built. No release row yet (the owner decides). Board to draw first:
+[MagicCodeShots](../mock/MagicCodeShots.dc.html) (not drawn yet). Open points answered by the owner (Decided by the owner).
+
+## The feature
+
+A shot on a Magic board can be **drawn by code**: **Code** is a model of the `video` kind, so a Code shot is a normal
+video block (lanes, links, transitions, effects, Play, Send all unchanged). Its request carries the style, options,
+texts and inputs; its brief comes from the board (the scene's words, the frame's panels, the cast and props, the
+Look). Its run is plan 59's held code run, posted in the board's session, so the block shows Writing → Stills
+(waiting) → Rendering, with Render and Fix on the block. Uses: titles, credits, maps, explainer inserts, diagrams,
+silent-film cards, any shot that needs sharp text or exact timing.
+
+## Boards
+
+**MagicCodeShots** (docs/mock/MagicCodeShots.dc.html, to draw before any code; each frame one 1440 × 900 screen):
+
+1. **Board**: a script scene, a Code title card at its start and a Code map insert on the shots lane; badges:
+   Writing, Stills · waiting, Rendering 3/8, Out of date · re-render, Failed, Done.
+2. **Block dialog, Code** (no scrolling, plan 53): model chip Code, the style card and quick thumbs (row 18's picker),
+   options as chips, Text rows, inputs as @ pick tiles, Brief line (Scene · 3 panels · Look), Stills first, the cost
+   on the key ("≈ 3 min · 90k tokens").
+3. **Waiting at the stills**: the dialog's stills strip, the change line, Fix (its token guess) and Render; the
+   block's own Render / Fix in its menu.
+4. **Right-click**: the block menu of a Code shot (waiting, failed, done) and its take menu (below).
+5. **Plan and ask**: the Run card with tokens and render time beside GPU minutes; "N wait for a writer" past the slots.
+
+Link rows on ContextMenus and MagicBoard; design system: MagicBlockDialog (Code mode) and CodeShot (block badge),
+docs/design-system/ and the artifact together.
+
+## Facts (from the maps, HEAD at API 1.137)
+
+- A block's run today is a standard-block workflow resolved by studio (magic_runs.go: `magicModel`, `whyNot`,
+  `magicPrompt`); the code workflow has no `standard` block and is hidden from GET /workflows; a client may not post
+  `code/render` runs. So Code needs its own resolver branch, as Upscale has (magic_upscale.go `boardUpscaleRun`).
+- `holdCode` (code_shots.go) makes a held run in any session: the board path calls it with the board's session and adds
+  the `magic_runs` row; the projector then adds the take to the block as for any run.
+- `magic_runs.via` is the caller's channel (web, api, mcp, assistant: `common.ViaOf`), not the kind of run. Code runs
+  are told apart by joining `runs.code` in `boardRuns`; no migration.
+- MagicBlockRun (openapi, dto/magic.go) has **no `code` field** today, so the board cannot see a run's step, stills or
+  tokens. MagicStatus has `step` only for Draft, then upscale.
+- `magic_runs` has one `inputs_hash`; `sameInputs` (magic_runs.go) compares it. API 1.112: the canvas (size, fps) is not
+  an input; a take made at another canvas shows `made_at` (`atCanvas`, `madeAt`), not out of date.
+- `fixFailed` (code_edit.go:346, CodeGo fix on a failed write) and `codeEdit` make a new run in the source run's session
+  with no `magic_runs` row: on a board its take would never join the block.
+- Writer slots: `CODE_SLOTS` 8 (code_service/exec/agent.py:25; 4 with the Claude bridge). A held run keeps its slot
+  while waiting at the stills (up to 45 min, then parks). A write with no free slot waits 30 min, then fails "Every
+  workspace is busy" (code_writer.py:444-457). MaxOpenRuns is 100 (runs.go:30): not the limit.
+- DeleteMagicBoard (magic.go:444) only soft-deletes; board runs live in a hidden session. Nothing stops a block's
+  held run when the block or board goes.
+- Blocks have their own request.width/height (absent: the board's). Run length is block + `magic.Tail` (crossfade).
+- Code styles' options are their own enums (Cutline palette: Newsprint, Lagoon, Plum), not hex: the Look does not
+  map onto them field by field.
+- Code sizes are six fixed sizes, fps 24/25/30/60, length 2–1200 s (dto/code.go); Magic targets are free (16–8192,
+  fps 1–120). CodeEdit re-renders for 0 tokens when there is no change.
+- Send to Timeline needs no change: a code take is a video take.
+
+## What comes in
+
+- **Code as a `video` model** in GET /magic/kinds, always listed; a block without a `code` runner is greyed "No render
+  runner" through `whyNot`.
+- **`request.code`** on a Code shot: style, options, texts, inputs (@ picks), stills first.
+- **The brief from the board**, built by studio and shown in the agent view's `reads`.
+- **Held-run lifecycle on the block**: steps, stills, Render / Fix / Retry from the board, failed writes fixed onto the
+  block, held runs stopped when their block goes.
+- **Smart Run**: options, texts or length changed → re-render (0 tokens); prompt, brief, inputs or style changed →
+  write again.
+- **Change…**: a one-line AI edit of the block's take; the new take joins the block (same stack).
+- **plan_board** with code cost (tokens, write and render time) and writer slots.
+- **Menus**, the Assistant and helm mcp, the design system.
+
+## What does not come in
+
+- A new block kind or lane role; changes to Send, transitions, effects.
+- TTS or the style's Sound in a board's code shot: Sound is off and the chip hidden; voice, music and effects come from
+  the board's lanes.
+- Panel or sheet pictures sent to the writer (styles draw their own look); later if asked.
+- Credits filled from the board (credits only name what the user typed: plan 59's rule).
+- A new token ask setting: the minutes ask and the Assistant's daily caps cover it (plan 59); tokens shown on the card.
+- Count above 1 (each is a full write).
+- Later rows: the Animatic and Play showing stills (a block with stills and no take plays as a block with no take);
+  the scene menu's Title card (the Assistant or Add covers it).
+- Row 17's ten styles (they arrive as packs; nothing here depends on them).
+
+## Design
+
+### Where it fits the film flow
+
+Script → Breakdown → Look → Sheets → Storyboard → Animatic → Shots.
+
+| Stage | What a Code shot takes from it |
+|---|---|
+| Script | The scene above the block (its span covers the block): heading and text into the brief. |
+| Breakdown | The scene's cast, props and places: names and notes into the brief as words. |
+| Look | Board's (or the block's own) Look: words and palette hexes into the brief; no key picture (open point 1). |
+| Sheets | Nothing by default; an asset's picture may be picked into a style's image input (Logo, Picture) with @. |
+| Storyboard | A frame above the shot: each panel as a timed beat ("0.0–1.5 s: action. Line: … Camera: …"). **Generate from board** with the frame's `shot_model` Code makes the shot with the picker's first style. |
+| Animatic | Unchanged: a Code block with no take plays as any block with no take. |
+| Shots | The take is a video take: Play, pin, compare, Send as today. |
+
+### Contract (next free API minor when built; 1.137 is row 18's)
+
+- **MagicRequest.code** (a `video` block whose `model` is the code workflow; another kind or model: 422
+  `blocks[<i>]: request.code is a Code shot's`): `style` (`<pack>/<name>`), `options` (flat map, checked as in
+  CodeShot), `texts`, `inputs` {name → MagicRef} (resolved to the ref's take at run time: an asset's picture, a
+  block's first/last frame or take; kind must match the slot), `stills_first` (absent: off on boards, open point 3).
+  `prompt`, `seed` stay the shared fields. `count` above 1 on a Code shot: 422 `Code shots make one take`.
+- **GET /magic/kinds**: `video` lists Code (`code: true`, fields prompt and seed; styles from GET /code/styles). No
+  model-level greyed reason (MagicModel has none): "No render runner" comes from the block's `whyNot`.
+- **Size, fps, length**: the block's own width/height when set, else the board's, snapped to the nearest allowed size
+  of the same orientation; fps snapped to the nearest of 24/25/30/60. The take plays fitted with the made-at badge
+  (open point 2). Length = (block frames + `magic.Tail`) ÷ board fps; under 2 s greyed "Under 2 s", over 20 min refused.
+- **MagicBlockRun.code** (`$ref RunCode`: step, round, stills, tokens, chunks): `boardRuns` reads `runs.code`. This is
+  the one place the board reads a code run's state: no MagicStatus.step extension (status stays `running`; the badge
+  reads the block's running run). `step` `wait` = waiting for the user.
+- **Out-of-date hash** of a Code shot, two parts in the one `inputs_hash` column: `"<write>:<render>"`.
+  - write: style (pack and name, **not version**, so a pack update does not make takes out of date), prompt, inputs'
+    resolved take ids, the brief (scene words, panels' words, asset notes, the Look parts when on).
+  - render: options, texts, length (with tail).
+  - `sameInputs` compares both parts; only the render part changed → `out_of_date` with `rerender: true`.
+  - Size and fps are **not** in it, as for every Magic shot (API 1.112): a canvas change shows `made_at`, and Run on
+    such a block re-renders at the new canvas (0 tokens). One rule across the board beats a Code-only exception.
+- **POST …/boards/{id}/run** for a Code shot: `rerender` (or made-at) → a code-edit of the shown take with no change
+  (0 tokens, new run in the board session); else a new held write (`holdCode`). A Code block already writing or waiting
+  is skipped as running (`pickBlocks`), so Run lane never doubles it.
+- **POST /v1/studio/magic/boards/{board_id}/blocks/{block}/code-edit** {take?, change, plan?} (as …/upscale): the
+  AI edits the take's bundle (absent take: the shown one) with the block's current options, texts, size; the new
+  take joins the block, parent = the old take. 422 `Not a code shot`; another user's board 404.
+- **Render / Fix / Retry**: the existing POST /runs/{run_id}/code {render | fix, note}; the block's run id is on
+  MagicBoard.runs. Fix on a **failed** write goes through `fixFailed`; Retry is Run. No new route. Stop: cancel_runs as
+  today (cmd.code.stop).
+- **Board edits while a run is held**: Render renders the brief it was written from; the take lands and shows out of
+  date if the board changed meanwhile. A block deleted, dropped by restore_board or undo, or turned off, and a board
+  deleted: studio cancels that block's (or board's) open code runs on the same path as cancel_runs.
+- **MagicPlan**: a Code block's entry gets `code` (RunPlanCode: tokens, write_s, render_s); `seconds` = write +
+  render; source `style` (the style's guess) until the user has history, then `yours`; the lane and total add
+  tokens. Render minutes count toward `ask_above_gpu_minutes`; tokens are shown, not asked on. `writers_busy`: Code
+  blocks past the free writer slots ("N wait for a writer").
+- **Agent view** (show_board): a Code block's `code` {style, run_id, rerender} (step and stills from its run's `code`)
+  and its brief in `reads`.
+- **Tools catalog**: edit_board's request.code; magic_kinds; plan_board's code cost; `edit_code_shot` gains
+  `board_id` and `block` (then it calls the board route). `code_shot_go` unchanged (run id from show_board).
+- **Ops**: none new; `block set` carries request.code. contracts/fixtures/magic/edits*.json get Code cases so web's
+  lib/magic.ts `apply` stays equal to Go.
+
+### Studio
+
+- `boardCodeRun` beside `boardUpscaleRun`: builds a CodeShot from the block (request.code + brief + snapped size,
+  fps, length with tail), runs plan 59's checks, then `holdCode` in the board session and inserts the `magic_runs` row
+  (via = the caller's channel, the two-part hash). `whyNot`: "No render runner", "Style is off: Plugins", "Under 2 s".
+- `draftFor` (Draft, then upscale) and Run on `host` skip Code blocks.
+- `fixFailed` and `codeEdit`: when the source run has a `magic_runs` row, copy it to the new run (one INSERT … SELECT),
+  so the take joins the block.
+- Board edit, restore, undo, delete: after the doc changes, cancel the open code runs of blocks gone or off (and all of
+  a deleted board's), through the existing cancel path.
+- `codeBrief(doc, block)`: the prompt, then the scene, the panels' beats, the cast and props, the Look, as plain
+  sections, capped at the CodeShot prompt's 8000 chars (the block's prompt kept whole, the rest trimmed).
+- `boardRuns` joins `runs.code` into MagicBlockRun.code.
+
+### Web
+
+- Add offers Code under Video; the block dialog in Code mode reuses the style form pulled out of create/code.tsx (1158
+  lines; one shared piece for Create and Magic) and row 18's style-picker.tsx: style card, options chips, Text rows,
+  inputs as @ pick tiles, the Brief line (opens what the writer reads), Stills first; Count and Sound hidden. One
+  screen, no scrolling (plan 53).
+- Lane badges from the block's run `code.step`; at `wait`, the stills strip, Fix line and Render in the dialog.
+
+### Right-click menus (components/magic/menus.ts; ContextMenus board)
+
+- Block menu, a Code shot: **Render** (only at the wait), **Fix…** (at the wait or failed), **Retry** (failed),
+  **Change…** (has a code take: the code-edit route with the change line focused), **Style ›** (the picker),
+  **Download code** (the shown take's bundle), with the usual Run, Pin, Compare takes, What went in. Greyed:
+  Upscale… "Change size", Sound › Revoice and detach "No sound". Other greyed reasons: "Not waiting", "No code take",
+  "Style is off: Plugins".
+- Take menu on the board: **adds** `take.code_edit` and `take.code_rerender` (the board route, so the take joins the
+  block) and `take.code_download` (none are on the board's take menu today).
+- tools/actions.json: the new ids, so the Assistant can press them (plan 46).
+
+### The Assistant and helm mcp
+
+No new tools. The director skill and the code-shots skill learn: titles, credits, maps, inserts and diagrams on a
+board are Code shots; plan_board first (tokens, writers busy), run_blocks, wait_run, look at `code.stills` when Stills
+first is on, then code_shot_go render or fix; Change… is edit_code_shot with board_id and block.
+pipelines_service/assistant_magic.py: Code blocks in run_blocks count tokens for the `magic_run` card.
+
+## Phases (agent-hours)
+
+| # | Phase | Hours | Ships | Gates |
+|---|---|---|---|---|
+| 0 | **Board and design system**: MagicCodeShots frames 1–5, ContextMenus and MagicBoard link rows, MagicBlockDialog (Code mode) and CodeShot badge in docs/design-system and the artifact. Owner OKs. | 3 | the spec | owner's OK |
+| 1 | **Contract and studio**: openapi and contracts/README "Magic: code shots" first; request.code, kinds, MagicBlockRun.code, `boardCodeRun`, `codeBrief`, snapping, two-part hash and `rerender`, draftFor/host skips, fixFailed/codeEdit row copy, cancel on block or board gone, code-edit board route, plan cost and writers busy, agent view, tools catalog, ops fixtures. | 17 | Code shots via API and mcp | studio `make test lint`, `make contracts-check`, the touched contract tests |
+| 2 | **Web**: shared style form out of create/code.tsx, Add, the Code block dialog, badges, stills at the wait, menus with greyed reasons. | 11 | Code shots on the board | web `make test lint` |
+| 3 | **Assistant**: skills and guides, edit_code_shot board args, card token count; a title card and a map insert end to end in fake mode. | 4 | the Assistant makes them | pipelines and cli `make test lint`, touched contract tests |
+| 4 | **Close**: full `make test` once, plan index, release row on the owner's word. | 2 + suite | — | full suite |
+
+**About 40 h** (37 + 3 for any even size). Order 0 → 1 → 2 and 3 in parallel → 4. After row 18 (the picker) is merged.
+
+## Tests
+
+- **contract_tests/tests/test_magic_code.py** (helmstudio-test, fake writer, `echo-code`): a Code shot runs, waits at
+  the stills, Render via /runs/{id}/code, its take joins the block and pins; Fix waits again; a failed write, Fix, and
+  the take lands on the block; an options change → `rerender` → Run makes a 0-token run (no cmd.code.write); a prompt
+  or scene text change → writes again; a board fps change → made-at, Run re-renders; Change… makes a take whose parent
+  is the old one, on the same block; a held run's block deleted, restored away, undone away, turned off, and its board
+  deleted → the run is cancelled (cmd.code.stop); a board edit while held → Render, take out of date; Run on a waiting
+  block skips it; Run lane with more Code blocks than writer slots (test stack CODE_SLOTS small) → plan shows writers
+  busy and every block lands; plan_board shows tokens and render time and asks above the minutes; Send includes the
+  code take fitted; request.code on another kind 422; count 2 → 422; a style off → "Style is off: Plugins"; a block
+  under 2 s greyed; no code runner → "No render runner". Isolation: another user's board or block on the code-edit
+  route 404; an @ pick input naming another board's block refused.
+- **studio_service/tests/magic_code_test.go**: `codeBrief` (scene, panels, assets, Look; the 8000 cap keeps the
+  prompt), snapping (block size over board size), length with tail, the two-part hash and `sameInputs`, draftFor and
+  host skips, the row copy in fixFailed and codeEdit.
+- **web_service/tests/magic-code.test.ts** (vitest): the dialog from a style schema, badges per step, the menus and
+  their greyed reasons, the ops fixtures equal to Go.
+- **pipelines_service/tests/test_assistant_magic.py**: run_blocks with Code blocks counts tokens on the card.
+
+## Risks
+
+- **Writer slots, not MaxOpenRuns**: 8 slots (4 with the Claude bridge); a block waiting at its stills holds one up to
+  45 min. A Run lane of 9+ Code blocks with Stills first makes the 9th wait 30 min, then fail "Every workspace is
+  busy". Mitigation: Stills first off on boards by default (open point 3), plan_board's "N wait for a writer", a test.
+  Option if it still bites: studio holds back Code writes past the free slots (≈ 2 h).
+- **Orphaned held runs** when a block or board goes: cancelled on those edits (above), each case tested.
+- **Token spend from Run lane / Run stale**: many writes at once. Mitigation: tokens on the card, the Assistant's daily
+  caps.
+- **Size snapping crops** a little (1280 × 736 board → 1280 × 720 take). Mitigation: made-at badge and fit; open
+  point 2 offers exact sizes.
+- **Sharing Create's form**: code.tsx is 1158 lines; the style form is pulled out once, used by both; Create's tests
+  must stay green.
+- **Out-of-date churn**: a scene edit makes its Code shots out of date (intended, as frames).
+
+## Open points
+
+1. **The Look on a Code shot?** Recommended: Board's Look on, words and palette hexes into the brief only; the
+   style's options stay the user's; no key picture.
+2. **Board size not one of Code's six?** Recommended: nearest allowed size and fps, played fitted (no contract change
+   to sizes). Option: allow any even size up to 3840 for code shots (≈ 2 h, manifest enum widened).
+3. **Stills first on boards?** Recommended: off by default (a waiting block holds a writer slot up to 45 min); on per
+   block when wanted. Option: studio holds back writes past the free slots instead.
+4. **Smart Run** (re-render with 0 tokens when only options, texts or length changed, or the canvas)? Recommended: yes.
+5. **Count**: Recommended: 1 only, chip hidden, count above 1 refused 422.
+6. **Release**: a row on alpha.11 or the next alpha? Recommended: the next alpha (alpha.11 is closing on rows 14–18).
+
+## Decided (engineering; the owner may overrule)
+
+- **Code is a model of `video`, not a new kind**: Send, Play and links stay unchanged; a new kind touches every lane
+  path.
+
+## Decided by the owner
+
+Owner, 2026-12-06, the open points one by one:
+
+1. **Look**: words and palette into the brief; the style's options stay the user's (recommended).
+2. **Size**: **any even size up to 3840** for code shots, so they match the board exactly (not the recommended
+   snapping). This widens code shots everywhere: the bundle manifest's size enum becomes any even width and height
+   (even, 320 to 3840 each side, at most 3840 × 2160 pixels), Create's size chip keeps its six presets plus a custom
+   size, the runner's memory and time formulas already take megapixels; new goldens at 2.39:1 and 4:5. +2 h in
+   phase 1, +1 h in phase 2.
+3. **Stills first on boards**: off by default, on per block (recommended).
+4. **Smart Run**: yes, 0-token re-render when only options, texts, length or the canvas change (recommended).
+5. **Count**: one take per code block; count above 1 refused 422 (recommended).
+6. **Release**: **alpha.11** (not the next alpha). Row 19 on the alpha.11 list.
