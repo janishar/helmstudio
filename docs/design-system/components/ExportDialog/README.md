@@ -1,0 +1,34 @@
+# ExportDialog
+
+alpha.11 row 10; docs/mock/ExportSettings.dc.html frames 1 to 4. Planned, not built: board first, its classes land
+with the web build. Replaces the Timeline's Export dialog (TimelineDialogs, Export); its job states, upscale first and
+blocked lines stay as they are there. Magic's Export key stays one click, with the last preset.
+
+A Modal (`s2`, `radius-pop` 18 with an 8 tail, `shadow-pop`), 760px wide, about 440px tall (about 500 with upscale
+first): one screen at 1440 × 900, nothing scrolls.
+
+- **Title row**: "Export", then the file name as a Field (`s4`, 36px) with the extension in `mono` `t2` (".mp4",
+  ".mov": the codec sets it); the default is the sequence's name.
+- **Presets**: a row of 80 × 62 tiles (`s3`, `radius-field`, 16px lucide icon over an 11px name, at most two lines):
+  Match sequence (`scan`), YouTube 1080p and YouTube 4K (`monitor-play`), Reel 9:16 (`smartphone`, title "Instagram
+  reel"), ProRes master (`film`). Picked: `s5` with a 1.5px `a1` ring (as FitTiles). Reel on a sequence that is not
+  9:16: greyed (0.45), title "Needs a 9:16 sequence". `role="radiogroup"`.
+- **Setting chips**: a 4-column grid of full-width setting chips (ChipPopup's setting chip, 40px: the setting's name
+  10px `t2` over its value `mono` 12px, a 14px chevron at the right): Video, Size, Frame rate, Quality, Audio, Range,
+  Runs on. Each opens its popup under it (ChipPopup; rows as ContextMenu rows with a ✓ and a `mono` value on the
+  right, or Segmented rows). A chip that can't apply is `off` (0.5) with its reason as title (Quality on ProRes: "—",
+  "ProRes sets its own rate").
+- **Popups**: Video (H.264, HEVC, a rule, ProRes 422 HQ tagged `.mov`; HEVC greyed "no host" when no live host
+  encodes it) · Size (Sequence, then 720p, 1080p, 4K in the sequence's shape; a row equal to Sequence is hidden) ·
+  Frame rate (Sequence, then 24, 25, 30, 60 less the sequence's own) · Quality (Small, Auto, High, Max with their
+  Mb/s) · Audio (Rate 44.1 | 48 kHz, kb/s 128 | 192 | 256 | 384; AAC) · Range (Whole | In–out and its times; In–out
+  greyed "No in–out marks (I, O)") · Runs on (Auto, then each live host with its encoder).
+- **Facts** (`s1`, radius 12): "Stream copy" or "Re-encode" in bold, length · size at the right in `mono` `t2`; under
+  it the plan's CountPopup lines, a flat "Settings" line naming the settings that stop a copy, the below-canvas
+  warning with its Upscale them first switch, and a blocking reason in `bad`.
+- **Foot**: Cancel and Export (`a1`); the upscale time in `mono` at the left when it is on. Export disabled says why
+  in its title.
+- **Export key** (Timeline): second line "<preset> · <plan line>" ("YouTube 1080p · re-encode", "Match sequence ·
+  stream copy"); Magic: "<preset> · new sequence".
+
+No right-click menu: nothing new to act on.

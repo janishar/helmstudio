@@ -352,6 +352,16 @@
       "y": 0,
       "page": "timeline"
     },
+    "ExportSettings.dc.html": {
+      "expand": "fill",
+      "h": 4360,
+      "is_interactive": true,
+      "title": "Timeline \u00b7 export settings: presets, seven setting chips with popups, copy or re-encode, ProRes master, Reel, the Export keys, run and blocked states (alpha.11 row 10)",
+      "w": 1440,
+      "x": 4560,
+      "y": 0,
+      "page": "timeline"
+    },
     "Users.dc.html": {
       "expand": "fill",
       "h": 960,
@@ -837,6 +847,7 @@
     "VoicePickerZonos3.dc.html",
     "Timeline.dc.html",
     "TimelineDialogs.dc.html",
+    "ExportSettings.dc.html",
     "TakeActions.dc.html",
     "TimelineAudio.dc.html",
     "TimelineAudioZonos3.dc.html",
