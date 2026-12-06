@@ -41,6 +41,7 @@ log = logging.getLogger(__name__)
 ACK_WAIT, BEAT = 60, 20
 SEGMENT_S = 60
 STILLS = 6
+MAX_PICTURES = 8  # pictures per model call, as the Assistant's (Claude takes at most 8 through the bridge)
 RESULT_MAX = 4000  # characters of a tool result kept in the transcript
 KEEP = 60  # transcript entries kept (the oldest drop first; the task and files stay)
 MAX_TOKENS = 8192  # each call's output allowance (a page module fits)
@@ -325,7 +326,13 @@ class Writer:
         if sees:
             kw["previews"] = True
         got = await self.ws(job, "stills", **kw)
-        job.pics = got.pop("previews", None) or []
+        pics = got.pop("previews", None) or []
+        # at most MAX_PICTURES, spread over all the stills asked for: a provider refuses a call with more (HTTP 400)
+        job.pics = (
+            [pics[i * len(pics) // MAX_PICTURES] for i in range(MAX_PICTURES)] if len(pics) > MAX_PICTURES else pics
+        )
+        if len(pics) > len(job.pics):
+            got["note"] = f"{len(job.pics)} of the {len(pics)} stills shown as pictures"
         return got
 
     # --- a shot

@@ -202,6 +202,14 @@ async def test_a_writer_that_sees_gets_the_stills_as_pictures():
     assert all(r.get("previews") for r in ws.asked if r["op"] == "stills")
 
 
+async def test_twelve_stills_send_at_most_eight_pictures():
+    # the owner's live run (2026-12-06): 12 stills as 12 pictures, and the Claude bridge answered 400
+    model = Model(answer(("stills", {"times": list(range(12))})), answer(("finish", {})))
+    w, _js, _ws = setup(model)
+    await run_shot(w, write_cmd())
+    assert len(model.reqs[1]["images"]) == 8
+
+
 async def test_a_writer_that_does_not_see_gets_text_only():
     model = Model(answer(("stills", {"times": [1]})), answer(("finish", {})))
     w, _js, ws = setup(model)
