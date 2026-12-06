@@ -706,19 +706,40 @@ describe("the progress strip", () => {
       ["Decode video", "done", 21],
       ["Saving", "done", 4],
     ]);
-    // a code shot's steps are timed alone (owner's live run: a failed render then Retry showed "Rendering 14:07")
-    t = track(t, ph(8, 59, "decode_video"));
-    const code = { ...r, status: "succeeded", code: { step: "render" } } as unknown as S<"Run">;
-    expect(
-      segments(h3, code, t.r1)
-        .filter((x) => x.node === gen)
-        .map((x) => [x.title, x.seconds]),
-    ).toEqual([
-      ["Encode", 0],
-      ["Sample", 8],
-      ["Decode audio", 0],
-      ["Decode video", 15],
-    ]);
+    // a code shot's render is timed alone (owner's live run: a failed render then Retry showed "Rendering 14:07");
+    // its other steps run on from the one before, as any run's
+    const w = { ...h3, nodes: { ...h3.nodes } } as S<"Workflow">;
+    const ren = (seq: number, s: number, phase_id: string): S<"SessionEvent"> => ({
+      seq,
+      run_id: "c1",
+      ts: at(s),
+      type: "progress",
+      data: { node: gen, step: 1, of: 1, phase_id },
+    });
+    let c: Record<string, RunTrack> = {};
+    for (const e of [
+      { ...status(1, "running"), run_id: "c1", ts: at(0) },
+      ren(2, 5, "encode"),
+      ren(3, 20, "sample"),
+      ren(4, 50, "render"),
+      ren(5, 54, "render"),
+    ])
+      c = track(c, e);
+    const shot = {
+      ...r,
+      status: "succeeded",
+      progress: { node: gen, step: 1, of: 1, phase_id: "render", phase: "Rendering" },
+      code: { step: "render" },
+    } as unknown as S<"Run">;
+    const timed = (x: { key: string; seconds?: number }) => [x.key.split(":")[1], x.seconds];
+    const pieces2 = segments(w, shot, c.c1).filter((x) => x.node === gen);
+    expect(pieces2.map(timed)).toEqual(
+      expect.arrayContaining([
+        ["encode", 5],
+        ["sample", 15],
+        ["render", 4],
+      ]),
+    );
   });
 
   it("knows how long the last finished run of a workflow took", () => {

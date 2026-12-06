@@ -272,9 +272,11 @@ export function segments(w: S<"Workflow">, run: Run, t?: RunTrack): Segment[] {
     const last = key === SAVING && run.status === "succeeded" ? (t?.end ?? n?.last) : n?.last;
     // a piece that started before the previous one ended (the graph order is not the run order: LTX's Encode
     // before Source audio) is timed alone, never negative
-    // a code shot's steps are timed alone: between them it may wait (at its stills, or a failed render until Retry)
+    // a code shot's render is timed alone: a failed render and its Retry may lie between it and Fixing
     const from =
-      n && (run.code || (prevEnd != null && prevEnd > n.first)) ? n.first : (prevEnd ?? n?.first);
+      n && ((run.code && key.endsWith(":render")) || (prevEnd != null && prevEnd > n.first))
+        ? n.first
+        : (prevEnd ?? n?.first);
     const seconds = last != null && from != null ? (last - from) / 1000 : undefined;
     // a silent node's time is not known: don't add it to the next node's
     prevEnd = last;
