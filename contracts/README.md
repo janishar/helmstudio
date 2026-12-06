@@ -1006,7 +1006,9 @@ A take's versions and seeds show as one Gallery item (owner: "versions and seeds
 A second, separate grouping: takes whose **names** are nearly the same show as one Gallery item, whatever made them.
 
 - **The rule**, read when the list is asked for (`GET /v1/studio/takes?group=name`), never stored, in studio's SQL
-  only: two takes stack when their titles match once a known image, video or audio **file extension** (`.png`,
+  only: two takes stack when their titles match once a tool's **edit note** (` · trimmed 0:30.00–1:30.00`, ` · revoiced`,
+  ` · cropped`, ` · rotated`, ` · padded`, ` · reversed`, ` · looped`, ` · upscaled`: an edit stacks with its source;
+  owner 2026-12-06), a known image, video or audio **file extension** (`.png`,
   `.mp4`, `.wav` …) and then their **trailing version, take or copy markers** are removed, and spaces and case are
   ignored. Markers: `_v2` and ` v3`; `take 2`; `copy 2`; `final` and `copy` only after a `_` or `-` (`_final`,
   `-final`, ` - copy`), so "Grand final" and "Photo copy" are names; `(1)`, `(copy)` and ` - Copy (2)`. A marker is

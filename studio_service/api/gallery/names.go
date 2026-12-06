@@ -26,9 +26,14 @@ const ext = `\.(?:png|jpe?g|webp|gif|bmp|tiff?|heic|heif|avif|mp4|mov|m4v|webm|m
 // names); `(1)` and `(copy)`. A bare digit run is a name (owner, 2026-12-06): IMG_0001 and IMG_0002 stay apart.
 const markers = `(?:[\s_-]+(?:v[0-9]+|take[\s_-]*[0-9]+|copy[\s_-]*[0-9]+)|\s*[_-][\s_-]*(?:final|copy)|\s*\((?:[0-9]+|copy)\))+\s*$`
 
-// nameOf is SQL for the shared name of the text x: x without its extension and markers; x whole when nothing is left.
+// edit is the note a tool's edit adds to its source's title (" · trimmed 0:30.00–1:30.00", " · revoiced"), removed
+// first: an edit stacks with its source by name too (owner, 2026-12-06: "same label why not in same tag").
+const edit = `\s+·\s+(?:trimmed|revoiced|cropped|rotated|padded|reversed|looped|upscaled)\M.*$`
+
+// nameOf is SQL for the shared name of the text x: x without its edit note, extension and markers; x whole when
+// nothing is left.
 func nameOf(x string) string {
-	bare := `regexp_replace(` + x + `, '` + ext + `', '', 'i')`
+	bare := `regexp_replace(regexp_replace(` + x + `, '` + edit + `', '', 'i'), '` + ext + `', '', 'i')`
 	return `coalesce(nullif(regexp_replace(` + bare + `, '` + markers + `', '', 'i'), ''), ` + x + `)`
 }
 
