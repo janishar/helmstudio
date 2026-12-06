@@ -1,25 +1,31 @@
 // The step runner with faked commands: success, a failure then Try again resuming at that step, cancel, an ask;
 // plus the images step (pull, or the developer switch's copy) and the admin form's checks
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { StepRunner, exec } = require('../src/steps');
-const { validateAdmin, stackSteps, layout, imagesCfg } = require('../src/stack');
-const cfg = require('../stack.json');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import net from 'node:net';
+import { StepRunner, exec } from '../src/steps';
+import { validateAdmin, stackSteps, layout, imagesCfg } from '../src/stack';
+import shipped from '../stack.json';
+import { version } from '../package.json';
+import type { AskData, Cfg, Cmd, Ctx, Exec, Pipe, RunOpts, Settings, Snapshot } from '../src/types';
+import type { RunnersApi } from '../src/stack';
+
+const cfg = shipped as Cfg;
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'helm-steps-'));
 
-function setup({ failOn = { value: null } } = {}) {
+function setup({ failOn = { value: null as string | null } } = {}) {
   const dir = tmp();
-  const calls = [];
-  const fake = async (cmd) => {
+  const calls: string[] = [];
+  const fake = async (cmd: string) => {
     calls.push(cmd);
     if (cmd === failOn.value) throw new Error(`${cmd}: no such host`);
     return 'ok';
   };
-  const steps = ['a', 'b', 'c'].map((id) => ({ id, title: `Step ${id}`, hint: `hint ${id}`, run: (c) => c.run(id, []) }));
+  const steps = ['a', 'b', 'c'].map((id) => ({ id, title: `Step ${id}`, hint: `hint ${id}`, run: (c: Ctx) => c.run(id, []) }));
   const runner = new StepRunner({ steps, stateFile: path.join(dir, 'state.json'), logFile: path.join(dir, 'log'), exec: fake });
   return { dir, calls, runner, failOn };
 }
@@ -28,28 +34,28 @@ test('runs every step in order and records them', async () => {
   const { runner, calls, dir } = setup({ failOn: { value: null } });
   assert.equal(await runner.run(), 'done');
   assert.deepEqual(calls, ['a', 'b', 'c']);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'state.json'))).done, ['a', 'b', 'c']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).done, ['a', 'b', 'c']);
 });
 
 test('a failure stops there; Try again resumes at the failed step', async () => {
-  const failOn = { value: 'b' };
+  const failOn = { value: 'b' as string | null };
   const { runner, calls } = setup({ failOn });
   assert.equal(await runner.run(), 'failed');
   const snap = runner.snapshot();
   assert.deepEqual(snap.steps.map((s) => s.status), ['done', 'fail', 'todo']);
-  assert.equal(snap.error.title, 'Step b failed');
-  assert.equal(snap.error.message, 'hint b');
-  assert.match(snap.tail.at(-1), /no such host/);
+  assert.equal(snap.error!.title, 'Step b failed');
+  assert.equal(snap.error!.message, 'hint b');
+  assert.match(snap.tail.at(-1)!, /no such host/);
   failOn.value = null;
   assert.equal(await runner.run(), 'done');
   assert.deepEqual(calls, ['a', 'b', 'b', 'c']); // a is not run again
 });
 
 test('a new runner on the same state file resumes too (app restarted)', async () => {
-  const failOn = { value: 'c' };
+  const failOn = { value: 'c' as string | null };
   const { runner, dir } = setup({ failOn });
   await runner.run();
-  const calls = [];
+  const calls: string[] = [];
   const steps = ['a', 'b', 'c'].map((id) => ({ id, title: id, run: async () => calls.push(id) }));
   const again = new StepRunner({ steps, stateFile: path.join(dir, 'state.json'), logFile: path.join(dir, 'log') });
   assert.equal(await again.run(), 'done');
@@ -58,7 +64,7 @@ test('a new runner on the same state file resumes too (app restarted)', async ()
 
 test('cancel stops the running command and leaves the step to do', async () => {
   const dir = tmp();
-  const steps = [{ id: 'x', title: 'X', run: (c) => c.run('sleep', ['30']) }];
+  const steps = [{ id: 'x', title: 'X', run: (c: Ctx) => c.run('sleep', ['30']) }];
   const runner = new StepRunner({ steps, stateFile: path.join(dir, 's.json'), logFile: path.join(dir, 'log'), exec });
   const done = runner.run();
   setTimeout(() => runner.cancel(), 100);
@@ -71,12 +77,12 @@ test('cancel stops the running command and leaves the step to do', async () => {
 
 test('ask waits for the answer and never logs it', async () => {
   const dir = tmp();
-  let got;
-  const steps = [{ id: 'q', title: 'Q', run: async (c) => (got = await c.ask('admin')) }];
+  let got: { password?: string } | undefined;
+  const steps = [{ id: 'q', title: 'Q', run: async (c: Ctx) => (got = await c.ask<{ password: string }>('admin')) }];
   const runner = new StepRunner({ steps, logFile: path.join(dir, 'log') });
-  runner.on('update', (s) => s.ask && runner.answer('admin', { password: 'secret-value-123' }));
+  runner.on('update', (s: Snapshot) => s.ask && runner.answer('admin', { password: 'secret-value-123' }));
   assert.equal(await runner.run(), 'done');
-  assert.equal(got.password, 'secret-value-123');
+  assert.equal(got!.password, 'secret-value-123');
   assert.doesNotMatch(fs.readFileSync(path.join(dir, 'log'), 'utf8'), /secret-value/);
 });
 
@@ -87,41 +93,41 @@ test('real exec: a failing command reports its last line', async () => {
 test('admin account checks', () => {
   const ok = { email: 'a@b.co', password: 'twelve chars', repeat: 'twelve chars' };
   assert.equal(validateAdmin(ok), null);
-  assert.match(validateAdmin({ ...ok, email: 'nope' }), /email/);
-  assert.match(validateAdmin({ ...ok, password: 'short', repeat: 'short' }), /12/);
-  assert.match(validateAdmin({ ...ok, repeat: 'other' }), /differ/);
-  assert.match(validateAdmin({ ...ok, password: "it's twelve+", repeat: "it's twelve+" }), /quote/);
+  assert.match(validateAdmin({ ...ok, email: 'nope' })!, /email/);
+  assert.match(validateAdmin({ ...ok, password: 'short', repeat: 'short' })!, /12/);
+  assert.match(validateAdmin({ ...ok, repeat: 'other' })!, /differ/);
+  assert.match(validateAdmin({ ...ok, password: "it's twelve+", repeat: "it's twelve+" })!, /quote/);
 });
 
 // the images step alone, on a StepRunner whose commands are faked: inVM(img) says whether the VM's Docker has it
-function imagesRun({ inVM, onHost = () => true, local = false, manifest = false }) {
+function imagesRun({ inVM, onHost = (_img: string) => true, local = false, manifest = false }: { inVM: Set<string>; onHost?: (img: string) => boolean; local?: boolean; manifest?: boolean }) {
   const dir = tmp();
   process.env.HELMSTUDIO_HOME = dir;
   if (local) process.env.HELMSTUDIO_LOCAL_IMAGES = '1';
   else delete process.env.HELMSTUDIO_LOCAL_IMAGES;
-  const steps = stackSteps({ p: layout(dir, dir), cfg, settings: {}, runners: {} }).first.filter((s) => s.id === 'images');
+  const steps = stackSteps({ p: layout(dir, dir), cfg, settings: {} as Settings, runners: {} as RunnersApi }).first.filter((s) => s.id === 'images');
   delete process.env.HELMSTUDIO_LOCAL_IMAGES;
-  const calls = [];
-  const fake = async (cmd, args, { env, onLine }) => {
-    calls.push({ args, vm: Boolean(env.DOCKER_HOST) });
-    const img = args.at(-1);
+  const calls: { args: string[]; vm: boolean }[] = [];
+  const fake: Exec = async (cmd, args, { env, onLine } = {}) => {
+    calls.push({ args, vm: Boolean(env!.DOCKER_HOST) });
+    const img = args.at(-1)!;
     if (args[0] === 'image') {
-      if (env.DOCKER_HOST ? !inVM.has(img) : !onHost(img)) throw new Error(`No such image: ${img}`);
+      if (env!.DOCKER_HOST ? !inVM.has(img) : !onHost(img)) throw new Error(`No such image: ${img}`);
       return 'sha256:1 500000000\n';
     }
     if (args[0] === 'manifest') {
       if (!manifest) throw new Error('no manifest');
-      const layer = (d, size) => ({ digest: `sha256:${d.repeat(64)}`, size });
+      const layer = (d: string, size: number) => ({ digest: `sha256:${d.repeat(64)}`, size });
       return JSON.stringify([{ Descriptor: { platform: { architecture: 'arm64', os: 'linux' } }, OCIManifest: { layers: [layer('a', 400e6), layer('b', 200e6)] } }]);
     }
     if (args[0] === 'pull') {
-      ['aaaaaaaaaaaa: Pulling fs layer', 'bbbbbbbbbbbb: Already exists', 'aaaaaaaaaaaa: Pull complete', `Status: Downloaded ${img}`].forEach(onLine);
+      ['aaaaaaaaaaaa: Pulling fs layer', 'bbbbbbbbbbbb: Already exists', 'aaaaaaaaaaaa: Pull complete', `Status: Downloaded ${img}`].forEach((l) => onLine!(l));
       inVM.add(img);
     }
     return '';
   };
-  const pipes = [];
-  const pipe = async (a, b) => pipes.push([a.args, b.args, Boolean(a.env.DOCKER_HOST), Boolean(b.env.DOCKER_HOST)]);
+  const pipes: unknown[] = [];
+  const pipe: Pipe = async (a: Cmd, b: Cmd) => void pipes.push([a.args, b.args, Boolean(a.env!.DOCKER_HOST), Boolean(b.env!.DOCKER_HOST)]);
   const runner = new StepRunner({ steps, logFile: path.join(dir, 'log'), exec: fake, pipe });
   return { runner, calls, pipes };
 }
@@ -129,8 +135,8 @@ function imagesRun({ inVM, onHost = () => true, local = false, manifest = false 
 test('images: the released ones, pulled into the VM when missing', async () => {
   const [kong, auth] = cfg.images;
   const { runner, calls, pipes } = imagesRun({ inVM: new Set(cfg.images.filter((i) => i !== kong && i !== auth)) });
-  const seen = [];
-  runner.on('update', (s) => s.steps[0].progress != null && seen.push(s.steps[0].progress));
+  const seen: number[] = [];
+  runner.on('update', (s: Snapshot) => s.steps[0].progress != null && seen.push(s.steps[0].progress));
   assert.equal(await runner.run(), 'done');
   const pulls = calls.filter((c) => c.args[0] === 'pull');
   assert.deepEqual(pulls.map((c) => c.args), [['pull', kong], ['pull', auth]]);
@@ -143,7 +149,6 @@ test('images: the released ones, pulled into the VM when missing', async () => {
 });
 
 test('images: the released names carry the app version', () => {
-  const { version } = require('../package.json');
   assert.equal(cfg.composeEnv.IMAGE_TAG, version);
   const ours = cfg.images.filter((i) => i.startsWith(cfg.composeEnv.IMAGE_PREFIX));
   assert.equal(ours.length, 8); // media-tools too (owner, 2026-11-25)
@@ -164,8 +169,8 @@ test('images: HELMSTUDIO_LOCAL_IMAGES=1 copies make prod\'s images from this Mac
 test('images: byte progress from the registry\'s layer sizes', async () => {
   const [kong] = cfg.images;
   const { runner } = imagesRun({ inVM: new Set(cfg.images.filter((i) => i !== kong)), manifest: true });
-  const seen = [];
-  runner.on('update', (s) => s.steps[0].progress != null && seen.push([s.steps[0].progress, s.steps[0].detail]));
+  const seen: [number, string][] = [];
+  runner.on('update', (s: Snapshot) => s.steps[0].progress != null && seen.push([s.steps[0].progress, s.steps[0].detail]));
   assert.equal(await runner.run(), 'done');
   // bbbb… already there, then aaaa… pulled; first open labels download and on disk (stack.json's estimate, then measured)
   assert.deepEqual(seen.slice(0, 2).map(([p, d]) => [p.toFixed(2), d]), [
@@ -180,14 +185,14 @@ test('an error with its own title shows its words over the step\'s hint (2e: und
   const steps = [{ id: 'vm', title: 'VM', hint: 'The VM did not start.', run: async () => { throw Object.assign(new Error('About 6 GB of free disk is needed; 1 GB is free.'), { title: 'Check this Mac failed' }); } }];
   const runner = new StepRunner({ steps, logFile: path.join(dir, 'log') });
   assert.equal(await runner.run(), 'failed');
-  assert.deepEqual([runner.error.title, runner.error.message], ['Check this Mac failed', 'About 6 GB of free disk is needed; 1 GB is free.']);
+  assert.deepEqual([runner.error!.title, runner.error!.message], ['Check this Mac failed', 'About 6 GB of free disk is needed; 1 GB is free.']);
 });
 
 test('ask with until answers itself when it holds (2d: the drive is back)', async () => {
   const dir = tmp();
   let back = false;
-  let got;
-  const steps = [{ id: 'q', title: 'Q', run: async (c) => (got = await c.ask('drive', {}, () => back)) }];
+  let got: unknown;
+  const steps = [{ id: 'q', title: 'Q', run: async (c: Ctx) => (got = await c.ask('drive', {}, () => back)) }];
   const runner = new StepRunner({ steps, logFile: path.join(dir, 'log') });
   setTimeout(() => (back = true), 100);
   assert.equal(await runner.run(), 'done');
@@ -195,34 +200,32 @@ test('ask with until answers itself when it holds (2d: the drive is back)', asyn
 });
 
 // the every-open steps on a scratch home, the commands faked; free ports only (never the dev stack's or the app's)
-async function everyRun({ settings, runners = { start: async () => {}, waitReady: async () => {} } }) {
-  const net = require('node:net');
+async function everyRun({ settings, runners = { start: async () => {}, waitReady: async () => {} } }: { settings: Partial<Settings>; runners?: Partial<RunnersApi> }) {
   const dir = tmp();
   process.env.HELMSTUDIO_HOME = dir;
   process.env.HELM_HOME = path.join(dir, 'helm');
-  const free = () => new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
+  const free = () => new Promise<number>((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address() as net.AddressInfo; s.close(() => r(port)); }); });
   const c = structuredClone(cfg);
   for (const k of ['KONG_HTTP_PORT', 'POSTGRES_HOST_PORT', 'NATS_HOST_PORT', 'S3_HOST_PORT', 'S3_TLS_HOST_PORT']) c.composeEnv[k] = `${await free()}`;
   for (const r of c.runners) r.healthPort = await free();
   fs.mkdirSync(path.join(dir, 'res', 'stack', '.tools'), { recursive: true });
-  const calls = [];
-  const fake = async (cmd, args, o) => (calls.push({ cmd, args, env: o.env }), '');
-  const s = { save() {}, ...settings };
-  const steps = stackSteps({ p: layout(dir, path.join(dir, 'res')), cfg: c, settings: s, runners });
+  const calls: { cmd: string; args: string[]; env?: RunOpts['env'] }[] = [];
+  const fake: Exec = async (cmd, args, o) => (calls.push({ cmd, args, env: o!.env }), '');
+  const s = { save() {}, ...settings } as Settings;
+  const steps = stackSteps({ p: layout(dir, path.join(dir, 'res')), cfg: c, settings: s, runners: runners as RunnersApi });
   return { dir, c, s, calls, steps, fake };
 }
 
 test('2c: a port another app holds asks for another; the picked one is saved and reaches compose and the studio address', async () => {
-  const net = require('node:net');
   const { c, s, calls, steps, fake, dir } = await everyRun({ settings: {} });
   const kong = Number(c.composeEnv.KONG_HTTP_PORT);
   const held = net.createServer().listen(kong, '127.0.0.1');
   await new Promise((r) => held.once('listening', r));
   const runner = new StepRunner({ steps: steps.every.filter((x) => x.id === 'services'), logFile: path.join(dir, 'log'), exec: fake });
-  let asked;
+  let asked: AskData = {};
   let asks = 0;
   // first another of our own ports (asked again), then the suggested one
-  runner.on('update', (snap) => {
+  runner.on('update', (snap: Snapshot) => {
     if (snap.ask?.kind !== 'port' || snap.steps[0].status !== 'ask') return;
     asked = snap.ask.data;
     if (++asks === 1) return runner.answer('port', c.composeEnv.POSTGRES_HOST_PORT);
@@ -236,19 +239,19 @@ test('2c: a port another app holds asks for another; the picked one is saved and
   }
   assert.equal(asks, 2, 'a port another of ours uses is asked again');
   assert.deepEqual([asked.port, asked.holder, asked.label, asked.key], [kong, 'node', 'the studio', 'KONG_HTTP_PORT']);
-  assert.ok(asked.suggest > kong);
+  assert.ok(asked.suggest! > kong);
   assert.deepEqual(s.ports, { KONG_HTTP_PORT: asked.suggest });
   assert.equal(c.studioUrl, `http://127.0.0.1:${asked.suggest}`);
   const up = calls.find((x) => x.args.includes('up'));
-  assert.equal(up.env.KONG_HTTP_PORT, `${asked.suggest}`);
+  assert.equal(up!.env!.KONG_HTTP_PORT, `${asked.suggest}`);
 });
 
 test('2d: a models folder on an unplugged drive asks; Continue starts the runners with what is there', async () => {
   let started = false;
-  const { steps, fake, dir } = await everyRun({ settings: { modelsDir: '/Volumes/helm-test-not-there/models' }, runners: { start: async () => (started = true), waitReady: async () => {} } });
+  const { steps, fake, dir } = await everyRun({ settings: { modelsDir: '/Volumes/helm-test-not-there/models' }, runners: { start: async () => void (started = true), waitReady: async () => {} } });
   const runner = new StepRunner({ steps: steps.every.filter((x) => x.id === 'runners'), logFile: path.join(dir, 'log'), exec: fake });
-  let asked;
-  runner.on('update', (snap) => snap.ask?.kind === 'drive' && !asked && ((asked = snap.ask.data), runner.answer('drive', 'continue')));
+  let asked: AskData | undefined;
+  runner.on('update', (snap: Snapshot) => snap.ask?.kind === 'drive' && !asked && ((asked = snap.ask.data), runner.answer('drive', 'continue')));
   assert.equal(await runner.run(), 'done');
   assert.deepEqual(asked, { volume: 'helm-test-not-there', dir: '/Volumes/helm-test-not-there/models' });
   assert.ok(started);

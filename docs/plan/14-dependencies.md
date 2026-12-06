@@ -101,6 +101,7 @@ This section owns version numbers; other sections name libraries without them.
 | Item | Version |
 |---|---|
 | Electron | 45.2.3 (2026-11-04; its own bundle is the app, renamed: no packager) |
+| TypeScript, esbuild, @types/node (build only: `make out` bundles `src/*.ts` to `out/`, `make lint` runs `tsc --noEmit`) | 6.0.3 (as web), 0.28.2 (as code_service), 24.19.4 (Electron 45's Node 24) |
 | Colima | v0.10.3 (`colima-Darwin-arm64`), profile helmstudio, vz, Docker runtime |
 | Lima | 2.3.0 (`lima-2.3.0-Darwin-arm64.tar.gz`); limactl re-signed ad hoc with its upstream entitlements (virtualization, network client and server) |
 | uv (shipped in the app) | 0.13.8, as the runner lockfiles require |

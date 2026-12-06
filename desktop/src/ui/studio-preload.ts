@@ -3,7 +3,8 @@
 // the Models page's folders (plan 40, docs/mock/ModelFolders.dc.html): Browse… and Show / Open in Finder, on this Mac's
 // host. Nothing else crosses: no Node, no other calls. The window's own page (ui/setup.html: the studio stopped
 // answering, the page didn't load, a restart's start list) gets the setup page's calls instead, only as a file: page
-const { contextBridge, ipcRenderer } = require('electron');
+import { contextBridge, ipcRenderer } from 'electron';
+import type { HelmApi } from '../types';
 
 if (location.protocol === 'file:') {
   contextBridge.exposeInMainWorld('helm', {
@@ -14,15 +15,15 @@ if (location.protocol === 'file:') {
     showLog: () => ipcRenderer.send('show-log'),
     retry: () => ipcRenderer.send('retry'),
     act: (name) => ipcRenderer.send('act', String(name)),
-  });
+  } satisfies Partial<HelmApi>);
 }
 
 contextBridge.exposeInMainWorld('helmDesktop', {
-  onSpelling: (cb) => ipcRenderer.on('spelling', (_e, s) => cb(s)),
-  replaceMisspelling: (word) => ipcRenderer.send('replace-misspelling', String(word)),
-  addToDictionary: (word) => ipcRenderer.send('add-to-dictionary', String(word)),
+  onSpelling: (cb: (s: { word: string; suggestions: string[] }) => void) => ipcRenderer.on('spelling', (_e, s) => cb(s)),
+  replaceMisspelling: (word: string) => ipcRenderer.send('replace-misspelling', String(word)),
+  addToDictionary: (word: string) => ipcRenderer.send('add-to-dictionary', String(word)),
   // the native runner's host name (src/stack.js RUNNER_HOST)
   localHost: 'mac',
-  chooseFolder: (current) => ipcRenderer.invoke('studio-choose-folder', current == null ? undefined : String(current)),
-  reveal: (p) => ipcRenderer.invoke('studio-reveal', String(p)),
+  chooseFolder: (current?: string | null) => ipcRenderer.invoke('studio-choose-folder', current == null ? undefined : String(current)),
+  reveal: (p: string) => ipcRenderer.invoke('studio-reveal', String(p)),
 });

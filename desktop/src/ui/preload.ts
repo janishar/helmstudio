@@ -1,5 +1,6 @@
 // The setup and update windows only (never the studio window, which has no preload): the few calls their pages need
-const { contextBridge, ipcRenderer } = require('electron');
+import { contextBridge, ipcRenderer } from 'electron';
+import type { HelmApi } from '../types';
 
 contextBridge.exposeInMainWorld('helm', {
   onUpdate: (cb) => ipcRenderer.on('update', (_e, snap) => cb(snap)),
@@ -18,4 +19,4 @@ contextBridge.exposeInMainWorld('helm', {
   // the settings window: the VM's size now, stack.json's and this Mac's limits; Save -> {error} | {later} | {restart}
   vmHello: () => ipcRenderer.invoke('vm-hello'),
   vmSave: (vm) => ipcRenderer.invoke('vm-save', vm),
-});
+} satisfies HelmApi);

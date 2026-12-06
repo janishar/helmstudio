@@ -1,14 +1,20 @@
 // Updates: version order, the release picked, the SHA256 check, the steps of the first open after an update and
 // the old images it removes
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const crypto = require('node:crypto');
-const { compare, pickRelease, sumFor, sha256, notes } = require('../src/update');
-const { stackSteps, layout, openMode, oldImages, layers, sizeOf, bytesOf } = require('../src/stack');
-const cfg = require('../stack.json');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { compare, pickRelease, sumFor, sha256, notes, download } from '../src/update';
+import { stackSteps, layout, openMode, oldImages, layers, sizeOf, bytesOf } from '../src/stack';
+import shipped from '../stack.json';
+import type { RunnersApi } from '../src/stack';
+import type { Cfg, Settings } from '../src/types';
+
+const cfg = shipped as Cfg;
 
 test('versions: semver order with pre-releases', () => {
   const order = ['0.1.0-alpha.1', '0.1.0-alpha.2', '0.1.0-alpha.10', '0.1.0-beta', '0.1.0-beta.1', '0.1.0', '0.1.1', '0.2.0', '1.0.0'];
@@ -20,7 +26,7 @@ test('versions: semver order with pre-releases', () => {
   assert.equal(compare('0.1.0-alpha.2-dev', '0.1.0-alpha.1'), 1); // the real check's scratch build
 });
 
-const rel = (tag, { draft = false, prerelease = true, assets = ['helmstudio-x.dmg', 'SHA256SUMS'] } = {}) => ({
+const rel = (tag: string, { draft = false, prerelease = true, assets = ['helmstudio-x.dmg', 'SHA256SUMS'] } = {}) => ({
   tag_name: `v${tag}`,
   draft,
   prerelease,
@@ -36,7 +42,7 @@ test('release: the newest above this version, with a dmg and SHA256SUMS; never a
     rel('0.1.0-alpha.2'),
     rel('0.1.0-alpha.1'),
   ];
-  const r = pickRelease(list, '0.1.0-alpha.1');
+  const r = pickRelease(list, '0.1.0-alpha.1')!;
   assert.equal(r.version, '0.1.0-alpha.2');
   assert.deepEqual(r.dmg, { name: 'helmstudio-x.dmg', url: 'https://dl/0.1.0-alpha.2/helmstudio-x.dmg', size: 290e6 });
   assert.equal(r.sums, 'https://dl/0.1.0-alpha.2/SHA256SUMS');
@@ -48,9 +54,9 @@ test('release: the newest above this version, with a dmg and SHA256SUMS; never a
 
 test('release: pre-releases only while this app is one', () => {
   const list = [rel('0.2.0-alpha.1'), rel('0.1.0', { prerelease: false })];
-  assert.equal(pickRelease(list, '0.1.0-alpha.1').version, '0.2.0-alpha.1');
+  assert.equal(pickRelease(list, '0.1.0-alpha.1')!.version, '0.2.0-alpha.1');
   assert.equal(pickRelease(list, '0.1.0'), null);
-  assert.equal(pickRelease([...list, rel('0.1.1', { prerelease: false })], '0.1.0').version, '0.1.1');
+  assert.equal(pickRelease([...list, rel('0.1.1', { prerelease: false })], '0.1.0')!.version, '0.1.1');
 });
 
 test('SHA256: the file against its SHA256SUMS line', async () => {
@@ -71,7 +77,7 @@ test('open mode: a new version (or none recorded) runs the update steps once', (
   assert.equal(openMode({ installed: true, version: '0.1.0-alpha.1' }, '0.1.0-alpha.2'), 'update');
   assert.equal(openMode({ installed: true, version: '0.1.0-alpha.2' }, '0.1.0-alpha.2'), 'start');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'helm-upd-'));
-  const s = stackSteps({ p: layout(dir, dir), cfg, settings: {}, runners: {} });
+  const s = stackSteps({ p: layout(dir, dir), cfg, settings: {} as Settings, runners: {} as RunnersApi });
   assert.deepEqual(s.update.map((x) => x.title), ['VM', 'Update the images', 'Services', 'Runners', 'Remove old images']);
   assert.deepEqual(s.every.map((x) => x.title), ['VM', 'Services', 'Runners']);
 });
@@ -94,7 +100,7 @@ test('old images: ours not in use, never the current tag, never third-party', ()
 });
 
 test('sizes: layers per platform, MB / GB, docker size strings', () => {
-  const m = (arch, size) => ({ Descriptor: { platform: { architecture: arch, os: 'linux' } }, OCIManifest: { layers: [{ digest: 'sha256:abc', size }] } });
+  const m = (arch: string, size: number) => ({ Descriptor: { platform: { architecture: arch, os: 'linux' } }, OCIManifest: { layers: [{ digest: 'sha256:abc', size }] } });
   assert.equal(layers([m('amd64', 1), m('arm64', 2)])[0].size, 2);
   assert.equal(layers(m('unknown', 3))[0].size, 3);
   assert.deepEqual(layers(null), []);
@@ -108,29 +114,27 @@ test('sizes: layers per platform, MB / GB, docker size strings', () => {
 
 // a local server: /big is 64 MB in 64 KB chunks with backpressure, /moved redirects to it
 async function server() {
-  const http = require('node:http');
   const chunk = Buffer.alloc(65536, 7);
   const srv = http.createServer((req, res) => {
     if (req.url === '/moved') return res.writeHead(302, { location: '/big' }).end();
     res.writeHead(200, { 'content-length': 1024 * chunk.length });
     let n = 0;
-    const more = () => {
-      while (n < 1024) if ((n++, !res.write(chunk))) return res.once('drain', more);
+    const more = (): void => {
+      while (n < 1024) if ((n++, !res.write(chunk))) return void res.once('drain', more);
       res.end();
     };
     more();
   });
-  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  return { url: `http://127.0.0.1:${srv.address().port}`, close: () => srv.close() };
+  await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${(srv.address() as AddressInfo).port}`, close: () => srv.close() };
 }
 
 test('download: a big file through a redirect; Cancel mid-way deletes the part and throws nothing uncaught', async () => {
-  const { download } = require('../src/update');
   const s = await server();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'helm-upd-'));
   try {
     let got = 0;
-    await download(`${s.url}/moved`, path.join(dir, 'a.dmg'), { onBytes: (n) => (got += n) });
+    await download(`${s.url}/moved`, path.join(dir, 'a.dmg'), { onBytes: (n: number) => (got += n) });
     assert.equal(fs.statSync(path.join(dir, 'a.dmg')).size, 64 * 1024 * 1024);
     assert.equal(got, 64 * 1024 * 1024);
 
@@ -138,7 +142,7 @@ test('download: a big file through a redirect; Cancel mid-way deletes the part a
     let part = 0;
     const p = download(`${s.url}/big`, path.join(dir, 'b.dmg'), {
       signal: ac.signal,
-      onBytes: (n) => (part += n) > 8e6 && ac.abort(),
+      onBytes: (n: number) => (part += n) > 8e6 && ac.abort(),
     });
     await assert.rejects(p);
     assert.deepEqual(fs.readdirSync(dir), ['a.dmg']); // no b.dmg, no b.dmg.part

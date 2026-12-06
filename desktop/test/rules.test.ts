@@ -1,9 +1,9 @@
 // The error states' rules (board Desktop.dc.html "Error states"): back-off, the health check, the port check, the
 // disk rule, the quit rule
-const test = require('node:test');
-const assert = require('node:assert');
-const r = require('../src/rules');
-const cfg = require('../stack.json');
+import test from 'node:test';
+import assert from 'node:assert';
+import * as r from '../src/rules';
+import cfg from '../stack.json';
 
 const MIN = 60000;
 
@@ -12,7 +12,7 @@ test('2b back-off: 2, 4, 8, 16, 32 s, then every minute', () => {
 });
 
 test('2b: 5 stops in 10 minutes gives up; older stops drop out; all quick is "didn\'t start"', () => {
-  let stops = [];
+  let stops: r.Stop[] = [];
   for (let i = 0; i < 4; i++) {
     const s = r.stopped(stops, i * MIN, false);
     assert.equal(s.giveUp, false);
@@ -23,7 +23,7 @@ test('2b: 5 stops in 10 minutes gives up; older stops drop out; all quick is "di
   assert.equal(five.nostart, false, 'some ran longer than 5 s: keeps stopping');
   // the first stop is 10 minutes old by now: 4 in the window, keeps going
   assert.equal(r.stopped(stops, 10 * MIN, false).giveUp, false);
-  let quick = [];
+  let quick: r.Stop[] = [];
   for (let i = 0; i < 5; i++) quick = r.stopped(quick, i * 1000, true).stops;
   assert.equal(r.stopped(quick.slice(0, 4), 4000, true).nostart, true);
 });
@@ -75,13 +75,13 @@ test('2c ports: every host port of stack.json, the first one another app holds, 
   const ports = r.hostPorts(cfg);
   assert.deepEqual(ports.map((p) => p.port), [8310, 5466, 4325, 8436, 8446, 8191, 8192, 8193, 8194]);
   assert.equal(ports[0].label, 'the studio');
-  const held = { 8310: { name: 'node', ours: false }, 8311: { name: 'x', ours: false }, 5466: { name: 'helmstudio-vm', ours: true } };
+  const held: Record<number, r.Holder> = { 8310: { name: 'node', ours: false }, 8311: { name: 'x', ours: false }, 5466: { name: 'helmstudio-vm', ours: true } };
   const clash = await r.portClash(ports, async (n) => held[n] || null);
   assert.deepEqual(clash, { key: 'KONG_HTTP_PORT', label: 'the studio', port: 8310, holder: 'node', suggest: 8312 });
   assert.equal(await r.portClash(ports, async (n) => (n === 5466 ? held[n] : null)), null, 'our own VM holding it is fine');
   const other = await r.portClash(ports, async (n) => (n === 8191 ? { name: null, ours: false } : null));
-  assert.equal(other.holder, 'another app');
-  assert.equal(other.suggest, 8195, 'never one of the other ports (8192, 8193, 8194)');
+  assert.equal(other!.holder, 'another app');
+  assert.equal(other!.suggest, 8195, 'never one of the other ports (8192, 8193, 8194)');
   assert.deepEqual(r.lsofHolder('p4242\ncnode\nf21\n'), { pid: 4242, name: 'node' });
   assert.equal(r.lsofHolder(''), null);
 });
@@ -94,7 +94,7 @@ test('2c ports: a picked port reaches compose, the studio address, NATS, S3 and 
   assert.equal(c.natsPort, 4326);
   assert.equal(c.composeEnv.NATS_HOST_PORT, '4326');
   assert.equal(c.s3Port, 8437);
-  assert.equal(c.runners.find((x) => x.env === 'mlx').healthPort, 8199);
+  assert.equal(c.runners.find((x) => x.env === 'mlx')!.healthPort, 8199);
   assert.deepEqual(r.applyPorts(structuredClone(cfg), undefined), cfg);
   assert.deepEqual(r.applyPorts(structuredClone(cfg), { KONG_HTTP_PORT: '1; x', NATS_HOST_PORT: 80 }), cfg, 'a hand-edited port that is not one is left out');
   assert.deepEqual([1023, 1024, 65535, 65536, 8.5, NaN].map(r.validPort), [false, true, true, false, false, false]);
@@ -102,7 +102,7 @@ test('2c ports: a picked port reaches compose, the studio address, NATS, S3 and 
 
 test('2d: a models folder on a volume that is not mounted', () => {
   const mounted = new Set(['/Volumes/T9']);
-  const exists = (p) => mounted.has(p);
+  const exists = (p: string) => mounted.has(p);
   assert.equal(r.missingVolume('/Volumes/Archive/models', exists), 'Archive');
   assert.equal(r.missingVolume('/Volumes/T9/helmstudio-models', exists), null);
   assert.equal(r.missingVolume('/Users/me/helmstudio-models', exists), null);
