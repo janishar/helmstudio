@@ -5,8 +5,8 @@
 Owner, 2026-12-06: "plan integration with magic". Plan 59 (code shots) said "Create first, then Magic": Create is built
 and merged into alpha.11; this is the Magic half.
 
-**Status:** Phases 1–3 built on branch feat/magic-code (API 1.138, 2026-12-06): contract, studio, any even size; the
-web (Code shots on the board); the Assistant and helm mcp. Phase 4 (close) to come. Release row 19 on alpha.11. Board: [MagicCodeShots](../mock/MagicCodeShots.dc.html) (approved by the owner
+**Status:** Built on feat/magic-code, not merged; phases 1–4 (API 1.138, 2026-12-06): contract, studio, any even size; the
+web (Code shots on the board); the Assistant and helm mcp; phase 4 (close): full `make test` green 2026-12-06. Release row 19 on alpha.11. Board: [MagicCodeShots](../mock/MagicCodeShots.dc.html) (approved by the owner
 2026-12-06: "approved"). Open points answered by the owner (Decided by the owner).
 
 ## The feature
@@ -410,3 +410,6 @@ too):
     the sample's caption, "No take yet." and the foot's dividers; no running row in Takes at the wait; Pin take before
     Edit code shot…; the card's "write ≈ 7 min" (none with no writing); Retry after a failed newest run with an older
     take; helm mcp's Instructions and mcp.md name Code shots; greyed Pin take and Compare takes say why on the right.
+
+Phase 4, 2026-12-06: the full `make test` on feat/magic-code passed first time (811 passed, 117 skipped in the 4
+workers; 115 passed, 1 skipped serial); nothing to fix.
