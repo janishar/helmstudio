@@ -578,6 +578,32 @@
   background: transparent;
   box-shadow: inset 0 0 0 2px currentColor;
 }
+/* API 1.138 (MagicCodeShots frame 1): a Code shot waiting at its stills (amber, a pause mark), its kind badge </> */
+:is(.mg, .mg-side) .mst.wait {
+  color: #f2c14e;
+}
+:is(.mg, .mg-side) .mst.wait::before {
+  border-radius: 2px;
+  width: 6px;
+  height: 6px;
+  background: transparent;
+  box-shadow:
+    inset 2px 0 0 currentColor,
+    inset -2px 0 0 currentColor;
+}
+:is(.mg, .mg-side) .mst .sub2 {
+  font-weight: 500;
+  opacity: 0.8;
+}
+:is(.mg, .mg-side) .blk.wt {
+  box-shadow:
+    inset 0 0 0 1.5px #f2c14e,
+    0 10px 18px -10px color-mix(in srgb, var(--shd) 90%, transparent);
+}
+:is(.mg, .mg-side) .kb.cs-kb {
+  font-family: var(--font-mono);
+  letter-spacing: -0.02em;
+}
 :is(.mg, .mg-side) .fx {
   flex: 0 0 auto;
   padding: 0 6px;
@@ -1834,6 +1860,98 @@
 }
 .bdlg .cp.off {
   opacity: 0.5;
+}
+/* API 1.138 (MagicCodeShots frame 2): a Code shot's input pick tiles and its Brief */
+.bdlg .cx-it {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  height: 48px;
+  max-width: 240px;
+  box-sizing: border-box;
+  padding: 4px 10px 4px 4px;
+  border-radius: 11px;
+  background: var(--s2);
+  font-size: 12px;
+  text-align: left;
+  border: 0;
+  color: var(--t1);
+}
+.bdlg .cx-it i {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: center/cover no-repeat;
+  flex: 0 0 auto;
+}
+.bdlg .cx-it > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bdlg .cx-it small,
+.bdlg .cx-br small {
+  font-size: 10px;
+  color: var(--t2);
+}
+.bdlg .cx-it.add {
+  border: 1px dashed var(--dash);
+  background: transparent;
+  padding: 4px 12px;
+  color: var(--t2);
+}
+.bdlg .cx-br {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 10px 0 12px;
+  border-radius: 11px;
+  border: 0;
+  background: var(--s2);
+  font-size: 12px;
+  text-align: left;
+  color: var(--t1);
+}
+.bdlg .cx-br > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 15px;
+}
+.bdlg .cx-br b {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bdlg .cx-br svg {
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: var(--t2);
+}
+/* API 1.138 (MagicCodeShots frame 3): the stills share the pane's width, none cut off */
+.bdlg .cs-ss {
+  overflow: visible;
+}
+.bdlg .cs-ss .sl {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+/* API 1.138: a switch in the chip (a Code shot's Stills first) */
+.bdlg .cp.tg {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
 }
 .bdlg .cpop {
   flex-direction: column;

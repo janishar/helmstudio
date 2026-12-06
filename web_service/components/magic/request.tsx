@@ -120,6 +120,8 @@ export type ReqChip = {
   off?: string;
   width?: number;
   body: ReactNode;
+  /** API 1.138: a switch in the chip, no popup (a Code shot's Stills first) */
+  toggle?: { on: boolean; set: (on: boolean) => void };
 };
 
 /** A request laid out by the block dialog (plan 53): the top bar's dropdowns, the left pane's texts and references,
@@ -298,7 +300,7 @@ export function tieText(d: Doc, to: string[]): string {
 
 /** Run on (MagicBoard frame 3, as Create's: docs/mock/RunOn.dc.html): Auto, or a host, greyed when it can't take the
  * model's workflow. */
-function RunOnField({
+export function RunOnField({
   req,
   env,
   set,

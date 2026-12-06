@@ -8,16 +8,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { api, message, ok, type S } from "@/lib/api";
 import { safeUrl } from "@/lib/format";
 import { Modal } from "@/components/kit";
-import { Switch, Tile } from "@/components/create/form";
-import {
-  CodeMark,
-  LengthChip,
-  Rows,
-  SoundChip,
-  fieldOf,
-  useCodeStyles,
-  usePlan,
-} from "@/components/create/code";
+import { CodeOptions, CodeTexts } from "@/components/create/code-form";
+import { CodeMark, LengthChip, SoundChip, useCodeStyles, usePlan } from "@/components/create/code";
 import {
   FPS,
   SIZES,
@@ -25,17 +17,13 @@ import {
   editBody,
   editForm,
   editStyle,
-  optionRaw,
   optionRules,
   optionValues,
-  pickOption,
   soundOf,
   type CodeForm,
   type CodeManifest,
-  type Credit,
   type Sound,
 } from "@/lib/code";
-import type { Raw } from "@/lib/workflow";
 
 type Style = S<"CodeStyle">;
 
@@ -201,7 +189,6 @@ function EditForm({
       setBusy(false);
     }
   }
-  const set = (name: string, r: Raw) => setForm(pickOption(style, form, name, r));
   const sizeOn = (w: number, h: number) => form.width === w && form.height === h;
   return (
     <form
@@ -230,69 +217,23 @@ function EditForm({
           />
         </label>
       )}
-      {style.options.length > 0 && (
-        <section aria-label="Options" className="flex flex-col gap-1.5">
-          <h3 className="heading">Options</h3>
-          <div className="grid grid-cols-5 gap-2">
-            {style.options.map((p) => {
-              const f = fieldOf(p, `edit.${p.name}`);
-              const raw = optionRaw(p, form);
-              return p.type === "bool" ? (
-                <Switch
-                  key={f.key}
-                  f={f}
-                  raw={raw}
-                  onChange={(_, r) => set(p.name, r)}
-                  error={errors[p.name]}
-                />
-              ) : (
-                <Tile
-                  key={f.key}
-                  f={f}
-                  raw={raw}
-                  error={errors[p.name]}
-                  open={pop === f.key}
-                  setOpen={setPop}
-                  onChange={(_, r) => set(p.name, r)}
-                />
-              );
-            })}
-          </div>
-          {rules.map((r) => (
-            <p key={r.name + r.text} role="alert" className="m-0 text-[12px] text-bad">
-              {r.text}
-            </p>
-          ))}
-        </section>
-      )}
-      {style.texts.length > 0 && (
-        <section aria-label="Text" className="flex flex-col gap-1.5">
-          <h3 className="heading">Text</h3>
-          {style.texts.map((t) =>
-            t.rows ? (
-              <Rows
-                key={t.name}
-                t={t}
-                height="max-h-[160px]"
-                rows={(form.texts[t.name] as Credit[] | undefined) ?? []}
-                set={(rows) => setForm({ ...form, texts: { ...form.texts, [t.name]: rows } })}
-              />
-            ) : (
-              <input
-                key={t.name}
-                aria-label={t.label}
-                placeholder={t.label}
-                maxLength={t.max}
-                value={(form.texts[t.name] as string | undefined) ?? ""}
-                onChange={(e) =>
-                  setForm({ ...form, texts: { ...form.texts, [t.name]: e.target.value } })
-                }
-                className="cs-fld"
-              />
-            ),
-          )}
-        </section>
-      )}
+      <CodeOptions
+        style={style}
+        form={form}
+        setForm={setForm}
+        prefix="edit"
+        cols="grid-cols-5"
+        heading="h3"
+        gap="gap-1.5"
+      />
+      <CodeTexts
+        style={style}
+        form={form}
+        setForm={setForm}
+        height="max-h-[160px]"
+        heading="h3"
+        gap="gap-1.5"
+      />
       <div
         className="flex flex-wrap items-center gap-2"
         role="group"

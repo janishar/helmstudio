@@ -24,7 +24,15 @@ export type BlockRun = S<"MagicBlockRun">;
 export type AssetRun = S<"MagicAssetRun">;
 export type Plan = S<"MagicPlan">;
 /** a block's estimate as the page shows it */
-export type Estimate = { seconds: number | null; host: string | null; source: string };
+export type Estimate = {
+  seconds: number | null;
+  host: string | null;
+  source: string;
+  /** API 1.138, a Code shot: its cost (tokens, write and render time) */
+  code?: S<"RunPlanCode">;
+  /** why it can't run (`No render runner`, `Pick a style`, `Under 2 s`); then no seconds */
+  reason?: string;
+};
 
 /** The kinds a request form serves (Add's step 2 and the block dialog); Music and Sound from API 1.85. */
 export const FORM_KINDS: Kind[] = ["image", "video", "voice", "music", "sound"];

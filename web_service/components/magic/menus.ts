@@ -38,6 +38,9 @@ import {
   Mic,
   MoveHorizontal,
   PencilLine,
+  Pencil,
+  Wrench,
+  Code2,
   Pin,
   PinOff,
   Play,
@@ -113,7 +116,10 @@ import {
 } from "@/lib/magic";
 import { isSheet, viewName } from "@/lib/magic-assets";
 import { makeFrameOps } from "@/lib/magic-script";
-import { modelOf, type Kinds } from "@/lib/magic-standard";
+import { modelOf, type BlockRun, type Kinds } from "@/lib/magic-standard";
+import { codeRunOf, isCodeBlock, keptRunOf } from "@/lib/magic-code";
+import { durText, fixGuess, tokensText, styleId } from "@/lib/code";
+import { quickPicks } from "@/lib/style-picker";
 import { referencesItem, asReferenceItem, voiceReferenceItem } from "@/components/magic/references";
 import { FADE_MAX, FADE_PICKS } from "@/lib/timeline";
 import { fitRow, speedRow } from "@/components/fit";
@@ -121,7 +127,7 @@ import { RevoiceIcon } from "@/components/gallery/revoice";
 import { shotRevoiceOff } from "@/lib/revoice";
 import { UpscaleIcon } from "@/components/gallery/upscale";
 import { shotUpscaleOff } from "@/lib/upscale";
-import { takeActions } from "@/components/take/dialogs";
+import { downloadCode, takeActions } from "@/components/take/dialogs";
 import {
   backTo,
   blockOff,
@@ -256,6 +262,20 @@ export type Act = {
   upscale?: (id: string) => void;
   /** the upscale workflows studio answers (null while unknown) */
   upscaleFlows?: string[] | null;
+  /** API 1.138 (plan 60): the board's runs (a Code shot's held run: its step, stills, tokens) */
+  runs?: BlockRun[];
+  /** API 1.138: a Code shot out of date by its options, texts, length or canvas alone (Run re-renders, 0 tokens) */
+  rerender?: (id: string) => boolean;
+  /** API 1.138: why a block can't run (studio's plan: `No render runner`, `Pick a style`, `Under 2 s`) */
+  reasonOf?: (id: string) => string | undefined;
+  /** API 1.138: a Code shot's cost as a menu shows it ("≈ 3 min · 90k") */
+  codeCost?: (id: string) => S<"RunPlanCode"> | undefined;
+  /** API 1.138: the code styles that are on (Style ›), null while unknown */
+  codeStyles?: S<"CodeStyleList"> | null;
+  /** API 1.138: Render a Code shot waiting at its stills (POST …/runs/{run_id}/code) */
+  codeRender?: (run: string) => void;
+  /** API 1.138: Change… a Code shot's take (its shown one: absent take), or re-render it (`rerender`) */
+  codeChange?: (block: string, take?: string, rerender?: boolean) => void;
 };
 
 const icon = (C: (p: { className?: string }) => React.ReactNode) => C as unknown as LucideIcon;
@@ -873,12 +893,14 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
   const take = shown(b, a.takes);
   const split = a.playhead > b.at && a.playhead < end(b);
   const sounds = d.lanes.find((l) => l.role === "sound");
+  // API 1.138 (MagicCodeShots frame 4): a Code shot's own rows
+  const code = isCodeBlock(b) ? codeShotItems(a, b, run, !!going) : null;
   return {
     title,
     items: [
       open,
       went,
-      run,
+      ...(code ? code.top : [run]),
       gate(a, {
         id: "block.run_up_to_here",
         label: "Run up to here",
@@ -890,8 +912,12 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
               .map((x) => x.id),
           ),
       }),
+      ...(code ? code.after : []),
       compareItem(a, b),
-      upscaleItem(a, b),
+      // API 1.138: a Code shot renders at any size
+      code
+        ? why({ id: "block.upscale", label: "Upscale…", icon: icon(UpscaleIcon) }, "Change size")
+        : upscaleItem(a, b),
       pinned
         ? {
             id: "block.unpin",
@@ -1771,7 +1797,36 @@ export function takeMenu(
       { id: "take.show", label: "Show", icon: Eye, onPick: show },
       // plan 56: the shared What went in and Compare with original (an upscale's source)
       ...(info?.status === "done"
-        ? takeActions({ id: take, kind: info.kind, of: info.of, title: `${b.name} · take ${n}` })
+        ? takeActions(
+            { id: take, kind: info.kind, of: info.of, title: `${b.name} · take ${n}` },
+            { code: false },
+          )
+        : []),
+      // API 1.138 (MagicCodeShots frame 4): a Code shot's take, edited through the board so the new take joins it
+      ...(info?.status === "done" && isCodeBlock(b)
+        ? ([
+            {
+              id: "take.code_edit",
+              label: "Edit code shot…",
+              icon: Pencil,
+              off: a.codeChange ? undefined : SOON.dialog,
+              onPick: () => a.codeChange?.(b.id, take),
+            },
+            {
+              id: "take.code_rerender",
+              label: "Re-render…",
+              icon: RefreshCw,
+              off: a.codeChange ? undefined : SOON.dialog,
+              onPick: () => a.codeChange?.(b.id, take, true),
+            },
+            {
+              id: "take.code_download",
+              label: "Download code",
+              icon: Download,
+              yours: true,
+              onPick: () => void downloadCode(take).catch((e) => a.fail?.(String(e?.message ?? e))),
+            },
+          ] as MenuItem[])
         : []),
       pinned
         ? {
@@ -1795,6 +1850,131 @@ export function takeMenu(
       { id: "take.copy_id", label: "Copy take id", icon: Copy, onPick: () => a.copyText(take) },
     ],
   };
+}
+
+/** "≈ 3 min · 90k" (a write), "≈ 1 min · 0 tokens" (a re-render): a Code shot's cost in a menu. */
+const codeKeys = (c?: S<"RunPlanCode">, rerender = false) =>
+  !c
+    ? undefined
+    : rerender
+      ? `≈ ${durText(c.render_s)} · 0 tokens`
+      : `≈ ${durText(c.write_s + c.render_s)} · ${tokensText(c.tokens)}`;
+
+/** API 1.138 (plan 60, MagicCodeShots frame 4): a Code shot's rows. `top` in Run's place: Render and Fix… at the wait
+ * (with Stop), Retry and Fix… when failed, Re-render when only its options, texts, length or canvas changed, else Run
+ * with its cost; `after` Run up to here: Change…, Style ›, Download code. Run greyed with studio's reason. */
+export function codeShotItems(
+  a: Act,
+  b: Block,
+  run: MenuItem,
+  going: boolean,
+): { top: Item[]; after: Item[] } {
+  const live = a.runs ? codeRunOf(a.runs, b.id) : undefined;
+  const kept = a.runs ? keptRunOf(a.runs, b.id) : undefined;
+  const waiting = live?.code?.step === "wait";
+  const take = shown(b, a.takes);
+  const failed = !take && !going && a.runs?.findLast((r) => r.block === b.id)?.status === "failed";
+  const cost = a.codeCost?.(b.id);
+  const reason = a.reasonOf?.(b.id);
+  const rerender = !!take && !!a.rerender?.(b.id);
+  const fix: MenuItem = {
+    id: "block.fix",
+    label: "Fix…",
+    icon: Wrench,
+    keys: live?.code || kept?.code ? `≈ ${tokensText(fixGuess((live ?? kept)!.code!))}` : undefined,
+    onPick: () => a.open(b.id),
+  };
+  const top: Item[] = [];
+  if (waiting)
+    top.push(
+      {
+        id: "block.render",
+        label: "Render",
+        icon: Play,
+        keys: cost ? `≈ ${durText(cost.render_s)}` : undefined,
+        off: a.codeRender ? undefined : SOON.dialog,
+        onPick: () => a.codeRender?.(live!.run_id),
+      },
+      fix,
+      run, // Stop, while it waits
+    );
+  else if (going) top.push(run, why(fix, "Not waiting"));
+  else {
+    const item: MenuItem = failed
+      ? { id: "block.retry", label: "Retry", icon: RotateCcw }
+      : rerender
+        ? { id: "block.rerender", label: "Re-render", icon: RefreshCw }
+        : { id: "block.run", label: run.label, icon: run.icon };
+    top.push(
+      reason
+        ? why(item, reason)
+        : gate(a, { ...item, keys: codeKeys(cost, rerender) ?? run.keys, onPick: run.onPick }),
+      kept ? fix : why(fix, "Not waiting"),
+    );
+  }
+  const list = a.codeStyles;
+  const chosen = list?.styles.find((s) => styleId(s) === b.request.code?.style);
+  const setStyle = (id: string) =>
+    a.edit({
+      op: "block",
+      id: b.id,
+      // a new style starts from its own options, texts and inputs (Create's)
+      set: {
+        request: {
+          ...b.request,
+          code: {
+            ...b.request.code,
+            style: id,
+            options: undefined,
+            texts: undefined,
+            inputs: undefined,
+          },
+        },
+      },
+    });
+  const after: Item[] = [
+    // a greyed row says why on its right (never on hover only)
+    !take || !a.codeChange
+      ? why(
+          { id: "block.code_change", label: "Change…", icon: Pencil },
+          !take ? "No code take" : SOON.dialog,
+        )
+      : {
+          id: "block.code_change",
+          label: "Change…",
+          icon: Pencil,
+          onPick: () => a.codeChange?.(b.id),
+        },
+    {
+      id: "block.code_style",
+      label: "Style",
+      icon: Code2,
+      off: list ? undefined : "Loading styles",
+      items: [
+        ...(list ? quickPicks(list.styles, chosen, list.recent) : []).map((s) => ({
+          id: `block.code_style.${s.pack}.${s.name}`,
+          label: s.title,
+          checked: s === chosen,
+          onPick: () => s !== chosen && setStyle(styleId(s)),
+        })),
+        "-",
+        {
+          id: "block.code_style.all",
+          label: `All ${list?.styles.length ?? ""}…`.replace("  ", " "),
+          onPick: () => a.open(b.id),
+        },
+      ],
+    },
+    take
+      ? {
+          id: "block.code_download",
+          label: "Download code",
+          icon: Download,
+          onPick: () => void downloadCode(take.id).catch((e) => a.fail?.(String(e?.message ?? e))),
+        }
+      : why({ id: "block.code_download", label: "Download code", icon: Download }, "No code take"),
+  ];
+  return { top, after };
 }
 
 /** API 1.124 (Upscale frame 5B): a shot's Upscale…, after Compare takes; absent on a still. */

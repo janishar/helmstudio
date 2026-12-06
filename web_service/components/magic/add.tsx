@@ -4,7 +4,7 @@
 // and Generate; a dialogue (API 1.89) its lines. A board frame is added as a draft. A line or a cue added under a shot
 // is tied to it (2e, 2f: "Tied to Shot 2 · Unlink").
 import { useEffect, useRef, useState } from "react";
-import { Images, Link2 } from "lucide-react";
+import { Code2, Images, Link2 } from "lucide-react";
 import { Modal } from "@/components/kit";
 import { KindTitle } from "@/components/magic/block-dialog";
 import { KIND_ICON } from "@/components/magic/icons";
@@ -23,6 +23,7 @@ import {
   type Mode,
 } from "@/lib/magic";
 import { FORM_KINDS, kindOf, modelOf, type Kinds } from "@/lib/magic-standard";
+import { codeModel, isCodeBlock } from "@/lib/magic-code";
 
 type Pick = Kind | "dialogue";
 const TILES: { k: Pick; name: string; sub: string }[] = [
@@ -223,6 +224,10 @@ function Form({
       doc.lanes.find((l) => l.id === b.lane)?.role === "shots",
   );
   const [fromFrame, setFromFrame] = useState(false);
+  // API 1.138 (plan 60): Code under Video: a Code shot, set up in its dialog before its run
+  const code = shotKind ? codeModel(kinds) : undefined;
+  const [asCode, setAsCode] = useState(false);
+  const isCode = !!code && asCode;
   const after = next
     ? doc.links
         .filter((l) => l.to.includes(next.id))
@@ -238,7 +243,7 @@ function Form({
   const k: Kind = kind === "dialogue" ? "voice" : kind;
   // image, video, voice (a dialogue too), music and sound go on to their standard request (step 2); a board frame is a
   // draft
-  const staged = FORM_KINDS.includes(k) && !kindOf(kinds, k)?.off;
+  const staged = FORM_KINDS.includes(k) && !kindOf(kinds, k)?.off && !isCode;
   // a dialogue starts with two lines, its speakers the board's first two voices
   const voiced = doc.assets.filter((a) => a.voice_id);
   const lines = [0, 1].map((i) => ({
@@ -250,11 +255,13 @@ function Form({
     at: where.at,
     length: Math.max(1, len),
     kind: k,
-    name: nameFor(doc, kind),
+    name: isCode ? `Code ${doc.blocks.filter(isCodeBlock).length + 1}` : nameFor(doc, kind),
     request: {
       kind: k,
-      refs: [],
-      ...(shotKind && fromLast && prev ? { first: { block: prev.id, part: "last" as const } } : {}),
+      ...(isCode ? { model: code!.workflow_id } : { refs: [] }),
+      ...(shotKind && fromLast && prev && !isCode
+        ? { first: { block: prev.id, part: "last" as const } }
+        : {}),
       ...(kind === "dialogue" ? { turns: lines } : {}),
       // only when a model takes a video: Stable Audio alone would grey From with the shot stuck in it
       ...(k === "sound" &&
@@ -373,9 +380,20 @@ function Form({
         </div>
         {pushes && <span className="text-[11px] text-t2">{pushes}</span>}
       </div>
-      {shotKind && (prev?.kind === "video" || frame) && (
+      {shotKind && (prev?.kind === "video" || frame || code) && (
         <div className="flex flex-wrap gap-1.5">
-          {prev?.kind === "video" && (
+          {code && (
+            <button
+              type="button"
+              className={`chip bevel rounded-[10px] bg-s4 ${asCode ? "on shadow-[inset_0_0_0_1px_var(--a1)]" : ""}`}
+              aria-pressed={asCode}
+              onClick={() => setAsCode((x) => !x)}
+            >
+              <Code2 size={13} aria-hidden />
+              Code
+            </button>
+          )}
+          {prev?.kind === "video" && !asCode && (
             <button
               type="button"
               className={`chip bevel rounded-[10px] bg-s4 ${fromLast ? "on shadow-[inset_0_0_0_1px_var(--a1)]" : ""}`}

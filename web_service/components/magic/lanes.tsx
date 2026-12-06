@@ -61,7 +61,9 @@ import { modelOf } from "@/lib/magic-standard";
 import { DuckShades, FadeCurve, FadeHandles, XfadeBadge, sText, spansIn } from "@/components/fades";
 import { SoundMark, soundLook, type SoundLook } from "@/components/magic/sound-mark";
 import { ASSET_KIND_CLS, ASSET_KIND_NAME } from "@/lib/magic-assets";
-import { plural } from "@/lib/format";
+import { plural, safeUrl } from "@/lib/format";
+import type { S } from "@/lib/api";
+import { codeRunOf, codeStepText, isCodeBlock } from "@/lib/magic-code";
 
 /** The wave's colour under each look's mark. */
 const WAVE: Record<SoundLook, string> = { voice: "#f2b84b", music: "#d59bf6", sound: "#7cc7f2" };
@@ -151,6 +153,8 @@ export function StatusChip({
   b,
   takes,
   step,
+  code,
+  rerender,
   onStop,
 }: {
   d: Doc;
@@ -158,15 +162,26 @@ export function StatusChip({
   takes: Takes;
   /** API 1.124 (Upscale frame 4B): the running step of a Draft, then upscale pair */
   step?: "draft" | "upscale";
+  /** API 1.138 (MagicCodeShots frame 1): a Code shot's held run: Writing, Stills · waiting, Rendering 3/8 */
+  code?: S<"RunCode">;
+  /** API 1.138: out of date by its options, texts, length or canvas alone (Run re-renders) */
+  rerender?: boolean;
   onStop?: () => void;
 }) {
   const st = statusOf(d, b, takes);
+  const step2 = code && st.s === "running" ? codeStepText(code) : null;
   if (st.s === "running")
     return (
       <>
-        <span className="mst run">
-          {step && <>{step === "draft" ? "Draft" : "Upscaling"} </>}
-          {Math.round(st.progress)}%
+        <span className={`mst ${step2?.cls ?? "run"}`}>
+          {step2 ? (
+            step2.text
+          ) : (
+            <>
+              {step && <>{step === "draft" ? "Draft" : "Upscaling"} </>}
+              {Math.round(st.progress)}%
+            </>
+          )}
         </span>
         {onStop && (
           <button
@@ -182,7 +197,12 @@ export function StatusChip({
       </>
     );
   const [cls, text] = STATUS[st.s];
-  return <span className={`mst ${cls}`}>{text}</span>;
+  return (
+    <span className={`mst ${cls}`}>
+      {text}
+      {st.s === "old" && rerender && <span className="sub2"> · re-render</span>}
+    </span>
+  );
 }
 
 export function Lanes({
@@ -861,7 +881,19 @@ function BlockView({
         +{refs.length - 1}
       </span>,
     );
-  const status = <StatusChip d={d} b={b} takes={takes} step={act.step?.(b.id)} />;
+  // API 1.138 (MagicCodeShots frame 1): a Code shot's step, its stills in the strip at the wait
+  const code = isCodeBlock(b);
+  const held = code && act.runs ? codeRunOf(act.runs, b.id)?.code : undefined;
+  const status = (
+    <StatusChip
+      d={d}
+      b={b}
+      takes={takes}
+      step={act.step?.(b.id)}
+      code={held}
+      rerender={code && act.rerender?.(b.id)}
+    />
+  );
   const made = act.madeAt?.(b.id);
   // API 1.106 (AudioFades frame 1): a voice, music or sound block's fades: the curve, the handles, the ducked stretches
   const sound = b.kind === "voice" || b.kind === "music" || b.kind === "sound";
@@ -879,7 +911,8 @@ function BlockView({
       : x.frames / 2 / fps
     : (fd?.fade_out ?? bf?.fade_out ?? 0);
   const pps = pf * fps;
-  const art = take?.art;
+  const still = held?.step === "wait" ? safeUrl(held.stills?.[0]?.url) : undefined;
+  const art = still ? `url("${still}")` : take?.art;
   const look = soundLook(b, take);
   // API 1.115 (SoundAndDisable frames 1 and 3): the shot's own sound strip; off in place
   const strip = hasSound(b, takes);
@@ -896,13 +929,14 @@ function BlockView({
         role="button"
         tabIndex={0}
         data-block={b.id}
-        aria-label={`${KIND_NAME[b.kind]} block ${b.name}, ${secs(b.length, fps)}`}
+        aria-label={`${code ? "Code" : KIND_NAME[b.kind]} block ${b.name}, ${secs(b.length, fps)}`}
         aria-pressed={cls.includes("sel")}
         className={[
           "blk",
           sound && "fhost",
           st.s === "old" && "old",
           st.s === "failed" && "fl",
+          held?.step === "wait" && "wt",
           off && "is-off",
           ...cls,
         ]
@@ -924,7 +958,13 @@ function BlockView({
         }}
       >
         <div className="bh">
-          <span className={`kb k-${b.kind}`}>{KIND_NAME[b.kind]}</span>
+          {code ? (
+            <span className={`kb k-${b.kind} cs-kb`} title="Video · Code">
+              {"</>"}
+            </span>
+          ) : (
+            <span className={`kb k-${b.kind}`}>{KIND_NAME[b.kind]}</span>
+          )}
           <b>{scene ? b.request.heading?.split(" – ")[0] || b.name : b.name}</b>
           {take?.revoiced && (
             // API 1.123: its shown take was made by Revoice (RevoiceDialog's Revoiced mark)

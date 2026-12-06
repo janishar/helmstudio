@@ -5,8 +5,8 @@
 Owner, 2026-12-06: "plan integration with magic". Plan 59 (code shots) said "Create first, then Magic": Create is built
 and merged into alpha.11; this is the Magic half.
 
-**Status:** Phase 1 built on branch feat/magic-code (API 1.138, 2026-12-06): contract, studio, any even size; phases
-2–4 to come. Release row 19 on alpha.11. Board: [MagicCodeShots](../mock/MagicCodeShots.dc.html) (approved by the owner
+**Status:** Phases 1–3 built on branch feat/magic-code (API 1.138, 2026-12-06): contract, studio, any even size; the
+web (Code shots on the board); the Assistant and helm mcp. Phase 4 (close) to come. Release row 19 on alpha.11. Board: [MagicCodeShots](../mock/MagicCodeShots.dc.html) (approved by the owner
 2026-12-06: "approved"). Open points answered by the owner (Decided by the owner).
 
 ## The feature
@@ -334,3 +334,46 @@ Phase 1 review fixes, 2026-12-06 (same go-ahead; review of d64bb7f0 and b8f15835
     Run's and the plan's refusal until phase 2's greyed reasons need it.
 12. **A re-render or Change… on the board sends the block's options and texts only** (nit 12): one the block no longer
     has is the style's default, not the take's (`CodeEdit.Block`, internal). Replaces call 6.
+
+Phases 2 and 3, 2026-12-06 (same go-ahead: "approved", then "yes" to "Merge the style picker into alpha.11 and start
+building plan 60?"):
+
+1. **The shared style form** is `components/create/code-form.tsx`: OptionControl, CodeOptions (tiles and the rules'
+   red lines), CodeTexts (a line, or Rows of credits), CustomSize. Create's Inspector and Edit code shot use
+   CodeOptions and CodeTexts (Edit's copy of both is gone); Magic uses CodeTexts, the rules and CustomSize. Magic's
+   options are foot chips whose popups are the choices themselves (an enum's rows, Off · On, a number): a Tile in a
+   chip's popup would be a popup in a popup.
+2. **request.code holds only what the user set**: opening a block writes no defaults (the render hash reads options
+   and texts as written, so a default written on open would make the take out of date).
+3. **Add**: Code is a chip under Video (beside "Start from … last frame"), not a ninth tile (the kind grid stays 4 × 2).
+   It adds the block as a draft named "Code N" and opens its dialog; the style is the list's first until picked.
+4. **Model** in the dialog lists every video model; picking another drops request.code (studio's 422 otherwise).
+5. **Length** is read-only "5.0 s · 120 f": a video block has no tail (magic.Tail is music and sound only), so the
+   board's "renders 5.5 s · 0.5 s tail" does not apply.
+6. **Advanced** shows Writer · Assistant, read-only: MagicCode has no writer; a board's code shots use the Assistant's
+   model.
+7. **Fix…** in the menu (and the side panel) opens the dialog, where the change line is at the wait; a failed write
+   that kept its page shows the Fix line in the dialog's left pane; Retry is Run.
+8. **Change…** (block menu) and the take's **Edit code shot…** open a small Change dialog: one line, the token guess
+   from the board route's plan, Change. **Re-render…** posts the take route with nothing (a board re-render, 0
+   tokens). The shared Edit dialog is not used on a board (its options, texts and size are 422 there); the board's
+   take menu has its own three rows with the same ids.
+9. **The Run card** says the Code shots under the ask line: "Code 3 · write ≈ 7 min · 270k tokens · 1 waits for a
+   writer". The board's "Writers 2 of 4 free" is left out: the plan says who waits, not how many slots are free (a
+   plan field when wanted). The Run board key's title adds the tokens ("About 19 min on mac-studio and 270k tokens").
+10. **Style ›**: the quick picks (the chosen one, your recent ones, the list), then "All N…" (the dialog). A pick
+    starts from the style's own options, texts and inputs (Create's).
+11. **Estimates keep studio's reason**: a block the plan can't run keeps its `reason`; a Code shot's Run (dialog,
+    menu) is greyed with it ("Pick a style", "No render runner", "Under 2 s").
+12. **Generate from board** with the frame's `shot_model` Code gives the shot the picker's first style.
+13. **The input picks** are pick tiles; a click lists the board's picks of the input's kind (pictures: assets, shots'
+    first and last frames, stills' and frames' takes; a video: shots; audio: lines, cues, sounds) and None.
+14. **The Assistant's card**: run_blocks' magic_run card adds Code, Tokens and Writers rows from the plan
+    (pipelines `code_rows`); no new tools. The director skill and the code pack's guide say how to make, run, wait at
+    the stills and Change… a board's code shot.
+15. **Edit code shot** (Create, Gallery) keeps its six size buttons; a take of a custom size shows none pressed and
+    keeps its size. Create's Size chip has the six and Custom.
+16. **The Run key keeps the saved request's cost while the dialog edits it** (style, size and length set it; a fair
+    guess until Run saves and the plan is asked again); studio's reason shows only for the saved request.
+17. **Greyed menu rows say why on the right** (Change… and Download code "No code take", Fix… "Not waiting", Upscale…
+    "Change size"), as every Magic menu row.

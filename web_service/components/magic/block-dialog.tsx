@@ -70,6 +70,8 @@ import {
   type Kinds,
 } from "@/lib/magic-standard";
 import { refLimit, refsAddon } from "@/lib/magic-refs";
+import { codeRunOf, isCodeBlock } from "@/lib/magic-code";
+import { CodeRequest, type CodeParts } from "@/components/magic/code-dialog";
 import { Range } from "@/components/range";
 import { FitTiles, RateLine, TimeSeg } from "@/components/fit";
 
@@ -114,7 +116,13 @@ export function BlockDialog({
 export function KindTitle({ block: b }: { block: Pick<Block, "kind" | "name" | "request"> }) {
   return (
     <span className="mg-title flex items-center gap-2">
-      <span className={`kb k-${b.kind}`}>{b.request.turns ? "Dialogue" : KIND_NAME[b.kind]}</span>
+      {isCodeBlock(b) ? (
+        <span className={`kb k-${b.kind} cs-kb`} title="Video · Code">
+          {"</>"}
+        </span>
+      ) : (
+        <span className={`kb k-${b.kind}`}>{b.request.turns ? "Dialogue" : KIND_NAME[b.kind]}</span>
+      )}
       {b.name}
     </span>
   );
@@ -389,7 +397,7 @@ function blockChips(a: Act, b: Block): Record<string, ReqChip> {
       ),
     };
   }
-  if (b.kind === "video" && !b.request.turns) {
+  if (b.kind === "video" && !b.request.turns && !isCodeBlock(b)) {
     // API 1.124 (Upscale frame 4D): Board's (on or off), On (its own, from the board's or 480 · 3B), Off (never)
     const board = a.doc.target.draft;
     const v = !b.draft ? "board" : "off" in b.draft ? "off" : "on";
@@ -416,7 +424,7 @@ function blockChips(a: Act, b: Block): Record<string, ReqChip> {
     };
   }
   // API 1.115 (SoundAndDisable 1b, 1c): a shot's own sound
-  if (b.kind === "video" && t) {
+  if (b.kind === "video" && t && !isCodeBlock(b)) {
     const has = takeHasAudio(t);
     out.sound = {
       label: "Sound",
@@ -570,7 +578,14 @@ function Body({
   const ownOff = blockOff(b) || !lane;
   const reason = a.runOff ?? limit ?? (down ? DOWN_KEY : why?.line);
 
-  const layout = ({ top, left, chips }: RequestParts) => {
+  const layout = ({
+    top,
+    left,
+    chips,
+    stage: own,
+    foot,
+    run,
+  }: RequestParts & Partial<CodeParts>) => {
     const all: Partial<Record<string, ReqChip>> = { ...chips, ...blockChips(a, b) };
     const tools = (
       <>
@@ -582,6 +597,8 @@ function Body({
           b={b}
           takes={a.takes}
           step={a.step?.(b.id)}
+          code={isCodeBlock(b) && a.runs ? codeRunOf(a.runs, b.id)?.code : undefined}
+          rerender={isCodeBlock(b) && a.rerender?.(b.id)}
           onStop={a.stop && (() => a.stop!([b.id]))}
         />
         {/* API 1.115: an off block (or its lane) says so with Turn on */}
@@ -645,7 +662,7 @@ function Body({
       <Modal
         open
         onClose={onClose}
-        title={`${KIND_NAME[b.kind]} · ${b.name}`}
+        title={`${isCodeBlock(b) ? "Code" : KIND_NAME[b.kind]} · ${b.name}`}
         heading={<KindTitle block={b} />}
         tools={tools}
         width="bdlg w-[min(96vw,1328px)] md:h-[min(92vh,820px)] open:flex open:flex-col"
@@ -656,7 +673,9 @@ function Body({
               {left}
             </section>
             <section className="pane" aria-label="Takes">
-              <Stage b={b} t={stage} n={n(picked)} cls="max-h-[min(430px,46vh)] shrink-0" />
+              {own ?? (
+                <Stage b={b} t={stage} n={n(picked)} cls="max-h-[min(430px,46vh)] shrink-0" />
+              )}
               {stage && (
                 <span className="tl">
                   Take {n(picked)}
@@ -772,48 +791,85 @@ function Body({
               </div>
             </section>
           </div>
-          <div className="bb">
-            {ORDER.map((k) => {
-              const c = all[k];
-              return (
-                c && (
-                  <ChipPop key={k} label={c.label} value={c.value} off={c.off} width={c.width}>
-                    {c.body}
-                  </ChipPop>
-                )
-              );
-            })}
-            <span className="grow" />
-            {form && (
-              <>
-                <EstimateLine
-                  est={changed ? undefined : estimate}
-                  model={model}
-                  block={{ ...b, request: req }}
-                  doc={d}
-                  variant={variant}
-                  addon={refsAddon(model, req)}
-                />
+          {foot ?? (
+            <div className="bb">
+              {/* a Code shot's options and Stills first (API 1.138) go before Advanced */}
+              {[
+                ...ORDER.filter((k) => k !== "advanced"),
+                ...Object.keys(all).filter((k) => !ORDER.includes(k)),
+                "advanced",
+              ].map((k) => {
+                const c = all[k];
+                if (c?.toggle)
+                  return (
+                    <span key={k} className="cp tg">
+                      <span className="cl">{c.label}</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={c.toggle.on}
+                        aria-label={c.label}
+                        className="dk-tog"
+                        onClick={() => c.toggle!.set(!c.toggle!.on)}
+                      />
+                    </span>
+                  );
+                return (
+                  c && (
+                    <ChipPop key={k} label={c.label} value={c.value} off={c.off} width={c.width}>
+                      {c.body}
+                    </ChipPop>
+                  )
+                );
+              })}
+              <span className="grow" />
+              {form && run && (
                 <button
                   type="button"
                   className="key flex h-11 shrink-0 flex-col items-center justify-center rounded-xl px-4 text-[13px] leading-4"
-                  disabled={!!a.runOff || !model || !!why || down || !!limit}
-                  title={reason}
+                  disabled={!!a.runOff || !!why || down || !!run.off}
+                  title={run.off ?? reason}
                   onClick={generate}
                 >
-                  Run
-                  {down || (why && model) ? (
-                    <small className="font-normal opacity-75">{down ? DOWN_KEY : why!.key}</small>
-                  ) : (
-                    /* "≈ 1:50" from your own recent runs (MagicBoard frame 3) */
-                    seconds != null && (
-                      <small className="font-normal opacity-75">{estText(seconds, true)}</small>
-                    )
+                  {run.label}
+                  {(down || why || run.line) && (
+                    <small className="font-normal opacity-75">
+                      {down ? DOWN_KEY : why ? why.key : run.line}
+                    </small>
                   )}
                 </button>
-              </>
-            )}
-          </div>
+              )}
+              {form && !run && (
+                <>
+                  <EstimateLine
+                    est={changed ? undefined : estimate}
+                    model={model}
+                    block={{ ...b, request: req }}
+                    doc={d}
+                    variant={variant}
+                    addon={refsAddon(model, req)}
+                  />
+                  <button
+                    type="button"
+                    className="key flex h-11 shrink-0 flex-col items-center justify-center rounded-xl px-4 text-[13px] leading-4"
+                    disabled={!!a.runOff || !model || !!why || down || !!limit}
+                    title={reason}
+                    onClick={generate}
+                  >
+                    Run
+                    {down || (why && model) ? (
+                      <small className="font-normal opacity-75">{down ? DOWN_KEY : why!.key}</small>
+                    ) : (
+                      /* "≈ 1:50" from your own recent runs (MagicBoard frame 3) */
+                      seconds != null && (
+                        <small className="font-normal opacity-75">{estText(seconds, true)}</small>
+                      )
+                    )}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
       </Modal>
     );
@@ -829,6 +885,31 @@ function Body({
       ),
       chips: {},
     });
+  // API 1.138 (plan 60): a Code shot's own parts (MagicCodeShots frames 2 and 3)
+  if (isCodeBlock({ ...b, request: req }))
+    return (
+      <CodeRequest
+        act={a}
+        doc={d}
+        block={b}
+        kinds={kinds}
+        request={req}
+        onChange={setReq}
+        runs={runs}
+        estimate={estimate}
+        changed={changed}
+        runOn={!!a.gallery}
+        onEditLook={
+          a.look
+            ? () => {
+                onClose();
+                a.look?.(undefined, b.id);
+              }
+            : undefined
+        }
+        slots={layout}
+      />
+    );
   return (
     <RequestForm
       doc={d}

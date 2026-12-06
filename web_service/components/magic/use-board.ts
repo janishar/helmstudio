@@ -59,6 +59,10 @@ export type Board = {
   madeAt: Record<string, MadeAt>;
   /** API 1.124: the running step of each Draft, then upscale pair (studio's status) */
   steps: Record<string, "draft" | "upscale">;
+  /** API 1.138: Code shots out of date by options, texts, length or canvas alone: Run re-renders (0 tokens) */
+  rerender: Record<string, true>;
+  /** API 1.138: Change… on a Code shot (MagicCodeEdit): its plan (plan: true), else the new run's id */
+  codeEdit: (block: string, body: S<"MagicCodeEdit">) => Promise<S<"RunPlan"> | string>;
   undo: () => void;
   redo: () => void;
   /** runs blocks (or `stale`: every block not done): how many asked for (-1: stale) */
@@ -310,7 +314,14 @@ export function useApiBoard():
         if (gone) return;
         const m: Record<string, Estimate> = {};
         for (const b of p.blocks)
-          if (!b.reason) m[b.block] = { seconds: b.seconds, host: b.host, source: b.source };
+          m[b.block] = b.reason
+            ? { seconds: null, host: null, source: "unknown", reason: b.reason }
+            : {
+                seconds: b.seconds,
+                host: b.host,
+                source: b.source,
+                ...(b.code && { code: b.code }),
+              };
         setEstimates(m);
       },
       () => undefined,
@@ -422,6 +433,24 @@ export function useApiBoard():
     steps: Object.fromEntries(
       Object.entries(wire.status ?? {}).flatMap(([b, st]) => (st.step ? [[b, st.step]] : [])),
     ),
+    rerender: Object.fromEntries(
+      Object.entries(wire.status ?? {}).flatMap(([b, st]) => (st.rerender ? [[b, true]] : [])),
+    ),
+    codeEdit: async (block, body) => {
+      const r = await ok(
+        api.POST("/v1/studio/magic/boards/{board_id}/blocks/{block}/code-edit", {
+          params: { path: { board_id: id, block } },
+          headers: web,
+          body,
+        }),
+      );
+      if (body.plan) return r as S<"RunPlan">;
+      const st = r as S<"MagicRunStarted">;
+      if (current.current === id) show(st.board);
+      const s = st.started.find((x) => x.block === block);
+      if (!s) throw new Error(st.skipped[0]?.reason ?? "Change… did not start.");
+      return s.run_id;
+    },
     // nothing to go to is nothing to do (a key press)
     undo: () =>
       (wire.can_undo || pending.current > 0) &&
@@ -480,7 +509,9 @@ export function useApiBoard():
               headers: web,
               body: {
                 revision: rev.current,
-                panels: panels?.length ? panels.map((panel) => ({ block: frame, panel })) : [{ block: frame }],
+                panels: panels?.length
+                  ? panels.map((panel) => ({ block: frame, panel }))
+                  : [{ block: frame }],
                 ...(look ? { look } : {}),
               },
             }),

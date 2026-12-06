@@ -38,6 +38,29 @@ def _short(text: str, n: int = 300) -> str:
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
+def tokens_text(n: int) -> str:
+    """`90k`, `1.2M`, `800` (the web's tokensText)."""
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.1f}".rstrip("0").rstrip(".") + "M"
+    return f"{round(n / 1000)}k" if n >= 1000 else str(n)
+
+
+def code_rows(plan: dict, blocks: list | None) -> list[dict]:
+    """API 1.138 (plan 60, MagicCodeShots frame 5): a run_blocks card's Code shots beside the GPU time: how many and
+    their writing time, their tokens (shown, never asked on) and how many wait for a writer; none without one."""
+    code = [b for b in plan.get("blocks") or [] if b.get("code") and not b.get("reason")
+            and (blocks is None or b["block"] in blocks)]  # fmt: skip
+    if not code:
+        return []
+    write = sum(b["code"].get("write_s") or 0 for b in code)
+    rows = [{"label": "Code", "value": f"{len(code)} · write {secs_text(write)}"},
+            {"label": "Tokens", "value": tokens_text(sum(b["code"].get("tokens") or 0 for b in code))}]  # fmt: skip
+    if plan.get("writers_busy"):
+        n = plan["writers_busy"]
+        rows.append({"label": "Writers", "value": f"{n} wait{'s' * (n == 1)} for a writer"})
+    return rows
+
+
 def magic_card(c: dict, p: dict) -> dict:
     """The card of a Magic card tool's preview, and the lines of what already started: {card, lines}."""
     a, base = c["args"], {"id": c["id"], "state": "waiting"}
@@ -111,8 +134,11 @@ def magic_card(c: dict, p: dict) -> dict:
             "edit_code_shot": "Code shot",
         }
         verb = verbs.get(c["name"], "Run")
+        rows = [{"label": "Runs", "value": _short(run)}]
+        if c["name"] == "run_blocks":
+            rows += code_rows(plan, rest.get("blocks"))
         return {"card": base | {"kind": "magic_run", "title": _short(f"{verb} {rest['ask_text']}?", 120),
-                                "rows": [{"label": "Runs", "value": _short(run)}], "note": _short(why),
+                                "rows": rows, "note": _short(why),
                                 "tags": ["uses the GPU"]}, "lines": lines, "ran": ran}  # fmt: skip
     plan = p["plan"]  # send_to_timeline
     rows = [{"label": "Name", "value": _short(plan["name"])}]

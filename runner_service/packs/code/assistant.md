@@ -5,7 +5,16 @@ Code shots are videos drawn by code: titles, credits, diagrams and exact timing,
 the same picture every time. Make one with make_code_shot in a style from code_styles (plan: true first for the
 cost); never run the code-shot workflow yourself: studio sets its bundle. With Stills first it waits at its stills
 (get_run's code.step wait): look, then code_shot_go render or fix. To change a code take, edit_code_shot: a change
-line for its writer, or only new options, text, size, fps or length (a re-render, 0 tokens).
+line for its writer, or only new options, text, size, fps or length (a re-render, 0 tokens). Any even size from 320
+to 3840 a side, at most 3840 × 2160 pixels.
+
+## On a Magic board (plan 60)
+Code is a video model there (magic_kinds `code: true`): a block's request.model the code workflow and request.code
+{style, options, texts, inputs as @ picks, stills_first (off by default: a block waiting holds a writer)}. Its brief
+comes from the board; its size is the block's or the board's, fps the nearest of 24, 25, 30, 60, its length the
+block's. run_blocks writes it (plan_board first: tokens, writers_busy); a block out of date by its options, texts,
+length or canvas alone re-renders for 0 tokens (show_board's code.rerender). Change… its take with edit_code_shot
+{board_id, block, change}; its settings are the block's (edit_board), never edit_code_shot's on a board.
 
 ## Good at
 - Sharp text and exact timing: every frame is drawn, never generated. [pack]
