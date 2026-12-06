@@ -180,11 +180,13 @@ def input_name(path: str) -> str:
     return Path(path).name.split(".")[0]
 
 
-def cut_frames(ctx, manifest: dict, site: Path, tmp: Path, w: int, h: int, fps: int, seconds: float) -> None:
+def cut_frames(ctx, manifest: dict, site: Path, tmp: Path, w: int, h: int, fps: int, seconds: float) -> Path | None:
     """Each video input's frames at the shot's fps under site/<path>/<n>.jpg (n from 0), at most the shot's width,
     for the shot's length. The free disk must hold them at the shot's size (half a byte a pixel, a generous JPEG)
-    plus 1 GB.
+    plus 1 GB. Returns the first video input with sound, kept on disk: the shot's own sound (alpha.11 row 20, Code
+    shots: sound); the others are deleted.
     ponytail: every frame up front (the manifest's `needs` is not read); per chunk if a long 4K input fills disks."""
+    bed = None
     for i in (x for x in manifest["inputs"] if x["kind"] == "video"):
         src = tmp / f"in-{input_name(i['path'])}"
         ctx.progress(1, 1, "fetching a video input", "render")
@@ -200,9 +202,18 @@ def cut_frames(ctx, manifest: dict, site: Path, tmp: Path, w: int, h: int, fps: 
         r = subprocess.run([media.FFMPEG, "-nostdin", "-v", "error", "-i", str(src), "-t", f"{seconds:.3f}", "-vf",
                             f"fps={fps},scale='min({w},iw)':-2", "-q:v", "3", "-start_number", "0",
                             str(out / "%d.jpg")], check=False, capture_output=True, text=True, timeout=3600)  # fmt: skip
-        src.unlink(missing_ok=True)
         if r.returncode:
+            src.unlink(missing_ok=True)
             raise RunError(f"{ctx.node}: Video input: {(r.stderr.strip().splitlines() or ['ffmpeg failed'])[-1][:160]}")
+        try:
+            sound = bed is None and media.probe(src)["audio"] is not None
+        except media.MediaError:
+            sound = False
+        if sound:
+            bed = src
+        else:
+            src.unlink(missing_ok=True)
+    return bed
 
 
 def render(ctx, params: dict, inputs: dict) -> dict:
@@ -230,7 +241,7 @@ def render(ctx, params: dict, inputs: dict) -> dict:
             # as the workspace wrote it: name → path (a video's: its frames' folder)
             "inputs": {input_name(i["path"]): i["path"] for i in manifest["inputs"]}}  # fmt: skip
     (site / "helm.json").write_text(json.dumps(helm))
-    cut_frames(ctx, manifest, site, tmp, w, h, fps, seconds)
+    bed = cut_frames(ctx, manifest, site, tmp, w, h, fps, seconds)
     n = workers(dim, mp, ctx.budget_gb)
     ranges = chunks.plan(frames, fps, n)
     fingerprint = hashlib.sha256(json.dumps([got[1], helm, [len(r) for r in ranges], ENCODER]).encode()).hexdigest()
@@ -245,7 +256,9 @@ def render(ctx, params: dict, inputs: dict) -> dict:
     music = params["music"][0]["audio"]["data"] if params["music"] else None
     scale = seconds / manifest["duration_s"] if manifest.get("duration_s") else 1.0
     effects = chunks.cue_effects(params.get("effects") or [], manifest.get("events") or [], scale)
-    shot = chunks.mux(shot, music, seconds, tmp, effects)
+    shot = chunks.mux(shot, music, seconds, tmp, effects, bed)
+    if bed:
+        bed.unlink(missing_ok=True)
     ch.drop()
     shutil.rmtree(site, ignore_errors=True)
     (tmp / "bundle.zip").unlink(missing_ok=True)

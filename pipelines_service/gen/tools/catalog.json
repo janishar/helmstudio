@@ -1564,8 +1564,8 @@
       }
     },
     "make_code_shot": {
-      "description": "Make a code shot: video drawn by code, for titles, credits, text, diagrams and exact timing (a video model for real footage), in a style from code_styles. Stills first waits at code.step wait (get_run): code_shot_go. plan: true first; past your limit the card asks.",
-      "mcp_description": "Make a code shot (a video drawn by code: titles, credits, text, diagrams, exact timing) in a style from code_styles: plan: true answers the cost (RunPlan.code); else the held run (wait_run; with stills_first it waits at code.step wait: code_shot_go render or fix).",
+      "description": "Make a code shot: video drawn by code (not footage): titles, credits, diagrams, fillers, overlays. Style: a prebuilt one from code_styles that fits, else free; overlay on a clip: free, the clip as inputs.under, no length_s. Stills first waits at code.step wait: code_shot_go. plan: true first.",
+      "mcp_description": "Make a code shot (video drawn by code: titles, diagrams, fillers, overlays): a prebuilt style from code_styles that fits, else free; overlay on a clip: free, the clip as inputs.under, no length_s. plan: true answers the cost; else the held run (wait_run; stills_first waits at wait: code_shot_go).",
       "surfaces": [
         "assistant",
         "mcp"
@@ -1674,7 +1674,7 @@
             "type": "number",
             "minimum": 2,
             "maximum": 1200,
-            "description": "seconds, default 10"
+            "description": "seconds; absent: a video input's length (free's under), else 10"
           },
           "stills_first": {
             "type": "boolean",

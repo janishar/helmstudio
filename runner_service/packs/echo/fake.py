@@ -513,18 +513,33 @@ def upscale(ctx, params: dict, inputs: dict) -> dict:
                       "stream": mp4.stream(w, h, fps)}}  # fmt: skip
 
 
-def cues(ctx, bundle: str, tmp) -> list:
-    """The page's cues from the manifest beside the bundle (plan 59 phase 6), as the real render reads them from the
-    bundle; none when it can't be read."""
+def code_manifest(ctx, bundle: str, tmp) -> dict:
+    """The manifest beside the bundle, as the real render reads it from the bundle; {} when it can't be read."""
     if not bundle.endswith("/bundle.zip"):
-        return []
+        return {}
     try:
         got = ctx._call(
             ctx.store.download(bundle[: -len("bundle.zip")] + "manifest.json", tmp / "manifest.json", 1 << 20)
         )
-        return json.loads((tmp / "manifest.json").read_text()).get("events") or [] if got else []
-    except Exception:  # noqa: BLE001  (a fake: no cues)
-        return []
+        return json.loads((tmp / "manifest.json").read_text()) if got else {}
+    except Exception:  # noqa: BLE001  (a fake: none)
+        return {}
+
+
+def code_bed(ctx, manifest: dict, tmp) -> Path | None:
+    """The first video input's file when it has sound (alpha.11 row 20: the shot keeps it, as the real render)."""
+    for i in manifest.get("inputs") or []:
+        if i.get("kind") == "video" and str(i.get("key", "")).startswith(f"u/{ctx.owner}/code/"):
+            src = tmp / "bed.in"
+            try:
+                sound = ctx._call(ctx.store.download(i["key"], src, 1 << 30)) and media.probe(src)["audio"] is not None
+            except Exception:  # noqa: BLE001  (a fake: no bed)
+                sound = False
+            if sound:
+                return src
+            src.unlink(missing_ok=True)
+            return None
+    return None
 
 
 # a code render made to fail once (contract tests write <run_id> holding the chunk's number; the fake reads and removes it)
@@ -535,8 +550,9 @@ def code(ctx, params: dict, inputs: dict) -> dict:
     """The fake code render (API 1.136, contracts/README.md "Code shots"; workflow echo-code): a test-pattern clip at
     the size, fps and length asked, drawn by ffmpeg in two chunks (two fake workers) through the real chunk store
     (core.chunks: kept under the run's code/ prefix, resumed by a later attempt, joined by stream copy); the music
-    muxed as the real one does. `fail_chunk` k > 0 fails chunk k; so does a file /tmp/echo-code-fail/<run_id> holding
-    k, once (it is removed): a code shot's render made to fail, then retried (plan 59 phase 4's contract test)."""
+    and a video input's own sound muxed as the real one does. `fail_chunk` k > 0 fails chunk k; so does a file
+    /tmp/echo-code-fail/<run_id> holding k, once (it is removed): a code shot's render made to fail, then retried
+    (plan 59 phase 4's contract test)."""
     import hashlib
     import subprocess
 
@@ -559,16 +575,19 @@ def code(ctx, params: dict, inputs: dict) -> dict:
         r = ranges[k - 1]
         cmd = [media.FFMPEG or "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={w}x{h}:r={fps}",
                "-vf", f"trim=start_frame={r.start}:end_frame={r.stop},setpts=PTS-STARTPTS",
-               *chunks.x264(fps, w, h), str(ch.file(k))]  # fmt: skip
+               # cfr: ffmpeg 7.1 drops a frame of some chunks without it (36-73 at 24 fps came out 36 frames)
+               "-fps_mode", "cfr", "-r", str(fps), *chunks.x264(fps, w, h), str(ch.file(k))]  # fmt: skip
         done = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=600)
         if done.returncode:
             raise RunError(f"{ctx.node}: Chunk {k} failed: {media.last_line(done.stderr)}")
         ch.store(k)
     shot = ch.join(tmp / "shot.mp4")
     music = params["music"][0]["audio"]["data"] if params["music"] else None
-    effects = chunks.cue_effects(
-        params.get("effects") or [], cues(ctx, params["bundle"], tmp) if params.get("effects") else []
-    )
-    shot = chunks.mux(shot, music, frames / fps, tmp, effects)
+    manifest = code_manifest(ctx, params["bundle"], tmp)
+    effects = chunks.cue_effects(params.get("effects") or [], manifest.get("events") or [])
+    bed = code_bed(ctx, manifest, tmp)
+    shot = chunks.mux(shot, music, frames / fps, tmp, effects, bed)
+    if bed:
+        bed.unlink(missing_ok=True)
     ch.drop()
     return {"video": chunks.video_value(shot, ch)}

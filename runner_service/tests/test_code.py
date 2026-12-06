@@ -385,3 +385,48 @@ def test_a_missing_video_input_fails_the_run(tmp_path):
                                 "key": f"u/{OWNER}/code/{RUN}/in/gone.mp4"}])  # fmt: skip
     with pytest.raises(RunError, match="No video input at its key"):
         code.cut_frames(Ctx(), m, tmp_path / "site", tmp_path, 320, 180, 24, 2.0)
+
+
+def clip_with_tone(tmp: Path, seconds: float, freq: int = 440) -> Path:
+    """A small clip with a sine on its sound (the Under clip of a Free shot, alpha.11 row 20)."""
+    out = tmp / f"under-{freq}.mp4"
+    subprocess.run([media.FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24", "-f",
+                    "lavfi", "-i", f"sine=f={freq}:d={seconds}", "-t", f"{seconds}", "-pix_fmt", "yuv420p", "-c:a",
+                    "aac", str(out)], check=True)  # fmt: skip
+    return out
+
+
+def test_a_video_inputs_own_sound_is_kept_and_the_silent_one_dropped(tmp_path):
+    """The first video input with sound comes back on disk (the shot's own sound); one without sound is deleted."""
+    ctx = Ctx()
+    loud, quiet = clip_with_tone(tmp_path, 2.0), tmp_path / "quiet.mp4"
+    subprocess.run([media.FFMPEG, "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24", "-t", "2",
+                    "-pix_fmt", "yuv420p", str(quiet)], check=True)  # fmt: skip
+    ins = []
+    for name, f in (("a", quiet), ("under", loud)):
+        key = f"u/{OWNER}/code/{RUN}/in/{name}.mp4"
+        ctx._call(ctx.store.put(key, f.read_bytes(), "video/mp4"))
+        ins.append(
+            {"take_id": "1b4e28ba-2fa1-41d2-883f-0016d3cca427", "path": f"inputs/{name}", "kind": "video", "key": key}
+        )
+    bed = code.cut_frames(ctx, manifest(PAGE, inputs=ins), tmp_path / "site", tmp_path, 320, 180, 24, 2.0)
+    assert bed == tmp_path / "in-under" and bed.is_file() and not (tmp_path / "in-a").exists()
+
+
+def test_the_bed_plays_under_with_the_music_at_half_over_it(tmp_path):
+    """No music: the bed alone, padded with silence past its end. With music: both heard, the music at half."""
+    clip = Path(echo(Ctx())["video"]["path"])  # 4 s, silent
+    bed = clip_with_tone(tmp_path, 2.0, 880)
+    a = pcm(chunks.mux(clip, None, 4.0, tmp_path, [], bed))
+    assert abs(len(a) / 48000 - 4.0) < 0.05 and rms(a, 0.3, 1.7) > 0.05 and rms(a, 2.3, 3.8) < 0.002
+    both = pcm(chunks.mux(clip, tone(4.0, tmp_path), 4.0, tmp_path, [], bed))
+    alone = pcm(chunks.mux(clip, tone(4.0, tmp_path), 4.0, tmp_path, []))
+    assert rms(both, 0.3, 1.7) > rms(both, 2.3, 3.8) > 0.02  # the bed's tone over the half music
+    assert abs(rms(both, 2.3, 3.8) - rms(alone, 2.3, 3.8) * 0.5) < 0.01  # music at half under a bed
+    assert bed.is_file()  # mux leaves the bed; the render deletes it
+
+
+def test_echo_code_makes_every_frame_of_an_odd_length():
+    """73 frames in two chunks (37 and 36): every frame there (a free shot over a 73-frame echo clip)."""
+    v = echo(Ctx(), frames=73)["video"]
+    assert v["frames"] == 73

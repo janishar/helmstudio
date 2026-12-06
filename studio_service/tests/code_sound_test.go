@@ -29,20 +29,13 @@ func (e *env) codePacked(id string) message.CodeWrite {
 	var w message.CodeWrite
 	sent, _ := e.codeSent()
 	_ = json.Unmarshal(sent["cmd.code.write "+id].Data, &w)
-	var pack struct {
-		Styles []struct {
-			Options []map[string]any `json:"options"`
-		} `json:"styles"`
-	}
-	raw, _ := os.ReadFile("../../plugins/code-styles/plugin.json")
-	_ = json.Unmarshal(raw, &pack)
 	inputs := []map[string]any{}
 	for _, in := range w.Inputs {
 		inputs = append(inputs, map[string]any{"take_id": in.TakeID, "path": "inputs/" + in.Name + ".wav", "kind": in.Kind})
 	}
 	manifest, _ := json.Marshal(map[string]any{"format": 1, "entry": "index.html", "width": w.Width, "height": w.Height,
 		"fps": w.FPS, "duration_s": w.DurationS, "dim": "2d", "seed": w.Seed, "style": w.Style, "writer": w.Writer,
-		"libs": []any{}, "files": []any{}, "inputs": inputs, "options": w.Options, "options_schema": pack.Styles[0].Options,
+		"libs": []any{}, "files": []any{}, "inputs": inputs, "options": w.Options, "options_schema": builtInOptions(e.t, "cutline"),
 		"texts": w.Texts})
 	_ = e.store.Put(context.Background(), prefix+"manifest.json", bytes.NewReader(manifest), int64(len(manifest)), "application/json")
 	_ = e.store.Put(context.Background(), prefix+"bundle.zip", strings.NewReader("PK"), 2, "application/zip")

@@ -6457,7 +6457,7 @@ components:
         width: {type: integer, enum: [1080, 1280, 1920, 2160, 3840], description: 'default 1920; with height one of the six sizes'}
         height: {type: integer, enum: [720, 1080, 1920, 2160, 3840], description: 'default 1080'}
         fps: {type: integer, enum: [24, 25, 30, 60], description: 'default 24'}
-        length_s: {type: number, minimum: 2, maximum: 1200, description: 'default 10'}
+        length_s: {type: number, minimum: 2, maximum: 1200, description: 'absent: the length of the first of the style''s video inputs given (Free''s Under; held to 2-1200 s; alpha.11 row 20), else 10'}
         stills_first: {type: boolean, description: 'wait at the stills for Render or Fix; absent: the style''s default, else on for 3D and shots over 20 s'}
         sound: {$ref: '#/components/schemas/CodeSound', description: 'plan 59 phase 6: music (and effects) from our models after it is written; absent: off'}
         writer: {$ref: '#/components/schemas/CodeWriter', description: 'absent: the Assistant''s model'}

@@ -483,7 +483,7 @@ type codeShotPlan struct {
 
 // planCodeShot checks a CodeShot against the style that is on and the writer: the run's inputs and its write
 // message (inputs and ids filled by the caller).
-func (s *Service) planCodeShot(ctx context.Context, tx pgx.Tx, body *dto.CodeShot) (codeShotPlan, error) {
+func (s *Service) planCodeShot(ctx context.Context, tx pgx.Tx, ownerID string, body *dto.CodeShot) (codeShotPlan, error) {
 	var out codeShotPlan
 	styles, err := onCodeStyles(ctx, tx)
 	if err != nil {
@@ -509,6 +509,13 @@ func (s *Service) planCodeShot(ctx context.Context, tx pgx.Tx, body *dto.CodeSho
 		return out, err
 	}
 	w, h, fps := cmp.Or(deref(body.Width), 1920), cmp.Or(deref(body.Height), 1080), cmp.Or(deref(body.FPS), 24)
+	if body.LengthS == nil { // alpha.11 row 20: a video input's length (Free's Under), set on body for the caller's card
+		sec, err := videoInputSeconds(ctx, tx, ownerID, st, body.Inputs)
+		if err != nil {
+			return out, err
+		}
+		body.LengthS = sec
+	}
 	seconds := codeDefaultS
 	if body.LengthS != nil {
 		seconds = *body.LengthS
@@ -540,6 +547,28 @@ func (s *Service) planCodeShot(ctx context.Context, tx pgx.Tx, body *dto.CodeSho
 		StillsFirst: out.stillsFirst, Writer: &cw, Cues: out.sound != nil && len(out.sound.Effects) > 0,
 		Budget: message.CodeBudget{Tokens: codeBudget(out.seconds), Calls: codeCalls, Rounds: codeRounds}, Settings: &settings}
 	return out, nil
+}
+
+// videoInputSeconds is the length of the first of the style's video inputs given a video take of the owner's (2 to
+// 1200 s), nil when there is none; a take that is not one is refused later, when the inputs are copied.
+func videoInputSeconds(ctx context.Context, tx pgx.Tx, ownerID string, st codeStyle, takes map[string]string) (*float64, error) {
+	for _, in := range st.Inputs {
+		name, _ := in["name"].(string)
+		if in["accepts"] != "video" || !utility.IsUUID(takes[name]) {
+			continue
+		}
+		var sec *float64
+		err := tx.QueryRow(ctx, `SELECT (video->>'duration_s')::float8 FROM takes WHERE id = $1 AND owner_id = $2
+			AND kind = 'video' AND deleted_at IS NULL AND ready`, takes[name], ownerID).Scan(&sec)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && sec == nil) {
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		v := min(max(*sec, 2), 1200)
+		return &v, nil
+	}
+	return nil, nil
 }
 
 // stillsFirst is whether the writer shows stills before the render: asked, else the style's own rule (3D, or its
@@ -591,7 +620,7 @@ func (s *Service) CodeShot(ctx context.Context, caller common.Caller, body *dto.
 	var run *dto.Run
 	var copied []message.CodeInput // the inputs copied for the run: deleted when its transaction does not commit
 	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
-		p, err := s.planCodeShot(ctx, tx, body)
+		p, err := s.planCodeShot(ctx, tx, caller.ID, body)
 		if err != nil {
 			return err
 		}

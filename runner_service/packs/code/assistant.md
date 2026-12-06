@@ -1,11 +1,12 @@
 # Code shots: notes for the Assistant
 
 ## Card
-Code shots are videos drawn by code: titles, credits, diagrams and exact timing, up to 20 min at up to 4K 60 fps,
-the same picture every time. Make one with make_code_shot in a style from code_styles (plan: true first for the
-cost); never run the code-shot workflow yourself: studio sets its bundle. With Stills first it waits at its stills
-(get_run's code.step wait): look, then code_shot_go render or fix. To change a code take, edit_code_shot: a change
-line for its writer, or only new options, text, size, fps or length (a re-render, 0 tokens).
+Code shots are videos drawn by code: titles, credits, diagrams, fillers, overlays and exact timing, up to 20 min at
+up to 4K 60 fps. Make one with make_code_shot (plan: true first for the cost): a prebuilt style from code_styles when
+one fits, else free (any look from your prompt). An overlay on a clip: free with the clip as inputs.under and no
+length_s (the clip's length and sound kept). Never run the code-shot workflow yourself. With Stills first it waits
+at its stills (get_run's code.step wait): look, then code_shot_go render or fix. To change a code take,
+edit_code_shot: a change line for its writer, or only new options, text, size, fps or length (a re-render, 0 tokens).
 
 ## Good at
 - Sharp text and exact timing: every frame is drawn, never generated. [pack]

@@ -63,7 +63,7 @@ func TestCodeStylesPacks(t *testing.T) {
 	s.SetPluginDirs([]string{builtIn})
 	s.SetUserPluginDir(user)
 	got, _ := s.readManifests(context.Background())
-	if f := got["code-styles"]; f.Blocked != "" || f.M.Kind != "code-styles" || len(f.M.Styles) != 5 || f.M.Styles[0].Name != "cutline" {
+	if f := got["code-styles"]; f.Blocked != "" || f.M.Kind != "code-styles" || len(f.M.Styles) != 6 || f.M.Styles[0].Name != "free" {
 		t.Fatalf("the built-in pack: %+v", f)
 	}
 	for _, name := range []string{"linked", "stray", "extra", "no-thumb"} {
@@ -78,7 +78,7 @@ func TestCodeStylesPacks(t *testing.T) {
 			t.Fatalf("%s: %+v", name, f.Problem)
 		}
 	}
-	if f := got["mine"]; f.Blocked != "" || f.Origin != "yours" || len(f.M.Styles) != 5 {
+	if f := got["mine"]; f.Blocked != "" || f.Origin != "yours" || len(f.M.Styles) != 6 {
 		t.Fatalf("a folder pack of yours: %+v", f)
 	}
 }
@@ -149,7 +149,7 @@ func TestCodeStylesZipPacks(t *testing.T) {
 	got, _ := s.readManifests(context.Background())
 	for _, name := range []string{"zipped", "flat"} {
 		f := got[name]
-		if f.Blocked != "" || len(f.M.Styles) != 5 {
+		if f.Blocked != "" || len(f.M.Styles) != 6 {
 			t.Fatalf("%s: %+v %v", name, f.Problem, f.Blocked)
 		}
 		if _, err := os.Stat(filepath.Join(f.Dir, "styles", "brushtale", "fonts", "YujiBoku-Regular.ttf")); err != nil {
