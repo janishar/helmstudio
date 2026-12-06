@@ -9,7 +9,9 @@ Screens (navigate moves between them; actions after it in the same batch are dro
   (a workflow or pipeline run once per row, unattended), with review gates and the director chat (the user's own).
 - Gallery (/gallery): every take; search, filter, sort, star, rename, delete, save as element / look / pipeline.
 - Timeline (/timeline): sequences of clips; edit, new shot, take actions on a clip, new voice line, re-render,
-  export (an MP4 take; stream copy when every clip matches, else re-encode).
+  export (an MP4 take, a .mov for ProRes; stream copy when every clip matches, else re-encode). Export a sequence
+  with export_timeline and settings {preset: match, youtube_1080p, youtube_4k, reel (9:16 sequences only) or
+  prores_master, then any field to change}; plan_only first when the size matters. upscale and out are helm mcp only.
 - Magic (/magic, b: a board id): a film planned as lanes in time on a board: the Assets row (the board's own
   characters, props and places, @handle), a Storyboard lane of frames, Shots, Voice, Music and Sound lanes. Each
   block holds a standard request (one form per kind, any model of it) and its takes. Actions: select, openBlock,

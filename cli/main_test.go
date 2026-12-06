@@ -77,6 +77,9 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "video/mp4")
 		_, _ = w.Write(mp4)
 		return
+	case "GET /files/u/o1/media/j1/export.mov": // a ProRes export (API 1.140)
+		_, _ = w.Write([]byte("mov"))
+		return
 	case "GET /files/u/o1/runs/r1/0.png":
 		if r.URL.Query().Get("sig") != "ok" {
 			http.Error(w, `{"detail":"invalid link"}`, 403)
