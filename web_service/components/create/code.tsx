@@ -3,12 +3,11 @@
 // the style tiles, options, texts and Advanced in the Inspector; the inputs, prompt, chips and the Generate key with
 // its cost in the composer; the stills strip and, while Stills first waits, Fix and Render; Made with on a code take.
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { Code2, Download, Pencil, Plus, X } from "lucide-react";
 import { useUser } from "@/components/shell";
-import { hubHref } from "@/components/hub";
 import { ChipPop, Switch, Tile } from "@/components/create/form";
 import { GalleryPicker } from "@/components/gallery/picker";
+import { StylePicker } from "@/components/create/style-picker";
 import { useTakes } from "@/lib/take-cache";
 import { downloadCode, openTakeDialog } from "@/components/take/dialogs";
 import { api, message, ok, type S } from "@/lib/api";
@@ -50,21 +49,23 @@ type Take = S<"Take">;
 type Run = S<"Run">;
 type Param = S<"ParamSchema">;
 
-/** The styles that are on (GET /v1/studio/code/styles), once `on`; null while loading. */
+/** The styles that are on (GET /v1/studio/code/styles), once `on`; null while loading. `list` adds the packs and
+ * your recent styles (alpha.11 row 18); `reload` asks again (a pack turned on or off, Retry). */
 export function useCodeStyles(on: boolean) {
-  const [styles, setStyles] = useState<Style[] | null>(null);
+  const [list, setList] = useState<S<"CodeStyleList"> | null>(null);
   const [error, setError] = useState("");
+  const [asked, setAsked] = useState(0);
   useEffect(() => {
-    if (!on || styles) return;
+    if (!on) return;
     let stop = false;
     ok(api.GET("/v1/studio/code/styles"))
-      .then((r) => !stop && setStyles(r.styles))
+      .then((r) => !stop && (setList(r), setError("")))
       .catch((e) => !stop && setError(message(e)));
     return () => {
       stop = true;
     };
-  }, [on, styles]);
-  return { styles, error };
+  }, [on, asked]);
+  return { list, styles: list?.styles ?? null, error, reload: () => setAsked((n) => n + 1) };
 }
 
 /** A plan asked again 400 ms after its body settles (`post` answers it); `error` is studio's refusal in its words
@@ -126,30 +127,25 @@ export function CodeMark({ children = "Code" }: { children?: React.ReactNode }) 
   );
 }
 
-/** A style's tile (cs-st): its thumb with the 2D/3D badge, the name under it. */
-function StyleTile({ s, on, onPick }: { s: Style; on: boolean; onPick: () => void }) {
-  return (
-    <button type="button" className="cs-st" aria-pressed={on} title={s.for} onClick={onPick}>
-      <i>
-        {safeUrl(s.thumb_url) && <img src={safeUrl(s.thumb_url)} alt="" loading="lazy" />}
-        <u className={s.dim === "3d" ? "d3" : ""}>{s.dim === "3d" ? "3D" : "2D"}</u>
-      </i>
-      <b>{s.title}</b>
-    </button>
-  );
-}
-
 /** The Inspector of a code shot (frame 1): Made with on a code take (frame 4), Style, Options, Text, Advanced. */
 export function CodeInspector({
-  styles,
+  list,
+  stylesError,
+  reload,
   style,
+  offStyle,
   form,
   setForm,
   take,
   hostLabel,
 }: {
-  styles: Style[] | null;
+  /** the styles that are on, their packs and your recent ones */
+  list: S<"CodeStyleList"> | null;
+  stylesError: string;
+  reload: () => void;
   style?: Style;
+  /** the chosen style when its pack is off now */
+  offStyle?: Style;
   form: CodeForm;
   setForm: (f: CodeForm) => void;
   /** the shown take: Made with when it is a code shot */
@@ -162,34 +158,16 @@ export function CodeInspector({
   const rules = style ? optionRules(style, form) : [];
   return (
     <>
-      {take?.code && <MadeWith take={take} styles={styles} hostLabel={hostLabel} />}
-      <section className="flex flex-col gap-2" aria-label="Style">
-        <h2 className="heading flex items-center">
-          Style
-          <span className="grow" />
-          <span className="mono font-normal">{styles?.length ?? ""}</span>
-        </h2>
-        <div className="grid grid-cols-3 gap-2">
-          {styles?.map((s) => (
-            <StyleTile
-              key={styleId(s)}
-              s={s}
-              on={s === style}
-              // a new style starts from its own options and texts
-              onPick={() =>
-                s !== style &&
-                setForm({ ...form, style: styleId(s), options: {}, texts: {}, inputs: {} })
-              }
-            />
-          ))}
-          {admin && (
-            <Link className="cs-st more" href={hubHref("plugins")} title="Hub › Plugins">
-              <i>+ Styles</i>
-              <b>&nbsp;</b>
-            </Link>
-          )}
-        </div>
-      </section>
+      {take?.code && <MadeWith take={take} styles={list?.styles ?? null} hostLabel={hostLabel} />}
+      <StylePicker
+        list={list}
+        error={stylesError}
+        reload={reload}
+        chosen={style}
+        offStyle={offStyle}
+        // a new style starts from its own options and texts
+        onUse={(s) => setForm({ ...form, style: styleId(s), options: {}, texts: {}, inputs: {} })}
+      />
       {style && style.options.length > 0 && (
         <section className="flex flex-col gap-2" aria-label="Options">
           <h2 className="heading">Options</h2>

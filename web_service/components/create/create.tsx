@@ -88,6 +88,7 @@ import {
   lengthText,
   shotBody,
   styleOf,
+  styleId,
   type CodeForm,
 } from "@/lib/code";
 import { DeleteCard, SessionMenu, TileMenu, firstHint } from "@/components/create/sessions";
@@ -674,9 +675,22 @@ export function Create({
   const workflow = workflows?.find((w) => w.id === workflowId);
   // a code shot (plan 59 phase 3, docs/mock/CodeShots.dc.html): its own form, sent to POST /code/shots
   const code = isCode(workflow);
-  const { styles: codeStyles, error: codeStylesError } = useCodeStyles(code);
+  const {
+    list: codeList,
+    styles: codeStyles,
+    error: codeStylesError,
+    reload: reloadStyles,
+  } = useCodeStyles(code);
   const [codeForm, setCodeForm] = useState<CodeForm>(NEW_FORM);
   const codeStyle = styleOf(codeStyles, codeForm);
+  // the chosen style as last seen, while its pack is off (alpha.11 row 18, CodeShotStyles frame 5)
+  const [seenStyles, setSeenStyles] = useState<S<"CodeStyle">[]>([]);
+  if (codeStyles && codeStyles.some((s) => !seenStyles.includes(s)))
+    setSeenStyles([
+      ...seenStyles.filter((s) => !codeStyles.some((x) => styleId(x) === styleId(s))),
+      ...codeStyles,
+    ]);
+  const codeOff = codeStyle ? undefined : seenStyles.find((s) => styleId(s) === codeForm.style);
   const codePlan = useCodePlan(
     code && codeStyle ? shotBody(codeStyle, codeForm, null, true) : null,
   );
@@ -2990,7 +3004,12 @@ export function Create({
               blocked={
                 down
                   ? "Studio isn’t answering"
-                  : codeStylesError || (codeStyles?.length === 0 ? "No styles: Plugins" : null)
+                  : codeStylesError ||
+                    (codeOff
+                      ? "Style is off"
+                      : codeStyles?.length === 0
+                        ? "No styles: Plugins"
+                        : null)
               }
               settings={settingsButton}
               onSend={() => void sendCode()}
@@ -3494,8 +3513,11 @@ export function Create({
         >
           {code ? (
             <CodeInspector
-              styles={codeStyles}
+              list={codeList}
+              stylesError={codeStylesError}
+              reload={reloadStyles}
               style={codeStyle}
+              offStyle={codeOff}
               form={codeForm}
               setForm={setCodeForm}
               take={shownTake}

@@ -4851,6 +4851,270 @@
   font-size: 12px;
   color: var(--t2);
 }
+/* alpha.11 row 18 · the style picker (docs/mock/CodeShotStyles.dc.html; design system CodeShot): StyleCard cs-sc,
+   the quick row cs-qr, StyleBrowser cs-sb; StyleTile cs-st adds its for line, the ring (rg) and its loop's bar */
+.cs-st small {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--t2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: -4px;
+}
+.cs-st.rg i {
+  box-shadow: 0 0 0 2px var(--a2);
+}
+.cs-st[aria-pressed="true"].rg i {
+  box-shadow:
+    0 0 0 2px var(--a1),
+    0 0 0 4px var(--a2);
+}
+.cs-st .pb {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--a2);
+  animation: cs-pb 3s linear infinite;
+}
+@keyframes cs-pb {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+.cs-st.off {
+  opacity: 0.42;
+}
+.cs-st.sk i {
+  background: var(--s3);
+  box-shadow: none;
+}
+.cs-st.sk b {
+  height: 10px;
+  width: 62%;
+  border-radius: 4px;
+  background: var(--s3);
+}
+.cs-st.sk small {
+  height: 8px;
+  width: 80%;
+  border-radius: 4px;
+  background: var(--s3);
+  margin-top: 0;
+}
+.cs-st .ph,
+.cs-sc .ph,
+.cs-qr .ph {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: var(--s3);
+  color: var(--t2);
+  font: 700 1.4em/1 "Bricolage Grotesque", Inter, sans-serif;
+}
+.cs-qr .ph {
+  font-size: 11px;
+}
+.cs-sc {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px 8px 8px;
+  border-radius: 14px;
+  border: 0;
+  background: var(--s1);
+  text-align: left;
+  color: var(--t1);
+}
+.cs-sc > i {
+  position: relative;
+  flex: 0 0 112px;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--s5);
+  background: var(--s3);
+}
+.cs-sc > i img,
+.cs-qr .q img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.cs-sc .tx {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cs-sc .nm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cs-sc .fr {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--t2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cs-sc > svg {
+  flex: 0 0 auto;
+  color: var(--t2);
+}
+.cs-sc.gone {
+  opacity: 0.55;
+}
+.cs-sc.sk {
+  height: 79px;
+}
+.cs-sc .dm {
+  text-decoration: none;
+  padding: 0 5px;
+  border-radius: 5px;
+  font: 600 10px/15px Inter, sans-serif;
+  background: var(--s3);
+  color: var(--t1);
+}
+.cs-sc .dm.d3 {
+  background: var(--a2);
+  color: var(--on2);
+}
+.cs-qr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cs-qr .q {
+  position: relative;
+  flex: 0 1 46px;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--s3);
+  box-shadow: 0 0 0 1px var(--s5);
+}
+.cs-qr .q[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--a1);
+}
+.cs-qr .all {
+  margin-left: auto;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 0;
+  background: var(--s3);
+  color: var(--t1);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.cs-sb {
+  width: min(1080px, calc(100vw - 48px));
+  height: min(720px, calc(100vh - 48px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 0;
+  border-radius: 18px 18px 18px 8px;
+  background: var(--s2);
+  color: var(--t1);
+  box-shadow:
+    0 28px 60px -16px color-mix(in srgb, var(--shd) 90%, transparent),
+    0 0 0 1px var(--s4);
+  outline: none;
+}
+.cs-sb[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cs-sb::backdrop {
+  background: color-mix(in srgb, var(--shd) 38%, transparent);
+}
+.cs-sb .bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cs-sb .x {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--s3);
+  color: var(--t2);
+}
+.cs-sb .pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 10px 2px 2px;
+}
+.cs-sb .sg {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+@media (max-width: 900px) {
+  .cs-sb .sg {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.cs-sb .sh {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--t2);
+}
+.cs-sb .sh .mono {
+  font-weight: 400;
+}
+.cs-sb .sh.bad,
+.cs-sb .tag.bad {
+  color: var(--bad);
+}
+.cs-sb .tag {
+  letter-spacing: 0;
+  color: var(--t1);
+}
+/* a style's guide (Open guide): its GUIDE.md as written, the only part that scrolls */
+.cs-gd {
+  margin: 0;
+  max-height: min(60vh, 560px);
+  overflow-y: auto;
+  white-space: pre-wrap;
+  font: 12px/18px "JetBrains Mono", monospace;
+  color: var(--t1);
+}
 .cs-ss {
   display: flex;
   gap: 8px;

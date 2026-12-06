@@ -87,7 +87,8 @@ test("Create › Code: style, text, stills, fix, render, Made with", async () =>
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   if (!(await inspector.isVisible()))
     await page.getByRole("button", { name: "All settings" }).click();
-  await expect(inspector.getByRole("button", { name: "Cutline" })).toHaveAttribute(
+  // alpha.11 row 18: the quick thumbs (the Style card is "Style: Cutline")
+  await expect(inspector.getByRole("button", { name: "Cutline", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -277,8 +278,8 @@ test("Style packs: the Plugins rows, menu and aside; five styles in Create", asy
   if (!(await inspector.isVisible()))
     await page.getByRole("button", { name: "All settings" }).click();
   for (const name of ["Cutline", "Brushtale", "Hand Crank", "Foldstage", "Tabletop"])
-    await expect(inspector.getByRole("button", { name })).toBeVisible();
-  await inspector.getByRole("button", { name: "Tabletop" }).click();
+    await expect(inspector.getByRole("button", { name, exact: true })).toBeVisible();
+  await inspector.getByRole("button", { name: "Tabletop", exact: true }).click();
   const composer = page.getByRole("form", { name: "Composer" });
   await expect(composer.getByRole("switch", { name: "Stills first" })).toHaveAttribute(
     "aria-checked",
@@ -295,7 +296,7 @@ test("Sound: the chip, the Sound step, Made with and Edit", async () => {
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   if (!(await inspector.isVisible()))
     await page.getByRole("button", { name: "All settings" }).click();
-  await inspector.getByRole("button", { name: "Cutline" }).click();
+  await inspector.getByRole("button", { name: "Cutline", exact: true }).click();
   const composer = page.getByRole("form", { name: "Composer" });
   await composer.getByLabel("Prompt").fill(`Titles with a caper band ${TOKEN}`);
   const chip = composer.getByRole("button", { name: "No sound" });
