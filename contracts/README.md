@@ -5687,7 +5687,7 @@ seconds; old takes are fitted, never re-run by the change.
   Take.video.fps for a video, null otherwise).
 - **Play** fits each picture take (image or video, a morph's too) to the canvas by the board's fit, and plays a video
   at its own fps retimed to the board's: the frame at a time t is the take's frame at t (its length in seconds kept).
-- **Send to Timeline** (and so Export, which sends then exports): the sequence's target is the board's (fps not on the
+- **Send to Timeline** (and so Export, which exports the board's sequence): the sequence's target is the board's (fps not on the
   Timeline's table: 24, a warning, as before; times go over in seconds). The Timeline's export conform letterboxes (scale
   then pad: the whole picture, black bars), which is `fit_width` for a take wider than the canvas and `fit_height` for
   a taller one. A V1 shot whose take's shape differs from the canvas and whose fit gives another picture (`crop`

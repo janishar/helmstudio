@@ -69,6 +69,12 @@ func TestMagicSend(t *testing.T) {
 	if len(v1) != 2 || len(a2) != 1 || a2[0].(map[string]any)["link"] != v1[1].(map[string]any)["id"] {
 		t.Fatal(tracks)
 	}
+	// its sequence deleted: a send makes a new one
+	e.exec(`UPDATE timelines SET deleted_at = now() WHERE id = $1`, tlID)
+	if again := send(userA, map[string]any{"revision": rev}, 201)["send"].(map[string]any); again["id"] == sent["id"] ||
+		again["timeline_id"] == tlID {
+		t.Fatal(again)
+	}
 
 	// a wipe: baked; the sequence waits for its bake
 	board = e.call(userA, "POST", "/v1/studio/magic/boards/"+id+"/edits", map[string]any{"base_revision": rev,
@@ -79,7 +85,7 @@ func TestMagicSend(t *testing.T) {
 	out = send(userA, map[string]any{"revision": rev}, 202)
 	sent = out["send"].(map[string]any)
 	jobs := sent["jobs"].([]any)
-	if sent["status"] != "baking" || len(jobs) != 1 || sent["name"] != "Tide · send 2" {
+	if sent["status"] != "baking" || len(jobs) != 1 || sent["name"] != "Tide · send 3" {
 		t.Fatal(sent)
 	}
 	job := jobs[0].(map[string]any)
@@ -115,7 +121,7 @@ func TestMagicSend(t *testing.T) {
 		"video": map[string]any{"duration_s": 0.5, "fps": 24, "frames": 12, "has_audio": true, "poster": pic("poster"), "last": pic("last")}}})
 	list := e.call(userA, "GET", "/v1/studio/magic/boards/"+id+"/sends", nil, 200)["sends"].([]any)
 	newest := list[0].(map[string]any)
-	if len(list) != 2 || newest["status"] != "done" || newest["timeline_id"] == nil || newest["baked"].(float64) != 1 {
+	if len(list) != 3 || newest["status"] != "done" || newest["timeline_id"] == nil || newest["baked"].(float64) != 1 {
 		t.Fatal(list)
 	}
 	tl = e.call(userA, "GET", "/v1/studio/timelines/"+newest["timeline_id"].(string), nil, 200)
@@ -133,7 +139,7 @@ func TestMagicSend(t *testing.T) {
 	// Remove from list: the sequence stays
 	e.call(userB, "DELETE", "/v1/studio/magic/boards/"+id+"/sends/"+newest["id"].(string), nil, 404)
 	e.call(userA, "DELETE", "/v1/studio/magic/boards/"+id+"/sends/"+newest["id"].(string), nil, 204)
-	if list := e.call(userA, "GET", "/v1/studio/magic/boards/"+id+"/sends", nil, 200)["sends"].([]any); len(list) != 1 {
+	if list := e.call(userA, "GET", "/v1/studio/magic/boards/"+id+"/sends", nil, 200)["sends"].([]any); len(list) != 2 {
 		t.Fatal(list)
 	}
 	e.call(userA, "GET", "/v1/studio/timelines/"+newest["timeline_id"].(string), nil, 200)
