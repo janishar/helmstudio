@@ -1,0 +1,34 @@
+{
+  "description": "API 1.137, the code lane: an H3 run of env native holds mac (its key names it, 20 GB measured, planned peak 34); a code run (peak 12.2) fits beside it: 20 + 14 reserved + 12.2 <= 52, released with budget_gb 52 - 34",
+  "host": "mac",
+  "keys": {
+    "native": {
+      "state": "fresh",
+      "run_id": "3f0c7a52-8d1e-4b6a-9c2f-5e7d1a3b8c40",
+      "budget_gb": 52,
+      "used_gb": 20,
+      "resident": []
+    },
+    "code": {
+      "state": "fresh",
+      "budget_gb": 52,
+      "used_gb": 0.3,
+      "resident": []
+    }
+  },
+  "beside": {
+    "env": "native",
+    "peak_gb": 34
+  },
+  "run": {
+    "env": "code",
+    "peak_gb": 12.2,
+    "needs": []
+  },
+  "expect": {
+    "decision": "release",
+    "unload": {},
+    "budget_gb": 18.0,
+    "error": null
+  }
+}

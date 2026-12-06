@@ -25,15 +25,23 @@ def entry_key(e: dict) -> tuple:
     return e["component"], e["model"], e["variant"], e["precision"], loras, compute
 
 
+def lane(env: str) -> str:
+    """API 1.137 (README, The code lane): env code runs beside the other envs of a host, which share the model lane."""
+    return "code" if env == "code" else "model"
+
+
 def admit(host: str, entries: list[tuple], budget: int | None, env: str, peak: int | None, needs: set,
-          referenced: set, running: str | None = None, ram_budget: int | None = None, ram_peak: int | None = None) -> dict:
+          referenced: set, running: str | None = None, ram_budget: int | None = None, ram_peak: int | None = None,
+          beside: str | None = None) -> dict:
     """The admission decision for releasing a run to `env` of `host`. entries: (env, key, gb, pinned, fresh, used)
     for every resident entry of the host's present keys (gb in hundredths, used sortable, None = oldest); budget: the
     host's (None: no key reports memory); peak: the run's planned peak (None: no plan = the whole budget); needs: the
     keys the run uses; referenced: (env, key) of the host's other queued runs; running: an env whose key still names
     a run (that run may use up to its budget_gb, more than its key declares: the run waits for that key's next write).
     ram_budget / ram_peak (API 1.18, cuda hosts): host_ram's smallest budget_gb and the plan's ram_peak_gb; entries held
-    in host RAM (`device: cpu`) are not entries here."""
+    in host RAM (`device: cpu`) are not entries here. beside (API 1.137): the env of the other lane's run holding the
+    host (its reservation is an entry of `entries`): a run that still does not fit after every victim waits for it
+    (busy: nothing asked, no clock)."""
     if budget is None:
         return {"decision": "release", "unload": {}, "budget_gb": None, "error": None}
     p = budget if peak is None else peak
@@ -65,6 +73,8 @@ def admit(host: str, entries: list[tuple], budget: int | None, env: str, peak: i
         c -= x[2]
     if not unload and c - own + p <= budget:  # only its own excess is in the way: its runner drops its caches itself
         return released
+    if beside and c - own + p > budget:  # victims cannot make room: the other lane's run must end first
+        return {"decision": "busy", "unload": {}, "budget_gb": None, "error": None}
     return {"decision": "unload" if unload else "wait", "unload": unload, "budget_gb": None, "error": None}
 
 
@@ -77,10 +87,13 @@ def as_component(key: tuple) -> dict:
     return out
 
 
-def host_view(keys: dict) -> tuple[list, int | None, int | None, str | None]:
+def host_view(keys: dict, beside: dict | None = None) -> tuple[list, int | None, int | None, str | None]:
     """One host's present keys (fixture form: env -> {state fresh|offline|gone, budget_gb?, used_gb?, ram_budget_gb?,
-    run_id?, resident}) -> (admission entries, budget, host-RAM budget, the env of an in-run key)."""
+    run_id?, resident}) -> (admission entries, budget, host-RAM budget, the env of an in-run key). beside (API 1.137):
+    {env, peak_gb} of the other lane's run holding the host: its key is never fresh nor in-run, and its planned peak
+    above what the key holds is one more counted entry, never a victim (peak_gb null: the whole budget)."""
     from datetime import datetime
+    holding = beside["env"] if beside else None
     entries, budgets, rams = [], [], []
     for env, k in keys.items():
         if k["state"] == "gone":
@@ -89,7 +102,7 @@ def host_view(keys: dict) -> tuple[list, int | None, int | None, str | None]:
             budgets.append(cgb(k["budget_gb"]))
         if "ram_budget_gb" in k:
             rams.append(cgb(k["ram_budget_gb"]))
-        fresh = k["state"] == "fresh" and not k.get("run_id")  # a key still naming a run waits for its next write
+        fresh = k["state"] == "fresh" and not k.get("run_id") and env != holding  # a key naming a run: its next write
         on_device = [e for e in k.get("resident", []) if e.get("device") != "cpu"]  # host RAM is not the budget
         for e in on_device:
             used = datetime.fromisoformat(e["last_used"].replace("Z", "+00:00")).timestamp() if "last_used" in e else None
@@ -97,18 +110,27 @@ def host_view(keys: dict) -> tuple[list, int | None, int | None, str | None]:
         extra = cgb(k["used_gb"]) - sum(cgb(e["gb"]) for e in on_device) if "used_gb" in k else 0
         if extra > 0:  # measured beyond the entries: counted (the run's own env too), never a victim
             entries.append((env, ("(measured)", "", "", "", (), None), extra, False, False, None))
-    running = next((env for env, k in sorted(keys.items()) if k["state"] != "gone" and k.get("run_id")), None)
-    return entries, min(budgets) if budgets else None, min(rams) if rams else None, running
+    running = next((env for env, k in sorted(keys.items())
+                    if k["state"] != "gone" and k.get("run_id") and env != holding), None)
+    budget = min(budgets) if budgets else None
+    if holding and budget is not None:
+        reserve = budget if beside["peak_gb"] is None else cgb(beside["peak_gb"])
+        reserve -= sum(x[2] for x in entries if x[0] == holding)
+        if reserve > 0:
+            entries.append((holding, ("(beside)", "", "", "", (), None), reserve, False, False, None))
+    return entries, budget, min(rams) if rams else None, running
 
 
 def admit_fixture(fx: dict) -> dict:
     run = fx["run"]
-    entries, budget, ram_budget, running = host_view(fx["keys"])
+    beside = fx.get("beside")
+    assert not beside or lane(beside["env"]) != lane(run["env"]), "beside is a run of the other lane"
+    entries, budget, ram_budget, running = host_view(fx["keys"], beside)
     peak = None if run["peak_gb"] is None else cgb(run["peak_gb"])
     ram_peak = cgb(run["ram_peak_gb"]) if run.get("ram_peak_gb") is not None else None
     referenced = {(q["env"], entry_key(n)) for q in fx.get("queued", []) for n in q["needs"]}
     got = admit(fx["host"], entries, budget, run["env"], peak, {entry_key(n) for n in run["needs"]}, referenced,
-                running, ram_budget, ram_peak)
+                running, ram_budget, ram_peak, beside and beside["env"])
     got["unload"] = {env: [as_component(k) for k in keys] for env, keys in got["unload"].items()}
     return got
 
@@ -212,9 +234,11 @@ def place(fx: dict) -> dict:
 
 
 def simulate(fx: dict) -> dict:
-    """One host, runs released one at a time in the dispatcher's order with host admission; every unload is answered
-    at once. Plans: {env, peak_gb, lora_component, components (in order of last use)}; batches: two-step pipelines
-    with row 1 first and a window of WINDOW rows."""
+    """One host, runs released in the dispatcher's order with host admission; every unload is answered at once. Plans:
+    {env, peak_gb, lora_component, components (in order of last use)}; batches: two-step pipelines with row 1 first and
+    a window of WINDOW rows. API 1.137: the host's two lanes (lane()) each run one run at a time, side by side; a run
+    beside the other lane's counts that run's planned peak above its kept components, and waits for it when it does
+    not fit (busy)."""
     budget, plans = cgb(fx["budget_gb"]), fx["plans"]
     keys_of = {n: [(c, entry_key(c | {"model": p["model"]})) for c in p["components"]] for n, p in plans.items()}
     kept = lambda n: [(c, k) for c, k in keys_of[n] if not c.get("unloads_after")]
@@ -241,57 +265,81 @@ def simulate(fx: dict) -> dict:
 
     t, last, skips, first_skip = 0, {}, {}, {}
     releases, unloads, loads, fails = [], [], {}, {}
+    busy: dict[str, tuple] = {}  # lane -> (end, plan) of its run
     while runs:
-        ready = [r for r in runs if r["at"] <= t]
-        if not ready:
-            t = min(r["at"] for r in runs)
-            continue
-        lane = "interactive" if any(r["lane"] == "interactive" for r in ready) else "batch"
-        owners: dict[str, list] = {}
-        for r in sorted((r for r in ready if r["lane"] == lane), key=lambda r: (r["at"], r["seq"])):
-            owners.setdefault(r["owner"], []).append(r)
-        order = sorted(owners, key=lambda o: (o in last, last.get(o, 0), owners[o][0]["at"], owners[o][0]["seq"]))
-        heads = [next((r for r in owners[o] if is_resident(r)), owners[o][0]) for o in order]
-        overdue = lambda r: skips.get(r["id"], 0) >= SWAP_SKIPS or t - first_skip.get(r["id"], t) >= SWAP_WAIT_S
-        pick = next((r for r in heads if is_resident(r) or overdue(r)), heads[0])
-        for r in heads[: heads.index(pick)]:
-            skips[r["id"]] = skips.get(r["id"], 0) + 1
-            first_skip.setdefault(r["id"], t)
-        plan = plans[pick["plan"]]
-        entries = [(env, k, gb, False, True, used) for (env, k), (gb, used) in resident.items()]
-        referenced = {(plans[r["plan"]]["env"], k) for r in ready if r is not pick for _, k in keys_of[r["plan"]]}
-        got = admit("mac", entries, budget, plan["env"], cgb(plan["peak_gb"]), {k for _, k in keys_of[pick["plan"]]},
-                    referenced)
-        runs.remove(pick)
-        end = t
-        if got["decision"] == "fail":
-            fails[pick["id"]] = got["error"]
-        else:
+        for ln in [ln for ln, (end, _) in busy.items() if end <= t]:
+            del busy[ln]
+        decided = False
+        picks = {}  # lane -> (its pick, the heads before it)
+        for ln in ("model", "code"):
+            ready = [r for r in runs if r["at"] <= t and lane(plans[r["plan"]]["env"]) == ln]
+            if ln in busy or not ready:
+                continue
+            lane_ = "interactive" if any(r["lane"] == "interactive" for r in ready) else "batch"
+            owners: dict[str, list] = {}
+            for r in sorted((r for r in ready if r["lane"] == lane_), key=lambda r: (r["at"], r["seq"])):
+                owners.setdefault(r["owner"], []).append(r)
+            order = sorted(owners, key=lambda o: (o in last, last.get(o, 0), owners[o][0]["at"], owners[o][0]["seq"]))
+            heads = [next((r for r in owners[o] if is_resident(r)), owners[o][0]) for o in order]
+            overdue = lambda r: skips.get(r["id"], 0) >= SWAP_SKIPS or t - first_skip.get(r["id"], t) >= SWAP_WAIT_S
+            pick = next((r for r in heads if is_resident(r) or overdue(r)), heads[0])
+            picks[ln] = (pick, heads, ready)
+        # both lanes free: the one whose pick goes first in the round-robin goes first (interactive, the owner's turn,
+        # the older run), so neither lane starves the other's waiting run
+        first = lambda ln: (picks[ln][0]["lane"] != "interactive", picks[ln][0]["owner"] in last,
+                            last.get(picks[ln][0]["owner"], 0), picks[ln][0]["at"], picks[ln][0]["seq"])
+        for ln in sorted(picks, key=first):
+            pick, heads, ready = picks[ln]
+            plan = plans[pick["plan"]]
+            other = next((plans[n] for o, (_, n) in busy.items() if o != ln), None)
+            holding = other and other["env"]
+            entries = [(env, k, gb, False, env != holding, used) for (env, k), (gb, used) in resident.items()]
+            if other:  # the other lane's run: its planned peak above its kept components, never a victim
+                reserve = cgb(other["peak_gb"]) - sum(x[2] for x in entries if x[0] == holding)
+                if reserve > 0:
+                    entries.append((holding, ("(beside)", "", "", "", (), None), reserve, False, False, None))
+            referenced = {(plans[r["plan"]]["env"], k) for r in ready if r is not pick for _, k in keys_of[r["plan"]]}
+            got = admit("mac", entries, budget, plan["env"], cgb(plan["peak_gb"]), {k for _, k in keys_of[pick["plan"]]},
+                        referenced, beside=holding)
+            if got["decision"] == "busy":
+                continue  # the lane waits for the other lane's run to end
             assert got["decision"] != "wait", "nothing in a simulation is stale"
-            for env, ks in got["unload"].items():
-                unloads.append({"before": pick["id"], "env": env, "components": [k[0] for k in ks]})
-                for k in ks:
-                    del resident[env, k]
-            releases.append(pick["id"])
-            if any((plan["env"], k) not in resident for _, k in kept(pick["plan"])):
-                loads[pick["plan"]] = loads.get(pick["plan"], 0) + 1
-            end = t + pick["seconds"]
-            for j, (c, k) in enumerate(kept(pick["plan"])):
-                resident[plan["env"], k] = [cgb(c["gb"]), end * 1000 + j]
-            last[pick["owner"]] = t
-        if "row" in pick:
-            bid, row, step = pick["row"]
-            b = batches[bid]
-            if step < len(b["steps"]) and got["decision"] != "fail":
-                add({"id": f"{bid}.{row}.{step + 1}", "owner": b["owner"], "lane": "batch", "plan": b["steps"][step],
-                     "at": end, "seconds": b["seconds"][step], "row": (bid, row, step + 1)})
+            for r in heads[: heads.index(pick)]:
+                skips[r["id"]] = skips.get(r["id"], 0) + 1
+                first_skip.setdefault(r["id"], t)
+            runs.remove(pick)
+            decided, end = True, t
+            if got["decision"] == "fail":
+                fails[pick["id"]] = got["error"]
             else:
-                b["ended"] += 1
-                while b["started"] < b["rows"] and b["started"] - b["ended"] < WINDOW:  # row 1 has ended
-                    b["started"] += 1
-                    add({"id": f"{bid}.{b['started']}.1", "owner": b["owner"], "lane": "batch", "plan": b["steps"][0],
-                         "at": end, "seconds": b["seconds"][0], "row": (bid, b["started"], 1)})
-        t = end
+                for env, ks in got["unload"].items():
+                    unloads.append({"before": pick["id"], "env": env, "components": [k[0] for k in ks]})
+                    for k in ks:
+                        del resident[env, k]
+                releases.append(pick["id"])
+                if any((plan["env"], k) not in resident for _, k in kept(pick["plan"])):
+                    loads[pick["plan"]] = loads.get(pick["plan"], 0) + 1
+                end = t + pick["seconds"]
+                for j, (c, k) in enumerate(kept(pick["plan"])):
+                    resident[plan["env"], k] = [cgb(c["gb"]), end * 1000 + j]
+                last[pick["owner"]] = t
+                busy[ln] = (end, pick["plan"])
+            if "row" in pick:
+                bid, row, step = pick["row"]
+                b = batches[bid]
+                if step < len(b["steps"]) and got["decision"] != "fail":
+                    add({"id": f"{bid}.{row}.{step + 1}", "owner": b["owner"], "lane": "batch", "plan": b["steps"][step],
+                         "at": end, "seconds": b["seconds"][step], "row": (bid, row, step + 1)})
+                else:
+                    b["ended"] += 1
+                    while b["started"] < b["rows"] and b["started"] - b["ended"] < WINDOW:  # row 1 has ended
+                        b["started"] += 1
+                        add({"id": f"{bid}.{b['started']}.1", "owner": b["owner"], "lane": "batch",
+                             "plan": b["steps"][0], "at": end, "seconds": b["seconds"][0],
+                             "row": (bid, b["started"], 1)})
+            break  # decide again from the new state, the model lane first
+        if not decided and runs:
+            t = min([r["at"] for r in runs if r["at"] > t] + [end for end, _ in busy.values() if end > t])
     return {"releases": releases, "unloads": unloads, "loads": loads, "fails": fails}
 
 

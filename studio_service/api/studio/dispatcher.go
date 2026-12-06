@@ -29,7 +29,8 @@ import (
 
 // The fair dispatcher (plan 17.5, contracts/README.md "The dispatcher"). A run waits in the runs table (queued,
 // released_at null) until a pass releases it to one free host: host set, released_at stamped and cmd.run.execute
-// written to the outbox, in one transaction. A host is free while no released run on it has ended.
+// written to the outbox, in one transaction. A host is free while no released run on it has ended, per lane (API
+// 1.137, "The code lane"): a code run may run beside a run of another env, never beside another code run.
 
 const (
 	// Lease is how long after its release a run may hold its host without the host's key naming it.
@@ -131,10 +132,10 @@ func (d *Dispatcher) Pass(ctx context.Context, now time.Time) error {
 		if snap, err = look(ctx, tx, d.registry, now); err != nil {
 			return err
 		}
-		busy := map[string]bool{}
-		lagging := -1 // the projector's backlog, read once a run first looks lost: 1 while it has events to apply
+		busy := map[string]bool{} // by lane slot (slotOf): the model lane is the host's name
+		lagging := -1             // the projector's backlog, read once a run first looks lost: 1 while it has events to apply
 		for _, run := range snap.released {
-			host := *run.Host
+			host := slotOf(*run.Host, run.Env)
 			if holds(snap.values, run, now) {
 				busy[host] = true
 				continue
@@ -196,18 +197,25 @@ func (d *Dispatcher) Pass(ctx context.Context, now time.Time) error {
 		for decidedOne := true; decidedOne; {
 			decidedOne = false
 			d.lineUp(d.registry, snap, busy, now)
-			for _, host := range snap.hosts {
-				if busy[host] {
+			for _, slot := range laneOrder(snap.hosts, snap.queue, snap.last, skips, now) {
+				if busy[slot] {
 					continue
 				}
-				k, passed := pick(host, snap.queue, snap.last, skips, now)
+				k, passed := pick(slot, snap.queue, snap.last, skips, now)
 				if k < 0 {
 					continue
 				}
 				q := snap.queue[k]
+				host := q.host
 				next := placed{run: q.run, host: host, env: q.slots[host], passed: passed}
 				got := d.handover(ctx, snap, next, now)
 				reason := got.err
+				if got.decision == "busy" { // the other lane's run holds the room it needs: it waits for that run, no clock
+					busy[slot] = true
+					snap.queue = slices.Delete(snap.queue, k, k+1)
+					decidedOne = true
+					break
+				}
 				if got.decision != "release" && got.decision != "fail" {
 					first, seen := d.waited[next.run.ID]
 					if !seen {
@@ -215,7 +223,7 @@ func (d *Dispatcher) Pass(ctx context.Context, now time.Time) error {
 					}
 					if now.Sub(first) < GateTimeout {
 						waited[next.run.ID] = first // stays queued: the host waits for it, busy for this pass
-						busy[host] = true
+						busy[slot] = true
 						snap.queue = slices.Delete(snap.queue, k, k+1)
 						decidedOne = true // line up again: its other runs may go to a free host
 						break
@@ -227,7 +235,7 @@ func (d *Dispatcher) Pass(ctx context.Context, now time.Time) error {
 						return err
 					}
 					d.loads(next.host + "." + next.env)
-					busy[host] = true
+					busy[slot] = true
 				} else if err := failTurn(ctx, tx, next.run, reason); err != nil {
 					return err
 				}
@@ -292,11 +300,21 @@ func (d *Dispatcher) decide(snap snapshot, next placed, now time.Time) admission
 	var entries []entry
 	running := ""
 	budget, ram := budgets(snap.values, next.host)
+	// The code lane (API 1.137): a run R of the other lane released to the host holds its env's key (never fresh, its
+	// run_id never in-run) and reserves its planned peak
+	var beside *model.Run
+	for i, r := range snap.released {
+		if *r.Host == next.host && slotOf("", r.Env) != slotOf("", next.env) {
+			beside = &snap.released[i]
+			break
+		}
+	}
 	for _, value := range snap.values {
 		if value.Host != next.host {
 			continue
 		}
-		if value.RunID != nil && (running == "" || value.Env < running) {
+		holding := beside != nil && value.Env == beside.Env
+		if value.RunID != nil && !holding && (running == "" || value.Env < running) {
 			running = value.Env // its run may still be using up to its budget_gb: the next write decides
 		}
 		resident, standing := value.Resident, false
@@ -307,11 +325,27 @@ func (d *Dispatcher) decide(snap snapshot, next placed, now time.Time) admission
 				resident, standing = state.resident, true
 			}
 		}
-		entries = append(entries, keyEntries(value.Env, resident, value.Live(now) && value.RunID == nil,
+		entries = append(entries, keyEntries(value.Env, resident, value.Live(now) && value.RunID == nil && !holding,
 			measured(value, standing))...)
 	}
 	if budget < 0 {
 		return admission{decision: "release"} // no key reports memory (the fake host): no admission
+	}
+	besideEnv := ""
+	if beside != nil {
+		besideEnv = beside.Env
+		reserve := planOf(d.registry, next.host, *beside).peak
+		if reserve < 0 {
+			reserve = budget // no plan: it may take the whole budget
+		}
+		for _, e := range entries {
+			if e.env == beside.Env {
+				reserve -= e.gb
+			}
+		}
+		if reserve > 0 { // its peak above what its key holds: counted, never a victim
+			entries = append(entries, entry{env: beside.Env, key: "(beside)", res: registry.Resident{Component: "(beside)"}, gb: reserve})
+		}
 	}
 	budget -= snap.reserved[next.host] // enabled local servers' declared memory is outside the app's control
 	referenced := map[string]bool{}
@@ -323,7 +357,7 @@ func (d *Dispatcher) decide(snap snapshot, next placed, now time.Time) admission
 		}
 	}
 	p := planOf(d.registry, next.host, next.run)
-	return admit(next.host, entries, budget, next.env, p, referenced, running, ram)
+	return admit(next.host, entries, budget, next.env, p, referenced, running, besideEnv, ram)
 }
 
 // budgets are host's B and R in hundredths: the smallest memory.budget_gb and host_ram.budget_gb among its present
@@ -546,6 +580,12 @@ func planOf(reg *registry.Registry, host string, run model.Run) plan {
 	var graph map[string]registry.Node
 	_ = json.Unmarshal(run.Nodes, &graph)
 	models := runModels(graph)
+	if reg != nil && len(models) == 0 && run.Env == "code" { // API 1.137: a code run's plan is its node's peak_gb
+		if own, ok := runPeak(graph, reg.Schemas()); ok {
+			out.peak = hundredths(own)
+		}
+		return out
+	}
 	if reg == nil || len(models) == 0 { // a workflow is one family: its first model node
 		return out
 	}
@@ -631,10 +671,12 @@ type admission struct {
 // run of env with planned peak (-1: the budget less other envs' measured excess) and needs (entry keys) on a host of budget (hundredths) holding
 // entries; referenced holds "<env> <key>" of what the host's other queued runs need; running is the first env by name
 // whose key still names a run ("": none): that run may still use up to the budget_gb it was released with, more than
-// its key declares, so the run waits (nothing asked) until that key's next write. ram is the host's host-RAM budget
+// its key declares, so the run waits (nothing asked) until that key's next write. beside is the env of a run of the
+// other lane holding the host ("": none; API 1.137): when the run still does not fit after every victim it waits for
+// that run (busy: nothing asked, no clock). ram is the host's host-RAM budget
 // (-1: none): a run whose ram_peak_gb exceeds it fails at once, after the device check; no victims are taken for it.
 func admit(host string, entries []entry, budget int, env string, run plan, referenced map[string]bool,
-	running string, ram int) admission {
+	running, beside string, ram int) admission {
 	p, needs := run.peak, run.needs
 	if p < 0 {
 		p = budget
@@ -706,6 +748,9 @@ func admit(host string, entries []entry, budget int, env string, run plan, refer
 	}
 	if len(unload) == 0 && c-own+p <= budget {
 		return released() // only the run's own measured excess is in the way: its runner drops its caches itself
+	}
+	if beside != "" && c-own+p > budget { // victims cannot make room: the other lane's run must end first
+		return admission{decision: "busy", holder: beside}
 	}
 	slices.Sort(holders)
 	got := admission{decision: "wait"}
@@ -1263,7 +1308,7 @@ func (d *Dispatcher) lineUp(reg *registry.Registry, snap snapshot, busy map[stri
 			}
 		}
 		q.host = slices.MinFunc(hosts, func(a, b string) int {
-			return cmp.Or(cmp.Compare(btoi(busy[a]), btoi(busy[b])), cmp.Compare(btoi(!q.resident[a]), btoi(!q.resident[b])),
+			return cmp.Or(cmp.Compare(btoi(busy[slotOf(a, q.run.Env)]), btoi(busy[slotOf(b, q.run.Env)])), cmp.Compare(btoi(!q.resident[a]), btoi(!q.resident[b])),
 				cmp.Compare(btoi(!fits[a]), btoi(!fits[b])), snap.idle[a].Compare(snap.idle[b]), strings.Compare(a, b))
 		})
 	}
@@ -1290,10 +1335,10 @@ func lineup(waiting []queued, last map[string]time.Time, ahead map[string]int, s
 	var out []placed
 	hosts := map[string]bool{}
 	for _, q := range waiting {
-		hosts[q.host] = true
+		hosts[slotOf(q.host, q.run.Env)] = true
 	}
-	for _, host := range slices.Sorted(maps.Keys(hosts)) {
-		last, skips, left, position := maps.Clone(last), maps.Clone(skips), slices.Clone(waiting), ahead[host]
+	for _, slot := range slices.Sorted(maps.Keys(hosts)) {
+		last, skips, left, position := maps.Clone(last), maps.Clone(skips), slices.Clone(waiting), ahead[slot]
 		if last == nil {
 			last = map[string]time.Time{}
 		}
@@ -1307,18 +1352,52 @@ func lineup(waiting []queued, last map[string]time.Time, ahead map[string]int, s
 			}
 		}
 		for {
-			k, passed := pick(host, left, last, skips, now)
+			k, passed := pick(slot, left, last, skips, now)
 			if k < 0 {
 				break
 			}
 			next := left[k]
 			position++
-			out = append(out, placed{run: next.run, host: host, env: next.slots[host], position: position, passed: passed})
+			out = append(out, placed{run: next.run, host: next.host, env: next.slots[next.host], position: position, passed: passed})
 			passOver(skips, next.run.ID, passed, now)
 			clock = clock.Add(time.Nanosecond)
 			last[next.run.OwnerID] = clock
 			left = slices.Delete(left, k, k+1)
 		}
+	}
+	return out
+}
+
+// codeSlot marks a host's code lane (API 1.137, contracts/README.md "The code lane"): env code runs beside the
+// other envs, one code run at a time; every other env shares the model lane, one run at a time per host.
+const codeSlot = "#code"
+
+// slotOf is the lane slot a run of env takes on host: the host's name for the model lane, host#code for the code lane.
+func slotOf(host, env string) string {
+	if env == "code" {
+		return host + codeSlot
+	}
+	return host
+}
+
+// laneOrder is the hosts' lane slots in the order a pass walks them: per host, the lane whose pick goes first in the
+// round-robin first (interactive before batch, its owner's older turn, the older run; check.py simulate), so neither
+// lane starves a run of the other that waits for it (busy).
+func laneOrder(hosts []string, queue []queued, last map[string]time.Time, skips map[string]skip, now time.Time) []string {
+	out := make([]string, 0, 2*len(hosts))
+	for _, h := range hosts {
+		pair := []string{h, h + codeSlot}
+		k := []int{-1, -1}
+		k[0], _ = pick(pair[0], queue, last, skips, now)
+		k[1], _ = pick(pair[1], queue, last, skips, now)
+		if k[0] >= 0 && k[1] >= 0 {
+			a, b := queue[k[0]].run, queue[k[1]].run
+			if cmp.Or(cmp.Compare(btoi(a.Lane != "interactive"), btoi(b.Lane != "interactive")),
+				last[a.OwnerID].Compare(last[b.OwnerID]), cmp.Compare(k[0], k[1])) > 0 {
+				pair[0], pair[1] = pair[1], pair[0]
+			}
+		}
+		out = append(out, pair...)
 	}
 	return out
 }
@@ -1347,21 +1426,23 @@ func passOver(skips map[string]skip, picked string, passed []string, now time.Ti
 	}
 }
 
-// pick returns the index in left (oldest first) of the run lined up on host that host takes next, or -1, and the ids
+// pick returns the index in left (oldest first) of the run lined up on slot (a host's lane: slotOf) that it takes
+// next, or -1, and the ids
 // of the heads it passed over (contracts/README.md "the hand-over", Order): interactive before batch; users in round-robin order (the oldest
 // last release first, never released first; a tie: the older oldest run); a user's head is their oldest run resident
 // on host, else their oldest; the first user whose head is resident or overdue goes, else the first user's head.
-func pick(host string, left []queued, last map[string]time.Time, skips map[string]skip, now time.Time) (int, []string) {
+func pick(slot string, left []queued, last map[string]time.Time, skips map[string]skip, now time.Time) (int, []string) {
+	host, _, _ := strings.Cut(slot, codeSlot)
 	lane := ""
 	for _, q := range left {
-		if q.host == host && lane != "interactive" {
+		if slotOf(q.host, q.run.Env) == slot && lane != "interactive" {
 			lane = q.run.Lane
 		}
 	}
 	var owners []string
 	heads := map[string]int{}
 	for i, q := range left {
-		if q.host != host || q.run.Lane != lane {
+		if slotOf(q.host, q.run.Env) != slot || q.run.Lane != lane {
 			continue
 		}
 		owner := q.run.OwnerID
@@ -1403,15 +1484,16 @@ func (s *Service) lineupNow(ctx context.Context) (map[string]placed, map[string]
 		if err != nil {
 			return err
 		}
-		ahead := map[string]int{}
+		ahead, lanes := map[string]int{}, map[string]bool{}
 		for _, run := range snap.released {
-			busy[*run.Host] = true
-			if run.Status == "queued" { // sent, not started: first in its host's line
-				ahead[*run.Host]++
-				at[run.ID] = placed{run: run, host: *run.Host, env: run.Env, position: ahead[*run.Host]}
+			slot := slotOf(*run.Host, run.Env)
+			busy[*run.Host], lanes[slot] = true, true
+			if run.Status == "queued" { // sent, not started: first in its lane's line
+				ahead[slot]++
+				at[run.ID] = placed{run: run, host: *run.Host, env: run.Env, position: ahead[slot]}
 			}
 		}
-		s.dispatcher.lineUp(s.registry, snap, busy, now)
+		s.dispatcher.lineUp(s.registry, snap, lanes, now)
 		for _, next := range lineup(snap.queue, snap.last, ahead, s.dispatcher.skipState(), now) {
 			next.pins = s.dispatcher.pinnedVictims(s.registry, snap, next, now)
 			at[next.run.ID] = next

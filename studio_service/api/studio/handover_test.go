@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -83,19 +84,26 @@ func TestAdmitFixtures(t *testing.T) {
 				Env   string              `json:"env"`
 				Needs []message.Component `json:"needs"`
 			} `json:"queued"`
+			Beside *struct { // API 1.137: the other lane's run holding the host
+				Env    string   `json:"env"`
+				PeakGB *float64 `json:"peak_gb"`
+			} `json:"beside"`
 			Expect json.RawMessage `json:"expect"`
 		}
 		if err := json.Unmarshal(data, &fx); err != nil {
 			t.Fatal(name, err)
 		}
 		var entries []entry
-		budget, running, ram := -1, "", -1
+		budget, running, ram, holding := -1, "", -1, ""
+		if fx.Beside != nil {
+			holding = fx.Beside.Env
+		}
 		for _, env := range slices.Sorted(maps.Keys(fx.Keys)) {
 			key := fx.Keys[env]
 			if key.State == "gone" {
 				continue
 			}
-			if key.RunID != nil && running == "" {
+			if key.RunID != nil && running == "" && env != holding {
 				running = env
 			}
 			if key.BudgetGB != nil && (budget < 0 || hundredths(*key.BudgetGB) < budget) {
@@ -108,7 +116,21 @@ func TestAdmitFixtures(t *testing.T) {
 			if key.UsedGB != nil {
 				measured = hundredths(*key.UsedGB)
 			}
-			entries = append(entries, keyEntries(env, key.Resident, key.State == "fresh" && key.RunID == nil, measured)...)
+			entries = append(entries, keyEntries(env, key.Resident, key.State == "fresh" && key.RunID == nil && env != holding, measured)...)
+		}
+		if holding != "" && budget >= 0 { // as decide: its planned peak above what its key holds
+			reserve := budget
+			if fx.Beside.PeakGB != nil {
+				reserve = hundredths(*fx.Beside.PeakGB)
+			}
+			for _, e := range entries {
+				if e.env == holding {
+					reserve -= e.gb
+				}
+			}
+			if reserve > 0 {
+				entries = append(entries, entry{env: holding, key: "(beside)", res: registry.Resident{Component: "(beside)"}, gb: reserve})
+			}
 		}
 		p := plan{peak: -1, ramPeak: -1}
 		if fx.Run.PeakGB != nil {
@@ -128,7 +150,7 @@ func TestAdmitFixtures(t *testing.T) {
 		}
 		got := admission{decision: "release"}
 		if budget >= 0 {
-			got = admit(fx.Host, entries, budget, fx.Run.Env, p, referenced, running, ram)
+			got = admit(fx.Host, entries, budget, fx.Run.Env, p, referenced, running, holding, ram)
 		}
 		unload := map[string][]message.Component{}
 		for env, victims := range got.unload {
@@ -261,87 +283,134 @@ func TestOrderFixtures(t *testing.T) {
 		var releases []string
 		unloads := []simUnload{}
 		loads, fails := map[string]int{}, map[string]string{}
+		type lane struct {
+			end  float64
+			plan string
+		}
+		busy := map[string]lane{} // API 1.137: slot ("mac" or "mac#code") → its run
 		for len(runs) > 0 {
+			for slot, l := range busy {
+				if l.end <= t0 {
+					delete(busy, slot)
+				}
+			}
+			now := at(t0)
+			var left []queued
 			var ready []simRun
 			for _, r := range runs {
 				if r.At <= t0 {
 					ready = append(ready, r)
 				}
 			}
-			if len(ready) == 0 {
-				t0 = slices.MinFunc(runs, func(a, b simRun) int { return cmp.Compare(a.At, b.At) }).At
-				continue
-			}
 			slices.SortStableFunc(ready, func(a, b simRun) int { return cmp.Or(cmp.Compare(a.At, b.At), cmp.Compare(a.seq, b.seq)) })
-			left := make([]queued, len(ready))
-			for i, r := range ready {
-				left[i] = queued{run: model.Run{ID: r.ID, OwnerID: r.Owner, Lane: r.Lane}, host: "mac",
-					slots: map[string]string{"mac": fx.Plans[r.Plan].Env}, resident: map[string]bool{"mac": isResident(r)}}
-			}
-			now := at(t0)
-			k, passed := pick("mac", left, last, skips, now)
-			passOver(skips, ready[k].ID, passed, now)
-			chosen := ready[k]
-			p := fx.Plans[chosen.Plan]
-			var entries []entry
-			for _, e := range resident {
-				entries = append(entries, e)
-			}
-			referenced := map[string]bool{}
 			for _, r := range ready {
-				if r.ID != chosen.ID {
-					for _, c := range fx.Plans[r.Plan].Components {
-						referenced[fx.Plans[r.Plan].Env+" "+key(r.Plan, c)] = true
+				left = append(left, queued{run: model.Run{ID: r.ID, OwnerID: r.Owner, Lane: r.Lane, Env: fx.Plans[r.Plan].Env}, host: "mac",
+					slots: map[string]string{"mac": fx.Plans[r.Plan].Env}, resident: map[string]bool{"mac": isResident(r)}})
+			}
+			decided := false
+			for _, slot := range laneOrder([]string{"mac"}, left, last, skips, now) {
+				if _, ok := busy[slot]; ok {
+					continue
+				}
+				k, passed := pick(slot, left, last, skips, now)
+				if k < 0 {
+					continue
+				}
+				chosen := ready[k]
+				p := fx.Plans[chosen.Plan]
+				holding, reserve := "", 0
+				for other, l := range busy {
+					if other != slot {
+						holding, reserve = fx.Plans[l.plan].Env, hundredths(fx.Plans[l.plan].PeakGB)
 					}
 				}
-			}
-			var needs []string
-			for _, c := range p.Components {
-				needs = append(needs, key(chosen.Plan, c))
-			}
-			got := admit("mac", entries, hundredths(fx.BudgetGB), p.Env, plan{needs: needs, peak: hundredths(p.PeakGB), ramPeak: -1}, referenced, "", -1)
-			runs = slices.DeleteFunc(runs, func(r simRun) bool { return r.ID == chosen.ID })
-			end := t0
-			if got.decision == "fail" {
-				fails[chosen.ID] = got.err
-			} else {
-				if got.decision == "wait" {
-					t.Fatal(name, "nothing in a simulation is stale or pinned")
-				}
-				for _, env := range slices.Sorted(maps.Keys(got.unload)) {
-					u := simUnload{Before: chosen.ID, Env: env}
-					for _, v := range got.unload[env] {
-						u.Components = append(u.Components, v.res.Component)
-						delete(resident, env+" "+v.key)
+				var entries []entry
+				for _, e := range resident {
+					e.fresh = e.env != holding
+					entries = append(entries, e)
+					if e.env == holding {
+						reserve -= e.gb
 					}
-					unloads = append(unloads, u)
 				}
-				releases = append(releases, chosen.ID)
-				if slices.ContainsFunc(p.Components, func(c registry.PlanComponent) bool {
-					_, ok := resident[p.Env+" "+key(chosen.Plan, c)]
-					return !c.UnloadsAfter && !ok
-				}) {
-					loads[chosen.Plan]++
+				if holding != "" && reserve > 0 {
+					entries = append(entries, entry{env: holding, key: "(beside)", res: registry.Resident{Component: "(beside)"}, gb: reserve})
 				}
-				end = t0 + chosen.Seconds
-				hold(chosen.Plan, func(j int) time.Time { return base.Add(time.Duration(end*1000+float64(j)) * time.Millisecond) })
-				last[chosen.Owner] = now
-			}
-			if chosen.batch != "" {
-				b := batches[chosen.batch]
-				if chosen.step < len(b.Steps) && got.decision != "fail" {
-					add(simRun{ID: b.ID + "." + strconv.Itoa(chosen.row) + "." + strconv.Itoa(chosen.step+1), Owner: b.Owner, Lane: "batch",
-						Plan: b.Steps[chosen.step], At: end, Seconds: b.Seconds[chosen.step], batch: b.ID, row: chosen.row, step: chosen.step + 1})
+				referenced := map[string]bool{}
+				for _, r := range ready {
+					if r.ID != chosen.ID {
+						for _, c := range fx.Plans[r.Plan].Components {
+							referenced[fx.Plans[r.Plan].Env+" "+key(r.Plan, c)] = true
+						}
+					}
+				}
+				var needs []string
+				for _, c := range p.Components {
+					needs = append(needs, key(chosen.Plan, c))
+				}
+				got := admit("mac", entries, hundredths(fx.BudgetGB), p.Env, plan{needs: needs, peak: hundredths(p.PeakGB), ramPeak: -1}, referenced, "", holding, -1)
+				if got.decision == "busy" {
+					continue // the lane waits for the other lane's run
+				}
+				passOver(skips, chosen.ID, passed, now)
+				runs = slices.DeleteFunc(runs, func(r simRun) bool { return r.ID == chosen.ID })
+				decided = true
+				end := t0
+				if got.decision == "fail" {
+					fails[chosen.ID] = got.err
 				} else {
-					b.ended++
-					for b.started < b.Rows && b.started-b.ended < 16 { // row 1 has ended
-						b.started++
-						add(simRun{ID: b.ID + "." + strconv.Itoa(b.started) + ".1", Owner: b.Owner, Lane: "batch", Plan: b.Steps[0], At: end,
-							Seconds: b.Seconds[0], batch: b.ID, row: b.started, step: 1})
+					if got.decision == "wait" {
+						t.Fatal(name, "nothing in a simulation is stale or pinned")
+					}
+					for _, env := range slices.Sorted(maps.Keys(got.unload)) {
+						u := simUnload{Before: chosen.ID, Env: env}
+						for _, v := range got.unload[env] {
+							u.Components = append(u.Components, v.res.Component)
+							delete(resident, env+" "+v.key)
+						}
+						unloads = append(unloads, u)
+					}
+					releases = append(releases, chosen.ID)
+					if slices.ContainsFunc(p.Components, func(c registry.PlanComponent) bool {
+						_, ok := resident[p.Env+" "+key(chosen.Plan, c)]
+						return !c.UnloadsAfter && !ok
+					}) {
+						loads[chosen.Plan]++
+					}
+					end = t0 + chosen.Seconds
+					hold(chosen.Plan, func(j int) time.Time { return base.Add(time.Duration(end*1000+float64(j)) * time.Millisecond) })
+					last[chosen.Owner] = now
+					busy[slot] = lane{end: end, plan: chosen.Plan}
+				}
+				if chosen.batch != "" {
+					b := batches[chosen.batch]
+					if chosen.step < len(b.Steps) && got.decision != "fail" {
+						add(simRun{ID: b.ID + "." + strconv.Itoa(chosen.row) + "." + strconv.Itoa(chosen.step+1), Owner: b.Owner, Lane: "batch",
+							Plan: b.Steps[chosen.step], At: end, Seconds: b.Seconds[chosen.step], batch: b.ID, row: chosen.row, step: chosen.step + 1})
+					} else {
+						b.ended++
+						for b.started < b.Rows && b.started-b.ended < 16 { // row 1 has ended
+							b.started++
+							add(simRun{ID: b.ID + "." + strconv.Itoa(b.started) + ".1", Owner: b.Owner, Lane: "batch", Plan: b.Steps[0], At: end,
+								Seconds: b.Seconds[0], batch: b.ID, row: b.started, step: 1})
+						}
 					}
 				}
+				break
 			}
-			t0 = end
+			if !decided && len(runs) > 0 { // the next arrival or the next end
+				next := math.Inf(1)
+				for _, r := range runs {
+					if r.At > t0 {
+						next = min(next, r.At)
+					}
+				}
+				for _, l := range busy {
+					if l.end > t0 {
+						next = min(next, l.end)
+					}
+				}
+				t0 = next
+			}
 		}
 		if !slices.Equal(releases, fx.Expect.Releases) {
 			t.Errorf("%s releases:\n got %v\nwant %v", name, releases, fx.Expect.Releases)

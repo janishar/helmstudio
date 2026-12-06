@@ -1,0 +1,61 @@
+{
+  "description": "API 1.137: the native run has no plan (peak null: the whole budget is reserved for it): no victim can make room, so the code run waits for that run (busy: nothing asked, no 120 s clock)",
+  "host": "mac",
+  "keys": {
+    "native": {
+      "state": "fresh",
+      "run_id": "3f0c7a52-8d1e-4b6a-9c2f-5e7d1a3b8c40",
+      "budget_gb": 52,
+      "used_gb": 20,
+      "resident": []
+    },
+    "torch": {
+      "state": "fresh",
+      "budget_gb": 52,
+      "resident": [
+        {
+          "component": "text_encoder",
+          "model": "qwen-image-2.1",
+          "variant": "base",
+          "precision": "int8",
+          "gb": 9.28,
+          "pinned": false,
+          "last_used": "2026-11-15T10:00:10Z"
+        },
+        {
+          "component": "transformer",
+          "model": "qwen-image-2.1",
+          "variant": "turbo",
+          "precision": "int8",
+          "gb": 6.76,
+          "pinned": false,
+          "last_used": "2026-11-15T10:00:20Z"
+        },
+        {
+          "component": "vae",
+          "model": "qwen-image-2.1",
+          "variant": "base",
+          "precision": "bf16",
+          "gb": 0.63,
+          "pinned": false,
+          "last_used": "2026-11-15T10:00:30Z"
+        }
+      ]
+    }
+  },
+  "beside": {
+    "env": "native",
+    "peak_gb": null
+  },
+  "run": {
+    "env": "code",
+    "peak_gb": 12.2,
+    "needs": []
+  },
+  "expect": {
+    "decision": "busy",
+    "unload": {},
+    "budget_gb": null,
+    "error": null
+  }
+}

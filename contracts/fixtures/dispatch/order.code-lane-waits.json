@@ -1,0 +1,64 @@
+{
+  "description": "API 1.137: the same runs at 44 GB, where a render does not fit beside an H3 run: each waits for the other lane's run to end; when both lanes are free the pick that goes first in the round-robin goes first (b never had a turn, then the older run), so neither lane starves the other",
+  "budget_gb": 44,
+  "plans": {
+    "h3": {
+      "env": "native",
+      "model": "minimax-h3",
+      "peak_gb": 34,
+      "lora_component": "transformer",
+      "components": []
+    },
+    "code": {
+      "env": "code",
+      "model": "code-render",
+      "peak_gb": 12.2,
+      "lora_component": "browser",
+      "components": []
+    }
+  },
+  "runs": [
+    {
+      "id": "h3.1",
+      "owner": "a",
+      "lane": "interactive",
+      "plan": "h3",
+      "at": 0,
+      "seconds": 100
+    },
+    {
+      "id": "h3.2",
+      "owner": "a",
+      "lane": "interactive",
+      "plan": "h3",
+      "at": 0,
+      "seconds": 100
+    },
+    {
+      "id": "code.b",
+      "owner": "b",
+      "lane": "interactive",
+      "plan": "code",
+      "at": 1,
+      "seconds": 30
+    },
+    {
+      "id": "code.a",
+      "owner": "a",
+      "lane": "interactive",
+      "plan": "code",
+      "at": 2,
+      "seconds": 30
+    }
+  ],
+  "expect": {
+    "releases": [
+      "h3.1",
+      "code.b",
+      "h3.2",
+      "code.a"
+    ],
+    "unloads": [],
+    "loads": {}
+  }
+}

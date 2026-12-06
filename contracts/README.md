@@ -329,8 +329,9 @@ create, terminal status and cancel, and every few seconds.
   queued: the run fails at once with `no live host for env <env>` (`no live host for env <env> has LoRA <name>` when
   live hosts of the env exist but none has the first such LoRA, graph order). A queued run whose own LoRA was deleted
   since it was created fails at its next pass: `LoRA <name> was deleted`.
-- **One run at a time per host**, across envs: a host is free when studio has no run dispatched to it (any env) that
-  is not yet terminal. Studio's own table decides this, not the runner's `state`.
+- **One run at a time per host and lane**: a host is free when studio has no run dispatched to it (any env of the
+  lane) that is not yet terminal. Studio's own table decides this, not the runner's `state`. From API 1.137 a host has
+  two lanes: env `code` and every other env (The code lane, below); before, one lane.
 - **Order**, when a host is free: `interactive` before `batch` (batch runs come from `studio.runs.create`); within a lane,
   round-robin between users: the user whose last released run is the oldest goes first (never released = first; a
   tie goes to the older oldest queued run); within one user, the oldest queued run, except that a queued run whose model is
@@ -368,6 +369,35 @@ create, terminal status and cancel, and every few seconds.
 - **Cancel** of a run not yet released: `cancelled` at once, never sent. Of a released one: KV `cancels`, as before.
 - **Memory admission and the evict hand-over** between envs of one host: Two envs on one host: the hand-over, below.
 
+### The code lane (API 1.137; plan 59 phase 2, owner 2026-12-06 point 6: "New light 'code' runner"; normative)
+
+A code render (env `code`, Code shots) may run beside a run of another env on the same host, so a 20 min render never
+waits behind or blocks a model run; the memory gate decides whether both fit.
+
+- **Lanes**: env `code` is the code lane; every other env shares the model lane. One run at a time per host and lane
+  (The dispatcher): never two code runs on a host, never two model-lane runs (the hand-over's "one run at a time per
+  host" is per lane). Order, positions and the line-up are per (host, lane) as they were per host; the round-robin
+  turns (`dispatch_owners`) are shared.
+- **Both lanes free**: a pass walks a host's two lanes in the order of their picks: interactive before batch, then
+  the pick's owner's older turn (never first), then the older run. So a run waiting for the other lane goes as soon
+  as that lane's run ends, unless the other lane's next pick is ahead of it in the round-robin.
+- **A code run's plan**: no `<family>/model` node; P = its node's `peak_gb` formula at its params (Param rules,
+  option help and memory per run); no needs. No formula: P = B.
+- **Admission beside** a run R of the other lane released to H (not terminal):
+  1. R's env's key is never fresh while R holds H (its entries are never victims, also before its first write names
+     R), and its `run_id` is not in-run.
+  2. R **reserves** max(0, P(R) − what R's env's key holds (its entries, or its measured `used_gb` when larger)):
+     one more counted entry of R's env, never a victim. P(R) is R's planned peak as planned now (no plan: B).
+  3. Admission runs as in the hand-over. Released: `budget_gb` = B − Σ the other envs' entries (R's reservation
+     included).
+  4. **Busy**: when X still does not fit after every victim it waits for R: nothing is asked, no 120 s clock, the
+     lane takes nothing else this pass; each pass decides afresh. Once R ends the hand-over's rules apply alone.
+- A key of the other lane that names a run while no run of that lane holds H is in-run as before: X waits (fails
+  closed).
+- The fixtures: `admit.*` may give `beside {env, peak_gb}` (R's env and P(R), `null`: none) and expect the
+  decision `busy`; `order.*` simulate both lanes of one host side by side (a plan of env `code` is the code lane; a
+  lane waits for the other when its pick is busy). check.py `admit`, `host_view` and `simulate` are the reference.
+
 ## Two envs on one host: the hand-over (API 1.13, M4 stage C; normative)
 
 Host `mac` runs native runners for env `torch` (Qwen), env `mlx` (LTX) and, from 1.21, env `native` (MiniMax H3
@@ -375,7 +405,7 @@ video): one process each, one GPU, **one memory
 budget** (64 GB unified memory). Studio's dispatcher alone decides what may be loaded across a host's envs: memory
 admission per host, and an evict hand-over that names components (it replaces stage A's gate, which unloaded
 everything on the other env). studio_service implements exactly these rules and runs `fixtures/dispatch/`; `check.py`
-holds the reference (`admit`, `simulate`). One run at a time per host (The dispatcher) still holds.
+holds the reference (`admit`, `simulate`). One run at a time per host and lane (The dispatcher; from 1.137 the code lane runs beside it) still holds.
 
 **Terms.**
 - **Present key**: a hosts key of host H that exists, fresh or offline (older than 30 s). A **gone** key (deleted;
@@ -427,7 +457,8 @@ holds the reference (`admit`, `simulate`). One run at a time per host (The dispa
 - **A family loads** at a release when some component of X's plan without `unloads_after` is not resident on H.
 
 **Admission**, when the order (below) picks run X for host H. H is free only once no run released to it holds it
-(One run at a time per host): while a run of env E runs, H admits nothing, so the whole `budget_gb` that run was
+(One run at a time per host and lane): while a run of env E runs, H admits nothing in E's lane (the other lane: The
+code lane), so the whole `budget_gb` that run was
 released with, its planned peak included, stays reserved for E however little E's key declares mid-run. The in-run
 rule extends that reservation to a run whose key outlives its end on the view.
 1. P > B: X fails at once, `needs <P> GB at its peak; host <H> has <B> GB` (one decimal: `needs 52.5 GB at its

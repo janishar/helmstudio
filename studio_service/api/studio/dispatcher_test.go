@@ -586,7 +586,7 @@ func TestPlanOfALargerRun(t *testing.T) {
 		if p.peak != tc.peak || !slices.Contains(p.needs, ltxKept.key) {
 			t.Fatal(tc.name, p)
 		}
-		got := admit("mac", append(slices.Clone(qwen), ltxKept), 5200, "mlx", p, nil, "", -1)
+		got := admit("mac", append(slices.Clone(qwen), ltxKept), 5200, "mlx", p, nil, "", "", -1)
 		var names []string
 		for _, v := range got.unload["torch"] {
 			names = append(names, v.res.Component)
@@ -661,11 +661,11 @@ func TestMinimaxPlan(t *testing.T) {
 	warm := []entry{
 		newEntry("torch", registry.Resident{Component: "transformer", Model: "minimax-h3-image", Variant: "base", Precision: "int8", GB: 35.1}, true),
 		newEntry("torch", registry.Resident{Component: "vae", Model: "minimax-h3-image", Variant: "base", Precision: "fp32", GB: 2.2}, true)}
-	if a := admit("mac", warm, 5200, "torch", got, nil, "", -1); a.decision != "release" {
+	if a := admit("mac", warm, 5200, "torch", got, nil, "", "", -1); a.decision != "release" {
 		t.Fatal(a)
 	}
 	qwen := newEntry("torch", registry.Resident{Component: "transformer", Model: "qwen-image-2.1", Variant: "base", Precision: "bf16", GB: 38.1}, true)
-	if a := admit("mac", append(warm, qwen), 5200, "torch", got, nil, "", -1); a.decision != "unload" ||
+	if a := admit("mac", append(warm, qwen), 5200, "torch", got, nil, "", "", -1); a.decision != "unload" ||
 		len(a.unload["torch"]) != 1 || a.unload["torch"][0].key != qwen.key {
 		t.Fatal(a)
 	}
@@ -726,5 +726,80 @@ func TestNativeHandoverWithThreeEnvs(t *testing.T) {
 	small := strings.Replace(ltx, `"gb": 12`, `"gb": 10`, 1)
 	if got := d.decide(snapshot{values: hosts("", small)}, run, t0); got.decision != "release" || *got.budget != 42 {
 		t.Fatal("42 GB fits beside mlx's 10, released at the budget less the other envs':", got)
+	}
+}
+
+// The code lane (API 1.137): a code run is planned at its node's peak_gb; beside an H3 run that holds mac it counts
+// that run's planned peak (never its key's entries as victims) and makes room from an idle env only; when nothing can
+// make room it waits for the H3 run (busy). With no run of the other lane holding mac, native's key naming a run is
+// in-run as before (wait).
+func TestCodeLaneBeside(t *testing.T) {
+	reg := &registry.Registry{}
+	withHosts(reg, "mac.native", "mac.code")
+	for key, name := range map[string]string{"mac.native.models": "minimax-h3.models.valid.json", "mac.code.nodes": "code.nodes.valid.json"} {
+		data, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "fixtures", "registry", name))
+		if err == nil {
+			err = reg.SetRegistry(key, data)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	h3Graph, _ := json.Marshal(map[string]registry.Node{"model": {Kind: "minimax-h3/model",
+		Params: map[string]any{"variant": "base", "precision": "int8"}}, "canvas": {Kind: "minimax-h3/canvas",
+		Params: map[string]any{"width": 864.0, "height": 480.0}}, "duration": {Kind: "minimax-h3/duration",
+		Params: map[string]any{"frames": 124.0, "fps": 24.0}}})
+	host := "mac"
+	h3 := model.Run{ID: "h", Env: "native", WorkflowID: "minimax-h3-text-to-video", Nodes: h3Graph, Host: &host}
+	codeGraph, _ := json.Marshal(map[string]registry.Node{"render": {Kind: "code/render",
+		Params: map[string]any{"width": 1920.0, "height": 1080.0, "fps": 24.0, "frames": 240.0}}})
+	run := placed{run: model.Run{ID: "c", Env: "code", WorkflowID: "code-shot", Nodes: codeGraph}, host: "mac", env: "code"}
+	if p := planOf(reg, "mac", run.run); p.peak != 522 {
+		t.Fatal("a code run is planned at its node's peak_gb:", p)
+	}
+	hosts := func(budget int, nativeRun, torch string) []registry.Host {
+		values := &registry.Registry{}
+		memory := fmt.Sprintf(`, "memory": {"budget_gb": %d, "used_gb": %%s}, "resident": [%%s]`, budget)
+		native := fmt.Sprintf(memory, "20", "")
+		if nativeRun != "" {
+			native = `, "run_id": "` + nativeRun + `"` + native
+		}
+		for key, value := range map[string][]byte{
+			"mac.native": hostValue("mac", "native", t0, native),
+			"mac.torch":  hostValue("mac", "torch", t0, fmt.Sprintf(memory, "0", torch)),
+			"mac.code":   hostValue("mac", "code", t0, fmt.Sprintf(memory, "0", ""))} {
+			if err := values.SetHost(key, value); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return values.Hosts()
+	}
+	d := NewDispatcher(nil, reg, nil, nil)
+	beside := []model.Run{h3}
+	// H3 plans 42 GB, 20 measured: 22 more reserved; 42 + 5.22 fits in 52, released with 52 - 42
+	if got := d.decide(snapshot{values: hosts(52, "h", ""), released: beside}, run, t0); got.decision != "release" || *got.budget != 10 {
+		t.Fatal("fits beside H3:", got)
+	}
+	// its key not yet naming the run (just released): still never a victim, nor fresh
+	qwen := `{"component": "transformer", "model": "qwen-image-2.1", "variant": "base", "precision": "bf16", "gb": 8, "pinned": false}`
+	got := d.decide(snapshot{values: hosts(52, "", qwen), released: beside}, run, t0)
+	if got.decision != "unload" || len(got.unload["torch"]) != 1 || len(got.unload["native"]) != 0 {
+		t.Fatal("room from idle torch only:", got)
+	}
+	if got := d.decide(snapshot{values: hosts(46, "h", qwen), released: beside}, run, t0); got.decision != "busy" || got.holder != "native" {
+		t.Fatal("no room beside H3: waits for it", got)
+	}
+	if got := d.decide(snapshot{values: hosts(52, "h", "")}, run, t0); got.decision != "wait" {
+		t.Fatal("native's key names a run that holds nothing: in-run", got)
+	}
+	// a code run holds mac: the model lane's pick counts its plan, and the model lane stays free for it
+	codeHost := run.run
+	codeHost.Host = &host
+	if got := d.decide(snapshot{values: hosts(52, "", ""), released: []model.Run{codeHost}},
+		placed{run: model.Run{ID: "h2", Env: "native", WorkflowID: "minimax-h3-text-to-video", Nodes: h3Graph}, host: "mac", env: "native"}, t0); got.decision != "release" || *got.budget != 4678.0/100 {
+		t.Fatal("H3 beside a code run:", got)
+	}
+	if slotOf("mac", "code") == slotOf("mac", "native") || slotOf("mac", "mlx") != slotOf("mac", "native") {
+		t.Fatal("two lanes: code, and every other env")
 	}
 }

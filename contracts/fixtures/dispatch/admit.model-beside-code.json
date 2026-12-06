@@ -1,0 +1,40 @@
+{
+  "description": "API 1.137: a code render holds mac (planned peak 12.2, 3 GB measured so far); an LTX run (peak 44.07) does not fit beside it with nothing to unload: it waits for the render (busy)",
+  "host": "mac",
+  "keys": {
+    "code": {
+      "state": "fresh",
+      "run_id": "3f0c7a52-8d1e-4b6a-9c2f-5e7d1a3b8c40",
+      "budget_gb": 52,
+      "used_gb": 3,
+      "resident": []
+    },
+    "mlx": {
+      "state": "fresh",
+      "budget_gb": 52,
+      "resident": []
+    }
+  },
+  "beside": {
+    "env": "code",
+    "peak_gb": 12.2
+  },
+  "run": {
+    "env": "mlx",
+    "peak_gb": 44.07,
+    "needs": [
+      {
+        "component": "transformer",
+        "model": "ltx-2.5",
+        "variant": "distilled",
+        "precision": "int8"
+      }
+    ]
+  },
+  "expect": {
+    "decision": "busy",
+    "unload": {},
+    "budget_gb": null,
+    "error": null
+  }
+}

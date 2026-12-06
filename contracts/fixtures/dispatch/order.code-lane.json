@@ -1,0 +1,64 @@
+{
+  "description": "API 1.137, the code lane: two H3 runs of user a, then code renders of users b and a; at 52 GB a render fits beside an H3 run (34 + 12.2), so both renders run during h3.1 and h3.2 waits only for h3.1",
+  "budget_gb": 52,
+  "plans": {
+    "h3": {
+      "env": "native",
+      "model": "minimax-h3",
+      "peak_gb": 34,
+      "lora_component": "transformer",
+      "components": []
+    },
+    "code": {
+      "env": "code",
+      "model": "code-render",
+      "peak_gb": 12.2,
+      "lora_component": "browser",
+      "components": []
+    }
+  },
+  "runs": [
+    {
+      "id": "h3.1",
+      "owner": "a",
+      "lane": "interactive",
+      "plan": "h3",
+      "at": 0,
+      "seconds": 100
+    },
+    {
+      "id": "h3.2",
+      "owner": "a",
+      "lane": "interactive",
+      "plan": "h3",
+      "at": 0,
+      "seconds": 100
+    },
+    {
+      "id": "code.b",
+      "owner": "b",
+      "lane": "interactive",
+      "plan": "code",
+      "at": 1,
+      "seconds": 30
+    },
+    {
+      "id": "code.a",
+      "owner": "a",
+      "lane": "interactive",
+      "plan": "code",
+      "at": 2,
+      "seconds": 30
+    }
+  ],
+  "expect": {
+    "releases": [
+      "h3.1",
+      "code.b",
+      "code.a",
+      "h3.2"
+    ],
+    "unloads": [],
+    "loads": {}
+  }
+}

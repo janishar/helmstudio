@@ -664,6 +664,17 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
     `runner_mac_code`; `deploy/secrets-prod/` has no `nats_runner_mac_code_password` yet, so a prod NATS restart
     outside `make prod` fails until `make prod-secrets` (or `make prod`) runs. Not run unattended.
 
+- **Phase 2 part A (API 1.137), built 2026-12-06 night:**
+  - **The code lane: two lanes per host**, env `code` and every other env, one run at a time each (contracts/README.md,
+    The code lane). The other lane's running run reserves its **planned peak** (P), not the `budget_gb` it was
+    released with: that is the whole budget less the other envs, so nothing could ever run beside it. Ceiling: a
+    model run larger than its plan is planned at B, so nothing runs beside it.
+  - **A run that does not fit beside waits without the 120 s clock** (`busy`, nothing asked): unloads cannot free
+    the other lane's run, so the clock would only fail it. When both lanes are free, the lane whose pick is first in
+    the round-robin goes first, so neither lane starves a run waiting for the other.
+  - **A code run is planned at its node's `peak_gb`** (the pack's formula, 8 workers): it has no `<family>/model`
+    node, so it was P = B before (the whole budget).
+
 ## Decided by the owner
 
 All 2026-12-06 (design notes: the code-shots design memory):
