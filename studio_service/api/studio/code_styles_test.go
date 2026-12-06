@@ -63,7 +63,7 @@ func TestCodeStylesPacks(t *testing.T) {
 	s.SetPluginDirs([]string{builtIn})
 	s.SetUserPluginDir(user)
 	got, _ := s.readManifests(context.Background())
-	if f := got["code-styles"]; f.Blocked != "" || f.M.Kind != "code-styles" || len(f.M.Styles) != 6 || f.M.Styles[0].Name != "free" {
+	if f := got["code-styles"]; f.Blocked != "" || f.M.Kind != "code-styles" || len(f.M.Styles) != 6 || f.M.Styles[0].Name != "cutline" || f.M.Styles[5].Name != "free" {
 		t.Fatalf("the built-in pack: %+v", f)
 	}
 	for _, name := range []string{"linked", "stray", "extra", "no-thumb"} {

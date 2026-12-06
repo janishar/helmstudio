@@ -183,8 +183,8 @@ def input_name(path: str) -> str:
 def cut_frames(ctx, manifest: dict, site: Path, tmp: Path, w: int, h: int, fps: int, seconds: float) -> Path | None:
     """Each video input's frames at the shot's fps under site/<path>/<n>.jpg (n from 0), at most the shot's width,
     for the shot's length. The free disk must hold them at the shot's size (half a byte a pixel, a generous JPEG)
-    plus 1 GB. Returns the first video input with sound, kept on disk: the shot's own sound (alpha.11 row 20, Code
-    shots: sound); the others are deleted.
+    plus 1 GB. Returns the video input named `under` when it has sound, kept on disk: the shot's own sound (alpha.11
+    row 20, Code shots: sound); the others are deleted (a pack's silent background stays silent).
     ponytail: every frame up front (the manifest's `needs` is not read); per chunk if a long 4K input fills disks."""
     bed = None
     for i in (x for x in manifest["inputs"] if x["kind"] == "video"):
@@ -206,7 +206,7 @@ def cut_frames(ctx, manifest: dict, site: Path, tmp: Path, w: int, h: int, fps: 
             src.unlink(missing_ok=True)
             raise RunError(f"{ctx.node}: Video input: {(r.stderr.strip().splitlines() or ['ffmpeg failed'])[-1][:160]}")
         try:
-            sound = bed is None and media.probe(src)["audio"] is not None
+            sound = input_name(i["path"]) == "under" and media.probe(src)["audio"] is not None
         except media.MediaError:
             sound = False
         if sound:

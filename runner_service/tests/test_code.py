@@ -397,20 +397,22 @@ def clip_with_tone(tmp: Path, seconds: float, freq: int = 440) -> Path:
 
 
 def test_a_video_inputs_own_sound_is_kept_and_the_silent_one_dropped(tmp_path):
-    """The first video input with sound comes back on disk (the shot's own sound); one without sound is deleted."""
+    """Only `under`'s sound comes back on disk (the shot's own sound); another video input, with sound or without, is
+    deleted (a pack's background clip stays silent)."""
     ctx = Ctx()
-    loud, quiet = clip_with_tone(tmp_path, 2.0), tmp_path / "quiet.mp4"
+    loud, quiet, other = clip_with_tone(tmp_path, 2.0), tmp_path / "quiet.mp4", clip_with_tone(tmp_path, 2.0, 660)
     subprocess.run([media.FFMPEG, "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24", "-t", "2",
                     "-pix_fmt", "yuv420p", str(quiet)], check=True)  # fmt: skip
     ins = []
-    for name, f in (("a", quiet), ("under", loud)):
+    for name, f in (("bg", other), ("a", quiet), ("under", loud)):
         key = f"u/{OWNER}/code/{RUN}/in/{name}.mp4"
         ctx._call(ctx.store.put(key, f.read_bytes(), "video/mp4"))
         ins.append(
             {"take_id": "1b4e28ba-2fa1-41d2-883f-0016d3cca427", "path": f"inputs/{name}", "kind": "video", "key": key}
         )
     bed = code.cut_frames(ctx, manifest(PAGE, inputs=ins), tmp_path / "site", tmp_path, 320, 180, 24, 2.0)
-    assert bed == tmp_path / "in-under" and bed.is_file() and not (tmp_path / "in-a").exists()
+    assert bed == tmp_path / "in-under" and bed.is_file()
+    assert not (tmp_path / "in-a").exists() and not (tmp_path / "in-bg").exists()
 
 
 def test_the_bed_plays_under_with_the_music_at_half_over_it(tmp_path):
@@ -419,6 +421,8 @@ def test_the_bed_plays_under_with_the_music_at_half_over_it(tmp_path):
     bed = clip_with_tone(tmp_path, 2.0, 880)
     a = pcm(chunks.mux(clip, None, 4.0, tmp_path, [], bed))
     assert abs(len(a) / 48000 - 4.0) < 0.05 and rms(a, 0.3, 1.7) > 0.05 and rms(a, 2.3, 3.8) < 0.002
+    long = pcm(chunks.mux(clip, None, 4.0, tmp_path, [], clip_with_tone(tmp_path, 6.0)))  # longer: cut to the shot
+    assert abs(len(long) / 48000 - 4.0) < 0.05 and rms(long, 2.3, 3.8) > 0.05
     both = pcm(chunks.mux(clip, tone(4.0, tmp_path), 4.0, tmp_path, [], bed))
     alone = pcm(chunks.mux(clip, tone(4.0, tmp_path), 4.0, tmp_path, []))
     assert rms(both, 0.3, 1.7) > rms(both, 2.3, 3.8) > 0.02  # the bed's tone over the half music

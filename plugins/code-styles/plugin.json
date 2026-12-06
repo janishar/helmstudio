@@ -13,63 +13,6 @@
   ],
   "styles": [
     {
-      "name": "free",
-      "title": "Free",
-      "dim": "2d",
-      "for": "Fillers, overlays, anything else",
-      "options": [],
-      "inputs": [
-        {
-          "name": "under",
-          "label": "Under",
-          "accepts": "video",
-          "optional": true
-        },
-        {
-          "name": "image1",
-          "label": "Image 1",
-          "accepts": "image",
-          "optional": true
-        },
-        {
-          "name": "image2",
-          "label": "Image 2",
-          "accepts": "image",
-          "optional": true
-        },
-        {
-          "name": "image3",
-          "label": "Image 3",
-          "accepts": "image",
-          "optional": true
-        }
-      ],
-      "texts": [
-        {
-          "name": "title",
-          "label": "Title",
-          "max": 120
-        },
-        {
-          "name": "lines",
-          "label": "Lines",
-          "max": 200,
-          "rows": 60
-        }
-      ],
-      "tokens": {
-        "in": 80000,
-        "out": 20000
-      },
-      "draw_ms": 6,
-      "sound": {
-        "music": "light modern underscore, soft synth pads, warm piano, gentle pulse, 100 bpm, instrumental",
-        "effects": {
-          "hit": "soft whoosh"
-        }
-      }
-    },
-    {
       "name": "cutline",
       "title": "Cutline",
       "dim": "2d",
@@ -596,6 +539,63 @@
         "effects": {
           "ratchet": "wind-up toy ratchet",
           "lights": "small light switch click"
+        }
+      }
+    },
+    {
+      "name": "free",
+      "title": "Free",
+      "dim": "2d",
+      "for": "Fillers, overlays",
+      "options": [],
+      "inputs": [
+        {
+          "name": "under",
+          "label": "Under",
+          "accepts": "video",
+          "optional": true
+        },
+        {
+          "name": "image1",
+          "label": "Image 1",
+          "accepts": "image",
+          "optional": true
+        },
+        {
+          "name": "image2",
+          "label": "Image 2",
+          "accepts": "image",
+          "optional": true
+        },
+        {
+          "name": "image3",
+          "label": "Image 3",
+          "accepts": "image",
+          "optional": true
+        }
+      ],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 120
+        },
+        {
+          "name": "lines",
+          "label": "Lines",
+          "max": 200,
+          "rows": 60
+        }
+      ],
+      "tokens": {
+        "in": 80000,
+        "out": 20000
+      },
+      "draw_ms": 6,
+      "sound": {
+        "music": "light modern underscore, soft synth pads, warm piano, gentle pulse, 100 bpm, instrumental",
+        "effects": {
+          "hit": "soft whoosh"
         }
       }
     }

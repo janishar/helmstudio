@@ -1564,8 +1564,8 @@
       }
     },
     "make_code_shot": {
-      "description": "Make a code shot: video drawn by code (not footage): titles, credits, diagrams, fillers, overlays. Style: a prebuilt one from code_styles that fits, else free; overlay on a clip: free, the clip as inputs.under, no length_s. Stills first waits at code.step wait: code_shot_go. plan: true first.",
-      "mcp_description": "Make a code shot (video drawn by code: titles, diagrams, fillers, overlays): a prebuilt style from code_styles that fits, else free; overlay on a clip: free, the clip as inputs.under, no length_s. plan: true answers the cost; else the held run (wait_run; stills_first waits at wait: code_shot_go).",
+      "description": "Make a code shot: video drawn by code (not footage): titles, credits, diagrams, fillers, overlays. Style: one from code_styles that fits, else free; overlay on a clip: free, the clip as inputs.under, length_s only if asked. Stills first waits at code.step wait: code_shot_go. plan: true first.",
+      "mcp_description": "Make a code shot (video drawn by code: titles, diagrams, fillers, overlays): a style from code_styles that fits, else free; overlay on a clip: free, the clip as inputs.under, length_s only if asked. plan: true answers the cost; else the held run (wait_run; stills_first waits at wait: code_shot_go).",
       "surfaces": [
         "assistant",
         "mcp"

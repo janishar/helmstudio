@@ -405,7 +405,7 @@ func TestCodeShotTools(t *testing.T) {
 		return out
 	}
 	styles := asMap(ask("code_styles", false, map[string]any{}).Result)["styles"].([]any)
-	if st := styles[0].(map[string]any); len(styles) != 6 || st["name"] != "free" || !strings.Contains(st["thumb_url"].(string), "/files/plugins/code-styles/code-styles/free-") {
+	if st := styles[0].(map[string]any); len(styles) != 6 || st["name"] != "cutline" || styles[5].(map[string]any)["name"] != "free" || !strings.Contains(st["thumb_url"].(string), "/files/plugins/code-styles/code-styles/cutline-") {
 		t.Fatal(styles)
 	}
 	// code_style_guide (alpha.11 row 18): the style's GUIDE.md; an unknown style is not_found
@@ -621,7 +621,7 @@ func TestCodeShotEdit(t *testing.T) {
 	}
 }
 
-// Alpha.11 row 20 (Free): Free is the first style; a shot whose style has a video input given and no length_s is as
+// Alpha.11 row 20 (Free): Free is the last style; a shot whose style has a video input given and no length_s is as
 // long as the video (2 to 1200 s), a given length_s wins, another user's video or a video without a length leaves the
 // default, and the Under clip is copied in as a video input.
 func TestCodeShotLengthFromItsVideoInput(t *testing.T) {
@@ -686,5 +686,18 @@ func TestCodeShotLengthFromItsVideoInput(t *testing.T) {
 	body["inputs"] = map[string]any{"under": clip(userB, 7)}
 	if d := detailOf(e.shot(userA, body, 422)); d != "inputs: under: no such take" {
 		t.Fatal(d)
+	}
+	// a filler: Free with only a prompt, no texts and no inputs: 10 s, an empty texts map to the writer
+	filler := e.shot(userA, map[string]any{"style": "free", "prompt": "a filler", "width": 1280, "height": 720, "fps": 24}, 202)
+	for k, v := range filler["inputs"].(map[string]any) {
+		if strings.HasSuffix(k, ".frames") && v != 240.0 {
+			t.Fatal("a filler:", k, v)
+		}
+	}
+	sent, _ = e.codeSent()
+	var fw map[string]any
+	_ = json.Unmarshal(sent["cmd.code.write "+filler["id"].(string)].Data, &fw)
+	if texts, ok := fw["texts"].(map[string]any); !ok || len(texts) != 0 || len(fw["inputs"].([]any)) != 0 {
+		t.Fatalf("a filler's write: %v", fw)
 	}
 }

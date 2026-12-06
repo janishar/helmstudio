@@ -403,7 +403,7 @@ describe("the default style (alpha.11 row 18 review)", () => {
 describe("Free's Under (alpha.11 row 20)", () => {
   it("makes the shot as long as the clip, in whole seconds from 2 s to 20 min", () => {
     expect(clipLength(3.04)).toBe(3);
-    expect(clipLength(7.6)).toBe(8);
+    expect(clipLength(7.6)).toBe(7);
     expect(clipLength(0.5)).toBe(2);
     expect(clipLength(3600)).toBe(1200);
   });

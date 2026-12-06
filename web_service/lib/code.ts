@@ -27,8 +27,9 @@ export const FPS = [24, 25, 30, 60] as const;
 export const LENGTHS = [5, 10, 20, 30, 60, 300, 600, 1200];
 export const MIN_S = 2;
 export const MAX_S = 1200;
-/** A shot as long as a clip picked into a video input (alpha.11 row 20: Free's Under), in whole seconds. */
-export const clipLength = (s: number) => Math.min(MAX_S, Math.max(MIN_S, Math.round(s)));
+/** A shot as long as a clip picked into a video input (alpha.11 row 20: Free's Under), in whole seconds, never past
+ *  the clip's end. */
+export const clipLength = (s: number) => Math.min(MAX_S, Math.max(MIN_S, Math.floor(s)));
 
 /** A credits line: its two fields (role, name). */
 export type Credit = [string, string];

@@ -72,7 +72,7 @@
     const texts = cfg.texts || {};
     const title = String(texts.title || "").trim();
     const lines = [].concat(texts.lines || []).map(String).filter((s) => s.trim());
-    // one card a text, the length split evenly between them
+    // one card a text, the length split evenly between them (a start: the writer groups many lines)
     const items = (title ? [{ text: title, big: true }] : []).concat(lines.map((s) => ({ text: s, big: false })));
     const each = items.length ? DUR / items.length : DUR;
     items.forEach((it, i) => Object.assign(it, { from: i * each, to: (i + 1) * each }));

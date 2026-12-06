@@ -527,9 +527,10 @@ def code_manifest(ctx, bundle: str, tmp) -> dict:
 
 
 def code_bed(ctx, manifest: dict, tmp) -> Path | None:
-    """The first video input's file when it has sound (alpha.11 row 20: the shot keeps it, as the real render)."""
+    """The video input `under`'s file when it has sound (alpha.11 row 20: the shot keeps it, as the real render)."""
     for i in manifest.get("inputs") or []:
-        if i.get("kind") == "video" and str(i.get("key", "")).startswith(f"u/{ctx.owner}/code/"):
+        name = Path(str(i.get("path", ""))).name.split(".")[0]
+        if i.get("kind") == "video" and name == "under" and str(i.get("key", "")).startswith(f"u/{ctx.owner}/code/"):
             src = tmp / "bed.in"
             try:
                 sound = ctx._call(ctx.store.download(i["key"], src, 1 << 30)) and media.probe(src)["audio"] is not None
@@ -538,7 +539,6 @@ def code_bed(ctx, manifest: dict, tmp) -> Path | None:
             if sound:
                 return src
             src.unlink(missing_ok=True)
-            return None
     return None
 
 

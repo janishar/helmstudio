@@ -1580,7 +1580,7 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
 - **Its identities**: NATS user `code` (subscribes `code.ws.*`, publishes nothing but replies); object store user
   `code` (policy `code`: get and put under `u/*/code/*` only; no list, no delete).
 - **Free** (alpha.11 row 20, owner 2026-12-06: "style may not always be feasible for the assistant to pick from
-  prebuilt"): the built-in pack's first style, `free`, 2D, no options, texts `title` and `lines`, inputs `under` (a
+  prebuilt"): the built-in pack's last style (a fallback, never the default), `free`, 2D, no options, texts `title` and `lines`, inputs `under` (a
   video: its frame at `t` drawn under everything, the writer's overlay on top, the clip's sound kept) and
   `image1`-`image3`. Its guide keeps only the page contract and the drawing rules; the writer picks look, palette,
   fonts (its four bundled OFL faces), motion and camera from the prompt, the Look and the inputs. The Assistant picks
@@ -1655,9 +1655,9 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   each effect at every cue of its type (a cue under 0.12 s after the last of its type skipped; at most 300 cues in
   all), its last 50 ms faded, at half the music's level; limited to -1 dBFS, AAC 192k at 48 kHz. A music or effect
   take the render can't read is left out (logged), never the shot's failure. **A video input's own sound** (alpha.11
-  row 20: Free's Under, an overlay on a clip): the first video input of the manifest with sound plays under the shot
-  from 0 at its level, padded with silence or cut to the length, whatever the Sound chip; music over it at half its
-  level; the fake echo/code keeps it too.
+  row 20: Free's Under, an overlay on a clip): the video input named `under`, when it has sound, plays under the shot
+  from 0 at its level (any other video input stays silent), padded with silence or cut to the length, whatever the
+  Sound chip; the music over it at half its level, the effects at half the music's; the fake echo/code keeps it too.
 - **Tools** (tools/catalog.json, the Assistant and helm mcp): `code_styles` (GET …/code/styles, in the picker's
   order with `packs` and `recent`), `code_style_guide` (GET …/code/styles/{pack}/{name}/guide: a style's GUIDE.md,
   as Open guide answers it; alpha.11 row 18), `make_code_shot`

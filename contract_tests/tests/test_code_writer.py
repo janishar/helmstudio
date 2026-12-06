@@ -13,7 +13,7 @@ that errs keeps its page too, and Fix makes a new shot from it; a style pack of 
 ~/.helm/plugins) is listed off, a broken one broken, and once on a shot is written in the workspace from the zip. Plan
 59 phase 6: a shot with sound waits at step sound for its chained music and effect runs (the fake echo-music and
 echo-sound, runs of its session), then renders with them muxed: its take has sound, its manifest the page's cues.
-Alpha.11 row 20: Free, the first style, over an echo-video clip: as long as the clip, its stills drawn over the clip's
+Alpha.11 row 20: Free, the last style, over an echo-video clip: as long as the clip, its stills drawn over the clip's
 frames in the workspace, its take keeping the clip's sound."""
 
 import json
@@ -282,7 +282,7 @@ def test_helm_mcp_makes_waits_at_the_stills_and_renders(mcp, writer):  # noqa: F
     assert {"code_styles", "code_style_guide", "make_code_shot", "code_shot_go"} <= tools
     styles = structured(mcp.tool("code_styles", {}))["styles"]
     assert (
-        [s["name"] for s in styles][:2] == ["free", "cutline"]
+        [s["name"] for s in styles][::5] == ["cutline", "free"]
         and len(styles) == 6
         and styles[0]["thumb_url"]
     )
@@ -458,12 +458,12 @@ def test_a_style_pack_of_yours_is_listed_turned_on_and_written_from(admin, api, 
     built = got["code-styles"]
     assert (built["origin"], built["status"], built["licence"]) == ("built_in", "on", "Apache-2.0")
     assert [s["name"] for s in built["styles"]] == [
-        "free",
         "cutline",
         "brushtale",
         "hand-crank",
         "foldstage",
         "tabletop",
+        "free",
     ]
     assert {s["dim"] for s in built["styles"]} == {"2d", "3d"} and all(
         s["thumb_url"] and s["for"] for s in built["styles"]
@@ -528,7 +528,7 @@ CLIP = {"video.steps": 1, "video.delay_ms": 0, "prompt.text": "a harbour, under 
 
 
 def test_free_over_a_clip_is_the_clips_length_and_keeps_its_sound(api, writer):
-    assert ok(api.get(f"{STUDIO}/code/styles"))["styles"][0]["name"] == "free"
+    assert ok(api.get(f"{STUDIO}/code/styles"))["styles"][5]["name"] == "free"
     session = new_session(api, "Contract free")
     made = wait_run(api, start_run(api, session["id"], CLIP, "echo-video")["id"])
     assert made["status"] == "succeeded", made.get("error")

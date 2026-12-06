@@ -742,8 +742,9 @@ export function CodeComposer({
                 setForm({
                   ...form,
                   inputs: { ...form.inputs, [i.name]: id },
-                  // a clip under the shot: the shot as long as the clip
+                  // a clip under the shot: the shot as long as the clip; cleared: the default length
                   ...(i.accepts === "video" && t?.video ? { length: clipLength(t.video.duration_s) } : {}),
+                  ...(i.accepts === "video" && !id ? { length: NEW_FORM.length } : {}),
                 })
               }
             />

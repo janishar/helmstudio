@@ -1083,7 +1083,7 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
 
 ## Free (alpha.11 row 20, 2026-12-06; owner: "style may not always be feasible for the assistant to pick from prebuilt, e.g. i want a filler short video, or i want to add overlay")
 
-- **The style.** `free` (Free), first in the built-in pack: 2D, no options, texts Title and Lines (rows), inputs Under
+- **The style.** `free` (Free), last in the built-in pack (review: first made it every default): 2D, no options, texts Title and Lines (rows), inputs Under
   (a video) and Image 1-3, sound a neutral underscore with one `hit` whoosh, Stills first by the default rule. Its
   guide keeps only the page contract and the drawing rules; the writer picks look, palette, fonts (four OFL faces
   copied in from the other styles: Inter, Barlow Condensed, Libre Caslon Text, Nunito), motion and camera. Its
@@ -1096,14 +1096,16 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
   and the workspace already await it).
 - **The length** (call): studio defaults it when `length_s` is absent: the first of the style's video inputs given,
   its take's `video.duration_s`, held to 2-1200 s (generic, not Free-only). The Assistant need not pass it; Create sets
-  its Length chip to the clip's whole seconds when a clip is picked (the web always sends a length).
-- **The clip's sound** (call, beyond the ask: an overlay that went silent would be wrong): the render keeps the first
-  video input's own sound under the shot whatever the Sound chip, music at half over it; the fake echo/code too.
+  its Length chip to the clip's whole seconds, rounded down, when a clip is picked, and back to 10 s when it is cleared
+  (the web always sends a length).
+- **The clip's sound** (call, beyond the ask: an overlay that went silent would be wrong): the render keeps the
+  video input `under`'s own sound under the shot whatever the Sound chip (any other video input stays silent: a
+  pack's background clip), music at half over it, effects at half the music; the fake echo/code too.
 - **No API version bump**: 1.137 is unreleased (alpha.11); the defaults are written on `CodeShot.length_s`, the
   catalog and contracts/README.md (Code shots: the writer, Free and the mix).
 - **Magic (plan 60)**: its inputs are @ picks whose kind must match the slot, so Under takes a block's video take;
   its length comes from the block, so the default above never applies there. Generate from board's "picker's first
-  style" is now Free.
+  style" stays Cutline (Free is last).
 
 ## Decided by the owner
 

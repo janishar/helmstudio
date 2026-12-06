@@ -231,7 +231,7 @@ def mux(
     shorter, cut when longer, faded out over its last second unless it fits (silence without one); each effect at its
     cues (cue_times; its last FX_FADE faded, at FX_GAIN), mixed over it; limited to -1 dBFS; AAC 192k at 48 kHz; the
     picture copied. `bed` (alpha.11 row 20): a video input's own sound from 0 at its level, padded or cut to the
-    length, the music at FX_GAIN over it. A music or effect take that can't be read is left out (logged). Without
+    length, the music at FX_GAIN over it and the effects at half that. A music or effect take that can't be read is left out (logged). Without
     music, effects or bed: the clip as it is. ponytail: a branch per cue (at most MAX_CUES), a mix of them all; a
     premixed track if long cue lists prove slow. The graph goes inline (-filter_complex): `-/filter_complex <file>` needs ffmpeg 7."""
     if not audio and not effects and not bed:
@@ -264,6 +264,7 @@ def mux(
     else:
         parts.append(f"anullsrc=r={RATE}:cl=stereo,atrim=0:{seconds:.3f},aformat=sample_fmts=fltp[m]")
     mix.append("[m]")
+    fx_gain = FX_GAIN * FX_GAIN if bed else FX_GAIN  # effects at half the music, which a bed halves too
     n, left = (2 if audio else 1), MAX_CUES  # the next input's index (video 0, music 1)
     if bed:
         args += ["-i", str(bed)]
@@ -285,7 +286,7 @@ def mux(
         args += ["-i", str(src)]
         split = "".join(f"[e{i}_{j}]" for j in range(len(kept)))
         fade = f",afade=t=out:st={max(0.0, d - FX_FADE):.3f}:d={min(FX_FADE, d):.3f}"
-        parts.append(f"[{n}:a]{norm},volume={FX_GAIN}{fade},asplit={len(kept)}{split}")
+        parts.append(f"[{n}:a]{norm},volume={fx_gain}{fade},asplit={len(kept)}{split}")
         for j, t in enumerate(kept):
             parts.append(f"[e{i}_{j}]adelay={round(t * 1000)}:all=1[d{i}_{j}]")
             mix.append(f"[d{i}_{j}]")

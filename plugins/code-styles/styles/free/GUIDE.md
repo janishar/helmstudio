@@ -40,13 +40,14 @@ Yours to choose, one look for the whole shot:
   the last frame in `setup()` and draws frame `floor(t × fps)` under everything, cropped to cover. Keep that.
 - Draw on top only what the prompt asks: a lower third, a title, a caption, an arrow or a ring on something, a
   highlight, a map line, a counter. Leave the clip readable: keep marks to the edges and thirds, never over faces.
-- The shot is as long as the clip unless the prompt says otherwise. The clip's own sound is kept.
+- The length is set (`duration_s`); past the clip's end its last frame holds. The clip's own sound is kept.
 
 ## Inputs and texts
 
 - Inputs: `under` (a video), `image1`, `image2`, `image3` (pictures: logos, photos, a map). Use only those given.
-- Texts: `title` and `lines` (one row each). The starter shows them one after another, the length split evenly;
-  keep every one of them on screen somewhere.
+- Texts: `title` and `lines` (one row each). The starter is only a start: it shows them one after another, the
+  length split evenly. With many lines, group them (several on screen at once) so each stays long enough to read
+  twice; keep every one of them on screen somewhere.
 
 ## Never
 
