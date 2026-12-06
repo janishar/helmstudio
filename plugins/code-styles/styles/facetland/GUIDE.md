@@ -80,7 +80,7 @@ leg between two places, or a closing pull-away. 3D (three.js), rendered on a GPU
 - `terrain`: Valley (green hills, a river), Alpine (high walls, rock and snow, pines), Dunes (terraced sand and red
   rock, shrubs, no water) or Archipelago (islands in open sea); Dunes sets Forest 0.1.
 - `time`: Dawn, Day, Golden hour or Dusk (sky, fog and sun).
-- `flight`: Glide, Low pass or Climb (the line's height); Low pass sets Speed 40 and needs Speed 90 or less.
+- `flight`: Glide, Low pass or Climb (the line's height); Low pass sets Speed 40 and needs Speed 90 or less; Glide and Climb set 80.
 - `speed`: m/s along the line (20-200).
 - `haze`: 0 clear to 1 thick (how close the fog starts).
 - `forest`: 0 bare to 1 thick; Dunes need 0.3 or less.

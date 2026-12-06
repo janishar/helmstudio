@@ -266,7 +266,7 @@ async function setup() {
   }
   const share = lines.length ? (DUR * 0.96 - from) / lines.length : 0;
   lines.forEach((text, i) => beats.push({ kind: "line", text, from: from + i * share, to: from + (i + 1) * share - Math.min(0.5, share * 0.12),
-    type: Math.min(text.length / 22, share * 0.4), rows: wrap(text, Math.min(H * 0.036, W * 0.04), W * 0.86) }));
+    type: Math.min(text.length / 22, share * 0.4), rows: wrap(text, Math.min(H * 0.045, W * 0.04), W * 0.86) }));
 
   const target = new THREE.WebGLRenderTarget(Math.round(W * ss), Math.round(H * ss), { type: THREE.HalfFloatType });
   const post = new THREE.ShaderMaterial({
@@ -333,7 +333,7 @@ function words(h, t) {
     } else {
       const k = b.type > 0 ? clamp((t - b.from) / b.type) : 1;
       let left = Math.ceil(b.rows.join(" ").length * k); // letters typed so far, spread over the rows
-      const a = clamp((b.to - t) / 0.35), size = Math.min(H * 0.036, W * 0.04);
+      const a = clamp((b.to - t) / 0.35), size = Math.min(H * 0.045, W * 0.04);
       ctx.font = `${size}px ${TYPE}`;
       ctx.textAlign = "left";
       b.rows.forEach((row, i) => {
@@ -378,7 +378,7 @@ window.render = function (t) {
   const tall = clamp((1.4 - camera.aspect) / 0.8); // square and portrait frames aim at the figure itself
   camera.lookAt(lerp(lerp(-0.9, -0.6, push), h.man.position.x, tall), lerp(1.25, 1.55, push), -2.9);
   camera.updateMatrixWorld();
-  h.post.uniforms.frame.value = Math.floor(t * cfg.fps + 0.5);
+  h.post.uniforms.frame.value = Math.floor(t * cfg.fps + 0.5) % 64; // wrapped: float32 hash precision in long shots
   h.post.uniforms.flash.value = f * 0.25;
   renderer.setRenderTarget(h.target);
   renderer.render(scene, camera);

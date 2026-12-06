@@ -573,7 +573,7 @@
         {
           "name": "figures",
           "type": "int",
-          "label": "Figures",
+          "label": "Cast",
           "default": 3,
           "min": 1,
           "max": 3
@@ -669,6 +669,15 @@
             "Dusk"
           ],
           "sets": {
+            "Jewel": {
+              "beam": 0.6
+            },
+            "Ember": {
+              "beam": 0.6
+            },
+            "Tide": {
+              "beam": 0.6
+            },
             "Dusk": {
               "beam": 0.35
             }
@@ -768,7 +777,7 @@
           "name": "mood",
           "type": "enum",
           "label": "Mood",
-          "default": "Protest",
+          "default": "Folk tale",
           "enum": [
             "Folk tale",
             "War",
@@ -793,7 +802,7 @@
           "name": "second",
           "type": "enum",
           "label": "Second ink",
-          "default": "Red",
+          "default": "Ochre",
           "enum": [
             "Red",
             "Ochre",
@@ -805,7 +814,7 @@
           "name": "crowd",
           "type": "int",
           "label": "Crowd",
-          "default": 7,
+          "default": 1,
           "min": 1,
           "max": 12,
           "rules": [
@@ -1027,8 +1036,14 @@
             "Climb": "30 m rising to 380 m"
           },
           "sets": {
+            "Glide": {
+              "speed": 80
+            },
             "Low pass": {
               "speed": 40
+            },
+            "Climb": {
+              "speed": 80
             }
           }
         },
@@ -1117,6 +1132,15 @@
             "Nebula drift"
           ],
           "sets": {
+            "Planet rise": {
+              "nebula": 0.6
+            },
+            "Ringed giant": {
+              "nebula": 0.6
+            },
+            "Twin moons": {
+              "nebula": 0.6
+            },
             "Nebula drift": {
               "nebula": 0.9
             }
@@ -1333,11 +1357,21 @@
             "Air": "Arcs"
           },
           "sets": {
+            "Foot": {
+              "paper": "Parchment",
+              "zoom": 1.3
+            },
+            "Rail": {
+              "paper": "Parchment",
+              "zoom": 1.3
+            },
             "Sea": {
-              "paper": "Chart"
+              "paper": "Chart",
+              "zoom": 1.3
             },
             "Air": {
-              "zoom": 1.1
+              "zoom": 1.1,
+              "paper": "Parchment"
             }
           }
         },
@@ -1442,7 +1476,8 @@
           ],
           "sets": {
             "Chalk": {
-              "accent": "Sun"
+              "accent": "Sun",
+              "wear": 0.4
             },
             "Whiteboard": {
               "accent": "Sky",

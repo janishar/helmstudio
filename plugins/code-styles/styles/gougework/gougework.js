@@ -76,10 +76,10 @@
     }
     // defaults as plugin.json: helm.json holds only the options picked
     const pick = (k, d) => (o[k] === undefined ? d : o[k]);
-    const mood = pick("mood", "Protest");
-    const secondName = pick("second", "Red");
+    const mood = pick("mood", "Folk tale");
+    const secondName = pick("second", "Ochre");
     const second = secondName in SECOND ? SECOND[secondName] : SECOND.Red;
-    const crowd = Math.round(Math.min(12, Math.max(1, pick("crowd", 7))));
+    const crowd = Math.round(Math.min(12, Math.max(1, pick("crowd", 1))));
     const prints = Math.round(Math.min(12, Math.max(4, pick("prints", 8))));
     const grain = clamp(pick("grain", 0.5));
     const seed = cfg.seed || 1, r = rng(seed);
@@ -103,14 +103,15 @@
     px.imageSmoothingEnabled = true;
     px.drawImage(mot, 0, 0, W, H);
     px.lineCap = "round";
+    const fr = rng(seed + 1); // its own numbers: the fibre count follows the frame size, the rest of the block must not
     for (let i = 0, n = Math.round((W * H) / 2500); i < n; i++) {
-      const x = r() * W, y = r() * H, a = r() * Math.PI, l = (6 + r() * 26) * S;
-      px.globalAlpha = 0.04 + r() * 0.08;
-      px.strokeStyle = r() < 0.7 ? "#7A6A55" : "#FFFFFF";
-      px.lineWidth = (0.5 + r()) * S;
+      const x = fr() * W, y = fr() * H, a = fr() * Math.PI, l = (6 + fr() * 26) * S;
+      px.globalAlpha = 0.04 + fr() * 0.08;
+      px.strokeStyle = fr() < 0.7 ? "#7A6A55" : "#FFFFFF";
+      px.lineWidth = (0.5 + fr()) * S;
       px.beginPath();
       px.moveTo(x, y);
-      px.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + (r() - 0.5) * 4 * S, y + Math.sin(a) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l);
+      px.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + (fr() - 0.5) * 4 * S, y + Math.sin(a) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l);
       px.stroke();
     }
     px.globalAlpha = 1;
@@ -134,17 +135,17 @@
       }
       gx.stroke();
     }
-    // ink voids: specks and skips where the roller missed; a new set on every print
-    const voids = [];
+    // ink voids: specks and skips where the roller missed; a new set on every print (tiles scale with the frame)
+    const voids = [], VT = Math.round(512 * S);
     for (let k = 0; k < 4; k++) {
-      const c = layer(512, 512), vx = c.getContext("2d");
+      const c = layer(VT, VT), vx = c.getContext("2d");
       vx.fillStyle = "#fff";
       for (let i = 0, n = Math.round(30 + 280 * grain); i < n; i++) {
         vx.beginPath();
-        vx.ellipse(r() * 512, r() * 512, (0.6 + r() * 2.6) * S, (0.4 + r() * 1.3) * S, (r() - 0.5) * 0.4, 0, Math.PI * 2);
+        vx.ellipse(r() * VT, r() * VT, (0.6 + r() * 2.6) * S, (0.4 + r() * 1.3) * S, (r() - 0.5) * 0.4, 0, Math.PI * 2);
         vx.fill();
       }
-      for (let i = 0, n = Math.round(2 + 10 * grain); i < n; i++) vx.fillRect(r() * 512, r() * 512, (10 + r() * 40) * S, (0.6 + r()) * S);
+      for (let i = 0, n = Math.round(2 + 10 * grain); i < n; i++) vx.fillRect(r() * VT, r() * VT, (10 + r() * 40) * S, (0.6 + r()) * S);
       voids.push(c);
     }
 
@@ -436,9 +437,9 @@
     ctx.globalAlpha = 1;
     const r = rng(h.seed * 131 + p * 9973 + salt), tile = h.voids[(p + salt) % 4];
     ctx.save();
-    ctx.translate(-r() * 512, -r() * 512);
+    ctx.translate(-r() * tile.width, -r() * tile.width);
     ctx.fillStyle = ctx.createPattern(tile, "repeat");
-    ctx.fillRect(0, 0, h.W + 512, h.H + 512);
+    ctx.fillRect(0, 0, h.W + tile.width, h.H + tile.width);
     ctx.restore();
     ctx.globalCompositeOperation = "source-over";
   }
@@ -496,21 +497,10 @@
         }
       }
       kx.globalCompositeOperation = "destination-out";
-      if (sunAt) { // a clearing round the sun; at a protest its rays are cut out to the edges
+      if (sunAt) { // a clearing round the sun
         kx.beginPath();
         kx.arc(sunAt.x, sunAt.y, sunAt.R * 1.18, 0, Math.PI * 2);
         kx.fill();
-        if (h.mood === "Protest") {
-          const turn = k * 0.12;
-          for (let i = 0; i < 18; i++) {
-            const a = Math.PI + (i + 0.5) * (Math.PI / 18) + turn, d = 0.035, r0 = sunAt.R * 1.3, r1 = Math.hypot(W, H);
-            kx.beginPath();
-            kx.moveTo(sunAt.x + Math.cos(a) * r0, sunAt.y + Math.sin(a) * r0);
-            kx.lineTo(sunAt.x + Math.cos(a - d) * r1, sunAt.y + Math.sin(a - d) * r1);
-            kx.lineTo(sunAt.x + Math.cos(a + d) * r1, sunAt.y + Math.sin(a + d) * r1);
-            kx.fill();
-          }
-        }
       }
       kx.globalCompositeOperation = "source-over";
       kx.drawImage(h.keyStatic, 0, 0);

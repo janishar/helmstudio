@@ -79,7 +79,8 @@ sound.
 ## Options
 
 - `travel`: Foot (dashes with a little wander), Rail (a line with cross ties), Sea (dots; stops become islands and the
-  route crosses open water) or Air (long dashes on arcs). Picking Sea sets `paper` to Chart; Air sets `zoom` to 1.1.
+  route crosses open water) or Air (long dashes on arcs). Picking Sea sets `paper` to Chart; Air sets `zoom` to 1.1;
+  the others set Parchment and 1.3.
 - `paper`: Parchment, Chart or Night.
 - `linger`: share of the moving time spent at stops (0.1-0.7).
 - `zoom`: how close the camera follows the pen (1-1.6); a chase needs 1.4 or less so the chaser stays in frame.
@@ -98,5 +99,5 @@ picture taped down at the last stop).
 - `render(t)` finds how far along the route the pen is, sets the camera (fit view blended to follow), copies the
   map's part in view, then draws the route so far, the chaser, stamps, pins, labels and notes, the photo, the vignette
   and the title.
-- Light: CPU canvas, about 10 ms a frame at 1080p; the map takes 3-4 s to make in `setup()`.
+- Light: CPU canvas, about 10 ms a frame at 1080p; the map takes about 2 s to make in `setup()`.
 - For many stops keep the list as data made in `setup()`; never build anything up frame by frame.

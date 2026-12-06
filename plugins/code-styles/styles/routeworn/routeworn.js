@@ -113,7 +113,7 @@
     // stops: "Place" or "Place: note", in order; no stops typed gives unnamed pins (never invented names)
     let stops = [].concat((cfg.texts && cfg.texts.stops) || []).map(String).filter((s) => s.trim()).slice(0, 8)
       .map((s) => {
-        const m = s.split(/\s*[:—–]\s*/);
+        const m = s.split(/\s*[—–]\s*|:\s+/); // "Dover 10:30" stays one name
         return { name: m[0].trim(), note: m.slice(1).join(" ").trim() };
       });
     if (!stops.length) stops = [0, 1, 2, 3].map(() => ({ name: "", note: "" }));

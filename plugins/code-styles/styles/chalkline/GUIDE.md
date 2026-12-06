@@ -61,7 +61,7 @@ heavy dust or noise over the whole frame; a diagram with invented words; more th
 
 ## Options
 
-- `board`: Chalk, Whiteboard or Glass (each sets its usual accent).
+- `board`: Chalk, Whiteboard or Glass (each sets its usual accent and wear: 0.4 on Chalk, 0.2 on the others).
 - `accent`: Sun, Rose or Sky.
 - `pace`: Calm or Brisk hand speed.
 - `per_page`: steps on one board before a wipe (1-6).
@@ -78,7 +78,7 @@ Texts: `title` (one line), `steps` (one step a line). No inputs.
 - `render(t)`: board at the camera; smears of the wipes so far; the ink layer (title, the current page's rows and
   drawings as far as written, cut by the eraser, grained for chalk); the glass glow; the chalk or marker at the hand,
   or the eraser.
-- Light: CPU only, about 10-20 ms a frame at 1080p (Glass the most).
+- Light: CPU only, about 4 ms a frame at 1080p (14 ms at most at 4K).
 
 ## Sound
 

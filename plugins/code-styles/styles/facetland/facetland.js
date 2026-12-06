@@ -139,9 +139,10 @@ async function setup() {
   scene.fog = new THREE.Fog(T.hor, fogNear, fogFar);
   const camera = new THREE.PerspectiveCamera(52, W / H, 2, fogFar + 1500);
 
-  // the ground: a jittered grid, every triangle its own flat colour (height, slope, a seeded nudge)
+  // the ground: a jittered grid (rows 28 m at most, however long the flight), every triangle its own flat colour
+  // (height, slope, a seeded nudge); built in strips of rows, so only the strips in view are drawn
   const len = speed * DUR * 1.25 + 500, z0 = 700, z1 = -(len + fogFar + 400), halfW = fogFar + 900;
-  const nx = 200, nz = Math.min(700, Math.ceil((z0 - z1) / 28)), dx = (2 * halfW) / nx, dz = (z0 - z1) / nz;
+  const nx = 200, nz = Math.ceil((z0 - z1) / 28), dx = (2 * halfW) / nx, dz = (z0 - z1) / nz, STRIP = 64;
   const vx = new Float32Array((nx + 1) * (nz + 1)), vy = new Float32Array(vx.length), vz = new Float32Array(vx.length);
   for (let j = 0; j <= nz; j++)
     for (let i = 0; i <= nx; i++) {
@@ -150,9 +151,9 @@ async function setup() {
       const z = zz + (edge ? 0 : (n.hash(i + 3, j) - 0.5) * dz * 0.6);
       vx[k] = x; vz[k] = z; vy[k] = G.height(x, z);
     }
-  const pos = new Float32Array(nx * nz * 18), col = new Float32Array(pos.length), cl = new THREE.Color();
+  const cl = new THREE.Color(), groundMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const pick = (a, h) => a[Math.floor(h * a.length) % a.length];
-  let q = 0;
+  let q = 0, pos, col;
   const tri = (a, b, d, salt) => {
     const ax = vx[b] - vx[a], ay = vy[b] - vy[a], az = vz[b] - vz[a], bx = vx[d] - vx[a], by = vy[d] - vy[a], bz = vz[d] - vz[a];
     const ny = az * bx - ax * bz, nl = Math.hypot(ay * bz - az * by, ny, ax * by - ay * bx) || 1, up = Math.abs(ny / nl);
@@ -171,17 +172,23 @@ async function setup() {
       q += 3;
     }
   };
-  for (let j = 0; j < nz; j++)
-    for (let i = 0; i < nx; i++) {
-      const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1;
-      tri(a, b, d, 1); // counter-clockwise seen from above
-      tri(b, e, d, 2);
-    }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  geo.computeVertexNormals();
-  scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+  for (let j0 = 0; j0 < nz; j0 += STRIP) {
+    const j1 = Math.min(nz, j0 + STRIP);
+    pos = new Float32Array(nx * (j1 - j0) * 18);
+    col = new Float32Array(pos.length);
+    q = 0;
+    for (let j = j0; j < j1; j++)
+      for (let i = 0; i < nx; i++) {
+        const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1;
+        tri(a, b, d, 1); // counter-clockwise seen from above
+        tri(b, e, d, 2);
+      }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    scene.add(new THREE.Mesh(geo, groundMat));
+  }
 
   // water: a faceted sheet at sea level; its tilted facets catch the sun
   if (L.water) {
@@ -195,9 +202,11 @@ async function setup() {
   }
 
   // trees: instanced, a trunk and a crown (pine cone, broad ball or low shrub), in forest patches off the water
-  const kind = L.trees, want = Math.round(9000 * forest), trees = [];
+  // as dense on a long flight as on a short one: 9000 (at full Forest) per 4.5 km of line
+  const zA = z0 - 200, zB = -(len + fogFar * 0.8), kind = L.trees, trees = [];
+  const want = Math.round(9000 * forest * Math.max(1, (zA - zB) / 4500));
   for (let tries = 0; tries < want * 6 && trees.length < want; tries++) {
-    const z = lerp(z0 - 200, -(len + fogFar * 0.8), r()), x = G.xc(z) + (r() - 0.5) * 2 * Math.min(halfW - 200, 300 + r() * 2200);
+    const z = lerp(zA, zB, r()), x = G.xc(z) + (r() - 0.5) * 2 * Math.min(halfW - 200, 300 + r() * 2200);
     const h = G.height(x, z), slope = Math.abs(G.height(x + 8, z) - h) + Math.abs(G.height(x, z + 8) - h);
     if (h < (L.water ? 4 : 5) || h > L.treeAt + 60 * r() || slope > 9) continue;
     if (n.fbm(x / 420 + 7, z / 420 - 3, 3) < 0.62 - forest * 0.3 && r() > 0.08) continue; // patches, a few loners
@@ -205,8 +214,18 @@ async function setup() {
     const s = kind === "shrub" ? 2 + r() * 2.5 : pine ? 13 + r() * 13 : 10 + r() * 8;
     trees.push({ x, z, y: h - 0.6, s, pine, turn: r() * 6.28, color: new THREE.Color(pick(L.leaf, r())).offsetHSL(0, 0, (r() - 0.5) * 0.06) });
   }
-  const plant = (g, mat, list, scale) => {
-    const m = new THREE.InstancedMesh(g, mat, Math.max(1, list.length)), d = new THREE.Object3D();
+  const plant = (g, mat, all, scale) => {
+    // one mesh per 2 km of line, so only the trees near the camera are drawn
+    const parts = new Map();
+    for (const t of all) {
+      const k = Math.floor(t.z / 2000);
+      if (!parts.has(k)) parts.set(k, []);
+      parts.get(k).push(t);
+    }
+    for (const list of parts.values()) plantOne(g, mat, list, scale);
+  };
+  const plantOne = (g, mat, list, scale) => {
+    const m = new THREE.InstancedMesh(g, mat, list.length), d = new THREE.Object3D();
     list.forEach((t, i) => {
       d.position.set(t.x, t.y, t.z);
       d.rotation.set(0, t.turn, 0);
@@ -215,7 +234,7 @@ async function setup() {
       m.setMatrixAt(i, d.matrix);
       if (t.color) m.setColorAt(i, t.color);
     });
-    m.count = list.length;
+    m.computeBoundingSphere();
     scene.add(m);
   };
   const leafMat = new THREE.MeshLambertMaterial({ color: "#ffffff", flatShading: true });

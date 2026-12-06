@@ -117,14 +117,21 @@
     const turn = o.turn === undefined ? 0.5 : clamp01(o.turn);
     const beat = 60 / (o.tempo || 104);
     const tx = cfg.texts || {};
-    let lines = [].concat(tx.lines || []).flatMap((s) => String(s).split("\n")).filter((s) => s.trim());
-    if (!lines.length) lines = ["Say it *once*", "say it like you mean it", "let every word land"];
+    const lines = [].concat(tx.lines || []).flatMap((s) => String(s).split("\n")).filter((s) => s.trim());
     const by = String(tx.by || "").trim();
     const r = rng(cfg.seed || 1);
 
     // timing: words fill the shot up to the closing pull-back, which needs ~2.6 s at the end
     const words = parse(lines);
     const room = DUR - 2.6 > DUR * 0.6;
+    if (!words.length) {
+      // no lines typed: only the ground and the grid (never words the user did not write)
+      Object.assign(helm, { cfg, W, H, DUR, ctx, pal, mode, camera, beat, words, blocks: [], by: "", revealAt: Infinity, byAt: Infinity });
+      Object.assign(window, { DUR, EV: [] });
+      helm.ready = true;
+      window.READY = true;
+      return;
+    }
     timeWords(words, 0, room ? DUR - 2.6 : DUR * 0.92, mode === "Lyric" ? beat / 2 : 0);
 
     // blocks: up to `stack` words of one line, each word a row fitted to the block's width
@@ -180,7 +187,11 @@
       if (p.rot) b.rot = r() < 0.6 ? 0 : p.rot;
       else b.rot = r() < turn * 0.7 ? (r() < 0.5 ? 1 : -1) * HALF_PI : 0;
       const [bw, bh] = box(b), [pw, ph] = box(p);
-      const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]].sort(() => r() - 0.5);
+      const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+      for (let k = dirs.length - 1; k > 0; k--) {
+        const j = Math.floor(r() * (k + 1));
+        [dirs[k], dirs[j]] = [dirs[j], dirs[k]];
+      }
       const free = (x, y) =>
         blocks.slice(0, i).every((q) => {
           const [qw, qh] = box(q);
@@ -194,10 +205,11 @@
         const x = p.x + dx * ((pw + bw) / 2 + G) + (dy ? slide * pw : 0);
         const y = p.y + dy * ((ph + bh) / 2 + G) + (dx ? slide * ph : 0);
         if (!free(x, y)) continue;
+        // by the frame's aspect only, so the same text lays out the same at every size
         const spread = Math.max(
-          (Math.max(bounds[2], x + bw / 2) - Math.min(bounds[0], x - bw / 2)) / W,
-          (Math.max(bounds[3], y + bh / 2) - Math.min(bounds[1], y - bh / 2)) / H,
-        ) + r() * 0.3;
+          (Math.max(bounds[2], x + bw / 2) - Math.min(bounds[0], x - bw / 2)) / (W / H),
+          Math.max(bounds[3], y + bh / 2) - Math.min(bounds[1], y - bh / 2),
+        ) / BW + r() * 0.3;
         if (spread < best) [best, at] = [spread, [x, y]];
       }
       if (!at) {
@@ -215,13 +227,15 @@
     });
     const last = words[words.length - 1];
     const revealAt = room ? Math.max(last.t + 1.0, DUR - 1.8) : Infinity;
+    // the name: on the pull-back, or in a short shot (no pull-back) over its last 1.2 s
+    const byAt = room ? revealAt + 0.9 : DUR - 1.2;
     const all = bounds;
     // the pull-back keeps the turn most blocks share, so most words read upright
     const turns = {};
     blocks.forEach((b) => (turns[b.rot] = (turns[b.rot] || 0) + 1));
     const overRot = -Object.keys(turns).map(Number).sort((a, b) => turns[b] - turns[a])[0];
 
-    Object.assign(helm, { cfg, W, H, DUR, ctx, pal, mode, camera, beat, words, blocks, by, revealAt, all, overRot });
+    Object.assign(helm, { cfg, W, H, DUR, ctx, pal, mode, camera, beat, words, blocks, by, revealAt, byAt, all, overRot });
     window.DUR = DUR;
     window.EV = blocks
       .slice(1)
@@ -241,7 +255,6 @@
     return i;
   }
 
-  // the camera resting on block i at t: the block upright and filling the frame, pushing in slowly
   // the camera resting on block i at t: framed on the rows landed so far (it eases down and back as each lands),
   // the block upright, pushing in slowly
   function rest(h, i, t) {
@@ -269,13 +282,20 @@
 
   function cam(h, t, noReveal) {
     const { blocks, camera } = h;
+    if (!blocks.length) return { x: 0, y: 0, rot: 0, z: h.H / BW };
     if (!noReveal && t >= h.revealAt) {
       const from = cam(h, h.revealAt, true);
       const [x0, y0, x1, y1] = h.all;
       const quarter = Math.round(h.overRot / HALF_PI) % 2 !== 0;
       const [aw, ah] = quarter ? [y1 - y0, x1 - x0] : [x1 - x0, y1 - y0];
-      const over = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, rot: h.overRot, z: Math.min((0.84 * h.W) / aw, (0.8 * h.H) / ah) };
+      // with a name under it, the words fit the top of the frame, clear of the name
+      const over = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, rot: h.overRot, z: Math.min((0.84 * h.W) / aw, ((h.by ? 0.72 : 0.8) * h.H) / ah) };
       over.z = Math.min(over.z, from.z); // never push in for the pull-back
+      if (h.by) {
+        const d = (0.1 * h.H) / over.z; // the centre moves up a tenth of the frame
+        over.x += d * Math.sin(over.rot);
+        over.y += d * Math.cos(over.rot);
+      }
       return mix(from, over, easeInOut((t - h.revealAt) / 1.5), 0);
     }
     const i = blockAt(h, t);
@@ -360,7 +380,7 @@
     grid(h, c);
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
-    const i = blockAt(h, t);
+    const i = blocks.length ? blockAt(h, t) : -1;
     const view = Math.hypot(W, H) / 2 / c.z;
     blocks.forEach((b, j) => {
       if (j > i) return; // blocks ahead are empty space until their first word lands
@@ -389,10 +409,10 @@
       b.words.forEach((w, k) => word(h, w, t, Object.assign({ next: b.words[k + 1] }, state)));
       ctx.restore();
     });
-    // the name under a quote or a speech, on the pull-back: only what the user typed
-    if (h.by && revealing) {
+    // the name under the words: only what the user typed
+    if (h.by && t >= h.byAt) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalAlpha = easeOut((t - h.revealAt - 0.9) / 0.5);
+      ctx.globalAlpha = easeOut((t - h.byAt) / 0.5);
       ctx.fillStyle = pal.type;
       ctx.textAlign = "center";
       ctx.font = `${0.05 * Math.min(W, H)}px ${SERIF}`;
@@ -404,10 +424,11 @@
   window.TEXTS = (t) => {
     const h = helm;
     const out = [];
-    if (t < h.revealAt) {
+    if (h.by && t >= h.byAt) out.push({ text: h.by });
+    if (h.blocks.length && t < h.revealAt) {
       const s = h.blocks[blockAt(h, t)].words.filter((w) => w.t <= t).map((w) => w.text).join(" ");
-      if (s) out.push({ text: s });
-    } else if (h.by && t >= h.revealAt + 0.9) out.push({ text: h.by });
+      if (s) out.unshift({ text: s });
+    }
     return out;
   };
 

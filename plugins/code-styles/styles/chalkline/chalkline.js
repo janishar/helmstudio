@@ -113,7 +113,7 @@
     b.filter = `blur(${Math.round(H * 0.012)}px)`; // ghost sweeps of earlier lessons, soft-edged
     for (let i = 0, n = Math.round(10 + 50 * wear); i < n; i++) {
       const y = r() * H, x = r() * W, len = (0.15 + r() * 0.4) * W;
-      b.strokeStyle = `rgba(${B.residue},${(0.012 + r() * 0.03) * (0.5 + wear)})`;
+      b.strokeStyle = `rgba(${B.residue},${(0.012 + r() * 0.03) * (0.5 + wear) * (boardName === "Whiteboard" ? 0.4 : 1)})`; // a whiteboard stays white
       b.lineWidth = (0.03 + r() * 0.07) * H;
       b.beginPath();
       b.moveTo(x - len / 2, y);

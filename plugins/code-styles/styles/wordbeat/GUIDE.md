@@ -49,7 +49,8 @@ Not for titles or credits (that is Cutline).
 - A block holds at most Stack words of one line. When the camera leaves it, it fades to ghost (stressed words stay
   accent, at 45 %).
 - The close: when the words leave room (2.6 s or more), the camera pulls back over 1.5 s to show every block, the
-  ghosts brighten back to full, and in Quote and Speech the `by` name fades in under it.
+  ghosts brighten back to full, and the `by` name fades in under it (the words fit above it). A shorter shot fades
+  the name in over its last 1.2 s. No lines: only the ground and the grid, never made-up words.
 - Cuts: none inside the type space; everything is a camera move. Still cuts block to block instead.
 
 ## Camera

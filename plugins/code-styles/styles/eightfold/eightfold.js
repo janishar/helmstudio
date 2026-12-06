@@ -217,29 +217,31 @@
         }
       }
     }
-    // tiles: two grass tops, two soils, one brick, drawn pixel by pixel from the palette
+    // tiles: two grass tops, two soils, an island's three (left, middle, right), drawn pixel by pixel from the palette
     const tile = (kind, v) => {
       const c = canvasOf(T, T);
       const x = c.getContext("2d");
       const tr = rng(seed + v * 97 + kind.length);
       for (let y = 0; y < T; y++) for (let i = 0; i < T; i++) {
         let col = pal.soil;
-        if (kind === "grass") {
+        if (kind === "isle") { // a floating island: grass on earth, its underside tapering to a point
+          const cut = v === 0 ? i : v === 2 ? 7 - i : 99; // the outer end tapers
+          if (y > 2 && y - 2 > cut) continue;
+          const edge = i % 3 === 1 ? 2 : 1;
+          col = y < edge ? pal.top : y === edge ? pal.deep : y === 7 || y - 1 === cut ? pal.deep : tr() < 0.18 ? pal.deep : pal.soil;
+          if (y === 0 && i % 4 === 2) col = pal.light;
+        } else if (kind === "grass") {
           const edge = 2 + ((i + v) % 3 === 0 ? 1 : 0);
           col = y < edge ? pal.top : y === edge ? pal.deep : tr() < 0.12 ? pal.deep : pal.soil;
           if (y === 0 && (i + v * 3) % 5 === 0) col = pal.light;
         } else if (kind === "soil") col = tr() < 0.14 ? pal.deep : pal.soil;
-        else if (kind === "brick") {
-          const mortar = y === 3 || y === 7 || (y < 3 ? i === 3 : i === 7);
-          col = mortar ? pal.deep : y === 0 || (y === 4 && i !== 7) ? pal.accent : pal.soil;
-        }
         x.fillStyle = col;
         x.fillRect(i, y, 1, 1);
       }
       return c;
     };
     const tiles = { grass: [tile("grass", 0), tile("grass", 1)], soil: [tile("soil", 2), tile("soil", 3)],
-      brick: tile("brick", 4) };
+      isle: [0, 1, 2].map((v) => tile("isle", v)) };
     const hero = Object.fromEntries(Object.entries(LEGS).map(([k, legs]) => [k, sprite(BODY.concat(legs), pal)]));
     const gem = sprite(GEM, pal);
 
@@ -247,7 +249,7 @@
     const s = (t) => (mode === "Scroll" ? speed : speed / 4) * T * t; // world scroll in art pixels; Title drifts
     const heroX = mode === "Scroll" ? Math.round(lw * 0.28) : Math.round(lw / 2 - 6);
     const J = 0.6, jumpH = Math.round(T * 2.5);
-    const jumps = [], pits = new Set(), gems = [], bricks = new Set();
+    const jumps = [], pits = new Set(), gems = [], isles = new Map();
     if (mode === "Scroll") {
       const pitW = Math.floor(speed * J - 1.5);
       for (let tj = 1.6 + r() * 0.6, n = 0; tj + J < DUR - 0.3; tj += 1.3 + r() * 1.1, n++) {
@@ -266,8 +268,8 @@
       }
       gems.sort((a, b) => a.tp - b.tp);
     }
-    for (let c = 0; c < s(DUR) / T + lw / T + 4; c++) { // floating brick rows, high above the hero's jumps
-      if (hash(c, seed + 7) < 0.06) for (let k = 0; k < 3; k++) bricks.add(c + k);
+    for (let c = 0; c < s(DUR) / T + lw / T + 4; c++) { // floating islands, high above the hero's jumps
+      if (!isles.has(c) && hash(c, seed + 7) < 0.06) for (let k = 0; k < 3; k++) isles.set(c + k, k);
     }
 
     // texts: the title at 16 art px (8 when long) and the lines at 8, wrapped and drawn once
@@ -298,7 +300,7 @@
     });
 
     Object.assign(helm, { cfg, W, H, DUR, pal, mode, step, speed, scale, lw, lh, low, lx, ctx: canvas.getContext("2d", { willReadFrequently: true }), // a CPU canvas: the nearest-neighbour blow-up and the frame grab are cheaper there
-      groundY, sky, far, mid, clouds, P, tiles, hero, gem, s, heroX, J, jumpH, jumps, pits, gems, bricks, seed,
+      groundY, sky, far, mid, clouds, P, tiles, hero, gem, s, heroX, J, jumpH, jumps, pits, gems, isles, seed,
       title, titleRows, tsize, card, slots, digits, boxW, scan: !!o.scanlines });
     if (helm.scan) {
       const sc = canvasOf(1, scale);
@@ -333,7 +335,7 @@
     const c0 = Math.floor(shift / T), off = shift - c0 * T;
     for (let i = 0; i <= Math.ceil(lw / T); i++) {
       const c = c0 + i, x = i * T - off, v = hash(c, h.seed) < 0.5 ? 0 : 1;
-      if (h.bricks.has(c)) lx.drawImage(tiles.brick, x, groundY - T * 6);
+      if (h.isles.has(c)) lx.drawImage(tiles.isle[h.isles.get(c)], x, groundY - T * 6);
       if (h.pits.has(c)) { // a pit: dark below the grass line
         lx.fillStyle = h.pal.ink;
         lx.fillRect(x, groundY + 2, T, lh - groundY - 2);

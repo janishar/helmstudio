@@ -50,8 +50,8 @@ war remembered, a crowd with one demand. Good for a title over a scene and a few
   Figures step about 2.5 times a second; each print is pulled a hair off register from the last.
 - Moves to use: the first pass (the second ink alone on the paper); the press (the key block lands on a thump, a
   small jolt, its register settling over three prints); the carve (the sky cut row by row, alternate rows from the
-  other side); the march (figures cross a little of the frame, the banner with them); the rising sun (rays cut out
-  to the edges at a protest); a line cut in a letter at a time.
+  other side); the march (figures cross a little of the frame, the banner with them); the rising sun; a line cut in
+  a letter at a time.
 - Cuts: a new press (paper, second ink, then the key block), or a hard cut on a thump. No cross-fades, no blur.
 
 ## Camera

@@ -92,7 +92,7 @@ types; a new kind of moment gets no sound.
 | Lead (`lead`) | slider | 1 | 0.5-2 |
 | Beam (`beam`) | slider | 0.6 | 0-1 |
 
-- `scheme`: the four palettes above; Dusk sets Beam to 0.35 (a dimmer light).
+- `scheme`: the four palettes above; Dusk sets Beam to 0.35 (a dimmer light), the others 0.6.
 - `reveal`: lit from the sun outwards, rising from the bottom, or already lit (None: a chapter card mid-film).
 - `pieces`: how many pieces across the window; more pieces need thinner lead (over 22 needs Lead 1.5 or less).
 - `lead`: the lead's width.
@@ -112,4 +112,4 @@ colours, read at each piece, become the glass inside the border; the cut and the
 - `render(t)` draws the dark glass, then the lit pieces through one clip (pieces still lighting one by one), the whole
   pieces on top, the glow and the sweep, the painted words, then the shafts and the dust. Once every piece is lit it
   draws the glass in one go.
-- Light: CPU only, about 10-25 ms a frame at 1080p (the light-up is the busy part).
+- Light: CPU only, about 4 ms a frame at 1080p (7 ms at most; the light-up is the busy part).

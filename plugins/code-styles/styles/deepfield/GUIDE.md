@@ -80,7 +80,7 @@ frame with no dark; fast camera moves, shake, lens flares that streak; text on a
 
 - `scene`: Planet rise (a world's limb rises into the lower frame), Ringed giant (a banded giant, its ring and a
   moon), Twin moons (a half-lit world, two moons crossing), Nebula drift (a push through stars and gas, a far small
-  world); Nebula drift sets Nebula 0.9.
+  world); Nebula drift sets Nebula 0.9, the others 0.6.
 - `palette`: Glacier, Ember, Orchid or Verdigris (the table above).
 - `nebula`: how much gas (0 none, 1 full); Nebula drift needs 0.4 or more.
 - `stars`: how many, in thousands (4-40).

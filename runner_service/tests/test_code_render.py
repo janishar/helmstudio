@@ -52,7 +52,7 @@ STYLE_SHOTS = {
     "tabletop": ("3d", {"place": "Porto Lume"}, {"time": "Dusk"}),
     "lampshade": ("2d", {"title": "The Lantern Road", "lines": ["He walked until the hills turned blue."]}, {}),
     "leadlight": ("2d", {"title": "The Lantern Keeper", "chapters": ["I. The first light"]}, {}),
-    "gougework": ("2d", {"title": "The Long March Home", "lines": ["We carried bread and nothing else."]}, {}),
+    "gougework": ("2d", {"title": "The Fox and the Well", "lines": ["The fox came down at dusk."]}, {}),
     "blackout": ("3d", {"title": "Night Shift", "lines": ["The rain never stopped that year."]}, {}),
     "facetland": ("3d", {"title": "The Long Road North", "places": ["Ashford Pass"]}, {}),
     "deepfield": ("3d", {"title": "Beyond the Quiet Sun", "lines": ["We left at first light."]}, {}),
@@ -271,7 +271,7 @@ def style_bundle(name: str) -> tuple[dict, dict]:
     if dim == "3d":
         files["lib/three.module.min.js"] = (PAGES / "lib/three.module.min.js").read_bytes()
     m = manifest(files, dim=dim, texts=texts, options=options,
-                 style={"pack": "code-styles", "name": name, "version": "1.0.0"})  # fmt: skip
+                 style={"pack": "code-styles", "name": name, "version": "1.1.0"})  # fmt: skip
     return files, m
 
 
