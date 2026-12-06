@@ -1,7 +1,7 @@
 # Brushtale
 
-A legend, prologue or flashback in black ink and a faint indigo wash on warm paper, painted while you watch. 2D,
-canvas only.
+A legend, prologue or flashback (by default; any subject the prompt asks for, a city or a machine, is painted the
+same way) in black ink and a faint indigo wash on warm paper, painted while you watch. 2D, canvas only.
 
 ## The starter is a kit
 
@@ -9,6 +9,13 @@ The starter shows this style's look, palette, fonts, camera, motion and helpers 
 and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
 texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
 starter with `edit_file`, or rewrite a file whole with `write_file`.
+
+This guide is a design guide, not a limit on what the shot shows. Its subjects, settings and worlds are defaults: if
+the prompt asks for something else, make that in this style's look. The look (palette, textures, type, motion,
+camera, sound) is the style; change a part of it only where the prompt asks in so many words ("in red tones").
+Always fixed: the page rules, and safety: no brands, logos or trademarks; no real person's likeness; no names,
+credits or dates the user didn't give (names in the prompt or scene brief are given); never a copy of a specific
+film, game, character, artwork or a named artist's look.
 
 ## The page (never break these)
 
@@ -39,7 +46,8 @@ starter with `edit_file`, or rewrite a file whole with `write_file`.
 - Ink multiplies into the paper (`multiply`), so it darkens what is under it.
 - The paper is a sheet larger than the frame (the camera drifts over it): fibres and a few watermarks of darker pulp.
 - Leave big quiet areas (sky, water, mist) as bare paper. Put detail in one place, not spread evenly.
-- Indigo only for water and night; red appears once, in the seal.
+- By default indigo only for water and night, and red once, in the seal; colours the prompt asks for come in as
+  sparing washes.
 - Type: `BrushtaleTitle` (Yuji Boku, a brush face with Latin and kanji) for the title, written in a character at a
   time from its first stroke down; `BrushtaleLine` (Cormorant Garamond Italic) for narration.
 
@@ -60,7 +68,7 @@ starter with `edit_file`, or rewrite a file whole with `write_file`.
 Wide, plenty of sky and water; the subject small, off centre, on a thirds line. A slow sideways drift with the three
 ink depths at their own speeds, and a slow push-in (at most 1.15× a shot). No shakes but the seal's.
 
-## Never
+## Avoid (look rules: break one only where the prompt asks)
 
 Hard digital edges, perfect circles or flat fills; a hue other than indigo and the seal's red; even detail over the
 whole frame; fast cuts; text over a band or a panel.

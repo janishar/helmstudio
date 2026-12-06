@@ -1,6 +1,7 @@
 # Facetland
 
-A journey over open land: the camera flies a long line through a full-scale landscape cut into flat facets, fog
+A journey over open land (by default; the prompt may ask for a city, a coast, another world): the camera flies a
+long line through a full-scale landscape cut into flat facets, fog
 softening every ridge toward a graded sky. Use it for an opening over the land, a road-trip or quest montage, the
 leg between two places, or a closing pull-away. 3D (three.js), rendered on a GPU host only.
 
@@ -10,6 +11,13 @@ The starter shows this style's look, palette, fonts, camera, motion and helpers 
 and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
 texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
 starter with `edit_file`, or rewrite a file whole with `write_file`.
+
+This guide is a design guide, not a limit on what the shot shows. Its subjects, settings and worlds are defaults: if
+the prompt asks for something else, make that in this style's look. The look (palette, textures, type, motion,
+camera, sound) is the style; change a part of it only where the prompt asks in so many words ("in red tones").
+Always fixed: the page rules, and safety: no brands, logos or trademarks; no real person's likeness; no names,
+credits or dates the user didn't give (names in the prompt or scene brief are given); never a copy of a specific
+film, game, character, artwork or a named artist's look.
 
 ## The page (never break these)
 
@@ -28,7 +36,9 @@ starter with `edit_file`, or rewrite a file whole with `write_file`.
 - `window.TEXTS(t)` lists the title or place name on screen; `window.EV` lists the wind at the start and each place
   name's arrival.
 - Keep your own globals inside the `helm` object.
-- Show only the title and place names the user typed; no real landmarks, maps, brands or signs.
+- Show only the title and place names the user typed; no brands or signs. By default the land is invented; if the
+  prompt names real places or landmarks, make a recognisable faceted approximation from general knowledge (no map
+  or height data files).
 
 ## Look
 
@@ -74,12 +84,12 @@ starter with `edit_file`, or rewrite a file whole with `write_file`.
 - Light: one sun from the time of day (low and in front for Dawn, Golden hour and Dusk, so the facets read against
   the light), a sky fill between the top and horizon colours. No shadow maps: the facets carry the light.
 
-## Never
+## Avoid (look rules: break one only where the prompt asks)
 
 - Smooth shading, textures or photo detail: every surface is flat facets.
-- A small model or a board's edge (that is Tabletop): the land runs past the fog on every side.
+- By default no small model or board's edge (that is Tabletop): the land runs past the fog on every side.
 - The camera stopping, reversing, shaking or passing through the ground or a tree.
-- Real places' shapes, real landmarks, maps or signs; words other than the user's.
+- Always: no signs or words other than the user's.
 - Text in a box or band.
 
 ## Options

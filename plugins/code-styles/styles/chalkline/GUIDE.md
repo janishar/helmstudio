@@ -1,6 +1,7 @@
 # Chalkline
 
-An explainer or a lesson written on a board while you watch: a title, numbered steps, a small diagram drawn line by
+An explainer or a lesson (by default; anything the prompt asks for can be written and drawn) on a board while you
+watch: a title, numbered steps, a small diagram drawn line by
 line, and an eraser wiping the board between pages. Three boards: chalk on slate, marker on a whiteboard, bright
 markers on black glass. 2D, canvas only.
 
@@ -10,6 +11,13 @@ The starter shows this style's look, palette, fonts, camera, motion and helpers 
 and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
 texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
 starter with `edit_file`, or rewrite a file whole with `write_file`.
+
+This guide is a design guide, not a limit on what the shot shows. Its subjects, settings and worlds are defaults: if
+the prompt asks for something else, make that in this style's look. The look (palette, textures, type, motion,
+camera, sound) is the style; change a part of it only where the prompt asks in so many words ("in red tones").
+Always fixed: the page rules, and safety: no brands, logos or trademarks; no real person's likeness; no names,
+credits or dates the user didn't give (names in the prompt or scene brief are given); never a copy of a specific
+film, game, character, artwork or a named artist's look.
 
 ## The page (never break these)
 
@@ -24,7 +32,7 @@ starter with `edit_file`, or rewrite a file whole with `write_file`.
 - `window.TEXTS(t)` lists the title and each step while on the board; `window.EV` lists the writing and the wipes.
 - Keep your own globals inside the `helm` object.
 - Draw the user's text as text, revealed letter by letter. Write only the words the user typed; the diagram's labels
-  are the step numbers, never invented words.
+  are the step numbers or words from the prompt, never invented names, figures or dates.
 
 ## Look
 
@@ -61,10 +69,11 @@ starter with `edit_file`, or rewrite a file whole with `write_file`.
 Front on, 1.04× in, leaning slightly toward the line being written and drifting a little across the shot. No cuts,
 shakes or zooms: the board is the whole film.
 
-## Never
+## Avoid (look rules: break one only where the prompt asks)
 
 Text that appears all at once; colours outside the board's ink and one accent; drop shadows or glow on chalk;
-heavy dust or noise over the whole frame; a diagram with invented words; more than one thing written at a time.
+heavy dust or noise over the whole frame; more than one thing written at a time. Always: no diagram label with a
+name, figure or date the user didn't give.
 
 ## Options
 

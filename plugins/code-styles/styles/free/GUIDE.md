@@ -10,6 +10,13 @@ and the helpers; replace the sample scene and its objects with what the prompt, 
 texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
 starter with `edit_file`, or rewrite a file whole with `write_file`.
 
+This guide is a design guide, not a limit on what the shot shows. Its subjects, settings and worlds are defaults: if
+the prompt asks for something else, make that in this style's look. The look (palette, textures, type, motion,
+camera, sound) is the style; change a part of it only where the prompt asks in so many words ("in red tones").
+Always fixed: the page rules, and safety: no brands, logos or trademarks; no real person's likeness; no names,
+credits or dates the user didn't give (names in the prompt or scene brief are given); never a copy of a specific
+film, game, character, artwork or a named artist's look.
+
 ## The page (never break these)
 
 - `helm.json` (read at load) gives `width`, `height`, `fps`, `duration_s`, `seed`, `options`, `texts`, `inputs`.
@@ -56,10 +63,10 @@ Yours to choose, one look for the whole shot:
   length split evenly. With many lines, group them (several on screen at once) so each stays long enough to read
   twice; keep every one of them on screen somewhere.
 
-## Never
+## Avoid (look rules: break one only where the prompt asks)
 
-A brand, logo or name the user did not give; a copy of a known title sequence; text under 3.5 % of the height;
-anything drawn from a clock; 3D (Free is 2D).
+Text under 3.5 % of the height; 3D (Free is 2D). Always: no brand, logo or name the user did not give; no copy
+of a known title sequence; nothing drawn from a clock.
 
 ## Build
 

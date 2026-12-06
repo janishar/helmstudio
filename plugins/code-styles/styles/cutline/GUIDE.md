@@ -1,7 +1,8 @@
 # Cutline
 
 Opening titles and end credits that look like a 1960s screen-printed poster: flat inks a little out of register,
-bold type, shapes that land on the beat. 2D, canvas only.
+bold type, shapes that land on the beat. Titles and credits by default; any subject the prompt asks for is printed
+the same way. 2D, canvas only.
 
 ## The starter is a kit
 
@@ -9,6 +10,13 @@ The starter shows this style's look, palette, fonts, camera, motion and helpers 
 and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
 texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
 starter with `edit_file`, or rewrite a file whole with `write_file`.
+
+This guide is a design guide, not a limit on what the shot shows. Its subjects, settings and worlds are defaults: if
+the prompt asks for something else, make that in this style's look. The look (palette, textures, type, motion,
+camera, sound) is the style; change a part of it only where the prompt asks in so many words ("in red tones").
+Always fixed: the page rules, and safety: no brands, logos or trademarks; no real person's likeness; no names,
+credits or dates the user didn't give (names in the prompt or scene brief are given); never a copy of a specific
+film, game, character, artwork or a named artist's look.
 
 ## The page (never break these)
 
@@ -54,10 +62,10 @@ starter with `edit_file`, or rewrite a file whole with `write_file`.
 Flat, front on, no perspective. Sideways trucks along a long set (one screen width every two bars); a snap zoom 1.0
 to 1.6 over 4 frames on a hit. End roll: a slow upward roll whose speed fits the length.
 
-## Never
+## Avoid (look rules: break one only where the prompt asks)
 
-Soft shadows, glows, bevels or anything lit; a colour outside the scene's four inks; credits in a lower-third box;
-cross-fades; a copy of a real film's titles.
+Soft shadows, glows, bevels or anything lit; a colour outside the scene's four inks (colours the prompt names become
+the four inks); credits in a lower-third box; cross-fades. Always: no copy of a real film's titles.
 
 ## Options
 

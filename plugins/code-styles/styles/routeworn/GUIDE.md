@@ -1,6 +1,7 @@
 # Routeworn
 
-A journey told on a hand-drawn map: a route inks itself across land that never existed, a pin drops at each stop,
+A journey told on a hand-drawn map: a route inks itself across the land (invented by default, real if
+the prompt names real places), a pin drops at each stop,
 its name is lettered in and a stamp lands beside it. For travel, history and chases. 2D, canvas only.
 
 ## The starter is a kit
@@ -9,6 +10,13 @@ The starter shows this style's look, palette, fonts, camera, motion and helpers 
 and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
 texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
 starter with `edit_file`, or rewrite a file whole with `write_file`.
+
+This guide is a design guide, not a limit on what the shot shows. Its subjects, settings and worlds are defaults: if
+the prompt asks for something else, make that in this style's look. The look (palette, textures, type, motion,
+camera, sound) is the style; change a part of it only where the prompt asks in so many words ("in red tones").
+Always fixed: the page rules, and safety: no brands, logos or trademarks; no real person's likeness; no names,
+credits or dates the user didn't give (names in the prompt or scene brief are given); never a copy of a specific
+film, game, character, artwork or a named artist's look.
 
 ## The page (never break these)
 
@@ -25,8 +33,9 @@ starter with `edit_file`, or rewrite a file whole with `write_file`.
 - Draw the user's text as text. Label only the places the user typed, in the stops or in the prompt ("a trip from
   Japan to India" labels Japan and India): never invent a town, a river's name, a country or a date. Unnamed stops
   stay unnamed pins.
-- No real map data: no real coastlines, borders, roads or landmarks, no satellite or street tiles. The land is
-  made from the seed. A real place's name may be lettered if the user typed it; its shape is still invented.
+- No map data files, tiles, satellite or street imagery. By default the land is invented from the seed; if the
+  prompt names real places, draw their real geography as a recognisable hand-inked approximation (simplified coasts
+  and borders from general knowledge), the stops at their rough real positions.
 
 ## Look
 
@@ -75,10 +84,10 @@ made apart from the page: never time a pin to its beat. Effects: a push pin goin
 rubber stamp hitting thick paper at each `stamp` cue (`window.EV`). Keep those types; a new kind of moment gets no
 sound.
 
-## Never
+## Avoid (look rules: break one only where the prompt asks)
 
-- Real map data: a real coast, border, road layout or landmark, satellite or street imagery.
-- Names, dates, distances or numbers the user did not type (no scale-bar figures, no invented towns).
+- Always: no map data files or imagery; no names, dates, distances or numbers the user did not give (no scale-bar
+  figures, no invented towns).
 - A globe, a tilted 3D map or a camera that spins.
 - Crawling dashes, a route that jumps, or a pin that appears without its drop.
 - Glossy, glowing or neon lines: everything is ink on paper.

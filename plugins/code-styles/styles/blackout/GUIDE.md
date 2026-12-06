@@ -1,6 +1,7 @@
 # Blackout
 
-A crime story's night monologue in black and white: a room lit by one hard light through window blinds, rain outside,
+By default a crime story's night monologue in black and white (any subject or setting the prompt asks for is lit
+and staged the same way): a room lit by one hard light through window blinds, rain outside,
 a figure standing in the stripes, the narrator's lines typed at the foot of the frame. 3D (three.js), rendered on a
 GPU host only.
 
@@ -10,6 +11,13 @@ The starter shows this style's look, palette, fonts, camera, motion and helpers 
 and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
 texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
 starter with `edit_file`, or rewrite a file whole with `write_file`.
+
+This guide is a design guide, not a limit on what the shot shows. Its subjects, settings and worlds are defaults: if
+the prompt asks for something else, make that in this style's look. The look (palette, textures, type, motion,
+camera, sound) is the style; change a part of it only where the prompt asks in so many words ("in red tones").
+Always fixed: the page rules, and safety: no brands, logos or trademarks; no real person's likeness; no names,
+credits or dates the user didn't give (names in the prompt or scene brief are given); never a copy of a specific
+film, game, character, artwork or a named artist's look.
 
 ## The page (never break these)
 
@@ -38,7 +46,8 @@ starter with `edit_file`, or rewrite a file whole with `write_file`.
 | Paper (desk) | `#E8E4DA`, the brightest thing in the room besides the stripes |
 | Type | `#ECEAE4` on a soft black shadow |
 
-- Black and white only. The pass turns the picture to grey, sets the black and white points and an S-curve
+- Black and white by default; colour only if the prompt asks, kept noir (low saturation, one hard light, mostly
+  dark). The pass turns the picture to grey, sets the black and white points and an S-curve
   (option `contrast`), adds a faint tint (option `tint`), darkens the corners and lays grain new on every output
   frame, seeded by the frame number.
 - Most of the frame is black. Light shows only where the key falls: the blinds' stripes across the back wall, the
@@ -68,11 +77,11 @@ slow push in toward the figure over the shot. Square and portrait frames aim at 
 light outside the window with sharp shadows (2048 map), a dim desk lamp, a faint fill; AgX tone mapping before the
 grade.
 
-## Never
+## Avoid (look rules: break one only where the prompt asks)
 
 Colour (beyond the faint tint); a bright, evenly lit room; soft daylight; a fast or shaky camera; rain that stops,
-jumps or repeats in step; text in a box or banner; a lit, readable face held for long; a copy of any real film's
-shot, set or title.
+jumps or repeats in step; text in a box or banner; a lit, readable face held for long. Always: no copy of any real
+film's shot, set or title.
 
 ## Options
 

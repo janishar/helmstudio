@@ -2,7 +2,7 @@
 
 Lyrics, a quote or a speech as kinetic type: each word lands on its own moment, stacked in blocks laid out across a
 wide type space, and the camera travels from block to block, then pulls back to show the whole text. 2D, canvas only.
-Not for titles or credits (that is Cutline).
+Titles and credits suit Cutline better, but are made here if the prompt asks.
 
 ## The starter is a kit
 
@@ -10,6 +10,13 @@ The starter shows this style's look, palette, fonts, camera, motion and helpers 
 and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
 texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
 starter with `edit_file`, or rewrite a file whole with `write_file`.
+
+This guide is a design guide, not a limit on what the shot shows. Its subjects, settings and worlds are defaults: if
+the prompt asks for something else, make that in this style's look. The look (palette, textures, type, motion,
+camera, sound) is the style; change a part of it only where the prompt asks in so many words ("in red tones").
+Always fixed: the page rules, and safety: no brands, logos or trademarks; no real person's likeness; no names,
+credits or dates the user didn't give (names in the prompt or scene brief are given); never a copy of a specific
+film, game, character, artwork or a named artist's look.
 
 ## The page (never break these)
 
@@ -71,10 +78,10 @@ starter with `edit_file`, or rewrite a file whole with `write_file`.
   Turn sets how often a block turns a quarter (never upside down).
 - Still: no travel, one block at a time; only the pull-back moves.
 
-## Never
+## Avoid (look rules: break one only where the prompt asks)
 
 - More than the two faces, gradients, glows, shadows, 3D extrusions or textures.
-- A word on screen before its time, or words the user did not type.
+- A word on screen before its time. Always: no words the user did not type.
 - Upside-down blocks; a block the camera rests on that is not upright.
 - Lines in a lower-third box or as subtitles; the title-and-credits look of Cutline (bars, misprint, credits).
 - Shake, strobe or flashes of the whole frame.

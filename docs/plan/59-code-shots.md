@@ -1085,6 +1085,14 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
   - **Design-system artifact republished** from docs/design-system (it is private to the owner; a new version, the
     earlier ones kept): the CodeShot component and the README's Code shots and Export dialog lines, which it lacked.
 
+- **Style guides loosened (2026-12-06)** (owner: "yes loosen them", after "all the styles are guide for the design
+  not the exact template"): every GUIDE.md says it is a design guide; subjects, settings and worlds are defaults the
+  prompt can override (Routeworn draws real geography when real places are named, Tabletop any place as a model,
+  Blackout colour only if asked, kept noir); look rules give way only where the prompt asks; "Never" became "Avoid
+  (look rules)" with the safety lines marked Always (no brands, logos, likeness, invented names, credits or dates,
+  copies; Leadlight's faith symbols and real arms, Gougework's hate symbols and gore). The writer's system prompt
+  already matched (unchanged).
+
 ## Free (alpha.11 row 20, 2026-12-06; owner: "style may not always be feasible for the assistant to pick from prebuilt, e.g. i want a filler short video, or i want to add overlay")
 
 - **The style.** `free` (Free), last in the built-in pack (review: first made it every default): 2D, no options, texts Title and Lines (rows), inputs Under

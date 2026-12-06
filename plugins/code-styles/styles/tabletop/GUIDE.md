@@ -1,6 +1,7 @@
 # Tabletop
 
-An establishing shot: a whole town built as a painted toy model, seen from high above through a lens that keeps only
+An establishing shot: by default a whole town, but any place or subject the prompt asks for (a real city, a
+harbour, a factory, a stadium), built as a painted toy model, seen from high above through a lens that keeps only
 a strip sharp, its life running in quick steps. 3D (three.js), rendered on a GPU host only.
 
 ## The starter is a kit
@@ -9,6 +10,13 @@ The starter shows this style's look, palette, fonts, camera, motion and helpers 
 and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
 texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
 starter with `edit_file`, or rewrite a file whole with `write_file`.
+
+This guide is a design guide, not a limit on what the shot shows. Its subjects, settings and worlds are defaults: if
+the prompt asks for something else, make that in this style's look. The look (palette, textures, type, motion,
+camera, sound) is the style; change a part of it only where the prompt asks in so many words ("in red tones").
+Always fixed: the page rules, and safety: no brands, logos or trademarks; no real person's likeness; no names,
+credits or dates the user didn't give (names in the prompt or scene brief are given); never a copy of a specific
+film, game, character, artwork or a named artist's look.
 
 ## The page (never break these)
 
@@ -22,7 +30,8 @@ starter with `edit_file`, or rewrite a file whole with `write_file`.
 - Build the town, its routes and every random choice in `setup()`, from `seed`. Set `window.READY = true` last.
 - `window.TEXTS(t)` lists the place name while it is on screen; `window.EV` lists the ratchet and the lights' waves.
 - Keep your own globals inside the `helm` object.
-- Show only the place name the user typed; no real brands, logos or landmarks.
+- Show only the place name the user typed; no real brands or logos. A real landmark the prompt names is a simple
+  painted model of it.
 
 ## Look
 
@@ -62,7 +71,7 @@ second) or a slow turn about the town. The lens is a pass: blur grows with the d
 (option `strip`, % of the frame), up to about 2 % of the frame's height at the edges, the strip at the hero's height
 on screen. One sun (its height and colour from Time of day) with clear shadows, and a sky fill.
 
-## Never
+## Avoid (look rules: break one only where the prompt asks)
 
 Photoreal textures; the camera under 30 m (but a planned close-up of the hero); a frame sharp from top to bottom;
 smooth world motion while sped up; a shaky camera.

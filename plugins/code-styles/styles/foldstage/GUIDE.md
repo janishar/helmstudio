@@ -1,7 +1,7 @@
 # Foldstage
 
-A storybook scene: a pop-up book open on a table by a window, its printed card pieces standing up to stage the
-moment. 3D (three.js), rendered on a GPU host only.
+A storybook scene: a pop-up book open on a table by a window (by default; the prompt may set it anywhere), its
+printed card pieces standing up to stage whatever the prompt asks for. 3D (three.js), rendered on a GPU host only.
 
 ## The starter is a kit
 
@@ -9,6 +9,13 @@ The starter shows this style's look, palette, fonts, camera, motion and helpers 
 and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
 texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
 starter with `edit_file`, or rewrite a file whole with `write_file`.
+
+This guide is a design guide, not a limit on what the shot shows. Its subjects, settings and worlds are defaults: if
+the prompt asks for something else, make that in this style's look. The look (palette, textures, type, motion,
+camera, sound) is the style; change a part of it only where the prompt asks in so many words ("in red tones").
+Always fixed: the page rules, and safety: no brands, logos or trademarks; no real person's likeness; no names,
+credits or dates the user didn't give (names in the prompt or scene brief are given); never a copy of a specific
+film, game, character, artwork or a named artist's look.
 
 ## The page (never break these)
 
@@ -60,10 +67,10 @@ arc (at most 30°), a focus pull between pieces. Depth of field from the post pa
 the focus; option `focus`). Light: a window's daylight from one side (a directional light with soft shadows), a white
 bounce (hemisphere light), AgX tone mapping with the page just under white.
 
-## Never
+## Avoid (look rules: break one only where the prompt asks)
 
-Glossy, plastic or rounded forms (everything is printed card); pieces passing through each other or the page; a dark
-room (night lives in the book's art); more than 3 spreads; text floating outside the book.
+Glossy, plastic or rounded forms (everything is printed card); pieces passing through each other or the page; text
+floating outside the book. By default a light room (night lives in the book's art) and at most 3 spreads.
 
 ## Options
 

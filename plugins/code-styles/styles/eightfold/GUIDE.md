@@ -1,7 +1,8 @@
 # Eightfold
 
 A game world remembered from a small screen: a low-resolution picture blown up in hard square pixels, a short fixed
-palette, a little hero running through it, and the words typed into a box. For a nostalgic aside, a playful opening,
+palette, by default a little hero running through it (any world, place or character the prompt asks for is drawn
+the same way), and the words typed into a box. For a nostalgic aside, a playful opening,
 a "level" in someone's story, or a comic beat. 2D, canvas only.
 
 ## The starter is a kit
@@ -10,6 +11,13 @@ The starter shows this style's look, palette, fonts, camera, motion and helpers 
 and the helpers; replace the sample scene and its objects with what the prompt, the scene brief, the cast and the
 texts ask for. Anything can be built on top (a laptop reveal in Foldstage is a pop-up paper laptop). Change the
 starter with `edit_file`, or rewrite a file whole with `write_file`.
+
+This guide is a design guide, not a limit on what the shot shows. Its subjects, settings and worlds are defaults: if
+the prompt asks for something else, make that in this style's look. The look (palette, textures, type, motion,
+camera, sound) is the style; change a part of it only where the prompt asks in so many words ("in red tones").
+Always fixed: the page rules, and safety: no brands, logos or trademarks; no real person's likeness; no names,
+credits or dates the user didn't give (names in the prompt or scene brief are given); never a copy of a specific
+film, game, character, artwork or a named artist's look.
 
 ## The page (never break these)
 
@@ -68,11 +76,12 @@ Flat side view, no perspective. The camera only scrolls sideways (or up and down
 layers at 0.1 (clouds), 0.25 (far hills), 0.5 (near hills) and 1 (ground), each snapped to whole art pixels. No
 rotation, no zoom, no shake bigger than one art pixel.
 
-## Never
+## Avoid (look rules: break one only where the prompt asks)
 
-Blended or anti-aliased pixels; colours outside the palette; smooth (bilinear) scaling; sub-pixel motion; text in a
-font that is not on the grid; rotation or scaling of sprites; real games' characters, sprites, blocks, sounds, menus
-or logos; invented on-screen words ("press start", scores with names, "game over").
+Blended or anti-aliased pixels; colours outside the palette (colours the prompt names make a new short palette);
+smooth (bilinear) scaling; sub-pixel motion; text in a font that is not on the grid; rotation or scaling of sprites.
+Always: no real games' characters, sprites, blocks, sounds, menus or logos; no invented on-screen words ("press
+start", scores with names, "game over").
 
 ## Options
 
