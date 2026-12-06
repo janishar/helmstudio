@@ -339,7 +339,7 @@ export function Thumb({
 }
 
 /** The media viewer's full screen (plan 5 "Media viewer"): Esc closes, the arrow keys step through the list; a video
- * plays at once. */
+ * plays at once. With no list (`onStep` absent) the arrow keys stay the video's own seek. */
 export function FullScreen({
   take,
   onClose,
@@ -347,7 +347,7 @@ export function FullScreen({
 }: {
   take: Take;
   onClose: () => void;
-  onStep: (delta: number) => void;
+  onStep?: (delta: number) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -363,7 +363,7 @@ export function FullScreen({
       aria-label={take.title}
       onClose={onClose}
       onKeyDown={(e) => {
-        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        if (onStep && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
           e.preventDefault();
           onStep(e.key === "ArrowLeft" ? -1 : 1);
         }

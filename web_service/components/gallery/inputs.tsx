@@ -80,7 +80,7 @@ export function Inputs({ sent }: { sent: Sent[] | undefined }) {
         (open.crop && opened.kind === "image" ? (
           <CutView take={opened} crop={open.crop} name={open.cell} onClose={() => setOpen(null)} />
         ) : (
-          <FullScreen take={opened} onClose={() => setOpen(null)} onStep={() => undefined} />
+          <FullScreen take={opened} onClose={() => setOpen(null)} />
         ))}
     </div>
   );

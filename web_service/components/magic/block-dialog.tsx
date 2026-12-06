@@ -21,6 +21,7 @@ import {
   takeHasAudio,
 } from "@/lib/magic-off";
 import { FullScreen } from "@/components/media";
+import { safeUrl } from "@/lib/format";
 import { useHosts } from "@/components/create/memory-chip";
 import { machines, pinnedMachine, runnerWhy } from "@/lib/run-on";
 import { DOWN_KEY, useHealth } from "@/lib/health";
@@ -145,7 +146,8 @@ function Stage({ b, t, n, cls = "" }: { b: Block; t?: TakeInfo; n: number; cls?:
       {t?.kind === "video" && t.url ? (
         <span className="relative h-full w-full">
           <video
-            src={t.url}
+            // same-origin like every other player (safeUrl), so its Range seeks go where the page is
+            src={safeUrl(t.url)}
             controls
             // the browser's own full screen did nothing inside the dialog (an embedded browser); ours is the viewer
             controlsList="nofullscreen"
@@ -172,7 +174,6 @@ function Stage({ b, t, n, cls = "" }: { b: Block; t?: TakeInfo; n: number; cls?:
                 } as unknown as Parameters<typeof FullScreen>[0]["take"]
               }
               onClose={() => setFull(false)}
-              onStep={() => undefined}
             />
           )}
         </span>
@@ -180,7 +181,7 @@ function Stage({ b, t, n, cls = "" }: { b: Block; t?: TakeInfo; n: number; cls?:
         // plan 39 phase H: the take's cover or orb over its player
         <span className="flex w-full flex-col items-center gap-2">
           {look && <SoundMark look={look} art={t.art} large />}
-          <audio src={t.url} controls aria-label={`Take ${n}`} className="w-full" />
+          <audio src={safeUrl(t.url)} controls aria-label={`Take ${n}`} className="w-full" />
         </span>
       ) : (
         !t && <span className="text-[12px] text-t2">No take yet</span>

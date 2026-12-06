@@ -290,7 +290,11 @@ export function useAssistant(me: S<"User"> | null) {
     let stop = false;
     ok(api.GET("/v1/studio/admin/assistant/cache"))
       .then((c) => {
-        if (!stop) setCache({ key, rate: c.models.find((m) => `${m.provider}/${m.model}` === key)?.hit_rate ?? null });
+        if (!stop)
+          setCache({
+            key,
+            rate: c.models.find((m) => `${m.provider}/${m.model}` === key)?.hit_rate ?? null,
+          });
       })
       .catch(() => {
         if (!stop) setCache({ key, rate: null });
@@ -1099,7 +1103,7 @@ function CheckFrame({ id }: { id: string }) {
         style={{ backgroundImage: `url("${src}")` }}
         onClick={() => setOpen(true)}
       />
-      {open && <FullScreen take={take} onClose={() => setOpen(false)} onStep={() => undefined} />}
+      {open && <FullScreen take={take} onClose={() => setOpen(false)} />}
     </>
   );
 }
@@ -2029,7 +2033,7 @@ function ShotListRow({
           )}
         </button>
       )}
-      {open && <FullScreen take={open} onClose={() => setOpen(null)} onStep={() => undefined} />}
+      {open && <FullScreen take={open} onClose={() => setOpen(null)} />}
     </li>
   );
 }
@@ -3160,7 +3164,13 @@ function Drawer({ a }: { a: AssistantApi }) {
               </div>
             )}
             {!a.readOnly && modelTip && a.status?.provider?.model && (
-              <div className="tip mdl-tip" role="dialog" aria-label="Model" id="model-tip" ref={modelCard}>
+              <div
+                className="tip mdl-tip"
+                role="dialog"
+                aria-label="Model"
+                id="model-tip"
+                ref={modelCard}
+              >
                 <span>Model</span>
                 <code>{a.status.provider.model}</code>
                 <span>Thinking</span>
@@ -3168,7 +3178,9 @@ function Drawer({ a }: { a: AssistantApi }) {
                 <span>Context</span>
                 <span className="ctx">
                   <code>
-                    {t?.usage ? `${kTokens(t.usage.prompt_tokens)} / ${kTokens(a.status.provider.window ?? 0)}` : "–"}
+                    {t?.usage
+                      ? `${kTokens(t.usage.prompt_tokens)} / ${kTokens(a.status.provider.window ?? 0)}`
+                      : "–"}
                   </code>
                   {t?.usage && !!a.status.provider.window && (
                     <span className="bar" aria-hidden>

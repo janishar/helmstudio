@@ -139,7 +139,7 @@ export function TakeMedia({ id }: { id: string }) {
           {error}
         </span>
       )}
-      {open && <FullScreen take={take} onClose={() => setOpen(false)} onStep={() => undefined} />}
+      {open && <FullScreen take={take} onClose={() => setOpen(false)} />}
       <ElementEditor open={making} onClose={() => setMaking(false)} takes={[take]} />
     </div>
   );

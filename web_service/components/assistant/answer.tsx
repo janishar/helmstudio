@@ -208,9 +208,7 @@ function Chip({ kind, id, onWorkflow }: { kind: RefKind; id: string; onWorkflow?
         {pic}
         {title}
       </button>
-      {open && take && (
-        <FullScreen take={take} onClose={() => setOpen(false)} onStep={() => undefined} />
-      )}
+      {open && take && <FullScreen take={take} onClose={() => setOpen(false)} />}
       {kind === "element" && (
         <ElementEditor open={open} onClose={() => setOpen(false)} item={lib} />
       )}

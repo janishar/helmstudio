@@ -760,9 +760,7 @@ function ExportBody({
           </>
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
-        {full && take && (
-          <FullScreen take={take} onClose={() => setFull(false)} onStep={() => {}} />
-        )}
+        {full && take && <FullScreen take={take} onClose={() => setFull(false)} />}
       </div>
     );
   }

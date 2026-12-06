@@ -80,13 +80,7 @@ import { useTakes, useUses } from "@/lib/take-cache";
 import { offerLabel } from "@/lib/source";
 import Link from "next/link";
 import { lastTimeline, rememberTimeline } from "@/components/timeline/add";
-import {
-  BatchLink,
-  Export,
-  NewSequence,
-  Rerender,
-  Sequences,
-} from "@/components/timeline/dialogs";
+import { BatchLink, Export, NewSequence, Rerender, Sequences } from "@/components/timeline/dialogs";
 import { api, editTimeline, getTimeline, message, ok, type S } from "@/lib/api";
 import { audioDownloadItem } from "@/lib/audio-download";
 import { safeUrl } from "@/lib/format";
@@ -2309,7 +2303,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           </button>
         </div>
       )}
-      {upShown && <FullScreen take={upShown} onClose={() => setUpShown(null)} onStep={() => {}} />}
+      {upShown && <FullScreen take={upShown} onClose={() => setUpShown(null)} />}
       {rvToast && !revoicing && (
         <div
           role="status"
