@@ -6,7 +6,7 @@ Owner, 2026-12-06: "plan integration with magic". Plan 59 (code shots) said "Cre
 and merged into alpha.11; this is the Magic half.
 
 **Status:** Planned, not built. No release row yet (the owner decides). Board to draw first:
-[MagicCodeShots](../mock/MagicCodeShots.dc.html) (drawn 2026-12-06, waiting for the owner's OK). Open points answered by the owner (Decided by the owner).
+[MagicCodeShots](../mock/MagicCodeShots.dc.html) (approved by the owner 2026-12-06: "approved"). Open points answered by the owner (Decided by the owner).
 
 ## The feature
 
