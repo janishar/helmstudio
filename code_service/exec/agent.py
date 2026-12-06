@@ -26,19 +26,19 @@ SLOTS = int(os.environ.get("CODE_SLOTS", "8"))
 JOB_UID = int(os.environ.get("CODE_JOB_UID", "20000"))  # job<n> = JOB_UID + n (its own group, the same number)
 CODE_UID = int(os.environ.get("CODE_UID", "10001"))  # code_service's user and group
 # per job (plan 59, the sandbox): CPU seconds and wall seconds per script, memory (the job's processes' RSS),
-# processes, one file, the folder, cores, and idle time before its folder is dropped
+# processes, one file, the folder (its share of the 4 GB work volume: 4096 / CODE_SLOTS) and its files and folders
+# (the volume's inodes: 200k), cores, and idle time before its folder is dropped
 CPU_S = int(os.environ.get("CODE_CPU_S", "300"))
 WALL_S = int(os.environ.get("CODE_WALL_S", "600"))
 MEM_MB = int(os.environ.get("CODE_MEM_MB", "2048"))
 NPROC = int(os.environ.get("CODE_NPROC", "128"))
 FILE_MB = int(os.environ.get("CODE_FILE_MB", "200"))
-DISK_MB = int(os.environ.get("CODE_DISK_MB", "1024"))
+DISK_MB = int(os.environ.get("CODE_DISK_MB", "512"))
+FILES = int(os.environ.get("CODE_FILES", "20000"))
 CORES = int(os.environ.get("CODE_CORES", "2"))
 IDLE_S = int(os.environ.get("CODE_IDLE_S", "3600"))
-PAGE_NPROC = int(os.environ.get("CODE_PAGE_NPROC", "400"))
-MAX_DEPTH = (
-    64  # folders nested deeper count as over the disk cap  # the stills browser: Chromium's threads count as tasks
-)
+PAGE_NPROC = int(os.environ.get("CODE_PAGE_NPROC", "400"))  # the stills browser: Chromium's threads count
+MAX_DEPTH = 64  # folders nested deeper count as over the disk cap
 TAIL = 8192
 TOOLS = {
     "python": ["/opt/tools/venv/bin/python"],
@@ -48,6 +48,7 @@ TOOLS = {
 }
 PAGE = [sys.executable, str(Path(__file__).with_name("page.py"))]
 SETPRIV = "/usr/bin/setpriv"
+SHARED = (Path("/tmp"), Path("/dev/shm"))  # code-exec's own, every job's: scrubbed of a job user's files
 
 
 @dataclass
@@ -67,8 +68,8 @@ jobs: dict[str, Job] = {}
 slots_lock = threading.Lock()  # open and drop run in threads: one slot never goes to two jobs
 
 
-class TooDeep(Exception):
-    """Folders nested past MAX_DEPTH: over the disk cap."""
+class OverCap(Exception):
+    """Folders nested past MAX_DEPTH or more than FILES entries: over the disk cap (its reason the message)."""
 
 
 class Refused(Exception):
@@ -162,10 +163,12 @@ def _sub(parent: int, name: str, uid: int, gid: int, mode: int) -> int | None:
         os.close(h)
 
 
-def own(path: Path, uid: int) -> int:
+def own(path: Path, uid: int, prune_ns: int | None = None) -> int:
     """Top down, by handle: every folder made the job's (group code, 2770) before it is read, every file and link
     of the job's or code's made the job's (never followed); the folder's bytes (blocks) back. Entries gone mid-walk
-    (a running script's temp files) are skipped; TooDeep past MAX_DEPTH."""
+    (a running script's temp files) are skipped; OverCap past MAX_DEPTH or FILES entries (counted as read, so a
+    million empty files are never listed). prune_ns (the job's processes gone): every file changed after it is removed
+    instead (the script that went over the disk cap)."""
     top = os.open(path.parent, os.O_PATH | os.O_DIRECTORY)  # the agent's slot folder: no job can change it
     try:
         fd = _sub(top, path.name, uid, CODE_UID, 0o2770)
@@ -173,31 +176,72 @@ def own(path: Path, uid: int) -> int:
         os.close(top)
     if fd is None:
         raise FileNotFoundError(str(path))
-    return _own(fd, uid, 0)
+    return _own(fd, uid, 0, [0], prune_ns)
 
 
-def _own(fd: int, uid: int, depth: int) -> int:
+def _own(fd: int, uid: int, depth: int, seen: list[int], prune_ns: int | None) -> int:
     total = 0
     try:
         with os.scandir(fd) as it:
-            entries = list(it)
-        for e in entries:
-            try:
-                st = e.stat(follow_symlinks=False)
-                total += st.st_blocks * 512
-                if stat.S_ISDIR(st.st_mode):
-                    if depth >= MAX_DEPTH:
-                        raise TooDeep
-                    sub = _sub(fd, e.name, uid, CODE_UID, 0o2770)
-                    if sub is not None:
-                        total += _own(sub, uid, depth + 1)
-                elif st.st_uid in (uid, CODE_UID):
-                    os.chown(e.name, uid, CODE_UID, dir_fd=fd, follow_symlinks=False)
-            except FileNotFoundError:
-                pass
+            for e in it:
+                try:
+                    st = e.stat(follow_symlinks=False)
+                    if prune_ns is not None and not stat.S_ISDIR(st.st_mode) and st.st_mtime_ns > prune_ns:
+                        os.unlink(e.name, dir_fd=fd)
+                        continue
+                    seen[0] += 1
+                    if seen[0] > FILES:
+                        raise OverCap(f"Over {FILES} files")
+                    total += st.st_blocks * 512
+                    if stat.S_ISDIR(st.st_mode):
+                        if depth >= MAX_DEPTH:
+                            raise OverCap("Folders nested too deep")
+                        sub = _sub(fd, e.name, uid, CODE_UID, 0o2770)
+                        if sub is not None:
+                            total += _own(sub, uid, depth + 1, seen, prune_ns)
+                    elif st.st_uid in (uid, CODE_UID):
+                        os.chown(e.name, uid, CODE_UID, dir_fd=fd, follow_symlinks=False)
+                except FileNotFoundError:
+                    pass
         return total
     finally:
         os.close(fd)
+
+
+def make(path: Path, uid: int) -> None:
+    """The job's empty folder: its user's, group code, 2770."""
+    path.mkdir(mode=0o700)
+    os.chown(path, uid, CODE_UID)
+    os.chmod(path, 0o2770)
+
+
+def prune(job: Job, since_ns: int) -> None:
+    """After a disk kill (its processes gone): what the script wrote since it started is removed, so the volume's
+    space and inodes are back for every other job at once; the whole folder emptied when that is not enough (a
+    backdated file, folders too deep)."""
+    try:
+        if own(job.path, job.uid, since_ns) <= DISK_MB << 20:
+            return
+    except OverCap:
+        pass
+    remove(job.path)
+    make(job.path, job.uid)
+
+
+def scrub(uid: int) -> None:
+    """What a job user left outside its folder (its processes gone first): its files and folders in /tmp and
+    /dev/shm and its System V IPC (ipcrm -a as that user; code.yml sets shm_rmid_forced too), so the slot's next run,
+    likely another owner's, finds none of it and the memory is freed."""
+    for d in SHARED:
+        try:
+            names = os.listdir(d)
+        except FileNotFoundError:
+            continue
+        for name in names:
+            with contextlib.suppress(FileNotFoundError):
+                if os.lstat(d / name).st_uid == uid:
+                    remove(d / name)  # FOWNER: sticky /tmp
+    os.spawnv(os.P_WAIT, SETPRIV, as_job(uid, ["/usr/bin/ipcrm", "-a"]))  # only what it may remove: its own
 
 
 def remove(path: Path) -> None:
@@ -273,6 +317,7 @@ def _open(args: dict) -> dict:
         top = WORK / f"slot{slot}"
         try:
             kill_user(JOB_UID + slot)
+            scrub(JOB_UID + slot)
             top.mkdir(mode=0o711, exist_ok=True)
             for old in os.listdir(top):  # what a crash or a failed drop left behind
                 remove(top / old)
@@ -280,9 +325,7 @@ def _open(args: dict) -> dict:
             print(f"agent: slot {slot} skipped: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
             continue
         path = top / run_id
-        path.mkdir(mode=0o700)
-        os.chown(path, JOB_UID + slot, CODE_UID)
-        os.chmod(path, 0o2770)
+        make(path, JOB_UID + slot)
         jobs[run_id] = Job(run_id, slot, path)
         return {"slot": slot, "path": str(path)}
     raise Refused("Every workspace is busy", "busy")
@@ -292,14 +335,14 @@ def op_own(args: dict) -> dict:
     job = job_of(args)
     try:
         return {"bytes": own(job.path, job.uid)}
-    except TooDeep:
-        raise Refused("Folders nested too deep", "caps") from None
+    except OverCap as e:
+        raise Refused(str(e), "caps") from None
 
 
 def over_disk(job: Job) -> bool:
     try:
         return own(job.path, job.uid) > DISK_MB << 20
-    except TooDeep:
+    except OverCap:
         return True
 
 
@@ -320,6 +363,11 @@ async def spawn(job: Job, argv: list[str], timeout: float, mem_mb: int = MEM_MB,
     (job.path / ".tmp").mkdir(exist_ok=True)
     os.lchown(job.path / ".tmp", job.uid, CODE_UID)  # a link left there by a script is never followed
     start = time.monotonic()
+    # the kernel's own clock for files (coarse, a tick behind time.time_ns): a mark in the slot's folder (root's),
+    # stamped now; what the script writes is newer than it, what was written before it (its script) is not
+    mark = job.path.parent / ".since"
+    mark.touch()
+    since_ns = mark.stat().st_mtime_ns
     proc = await asyncio.create_subprocess_exec(
         *limits(job.slot, nproc),
         *as_job(job.uid, argv),
@@ -368,6 +416,8 @@ async def spawn(job: Job, argv: list[str], timeout: float, mem_mb: int = MEM_MB,
     await asyncio.gather(*readers)
     if not killed and await asyncio.to_thread(over_disk, job):
         killed = "disk"
+    if killed == "disk":  # its processes are gone (kill_user above): what it wrote goes too
+        await asyncio.to_thread(prune, job, since_ns)
     if not killed and proc.returncode in (-signal.SIGXCPU, -signal.SIGKILL) and time.monotonic() - start < timeout:
         killed = "cpu" if proc.returncode == -signal.SIGXCPU else None
     out = {
@@ -448,6 +498,7 @@ def _drop(args: dict) -> dict:
         return {"dropped": False}
     kill_user(job.uid)
     remove(job.path)
+    scrub(job.uid)
     return {"dropped": True}
 
 

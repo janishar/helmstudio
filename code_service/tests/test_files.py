@@ -92,3 +92,21 @@ def test_a_closed_folder_is_refused_at_pack(tmp_path):
             files.pack(root, {}, tmp_path / "b.zip")
     finally:
         os.chmod(root / "d", 0o700)
+
+
+def test_a_fifo_is_refused_at_once_never_waited_on(tmp_path):
+    os.mkfifo(tmp_path / "x.js")  # a script's: an open without O_NONBLOCK would wait for a writer forever
+    with pytest.raises(Refused, match="Not a file"):
+        files.read(tmp_path, "x.js", 100)
+    (tmp_path / "index.html").write_text("<p>")  # pack walks plain files only (a FIFO swapped in mid-walk: Refused)
+    assert [f["path"] for f in files.pack(tmp_path, {}, tmp_path.parent / "b.zip")] == ["helm.json", "index.html"]
+
+
+def test_a_walk_stops_past_its_cap(tmp_path, monkeypatch):
+    monkeypatch.setattr(files, "WALK_MAX", 5)
+    for i in range(6):
+        (tmp_path / f"{i}.js").write_text("")
+    with pytest.raises(Refused, match="Over 5 files"):
+        list(files.walk(tmp_path))
+    (tmp_path / "5.js").unlink()
+    assert len(list(files.walk(tmp_path))) == 5

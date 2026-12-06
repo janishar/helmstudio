@@ -68,11 +68,18 @@ services:
     # the jobs' files (the work tmpfs, 4 GB) count here too: they take at most half, so the agent always has room; RSS
     # past the rest is the OOM killer's, and it takes a job first (choom 1000), never the agent
     mem_limit: 8g
-    pids_limit: 2048                                  # 8 jobs × 128 for scripts; the stills browser's threads count too
+    pids_limit: 4096                                  # 8 jobs × 400 for the stills browser's threads, and the agent's
     cpus: 4
+    # /dev/shm small (Chromium runs with --disable-dev-shm-usage); a System V segment goes when its last process
+    # detaches; no job may bind a port under 1024 (the page's dead proxy is 127.0.0.1:9). A job's leftovers in /tmp,
+    # /dev/shm and IPC are scrubbed when its slot is freed (agent.scrub)
+    shm_size: 64m
+    sysctls: {kernel.shm_rmid_forced: "1", net.ipv4.ip_unprivileged_port_start: "1024"}
     restart: unless-stopped
     # the per-job caps (CODE_CPU_S 300, CODE_WALL_S 600, CODE_MEM_MB 2048, CODE_NPROC 128, CODE_FILE_MB 200,
-    # CODE_DISK_MB 1024, CODE_CORES 2, CODE_SLOTS 8, CODE_IDLE_S 3600) are the agent's defaults; set any here
+    # CODE_DISK_MB 512 and CODE_FILES 20000 (the work volume's 4 GB and 200k inodes over 8 slots), CODE_CORES 2,
+    # CODE_SLOTS 8, CODE_IDLE_S 3600) are the agent's defaults; set any here. Memory counts the processes' RSS only:
+    # memfds and /dev/shm are not (shm is 64 MB; one cgroup per job would count them)
     healthcheck:                                      # /work/.healthy (root's) is touched every 5 s by the agent
       test: [CMD, python, -c, "import os, time; exit(time.time() - os.path.getmtime('/work/.healthy') > 15)"]
       interval: 3s
@@ -80,7 +87,8 @@ services:
       retries: 20
 
 volumes:
-  # the jobs' folders, the agent's socket and code's notes: memory only, 4 GB at most for every job together (half of
-  # code-exec's memory limit: files a kill cannot free never starve the agent)
+  # the jobs' folders, the agent's socket and code's notes: memory only, 4 GB and 200k files at most for every job
+  # together (half of code-exec's memory limit: files a kill cannot free never starve the agent). An existing volume
+  # keeps the options it was made with: stop code and code-exec and remove it to take these
   code-work:
-    driver_opts: {type: tmpfs, device: tmpfs, o: "size=4g,mode=0711"}
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=4g,nr_inodes=200k,mode=0711"}

@@ -222,7 +222,10 @@ async def test_caps_stop_with_their_reason(ws):
     assert big["exit"] != 0 and "File too large" in big["err"], big
     disk = await py(ws, a, "[open(f'f{i}.bin', 'wb').write(b'x' * (45 << 20)) for i in range(3)]")
     assert disk.get("killed") == "disk", disk
-    await py(ws, a, "import glob, os; [os.remove(f) for f in glob.glob('*.bin')]")
+    left = await ws.handle({"op": "list", "run_id": a, "owner_id": OWNER})  # what it wrote is gone, the page stays
+    paths = {f["path"] for f in left["files"]}
+    assert not any(p.startswith("f") and p.endswith(".bin") for p in paths), paths
+    assert {"index.html", "probe.py", "big.bin"} <= paths, paths  # written before it: kept
     mem = await py(ws, a, "import time; b = bytearray(700 << 20); time.sleep(10)")
     assert mem.get("killed") == "memory", mem
     cpu = await py(ws, a, "while True: pass")
@@ -420,3 +423,82 @@ print("done")
     left = await py(ws, r, "import os; print(sum(1 for p in os.listdir('/proc') if p.isdigit() and "
                            "os.stat('/proc/' + p).st_uid == os.getuid()))")  # fmt: skip
     assert int(left["out"]) <= 3, left
+
+
+async def test_a_fifo_never_holds_up_the_workspace(ws):
+    r, _ = await ws.job()
+    await py(ws, r, "import os; os.mkfifo('x.js'); os.makedirs('.helm/stills', exist_ok=True); "
+                    "os.mkfifo('.helm/stills/0-0.jpg')")  # fmt: skip
+    ticks = 0
+
+    async def tick():
+        nonlocal ticks
+        while True:
+            await asyncio.sleep(0.05)
+            ticks += 1
+
+    t = asyncio.create_task(tick())
+    try:
+        with pytest.raises(Refused, match="Not a file"):
+            await asyncio.wait_for(ws.handle({"op": "read", "run_id": r, "owner_id": OWNER, "path": "x.js"}), 3)
+        listed = await asyncio.wait_for(ws.handle({"op": "list", "run_id": r, "owner_id": OWNER}), 3)
+        assert "x.js" not in {f["path"] for f in listed["files"]}  # walked past, never opened
+        await asyncio.sleep(0.3)
+    finally:
+        t.cancel()
+    assert ticks >= 4  # the loop went on
+
+
+SHARED_LEFT = """
+import ctypes, json, os
+libc = ctypes.CDLL(None, use_errno=True)
+libc.shmat.restype = ctypes.c_void_p
+open("/tmp/left.txt", "w").write("a's note")
+os.makedirs("/tmp/left-dir/sub", exist_ok=True); open("/tmp/left-dir/sub/x", "w").write("x")
+open("/dev/shm/left.bin", "wb").write(b"x" * (8 << 20))
+seg = libc.shmget(0, 4 << 20, 0o1600)  # IPC_PRIVATE, IPC_CREAT, 0600
+addr = libc.shmat(seg, None, 0); ctypes.memset(addr, 7, 4 << 20); libc.shmdt(ctypes.c_void_p(addr))
+q = libc.msgget(0, 0o1600)
+print(json.dumps({"uid": os.getuid(), "seg": seg, "q": q}))
+"""
+
+SHARED_SEEN = """
+import json, os
+mine = lambda d: sorted(n for n in os.listdir(d) if os.lstat(os.path.join(d, n)).st_uid == os.getuid())
+ipc = lambda f: [l.split() for l in open(f).read().splitlines()[1:]]
+print(json.dumps({"uid": os.getuid(), "tmp": mine("/tmp"), "shm": mine("/dev/shm"),
+  "segs": [l for l in ipc("/proc/sysvipc/shm") if l[7] == str(os.getuid())],
+  "queues": [l for l in ipc("/proc/sysvipc/msg") if l[7] == str(os.getuid())]}))
+"""
+
+
+async def test_a_jobs_leftovers_outside_its_folder_are_gone_before_its_slot_is_reused(ws):
+    a, _ = await ws.job()
+    left = json.loads((await py(ws, a, SHARED_LEFT))["out"])
+    assert left["seg"] >= 0 and left["q"] >= 0, left
+    await ws.handle({"op": "drop", "run_id": a, "owner_id": OWNER})
+    b, _ = await ws.job()  # the lowest free slot: a's
+    seen = json.loads((await py(ws, b, SHARED_SEEN))["out"])
+    assert seen["uid"] == left["uid"], (left, seen)
+    assert seen["tmp"] == [] and seen["shm"] == [] and seen["segs"] == [] and seen["queues"] == [], seen
+
+
+async def test_too_many_files_stop_the_script_and_go(ws):
+    a, _ = await ws.job()
+    b, _ = await ws.job()
+    many = await py(ws, a, "import time\nfor i in range(5000): open(f'e{i}', 'w').close()\ntime.sleep(8)")
+    assert many.get("killed") == "disk", many
+    listed = await ws.handle({"op": "list", "run_id": a, "owner_id": OWNER})
+    assert not any(f["path"].startswith("e") for f in listed["files"]), len(listed["files"])
+    assert (await py(ws, b, "open('ok.txt', 'w').write('x'); print('b fine')"))["out"].strip() == "b fine"
+
+
+async def test_no_job_binds_a_low_port(ws):
+    r, _ = await ws.job()
+    got = await py(ws, r, """
+import socket
+s = socket.socket()
+try: s.bind(("127.0.0.1", 9)); print("bound")
+except PermissionError: print("refused")
+""")  # fmt: skip
+    assert got["out"].strip() == "refused", got

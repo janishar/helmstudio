@@ -117,7 +117,7 @@ services:
     networks: [default, code-net]                     # code-net: code_service (plan 59)
     volumes: [./nats:/etc/nats:ro, natsdata:/data]
     healthcheck:
-      test: [CMD, wget, -qO-, "http://localhost:8222/healthz?js-enabled-only=true"]
+      test: [CMD, wget, -qO-, "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
       interval: 3s
       timeout: 3s
       retries: 20

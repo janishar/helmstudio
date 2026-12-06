@@ -3,6 +3,7 @@ one component at a time from an open directory with O_NOFOLLOW, so a link a scri
 folder (a link to /run/secrets would otherwise be read and packed); links are refused at pack."""
 
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -34,6 +35,10 @@ BUNDLE = {
 BUNDLE_FILES, BUNDLE_BYTES = 300, 200 << 20
 PLAIN = re.compile(r"(?!/)(?!.*(^|/)\.\.?(/|$))[A-Za-z0-9_][A-Za-z0-9_./-]*")
 DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+# a file opened to read: never through a link, never waiting on a FIFO or a device a script made (O_NONBLOCK), its
+# type checked on the open handle before a byte is read
+FILE_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+WALK_MAX = 20000  # entries a walk reads (the agent's per-job cap, CODE_FILES): a million empty files never fill memory
 
 
 class Refused(ValueError):
@@ -112,17 +117,24 @@ def write_from(root: Path, rel: str, src: Path) -> int:
         os.close(fd)
 
 
+def _open_file(fd: int, name: str, rel: str) -> int:
+    """name in the folder fd opened to read (FILE_FLAGS): a plain file only, else Refused."""
+    try:
+        f = os.open(name, FILE_FLAGS, dir_fd=fd)
+    except OSError as e:
+        raise (FileNotFoundError(rel) if isinstance(e, FileNotFoundError) else Refused(f"Cannot read {rel}")) from e
+    if not stat.S_ISREG(os.fstat(f).st_mode):
+        os.close(f)
+        raise Refused(f"Not a file: {rel}")
+    return f
+
+
 def read(root: Path, rel: str, limit: int, hidden: bool = False) -> bytes:
-    """root/rel (at most limit bytes, else Refused), never through a link."""
+    """root/rel (at most limit bytes, else Refused), never through a link, never a FIFO. Blocking: callers run it
+    in a thread."""
     fd, name = _parent(root, rel, False, hidden)
     try:
-        try:
-            f = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=fd)
-        except OSError as e:
-            raise (FileNotFoundError(rel) if isinstance(e, FileNotFoundError) else Refused(f"Cannot read {rel}")) from e
-        with os.fdopen(f, "rb") as src:
-            if not stat.S_ISREG(os.fstat(src.fileno()).st_mode):
-                raise Refused(f"Not a file: {rel}")
+        with os.fdopen(_open_file(fd, name, rel), "rb") as src:
             data = src.read(limit + 1)
         if len(data) > limit:
             raise Refused(f"{rel}: over {limit >> 10} KB")
@@ -142,11 +154,17 @@ class Entry:
 
 def walk(root: Path, skip_hidden: bool = True):
     """Every file and link under root (folders are walked, never through a link), as Entry, in path order; a hidden
-    part (.helm/, .cache) is skipped when skip_hidden."""
+    part (.helm/, .cache) is skipped when skip_hidden. Refused past WALK_MAX entries read."""
+    seen = 0
 
     def rec(fd: int, prefix: str):
+        nonlocal seen
         with os.scandir(fd) as it:
-            items = sorted(it, key=lambda e: e.name)
+            items = list(itertools.islice(it, WALK_MAX - seen + 1))
+        seen += len(items)
+        if seen > WALK_MAX:
+            raise Refused(f"Over {WALK_MAX} files in the workspace")
+        items.sort(key=lambda e: e.name)
         for e in items:
             if skip_hidden and e.name.startswith("."):
                 continue
@@ -191,8 +209,8 @@ def pack(root: Path, helm: dict, zip_path: Path) -> list[dict]:
             if len(files) + 2 > BUNDLE_FILES or total + e.bytes > BUNDLE_BYTES:
                 raise Refused("Bundle over 300 files or 200 MB")
             try:
-                f = os.open(e.name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=e.fd)
-            except OSError as err:
+                f = _open_file(e.fd, e.name, e.path)  # swapped for a FIFO mid-walk: refused, never waited on
+            except FileNotFoundError as err:
                 raise Refused(f"Cannot read {e.path}") from err
             h, size = hashlib.sha256(), 0
             with os.fdopen(f, "rb") as src, z.open(e.path, "w") as dst:

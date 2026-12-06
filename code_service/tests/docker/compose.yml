@@ -17,8 +17,10 @@ services:
     security_opt: [no-new-privileges:true]
     mem_limit: 4g
     pids_limit: 1024
+    shm_size: 64m
+    sysctls: {kernel.shm_rmid_forced: "1", net.ipv4.ip_unprivileged_port_start: "1024"}
     environment: {CODE_SLOTS: "3", CODE_CPU_S: "3", CODE_WALL_S: "30", CODE_MEM_MB: "300", CODE_NPROC: "64",
-                  CODE_FILE_MB: "50", CODE_DISK_MB: "120"}
+                  CODE_FILE_MB: "50", CODE_DISK_MB: "120", CODE_FILES: "3000"}
     healthcheck: {test: [CMD, python, -c, "import os, time; exit(time.time() - os.path.getmtime('/work/.healthy') > 15)"], interval: 1s, timeout: 3s, retries: 60}
 
   decoy:
@@ -44,4 +46,4 @@ networks:
   code-net: {internal: true}
 volumes:
   work:
-    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1g,mode=0711"}
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1g,nr_inodes=50k,mode=0711"}

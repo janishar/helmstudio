@@ -172,8 +172,8 @@ class Workspace:
         return {"bytes": n}
 
     async def read(self, req: dict, meta: dict, root: Path) -> dict:
-        try:
-            data = files.read(root, req["path"], files.WRITE_MAX)
+        try:  # in a thread: a read never holds up every other request (the loop)
+            data = await asyncio.to_thread(files.read, root, req["path"], files.WRITE_MAX)
         except FileNotFoundError:
             raise agent_client.AgentError(f"No file {req['path']}", "not_found") from None
         try:
@@ -204,14 +204,15 @@ class Workspace:
         out, previews = [], []
         for i, s in enumerate(got.get("stills", [])):
             key = prefix(req["owner_id"], req["run_id"]) + f"stills/{rnd}-{i}.jpg"
-            await self.store.put(
-                key, files.read(root, f".helm/stills/{rnd}-{i}.jpg", STILL_MAX, hidden=True), "image/jpeg"
-            )
+            still = await asyncio.to_thread(files.read, root, f".helm/stills/{rnd}-{i}.jpg", STILL_MAX, True)
+            await self.store.put(key, still, "image/jpeg")
             out.append({"t": s["t"], "key": key})
             if small:  # a writer that sees: each still small, in order (a missing one sends none at all)
                 try:
-                    previews.append(base64.b64encode(files.read(root, f".helm/stills/{rnd}-{i}-s.jpg", PREVIEW_MAX,
-                                                                hidden=True)).decode())  # fmt: skip
+                    small_jpg = await asyncio.to_thread(
+                        files.read, root, f".helm/stills/{rnd}-{i}-s.jpg", PREVIEW_MAX, True
+                    )
+                    previews.append(base64.b64encode(small_jpg).decode())
                 except FileNotFoundError, Refused:
                     small = False
         reply = {"stills": out, "errors": got.get("errors", [])}
