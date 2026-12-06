@@ -1,0 +1,14 @@
+{
+  "name": "code-shots",
+  "title": "Code shots",
+  "version": "0.1.0",
+  "kind": "skill",
+  "format": 1,
+  "description": "Teaches the Assistant to make video drawn by code: when a code shot beats a model, picking one of the styles or Free, writing the prompt, overlays on a clip, stills, sound, cost, fixes and re-renders, and code blocks on a Magic board.",
+  "author": "helmstudio",
+  "source": "plugins/code-shots",
+  "may_do": [
+    "Teach the Assistant how and when to make code shots (text it reads)"
+  ],
+  "when": "Video drawn by code: titles, credits, maps, explainers, moving text, fillers, overlays on a clip, any code style; editing or re-rendering a code take; Code blocks on Magic."
+}
