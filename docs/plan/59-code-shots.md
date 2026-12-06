@@ -711,6 +711,65 @@ overturned. Details and numbers in [code-shots-poc.md](../research/code-shots-po
     (its setup makes the NATS and S3 identities), the CMD/EVT stream subjects for `cmd.code.>` and `evt.code.>`, and
     the tools catalog entries with their handlers.
 
+- **Phase 2 part B (API 1.137 amended in place: unreleased, this branch only), built 2026-12-06:**
+  - **A code shot is made by `POST /v1/studio/code/shots`** (CodeShot: style, prompt, options, texts, inputs, size,
+    fps, length, Stills first, Writer, seed, session, plan), not by new RunRequest fields: one place picks the
+    workflow (`code-shot`, the fake `echo-code` only where none is published), the session (asked, newest, else a new
+    one), the writer, the inputs' copies and the hold; Create (phase 3) and Edit (phase 4) use the same route. A run of
+    `code-shot` by `POST …/sessions/{id}/runs` is 422 `Make a code shot with POST /v1/studio/code/shots` (`echo-code`
+    still renders at once: phase 1's tests).
+  - **`cmd.code.write` carries `settings`** (the Assistant's settings shape: source = the writer, its provider's
+    snapshot, the owner's daily limits, sees, window): pipelines has no other way to reach a provider.
+  - **The writer is pipelines' own loop** (`code_writer.py`, one task per run, not LangGraph). The write's message
+    stays unacked while its shot runs (in_progress every 20 s), so a restart redelivers it and the agent starts over
+    in the same workspace; `seq` is a millisecond clock, so a restarted agent's steps order after the old ones, and
+    studio applies a step only when its seq is above the last. One consumer (`pipelines-code`) for write, go and stop,
+    1000 pending (a write stays pending while it waits at its stills).
+  - **Caps**: 40 tool calls per conversation, one conversation per segment (over the cap the conversation ends and
+    the shot goes on: not a failure); every writer call is counted in the Assistant's spend first (key
+    `code:<run>:<n>`), so the day's caps cover code shots (tagged by the key, no new column). A writer whose first
+    answer calls no tool fails the shot: `Writer can't use tools: pick another model`.
+  - **The preview is the loop's own**: after writing (and each fix) it checks the page and draws 6 stills over the
+    length. A writer that sees gets them small (JPEG, long side 768 px, Chromium's scaled capture): `req.code.ws`
+    stills gained `previews`.
+  - **A wait at the stills over 45 min parks**: the page is packed and the workspace dropped (its idle drop is at
+    60 min); Render sends the parked bundle, Fix reopens the workspace from it. With every workspace busy (8 slots),
+    open waits up to 30 min, then `Every workspace is busy: try again later`.
+  - **`cmd.code.go`'s Nats-Msg-Id gains the waiting step's seq** (`<run>:go:<round>:<seq>`): a wait after a pipelines
+    restart is answered anew, never deduped away.
+  - **NATS `code` user's reply window 2 min → 11 min**: a `run` op answers after up to 610 s; part A's 2 min would
+    have refused its reply.
+  - **One stop path**: studio's `finish` sends `cmd.code.stop` for any held code run that ends (Stop, no host left,
+    the writer's own failure), so no writer runs on for a run that ended.
+  - **Retry is `POST …/runs/{id}/code {action: retry}`** (CodeGo gained `retry`; 409 `Not a failed render`): a code
+    shot that failed while it rendered goes back in line as its next attempt, the only move from a terminal status
+    back to queued; the runner's chunk index keeps what it stored. Create has no Retry route of its own to reuse.
+  - **Delete sweeps the run's code folder** (inputs, stills, chunks) after commit, keeping `bundle.zip` and
+    `manifest.json` while a take of the run is in the gallery (Download code, Edit).
+  - **Take.code is read from its run** (a subquery in the gallery's take columns), no new column on takes.
+  - **Style thumbs are put in the store** on the first `GET …/code/styles`, at
+    `plugins/code-styles/<pack>/<name>-<hash16>.webp`, and files_service serves that pattern as it serves the starter
+    look thumbnails.
+  - **Video inputs**: the workspace cuts a frame when the page asks for `inputs/<name>/<n>.jpg` (ffmpeg at the shot's
+    fps, as the job's user); the runner cuts every frame up front at the shot's fps, at most the shot's width, after a
+    free-disk check (ponytail: the manifest's `needs` is not read; per chunk if a long 4K input fills disks). The
+    manifest lists a video with its store `key`; the bundle never holds the video.
+  - **Fixed from phase 1**: the runner wrote `helm.json` inputs as a list; the workspace writes and Cutline reads a map
+    of name → path (`inputs.logo`), so the render now writes the map too.
+  - **make_code_shot uses the `magic_run` card** (as Upscale; there is no `run` card): asked when Ask is on or the
+    shot's minutes pass the ask rule's limit. `code_shot_go` has no card. helm mcp's `wait_run` returns at the
+    stills (`waiting: true`).
+  - **No `code-shots` skill yet**: the code pack's model card (assistant.md) tells the Assistant when and how; a skill
+    only if the card proves too short.
+  - **Stills first default**: the style's `stills_first`, else on for 3D; on for shots over 20 s either way.
+  - **The phase chips' `step`/`of` = the round, at least 1, of 3**: RunProgress's step starts at 1, so a write or a
+    first preview (round 0) shows 1/3; the words carry the round ("Fixing 2/3 · waiting").
+  - **Test tooling**: the fake OpenAI server's scripted answers take `when` (taken only by a request whose messages
+    hold that text), so the Assistant and its writer share one model in a test without racing.
+  - **Left after part B**: the release compose for the Mac app (its setup makes the `code` NATS and S3 identities);
+    the full `make test` at the end of phase 2; remote GPU hosts' runner S3 policy has no put under `u/*/code/*`
+    (code renders are the Mac's only, today).
+
 ## Decided by the owner
 
 All 2026-12-06 (design notes: the code-shots design memory):

@@ -11,7 +11,8 @@ pipelines_service to trust (SSL_CERT_FILE).
                              is answered as native tool_calls; `tools` that is not an array is refused (400).
   POST /__script             {model: [response, …]} queued per model; each {content?, tool_calls?, usage?},
                              {status, body} (a failure) or {delay_s} (sleep first; with nothing else: then the prompt's
-                             script)
+                             script); `when` (plan 59: one model, two callers): taken only by a request whose messages
+                             hold that text (the first such response in the queue)
   GET  /__requests           every request received: {model, body, authorization, t0, t1, status}
   POST /__reset              forget scripts and requests
 
@@ -202,9 +203,12 @@ class Handler(BaseHTTPRequestHandler):
             "authorization": self.headers.get("Authorization"),
             "t0": time.time(),
         }
+        text = "\n".join(str(m.get("content", "")) for m in body.get("messages", []))
         with lock:
             requests.append(rec)
-            resp = scripts[model].pop(0) if scripts.get(model) else {}
+            queue = scripts.get(model) or []
+            i = next((i for i, r in enumerate(queue) if r.get("when", "") in text), None)
+            resp = queue.pop(i) if i is not None else {}
         time.sleep(resp.get("delay_s", 0))
         if "status" in resp:
             rec |= {"t1": time.time(), "status": resp["status"]}
