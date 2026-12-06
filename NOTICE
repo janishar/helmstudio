@@ -7,8 +7,10 @@ This product bundles third-party code under its own licences (MIT and Apache-2.0
 the code: runner_service/packs/ltx/vendor, runner_service/vendor/h3c, runner_service/vendor/zonos3 (with ggml, lmdb,
 json-schema-validator and zyphra-textnorm), runner_service/packs/mmaudio/vendor (MMAudio, MIT, Copyright (c) 2024 Sony
 Research Inc., with BigVGAN v2 and Synchformer, both MIT; see its VENDORED.md).
-Code shots: the style packs in plugins/code-styles bundle SIL Open Font License fonts (each style's fonts/OFL.txt names
-them and their authors); runner_service/tests/code/lib/three.module.min.js is three.js 0.187.0 (MIT, Copyright 2010-2026
+Code shots: the style packs in plugins/code-styles bundle SIL Open Font License 1.1 fonts, unmodified (each style's
+fonts/OFL.txt names them and their authors): Inter, Yuji Boku, Cormorant Garamond, Cinzel Decorative, Libre Caslon Text,
+Fredoka, Nunito, Barlow Condensed, Amarante, EB Garamond, Alfa Slab One, Castoro, Antonio, Courier Prime, Josefin Sans,
+Lexend Exa, Jura, Press Start 2P, Cormorant SC, Caveat, Mali, Archivo Black and DM Serif Display; runner_service/tests/code/lib/three.module.min.js is three.js 0.187.0 (MIT, Copyright 2010-2026
 three.js authors), its core bundled into one module, with its LICENSE.
 
 Model weights are not part of this repository and keep their own licences, shown and accepted before a download

@@ -268,7 +268,7 @@ def test_helm_mcp_makes_waits_at_the_stills_and_renders(mcp, writer):  # noqa: F
     styles = structured(mcp.tool("code_styles", {}))["styles"]
     assert (
         [s["name"] for s in styles][:1] == ["cutline"]
-        and len(styles) == 5
+        and len(styles) == 15
         and styles[0]["thumb_url"]
     )
     assert httpx.get(styles[0]["thumb_url"], timeout=10).status_code == 200
@@ -448,6 +448,16 @@ def test_a_style_pack_of_yours_is_listed_turned_on_and_written_from(admin, api, 
         "hand-crank",
         "foldstage",
         "tabletop",
+        "lampshade",
+        "leadlight",
+        "gougework",
+        "blackout",
+        "facetland",
+        "deepfield",
+        "eightfold",
+        "routeworn",
+        "chalkline",
+        "wordbeat",
     ]
     assert {s["dim"] for s in built["styles"]} == {"2d", "3d"} and all(
         s["thumb_url"] and s["for"] for s in built["styles"]
@@ -485,7 +495,7 @@ def test_a_style_pack_of_yours_is_listed_turned_on_and_written_from(admin, api, 
             ("code-styles", "built_in")
         ]
         assert ("fake-styles", "yours") in [(p["name"], p["origin"]) for p in listed["packs"]]
-        assert [s["pack"] for s in listed["styles"]][:5] == ["code-styles"] * 5
+        assert [s["pack"] for s in listed["styles"]][:15] == ["code-styles"] * 15
         by = {s["pack"] + "/" + s["name"]: s for s in listed["styles"]}
         assert "loop_url" not in by["fake-styles/paper"]
         assert httpx.get(by["code-styles/cutline"]["loop_url"], timeout=10).status_code == 200

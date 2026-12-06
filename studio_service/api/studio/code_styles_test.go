@@ -63,7 +63,7 @@ func TestCodeStylesPacks(t *testing.T) {
 	s.SetPluginDirs([]string{builtIn})
 	s.SetUserPluginDir(user)
 	got, _ := s.readManifests(context.Background())
-	if f := got["code-styles"]; f.Blocked != "" || f.M.Kind != "code-styles" || len(f.M.Styles) != 5 || f.M.Styles[0].Name != "cutline" {
+	if f := got["code-styles"]; f.Blocked != "" || f.M.Kind != "code-styles" || len(f.M.Styles) != 15 || f.M.Styles[0].Name != "cutline" {
 		t.Fatalf("the built-in pack: %+v", f)
 	}
 	for _, name := range []string{"linked", "stray", "extra", "no-thumb"} {
@@ -78,7 +78,7 @@ func TestCodeStylesPacks(t *testing.T) {
 			t.Fatalf("%s: %+v", name, f.Problem)
 		}
 	}
-	if f := got["mine"]; f.Blocked != "" || f.Origin != "yours" || len(f.M.Styles) != 5 {
+	if f := got["mine"]; f.Blocked != "" || f.Origin != "yours" || len(f.M.Styles) != 15 {
 		t.Fatalf("a folder pack of yours: %+v", f)
 	}
 }
@@ -126,7 +126,7 @@ func TestCodeStylesZipPacks(t *testing.T) {
 		copyDir(t, real, dir)
 		raw, _ := os.ReadFile(filepath.Join(dir, "plugin.json"))
 		text := strings.Replace(string(raw), `"name": "code-styles"`, `"name": "`+name+`"`, 1)
-		text = strings.Replace(text, `"version": "1.0.0"`, `"version": "`+version+`"`, 1)
+		text = strings.Replace(text, `"version": "1.1.0"`, `"version": "`+version+`"`, 1)
 		_ = os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(text), 0o644)
 		return dir
 	}
@@ -140,7 +140,7 @@ func TestCodeStylesZipPacks(t *testing.T) {
 		many[fmt.Sprintf("styles/cutline/assets/a%d.json", i)] = "{}"
 	}
 	zipDir(t, pack("crowded", "2.0.0"), filepath.Join(user, "crowded.zip"), "", many)
-	copyDir(t, pack("code-styles", "1.0.0"), filepath.Join(user, "code-styles")) // the built-in's name and version
+	copyDir(t, pack("code-styles", "1.1.0"), filepath.Join(user, "code-styles")) // the built-in's name and version
 	settle(t, user)
 
 	s := &Service{}
@@ -149,7 +149,7 @@ func TestCodeStylesZipPacks(t *testing.T) {
 	got, _ := s.readManifests(context.Background())
 	for _, name := range []string{"zipped", "flat"} {
 		f := got[name]
-		if f.Blocked != "" || len(f.M.Styles) != 5 {
+		if f.Blocked != "" || len(f.M.Styles) != 15 {
 			t.Fatalf("%s: %+v %v", name, f.Problem, f.Blocked)
 		}
 		if _, err := os.Stat(filepath.Join(f.Dir, "styles", "brushtale", "fonts", "YujiBoku-Regular.ttf")); err != nil {
@@ -166,7 +166,7 @@ func TestCodeStylesZipPacks(t *testing.T) {
 			t.Fatalf("%s: unpacked into %v", name, left)
 		}
 	}
-	if f := got["code-styles"]; f.Origin != "built_in" || f.Problem == nil || !strings.Contains(*f.Problem, "built-in's version 1.0.0") {
+	if f := got["code-styles"]; f.Origin != "built_in" || f.Problem == nil || !strings.Contains(*f.Problem, "built-in's version 1.1.0") {
 		t.Fatalf("the built-in keeps its own version: %+v", f)
 	}
 }

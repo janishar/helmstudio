@@ -1,7 +1,7 @@
 {
   "name": "code-styles",
   "title": "Code styles",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "code-styles",
   "format": 1,
   "description": "The built-in styles for code shots: a guide and a starter page per style, drawn by a headless browser frame by frame.",
@@ -539,6 +539,1129 @@
         "effects": {
           "ratchet": "wind-up toy ratchet",
           "lights": "small light switch click"
+        }
+      }
+    },
+    {
+      "name": "lampshade",
+      "title": "Lampshade",
+      "dim": "2d",
+      "for": "Myth, folk tale, prologue",
+      "options": [
+        {
+          "name": "lamp",
+          "type": "enum",
+          "label": "Lamp",
+          "default": "Amber",
+          "enum": [
+            "Amber",
+            "Ember",
+            "Moonlight"
+          ],
+          "sets": {
+            "Amber": {
+              "flicker": 0.3
+            },
+            "Ember": {
+              "flicker": 0.5
+            },
+            "Moonlight": {
+              "flicker": 0.1
+            }
+          }
+        },
+        {
+          "name": "figures",
+          "type": "int",
+          "label": "Figures",
+          "default": 3,
+          "min": 1,
+          "max": 3
+        },
+        {
+          "name": "sway",
+          "type": "float",
+          "label": "Sway",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.1
+        },
+        {
+          "name": "flicker",
+          "type": "float",
+          "label": "Flicker",
+          "default": 0.3,
+          "min": 0,
+          "max": 1,
+          "step": 0.1,
+          "rules": [
+            {
+              "when": "flicker > 0.6 && lamp == 'Moonlight'",
+              "error": "Moonlight needs Flicker 0.6 or less"
+            }
+          ]
+        },
+        {
+          "name": "tinted",
+          "type": "bool",
+          "label": "Dyed holes",
+          "default": true
+        },
+        {
+          "name": "layers",
+          "type": "int",
+          "label": "Layers",
+          "default": 3,
+          "min": 1,
+          "max": 3
+        }
+      ],
+      "inputs": [
+        {
+          "name": "backdrop",
+          "label": "Backdrop",
+          "accepts": "image",
+          "optional": true
+        }
+      ],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 40
+        },
+        {
+          "name": "lines",
+          "label": "Lines",
+          "max": 100,
+          "rows": 6
+        }
+      ],
+      "tokens": {
+        "in": 80000,
+        "out": 20000
+      },
+      "draw_ms": 10,
+      "sound": {
+        "music": "small folk theatre band, frame drum, wooden flute, plucked lute, soft hand cymbals, 72 bpm, instrumental, storytelling",
+        "effects": {
+          "clack": "two wooden rods knocked together",
+          "gong": "small bronze gong struck softly"
+        }
+      }
+    },
+    {
+      "name": "leadlight",
+      "title": "Leadlight",
+      "dim": "2d",
+      "for": "Legend, chapter cards",
+      "options": [
+        {
+          "name": "scheme",
+          "type": "enum",
+          "label": "Glass",
+          "default": "Jewel",
+          "enum": [
+            "Jewel",
+            "Ember",
+            "Tide",
+            "Dusk"
+          ],
+          "sets": {
+            "Dusk": {
+              "beam": 0.35
+            }
+          }
+        },
+        {
+          "name": "reveal",
+          "type": "enum",
+          "label": "Reveal",
+          "default": "From sun",
+          "enum": [
+            "From sun",
+            "Rising",
+            "None"
+          ],
+          "option_help": {
+            "From sun": "Lights outward from the sun",
+            "Rising": "Lights from the bottom up",
+            "None": "Lit from the start"
+          }
+        },
+        {
+          "name": "pieces",
+          "type": "int",
+          "label": "Pieces",
+          "default": 16,
+          "min": 8,
+          "max": 28,
+          "help": "across",
+          "rules": [
+            {
+              "when": "pieces > 22 && lead > 1.5",
+              "error": "Over 22 pieces needs Lead 1.5 or less"
+            }
+          ]
+        },
+        {
+          "name": "lead",
+          "type": "float",
+          "label": "Lead",
+          "default": 1,
+          "min": 0.5,
+          "max": 2,
+          "step": 0.1
+        },
+        {
+          "name": "beam",
+          "type": "float",
+          "label": "Beam",
+          "default": 0.6,
+          "min": 0,
+          "max": 1,
+          "step": 0.1
+        }
+      ],
+      "inputs": [
+        {
+          "name": "picture",
+          "label": "Picture",
+          "accepts": "image",
+          "optional": true
+        }
+      ],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 40
+        },
+        {
+          "name": "chapters",
+          "label": "Chapters",
+          "max": 60,
+          "rows": 6
+        }
+      ],
+      "tokens": {
+        "in": 80000,
+        "out": 20000
+      },
+      "draw_ms": 15,
+      "sound": {
+        "music": "slow folk ballad, hurdy-gurdy drone, recorder, lute, frame drum, 72 bpm, instrumental, calm",
+        "effects": {
+          "light": "soft glass shimmer swelling",
+          "card": "soft glass chime, single resonant ring"
+        }
+      }
+    },
+    {
+      "name": "gougework",
+      "title": "Gougework",
+      "dim": "2d",
+      "for": "Folk tale, war, protest",
+      "options": [
+        {
+          "name": "mood",
+          "type": "enum",
+          "label": "Mood",
+          "default": "Protest",
+          "enum": [
+            "Folk tale",
+            "War",
+            "Protest"
+          ],
+          "sets": {
+            "Folk tale": {
+              "second": "Ochre",
+              "crowd": 1
+            },
+            "War": {
+              "second": "Red",
+              "crowd": 9
+            },
+            "Protest": {
+              "second": "Red",
+              "crowd": 7
+            }
+          }
+        },
+        {
+          "name": "second",
+          "type": "enum",
+          "label": "Second ink",
+          "default": "Red",
+          "enum": [
+            "Red",
+            "Ochre",
+            "Blue",
+            "None"
+          ]
+        },
+        {
+          "name": "crowd",
+          "type": "int",
+          "label": "Crowd",
+          "default": 7,
+          "min": 1,
+          "max": 12,
+          "rules": [
+            {
+              "when": "crowd < 3 && mood == 'Protest'",
+              "error": "A protest needs Crowd 3 or more"
+            }
+          ]
+        },
+        {
+          "name": "prints",
+          "type": "int",
+          "label": "Prints",
+          "default": 8,
+          "min": 4,
+          "max": 12,
+          "help": "per second"
+        },
+        {
+          "name": "grain",
+          "type": "float",
+          "label": "Grain",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.1
+        }
+      ],
+      "inputs": [
+        {
+          "name": "photo",
+          "label": "Photo",
+          "accepts": "image",
+          "optional": true
+        }
+      ],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 40
+        },
+        {
+          "name": "lines",
+          "label": "Lines",
+          "max": 80,
+          "rows": 4
+        }
+      ],
+      "tokens": {
+        "in": 80000,
+        "out": 20000
+      },
+      "draw_ms": 7,
+      "stills_first": false,
+      "sound": {
+        "music": "folk ensemble, frame drum, fiddle, low brass, hand claps, steady marching rhythm, 96 bpm, instrumental",
+        "effects": {
+          "press": "heavy wooden printing press thud",
+          "carve": "gouge biting into wood"
+        }
+      }
+    },
+    {
+      "name": "blackout",
+      "title": "Blackout",
+      "dim": "3d",
+      "for": "Crime, night monologue",
+      "options": [
+        {
+          "name": "rain",
+          "type": "float",
+          "label": "Rain",
+          "default": 0.7,
+          "min": 0,
+          "max": 1,
+          "step": 0.1
+        },
+        {
+          "name": "blinds",
+          "type": "float",
+          "label": "Blinds",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.1,
+          "help": "0 shut, 1 open"
+        },
+        {
+          "name": "contrast",
+          "type": "enum",
+          "label": "Contrast",
+          "default": "Hard",
+          "enum": [
+            "Soft",
+            "Hard",
+            "Crushed"
+          ],
+          "sets": {
+            "Soft": {
+              "grain": 0.3
+            },
+            "Hard": {
+              "grain": 0.4
+            },
+            "Crushed": {
+              "grain": 0.6
+            }
+          }
+        },
+        {
+          "name": "grain",
+          "type": "float",
+          "label": "Grain",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.1
+        },
+        {
+          "name": "tint",
+          "type": "enum",
+          "label": "Tint",
+          "default": "Silver",
+          "enum": [
+            "Silver",
+            "Steel",
+            "Bromide"
+          ]
+        },
+        {
+          "name": "lightning",
+          "type": "bool",
+          "label": "Lightning",
+          "default": true,
+          "rules": [
+            {
+              "when": "lightning == true && rain < 0.3",
+              "error": "Lightning needs Rain 0.3 or more"
+            }
+          ]
+        }
+      ],
+      "inputs": [],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 40
+        },
+        {
+          "name": "lines",
+          "label": "Lines",
+          "max": 120,
+          "rows": 6
+        }
+      ],
+      "tokens": {
+        "in": 120000,
+        "out": 30000
+      },
+      "draw_ms": 10,
+      "sound": {
+        "music": "slow night jazz, muted trumpet, upright bass, brushed drums, low piano, rain ambience, 70 bpm, instrumental, moody",
+        "effects": {
+          "thunder": "distant thunder roll",
+          "keys": "short burst of typewriter keys"
+        }
+      }
+    },
+    {
+      "name": "facetland",
+      "title": "Facetland",
+      "dim": "3d",
+      "for": "Landscape, journey",
+      "options": [
+        {
+          "name": "terrain",
+          "type": "enum",
+          "label": "Terrain",
+          "default": "Valley",
+          "enum": [
+            "Valley",
+            "Alpine",
+            "Dunes",
+            "Archipelago"
+          ],
+          "sets": {
+            "Dunes": {
+              "forest": 0.1
+            }
+          }
+        },
+        {
+          "name": "time",
+          "type": "enum",
+          "label": "Time of day",
+          "default": "Golden hour",
+          "enum": [
+            "Dawn",
+            "Day",
+            "Golden hour",
+            "Dusk"
+          ]
+        },
+        {
+          "name": "flight",
+          "type": "enum",
+          "label": "Flight",
+          "default": "Glide",
+          "enum": [
+            "Glide",
+            "Low pass",
+            "Climb"
+          ],
+          "option_help": {
+            "Glide": "70 m up",
+            "Low pass": "16 m up",
+            "Climb": "30 m rising to 380 m"
+          },
+          "sets": {
+            "Low pass": {
+              "speed": 40
+            }
+          }
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "label": "Speed",
+          "default": 80,
+          "min": 20,
+          "max": 200,
+          "help": "m/s",
+          "rules": [
+            {
+              "when": "flight == 'Low pass' && speed > 90",
+              "error": "Low pass needs Speed 90 or less"
+            }
+          ]
+        },
+        {
+          "name": "haze",
+          "type": "float",
+          "label": "Haze",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.1
+        },
+        {
+          "name": "forest",
+          "type": "float",
+          "label": "Forest",
+          "default": 0.6,
+          "min": 0,
+          "max": 1,
+          "step": 0.1,
+          "rules": [
+            {
+              "when": "terrain == 'Dunes' && forest > 0.3",
+              "error": "Dunes need Forest 0.3 or less"
+            }
+          ]
+        }
+      ],
+      "inputs": [],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 40
+        },
+        {
+          "name": "places",
+          "label": "Places",
+          "max": 40,
+          "rows": 6
+        }
+      ],
+      "tokens": {
+        "in": 120000,
+        "out": 30000
+      },
+      "draw_ms": 3,
+      "sound": {
+        "music": "wide calm cinematic ambient, warm analogue synth pads, soft piano, slow low drum pulse, airy choir, 80 bpm, instrumental, hopeful",
+        "effects": {
+          "wind": "steady wind over open hills, rising gust",
+          "place": "single soft wind chime note"
+        }
+      }
+    },
+    {
+      "name": "deepfield",
+      "title": "Deepfield",
+      "dim": "3d",
+      "for": "Sci-fi, cosmos, dream",
+      "options": [
+        {
+          "name": "scene",
+          "type": "enum",
+          "label": "Scene",
+          "default": "Planet rise",
+          "enum": [
+            "Planet rise",
+            "Ringed giant",
+            "Twin moons",
+            "Nebula drift"
+          ],
+          "sets": {
+            "Nebula drift": {
+              "nebula": 0.9
+            }
+          }
+        },
+        {
+          "name": "palette",
+          "type": "enum",
+          "label": "Palette",
+          "default": "Glacier",
+          "enum": [
+            "Glacier",
+            "Ember",
+            "Orchid",
+            "Verdigris"
+          ]
+        },
+        {
+          "name": "nebula",
+          "type": "float",
+          "label": "Nebula",
+          "default": 0.6,
+          "min": 0,
+          "max": 1,
+          "step": 0.1,
+          "rules": [
+            {
+              "when": "scene == 'Nebula drift' && nebula < 0.4",
+              "error": "Nebula drift needs Nebula 0.4 or more"
+            }
+          ]
+        },
+        {
+          "name": "stars",
+          "type": "int",
+          "label": "Stars",
+          "default": 12,
+          "min": 4,
+          "max": 40,
+          "help": "thousand"
+        },
+        {
+          "name": "drift",
+          "type": "float",
+          "label": "Drift",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.1
+        },
+        {
+          "name": "dream",
+          "type": "bool",
+          "label": "Dream",
+          "default": false,
+          "rules": [
+            {
+              "when": "dream == true && nebula < 0.3",
+              "error": "Dream needs Nebula 0.3 or more"
+            }
+          ]
+        }
+      ],
+      "inputs": [],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 40
+        },
+        {
+          "name": "lines",
+          "label": "Lines",
+          "max": 80,
+          "rows": 4
+        }
+      ],
+      "tokens": {
+        "in": 120000,
+        "out": 30000
+      },
+      "draw_ms": 8,
+      "sound": {
+        "music": "slow ambient space score, soft analogue synth pads, deep sub drone, glassy arpeggio, distant choir pad, 70 bpm, instrumental, vast",
+        "effects": {
+          "chime": "soft glassy shimmer chime",
+          "swell": "deep cinematic sub bass swell"
+        }
+      }
+    },
+    {
+      "name": "eightfold",
+      "title": "Eightfold",
+      "dim": "2d",
+      "for": "Game world, nostalgia",
+      "options": [
+        {
+          "name": "mode",
+          "type": "enum",
+          "label": "Mode",
+          "default": "Scroll",
+          "enum": [
+            "Scroll",
+            "Title"
+          ],
+          "sets": {
+            "Scroll": {
+              "speed": 6
+            },
+            "Title": {
+              "speed": 4
+            }
+          }
+        },
+        {
+          "name": "palette",
+          "type": "enum",
+          "label": "Palette",
+          "default": "Meadow",
+          "enum": [
+            "Meadow",
+            "Dusk",
+            "Frost",
+            "Pea"
+          ]
+        },
+        {
+          "name": "pixel",
+          "type": "int",
+          "label": "Pixel",
+          "default": 6,
+          "min": 3,
+          "max": 8,
+          "help": "px"
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "label": "Speed",
+          "default": 6,
+          "min": 2,
+          "max": 12,
+          "help": "tiles/s"
+        },
+        {
+          "name": "dither",
+          "type": "bool",
+          "label": "Dither",
+          "default": true
+        },
+        {
+          "name": "scanlines",
+          "type": "bool",
+          "label": "Scanlines",
+          "default": false,
+          "rules": [
+            {
+              "when": "scanlines == true && pixel < 4",
+              "error": "Scanlines need Pixel 4 or more"
+            }
+          ]
+        }
+      ],
+      "inputs": [],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 40
+        },
+        {
+          "name": "lines",
+          "label": "Lines",
+          "max": 80,
+          "rows": 6
+        }
+      ],
+      "tokens": {
+        "in": 80000,
+        "out": 20000
+      },
+      "draw_ms": 4,
+      "sound": {
+        "music": "chiptune, square wave lead, triangle bass, noise channel drums, bouncy, upbeat 140 bpm, instrumental, loopable",
+        "effects": {
+          "title": "short 8-bit fanfare chord",
+          "jump": "short rising square-wave chirp",
+          "pickup": "bright two-note chiptune chime",
+          "text": "soft 8-bit text blip"
+        }
+      }
+    },
+    {
+      "name": "routeworn",
+      "title": "Routeworn",
+      "dim": "2d",
+      "for": "Travel, history, chase",
+      "options": [
+        {
+          "name": "travel",
+          "type": "enum",
+          "label": "Travel",
+          "default": "Foot",
+          "enum": [
+            "Foot",
+            "Rail",
+            "Sea",
+            "Air"
+          ],
+          "option_help": {
+            "Foot": "Dashes that wander",
+            "Rail": "Line with ties",
+            "Sea": "Dots between islands",
+            "Air": "Arcs"
+          },
+          "sets": {
+            "Sea": {
+              "paper": "Chart"
+            },
+            "Air": {
+              "zoom": 1.1
+            }
+          }
+        },
+        {
+          "name": "paper",
+          "type": "enum",
+          "label": "Paper",
+          "default": "Parchment",
+          "enum": [
+            "Parchment",
+            "Chart",
+            "Night"
+          ]
+        },
+        {
+          "name": "linger",
+          "type": "float",
+          "label": "Linger",
+          "default": 0.35,
+          "min": 0.1,
+          "max": 0.7,
+          "step": 0.05,
+          "help": "share at stops"
+        },
+        {
+          "name": "zoom",
+          "type": "float",
+          "label": "Zoom",
+          "default": 1.3,
+          "min": 1,
+          "max": 1.6,
+          "step": 0.1,
+          "rules": [
+            {
+              "when": "chase == true && zoom > 1.4",
+              "error": "A chase needs Zoom 1.4 or less"
+            }
+          ]
+        },
+        {
+          "name": "chase",
+          "type": "bool",
+          "label": "Chase",
+          "default": false
+        },
+        {
+          "name": "stamps",
+          "type": "bool",
+          "label": "Stamps",
+          "default": true
+        }
+      ],
+      "inputs": [
+        {
+          "name": "photo",
+          "label": "Photo",
+          "accepts": "image",
+          "optional": true
+        }
+      ],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 50
+        },
+        {
+          "name": "stops",
+          "label": "Stops",
+          "max": 60,
+          "rows": 8
+        }
+      ],
+      "tokens": {
+        "in": 80000,
+        "out": 20000
+      },
+      "draw_ms": 10,
+      "sound": {
+        "music": "travelling score, acoustic guitar, accordion, upright bass, brushed snare, light strings, 100 bpm, instrumental, hopeful",
+        "effects": {
+          "pin": "push pin pressed into a cork board",
+          "stamp": "rubber stamp hitting thick paper"
+        }
+      }
+    },
+    {
+      "name": "chalkline",
+      "title": "Chalkline",
+      "dim": "2d",
+      "for": "Explainer, lesson",
+      "options": [
+        {
+          "name": "board",
+          "type": "enum",
+          "label": "Board",
+          "default": "Chalk",
+          "enum": [
+            "Chalk",
+            "Whiteboard",
+            "Glass"
+          ],
+          "sets": {
+            "Chalk": {
+              "accent": "Sun"
+            },
+            "Whiteboard": {
+              "accent": "Sky",
+              "wear": 0.2
+            },
+            "Glass": {
+              "accent": "Rose",
+              "wear": 0.2
+            }
+          }
+        },
+        {
+          "name": "accent",
+          "type": "enum",
+          "label": "Accent",
+          "default": "Sun",
+          "enum": [
+            "Sun",
+            "Rose",
+            "Sky"
+          ]
+        },
+        {
+          "name": "pace",
+          "type": "enum",
+          "label": "Pace",
+          "default": "Calm",
+          "enum": [
+            "Calm",
+            "Brisk"
+          ],
+          "option_help": {
+            "Calm": "10 letters a second",
+            "Brisk": "17 letters a second"
+          }
+        },
+        {
+          "name": "per_page",
+          "type": "int",
+          "label": "Per board",
+          "default": 3,
+          "min": 1,
+          "max": 6,
+          "rules": [
+            {
+              "when": "per_page > 4 && diagram == true",
+              "error": "Diagram needs Per board 4 or less"
+            }
+          ]
+        },
+        {
+          "name": "wear",
+          "type": "float",
+          "label": "Wear",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.1
+        },
+        {
+          "name": "diagram",
+          "type": "bool",
+          "label": "Diagram",
+          "default": true
+        }
+      ],
+      "inputs": [],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 60
+        },
+        {
+          "name": "steps",
+          "label": "Steps",
+          "max": 90,
+          "rows": 12
+        }
+      ],
+      "tokens": {
+        "in": 80000,
+        "out": 20000
+      },
+      "draw_ms": 16,
+      "sound": {
+        "music": "light explainer bed, pizzicato strings, marimba, soft felt piano, shaker, upright bass, 100 bpm, instrumental, curious and calm",
+        "effects": {
+          "chalk": "chalk writing on a blackboard",
+          "marker": "felt marker squeaking on a whiteboard",
+          "wipe": "felt eraser wiping a board"
+        }
+      }
+    },
+    {
+      "name": "wordbeat",
+      "title": "Wordbeat",
+      "dim": "2d",
+      "for": "Lyrics, quotes, speech",
+      "options": [
+        {
+          "name": "mode",
+          "type": "enum",
+          "label": "Mode",
+          "default": "Lyric",
+          "enum": [
+            "Lyric",
+            "Quote",
+            "Speech"
+          ],
+          "option_help": {
+            "Lyric": "Words punch on the beat",
+            "Quote": "Words rise and fade in",
+            "Speech": "Said word full, the rest settle"
+          },
+          "sets": {
+            "Lyric": {
+              "camera": "Snap",
+              "stack": 2
+            },
+            "Quote": {
+              "camera": "Glide",
+              "stack": 3
+            },
+            "Speech": {
+              "camera": "Glide",
+              "stack": 4
+            }
+          }
+        },
+        {
+          "name": "palette",
+          "type": "enum",
+          "label": "Palette",
+          "default": "Night",
+          "enum": [
+            "Night",
+            "Paper",
+            "Cobalt"
+          ]
+        },
+        {
+          "name": "tempo",
+          "type": "int",
+          "label": "Tempo",
+          "default": 104,
+          "min": 70,
+          "max": 160,
+          "help": "bpm"
+        },
+        {
+          "name": "camera",
+          "type": "enum",
+          "label": "Camera",
+          "default": "Snap",
+          "enum": [
+            "Glide",
+            "Snap",
+            "Still"
+          ]
+        },
+        {
+          "name": "stack",
+          "type": "int",
+          "label": "Stack",
+          "default": 2,
+          "min": 1,
+          "max": 6,
+          "help": "words",
+          "rules": [
+            {
+              "when": "stack > 4 && mode == 'Lyric'",
+              "error": "Lyric needs Stack 4 or less"
+            }
+          ]
+        },
+        {
+          "name": "turn",
+          "type": "float",
+          "label": "Turn",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.1
+        }
+      ],
+      "inputs": [
+        {
+          "name": "music",
+          "label": "Music",
+          "accepts": "audio",
+          "optional": true
+        }
+      ],
+      "texts": [
+        {
+          "name": "lines",
+          "label": "Lines",
+          "max": 120,
+          "rows": 60
+        },
+        {
+          "name": "by",
+          "label": "By",
+          "max": 60
+        }
+      ],
+      "tokens": {
+        "in": 80000,
+        "out": 20000
+      },
+      "draw_ms": 4,
+      "stills_first": false,
+      "sound": {
+        "music": "modern minimal pop instrumental, punchy kick, finger snaps, warm synth bass, soft electric piano chords, instrumental",
+        "bpm_option": "tempo",
+        "effects": {
+          "move": "short air whoosh",
+          "land": "soft muted thump"
         }
       }
     }

@@ -25,7 +25,7 @@ from files import Refused
 
 pytestmark = pytest.mark.skipif(not config.AGENT_SOCKET.exists(), reason="needs code-exec's agent (make docker)")
 OWNER = str(uuid.uuid4())
-STYLE = {"pack": "code-styles", "name": "cutline", "version": "1.0.0"}
+STYLE = {"pack": "code-styles", "name": "cutline", "version": "1.1.0"}
 HELM = {"width": 1280, "height": 720, "fps": 24, "duration_s": 6, "dim": "2d", "seed": 7,
         "options": {"palette": "Lagoon", "tempo": 120}, "texts": {"title": "The Glass Orchid",
         "credits": ["Written by: Ana Ruiz", "Music by: Leo Park", "Edited by: Mia Chen"]}}  # fmt: skip
