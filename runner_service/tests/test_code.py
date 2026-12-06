@@ -261,6 +261,18 @@ def test_chunks_stored_from_many_threads_keep_a_whole_index(tmp_path):
     assert ch.frames_done() == 32
 
 
+def test_drop_deletes_an_earlier_attempts_higher_chunks(tmp_path):
+    ctx = Ctx()
+    prefix = f"u/{OWNER}/code/{RUN}/chunks/"
+    for name in ["1.mp4", "2.mp4", "3.mp4", f"{chunks.MAX_CHUNKS}.mp4", "index.json"]:  # 3 and 64: an earlier layout
+        ctx.store.objects[prefix + name] = (b"x", "video/mp4")
+    ctx.store.objects[f"u/{OWNER}/code/{RUN}/bundle.zip"] = (b"z", "application/zip")
+    ch = chunks.Chunks(ctx, [range(2), range(2, 4)], 24, "f", tmp_path)
+    ch.done = {1: {}, 2: {}}
+    ch.drop()
+    assert list(ctx.store.objects) == [f"u/{OWNER}/code/{RUN}/bundle.zip"]
+
+
 def test_stop_ends_the_render():
     ctx = Ctx()
     ctx.cancel = True

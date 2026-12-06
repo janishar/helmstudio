@@ -947,7 +947,7 @@ func stopCode(ctx context.Context, tx pgx.Tx, run model.Run) error {
 
 // sweepCode deletes a deleted code shot's folder: its inputs, stills and chunks; its bundle, manifest and video inputs
 // (in/: the manifest keeps them as keys, a re-render or Edit cuts their frames) stay while a take of the run is in the
-// gallery (Download code, Edit). Errors are logged: the objects stay.
+// gallery (Download code, Edit). Errors are logged: the code sweep (SweepCode) deletes them later.
 func (s *Service) sweepCode(ctx context.Context, run model.Run, keepBundle bool) {
 	prefix := fmt.Sprintf("u/%s/code/%s/", run.OwnerID, run.ID)
 	var keys []string
@@ -962,11 +962,8 @@ func (s *Service) sweepCode(ctx context.Context, run model.Run, keepBundle bool)
 		}
 		keys = append(keys, info.Key)
 	}
-	for i := 0; i < len(keys); i += 500 {
-		if err := s.store.Delete(ctx, keys[i:min(i+500, len(keys))]...); err != nil {
-			log.Printf("code %s: sweep: %v", run.ID, err)
-			return
-		}
+	if err := s.deleteKeys(ctx, keys); err != nil {
+		log.Printf("code %s: sweep: %v (the code sweep tries again)", run.ID, err)
 	}
 }
 

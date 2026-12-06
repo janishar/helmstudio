@@ -40,6 +40,8 @@ type Env struct {
 	PluginDirs []string
 	// UserPluginDir is ~/.helm/plugins as mounted read-only (API 1.64; STUDIO_USER_PLUGINS_DIR; "" = none)
 	UserPluginDir string
+	// CodeChunksTTL is how long a failed or cancelled code shot keeps its chunks (CODE_CHUNKS_DAYS, default 3)
+	CodeChunksTTL time.Duration
 }
 
 // Load resolves *_FILE secrets, then reads every variable with its default. It fails when DATABASE_URL is missing,
@@ -79,6 +81,11 @@ func Load() (Env, error) {
 	if e.MaxBodyMB, err = strconv.ParseInt(helmgoconfig.Get("MAX_BODY_MB", "1"), 10, 64); err != nil {
 		return e, fmt.Errorf("MAX_BODY_MB: %w", err)
 	}
+	days, err := strconv.ParseFloat(helmgoconfig.Get("CODE_CHUNKS_DAYS", "3"), 64)
+	if err != nil || days < 0 {
+		return e, fmt.Errorf("CODE_CHUNKS_DAYS: a number of days, 0 or more")
+	}
+	e.CodeChunksTTL = time.Duration(days * 24 * float64(time.Hour))
 	if e.DatabaseURL == "" {
 		return e, fmt.Errorf("DATABASE_URL is required")
 	}

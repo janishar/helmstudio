@@ -300,6 +300,7 @@ func Run() error {
 	workers.Go(func() { dispatcher.Run(ctx) })
 	workers.Go(func() { gallery.NewSweeper(pool, module.store).Run(ctx) })
 	workers.Go(func() { lora.RunSweep(ctx, pool, module.store) })
+	workers.Go(func() { module.settings.RunCodeSweep(ctx, env.CodeChunksTTL) }) // code folders (stale-files fix)
 
 	log.Printf("studio_service listening on :%s", env.Port)
 	err = router.Start(ctx, ":"+env.Port)
