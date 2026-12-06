@@ -338,6 +338,19 @@ func (s *Service) GetMagicAgent(ctx context.Context, caller common.Caller, id st
 					out.Blocks[i].Panels[j].Status = st.Panels[j].Status
 				}
 			}
+			if b := d.Blocks[i]; isCodeShot(b) { // API 1.138: its style, newest run and brief
+				ac := &magic.AgentCode{Rerender: st.Rerender}
+				if style := reqString(magic.Code(b), "style"); style != "" {
+					ac.Style = &style
+				}
+				for _, r := range runs {
+					if r.Block == b.ID {
+						ac.RunID = &r.RunID
+					}
+				}
+				out.Blocks[i].Code, out.Blocks[i].Reads = ac, &magic.Reads{Prompt: codeBrief(d, b), Refs: []magic.ReadsRef{}}
+				continue
+			}
 			if s.registry.Ready() {
 				b := d.Blocks[i]
 				out.Blocks[i].Reads = shotReads(s.registry.Workflows(), d, b)
@@ -443,7 +456,11 @@ func (s *Service) PatchMagicBoard(ctx context.Context, caller common.Caller, id 
 // DeleteMagicBoard soft-deletes the board with its revisions and snapshots.
 func (s *Service) DeleteMagicBoard(ctx context.Context, caller common.Caller, id string) error {
 	return s.tx(ctx, caller, func(tx pgx.Tx) error {
-		if _, err := readBoard(ctx, tx, id, true); err != nil {
+		row, err := readBoard(ctx, tx, id, true)
+		if err != nil {
+			return err
+		}
+		if err := s.stopGoneCode(ctx, tx, row.ID, row.doc(), nil); err != nil { // API 1.138: its Code shots stop
 			return err
 		}
 		for _, q := range []string{`UPDATE magic_boards SET deleted_at = clock_timestamp() WHERE id = $1`,
@@ -525,6 +542,9 @@ func (s *Service) EditMagicBoard(ctx context.Context, caller common.Caller, id s
 		}
 		undo := row.Revision
 		if err := storeBoard(ctx, tx, &row, doc, userWrite(caller, summary), &undo, nil); err != nil {
+			return err
+		}
+		if err := s.stopGoneCode(ctx, tx, row.ID, before, &doc); err != nil { // API 1.138: a Code shot gone or off stops
 			return err
 		}
 		if err := askBoardName(ctx, tx, s.remoteOn, &row); err != nil { // API 1.91
@@ -616,6 +636,9 @@ func (s *Service) restoreBoard(ctx context.Context, caller common.Caller, id str
 			return err
 		}
 		current := row.Revision
+		if err := s.stopGoneCode(ctx, tx, row.ID, row.doc(), &doc); err != nil { // API 1.138: a Code shot gone or off stops
+			return err
+		}
 		switch {
 		case target != nil:
 			return storeBoard(ctx, tx, row, doc, userWrite(caller, "restore"), &current, nil)

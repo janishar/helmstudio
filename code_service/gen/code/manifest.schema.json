@@ -1,24 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://helmstudio.local/contracts/code/manifest.schema.json",
-  "title": "a code shot's render bundle: manifest.json (API 1.136)",
-  "description": "contracts/README.md, Code shots (normative). The bundle is a zip of a static page (`entry`, its scripts, fonts and pictures) and this manifest at its root; the runner checks it and every file's hash before it draws a frame (a mismatch fails the run `Bundle changed`). Sizes: 1920x1080, 1080x1920, 1080x1080, 1280x720, 3840x2160, 2160x3840; fps 24, 25, 30 or 60; 2-1200 s; at most 300 files.",
+  "title": "a code shot's render bundle: manifest.json (API 1.136; from 1.138 any even size)",
+  "description": "contracts/README.md, Code shots (normative). The bundle is a zip of a static page (`entry`, its scripts, fonts and pictures) and this manifest at its root; the runner checks it and every file's hash before it draws a frame (a mismatch fails the run `Bundle changed`). Sizes (from API 1.138): any even width and height, 320 to 3840 a side, at most 3840x2160 pixels (the runner checks the pixels); fps 24, 25, 30 or 60; 2-1200 s; at most 300 files.",
   "type": "object",
   "required": ["format", "entry", "width", "height", "fps", "duration_s", "dim", "seed", "style", "writer", "libs", "files", "inputs", "options", "options_schema", "texts"],
   "additionalProperties": false,
-  "anyOf": [
-    {"properties": {"width": {"const": 1920}, "height": {"const": 1080}}},
-    {"properties": {"width": {"const": 1080}, "height": {"const": 1920}}},
-    {"properties": {"width": {"const": 1080}, "height": {"const": 1080}}},
-    {"properties": {"width": {"const": 1280}, "height": {"const": 720}}},
-    {"properties": {"width": {"const": 3840}, "height": {"const": 2160}}},
-    {"properties": {"width": {"const": 2160}, "height": {"const": 3840}}}
-  ],
   "properties": {
     "format": {"const": 1},
     "entry": {"const": "index.html"},
-    "width": {"enum": [1920, 1080, 1280, 3840, 2160], "description": "with height, one of the six sizes"},
-    "height": {"enum": [1080, 1920, 720, 2160, 3840]},
+    "width": {"type": "integer", "minimum": 320, "maximum": 3840, "multipleOf": 2, "description": "even; width x height at most 3840 x 2160 pixels (the runner's check)"},
+    "height": {"type": "integer", "minimum": 320, "maximum": 3840, "multipleOf": 2},
     "fps": {"enum": [24, 25, 30, 60]},
     "duration_s": {"type": "number", "minimum": 2, "maximum": 1200},
     "dim": {"enum": ["2d", "3d"], "description": "3d renders only on a host whose code runtime has a GPU"},

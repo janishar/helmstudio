@@ -591,44 +591,8 @@ func (s *Service) CodeShot(ctx context.Context, caller common.Caller, body *dto.
 	var run *dto.Run
 	var copied []message.CodeInput // the inputs copied for the run: deleted when its transaction does not commit
 	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
-		p, err := s.planCodeShot(ctx, tx, body)
-		if err != nil {
-			return err
-		}
-		req := &dto.RunRequest{WorkflowID: p.workflow.ID, Inputs: p.inputs, CodeShot: true}
-		_, probe, _, err := s.probeRun(ctx, tx, caller, req)
-		if err != nil {
-			return err
-		}
-		fits, hosts := s.codeFitsNow(probe, p.style.Style.Dim)
-		if body.Plan {
-			plan = s.codePlan(p, probe, fits, hosts)
-			return nil
-		}
-		if err := codeBlocked(fits); err != nil {
-			return err
-		}
-		sid, err := codeSession(ctx, tx, caller.ID, body.SessionID)
-		if err != nil {
-			return err
-		}
-		p.write.Seed = int64(rand.Uint32())
-		if body.Seed != nil {
-			p.write.Seed = *body.Seed
-		}
-		writer := dto.CodeWriter(*p.write.Writer)
-		state := codeState{Step: "write", Style: p.style.ref(), Dim: p.style.Style.Dim, Budget: p.write.Budget.Tokens,
-			Writer: &writer, StillsFirst: p.stillsFirst, Title: p.style.Style.Title, Prompt: body.Prompt}
-		if p.sound != nil {
-			p.sound.Seed = p.write.Seed
-			state.SoundPlan = p.sound
-		}
-		if snd := deref(body.Sound); snd != "off" {
-			state.Sound = snd
-		}
-		run, copied, err = s.holdCode(ctx, tx, caller, sid, req, p.write, state, func(runID string) ([]message.CodeInput, error) {
-			return s.copyCodeInputs(ctx, tx, caller.ID, runID, p.style.Style, body.Inputs)
-		})
+		var err error
+		plan, run, copied, err = s.makeCodeShot(ctx, tx, caller, body)
 		return err
 	})
 	if err != nil {
@@ -639,6 +603,49 @@ func (s *Service) CodeShot(ctx context.Context, caller common.Caller, body *dto.
 		return nil, run, s.placeQueued(ctx, run)
 	}
 	return plan, nil, nil
+}
+
+// makeCodeShot is CodeShot in tx: with plan the RunPlan, else the held run in body.SessionID (else the caller's
+// newest session) and the inputs it copied (the caller drops them should tx not commit).
+func (s *Service) makeCodeShot(ctx context.Context, tx pgx.Tx, caller common.Caller, body *dto.CodeShot) (*dto.RunPlan, *dto.Run, []message.CodeInput, error) {
+	p, err := s.planCodeShot(ctx, tx, body)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	req := &dto.RunRequest{WorkflowID: p.workflow.ID, Inputs: p.inputs, CodeShot: true}
+	_, probe, _, err := s.probeRun(ctx, tx, caller, req)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	fits, hosts := s.codeFitsNow(probe, p.style.Style.Dim)
+	if body.Plan {
+		return s.codePlan(p, probe, fits, hosts), nil, nil, nil
+	}
+	if err := codeBlocked(fits); err != nil {
+		return nil, nil, nil, err
+	}
+	sid, err := codeSession(ctx, tx, caller.ID, body.SessionID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	p.write.Seed = int64(rand.Uint32())
+	if body.Seed != nil {
+		p.write.Seed = *body.Seed
+	}
+	writer := dto.CodeWriter(*p.write.Writer)
+	state := codeState{Step: "write", Style: p.style.ref(), Dim: p.style.Style.Dim, Budget: p.write.Budget.Tokens,
+		Writer: &writer, StillsFirst: p.stillsFirst, Title: p.style.Style.Title, Prompt: body.Prompt}
+	if p.sound != nil {
+		p.sound.Seed = p.write.Seed
+		state.SoundPlan = p.sound
+	}
+	if snd := deref(body.Sound); snd != "off" {
+		state.Sound = snd
+	}
+	run, copied, err := s.holdCode(ctx, tx, caller, sid, req, p.write, state, func(runID string) ([]message.CodeInput, error) {
+		return s.copyCodeInputs(ctx, tx, caller.ID, runID, p.style.Style, body.Inputs)
+	})
+	return nil, run, copied, err
 }
 
 // codeFitsNow is why a code shot can't render now (nil when it can) and the hosts it could render on.
@@ -712,7 +719,8 @@ func codeFits(reason, dim string) *string {
 	return &reason
 }
 
-// codeSession is the session asked for (404 when not the caller's), else the caller's newest, else a new one.
+// codeSession is the session asked for (404 when not the caller's), else the caller's newest listed one (not a
+// board's), else a new one.
 func codeSession(ctx context.Context, tx pgx.Tx, ownerID string, asked *string) (string, error) {
 	if asked != nil {
 		var id string
@@ -723,7 +731,9 @@ func codeSession(ctx context.Context, tx pgx.Tx, ownerID string, asked *string) 
 		return id, err
 	}
 	var id string
-	err := tx.QueryRow(ctx, `SELECT id::text FROM sessions WHERE owner_id = $1 ORDER BY updated_at DESC LIMIT 1`, ownerID).Scan(&id)
+	// API 1.138: a board's hidden session (its Code shots' runs) is never the newest one Create lists
+	err := tx.QueryRow(ctx, `SELECT id::text FROM sessions s WHERE owner_id = $1 AND NOT EXISTS (SELECT 1 FROM magic_boards b
+		WHERE b.session_id = s.id) ORDER BY updated_at DESC LIMIT 1`, ownerID).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		id = utility.NewID()
 		_, err = tx.Exec(ctx, `INSERT INTO sessions (id, owner_id, title) VALUES ($1, $2, 'Code shots')`, id, ownerID)

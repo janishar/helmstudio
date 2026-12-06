@@ -39,6 +39,7 @@ except ImportError:
 
 ORIGIN = "https://bundle.helm/"
 MANIFEST = schemas.BASE + "code/manifest.schema.json"
+MAX_PIXELS = 3840 * 2160
 BUNDLE_LIMIT = 200 << 20  # 200 MB packed (plan 59 point 4)
 MAX_ENTRIES = 301  # 300 files and the manifest
 WORKERS = {"2d": int(os.environ.get("RUNNER_CODE_WORKERS_2D", "8")),  # the owner's Mac (plan 59 phase 0)
@@ -140,6 +141,8 @@ def unpack(ctx, zip_path: Path, site: Path) -> dict:
             raise RunError(f"{ctx.node}: Bundle broken: no manifest") from None
         if errs := schemas.errors(MANIFEST, manifest):
             raise RunError(f"{ctx.node}: Bundle broken: {errs[0][:160]}")
+        if why := size_error(manifest["width"], manifest["height"]):
+            raise RunError(f"{ctx.node}: Bundle broken: {why}")
         listed = {f["path"]: f for f in manifest["files"]}
         names = {i.filename for i in entries} - {"manifest.json"}
         sizes = {i.filename: i.file_size for i in entries}
@@ -205,10 +208,20 @@ def cut_frames(ctx, manifest: dict, site: Path, tmp: Path, w: int, h: int, fps: 
             raise RunError(f"{ctx.node}: Video input: {(r.stderr.strip().splitlines() or ['ffmpeg failed'])[-1][:160]}")
 
 
+def size_error(w: int, h: int) -> str | None:
+    """Why w × h is not a code shot size (API 1.138: any even size, 320 to 3840 a side, at most 3840 × 2160 pixels;
+    the params' rules are studio's, this is the runner's backstop), else None."""
+    if not all(320 <= v <= 3840 and v % 2 == 0 for v in (w, h)):
+        return f"{w} × {h}: even sides, 320 to 3840"
+    return f"{w} × {h} is over 3840 × 2160 pixels" if w * h > MAX_PIXELS else None
+
+
 def render(ctx, params: dict, inputs: dict) -> dict:
     key = params["bundle"]
     refuse_key(ctx, key)
     w, h, fps, frames = (int(params[k]) for k in ("width", "height", "fps", "frames"))
+    if why := size_error(w, h):
+        raise RunError(f"{ctx.node}: {why}")
     tmp = chunks.run_dir(ctx)
     site = tmp / "site"
     shutil.rmtree(site, ignore_errors=True)

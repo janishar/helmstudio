@@ -51,8 +51,12 @@ def test_options_size_fps_and_length_are_checked(api):
         ),
         ({"render.fps": 50}, "render.fps: must be one of 24, 25, 30, 60"),
         (
-            {"render.width": 1920, "render.height": 1920},
-            "render: 1920 × 1920 is not a code shot size",
+            {"render.width": 1921, "render.height": 1080},
+            "render: 1921 × 1080: even sides only",
+        ),
+        (
+            {"render.width": 3840, "render.height": 3840},
+            "render: 3840 × 3840 is over 3840 × 2160 pixels",
         ),
         ({"render.frames": 24}, "render.frames: must be between 48 and 72000"),
         ({"render.fps": 60, "render.frames": 100}, "render: Under 2 s"),

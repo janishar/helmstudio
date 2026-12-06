@@ -455,19 +455,17 @@
           "type": "int",
           "label": "Width",
           "default": 1280,
-          "min": 1080,
+          "min": 320,
           "max": 3840,
-          "values": [
-            1080,
-            1280,
-            1920,
-            2160,
-            3840
-          ],
+          "step": 2,
           "rules": [
             {
-              "when": "width * height != 2073600 && width * height != 1166400 && width * height != 921600 && width * height != 8294400",
-              "error": "{width} × {height} is not a code shot size"
+              "when": "gcd(width, 2) != 2 || gcd(height, 2) != 2",
+              "error": "{width} × {height}: even sides only"
+            },
+            {
+              "when": "width * height > 8294400",
+              "error": "{width} × {height} is over 3840 × 2160 pixels"
             }
           ]
         },
@@ -476,15 +474,9 @@
           "type": "int",
           "label": "Height",
           "default": 720,
-          "min": 720,
+          "min": 320,
           "max": 3840,
-          "values": [
-            720,
-            1080,
-            1920,
-            2160,
-            3840
-          ]
+          "step": 2
         },
         {
           "name": "fps",

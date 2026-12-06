@@ -54,6 +54,7 @@ TWINS = {
 # openapi.yaml components/schemas with body fixtures in fixtures/http/<name>.*
 HTTP_SCHEMAS = [
     "CodeStyleList", "CodeGo", "TakeCodeBundle", "CodeShot", "CodeEdit", "CodeStyleGuide",  # 1.137: code shots
+    "MagicCodeEdit",  # 1.138: code shots in Magic
     "Run", "RunRequest", "RunPlan", "Queue", "Take", "TakePage", "TakePlaceList", "TakePatch", "TakeReuse", "TakeUse", "UploadCreate", "Upload", "UploadLimits",
     "Batch", "BatchCreate", "BatchRow", "BatchEvent",
     "Workflow", "WorkflowCreate", "WorkflowUpdate", "WorkflowPatch", "WorkflowValidation", "WorkflowError", "NodePalette",

@@ -55,7 +55,7 @@ func TestMagicRuns(t *testing.T) {
 		}
 		got = append(got, fmt.Sprintf("%v %v %v", k["kind"], models, k["off"]))
 	}
-	if fmt.Sprint(got) != "[video [echo-image-to-video echo-video] <nil> image [echo] <nil> voice [echo-voice-over] <nil> "+
+	if fmt.Sprint(got) != "[video [echo-image-to-video echo-video echo-code] <nil> image [echo] <nil> voice [echo-voice-over] <nil> "+
 		"music [echo-music] <nil> sound [echo-sound] <nil> frame [echo] <nil>]" {
 		t.Fatal(got)
 	}

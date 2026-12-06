@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.137.0
+  version: 1.138.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -3934,6 +3934,32 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/studio/magic/boards/{board_id}/blocks/{block}/code-edit:
+    post:
+      tags: [studio]
+      operationId: studioMagicCodeEdit
+      summary: 'From 1.138: Change… a Code shot''s take (one line for the writer); the new take joins the block'
+      description: |
+        contracts/README.md, Magic: code shots. The writer edits the bundle of `take` (absent: the shown take) as POST
+        …/takes/{take_id}/code-edit does with `change`, at the block's current options, texts, size, fps and length;
+        the run is held in the board's session and indexed to the block, so its take joins the block (its parent the
+        old take). `plan: true` → 200 RunPlan with code (nothing run). 404 an unknown board or block (another user's);
+        409 the block is running; 422 `Not a code shot`, `<name> has no take yet`, `<name> is turned off`, `take: not
+        one of <name>'s takes`, and the take route's 422s.
+      parameters:
+        - {$ref: '#/components/parameters/MagicBoardId'}
+        - {name: block, in: path, required: true, schema: {$ref: '#/components/schemas/MagicId'}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MagicCodeEdit'}}}
+      responses:
+        '200': {description: 'plan: true: the cost, nothing run', content: {application/json: {schema: {$ref: '#/components/schemas/RunPlan'}}}}
+        '202': {description: started, content: {application/json: {schema: {$ref: '#/components/schemas/MagicRunStarted'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /v1/studio/magic/boards/{board_id}/plan:
     post:
       tags: [studio]
@@ -5626,6 +5652,15 @@ components:
           description: 'from 1.124 (plan 48 phase 3): opened from a Timeline clip (`clip.upscale`): `canvas` is that sequence''s canvas (listed first in the plan''s sizes) and the run is made in the sequence''s session; another user''s sequence is 404 (contracts/README.md, Upscale: the Timeline and Export)'
           properties:
             timeline_id: {type: string, format: uuid}
+    MagicCodeEdit:
+      type: object
+      required: [change]
+      additionalProperties: false
+      description: 'from 1.138: POST …/magic/boards/{board_id}/blocks/{block}/code-edit'
+      properties:
+        take: {type: string, format: uuid, description: 'one of the block''s takes; absent: the shown one'}
+        change: {type: string, minLength: 1, maxLength: 2000, description: 'one line for the writer'}
+        plan: {type: boolean, description: 'answer the RunPlan (with code) and make nothing'}
     MagicUpscale:
       type: object
       additionalProperties: false
@@ -6454,8 +6489,8 @@ components:
           propertyNames: {pattern: '^[a-z][a-z0-9_]{0,31}$'}
           additionalProperties: {type: string, format: uuid}
           description: 'the style''s inputs: name → one of your takes (image, audio or video, as the input accepts)'
-        width: {type: integer, enum: [1080, 1280, 1920, 2160, 3840], description: 'default 1920; with height one of the six sizes'}
-        height: {type: integer, enum: [720, 1080, 1920, 2160, 3840], description: 'default 1080'}
+        width: {type: integer, minimum: 320, maximum: 3840, multipleOf: 2, description: 'default 1920; from 1.138 any even size, 320 to 3840 a side and at most 3840 × 2160 pixels (`<w> × <h> is over 3840 × 2160 pixels`); before, one of six sizes'}
+        height: {type: integer, minimum: 320, maximum: 3840, multipleOf: 2, description: 'default 1080'}
         fps: {type: integer, enum: [24, 25, 30, 60], description: 'default 24'}
         length_s: {type: number, minimum: 2, maximum: 1200, description: 'default 10'}
         stills_first: {type: boolean, description: 'wait at the stills for Render or Fix; absent: the style''s default, else on for 3D and shots over 20 s'}
@@ -6480,8 +6515,8 @@ components:
               - {type: string, maxLength: 2000}
               - {type: array, maxItems: 200, items: {type: string, maxLength: 200}}
           description: 'text name → value over the take''s (a string, or rows as lines)'
-        width: {type: integer, enum: [1080, 1280, 1920, 2160, 3840], description: 'absent: the take''s; with height one of the six sizes'}
-        height: {type: integer, enum: [720, 1080, 1920, 2160, 3840], description: 'absent: the take''s'}
+        width: {type: integer, minimum: 320, maximum: 3840, multipleOf: 2, description: 'absent: the take''s; from 1.138 any even size as CodeShot''s'}
+        height: {type: integer, minimum: 320, maximum: 3840, multipleOf: 2, description: 'absent: the take''s'}
         fps: {type: integer, enum: [24, 25, 30, 60], description: 'absent: the take''s'}
         length_s: {type: number, minimum: 2, maximum: 1200, description: 'absent: the take''s'}
         stills_first: {type: boolean, description: 'with change only: wait at the stills; absent: on for 3D and shots over 20 s'}
@@ -10178,7 +10213,8 @@ components:
         width: {type: integer, minimum: 16, maximum: 8192, description: 'from 1.81: absent: the board''s'}
         height: {type: integer, minimum: 16, maximum: 8192}
         seed: {type: integer, minimum: -1, maximum: 9007199254740991, description: 'from 1.81: -1 or absent: random'}
-        count: {type: integer, minimum: 1, maximum: 4, description: 'from 1.81: how many runs one Generate makes (seeds seed, seed + 1, …)'}
+        count: {type: integer, minimum: 1, maximum: 4, description: 'from 1.81: how many runs one Generate makes (seeds seed, seed + 1, …); from 1.138 a Code shot makes one (above 1: 422 `blocks[<i>]: Code shots make one take`)'}
+        code: {$ref: '#/components/schemas/MagicCode', description: 'from 1.138, a Code shot only (a video block whose `model` is a code workflow, MagicModel.code; another kind or model: 422 `blocks[<i>]: request.code is a Code shot''s`; contracts/README.md, Magic: code shots)'}
         voice_id: {type: string, maxLength: 80, description: 'from 1.81: a saved voice (library item of kind voice) when `voice` names no asset with one'}
         lyrics: {type: string, maxLength: 4000, description: 'from 1.85: a music block''s lyrics ([verse], [chorus] tags); empty or absent: an instrumental'}
         key: {type: string, maxLength: 20, description: 'from 1.85: a music block''s key (`D minor`); absent: Auto. Sent only to a model whose key param has it as a value'}
@@ -10202,6 +10238,29 @@ components:
         heading: {type: string, maxLength: 120, description: 'from 1.127, a scene only: its heading (`EXT. BUS STOP – NIGHT`; contracts/README.md, Magic: script)'}
         text: {type: string, maxLength: 8000, description: 'from 1.127, a scene only: its screenplay lines, action as plain lines, dialogue as `MARA: Not again.`'}
         panels_look: {type: string, enum: [film, sketch], description: 'from 1.127, a video block made from a frame only: the panel set its run sends; absent: film. Sketch needs MiniMax H3 References (another model: the run''s reason `Sketch panels need References: pick Film or MiniMax H3 References`)'}
+    MagicCode:
+      type: object
+      additionalProperties: false
+      description: 'from 1.138: a Code shot''s style and what the style takes (contracts/README.md, Magic: code shots). The prompt and seed are the request''s; the brief (scene, panels, cast and props, the Look) comes from the board'
+      properties:
+        style: {type: string, pattern: '^[a-z][a-z0-9-]{0,22}/[a-z][a-z0-9-]{0,30}$', description: '`<pack>/<name>` of a style that is on (GET /v1/studio/code/styles); absent: the block cannot run (`Pick a style`). No version: a pack update keeps its takes current'}
+        options: {$ref: '#/components/schemas/OptionsValue', description: 'the style''s option values, checked as CodeShot''s at the run'}
+        texts:
+          type: object
+          maxProperties: 6
+          propertyNames: {pattern: '^[a-z][a-z0-9_]{0,31}$'}
+          additionalProperties:
+            oneOf:
+              - {type: string, maxLength: 2000}
+              - {type: array, maxItems: 200, items: {type: string, maxLength: 200}}
+          description: 'the style''s text fields, as CodeShot''s'
+        inputs:
+          type: object
+          maxProperties: 6
+          propertyNames: {pattern: '^[a-z][a-z0-9_]{0,31}$'}
+          additionalProperties: {$ref: '#/components/schemas/MagicRef'}
+          description: 'the style''s inputs as @ picks of this board, each resolved to its take at the run (an asset''s picture, a block''s first or last frame or take); its kind must be the input''s'
+        stills_first: {type: boolean, description: 'wait at the stills for Render or Fix; absent: off (a block waiting holds a writer)'}
     MagicPanel:
       type: object
       required: [length]
@@ -10735,6 +10794,7 @@ components:
         made_at: {$ref: '#/components/schemas/MagicMadeAt', description: 'from 1.112: its shown take came from a run made for another canvas (absent: the board''s, or no run); a neutral badge, not a status: the take plays fitted and retimed'}
         step: {type: string, enum: [draft, upscale], description: 'from 1.124, running a Draft, then upscale pair: the draft run (`Draft 1 of 2`) or its upscale (`Upscaling 2 of 2`)'}
         steps: {const: 2, description: 'from 1.124: with `step`'}
+        rerender: {type: boolean, const: true, description: 'from 1.138, a Code shot only: out of date by its options, texts or length alone, or made at another canvas (`made_at`): Run re-renders its take from its code (0 tokens); absent: Run writes it again'}
         panels:
           type: array
           description: 'from 1.127, a frame only: each panel''s own status in the frame''s look, in its panels'' order (the frame''s is running when one is, failed when one failed with no take, draft when none has a take, out of date when one is out of date or has no take, else done); a panel is out of date when the run that made its take ran on other inputs (its words, the frame''s words and picks, the look, the Look book''s parts; not its length)'
@@ -10802,6 +10862,7 @@ components:
         revoice_of: {type: string, format: uuid, description: 'from 1.123, a revoice run of the shot (Sound › Revoice…): the take it changed (absent otherwise)'}
         upscale_of: {type: string, format: uuid, description: 'from 1.124, an upscale run of the shot (Upscale…, or a draft''s upscale): the take it upscaled (absent otherwise)'}
         draft: {type: boolean, const: true, description: 'from 1.124: the draft run of a Draft, then upscale pair (its take is the draft; absent otherwise)'}
+        code: {$ref: '#/components/schemas/RunCode', description: 'from 1.138, a Code shot''s run only: its step (`wait`: at its stills), stills, tokens and chunks, as Run.code. Render, Fix and Retry are POST /v1/studio/runs/{run_id}/code'}
         turn: {type: integer, minimum: 0, description: 'from 1.89: a dialogue''s run of this turn (its index in `turns`); from 1.90 the turn it ran for while its inputs match that turn''s, else the turn whose inputs it matches now (a line moved, or one before it removed), else the turn it ran for; `current` is against that turn'}
     MagicAssetRun:
       type: object
@@ -10887,7 +10948,8 @@ components:
       required: [workflow_id, name, title, fields, greyed, advanced]
       properties:
         workflow_id: {type: string}
-        name: {type: string, description: 'the model''s name (`standard.model`)'}
+        name: {type: string, description: 'the model''s name (`standard.model`; from 1.138 `Code` for the code workflow)'}
+        code: {type: boolean, const: true, description: 'from 1.138: the code workflow (Code shots, always listed under video; fields prompt, length, size and seed; its styles from GET /v1/studio/code/styles); a block of it with no code runner gets its reason `No render runner` from the run'}
         title: {type: string, description: 'the workflow''s title'}
         env: {type: string, description: 'from 1.89: the workflow''s env (Run on greys a host without it)'}
         family: {type: string, description: 'from 1.94: its `<family>/model` node''s family, the `Model.family` of GET /v1/studio/models whose variants its Variant offers; absent: no model node (contracts/README.md, Magic: variants)'}
@@ -10985,20 +11047,23 @@ components:
       properties:
         block: {$ref: '#/components/schemas/MagicId'}
         seconds: {type: [number, 'null'], description: 'the estimate in GPU seconds (every run of its count); null: unknown'}
-        source: {type: string, enum: [yours, pack, unknown], description: 'yours: your recent runs of that workflow on that host (from 1.94 at the request''s model variant); pack: the pack''s declared rate (from 1.94 only for the workflow''s own variant)'}
+        source: {type: string, enum: [yours, pack, style, unknown], description: 'from 1.138 style: a Code shot''s guess from its style; yours: your recent runs of that workflow on that host (from 1.94 at the request''s model variant); pack: the pack''s declared rate (from 1.94 only for the workflow''s own variant)'}
         host: {type: [string, 'null'], description: 'the host it would run on'}
         peak_gb: {type: [number, 'null']}
         reason: {type: [string, 'null'], description: 'why it cannot run (then nothing else is planned for it)'}
         steps: {const: 2, description: 'from 1.124: Draft, then upscale: `seconds` counts the draft run at its size and its upscale to the canvas (absent: one run)'}
+        code: {$ref: '#/components/schemas/RunPlanCode', description: 'from 1.138, a Code shot: its cost (`seconds` = write_s + render_s, source `style`; a re-render: write_s 15 and 0 tokens)'}
     MagicPlan:
       type: object
       required: [blocks, lanes, seconds, order, ask, ask_text, limit_minutes]
       properties:
         blocks: {type: array, items: {$ref: '#/components/schemas/MagicPlanBlock'}}
-        lanes: {type: array, items: {type: object, required: [lane, seconds, blocks], properties: {lane: {$ref: '#/components/schemas/MagicId'}, seconds: {type: [number, 'null']}, blocks: {type: integer, minimum: 0}}}}
+        lanes: {type: array, items: {type: object, required: [lane, seconds, blocks], properties: {lane: {$ref: '#/components/schemas/MagicId'}, seconds: {type: [number, 'null']}, blocks: {type: integer, minimum: 0}, tokens: {type: integer, minimum: 0, description: 'from 1.138: its Code shots'' tokens (absent: none)'}}}}
+        tokens: {type: integer, minimum: 0, description: 'from 1.138: the Code shots'' tokens together (shown, never asked on; absent: none)'}
+        writers_busy: {type: integer, minimum: 1, description: 'from 1.138: Code shots past the free writer slots, which wait for a writer (`N wait for a writer`; absent: none)'}
         seconds: {type: [number, 'null'], description: 'the whole pick; null when a block''s is unknown'}
         order: {type: array, items: {$ref: '#/components/schemas/MagicId'}, description: 'the run order: storyboard frames first, then lane by lane, each in time'}
-        ask: {type: boolean, description: 'the ask rule: true when a run (not a board frame) has no estimate or the total of those runs is above ask_above_gpu_minutes (from 1.88 board frames are left out of that total; they never ask)'}
+        ask: {type: boolean, description: 'the ask rule: true when a run (not a board frame) has no estimate or the total of those runs is above ask_above_gpu_minutes (from 1.88 board frames are left out of that total; they never ask; from 1.138 a Code shot counts its render_s, not its writing)'}
         ask_text: {type: string, description: 'the ask card''s line: `3 shots, about 6 min`'}
         limit_minutes: {type: number, minimum: 0}
     MagicAgentBlock:
@@ -11054,10 +11119,19 @@ components:
               camera: {type: string}
               takes: {type: object, properties: {film: {type: string, format: uuid}, sketch: {type: string, format: uuid}}}
               status: {$ref: '#/components/schemas/MagicStatusName'}
+        code:
+          type: object
+          required: [style, run_id]
+          additionalProperties: false
+          description: 'from 1.138, a Code shot only: its style, its newest run (look at its step and stills with wait_run; code_shot_go renders or fixes it) and whether Run re-renders; its brief is `reads.prompt`'
+          properties:
+            style: {type: [string, 'null'], description: '<pack>/<name>; null: none picked'}
+            run_id: {type: [string, 'null'], format: uuid}
+            rerender: {type: boolean, const: true}
         reads:
           type: object
           required: [prompt, refs]
-          description: 'from 1.127, a shot made from a frame, and (plan 54) a picture or shot with no take yet: what its model will read (one not from a frame: its tags as made_with.sent''s, `what` its cell''s or asset''s name): the prompt (its own, else built from the panels) and each picture''s tag and what it is (`<Picture 3>` · `Panel 2 · Film`; LTX: `At 1.5 s`; `First`, `Last`; the Look''s key last); `why` when it can''t run yet'
+          description: 'from 1.138 a Code shot: its brief as the writer reads it (refs empty); from 1.127, a shot made from a frame, and (plan 54) a picture or shot with no take yet: what its model will read (one not from a frame: its tags as made_with.sent''s, `what` its cell''s or asset''s name): the prompt (its own, else built from the panels) and each picture''s tag and what it is (`<Picture 3>` · `Panel 2 · Film`; LTX: `At 1.5 s`; `First`, `Last`; the Look''s key last); `why` when it can''t run yet'
           properties:
             prompt: {type: string}
             refs: {type: array, items: {type: object, required: [tag, what], properties: {tag: {type: string}, what: {type: string}, take_id: {type: string, format: uuid, description: 'API 1.127 (plan 54): the take it sends; absent while it has none (a panel not drawn yet)'}}}}

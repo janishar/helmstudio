@@ -83,7 +83,7 @@ def sign_in(email: str, password: str) -> dict:
 # see or need the stack to themselves. A module name marks all its tests; "module::test" marks one.
 SERIAL = {
     # the fake OpenAI server's scripts and request log (/__script, /__requests, /__reset) and the assistant settings
-    "test_assistant", "test_magic_assistant", "test_plugins", "test_code_writer",
+    "test_assistant", "test_magic_assistant", "test_plugins", "test_code_writer", "test_magic_code",
     # the model sources: providers, keys, presets, thinking, the pipelines default model, session naming
     "test_provider_keys", "test_provider_presets", "test_provider_thinking", "test_pipeline_model",
     "test_session_names",

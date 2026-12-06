@@ -2,6 +2,7 @@ package dto
 
 import (
 	"cmp"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -45,8 +46,6 @@ type CodeShot struct {
 var (
 	codeStyleRe = regexp.MustCompile(`^([a-z][a-z0-9-]{0,22}/)?[a-z][a-z0-9-]{0,30}(@[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)?$`)
 	codeFieldRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
-	// CodeSizes are a code shot's sizes (contracts/code/manifest.schema.json).
-	CodeSizes = [][2]int{{1920, 1080}, {1080, 1920}, {1080, 1080}, {1280, 720}, {3840, 2160}, {2160, 3840}}
 	// CodeFPS are a code shot's frame rates.
 	CodeFPS = []int{24, 25, 30, 60}
 	// CodeSounds are the Sound chip's values (plan 59 phase 6).
@@ -80,8 +79,8 @@ func (b *CodeShot) Validate() string {
 	if b.Height != nil {
 		h = *b.Height
 	}
-	if !slices.Contains(CodeSizes, [2]int{w, h}) {
-		return "Not a code shot size: 1920×1080, 1080×1920, 1080×1080, 1280×720, 3840×2160 or 2160×3840"
+	if why := CodeSize(w, h); why != "" {
+		return why
 	}
 	for name, v := range b.Texts {
 		if !codeFieldRe.MatchString(name) {
@@ -132,8 +131,10 @@ func (b *CodeEdit) Validate() string {
 	if b.Change != nil && (strings.TrimSpace(*b.Change) == "" || utf8.RuneCountInString(*b.Change) > 2000) {
 		return "change: 1 to 2000 characters"
 	}
-	if b.Width != nil && b.Height != nil && !slices.Contains(CodeSizes, [2]int{*b.Width, *b.Height}) {
-		return "Not a code shot size: 1920×1080, 1080×1920, 1080×1080, 1280×720, 3840×2160 or 2160×3840"
+	if b.Width != nil && b.Height != nil {
+		if why := CodeSize(*b.Width, *b.Height); why != "" {
+			return why
+		}
 	}
 	shot := CodeShot{Style: "x", Prompt: "x", Options: b.Options, Texts: b.Texts, Width: cmp.Or(b.Width, ptr(1920)),
 		Height: cmp.Or(b.Height, ptr(1080)), FPS: b.FPS, LengthS: b.LengthS, Sound: b.Sound}
@@ -144,6 +145,21 @@ func (b *CodeEdit) Validate() string {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// CodeMaxPixels is a code shot's most pixels (3840 × 2160).
+const CodeMaxPixels = 3840 * 2160
+
+// CodeSize is why w × h is not a code shot size, "" when it is (API 1.138, contracts/code/manifest.schema.json): any
+// even size, 320 to 3840 a side, at most 3840 × 2160 pixels.
+func CodeSize(w, h int) string {
+	switch {
+	case w < 320 || h < 320 || w > 3840 || h > 3840 || w%2 != 0 || h%2 != 0:
+		return fmt.Sprintf("Size: %d × %d: even sides, 320 to 3840", w, h)
+	case w*h > CodeMaxPixels:
+		return fmt.Sprintf("Size: %d × %d is over 3840 × 2160 pixels", w, h)
+	}
+	return ""
+}
 
 // CodeGo is POST /runs/{run_id}/code.
 type CodeGo struct {

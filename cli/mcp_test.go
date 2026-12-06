@@ -1145,4 +1145,15 @@ func TestMCPCodeShots(t *testing.T) { // API 1.137 (contracts/README.md, Code sh
 	if res.IsError || out["id"] != "r10" || fmt.Sprint(body) != "map[fps:60 sound:off]" {
 		t.Fatalf("edit %v %s (sent %v)", out, text(res), body)
 	}
+	// API 1.138: Change… on a board's Code shot posts the board route (the take as take)
+	f.extra["POST /v1/studio/magic/boards/bd1/blocks/b2/code-edit"] = func(w http.ResponseWriter, r *http.Request) {
+		body = nil
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"board":{},"started":[{"block":"b2","run_id":"r11"}],"skipped":[]}`)
+	}
+	res, out = call(t, cs, "edit_code_shot", map[string]any{"board_id": "bd1", "block": "b2", "take_id": "t1", "change": "bigger"})
+	if res.IsError || fmt.Sprint(body) != "map[change:bigger take:t1]" || fmt.Sprint(out["started"]) != "[map[block:b2 run_id:r11]]" {
+		t.Fatalf("board edit %v %s (sent %v)", out, text(res), body)
+	}
 }

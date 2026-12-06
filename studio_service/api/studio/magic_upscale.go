@@ -188,7 +188,7 @@ func (s *Service) MagicUpscale(ctx context.Context, caller common.Caller, id, bl
 // (not a server env) with a width and height field, no own size in its request, on a canvas bigger than the draft.
 func draftFor(ws []registry.Workflow, d magic.Doc, b *magic.Block) *magic.Draft {
 	g := d.DraftOf(b)
-	if g == nil || isDialogue(b) {
+	if g == nil || isDialogue(b) || isCodeShot(b) { // API 1.138: a Code shot renders at its size
 		return nil
 	}
 	if _, ok := reqNumber(b.Request, "width"); ok {

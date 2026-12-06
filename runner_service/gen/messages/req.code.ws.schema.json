@@ -698,22 +698,16 @@
               ],
               "properties": {
                 "width": {
-                  "enum": [
-                    1080,
-                    1280,
-                    1920,
-                    2160,
-                    3840
-                  ]
+                  "type": "integer",
+                  "minimum": 320,
+                  "maximum": 3840,
+                  "multipleOf": 2
                 },
                 "height": {
-                  "enum": [
-                    720,
-                    1080,
-                    1920,
-                    2160,
-                    3840
-                  ]
+                  "type": "integer",
+                  "minimum": 320,
+                  "maximum": 3840,
+                  "multipleOf": 2
                 },
                 "fps": {
                   "enum": [

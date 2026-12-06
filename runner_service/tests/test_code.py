@@ -132,7 +132,8 @@ def crc_broken() -> bytes:
         (zip_with([("manifest.json", json.dumps(manifest(PAGE)).encode()), (link("index.html"), b"/etc/hosts")]),
          "Bundle broken"),
         (bundle(PAGE, manifest(PAGE, fps=50)), "Bundle broken: fps"),
-        (bundle(PAGE, manifest(PAGE, width=1920, height=1920)), "Bundle broken"),
+        (bundle(PAGE, manifest(PAGE, width=1921, height=1080)), "Bundle broken"),
+        (bundle(PAGE, manifest(PAGE, width=3840, height=3840)), "Bundle broken: 3840 × 3840 is over 3840 × 2160 pixels"),
         (bundle({"index.html": b"changed"}, manifest(PAGE)), "Bundle changed"),
         (bundle(PAGE, extra={"more.js": b"x"}), "Bundle changed"),
         (zip_with([("index.html", PAGE["index.html"])]), "Bundle broken: no manifest"),
@@ -385,3 +386,15 @@ def test_a_missing_video_input_fails_the_run(tmp_path):
                                 "key": f"u/{OWNER}/code/{RUN}/in/gone.mp4"}])  # fmt: skip
     with pytest.raises(RunError, match="No video input at its key"):
         code.cut_frames(Ctx(), m, tmp_path / "site", tmp_path, 320, 180, 24, 2.0)
+
+
+def test_any_even_size_up_to_4k_pixels():
+    """API 1.138: the runner's backstop for a code shot's size (the params' rules are studio's)."""
+    assert (
+        code.size_error(1920, 804) is None
+        and code.size_error(1080, 1350) is None
+        and code.size_error(320, 3840) is None
+    )
+    assert code.size_error(1921, 1080) == "1921 × 1080: even sides, 320 to 3840"
+    assert code.size_error(318, 720) == "318 × 720: even sides, 320 to 3840"
+    assert code.size_error(3840, 3840) == "3840 × 3840 is over 3840 × 2160 pixels"

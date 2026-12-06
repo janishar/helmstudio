@@ -14,7 +14,8 @@ its kept frames (MAD under 1.0); a 3D style twice in one layout gives the same f
 three.js as the workspace packs it: tests/code/lib/three.module.min.js, three 0.187.0's core bundled into one module
 (MIT, its licence comment kept), the file code_service's image builds.
 
-`python tests/test_code_render.py` writes the goldens again (look at them first)."""
+`python tests/test_code_render.py` writes the goldens again (look at them first); `--aspects` only the 2.39:1 and 4:5
+ones (API 1.138: any even size)."""
 
 import hashlib
 import http.server
@@ -52,6 +53,8 @@ STYLE_SHOTS = {
     "tabletop": ("3d", {"place": "Porto Lume"}, {"time": "Dusk"}),
 }
 SAMPLES = (0, 47, 95)  # the frames kept, at 160x90
+# API 1.138, any even size: 2.39:1 and 4:5 goldens, kept at their own shape
+ASPECTS = {"2d-239": ({"width": 1920, "height": 804}, (160, 66)), "2d-45": ({"width": 1080, "height": 1350}, (72, 90))}
 RUN2 = "3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b36"
 
 
@@ -147,6 +150,20 @@ def test_a_2d_golden_at_4k60_for_2_s():
 
     assert media.probe(shot)["stream"]["width"] == 3840
     for i, want in zip((0, 59, 119), golden("2d-4k60"), strict=True):
+        assert mad(got[i], want) < 1.0
+
+
+@pytest.mark.parametrize("name", ASPECTS)
+def test_any_even_size_matches_its_golden(name):
+    """API 1.138: a code shot at any even size renders at that size (2.39:1 and 4:5 against their goldens)."""
+    over, size = ASPECTS[name]
+    shot, _ = shoot("2d.html", workers=2, **over)
+    from core import media
+
+    stream = media.probe(shot)["stream"]
+    assert (stream["width"], stream["height"]) == (over["width"], over["height"])
+    got = frames(shot, size)
+    for i, want in zip(SAMPLES, golden(name), strict=True):
         assert mad(got[i], want) < 1.0
 
 
@@ -313,14 +330,22 @@ if __name__ == "__main__":  # write the goldens again; --loops: only the built-i
             print("loop", name, (STYLES / name / "loop.webp").stat().st_size)
         sys.exit()
     GOLDEN.mkdir(parents=True, exist_ok=True)
-    for name, page_name, over, picks in (("2d", "2d.html", {}, SAMPLES), ("3d", "3d.html", {"dim": "3d"}, SAMPLES),
-                                         ("2d-4k60", "2d.html", {"width": 3840, "height": 2160, "fps": 60, "frames": 120},
-                                          (0, 59, 119))):  # fmt: skip
+    shots = (
+        ("2d", "2d.html", {}, SAMPLES),
+        ("3d", "3d.html", {"dim": "3d"}, SAMPLES),
+        ("2d-4k60", "2d.html", {"width": 3840, "height": 2160, "fps": 60, "frames": 120}, (0, 59, 119)),
+        *((n, "2d.html", o, SAMPLES) for n, (o, _) in ASPECTS.items()),
+    )
+    if "--aspects" in sys.argv:  # only the any-even-size goldens (API 1.138)
+        shots = shots[3:]
+    for name, page_name, over, picks in shots:
         shot, _ = shoot(page_name, workers=1, **over)
-        got = frames(shot)
+        got = frames(shot, ASPECTS[name][1] if name in ASPECTS else (160, 90))
         for j, i in enumerate(picks):
             Image.fromarray(got[i]).save(GOLDEN / f"{name}.{SAMPLES[j]}.png")
         print(name, json.dumps([hashlib.sha256(got[i].tobytes()).hexdigest()[:12] for i in picks]))
+    if "--aspects" in sys.argv:
+        sys.exit()
     for name in STYLE_SHOTS:
         files, m = style_bundle(name)
         shot, _ = shoot(name, workers=1, files=files, m=m)

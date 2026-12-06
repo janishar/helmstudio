@@ -7,6 +7,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/helmstudio/helmgo/utility"
+
 	gallery "github.com/helmstudio/studio_service/api/gallery/dto"
 	"github.com/helmstudio/studio_service/api/magic"
 )
@@ -126,6 +128,8 @@ type MagicStatus struct {
 	// Step is the running run of a Draft, then upscale pair: draft or upscale, Steps 2 (API 1.124)
 	Step  *string `json:"step,omitempty"`
 	Steps *int    `json:"steps,omitempty"`
+	// Rerender: a Code shot whose Run re-renders its take from its code, 0 tokens (API 1.138)
+	Rerender *bool `json:"rerender,omitempty"`
 }
 
 // MagicMadeAt is a canvas a take was made for (API 1.112).
@@ -187,6 +191,8 @@ type MagicBlockRun struct {
 	// UpscaleOf is an upscale run's source take; Draft marks a Draft, then upscale pair's draft run (API 1.124)
 	UpscaleOf *string `json:"upscale_of,omitempty"`
 	Draft     *bool   `json:"draft,omitempty"`
+	// Code is a Code shot's run's Run.code (API 1.138)
+	Code *RunCode `json:"code,omitempty"`
 }
 
 // MagicParam is one Advanced field of a model.
@@ -208,6 +214,7 @@ type MagicModel struct {
 	Advanced   []MagicParam      `json:"advanced"`
 	Video      *MagicVideo       `json:"video,omitempty"` // API 1.85: its workflow for a sound from a shot's video
 	Refs       *MagicRefs        `json:"refs,omitempty"`  // API 1.116: its reference limits and tags
+	Code       bool              `json:"code,omitempty"`  // API 1.138: the code workflow (Code shots)
 }
 
 // MagicRefs are a model's reference limits and prompt tags (API 1.116), from its rows params' schema.
@@ -339,13 +346,14 @@ type MagicRunStarted struct {
 
 // MagicPlanBlock is one block's estimate.
 type MagicPlanBlock struct {
-	Block   string   `json:"block"`
-	Seconds *float64 `json:"seconds"`
-	Source  string   `json:"source"` // yours | pack | unknown
-	Host    *string  `json:"host"`
-	PeakGB  *float64 `json:"peak_gb"`
-	Reason  *string  `json:"reason"`
-	Steps   *int     `json:"steps,omitempty"` // API 1.124: Draft, then upscale: the draft and its upscale
+	Block   string       `json:"block"`
+	Seconds *float64     `json:"seconds"`
+	Source  string       `json:"source"` // yours | pack | unknown
+	Host    *string      `json:"host"`
+	PeakGB  *float64     `json:"peak_gb"`
+	Reason  *string      `json:"reason"`
+	Steps   *int         `json:"steps,omitempty"` // API 1.124: Draft, then upscale: the draft and its upscale
+	Code    *RunPlanCode `json:"code,omitempty"`  // API 1.138: a Code shot's cost
 }
 
 // MagicPlanLane is a lane's total.
@@ -353,6 +361,7 @@ type MagicPlanLane struct {
 	Lane    string   `json:"lane"`
 	Seconds *float64 `json:"seconds"`
 	Blocks  int      `json:"blocks"`
+	Tokens  int      `json:"tokens,omitempty"` // API 1.138: its Code shots'
 }
 
 // MagicPlan is …/plan.
@@ -364,6 +373,8 @@ type MagicPlan struct {
 	Ask          bool             `json:"ask"`
 	AskText      string           `json:"ask_text"`
 	LimitMinutes float64          `json:"limit_minutes"`
+	Tokens       int              `json:"tokens,omitempty"`       // API 1.138: the Code shots' together
+	WritersBusy  int              `json:"writers_busy,omitempty"` // API 1.138: Code shots waiting for a writer
 }
 
 // MagicBoardSummary is a board in the list.
@@ -624,6 +635,24 @@ func (b *MagicVoiceSave) Validate() string {
 		return "revision: required"
 	case b.TakeID == "":
 		return "take_id: required"
+	}
+	return ""
+}
+
+// MagicCodeEdit is POST …/magic/boards/{id}/blocks/{block}/code-edit (API 1.138): Change… on a Code shot's take.
+type MagicCodeEdit struct {
+	Take   *string `json:"take"`
+	Change string  `json:"change"`
+	Plan   bool    `json:"plan"`
+}
+
+// Validate checks the change.
+func (b *MagicCodeEdit) Validate() string {
+	switch {
+	case strings.TrimSpace(b.Change) == "" || utf8.RuneCountInString(b.Change) > 2000:
+		return "change: 1 to 2000 characters"
+	case b.Take != nil && !utility.IsUUID(*b.Take):
+		return "take: a take id"
 	}
 	return ""
 }

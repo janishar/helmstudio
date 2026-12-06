@@ -240,6 +240,13 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 		}),
 		"make_code_shot": plain(s.makeCodeShot),
 		"edit_code_shot": plain(func(ctx context.Context, in args) (any, error) { // plan 59 phase 4
+			if in.str("board_id") != "" { // API 1.138: Change… on a board's Code shot; its take joins the block
+				body := in.pick("change", "plan")
+				if t := in.str("take_id"); t != "" {
+					body["take"] = t
+				}
+				return s.codeShot(ctx, "/magic/boards/"+in.esc("board_id")+"/blocks/"+in.esc("block")+"/code-edit", body)
+			}
 			body := in.pick("change", "options", "texts", "width", "height", "fps", "length_s", "stills_first", "sound", "plan")
 			return s.codeShot(ctx, "/takes/"+in.esc("take_id")+"/code-edit", body)
 		}),
@@ -967,10 +974,20 @@ func (s *mcpServer) codeShot(ctx context.Context, path string, body map[string]a
 	if err != nil {
 		return nil, err
 	}
-	var r run
-	if json.Unmarshal(raw, &r) == nil && !ended(r.Status) {
+	var r struct {
+		run
+		Started []struct { // API 1.138: a board's code-edit answers MagicRunStarted
+			RunID string `json:"run_id"`
+		} `json:"started"`
+	}
+	if json.Unmarshal(raw, &r) == nil {
 		s.mu.Lock()
-		s.runs[r.ID] = true
+		if r.ID != "" && !ended(r.Status) {
+			s.runs[r.ID] = true
+		}
+		for _, st := range r.Started {
+			s.runs[st.RunID] = true
+		}
 		s.mu.Unlock()
 	}
 	return raw, nil

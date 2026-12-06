@@ -1467,15 +1467,17 @@ store becomes a take, in chunks, resumable); the writer, the workspace, Create a
   live in one `helm` object (a global named like a browser interface, `window.GPU`, breaks the capture). Random
   numbers are seeded from `seed`; grain is added by the encoder, never drawn.
 - **The bundle** (`code/manifest.schema.json`, fixtures `fixtures/code/`): a zip of `index.html`, its files and
-  `manifest.json` at the root: `format` 1, `entry`, `width` × `height` one of 1920×1080, 1080×1920, 1080×1080,
-  1280×720, 3840×2160, 2160×3840, `fps` 24, 25, 30 or 60, `duration_s` 2-1200, `dim` `2d` | `3d`, `seed`, `style`
+  `manifest.json` at the root: `format` 1, `entry`, `width` × `height` (from API 1.138 any even
+  size, 320 to 3840 a side, at most 3840 × 2160 pixels; before, one of 1920×1080, 1080×1920, 1080×1080, 1280×720,
+  3840×2160, 2160×3840), `fps` 24, 25, 30 or 60, `duration_s` 2-1200, `dim` `2d` | `3d`, `seed`, `style`
   `{pack, name, version}`, `writer` (null for a re-render), `libs`, `files` `[{path, bytes, sha256}]` (plain relative
   paths, at most 300 files, 200 MB packed; no `..`, no leading `/`, no links), `inputs`, `options`, `options_schema`,
   `texts`, optional `segments`, `events`, `draw_ms`. Bundles live under `u/<owner_id>/code/<run_id>/`.
 - **The `code` family** (`fixtures/registry/code.{nodes,workflows,models}.valid.json`; runner env `code`, the Mac's
   `packs/code`): `code/render` (`bundle` string, set by studio only; `style` string; `options`: type `options`, a flat
   map of the style's option names to scalars, defs `optionsValue`, default `{}`, never one of a ref value's field
-  names; `width` and `height` int with `values`, a pair outside the six sizes is `<w> × <h> is not a code shot size`;
+  names; `width` and `height` int, from API 1.138 even, 320-3840 (`<w> × <h>: even sides only`), at most 3840 × 2160
+  pixels (`<w> × <h> is over 3840 × 2160 pixels`; before 1.138 `values`, six sizes);
   `fps` 24, 25, 30, 60; `frames` 48-72000, `Under 2 s` below `2 × fps`, `Over 20 min` above `1200 × fps`; `music` rows
   of at most one audio take; from plan 59 phase 6 `effects` rows of at most 6 `{audio, type}` (an audio take up to 30
   s and a cue type) → `video`: Video; phases `write`, `preview`, `fix`, `sound` (phase 6), `render`; `uses: []`, peak_gb `0.5 + 8
@@ -5789,6 +5791,48 @@ one line of a dialogue.
 - **The web**: References + lists "Tom · voice" for every asset with a voice and each line of a dialogue ("Good
   morning · Tom"); the thumb is a voice orb with the speaker's name; "Use as reference in ›" on a dialogue line and on
   an asset's voice.
+
+### Magic: code shots (API 1.138; alpha.11 row 19, plan 60, board docs/mock/MagicCodeShots.dc.html; normative)
+
+A shot on a board can be drawn by code: **Code** is a model of the `video` kind (GET /magic/kinds lists it always,
+`MagicModel.code`, name `Code`, workflow `code-shot`, else `echo-code` where only the fake is published; fields
+prompt, length, size, seed), so a Code shot is a normal video block. Its run is a code shot (Code shots: the writer)
+held in the board's session and indexed to the block, so the block shows its step and its take joins the block.
+
+- **Request.** `request.model` the code workflow and `request.code` (MagicCode: `style` `<pack>/<name>`, `options`,
+  `texts`, `inputs` as @ picks, `stills_first`; absent: off). `request.code` on another kind or model: 422
+  `blocks[<i>]: request.code is a Code shot's`; `count` above 1: 422 `blocks[<i>]: Code shots make one take`.
+  `host`, `refs`, `first`, `last`, `advanced` and Draft, then upscale are not used. The style's Sound is off on a board.
+- **The brief** (what the writer reads, the agent view's `reads.prompt`): the block's prompt, then the scene whose span
+  covers the block's start (heading and text), the beats of its frame (`from_frame`, else the frame over its start: each
+  panel `<from>–<to> s: <action>. Line: <line>. Camera: <camera>.`), the scene's cast, props and places (name, kind,
+  note), and the Look's words and palette when its parts are on (no key picture); capped at 8000 characters, the
+  block's prompt kept whole.
+- **Size, fps, length.** The block's width and height, else the board's, each made even (down); a side outside 320-3840
+  or over 3840 × 2160 pixels: `Size: 320 to 3840, at most 3840 × 2160`. fps: the nearest of 24, 25, 30, 60 (ties up).
+  Length: (block + its crossfade tail) ÷ the board's fps; under 2 s: `Under 2 s`, over 20 min: `Over 20 min`.
+- **Why it can't run** (the run's skip reason, the plan's `reason`): `No render runner`, `Pick a style`, `Style is
+  off: Plugins`, `Under 2 s`, `Over 20 min`, the size's, `<name> has no take to use yet` (an input pick), and
+  CodeShot's own 422s.
+- **Out of date.** Its `inputs_hash` is `<write>:<render>`: write = the style (pack and name, not its version), the
+  prompt, the inputs' takes and the brief; render = the options, texts, length and tail. A take whose run's write part
+  matches but not its render part is out of date with `MagicStatus.rerender`; a take made at another canvas shows
+  `made_at` and `rerender` too (size and fps are not inputs, as for every shot).
+- **Run** (POST …/run, `run_blocks`): a `rerender` block re-renders its shown take from its code as POST
+  …/takes/{take_id}/code-edit with no change does (0 tokens) at the block's options, texts, size, fps and length;
+  any other block is written again. One that is writing, waiting or rendering is running (skipped by a lane's Run).
+- **Its run on the block**: `MagicBlockRun.code` is its Run.code (step, stills, tokens, chunks); the block's status
+  stays `running` while held. Render, Fix and Retry are POST /runs/{run_id}/code; Fix on a failed write and a take's
+  code-edit make their new run on the same block (the source run's index copied), so the take joins it.
+- **Change…**: POST /v1/studio/magic/boards/{board_id}/blocks/{block}/code-edit `{take?, change, plan?}` (MagicCodeEdit).
+- **Stop when gone.** An edit, undo, redo or restore that removes a Code block or turns it (or its lane) off, and a
+  board's delete, cancel its open code runs as Stop does (`cmd.code.stop` for a held one).
+- **Plan** (POST …/plan, `plan_board`): a Code block's entry has `code` (RunPlanCode), `seconds` = write_s + render_s,
+  source `style`; `tokens` per lane and in all; render_s counts toward the ask rule, tokens never ask. `writers_busy`:
+  Code blocks to write past the free writer slots (studio's `CODE_SLOTS`, default 8, less the owner's shots being
+  written or waiting).
+- **Agent view**: a Code block's `code` {style, run_id, rerender}. `edit_code_shot` with `board_id` and `block` calls
+  the board's code-edit route.
 
 ### Magic: the Assistant (API 1.87; plan 39 phase F, board MagicBoard frame 8; normative)
 
