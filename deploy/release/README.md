@@ -69,7 +69,6 @@ everything and keeps them; `docker compose down -v` deletes them too.
 | `WEB_COOKIE_SECURE` | false | true behind TLS |
 | `REMOTE_MODELS` | off | on: remote model providers (OpenAI and others) |
 | `HELMSTUDIO_VERSION` | the file's release | another release's images |
-| `CODE_CPUS` | 4 | code shots' CPUs (at most the machine's) |
 | `HELM_NET` | 172.30.97 | the stack network's first three numbers, if it clashes with yours |
 
 ## From source

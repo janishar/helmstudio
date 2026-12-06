@@ -129,7 +129,7 @@ jobs:
         with: {pattern: 'image-*-${{ matrix.arch }}', path: /home/runner/images, merge-multiple: true}
       - uses: actions/download-artifact@v4
         with: {name: compose, path: /home/runner/hs}
-      - run: docker version --format 'docker {{.Server.Version}}'; docker compose version; for f in ../images/*.tar; do docker load -q -i "$f"; done
+      - run: docker version --format 'docker {{.Server.Version}}'; docker compose version; for f in ../images/*.tar; do docker load -q -i "$f" && rm "$f"; done
       - name: first up (with the admin)
         run: |
           (umask 077 && openssl rand -hex 16 >"$RUNNER_TEMP/admin_password")
@@ -305,8 +305,11 @@ jobs:
       matrix:
         image: [kong, auth, studio, pipelines, files, web, seaweedfs, media-tools, setup, code, code-exec]
     steps:
+      # by exact name: a pattern digest-code-* would also take code-exec's digests
       - uses: actions/download-artifact@v4
-        with: {pattern: 'digest-${{ matrix.image }}-*', path: digests, merge-multiple: true}
+        with: {name: 'digest-${{ matrix.image }}-amd64', path: digests}
+      - uses: actions/download-artifact@v4
+        with: {name: 'digest-${{ matrix.image }}-arm64', path: digests}
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with: {registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}'}
