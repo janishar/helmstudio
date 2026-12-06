@@ -367,7 +367,10 @@ def test_a_code_take_is_re_rendered_and_edited(api, api_b, anon, writer):
 
 
 def test_a_spent_budget_keeps_the_page_and_fix_makes_a_new_shot(api, writer):
-    token = writer_of(writer, call("check") | {"usage": {"prompt_tokens": 400_000}}, finish())
+    # the page changed first (a page still the starter is never kept, alpha.11 row 40), then the budget spent
+    edit = {"find": "</body>", "replace": "<!-- begun -->\n</body>"}
+    token = writer_of(writer, call("edit_file", path="index.html", edits=[edit]),
+                      call("check") | {"usage": {"prompt_tokens": 400_000}}, finish())  # fmt: skip
     run = ok(api.post(SHOTS, json={"style": "cutline", "prompt": f"A long roll {token}", "stills_first": False}
                       | SMALL), 202)  # fmt: skip
     done = ended(api, run["id"])
