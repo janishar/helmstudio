@@ -4,7 +4,7 @@ One file, `compose.yml`, attached to every release from 0.1.0-alpha.4. It runs t
 (`ghcr.io/janishar/helmstudio-*`, for Intel/AMD and ARM): nothing to build, no install script. On a Mac use the
 app (the release's `.dmg`) instead: it needs no Docker.
 
-Needs Docker with Compose 2.26 or later, about 3 GB of disk for the images and 2 GB of memory.
+Needs Docker with Compose 2.26 or later, about 6 GB of disk for the images and 2 GB of memory.
 
 ## Windows
 
@@ -69,6 +69,7 @@ everything and keeps them; `docker compose down -v` deletes them too.
 | `WEB_COOKIE_SECURE` | false | true behind TLS |
 | `REMOTE_MODELS` | off | on: remote model providers (OpenAI and others) |
 | `HELMSTUDIO_VERSION` | the file's release | another release's images |
+| `CODE_CPUS` | 4 | code shots' CPUs (at most the machine's) |
 | `HELM_NET` | 172.30.97 | the stack network's first three numbers, if it clashes with yours |
 
 ## From source
@@ -81,4 +82,5 @@ everything and keeps them; `docker compose down -v` deletes them too.
 `keys` (it makes what is missing and never overwrites a secret), the admin saved on the first start, each service's
 own secrets copied to `keys/run/<service>/` and mounted at its `/run/secrets`, and this version's config files
 (nats.conf, postgres init.sh, the one-shots' scripts, the built-in plugins) into the volume `config`. `admin` then
-runs `auth create-admin` (as `.tools/create-admin`); when the account exists it changes nothing.
+runs `auth create-admin` (as `.tools/create-admin`); when the account exists it changes nothing. `code`, `code-s3`
+and `code-exec` are the code shots' workspace, as `deploy/compose/code.yml`; the render needs a Mac's code runner.

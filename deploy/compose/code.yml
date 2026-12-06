@@ -70,7 +70,7 @@ services:
     # past the rest is the OOM killer's, and it takes a job first (choom 1000), never the agent
     mem_limit: 8g
     pids_limit: 4096                                  # 8 jobs × 400 for the stills browser's threads, and the agent's
-    cpus: 4
+    cpus: ${CODE_CPUS:-4}                             # at most the machine's (the Mac app: its VM's)
     # /dev/shm small (Chromium runs with --disable-dev-shm-usage); a System V segment goes when its last process
     # detaches; no job may bind a port under 1024 (the page's dead proxy is 127.0.0.1:9). A job's leftovers in /tmp,
     # /dev/shm and IPC are scrubbed when its slot is freed (agent.scrub)

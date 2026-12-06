@@ -57,7 +57,7 @@ own run of the platform). Tick each box in a copy of this list for the release (
 
 - [ ] **The workflow is the release build** (plan 34; `.github/workflows/release-images.yml`): first a draft release
   for the tag (`gh release create v<version> --draft --prerelease --title "helmstudio <version>" --notes-file <notes>`),
-  then push the tag. The workflow builds the 9 images for linux/amd64 and linux/arm64 (and `runner-cuda` for
+  then push the tag. The workflow builds the 11 images (code and code-exec too) for linux/amd64 and linux/arm64 (and `runner-cuda` for
   linux/amd64), smoke-tests the release `compose.yml` on both (first `up` with a throwaway admin, sign-in, one
   authenticated read, a second `up`, `down -v`), and only then publishes one tag per image to
   `ghcr.io/janishar/helmstudio-<name>:<version>` and attaches `helmstudio-<version>.dmg`, `compose.yml` (Windows and

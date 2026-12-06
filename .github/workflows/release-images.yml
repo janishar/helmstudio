@@ -1,4 +1,4 @@
-# Release builds (docs/plan/34-release-builds.md §38): the 9 images for linux/amd64 and linux/arm64 on native runners
+# Release builds (docs/plan/34-release-builds.md §38): the 11 images for linux/amd64 and linux/arm64 on native runners
 # (and the NVIDIA runner's for linux/amd64), the release compose.yml (deploy/release/compose.yml with the version
 # baked in), a smoke test of that compose.yml on each kind of machine, and the Mac app's .dmg. It runs only for a
 # pushed tag v*; on a tag whose commit is not on main every job after the first is skipped (owner, 2026-11-25), and publishes only
@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [kong, auth, studio, pipelines, files, web, seaweedfs, media-tools, setup]
+        image: [kong, auth, studio, pipelines, files, web, seaweedfs, media-tools, setup, code, code-exec]
         arch: [amd64, arm64]
         include:
           - {image: kong, context: kong}
@@ -61,6 +61,8 @@ jobs:
           - {image: seaweedfs, context: deploy/seaweedfs}
           - {image: media-tools, context: plugins/media-tools}
           - {image: setup, context: ., file: deploy/release/setup.Dockerfile}
+          - {image: code, context: code_service, target: service}
+          - {image: code-exec, context: code_service, target: exec}
           - {arch: amd64, runner: ubuntu-24.04}
           - {arch: arm64, runner: ubuntu-24.04-arm}
     runs-on: ${{ matrix.runner }}
@@ -71,6 +73,7 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
           build-contexts: ${{ matrix.contexts }}
           platforms: linux/${{ matrix.arch }}
           tags: ${{ env.REGISTRY }}${{ matrix.image }}:${{ needs.meta.outputs.version }}
@@ -97,7 +100,7 @@ jobs:
           mkdir out && sed "s/HELMSTUDIO_VERSION:-[^}]*}/HELMSTUDIO_VERSION:-${{ needs.meta.outputs.version }}}/" \
             deploy/release/compose.yml >out/compose.yml
           ! grep -n 'build:' out/compose.yml
-          [ "$(grep -c "helmstudio-[a-z-]*:\${HELMSTUDIO_VERSION:-${{ needs.meta.outputs.version }}}" out/compose.yml)" -ge 11 ]
+          [ "$(grep -c "helmstudio-[a-z-]*:\${HELMSTUDIO_VERSION:-${{ needs.meta.outputs.version }}}" out/compose.yml)" -ge 14 ]
           cd out && docker compose config -q
       - uses: actions/upload-artifact@v4
         with: {name: compose, path: out/compose.yml}
@@ -144,6 +147,8 @@ jobs:
           code=$(curl -sS -o /dev/null -w '%{http_code}' -H "x-api-key: $key" -H "authorization: Bearer $tok" \
             http://127.0.0.1:8300/v1/studio/sessions)
           echo "signed in; GET /v1/studio/sessions: $code"; [ "$code" = 200 ]
+          h=$(docker compose ps code code-exec --format '{{.Service}} {{.Health}}') && echo "$h"
+          [ "$(echo "$h" | grep -c ' healthy$')" = 2 ]   # code shots (plan 59)
           SH
           sh "$RUNNER_TEMP/signin.sh"
           docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
@@ -250,7 +255,7 @@ jobs:
     permissions: {contents: read, packages: write}
     strategy:
       matrix:
-        image: [kong, auth, studio, pipelines, files, web, seaweedfs, media-tools, setup]
+        image: [kong, auth, studio, pipelines, files, web, seaweedfs, media-tools, setup, code, code-exec]
         arch: [amd64, arm64]
         include:
           - {image: kong, context: kong}
@@ -262,6 +267,8 @@ jobs:
           - {image: seaweedfs, context: deploy/seaweedfs}
           - {image: media-tools, context: plugins/media-tools}
           - {image: setup, context: ., file: deploy/release/setup.Dockerfile}
+          - {image: code, context: code_service, target: service}
+          - {image: code-exec, context: code_service, target: exec}
           - {arch: amd64, runner: ubuntu-24.04}
           - {arch: arm64, runner: ubuntu-24.04-arm}
     runs-on: ${{ matrix.runner }}
@@ -275,6 +282,7 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
           build-contexts: ${{ matrix.contexts }}
           platforms: linux/${{ matrix.arch }}
           labels: org.opencontainers.image.source=${{ env.SOURCE }}
@@ -295,7 +303,7 @@ jobs:
     permissions: {contents: read, packages: write}
     strategy:
       matrix:
-        image: [kong, auth, studio, pipelines, files, web, seaweedfs, media-tools, setup]
+        image: [kong, auth, studio, pipelines, files, web, seaweedfs, media-tools, setup, code, code-exec]
     steps:
       - uses: actions/download-artifact@v4
         with: {pattern: 'digest-${{ matrix.image }}-*', path: digests, merge-multiple: true}

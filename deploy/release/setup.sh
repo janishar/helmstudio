@@ -46,6 +46,7 @@ put nats nats_admin_password nats_auth_password nats_studio_password nats_runner
   nats_runner_mac_torch_password nats_runner_mac_mlx_password nats_runner_mac_native_password \
   nats_runner_mac_code_password nats_pipelines_password nats_code_password \
   nats_gpu_hosts.conf=nats_gpu_hosts
+put code nats_code_url s3_code_access_key_id s3_code_secret_access_key
 put nats-setup nats_admin_url
 put postgres postgres_password auth_db_password studio_db_password pipelines_db_password
 put seaweedfs s3_access_key_id s3_secret_access_key s3_config.json=s3_config

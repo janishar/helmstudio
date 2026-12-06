@@ -2,7 +2,7 @@
 # The Mac has its own app (the .dmg) and needs none of this.
 #
 # Needs Docker with Compose 2.26 or later: Docker Desktop on Windows (WSL2 backend), Docker Engine or Desktop on Linux;
-# about 3 GB of disk for the images and 2 GB of memory. In a folder holding only this file:
+# about 6 GB of disk for the images and 2 GB of memory. In a folder holding only this file:
 #
 #   HELMSTUDIO_ADMIN_EMAIL=you@example.com HELMSTUDIO_ADMIN_PASSWORD='10 characters or more' docker compose up -d --wait
 #
@@ -19,7 +19,8 @@
 #
 # Settings (environment or .env): HELMSTUDIO_PORT (8300, on 127.0.0.1 only; NATS_HOST_PORT 4322 and S3_HOST_PORT 8433
 # too, for host runners; HELMSTUDIO_GPU_HOST, gpu, their host name), PUBLIC_BASE_URL (the address people
-# open, e.g. behind a TLS proxy; then also WEB_COOKIE_SECURE=true), REMOTE_MODELS=on (remote model providers).
+# open, e.g. behind a TLS proxy; then also WEB_COOKIE_SECURE=true), REMOTE_MODELS=on (remote model providers),
+# CODE_CPUS (4; code shots' CPUs, at most the machine's).
 #
 # How it runs without the source: the `secrets` step (the helmstudio-setup image) makes the stack's secrets once into
 # the volume `keys` with the same .tools/make-secrets as a source install (never overwriting one), gives each service
@@ -34,6 +35,7 @@ x-log: &log {driver: json-file, options: {max-size: 10m, max-file: "3"}}
 networks:
   default:
     ipam: {config: [{subnet: "${HELM_NET:-172.30.97}.0/24", ip_range: "${HELM_NET:-172.30.97}.128/25"}]}
+  code-net: {internal: true}   # code's only network: NATS and code-s3, no way out (deploy/compose/code.yml)
 
 services:
   secrets:
@@ -200,6 +202,75 @@ services:
       timeout: 3s
       retries: 20
 
+  # code shots (plan 59), as deploy/compose/code.yml: `code` holds the secrets, reaches only NATS and code-s3 (the
+  # object store's S3 port); `code-exec` runs the AI's scripts and the stills browser with no network and no secrets;
+  # they share only the work tmpfs
+  code:
+    image: ghcr.io/janishar/helmstudio-code:${HELMSTUDIO_VERSION:-0.1.0-alpha.4}
+    restart: unless-stopped
+    logging: *log
+    mem_limit: 1g
+    environment:
+      NATS_URL_FILE: /run/secrets/nats_code_url
+      S3_ENDPOINT: http://code-s3:8333
+      S3_BUCKET: helmstudio
+      S3_ACCESS_KEY_ID_FILE: /run/secrets/s3_code_access_key_id
+      S3_SECRET_ACCESS_KEY_FILE: /run/secrets/s3_code_secret_access_key
+      CODE_PLUGINS: /plugins
+    networks: [code-net]
+    volumes:
+      - code-work:/work
+      - {type: volume, source: keys, target: /run/secrets, read_only: true, volume: {subpath: run/code}}
+      - {type: volume, source: config, target: /plugins, read_only: true, volume: {subpath: plugins}}   # the style packs
+    read_only: true
+    tmpfs: ["/tmp:size=512m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, python, -c, "import os, time; exit(time.time() - os.path.getmtime('/tmp/healthy') > 15)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      code-exec: {condition: service_healthy}
+      code-s3: {condition: service_started}
+      nats-setup: {condition: service_completed_successfully}
+
+  code-s3:                                            # S3 only, from code-net to the object store
+    image: ghcr.io/janishar/helmstudio-code:${HELMSTUDIO_VERSION:-0.1.0-alpha.4}
+    command: [python, s3_proxy.py]
+    restart: unless-stopped
+    logging: *log
+    mem_limit: 64m
+    environment: {S3_UPSTREAM: "seaweedfs:8333"}
+    networks: [default, code-net]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  code-exec:
+    image: ghcr.io/janishar/helmstudio-code-exec:${HELMSTUDIO_VERSION:-0.1.0-alpha.4}
+    restart: unless-stopped
+    logging: *log
+    network_mode: none
+    init: true
+    volumes: [code-work:/work]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, FOWNER, KILL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 8g
+    pids_limit: 4096
+    cpus: ${CODE_CPUS:-4}
+    shm_size: 64m
+    sysctls: {kernel.shm_rmid_forced: "1", net.ipv4.ip_unprivileged_port_start: "1024"}
+    healthcheck:
+      test: [CMD, python, -c, "import os, time; exit(time.time() - os.path.getmtime('/work/.healthy') > 15)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   nats:
     image: nats:2.15.3-alpine3.22
     restart: unless-stopped
@@ -210,6 +281,7 @@ services:
       - {type: volume, source: keys, target: /run/secrets, read_only: true, volume: {subpath: run/nats}}
       - {type: volume, source: config, target: /etc/nats, read_only: true, volume: {subpath: nats}}
       - natsdata:/data
+    networks: [default, code-net]
     ports: ["127.0.0.1:${NATS_HOST_PORT:-4322}:4222"]   # for the NVIDIA host runners (make runners-nvidia STACK=release)
     healthcheck:
       test: [CMD, wget, -qO-, "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
@@ -275,3 +347,5 @@ volumes:
   pgdata:
   natsdata:
   seaweeddata:
+  code-work:     # code shots' jobs: memory only, 4 GB and 200k files at most (deploy/compose/code.yml)
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=4g,nr_inodes=200k,mode=0711"}

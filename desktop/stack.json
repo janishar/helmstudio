@@ -31,6 +31,8 @@
     "ghcr.io/janishar/helmstudio-web:0.1.0-alpha.11",
     "ghcr.io/janishar/helmstudio-seaweedfs:0.1.0-alpha.11",
     "ghcr.io/janishar/helmstudio-media-tools:0.1.0-alpha.11",
+    "ghcr.io/janishar/helmstudio-code:0.1.0-alpha.11",
+    "ghcr.io/janishar/helmstudio-code-exec:0.1.0-alpha.11",
     "nats:2.15.3-alpine3.22",
     "natsio/nats-box:0.20.2",
     "postgres:18.7-alpine3.24"
@@ -48,6 +50,6 @@
   ],
   "minMacOS": 13,
   "minFreeGB": 6,
-  "imagesDiskGB": 2.5,
+  "imagesDiskGB": 5,
   "defaultModelsDir": "~/helmstudio-models"
 }

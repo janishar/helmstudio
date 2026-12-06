@@ -69,7 +69,8 @@ function envs(p: Paths, cfg: Cfg) {
   const base = { ...process.env, PATH };
   const vm = { ...base, COLIMA_HOME: p.vm, LIMA_HOME: p.lima, DOCKER_CONFIG: p.dockerConfig };
   const docker = { ...vm, DOCKER_HOST: `unix://${path.join(p.vm, cfg.profile, 'docker.sock')}` };
-  return { base, host: base, vm, docker, compose: { ...docker, ...cfg.composeEnv } };
+  // code-exec's CPUs (deploy/compose/code.yml): Docker refuses more than the VM has
+  return { base, host: base, vm, docker, compose: { ...docker, CODE_CPUS: `${Math.min(4, cfg.vm?.cpus || 4)}`, ...cfg.composeEnv } };
 }
 
 // the VM's Docker uses its own config folder; docker compose is the bundled plugin (Resources/docker/cli-plugins)

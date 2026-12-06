@@ -52,7 +52,7 @@ Download models on the **Models** screen; each keeps its own licence.
 
 Same as 0.1.0-alpha.10 (see its [notes](https://github.com/janishar/helmstudio/releases/tag/v0.1.0-alpha.10)), and:
 
-- Code shots render only on a Mac's code runner (NVIDIA hosts later), not in the Windows and Linux `compose.yml` yet; 3D styles need a GPU host.
+- Code shots render only on a Mac's code runner (NVIDIA hosts later); the Windows and Linux `compose.yml` runs their workspace, not the render; 3D styles need a GPU host.
 - After an update, restart the Claude subscription bridge.
 - Code shots: single-line texts (narration) get credits' Role and Name boxes; the prompt's "Sound:" line asks only for music, not effects.
 - The memory gate holds a local LLM server's memory even while it is off.
