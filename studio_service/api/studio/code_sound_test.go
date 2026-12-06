@@ -15,12 +15,12 @@ import (
 func TestPlanSound(t *testing.T) {
 	st := &codeStyle{Name: "cutline", Options: []map[string]any{{"name": "tempo", "type": "int", "default": 120.0}},
 		Sound: &codeStyleSound{Music: "caper", BPMOption: "tempo", Effects: map[string]string{"hit": "thud"}}}
-	if p, err := planSound(st, "Cutline", "off", nil, 4, nil); p != nil || err != nil {
+	if p, err := planSound(st, "Cutline", "off", "", nil, 4, nil); p != nil || err != nil {
 		t.Fatal(p, err)
 	}
 	refused := func(st *codeStyle, mode, want string) {
 		t.Helper()
-		_, err := planSound(st, "X", mode, nil, 4, nil)
+		_, err := planSound(st, "X", mode, "", nil, 4, nil)
 		var api *network.APIError
 		if !errors.As(err, &api) || api.Message != want {
 			t.Fatal(err)
@@ -28,19 +28,33 @@ func TestPlanSound(t *testing.T) {
 	}
 	refused(&codeStyle{}, "music", "Sound: X has no music")
 	refused(&codeStyle{Sound: &codeStyleSound{Music: "m"}}, "music_effects", "Sound: X has no effects")
-	p, _ := planSound(st, "Cutline", "music_effects", nil, 4, nil)
+	p, _ := planSound(st, "Cutline", "music_effects", "", nil, 4, nil)
 	if p.Music != "caper" || p.BPM != 120 || p.Effects["hit"] != "thud" || p.Seconds != 4 {
 		t.Fatalf("%+v", p)
 	}
-	if p, _ = planSound(st, "Cutline", "music", map[string]any{"tempo": int64(132)}, 4, nil); p.BPM != 132 || p.Effects != nil {
+	if p, _ = planSound(st, "Cutline", "music", "", map[string]any{"tempo": int64(132)}, 4, nil); p.BPM != 132 || p.Effects != nil {
 		t.Fatalf("%+v", p)
 	}
 	song := "take"
-	if p, _ = planSound(st, "Cutline", "music", nil, 4, &song); p.Music != "" || *p.MusicTake != "take" {
+	if p, _ = planSound(st, "Cutline", "music", "", nil, 4, &song); p.Music != "" || *p.MusicTake != "take" {
 		t.Fatalf("%+v", p)
 	}
-	if p, _ = planSound(nil, "Cutline", "", nil, 4, &song); p == nil || p.MusicTake == nil {
+	if p, _ = planSound(nil, "Cutline", "", "", nil, 4, &song); p == nil || p.MusicTake == nil {
 		t.Fatal("your music without Sound is still the music")
+	}
+	// the prompt's own sound is the music's prompt (live test 2026-12-07: it was dropped for the style's line)
+	line := soundLine("A lighthouse at dusk. Sound: soft piano and gentle sea waves, calm.\nMore")
+	if p, _ = planSound(st, "Cutline", "music", line, nil, 4, nil); line != "soft piano and gentle sea waves, calm" || p.Music != line {
+		t.Fatalf("%q %+v", line, p)
+	}
+	if soundLine("no sound here") != "" {
+		t.Fatal("a line without Sound:")
+	}
+	// the music asked is longer than the shot, at least 30 s (a 15 s ask for a 15 s shot went silent at 9 s)
+	for shot, want := range map[float64]float64{4: 30, 15: 30, 60: 75, 590: 600} {
+		if got := musicSeconds(shot); got != want {
+			t.Fatal(shot, got)
+		}
 	}
 	// what made a music take: a longer shot past the cap is the same music (it loops)
 	a, b := codeSoundPlan{Music: "m", Seconds: 700}, codeSoundPlan{Music: "m", Seconds: 900}

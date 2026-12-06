@@ -32,7 +32,25 @@ import (
 const (
 	codeEffectS  = 2.0   // an effect's length
 	codeMusicMax = 600.0 // the longest music made; a longer shot loops it (the render)
+	codeMusicMin = 30.0  // the shortest music asked: ACE-Step's steady lengths start at 30 s; shorter ones end early
 )
+
+// musicSeconds is the music asked for a shot: a quarter longer than it (at least codeMusicMin), so the model's own
+// ending falls after the cut and the render fades it out at the shot's end (live test 2026-12-07: 15 s asked for a
+// 15 s shot was silent from 9 s). ponytail: a fixed margin; ask the model for no ending if its outros still show.
+func musicSeconds(shot float64) float64 {
+	return min(codeMusicMax, max(codeMusicMin, math.Ceil(shot*1.25)))
+}
+
+// soundLine is the prompt's own sound, the text after its last "Sound:" to the line's end ("": none).
+func soundLine(prompt string) string {
+	i := max(strings.LastIndex(prompt, "Sound:"), strings.LastIndex(prompt, "sound:"), strings.LastIndex(prompt, "SOUND:"))
+	if i < 0 {
+		return ""
+	}
+	line, _, _ := strings.Cut(prompt[i+len("sound:"):], "\n")
+	return strings.Trim(line, " \t.")
+}
 
 // codeSoundWorkflows make a shot's sound: the real models, else the fake host's.
 var codeSoundWorkflows = []string{"ace-step-music", "echo-music", "sa3-sound", "echo-sound"}
@@ -49,7 +67,7 @@ type codeSoundPlan struct {
 
 // musicFor is what made a music take: an Edit reuses it only for the same.
 func (p *codeSoundPlan) musicFor() string {
-	return fmt.Sprintf("%s|%d|%.2f|%d", p.Music, p.BPM, min(p.Seconds, codeMusicMax), p.Seed)
+	return fmt.Sprintf("%s|%d|%.2f|%d", p.Music, p.BPM, musicSeconds(p.Seconds), p.Seed)
 }
 
 // codeSoundRun is a chained run: the music (Cue "") or the effect of a cue type.
@@ -81,8 +99,9 @@ func soundKinds(st codeStyle) []string {
 	return []string{"music"}
 }
 
-// planSound is a shot's sound plan: nil with sound off and no music input; 422 when the style can't make it.
-func planSound(st *codeStyle, title, mode string, opts map[string]any, seconds float64, musicTake *string) (*codeSoundPlan, error) {
+// planSound is a shot's sound plan: nil with sound off and no music input; 422 when the style can't make it. line is
+// the prompt's own sound (soundLine): the music's prompt in place of the style's line.
+func planSound(st *codeStyle, title, mode, line string, opts map[string]any, seconds float64, musicTake *string) (*codeSoundPlan, error) {
 	if mode == "" || mode == "off" {
 		if musicTake == nil {
 			return nil, nil
@@ -95,7 +114,7 @@ func planSound(st *codeStyle, title, mode string, opts map[string]any, seconds f
 	if mode == "music_effects" && len(st.Sound.Effects) == 0 {
 		return nil, network.NewUnprocessableError("Sound: "+title+" has no effects", nil)
 	}
-	out := &codeSoundPlan{Music: st.Sound.Music, Seconds: seconds, MusicTake: musicTake}
+	out := &codeSoundPlan{Music: cmp.Or(line, st.Sound.Music), Seconds: seconds, MusicTake: musicTake}
 	if musicTake != nil {
 		out.Music = "" // your music is the music
 	}
@@ -141,7 +160,7 @@ func (s *Service) soundSeconds(p *codeSoundPlan) int {
 		if w, ok := s.soundWorkflow("ace-step-music", "echo-music"); ok && w.Standard != nil && w.Standard.Seconds != nil {
 			per = *w.Standard.Seconds
 		}
-		sec += 20 + per*min(p.Seconds, codeMusicMax)
+		sec += 20 + per*musicSeconds(p.Seconds)
 	}
 	return int(math.Ceil(sec + 15*float64(len(p.Effects))))
 }
@@ -169,7 +188,7 @@ func soundInputs(w registry.Workflow, prompt string, seconds float64, bpm int, s
 	}
 	if path, ok := st.Fields["length"]; ok {
 		p, _ := findParam(w, path)
-		inputs[path] = onGrid(math.Ceil(seconds), p) // never shorter than the shot: a short one loops in the fade
+		inputs[path] = onGrid(math.Ceil(seconds), p)
 	}
 	if path, ok := st.Fields["instrumental"]; ok {
 		inputs[path] = true
@@ -263,7 +282,7 @@ func (s *Service) makeSound(ctx context.Context, tx pgx.Tx, caller common.Caller
 		return part.Commit(ctx)
 	}
 	if p.Music != "" && kept.Music == nil {
-		if err := made("", "ACE-Step", p.Music, min(p.Seconds, codeMusicMax), p.BPM, p.Seed, "ace-step-music", "echo-music"); err != nil {
+		if err := made("", "ACE-Step", p.Music, musicSeconds(p.Seconds), p.BPM, p.Seed, "ace-step-music", "echo-music"); err != nil {
 			return err
 		}
 	}

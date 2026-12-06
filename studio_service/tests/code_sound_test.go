@@ -85,9 +85,9 @@ func TestCodeShotSound(t *testing.T) {
 		t.Fatal(st)
 	}
 
-	// packed: held at sound while the music (instrumental, the style's line, its tempo as BPM, the shot's length and
-	// seed) and the effect of its one cue type run in its session
-	id := e.shot(userA, map[string]any{"style": "cutline", "prompt": "titles", "session_id": sid, "length_s": 4,
+	// packed: held at sound while the music (instrumental, the prompt's own Sound line in place of the style's, its
+	// tempo as BPM, 30 s for the 4 s shot, its seed) and the effect of its one cue type run in its session
+	id := e.shot(userA, map[string]any{"style": "cutline", "prompt": "titles. Sound: tense bongos", "session_id": sid, "length_s": 4,
 		"sound": "music_effects", "options": map[string]any{"tempo": 132}, "seed": 7}, 202)["id"].(string)
 	e.codePacked(id)
 	r, runs := e.soundRuns(id)
@@ -98,8 +98,7 @@ func TestCodeShotSound(t *testing.T) {
 	}
 	music, hit := runs[0], runs[1]
 	if music["workflow_id"] != "echo-music" || music["session_id"] != sid || flatInputs(music) != "music.bpm=132 music.instrumental=true "+
-		"music.seconds=4 music.seed=7 prompt.text=1960s crime caper soundtrack, baritone sax riff, hammond organ, tight snare, "+
-		"finger snaps, electric bass, instrumental" {
+		"music.seconds=30 music.seed=7 prompt.text=tense bongos" {
 		t.Fatal(flatInputs(music))
 	}
 	if hit["workflow_id"] != "echo-sound" || flatInputs(hit) != "prompt.text=rubber stamp thud on paper sound.seconds=2 sound.seed=8" {
@@ -109,7 +108,7 @@ func TestCodeShotSound(t *testing.T) {
 		t.Fatal("sound not sent:", subjects)
 	}
 	// the music made, the effect failed: it renders with the music, and says what it left out
-	musicTake := e.soundTake(sid, music["id"].(string), 4)
+	musicTake := e.soundTake(sid, music["id"].(string), 30)
 	if p := e.call(userA, "GET", "/v1/studio/runs/"+id, nil, 200)["progress"].(map[string]any); p["phase"] != "Sound 1/2" {
 		t.Fatal(p)
 	}
@@ -147,8 +146,8 @@ func TestCodeShotSound(t *testing.T) {
 		fmt.Sprint(params["effects"]) != "[map[audio:map[take_id:"+fx+"] type:hit]]" {
 		t.Fatal(params)
 	}
-	// at another length the music is made again; Off makes none
-	longer := e.call(userA, "POST", "/v1/studio/takes/"+take+"/code-edit", map[string]any{"length_s": 6}, 202)["id"].(string)
+	// at a length that needs longer music it is made again; Off makes none
+	longer := e.call(userA, "POST", "/v1/studio/takes/"+take+"/code-edit", map[string]any{"length_s": 30}, 202)["id"].(string)
 	e.codePacked(longer)
 	if _, runs = e.soundRuns(longer); len(runs) != 2 {
 		t.Fatal(runs)
@@ -197,13 +196,13 @@ func TestCodeShotSoundMisses(t *testing.T) {
 	sid := e.call(userA, "POST", "/v1/studio/sessions", nil, 201)["id"].(string)
 	var runs []map[string]any
 	// a failed music run: the shot renders without music and says so
-	// (a 4.21 s shot asks for 5 s of music: never shorter than the shot, so it never loops in the fade)
+	// (a 4.2 s shot asks for 30 s of music: longer than the shot, so the model's own ending falls after the cut)
 	lone := e.shot(userA, map[string]any{"style": "cutline", "prompt": "z", "session_id": sid, "sound": "music",
 		"length_s": 4.2}, 202)["id"].(string)
 	if e.codePacked(lone).Cues { // music only: the pack reads no cues
 		t.Fatal("cues without effects")
 	}
-	if _, runs = e.soundRuns(lone); !strings.Contains(flatInputs(runs[0]), "music.seconds=5 ") {
+	if _, runs = e.soundRuns(lone); !strings.Contains(flatInputs(runs[0]), "music.seconds=30 ") {
 		t.Fatal(flatInputs(runs[0]))
 	}
 	e.relay()

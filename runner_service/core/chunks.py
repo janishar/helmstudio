@@ -199,6 +199,7 @@ RATE = 48000  # the shot's sound
 CUE_GAP = 0.12  # a cue this soon after the last one of its type is skipped (s)
 FX_GAIN = 0.5  # effects at half the music's level
 FX_FADE = 0.05  # each effect's last seconds faded out
+MUSIC_FADE = 1.5  # the music's fade-out at the shot's end when it is cut or looped
 MAX_CUES = 300  # cues mixed in all (the manifest holds up to 2000): 1000 took 68 s to mix on an M5 Pro
 
 
@@ -231,7 +232,7 @@ def mux(
     bed: Path | None = None,
 ) -> Path:
     """The sound under the clip (contracts/README.md, Code shots: sound), one ffmpeg graph: the music looped when
-    shorter, cut when longer, faded out over its last second unless it fits (silence without one); each effect at its
+    shorter, cut when longer, faded out over its last MUSIC_FADE seconds unless it fits (silence without one); each effect at its
     cues (cue_times; its last FX_FADE faded, at FX_GAIN), mixed over it; limited to -1 dBFS; AAC 192k at 48 kHz; the
     picture copied. `bed` (alpha.11 row 20): a video input's own sound from 0 at its level, padded or cut to the
     length, the music at FX_GAIN over it and the effects at half that. A music or effect take that can't be read is left out (logged). Without
@@ -258,7 +259,7 @@ def mux(
             args += ["-stream_loop", "-1"]
         args += ["-i", str(src)]
         fade = (
-            f",afade=t=out:st={max(0.0, seconds - 1):.3f}:d={min(1.0, seconds):.3f}"
+            f",afade=t=out:st={max(0.0, seconds - MUSIC_FADE):.3f}:d={min(MUSIC_FADE, seconds):.3f}"
             if abs(length - seconds) > 0.05
             else ""
         )

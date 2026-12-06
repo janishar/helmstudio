@@ -314,6 +314,16 @@ def test_the_music_is_looped_or_cut_to_the_length(seconds, tmp_path):
     assert rms(a, 2.2, 2.8) > 0.02  # past a 2 s tone: its loop
 
 
+def test_cut_music_fades_over_its_last_one_and_a_half_seconds(tmp_path):
+    """Live test 2026-12-07: studio asks for music longer than the shot; it plays at full level until 1.5 s before the
+    end, then fades out (it was 1 s)."""
+    clip = echo(Ctx())["video"]
+    a = pcm(chunks.mux(Path(clip["path"]), tone(9.0, tmp_path), 4.0, tmp_path))
+    full = rms(a, 1.0, 2.0)
+    assert full > 0.02 and abs(rms(a, 2.0, 2.45) - full) < 0.005  # full until the fade
+    assert rms(a, 2.8, 3.0) < 0.85 * full and rms(a, 3.9, 4.0) < 0.1 * full  # fading from 2.5 s
+
+
 def test_effects_land_on_their_cues_once_each(tmp_path):
     """Each effect at its cues, at half level; a cue under 0.12 s after the last of its type skipped (never stacked);
     a cue past the end left out; nothing between cues; silence under them without music."""

@@ -1702,17 +1702,17 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   style without what it asks: 422 `Sound: <title> has no music` or `… no effects`). When the page is packed
   (`evt.code.done`) a shot with sound is held at step `sound` (`Run.code.sound`, `sound_runs`; progress phase `sound`,
   `Sound <done>/<of>`) while studio's chained runs work, each a normal run of the shot's session made as its owner:
-  the music (`ace-step-music`, else the fake `echo-music`; instrumental, the style's line, its length the shot's up to
-  600 s, BPM from `bpm_option`, the shot's seed) unless the style's `music` input names a take (that take is the
+  the music (`ace-step-music`, else the fake `echo-music`; instrumental, the prompt's own sound (the text after its
+  last `Sound:` to the line's end) else the style's line, its length a quarter longer than the shot's, at least 30 s and
+  at most 600 s (the model's own ending falls after the cut), BPM from `bpm_option`, the shot's seed) unless the style's `music` input names a take (that take is the
   music, whatever the chip), and with `music_effects` one effect per cue type (`sa3-sound`, else `echo-sound`; 2 s).
   When the last ends, its takes fill the render node's `music` and `effects` (a run that failed or could not be made
   leaves its part out: `Run.code.note` `No music: <reason>`, the shot still renders) and the run is released. An Edit
   at the take's length and sound reuses the takes still there and makes only the rest. Stop stops the chained runs
   too. **The page's cues**: with `cues` (cmd.code.write, then the `pack` request: the shot has effects) `pack`
   reads `window.EV` with `helm.json` as packed (the page loaded once more, at most 2000 cues, each `{t, type}` inside
-  the length; a page that fails here packs without them) into the manifest's `events`; without it none are read. The
-  music asked is never shorter than the shot (its length rounded up on the model's grid). **The mix** (the render,
-  after the join): the music under the clip, looped when shorter, cut and faded out over its last second when longer;
+  the length; a page that fails here packs without them) into the manifest's `events`; without it none are read. **The mix** (the render,
+  after the join): the music under the clip, looped when shorter, cut when longer, and then faded out over the shot's last 1.5 s;
   each effect at every cue of its type (a cue under 0.12 s after the last of its type skipped; at most 300 cues in
   all), its last 50 ms faded, at half the music's level; limited to -1 dBFS, AAC 192k at 48 kHz. A music or effect
   take the render can't read is left out (logged), never the shot's failure. **A video input's own sound** (alpha.11

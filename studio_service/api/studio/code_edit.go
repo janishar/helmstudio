@@ -277,7 +277,7 @@ func (s *Service) planCodeEdit(ctx context.Context, tx pgx.Tx, src codeFrom, m c
 	} else if body.Sound == nil && mode == "music_effects" && len(sound.Sound.Effects) == 0 {
 		mode = "music"
 	}
-	if out.sound, err = planSound(&sound, st.Title, mode, opts, out.seconds, manifestMusic(m)); err != nil {
+	if out.sound, err = planSound(&sound, st.Title, mode, cmp.Or(soundLine(deref(body.Change)), soundLine(src.state.Prompt)), opts, out.seconds, manifestMusic(m)); err != nil {
 		return out, err
 	}
 	if out.sound != nil && fromWas {

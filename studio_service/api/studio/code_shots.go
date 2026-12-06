@@ -529,7 +529,7 @@ func (s *Service) planCodeShot(ctx context.Context, tx pgx.Tx, ownerID string, b
 	_ = json.Unmarshal(raw, &plain)
 	out.inputs = map[string]any{n + ".style": out.style.refText(), n + ".options": plain, n + ".width": float64(w),
 		n + ".height": float64(h), n + ".fps": float64(fps), n + ".frames": float64(out.frames)}
-	if out.sound, err = planSound(&out.style.Style, st.Title, deref(body.Sound), opts, out.seconds, musicInput(st, body.Inputs)); err != nil {
+	if out.sound, err = planSound(&out.style.Style, st.Title, deref(body.Sound), soundLine(body.Prompt), opts, out.seconds, musicInput(st, body.Inputs)); err != nil {
 		return out, err
 	}
 	settings, writer, err := s.codeWriter(ctx, tx, body.Writer)
