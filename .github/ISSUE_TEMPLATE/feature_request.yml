@@ -1,0 +1,39 @@
+name: Feature request
+description: An idea
+labels: [enhancement]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: 0.1.0-alpha.11
+  - type: dropdown
+    id: install
+    attributes:
+      label: Install
+      options: [Source, Release compose, Mac app]
+  - type: dropdown
+    id: host
+    attributes:
+      label: Host
+      options: [Mac, NVIDIA Linux, Windows WSL2]
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you do today
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you want
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happens now
+  - type: textarea
+    id: logs
+    attributes:
+      label: Notes

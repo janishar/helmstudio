@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Docs
+    url: https://helmstudio.in
+    about: Guides and answers
+  - name: Report a vulnerability
+    url: https://github.com/janishar/helmstudio/security/advisories/new
+    about: Privately, never as an issue
