@@ -111,7 +111,7 @@ test("the Style card, the browser, search, 2D/3D, arrows and ↵, the menu, Esc"
   const inspector = await openCode(page);
   // frame 1: the card (the first style) and the quick thumbs: chosen, then recent, then the list
   const card = inspector.getByRole("button", { name: "Style: Cutline" });
-  await expect(card).toContainText("Opening titles and end credits");
+  await expect(card).toContainText("Titles, openings, credits");
   await expect(inspector.locator(".cs-qr .q")).toHaveCount(5);
   await expect(inspector.locator(".cs-qr .q").nth(1)).toHaveAttribute("aria-label", "Brushtale");
   await expect(inspector.getByRole("button", { name: "All 5" })).toBeVisible();
