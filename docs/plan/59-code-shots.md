@@ -347,7 +347,7 @@ render, the runner kills the browsers and encoders. Another user's run or take i
 - **Chunks**: the frames split into chunks of `clamp(length ÷ workers, 2 s, 30 s)` (so a short shot still uses every
   worker; at most 720 frames at 24 fps, 1,800 at 60); W workers (one browser each) take chunks from the list, call
   `render(t)` per frame and take a JPEG (q 90) screenshot, piping to an ffmpeg per chunk (libx264 `veryfast`, CRF 16,
-  `-threads 2`, yuv420p, BT.709, closed GOP of 2 s, the same settings every chunk; grain added in ffmpeg when the style
+  `-threads 2`, yuv420p, BT.709, closed GOP of 2 s (alpha.11 row 41: CRF 18, ref 3, untagged BT.601, as LTX takes), the same settings every chunk; grain added in ffmpeg when the style
   asks). Each finished chunk is put to `u/<owner_id>/code/<run_id>/chunks/<k>.mp4` and reported (`chunks_done` with its
   hash). At the end the chunks are joined by stream copy (ffmpeg concat) and the music take muxed (cut or faded to the
   length). Progress `render chunk k/K · n/frames`. A failed chunk fails the run with its number; Retry skips the chunks

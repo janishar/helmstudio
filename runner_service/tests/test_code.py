@@ -471,23 +471,38 @@ def test_any_even_size_up_to_4k_pixels():
     assert code.size_error(3840, 3840) == "3840 × 3840 is over 3840 × 2160 pixels"
 
 
-def test_code_chunks_are_limited_range_yuv420p_and_two_renders_stay_copyable(tmp_path):
+# what the export plan compares before a stream copy (contracts/README.md "Timeline: export plan")
+COPY_FACTS = ("container", "codec", "pix_fmt", "width", "height", "sar", "field_order", "frame_rate", "profile", "level",
+              "time_base", "color", "extradata_sha256")  # fmt: skip
+UNTAGGED = {"range": None, "space": None, "primaries": None, "transfer": None}
+
+
+def test_code_chunks_have_a_model_takes_copy_facts(tmp_path):
     """alpha.11 row 25: a page's JPEG screenshots came out yuvj420p (full range), so an export of code takes always
-    re-encoded (pixel_format). Two renders of one style, different pictures: the facts the export plan compares."""
+    re-encoded (pixel_format). Row 41: code and model takes still re-encoded together (colour: code tagged BT.709, every
+    model take untagged; parameter_sets: other x264 settings). Two renders of one style, and the ltx pack's encode of
+    the same pictures (its decode's ffmpeg arguments, the dev takes' facts): every fact the export plan compares."""
     from PIL import Image, ImageDraw
 
     facts = []
     for n, colour in enumerate(("#1d2b53", "#ff004d")):
-        frames = io.BytesIO()
+        frames, rgb = io.BytesIO(), b""
         for i in range(12):
             im = Image.new("RGB", (320, 180), colour)
             ImageDraw.Draw(im).rectangle((i * 20, 40, i * 20 + 60, 120), fill="#fff1e8")
             im.save(frames, "JPEG", quality=90)
+            rgb += im.tobytes()
         out = tmp_path / f"r{n}.mp4"
         subprocess.run(chunks.jpeg_encoder(24, 320, 180, out), input=frames.getvalue(), check=True)
         facts.append(media.probe(out)["stream"])
-    a, b = facts
-    assert (a["pix_fmt"], a["sar"], a["field_order"], a["frame_rate"]) == ("yuv420p", "1:1", "progressive", "24/1")
-    assert a["color"] == {"range": "tv", "space": "bt709", "primaries": "bt709", "transfer": "bt709"}
-    same = ("container", "codec", "profile", "level", "time_base", "color", "extradata_sha256")
-    assert {k: a[k] for k in same} == {k: b[k] for k in same}
+    ltx = tmp_path / "ltx.mp4"  # packs/ltx torch.py decode (the vendored MLX VAE's build_ffmpeg_command)
+    subprocess.run([media.FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-s", "320x180",
+                    "-pix_fmt", "rgb24", "-r", "24", "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
+                    str(ltx)], input=rgb, check=True)  # fmt: skip
+    a, b, model = facts[0], facts[1], media.probe(ltx)["stream"]
+    assert (a["pix_fmt"], a["sar"], a["field_order"], a["frame_rate"]) == ("yuv420p", None, "progressive", "24/1")
+    assert a["color"] == UNTAGGED
+    assert {k: a[k] for k in COPY_FACTS} == {k: b[k] for k in COPY_FACTS} == {k: model[k] for k in COPY_FACTS}
+    px = subprocess.run([media.FFMPEG, "-v", "error", "-i", str(tmp_path / "r1.mp4"), "-frames:v", "1", "-f", "rawvideo",
+                         "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout  # fmt: skip
+    assert all(abs(x - y) <= 3 for x, y in zip(px[:3], (0xFF, 0x00, 0x4D), strict=True))  # the page's colour back

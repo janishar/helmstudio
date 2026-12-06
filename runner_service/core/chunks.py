@@ -71,27 +71,29 @@ def room(ctx, need: int, where: Path) -> None:
 
 
 def x264(fps: int, w: int, h: int) -> list[str]:
-    """The encoder settings of every chunk (plan 59 phase 0: veryfast, CRF 16, 2 threads, closed GOP of 2 s), capped
-    at MAX_BPP (a 2 s buffer). Sliced threads: frame threads under the cap code the same frames differently from run
-    to run (alpha.11 row 17: Facetland, Blackout); sliced ones give the same bytes, about 1.5x the encode time."""
+    """The encoder settings of every chunk (plan 59 phase 0: veryfast, 2 threads, closed GOP of 2 s), capped at
+    MAX_BPP (a 2 s buffer). Sliced threads: frame threads under the cap code the same frames differently from run to
+    run (alpha.11 row 17: Facetland, Blackout); sliced ones give the same bytes, about 1.5x the encode time.
+    alpha.11 row 41: the SPS/PPS equal the ltx pack's (libx264 defaults, CRF 18: its PPS carries ref 3, init QP 18,
+    chroma QP offset -2), so a code shot and an LTX shot of one size and fps join by stream copy (`parameter_sets`)."""
     rate = max_kbps(w, h, fps)
-    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-maxrate", f"{rate}k", "-bufsize", f"{2 * rate}k",
-            "-x264-params", "open-gop=0:sliced-threads=1", "-threads", "2", "-g", str(fps * 2), "-pix_fmt", "yuv420p",
-            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+faststart"]  # fmt: skip
+    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-maxrate", f"{rate}k", "-bufsize", f"{2 * rate}k",
+            "-x264-params", "open-gop=0:sliced-threads=1:ref=3:chroma-qp-offset=-2", "-threads", "2",
+            "-g", str(fps * 2), "-pix_fmt", "yuv420p", "-movflags", "+faststart"]  # fmt: skip
 
 
 def jpeg_encoder(fps: int, w: int, h: int, out: Path) -> list[str]:
     """ffmpeg reading JPEG frames on stdin (a page's screenshots) into one chunk. A JPEG is full range BT.601 and
     `-pix_fmt yuv420p` alone kept it full range (yuvj420p, alpha.11 row 25: every export of a code take re-encoded on
-    `pixel_format`): the filter converts it to limited range BT.709 and tags it so (as x264's flags meant; ffmpeg 9 no
-    longer applies -color_primaries / -color_trc there). The matrix is converted too: BT.601 data tagged BT.709 decodes
-    off (a page's #E03120 came back #F03F1D)."""
+    `pixel_format`): the filter converts it to limited range. alpha.11 row 41: as every model take (ffmpeg's rgb24 to
+    yuv420p: limited range BT.601, untagged), so an export of code and model shots is a stream copy (`colour`): no
+    colour tags and no SAR (a JPEG's 1:1 would add one to the SPS)."""
     return [media.FFMPEG or "ffmpeg", "-v", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(fps),
-            "-i", "-", "-vf", TV709, *x264(fps, w, h), str(out)]  # fmt: skip
+            "-i", "-", "-vf", TV, *x264(fps, w, h), str(out)]  # fmt: skip
 
 
-TV709 = ("scale=in_range=pc:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709,format=yuv420p,"
-         "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709")  # fmt: skip
+TV = ("scale=in_range=pc:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt601,format=yuv420p,"
+      "setparams=range=unknown:color_primaries=unknown:color_trc=unknown:colorspace=unknown,setsar=0")  # fmt: skip
 
 
 def sha256(path: Path) -> str:
