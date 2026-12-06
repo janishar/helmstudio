@@ -73,16 +73,19 @@ SEE_MAX = 88 << 10  # an input picture for the writer, as a small still (code_se
 SEE_PY = f"""import base64, io, sys
 from PIL import Image
 for src in sys.argv[1:]:
-    im = Image.open(src)
-    im.thumbnail((768, 768))
-    im = im.convert("RGBA")
-    im = Image.alpha_composite(Image.new("RGBA", im.size, "white"), im).convert("RGB")
-    for q in (80, 65, 50, 35):
-        buf = io.BytesIO()
-        im.save(buf, "JPEG", quality=q)
-        if buf.tell() <= {SEE_MAX}:
-            break
-    open(src + ".b64", "w").write(base64.b64encode(buf.getvalue()).decode())
+    try:
+        im = Image.open(src)
+        im.thumbnail((768, 768))
+        im = im.convert("RGBA")
+        im = Image.alpha_composite(Image.new("RGBA", im.size, "white"), im).convert("RGB")
+        for q in (80, 65, 50, 35):
+            buf = io.BytesIO()
+            im.save(buf, "JPEG", quality=q)
+            if buf.tell() <= {SEE_MAX}:
+                break
+        open(src + ".b64", "w").write(base64.b64encode(buf.getvalue()).decode())
+    except Exception as e:  # one bad picture is left out, the others still made
+        print(src, e, file=sys.stderr)
 """
 
 SYSTEM = """You write a code shot: a small web page that draws a video. A headless browser loads index.html, waits \

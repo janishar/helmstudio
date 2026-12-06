@@ -277,7 +277,11 @@ func (s *Service) planCodeEdit(ctx context.Context, tx pgx.Tx, src codeFrom, m c
 	} else if body.Sound == nil && mode == "music_effects" && len(sound.Sound.Effects) == 0 {
 		mode = "music"
 	}
-	if out.sound, err = planSound(&sound, st.Title, mode, cmp.Or(soundLine(deref(body.Change)), soundLine(src.state.Prompt)), opts, out.seconds, manifestMusic(m)); err != nil {
+	styleSound := sound.Sound
+	if fromWas { // the pack is off: no style line to tell from the take's
+		styleSound = nil
+	}
+	if out.sound, err = planSound(&sound, st.Title, mode, editSoundLine(deref(body.Change), src.state.Prompt, was, styleSound), opts, out.seconds, manifestMusic(m)); err != nil {
 		return out, err
 	}
 	if out.sound != nil && fromWas {
@@ -312,6 +316,16 @@ func (s *Service) planCodeEdit(ctx context.Context, tx pgx.Tx, src codeFrom, m c
 		out.write.Budget = message.CodeBudget{Tokens: codeBudget(out.seconds), Calls: codeCalls, Rounds: codeRounds}
 	}
 	return out, nil
+}
+
+// editSoundLine is an Edit's music line: the change's Sound line, else the take's own music line when it was not the
+// style's (an earlier change's: an Edit keeps its source's prompt), else the prompt's. style nil: no style line.
+func editSoundLine(change, prompt string, was *codeSoundPlan, style *codeStyleSound) string {
+	line := soundLine(change)
+	if line == "" && was != nil && (style == nil || was.Music != style.Music) {
+		line = was.Music
+	}
+	return cmp.Or(line, soundLine(prompt))
 }
 
 // manifestMusic is the take a bundle's `music` audio input came from (nil: none).

@@ -61,6 +61,19 @@ func TestPlanSound(t *testing.T) {
 	if a.musicFor() != b.musicFor() {
 		t.Fatal(a.musicFor(), b.musicFor())
 	}
+	// an Edit's music line: the change's, else an earlier change's (kept in the take's plan), else the prompt's; a
+	// take made before the prompt's line was used (its music the style's line) takes the prompt's
+	style := &codeStyleSound{Music: "caper"}
+	for _, c := range []struct{ change, was, want string }{
+		{"faster. Sound: drums", "harp", "drums"}, {"", "harp", "harp"}, {"", "caper", "waves"}, {"", "", "waves"},
+	} {
+		if got := editSoundLine(c.change, "a sea. Sound: waves", &codeSoundPlan{Music: c.was}, style); got != c.want {
+			t.Fatal(c, got)
+		}
+	}
+	if got := editSoundLine("", "Sound: waves", &codeSoundPlan{Music: "caper"}, nil); got != "caper" {
+		t.Fatal("the pack off: the take's own line", got)
+	}
 }
 
 // Plan 59 phases 5-6 review: Stop's transaction is run once more when Postgres ended it for a deadlock, never for
