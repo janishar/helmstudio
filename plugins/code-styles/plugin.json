@@ -1,0 +1,38 @@
+{
+  "name": "code-styles",
+  "title": "Code styles",
+  "version": "1.0.0",
+  "kind": "code-styles",
+  "format": 1,
+  "description": "The built-in styles for code shots: a guide and a starter page per style, drawn by a headless browser frame by frame.",
+  "author": "helmstudio",
+  "source": "this repo",
+  "licence": "Apache-2.0",
+  "may_do": ["Give the Code writer its styles: guides, starter pages, fonts, thumbs (static files only)"],
+  "styles": [
+    {
+      "name": "cutline",
+      "title": "Cutline",
+      "dim": "2d",
+      "for": "Opening titles and end credits",
+      "options": [
+        {"name": "mode", "type": "enum", "label": "Mode", "default": "Opening", "enum": ["Opening", "End roll"]},
+        {"name": "palette", "type": "enum", "label": "Palette", "default": "Newsprint", "enum": ["Newsprint", "Lagoon", "Plum"]},
+        {"name": "tempo", "type": "int", "label": "Tempo", "default": 120, "min": 96, "max": 144, "help": "bpm"},
+        {"name": "per_screen", "type": "int", "label": "Per screen", "default": 1, "min": 1, "max": 3},
+        {"name": "misprint", "type": "float", "label": "Misprint", "default": 0.4, "min": 0, "max": 1, "step": 0.1}
+      ],
+      "inputs": [
+        {"name": "logo", "label": "Logo", "accepts": "image", "optional": true},
+        {"name": "music", "label": "Music", "accepts": "audio", "optional": true}
+      ],
+      "texts": [
+        {"name": "title", "label": "Title", "max": 80},
+        {"name": "credits", "label": "Credits", "max": 120, "rows": 60}
+      ],
+      "tokens": {"in": 80000, "out": 20000},
+      "draw_ms": 6,
+      "stills_first": false
+    }
+  ]
+}

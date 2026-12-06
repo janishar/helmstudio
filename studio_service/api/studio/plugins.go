@@ -64,6 +64,8 @@ type manifest struct {
 	Run         *manifestRun          `json:"run,omitempty"`     // API 1.67: it starts itself
 	Takes       bool                  `json:"takes,omitempty"`   // API 1.70: its pass opens /v1/studio/plugin/takes
 	Needs       string                `json:"needs,omitempty"`   // API 1.70: what it needs on its host
+	Licence     string                `json:"licence,omitempty"` // API 1.137, a code-styles pack's
+	Styles      []codeStyle           `json:"styles,omitempty"`  // API 1.137, a code-styles pack's
 }
 
 // manifestRun is plugins/manifest.schema.json run (API 1.67): the runner reads cmd from its own copy; studio only
@@ -154,6 +156,12 @@ func (s *Service) problem(ctx context.Context, m *manifest, folder string) strin
 	case m.Disclaimer != nil && !text(m.Disclaimer.Text, 400):
 		return "disclaimer.text is required"
 	}
+	if m.Kind == "code-styles" { // API 1.137: static files only, no service
+		return codeStylesProblem(m)
+	}
+	if m.Licence != "" || m.Styles != nil {
+		return "licence and styles are a code-styles pack's"
+	}
 	if m.Kind == "skill" { // API 1.64: text only, no service
 		switch {
 		case m.Format == nil || *m.Format != 1 || !text(m.When, 200):
@@ -216,7 +224,7 @@ func (s *Service) problem(ctx context.Context, m *manifest, folder string) strin
 			}
 		}
 	default:
-		return "kind must be model-provider, assistant-tools or skill"
+		return "kind must be model-provider, assistant-tools, skill or code-styles"
 	}
 	return s.hostRule(ctx, "server", m.URL)
 }
@@ -314,7 +322,10 @@ func (s *Service) pluginDTOs(ctx context.Context, caller common.Caller, rows []p
 			}
 		}
 		out[i] = p
-		if r.Enabled && m.Kind != "skill" && r.Blocked == "" {
+		if m.Kind == "code-styles" && r.Blocked == "" { // API 1.137: no service
+			p.Status = map[bool]string{true: "on", false: "off"}[r.Enabled]
+		}
+		if r.Enabled && m.Kind != "skill" && m.Kind != "code-styles" && r.Blocked == "" {
 			wg.Go(func() {
 				switch up := running(ctx, m); {
 				case up:
@@ -352,7 +363,8 @@ func (s *Service) ListPlugins(ctx context.Context, caller common.Caller) (dto.Pl
 	}
 	var rows []pluginRow
 	err := common.System(ctx, s.db, func(tx pgx.Tx) (err error) {
-		rows, err = readPlugins(ctx, tx, "")
+		// ponytail: code-styles packs get their Plugins page rows in plan 59 phase 5; until then they are not listed
+		rows, err = readPlugins(ctx, tx, `WHERE manifest->>'kind' IS DISTINCT FROM 'code-styles'`)
 		return err
 	})
 	if err != nil {

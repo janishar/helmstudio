@@ -256,3 +256,41 @@ func TestMagicDirectorIsAlwaysOn(t *testing.T) {
 		t.Fatal("off after a rescan:", p["status"])
 	}
 }
+
+// API 1.137: the built-in code-styles pack is on from its first scan, an admin's off holds over a rescan, and it is not
+// a row of the Plugins page until plan 59 phase 5.
+func TestCodeStylesPackOnFromItsFirstScan(t *testing.T) {
+	e := setup(t)
+	e.service.SetPluginDirs([]string{"../../plugins"})
+	e.service.SetUserPluginDir("")
+	scan := func() {
+		if _, err := e.service.ScanPlugins(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	enabled := func() bool {
+		var on bool
+		if err := common.System(context.Background(), e.pool, func(tx pgx.Tx) error {
+			return tx.QueryRow(context.Background(), `SELECT enabled FROM plugins WHERE name = 'code-styles'`).Scan(&on)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return on
+	}
+	scan()
+	if !enabled() {
+		t.Fatal("not on from its first scan")
+	}
+	for _, p := range e.call(admin, "GET", "/v1/studio/admin/plugins", nil, 200)["plugins"].([]any) {
+		if p.(map[string]any)["name"] == "code-styles" {
+			t.Fatal("listed before phase 5")
+		}
+	}
+	if got := e.call(admin, "PUT", "/v1/studio/admin/plugins/code-styles", map[string]any{"enabled": false}, 200); got["status"] != "off" {
+		t.Fatal(got)
+	}
+	scan()
+	if enabled() {
+		t.Fatal("an admin's off did not hold over a rescan")
+	}
+}

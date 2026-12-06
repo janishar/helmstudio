@@ -7,6 +7,7 @@ export const KIND: Record<Plugin["kind"], string> = {
   "model-provider": "Model provider",
   "assistant-tools": "Assistant tools",
   skill: "Skill",
+  "code-styles": "Code styles", // API 1.137: its Plugins page rows come in plan 59 phase 5
 };
 
 /** The address without the scheme: "host.docker.internal:8420" (the url as is when it doesn't parse). */

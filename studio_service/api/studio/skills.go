@@ -103,6 +103,11 @@ func (s *Service) readPlugin(ctx context.Context, dir, origin string) (foundPlug
 		why = "its plugin.json does not fit the plugin format"
 	} else if why = s.problem(ctx, &m, folder); why == "" && m.Kind == "skill" {
 		why = skillFolderProblem(dir)
+	} else if why == "" && m.Kind == "code-styles" {
+		why = codePackFolderProblem(dir, &m)
+		if why == "" && origin == "yours" { // API 1.137: built-in only until plan 59 phase 5
+			why = "code-styles packs from ~/.helm/plugins come in a later version"
+		}
 	}
 	if why != "" {
 		log.Printf("plugin %s (%s) skipped: %s", folder, origin, why)
@@ -344,14 +349,16 @@ func (s *Service) ScanPlugins(ctx context.Context) ([]string, error) {
 			names = append(names, name)
 			var inserted bool
 			always := name == magicSkill && f.Origin == "built_in" // API 1.96: on from the first scan, kept on
+			// API 1.137: a built-in code-styles pack is on from its first scan; an admin may turn it off
+			first := always || f.M.Kind == "code-styles" && f.Origin == "built_in" && f.Blocked == ""
 			if err := tx.QueryRow(ctx, `INSERT INTO plugins (name, manifest, origin, dir, replaces, blocked, problem, enabled)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $9)
 				ON CONFLICT (name) DO UPDATE SET manifest = excluded.manifest, origin = excluded.origin, dir = excluded.dir,
 				replaces = excluded.replaces, blocked = excluded.blocked, problem = excluded.problem,
-				enabled = plugins.enabled OR excluded.enabled,
+				enabled = plugins.enabled OR $8,
 				updated_at = CASE WHEN plugins.manifest = excluded.manifest AND plugins.blocked = excluded.blocked
 					THEN plugins.updated_at ELSE clock_timestamp() END
-				RETURNING xmax = 0`, name, toJSON(f.M), f.Origin, f.Dir, f.Replaces, f.Blocked, f.Problem, always).Scan(&inserted); err != nil {
+				RETURNING xmax = 0`, name, toJSON(f.M), f.Origin, f.Dir, f.Replaces, f.Blocked, f.Problem, always, first).Scan(&inserted); err != nil {
 				return err
 			}
 			if inserted {

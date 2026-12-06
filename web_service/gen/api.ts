@@ -8098,10 +8098,10 @@ export interface components {
             title: string;
             version: string;
             /**
-             * @description from 1.64 skill
+             * @description from 1.64 skill; from 1.137 code-styles (not listed by GET …/admin/plugins until plan 59 phase 5; PUT turns it on or off)
              * @enum {string}
              */
-            kind: "model-provider" | "assistant-tools" | "skill";
+            kind: "model-provider" | "assistant-tools" | "skill" | "code-styles";
             description: string;
             author: string;
             /**
