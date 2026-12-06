@@ -4,16 +4,20 @@
 // HELMSTUDIO_HOME moves the app's folder (a scratch run); HELMSTUDIO_FAKE=1 fakes every command (no VM, no Docker),
 // HELMSTUDIO_FAKE_FAIL=<word> then fails one of them (the failed-step screen); HELMSTUDIO_UPDATE_URL (tests) points
 // the update check at a fake releases list; HELMSTUDIO_HIDE=1 (tests) never shows a window.
-const path = require('node:path');
-const fs = require('node:fs');
-const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, shell, dialog, ipcMain, powerMonitor, session } = require('electron');
-const { StepRunner, exec, pipe } = require('./steps');
-const { layout, loadSettings, stackSteps, Runners, openMode, tailOf } = require('./stack');
-const updates = require('./update');
-const { spellingOf, isWord } = require('./spelling');
-const { localPath, tilde } = require('./folders');
-const rules = require('./rules');
-const cfg = require('../stack.json');
+import path from 'node:path';
+import fs from 'node:fs';
+import { app, BrowserWindow, Tray, Menu, Notification, nativeImage, shell, dialog, ipcMain, powerMonitor, session } from 'electron';
+import type { IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
+import { StepRunner, exec, pipe } from './steps';
+import { layout, loadSettings, stackSteps, Runners, openMode, tailOf, type RunnerState } from './stack';
+import * as updates from './update';
+import { spellingOf, isWord } from './spelling';
+import { localPath, tilde } from './folders';
+import * as rules from './rules';
+import shipped from '../stack.json';
+import type { Cfg, Cmd, Exec, Issue, PageSnap, PipeOpts, RunnerIssue, RunOpts, Snap, Snapshot, TitledError, Upd } from './types';
+
+const cfg: Cfg = shipped;
 
 const home = process.env.HELMSTUDIO_HOME || path.join(app.getPath('appData'), 'helmstudio');
 if (process.env.HELMSTUDIO_HOME) app.setPath('userData', path.join(home, 'electron'));
@@ -21,14 +25,14 @@ if (process.env.HELMSTUDIO_HOME) app.setPath('userData', path.join(home, 'electr
 // build/Resources (make resources) for `make run`
 const res = __dirname.startsWith(process.resourcesPath) ? process.resourcesPath : path.join(__dirname, '..', 'build', 'Resources');
 const fake = process.env.HELMSTUDIO_FAKE === '1';
-let fakeFail = process.env.HELMSTUDIO_FAKE_FAIL; // fake mode: the first command line holding this word fails once
+let fakeFail: string | null | undefined = process.env.HELMSTUDIO_FAKE_FAIL; // fake mode: the first command line holding this word fails once
 const p = layout(home, res);
 const settings = loadSettings(p);
 rules.applyPorts(cfg, settings.ports); // 2c: the ports picked when another app held one
 const logFile = path.join(p.logs, 'app.log');
 const studioOrigin = () => new URL(cfg.studioUrl).origin;
 
-const fakeExec = async (cmd, args, { onLine = () => {}, signal } = {}) => {
+const fakeExec = async (cmd: string, args: string[], { onLine = () => {}, signal }: RunOpts = {}): Promise<string> => {
   if (cmd === '/usr/bin/sw_vers') return exec(cmd, args);
   const line = `fake: ${path.basename(cmd)} ${args.join(' ')}`;
   onLine(line);
@@ -36,53 +40,55 @@ const fakeExec = async (cmd, args, { onLine = () => {}, signal } = {}) => {
     fakeFail = null; // once: Try again goes on
     throw new Error(`${line}: failed (HELMSTUDIO_FAKE_FAIL)`);
   }
-  await new Promise((r, j) => {
+  await new Promise<void>((r, j) => {
     const t = setTimeout(r, 800);
     signal?.addEventListener('abort', () => (clearTimeout(t), j(new Error('cancelled'))));
   });
   return '';
 };
-const run = fake ? fakeExec : exec;
-const runners = fake
+const run: Exec = fake ? fakeExec : exec;
+const runners: Pick<Runners, 'start' | 'stop' | 'restart' | 'waitReady' | 'healthy' | 'state' | 'issues' | 'restartOne' | 'note' | 'logOf'> = fake
   ? {
-      start() {},
+      start: async () => {},
       stop: async () => {},
       restart: async () => {},
       waitReady: async () => {},
       healthy: async () => true,
-      state: () => Object.fromEntries(cfg.runners.map((r) => [r.env, 'run'])),
+      state: () => Object.fromEntries(cfg.runners.map((r): [string, RunnerState] => [r.env, 'run'])),
       issues: {},
       restartOne() {},
       note() {},
-      logOf: (env) => path.join(p.logs, `runner-${env}.log`),
+      logOf: (env: string) => path.join(p.logs, `runner-${env}.log`),
     }
   : new Runners({ p, cfg, settings, onChange: () => (refresh(), runnerIssues()) });
 const stack = stackSteps({ p, cfg, settings, runners });
 
 let phase = 'starting'; // starting | failed | ready | restarting | stopping
-let status = { dot: 'wait', text: 'Starting…', sub: '' };
-let mode = null;
-let runner = null;
-let setupWin = null;
-let studioWin = null;
-let tray = null;
-let trayMenu = null;
+type Dot = 'ok' | 'wait' | 'bad';
+let status: { dot: Dot; text: string; sub: string } = { dot: 'wait', text: 'Starting…', sub: '' };
+type Mode = ReturnType<typeof openMode> | 'restart' | 'resize';
+let mode: Mode | null = null;
+let runner: StepRunner | null = null;
+let setupWin: BrowserWindow | null = null;
+let studioWin: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let trayMenu: Menu | null = null;
 let quitting = false;
 // the error states (board Desktop.dc.html "Error states", 2a–2h)
 const outage = new rules.Outage(); // 2a: the stack check's misses and notifications
 let stackUp = true; // the last check
 let lowDisk = ''; // 2e: "Only 4 GB free" while under 10 GB (checked every 10 minutes)
-let studioIssue = null; // 2a {kind: 'down', at, rows} | 2g {kind: 'load', code, url, crashed}: the studio window's page
+let studioIssue: Issue | null = null; // 2a {kind: 'down', at, rows} | 2g {kind: 'load', code, url, crashed}: the studio window's page
 let studioPage = false; // the studio window shows our page (setup.html: 2a, 2g, a restart's start list), not the studio
-let issueWin = null; // 2b: a runner that keeps stopping or didn't start
-let runnerIssue = null; // {kind: 'runner', env, what, cause, lines, busy}
-let note = null; // 2a's notification (kept, else it is collected before a click)
+let issueWin: BrowserWindow | null = null; // 2b: a runner that keeps stopping or didn't start
+let runnerIssue: RunnerIssue | null = null; // {kind: 'runner', env, what, cause, lines, busy}
+let note: Notification | null = null; // 2a's notification (kept, else it is collected before a click)
 const quitSignal = new AbortController(); // Quit stops 2b's venv set up again
 // the update (board frames 8–9): state checking | none | checkfail | available | download | verify | ready | installing
 // | dlfail | sumfail | installfail; release: the newest one found
-let upd = { state: 'none', release: null, got: 0, error: null };
-let updWin = null;
-let updAbort = null;
+let upd: Upd = { state: 'none', release: null, got: 0, error: null };
+let updWin: BrowserWindow | null = null;
+let updAbort: AbortController | null = null;
 const shownUpdates = new Set(); // versions the check at start already showed
 const version = app.getVersion();
 // the bundle to replace: only the built app (make run is Electron from node_modules)
@@ -91,10 +97,10 @@ const bundle = res === process.resourcesPath ? path.resolve(process.execPath, '.
 if (!app.requestSingleInstanceLock()) app.exit(0);
 
 // an error no code path caught goes to the log, never to a dialog over the user's screen
-const logError = (e) => {
+const logError = (e: unknown) => {
   try {
     fs.mkdirSync(p.logs, { recursive: true });
-    fs.appendFileSync(logFile, `${new Date().toISOString()} uncaught: ${e?.stack || e}\n`);
+    fs.appendFileSync(logFile, `${new Date().toISOString()} uncaught: ${(e as Error)?.stack || e}\n`);
   } catch {}
 };
 process.on('uncaughtException', logError);
@@ -102,7 +108,7 @@ process.on('unhandledRejection', logError);
 
 // ---------- status and the menu-bar item
 
-const COLORS = { ok: [0x3f, 0xd2, 0x6b], wait: [0xf2, 0xc1, 0x4e], bad: [0xff, 0x8a, 0x80], upd: [0x4a, 0xa8, 0xff] };
+const COLORS: Record<Dot | 'upd', [number, number, number]> = { ok: [0x3f, 0xd2, 0x6b], wait: [0xf2, 0xc1, 0x4e], bad: [0xff, 0x8a, 0x80], upd: [0x4a, 0xa8, 0xff] };
 
 // logo A as a template image: macOS tints it to the menu bar (white over a dark wallpaper even in light mode), as it
 // does every other icon there. A template has no colour, so the status dot is the title beside it, in ANSI colour
@@ -116,7 +122,7 @@ const DOT_TITLE = { ok: '\x1b[32m⦁\x1b[0m', wait: '\x1b[33m⦁\x1b[0m', bad: '
 const UPD_TITLE = '\x1b[34m˙\x1b[0m';
 const updWaits = () => upd.release && !['none', 'checking', 'checkfail'].includes(upd.state);
 
-function dotImage(dot) {
+function dotImage(dot: Dot | 'upd') {
   const s = 16;
   const buf = Buffer.alloc(s * s * 4);
   const [r, g, b] = COLORS[dot];
@@ -124,20 +130,20 @@ function dotImage(dot) {
   return nativeImage.createFromBitmap(buf, { width: s, height: s, scaleFactor: 2 });
 }
 
-function setStatus(dot, text, sub = '') {
+function setStatus(dot: Dot, text: string, sub = '') {
   status = { dot, text, sub };
   if (!tray) return;
   tray.setTitle((updWaits() ? UPD_TITLE : '') + DOT_TITLE[dot]);
   const login = app.getLoginItemSettings().openAtLogin;
   tray.setContextMenu(
-    (trayMenu = Menu.buildFromTemplate([
+    (trayMenu = Menu.buildFromTemplate(<MenuItemConstructorOptions[]>[
       { label: text, icon: dotImage(dot), enabled: false },
       ...(sub ? [{ label: sub, enabled: false }] : []),
       { type: 'separator' },
       ...(updWaits()
         ? [
             {
-              label: upd.state === 'download' ? `Updating… ${Math.floor((100 * upd.got) / (upd.release.dmg.size || 1))}%` : upd.state === 'verify' || upd.state === 'installing' ? 'Updating…' : `Update to ${upd.release.version}`,
+              label: upd.state === 'download' ? `Updating… ${Math.floor((100 * upd.got) / (upd.release!.dmg.size || 1))}%` : upd.state === 'verify' || upd.state === 'installing' ? 'Updating…' : `Update to ${upd.release!.version}`,
               icon: dotImage('upd'),
               click: showUpdate,
             },
@@ -160,7 +166,7 @@ function setStatus(dot, text, sub = '') {
         label: 'Open at login',
         type: 'checkbox',
         checked: login,
-        click: (i) => (app.setLoginItemSettings({ openAtLogin: i.checked }), setStatus(...Object.values(status))),
+        click: (i) => (app.setLoginItemSettings({ openAtLogin: i.checked }), setStatus(status.dot, status.text, status.sub)),
       },
       { type: 'separator' },
       { label: 'Check for updates…', click: () => checkUpdates(true) },
@@ -174,16 +180,16 @@ function setStatus(dot, text, sub = '') {
 function refresh() {
   if (phase !== 'ready') return;
   const st = runners.state();
-  const [env, s] = cfg.runners.map((r) => [r.env, st[r.env]]).find(([, x]) => x !== 'run') || [];
+  const [env, s] = cfg.runners.map((r): [string, RunnerState] => [r.env, st[r.env]]).find(([, x]) => x !== 'run') || [];
   if (!stackUp) return setStatus('bad', 'Studio down', 'The studio isn’t answering');
-  if (s?.wait != null) return setStatus('wait', 'Runner down', `${env} runner restarting in ${Math.max(1, Math.ceil(s.wait / 1000))} s`);
-  if (s) return setStatus('bad', 'Runner down', { keeps: `The ${env} runner keeps stopping`, nostart: `The ${env} runner didn’t start` }[s.kind] || `The ${env} runner stopped`);
+  if (typeof s === 'object' && 'wait' in s) return setStatus('wait', 'Runner down', `${env} runner restarting in ${Math.max(1, Math.ceil(s.wait / 1000))} s`);
+  if (s) return setStatus('bad', 'Runner down', (typeof s === 'object' && { keeps: `The ${env} runner keeps stopping`, nostart: `The ${env} runner didn’t start` }[s.kind]) || `The ${env} runner stopped`);
   const drive = rules.missingVolume(settings.modelsDir, fs.existsSync);
   setStatus('ok', 'Ready', lowDisk || (drive ? `Models folder on ${drive} not connected` : ''));
 }
 
-const probe = (url) => fetch(url, { signal: AbortSignal.timeout(3000), redirect: 'manual' }).then((r) => r.status, () => null);
-const hhmm = (t) => new Date(t).toTimeString().slice(0, 5);
+const probe = (url: string) => fetch(url, { signal: AbortSignal.timeout(3000), redirect: 'manual' }).then((r) => r.status, () => null);
+const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
 
 // 2a: every 20 s (5 s after a miss): Kong and the web page (/), and studio through Kong (its one keyless path: 401
 // is an answer, Kong's 502 or 503 is not). 3 misses in a row: the studio window's page says what is down, and one
@@ -200,10 +206,10 @@ async function check() {
     if (o.down) {
       const live = Object.values(runners.state()).filter((x) => x === 'run').length;
       const vm = await stack.vmUp();
-      const row = (title, ok, yes, no) => ({ title, ok, state: ok ? yes : no });
+      const row = (title: string, ok: boolean, yes: string, no: string) => ({ title, ok, state: ok ? yes : no });
       showPage({
         kind: 'down',
-        at: hhmm(outage.since),
+        at: hhmm(outage.since!),
         rows: [
           row('VM', vm, 'running', 'stopped'),
           row('Studio', api, 'answering', 'not answering'),
@@ -239,7 +245,7 @@ function checkDisk() {
 
 function setupWindow() {
   if (setupWin && !setupWin.isDestroyed()) return setupWin;
-  const [width, height] = SIZES[mode] || [672, 500];
+  const [width, height] = SIZES[mode!] || [672, 500];
   setupWin = new BrowserWindow({
     width,
     height,
@@ -255,12 +261,12 @@ function setupWindow() {
   setupWin.on('close', (e) => {
     if (!quitting && phase !== 'ready') (e.preventDefault(), hideAll());
   });
-  setupWin.once('ready-to-show', () => reveal(setupWin));
+  setupWin.once('ready-to-show', () => reveal(setupWin!));
   setupWin.loadFile(path.join(__dirname, 'ui', 'setup.html'));
   return setupWin;
 }
 
-const openExternal = (url) => /^https?:\/\//.test(url) && shell.openExternal(url);
+const openExternal = (url: string) => /^https?:\/\//.test(url) && shell.openExternal(url);
 
 function studioWindow() {
   if (studioWin && !studioWin.isDestroyed()) return studioWin;
@@ -294,10 +300,10 @@ function studioWindow() {
   });
   // 2g: the studio page failed to load (not a load we replaced: -3), crashed or hangs for 10 s; while the stack is down
   // (3 misses) 2a's page shows instead
-  const failed = (_e, code, desc, url, main) => main && code !== -3 && !studioPage && loadFailed({ code: desc || `${code}`, url: url || cfg.studioUrl });
+  const failed = (_e: unknown, code: number, desc: string, url: string, main: boolean) => main && code !== -3 && !studioPage && loadFailed({ code: desc || `${code}`, url: url || cfg.studioUrl });
   wc.on('did-fail-load', failed);
   wc.on('did-fail-provisional-load', failed);
-  let hang = null;
+  let hang: NodeJS.Timeout | undefined;
   let hung = false;
   wc.on('unresponsive', () => (clearTimeout(hang), (hang = setTimeout(() => ((hung = true), wc.forcefullyCrashRenderer()), 10000))));
   wc.on('responsive', () => clearTimeout(hang));
@@ -308,28 +314,28 @@ function studioWindow() {
   });
   wc.setWindowOpenHandler(({ url }) => (openExternal(url), { action: 'deny' })); // target=_blank: the default browser
   // downloads: with no save path set, Electron asks with the standard save dialog
-  let t;
+  let t: NodeJS.Timeout | undefined;
   const keep = () => {
     clearTimeout(t);
-    t = setTimeout(() => !studioWin.isDestroyed() && ((settings.bounds = studioWin.getNormalBounds()), settings.save()), 500);
+    t = setTimeout(() => !studioWin!.isDestroyed() && ((settings.bounds = studioWin!.getNormalBounds()), settings.save()), 500);
   };
   studioWin.on('resize', keep);
   studioWin.on('move', keep);
   studioWin.on('close', (e) => {
     if (!quitting) (e.preventDefault(), hideAll());
   });
-  studioWin.once('ready-to-show', () => reveal(studioWin));
+  studioWin.once('ready-to-show', () => reveal(studioWin!));
   studioPage = !!studioIssue; // the stack went down before this window opened: 2a's page first
   if (studioPage) studioWin.loadFile(path.join(__dirname, 'ui', 'setup.html'));
   else studioWin.loadURL(cfg.studioUrl);
   return studioWin;
 }
 
-const pageSnap = () => ({ ...(snapshot() || {}), issue: studioIssue });
+const pageSnap = (): PageSnap => ({ ...(snapshot() || {}), issue: studioIssue });
 
 // the studio window's own page (2a, 2g, or with no issue a restart's start list); a window not opened yet shows it
 // when it opens. It never pops up by itself: the notification and the menu bar's Open show it
-function showPage(issue) {
+function showPage(issue: Issue | null) {
   studioIssue = issue;
   if (!studioWin || studioWin.isDestroyed()) return;
   if (!studioPage) {
@@ -338,7 +344,7 @@ function showPage(issue) {
   } else studioWin.webContents.send('update', pageSnap());
 }
 
-function loadFailed(issue) {
+function loadFailed(issue: { code: string; url: string; crashed?: boolean }) {
   fs.mkdirSync(p.logs, { recursive: true });
   fs.appendFileSync(logFile, `${new Date().toISOString()} studio page: ${issue.code} ${issue.url}\n`);
   if (outage.misses < 3) showPage({ kind: 'load', ...issue });
@@ -360,7 +366,7 @@ function runnerIssues() {
   }
 }
 
-function showRunnerIssue(issue) {
+function showRunnerIssue(issue: RunnerIssue) {
   runnerIssue = issue;
   if (issueWin && !issueWin.isDestroyed()) return (issueWin.webContents.send('update', { issue }), reveal(issueWin));
   issueWin = new BrowserWindow({
@@ -376,7 +382,7 @@ function showRunnerIssue(issue) {
   });
   issueWin.webContents.on('will-navigate', (e) => e.preventDefault());
   issueWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  issueWin.once('ready-to-show', () => reveal(issueWin));
+  issueWin.once('ready-to-show', () => reveal(issueWin!));
   issueWin.on('closed', () => ((issueWin = null), (runnerIssue = null))); // closing leaves it stopped
   issueWin.loadFile(path.join(__dirname, 'ui', 'setup.html'));
 }
@@ -386,12 +392,13 @@ function showRunnerIssue(issue) {
 async function restartRunner() {
   const i = runnerIssue;
   if (!i || i.busy) return;
-  const r = cfg.runners.find((x) => x.env === i.env);
+  const r = cfg.runners.find((x) => x.env === i.env)!;
   if (i.what === 'nostart') {
     showRunnerIssue({ ...i, busy: true });
     try {
       await stack.setupVenv(r.venv, (cmd, args, o) => run(cmd, args, { ...o, signal: quitSignal.signal, onLine: (l) => runners.note(i.env, l) }));
-    } catch (e) {
+    } catch (err) {
+      const e = err as TitledError;
       if (quitting) return;
       runners.note(i.env, `setup failed: ${e.message}`);
       return showRunnerIssue({ ...i, busy: false, cause: `Setting it up again failed: ${e.message}`, lines: tailOf(runners.logOf(i.env), 4) });
@@ -403,7 +410,7 @@ async function restartRunner() {
 }
 
 // HELMSTUDIO_HIDE=1 (test runs): windows are never shown, so a driven run stays off the screen
-function reveal(w) {
+function reveal(w: BrowserWindow) {
   if (process.env.HELMSTUDIO_HIDE === '1' || w.isDestroyed()) return;
   app.dock?.show();
   w.show();
@@ -427,19 +434,19 @@ function send() {
 }
 
 // the setup window's size for the start list, the first open, a failure, or a check that asks (2c, 2d, 2e)
-const SIZES = { start: [420, 340], restart: [420, 340], resize: [420, 340], update: [460, 420] };
+const SIZES: Record<string, [number, number]> = { start: [420, 340], restart: [420, 340], resize: [420, 340], update: [460, 420] };
 const ASKS = new Set(['port', 'drive', 'disk']);
-function fit(snap) {
+function fit(snap: Snapshot) {
   if (!setupWin || setupWin.isDestroyed() || mode === 'first') return;
-  const [w, h] = snap.error ? [672, 500] : snap.ask && ASKS.has(snap.ask.kind) ? [460, 330] : SIZES[mode];
+  const [w, h] = snap.error ? [672, 500] : snap.ask && ASKS.has(snap.ask.kind) ? [460, 330] : SIZES[mode!];
   const [cw, ch] = setupWin.getSize();
   if (cw !== w || ch !== h) setupWin.setSize(w, h);
 }
-const snapshot = () => runner && { mode, version, ...runner.snapshot() };
+const snapshot = (): Snap | null => runner && { mode: mode!, version, ...runner.snapshot() };
 
 // again: 'restart' (2a's Restart, the menu's Restart stack) or 'resize' (Settings' Restart now), a new start list
 // over a running app
-async function startUp(again) {
+async function startUp(again?: 'restart' | 'resize') {
   if (!runner || again) {
     mode = again || openMode(settings, version);
     runner = new StepRunner({
@@ -447,9 +454,9 @@ async function startUp(again) {
       stateFile: mode === 'first' ? p.state : null,
       logFile,
       exec: run,
-      pipe: fake ? (a, b, o) => fakeExec(a.cmd, [...a.args, '|', b.cmd, ...b.args], o) : pipe,
+      pipe: fake ? (a: Cmd, b: Cmd, o?: PipeOpts) => fakeExec(a.cmd, [...a.args, '|', b.cmd, ...b.args], o).then(() => {}) : pipe,
     });
-    runner.on('update', (snap) => {
+    runner.on('update', (snap: Snapshot) => {
       const cur = snap.steps.find((s) => s.status === 'run' || s.status === 'ask');
       if (phase === 'starting') setStatus('wait', 'Starting…', cur ? [cur.title, cur.detail].filter(Boolean).join(' · ') : '');
       fit(snap);
@@ -460,7 +467,7 @@ async function startUp(again) {
   setStatus('wait', 'Starting…');
   // a restart over the open studio window shows its start list there (2a: the rows turn to the start list)
   if (!(studioPage && !studioIssue && studioWin?.isVisible())) setupWindow();
-  const result = await runner.run();
+  const result = await runner!.run();
   if (result === 'done') {
     if (!settings.installed || settings.version !== version) Object.assign(settings, { installed: true, version }).save();
     phase = 'ready';
@@ -478,7 +485,7 @@ async function startUp(again) {
     }
   } else if (result === 'failed') {
     phase = 'failed';
-    setStatus('bad', 'Something is down', runner.error?.title);
+    setStatus('bad', 'Something is down', runner!.error?.title);
   }
 }
 
@@ -487,7 +494,7 @@ function restartStack() {
   return restartWith('restart');
 }
 
-async function restartWith(again) {
+async function restartWith(again: 'restart' | 'resize') {
   if (phase !== 'ready') return;
   issueWin?.close();
   if (studioWin && !studioWin.isDestroyed() && studioWin.isVisible()) showPage(null);
@@ -497,7 +504,7 @@ async function restartWith(again) {
 
 // ---------- settings (board Desktop.dc.html frame 12): the VM's size
 
-let setWin = null;
+let setWin: BrowserWindow | null = null;
 function showSettings() {
   if (setWin && !setWin.isDestroyed()) return reveal(setWin);
   setWin = new BrowserWindow({
@@ -513,13 +520,13 @@ function showSettings() {
   });
   setWin.webContents.on('will-navigate', (e) => e.preventDefault());
   setWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  setWin.once('ready-to-show', () => reveal(setWin));
+  setWin.once('ready-to-show', () => reveal(setWin!));
   setWin.loadFile(path.join(__dirname, 'ui', 'settings.html'));
 }
 
 // Save: checked and kept; then asked (Restart now stops the stack and the VM and starts them with the new size; Later
 // keeps it for the VM's next start). Not ready yet (starting, a failed step): kept for the next start, not asked
-async function saveVm(e, vm) {
+async function saveVm(e: IpcMainInvokeEvent, vm: Record<string, unknown> | null) {
   if (!setWin || setWin.isDestroyed() || e.sender !== setWin.webContents) return { error: 'Not from the settings window.' };
   const error = stack.saveVm(vm);
   if (error) return { error };
@@ -558,13 +565,13 @@ async function runsGoing() {
     .fromPartition('persist:studio')
     .fetch(`${cfg.studioUrl}/api/v1/studio/queue`, { credentials: 'include' })
     .then((r) => (r.ok ? r.json() : null));
-  const q = await Promise.race([ask, new Promise((r) => setTimeout(r, 3000))]).catch(() => null);
+  const q: { runs?: unknown[]; hosts?: { others_queued?: number }[] } | null = await Promise.race([ask, new Promise<null>((r) => setTimeout(() => r(null), 3000))]).catch(() => null);
   return (q?.runs?.length || 0) + (q?.hosts || []).reduce((n, h) => n + (h.others_queued || 0), 0);
 }
 
 // 2f: via menu (the menu bar's Quit, 2a's Quit) or cmdq (⌘Q, the Dock's Quit); Keep running is the default (Return)
 let askingQuit = false;
-async function askQuit(via) {
+async function askQuit(via: 'menu' | 'cmdq') {
   if (phase === 'stopping' || askingQuit) return;
   if (via === 'cmdq' && settings.keepRunning) return hideAll();
   askingQuit = true;
@@ -595,7 +602,7 @@ async function quitEntirely(then = () => {}) {
   quitSignal.abort();
   setStatus('wait', 'Stopping…');
   runner?.cancel();
-  const log = (l) => runner?.log(l);
+  const log = (l: string) => runner?.log(l);
   await stack.stopAll((cmd, args, o) => run(cmd, args, { ...o, onLine: log }));
   then();
   tray?.destroy();
@@ -604,9 +611,9 @@ async function quitEntirely(then = () => {}) {
 
 // ---------- updates (board frames 8–9): check, download on Install, SHA256 check, swap on Restart
 
-function setUpd(next) {
+function setUpd(next: Partial<Upd>) {
   upd = { ...upd, ...next };
-  setStatus(...Object.values(status)); // the menu's update item and the blue dot
+  setStatus(status.dot, status.text, status.sub); // the menu's update item and the blue dot
   if (updWin && !updWin.isDestroyed()) updWin.webContents.send('upd', updSnap());
 }
 const updSnap = () => ({ ...upd, current: version });
@@ -622,7 +629,7 @@ async function checkUpdates(manual = false) {
     if (release && !manual && !shownUpdates.has(release.version)) (shownUpdates.add(release.version), showUpdate());
   } catch (e) {
     fs.mkdirSync(p.logs, { recursive: true });
-    fs.appendFileSync(logFile, `${new Date().toISOString()} update check: ${e.message}\n`);
+    fs.appendFileSync(logFile, `${new Date().toISOString()} update check: ${(e as Error).message}\n`);
     if (manual) setUpd({ state: 'checkfail' });
   }
 }
@@ -642,18 +649,18 @@ function showUpdate() {
     });
     updWin.webContents.on('will-navigate', (e) => e.preventDefault());
     updWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    updWin.once('ready-to-show', () => reveal(updWin));
+    updWin.once('ready-to-show', () => reveal(updWin!));
     updWin.loadFile(path.join(__dirname, 'ui', 'update.html'));
   } else reveal(updWin);
 }
 
-const dmgFile = () => path.join(p.home, 'updates', upd.release.dmg.name);
+const dmgFile = () => path.join(p.home, 'updates', upd.release!.dmg.name);
 
 // Install: download (Cancel stops it and deletes the part), then the SHA256 against the release's SHA256SUMS
 async function downloadUpdate() {
   const why = updates.installProblem(bundle);
   if (why) return setUpd({ state: 'installfail', error: why });
-  const { release } = upd;
+  const release = upd.release!;
   const file = dmgFile();
   fs.rmSync(path.dirname(file), { recursive: true, force: true }); // an earlier download
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -664,13 +671,13 @@ async function downloadUpdate() {
   try {
     await updates.download(release.dmg.url, file, {
       signal,
-      onBytes: (n) => {
+      onBytes: (n: number) => {
         upd.got += n;
         if (Date.now() - last > 250) ((last = Date.now()), setUpd({}));
       },
     });
   } catch (e) {
-    fs.appendFileSync(logFile, `${new Date().toISOString()} update download: ${e.message}\n`);
+    fs.appendFileSync(logFile, `${new Date().toISOString()} update download: ${(e as Error).message}\n`);
     return setUpd({ state: signal.aborted ? 'available' : 'dlfail', got: 0 });
   }
   setUpd({ state: 'verify' });
@@ -696,13 +703,13 @@ function installUpdate() {
   if (why) return setUpd({ state: 'installfail', error: why });
   setUpd({ state: 'installing' });
   const dmg = dmgFile();
-  quitEntirely(() => updates.install({ dmg, bundle, logFile: path.join(p.logs, 'update.log') }));
+  quitEntirely(() => updates.install({ dmg, bundle: bundle!, logFile: path.join(p.logs, 'update.log') }));
 }
 
 ipcMain.handle('vm-hello', () => stack.vmState());
 ipcMain.handle('vm-save', saveVm);
 ipcMain.handle('upd-hello', () => updSnap());
-ipcMain.on('upd', (_e, action) => {
+ipcMain.on('upd', (_e, action: string) => {
   if (action === 'install' && ['available', 'dlfail', 'sumfail'].includes(upd.state)) downloadUpdate();
   else if (action === 'cancel') updAbort?.abort();
   else if (action === 'restart' && upd.state === 'ready') installUpdate();
@@ -720,28 +727,28 @@ ipcMain.handle('hello', (e) => {
   return snapshot();
 });
 // the error states' buttons, only from our own pages (file:), never from the studio's web page
-ipcMain.on('act', (e, name) => {
+ipcMain.on('act', (e, name: string) => {
   if (!e.senderFrame?.url.startsWith('file:') || quitting) return;
   const logs = () => fs.mkdirSync(p.logs, { recursive: true });
-  ({
+  (<Record<string, () => unknown>>{
     restart: restartStack,
     quit: () => askQuit('menu'),
     reload: reloadStudio,
     'restart-runner': restartRunner,
     'log-folder': () => (logs(), fs.appendFileSync(logFile, ''), shell.showItemInFolder(logFile)),
-    'runner-log': () => runnerIssue && (logs(), fs.appendFileSync(runners.logOf(runnerIssue.env), ''), shell.openPath(runners.logOf(runnerIssue.env))),
+    'runner-log': () => runnerIssue && (logs(), fs.appendFileSync(runners.logOf(runnerIssue.env), ''), shell.openPath(runners.logOf(runnerIssue!.env))),
     'open-storage': () => shell.openExternal('x-apple.systempreferences:com.apple.settings.Storage'),
   })[name]?.();
 });
 // the studio page's spelling items: only from the studio window, only a word
-const fromStudio = (e, word) => studioWin && !studioWin.isDestroyed() && e.sender === studioWin.webContents && isWord(word);
-ipcMain.on('replace-misspelling', (e, word) => fromStudio(e, word) && e.sender.replaceMisspelling(word));
-ipcMain.on('add-to-dictionary', (e, word) => fromStudio(e, word) && e.sender.session.addWordToSpellCheckerDictionary(word));
-ipcMain.on('answer', (e, kind, value) => e.senderFrame?.url.startsWith('file:') && runner?.answer(kind, value)); // our pages only
+const fromStudio = (e: IpcMainEvent, word: unknown): word is string => !!studioWin && !studioWin.isDestroyed() && e.sender === studioWin.webContents && isWord(word);
+ipcMain.on('replace-misspelling', (e, word: unknown) => fromStudio(e, word) && e.sender.replaceMisspelling(word));
+ipcMain.on('add-to-dictionary', (e, word: unknown) => fromStudio(e, word) && e.sender.session.addWordToSpellCheckerDictionary(word));
+ipcMain.on('answer', (e, kind: string, value: unknown) => e.senderFrame?.url.startsWith('file:') && runner?.answer(kind, value)); // our pages only
 ipcMain.on('retry', () => phase === 'failed' && startUp());
 ipcMain.on('show-log', () => (fs.mkdirSync(p.logs, { recursive: true }), fs.appendFileSync(logFile, ''), shell.openPath(logFile)));
-ipcMain.handle('choose-folder', async (e, current) => {
-  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+ipcMain.handle('choose-folder', async (e, current: string | undefined) => {
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender)!, {
     defaultPath: current?.replace(/^~/, app.getPath('home')),
     properties: ['openDirectory', 'createDirectory'],
     buttonLabel: 'Choose',
@@ -750,11 +757,11 @@ ipcMain.handle('choose-folder', async (e, current) => {
 });
 // the studio page's model folders (plan 40 P5): its Browse… (a folder for a path field, written ~/…) and Show / Open in
 // Finder (shown, never opened or run), only from the studio window, only a checked path that exists
-const isStudio = (e) => studioWin && !studioWin.isDestroyed() && e.sender === studioWin.webContents;
-ipcMain.handle('studio-choose-folder', async (e, current) => {
+const isStudio = (e: IpcMainInvokeEvent) => studioWin && !studioWin.isDestroyed() && e.sender === studioWin.webContents;
+ipcMain.handle('studio-choose-folder', async (e, current: unknown) => {
   if (!isStudio(e)) return null;
   const home = app.getPath('home');
-  const r = await dialog.showOpenDialog(studioWin, {
+  const r = await dialog.showOpenDialog(studioWin!, {
     defaultPath: localPath(current, home) ?? undefined,
     properties: ['openDirectory', 'createDirectory'],
     buttonLabel: 'Choose',
@@ -762,7 +769,7 @@ ipcMain.handle('studio-choose-folder', async (e, current) => {
   return r.canceled ? null : tilde(r.filePaths[0], home);
 });
 // ponytail: any existing local path the page names is shown; the host's folder list lives in studio, not here
-ipcMain.handle('studio-reveal', (e, p) => {
+ipcMain.handle('studio-reveal', (e, p: unknown) => {
   const abs = isStudio(e) && localPath(p, app.getPath('home'));
   if (!abs || !fs.existsSync(abs)) return false;
   shell.showItemInFolder(abs);
@@ -779,7 +786,7 @@ app.on('before-quit', (e) => {
 });
 
 // the end-to-end run's hook (Playwright's _electron evaluates in this process): the menu-bar menu and the state
-if (process.env.HELMSTUDIO_TEST === '1') global.helmTest = { menu: () => trayMenu, title: () => tray?.getTitle(), state: () => ({ phase, mode, status, upd: updSnap(), studioIssue, runnerIssue }) };
+if (process.env.HELMSTUDIO_TEST === '1') (globalThis as Record<string, unknown>).helmTest = { menu: () => trayMenu, title: () => tray?.getTitle(), state: () => ({ phase, mode, status, upd: updSnap(), studioIssue, runnerIssue }) };
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(
@@ -813,7 +820,7 @@ app.whenReady().then(() => {
   setTimeout(checkLoop, 20000);
   setInterval(checkDisk, 10 * 60 * 1000);
   // 2h: "mlx runner restarting in 8 s" counts down
-  setInterval(() => Object.values(runners.state()).some((x) => x?.wait != null) && refresh(), 1000);
+  setInterval(() => Object.values(runners.state()).some((x) => typeof x === 'object' && 'wait' in x) && refresh(), 1000);
   startUp();
   setTimeout(checkUpdates, 5000);
   setInterval(checkUpdates, 24 * 3600 * 1000);

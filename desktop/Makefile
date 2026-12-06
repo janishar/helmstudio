@@ -1,6 +1,7 @@
 # helmstudio for Mac (docs/plan/31-mac-app.md): an Electron shell plus what it ships under Contents/Resources.
 # Versions are owned by docs/plan/14-dependencies.md; the downloads are checked against their releases' sha256 files.
-#   make test lint    the step runner's unit tests (commands faked) and the syntax checks
+#   make out          the TypeScript in src/ built to out/ (esbuild; out/main.js is what Electron runs)
+#   make test lint    the step runner's unit tests (commands faked) and the type check (tsc --noEmit)
 #   make app          dist.noindex/helmstudio.app (ad-hoc signed; limactl, as helmstudio-vm, with the virtualization entitlement;
 #                     the docker CLI and compose bundled; the images are pulled on first open, tagged with the version)
 #   make dmg          dist.noindex/helmstudio.dmg
@@ -33,14 +34,30 @@ node_modules: package-lock.json
 	node node_modules/electron/install.js   # the Electron binary (npm may skip install scripts)
 	touch node_modules
 
-test: node_modules
-	node --test test/
+ESBUILD := node_modules/.bin/esbuild
+NODE_TARGET := --platform=node --format=cjs --target=node24 --external:electron --log-level=warning
+SRC := $(wildcard src/*.ts src/ui/*.ts src/ui/*.html src/ui/*.css) src/install-update.sh
 
-lint:
-	@for f in src/*.js src/ui/*.js test/*.js; do node --check $$f || exit 1; done
+# out/ sits beside src/, so the paths from __dirname (../assets, ../stack.json, ../build/Resources) are as they were.
+# main and the preloads are bundled for Electron's Node (stack.json is read at run time, as before); the pages for
+# the browser, each on its own
+out: node_modules $(SRC)
+	rm -rf out
+	$(ESBUILD) src/main.ts src/ui/preload.ts src/ui/studio-preload.ts --bundle $(NODE_TARGET) --external:../stack.json --outbase=src --outdir=out
+	$(ESBUILD) src/ui/setup.ts src/ui/settings.ts src/ui/update.ts --bundle --format=iife --target=chrome140 --log-level=warning --outdir=out/ui
+	cp src/install-update.sh out/
+	cp src/ui/*.html src/ui/*.css out/ui/
+
+# the tests run built (build/test, each with what it imports; never in out/, which the app ships)
+test: out
+	$(ESBUILD) test/*.test.ts --bundle $(NODE_TARGET) --outdir=build/test
+	node --test build/test/
+
+lint: node_modules
+	@node_modules/.bin/tsc -p .
 	@node -e 'JSON.parse(require("fs").readFileSync("stack.json"))'
 	@plutil -lint -s limactl.entitlements
-	@! grep -nE "shell: *true|execSync|exec\(\`|child_process'\)\.exec\b" src/*.js || { echo "commands run with an argument list, never a shell"; exit 1; }
+	@! grep -nE "shell: *true|execSync|exec\(\`|child_process'\)\.exec\b|\{[^}]*\bexec\b[^}]*\} from 'node:child_process'" src/*.ts || { echo "commands run with an argument list, never a shell"; exit 1; }
 	@echo lint ok
 
 # ---------- downloads (each in its own folder; verified before use)
@@ -103,12 +120,12 @@ resources: $(DL)/colima/colima-Darwin-arm64 $(DL)/lima/lima-$(LIMA_VERSION)-Darw
 
 # ---------- the app: Electron's own bundle, renamed, our code in Resources/app
 
-app: node_modules resources
+app: out resources
 	rm -rf $(APP) && mkdir -p dist.noindex
 	ditto node_modules/electron/dist/Electron.app $(APP)
 	rm -f $(APP)/Contents/Resources/default_app.asar
 	mkdir -p $(APP)/Contents/Resources/app
-	cp -R package.json stack.json src assets $(APP)/Contents/Resources/app/
+	cp -R package.json stack.json out assets $(APP)/Contents/Resources/app/
 	ditto $(RES) $(APP)/Contents/Resources
 	cp assets/icon.icns $(APP)/Contents/Resources/electron.icns
 	# helm names in Activity Monitor: the executable and the helpers renamed (Electron finds its helpers as
@@ -143,8 +160,8 @@ dmg: app
 	hdiutil create -volname helmstudio -srcfolder build/dmg -ov -format UDZO dist.noindex/helmstudio.dmg
 	rm -rf build/dmg
 
-run: node_modules
+run: out
 	node_modules/.bin/electron .
 
 clean:
-	rm -rf build dist.noindex
+	rm -rf build dist.noindex out

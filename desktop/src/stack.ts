@@ -2,15 +2,18 @@
 // from GitHub's registry and Docker Hub, with the bundled docker CLI), the secrets (a bundled .tools/make-secrets), the admin account, the runners (bundled uv,
 // one venv per env) and the stack (compose in the VM). Everything the app writes lives under its home folder
 // (~/Library/Application Support/helmstudio); the bundled files (Resources) are only read.
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const net = require('node:net');
-const { spawn } = require('node:child_process');
-const { exec } = require('./steps');
-const rules = require('./rules');
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import net from 'node:net';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { exec } from './steps';
+import * as rules from './rules';
+import type { AskData, Cfg, Ctx, Exec, Settings, Step, TitledError, VenvCfg, Vm, VmState, RunnerCfg } from './types';
 
-function layout(home, res) {
+export type Paths = ReturnType<typeof layout>;
+
+function layout(home: string, res: string) {
   // Lima's sockets (…/_lima/colima-<profile>/ssh.sock.<16 digits>) must stay under 104 characters: under
   // "Application Support" they are 110 for an 11-letter user name, so the VM lives in a short folder in the home
   // (not ~/.helmstudio: the reference app keeps its data there)
@@ -33,14 +36,14 @@ function layout(home, res) {
   };
 }
 
-const tilde = (p) => (p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p);
+const tilde = (p: string) => (p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p);
 
-function loadSettings(p) {
+function loadSettings(p: Paths): Settings {
   let s = {};
   try {
     s = JSON.parse(fs.readFileSync(p.settings, 'utf8'));
   } catch {}
-  const settings = { keepRunning: true, ...s };
+  const settings = { keepRunning: true, ...s } as Settings;
   Object.defineProperty(settings, 'save', {
     value: () => {
       fs.mkdirSync(p.home, { recursive: true });
@@ -51,7 +54,7 @@ function loadSettings(p) {
 }
 
 // An app opened from Finder gets a bare PATH: the bundled tools first (colima, docker, uv, helm), then the usual folders
-function envs(p, cfg) {
+function envs(p: Paths, cfg: Cfg) {
   const PATH = [
     path.join(p.res, 'vm', 'bin'),
     path.join(p.res, 'bin'),
@@ -70,7 +73,7 @@ function envs(p, cfg) {
 }
 
 // the VM's Docker uses its own config folder; docker compose is the bundled plugin (Resources/docker/cli-plugins)
-function dockerConfig(p) {
+function dockerConfig(p: Paths) {
   fs.mkdirSync(p.dockerConfig, { recursive: true });
   const link = path.join(p.dockerConfig, 'cli-plugins');
   fs.rmSync(link, { force: true }); // an older app linked the user's ~/.docker/cli-plugins
@@ -79,7 +82,7 @@ function dockerConfig(p) {
 
 // HELMSTUDIO_LOCAL_IMAGES=1 (developers, unreleased builds): make prod's images (helmstudio/<svc>:prod) copied from
 // this Mac's Docker into the VM, instead of the released ones pulled from GitHub's registry
-function imagesCfg(cfg, local = process.env.HELMSTUDIO_LOCAL_IMAGES === '1') {
+function imagesCfg(cfg: Cfg, local = process.env.HELMSTUDIO_LOCAL_IMAGES === '1'): Cfg {
   if (!local) return cfg;
   const pre = cfg.composeEnv.IMAGE_PREFIX;
   const images = cfg.images.map((i) => (i.startsWith(pre) ? `helmstudio/${i.slice(pre.length).split(':')[0]}:prod` : i));
@@ -87,21 +90,26 @@ function imagesCfg(cfg, local = process.env.HELMSTUDIO_LOCAL_IMAGES === '1') {
 }
 
 // first open, the first open of a new version (none recorded before 0.1.0-alpha.2), or a plain start
-const openMode = (settings, version) => (!settings.installed ? 'first' : settings.version !== version ? 'update' : 'start');
+const openMode = (settings: Pick<Settings, 'installed' | 'version'>, version: string) => (!settings.installed ? 'first' : settings.version !== version ? 'update' : 'start');
 
-function validateAdmin(a) {
+interface Admin {
+  email?: string;
+  password?: string;
+  repeat?: string;
+}
+function validateAdmin(a: Admin | null | undefined): string | null {
   if (!/^[^\s@']+@[^\s@']+\.[^\s@']+$/.test(a?.email || '')) return 'Enter an email address.';
-  if ((a.password || '').length < 12) return 'The password needs at least 12 characters.';
-  if (a.password !== a.repeat) return 'The passwords differ.';
-  if (/['\n\r]/.test(a.password)) return 'The password cannot contain a quote or a line break.';
+  if ((a!.password || '').length < 12) return 'The password needs at least 12 characters.';
+  if (a!.password !== a!.repeat) return 'The passwords differ.';
+  if (/['\n\r]/.test(a!.password!)) return 'The password cannot contain a quote or a line break.';
   return null;
 }
 
-const gb = (n) => (n / 1e9).toFixed(1);
+const gb = (n: number) => (n / 1e9).toFixed(1);
 
 // 2e: the lowest free space of these folders' disks, in GB, and that disk's name ("Macintosh HD", "T9")
-function freeDisk(dirs) {
-  let low = null;
+function freeDisk(dirs: string[]) {
+  let low: { free: number; name: string } | null = null;
   for (const dir of dirs) {
     let st;
     try {
@@ -116,7 +124,7 @@ function freeDisk(dirs) {
 }
 
 // the boot volume is the /Volumes entry that points at /
-function volumeName(dir) {
+function volumeName(dir: string) {
   const m = /^\/Volumes\/([^/]+)/.exec(dir);
   if (m) return m[1];
   try {
@@ -129,13 +137,13 @@ function volumeName(dir) {
 // 2c: who holds a host port: null when it is free (on 127.0.0.1 and on every address), else the app's name from lsof
 // (null when lsof cannot see it: another user's) and whether it is ours (our VM's port forwarder or our runners: the
 // command runs from one of `mine`)
-const bindable = (host, port) =>
-  new Promise((resolve) => {
+const bindable = (host: string, port: number) =>
+  new Promise<boolean>((resolve) => {
     const s = net.createServer();
     s.once('error', () => resolve(false));
     s.listen(port, host, () => s.close(() => resolve(true)));
   });
-async function portHolder(port, mine) {
+async function portHolder(port: number, mine: string[]): Promise<rules.Holder> {
   if ((await bindable('127.0.0.1', port)) && (await bindable('0.0.0.0', port))) return null;
   const h = rules.lsofHolder(await exec('/usr/sbin/lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fpc']).catch(() => ''));
   const cmd = h ? await exec('/bin/ps', ['-p', `${h.pid}`, '-o', 'command=']).catch(() => '') : '';
@@ -143,7 +151,7 @@ async function portHolder(port, mine) {
 }
 
 // the last n lines of a log file (its last 16 KB)
-function tailOf(file, n) {
+function tailOf(file: string, n: number): string[] {
   try {
     const fd = fs.openSync(file, 'r');
     const size = fs.fstatSync(fd).size;
@@ -157,20 +165,26 @@ function tailOf(file, n) {
 }
 
 // "38 of 112 MB", "1.2 of 2.0 GB"; with no first number only the total ("112 MB")
-function sizeOf(n, total) {
+function sizeOf(n: number | null, total: number) {
   const [d, unit, digits] = total >= 1e9 ? [1e9, 'GB', 1] : [1e6, 'MB', 0];
-  const f = (x) => (x / d).toFixed(digits);
+  const f = (x: number) => (x / d).toFixed(digits);
   return n == null ? `${f(total)} ${unit}` : `${f(n)} of ${f(total)} ${unit}`;
 }
 
 // docker's sizes ("2.205GB", "512.3MB", "0B") to bytes
-function bytesOf(s) {
+function bytesOf(s: string | undefined) {
   const m = /^([\d.]+)\s*([kKMGT]?)B$/.exec(s || '');
-  return m ? Number(m[1]) * { '': 1, k: 1e3, K: 1e3, M: 1e6, G: 1e9, T: 1e12 }[m[2]] : 0;
+  return m ? Number(m[1]) * ({ '': 1, k: 1e3, K: 1e3, M: 1e6, G: 1e9, T: 1e12 } as Record<string, number>)[m[2]] : 0;
 }
 
 // the layers for linux/arm64 from `docker manifest inspect -v` (one manifest, or a list per platform)
-function layers(m) {
+// `docker manifest inspect -v`'s entries (only what is read)
+interface ManifestEntry {
+  Descriptor?: { platform?: { architecture?: string; os?: string } };
+  OCIManifest?: { layers?: { digest: string; size: number }[] };
+  SchemaV2Manifest?: { layers?: { digest: string; size: number }[] };
+}
+function layers(m: ManifestEntry | ManifestEntry[] | null) {
   const list = Array.isArray(m) ? m : m ? [m] : [];
   const one = list.length === 1 ? list[0] : list.find((x) => x.Descriptor?.platform?.architecture === 'arm64' && x.Descriptor?.platform?.os === 'linux');
   return (one?.OCIManifest || one?.SchemaV2Manifest)?.layers || [];
@@ -178,21 +192,29 @@ function layers(m) {
 
 // image refs ("repo:tag") to remove after an update: ours by name (the registry prefix, or helmstudio/ from a
 // developer build), never one in `keep` (the images this version runs), never a third-party or untagged one
-function oldImages(refs, keep, prefix) {
+function oldImages(refs: string[], keep: string[], prefix: string) {
   const k = new Set(keep);
   return refs.map((r) => r.trim()).filter((r) => r && !r.endsWith(':<none>') && (r.startsWith(prefix) || r.startsWith('helmstudio/')) && !k.has(r));
 }
 
 // `host` is this Mac's cores and memory, and optionally its free disk (tests pass a fixed one, so a small CI Mac
 // gives the same limits)
-function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpus().length, totalGB: os.totalmem() / 2 ** 30 } }) {
+// what the steps need of the runners (the fake mode passes its own)
+export type RunnersApi = Pick<Runners, 'start' | 'stop' | 'waitReady'>;
+interface Host {
+  cores: number;
+  totalGB: number;
+  freeGB?: number | null;
+}
+
+function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpus().length, totalGB: os.totalmem() / 2 ** 30 } }: { p: Paths; cfg: Cfg; settings: Settings; runners: RunnersApi; host?: Host }) {
   const cfg = imagesCfg(shipped);
   // the VM's size: stack.json's (the defaults, the disk's floor), the user's settings.vm over it
   const baseVm = { ...shipped.vm };
-  const setVm = (vm) => (shipped.vm = cfg.vm = rules.vmOf(baseVm, vm));
+  const setVm = (vm: Partial<Vm> | undefined) => (shipped.vm = cfg.vm = rules.vmOf(baseVm, vm));
   setVm(settings.vm);
   let e = envs(p, cfg); // made again when a port changes (2c)
-  const compose = (args) => [
+  const compose = (args: string[]) => [
     'compose',
     '-p',
     cfg.project,
@@ -200,7 +222,7 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
     ...args,
   ];
 
-  const vm = async (c) => {
+  const vm = async (c: Ctx) => {
     dockerConfig(p);
     const up = await c.run(p.colima, ['status', '--profile', cfg.profile], { env: e.vm, quiet: true }).then(
       () => true,
@@ -211,7 +233,7 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
   };
 
   // copies the shipped stack files (never the secrets or auth_service/.env) and makes the missing secrets
-  const secrets = async (c) => {
+  const secrets = async (c: Ctx) => {
     fs.cpSync(path.join(p.res, 'stack'), p.stack, { recursive: true });
     await c.run('/bin/sh', [path.join(p.stack, '.tools', 'make-secrets')], {
       env: { ...e.base, NATS_HOST_PORT: `${cfg.natsPort}`, HELM_SECRETS: cfg.composeEnv.HELM_SECRETS },
@@ -220,7 +242,7 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
 
   // 2c: before the services and the runners start, every host port they use is free or ours; one another app holds
   // asks for another (saved in settings.ports: the stack, the runners and the studio's address follow it)
-  const checkPorts = async (c) => {
+  const checkPorts = async (c: Ctx) => {
     const mine = [p.vm, p.venvs, p.res, p.home];
     for (;;) {
       const clash = await rules.portClash(rules.hostPorts(cfg), (n) => portHolder(n, mine));
@@ -244,7 +266,7 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
   };
 
   // extra: compose up's flags (a restart recreates the containers)
-  const services = async (c, extra = []) => {
+  const services = async (c: Ctx, extra: string[] = []) => {
     dockerConfig(p);
     await checkPorts(c);
     await secrets(c);
@@ -263,43 +285,44 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
 
   // 2d: the models folder's drive is unplugged: Continue starts with what is there, Choose folder… picks another, and
   // the start goes on by itself when the drive is back
-  const checkDrive = async (c) => {
+  const checkDrive = async (c: Ctx) => {
     const gone = () => rules.missingVolume(settings.modelsDir, fs.existsSync);
     for (let volume = gone(); volume; volume = gone()) {
       c.log(`the models folder ${settings.modelsDir} is on ${volume}, not connected`);
-      const a = await c.ask('drive', { volume, dir: settings.modelsDir }, () => !gone());
-      if (typeof a?.dir !== 'string' || !path.isAbsolute(tilde(a.dir))) return; // Continue, or the drive is back
-      settings.modelsDir = tilde(a.dir);
+      const a = await c.ask<{ dir?: unknown } | string>('drive', { volume, dir: settings.modelsDir }, () => !gone());
+      const dir = typeof a === 'object' ? a?.dir : undefined;
+      if (typeof dir !== 'string' || !path.isAbsolute(tilde(dir))) return; // Continue, or the drive is back
+      settings.modelsDir = tilde(dir);
       settings.save();
     }
   };
 
   // 2e: at every start, the system disk and the models folder's disk
-  const checkDisk = async (c) => {
+  const checkDisk = async (c: Ctx) => {
     const d = freeDisk([p.home, settings.modelsDir || cfg.defaultModelsDir]);
     const rule = d ? rules.diskRule(d.free, settings.diskWarnedAt, Date.now()) : 'ok';
     if (rule === 'stop')
-      throw Object.assign(new Error(`About ${cfg.minFreeGB} GB of free disk is needed; ${d.free.toFixed(0)} GB is free.`), { title: 'Check this Mac failed' });
+      throw Object.assign(new Error(`About ${cfg.minFreeGB} GB of free disk is needed; ${d!.free.toFixed(0)} GB is free.`), { title: 'Check this Mac failed' });
     if (rule !== 'warn') return;
     settings.diskWarnedAt = Date.now();
     settings.save();
-    await c.ask('disk', { free: Math.floor(d.free), disk: d.name });
+    await c.ask('disk', { free: Math.floor(d!.free), disk: d!.name });
   };
 
-  const startRunners = async (c) => {
+  const startRunners = async (c: Ctx) => {
     await checkDrive(c);
     await runners.start();
     await runners.waitReady(c.signal);
   };
 
   // the developer path (HELMSTUDIO_LOCAL_IMAGES=1): docker save on this Mac | docker load in the VM
-  const copyImages = async (c, inspect) => {
-    const todo = [];
+  const copyImages = async (c: Ctx, inspect: (img: string, env: NodeJS.ProcessEnv) => Promise<string[]>) => {
+    const todo: { img: string; size: number }[] = [];
     for (const img of cfg.images) {
       const [id, size] = await inspect(img, e.host).catch(() => {
         throw new Error(`${img} is not in Docker on this Mac. Build the images first (make prod).`);
       });
-      const [vmId] = await inspect(img, e.docker).catch(() => []);
+      const [vmId] = await inspect(img, e.docker).catch((): string[] => []);
       if (vmId !== id) todo.push({ img, size: Number(size) });
     }
     const total = todo.reduce((n, t) => n + t.size, 0);
@@ -309,25 +332,25 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
       await c.pipe(
         { cmd: 'docker', args: ['save', t.img], env: e.host },
         { cmd: 'docker', args: ['load'], env: e.docker },
-        { onBytes: (n) => c.progress(Math.min((done += n) / total, 1), `${gb(Math.min(done, total))} of ${gb(total)} GB`) },
+        { onBytes: (n: number) => c.progress(Math.min((done += n) / total, 1), `${gb(Math.min(done, total))} of ${gb(total)} GB`) },
       );
     }
     c.detail(total ? `${gb(total)} GB` : 'up to date');
   };
 
-  const inspect = (c, img, env) =>
+  const inspect = (c: Ctx, img: string, env: NodeJS.ProcessEnv) =>
     c.run('docker', ['image', 'inspect', '-f', '{{.Id}} {{.Size}}', img], { env, quiet: true }).then((o) => o.trim().split(' '));
 
   // docker pull with byte progress: each layer's size from the registry (docker manifest inspect -v), counted when
   // docker says that layer is done (its 12-letter id is the start of its digest); without sizes, by layer count
   // first open labels the sizes: "0.4 of 0.6 GB download · 2.5 GB on disk" (on disk: stack.json's estimate while
   // pulling, then the pulled images' own sizes); an update shows the download only
-  const images = async (c, first) => {
+  const images = async (c: Ctx, first?: boolean) => {
     if (cfg.local) return copyImages(c, (img, env) => inspect(c, img, env));
     const disk = first ? ` · ${cfg.imagesDiskGB} GB on disk` : '';
-    const todo = [];
+    const todo: string[] = [];
     for (const img of cfg.images) if (!(await inspect(c, img, e.docker).catch(() => null))) todo.push(img);
-    const sizes = new Map();
+    const sizes = new Map<string, number>();
     for (const img of todo) {
       const m = await c.run('docker', ['manifest', 'inspect', '-v', img], { env: e.docker, quiet: true }).then((o) => JSON.parse(o)).catch(() => null);
       for (const l of layers(m)) sizes.set(l.digest.replace(/^sha256:/, '').slice(0, 12), l.size);
@@ -337,11 +360,11 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
     let pulled = 0; // without sizes: the pulled images' sizes, for the detail
     const counted = new Set();
     for (const [i, img] of todo.entries()) {
-      const seen = new Map(); // layer id -> done, for the count when there are no sizes
+      const seen = new Map<string, boolean>(); // layer id -> done, for the count when there are no sizes
       if (!total) c.progress(i / todo.length, `${i + 1} of ${todo.length} images`);
       await c.run('docker', ['pull', img], {
         env: e.docker,
-        onLine: (l) => {
+        onLine: (l: string) => {
           const m = /^(\w{12}): (.*)/.exec(l);
           if (!m) return;
           const done = /Pull complete|Already exists/.test(m[2]);
@@ -366,9 +389,9 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
   const imagesHint = cfg.local ? undefined : 'The images could not be downloaded. The internet is needed for this step.';
 
   // the runner code from Resources and one venv per env (uv sync); asks for the models folder the first time
-  const setupRunners = async (c) => {
+  const setupRunners = async (c: Ctx) => {
     if (!settings.modelsDir) {
-      const dir = tilde(await c.ask('models', { dir: cfg.defaultModelsDir }));
+      const dir = tilde(await c.ask<string>('models', { dir: cfg.defaultModelsDir }));
       fs.mkdirSync(dir, { recursive: true });
       settings.modelsDir = dir;
       settings.save();
@@ -383,7 +406,7 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
     }
     c.detail('');
   };
-  const syncVenv = (v, run) =>
+  const syncVenv = (v: VenvCfg, run: Exec) =>
     run(
       p.uv,
       ['sync', '--frozen', '--no-dev', '--managed-python', '--project', path.join(p.runner, v.project), ...v.extras.flatMap((x) => ['--extra', x])],
@@ -392,7 +415,7 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
 
   // after an update, once the new version runs: our images not in use any more (an older tag, or the helmstudio/*
   // ones a developer build loaded), then the dangling layers
-  const removeOld = async (c) => {
+  const removeOld = async (c: Ctx) => {
     const df = () =>
       c.run('docker', ['system', 'df', '--format', '{{.Type}} {{.Size}}'], { env: e.docker, quiet: true }).then(
         (o) => bytesOf(/^Images (\S+)/m.exec(o)?.[1]),
@@ -401,14 +424,14 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
     const before = await df();
     const refs = await c.run('docker', ['image', 'ls', '--format', '{{.Repository}}:{{.Tag}}'], { env: e.docker, quiet: true });
     for (const ref of oldImages(refs.split('\n'), [...shipped.images, ...cfg.images], shipped.composeEnv.IMAGE_PREFIX)) {
-      await c.run('docker', ['image', 'rm', ref], { env: e.docker }).catch((err) => c.log(`kept ${ref}: ${err.message}`));
+      await c.run('docker', ['image', 'rm', ref], { env: e.docker }).catch((err: Error) => c.log(`kept ${ref}: ${err.message}`));
     }
     await c.run('docker', ['image', 'prune', '-f'], { env: e.docker });
     const freed = Math.max(before - (await df()), 0);
     c.detail(freed ? `${sizeOf(null, freed)} freed` : '');
   };
 
-  const first = [
+  const first: Step[] = [
     {
       id: 'check',
       title: 'Check this Mac',
@@ -433,9 +456,9 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
         await secrets(c);
         const envFile = path.join(p.stack, 'auth_service', '.env'); // compose's env_file for auth (../auth_service/.env)
         if (fs.existsSync(envFile) && /^ADMIN_EMAIL=/m.test(fs.readFileSync(envFile, 'utf8'))) return;
-        let error = null;
+        let error: string | null = null;
         for (;;) {
-          const a = await c.ask('admin', { error });
+          const a = await c.ask<Admin>('admin', { error });
           error = validateAdmin(a);
           if (!error) {
             fs.mkdirSync(path.dirname(envFile), { recursive: true });
@@ -463,7 +486,7 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
     },
   ];
 
-  const every = [
+  const every: Step[] = [
     { id: 'vm', title: 'VM', hint: 'The VM did not start.', run: async (c) => (await checkDisk(c), await vm(c)) },
     { id: 'services', title: 'Services', hint: 'The services did not start.', run: services },
     { id: 'runners', title: 'Runners', hint: 'The runners did not start.', run: startRunners },
@@ -471,7 +494,7 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
 
   // the first open of a new version: its images (before the services), its runner code and packages, and once it
   // all runs, the old images; a failure before that keeps them
-  const update = [
+  const update: Step[] = [
     every[0],
     { id: 'images', title: 'Update the images', hint: imagesHint, run: images },
     every[1],
@@ -480,7 +503,7 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
   ];
 
   // 2a's Restart and the menu's Restart stack: the services recreated (data stays in the volumes), the runners again
-  const restart = [
+  const restart: Step[] = [
     every[0],
     { ...every[1], run: (c) => services(c, ['--force-recreate']) },
     { ...every[2], run: async (c) => (await runners.stop(), await startRunners(c)) },
@@ -488,7 +511,7 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
 
   // the settings window's Restart now: the runners and the stack stopped (data stays), the VM stopped and started with
   // the new size (Colima applies it on start; never deleted), then the stack and the runners again
-  const resize = [
+  const resize: Step[] = [
     {
       ...every[0],
       run: async (c) => {
@@ -506,7 +529,7 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
   // the settings window's Virtual machine section: the VM's size now, stack.json's, and what this Mac allows (the
   // current disk from Colima's own config, colima.yaml: it can only grow)
   const vmLimits = () => {
-    let current = null;
+    let current: number | null = null;
     try {
       current = Number(/^disk:\s*(\d+)/m.exec(fs.readFileSync(path.join(p.vm, cfg.profile, 'colima.yaml'), 'utf8'))?.[1]) || null;
     } catch {}
@@ -517,15 +540,15 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
     } catch {}
     return rules.vmLimits({ cores: host.cores, totalGB: host.totalGB, freeGB, currentDiskGB: current, base: baseVm });
   };
-  const vmState = () => ({ vm: cfg.vm, defaults: baseVm, limits: vmLimits() });
+  const vmState = (): VmState => ({ vm: cfg.vm, defaults: baseVm, limits: vmLimits() });
   // Save: checked, kept in settings.vm and used from the next VM start (Restart now runs `resize`; Later waits)
-  const saveVm = (vm) => {
-    const v = vm && Object.fromEntries(['cpus', 'memoryGB', 'diskGB'].map((k) => [k, Number(vm[k])]));
+  const saveVm = (vm: Record<string, unknown> | null | undefined): string | null => {
+    const v = vm && (Object.fromEntries(['cpus', 'memoryGB', 'diskGB'].map((k) => [k, Number(vm[k])])) as unknown as Vm);
     const error = rules.checkVm(v, vmLimits());
     if (error) return error;
-    settings.vm = v;
+    settings.vm = v!;
     settings.save();
-    setVm(v);
+    setVm(v!);
     return null;
   };
 
@@ -533,14 +556,14 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
   const vmUp = () => exec(p.colima, ['status', '--profile', cfg.profile], { env: e.vm }).then(() => true, () => false);
 
   // Quit: the runners, the stack (data stays) and the VM
-  const stopAll = async (run) => {
+  const stopAll = async (run: Exec) => {
     await runners.stop();
     await run('docker', compose(['down']), { env: e.compose, cwd: p.stack }).catch(() => {});
     await run(p.colima, ['stop', '--profile', cfg.profile], { env: e.vm }).catch(() => {});
   };
 
   // 2b's Restart runner for one that didn't start: its venv set up again first
-  const setupVenv = (name, run) => syncVenv(cfg.venvs.find((v) => v.name === name), run);
+  const setupVenv = (name: string, run: Exec) => syncVenv(cfg.venvs.find((v) => v.name === name)!, run);
 
   return { first, every, update, restart, resize, vmState, saveVm, stopAll, vmUp, setupVenv, freeDisk: () => freeDisk([p.home, settings.modelsDir || cfg.defaultModelsDir]) };
 }
@@ -548,7 +571,7 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
 // Activity Monitor names a process after its binary, and the venv's python is a symlink to uv's python3.14: so the
 // runners run a hard link (a copy across volumes) of that binary named helmstudio-runner, refreshed when uv's python
 // changes. Python finds the venv by the pyvenv.cfg beside its bin folder, whatever the name
-function runnerExe(bin) {
+function runnerExe(bin: string) {
   const real = fs.realpathSync(path.join(bin, 'python'));
   const exe = path.join(bin, 'helmstudio-runner');
   const a = fs.statSync(real);
@@ -570,29 +593,55 @@ function runnerExe(bin) {
 // until 5 stops in 10 minutes; then, or when it cannot be spawned, it waits for Restart runner (`issues`). Their pids
 // go to runners.json, so a start after the app was killed or crashed first stops the runners it left behind (else
 // they hold the health ports, unstoppable). backoff: the tests' shorter waits
+// a runner given up (2b): keeps stopping or didn't start; shown once its window opened
+export interface GivenUp {
+  kind: 'keeps' | 'nostart';
+  cause: string | null;
+  lines: string[];
+  shown?: boolean;
+}
+// per env: running, waiting to restart (ms), given up, or down (stopping, or starting)
+export type RunnerState = 'run' | 'down' | { wait: number } | GivenUp;
+
 class Runners {
-  constructor({ p, cfg, settings, onChange = () => {}, backoff = rules.backoff }) {
-    Object.assign(this, { p, cfg, settings, onChange, backoff, procs: {}, stopping: false, pidFile: path.join(p.home, 'runners.json') });
-    this.reset();
+  p: Paths;
+  cfg: Cfg;
+  settings: Settings;
+  onChange: () => void;
+  backoff: (n: number) => number;
+  procs: Record<string, ChildProcess> = {};
+  stopping = false;
+  pidFile: string;
+  stops: Record<string, rules.Stop[]> = {};
+  streak: Record<string, number> = {};
+  pending: Record<string, { at: number; timer: NodeJS.Timeout }> = {};
+  issues: Record<string, GivenUp> = {};
+
+  constructor({ p, cfg, settings, onChange = () => {}, backoff = rules.backoff }: { p: Paths; cfg: Cfg; settings: Settings; onChange?: () => void; backoff?: (n: number) => number }) {
+    this.p = p;
+    this.cfg = cfg;
+    this.settings = settings;
+    this.onChange = onChange;
+    this.backoff = backoff;
+    this.pidFile = path.join(p.home, 'runners.json');
   }
 
   // the stop counts, the restarts waiting and the runners given up (a start, Restart runners)
-  reset(env) {
-    for (const k of ['stops', 'streak', 'pending', 'issues']) {
-      if (!this[k]) this[k] = {};
-      for (const e of env ? [env] : Object.keys(this[k])) {
-        if (k === 'pending') clearTimeout(this.pending[e]?.timer);
-        delete this[k][e];
+  reset(env?: string) {
+    for (const m of [this.stops, this.streak, this.pending, this.issues] as Record<string, unknown>[]) {
+      for (const e of env ? [env] : Object.keys(m)) {
+        if (m === this.pending) clearTimeout(this.pending[e]?.timer);
+        delete m[e];
       }
     }
   }
 
-  logOf(env) {
+  logOf(env: string) {
     return path.join(this.p.logs, `runner-${env}.log`);
   }
 
   // the app's own lines in a runner's log (its exits, a spawn error, a setup), so 2b's last lines say what happened
-  note(env, line) {
+  note(env: string, line: string) {
     try {
       fs.mkdirSync(this.p.logs, { recursive: true });
       fs.appendFileSync(this.logOf(env), `${new Date().toISOString()} ${line}\n`);
@@ -600,13 +649,13 @@ class Runners {
   }
 
   // 2b: not restarted again until Restart runner; kind keeps | nostart
-  giveUp(r, kind, cause) {
+  giveUp(r: RunnerCfg, kind: GivenUp['kind'], cause: string | null) {
     this.issues[r.env] = { kind, cause, lines: tailOf(this.logOf(r.env), 4) };
     this.onChange();
   }
 
   // per env: 'run', {wait: ms until its restart}, {kind, cause, lines} (given up) or 'down' (stopping, or starting)
-  state() {
+  state(): Record<string, RunnerState> {
     const now = Date.now();
     return Object.fromEntries(
       this.cfg.runners.map((r) => [
@@ -623,12 +672,12 @@ class Runners {
 
   // the runners a killed app left: only pids whose command is still one of our venvs' runner (a pid can be reused)
   async reap() {
-    let old = {};
+    let old: Record<string, number> = {};
     try {
       old = JSON.parse(fs.readFileSync(this.pidFile, 'utf8'));
     } catch {}
     const mine = new Set(Object.values(this.procs).map((c) => c.pid));
-    const alive = (pid) => {
+    const alive = (pid: number) => {
       try {
         return process.kill(pid, 0);
       } catch {
@@ -651,7 +700,7 @@ class Runners {
   async reapPlugins() {
     if (this.procs.native) return;
     const run = path.join(process.env.HELM_HOME || path.join(os.homedir(), '.helm'), 'run');
-    let files = [];
+    let files: string[] = [];
     try {
       files = fs.readdirSync(run).filter((f) => f.endsWith('.pid'));
     } catch {}
@@ -674,7 +723,7 @@ class Runners {
     }
   }
 
-  env(r) {
+  env(r: RunnerCfg): NodeJS.ProcessEnv {
     const s = path.join(this.p.stack, 'deploy', this.cfg.composeEnv.HELM_SECRETS);
     return {
       ...envs(this.p, this.cfg).base,
@@ -703,13 +752,14 @@ class Runners {
     for (const r of this.cfg.runners) if (!this.procs[r.env]) this.spawn(r);
   }
 
-  spawn(r) {
+  spawn(r: RunnerCfg) {
     fs.mkdirSync(this.p.logs, { recursive: true });
     const bin = path.join(this.p.venvs, r.venv, 'bin');
     let exe;
     try {
       exe = runnerExe(bin);
-    } catch (e) {
+    } catch (err) {
+      const e = err as TitledError;
       this.note(r.env, `spawn runner-${r.env}: ${e.message}`);
       return this.giveUp(r, 'nostart', e.code === 'ENOENT' ? 'Its Python environment is missing.' : e.message);
     }
@@ -739,7 +789,7 @@ class Runners {
     this.onChange();
   }
 
-  stopped(r, how, lived) {
+  stopped(r: RunnerCfg, how: number | string | null, lived: number) {
     const now = Date.now();
     this.note(r.env, `exit ${how}`);
     const s = rules.stopped(this.stops[r.env] || [], now, lived < 5000);
@@ -760,7 +810,7 @@ class Runners {
   }
 
   // 2b's Restart runner: that one's count reset, started now
-  restartOne(env) {
+  restartOne(env: string) {
     const r = this.cfg.runners.find((x) => x.env === env);
     if (!r) return;
     this.reset(env);
@@ -781,7 +831,7 @@ class Runners {
     await Promise.all(
       live.map(
         (ch) =>
-          new Promise((resolve) => {
+          new Promise<void>((resolve) => {
             const t = setTimeout(() => ch.kill('SIGKILL'), 10000);
             ch.once('exit', () => (clearTimeout(t), resolve()));
             ch.kill('SIGTERM');
@@ -806,7 +856,7 @@ class Runners {
     ).then((all) => all.every(Boolean));
   }
 
-  async waitReady(signal, ms = 180000) {
+  async waitReady(signal?: AbortSignal, ms = 180000) {
     const end = Date.now() + ms;
     while (!(await this.healthy())) {
       if (signal?.aborted) throw new Error('cancelled');
@@ -821,4 +871,4 @@ class Runners {
   }
 }
 
-module.exports = { layout, loadSettings, stackSteps, Runners, validateAdmin, envs, imagesCfg, openMode, oldImages, layers, sizeOf, bytesOf, tailOf, freeDisk };
+export { layout, loadSettings, stackSteps, Runners, validateAdmin, envs, imagesCfg, openMode, oldImages, layers, sizeOf, bytesOf, tailOf, freeDisk };

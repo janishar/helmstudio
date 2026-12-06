@@ -160,7 +160,7 @@ helpers `helmstudio Helper (…)`, ships limactl as `helmstudio-vm` (signed with
 execs it for Colima, so the VM row reads "Virtual Machine Service for helmstudio-vm"), and the runners run a hard
 link of uv's python named `helmstudio-runner` in each venv. Only the system `ssh` mux keeps its own name.
 
-**Updates (owner, 2026-11-24; board frames 8–11; branch alpha.2):** `src/update.js` checks GitHub's releases (start,
+**Updates (owner, 2026-11-24; board frames 8–11; branch alpha.2):** `src/update.ts` checks GitHub's releases (start,
 every 24 h, Check for updates…), picks the newest above the app with a `.dmg` and `SHA256SUMS`, downloads on Install
 (Node http, not fetch: undici's body stream crashed the main process when piped to a file), checks the SHA256, and on
 Restart stops the stack like Quit and runs `src/install-update.sh` detached (wait for exit, mount, ditto beside, swap,

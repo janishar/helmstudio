@@ -1,7 +1,7 @@
 // The Mac app's model-folder bridge checks (src/folders.js): only absolute or ~/ paths, never `..`.
-const test = require('node:test');
-const assert = require('node:assert');
-const { localPath, tilde } = require('../src/folders');
+import test from 'node:test';
+import assert from 'node:assert';
+import { localPath, tilde } from '../src/folders';
 
 test('localPath: ~/ and absolute paths resolve; anything else is refused', () => {
   assert.strictEqual(localPath('~/GenAI/models/X', '/Users/a'), '/Users/a/GenAI/models/X');

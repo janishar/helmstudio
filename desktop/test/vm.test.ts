@@ -1,14 +1,18 @@
 // The VM's size from the settings window (board frame 12): settings.vm over stack.json's, this Mac's limits, the
 // colima start arguments, and Save's Later (kept for the next VM start) vs Restart now (stop, then start resized)
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const r = require('../src/rules');
-const { StepRunner } = require('../src/steps');
-const { stackSteps, layout } = require('../src/stack');
-const cfg = require('../stack.json');
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import * as r from '../src/rules';
+import { StepRunner } from '../src/steps';
+import { stackSteps, layout } from '../src/stack';
+import shipped from '../stack.json';
+import type { RunnersApi } from '../src/stack';
+import type { Cfg, Exec, Settings, Step, Vm } from '../src/types';
+
+const cfg = shipped as Cfg;
 
 const base = { cpus: 4, memoryGB: 2, diskGB: 60 };
 
@@ -17,7 +21,7 @@ test('settings.vm over stack.json: whole numbers only; the disk never below stac
   assert.deepEqual(r.vmOf(base, undefined), base);
   assert.deepEqual(r.vmOf(base, { cpus: 6, memoryGB: 8, diskGB: 100 }), { cpus: 6, memoryGB: 8, diskGB: 100 });
   assert.deepEqual(r.vmOf(base, { memoryGB: 8 }), { ...base, memoryGB: 8 }, 'one changed, the rest stack.json’s');
-  assert.deepEqual(r.vmOf(base, { cpus: '6; x', memoryGB: 2.5, diskGB: 40 }), base, 'a hand-edited value is left out; no shrink');
+  assert.deepEqual(r.vmOf(base, { cpus: '6; x', memoryGB: 2.5, diskGB: 40 } as unknown as Vm), base, 'a hand-edited value is left out; no shrink');
 });
 
 test('limits from this Mac: CPUs 2..cores, memory 2..total-4 (at least 2), disk from the current disk to the free space', () => {
@@ -42,15 +46,15 @@ test('colima start carries the size', () => {
 });
 
 // this Mac's free space, fixed at 500 GiB (the tests' sizes never hang on the real disk's)
-fs.statfsSync = () => ({ bavail: 500 * 2 ** 30, bsize: 1 });
+fs.statfsSync = (() => ({ bavail: 500 * 2 ** 30, bsize: 1 })) as unknown as typeof fs.statfsSync;
 
 // a scratch home with the commands faked: colima status says stopped until colima start ran
-function scratch(settings = {}) {
+function scratch(settings: Partial<Settings> = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'helm-vm-'));
   process.env.HELMSTUDIO_HOME = dir;
-  const calls = [];
+  const calls: string[] = [];
   let up = true;
-  const fake = async (cmd, args) => {
+  const fake: Exec = async (cmd, args) => {
     const line = `${path.basename(cmd)} ${args.join(' ')}`;
     calls.push(line);
     if (/^colima stop/.test(line)) up = false;
@@ -58,22 +62,22 @@ function scratch(settings = {}) {
     if (/^colima status/.test(line) && !up) throw new Error('not running');
     return '';
   };
-  const s = { save() { this.saved = (this.saved || 0) + 1; }, diskWarnedAt: Date.now(), ...settings };
-  const stops = [];
-  const runners = { stop: async () => stops.push('runners') };
+  const s = { save() { s.saved = (s.saved || 0) + 1; }, diskWarnedAt: Date.now(), ...settings } as Settings & { saved?: number };
+  const stops: string[] = [];
+  const runners = { stop: async () => void stops.push('runners') } as RunnersApi;
   const c = structuredClone(cfg);
   const p = layout(dir, dir);
   // a fixed Mac (12 cores, 32 GB, 400 GB free): the limits must not follow the machine the tests run on (a CI Mac is small)
   const steps = stackSteps({ p, cfg: c, settings: s, runners, host: { cores: 12, totalGB: 32, freeGB: 400 } });
-  const vmStep = (list) => new StepRunner({ steps: [list[0]], logFile: path.join(dir, 'log'), exec: fake });
-  return { dir, p, c, s, calls, steps, stops, vmStep, setUp: (v) => (up = v) };
+  const vmStep = (list: Step[]) => new StepRunner({ steps: [list[0]], logFile: path.join(dir, 'log'), exec: fake });
+  return { dir, p, c, s, calls, steps, stops, vmStep, setUp: (v: boolean) => (up = v) };
 }
 
 test('a saved size is checked and kept in settings.vm; a bad one is not', () => {
   const { s, c, steps } = scratch();
   assert.deepEqual(steps.vmState().vm, base);
   assert.deepEqual(steps.vmState().defaults, base);
-  assert.match(steps.saveVm({ cpus: 2, memoryGB: 99999, diskGB: 60 }), /^Memory: 2 to \d+ GB/);
+  assert.match(steps.saveVm({ cpus: 2, memoryGB: 99999, diskGB: 60 })!, /^Memory: 2 to \d+ GB/);
   assert.equal(s.vm, undefined, 'nothing saved');
   assert.equal(steps.saveVm({ cpus: '2', memoryGB: '2', diskGB: '61' }), null, 'the form’s strings');
   assert.deepEqual(s.vm, { cpus: 2, memoryGB: 2, diskGB: 61 });
@@ -86,7 +90,7 @@ test('the disk now (colima.yaml) is the floor: Save never shrinks it', () => {
   fs.mkdirSync(path.join(p.vm, c.profile), { recursive: true });
   fs.writeFileSync(path.join(p.vm, c.profile, 'colima.yaml'), 'cpu: 4\ndisk: 120\nmemory: 2\n');
   assert.equal(steps.vmState().limits.diskGB[0], 120);
-  assert.equal(steps.saveVm({ cpus: 4, memoryGB: 2, diskGB: 100 }).startsWith('Disk: 120'), true);
+  assert.equal(steps.saveVm({ cpus: 4, memoryGB: 2, diskGB: 100 })!.startsWith('Disk: 120'), true);
 });
 
 test('settings.vm from an earlier run reaches colima start', async () => {
@@ -106,7 +110,7 @@ test('Later: kept, nothing stopped; the next VM start uses it', async () => {
   setUp(false); // Quit, then open
   calls.length = 0;
   assert.equal(await vmStep(steps.every).run(), 'done');
-  assert.ok(calls.at(-1).endsWith('--cpu 3 --memory 3 --disk 70 --mount-type virtiofs'), calls.join('\n'));
+  assert.ok(calls.at(-1)!.endsWith('--cpu 3 --memory 3 --disk 70 --mount-type virtiofs'), calls.join('\n'));
 });
 
 test('Restart now: the runners, the stack, then the VM stopped, and started with the new size (never deleted)', async () => {

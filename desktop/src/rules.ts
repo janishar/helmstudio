@@ -1,31 +1,41 @@
 // The Mac app's error-state rules (docs/mock/Desktop.dc.html, "Error states", frames 2a–2h and "choices made"): pure,
 // so the tests pin them. The windows, the tray and the steps that use them are in main.js and stack.js.
+import type { Cfg, Vm, VmKey, VmLimits } from './types';
+
 const MIN = 60000;
 
 // 2b: the wait before a stopped runner's restart n (0-based, n in a row): 2, 4, 8, 16, 32 s, then every minute
-const backoff = (n) => (n < 5 ? 2000 * 2 ** n : MIN);
+const backoff = (n: number): number => (n < 5 ? 2000 * 2 ** n : MIN);
 
 // 2b: a runner stopped (any exit code counts). The stops of the last 10 minutes, this one included; at 5 it is not
 // restarted again. "nostart" when every one of them came within 5 s of its start (it never really ran)
-function stopped(stops, now, quick) {
+export interface Stop {
+  at: number;
+  quick: boolean;
+}
+function stopped(stops: Stop[], now: number, quick: boolean) {
   const recent = [...stops, { at: now, quick }].filter((s) => now - s.at < 10 * MIN);
   const giveUp = recent.length >= 5;
   return { stops: recent, giveUp, nostart: giveUp && recent.every((s) => s.quick) };
 }
 
 // 2a: a probe's answer counts for any status under 500 (studio's 401 is an answer; Kong's 502 or 503 is not)
-const answers = (status) => Number.isInteger(status) && status < 500;
+const answers = (status: unknown): boolean => typeof status === 'number' && Number.isInteger(status) && status < 500;
 
 // 2a: the stack check. The window after 3 misses in a row (the web's own banner shows before that); one
 // notification per outage, none again within 10 minutes of the last. `every`: 20 s, 5 s after a miss
 class Outage {
+  misses: number;
+  since: number | null;
+  notified: number;
+
   constructor() {
     this.misses = 0;
     this.since = null;
     this.notified = -Infinity;
   }
 
-  record(ok, now) {
+  record(ok: boolean, now: number) {
     if (ok) {
       this.misses = 0;
       this.since = null;
@@ -44,28 +54,33 @@ class Outage {
 
 // 2e: at every start. Under 2 GB stops (as the first open's check does); under 10 GB warns at most once a day ("low"
 // when it warned already today: the tray's sub line still says it)
-const diskRule = (freeGB, warnedAt, now) =>
+const diskRule = (freeGB: number, warnedAt: number | undefined, now: number) =>
   freeGB < 2 ? 'stop' : freeGB < 10 ? (now - (warnedAt || 0) >= 24 * 60 * MIN ? 'warn' : 'low') : 'ok';
 
 // 2f: Quit asks only when the stack will stop (the menu bar's Quit, or ⌘Q with Keep running off) and runs are going;
 // never for a shutdown, a log out or an update's restart
-const quitAsks = ({ via, keepRunning, runs }) => runs > 0 && (via === 'menu' || (via === 'cmdq' && !keepRunning));
+const quitAsks = ({ via, keepRunning, runs }: { via: string; keepRunning: boolean; runs: number }) => runs > 0 && (via === 'menu' || (via === 'cmdq' && !keepRunning));
 
 // 2c: the host ports the app's stack and runners listen on (stack.json), with the words for the port field
-function hostPorts(cfg) {
+export interface HostPort {
+  key: string;
+  label: string;
+  port: number;
+}
+function hostPorts(cfg: Cfg): HostPort[] {
   const stack = [
     ['KONG_HTTP_PORT', 'the studio'],
     ['POSTGRES_HOST_PORT', 'Postgres'],
     ['NATS_HOST_PORT', 'NATS'],
     ['S3_HOST_PORT', 'storage'],
     ['S3_TLS_HOST_PORT', 'storage over TLS'],
-  ].map(([key, label]) => ({ key, label, port: Number(cfg.composeEnv[key]) }));
+  ].map(([key, label]): HostPort => ({ key, label, port: Number(cfg.composeEnv[key]) }));
   return [...stack, ...cfg.runners.map((r) => ({ key: `runner:${r.env}`, label: `the ${r.env} runner`, port: r.healthPort }))];
 }
 
 // 2c: the ports a user picked (settings.ports, keyed as hostPorts) into the config, in place: compose's variables, the
 // studio's address, the runners' NATS, S3 and health ports
-function applyPorts(cfg, ports = {}) {
+function applyPorts(cfg: Cfg, ports: Record<string, unknown> | undefined = {}) {
   for (const [key, port] of Object.entries(ports || {})) {
     if (!validPort(port)) continue; // settings.json edited by hand
     if (key.startsWith('runner:')) {
@@ -81,16 +96,17 @@ function applyPorts(cfg, ports = {}) {
   return cfg;
 }
 
-const validPort = (n) => Number.isInteger(n) && n >= 1024 && n <= 65535;
+const validPort = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1024 && n <= 65535;
 
 // 2c: the first port another app holds, with its name and the next free port to suggest; null when all are free.
 // holder(port) -> null (free) | {name, ours}: one our own VM or runners hold is free for this check
-async function portClash(ports, holder) {
+export type Holder = { name: string | null; ours: boolean } | null;
+async function portClash(ports: HostPort[], holder: (port: number) => Promise<Holder>) {
   for (const p of ports) {
     const h = await holder(p.port);
     if (!h || h.ours) continue;
     const used = new Set(ports.map((x) => x.port));
-    let suggest = null;
+    let suggest: number | null = null;
     for (let n = p.port + 1; n <= 65535 && !suggest; n++) if (!used.has(n) && !(await holder(n))) suggest = n;
     return { ...p, holder: h.name || 'another app', suggest };
   }
@@ -98,30 +114,33 @@ async function portClash(ports, holder) {
 }
 
 // `lsof -Fpc` → the first listener's pid and command name
-function lsofHolder(out) {
+function lsofHolder(out: string) {
   const pid = /^p(\d+)$/m.exec(out || '')?.[1];
   return pid ? { pid: Number(pid), name: /^c(.+)$/m.exec(out)?.[1] || null } : null;
 }
 
 // 2d: the volume a models folder is on, when that volume is not mounted ("/Volumes/T9/…" without /Volumes/T9)
-const missingVolume = (dir, exists) => {
+const missingVolume = (dir: string | undefined, exists: (p: string) => boolean) => {
   const m = /^\/Volumes\/([^/]+)/.exec(dir || '');
   return m && !exists(`/Volumes/${m[1]}`) ? m[1] : null;
 };
 
 // The VM's size (owner, 2026-11-29: "can i customize from the app"): settings.vm over stack.json's vm. A hand-edited
 // value that is not a whole number is left out; the disk never below stack.json's (Colima can only grow it)
-const VM_KEYS = ['cpus', 'memoryGB', 'diskGB'];
-function vmOf(base, vm = {}) {
+const VM_KEYS: VmKey[] = ['cpus', 'memoryGB', 'diskGB'];
+function vmOf(base: Vm, vm: Partial<Vm> | undefined = {}): Vm {
   const out = { ...base };
-  for (const k of VM_KEYS) if (Number.isInteger(vm?.[k]) && vm[k] >= 1) out[k] = vm[k];
+  for (const k of VM_KEYS) {
+    const n = vm?.[k];
+    if (Number.isInteger(n) && n! >= 1) out[k] = n!;
+  }
   out.diskGB = Math.max(base.diskGB, out.diskGB);
   return out;
 }
 
 // what this Mac allows: CPUs 2..cores, memory 2..(total - 4 GB, at least 2), disk from stack.json's or the VM's
 // current disk (never lower: it cannot shrink) up to the free space (no top when it cannot be read)
-function vmLimits({ cores, totalGB, freeGB, currentDiskGB, base }) {
+function vmLimits({ cores, totalGB, freeGB, currentDiskGB, base }: { cores: number; totalGB: number; freeGB: number | null; currentDiskGB: number | null; base: Vm }): VmLimits {
   const dmin = Math.max(base.diskGB, currentDiskGB || 0);
   return {
     cpus: [2, Math.max(2, cores)],
@@ -131,13 +150,13 @@ function vmLimits({ cores, totalGB, freeGB, currentDiskGB, base }) {
 }
 
 // the settings window's Save: null, or what is wrong in its words
-function checkVm(vm, limits) {
-  const names = { cpus: ['CPUs', ''], memoryGB: ['Memory', ' GB'], diskGB: ['Disk', ' GB'] };
+function checkVm(vm: Partial<Vm> | null | undefined, limits: VmLimits): string | null {
+  const names: Record<VmKey, [string, string]> = { cpus: ['CPUs', ''], memoryGB: ['Memory', ' GB'], diskGB: ['Disk', ' GB'] };
   for (const k of VM_KEYS) {
     const [lo, hi] = limits[k];
     const n = vm?.[k];
     const [name, unit] = names[k];
-    if (!Number.isInteger(n) || n < lo || (hi != null && n > hi))
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < lo || (hi != null && n > hi))
       return hi == null ? `${name}: ${lo}${unit} or more, a whole number.` : `${name}: ${lo} to ${hi}${unit}, a whole number.`;
   }
   return null;
@@ -145,9 +164,9 @@ function checkVm(vm, limits) {
 
 // colima start's arguments: vz, Docker, ports forwarded on 127.0.0.1 only (Lima's default; no --network-address). On
 // a stopped VM Colima 0.10 applies new --cpu and --memory, grows the disk to --disk and ignores a smaller one
-const colimaStart = (profile, { cpus, memoryGB, diskGB }) => [
+const colimaStart = (profile: string, { cpus, memoryGB, diskGB }: Vm) => [
   'start', '--profile', profile, '--vm-type', 'vz', '--arch', 'aarch64', '--runtime', 'docker',
   '--cpu', `${cpus}`, '--memory', `${memoryGB}`, '--disk', `${diskGB}`, '--mount-type', 'virtiofs',
 ];
 
-module.exports = { vmOf, vmLimits, checkVm, colimaStart, backoff, stopped, answers, Outage, diskRule, quitAsks, hostPorts, applyPorts, validPort, portClash, lsofHolder, missingVolume };
+export { vmOf, vmLimits, checkVm, colimaStart, backoff, stopped, answers, Outage, diskRule, quitAsks, hostPorts, applyPorts, validPort, portClash, lsofHolder, missingVolume };

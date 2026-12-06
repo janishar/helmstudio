@@ -1,7 +1,7 @@
 // The spelling a right-click passes to the studio page (alpha.5 item 17)
-const test = require('node:test');
-const assert = require('node:assert');
-const { spellingOf, isWord } = require('../src/spelling');
+import test from 'node:test';
+import assert from 'node:assert';
+import { spellingOf, isWord } from '../src/spelling';
 
 test('spelling: the word and up to three suggestions; none when spelt right', () => {
   assert.deepEqual(spellingOf({ misspelledWord: 'snwo', dictionarySuggestions: ['snow', 'sown', 'snows', 'sow'] }), {

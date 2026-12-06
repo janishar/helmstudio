@@ -4,13 +4,16 @@
   "version": "0.1.0-alpha.10",
   "private": true,
   "description": "helmstudio for Mac: the stack in its own VM, the studio in a window (docs/plan/31-mac-app.md)",
-  "main": "src/main.js",
+  "main": "out/main.js",
   "type": "commonjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/"
+    "test": "make test"
   },
   "devDependencies": {
-    "electron": "45.2.3"
+    "@types/node": "24.19.4",
+    "electron": "45.2.3",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3"
   }
 }
