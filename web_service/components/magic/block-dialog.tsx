@@ -268,7 +268,7 @@ function CompareBody({ a, b }: { a: Act; b: Block }) {
           </div>
           <button
             type="button"
-            className="chip bevel self-start rounded-[10px] bg-s4"
+            className="chip bevel self-start rounded-field bg-s4"
             disabled={b.pinned === id}
             onClick={() => a.edit({ op: "block", id: b.id, set: { pinned: id } })}
           >
@@ -704,7 +704,7 @@ function Body({
                       onClick={() => setTab(k)}
                     >
                       {label}
-                      {c > 0 && <span className="mono ml-1 text-[10px] text-t2">{c}</span>}
+                      {c > 0 && <span className="mono ml-1 text-[11px] text-t2">{c}</span>}
                     </button>
                   ))}
                 </div>
@@ -761,7 +761,7 @@ function Body({
                           type="button"
                           role="listitem"
                           aria-label={label}
-                          className={`flex items-center gap-2 rounded-[10px] bg-s2 px-2 py-1.5 text-left text-[12px] ${picked === id ? "shadow-[inset_0_0_0_1.5px_var(--a1)]" : ""}`}
+                          className={`flex items-center gap-2 rounded-field bg-s2 px-2 py-1.5 text-left text-[12px] ${picked === id ? "shadow-[inset_0_0_0_1.5px_var(--a1)]" : ""}`}
                           aria-current={picked === id}
                           onClick={() => setPicked(id)}
                           onContextMenu={(e) =>
@@ -966,7 +966,7 @@ export function RunHistory({ a, b, runs }: { a: Act; b: Block; runs: BlockRun[] 
     return (
       <div
         key={r.run_id}
-        className="flex flex-col rounded-[10px] bg-s2 px-2.5 py-1.5 text-[12px]"
+        className="flex flex-col rounded-field bg-s2 px-2.5 py-1.5 text-[12px]"
         role="group"
         aria-label={line.title}
         // ErrorStates c2: a failed run's plain words (the raw text in its menu's details)

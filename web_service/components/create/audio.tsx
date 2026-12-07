@@ -273,7 +273,7 @@ export function WavePlayer({
           type="button"
           aria-pressed={loop}
           onClick={() => setLoop((l) => !l)}
-          className="chip bevel rounded-[10px] aria-pressed:bg-t1 aria-pressed:font-semibold aria-pressed:text-panel"
+          className="chip bevel rounded-field aria-pressed:bg-t1 aria-pressed:font-semibold aria-pressed:text-panel"
         >
           Loop
         </button>
@@ -283,7 +283,7 @@ export function WavePlayer({
           aria-pressed={muted}
           title={muted ? "Sound off" : "Sound on"}
           onClick={() => setMuted((m) => !m)}
-          className="chip bevel grid w-9 place-items-center rounded-[10px] p-0"
+          className="chip bevel grid w-9 place-items-center rounded-field p-0"
         >
           {muted ? <VolumeX size={16} aria-hidden /> : <Volume2 size={16} aria-hidden />}
         </button>

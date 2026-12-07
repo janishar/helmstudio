@@ -151,7 +151,7 @@ export function ChatPanel({
               m.role === "user"
                 ? "self-end rounded-br-md bg-s4"
                 : m.role === "notice"
-                  ? "self-start text-[12px] text-[#f2c14e] shadow-[inset_0_0_0_1px_#f2c14e]"
+                  ? "self-start text-[12px] text-warn shadow-[inset_0_0_0_1px_var(--warn)]"
                   : "self-start rounded-bl-md bg-s2"
             }`}
           >

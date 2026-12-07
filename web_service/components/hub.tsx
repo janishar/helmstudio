@@ -83,7 +83,7 @@ export function Head({
       ? { boxShadow: "inset 0 0 0 1px var(--a1)", color: "var(--a1)" }
       : chip === "Off"
         ? { boxShadow: "inset 0 0 0 1px var(--ln)", color: "var(--t2)" }
-        : { boxShadow: "inset 0 0 0 1px #f2c14e", color: "#f2c14e" };
+        : { boxShadow: "inset 0 0 0 1px var(--warn)", color: "var(--warn)" };
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">

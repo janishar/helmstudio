@@ -230,7 +230,7 @@ export function MediaTile({
         </span>
       )}
       <span className="flex min-w-0 flex-col">
-        <small className="mono text-[10px] text-t2">{label}</small>
+        <small className="mono text-[11px] text-t2">{label}</small>
         <b className="truncate text-[13px] font-semibold">{name}</b>
       </span>
     </button>
@@ -290,7 +290,7 @@ export function SpanTile({
       onClick={onOpen}
       className="bevel flex min-h-12 flex-[1_1_130px] flex-col justify-center rounded-xl bg-s3 px-3 py-1.5 text-left"
     >
-      <small className="mono text-[10px] text-t2">{f.param.label ?? f.param.name}</small>
+      <small className="mono text-[11px] text-t2">{f.param.label ?? f.param.name}</small>
       <b className="text-[13px] font-semibold">
         {isSpan(v) ? `${v.start.toFixed(2)} – ${v.end.toFixed(2)} s` : "Whole take"}
       </b>
@@ -383,7 +383,7 @@ export function RangeBar({
       ref={ref}
       role="group"
       aria-label={label}
-      className={`relative touch-none rounded-[10px] ${children ? "" : "h-11"} ${cells ? "border border-s5" : children ? "" : "wave"}`}
+      className={`relative touch-none rounded-field ${children ? "" : "h-11"} ${cells ? "border border-s5" : children ? "" : "wave"}`}
       style={
         cells
           ? {
@@ -505,7 +505,7 @@ export function SourceStage({
         onTimeUpdate={(e) => {
           if (e.currentTarget.currentTime >= range.end) e.currentTarget.currentTime = range.start;
         }}
-        className="w-full max-w-[560px] rounded-[10px] bg-black"
+        className="w-full max-w-[560px] rounded-field bg-black"
         style={{ aspectRatio: `${t.width} / ${t.height}` }}
       />
       <div className="flex w-full max-w-[560px] flex-col gap-1.5">
@@ -714,7 +714,7 @@ export function MediaControl({
         <button
           type="button"
           aria-haspopup="dialog"
-          className="h-10 rounded-[10px] border border-dashed border-dash bg-transparent text-[13px]"
+          className="h-10 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
           onClick={() => setOpen(true)}
         >
           {v ? "Replace…" : "Pick…"}
@@ -722,7 +722,7 @@ export function MediaControl({
         <button
           type="button"
           disabled={!v}
-          className="h-10 rounded-[10px] border border-dashed border-dash bg-transparent text-[13px] disabled:opacity-50"
+          className="h-10 rounded-field border border-dashed border-dash bg-transparent text-[13px] disabled:opacity-50"
           onClick={() => onChange(f.key, "")}
         >
           Clear
@@ -891,7 +891,7 @@ function ItemMedia({
             type="button"
             aria-haspopup="dialog"
             onClick={() => setPicking(true)}
-            className="h-9 rounded-[10px] border border-dashed border-dash bg-transparent text-[13px]"
+            className="h-9 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
           >
             Pick {label.toLowerCase()}
           </button>
@@ -1060,7 +1060,7 @@ export function MediaRows({
       className={
         compact
           ? "h-8 rounded-lg border border-dashed border-dash bg-transparent px-2.5 text-[12px] text-t2"
-          : "h-10 rounded-[10px] border border-dashed border-dash bg-transparent text-[13px]"
+          : "h-10 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
       }
     >
       Add {noun}
@@ -1163,7 +1163,7 @@ export function MediaRows({
                       [Math.max(0, Math.min(rows.length - 1, i + dir))]?.focus(),
                   );
                 }}
-                className={`flex flex-col gap-2 rounded-[10px] border bg-s1 px-3 py-2.5 ${issue ? "border-bad" : "border-s3"}`}
+                className={`flex flex-col gap-2 rounded-field border bg-s1 px-3 py-2.5 ${issue ? "border-bad" : "border-s3"}`}
               >
                 <div className="flex items-center gap-2">
                   {thumbOf(t, "h-7 w-11 shrink-0 rounded-md")}
@@ -1335,7 +1335,7 @@ export function SoundStage({
         <div className="mt-2 flex flex-wrap items-center gap-2.5">
           <span className="mono text-[13px] text-t1">{rangeText(range.start, range.end)}</span>
           <span className="grow" />
-          <button type="button" className="chip bevel rounded-[10px]" onClick={onCancel}>
+          <button type="button" className="chip bevel rounded-field" onClick={onCancel}>
             Cancel
           </button>
           <button

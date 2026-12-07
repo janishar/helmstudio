@@ -46,7 +46,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             }}
           >
             <span
-              className="mono rounded-full px-2 py-0.5 text-[10px] font-medium text-white"
+              className="mono rounded-full px-2 py-0.5 text-[11px] font-medium text-white"
               style={{
                 background: "color-mix(in srgb, var(--shd) 45%, transparent)",
                 textShadow: "0 1px 3px rgba(0,0,0,.9)",

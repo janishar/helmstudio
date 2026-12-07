@@ -22,6 +22,44 @@
   --color-on1: var(--on1);
   --color-a2: var(--a2);
   --color-bad: var(--bad);
+  --color-warn: var(--warn);
+  --color-stale: var(--stale);
+  --color-linked: var(--linked);
+  --color-agent: var(--agent);
+  --color-kind-video: var(--kind-video);
+  --color-kind-image: var(--kind-image);
+  --color-kind-voice: var(--kind-voice);
+  --color-kind-music: var(--kind-music);
+  --color-kind-sound: var(--kind-sound);
+  /* plan 62 P1 (RedesignTokens 5.1, 5.2): six type roles, min 11 px; radius and sizes */
+  --text-display: 22px;
+  --text-display--line-height: 28px;
+  --text-display--font-weight: 700;
+  --text-title: 16px;
+  --text-title--line-height: 24px;
+  --text-title--font-weight: 700;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-body--font-weight: 400;
+  --text-ui: 13px;
+  --text-ui--line-height: 18px;
+  --text-ui--font-weight: 500;
+  --text-meta: 12px;
+  --text-meta--line-height: 16px;
+  --text-meta--font-weight: 400;
+  --text-micro: 11px;
+  --text-micro--line-height: 14px;
+  --text-micro--font-weight: 500;
+}
+/* radius and sizes (5.2), emitted to CSS as variables: rounded-field, h-chip, h-chip-sm, h-key, h-header */
+@theme static {
+  --radius-field: 10px;
+  --radius-pop: 18px 18px 18px 8px;
+  --radius-bubble: 16px 16px 16px 4px;
+  --spacing-key: 40px;
+  --spacing-chip: 36px;
+  --spacing-chip-sm: 28px;
+  --spacing-header: 60px;
 }
 
 @layer base {
@@ -197,8 +235,8 @@
     gap: 8px;
     padding: 7px 10px;
     border-radius: 12px;
-    background: color-mix(in srgb, #e8c468 18%, var(--s2));
-    box-shadow: inset 0 0 0 1px #e8c468;
+    background: color-mix(in srgb, var(--warn) 18%, var(--s2));
+    box-shadow: inset 0 0 0 1px var(--warn);
     font-size: 12px;
   }
   .rline {
@@ -220,12 +258,12 @@
     color: var(--t1);
   }
   .rline.amber {
-    background: color-mix(in srgb, #e8c468 18%, var(--s2));
-    box-shadow: inset 0 0 0 1px #e8c468;
+    background: color-mix(in srgb, var(--warn) 18%, var(--s2));
+    box-shadow: inset 0 0 0 1px var(--warn);
   }
   .rline.amber b,
   .rline.amber svg {
-    color: #e8c468;
+    color: var(--warn);
   }
   /* API 1.115 (SoundAndDisable frames 3 and 5): turned off, on any block or clip, and its power badge */
   .is-off {
@@ -247,7 +285,7 @@
     border-radius: 5px;
     background: var(--s1);
     color: var(--t1);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     line-height: 16px;
   }
@@ -265,7 +303,7 @@
     background: color-mix(in srgb, #000 45%, transparent);
     color: #fff;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     line-height: 15px;
     white-space: nowrap;
   }
@@ -996,7 +1034,7 @@
   }
   .tl-clip small {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     white-space: nowrap;
   }
   /* the detail (docs/mock/TimelineTools.dc.html .fs and .wv): the text above the canvases; a V1 clip with a filmstrip
@@ -1096,7 +1134,7 @@
   .tl-bar kbd,
   .tl-ks kbd {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     line-height: 14px;
     padding: 0 4px;
     border-radius: 4px;
@@ -1312,7 +1350,7 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: #f2c14e;
+    background: var(--warn);
     box-shadow: 0 0 0 2px var(--s1);
   }
   .dock-item .dot.new {
@@ -1420,8 +1458,8 @@
   }
   .ast .st-ask {
     background: transparent;
-    box-shadow: inset 0 0 0 1px #f2c14e;
-    color: #f2c14e;
+    box-shadow: inset 0 0 0 1px var(--warn);
+    color: var(--warn);
   }
   .ast .st-go {
     background: transparent;
@@ -1490,7 +1528,7 @@
     gap: 6px;
     font-size: 11px;
     line-height: 15px;
-    color: #f2c14e;
+    color: var(--warn);
   }
   .ast .rem.local {
     color: var(--t2);
@@ -1543,15 +1581,15 @@
     justify-content: flex-end;
     gap: 4px;
     margin-top: 2px;
-    font-size: 10px;
+    font-size: 11px;
     line-height: 14px;
     color: var(--t2);
   }
   .ast .msg.note {
     font-size: 12px;
-    color: #f2c14e;
+    color: var(--warn);
     background: transparent;
-    box-shadow: inset 0 0 0 1px #f2c14e;
+    box-shadow: inset 0 0 0 1px var(--warn);
   }
   .ast .msg p {
     margin: 0;
@@ -1560,7 +1598,7 @@
   .ast .msg.note .det {
     height: 22px;
     margin: 4px 0 0 -8px;
-    color: #f2c14e;
+    color: var(--warn);
   }
   .ast .msg.note .raw {
     margin: 2px 0 0;
@@ -1610,7 +1648,7 @@
     box-shadow: none;
   }
   .ast .chats .chh .mono {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 400;
   }
   .ast .chats button[role="menuitemradio"],
@@ -1656,7 +1694,7 @@
   }
   .ast .chats .cht small {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     color: var(--t2);
   }
   .ast .chats .cho {
@@ -1672,9 +1710,9 @@
     height: 18px;
     padding: 0 7px;
     border-radius: 999px;
-    box-shadow: inset 0 0 0 1px #f2c14e;
-    color: #f2c14e;
-    font-size: 10px;
+    box-shadow: inset 0 0 0 1px var(--warn);
+    color: var(--warn);
+    font-size: 11px;
     font-weight: 600;
   }
   .ast .chats .un {
@@ -1749,7 +1787,7 @@
     background: color-mix(in srgb, var(--a1) 9%, transparent);
   }
   .ast .al li.chk.dif {
-    background: color-mix(in srgb, #f2c14e 11%, transparent);
+    background: color-mix(in srgb, var(--warn) 11%, transparent);
   }
   .ast .al li.chk.nc {
     background: transparent;
@@ -1796,13 +1834,13 @@
     animation: ast-spin 1s linear infinite;
   }
   .ast .bad {
-    color: #ff8a80;
+    color: var(--bad);
   }
   .ast .skip {
     color: var(--t2);
   }
   .ast .wait {
-    color: #f2c14e;
+    color: var(--warn);
   }
   .ast .un {
     flex: 0 0 auto;
@@ -1837,7 +1875,7 @@
       0 18px 30px -14px color-mix(in srgb, var(--shd) 80%, transparent);
   }
   .ast .cf.danger {
-    box-shadow: inset 0 0 0 1px #ff8a80;
+    box-shadow: inset 0 0 0 1px var(--bad);
   }
   .ast .cf h3 {
     margin: 0;
@@ -1854,7 +1892,7 @@
   .ast .gpu {
     padding: 1px 8px;
     border-radius: 999px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     white-space: nowrap;
     color: var(--a2);
@@ -1940,7 +1978,7 @@
     opacity: 0.45;
   }
   .ast .cf.danger .go {
-    background-color: #ff8a80;
+    background-color: var(--bad);
     color: #1a0d0c;
   }
   .ast .no {
@@ -1995,9 +2033,9 @@
   }
   .ast .bar2.limit {
     align-items: flex-start;
-    color: #ff8a80;
-    background: color-mix(in srgb, #ff8a80 10%, transparent);
-    box-shadow: inset 0 0 0 1px #ff8a80;
+    color: var(--bad);
+    background: color-mix(in srgb, var(--bad) 10%, transparent);
+    box-shadow: inset 0 0 0 1px var(--bad);
   }
   .ast .cap {
     display: flex;
@@ -2070,7 +2108,7 @@
     background: var(--s4);
     box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--shd) 40%, transparent);
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     line-height: 16px;
     color: var(--t1b);
   }
@@ -2212,7 +2250,7 @@
     box-shadow: 0 0 0 2px var(--s2);
   }
   .ast-min .dot.ask {
-    background: #f2c14e;
+    background: var(--warn);
   }
   .ast-min .dot.new {
     background: var(--a1);
@@ -2313,7 +2351,7 @@
     padding: 2px 4px 2px 10px;
     background: var(--s3);
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     color: var(--t2);
   }
   .ast .cb pre {
@@ -2424,7 +2462,7 @@
   .ast .mrow small {
     display: block;
     margin-top: 2px;
-    font-size: 10px;
+    font-size: 11px;
     color: var(--t2);
   }
   .ast .mrow + .mrow {
@@ -2479,7 +2517,7 @@
   }
   .ast .pop h4 {
     margin: 4px 0 2px 8px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     color: var(--t2);
   }
@@ -2502,7 +2540,7 @@
   }
   .ast .pr small {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     color: var(--t2);
   }
   .ast .skl {
@@ -2714,7 +2752,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--a1) 18%, transparent);
   color: var(--a1);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -2982,7 +3020,7 @@
   align-items: center;
   gap: 8px;
   font-family: "JetBrains Mono", monospace;
-  font-size: 10px;
+  font-size: 11px;
   color: #fff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 }
@@ -3016,7 +3054,7 @@
 }
 .ast .pop h4 {
   margin: 4px 0 2px 8px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--t2);
 }
@@ -3039,7 +3077,7 @@
 }
 .ast .pr small {
   font-family: "JetBrains Mono", monospace;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--t2);
 }
 .ast .pr.on {
@@ -3233,7 +3271,7 @@
 .apage .warn {
   font-size: 12px;
   line-height: 17px;
-  color: #f2c14e;
+  color: var(--warn);
 }
 .apage .byadm {
   display: inline-flex;
@@ -3597,7 +3635,7 @@
   --k: #e8d88a;
 }
 .ki.k-voice {
-  --k: #f2b84b;
+  --k: var(--kind-voice);
 }
 
 /* ---- error states (docs/mock/ErrorStates.dc.html) */
@@ -3665,17 +3703,17 @@
 }
 /* c1, e: a progress piece that waits (amber); c2: the failed piece */
 .step.wait {
-  background: color-mix(in srgb, #f2c14e 12%, var(--s1));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #f2c14e 70%, transparent);
-  color: #f2c14e;
+  background: color-mix(in srgb, var(--warn) 12%, var(--s1));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 70%, transparent);
+  color: var(--warn);
   font-weight: 500;
 }
 /* a run tile that tries again or waits (amber), or failed (red) */
 .rtile.wait {
-  color: #f2c14e;
+  color: var(--warn);
   font-family: var(--font-sans, Inter, sans-serif);
   font-weight: 600;
-  border-color: #f2c14e;
+  border-color: var(--warn);
 }
 .rtile.failed {
   color: var(--bad);
@@ -3733,8 +3771,8 @@
   padding: 0 10px;
   border: 0;
   border-radius: 999px;
-  background: color-mix(in srgb, #f2c14e 12%, var(--s2));
-  color: #f2c14e;
+  background: color-mix(in srgb, var(--warn) 12%, var(--s2));
+  color: var(--warn);
   font-size: 12px;
   font-weight: 500;
 }
@@ -3921,10 +3959,10 @@
   border-radius: 0 11px 11px 0;
   background: repeating-linear-gradient(
     135deg,
-    color-mix(in srgb, var(--xk, #86cdea) 26%, transparent) 0 5px,
+    color-mix(in srgb, var(--xk, var(--linked)) 26%, transparent) 0 5px,
     transparent 5px 10px
   );
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--xk, #86cdea) 70%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--xk, var(--linked)) 70%, transparent);
   z-index: 4;
   pointer-events: none;
 }
@@ -3948,7 +3986,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
   color: var(--t1);
@@ -3959,12 +3997,12 @@
 }
 .tj.xf,
 .tlx.xf {
-  --k: #86cdea;
+  --k: var(--linked);
 }
 .tj.dip,
 .tlx.dip {
-  --k: #f2c14e;
-  color: #f2c14e;
+  --k: var(--warn);
+  color: var(--warn);
 }
 .xpop {
   position: fixed;
@@ -3989,8 +4027,8 @@
   gap: 8px;
   padding: 7px 10px;
   border-radius: 12px;
-  background: color-mix(in srgb, #e8c468 18%, var(--s2));
-  box-shadow: inset 0 0 0 1px #e8c468;
+  background: color-mix(in srgb, var(--warn) 18%, var(--s2));
+  box-shadow: inset 0 0 0 1px var(--warn);
   font-size: 12px;
   color: var(--t1);
 }
@@ -4002,11 +4040,11 @@
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, #7cc7f2 20%, transparent),
+    color-mix(in srgb, var(--kind-sound) 20%, transparent),
     transparent 70%
   );
-  border-left: 1px dashed #7cc7f2;
-  border-right: 1px dashed #7cc7f2;
+  border-left: 1px dashed var(--kind-sound);
+  border-right: 1px dashed var(--kind-sound);
 }
 .duck > span {
   position: absolute;
@@ -4015,9 +4053,9 @@
   transform: translateX(-50%);
   padding: 0 5px;
   border-radius: 5px;
-  background: #7cc7f2;
-  color: #06202e;
-  font: 600 9px/14px var(--font-mono);
+  background: var(--kind-sound);
+  color: var(--on-kind-sound);
+  font: 600 11px/14px var(--font-mono);
   white-space: nowrap;
 }
 .srow {
@@ -4180,7 +4218,7 @@
 .rvrt {
   position: relative;
   height: 14px;
-  font: 10px/14px var(--font-mono);
+  font: 11px/14px var(--font-mono);
   color: var(--t2);
 }
 .rvrt span {
@@ -4202,12 +4240,12 @@
   box-shadow: inset 0 0 0 1.5px var(--dash);
 }
 .rvrow.ovl {
-  --c: #e8c468;
+  --c: var(--warn);
   grid-template-columns: 28px 104px minmax(0, 1fr) auto;
   background: color-mix(in srgb, var(--s3) 70%, transparent);
 }
 .rvrow.ovl .sp {
-  background: repeating-linear-gradient(135deg, #e8c468 0 3px, transparent 3px 6px);
+  background: repeating-linear-gradient(135deg, var(--warn) 0 3px, transparent 3px 6px);
 }
 .rvplay {
   width: 28px;
@@ -4231,7 +4269,7 @@
   white-space: nowrap;
 }
 .rvn small {
-  font: 10px/13px var(--font-mono);
+  font: 11px/13px var(--font-mono);
   color: var(--t2);
 }
 .rvs {
@@ -4293,7 +4331,7 @@
 .rvbad {
   margin: 0 0 0 38px;
   font-size: 12px;
-  color: #ff8a80;
+  color: var(--bad);
 }
 /* More: Speakers Auto, 1 to 8 (a new scan with the hint) */
 .rvmore {
@@ -4337,7 +4375,7 @@
   font-weight: 500;
 }
 .rvp small {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--t2);
   white-space: nowrap;
 }
@@ -4346,7 +4384,7 @@
   box-shadow: inset 0 0 0 1px var(--a2);
 }
 .rvp.bad {
-  box-shadow: inset 0 0 0 1.5px #ff8a80;
+  box-shadow: inset 0 0 0 1.5px var(--bad);
 }
 .rvp.sm {
   height: 30px;
@@ -4462,7 +4500,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--a2) 26%, var(--s5));
   color: var(--t1);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 18px;
 }
@@ -4576,12 +4614,12 @@
   color: var(--t2);
 }
 .upmem.tight {
-  background: color-mix(in srgb, #e8c468 14%, var(--s3));
-  box-shadow: inset 0 0 0 1px #e8c468;
+  background: color-mix(in srgb, var(--warn) 14%, var(--s3));
+  box-shadow: inset 0 0 0 1px var(--warn);
 }
 .upmem.bad {
-  background: color-mix(in srgb, #ff8a80 12%, var(--s3));
-  box-shadow: inset 0 0 0 1px #ff8a80;
+  background: color-mix(in srgb, var(--bad) 12%, var(--s3));
+  box-shadow: inset 0 0 0 1px var(--bad);
 }
 .upbar {
   position: relative;
@@ -4599,11 +4637,11 @@
   background: var(--a1);
 }
 .upbar.over i {
-  background: #ff8a80;
+  background: var(--bad);
 }
 .upd .why {
   font-size: 11px;
-  color: #e8c468;
+  color: var(--warn);
   line-height: 14px;
 }
 .upd .ask {
@@ -4617,7 +4655,7 @@
   font-size: 12px;
 }
 .upd .rvstep.fail {
-  box-shadow: inset 0 0 0 1.5px #ff8a80;
+  box-shadow: inset 0 0 0 1.5px var(--bad);
 }
 .upcmp {
   position: relative;
@@ -4700,7 +4738,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, #7af5d6 26%, var(--s5));
   color: var(--t1);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 18px;
   white-space: nowrap;
@@ -4737,8 +4775,8 @@
   gap: 8px;
   padding: 7px 10px;
   border-radius: 12px;
-  background: color-mix(in srgb, #e8c468 18%, var(--s2));
-  box-shadow: inset 0 0 0 1px #e8c468;
+  background: color-mix(in srgb, var(--warn) 18%, var(--s2));
+  box-shadow: inset 0 0 0 1px var(--warn);
   font-size: 12px;
 }
 
@@ -4772,12 +4810,12 @@
   transform: rotate(180deg);
 }
 .countline.upwarn {
-  background: color-mix(in srgb, #e8c468 18%, var(--s2));
-  box-shadow: inset 0 0 0 1px #e8c468;
+  background: color-mix(in srgb, var(--warn) 18%, var(--s2));
+  box-shadow: inset 0 0 0 1px var(--warn);
   border-radius: 12px;
 }
 .countline.upwarn[aria-expanded="true"] {
-  background: color-mix(in srgb, #e8c468 30%, var(--s2));
+  background: color-mix(in srgb, var(--warn) 30%, var(--s2));
 }
 .countpop {
   position: absolute;
@@ -4886,7 +4924,7 @@
   min-width: 0;
 }
 .xset .sc .l {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 12px;
   font-weight: 500;
   color: var(--t2);

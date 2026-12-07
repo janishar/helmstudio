@@ -104,7 +104,7 @@ export function Expand({
               <button
                 type="button"
                 onClick={(e) => e.currentTarget.closest("dialog")?.close()}
-                className="ml-auto h-9 rounded-[10px] bg-a1 px-4 text-[13px] font-semibold text-[var(--on1)]"
+                className="ml-auto h-9 rounded-field bg-a1 px-4 text-[13px] font-semibold text-[var(--on1)]"
               >
                 Done
               </button>

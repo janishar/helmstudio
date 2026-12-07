@@ -291,7 +291,7 @@ export function ReferencesField({
               {other && (
                 <button
                   type="button"
-                  className="chip bevel rounded-[10px] bg-s4"
+                  className="chip bevel rounded-field bg-s4"
                   onClick={() => set({ ...req, model: other.workflow_id, advanced: undefined })}
                 >
                   Use References

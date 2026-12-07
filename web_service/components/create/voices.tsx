@@ -385,7 +385,7 @@ export function SaveAsVoice({
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className="chip bevel h-11 shrink-0 rounded-[10px]"
+        className="chip bevel h-11 shrink-0 rounded-field"
       >
         Save as voice
       </button>
@@ -726,7 +726,7 @@ function VoiceList({
             <button
               type="button"
               onClick={onCancel}
-              className="bevel h-9 rounded-[10px] bg-s4 px-3.5 text-[13px]"
+              className="bevel h-9 rounded-field bg-s4 px-3.5 text-[13px]"
             >
               Cancel
             </button>
@@ -734,7 +734,7 @@ function VoiceList({
               type="button"
               disabled={!pickable}
               onClick={() => pickable && onUse(pickable.id)}
-              className="bevel h-9 rounded-[10px] bg-a1 px-4 text-[13px] font-semibold text-on1 disabled:opacity-50"
+              className="bevel h-9 rounded-field bg-a1 px-4 text-[13px] font-semibold text-on1 disabled:opacity-50"
             >
               {pickable ? `Use ${pickable.name}` : "Use"}
             </button>
@@ -1097,7 +1097,7 @@ function TryRow({
 }
 
 const fieldClass = "flex flex-col gap-1.5 text-[12px] text-t2";
-const inputClass = "rounded-[10px] border-0 bg-s4 px-3 text-[13px] text-t1";
+const inputClass = "rounded-field border-0 bg-s4 px-3 text-[13px] text-t1";
 
 /** Design a voice: the description, a line to hear it say, Hear it (saves the description as a designed voice, then
  * runs the design workflow with it and the line), the try's clip, Try again, the name and Save as voice. */
@@ -1199,7 +1199,7 @@ function Designer({
           type="button"
           disabled={cannot}
           onClick={() => void t.hear(save, line)}
-          className="bevel flex h-10 items-center gap-2 rounded-[10px] bg-a2 px-4 text-[13px] font-semibold text-[var(--on2)] disabled:opacity-50"
+          className="bevel flex h-10 items-center gap-2 rounded-field bg-a2 px-4 text-[13px] font-semibold text-[var(--on2)] disabled:opacity-50"
         >
           <Play size={14} aria-hidden className="fill-current" />
           Hear it
@@ -1233,7 +1233,7 @@ function Designer({
         <button
           type="button"
           onClick={onCancel}
-          className="bevel h-9 rounded-[10px] bg-s4 px-3.5 text-[13px]"
+          className="bevel h-9 rounded-field bg-s4 px-3.5 text-[13px]"
         >
           Cancel
         </button>
@@ -1241,7 +1241,7 @@ function Designer({
           type="button"
           disabled={!t.n || !!t.busy}
           onClick={() => void keep()}
-          className="bevel h-9 rounded-[10px] bg-a1 px-4 text-[13px] font-semibold text-on1 disabled:opacity-50"
+          className="bevel h-9 rounded-field bg-a1 px-4 text-[13px] font-semibold text-on1 disabled:opacity-50"
         >
           Save as voice
         </button>
@@ -1467,7 +1467,7 @@ function Cloner({
           >
             {up && !up.error && (
               <li className="relative flex flex-col gap-1">
-                <span className="flex h-12 w-full flex-col justify-center gap-1 rounded-[10px] border border-dashed border-s5 px-2.5 text-[11px]">
+                <span className="flex h-12 w-full flex-col justify-center gap-1 rounded-field border border-dashed border-s5 px-2.5 text-[11px]">
                   <UploadStatus p={{ ...up.p, line: undefined }} name={up.name} />
                 </span>
                 <button
@@ -1496,7 +1496,7 @@ function Cloner({
                 >
                   <span
                     aria-hidden
-                    className={`wave block h-12 w-full rounded-[10px] border ${x.id === part?.take_id ? "border-2 border-a1" : "border-dashed border-s5"}`}
+                    className={`wave block h-12 w-full rounded-field border ${x.id === part?.take_id ? "border-2 border-a1" : "border-dashed border-s5"}`}
                   />
                   <b className="truncate text-[13px] font-semibold">{x.title}</b>
                   <small className="mono text-[11px] text-t2">{soundLine(x)}</small>
@@ -1518,7 +1518,7 @@ function Cloner({
         />
         <button
           type="button"
-          className="h-10 rounded-[10px] border border-dashed border-dash bg-transparent px-3.5 text-[13px]"
+          className="h-10 rounded-field border border-dashed border-dash bg-transparent px-3.5 text-[13px]"
           disabled={!!up && !up.error}
           onClick={() => fileInput.current?.click()}
         >
@@ -1578,7 +1578,7 @@ function Cloner({
                 className="w-full accent-a2"
               />
             </label>
-            <div className="flex min-w-[130px] flex-col rounded-[10px] bg-s1 px-3 py-1.5">
+            <div className="flex min-w-[130px] flex-col rounded-field bg-s1 px-3 py-1.5">
               <span className="text-[12px] text-t2">Length · 3 – 30 s</span>
               <b className={`mono text-[13px] ${err ? "text-bad" : ""}`}>{(b - a).toFixed(1)} s</b>
             </div>
@@ -1620,7 +1620,7 @@ function Cloner({
             type="button"
             disabled={!ready || !!t.busy || !line.trim()}
             onClick={() => void t.hear(save, line)}
-            className="bevel flex h-10 items-center gap-2 rounded-[10px] bg-a2 px-4 text-[13px] font-semibold text-[var(--on2)] disabled:opacity-50"
+            className="bevel flex h-10 items-center gap-2 rounded-field bg-a2 px-4 text-[13px] font-semibold text-[var(--on2)] disabled:opacity-50"
           >
             <Play size={14} aria-hidden className="fill-current" />
             Hear it
@@ -1666,7 +1666,7 @@ function Cloner({
         <button
           type="button"
           onClick={onCancel}
-          className="bevel h-9 rounded-[10px] bg-s4 px-3.5 text-[13px]"
+          className="bevel h-9 rounded-field bg-s4 px-3.5 text-[13px]"
         >
           Cancel
         </button>
@@ -1674,7 +1674,7 @@ function Cloner({
           type="button"
           disabled={!ready || !!t.busy || (hears && !t.n)}
           onClick={() => void keep()}
-          className="bevel h-9 rounded-[10px] bg-a1 px-4 text-[13px] font-semibold text-on1 disabled:opacity-50"
+          className="bevel h-9 rounded-field bg-a1 px-4 text-[13px] font-semibold text-on1 disabled:opacity-50"
         >
           Save voice
         </button>

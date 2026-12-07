@@ -99,7 +99,7 @@ export function EditPanel({
       {error && (
         <div
           role="alert"
-          className="rounded-xl bg-[color-mix(in_srgb,#ff6b6b_18%,var(--s2))] px-3 py-2.5 text-[13px] text-t1"
+          className="rounded-xl bg-[color-mix(in_srgb,var(--bad)_18%,var(--s2))] px-3 py-2.5 text-[13px] text-t1"
         >
           Couldn&apos;t save · {error}
         </div>
@@ -535,7 +535,7 @@ function VideoEdit({
           muted
           playsInline
           aria-label={t.title}
-          className="max-h-full max-w-full rounded-[10px] object-contain"
+          className="max-h-full max-w-full rounded-field object-contain"
           onClick={(e) =>
             void (e.currentTarget.paused ? e.currentTarget.play() : e.currentTarget.pause())
           }
@@ -760,7 +760,7 @@ export function SavedToast({
     >
       {state.saving ? (
         <>
-          <span className="inline-block size-2 rounded-full bg-[#f2c14e]" aria-hidden />
+          <span className="inline-block size-2 rounded-full bg-warn" aria-hidden />
           <span className="grow">Saving…</span>
         </>
       ) : (

@@ -105,7 +105,7 @@ function SequenceList({
   return (
     <div className="flex flex-col gap-3">
       {search.show && <SearchField {...search.field} label="Search sequences" autoFocus />}
-      <button type="button" className="chip bevel justify-center rounded-[10px]" onClick={onNew}>
+      <button type="button" className="chip bevel justify-center rounded-field" onClick={onNew}>
         + New sequence
       </button>
       {list === null && !error && <p className="m-0 text-t2">Loading…</p>}
@@ -120,7 +120,7 @@ function SequenceList({
               id={search.rowId(t)}
               aria-current={t.id === current?.id}
               onClick={() => pick(t)}
-              className={`h-9 w-full rounded-[10px] px-3 text-left text-[13px] aria-current:bg-s4 aria-current:font-semibold ${search.rows[search.active] === t ? "sf-on" : ""}`}
+              className={`h-9 w-full rounded-field px-3 text-left text-[13px] aria-current:bg-s4 aria-current:font-semibold ${search.rows[search.active] === t ? "sf-on" : ""}`}
             >
               <Marked text={t.name} q={search.q} />{" "}
               <span className="mono text-[12px] font-normal text-t2">
@@ -159,7 +159,7 @@ function SequenceList({
             autoFocus
             onChange={(e) => setName(e.target.value)}
           />
-          <button type="submit" className="chip bevel rounded-[10px]" disabled={!name.trim()}>
+          <button type="submit" className="chip bevel rounded-field" disabled={!name.trim()}>
             Save
           </button>
         </form>
@@ -168,14 +168,14 @@ function SequenceList({
         <div className="flex gap-2">
           <button
             type="button"
-            className="chip bevel rounded-[10px]"
+            className="chip bevel rounded-field"
             onClick={() => setName(current.name)}
           >
             Rename
           </button>
           <button
             type="button"
-            className="chip bevel rounded-[10px]"
+            className="chip bevel rounded-field"
             title="A copy of this sequence: clips, sound, markers, cast, look, size; the same takes, nothing re-rendered"
             disabled={cloning}
             onClick={() => {
@@ -193,7 +193,7 @@ function SequenceList({
           </button>
           <button
             type="button"
-            className="chip bevel rounded-[10px] text-bad"
+            className="chip bevel rounded-field text-bad"
             onClick={() => setConfirm(true)}
           >
             Delete
@@ -206,14 +206,14 @@ function SequenceList({
           <div className="flex gap-2">
             <button
               type="button"
-              className="chip bevel rounded-[10px]"
+              className="chip bevel rounded-field"
               onClick={() => setConfirm(false)}
             >
               Keep it
             </button>
             <button
               type="button"
-              className="chip bevel rounded-[10px] text-bad"
+              className="chip bevel rounded-field text-bad"
               onClick={() =>
                 void act(async () => {
                   await ok(
@@ -359,12 +359,12 @@ function NewForm({ onClose, onMade }: { onClose: () => void; onMade: (t: Timelin
       </p>
       {error && <ErrorNote>{error}</ErrorNote>}
       <div className="flex justify-end gap-2">
-        <button type="button" className="chip bevel rounded-[10px]" onClick={onClose}>
+        <button type="button" className="chip bevel rounded-field" onClick={onClose}>
           Cancel
         </button>
         <button
           type="submit"
-          className="h-10 rounded-[10px] bg-a1 px-[18px] text-[13px] font-semibold text-on1"
+          className="h-10 rounded-field bg-a1 px-[18px] text-[13px] font-semibold text-on1"
           disabled={busy || (!auto && !(dim(w) && dim(h)))}
         >
           Create
@@ -437,7 +437,7 @@ export function Rerender({
               type="button"
               aria-pressed={preset === p}
               onClick={() => setPreset(p)}
-              className="chip bevel rounded-[10px] aria-pressed:outline-2 aria-pressed:outline-a1"
+              className="chip bevel rounded-field aria-pressed:outline-2 aria-pressed:outline-a1"
             >
               {p ?? "Each clip's own settings"}
             </button>
@@ -446,12 +446,12 @@ export function Rerender({
         {!n && <p className="m-0 text-[13px] text-t2">No clip here was made by a workflow.</p>}
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex justify-end gap-2">
-          <button type="button" className="chip bevel rounded-[10px]" onClick={onClose}>
+          <button type="button" className="chip bevel rounded-field" onClick={onClose}>
             Cancel
           </button>
           <button
             type="button"
-            className="h-10 rounded-[10px] bg-a1 px-[18px] text-[13px] font-semibold text-on1"
+            className="h-10 rounded-field bg-a1 px-[18px] text-[13px] font-semibold text-on1"
             disabled={busy || !n}
             onClick={() => {
               setBusy(true);
@@ -701,7 +701,7 @@ function ExportBody({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                className="chip bevel rounded-[10px]"
+                className="chip bevel rounded-field"
                 onClick={() =>
                   ok(
                     api.POST("/v1/studio/media-jobs/{job_id}/cancel", {
@@ -714,7 +714,7 @@ function ExportBody({
               >
                 Cancel export
               </button>
-              <button type="button" className="chip bevel rounded-[10px]" onClick={onClose}>
+              <button type="button" className="chip bevel rounded-field" onClick={onClose}>
                 Close
               </button>
             </div>
@@ -727,14 +727,14 @@ function ExportBody({
               {take ? ` · ${bytes(take.bytes)}` : ""}
             </p>
             <div className="flex justify-end gap-2">
-              <button type="button" className="chip bevel rounded-[10px]" onClick={onClose}>
+              <button type="button" className="chip bevel rounded-field" onClick={onClose}>
                 Close
               </button>
               <button
                 type="button"
                 disabled={!take}
                 onClick={() => setFull(true)}
-                className="h-10 rounded-[10px] bg-a1 px-[18px] text-[13px] font-semibold text-on1"
+                className="h-10 rounded-field bg-a1 px-[18px] text-[13px] font-semibold text-on1"
               >
                 Open the take
               </button>
@@ -751,7 +751,7 @@ function ExportBody({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                className="chip bevel rounded-[10px]"
+                className="chip bevel rounded-field"
                 onClick={() => setJob(null)}
               >
                 Back to the plan
@@ -1028,14 +1028,14 @@ function ExportBody({
       {error && <ErrorNote>{error}</ErrorNote>}
       <div className="flex items-center justify-end gap-2">
         {upscale && <b className="mono mr-auto text-[12px] font-medium">{about(below.seconds)}</b>}
-        <button type="button" className="chip bevel rounded-[10px]" onClick={onClose}>
+        <button type="button" className="chip bevel rounded-field" onClick={onClose}>
           Cancel
         </button>
         <button
           type="button"
           disabled={!!blocked || plan.revision !== tl.revision}
           title={blocked}
-          className="h-10 rounded-[10px] bg-a1 px-[18px] text-[13px] font-semibold text-on1 disabled:opacity-55"
+          className="h-10 rounded-field bg-a1 px-[18px] text-[13px] font-semibold text-on1 disabled:opacity-55"
           onClick={() => {
             setError("");
             const nm = name.trim();

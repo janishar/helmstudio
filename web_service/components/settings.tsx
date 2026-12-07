@@ -112,7 +112,7 @@ function Appearance() {
                     <b className="font-display text-sm leading-4 text-t1">Aa</b>
                     <i className="block h-1 w-4/5 rounded-sm bg-t2 opacity-80" />
                     <i className="block h-1 w-[55%] rounded-sm bg-t2 opacity-80" />
-                    <span className="mt-auto flex gap-1 text-[8px] leading-[14px] font-semibold">
+                    <span className="mt-auto flex gap-1 text-[11px] leading-[14px] font-semibold">
                       <span className="h-3.5 rounded-full bg-a1 px-1.5 text-on1">Go</span>
                       <span className="h-3.5 rounded-full bg-a2 px-1.5 text-on2">Pick</span>
                     </span>

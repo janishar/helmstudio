@@ -8,7 +8,7 @@ import { Modal } from "@/components/kit";
 import { message } from "@/lib/api";
 
 /** A menu item's look, for the items a page adds. */
-export const MENU_ITEM = "rounded-[10px] px-3 py-2 text-left text-[13px] hover:bg-s3";
+export const MENU_ITEM = "rounded-field px-3 py-2 text-left text-[13px] hover:bg-s3";
 
 export function TitleMenu({
   title,
@@ -49,7 +49,7 @@ export function TitleMenu({
         <button
           type="button"
           popoverTarget={id}
-          className="flex h-10 max-w-full items-center gap-2 rounded-[10px] px-3 font-display text-[18px] font-bold tracking-[0.01em] hover:bg-s2"
+          className="flex h-10 max-w-full items-center gap-2 rounded-field px-3 font-display text-[18px] font-bold tracking-[0.01em] hover:bg-s2"
           style={{ anchorName: anchor } as React.CSSProperties}
         >
           <span className="truncate">{title}</span>

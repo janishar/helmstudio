@@ -167,7 +167,7 @@ export function ToolRow(p: RowProps) {
           iconOnly
           toggle="expanded"
           aria-controls="timeline-side"
-          className="chip bevel grid w-9 place-items-center rounded-[10px] bg-s4 px-0 aria-expanded:bg-s5 aria-expanded:shadow-[inset_0_0_0_1px_var(--a2)]"
+          className="chip bevel grid w-9 place-items-center rounded-field bg-s4 px-0 aria-expanded:bg-s5 aria-expanded:shadow-[inset_0_0_0_1px_var(--a2)]"
           glyph={<SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden />}
         />
       )}
@@ -375,7 +375,7 @@ export function SlipSource({
         <span className="mono text-[12px] text-t2">In {timecode(clip.in)}</span>
       </div>
       <div className="flex flex-1 flex-col items-center gap-1">
-        <span className="mono text-[10px] text-t2">take {take.toFixed(1)} s</span>
+        <span className="mono text-[11px] text-t2">take {take.toFixed(1)} s</span>
         <div className="tl-take">
           <span
             className="tl-used"
@@ -385,7 +385,7 @@ export function SlipSource({
             }}
           />
         </div>
-        <span className="mono text-[10px] text-t2">{delta}</span>
+        <span className="mono text-[11px] text-t2">{delta}</span>
       </div>
       <div className="flex flex-col items-center gap-1">
         {frame(clip.out, "Out frame")}

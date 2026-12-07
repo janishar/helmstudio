@@ -224,7 +224,7 @@ function EditForm({
             maxLength={2000}
             value={change}
             onChange={(e) => setChange(e.target.value)}
-            className="h-11 rounded-[10px] border-0 bg-s1 px-2.5 text-[14px] text-t1 outline-0 placeholder:text-t2"
+            className="h-11 rounded-field border-0 bg-s1 px-2.5 text-[14px] text-t1 outline-0 placeholder:text-t2"
           />
         </label>
       )}
@@ -307,7 +307,7 @@ function EditForm({
         <span className="grow" />
         <button
           type="button"
-          className="bevel h-11 rounded-[10px] border border-s5 bg-s3 px-4 text-[13px] font-medium"
+          className="bevel h-11 rounded-field border border-s5 bg-s3 px-4 text-[13px] font-medium"
           onClick={onClose}
         >
           Cancel

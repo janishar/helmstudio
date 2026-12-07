@@ -146,7 +146,7 @@ export function LookPanel({
                   onContextMenu={(e) => openMenu(e, moodMenu(a, t, block))}
                 >
                   {t === key && (
-                    <i className="absolute left-1 top-1 rounded bg-a1 px-1.5 text-[9px] font-semibold not-italic leading-[14px] text-on1">
+                    <i className="absolute left-1 top-1 rounded bg-a1 px-1.5 text-[11px] font-semibold not-italic leading-[14px] text-on1">
                       Key
                     </i>
                   )}
@@ -196,7 +196,7 @@ export function LookPanel({
                   </span>
                   <input
                     aria-label={`Colour ${i + 1} name`}
-                    className="mono min-w-0 bg-transparent text-[10px] text-t2"
+                    className="mono min-w-0 bg-transparent text-[11px] text-t2"
                     defaultValue={c.name}
                     key={c.name}
                     maxLength={24}

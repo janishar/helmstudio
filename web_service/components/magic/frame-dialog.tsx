@@ -248,7 +248,7 @@ function Body({
         <span className="grow" />
         <button
           type="button"
-          className="chip bevel rounded-[10px] bg-s4"
+          className="chip bevel rounded-field bg-s4"
           disabled={!a.animatic}
           onClick={() => {
             save();
@@ -393,7 +393,7 @@ function Body({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className="chip bevel rounded-[10px] bg-s4"
+              className="chip bevel rounded-field bg-s4"
               disabled={ps.length >= MAX_PANELS || !p || p.length < 2}
               title={ps.length >= MAX_PANELS ? `At most ${MAX_PANELS}` : undefined}
               onClick={split}

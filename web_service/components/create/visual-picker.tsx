@@ -190,11 +190,11 @@ export function Pic({ thumb, empty, n = -1 }: { thumb: string | null; empty: str
           src={src}
           alt=""
           loading="lazy"
-          className={`block aspect-[16/10] w-full rounded-[10px] bg-s1 object-cover ${n >= 0 ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
+          className={`block aspect-[16/10] w-full rounded-field bg-s1 object-cover ${n >= 0 ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
         />
       ) : (
         <i
-          className={`flex aspect-[16/10] flex-col items-center justify-center gap-1 rounded-[10px] bg-s1 text-[11px] text-t2 not-italic ${n >= 0 ? "border-2 border-a1" : "border border-dashed border-dash"}`}
+          className={`flex aspect-[16/10] flex-col items-center justify-center gap-1 rounded-field bg-s1 text-[11px] text-t2 not-italic ${n >= 0 ? "border-2 border-a1" : "border border-dashed border-dash"}`}
         >
           {/* "+" is the New tile: a plus, not a missing picture */}
           {empty === "+" ? (
@@ -251,7 +251,7 @@ export function Tile({
         <Mark text={name} />
       </b>
       <small
-        className={`mono text-[10px] break-words text-t2 ${reason ? "line-clamp-3" : "truncate"}`}
+        className={`mono text-[11px] break-words text-t2 ${reason ? "line-clamp-3" : "truncate"}`}
       >
         {line}
       </small>

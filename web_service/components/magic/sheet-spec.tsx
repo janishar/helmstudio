@@ -247,7 +247,7 @@ export function SheetBoxes({
       <div className="flex items-center gap-2">
         <button
           type="button"
-          className="chip bevel rounded-[10px] bg-s4"
+          className="chip bevel rounded-field bg-s4"
           disabled={!more}
           title={more ? undefined : "No room"}
           onClick={() => {
@@ -259,7 +259,7 @@ export function SheetBoxes({
         </button>
         <button
           type="button"
-          className="chip bevel rounded-[10px] bg-s4"
+          className="chip bevel rounded-field bg-s4"
           disabled={!redraft || busy}
           onClick={() => {
             if (!redraft) return;
@@ -276,7 +276,7 @@ export function SheetBoxes({
         </button>
         <button
           type="button"
-          className="chip bevel rounded-[10px] bg-s4"
+          className="chip bevel rounded-field bg-s4"
           onClick={() =>
             void askName("Save as layout", "", { max: 40 }).then((name) => {
               if (name)
@@ -453,7 +453,7 @@ function BoxPopup({
       <div>
         <button
           type="button"
-          className="chip bevel rounded-[10px] bg-s4 text-bad"
+          className="chip bevel rounded-field bg-s4 text-bad"
           disabled={spec.boxes.length < 2}
           onClick={() => {
             if (put(removeBox(spec, i))) onClose();

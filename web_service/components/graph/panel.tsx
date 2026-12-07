@@ -306,7 +306,7 @@ export function Panel({
               <button
                 type="button"
                 popoverTarget="gp-show"
-                className="h-10 rounded-[10px] border border-dashed border-dash bg-transparent text-[13px]"
+                className="h-10 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
                 style={{ anchorName: "--gp-show" } as React.CSSProperties}
               >
                 Show another parameter in Studio
@@ -331,7 +331,7 @@ export function Panel({
                       key={p.path}
                       type="button"
                       role="menuitem"
-                      className="rounded-[10px] px-3 py-2 text-left text-[13px] hover:bg-s3"
+                      className="rounded-field px-3 py-2 text-left text-[13px] hover:bg-s3"
                       onClick={() => {
                         document.getElementById("gp-show")?.hidePopover();
                         edit((d) => showInStudio(d, schemas, p.path, s.title));
@@ -357,7 +357,7 @@ export function Panel({
               aria-pressed={!!n.bypass}
               title={`Bypassed, ${s.title} passes ${passthrough(s)!.join(", ")} straight through`}
               onClick={() => edit((d) => setBypass(d, id, !n.bypass))}
-              className="bevel h-10 flex-1 rounded-[10px] border border-line bg-transparent text-[13px] aria-pressed:border-a1 aria-pressed:bg-s1"
+              className="bevel h-10 flex-1 rounded-field border border-line bg-transparent text-[13px] aria-pressed:border-a1 aria-pressed:bg-s1"
             >
               {n.bypass ? "Bypassed" : "Bypass"}
             </button>

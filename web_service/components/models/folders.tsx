@@ -466,7 +466,7 @@ export function EditFolders({
       <div className="flex items-center gap-2">
         <input
           aria-label="Folder path"
-          className="mono h-9 min-w-0 flex-auto rounded-[10px] border border-s4 bg-s1 px-2.5 text-[13px] text-t1"
+          className="mono h-9 min-w-0 flex-auto rounded-field border border-s4 bg-s1 px-2.5 text-[13px] text-t1"
           placeholder="/Volumes/"
           value={path}
           onChange={(e) => setPath(e.target.value)}

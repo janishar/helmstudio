@@ -66,7 +66,11 @@ import type { S } from "@/lib/api";
 import { codeRunOf, codeStepText, isCodeBlock } from "@/lib/magic-code";
 
 /** The wave's colour under each look's mark. */
-const WAVE: Record<SoundLook, string> = { voice: "#f2b84b", music: "#d59bf6", sound: "#7cc7f2" };
+const WAVE: Record<SoundLook, string> = {
+  voice: "var(--kind-voice)",
+  music: "var(--kind-music)",
+  sound: "var(--kind-sound)",
+};
 
 const LH_PX = 120;
 const LH_PHONE = 64;
@@ -108,13 +112,13 @@ export type Proposal = {
 const MARK = {
   new: ["outline-2 outline-offset-1 outline-dashed outline-a1", "bg-a1 text-on1", "New"],
   moved: [
-    "outline-2 outline-offset-1 outline-dashed outline-[#86cdea]",
-    "bg-[#86cdea] text-[#111]",
+    "outline-2 outline-offset-1 outline-dashed outline-linked",
+    "bg-linked text-[#111]",
     "Moved",
   ],
   changed: [
-    "outline-2 outline-offset-1 outline-dashed outline-[#86cdea]",
-    "bg-[#86cdea] text-[#111]",
+    "outline-2 outline-offset-1 outline-dashed outline-linked",
+    "bg-linked text-[#111]",
     "Changed",
   ],
 } as const;
@@ -186,7 +190,7 @@ export function StatusChip({
         {onStop && (
           <button
             type="button"
-            className="chip bevel rounded-[10px] bg-s4"
+            className="chip bevel rounded-field bg-s4"
             title="Stops its runs: a queued one at once, a running one at its next safe point"
             onClick={onStop}
           >
@@ -559,7 +563,7 @@ export function Lanes({
                       <div
                         key={`g${b.id}`}
                         aria-hidden
-                        className={`blk ghostb ${proposal ? "opacity-40 outline-2 outline-dashed outline-[#ff8a80]" : ""}`}
+                        className={`blk ghostb ${proposal ? "opacity-40 outline-2 outline-dashed outline-bad" : ""}`}
                         style={{ left: b.at * pf + 2, width: Math.max(8, b.length * pf - 4) }}
                       />
                     ))}
@@ -597,7 +601,7 @@ export function Lanes({
                           {
                             left: end(b) * pf,
                             width: x.frames * pf,
-                            "--xk": b.kind === "music" ? "#d59bf6" : "#86cdea",
+                            "--xk": b.kind === "music" ? "var(--kind-music)" : "var(--linked)",
                           } as React.CSSProperties
                         }
                       >
@@ -1080,7 +1084,7 @@ function BlockView({
                   <button
                     key={i}
                     type="button"
-                    className="pointer-events-auto absolute top-0 h-3.5 max-w-[80px] truncate border-l-2 pl-1 text-left text-[9px] leading-[14px] text-t1"
+                    className="pointer-events-auto absolute top-0 h-3.5 max-w-[80px] truncate border-l-2 pl-1 text-left text-[11px] leading-[14px] text-t1"
                     style={{ left: c.start_s * fps * pf, borderLeftColor: sectionColor(c.label) }}
                     title={c.guess ? `${c.label} · about here (from the lyrics)` : c.label}
                     aria-label={`${c.label} at ${clock(at, fps)}`}
@@ -1112,12 +1116,12 @@ function BlockView({
           {(b.kind === "voice" || b.kind === "music" || b.kind === "sound") && tieMark}
           {/* API 1.101: a level that is not 0 dB */}
           {!!b.gain_db && (
-            <span className="mono text-[10px] text-t2" title="Level">
+            <span className="mono text-[11px] text-t2" title="Level">
               {dbText(b.gain_db)}
             </span>
           )}
           {(b.kind === "music" || (b.kind === "sound" && b.request.model)) && (
-            <span className="text-[10px] text-t2">
+            <span className="text-[11px] text-t2">
               {act.modelName?.(b.kind, b.request.model) ?? b.request.model}
             </span>
           )}
@@ -1126,7 +1130,7 @@ function BlockView({
           <Marks fit={b.fit} rate={rateOf(b, shown(b, takes), fps)} />
           {mark && (
             <span
-              className={`rounded-[5px] px-1.5 text-[10px] leading-[15px] font-semibold ${MARK[mark][1]}`}
+              className={`rounded-[5px] px-1.5 text-[11px] leading-[15px] font-semibold ${MARK[mark][1]}`}
             >
               {MARK[mark][2]}
             </span>
@@ -1144,7 +1148,7 @@ function BlockView({
             w={width}
             fin={fin * pps}
             fout={fout * pps}
-            color={x?.mode === "dip" || pre?.mode === "dip" ? "#f2c14e" : undefined}
+            color={x?.mode === "dip" || pre?.mode === "dip" ? "var(--warn)" : undefined}
           />
         )}
         {duck && (

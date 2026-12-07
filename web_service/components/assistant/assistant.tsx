@@ -1967,10 +1967,7 @@ function ShotListRow({
         </div>
         {menu}
       </div>
-      <ol
-        aria-label={`Shots of ${film}`}
-        className="m-0 list-none rounded-[10px] bg-s1 px-2 py-0.5"
-      >
+      <ol aria-label={`Shots of ${film}`} className="m-0 list-none rounded-field bg-s1 px-2 py-0.5">
         {shown.map((s) => {
           const t = s.take_id ? take(s.take_id) : null;
           const src = safeUrl(t?.thumb_url);
@@ -2225,7 +2222,7 @@ export function MemoryList({ onItems }: { onItems?: (items: MemoryItem[]) => voi
         <div className="flex justify-end">
           <button
             type="button"
-            className="no h-8 text-xs text-[#ff8a80]"
+            className="no h-8 text-xs text-bad"
             disabled={!items?.length}
             onClick={() => setClearing(true)}
           >

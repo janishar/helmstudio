@@ -68,7 +68,7 @@ const W = 176;
 const FIT: FitViewOptions = { maxZoom: 1, padding: { top: "56px", x: "24px", bottom: "72px" } };
 const TEXT = "var(--t1b)";
 const IMAGE = "#f3a0bd";
-const LOOP = "#f2c14e";
+const LOOP = "var(--warn)";
 const AGENT = "#c1a8f5";
 
 type Ctx = {
@@ -1070,7 +1070,7 @@ function AddMenu({
           id={`pk-${i}`}
           role="option"
           aria-selected={i === active}
-          className="flex cursor-pointer justify-between gap-2 rounded-[10px] px-2 py-1.5 text-[13px] aria-selected:bg-s4"
+          className="flex cursor-pointer justify-between gap-2 rounded-field px-2 py-1.5 text-[13px] aria-selected:bg-s4"
           onMouseDown={(e) => e.preventDefault()}
           onMouseEnter={() => setActive(i)}
           onClick={() => onPick(k, c)}

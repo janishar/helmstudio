@@ -2,7 +2,9 @@
    g ground · in inset (stage) · p0 floating panel · s1-s5 surface tones · ln line · dash dashed outline ·
    t1/t2 text · ib/it info button · a1/a2 accents (image, video) with on1/on2 text on them · shd shadow colour.
    kind-music / kind-sound / kind-voice (fixed in every theme) with on-kind-* text on them: the Music, Sound and Voice
-   badges and orbs (docs/mock/CreateMusicSound.dc.html, docs/design-system tokens.json; plan 38 P0). */
+   badges and orbs (docs/mock/CreateMusicSound.dc.html, docs/design-system tokens.json; plan 38 P0).
+   Plan 62 P1 (docs/mock/RedesignTokens.dc.html 5.2, 5.3): radius and size vars; state colours (warn, bad, stale,
+   linked, agent) and every kind colour, one set for the six dark themes and one for parchment (4.5:1 on s1-s3). */
 :root,
 [data-theme="forest"] {
   --g: #0e1512;
@@ -26,12 +28,26 @@
   --on2: #2b0c02;
   --shd: #000000;
   --bad: #ff8a80;
+  --warn: #f2c14e;
+  --stale: #d8c9a3;
+  --linked: #5fd4c6;
+  --agent: #9fe0a8;
+  --kind-video: #ff9a6e;
+  --on-kind-video: #2b0c02;
+  --kind-image: #b8abff;
+  --on-kind-image: #160f3a;
   --kind-music: #d59bf6;
   --on-kind-music: #230a33;
   --kind-sound: #7cc7f2;
   --on-kind-sound: #06202e;
-  --kind-voice: #f2b84b;
-  --on-kind-voice: #2a1c00;
+  --kind-voice: #ff9ad0;
+  --on-kind-voice: #33061a;
+  /* sizes not in Tailwind's theme (5.2; radius and heights are in globals.css @theme) */
+  --size-menu-min: 180px;
+  --size-menu-max: 320px;
+  --icon-sm: 14px;
+  --icon: 16px;
+  --icon-lg: 18px;
   color-scheme: dark;
 }
 [data-theme="ocean"] {
@@ -166,5 +182,19 @@
   --on2: #ffffff;
   --shd: #b8a688;
   --bad: #b3261e;
+  --warn: #845f0a;
+  --stale: #746238;
+  --linked: #0f6e78;
+  --agent: #256a29;
+  --kind-video: #b0461a;
+  --on-kind-video: #ffffff;
+  --kind-image: #5b4bc4;
+  --on-kind-image: #ffffff;
+  --kind-voice: #b8336f;
+  --on-kind-voice: #ffffff;
+  --kind-music: #8a3fc0;
+  --on-kind-music: #ffffff;
+  --kind-sound: #106ca1;
+  --on-kind-sound: #ffffff;
   color-scheme: light;
 }

@@ -253,7 +253,7 @@ const Warn = ({ text }: { text: string }) => (
       height="14"
       viewBox="0 0 24 24"
       fill="none"
-      stroke="#e8c468"
+      stroke="var(--warn)"
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -465,12 +465,12 @@ function CanvasForm({
         </p>
       )}
       <div className="flex justify-end gap-2">
-        <button type="button" className="chip bevel rounded-[10px]" onClick={onClose}>
+        <button type="button" className="chip bevel rounded-field" onClick={onClose}>
           Cancel
         </button>
         <button
           type="submit"
-          className="h-10 rounded-[10px] bg-a1 px-[18px] text-[13px] font-semibold text-on1 disabled:opacity-50"
+          className="h-10 rounded-field bg-a1 px-[18px] text-[13px] font-semibold text-on1 disabled:opacity-50"
           disabled={!op || !!refused}
         >
           Apply

@@ -1605,11 +1605,7 @@ export function TimelineEditor({ id }: { id?: string }) {
         <p className="m-0 text-t2">
           No sequence yet. Make one, or use &quot;Add to timeline&quot; on a take in the gallery.
         </p>
-        <button
-          type="button"
-          className="chip bevel rounded-[10px]"
-          onClick={() => setDialog("new")}
-        >
+        <button type="button" className="chip bevel rounded-field" onClick={() => setDialog("new")}>
           New sequence
         </button>
         <NewSequence
@@ -1667,7 +1663,7 @@ export function TimelineEditor({ id }: { id?: string }) {
               type="button"
               aria-haspopup="dialog"
               onClick={() => setDialog("list")}
-              className="flex h-10 items-center gap-2 rounded-[10px] bg-transparent px-3 font-display text-lg font-bold tracking-[0.02em]"
+              className="flex h-10 items-center gap-2 rounded-field bg-transparent px-3 font-display text-lg font-bold tracking-[0.02em]"
             >
               {tl.name}
               <svg
@@ -1705,14 +1701,14 @@ export function TimelineEditor({ id }: { id?: string }) {
           </button>
           <button
             type="button"
-            className="chip bevel rounded-[10px]"
+            className="chip bevel rounded-field"
             onClick={() => setDialog("cast")}
           >
             Cast · {cast.length ? cast.map((x) => `@${x.handle}`).join(" ") : "none"}
           </button>
           <button
             type="button"
-            className="chip bevel rounded-[10px]"
+            className="chip bevel rounded-field"
             onClick={() => setDialog("look")}
           >
             Look ·{" "}
@@ -1723,7 +1719,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           <div className="grow" />
           <button
             type="button"
-            className="chip bevel rounded-[10px]"
+            className="chip bevel rounded-field"
             disabled={!tl.can_undo}
             aria-keyshortcuts="Meta+Z Control+Z"
             onClick={() => undo()}
@@ -1732,7 +1728,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           </button>
           <button
             type="button"
-            className="chip bevel rounded-[10px]"
+            className="chip bevel rounded-field"
             disabled={!tl.can_redo}
             aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
             onClick={() => undo(true)}
@@ -1743,7 +1739,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              className="chip bevel rounded-[10px]"
+              className="chip bevel rounded-field"
               onClick={() => setDialog("new")}
             >
               New sequence
@@ -1751,7 +1747,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             <button
               type="button"
               onClick={() => setDialog("export")}
-              className="key flex h-9 items-center gap-1.5 rounded-[10px] px-4 text-sm"
+              className="key flex h-9 items-center gap-1.5 rounded-field px-4 text-sm"
             >
               <Download size={14} aria-hidden />
               Export
@@ -1772,7 +1768,7 @@ export function TimelineEditor({ id }: { id?: string }) {
 
         <div className="panel flex min-h-[230px] grow flex-col items-center justify-center gap-3 rounded-[28px_28px_28px_12px] bg-inset! p-[18px]">
           <div
-            className="relative w-full max-w-[720px] overflow-hidden rounded-[10px] bg-black"
+            className="relative w-full max-w-[720px] overflow-hidden rounded-field bg-black"
             style={{ aspectRatio: `${t.width} / ${t.height}` }}
           >
             <div
@@ -1783,7 +1779,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             />
             {stageNote && (
               <span
-                className={`absolute inset-0 flex items-center justify-center p-3 text-center text-[13px] ${offlineHere ? "text-bad" : "text-t2"} ${!v1.length ? "rounded-[10px] border border-dashed border-dash bg-inset" : ""}`}
+                className={`absolute inset-0 flex items-center justify-center p-3 text-center text-[13px] ${offlineHere ? "text-bad" : "text-t2"} ${!v1.length ? "rounded-field border border-dashed border-dash bg-inset" : ""}`}
               >
                 {stageNote}
               </span>
@@ -1792,7 +1788,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           <div className="flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
-              className="chip bevel rounded-[10px]"
+              className="chip bevel rounded-field"
               aria-label="Previous frame"
               onClick={() => pv.current?.seek(frame - 1)}
             >
@@ -1813,7 +1809,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             </button>
             <button
               type="button"
-              className="chip bevel rounded-[10px]"
+              className="chip bevel rounded-field"
               aria-label="Next frame"
               onClick={() => pv.current?.seek(frame + 1)}
             >
@@ -1824,7 +1820,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             </span>
             <button
               type="button"
-              className="chip bevel rounded-[10px]"
+              className="chip bevel rounded-field"
               aria-keyshortcuts="S"
               disabled={!v1.length}
               onClick={splitHere}
@@ -1833,7 +1829,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             </button>
             <button
               type="button"
-              className="chip bevel rounded-[10px]"
+              className="chip bevel rounded-field"
               onClick={() => {
                 setReplacing(false);
                 setShot({ at });
@@ -1843,7 +1839,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             </button>
             <button
               type="button"
-              className="chip bevel rounded-[10px]"
+              className="chip bevel rounded-field"
               aria-expanded={line}
               onClick={() => {
                 setShot(null);
@@ -1855,7 +1851,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             </button>
             <button
               type="button"
-              className="chip bevel rounded-[10px]"
+              className="chip bevel rounded-field"
               title="Mark in (I)"
               aria-keyshortcuts="I"
               onClick={() => mark("in")}
@@ -1864,7 +1860,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             </button>
             <button
               type="button"
-              className="chip bevel rounded-[10px]"
+              className="chip bevel rounded-field"
               title="Mark out (O)"
               aria-keyshortcuts="O"
               onClick={() => mark("out")}
@@ -1873,7 +1869,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             </button>
             <button
               type="button"
-              className="chip bevel rounded-[10px]"
+              className="chip bevel rounded-field"
               disabled={!range}
               onClick={() => setRange(null)}
             >
@@ -2104,7 +2100,7 @@ export function TimelineEditor({ id }: { id?: string }) {
                     type="button"
                     aria-label={`Add take ${r.title}`}
                     onClick={() => addClips([r.id])}
-                    className="mono aspect-[16/10] overflow-hidden rounded-lg border border-dashed border-dash bg-s1 bg-cover bg-center text-[10px] text-t2"
+                    className="mono aspect-[16/10] overflow-hidden rounded-lg border border-dashed border-dash bg-s1 bg-cover bg-center text-[11px] text-t2"
                     style={{
                       backgroundImage: safeUrl(r.thumb_url)
                         ? `url("${safeUrl(r.thumb_url)}")`
@@ -2118,7 +2114,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             )}
             <button
               type="button"
-              className="chip bevel w-fit rounded-[10px]"
+              className="chip bevel w-fit rounded-field"
               onClick={() => setPicker({ track: track ?? one?.t.name ?? null })}
             >
               Browse gallery
@@ -2858,7 +2854,7 @@ function ClipPanel({
                   aria-pressed={now}
                   aria-label={now ? `Current take ${name}` : `Use take ${name}`}
                   onClick={() => !now && onCommit({ op: "replace", clip: c.id, take_id: a })}
-                  className={`mono aspect-[16/10] overflow-hidden rounded-lg bg-s1 bg-cover bg-center text-[10px] ${now ? "border-2 border-a1 text-t1" : "border border-dashed border-dash text-t2"}`}
+                  className={`mono aspect-[16/10] overflow-hidden rounded-lg bg-s1 bg-cover bg-center text-[11px] ${now ? "border-2 border-a1 text-t1" : "border border-dashed border-dash text-t2"}`}
                   style={{
                     backgroundImage: safeUrl(x.thumb_url)
                       ? `url("${safeUrl(x.thumb_url)}")`

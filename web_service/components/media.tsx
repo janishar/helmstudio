@@ -194,7 +194,7 @@ function SoundLook({
   const length = t.audio ? clock(t.audio.duration_s) : "";
   const tag = (
     <span
-      className={`absolute rounded-md px-1.5 text-[10px] leading-4 font-semibold ${sound === "music" ? "bottom-[22px] left-2" : "top-1.5 right-1.5"}`}
+      className={`absolute rounded-md px-1.5 text-[11px] leading-4 font-semibold ${sound === "music" ? "bottom-[22px] left-2" : "top-1.5 right-1.5"}`}
       style={{ background: look.k, color: look.on }}
     >
       {look.label}
@@ -237,7 +237,7 @@ function SoundLook({
           {tag}
           {length && (
             <span
-              className={`mono absolute text-[10px] leading-4 ${sound === "music" ? "bottom-1.5 left-2 text-white/85" : "right-0 bottom-2.5 left-0 text-center text-[11px] text-[var(--t1b)]"}`}
+              className={`mono absolute text-[11px] leading-4 ${sound === "music" ? "bottom-1.5 left-2 text-white/85" : "right-0 bottom-2.5 left-0 text-center text-[11px] text-[var(--t1b)]"}`}
             >
               {length}
             </span>
@@ -304,7 +304,7 @@ export function Thumb({
       <span className={`relative block ${className ?? ""}`}>
         <span aria-hidden className={`wave block ${imgClassName}`} />
         {badge && length && (
-          <span className="mono absolute top-1 left-1 rounded bg-s2/90 px-1 text-[10px] leading-4 text-t1">
+          <span className="mono absolute top-1 left-1 rounded bg-s2/90 px-1 text-[11px] leading-4 text-t1">
             {length}
           </span>
         )}
@@ -323,7 +323,7 @@ export function Thumb({
     <span className={`relative block ${className ?? ""}`}>
       <img src={safeUrl(src)} alt="" loading="lazy" decoding="async" className={imgClassName} />
       {badge && length && (
-        <span className="mono absolute top-1 left-1 z-[3] flex items-center gap-0.5 rounded bg-s2/90 px-1 text-[10px] leading-4 text-t1">
+        <span className="mono absolute top-1 left-1 z-[3] flex items-center gap-0.5 rounded bg-s2/90 px-1 text-[11px] leading-4 text-t1">
           <Play size={9} aria-hidden className="fill-current" />
           {length}
         </span>

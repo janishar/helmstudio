@@ -102,13 +102,13 @@ type Pos = { x: number; y: number };
 /** The wire and port colour of each type (the mock's legend). */
 const WIRE: Record<string, string> = {
   Text: "var(--t1b)",
-  Int: "#86cdea",
-  Float: "#86cdea",
-  Seed: "#86cdea",
-  Canvas: "#86cdea",
+  Int: "var(--linked)",
+  Float: "var(--linked)",
+  Seed: "var(--linked)",
+  Canvas: "var(--linked)",
   Model: "var(--a1)",
   Conditioning: "#c1a8f5",
-  Latent: "#f2c14e",
+  Latent: "var(--warn)",
   Image: "#f3a0bd",
 };
 const LEGEND: [string, string][] = [
@@ -885,7 +885,7 @@ function Graph({
             <div className="pointer-events-auto flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                className="bevel flex h-10 items-center gap-1.5 rounded-[10px] border border-line bg-s2 px-3.5 text-[13px]"
+                className="bevel flex h-10 items-center gap-1.5 rounded-field border border-line bg-s2 px-3.5 text-[13px]"
                 title="Add node (A, or double-click the canvas)"
                 onClick={() => openSearch()}
               >
@@ -894,7 +894,7 @@ function Graph({
               </button>
               <button
                 type="button"
-                className="bevel h-10 rounded-[10px] border border-line bg-s2 px-3.5 text-[13px]"
+                className="bevel h-10 rounded-field border border-line bg-s2 px-3.5 text-[13px]"
                 onClick={() => void tidy()}
               >
                 Tidy layout
@@ -1321,7 +1321,7 @@ function NodeSearch({
                   role="option"
                   aria-selected={i === at}
                   tabIndex={-1}
-                  className="flex cursor-pointer justify-between gap-2 rounded-[10px] px-2 py-1.5 text-[13px] aria-selected:bg-s4"
+                  className="flex cursor-pointer justify-between gap-2 rounded-field px-2 py-1.5 text-[13px] aria-selected:bg-s4"
                   onMouseDown={(e) => e.preventDefault()}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => onPick(k)}

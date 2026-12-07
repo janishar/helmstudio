@@ -86,7 +86,7 @@ function Body({
           maxLength={2000}
           value={change}
           onChange={(e) => setChange(e.target.value)}
-          className="h-11 rounded-[10px] border-0 bg-s1 px-2.5 text-[14px] text-t1 outline-0 placeholder:text-t2"
+          className="h-11 rounded-field border-0 bg-s1 px-2.5 text-[14px] text-t1 outline-0 placeholder:text-t2"
         />
       )}
       {error && (
@@ -97,7 +97,7 @@ function Body({
       <div className="flex items-center justify-end gap-2">
         <button
           type="button"
-          className="h-9 rounded-[10px] px-3.5 text-[13px] font-medium text-t2"
+          className="h-9 rounded-field px-3.5 text-[13px] font-medium text-t2"
           onClick={onClose}
         >
           Cancel

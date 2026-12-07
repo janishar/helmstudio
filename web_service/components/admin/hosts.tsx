@@ -450,7 +450,7 @@ function HostSection({
             >
               <div className="flex min-w-0 flex-auto flex-col">
                 <b className="truncate text-[13px] font-semibold">{name}</b>
-                <small className="mono truncate text-[10px] text-t2">
+                <small className="mono truncate text-[11px] text-t2">
                   {e.env} · {e.r.precision}
                   {e.r.compute && e.r.compute !== "float32" && ` · ${e.r.compute}`}
                   {e.r.device === "cpu" ? " · host RAM" : ""}
@@ -478,7 +478,7 @@ function HostSection({
                 type="button"
                 aria-label={`Unload ${name}`}
                 disabled={!ref}
-                className="grid size-[30px] shrink-0 place-items-center rounded-[10px] border-0 bg-s4 p-0 text-t2"
+                className="grid size-[30px] shrink-0 place-items-center rounded-field border-0 bg-s4 p-0 text-t2"
                 onClick={unload}
               >
                 <X size={14} aria-hidden />
@@ -493,7 +493,7 @@ function HostSection({
           >
             <div className="flex min-w-0 flex-auto flex-col">
               <b className="truncate text-[13px] font-semibold">Cached handles</b>
-              <small className="mono truncate text-[10px] text-t2">{e.env} · evicted first</small>
+              <small className="mono truncate text-[11px] text-t2">{e.env} · evicted first</small>
             </div>
             <span className="mono w-16 shrink-0 text-right text-[12px] text-t2">
               {e.cached_gb!.toFixed(1)} GB
@@ -502,7 +502,7 @@ function HostSection({
             <button
               type="button"
               aria-label={`Unload cached handles of ${e.env}`}
-              className="grid size-[30px] shrink-0 place-items-center rounded-[10px] border-0 bg-s4 p-0 text-t2"
+              className="grid size-[30px] shrink-0 place-items-center rounded-field border-0 bg-s4 p-0 text-t2"
               onClick={() =>
                 onConfirm({
                   host: c.host,

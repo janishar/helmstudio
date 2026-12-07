@@ -571,7 +571,7 @@ export function RevoiceDialog({
                 >
                   More
                 </button>
-                {why && <span className="text-[11px] whitespace-nowrap text-[#e8c468]">{why}</span>}
+                {why && <span className="text-[11px] whitespace-nowrap text-warn">{why}</span>}
                 {ready && <span className="mono text-[11px] text-t2">{estimate(d)}</span>}
                 <button type="button" className="chip bevel" onClick={onClose}>
                   Cancel
@@ -976,7 +976,7 @@ function Speakers({
             <Strip spans={scan.overlaps} d={d} />
             <span className="rvkeep">kept as it is</span>
           </div>
-          <p className="m-0 text-[12px] text-[#e8c468]">
+          <p className="m-0 text-[12px] text-warn">
             {secs(overlap)} where both speak · kept as it is
           </p>
         </>
@@ -1188,7 +1188,7 @@ function Result({
           return (
             <div
               key={s.id}
-              className="flex items-center gap-2 rounded-[10px] bg-s3 px-3 py-2 text-[13px]"
+              className="flex items-center gap-2 rounded-field bg-s3 px-3 py-2 text-[13px]"
               style={{ "--c": colourOf(i) } as React.CSSProperties}
             >
               <i className="rvsw" />

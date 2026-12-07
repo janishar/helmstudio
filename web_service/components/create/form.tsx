@@ -1504,7 +1504,7 @@ function Line({
         </label>
         <input
           id={id}
-          className="h-10 rounded-[10px] border border-s5 bg-s1 px-3 text-sm text-t1"
+          className="h-10 rounded-field border border-s5 bg-s1 px-3 text-sm text-t1"
           maxLength={f.param.max}
           value={String(raw)}
           aria-invalid={!!errors[f.key] || undefined}
@@ -1650,7 +1650,7 @@ export function ChipPop({
   );
 }
 
-const CHIP = "chip bevel rounded-[10px] bg-s4";
+const CHIP = "chip bevel rounded-field bg-s4";
 
 /** A row of a music or sound model chip's popup (ModelPopup): the model, its line, picked or not. */
 export type KindModel = {
@@ -2132,7 +2132,7 @@ export function Chips({
         <div
           role="group"
           aria-label="Seed"
-          className="bevel flex h-9 items-center rounded-[10px] bg-s4 text-[13px] font-medium"
+          className="bevel flex h-9 items-center rounded-field bg-s4 text-[13px] font-medium"
         >
           <button
             type="button"
@@ -2140,13 +2140,13 @@ export function Chips({
             aria-label="Random seed"
             title="Random seed"
             onClick={() => onChange(seed.key, random ? freshSeed() : "")}
-            className={`grid h-9 w-[26px] place-items-center rounded-[10px] pl-3 ${random ? "text-a1" : ""}`}
+            className={`grid h-9 w-[26px] place-items-center rounded-field pl-3 ${random ? "text-a1" : ""}`}
           >
             <Dices size={14} strokeWidth={1.75} aria-hidden />
           </button>
           <button
             type="button"
-            className="h-9 rounded-[10px] pr-3 pl-1.5"
+            className="h-9 rounded-field pr-3 pl-1.5"
             onClick={() => show(seed.key)}
           >
             Seed {random ? "Random" : String(rawOf(seed, raws))}

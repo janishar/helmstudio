@@ -116,7 +116,7 @@ function AudioUpload({ onDone }: { onDone: (t: Take) => void }) {
       />
       <button
         type="button"
-        className="h-10 rounded-[10px] border border-dashed border-dash bg-transparent px-3.5 text-[13px]"
+        className="h-10 rounded-field border border-dashed border-dash bg-transparent px-3.5 text-[13px]"
         disabled={!!state.p}
         onClick={() => input.current?.click()}
       >
@@ -126,7 +126,7 @@ function AudioUpload({ onDone }: { onDone: (t: Take) => void }) {
         Up to {MAX_AUDIO_S} s; a wav uploads as m4a, the length is read in the browser
       </span>
       {state.p && state.name && (
-        <div className="flex w-full flex-col gap-1.5 rounded-[10px] border border-line bg-s1 p-2.5 text-[12px] text-t2">
+        <div className="flex w-full flex-col gap-1.5 rounded-field border border-line bg-s1 p-2.5 text-[12px] text-t2">
           <div className="flex items-center gap-2">
             <b className="min-w-0 flex-1 truncate text-[13px] text-t1">{state.name}</b>
             <button

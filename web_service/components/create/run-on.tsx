@@ -46,7 +46,7 @@ export function RunOnChip({
       <button
         type="button"
         popoverTarget={id}
-        className={`chip bevel rounded-[10px] ${warn ? "warn" : "bg-s4"}`}
+        className={`chip bevel rounded-field ${warn ? "warn" : "bg-s4"}`}
         // the chip says only the machine ("Auto", "NVIDIA"); its name and tooltip say Run on
         aria-label={`Run on ${label}`}
         title={

@@ -643,7 +643,7 @@ export default function Landing() {
         <label htmlFor="theme">Theme</label>
         <ThemeSelect
           id="theme"
-          className="h-9 rounded-[10px] border border-t2 bg-s3 px-2.5 text-[13px] text-t1"
+          className="h-9 rounded-field border border-t2 bg-s3 px-2.5 text-[13px] text-t1"
         />
       </footer>
     </div>

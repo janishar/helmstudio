@@ -142,7 +142,7 @@ export function ClipTrack({
     <div
       role="img"
       aria-label={`Frames on the clip: ${at.map((f) => secondsText(f / clip.fps)).join(", ")}`}
-      className="relative h-10 rounded-[10px] border border-s3 bg-s1"
+      className="relative h-10 rounded-field border border-s3 bg-s1"
     >
       {at.map((f, i) => {
         const src = safeUrl(get(ids[i])?.thumb_url);
@@ -240,7 +240,7 @@ export function PlainRows({
                       ?.focus(),
                   );
                 }}
-                className="flex flex-col gap-2 rounded-[10px] border border-s3 bg-s1 px-3 py-2.5"
+                className="flex flex-col gap-2 rounded-field border border-s3 bg-s1 px-3 py-2.5"
               >
                 <div className="flex items-center gap-2">
                   {head && (
@@ -294,7 +294,7 @@ export function PlainRows({
               list.current?.querySelector<HTMLElement>(":scope > li:last-child input")?.focus(),
             );
           }}
-          className="h-10 rounded-[10px] border border-dashed border-dash bg-transparent text-[13px] text-t1"
+          className="h-10 rounded-field border border-dashed border-dash bg-transparent text-[13px] text-t1"
         >
           Add {name}
         </button>

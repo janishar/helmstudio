@@ -162,7 +162,7 @@ function Step2({
         <span className="grow" />
         <button
           type="button"
-          className="h-9 rounded-[10px] px-3.5 text-[13px] font-medium text-t2"
+          className="h-9 rounded-field px-3.5 text-[13px] font-medium text-t2"
           onClick={onBack}
         >
           Back
@@ -385,7 +385,7 @@ function Form({
           {code && (
             <button
               type="button"
-              className={`chip bevel rounded-[10px] bg-s4 ${asCode ? "on shadow-[inset_0_0_0_1px_var(--a1)]" : ""}`}
+              className={`chip bevel rounded-field bg-s4 ${asCode ? "on shadow-[inset_0_0_0_1px_var(--a1)]" : ""}`}
               aria-pressed={asCode}
               onClick={() => setAsCode((x) => !x)}
             >
@@ -396,7 +396,7 @@ function Form({
           {prev?.kind === "video" && !asCode && (
             <button
               type="button"
-              className={`chip bevel rounded-[10px] bg-s4 ${fromLast ? "on shadow-[inset_0_0_0_1px_var(--a1)]" : ""}`}
+              className={`chip bevel rounded-field bg-s4 ${fromLast ? "on shadow-[inset_0_0_0_1px_var(--a1)]" : ""}`}
               aria-pressed={fromLast}
               onClick={() => setFromLast((x) => !x)}
             >
@@ -407,7 +407,7 @@ function Form({
           {frame && (
             <button
               type="button"
-              className={`chip bevel rounded-[10px] bg-s4 ${fromFrame ? "shadow-[inset_0_0_0_1px_var(--a1)]" : ""}`}
+              className={`chip bevel rounded-field bg-s4 ${fromFrame ? "shadow-[inset_0_0_0_1px_var(--a1)]" : ""}`}
               aria-pressed={fromFrame}
               onClick={() => setFromFrame((x) => !x)}
             >
@@ -420,7 +420,7 @@ function Form({
         <span className="grow" />
         <button
           type="button"
-          className="h-9 rounded-[10px] px-3.5 text-[13px] font-medium text-t2"
+          className="h-9 rounded-field px-3.5 text-[13px] font-medium text-t2"
           onClick={onClose}
         >
           Cancel

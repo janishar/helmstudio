@@ -314,7 +314,7 @@ export function PromptArea({
             role="option"
             aria-selected={i === active}
             tabIndex={-1}
-            className={`flex cursor-pointer items-center gap-2.5 rounded-[10px] px-2 py-1.5 ${i === active ? "bg-s4" : ""}`}
+            className={`flex cursor-pointer items-center gap-2.5 rounded-field px-2 py-1.5 ${i === active ? "bg-s4" : ""}`}
             // keep the focus (and the caret) in the textarea
             onMouseDown={(e) => e.preventDefault()}
             onMouseEnter={() => setActive(i)}
@@ -521,7 +521,7 @@ export function LyricsBox({
     // the lyrics take twice the style's share of the composer's free height (grow-2), 6 lines the least; not while
     // Instrumental hides them
     <div
-      className={`flex flex-col gap-1.5 rounded-[10px] border border-s4 bg-s1 px-2.5 py-2 ${hidden ? "" : "grow-[2]"}`}
+      className={`flex flex-col gap-1.5 rounded-field border border-s4 bg-s1 px-2.5 py-2 ${hidden ? "" : "grow-[2]"}`}
     >
       <div
         role="group"

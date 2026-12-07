@@ -49,7 +49,7 @@ const TurnedOnIn = () => (
   </Link>
 );
 const path = (plugin: string) => ({ params: { path: { plugin } } });
-const ME_TAG = "tag bg-[color-mix(in_srgb,#f2c14e_22%,transparent)] text-[#f2c14e]";
+const ME_TAG = "tag bg-[color-mix(in_srgb,var(--warn)_22%,transparent)] text-warn";
 const KIND_TAG = "tag whitespace-nowrap bg-[color-mix(in_srgb,var(--a2)_22%,transparent)] text-t1";
 const CHIP = "chip bevel h-[30px] whitespace-nowrap text-[12px]";
 const pack = (p: Plugin) => p.kind === "code-styles";
@@ -367,7 +367,7 @@ export function PluginsScreen() {
         <div className="flex justify-end gap-2">
           <button
             type="button"
-            className="chip bevel bg-[#ff6b6b] font-semibold text-[#2b0505]"
+            className="chip bevel bg-bad font-semibold text-[#2b0505]"
             onClick={() => removing && void remove(removing)}
           >
             Remove
@@ -383,8 +383,8 @@ export function PluginsScreen() {
 
 // Starting… is amber, Couldn't start red (board STARTS ITSELF)
 type Tone = "amber" | "red";
-const TONE_TEXT = { amber: "text-[#f2c14e]", red: "text-[#ff8a8a]" };
-const TONE_BG = { amber: "bg-[#f2c14e]", red: "bg-[#ff8a8a]" };
+const TONE_TEXT = { amber: "text-warn", red: "text-bad" };
+const TONE_BG = { amber: "bg-warn", red: "bg-bad" };
 const toneText = (st: { ok: boolean; tone?: Tone }) =>
   st.tone ? TONE_TEXT[st.tone] : st.ok ? "text-[#7fd88f]" : "text-t2";
 
@@ -552,7 +552,7 @@ function PluginPanel({
       {alert && (
         <div
           role="alert"
-          className={`rounded-[10px] px-2.5 py-2 text-[12px] ${alert.red ? "bg-[color-mix(in_srgb,#ff6b6b_14%,transparent)] text-[#ff8a8a]" : "bg-[color-mix(in_srgb,#f2c14e_14%,transparent)] text-[#f2c14e]"}`}
+          className={`rounded-field px-2.5 py-2 text-[12px] ${alert.red ? "bg-[color-mix(in_srgb,var(--bad)_14%,transparent)] text-bad" : "bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] text-warn"}`}
         >
           {alert.text}
         </div>
@@ -561,7 +561,7 @@ function PluginPanel({
         <>
           <div
             role="alert"
-            className="rounded-[10px] bg-[color-mix(in_srgb,#ff6b6b_14%,transparent)] px-2.5 py-2 text-[12px] text-[#ff8a8a]"
+            className="rounded-field bg-[color-mix(in_srgb,var(--bad)_14%,transparent)] px-2.5 py-2 text-[12px] text-bad"
           >
             {failed.lead}
             {failed.why && <span className="mono">{failed.why}</span>}.
@@ -617,7 +617,7 @@ function PluginPanel({
         </div>
       )}
       {p.disclaimer && (
-        <div className="rounded-[10px] px-2.5 py-2 text-[12px] leading-[17px] text-[#f2c14e] shadow-[inset_0_0_0_1px_#f2c14e]">
+        <div className="rounded-field px-2.5 py-2 text-[12px] leading-[17px] text-warn shadow-[inset_0_0_0_1px_var(--warn)]">
           {cut > 0 ? (
             <>
               <b>{rest.slice(0, cut + 1)}</b>
@@ -688,7 +688,7 @@ function PackStyles({ styles }: { styles: NonNullable<Plugin["styles"]> }) {
 function CopyCode({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="mono flex items-center gap-2 rounded-[10px] bg-[var(--in)] py-1.5 pr-1.5 pl-2.5 text-[12px]">
+    <div className="mono flex items-center gap-2 rounded-field bg-[var(--in)] py-1.5 pr-1.5 pl-2.5 text-[12px]">
       <span className="grow break-all">{text}</span>
       <button
         type="button"
@@ -866,7 +866,7 @@ function AddProvider({ p, onAdded }: { p: Plugin; onAdded: (title: string) => vo
       {err && (
         <div
           role="alert"
-          className={`flex items-center gap-2 rounded-[10px] px-2.5 py-2 text-[12px] ${err.red ? "bg-[color-mix(in_srgb,#ff6b6b_14%,transparent)] text-[#ff8a8a]" : "bg-[color-mix(in_srgb,#f2c14e_14%,transparent)] text-[#f2c14e]"}`}
+          className={`flex items-center gap-2 rounded-field px-2.5 py-2 text-[12px] ${err.red ? "bg-[color-mix(in_srgb,var(--bad)_14%,transparent)] text-bad" : "bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] text-warn"}`}
         >
           <span className="grow">{err.text}</span>
           {!err.red && (

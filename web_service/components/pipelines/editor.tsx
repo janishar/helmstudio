@@ -521,7 +521,7 @@ export function PipelineEditor({
           href={`/pipelines/batches/${last.id}/rows/1`}
           aria-label="Execution view"
           title="Execution view (row 1 of the last batch)"
-          className="grid h-9 w-10 place-items-center rounded-[10px] bg-s4 text-t1"
+          className="grid h-9 w-10 place-items-center rounded-field bg-s4 text-t1"
         >
           <Activity size={18} aria-hidden />
         </Link>
@@ -838,7 +838,7 @@ function NodePanel(props: PanelProps) {
       {n.kind !== "judge" && (
         <button
           type="button"
-          className="h-10 rounded-[10px] border border-dashed border-dash bg-transparent text-[13px]"
+          className="h-10 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
           onClick={() => {
             edit((d) => removePipelineNodes(d, [id]));
             onRemoved();
@@ -928,7 +928,7 @@ function InputsPanel({ doc, id, problems, edit }: PanelProps) {
       {n.inputs.length < 16 && (
         <button
           type="button"
-          className="flex h-10 items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-dash bg-transparent text-[13px]"
+          className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
           onClick={() => {
             let k = n.inputs.length + 1;
             while (n.inputs.some((x) => x.name === `input_${k}`)) k++;
@@ -1387,7 +1387,7 @@ function ModelChoice({
             Auto · set in {where}
           </span>
           {auto?.kind === "remote" ? (
-            <span className="text-[12px] text-[#f2c14e]">
+            <span className="text-[12px] text-warn">
               Sends the step&apos;s prompt and text to {auto.title}; never images. Submit lists it.
             </span>
           ) : (
@@ -1437,7 +1437,7 @@ function TextSources(props: PanelProps) {
       {n.from.length < 4 && c.length > 0 && (
         <select
           aria-label="Add a source"
-          className="h-9 rounded-[10px] border border-dashed border-dash bg-transparent px-2 text-[13px] text-t1"
+          className="h-9 rounded-field border border-dashed border-dash bg-transparent px-2 text-[13px] text-t1"
           value=""
           onChange={(e) => e.target.value && set([...n.from, e.target.value])}
         >
@@ -1553,7 +1553,7 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
         {lines.length < 12 && (
           <button
             type="button"
-            className="h-9 rounded-[10px] border border-dashed border-dash bg-transparent text-[13px]"
+            className="h-9 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
             onClick={() => setLines([...lines, { t: `Check ${lines.length + 1}`, must: true }])}
           >
             Add a check
@@ -1661,7 +1661,7 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
         <div
           role="group"
           aria-label="Judge mode"
-          className="flex rounded-[10px] border border-s3 bg-s1 p-[3px]"
+          className="flex rounded-field border border-s3 bg-s1 p-[3px]"
         >
           {(["suggest", "auto"] as const).map((m) => (
             <button
@@ -1902,7 +1902,7 @@ function RoutesEditor({
         {routes.length < 6 && (
           <button
             type="button"
-            className="h-9 rounded-[10px] border border-dashed border-dash bg-transparent text-[13px]"
+            className="h-9 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
             onClick={() => {
               let k = routes.length + 1;
               while (`route_${k}` in (n.routes ?? {})) k++;
@@ -2363,7 +2363,7 @@ function RemotePanel({
       <div
         role="group"
         aria-label="Remote calls"
-        className="flex rounded-[10px] border border-s3 bg-s1 p-[3px]"
+        className="flex rounded-field border border-s3 bg-s1 p-[3px]"
       >
         {[false, true].map((v) => (
           <button
@@ -2456,7 +2456,7 @@ function MemoryNodePanel(props: PanelProps) {
       <div
         role="group"
         aria-label="Memory node"
-        className="flex rounded-[10px] border border-s3 bg-s1 p-[3px]"
+        className="flex rounded-field border border-s3 bg-s1 p-[3px]"
       >
         {(["read", "write"] as const).map((op) => (
           <button

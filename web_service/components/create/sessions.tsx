@@ -221,7 +221,7 @@ export function SessionMenu({
       return (
         <form
           key={s.id}
-          className="flex items-center gap-1.5 rounded-[10px] bg-s4 p-1"
+          className="flex items-center gap-1.5 rounded-field bg-s4 p-1"
           onSubmit={(e) => {
             e.preventDefault();
             void rename(s);
@@ -289,7 +289,7 @@ export function SessionMenu({
           type="button"
           id={search.rowId(s)}
           aria-current={here || undefined}
-          className={`min-w-0 flex-1 truncate rounded-[10px] px-3 py-2 text-left text-[13px] hover:bg-s3 aria-[current]:bg-s3 aria-[current]:font-semibold ${search.rows[search.active] === s ? "sf-on" : ""}`}
+          className={`min-w-0 flex-1 truncate rounded-field px-3 py-2 text-left text-[13px] hover:bg-s3 aria-[current]:bg-s3 aria-[current]:font-semibold ${search.rows[search.active] === s ? "sf-on" : ""}`}
           onClick={() => pick(s)}
         >
           <Marked text={s.title} q={search.q} />
@@ -342,7 +342,7 @@ export function SessionMenu({
           type="button"
           popoverTarget="sessions"
           aria-label={`Session: ${session?.title ?? "new"}. Change session`}
-          className="flex h-10 max-w-[40ch] min-w-0 items-center gap-2 rounded-[10px] px-3 font-display text-lg font-bold"
+          className="flex h-10 max-w-[40ch] min-w-0 items-center gap-2 rounded-field px-3 font-display text-lg font-bold"
           style={{ anchorName: "--sessions" } as React.CSSProperties}
           onClick={() => void readBusy()}
         >
@@ -353,7 +353,7 @@ export function SessionMenu({
           <span
             role="status"
             className={`fade-late ml-3 rounded-full bg-s2 px-2 py-0.5 text-[11px] ${
-              naming?.remote && naming.named_by === hint ? "text-[#f2c14e]" : "text-t2"
+              naming?.remote && naming.named_by === hint ? "text-warn" : "text-t2"
             }`}
           >
             named by {hint}
@@ -381,7 +381,7 @@ export function SessionMenu({
           )}
           <button
             type="button"
-            className="chip bevel mb-1 justify-center rounded-[10px] bg-s4"
+            className="chip bevel mb-1 justify-center rounded-field bg-s4"
             onClick={() => {
               hide();
               onNew();
@@ -420,7 +420,7 @@ export function SessionMenu({
             )}
           </div>
           {naming?.remote && naming.named_by && (
-            <span className="mt-1 border-t border-s5 px-3 pt-2 pb-1 text-[12px] text-[#f2c14e]">
+            <span className="mt-1 border-t border-s5 px-3 pt-2 pb-1 text-[12px] text-warn">
               New sessions are named by {naming.named_by} from their first prompt.
             </span>
           )}

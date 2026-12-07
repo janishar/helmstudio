@@ -118,14 +118,14 @@ export function ProposalBar({
           {host && ` · ${host}`}
         </span>
       )}
-      {why && <span className="text-[12px] text-[#f2c14e]">{why}</span>}
+      {why && <span className="text-[12px] text-warn">{why}</span>}
       <span className="grow" />
-      <button type="button" className="chip bevel rounded-[10px]" onClick={() => onAnswer(false)}>
+      <button type="button" className="chip bevel rounded-field" onClick={() => onAnswer(false)}>
         Discard
       </button>
       <button
         type="button"
-        className="h-8 rounded-[10px] bg-a1 px-3.5 text-[13px] font-semibold text-on1"
+        className="h-8 rounded-field bg-a1 px-3.5 text-[13px] font-semibold text-on1"
         onClick={() => onAnswer(true)}
       >
         Apply
@@ -208,7 +208,7 @@ export function HistoryChip({
     <>
       <button
         type="button"
-        className="chip bevel rounded-[10px] bg-s4 max-md:hidden"
+        className="chip bevel rounded-field bg-s4 max-md:hidden"
         disabled={!revisions}
         title={revisions ? undefined : "History needs a board in studio"}
         onClick={() => {
@@ -240,10 +240,10 @@ export function HistoryChip({
                 onClick={() => setPick(r.revision)}
                 onDoubleClick={() => r.revision !== revision && restore(r)}
                 onContextMenu={(e) => openMenu(e, historyMenu({ restore }, r, revision))}
-                className={`flex min-h-9 items-center gap-2 rounded-[10px] px-2.5 text-left text-[13px] ${picked === r.revision ? "bg-s4" : "bg-transparent"} ${r.revision === revision ? "shadow-[inset_0_0_0_1.5px_var(--a1)]" : ""}`}
+                className={`flex min-h-9 items-center gap-2 rounded-field px-2.5 text-left text-[13px] ${picked === r.revision ? "bg-s4" : "bg-transparent"} ${r.revision === revision ? "shadow-[inset_0_0_0_1.5px_var(--a1)]" : ""}`}
               >
                 <span
-                  className={`shrink-0 rounded-full px-1.5 text-[10px] leading-4 font-semibold ${by.ai ? "bg-[color-mix(in_srgb,#2f8f6a_50%,var(--s5))] text-[#d6f5e4]" : "bg-s5 text-t1b"}`}
+                  className={`shrink-0 rounded-full px-1.5 text-[11px] leading-4 font-semibold ${by.ai ? "bg-[color-mix(in_srgb,#2f8f6a_50%,var(--s5))] text-[#d6f5e4]" : "bg-s5 text-t1b"}`}
                 >
                   {by.text}
                 </span>
@@ -257,7 +257,7 @@ export function HistoryChip({
           {picked !== null && (
             <button
               type="button"
-              className="chip bevel mt-1 self-start rounded-[10px] bg-s4"
+              className="chip bevel mt-1 self-start rounded-field bg-s4"
               disabled={picked === revision}
               title={picked === revision ? "It's the board now" : undefined}
               onClick={() => restore({ revision: picked } as Rev)}

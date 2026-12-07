@@ -572,7 +572,7 @@ function TakeGrid({
                 aria-label={`Take, ${seedText(t)}${on ? ", picked" : ""}`}
                 onClick={() => onPick(t)}
                 onDoubleClick={() => onOpen?.(i)}
-                className={`mono relative overflow-hidden rounded-[10px] bg-p0 text-[12px] ${small ? "h-24" : "h-[180px]"} ${on ? "border-2 border-a2 text-t1" : "border border-dashed border-dash text-t2"}`}
+                className={`mono relative overflow-hidden rounded-field bg-p0 text-[12px] ${small ? "h-24" : "h-[180px]"} ${on ? "border-2 border-a2 text-t1" : "border border-dashed border-dash text-t2"}`}
               >
                 <Thumb
                   take={t}
@@ -636,13 +636,13 @@ function PinLine({
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center gap-2.5 rounded-[10px] border border-line bg-s1 px-3 py-2.5 text-[13px]"
+      className="flex flex-wrap items-center gap-2.5 rounded-field border border-line bg-s1 px-3 py-2.5 text-[13px]"
     >
       <span className="flex-[1_1_280px]">{text}</span>
       {admin && !queued && (
         <button
           type="button"
-          className="chip bevel h-9 rounded-[10px] bg-s4"
+          className="chip bevel h-9 rounded-field bg-s4"
           disabled={busy}
           title="Runs the step now: a pin is unloaded only when the run does not fit otherwise, and it stays set"
           onClick={onTry}
@@ -737,7 +737,7 @@ export function MemoryCard({ hosts, env }: { hosts: S<"Host">[] | null; env: str
         const name = `${e.r.model} ${componentText(e.r.component)}`;
         const ref = pinRef(e);
         return (
-          <div key={i} className="flex flex-col gap-1.5 rounded-[10px] bg-s1 px-3 py-2.5">
+          <div key={i} className="flex flex-col gap-1.5 rounded-field bg-s1 px-3 py-2.5">
             <div className="flex justify-between gap-2">
               <span className="min-w-0 truncate">{name}</span>
               <span className="mono text-[12px] text-t2">{gb(e.r.gb)} GB</span>
@@ -764,7 +764,7 @@ export function MemoryCard({ hosts, env }: { hosts: S<"Host">[] | null; env: str
                   aria-label={`Unload ${name}`}
                   disabled={!ref}
                   onClick={() => ref && void unload({ entries: [ref] })}
-                  className="bevel h-9 flex-1 rounded-[10px] border-0 bg-s4 text-[13px] font-medium"
+                  className="bevel h-9 flex-1 rounded-field border-0 bg-s4 text-[13px] font-medium"
                 >
                   Unload
                 </button>
@@ -801,7 +801,7 @@ export function MemoryCard({ hosts, env }: { hosts: S<"Host">[] | null; env: str
         disabled={!admin}
         title={admin ? undefined : "Only admins can unload"}
         onClick={() => void unload({ all: true })}
-        className="h-10 rounded-[10px] border border-line bg-transparent text-[13px] disabled:opacity-60"
+        className="h-10 rounded-field border border-line bg-transparent text-[13px] disabled:opacity-60"
       >
         Unload all now
       </button>
@@ -833,7 +833,7 @@ export function ViewSwitch({
     <div
       role="group"
       aria-label="View"
-      className="flex rounded-[10px] border border-s3 bg-s1 p-[3px]"
+      className="flex rounded-field border border-s3 bg-s1 p-[3px]"
     >
       {(["studio", "graph"] as const).map((v) => {
         const name = v === "studio" ? "Studio" : "Graph";

@@ -236,7 +236,7 @@ function NewKeyPanel() {
   const [copied, setCopied] = useState(false);
   const box = "flex flex-col gap-2.5 rounded-[18px_18px_18px_8px] bg-s2 p-3.5";
   const code =
-    "mono m-0 rounded-[10px] bg-inset px-3 py-2.5 text-[12px] leading-[18px] font-medium break-all whitespace-pre-wrap text-a1";
+    "mono m-0 rounded-field bg-inset px-3 py-2.5 text-[12px] leading-[18px] font-medium break-all whitespace-pre-wrap text-a1";
   return (
     <aside
       aria-label="New key"

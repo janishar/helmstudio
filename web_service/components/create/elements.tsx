@@ -47,7 +47,7 @@ export const picClass = (big: TileSize) =>
 export function TileWords({ big, label, value }: { big: TileSize; label: string; value: string }) {
   return (
     <span className={big ? "flex min-w-0 flex-col" : "contents"}>
-      <span className="mono text-[10px] text-t2">{label}</span>
+      <span className="mono text-[11px] text-t2">{label}</span>
       <b
         className={`font-semibold ${big === "card" ? "truncate text-[13px]" : big ? "truncate text-sm" : ""}`}
       >
@@ -267,10 +267,10 @@ function Picker({
                   decoding="async"
                   src={safeUrl(e.thumb_url)}
                   alt=""
-                  className="size-16 shrink-0 rounded-[10px] object-cover"
+                  className="size-16 shrink-0 rounded-field object-cover"
                 />
               ) : (
-                <span className="grid size-16 shrink-0 place-items-center rounded-[10px] border border-dashed border-dash text-[10px] text-t2">
+                <span className="grid size-16 shrink-0 place-items-center rounded-field border border-dashed border-dash text-[11px] text-t2">
                   no image
                 </span>
               )}
@@ -447,7 +447,7 @@ function Editor({
     void save();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auto]);
-  const box = "h-[38px] w-full rounded-[10px] bg-s4 px-3 text-[13px] text-t1";
+  const box = "h-[38px] w-full rounded-field bg-s4 px-3 text-[13px] text-t1";
   return (
     <form onSubmit={save} noValidate className="flex flex-col gap-3.5">
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -560,7 +560,7 @@ function Editor({
           value={text}
           placeholder="Optional: words added after the prompt where it is mentioned"
           onChange={(e) => setText(e.target.value)}
-          className="resize-none rounded-[10px] bg-s4 px-3 py-2 text-[13px] text-t1"
+          className="resize-none rounded-field bg-s4 px-3 py-2 text-[13px] text-t1"
         />
       </label>
       <p className="m-0 text-[12px] text-t2">
@@ -639,7 +639,7 @@ function ElementVoice({
         <div className="flex items-center gap-2 rounded-xl bg-s3 px-3 py-1.5 text-t1">
           <span aria-hidden className="wave h-7 w-11 shrink-0 rounded-md" />
           <span className="flex min-w-0 flex-1 flex-col">
-            <small className="mono text-[10px] text-t2">Voice</small>
+            <small className="mono text-[11px] text-t2">Voice</small>
             <b className="truncate text-[13px] font-semibold">
               {name} · {v ? v.name : voices ? "gone" : "…"}
             </b>
@@ -676,7 +676,7 @@ function ElementVoice({
       <p className="m-0 text-[12px] text-t2">
         In a dialogue script, @{handle} speaks in this voice:
       </p>
-      <p className="mono m-0 rounded-[10px] bg-s1 px-2.5 py-2 text-[12px] leading-[18px] text-t1">
+      <p className="mono m-0 rounded-field bg-s1 px-2.5 py-2 text-[12px] leading-[18px] text-t1">
         @{handle} (quiet): You said you&apos;d be back by noon.
       </p>
       <VoicePicker

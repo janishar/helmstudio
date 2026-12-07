@@ -21,7 +21,7 @@ type Provider = S<"Provider">;
 
 const LOCAL = "Qwen3.8 27B";
 const WARN =
-  "rounded-[10px] bg-[color-mix(in_srgb,#f2c14e_14%,transparent)] px-3 py-2 text-[12px] text-[#f2c14e]";
+  "rounded-field bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] px-3 py-2 text-[12px] text-warn";
 const MONO = "mono text-[12px] text-t2";
 
 export function InPipelines() {
@@ -58,7 +58,7 @@ export function InPipelines() {
   const shared = pickable(providers, remoteOn).filter((p) => !p.owner_id);
   const live = (name: string | null | undefined) => shared.find((p) => p.name === name);
   const offNote = (title: string) => (
-    <span className="text-[#f2c14e]">{title} is off · Edit to pick another</span>
+    <span className="text-warn">{title} is off · Edit to pick another</span>
   );
   // the editor opens after Edit's render: then focus moves into it
   useEffect(() => {
@@ -95,7 +95,7 @@ export function InPipelines() {
           {p.kind === "remote" ? "remote" : "on this network"}
         </span>
         <br />
-        <span className={`text-[12px] ${p.kind === "remote" ? "text-[#f2c14e]" : "text-t2"}`}>
+        <span className={`text-[12px] ${p.kind === "remote" ? "text-warn" : "text-t2"}`}>
           {sendsTo(p)}
         </span>
       </>

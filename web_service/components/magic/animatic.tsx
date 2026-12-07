@@ -97,7 +97,7 @@ function Body({ doc, takes, from }: { doc: Doc; takes: Takes; from?: string }) {
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="chip bevel rounded-[10px] bg-s4" aria-label="Previous panel" onClick={() => go(i - 1)}>
+        <button type="button" className="chip bevel rounded-field bg-s4" aria-label="Previous panel" onClick={() => go(i - 1)}>
           <SkipBack size={13} aria-hidden />
         </button>
         <button
@@ -109,7 +109,7 @@ function Body({ doc, takes, from }: { doc: Doc; takes: Takes; from?: string }) {
           {playing ? <Pause size={13} aria-hidden /> : <Play size={13} aria-hidden />}
           {playing ? "Pause" : "Play"}
         </button>
-        <button type="button" className="chip bevel rounded-[10px] bg-s4" aria-label="Next panel" onClick={() => go(i + 1)}>
+        <button type="button" className="chip bevel rounded-field bg-s4" aria-label="Next panel" onClick={() => go(i + 1)}>
           <SkipForward size={13} aria-hidden />
         </button>
         <span className="mono text-[12px]">

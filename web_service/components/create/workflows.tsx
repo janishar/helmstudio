@@ -102,7 +102,7 @@ export function WorkflowPicker({
         role="menuitemradio"
         id={search.rowId(w)}
         aria-checked={w.id === current?.id}
-        className={`flex min-w-0 flex-1 items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[13px] hover:bg-s3 aria-checked:bg-s4 aria-checked:font-semibold ${available(w) && !why(w) ? "" : "text-t2"} ${search.rows[search.active] === w ? "sf-on" : ""}`}
+        className={`flex min-w-0 flex-1 items-center gap-2 rounded-field px-3 py-2 text-left text-[13px] hover:bg-s3 aria-checked:bg-s4 aria-checked:font-semibold ${available(w) && !why(w) ? "" : "text-t2"} ${search.rows[search.active] === w ? "sf-on" : ""}`}
         onClick={() => {
           hide();
           onPick(w.id);

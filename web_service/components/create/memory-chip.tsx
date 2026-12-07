@@ -133,7 +133,7 @@ export function Memory({ memory }: { memory: HostMemory }) {
         type="button"
         popoverTarget="memory"
         aria-label={`Memory on ${memory.host}: ${gb(memory.used_gb)} of ${gb(memory.budget_gb)} gigabytes used, ${resident.length} loaded${memory.busy ? ", busy" : ""}`}
-        className="bevel mono flex h-10 items-center gap-2 rounded-[10px] border border-s3 bg-s1 px-3 text-[12px]"
+        className="bevel mono flex h-10 items-center gap-2 rounded-field border border-s3 bg-s1 px-3 text-[12px]"
         style={{ anchorName: "--memory" } as React.CSSProperties}
       >
         <Cpu size={16} strokeWidth={1.75} aria-hidden />

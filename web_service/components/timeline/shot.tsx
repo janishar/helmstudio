@@ -348,7 +348,7 @@ export function ShotComposer({
             type="button"
             aria-pressed={start}
             onClick={() => toggle("start")}
-            className="chip bevel rounded-[10px] aria-pressed:outline-2 aria-pressed:outline-a1"
+            className="chip bevel rounded-field aria-pressed:outline-2 aria-pressed:outline-a1"
           >
             Start from last frame of {name(from)}
           </button>
@@ -358,7 +358,7 @@ export function ShotComposer({
             type="button"
             aria-pressed={end}
             onClick={() => toggle("end")}
-            className="chip bevel rounded-[10px] aria-pressed:outline-2 aria-pressed:outline-a1"
+            className="chip bevel rounded-field aria-pressed:outline-2 aria-pressed:outline-a1"
           >
             End on first frame of {name(to)}
           </button>
@@ -396,7 +396,7 @@ export function ShotComposer({
         <button
           type="button"
           popoverTarget="shot-workflow"
-          className="chip bevel rounded-[10px] text-t1"
+          className="chip bevel rounded-field text-t1"
           title={workflow?.title}
           style={{ anchorName: "--shot-workflow" } as React.CSSProperties}
         >
@@ -449,7 +449,7 @@ export function ShotComposer({
             </label>
             <select
               id="shot-length"
-              className="chip bevel appearance-none rounded-[10px] text-t1"
+              className="chip bevel appearance-none rounded-field text-t1"
               disabled={fixedLen !== null}
               value={nFrames}
               onChange={(e) => setFrames(Number(e.target.value))}
@@ -466,14 +466,14 @@ export function ShotComposer({
           <div
             role="group"
             aria-label="Seeds to queue"
-            className="bevel flex h-9 items-center rounded-[10px] bg-s4 text-[13px] font-medium"
+            className="bevel flex h-9 items-center rounded-field bg-s4 text-[13px] font-medium"
           >
             <button
               type="button"
               aria-label="Fewer seeds"
               disabled={count <= 1}
               onClick={() => setCount((n) => n - 1)}
-              className="grid size-9 place-items-center rounded-[10px] disabled:text-t2 disabled:opacity-60"
+              className="grid size-9 place-items-center rounded-field disabled:text-t2 disabled:opacity-60"
             >
               <Minus size={14} aria-hidden />
             </button>
@@ -485,7 +485,7 @@ export function ShotComposer({
               aria-label="More seeds"
               disabled={count >= MAX_SEEDS}
               onClick={() => setCount((n) => n + 1)}
-              className="grid size-9 place-items-center rounded-[10px] disabled:text-t2 disabled:opacity-60"
+              className="grid size-9 place-items-center rounded-field disabled:text-t2 disabled:opacity-60"
             >
               <Plus size={14} aria-hidden />
             </button>
@@ -494,7 +494,7 @@ export function ShotComposer({
         {tl.session_id && (
           <Link
             href={`/?s=${encodeURIComponent(tl.session_id)}`}
-            className="chip bevel rounded-[10px]"
+            className="chip bevel rounded-field"
           >
             Open in Create
           </Link>

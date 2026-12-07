@@ -68,9 +68,9 @@ const TEXT_PX = 70;
 
 /** Marker colours (TimelineMarkerColor); none: the accent. */
 export const MARKER_COLORS: Record<string, string> = {
-  red: "#ff6b6b",
+  red: "var(--bad)",
   orange: "#ff9f43",
-  yellow: "#f2c14e",
+  yellow: "var(--warn)",
   green: "#8bd17c",
   blue: "#6cb6ff",
   purple: "#c9a7ff",
@@ -680,7 +680,7 @@ export function Lanes({
         : c.offline
           ? "border border-dashed border-bad bg-transparent text-bad"
           : audio
-            ? "border border-[#86cdea] bg-[rgba(62,224,255,0.12)]"
+            ? "border border-linked bg-[rgba(62,224,255,0.12)]"
             : kind === "image"
               ? "border border-a1 bg-[color-mix(in_srgb,var(--a1)_14%,transparent)]"
               : "border border-a2 bg-[rgba(255,122,89,0.14)]";
@@ -741,7 +741,7 @@ export function Lanes({
           if (tool === "blade") return blade(e, ti === 0 ? "V1" : doc.tracks[ti].name!);
           onSelect(c.id, e.shiftKey || e.metaKey || e.ctrlKey, e.altKey);
         }}
-        className={`tl-clip absolute top-0 ${fades ? "fhost" : ""} ${film ? "fs" : ""} ${wave ? "wv" : ""} ${failedLine ? "border border-bad bg-s2" : audio && c.shot && !c.take_id ? "border border-[#86cdea] bg-s2" : look} ${on ? "border-2! border-t1!" : ""} ${shift?.id === c.id ? "z-10 opacity-80" : ""} ${c.off ? "is-off" : ""}`}
+        className={`tl-clip absolute top-0 ${fades ? "fhost" : ""} ${film ? "fs" : ""} ${wave ? "wv" : ""} ${failedLine ? "border border-bad bg-s2" : audio && c.shot && !c.take_id ? "border border-linked bg-s2" : look} ${on ? "border-2! border-t1!" : ""} ${shift?.id === c.id ? "z-10 opacity-80" : ""} ${c.off ? "is-off" : ""}`}
         style={{
           left: c.at! * pps,
           width: Math.max(w, 6),
@@ -782,7 +782,7 @@ export function Lanes({
                 className="pointer-events-none absolute inset-x-0 top-[21px] block h-4 opacity-70"
                 style={{
                   background:
-                    "repeating-linear-gradient(90deg, transparent 0 2px, color-mix(in srgb, #86cdea 70%, transparent) 2px 3px)",
+                    "repeating-linear-gradient(90deg, transparent 0 2px, color-mix(in srgb, var(--linked) 70%, transparent) 2px 3px)",
                   maskImage:
                     "linear-gradient(180deg, transparent 20%, #000 20% 80%, transparent 80%)",
                 }}
@@ -848,7 +848,7 @@ export function Lanes({
             w={Math.max(w, 6)}
             fin={fin * pps}
             fout={fout * pps}
-            color={dipped ? "#f2c14e" : undefined}
+            color={dipped ? "var(--warn)" : undefined}
           />
         )}
         {music && (
@@ -1060,7 +1060,7 @@ export function Lanes({
               aria-valuemax={doc.frames}
               aria-valuenow={frame}
               aria-valuetext={shortTime(g.s(frame))}
-              className="mono relative h-[22px] flex-1 cursor-pointer text-[10px] text-t2"
+              className="mono relative h-[22px] flex-1 cursor-pointer text-[11px] text-t2"
               onPointerDown={(e) => {
                 // a right-click opens the ruler's menu and leaves the playhead (alpha.5 item 17)
                 if (tool === "range" || e.button !== 0) return;
@@ -1222,7 +1222,7 @@ export function Lanes({
           {onAddTrack && doc.tracks.length < 9 && (
             <button
               type="button"
-              className="chip bevel sticky left-0 z-30 h-8 w-fit rounded-[10px] text-[12px]"
+              className="chip bevel sticky left-0 z-30 h-8 w-fit rounded-field text-[12px]"
               onClick={onAddTrack}
             >
               + Audio track
@@ -1241,13 +1241,13 @@ export function Lanes({
             >
               <span
                 aria-hidden
-                className="mono absolute -top-[18px] -left-0.5 rounded bg-a2 px-1 text-[10px] text-[var(--on2)]"
+                className="mono absolute -top-[18px] -left-0.5 rounded bg-a2 px-1 text-[11px] text-[var(--on2)]"
               >
                 I
               </span>
               <span
                 aria-hidden
-                className="mono absolute -top-[18px] -right-0.5 rounded bg-a2 px-1 text-[10px] text-[var(--on2)]"
+                className="mono absolute -top-[18px] -right-0.5 rounded bg-a2 px-1 text-[11px] text-[var(--on2)]"
               >
                 O
               </span>
@@ -1327,7 +1327,7 @@ export function Lanes({
               className="pointer-events-none absolute top-0 bottom-0 z-10 block w-px bg-t2"
               style={{ left: xOf(hover.t) }}
             >
-              <span className="mono absolute top-0 left-1 rounded bg-s3 px-1 text-[10px] whitespace-nowrap text-t1">
+              <span className="mono absolute top-0 left-1 rounded bg-s3 px-1 text-[11px] whitespace-nowrap text-t1">
                 {timecode(hover.t)}
               </span>
             </span>

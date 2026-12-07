@@ -92,7 +92,7 @@ export function BoardSwitcher({
       id={search.rowId(b)}
       type="button"
       aria-current={b.id === board.id || undefined}
-      className={`flex flex-col items-start gap-0.5 rounded-[10px] px-3 py-1.5 text-left hover:bg-s3 aria-[current]:bg-s3 ${search.rows[search.active] === b ? "sf-on" : ""}`}
+      className={`flex flex-col items-start gap-0.5 rounded-field px-3 py-1.5 text-left hover:bg-s3 aria-[current]:bg-s3 ${search.rows[search.active] === b ? "sf-on" : ""}`}
       onClick={() => pick(b)}
       onContextMenu={(e) =>
         openMenu(e, {
@@ -137,7 +137,7 @@ export function BoardSwitcher({
         popoverTarget="magic-boards"
         onContextMenu={boardMenu}
         title={board.name}
-        className="flex h-10 min-w-0 items-center gap-2 rounded-[10px] bg-transparent px-3 font-display text-lg font-bold tracking-[0.02em]"
+        className="flex h-10 min-w-0 items-center gap-2 rounded-field bg-transparent px-3 font-display text-lg font-bold tracking-[0.02em]"
         style={{ anchorName: "--magic-boards" } as React.CSSProperties}
       >
         <span className="truncate">{board.name}</span>
@@ -162,7 +162,7 @@ export function BoardSwitcher({
           {search.show && <SearchField {...search.field} label="Search boards" className="mb-1" />}
           <button
             type="button"
-            className="chip bevel mb-1 justify-center rounded-[10px] bg-s4"
+            className="chip bevel mb-1 justify-center rounded-field bg-s4"
             onClick={() => (hide(), setMaking(true))}
           >
             <Plus size={14} aria-hidden /> New board
@@ -299,12 +299,12 @@ function NewBoard({
       </div>
       <p className="m-0 text-[12px] text-t2">Width and height in steps of 8. Sound is 48 kHz.</p>
       <div className="flex justify-end gap-2">
-        <button type="button" className="chip bevel rounded-[10px]" onClick={onClose}>
+        <button type="button" className="chip bevel rounded-field" onClick={onClose}>
           Cancel
         </button>
         <button
           type="submit"
-          className="h-10 rounded-[10px] bg-a1 px-[18px] text-[13px] font-semibold text-on1"
+          className="h-10 rounded-field bg-a1 px-[18px] text-[13px] font-semibold text-on1"
           disabled={!(dim(w) && dim(h))}
         >
           Create

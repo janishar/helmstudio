@@ -317,7 +317,7 @@ function ReviewRow({
                 tabIndex={i === focus ? 0 : -1}
                 aria-pressed={on}
                 aria-label={`Take ${i + 1}${c.seed != null ? `, seed ${c.seed}` : ""}${theirs ? ", the judge's pick" : ""}${on ? ", picked" : ""}`}
-                className={`flex min-h-[150px] flex-col overflow-hidden rounded-[10px] p-0 text-[12px] ${on ? "border-2 border-a2 bg-s1 text-t1" : "border border-dashed border-dash bg-panel text-t2"}`}
+                className={`flex min-h-[150px] flex-col overflow-hidden rounded-field p-0 text-[12px] ${on ? "border-2 border-a2 bg-s1 text-t1" : "border border-dashed border-dash bg-panel text-t2"}`}
                 onFocus={() => setFocus(i)}
                 onClick={() => setPicked((p) => togglePick(p, c.take_id, item.keep))}
                 onKeyDown={(e) => {
@@ -369,7 +369,7 @@ function ReviewRow({
                       <span
                         key={k.criterion}
                         title={`${k.criterion} (${k.level === "must" ? "must" : "nice to have"}): ${k.pass ? "passed" : "failed"}`}
-                        className={`max-w-full truncate rounded-full px-[7px] py-px text-[11px] ${k.pass ? "bg-s3 text-t2" : "text-[#f2c14e] shadow-[inset_0_0_0_1px_#f2c14e]"}`}
+                        className={`max-w-full truncate rounded-full px-[7px] py-px text-[11px] ${k.pass ? "bg-s3 text-t2" : "text-warn shadow-[inset_0_0_0_1px_var(--warn)]"}`}
                       >
                         {k.criterion}
                       </span>

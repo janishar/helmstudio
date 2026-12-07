@@ -230,7 +230,7 @@ function NewAsset({
         <span className="grow" />
         <button
           type="button"
-          className="h-9 rounded-[10px] px-3.5 text-[13px] font-medium text-t2"
+          className="h-9 rounded-field px-3.5 text-[13px] font-medium text-t2"
           onClick={onCancel}
         >
           Cancel
@@ -376,7 +376,7 @@ function Body({
         <span className="grow" />
         <button
           type="button"
-          className="chip bevel rounded-[10px] bg-s4"
+          className="chip bevel rounded-field bg-s4"
           onClick={() => {
             void askName("Asset name", x.name).then((name) => name && set({ name }));
           }}
@@ -385,7 +385,7 @@ function Body({
         </button>
         <button
           type="button"
-          className="chip bevel rounded-[10px] bg-s4"
+          className="chip bevel rounded-field bg-s4"
           aria-label="More"
           onClick={(e) => openMenu(e, assetMenu(a, x))}
         >
@@ -426,7 +426,7 @@ function Body({
                   <span className="ss-pill ss-off">Layout off</span>
                   <button
                     type="button"
-                    className="chip bevel rounded-[10px] bg-s4"
+                    className="chip bevel rounded-field bg-s4"
                     disabled={!!runOff || making}
                     title={runOff ?? (making ? "Being made" : undefined)}
                     onClick={makeSheet}
@@ -471,7 +471,7 @@ function Body({
                 role="listitem"
                 aria-label={viewName(x, t)}
                 aria-current={t === big || undefined}
-                className={`flex w-16 flex-col gap-0.5 rounded-lg p-1 text-left text-[10px] ${t === big ? "bg-s4 ring-1 ring-[var(--a1)]" : "bg-s2"}`}
+                className={`flex w-16 flex-col gap-0.5 rounded-lg p-1 text-left text-[11px] ${t === big ? "bg-s4 ring-1 ring-[var(--a1)]" : "bg-s2"}`}
                 title={i === 0 ? "First" : undefined}
                 onClick={() => setPicked(t)}
                 onDoubleClick={() => setFull(i)}
@@ -492,7 +492,7 @@ function Body({
             {running.map((r) => (
               <div
                 key={r.run_id}
-                className="flex w-16 flex-col gap-0.5 rounded-lg bg-s2 p-1 text-[10px]"
+                className="flex w-16 flex-col gap-0.5 rounded-lg bg-s2 p-1 text-[11px]"
                 role="listitem"
               >
                 <span className="grid aspect-square w-full place-items-center rounded-md bg-s3">
@@ -503,7 +503,7 @@ function Body({
             ))}
             {upload && (
               <div
-                className="grid aspect-square w-16 place-items-center rounded-lg bg-s2 text-[10px] text-t2"
+                className="grid aspect-square w-16 place-items-center rounded-lg bg-s2 text-[11px] text-t2"
                 role="status"
               >
                 {upload}
@@ -634,7 +634,7 @@ function Body({
                 />
                 <button
                   type="button"
-                  className="chip bevel rounded-[10px] bg-s4"
+                  className="chip bevel rounded-field bg-s4"
                   disabled={nameOff}
                   title={runOff}
                   onClick={addView}
@@ -660,7 +660,7 @@ function Body({
             )}
             <button
               type="button"
-              className="chip bevel rounded-[10px] bg-s4"
+              className="chip bevel rounded-field bg-s4"
               disabled={!gallery}
               title={gallery ? "A take or an Element, as a copy" : "The Gallery is in studio"}
               onClick={() => onImport(x.id)}
@@ -669,7 +669,7 @@ function Body({
             </button>
             <button
               type="button"
-              className="chip bevel rounded-[10px] bg-s4"
+              className="chip bevel rounded-field bg-s4"
               disabled={!gallery || !!upload}
               title={gallery ? "PNG, JPEG or WebP" : "Uploads are in studio"}
               onClick={() => file.current?.click()}
@@ -836,7 +836,7 @@ function SizeChip({ s }: { s: ImageSetup }) {
   return (
     <button
       type="button"
-      className="chip bevel rounded-[10px] bg-s4 text-[12px]"
+      className="chip bevel rounded-field bg-s4 text-[12px]"
       aria-expanded={s.open}
       title="Size, variant and precision"
       onClick={() => s.setOpen(!s.open)}
@@ -919,7 +919,7 @@ function MiniBoard({ act: a, lit }: { act: Act; lit: Set<string> }) {
     >
       {lanes.map((l) => (
         <div key={l.id} className="flex items-center gap-2">
-          <span className="w-16 shrink-0 truncate text-[10px] text-t2">{l.name}</span>
+          <span className="w-16 shrink-0 truncate text-[11px] text-t2">{l.name}</span>
           <span className="relative h-3.5 grow rounded bg-s3">
             {d.blocks
               .filter((b) => b.lane === l.id)

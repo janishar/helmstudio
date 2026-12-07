@@ -1014,12 +1014,12 @@ function SetupForm({
                 {st && (
                   <span
                     className="pst"
-                    style={{ color: st.ok ? "#7fd88f" : st.tone === "red" ? "#ff8a8a" : "#f2c14e" }}
+                    style={{ color: st.ok ? "#7fd88f" : st.tone === "red" ? "var(--bad)" : "var(--warn)" }}
                   >
                     <span
                       className="dt"
                       style={{
-                        background: st.ok ? "#7fd88f" : st.tone === "red" ? "#ff8a8a" : "#f2c14e",
+                        background: st.ok ? "#7fd88f" : st.tone === "red" ? "var(--bad)" : "var(--warn)",
                       }}
                     />
                     {st.text}
@@ -1249,7 +1249,7 @@ function RemoteStep({
         </span>
       )}
       {fetched?.error && (
-        <div role="alert" className="flex items-center gap-2 text-[12px] text-[#ff8a8a]">
+        <div role="alert" className="flex items-center gap-2 text-[12px] text-bad">
           <span className="flex-auto">{fetched.error}</span>
           <button
             type="button"
@@ -1343,7 +1343,7 @@ function PluginStep({
   const [typed, setTyped] = useState(false);
   const needsKey = !p.provider && !p.key_from_host; // API 1.73: studio gets its key from its host
   const { busy, error, setError, run } = useBusy();
-  const tone = st.tone === "red" ? "#ff8a8a" : "#f2c14e";
+  const tone = st.tone === "red" ? "var(--bad)" : "var(--warn)";
   const [rest, link] = [p.disclaimer?.text ?? "", p.disclaimer?.link];
   return (
     <>
@@ -1555,7 +1555,7 @@ function LocalStep({
       )}
       {presetId && !got && <span className="line">Loading models…</span>}
       {got?.error && (
-        <div role="alert" className="flex items-center gap-2 text-[12px] text-[#ff8a8a]">
+        <div role="alert" className="flex items-center gap-2 text-[12px] text-bad">
           <span className="flex-auto">{got.error}</span>
           <button
             type="button"

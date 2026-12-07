@@ -547,7 +547,7 @@ function GroupButtons({ value, onChange }: { value: Group; onChange: (g: Group) 
   );
 }
 
-const box = "h-[38px] w-full rounded-[10px] bg-s4 px-3 text-[13px] text-t1";
+const box = "h-[38px] w-full rounded-field bg-s4 px-3 text-[13px] text-t1";
 
 function Editor({
   item,
@@ -636,7 +636,7 @@ function Editor({
           value={text}
           placeholder="Words added after the prompt when the look is chosen"
           onChange={(e) => setText(e.target.value)}
-          className="resize-none rounded-[10px] bg-s4 px-3 py-2 text-[13px] text-t1"
+          className="resize-none rounded-field bg-s4 px-3 py-2 text-[13px] text-t1"
         />
       </label>
       <div className="label flex flex-col gap-1.5">
@@ -692,7 +692,7 @@ function Editor({
         {loras.map((l) => (
           <div
             key={l.id}
-            className="flex flex-col gap-2 rounded-[10px] border border-s3 bg-s1 px-3 py-2.5 text-t1"
+            className="flex flex-col gap-2 rounded-field border border-s3 bg-s1 px-3 py-2.5 text-t1"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="min-w-0 truncate">{l.name}</span>
@@ -732,7 +732,7 @@ function Editor({
           <button
             type="button"
             onClick={() => setPicking("loras")}
-            className="h-9 rounded-[10px] border border-dashed border-dash bg-transparent text-[13px] text-t1"
+            className="h-9 rounded-field border border-dashed border-dash bg-transparent text-[13px] text-t1"
           >
             Add LoRA
           </button>

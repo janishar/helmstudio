@@ -97,7 +97,7 @@ function DockLink({ it: { href, label, Icon, tile }, path }: { it: Item; path: s
     <Link
       href={href}
       aria-current={isCurrent(href, path) ? "page" : undefined}
-      className="dock-item flex h-16 w-[58px] shrink-0 flex-col md:h-14 items-center justify-center gap-[5px] rounded-2xl text-[10px] font-medium text-t2 aria-[current]:text-t1"
+      className="dock-item flex h-16 w-[58px] shrink-0 flex-col md:h-14 items-center justify-center gap-[5px] rounded-2xl text-[11px] font-medium text-t2 aria-[current]:text-t1"
     >
       <span className="tile" style={{ "--tile": tile } as React.CSSProperties}>
         <Icon size={18} strokeWidth={1.75} aria-hidden />
@@ -132,7 +132,7 @@ function SetupGear({ admin, path }: { admin: boolean; path: string }) {
           })),
         })
       }
-      className="dock-item flex h-16 w-[58px] shrink-0 flex-col md:h-14 items-center justify-center gap-[5px] rounded-2xl text-[10px] font-medium text-t2 aria-[current]:text-t1"
+      className="dock-item flex h-16 w-[58px] shrink-0 flex-col md:h-14 items-center justify-center gap-[5px] rounded-2xl text-[11px] font-medium text-t2 aria-[current]:text-t1"
     >
       <span className="tile" style={{ "--tile": SETTINGS.tile } as React.CSSProperties}>
         {/* a wrench, not the Settings gear its menu holds (owner, 2026-11-28: "chane icon of setup") */}
@@ -261,7 +261,7 @@ export function AppShell({
                     aria-expanded={a.open}
                     title={`Assistant (${shortcut()})`}
                     onClick={() => a.setOpen((o) => !o)}
-                    className="dock-item relative flex h-16 w-[58px] shrink-0 flex-col md:h-14 items-center justify-center gap-[5px] rounded-2xl text-[10px] font-medium text-t2 aria-expanded:text-t1"
+                    className="dock-item relative flex h-16 w-[58px] shrink-0 flex-col md:h-14 items-center justify-center gap-[5px] rounded-2xl text-[11px] font-medium text-t2 aria-expanded:text-t1"
                   >
                     <span
                       className="tile"

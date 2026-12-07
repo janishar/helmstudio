@@ -208,7 +208,7 @@ export function RowsEditor({
         className={
           compact
             ? "flex h-8 cursor-grab items-center gap-1.5 rounded-lg bg-s5 pr-1 pl-1 text-[12px]"
-            : "relative aspect-square cursor-grab overflow-hidden rounded-[10px] bg-s1"
+            : "relative aspect-square cursor-grab overflow-hidden rounded-field bg-s1"
         }
       >
         {thumb ? (
@@ -222,7 +222,7 @@ export function RowsEditor({
           />
         ) : (
           <span
-            className={`grid place-items-center text-[10px] text-t2 ${compact ? "size-6 rounded bg-s3" : "size-full"}`}
+            className={`grid place-items-center text-[11px] text-t2 ${compact ? "size-6 rounded bg-s3" : "size-full"}`}
           >
             {t === null ? "gone" : ""}
           </span>
@@ -262,7 +262,7 @@ export function RowsEditor({
         key={id}
         data-ref={id}
         tabIndex={-1}
-        className={`flex flex-col gap-2 rounded-[10px] border bg-s1 px-3 py-2.5 ${issue ? "border-bad" : "border-s3"}`}
+        className={`flex flex-col gap-2 rounded-field border bg-s1 px-3 py-2.5 ${issue ? "border-bad" : "border-s3"}`}
       >
         <div className="flex items-center gap-2">
           {thumb ? (
@@ -354,7 +354,7 @@ export function RowsEditor({
       className={
         compact
           ? "h-8 rounded-lg border border-dashed border-dash bg-transparent px-2.5 text-[12px] text-t2"
-          : "flex h-10 items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-dash text-[13px]"
+          : "flex h-10 items-center justify-center gap-1.5 rounded-field border border-dashed border-dash text-[13px]"
       }
     >
       {!compact && <ImagePlus size={14} aria-hidden />}
@@ -422,7 +422,7 @@ export function RowsEditor({
               <button
                 type="button"
                 onClick={() => fileInput.current?.click()}
-                className="flex h-10 items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-dash text-[13px]"
+                className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-dashed border-dash text-[13px]"
               >
                 <Upload size={14} aria-hidden />
                 Upload
@@ -591,12 +591,12 @@ export function FirstFrameTile({
         )}
         {card ? (
           <span className="flex min-w-0 flex-col">
-            <small className="mono text-[10px] text-t2">{label}</small>
+            <small className="mono text-[11px] text-t2">{label}</small>
             <b className="truncate text-[13px] font-semibold">{shown}</b>
           </span>
         ) : (
           <>
-            <span className="mono text-[10px] text-t2">{label}</span>
+            <span className="mono text-[11px] text-t2">{label}</span>
             <b className="truncate font-semibold">{shown}</b>
           </>
         )}

@@ -45,7 +45,7 @@ function NameDialog({
           autoFocus
           onChange={(e) => setName(e.target.value)}
         />
-        <button type="submit" className="chip bevel rounded-[10px]" disabled={!ok}>
+        <button type="submit" className="chip bevel rounded-field" disabled={!ok}>
           Save
         </button>
       </form>

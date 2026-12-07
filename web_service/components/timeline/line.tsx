@@ -406,7 +406,7 @@ export function LineComposer({
         {langField && (
           <label className={tileClass("card")}>
             <span className="flex min-w-0 flex-col">
-              <span className="mono text-[10px] text-t2">
+              <span className="mono text-[11px] text-t2">
                 {langField.param.label ?? "Language"}
               </span>
               <select
@@ -426,7 +426,7 @@ export function LineComposer({
         {seedField && (
           <label className={tileClass("card")}>
             <span className="flex min-w-0 flex-col">
-              <span className="mono text-[10px] text-t2">Seed</span>
+              <span className="mono text-[11px] text-t2">Seed</span>
               <input
                 inputMode="numeric"
                 placeholder="Random"
@@ -444,7 +444,7 @@ export function LineComposer({
         </label>
         <select
           id="line-model"
-          className="chip bevel appearance-none rounded-[10px] text-t1"
+          className="chip bevel appearance-none rounded-field text-t1"
           value={workflowId}
           onChange={(e) => {
             const w = speech.find((x) => x.id === e.target.value);
@@ -461,7 +461,7 @@ export function LineComposer({
         {tl.session_id && (
           <Link
             href={`/?s=${encodeURIComponent(tl.session_id)}`}
-            className="chip bevel rounded-[10px]"
+            className="chip bevel rounded-field"
           >
             Open in Create
           </Link>

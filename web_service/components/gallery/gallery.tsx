@@ -344,7 +344,7 @@ function WordsFace({ take: t, on }: { take: Take; on: boolean }) {
   return (
     <span
       data-sound={soundOf(t)}
-      className={`relative flex aspect-[16/10] w-full flex-col justify-between rounded-[10px] bg-s1 p-2.5 ${on ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
+      className={`relative flex aspect-[16/10] w-full flex-col justify-between rounded-field bg-s1 p-2.5 ${on ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
     >
       <span className="line-clamp-2 text-[13px] leading-[17px] font-semibold text-t1">
         {wordsOf(t)}
@@ -353,7 +353,7 @@ function WordsFace({ take: t, on }: { take: Take; on: boolean }) {
         <span role="img" aria-label={voice ? "Voice" : "Sound"}>
           <SoundOrb sound={voice ? "voice" : "sound"} className="size-6" />
         </span>
-        {t.audio && <span className="mono text-[10px]">{clock(t.audio.duration_s)}</span>}
+        {t.audio && <span className="mono text-[11px]">{clock(t.audio.duration_s)}</span>}
       </span>
     </span>
   );
@@ -398,7 +398,7 @@ export function TakeCard({
         onOpen?.();
       }}
       title={t.title}
-      className="group bevel flex w-full flex-col gap-1.5 rounded-[10px] bg-transparent text-left disabled:opacity-50"
+      className="group bevel flex w-full flex-col gap-1.5 rounded-field bg-transparent text-left disabled:opacity-50"
     >
       {/* the edges' 10px of room on every tile of a grid with stacks: one row height, so the edges stay in their own
           tile and the window's row stride holds (a taller stack row made the grid jump on scroll) */}
@@ -422,11 +422,11 @@ export function TakeCard({
         ) : t.kind === "image" || t.kind === "video" || t.kind === "audio" ? (
           <Thumb
             take={t}
-            imgClassName={`block aspect-[16/10] w-full rounded-[10px] bg-s1 object-cover ${on ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
+            imgClassName={`block aspect-[16/10] w-full rounded-field bg-s1 object-cover ${on ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
           />
         ) : (
           <i
-            className={`flex aspect-[16/10] flex-col items-center justify-center gap-1 rounded-[10px] bg-s1 text-[11px] text-t2 not-italic ${on ? "border-2 border-a1" : "border border-dashed border-dash"}`}
+            className={`flex aspect-[16/10] flex-col items-center justify-center gap-1 rounded-field bg-s1 text-[11px] text-t2 not-italic ${on ? "border-2 border-a1" : "border border-dashed border-dash"}`}
           >
             <FileText size={16} aria-hidden />
             {t.kind}
@@ -465,7 +465,7 @@ export function TakeCard({
       <b className="truncate px-2 text-[12px] font-semibold">
         {stackCount(t) && t.stack?.name ? t.stack.name : shortName(t.title)}
       </b>
-      <small className="mono truncate px-2 pb-2 text-[10px] text-t2">{sub ?? placeLine(t)}</small>
+      <small className="mono truncate px-2 pb-2 text-[11px] text-t2">{sub ?? placeLine(t)}</small>
     </button>
   );
 }
@@ -487,7 +487,7 @@ function AudioRow({
   const sound = soundOf(t) ?? "voice";
   return (
     <div
-      className={`flex h-11 items-center gap-3 rounded-[10px] px-2 ${on ? "bg-s3" : "hover:bg-s2"}`}
+      className={`flex h-11 items-center gap-3 rounded-field px-2 ${on ? "bg-s3" : "hover:bg-s2"}`}
     >
       <button
         type="button"
@@ -1629,7 +1629,7 @@ export function Gallery({
           {uploads.slice(win.start, win.end).map((u) => (
             <div key={u.id} role="listitem" className="flex flex-col gap-1.5">
               <i
-                className={`relative flex flex-col items-center justify-center gap-1 rounded-[10px] border border-dashed border-dash bg-s1 p-2 text-center text-[11px] not-italic ${rows ? "min-h-11" : "aspect-[16/10]"} ${u.error ? "text-bad" : "text-t2"}`}
+                className={`relative flex flex-col items-center justify-center gap-1 rounded-field border border-dashed border-dash bg-s1 p-2 text-center text-[11px] not-italic ${rows ? "min-h-11" : "aspect-[16/10]"} ${u.error ? "text-bad" : "text-t2"}`}
               >
                 {u.error ? (
                   <span role="alert">{u.error}</span>
@@ -1651,7 +1651,7 @@ export function Gallery({
                 </button>
               </i>
               <b className="truncate text-[12px] font-semibold">{u.name}</b>
-              <small className="mono text-[10px] text-t2">Upload</small>
+              <small className="mono text-[11px] text-t2">Upload</small>
             </div>
           ))}
           {takes?.slice(...sliceFrom(win, uploads.length)).map((t) => {
@@ -1713,7 +1713,7 @@ export function Gallery({
               <span
                 key={i}
                 aria-hidden
-                className={`block animate-pulse rounded-[10px] bg-s1 ${rows ? "h-11" : "aspect-[16/10]"}`}
+                className={`block animate-pulse rounded-field bg-s1 ${rows ? "h-11" : "aspect-[16/10]"}`}
               />
             ))}
           </div>
@@ -2043,7 +2043,7 @@ function TakePanel({
             take={t}
             url={url}
             videoRef={media as React.Ref<HTMLVideoElement>}
-            className="max-h-full max-w-full rounded-[10px] object-contain"
+            className="max-h-full max-w-full rounded-field object-contain"
           />
           <button
             type="button"
@@ -2354,7 +2354,7 @@ function Versions({ take: t, onPick }: { take: Take; onPick: (t: Take) => void }
               badge={false}
               imgClassName={`block aspect-square w-14 rounded-md bg-s1 object-cover ${v.id === t.id ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
             />
-            <span className="truncate text-[10px] text-t2">{versionLabel(v)}</span>
+            <span className="truncate text-[11px] text-t2">{versionLabel(v)}</span>
           </button>
         ))}
       </div>

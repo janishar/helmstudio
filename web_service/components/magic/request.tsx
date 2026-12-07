@@ -446,7 +446,7 @@ function Turns({
         )}
         <button
           type="button"
-          className="chip bevel self-start rounded-[10px] bg-s4"
+          className="chip bevel self-start rounded-field bg-s4"
           disabled={turns.length >= 100}
           onClick={() =>
             put([...turns, { speaker: turns.at(-2)?.speaker ?? speakers[0]?.id ?? "", text: "" }])
@@ -1521,7 +1521,7 @@ export function RequestForm({
           </span>
           {tieText(doc, tie.to)}
           <span className="grow" />
-          <button type="button" className="chip bevel rounded-[10px] bg-s4" onClick={tie.onUnlink}>
+          <button type="button" className="chip bevel rounded-field bg-s4" onClick={tie.onUnlink}>
             Unlink
           </button>
         </div>

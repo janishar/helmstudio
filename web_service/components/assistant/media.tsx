@@ -250,7 +250,7 @@ function Sound({ take }: { take: Take }) {
           <span key={i} className={i < lit ? "p" : ""} style={{ height: h }} />
         ))}
       </div>
-      <span className="mono" style={{ fontSize: 10 }}>
+      <span className="mono" style={{ fontSize: 11 }}>
         {mmss(take.audio?.duration_s ?? 0)}
       </span>
     </div>

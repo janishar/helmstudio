@@ -186,7 +186,7 @@ function Chip({ s, bad, onClick }: { s: Speaker; bad: boolean; onClick?: () => v
     >
       <i
         aria-hidden
-        className="grid size-6 place-items-center rounded-md border border-dashed border-dash bg-s1 font-sans text-[10px] font-semibold text-t2 not-italic"
+        className="grid size-6 place-items-center rounded-md border border-dashed border-dash bg-s1 font-sans text-[11px] font-semibold text-t2 not-italic"
       >
         {(s.el?.name ?? s.handle).slice(0, 1).toUpperCase()}
       </i>
@@ -324,7 +324,7 @@ export function ScriptEditor({
             err && (
               <li
                 key={`${ln.line}-err`}
-                className="flex flex-wrap items-center gap-2.5 rounded-[10px] bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] py-1.5 pr-2 pl-6"
+                className="flex flex-wrap items-center gap-2.5 rounded-field bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] py-1.5 pr-2 pl-6"
               >
                 <p
                   id={errId}
@@ -335,7 +335,7 @@ export function ScriptEditor({
                 {fix && (
                   <button
                     type="button"
-                    className="chip bevel h-8 rounded-[10px] bg-s5"
+                    className="chip bevel h-8 rounded-field bg-s5"
                     onClick={() => onVoice(fix)}
                   >
                     Pick a voice
@@ -534,7 +534,7 @@ function StyleInput({
           setDraft(null);
         }}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className="h-9 min-w-0 rounded-[10px] border border-s5 bg-s1 px-3 text-[14px] text-t1"
+        className="h-9 min-w-0 rounded-field border border-s5 bg-s1 px-3 text-[14px] text-t1"
       />
     </>
   );

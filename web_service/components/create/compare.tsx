@@ -96,7 +96,7 @@ export function Wipe({
       style={{ containerType: "size" }}
     >
       <div
-        className="relative overflow-hidden rounded-[10px] bg-black"
+        className="relative overflow-hidden rounded-field bg-black"
         style={{
           width: `min(100cqw, (100cqh - 40px) * ${size.w / size.h})`,
           aspectRatio: `${size.w} / ${size.h}`,
@@ -166,7 +166,7 @@ export function Compare({
         <div
           role="group"
           aria-label="Compare"
-          className="flex rounded-[10px] border border-s3 bg-s1 p-[3px]"
+          className="flex rounded-field border border-s3 bg-s1 p-[3px]"
         >
           {(
             [
@@ -227,7 +227,7 @@ export function Compare({
               aria-label={`Show ${nameOf(t)}`}
               aria-current={t.id === a.id || undefined}
               onClick={() => onPick(t.id)}
-              className="flex flex-col gap-1.5 rounded-[10px] border border-s3 bg-s1 p-1.5 text-left aria-[current]:border-a1"
+              className="flex flex-col gap-1.5 rounded-field border border-s3 bg-s1 p-1.5 text-left aria-[current]:border-a1"
             >
               <Thumb
                 take={t}

@@ -32,7 +32,7 @@ const TONE: Record<CellLine["tone"], string> = {
   "": "mono text-[12px] text-t2",
   ok: "text-a1",
   run: "font-medium text-a2",
-  warn: "text-[#f2c14e]",
+  warn: "text-warn",
   wait: "text-[#c1a8f5]",
 };
 
@@ -301,7 +301,7 @@ function JudgeAttempts({
                         ).map((c) => (
                           <span
                             key={c.criterion}
-                            className={`rounded-full px-[7px] py-px text-[11px] ${c.pass ? "bg-s3 text-t2" : "text-[#f2c14e] shadow-[inset_0_0_0_1px_#f2c14e]"}`}
+                            className={`rounded-full px-[7px] py-px text-[11px] ${c.pass ? "bg-s3 text-t2" : "text-warn shadow-[inset_0_0_0_1px_var(--warn)]"}`}
                             title={`${c.criterion}: ${c.pass ? "passed" : "failed"}`}
                           >
                             {c.criterion}

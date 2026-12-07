@@ -128,7 +128,7 @@ export function LoraRows({
                     focusRow(Math.min(i, rows.length - 2));
                   }
                 }}
-                className={`flex flex-col gap-2 rounded-[10px] border bg-s1 px-3 py-2.5 ${issue ? "border-bad" : "border-s3"}`}
+                className={`flex flex-col gap-2 rounded-field border bg-s1 px-3 py-2.5 ${issue ? "border-bad" : "border-s3"}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="min-w-0 truncate" title={name}>
@@ -198,7 +198,7 @@ export function LoraRows({
         <button
           type="button"
           onClick={() => setPicking(true)}
-          className="h-10 rounded-[10px] border border-dashed border-dash bg-transparent text-[13px] text-t1"
+          className="h-10 rounded-field border border-dashed border-dash bg-transparent text-[13px] text-t1"
         >
           Add LoRA
         </button>
@@ -586,7 +586,7 @@ export function UploadTile({ u, onDismiss }: { u: UploadState; onDismiss: () => 
   return (
     <li className="flex min-w-0 flex-col gap-1.5">
       <i
-        className={`flex aspect-[16/10] flex-col items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-dash bg-s1 px-2 text-center text-[11px] not-italic ${u.phase === "failed" ? "text-bad" : "text-t2"}`}
+        className={`flex aspect-[16/10] flex-col items-center justify-center gap-1.5 rounded-field border border-dashed border-dash bg-s1 px-2 text-center text-[11px] not-italic ${u.phase === "failed" ? "text-bad" : "text-t2"}`}
       >
         {u.phase === "sending" ? (
           <>

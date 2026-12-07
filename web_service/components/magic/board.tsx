@@ -893,7 +893,7 @@ function Editor({ board }: { board: Board }) {
           <span className="grow" />
           <button
             type="button"
-            className="chip bevel rounded-[10px] bg-s4 max-md:hidden"
+            className="chip bevel rounded-field bg-s4 max-md:hidden"
             onClick={() => {
               setSel([]);
               setPanel(true);
@@ -916,12 +916,12 @@ function Editor({ board }: { board: Board }) {
           <ItemButton
             item={undoItem}
             iconOnly
-            className="chip bevel rounded-[10px] bg-s4 px-0 w-9 justify-center max-md:hidden"
+            className="chip bevel rounded-field bg-s4 px-0 w-9 justify-center max-md:hidden"
           />
           <ItemButton
             item={redoItem}
             iconOnly
-            className="chip bevel rounded-[10px] bg-s4 px-0 w-9 justify-center max-md:hidden"
+            className="chip bevel rounded-field bg-s4 px-0 w-9 justify-center max-md:hidden"
           />
           <SendButton
             doc={doc}
@@ -1004,7 +1004,7 @@ function Editor({ board }: { board: Board }) {
               )}
               <button
                 type="button"
-                className="grid h-[30px] w-9 place-items-center rounded-[10px] bg-s4 aria-expanded:bg-s5 aria-expanded:shadow-[inset_0_0_0_1px_var(--a2)]"
+                className="grid h-[30px] w-9 place-items-center rounded-field bg-s4 aria-expanded:bg-s5 aria-expanded:shadow-[inset_0_0_0_1px_var(--a2)]"
                 aria-label="Side panel"
                 title="Side panel"
                 aria-expanded={panel}
@@ -1060,7 +1060,7 @@ function Editor({ board }: { board: Board }) {
                       ))}
                     </span>
                   )}
-                  {askCode?.wait && <span className="text-[#f2c14e]">{askCode.wait}</span>}
+                  {askCode?.wait && <span className="text-warn">{askCode.wait}</span>}
                   <span className="flex justify-end gap-2">
                     <button type="button" className="chip" onClick={() => setAsking(null)}>
                       Cancel
@@ -1299,7 +1299,7 @@ function Editor({ board }: { board: Board }) {
             <div className="flex items-center gap-2 md:hidden" style={{ order: -1 }}>
               <button
                 type="button"
-                className="chip bevel rounded-[10px] bg-s4"
+                className="chip bevel rounded-field bg-s4"
                 aria-label={playing ? "Pause" : "Play"}
                 onClick={() => (playing ? player.current?.pause() : player.current?.play())}
               >
@@ -1313,7 +1313,7 @@ function Editor({ board }: { board: Board }) {
               <span className="grow" />
               <button
                 type="button"
-                className="chip bevel rounded-[10px] bg-s4"
+                className="chip bevel rounded-field bg-s4"
                 onClick={() =>
                   setAdding({ lane: (one ?? doc.blocks[0])?.lane ?? doc.lanes[0].id, at: frame })
                 }
@@ -1693,17 +1693,17 @@ function EmptyBoard({ onLane, onAsset }: { onLane: () => void; onAsset: () => vo
       <div className="flex flex-wrap justify-center gap-2">
         <button
           type="button"
-          className="chip bevel rounded-[10px] bg-s4"
+          className="chip bevel rounded-field bg-s4"
           disabled
           title="Comes with the Assistant on boards"
         >
           Build from a brief
         </button>
-        <button type="button" className="chip bevel rounded-[10px] bg-s4" onClick={onLane}>
+        <button type="button" className="chip bevel rounded-field bg-s4" onClick={onLane}>
           <Plus size={13} aria-hidden />
           Lane
         </button>
-        <button type="button" className="chip bevel rounded-[10px] bg-s4" onClick={onAsset}>
+        <button type="button" className="chip bevel rounded-field bg-s4" onClick={onAsset}>
           <Plus size={13} aria-hidden />
           Asset
         </button>
@@ -2317,7 +2317,7 @@ function BlockPanel({
           ))}
           <button
             type="button"
-            className="chip bevel h-[30px] rounded-[10px] bg-s4 px-2.5 text-[12px]"
+            className="chip bevel h-[30px] rounded-field bg-s4 px-2.5 text-[12px]"
             onClick={(e) =>
               openMenu(e, {
                 title: "Add effect",
@@ -2341,7 +2341,7 @@ function BlockPanel({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="chip bevel flex-1 justify-center rounded-[10px] bg-s4"
+            className="chip bevel flex-1 justify-center rounded-field bg-s4"
             onClick={() => act.open(b.id)}
           >
             Fix…
@@ -2349,7 +2349,7 @@ function BlockPanel({
           </button>
           <button
             type="button"
-            className="chip bevel justify-center rounded-[10px] bg-s4"
+            className="chip bevel justify-center rounded-field bg-s4"
             onClick={() => act.stop?.([b.id])}
           >
             Stop
@@ -2373,7 +2373,7 @@ function BlockPanel({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="chip bevel flex-1 justify-center rounded-[10px] bg-s4"
+            className="chip bevel flex-1 justify-center rounded-field bg-s4"
             disabled={!!act.runOff || isOff(d, b) || (code && !!est?.reason)}
             title={act.runOff ?? (isOff(d, b) ? "Turned off" : code ? est?.reason : undefined)}
             onClick={() => act.run([b.id])}
@@ -2382,7 +2382,7 @@ function BlockPanel({
           </button>
           <button
             type="button"
-            className="chip bevel flex-1 justify-center rounded-[10px] bg-s4"
+            className="chip bevel flex-1 justify-center rounded-field bg-s4"
             disabled={!!act.runOff}
             title={act.runOff}
             onClick={() =>
@@ -2520,7 +2520,7 @@ function BoardPanel({
       </div>
       <button
         type="button"
-        className="chip bevel h-[30px] self-start rounded-[10px] bg-s4 px-2.5 text-[12px]"
+        className="chip bevel h-[30px] self-start rounded-field bg-s4 px-2.5 text-[12px]"
         onClick={onSave}
       >
         <Camera size={13} aria-hidden />

@@ -212,7 +212,7 @@ export function SendButton({
     <>
       <button
         type="button"
-        className="chip bevel h-9 w-9 justify-center rounded-[10px] bg-s4 px-0"
+        className="chip bevel h-9 w-9 justify-center rounded-field bg-s4 px-0"
         disabled={!sends}
         aria-label={current ? "Open in Timeline" : "Send to Timeline"}
         title={
@@ -301,7 +301,7 @@ export function ExportButton({
     <>
       <button
         type="button"
-        className="key flex h-9 flex-col items-center justify-center rounded-[10px] px-4 text-sm leading-tight"
+        className="key flex h-9 flex-col items-center justify-center rounded-field px-4 text-sm leading-tight"
         disabled={!sends || line !== null}
         title={sends ? undefined : "Exports need a board in studio"}
         onClick={() => void go()}
@@ -497,7 +497,7 @@ function SendBody({
           </span>
         )}
         <span className="grow" />
-        <button type="button" className="chip bevel rounded-[10px] bg-s4" onClick={onClose}>
+        <button type="button" className="chip bevel rounded-field bg-s4" onClick={onClose}>
           Cancel
         </button>
         <button
@@ -580,7 +580,7 @@ export function SendsChip({
     <>
       <button
         type="button"
-        className="chip bevel rounded-[10px] bg-s4 max-md:hidden"
+        className="chip bevel rounded-field bg-s4 max-md:hidden"
         disabled={!sends}
         title={sends ? undefined : "Sends need a board in studio"}
         onClick={() => setOpen(true)}
@@ -660,7 +660,7 @@ export function SendToast({ send, onClose }: { send: Send | null; onClose: () =>
     >
       {send.status === "baking" ? (
         <>
-          <span className="inline-block size-2 rounded-full bg-[#f2c14e]" aria-hidden />
+          <span className="inline-block size-2 rounded-full bg-warn" aria-hidden />
           <span className="min-w-0 grow truncate">
             Baking {send.baked}/{send.bakes} · {send.name}
           </span>
@@ -738,7 +738,7 @@ export function MorphBlocks({ act, lane, pf }: { act: Act; lane: Lane; pf: numbe
             <button
               key={t.id}
               type="button"
-              className="absolute top-[62px] z-[3] flex h-[22px] items-center gap-1.5 overflow-hidden rounded-[10px] bg-s3 px-1.5 text-[11px] font-semibold"
+              className="absolute top-[62px] z-[3] flex h-[22px] items-center gap-1.5 overflow-hidden rounded-field bg-s3 px-1.5 text-[11px] font-semibold"
               style={{ left: j.at * pf + 16, width: w, boxShadow: "inset 0 0 0 1.5px #ff9ad0" }}
               aria-label={`Morph ${secs(j.length, d.target.fps)}, ${label}`}
               title={st.error ?? `Morph · ${secs(j.length, d.target.fps)}`}
@@ -755,7 +755,7 @@ export function MorphBlocks({ act, lane, pf }: { act: Act; lane: Lane; pf: numbe
                 aria-hidden
               />
               <span className="min-w-0 truncate">Morph</span>
-              <span className="mono ml-auto text-[10px] font-medium text-t2">{label}</span>
+              <span className="mono ml-auto text-[11px] font-medium text-t2">{label}</span>
             </button>
           );
         })}

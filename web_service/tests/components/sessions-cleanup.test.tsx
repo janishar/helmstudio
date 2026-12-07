@@ -277,7 +277,7 @@ describe("Create: the session menu", () => {
     const line = within(menu()).getByText(
       "New sessions are named by your Claude subscription from their first prompt.",
     );
-    expect(line.className).toContain("text-[#f2c14e]");
+    expect(line.className).toContain("text-warn");
     act(() =>
       events.emit({
         seq: 9,
@@ -288,7 +288,7 @@ describe("Create: the session menu", () => {
       }),
     );
     expect(screen.getByRole("status").textContent).toBe(`named by ${by}`);
-    expect(screen.getByRole("status").className).toContain("text-[#f2c14e]");
+    expect(screen.getByRole("status").className).toContain("text-warn");
   });
 
   it("no line for a local namer", () => {

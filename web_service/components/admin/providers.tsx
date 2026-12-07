@@ -240,7 +240,7 @@ export function ProvidersAdmin() {
                   <td className={cell}>
                     {p.enabled ? "Enabled" : <span className="text-t2">Disabled</span>}
                     {p.kind === "remote" && !list.remote_enabled && (
-                      <div className="text-[12px] text-[#f2c14e]">off · remote models are off</div>
+                      <div className="text-[12px] text-warn">off · remote models are off</div>
                     )}
                     {tests[p.name] && (
                       <div
@@ -601,7 +601,7 @@ function ProviderPanel({
         <div
           role="group"
           aria-label="Kind"
-          className="flex rounded-[10px] border border-s3 bg-s1 p-[3px]"
+          className="flex rounded-field border border-s3 bg-s1 p-[3px]"
         >
           {(["server", "remote"] as const).map((k) => (
             <button
@@ -754,7 +754,7 @@ export function KeyArea({
   } | null>(null);
   const [skipped, setSkipped] = useState(false);
   const keyPath = { params: { path: { key_secret: status.key_secret } } };
-  const colour = status.found ? "var(--a1)" : "#f2c14e";
+  const colour = status.found ? "var(--a1)" : "var(--warn)";
   async function save(force: boolean) {
     if (!source) return;
     setBusy(true);
@@ -865,7 +865,7 @@ export function KeyArea({
             </button>
             <button
               type="button"
-              className="chip h-7 bg-[#ff6b6b] text-[12px] font-semibold text-[#2b0505]"
+              className="chip h-7 bg-bad text-[12px] font-semibold text-[#2b0505]"
               disabled={busy}
               onClick={() => void remove()}
             >
@@ -922,7 +922,7 @@ export function KeyArea({
       {note?.kind === "refused" && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,#ff6b6b_14%,transparent)] px-2.5 py-2 text-[12px] text-[#ff8a8a]"
+          className="flex items-center gap-2 rounded-field bg-[color-mix(in_srgb,var(--bad)_14%,transparent)] px-2.5 py-2 text-[12px] text-bad"
         >
           <span className="flex-auto">{note.text}</span>
         </div>
@@ -930,7 +930,7 @@ export function KeyArea({
       {note?.kind === "unreachable" && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,#f2c14e_14%,transparent)] px-2.5 py-2 text-[12px] text-[#f2c14e]"
+          className="flex items-center gap-2 rounded-field bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] px-2.5 py-2 text-[12px] text-warn"
         >
           <span className="flex-auto">could not check: {note.text}</span>
           <button
@@ -1029,7 +1029,7 @@ function ModelsArea({
         <>
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,#ff6b6b_14%,transparent)] px-2.5 py-2 text-[12px] text-[#ff8a8a]"
+            className="flex items-center gap-2 rounded-field bg-[color-mix(in_srgb,var(--bad)_14%,transparent)] px-2.5 py-2 text-[12px] text-bad"
           >
             <span className="flex-auto">{fetchError}</span>
             <button type="button" className="chip h-[26px] text-[12px] text-t1" onClick={onFetch}>
@@ -1040,7 +1040,7 @@ function ModelsArea({
         </>
       )}
       {noKey && !fetched && (
-        <span className="text-[12px] text-[#f2c14e]">Add the key to load the full list.</span>
+        <span className="text-[12px] text-warn">Add the key to load the full list.</span>
       )}
       {(rows.length > 8 || !!filter) && (
         <SearchField value={filter} onChange={setFilter} label="Search models" />

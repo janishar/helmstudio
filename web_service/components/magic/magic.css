@@ -122,7 +122,7 @@
 }
 :is(.mg, .mg-side) .lh small {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--t2);
   white-space: nowrap;
 }
@@ -151,7 +151,7 @@
   height: 26px;
   margin-left: var(--lh);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--t2);
   cursor: pointer;
 }
@@ -222,7 +222,7 @@
   border-radius: 6px;
   background: var(--t1);
   color: var(--g);
-  font: 500 10px/18px var(--font-mono);
+  font: 500 11px/18px var(--font-mono);
   text-align: center;
 }
 
@@ -261,17 +261,17 @@
 }
 :is(.mg, .mg-side) .blk.old {
   box-shadow:
-    inset 0 0 0 1.5px #e8c468,
+    inset 0 0 0 1.5px var(--stale),
     0 10px 18px -10px color-mix(in srgb, var(--shd) 90%, transparent);
 }
 :is(.mg, .mg-side) .blk.fl {
   box-shadow:
-    inset 0 0 0 1.5px #ff8a80,
+    inset 0 0 0 1.5px var(--bad),
     0 10px 18px -10px #000;
 }
 :is(.mg, .mg-side) .blk.tied {
   box-shadow:
-    inset 0 0 0 2px #86cdea,
+    inset 0 0 0 2px var(--linked),
     0 10px 18px -10px color-mix(in srgb, var(--shd) 90%, transparent);
 }
 :is(.mg, .mg-side) .blk.lift {
@@ -326,7 +326,7 @@
 :is(.mg, .mg-side) .bh .len {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--t2);
   flex: 0 0 auto;
 }
@@ -334,7 +334,7 @@
   flex: 0 0 auto;
   padding: 0 5px;
   border-radius: 5px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 15px;
   color: #111;
@@ -424,13 +424,13 @@
   color: var(--t2);
 }
 :is(.mg, .mg-side) .k-voice {
-  background: #f2b84b;
+  background: var(--kind-voice);
 }
 :is(.mg, .mg-side) .k-music {
-  background: #d59bf6;
+  background: var(--kind-music);
 }
 :is(.mg, .mg-side) .k-sound {
-  background: #7cc7f2;
+  background: var(--kind-sound);
 }
 :is(.mg, .mg-side) .k-char {
   background: #f2a8ff;
@@ -461,7 +461,7 @@
   padding: 0 6px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--a2) 22%, var(--s5));
-  font-size: 10px;
+  font-size: 11px;
   line-height: 16px;
   font-weight: 500;
   white-space: nowrap;
@@ -473,7 +473,7 @@
   background: color-mix(in srgb, var(--a1) 22%, var(--s5));
 }
 :is(.mg, .mg-side) .rc.lk {
-  background: color-mix(in srgb, #86cdea 24%, var(--s5));
+  background: color-mix(in srgb, var(--linked) 24%, var(--s5));
 }
 :is(.mg, .mg-side) .rc.big {
   font-size: 12px;
@@ -498,7 +498,7 @@
   background: rgba(0, 0, 0, 0.7);
   color: #fff;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-style: normal;
   font-weight: 600;
   line-height: 13px;
@@ -506,8 +506,8 @@
 .mg-add .rf.au {
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, #86cdea 20%, var(--s3));
-  color: #86cdea;
+  background: color-mix(in srgb, var(--linked) 20%, var(--s3));
+  color: var(--linked);
 }
 /* API 1.120 (MagicReferences 4): an asset's voice or a dialogue's line: a voice orb with the speaker's name */
 .mg-add .rf.vo {
@@ -515,7 +515,7 @@
   align-items: center;
   gap: 4px;
   padding: 0 5px 13px;
-  background: color-mix(in srgb, #f2b84b 16%, var(--s3));
+  background: color-mix(in srgb, var(--kind-voice) 16%, var(--s3));
 }
 .mg-add .rf.vo .mo {
   width: 18px;
@@ -524,7 +524,7 @@
 .mg-add .rf.vo b {
   min-width: 0;
   overflow: hidden;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -545,7 +545,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
   flex: 0 0 auto;
@@ -565,13 +565,13 @@
   color: var(--a2);
 }
 :is(.mg, .mg-side) .mst.old {
-  color: #e8c468;
+  color: var(--stale);
 }
 :is(.mg, .mg-side) .mst.dr {
   color: var(--t2);
 }
 :is(.mg, .mg-side) .mst.fail {
-  color: #ff8a80;
+  color: var(--bad);
 }
 :is(.mg, .mg-side) .mst.old::before,
 :is(.mg, .mg-side) .mst.dr::before {
@@ -580,7 +580,7 @@
 }
 /* API 1.138 (MagicCodeShots frame 1): a Code shot waiting at its stills (amber, a pause mark), its kind badge </> */
 :is(.mg, .mg-side) .mst.wait {
-  color: #f2c14e;
+  color: var(--warn);
 }
 :is(.mg, .mg-side) .mst.wait::before {
   border-radius: 2px;
@@ -597,7 +597,7 @@
 }
 :is(.mg, .mg-side) .blk.wt {
   box-shadow:
-    inset 0 0 0 1.5px #f2c14e,
+    inset 0 0 0 1.5px var(--warn),
     0 10px 18px -10px color-mix(in srgb, var(--shd) 90%, transparent);
 }
 :is(.mg, .mg-side) .kb.cs-kb {
@@ -610,7 +610,7 @@
   border: 0;
   border-radius: 999px;
   background: color-mix(in srgb, #ff9ad0 30%, var(--s5));
-  font-size: 10px;
+  font-size: 11px;
   line-height: 16px;
   font-weight: 600;
   white-space: nowrap;
@@ -637,7 +637,7 @@
   color: var(--on1);
 }
 :is(.mg, .mg-side) .lkm {
-  background: #86cdea;
+  background: var(--linked);
   color: #10222b;
 }
 :is(.mg, .mg-side) .art {
@@ -687,7 +687,7 @@
   position: absolute;
   left: 3px;
   top: 2px;
-  font: 600 9px/1 var(--font-mono);
+  font: 600 11px/1 var(--font-mono);
   font-style: normal;
   color: var(--t2);
 }
@@ -718,12 +718,12 @@
   text-overflow: ellipsis;
 }
 :is(.mg, .mg-side) .k8s {
-  --k: #7cc7f2;
-  --kd: #06202e;
+  --k: var(--kind-sound);
+  --kd: var(--on-kind-sound);
 }
 :is(.mg, .mg-side) .k8v {
-  --k: #f2b84b;
-  --kd: #2a1c00;
+  --k: var(--kind-voice);
+  --kd: var(--on-kind-voice);
 }
 :is(.mg, .mg-side) .mo {
   width: 24px;
@@ -787,7 +787,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
   z-index: 5;
@@ -826,7 +826,7 @@
 :is(.mg, .mg-side) .tie {
   position: absolute;
   width: 0;
-  border-left: 1.5px dashed #86cdea;
+  border-left: 1.5px dashed var(--linked);
   z-index: 3;
   pointer-events: none;
 }
@@ -847,7 +847,7 @@
   border-radius: 6px;
   background: #ffe07a;
   color: #2a2000;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 17px;
   font-weight: 600;
   white-space: nowrap;
@@ -873,19 +873,19 @@
   gap: 8px;
   padding: 7px 10px;
   border-radius: 12px;
-  background: color-mix(in srgb, #e8c468 18%, var(--s2));
-  box-shadow: inset 0 0 0 1px #e8c468;
+  background: color-mix(in srgb, var(--warn) 18%, var(--s2));
+  box-shadow: inset 0 0 0 1px var(--warn);
   font-size: 12px;
 }
 :is(.mg, .mg-side) .warn.bad {
-  background: color-mix(in srgb, #ff8a80 16%, var(--s2));
-  box-shadow: inset 0 0 0 1px #ff8a80;
+  background: color-mix(in srgb, var(--bad) 16%, var(--s2));
+  box-shadow: inset 0 0 0 1px var(--bad);
 }
 :is(.mg, .mg-side) .warn b {
-  color: #e8c468;
+  color: var(--warn);
 }
 :is(.mg, .mg-side) .warn.bad b {
-  color: #ff8a80;
+  color: var(--bad);
 }
 :is(.mg, .mg-side) .warn .chip {
   height: 28px;
@@ -948,7 +948,7 @@
   white-space: nowrap;
 }
 :is(.mg, .mg-side) .mast small {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 13px;
   color: var(--t2);
   white-space: nowrap;
@@ -1024,7 +1024,7 @@
   border-radius: 6px;
   border: 0;
   background: var(--s4);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 20px;
   color: var(--t1);
 }
@@ -1055,7 +1055,7 @@
   height: 32px;
   flex: 0 0 auto;
   padding: 0 9px;
-  font-size: 10px;
+  font-size: 11px;
 }
 :is(.mg, .mg-side) .fp .scrub {
   flex-grow: 1;
@@ -1153,7 +1153,7 @@
 .mg-side .nr .mono,
 .mg-add .nr .mono {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--t2);
   white-space: nowrap;
 }
@@ -1244,22 +1244,22 @@
 }
 .mg-add .kio.k-voice,
 .mg-add .kio.k-dialogue {
-  --k: #f2b84b;
+  --k: var(--kind-voice);
 }
 .mg-add .kio.k-sound {
-  --k: #7cc7f2;
+  --k: var(--kind-sound);
 }
 .mg-add .kio.k-gallery {
   --k: #f59a8c;
 }
 .mg-add .kio.k-music {
-  --k: #d59bf6;
+  --k: var(--kind-music);
   background:
     radial-gradient(circle, #e9e2f0 0 3px, #0d0b10 3px 4px, transparent 4px),
     repeating-radial-gradient(circle, #141018 0 1.5px, #2a2236 1.5px 2.5px);
   box-shadow:
-    0 0 0 3px #d59bf633,
-    0 0 14px 2px #d59bf666;
+    0 0 0 3px color-mix(in srgb, var(--kind-music) 20%, transparent),
+    0 0 14px 2px color-mix(in srgb, var(--kind-music) 40%, transparent);
 }
 .mg-add .kio.k-music svg {
   display: none;
@@ -1349,7 +1349,7 @@
   top: 5px;
   left: 50%;
   transform: translateX(-50%);
-  font: 600 9px/15px var(--font-mono);
+  font: 600 11px/15px var(--font-mono);
   font-style: normal;
   padding: 0 5px;
   border-radius: 4px;
@@ -1471,12 +1471,12 @@
   height: 30px;
   border-radius: 10px;
   background: var(--s4);
-  color: #e8c468;
-  box-shadow: inset 0 0 0 1px #e8c468;
+  color: var(--warn);
+  box-shadow: inset 0 0 0 1px var(--warn);
 }
 :is(.mg, .mg-side) .fixb.bad {
-  color: #ff8a80;
-  box-shadow: inset 0 0 0 1px #ff8a80;
+  color: var(--bad);
+  box-shadow: inset 0 0 0 1px var(--bad);
 }
 :is(.mg, .mg-side) .fixb[aria-expanded="true"] {
   background: var(--s5);
@@ -1489,15 +1489,15 @@
   height: 16px;
   padding: 0 4px;
   border-radius: 999px;
-  background: #e8c468;
+  background: var(--warn);
   color: #111;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 16px;
   text-align: center;
 }
 :is(.mg, .mg-side) .fixb.bad .fixc {
-  background: #ff8a80;
+  background: var(--bad);
 }
 #magic-fix .fixr {
   display: flex;
@@ -1537,7 +1537,7 @@
   line-height: 15px;
 }
 #magic-fix .fixo {
-  color: #e8c468;
+  color: var(--warn);
 }
 #magic-fix .chip {
   height: 28px;
@@ -1611,7 +1611,7 @@
   border-radius: 5px;
   background: var(--s5);
   color: var(--t1b);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 15px;
   white-space: nowrap;
@@ -1659,9 +1659,9 @@
   padding: 0 5px;
   border: 0;
   border-radius: 5px;
-  background: color-mix(in srgb, #86cdea 16%, var(--s1));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #86cdea 45%, transparent);
-  font: 500 10px/18px var(--font-mono);
+  background: color-mix(in srgb, var(--linked) 16%, var(--s1));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--linked) 45%, transparent);
+  font: 500 11px/18px var(--font-mono);
   color: var(--t1b);
   overflow: hidden;
   white-space: nowrap;
@@ -1669,7 +1669,7 @@
 }
 :is(.mg, .mg-side) .blk .snd .wvf {
   height: 12px;
-  color: #86cdea;
+  color: var(--linked);
 }
 :is(.mg, .mg-side) .blk .snd.mu {
   background: var(--s1);
@@ -1745,17 +1745,17 @@
   padding: 0 9px;
   border: 0;
   border-radius: 999px;
-  background: color-mix(in srgb, #86cdea 22%, var(--s4));
+  background: color-mix(in srgb, var(--linked) 22%, var(--s4));
   color: var(--t1);
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
 .bdlg .tie2 svg {
-  color: #86cdea;
+  color: var(--linked);
 }
 .bdlg .tie2[aria-expanded="true"] {
-  box-shadow: inset 0 0 0 1px #86cdea;
+  box-shadow: inset 0 0 0 1px var(--linked);
 }
 .bdlg .pane {
   display: flex;
@@ -1816,7 +1816,7 @@
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.7);
   color: #fff;
-  font: 600 10px/15px var(--font-mono);
+  font: 600 11px/15px var(--font-mono);
   font-style: normal;
 }
 .bdlg .bad {
@@ -1845,7 +1845,7 @@
   white-space: nowrap;
 }
 .bdlg .cp .cl {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 12px;
   color: var(--t2);
@@ -1896,7 +1896,7 @@
 }
 .bdlg .cx-it small,
 .bdlg .cx-br small {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--t2);
 }
 .bdlg .cx-it.add {
@@ -1995,7 +1995,7 @@
 }
 .bdlg .vr .mono {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--t2);
 }
 .bdlg .vr[aria-pressed="true"] {

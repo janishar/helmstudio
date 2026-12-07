@@ -443,7 +443,7 @@ function ModelSection({
       <div className="flex flex-wrap items-center gap-2.5">
         <span
           aria-hidden
-          className="tile size-[30px] rounded-[10px]"
+          className="tile size-[30px] rounded-field"
           style={{ "--tile": cube(m) } as React.CSSProperties}
         />
         <h2 className="m-0 font-display text-lg font-bold">
@@ -760,7 +760,7 @@ function DiskTag({ name }: { name: string }) {
   return (
     <span
       title="Loaded from this folder"
-      className="mono rounded-md bg-s4 px-1.5 text-[10px] leading-4 font-medium text-t1"
+      className="mono rounded-md bg-s4 px-1.5 text-[11px] leading-4 font-medium text-t1"
     >
       {name}
     </span>
@@ -1076,7 +1076,7 @@ function VariantPanel({
           title={`Licence · ${plan.licence.title}`}
           width="w-[min(94vw,560px)]"
         >
-          <pre className="mono m-0 max-h-[50vh] overflow-auto rounded-[10px] bg-inset px-3 py-2.5 text-[12px] leading-[18px] whitespace-pre-wrap">
+          <pre className="mono m-0 max-h-[50vh] overflow-auto rounded-field bg-inset px-3 py-2.5 text-[12px] leading-[18px] whitespace-pre-wrap">
             {plan.licence.text}
           </pre>
         </Modal>
@@ -1247,7 +1247,7 @@ function DownloadDialog({
           </h3>
           <pre
             aria-label="Licence text"
-            className="mono m-0 max-h-[220px] overflow-auto rounded-[10px] bg-inset px-3 py-2.5 text-[12px] leading-[18px] whitespace-pre-wrap"
+            className="mono m-0 max-h-[220px] overflow-auto rounded-field bg-inset px-3 py-2.5 text-[12px] leading-[18px] whitespace-pre-wrap"
           >
             {plan.licence.text}
           </pre>

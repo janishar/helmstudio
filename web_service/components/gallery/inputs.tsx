@@ -50,27 +50,27 @@ export function Inputs({ sent }: { sent: Sent[] | undefined }) {
               className="group flex w-[84px] flex-col gap-[3px] text-left"
             >
               <span
-                className={`relative block h-[52px] w-[84px] rounded-[9px_9px_9px_4px] bg-s3 bg-cover bg-center bg-no-repeat shadow-[inset_0_0_0_1px_rgba(255,255,255,.15)] group-hover:outline-2 group-hover:outline-offset-1 group-hover:outline-a1 ${t?.kind === "audio" ? "grid place-items-center text-[#86cdea]" : ""}`}
+                className={`relative block h-[52px] w-[84px] rounded-[9px_9px_9px_4px] bg-s3 bg-cover bg-center bg-no-repeat shadow-[inset_0_0_0_1px_rgba(255,255,255,.15)] group-hover:outline-2 group-hover:outline-offset-1 group-hover:outline-a1 ${t?.kind === "audio" ? "grid place-items-center text-linked" : ""}`}
                 style={{
                   ...(pic && { backgroundImage: `url("${pic}")` }),
                   ...(s.crop && t?.width && t.height && cutStyle(s.crop, t.width, t.height)),
                   ...(t?.kind === "audio" && {
-                    background: "color-mix(in srgb, #86cdea 20%, var(--s3))",
+                    background: "color-mix(in srgb, var(--linked) 20%, var(--s3))",
                   }),
                 }}
               >
                 {t?.kind === "audio" && <AudioLines size={18} aria-hidden />}
-                <i className="mono absolute bottom-[3px] left-[3px] rounded bg-black/70 px-1 text-[9px] leading-[13px] font-semibold whitespace-nowrap text-white not-italic">
+                <i className="mono absolute bottom-[3px] left-[3px] rounded bg-black/70 px-1 text-[11px] leading-[13px] font-semibold whitespace-nowrap text-white not-italic">
                   {s.tag}
                 </i>
                 {len != null && (
-                  <em className="mono absolute top-[3px] right-[3px] rounded bg-black/65 px-1 text-[9px] leading-[13px] text-white not-italic">
+                  <em className="mono absolute top-[3px] right-[3px] rounded bg-black/65 px-1 text-[11px] leading-[13px] text-white not-italic">
                     {clock(len)}
                   </em>
                 )}
               </span>
               {s.cell && (
-                <small className="line-clamp-2 text-[10px] leading-[12px] text-t2">{s.cell}</small>
+                <small className="line-clamp-2 text-[11px] leading-[12px] text-t2">{s.cell}</small>
               )}
             </button>
           );

@@ -2130,7 +2130,7 @@ export function Create({
   const settingsButton = (
     <button
       type="button"
-      className="chip bevel grid w-9 place-items-center rounded-[10px] bg-s4 px-0 aria-expanded:bg-s5 aria-expanded:shadow-[inset_0_0_0_1px_var(--a2)]"
+      className="chip bevel grid w-9 place-items-center rounded-field bg-s4 px-0 aria-expanded:bg-s5 aria-expanded:shadow-[inset_0_0_0_1px_var(--a2)]"
       aria-label="All settings"
       title="All settings"
       aria-expanded={inspector}
@@ -2291,7 +2291,7 @@ export function Create({
         <div
           role="group"
           aria-label="View"
-          className="flex rounded-[10px] border border-s3 bg-s1 p-[3px]"
+          className="flex rounded-field border border-s3 bg-s1 p-[3px]"
         >
           {(["studio", "graph"] as const).map((v) => (
             <button
@@ -2865,7 +2865,7 @@ export function Create({
             {failed.count > 0 && (
               <button
                 type="button"
-                className="chip bevel h-11 shrink-0 rounded-[10px]"
+                className="chip bevel h-11 shrink-0 rounded-field"
                 title={failed.title}
                 onClick={() => void removeRuns((runs ?? []).filter(removable).map((r) => r.id))}
               >
@@ -2889,7 +2889,7 @@ export function Create({
             {extendOffer && (
               <button
                 type="button"
-                className="chip bevel h-11 shrink-0 rounded-[10px]"
+                className="chip bevel h-11 shrink-0 rounded-field"
                 title={offerLabel(extendOffer)}
                 onClick={() => applyOffer(extendOffer)}
               >
@@ -2912,7 +2912,7 @@ export function Create({
                       title={
                         offers === null ? "Reading what it fits" : `Not on ${takeModel(shownTake)}`
                       }
-                      className="chip bevel h-11 shrink-0 cursor-not-allowed rounded-[10px] text-t2 opacity-45"
+                      className="chip bevel h-11 shrink-0 cursor-not-allowed rounded-field text-t2 opacity-45"
                     >
                       {a}
                     </button>
@@ -2921,7 +2921,7 @@ export function Create({
                   <button
                     key={a}
                     type="button"
-                    className="chip bevel h-11 shrink-0 rounded-[10px]"
+                    className="chip bevel h-11 shrink-0 rounded-field"
                     title={offerLabel(o)}
                     onClick={() => startRepaint(o)}
                   >
@@ -2932,7 +2932,7 @@ export function Create({
                     <button
                       type="button"
                       popoverTarget={id}
-                      className="chip bevel h-11 shrink-0 rounded-[10px]"
+                      className="chip bevel h-11 shrink-0 rounded-field"
                       title={offerLabel(o)}
                       style={{ anchorName: `--${id}` } as React.CSSProperties}
                     >
@@ -2954,7 +2954,7 @@ export function Create({
                 key={`add-${shownTake.id}`}
                 takeIds={[shownTake.id]}
                 audio={shownTake.kind === "audio"}
-                className="chip bevel h-11 shrink-0 rounded-[10px]"
+                className="chip bevel h-11 shrink-0 rounded-field"
               />
             )}
             {/* Save as voice (API 1.31): a cloned voice where a workflow clones, or the designed voice the take was
@@ -3136,7 +3136,7 @@ export function Create({
                       title={t.why}
                       className="bevel flex min-h-12 cursor-not-allowed flex-col justify-center rounded-xl bg-s3 px-3 py-1.5 opacity-45"
                     >
-                      <small className="mono text-[10px] text-t2">{t.label}</small>
+                      <small className="mono text-[11px] text-t2">{t.label}</small>
                       <b className="text-[13px] font-semibold text-t2">Drop one</b>
                     </span>
                   ))}
@@ -3150,7 +3150,7 @@ export function Create({
                       }}
                       className="bevel flex min-h-12 flex-col justify-center rounded-xl bg-s3 px-3 py-1.5 text-left"
                     >
-                      <small className="mono text-[10px] text-t2">Match a video</small>
+                      <small className="mono text-[11px] text-t2">Match a video</small>
                       <b className="text-[13px] font-semibold">Pick a take</b>
                     </button>
                   )}
@@ -3256,7 +3256,7 @@ export function Create({
               {runNote && (
                 <p
                   role="status"
-                  className="m-0 flex items-center gap-2 self-start rounded-[10px] bg-s4 px-2.5 py-1.5 text-[12px]"
+                  className="m-0 flex items-center gap-2 self-start rounded-field bg-s4 px-2.5 py-1.5 text-[12px]"
                 >
                   <InfoIcon size={14} aria-hidden />
                   {runNote}
@@ -3300,7 +3300,7 @@ export function Create({
                     {(refField || firstFrameIn || mediaFields.length > 0) && (
                       <button
                         type="button"
-                        className="chip bevel rounded-[10px] bg-s4"
+                        className="chip bevel rounded-field bg-s4"
                         aria-label="Add image, video or audio"
                         onClick={() => firstPicker.current?.()}
                       >
@@ -3310,7 +3310,7 @@ export function Create({
                     {textFields[0] && (
                       <button
                         type="button"
-                        className="chip bevel rounded-[10px] bg-s4"
+                        className="chip bevel rounded-field bg-s4"
                         aria-label="Insert element"
                         onClick={() => setElementsOpen(true)}
                       >
@@ -3322,7 +3322,7 @@ export function Create({
                 {scriptField && (
                   <button
                     type="button"
-                    className="chip bevel rounded-[10px] bg-s4"
+                    className="chip bevel rounded-field bg-s4"
                     aria-label="Insert element"
                     onClick={() => setElementsOpen(true)}
                   >
@@ -3366,7 +3366,7 @@ export function Create({
                 />
                 {/* the shown take's sample rate (docs/mock/CreateAudio.dc.html: "24 kHz"; none before a take) */}
                 {audio && !musical && rateTake?.audio?.sample_rate && (
-                  <span className="chip bevel rounded-[10px] bg-s4">
+                  <span className="chip bevel rounded-field bg-s4">
                     {+(rateTake.audio.sample_rate / 1000).toFixed(1)} kHz
                   </span>
                 )}
@@ -3374,7 +3374,7 @@ export function Create({
                   <div
                     role="group"
                     aria-label={several ? "How many variations" : "Seeds to queue"}
-                    className="bevel flex h-9 items-center rounded-[10px] bg-s4 text-[13px] font-medium"
+                    className="bevel flex h-9 items-center rounded-field bg-s4 text-[13px] font-medium"
                   >
                     {several && <span className="pl-3 text-t2">Variations</span>}
                     <button
@@ -3382,7 +3382,7 @@ export function Create({
                       aria-label="Fewer seeds"
                       disabled={count <= 1}
                       onClick={() => setCount((n) => n - 1)}
-                      className="grid size-9 place-items-center rounded-[10px] disabled:text-t2 disabled:opacity-60"
+                      className="grid size-9 place-items-center rounded-field disabled:text-t2 disabled:opacity-60"
                     >
                       <Minus size={14} aria-hidden />
                     </button>
@@ -3394,7 +3394,7 @@ export function Create({
                       aria-label="More seeds"
                       disabled={count >= maxCount}
                       onClick={() => setCount((n) => n + 1)}
-                      className="grid size-9 place-items-center rounded-[10px] disabled:text-t2 disabled:opacity-60"
+                      className="grid size-9 place-items-center rounded-field disabled:text-t2 disabled:opacity-60"
                     >
                       <Plus size={14} aria-hidden />
                     </button>
@@ -3879,7 +3879,7 @@ function Stage({
             alt={take?.title || (prompt ? String(prompt) : "The take")}
             videoRef={videoRef}
             onPlaying={(on) => setPlayingKey(on ? outKey : undefined)}
-            className={`rounded-[10px] object-contain ${out.kind === "video" ? "bg-black" : ""}`}
+            className={`rounded-field object-contain ${out.kind === "video" ? "bg-black" : ""}`}
             // as large as fits the stage, keeping its aspect, so the corners round the picture itself
             style={
               size
@@ -3894,7 +3894,7 @@ function Stage({
           <span className="text-t2">{take?.kind}</span>
         ) : (
           <div
-            className="flex max-h-full w-full max-w-[760px] flex-col items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-dash p-4 text-center text-t2"
+            className="flex max-h-full w-full max-w-[760px] flex-col items-center justify-center gap-1.5 rounded-field border border-dashed border-dash p-4 text-center text-t2"
             style={{ aspectRatio: size ? `${size.w} / ${size.h}` : "16 / 9" }}
           >
             {run.status === "failed" ? (
@@ -4451,7 +4451,7 @@ function UseIn({
       <button
         type="button"
         popoverTarget="use-in"
-        className="flex h-11 shrink-0 items-center gap-1.5 rounded-[10px] border border-dashed border-dash bg-transparent px-3.5 text-[13px]"
+        className="flex h-11 shrink-0 items-center gap-1.5 rounded-field border border-dashed border-dash bg-transparent px-3.5 text-[13px]"
         style={{ anchorName: "--use-in" } as React.CSSProperties}
       >
         <Plus size={16} aria-hidden />
@@ -4489,7 +4489,7 @@ function UseIn({
               type="button"
               role="menuitem"
               aria-label={offerLabel(o)}
-              className="flex items-center justify-between gap-3 rounded-[10px] bg-s3 px-3 py-2 text-left text-[13px] hover:bg-s4"
+              className="flex items-center justify-between gap-3 rounded-field bg-s3 px-3 py-2 text-left text-[13px] hover:bg-s4"
               onClick={() => {
                 document.getElementById("use-in")?.hidePopover();
                 onUse(o);
@@ -4503,7 +4503,7 @@ function UseIn({
             <FrameIn
               key={video}
               takeId={video}
-              className="rounded-[10px] bg-s3 px-3 py-2 text-left text-[13px] hover:bg-s4"
+              className="rounded-field bg-s3 px-3 py-2 text-left text-[13px] hover:bg-s4"
               onUse={(o) => {
                 document.getElementById("use-in")?.hidePopover();
                 onUse(o);

@@ -301,7 +301,7 @@ export function BatchRun({
           <Link
             href="/pipelines"
             aria-label="Pipelines"
-            className="grid size-9 place-items-center rounded-[10px] text-t2 hover:bg-s2"
+            className="grid size-9 place-items-center rounded-field text-t2 hover:bg-s2"
           >
             <ChevronLeft size={18} aria-hidden />
           </Link>
@@ -428,7 +428,7 @@ export function BatchRun({
                       <td
                         className={
                           r.status === "failed"
-                            ? "max-w-[360px] truncate text-[#f2c14e]"
+                            ? "max-w-[360px] truncate text-warn"
                             : r.status === "running"
                               ? "font-medium text-a2"
                               : "m"

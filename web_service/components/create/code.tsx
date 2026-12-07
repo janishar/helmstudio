@@ -301,7 +301,7 @@ export function codeRows(take: Take, styles?: Style[] | null): [string, string][
 export function CodeButtons({ take }: { take: Take }) {
   const [error, setError] = useState("");
   const btn =
-    "bevel inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] border border-s5 bg-s3 text-[13px] font-medium";
+    "bevel inline-flex h-9 items-center justify-center gap-1.5 rounded-field border border-s5 bg-s3 text-[13px] font-medium";
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
@@ -427,7 +427,7 @@ function InputTile({
           />
         )}
         <span className="flex min-w-0 flex-col">
-          <small className="mono text-[10px] text-t2">{input.label}</small>
+          <small className="mono text-[11px] text-t2">{input.label}</small>
           <b className="truncate text-[13px] font-semibold">{name}</b>
         </span>
       </button>
@@ -653,7 +653,7 @@ export function CodeComposer({
         {style && style.inputs.length > 0 && (
           <button
             type="button"
-            className="chip bevel rounded-[10px] bg-s4"
+            className="chip bevel rounded-field bg-s4"
             aria-label={`Add ${style.inputs
               .map((i) => i.accepts)
               .filter((x, i, a) => a.indexOf(x) === i)
@@ -664,13 +664,13 @@ export function CodeComposer({
           </button>
         )}
         <span
-          className="chip bevel inline-flex items-center rounded-[10px] bg-s4"
+          className="chip bevel inline-flex items-center rounded-field bg-s4"
           title={style?.title}
         >
           Code
         </span>
         {host && (
-          <span className="chip bevel inline-flex items-center rounded-[10px] bg-s4">{host}</span>
+          <span className="chip bevel inline-flex items-center rounded-field bg-s4">{host}</span>
         )}
         <ChipPop
           id="code-size"
@@ -747,7 +747,7 @@ export function CodeComposer({
           open={pop === "code-sound"}
           setOpen={setPop}
         />
-        <span className="chip bevel inline-flex items-center gap-2 rounded-[10px] bg-s4">
+        <span className="chip bevel inline-flex items-center gap-2 rounded-field bg-s4">
           <span id="code-stills-l">Stills first</span>
           <button
             type="button"
@@ -842,7 +842,7 @@ export function StillStage({
           <img
             src={safeUrl(still.url)}
             alt={`Still at ${stillTime(still.t)}`}
-            className="rounded-[10px] object-contain"
+            className="rounded-field object-contain"
             style={
               size
                 ? {
@@ -869,7 +869,7 @@ export function StyleSample({ style }: { style: Style }) {
         <img
           src={safeUrl(style.thumb_url)}
           alt={`${style.title} sample`}
-          className="aspect-video h-full max-h-[330px] max-w-full rounded-[10px] object-cover"
+          className="aspect-video h-full max-h-[330px] max-w-full rounded-field object-cover"
         />
       )}
     </div>
@@ -963,11 +963,11 @@ export function CodeWait({
         onKeyDown={(e) => {
           if (e.key === "Enter" && note.trim()) void go("fix");
         }}
-        className="h-11 min-w-0 flex-1 rounded-[10px] border-0 bg-s1 px-2.5 text-[14px] text-t1 outline-0 placeholder:text-t2"
+        className="h-11 min-w-0 flex-1 rounded-field border-0 bg-s1 px-2.5 text-[14px] text-t1 outline-0 placeholder:text-t2"
       />
       <button
         type="button"
-        className="bevel h-11 shrink-0 rounded-[10px] border border-s5 bg-s3 px-3.5 text-[13px] font-medium"
+        className="bevel h-11 shrink-0 rounded-field border border-s5 bg-s3 px-3.5 text-[13px] font-medium"
         disabled={!canFix || busy || !note.trim()}
         onClick={() => void go("fix")}
       >
@@ -979,7 +979,7 @@ export function CodeWait({
       {stop && (
         <button
           type="button"
-          className="bevel h-11 shrink-0 rounded-[10px] border border-s5 bg-s3 px-3.5 text-[13px] font-medium"
+          className="bevel h-11 shrink-0 rounded-field border border-s5 bg-s3 px-3.5 text-[13px] font-medium"
           disabled={busy}
           onClick={stop}
         >
@@ -1048,11 +1048,11 @@ export function CodeFix({
         onKeyDown={(e) => {
           if (e.key === "Enter" && note.trim()) void fix();
         }}
-        className="h-11 min-w-0 flex-1 rounded-[10px] border-0 bg-s1 px-2.5 text-[14px] text-t1 outline-0 placeholder:text-t2"
+        className="h-11 min-w-0 flex-1 rounded-field border-0 bg-s1 px-2.5 text-[14px] text-t1 outline-0 placeholder:text-t2"
       />
       <button
         type="button"
-        className="bevel h-11 shrink-0 rounded-[10px] border border-s5 bg-s3 px-3.5 text-[13px] font-medium"
+        className="bevel h-11 shrink-0 rounded-field border border-s5 bg-s3 px-3.5 text-[13px] font-medium"
         disabled={busy || !note.trim()}
         onClick={() => void fix()}
       >

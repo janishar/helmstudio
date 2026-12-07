@@ -755,7 +755,7 @@ export function Pipelines({
               type="button"
               aria-label={`More for ${selected.title}`}
               title="More"
-              className="absolute top-0 right-0 grid size-8 place-items-center rounded-[10px] text-t2 hover:bg-s2"
+              className="absolute top-0 right-0 grid size-8 place-items-center rounded-field text-t2 hover:bg-s2"
               onClick={(e) => openPipelineMenu(e, selected)}
             >
               <MoreHorizontal size={18} aria-hidden />

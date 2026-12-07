@@ -54,7 +54,7 @@ const PipelineCanvas = dynamic<CanvasProps>(
   },
 );
 
-const TONE = { warn: "text-[#f2c14e]", ok: "text-a1", now: "font-medium text-a2", "": "" };
+const TONE = { warn: "text-warn", ok: "text-a1", now: "font-medium text-a2", "": "" };
 
 /** The pipeline without its saved positions: the canvas lays it out with elkjs (when needsLayout says so). */
 const unplaced = (doc: PDoc): PDoc => ({
@@ -283,7 +283,7 @@ export function Execution({
               href={`/pipelines/${batch.pipeline_id}`}
               aria-label="Back to the pipeline graph"
               title="Back to the pipeline graph"
-              className="grid h-9 w-10 place-items-center rounded-[10px] bg-s4 text-t1 outline-2 outline-a2"
+              className="grid h-9 w-10 place-items-center rounded-field bg-s4 text-t1 outline-2 outline-a2"
             >
               <Activity size={18} aria-hidden />
             </Link>
@@ -389,7 +389,7 @@ export function Execution({
                 Row {x.row} · attempt {x.attempt} · checkpoint {s.step} of {x.steps.length}
               </span>
             </div>
-            {s.error && <p className="m-0 text-[13px] text-[#f2c14e]">{s.error}</p>}
+            {s.error && <p className="m-0 text-[13px] text-warn">{s.error}</p>}
             {s.tool_calls && s.tool_calls.length > 0 && !s.decision && (
               <details className="text-[12px] text-t2">
                 <summary className="cursor-pointer">
@@ -420,7 +420,7 @@ export function Execution({
                             key={t}
                             type="button"
                             aria-label={`Take ${i + 1}${on ? ", picked" : ""}`}
-                            className={`grid aspect-square place-items-center overflow-hidden rounded-lg p-0 text-[10px] text-t2 ${on ? "border-2 border-a1" : "border border-dashed border-dash"}`}
+                            className={`grid aspect-square place-items-center overflow-hidden rounded-lg p-0 text-[11px] text-t2 ${on ? "border-2 border-a1" : "border border-dashed border-dash"}`}
                             onClick={() => setFull({ ids: takeIds, i })}
                           >
                             {tk ? (
@@ -643,7 +643,7 @@ function DecisionDetail({ d, name }: { d: S<"Decision">; name: (id: string) => s
       : tile("Answer", `${Math.round(d.seconds * 10) / 10} s · ${d.tokens_out} tokens`);
   return (
     <>
-      {d.error && <p className="m-0 text-[13px] text-[#f2c14e]">{d.error}</p>}
+      {d.error && <p className="m-0 text-[13px] text-warn">{d.error}</p>}
       {d.agent && (
         <>
           <div className="set flex items-center justify-between gap-2 py-2 text-[13px]">
@@ -706,7 +706,7 @@ function DecisionDetail({ d, name }: { d: S<"Decision">; name: (id: string) => s
                 {c.criterion}
                 <span
                   className="text-[11px] whitespace-nowrap"
-                  style={{ color: c.bad ? "#f2c14e" : "var(--t2)" }}
+                  style={{ color: c.bad ? "var(--warn)" : "var(--t2)" }}
                 >
                   {c.text}
                 </span>
@@ -731,7 +731,7 @@ function DecisionDetail({ d, name }: { d: S<"Decision">; name: (id: string) => s
                 d.judge.takes.map((t, i) => (
                   <div
                     key={t.take_id}
-                    className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-dash text-[10px] text-t2"
+                    className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-dash text-[11px] text-t2"
                   >
                     <ImageOff size={14} aria-hidden />
                     take {i + 1}
@@ -762,7 +762,7 @@ function DecisionDetail({ d, name }: { d: S<"Decision">; name: (id: string) => s
                 ) : p.op === "del" ? (
                   <del
                     key={i}
-                    className="bg-[color-mix(in_srgb,#f2c14e_22%,transparent)] text-[#f2c14e]"
+                    className="bg-[color-mix(in_srgb,var(--warn)_22%,transparent)] text-warn"
                   >
                     {p.text}
                   </del>

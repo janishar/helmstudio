@@ -525,7 +525,7 @@ function Running({
           {STEPS.map(([id, label], i) =>
             i === failedAt ? (
               <div key={id} className="rvstep fail" aria-label={`${label} · failed`}>
-                <span className="font-bold text-[#ff8a80]" aria-hidden>
+                <span className="font-bold text-bad" aria-hidden>
                   !
                 </span>
                 <span>

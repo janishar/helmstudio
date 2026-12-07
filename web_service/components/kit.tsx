@@ -254,7 +254,7 @@ export function UploadStatus({ p, name }: { p: UploadProgress; name: string }) {
           <span className="block h-full bg-a2" style={{ width: `${pct}%` }} />
         </span>
       )}
-      {p.line && <span className="mono text-[10px] text-t2">{p.line}</span>}
+      {p.line && <span className="mono text-[11px] text-t2">{p.line}</span>}
     </>
   );
 }

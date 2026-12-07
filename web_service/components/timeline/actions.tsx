@@ -393,7 +393,7 @@ function ActionForm({
             value={String(raw(prompt))}
             onChange={(x) => setRaws((r) => ({ ...r, [prompt.key]: x }))}
             placeholder="What happens in this stretch"
-            className="w-full resize-none rounded-[10px] border-0 bg-s4 px-2.5 py-2 text-[13px] text-t1 outline-0"
+            className="w-full resize-none rounded-field border-0 bg-s4 px-2.5 py-2 text-[13px] text-t1 outline-0"
           />
         </>
       )}
@@ -493,14 +493,14 @@ function ActionForm({
       {!offer.slot && <span className="text-[12px] text-t2">{note}</span>}
       <div className="flex flex-wrap items-center gap-2">
         {model.length > 0 && (
-          <span className="chip bevel rounded-[10px]" title={model[0].nodeHelp}>
+          <span className="chip bevel rounded-field" title={model[0].nodeHelp}>
             {[model[0].nodeTitle, ...prettyModel(model.map((f) => String(raw(f))))].join(" · ")}
           </span>
         )}
         {tl.session_id && (
           <Link
             href={`/?s=${encodeURIComponent(tl.session_id)}`}
-            className="chip bevel rounded-[10px]"
+            className="chip bevel rounded-field"
           >
             Open in Create
           </Link>
