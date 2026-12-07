@@ -101,7 +101,7 @@ function useModels(admin: boolean) {
   return { list, jobs, error, reload };
 }
 
-export function ModelsScreen({ tab }: { tab: "models" | "loras" }) {
+export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; model?: string }) {
   const admin = !!useUser()?.roles.includes("admin");
   const { list, jobs, error, reload } = useModels(admin);
   const [host, setHost] = useState("");
@@ -115,6 +115,18 @@ export function ModelsScreen({ tab }: { tab: "models" | "loras" }) {
     row.current = r;
   }, []);
   const all = forHost(list?.models ?? [], host);
+  // ?model=<id or family> (a "Models ›" link, RedesignShell 3.6): pick it, scroll to it, ring it for 1.5 s, once
+  const aimed = target
+    ? list?.models.find((x) => x.id === target || x.family === target)
+    : undefined;
+  const landed = useRef(false);
+  useEffect(() => {
+    if (!aimed || landed.current) return;
+    landed.current = true;
+    const el = document.getElementById(`model-${aimed.id}`);
+    el?.scrollIntoView?.({ block: "start" });
+    el?.classList.add("lk-target");
+  }, [aimed]);
   // past 8 models, the browser searches them (all loaded): name, family, variants
   const search = useSearch({
     items: all,
@@ -123,7 +135,7 @@ export function ModelsScreen({ tab }: { tab: "models" | "loras" }) {
     onPick: (m) => setSel({ model: m.id, variant: m.variants[0]?.id ?? "" }),
   });
   const models = search.shown;
-  const model = models.find((m) => m.id === sel?.model) ?? models[0];
+  const model = models.find((m) => m.id === (sel?.model ?? aimed?.id)) ?? models[0];
   const variant = model?.variants.find((v) => v.id === sel?.variant) ?? model?.variants[0];
   useScreenTools(
     // eslint-disable-next-line react-hooks/refs -- the row is read when an action runs, after render
@@ -248,20 +260,14 @@ export function ModelsScreen({ tab }: { tab: "models" | "loras" }) {
   const header = (
     <div className="flex flex-wrap items-center gap-3">
       <h1 className="font-display text-[22px] font-bold tracking-[0.01em]">Models</h1>
-      <div role="tablist" aria-label="Library" className="flex gap-1 rounded-full bg-s1 p-1">
+      <div role="tablist" aria-label="Library" className="seg">
         {(
           [
             ["models", "Models", "/models"],
             ["loras", "LoRAs", "/models?tab=loras"],
           ] as const
         ).map(([id, label, href]) => (
-          <Link
-            key={id}
-            href={href}
-            role="tab"
-            aria-selected={tab === id}
-            className={`chip h-8 ${tab === id ? "bg-t1 font-semibold text-panel" : "bg-transparent"}`}
-          >
+          <Link key={id} href={href} role="tab" aria-selected={tab === id}>
             {label}
           </Link>
         ))}
@@ -437,6 +443,7 @@ function ModelSection({
   const licences = new Set(m.variants.map((v) => v.licence?.id).filter(Boolean));
   return (
     <section
+      id={`model-${m.id}`}
       aria-label={m.title}
       className={`panel flex flex-col gap-3 p-4 ${selected ? "outline-2 outline-offset-2 outline-a1" : ""}`}
     >
@@ -1473,7 +1480,7 @@ function DeleteDialog({
         </button>
         <button
           type="button"
-          className={`chip bevel font-semibold ${many ? "bg-bad text-[#2b0c02]" : "bg-a1 text-on1"}`}
+          className="chip danger font-semibold"
           disabled={busy || (many && !picked.length)}
           onClick={() => void remove()}
         >

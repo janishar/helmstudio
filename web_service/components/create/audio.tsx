@@ -273,7 +273,7 @@ export function WavePlayer({
           type="button"
           aria-pressed={loop}
           onClick={() => setLoop((l) => !l)}
-          className="chip bevel rounded-field aria-pressed:bg-t1 aria-pressed:font-semibold aria-pressed:text-panel"
+          className="chip bevel rounded-field"
         >
           Loop
         </button>

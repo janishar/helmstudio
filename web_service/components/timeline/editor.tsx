@@ -2742,7 +2742,7 @@ function ClipPanel({
           >
             <button
               type="button"
-              className="chip h-7 rounded-lg px-2 text-[12px] text-bad"
+              className="chip danger h-7 px-2 text-[12px]"
               onClick={() => onCommit({ op: "set", clip: c.id, crossfade: null })}
             >
               Remove

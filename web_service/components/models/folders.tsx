@@ -129,11 +129,7 @@ function RemoveCard({
         <button type="button" className="chip bevel" onClick={onCancel}>
           Cancel
         </button>
-        <button
-          type="button"
-          className="chip bevel bg-bad font-semibold text-[#2b0c02]"
-          onClick={onRemove}
-        >
+        <button type="button" className="chip danger font-semibold" onClick={onRemove}>
           Remove
         </button>
       </div>

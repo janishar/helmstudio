@@ -197,7 +197,7 @@ describe("Create on LTX video", () => {
     // a label without its state looks pressed, and clicking it lets go
     const regen = within(composer).getByRole("button", { name: "Regenerate audio" });
     expect(regen.getAttribute("aria-pressed")).toBe("true");
-    expect(regen.className).toContain("aria-pressed:bg-t1");
+    expect(regen.className).toContain("chip"); // the shared pressed look (.chip[aria-pressed])
     fireEvent.click(regen);
     expect(regen.getAttribute("aria-pressed")).toBe("false");
     expect(

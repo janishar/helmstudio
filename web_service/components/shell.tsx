@@ -14,7 +14,6 @@ import {
   Sparkles,
   WandSparkles,
   Workflow,
-  Wrench,
 } from "lucide-react";
 import {
   AssistantDrawer,
@@ -72,8 +71,8 @@ const ITEMS = [
     tile: "linear-gradient(155deg,#7af5d6,#12967f)",
   },
 ];
-/** plan 33 37.9: everything AI (Hub) and the deployment (System), admins only; with Settings they are the rail's
- * bottom panel, "Setup" (docs/mock/Rail.dc.html option 4, owner 2026-11-28) */
+/** plan 33 37.9: everything AI (Hub) and the deployment (System), admins only. Plan 62 P1 (RedesignHubSystem S1):
+ * they leave the rail; until P5 moves their pages into Settings, an admin's Settings gear opens a menu with them */
 const ADMIN_ITEMS = [
   { href: "/hub", label: "Hub", Icon: Blocks, tile: "linear-gradient(155deg,#d8f58c,#3c9a2e)" },
   {
@@ -91,40 +90,52 @@ const SETTINGS = {
 };
 type Item = (typeof ITEMS)[number];
 
-/** One page in the dock. */
-function DockLink({ it: { href, label, Icon, tile }, path }: { it: Item; path: string }) {
+/** One page in the dock: the current one on an s3 pill (RedesignShell 3.1); `badge` a count on its tile. */
+function DockLink({
+  it: { href, label, Icon, tile },
+  path,
+  badge,
+}: {
+  it: Item;
+  path: string;
+  badge?: number;
+}) {
   return (
     <Link
       href={href}
       aria-current={isCurrent(href, path) ? "page" : undefined}
       className="dock-item flex h-16 w-[58px] shrink-0 flex-col md:h-14 items-center justify-center gap-[5px] rounded-2xl text-[11px] font-medium text-t2 aria-[current]:text-t1"
     >
-      <span className="tile" style={{ "--tile": tile } as React.CSSProperties}>
+      <span className="tile relative" style={{ "--tile": tile } as React.CSSProperties}>
         <Icon size={18} strokeWidth={1.75} aria-hidden />
+        {!!badge && (
+          <span className="rail-badge" aria-label={`${badge} running`}>
+            {badge > 9 ? "9+" : badge}
+          </span>
+        )}
       </span>
       {label}
     </Link>
   );
 }
 
-/** Setup folded into one gear tile (Rail.dc.html frames 4, 5): an admin's Hub, System and Settings in the shared menu,
- * the current page ticked. A non-admin has Settings only, so a plain Settings tile. */
-function SetupGear({ admin, path }: { admin: boolean; path: string }) {
+/** The rail's foot: Settings. An admin's opens the shared menu with Hub and System too (the current page ticked)
+ * until P5 folds them into Settings; anyone else's is a plain link. */
+function SettingsGear({ admin, path }: { admin: boolean; path: string }) {
   const router = useRouter();
   if (!admin) return <DockLink it={SETTINGS} path={path} />;
-  const setup = [...ADMIN_ITEMS, SETTINGS];
-  const here = setup.some((it) => isCurrent(it.href, path));
+  const all = [SETTINGS, ...ADMIN_ITEMS];
+  const here = all.some((it) => isCurrent(it.href, path));
   return (
     <button
       type="button"
       aria-haspopup="menu"
       aria-current={here ? "page" : undefined}
-      title="Hub, System, Settings"
       onClick={(e) =>
         openMenu(e, {
-          title: "Setup",
+          title: "Settings",
           beside: true,
-          items: setup.map((it) => ({
+          items: all.map((it) => ({
             label: it.label,
             icon: it.Icon,
             checked: isCurrent(it.href, path),
@@ -135,12 +146,36 @@ function SetupGear({ admin, path }: { admin: boolean; path: string }) {
       className="dock-item flex h-16 w-[58px] shrink-0 flex-col md:h-14 items-center justify-center gap-[5px] rounded-2xl text-[11px] font-medium text-t2 aria-[current]:text-t1"
     >
       <span className="tile" style={{ "--tile": SETTINGS.tile } as React.CSSProperties}>
-        {/* a wrench, not the Settings gear its menu holds (owner, 2026-11-28: "chane icon of setup") */}
-        <Wrench size={18} strokeWidth={1.75} aria-hidden />
+        <Settings size={18} strokeWidth={1.75} aria-hidden />
       </span>
-      Setup
+      Settings
     </button>
   );
+}
+
+/** Queued and running batches, for the Pipelines badge (open point 18 a): asked every 20 s while the tab shows. */
+function useRunningBatches(on: boolean): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    const ask = () => {
+      if (document.hidden) return;
+      api
+        .GET("/v1/studio/batches", {
+          params: { query: { state: ["queued", "running"], limit: 10 } },
+        })
+        .then((r) => live && setN(r.data?.batches?.length ?? 0))
+        .catch(() => {});
+    };
+    ask();
+    const t = setInterval(ask, 20_000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [on]);
+  return n;
 }
 
 /** True when `path` is the item's page or below it ("/" only matches itself). */
@@ -183,6 +218,7 @@ export function AppShell({
   const admin = !!me?.roles.includes("admin");
   const a = useAssistant(me);
   const { reg } = a;
+  const running = useRunningBatches(!!me);
   useEffect(() => {
     reg.setPath(path);
   }, [reg, path]);
@@ -252,7 +288,12 @@ export function AppShell({
                 className="panel z-10 m-3.5 mb-0 flex shrink-0 items-center gap-3.5 self-stretch overflow-x-auto rounded-[30px] px-3 py-1 md:m-0 md:gap-2.5 md:w-[76px] md:flex-1 md:flex-col md:overflow-visible md:px-1 md:py-3.5"
               >
                 {ITEMS.map((it) => (
-                  <DockLink key={it.href} it={it} path={path} />
+                  <DockLink
+                    key={it.href}
+                    it={it}
+                    path={path}
+                    badge={it.href === "/pipelines" ? running : undefined}
+                  />
                 ))}
                 {a.ready && <span aria-hidden className="h-8 w-px shrink-0 bg-s4 md:h-px md:w-8" />}
                 {a.ready && (
@@ -282,28 +323,12 @@ export function AppShell({
                     ) : null}
                   </button>
                 )}
-                {/* a phone's bar: Setup pinned at its right end, the rest scrolls under it */}
-                <span className="sticky right-0 flex shrink-0 items-center gap-3.5 bg-s1 shadow-[12px_0_0_var(--s1)] md:hidden">
-                  <span aria-hidden className="h-8 w-px shrink-0 bg-s4" />
-                  <SetupGear admin={admin} path={path} />
+                {/* Settings: pinned at a phone bar's right end (the rest scrolls under it); md+ at the panel's foot under
+                    a rule the free space pushes down */}
+                <span className="sticky right-0 flex shrink-0 items-center gap-3.5 bg-s1 shadow-[12px_0_0_var(--s1)] md:static md:mt-auto md:flex-col md:gap-2.5 md:bg-transparent md:shadow-none">
+                  <span aria-hidden className="h-8 w-px shrink-0 bg-s4 md:h-px md:w-8" />
+                  <SettingsGear admin={admin} path={path} />
                 </span>
-                {/* md+: Setup at the foot of the same panel, under a rule the free space pushes down (one panel, owner
-                    2026-11-28: "rail is broken in two parts"); a window too short for it folds it into one gear tile
-                    (.rail-setup / .rail-gear in globals.css) */}
-                <span aria-hidden className="hidden h-px w-8 shrink-0 bg-s4 md:mt-auto md:block" />
-                <div
-                  role="group"
-                  aria-label="Setup"
-                  className={`rail-setup flex-col items-center gap-2.5${admin ? " admin" : ""}`}
-                >
-                  {admin && ADMIN_ITEMS.map((it) => <DockLink key={it.href} it={it} path={path} />)}
-                  <DockLink it={SETTINGS} path={path} />
-                </div>
-                {admin && (
-                  <div className="rail-gear justify-center">
-                    <SetupGear admin path={path} />
-                  </div>
-                )}
               </nav>
             </div>
             {/* md+: the window never scrolls (overflow-clip: not even a focus or scrollIntoView moves it; owner, alpha.5

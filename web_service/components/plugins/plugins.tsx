@@ -367,7 +367,7 @@ export function PluginsScreen() {
         <div className="flex justify-end gap-2">
           <button
             type="button"
-            className="chip bevel bg-bad font-semibold text-[#2b0505]"
+            className="chip danger font-semibold"
             onClick={() => removing && void remove(removing)}
           >
             Remove

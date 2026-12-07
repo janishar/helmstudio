@@ -2115,13 +2115,7 @@ export function Chips({
             type="button"
             aria-pressed={on}
             title={f.param.help}
-            className={
-              words
-                ? `${chip} aria-pressed:bg-t1 aria-pressed:font-semibold aria-pressed:text-panel`
-                : bypass
-                  ? `${chip} aria-pressed:bg-s5`
-                  : chip
-            }
+            className={words ? `${chip}` : bypass ? `${chip} aria-pressed:bg-s5` : chip}
             onClick={() => onChange(f.key, !on)}
           >
             {words ? label : `${label} ${on ? "on" : "off"}`}

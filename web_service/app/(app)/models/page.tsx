@@ -8,7 +8,8 @@ export const metadata: Metadata = { title: "Models" };
 export default async function ModelsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; model?: string }>;
 }) {
-  return <ModelsScreen tab={(await searchParams).tab === "loras" ? "loras" : "models"} />;
+  const q = await searchParams;
+  return <ModelsScreen tab={q.tab === "loras" ? "loras" : "models"} model={q.model} />;
 }

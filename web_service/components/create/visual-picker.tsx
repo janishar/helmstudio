@@ -18,16 +18,13 @@ export type Filter<V extends string> = {
   onChange: (v: V) => void;
 };
 
-const chip = (on: boolean) =>
-  `h-8 rounded-full px-3 text-[12px] ${on ? "bg-t1 font-semibold text-panel" : "bg-s3 font-medium"}`;
-
 function Filters<V extends string>({ f }: { f: Filter<V> }) {
   const tab = f.kind === "tab";
   return (
     <div
       role={tab ? "tablist" : "group"}
       aria-label={f.label}
-      className={`flex gap-1.5 ${tab ? "flex-wrap" : ""}`}
+      className={tab ? "seg flex-wrap" : "flex gap-1.5"}
     >
       {f.options.map(([v, text]) => (
         <button
@@ -36,7 +33,7 @@ function Filters<V extends string>({ f }: { f: Filter<V> }) {
           {...(tab
             ? { role: "tab", "aria-selected": f.value === v }
             : { "aria-pressed": f.value === v })}
-          className={chip(f.value === v)}
+          className={tab ? undefined : "chip h-8 px-3 text-[12px]"}
           onClick={() => f.onChange(v)}
         >
           {text}

@@ -161,7 +161,7 @@ export function Chip({
       disabled={disabled}
       title={title}
       onClick={onClick}
-      className="chip bevel aria-pressed:bg-t1 aria-pressed:font-semibold aria-pressed:text-panel"
+      className="chip bevel"
     >
       {children}
     </button>
@@ -175,7 +175,7 @@ function OnChip({ label, name, onClear }: { label: string; name?: string; onClea
       type="button"
       aria-label={name ?? `Clear ${label}`}
       onClick={onClear}
-      className="chip bevel bg-t1 font-semibold text-panel"
+      className="chip on"
     >
       {label}
       <X size={12} aria-hidden />
@@ -1331,7 +1331,7 @@ export function Gallery({
             <button
               type="button"
               aria-pressed={selecting}
-              className="chip bevel h-10 rounded-xl aria-pressed:bg-t1 aria-pressed:text-panel"
+              className="chip bevel h-10 rounded-xl"
               onClick={() => {
                 setSelecting((s) => !s);
                 setPicked(new Set());
@@ -1490,7 +1490,7 @@ export function Gallery({
                 setByName(false);
                 setStacked(!on);
               }}
-              className="chip bevel aria-pressed:bg-t1 aria-pressed:text-panel"
+              className="chip bevel"
             >
               <Layers size={13} aria-hidden />
             </button>
@@ -1503,7 +1503,7 @@ export function Gallery({
                 setStacked(false);
                 setByName(!byName);
               }}
-              className="chip bevel aria-pressed:bg-t1 aria-pressed:text-panel"
+              className="chip bevel"
             >
               <Tag size={13} aria-hidden />
             </button>
@@ -1598,7 +1598,7 @@ export function Gallery({
               </button>
               <button
                 type="button"
-                className="chip bevel text-bad"
+                className="chip danger"
                 disabled={!picked.size}
                 onClick={() => setModal("bulk-delete")}
               >

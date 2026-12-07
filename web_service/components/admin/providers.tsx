@@ -865,7 +865,7 @@ export function KeyArea({
             </button>
             <button
               type="button"
-              className="chip h-7 bg-bad text-[12px] font-semibold text-[#2b0505]"
+              className="chip danger h-7 text-[12px] font-semibold"
               disabled={busy}
               onClick={() => void remove()}
             >

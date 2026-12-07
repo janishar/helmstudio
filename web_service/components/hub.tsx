@@ -24,15 +24,9 @@ export const hubHref = (tab: HubTab) => (tab === "assistant" ? "/hub" : `/hub?ta
 
 export function HubTabs({ current }: { current: HubTab }) {
   return (
-    <div role="tablist" aria-label="Hub sections" className="flex flex-wrap gap-2">
+    <div role="tablist" aria-label="Hub sections" className="seg flex-wrap">
       {TABS.map(([id, label]) => (
-        <Link
-          key={id}
-          href={hubHref(id)}
-          role="tab"
-          aria-selected={current === id}
-          className={`chip ${current === id ? "bg-t1 font-semibold text-panel" : "bevel"}`}
-        >
+        <Link key={id} href={hubHref(id)} role="tab" aria-selected={current === id}>
           {label}
         </Link>
       ))}

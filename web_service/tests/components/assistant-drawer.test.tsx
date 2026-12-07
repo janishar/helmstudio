@@ -129,12 +129,18 @@ function serve({
   admin?: boolean;
   existing?: S<"AssistantThread">;
   entries?: S<"AssistantEntry">[];
-  extraGet?: Record<string, (init: { params?: unknown; body?: unknown }) => { status?: number; data?: unknown }>;
+  extraGet?: Record<
+    string,
+    (init: { params?: unknown; body?: unknown }) => { status?: number; data?: unknown }
+  >;
 } = {}) {
   const posts: S<"AssistantPost">[] = [];
   answer("GET", {
     "/v1/studio/assistant/threads": () => ({
-      data: { status: status(remote, thinks, model, thinking, admin), threads: existing ? [existing] : [] },
+      data: {
+        status: status(remote, thinks, model, thinking, admin),
+        threads: existing ? [existing] : [],
+      },
     }),
     "/v1/studio/assistant/threads/{thread_id}": () => ({ data: { ...existing, entries } }),
     ...extraGet,
@@ -361,7 +367,7 @@ describe("the drawer", () => {
     expect(push).toHaveBeenCalledWith("/hub");
   });
 
-  it("the rail: anyone has the Assistant with ⌘J; Hub and System only for an admin, in the Setup panel", async () => {
+  it("the rail: anyone has the Assistant with ⌘J; Hub and System only for an admin, in the Settings menu", async () => {
     serve();
     const r = render(<AppShell user={user}>x</AppShell>);
     const chat = await screen.findByRole("button", { name: "Assistant" });
@@ -371,11 +377,10 @@ describe("the drawer", () => {
     expect(screen.queryByRole("link", { name: "Plugins" })).toBeNull();
     r.unmount();
     render(<AppShell user={{ ...user, roles: ["user", "admin"] }}>x</AppShell>);
-    const group = await screen.findByRole("group", { name: "Setup" });
-    expect(within(group).getByRole("link", { name: "Hub" }).getAttribute("href")).toBe("/hub");
-    expect(within(group).getByRole("link", { name: "System" }).getAttribute("href")).toBe(
-      "/system",
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByText("Hub")).toBeTruthy();
+    expect(within(menu).getByText("System")).toBeTruthy();
   });
 
   it("says a hidden tab's summary is hidden", async () => {
@@ -1399,13 +1404,18 @@ describe("steer while it answers (board frame 8)", () => {
     serve({ model: "deepseek-chat" });
     await openDrawer();
     fireEvent.click((await screen.findByText("deepseek-chat")).closest("button")!);
-    expect(screen.getByRole("dialog", { name: "Model" }).textContent).toBe("Modeldeepseek-chatThinkingoffContext–Cache–");
+    expect(screen.getByRole("dialog", { name: "Model" }).textContent).toBe(
+      "Modeldeepseek-chatThinkingoffContext–Cache–",
+    );
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("dialog", { name: "Model" })).toBeNull();
   });
 
   it("the model chip's card shows the chat's context used and cache hit (owner, 2026-12-01)", async () => {
-    serve({ model: "claude-sonnet", existing: thread({ usage: { prompt_tokens: 157000, hit_tokens: 141300 } }) });
+    serve({
+      model: "claude-sonnet",
+      existing: thread({ usage: { prompt_tokens: 157000, hit_tokens: 141300 } }),
+    });
     await openDrawer();
     fireEvent.click((await screen.findByText("claude-sonnet")).closest("button")!);
     const card = await screen.findByRole("dialog", { name: "Model" });
@@ -1424,7 +1434,14 @@ describe("steer while it answers (board frame 8)", () => {
           data: {
             days: 30,
             models: [
-              { provider: "other", model: "deepseek-chat", calls: 5, prompt_tokens: 100, hit_tokens: 0, hit_rate: 0 },
+              {
+                provider: "other",
+                model: "deepseek-chat",
+                calls: 5,
+                prompt_tokens: 100,
+                hit_tokens: 0,
+                hit_rate: 0,
+              },
               {
                 provider: "deepseek",
                 model: "deepseek-chat",

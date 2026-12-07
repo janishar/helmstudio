@@ -509,7 +509,7 @@ export function PipelineEditor({
       {director && run?.batch.director && (
         <button
           type="button"
-          className={`chip bevel ${chatOpen ? "bg-t1 font-semibold text-panel" : ""}`}
+          className="chip"
           aria-pressed={chatOpen}
           onClick={() => setChatOpen((o) => !o)}
         >

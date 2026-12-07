@@ -386,6 +386,130 @@
   .chip:disabled {
     opacity: 0.55;
   }
+  /* plan 62 P1 (RedesignShell 3.2): the button kinds and their states (hover, press, open = [aria-expanded=true]).
+     Primary .key (40 px), .chip (bevelled pill), .ghost (no fill), .dashed (an add slot), .danger (tinted bad) */
+  .key:not(:disabled):hover {
+    filter: brightness(1.07);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.6),
+      inset 0 -5px 0 color-mix(in srgb, var(--shd) 25%, transparent),
+      0 18px 30px -8px color-mix(in srgb, var(--shd) 85%, transparent);
+  }
+  .key:not(:disabled):active,
+  .key[aria-expanded="true"] {
+    filter: brightness(0.94);
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 2px 3px color-mix(in srgb, var(--shd) 30%, transparent),
+      inset 0 -2px 0 color-mix(in srgb, var(--shd) 20%, transparent),
+      0 6px 12px -6px color-mix(in srgb, var(--shd) 70%, transparent);
+  }
+  .chip {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      inset 0 -2px 0 color-mix(in srgb, var(--shd) 28%, transparent),
+      0 3px 6px color-mix(in srgb, var(--shd) 35%, transparent);
+  }
+  .chip:not(:disabled):hover {
+    background-color: var(--s4);
+  }
+  .chip:not(:disabled):active {
+    background-color: var(--s5);
+    transform: translateY(1px);
+    box-shadow: inset 0 2px 3px color-mix(in srgb, var(--shd) 30%, transparent);
+  }
+  .chip[aria-expanded="true"] {
+    background-color: var(--s5);
+    box-shadow: inset 0 0 0 1px var(--ln);
+  }
+  .ghost,
+  .dashed,
+  .danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .ghost {
+    color: var(--t2);
+  }
+  .ghost:not(:disabled):hover {
+    background-color: var(--s3);
+    color: var(--t1);
+  }
+  .ghost:not(:disabled):active,
+  .ghost[aria-expanded="true"] {
+    background-color: var(--s4);
+    color: var(--t1);
+  }
+  .ghost:not(:disabled):active {
+    transform: translateY(1px);
+  }
+  .dashed {
+    border-radius: 10px;
+    border: 1px dashed var(--dash);
+    color: var(--t1);
+  }
+  .dashed:not(:disabled):hover {
+    background-color: var(--s3);
+  }
+  .dashed:not(:disabled):active {
+    background-color: var(--s4);
+    transform: translateY(1px);
+  }
+  .dashed[aria-expanded="true"] {
+    background-color: var(--s4);
+    border-style: solid;
+    border-color: var(--ln);
+  }
+  .danger,
+  .chip.danger {
+    color: var(--bad);
+    background-color: color-mix(in srgb, var(--bad) 12%, var(--s3));
+  }
+  .danger:not(:disabled):hover,
+  .chip.danger:not(:disabled):hover {
+    background-color: color-mix(in srgb, var(--bad) 20%, var(--s3));
+  }
+  .danger:not(:disabled):active,
+  .danger[aria-expanded="true"],
+  .chip.danger:not(:disabled):active {
+    background-color: color-mix(in srgb, var(--bad) 28%, var(--s3));
+  }
+  .danger:not(:disabled):active {
+    transform: translateY(1px);
+  }
+  .danger[aria-expanded="true"] {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 45%, transparent);
+  }
+  .ghost:disabled,
+  .dashed:disabled,
+  .danger:disabled {
+    opacity: 0.55;
+  }
+  /* the shared link (RedesignShell 3.6): a2, no underline, brighter on hover ("Models ›", "Not installed") */
+  .lk {
+    color: var(--a2);
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .lk:hover {
+    filter: brightness(1.15);
+  }
+  /* the target a link landed on (models?model=<id>): a ring that fades after 1.5 s */
+  .lk-target {
+    animation: lk-target 1.5s ease-out forwards;
+  }
   /* an inspector tile: label over value (docs/mock .set) */
   .set {
     text-align: left;
@@ -697,14 +821,19 @@
     mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 100' preserveAspectRatio='none'><rect x='1' y='14' width='2' height='72' rx='1'/><rect x='5' y='14.5' width='2' height='71' rx='1'/><rect x='9' y='16.5' width='2' height='67' rx='1'/><rect x='13' y='7' width='2' height='86' rx='1'/><rect x='17' y='35' width='2' height='30' rx='1'/><rect x='21' y='35.5' width='2' height='29' rx='1'/><rect x='25' y='24.5' width='2' height='51' rx='1'/><rect x='29' y='32' width='2' height='36' rx='1'/><rect x='33' y='7.5' width='2' height='85' rx='1'/><rect x='37' y='7.5' width='2' height='85' rx='1'/><rect x='41' y='26.5' width='2' height='47' rx='1'/><rect x='45' y='19' width='2' height='62' rx='1'/><rect x='49' y='38' width='2' height='24' rx='1'/><rect x='53' y='37' width='2' height='26' rx='1'/><rect x='57' y='12.5' width='2' height='75' rx='1'/><rect x='61' y='20.5' width='2' height='59' rx='1'/><rect x='65' y='9.5' width='2' height='81' rx='1'/><rect x='69' y='11' width='2' height='78' rx='1'/><rect x='73' y='38.5' width='2' height='23' rx='1'/><rect x='77' y='28' width='2' height='44' rx='1'/><rect x='81' y='30.5' width='2' height='39' rx='1'/><rect x='85' y='30' width='2' height='40' rx='1'/><rect x='89' y='2.5' width='2' height='95' rx='1'/><rect x='93' y='15' width='2' height='70' rx='1'/><rect x='97' y='21' width='2' height='58' rx='1'/><rect x='101' y='19.5' width='2' height='61' rx='1'/><rect x='105' y='44' width='2' height='12' rx='1'/><rect x='109' y='29' width='2' height='42' rx='1'/><rect x='113' y='16' width='2' height='68' rx='1'/><rect x='117' y='22' width='2' height='56' rx='1'/></svg>")
       left center / 120px 100% repeat-x;
   }
+  /* Segmented tabs (RedesignShell 3.3): an s1 track, the pick on s5; buttons or links, selected by aria-selected
+     (tabs) or aria-pressed */
   .seg {
     display: flex;
+    gap: 2px;
     padding: 3px;
     border-radius: 10px;
     background: var(--s1);
     border: 1px solid var(--s3);
   }
-  .seg button {
+  .seg :is(button, a) {
+    display: inline-flex;
+    align-items: center;
     height: 30px;
     padding: 0 12px;
     border-radius: 8px;
@@ -713,10 +842,25 @@
     color: var(--t2);
     font-size: 13px;
     font-weight: 500;
+    white-space: nowrap;
+    text-decoration: none;
   }
-  .seg button[aria-pressed="true"] {
+  .seg :is(button, a):not([aria-selected="true"], [aria-pressed="true"]):hover {
+    color: var(--t1);
+  }
+  .seg :is(button, a)[aria-pressed="true"],
+  .seg :is(button, a)[aria-selected="true"] {
     background: var(--s5);
     color: var(--t1);
+  }
+  /* a chip that is on (a filter, a toggle): s5 and a line ring; the inverted t1 chip is retired */
+  .chip[aria-pressed="true"],
+  .chip[aria-selected="true"],
+  .chip.on {
+    background-color: var(--s5);
+    color: var(--t1);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--ln);
   }
   .in {
     width: 100%;
@@ -741,8 +885,17 @@
     color: var(--t1);
     font-size: 13px;
   }
-  .sf:focus-within {
-    box-shadow: inset 0 0 0 1px var(--a1);
+  /* plan 62 P1 (RedesignShell 3.4): a text field's focus is an inset a1 line and a 4 px glow; the rest keep the
+     2 px a1 ring outside (:focus-visible) */
+  .sf:focus-within,
+  .in:focus-visible,
+  .in:is(input, textarea):focus,
+  .fo-in:focus-within,
+  .ast .cmp:focus-within {
+    outline: none;
+    box-shadow:
+      inset 0 0 0 1.5px var(--a1),
+      0 0 0 4px color-mix(in srgb, var(--a1) 18%, transparent);
   }
   .sf .g {
     flex: 0 0 auto;
@@ -1338,10 +1491,29 @@
     color: var(--t1);
   }
   /* the Assistant drawer (docs/mock/Assistant.dc.html: .drw, the phone .sheet and their parts), scoped to .ast */
-  .dock-item[aria-expanded="true"]:not([aria-current]) .tile {
+  /* plan 62 P1 (RedesignShell 3.1): the Assistant open is a 1.5 px line ring on its item, its tile lit */
+  .dock-item[aria-expanded="true"] {
+    box-shadow: inset 0 0 0 1.5px var(--ln);
+  }
+  .dock-item[aria-expanded="true"] .tile {
     filter: none;
-    outline: 2px solid rgba(255, 255, 255, 0.85);
-    outline-offset: 2px;
+  }
+  /* a count on a rail tile (Pipelines: queued and running batches) */
+  .rail-badge {
+    position: absolute;
+    top: -6px;
+    right: -8px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--a1);
+    color: var(--on1);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    box-shadow: 0 0 0 2px var(--s1);
   }
   .dock-item .dot {
     position: absolute;
@@ -2605,27 +2777,6 @@
       margin: 14px 0 14px 14px;
     }
   }
-  /* Setup at the menu panel's foot (one panel, items 56 px with 10 px gaps since 2026-11-28; was 943 px): an admin's three tiles need the whole rail about 805 px tall (14 + logo
-     64 + 14 + tools and Assistant 575 + 14 + Setup 248 + 14); shorter, they fold into one gear tile (787 px, as a
-     non-admin's Settings-only panel). ponytail: fixed heights (the studio's state rides on the logo, so nothing else
-     joins the rail) */
-  .rail-setup,
-  .rail-gear {
-    display: none;
-  }
-  @media (min-width: 48rem) {
-    .rail-setup {
-      display: flex;
-    }
-  }
-  @media (min-width: 48rem) and (max-height: 805px) {
-    .rail-setup.admin {
-      display: none;
-    }
-    .rail-gear {
-      display: flex;
-    }
-  }
   @media (min-width: 48rem) and (max-height: 799px) {
     .rail-wrap {
       max-height: 100dvh;
@@ -2645,12 +2796,43 @@
   .dock-item:not([aria-current]) .tile {
     filter: saturate(0.55) brightness(0.8);
   }
-  .dock-item[aria-current] .tile {
-    outline: 2px solid rgba(255, 255, 255, 0.85);
-    outline-offset: 2px;
+  /* the current page: an s3 pill, its label 600 and its tile lit (RedesignShell 3.1; was a white ring on the tile) */
+  .dock-item[aria-current] {
+    background: var(--s3);
+    font-weight: 600;
   }
 }
 
+@keyframes lk-target {
+  0%,
+  60% {
+    box-shadow:
+      0 0 0 2px var(--a1),
+      0 0 0 8px color-mix(in srgb, var(--a1) 16%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+/* plan 62 P1 (RedesignShell 3.7, open point 1 a): 120 ms ease on buttons, chips, segments and tabs; menus and
+   popovers stay instant; only without reduced motion */
+@media (prefers-reduced-motion: no-preference) {
+  .key,
+  .chip,
+  .ghost,
+  .dashed,
+  .danger,
+  .seg :is(button, a),
+  [role="tab"],
+  .dock-item {
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      box-shadow 120ms ease,
+      transform 120ms ease,
+      filter 120ms ease;
+  }
+}
 @keyframes ast-spin {
   to {
     transform: rotate(360deg);

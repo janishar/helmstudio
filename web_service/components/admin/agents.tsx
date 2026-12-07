@@ -10,7 +10,7 @@
 // their own pipeline steps, with their own subscription (Hub › Assistant; API 1.119).
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ErrorNote, Info } from "@/components/kit";
+import { ErrorNote, Info, ModelsLink } from "@/components/kit";
 import { HubHead, hubHref } from "@/components/hub";
 import { api, message, ok, type S } from "@/lib/api";
 import { pickable, sendsTo, titleOf, withThinking } from "@/lib/providers";
@@ -608,7 +608,7 @@ function NamesPanel({
                 : [
                     [
                       <>
-                        {LOCAL} not downloaded · <Link href="/models">Models</Link>
+                        {LOCAL} not downloaded · <ModelsLink />
                       </>,
                     ],
                     ["Uses the GPU queue · sends nothing out"],

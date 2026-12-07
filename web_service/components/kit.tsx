@@ -1,6 +1,7 @@
 "use client";
 // Small shared pieces: the logo, the theme select, the info button, error notes, a modal dialog and an upload's state.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useTheme } from "next-themes";
 import { ChevronLeft, X } from "lucide-react";
 import { THEMES } from "@/lib/themes";
@@ -230,6 +231,59 @@ export function Modal({
       </div>
       {open && children}
     </dialog>
+  );
+}
+
+/** Every page's header (RedesignShell 3.5): 60 px, the title, a context chip, the tabs (a `.seg`), then search and
+ * the actions at the right. Pages adopt it in their own phase. */
+export function PageHeader({
+  title,
+  context,
+  tabs,
+  search,
+  children,
+}: {
+  title: ReactNode;
+  /** a chip after the title (the session, the board, the sequence) */
+  context?: ReactNode;
+  tabs?: ReactNode;
+  search?: ReactNode;
+  /** the actions, at the right */
+  children?: ReactNode;
+}) {
+  return (
+    <header className="flex h-header shrink-0 items-center gap-2.5">
+      <h1 className="m-0 mr-1.5 min-w-0 truncate font-display text-display">{title}</h1>
+      {context}
+      {tabs}
+      {search}
+      <span className="grow" />
+      {children}
+    </header>
+  );
+}
+
+/** The Models page, scrolled to `model` (an id or a family) with a ring for 1.5 s (RedesignShell 3.6). */
+export const modelsHref = (model?: string | null) =>
+  model ? `/models?model=${encodeURIComponent(model)}` : "/models";
+
+/** The shared link to Models: the link look (a2, no underline), "›" after it unless it sits inside a sentence. */
+export function ModelsLink({
+  model,
+  arrow = true,
+  onClick,
+  children = "Models",
+}: {
+  model?: string | null;
+  arrow?: boolean;
+  onClick?: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <Link href={modelsHref(model)} className="lk" onClick={onClick}>
+      {children}
+      {arrow && <span aria-hidden> ›</span>}
+    </Link>
   );
 }
 

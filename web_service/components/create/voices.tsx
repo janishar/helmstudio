@@ -798,7 +798,7 @@ function VoiceList({
                               type="button"
                               aria-pressed={at === l}
                               onClick={() => setLang((m) => ({ ...m, [g.family]: l }))}
-                              className={`h-7 rounded-full px-2.5 text-[12px] ${at === l ? "bg-t1 font-semibold text-panel" : "bg-s3 font-medium"}`}
+                              className="chip h-7 px-2.5 text-[12px]"
                             >
                               {name}
                             </button>
@@ -897,7 +897,7 @@ function VoiceList({
                       <button
                         type="button"
                         onClick={() => void remove(x)}
-                        className="h-7 rounded-full bg-s3 px-3 text-[12px] text-bad"
+                        className="chip danger h-7 px-3 text-[12px]"
                       >
                         Delete
                       </button>

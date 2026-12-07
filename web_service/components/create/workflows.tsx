@@ -1,7 +1,6 @@
 "use client";
 // The workflow picker in Create's top bar: the templates and the user's own, with Rename, Duplicate and Delete for
 // their own (contracts/README.md, User workflows).
-import Link from "next/link";
 import { useState } from "react";
 import {
   AudioLines,
@@ -13,7 +12,7 @@ import {
   Workflow as WorkflowGlyph,
   type LucideIcon,
 } from "lucide-react";
-import { Modal } from "@/components/kit";
+import { Modal, ModelsLink } from "@/components/kit";
 import { api, message, ok, type S } from "@/lib/api";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { mediaOf } from "@/lib/media";
@@ -122,10 +121,7 @@ export function WorkflowPicker({
         <span className="px-3 pb-1.5 text-[11px] text-t2">
           {reason ?? (
             <>
-              Not downloaded ·{" "}
-              <Link href="/models" className="underline" onClick={hide}>
-                Models
-              </Link>
+              Not downloaded · <ModelsLink model={w.family} onClick={hide} />
             </>
           )}
         </span>

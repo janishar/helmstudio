@@ -467,7 +467,7 @@ export function Pipelines({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div role="tablist" aria-label="Filter pipelines" className="flex flex-wrap gap-2">
+          <div role="tablist" aria-label="Filter pipelines" className="seg flex-wrap">
             {(
               [
                 ["all", `All · ${pipelines?.length ?? 0}`],
@@ -480,7 +480,6 @@ export function Pipelines({
                 type="button"
                 role="tab"
                 aria-selected={filter === f}
-                className="chip bevel aria-selected:bg-t1 aria-selected:font-semibold aria-selected:text-panel"
                 onClick={() => setFilter(f)}
               >
                 {l}
@@ -566,7 +565,7 @@ export function Pipelines({
           <div className="grow" />
           <button
             type="button"
-            className="chip bevel h-[30px] aria-pressed:bg-t1 aria-pressed:font-semibold aria-pressed:text-panel"
+            className="chip bevel h-[30px]"
             aria-pressed={all}
             disabled={busy === "more"}
             onClick={() => {
@@ -587,7 +586,7 @@ export function Pipelines({
                   key={k}
                   type="button"
                   aria-pressed={state === k}
-                  className="chip bevel h-[30px] aria-pressed:bg-t1 aria-pressed:font-semibold aria-pressed:text-panel"
+                  className="chip bevel h-[30px]"
                   onClick={() => setState(k)}
                 >
                   {l}

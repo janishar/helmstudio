@@ -295,7 +295,7 @@ function Picker({
                 <button type="button" className="chip h-7" onClick={() => setDeleting("")}>
                   Cancel
                 </button>
-                <button type="button" className="chip h-7 text-bad" onClick={() => void remove(e)}>
+                <button type="button" className="chip danger h-7" onClick={() => void remove(e)}>
                   Delete
                 </button>
               </span>

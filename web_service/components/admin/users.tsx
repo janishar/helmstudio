@@ -130,15 +130,9 @@ export function SystemTabs({ current }: { current: "users" | "hosts" | "keys" })
     ["keys", "API keys", "/system?tab=keys"],
   ] as const;
   return (
-    <div role="tablist" aria-label="System sections" className="flex flex-wrap gap-2">
+    <div role="tablist" aria-label="System sections" className="seg flex-wrap">
       {tabs.map(([id, label, href]) => (
-        <Link
-          key={id}
-          href={href}
-          role="tab"
-          aria-selected={current === id}
-          className={`chip ${current === id ? "bg-t1 font-semibold text-panel" : "bevel"}`}
-        >
+        <Link key={id} href={href} role="tab" aria-selected={current === id}>
           {label}
         </Link>
       ))}

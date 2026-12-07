@@ -191,11 +191,7 @@ function SequenceList({
           >
             Clone
           </button>
-          <button
-            type="button"
-            className="chip bevel rounded-field text-bad"
-            onClick={() => setConfirm(true)}
-          >
+          <button type="button" className="chip danger" onClick={() => setConfirm(true)}>
             Delete
           </button>
         </div>

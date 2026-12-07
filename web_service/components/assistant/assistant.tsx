@@ -12,7 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import Link from "next/link";
+import { ModelsLink } from "@/components/kit";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -1136,10 +1136,7 @@ function LineRow({ l, a }: { l: Line; a: AssistantApi }) {
   const text = / in Models\.$/.test(plain) ? (
     <>
       <Text text={plain.slice(0, -"Models.".length)} />
-      <Link href="/models" className="underline">
-        Models
-      </Link>
-      .
+      <ModelsLink arrow={false} />.
     </>
   ) : (
     <Text text={plain} />

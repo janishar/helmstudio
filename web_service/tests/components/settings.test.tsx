@@ -43,10 +43,9 @@ const fill = (cur: string, next: string, cfm = next) => {
 };
 
 describe("settings page", () => {
-  it("is a dock link, current on /settings, with no popup", () => {
+  it("is the rail's Settings, current on /settings, with no popup (an admin's opens a menu with Hub and System)", () => {
     page();
-    const link = screen.getByRole("link", { name: "Settings" });
-    expect(link.getAttribute("href")).toBe("/settings");
+    const link = screen.getByRole("button", { name: "Settings" });
     expect(link.getAttribute("aria-current")).toBe("page");
     expect(document.getElementById("settings")).toBeNull();
   });

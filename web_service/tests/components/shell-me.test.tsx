@@ -26,7 +26,7 @@ afterEach(() => {
 const admin = { id: "u1", email: "a@x.test", roles: ["admin"] } as unknown as S<"User">;
 
 describe("sign-in check retry", () => {
-  it("retries /auth/me with a backoff until it answers, then shows System", async () => {
+  it("retries /auth/me with a backoff until it answers, then shows the admin's Settings menu", async () => {
     vi.useFakeTimers();
     let calls = 0;
     answer("GET", {
@@ -34,10 +34,10 @@ describe("sign-in check retry", () => {
         ++calls < 3 ? { status: 503, error: { detail: "down" } } : { data: admin },
     });
     render(<AppShell user={null}>page</AppShell>);
-    expect(screen.queryByRole("link", { name: "System" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(1000 + 2000 + 4000));
     expect(calls).toBe(3);
-    expect(screen.getByRole("link", { name: "System" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
   });
   it("stops after about 30 s, and at once on a 401", async () => {
     vi.useFakeTimers();
@@ -58,7 +58,7 @@ describe("sign-in check retry", () => {
     render(<AppShell user={admin}>page</AppShell>);
     // (the assistant's status is asked once the user is known)
     expect(spy.mock.calls.filter((c) => c[0] === "/auth/me")).toEqual([]);
-    expect(screen.getByRole("link", { name: "System" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
   });
 });
 
@@ -77,39 +77,31 @@ describe("rail logo", () => {
   });
 });
 
-describe("rail setup (Rail.dc.html option 4)", () => {
-  it("keeps the tools and the Assistant on top, Hub, System and Settings at the same panel's foot", () => {
-    render(<AppShell user={admin}>page</AppShell>);
-    const top = screen.getByRole("navigation", { name: "Sections" });
-    // one panel (owner: "Yes, one panel"): the tools first, Setup's links at the same panel's foot
-    const names = within(top)
-      .getAllByRole("link")
-      .filter((l) => !l.closest('[aria-label="Setup"]'))
-      .map((l) => l.textContent);
-    expect(names).toEqual(["Create", "Magic", "Gallery", "Timeline", "Pipelines", "Models"]);
-    const setup = screen.getByRole("group", { name: "Setup" });
-    expect(
-      within(setup)
-        .getAllByRole("link")
-        .map((l) => l.textContent),
-    ).toEqual(["Hub", "System", "Settings"]);
-    expect(setup.className).toMatch(/\badmin\b/);
-  });
-  it("folds into a Setup gear whose menu ticks the current page; a non-admin has Settings only", () => {
-    render(<AppShell user={admin}>page</AppShell>);
-    // one gear in the phone bar, one for a short window (CSS picks)
-    fireEvent.click(screen.getAllByRole("button", { name: "Setup" })[0]);
-    const menu = screen.getByRole("menu");
-    for (const n of ["Hub", "System", "Settings"]) expect(within(menu).getByText(n)).toBeTruthy();
-    cleanup();
+describe("rail (RedesignShell 3.1, HubSystem S1)", () => {
+  it("has the tools, then Settings at the panel's foot; Hub and System are off the rail", () => {
     render(<AppShell user={{ ...admin, roles: [] }}>page</AppShell>);
-    expect(screen.queryByRole("button", { name: "Setup" })).toBeNull();
-    const setup = screen.getByRole("group", { name: "Setup" });
+    const nav = screen.getByRole("navigation", { name: "Sections" });
     expect(
-      within(setup)
+      within(nav)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Settings"]);
+    ).toEqual(["Create", "Magic", "Gallery", "Timeline", "Pipelines", "Models", "Settings"]);
+    expect(within(nav).getByRole("link", { name: "Create" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+    expect(screen.queryByRole("link", { name: "Hub" })).toBeNull();
+  });
+  it("an admin's Settings opens a menu with Hub and System until P5 moves them", () => {
+    render(<AppShell user={admin}>page</AppShell>);
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    const menu = screen.getByRole("menu");
+    for (const n of ["Settings", "Hub", "System"])
+      expect(within(menu).getByRole("menuitemcheckbox", { name: n })).toBeTruthy();
+  });
+  it("badges Pipelines with the queued and running batches", async () => {
+    answer("GET", { "/v1/studio/batches": () => ({ data: { batches: [{}, {}] } }) });
+    render(<AppShell user={admin}>page</AppShell>);
+    expect((await screen.findByLabelText("2 running")).textContent).toBe("2");
   });
 });
 
@@ -132,8 +124,9 @@ describe("workflow picker", () => {
     const items = screen.getAllByRole("menuitemradio", { hidden: true });
     expect(items.map((i) => i.className.includes("text-t2"))).toEqual([false, true]);
     const link = screen.getByRole("link", { name: "Models", hidden: true });
-    expect(link.getAttribute("href")).toBe("/models");
-    expect(link.parentElement?.textContent).toBe("Not downloaded · Models");
+    expect(link.getAttribute("href")).toBe("/models?model=minimax-h3");
+    expect(link.className).toBe("lk");
+    expect(link.parentElement?.textContent).toBe("Not downloaded · Models ›");
     items[1].click();
     expect(onPick).toHaveBeenCalledWith("h3");
   });

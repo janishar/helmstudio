@@ -256,7 +256,7 @@
   outline: 2px solid var(--a1);
 }
 :is(.mg, .mg-side) .blk.sel {
-  outline: 2px solid var(--t1);
+  outline: 2px solid var(--a1);
   outline-offset: 1px;
 }
 :is(.mg, .mg-side) .blk.old {

@@ -5,7 +5,6 @@
 import { stored, useStoredFlag } from "@/lib/hydrated";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import {
   ArrowRight,
   AtSign,
@@ -39,7 +38,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { FullScreen, Media, Thumb, useFullScreenKey } from "@/components/media";
-import { ErrorNote, Info } from "@/components/kit";
+import { ErrorNote, Info, ModelsLink } from "@/components/kit";
 import {
   Chips,
   Inspector,
@@ -3276,10 +3275,7 @@ export function Create({
                 <p role="status" className="why">
                   <TriangleAlert size={14} aria-hidden />
                   <span>
-                    On {drive} · not connected ·{" "}
-                    <Link href="/models" className="text-t1">
-                      Models
-                    </Link>
+                    On {drive} · not connected · <ModelsLink />
                   </span>
                 </p>
               ) : (
