@@ -16,3 +16,7 @@ A section on a settings page: Hub, Assistant, the providers and agents pages (`a
 - The Mac app's Settings window (alpha.9 row 20; Desktop frame 12) uses the section as is in its own CSS (desktop/src/ui/setup.css: `sec`, `pgh`, `fine`): number Fields with a `fine` help line that ends with the range this Mac allows; one Save for the window, with its consequence beside it ("Saving restarts the VM.").
 
 The consumer provides the fields and the save handler. Words follow the content rules: say what it does, then where it sends.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. One Settings page (RedesignHubSystem S1–S4, S11): You (Account, Appearance, Memory), AI (Assistant, In pipelines, Providers, Plugins), Studio (Users, Hosts, API keys), each with a count; non-admins see You only. Editors open as dialogs (HubFull); the password is a dialog; Sign out sits under Account.

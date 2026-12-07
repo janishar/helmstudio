@@ -24,3 +24,7 @@ A Magic board's size and fps after it is made (MagicCanvas frames 1 and 2, plan 
 - The note (`cvn`, 12px `t1b`, the canvas glyph in `t2`): "4 shots were made at 848 × 480: they're fitted, not re-run." for a new size; "… made at 24 fps: they're retimed, not re-run." for an fps only.
 - A refusal (a block too short for the new fps) shows in `bad` and keeps Apply off. Apply stays off until something changed.
 - Apply is one board edit (the `canvas` op); its toast (Toast) reads "Canvas · 1080 × 1920 · 30 fps" with Undo, which puts back the size, fps, fit and every frame.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. One dialog for Magic's Canvas and the Timeline's Sequence settings (MD18 + TimelinePipelinesDeep TD4, `components/fit.tsx`): TD4's layout, NTSC rates under More, the four Fit tiles; the Draft line on Magic only; "Re-render 2 at W×H…" on the Timeline only. Footer per Modal.

@@ -10,3 +10,14 @@ The app's left rail (shell.tsx `AppShell`): two floating panels, the logo above 
 - A window under 800px scrolls the whole rail. On a phone the rail is the PhoneDock.
 
 The consumer provides the current path and whether the viewer is an admin; labels are one word.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ.
+
+- Items: Create, Magic, Gallery, Timeline, Pipelines, Models, Assistant, then the **Settings** gear (`/settings`). Hub and System leave the rail; their pages live in Settings (RedesignHubSystem S1). No Hub or System tile tokens.
+- Current page: an `s3` pill behind the item (`aria-current="page"`), label `t1` 600.
+- The Assistant open: a 1.5px `ln` ring on its item (`dock open`).
+- Pipelines carries a badge (`a1`, `on1`, 11px) with its queued and running batches; nothing else has a badge.
+- The waiting dot is `warn`. Dock labels are 11px.
+- No rail tint per theme (open point 7 (a)).

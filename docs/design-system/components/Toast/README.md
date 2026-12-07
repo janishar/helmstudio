@@ -1,8 +1,15 @@
 # Toast
 
-A short status at the bottom centre after an action that leaves the screen as it was (gallery/edit.tsx `SavedToast`): `size-toast` wide (92vw on a phone), `s3`, 12px corners, `space-toast-y` / `space-toast-x` padding, 13px, `shadow-toast`, fixed 20px from the bottom, `role="status"`.
+One short status after an action, from one shared `Toast` and its queue (plan 62, RedesignDialogs 4.3, AssistantGlobal G12; replaces the seven copies in Magic, Gallery and the Timeline): bottom centre of the main column, `size-toast` wide (92vw on a phone), `s3`, `radius-bubble`-like corners 12 / 6, 48px tall at the least, `role="status"`.
 
-- While working: an 8px `saving` dot and "Saving…".
-- Done: what happened, then the thing's name after " · " ("Saved as a new take · Fox at dusk"), and an Undo chip (28px, 12px).
+- A glyph first: ✓ done (`a1` disc, `on1`), ! failed (`bad` disc), a `warn` dot while working ("Exporting… · 1/2").
+- The text: what happened, then the thing's name after " · " ("Deleted · Noir", "Exported · re-encode"); one line, truncated.
+- At most two actions as 28px chips (Undo; Open, Show; Retry after a failure).
+- A 2px `t2` timer bar along the bottom. **6 s, 10 s when it holds Undo**; hover holds it. At most two toasts stacked; a third pushes the oldest out.
+- Delete with Undo (Cards 2.11, Gallery S8) hides the thing at once and sends the delete when the toast ends or the page is left.
 
-The consumer provides the state and the undo handler. One toast at a time.
+The consumer provides the glyph, text and actions; the queue handles timing.
+
+## Redesign (plan 62)
+
+This page is the plan 62 Toast; the older `SavedToast` (8px `saving` dot, one toast at a time) is retired as each phase migrates its screens.

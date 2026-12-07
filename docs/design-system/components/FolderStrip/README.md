@@ -10,3 +10,7 @@ The Models page's Folders strip (ModelFolders.dc.html frames 1 and 3, `component
 - Right-click a chip: the folder menu (FolderRow).
 
 Shown for the picked host, or for every host with more than one folder under All hosts. The consumer provides the folders (`ModelHost.folders`).
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignModelsSystem M8, M9: folders as a popover and an editor dialog.

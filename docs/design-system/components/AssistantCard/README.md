@@ -13,3 +13,7 @@ The consumer provides the title, rows, estimate, go label and handlers. Cards on
 - Always allow (built, alpha.9 row 14, plan 46; owner, 2026-11-29: "yes"): an Undo-able change's card (a Magic edit
   pressed from a menu: `board_edit`, Apply) has a third button `no` "Always allow" after Not now: it is the Yes, and
   that kind's next card in this chat runs without asking. Never on a run, a spend or a delete.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignAssistantGlobal G4: one confirm card with Always allow; the waiting card is pinned above the composer (G5); G6 "Claude limit reached · resets 4:30" is a notice bar with the composer off.

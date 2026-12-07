@@ -10,3 +10,7 @@ A node on the Graph canvas (graph/graph.css `gn`; Graph board): a card with port
 - Wire colours by type (graph.tsx): Text `t1b`, numbers and seeds `#86cdea`, Model `a1`, Conditioning `#c1a8f5`, Latent `#f2c14e`, Image `#f3a0bd`; 2px, dashed 4 4 when bypassed, 3.5px when picked.
 
 The app draws nodes and wires with React Flow; the preview places them by hand. Nodes and wires have right-click menus (ContextMenu).
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. Pipelines' node inspector is one skeleton for every node kind (RedesignTimelinePipelinesDeep PD3.0–3.13); the Graph header, toolbar and panel per CreateDeep CD16.

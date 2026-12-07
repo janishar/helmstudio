@@ -10,3 +10,7 @@ The full-screen media viewer (media.tsx `FullScreen`): one take on black, opened
 The consumer provides the take and the step handler. The picture here is a neutral stand-in.
 
 A cut input (alpha.10, plan 54; Gallery2 frame 8B; `hs-cut` in bundle.css): opened from Made with's Inputs, the viewer shows the whole sheet with the cell that was sent boxed: a 2px `a1` outline (`hs-cut .box`, placed from the row's crop in percent), the rest dimmed to 50% black, and the cell's name in an `a1` pill under the box's right edge ("Mara · back view", 11px 600 `on1`). Close and keys as above.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignTakeDialogs G11: full screen with "12 / 48", a timecode, and the take menu on ⋯.

@@ -9,3 +9,7 @@ The studio's and the runners' state, carried by the rail's logo (owner, 2026-11-
 - A row's right-click menu (ContextMenu): Restart runner and Show log (the Mac app, this Mac's runners), Open in Hosts (admins), else Open Models.
 
 The consumer draws the logo (it gets the state word, or null when all is well) and provides whether the viewer is an admin; the hosts poll and the studio's state come from the app.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignAssistantGlobal G11: the logo dot opens a popover listing each runner and host with its state; the waiting dot is `warn`.

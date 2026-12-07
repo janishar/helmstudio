@@ -9,3 +9,7 @@ The Sign in screen ((auth)/layout.tsx and auth-form.tsx): the card in the middle
 - Its buttons carry the drawer's bevel shadow.
 
 There is no public sign-up: the admin makes every account. The preview's fields are inert stand-ins and its pictures neutral fills.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignPipelinesEntry P12 (trimmed) and RedesignTokens 5.4: the Mac app has one account step, headed "Your account" (open point 17 (b)), after the models folder; the app then signs in for you. Errors and Session ended per AssistantGlobal G13.

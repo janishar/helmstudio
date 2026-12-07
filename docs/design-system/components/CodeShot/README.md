@@ -65,3 +65,7 @@ As built, alpha.11 row 20 (Free):
 
 - **Free** is the built-in pack's last style (never the default): 2D, no options, for line "Fillers, overlays"; in the browser it is the helmstudio section's last tile, and the quick row's last when nothing is recent. Its thumb and loop are its starter page (a title on a plain ground).
 - **Inputs** (the Inspector's input tiles): **Under** (a video) and **Image 1**-**3**. Picking a clip into Under sets the Length chip to the clip's whole seconds (2 s to 20 min, rounded down); clearing it puts Length back to 10 s. Texts: **Title** and **Lines**.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignCreateDeep CD14, CD15 and MagicDeep MD11: the code shot in Create, its wait bar and failures, the dialog in Magic; "Re-render · 0 tokens" in the take's edit (TakeDialogs G18).

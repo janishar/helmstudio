@@ -19,6 +19,9 @@
 [data-theme="oxblood"]{--g:#170e10;--in:#0f0809;--p0:#1c1113;--s1:#221517;--s2:#301d20;--s3:#3c2529;--s4:#472d31;--s5:#54363a;--ln:#694549;--dash:#896266;--t2:#bfa8a6;--t1:#f6ecea;--t1b:#e6d8d6;--ib:#54363a;--it:#dccccb;--a1:#f6c177;--on1:#2b1a00;--a2:#ff7d96;--on2:#33060f;--shd:#000000;--bad:#ff8a80}
 [data-theme="indigo"]{--g:#0e0f22;--in:#090a18;--p0:#12142b;--s1:#161832;--s2:#20234a;--s3:#292d5c;--s4:#32376c;--s5:#3c417d;--ln:#4b5194;--dash:#6a70b0;--t2:#a5a9cf;--t1:#eceefc;--t1b:#d9dcf3;--ib:#3c417d;--it:#d0d3ee;--a1:#ffc145;--on1:#2b1d00;--a2:#ff7fa8;--on2:#33061a;--shd:#000000;--bad:#ff8a80}
 [data-theme="parchment"]{--g:#f3ede2;--in:#e9e1d3;--p0:#f8f3ea;--s1:#fbf7ef;--s2:#ffffff;--s3:#efe7d9;--s4:#e6ddcd;--s5:#dcd1be;--ln:#cdbfa8;--dash:#a8987f;--t2:#6e6455;--t1:#1f1a14;--t1b:#3a3228;--ib:#dcd1be;--it:#3a3228;--a1:#c8553d;--on1:#ffffff;--a2:#2f5d8a;--on2:#ffffff;--shd:#b8a688;--bad:#b3261e}
+/* plan 62: state and kind colours (RedesignTokens 5.3) */
+[data-theme]{--warn:#f2c14e;--bad:#ff8a80;--stale:#d8c9a3;--linked:#5fd4c6;--agent:#9fe0a8;--kind-video:#ff9a6e;--kind-image:#b8abff;--kind-voice:#ff9ad0;--on-kind-voice:#33061a;--kind-music:#d59bf6;--kind-sound:#7cc7f2}
+[data-theme="parchment"]{--warn:#845f0a;--bad:#b3261e;--stale:#746238;--linked:#0f6e78;--agent:#256a29;--kind-video:#b0461a;--kind-image:#5b4bc4;--kind-voice:#b8336f;--on-kind-voice:#ffffff;--kind-music:#8a3fc0;--kind-sound:#106ca1}
 .bm{--bA:var(--a1);--bB:var(--a2)}[data-theme="parchment"] .bm{--bA:var(--t1);--bB:var(--a1)}
 body{margin:0}
 *{box-sizing:border-box}
@@ -64,7 +67,7 @@ a{color:inherit;text-decoration:none}
 .pic{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.9)}.pic.pnb{border-color:transparent!important}
 </style>
 </helmet>
-<div class="pg" data-theme="{{theme}}">
+<div class="pg" data-theme="{{theme}}"><!-- redesign-62 --><section aria-label="Redesign" style="flex:1 1 100%;box-sizing:border-box;margin:20px 32px 0;padding:14px 20px;border-radius:22px 22px 22px 10px;background:var(--s1);box-shadow:inset 0 0 0 1.5px var(--a1);font:13px/18px Inter,system-ui,sans-serif;color:var(--t1)"><b style="font:700 16px/24px 'Bricolage Grotesque',Inter,sans-serif">Redesign · approved 2026-12-08</b> <span style="color:var(--t2)">· plan 62 · these After frames win where a frame below differs</span><ul style="margin:6px 0 0;padding-left:18px"><li style="margin:2px 0"><a href="RedesignPipelinesEntry.dc.html" style="color:var(--a2)">PipelinesEntry</a> P9 Welcome: Mac app and Self-host</li><li style="margin:2px 0"><a href="RedesignTokens.dc.html" style="color:var(--a2)">Tokens</a> 5.1–5.3 type roles, radii, sizes, state and kind colours (applied here)</li></ul></section>
 
 <header class="wrap" style="padding-top: 0">
 <nav aria-label="Site" class="top">

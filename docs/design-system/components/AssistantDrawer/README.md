@@ -22,3 +22,7 @@ The amber, coral and green values are literals in the code, not tokens. The cons
   checked by eye · why" in `t2`, no tint. The frame shows only on Doesn't match (owner, 2026-11-29). A press line
   names the menu item in its words ("Shot 2 › Fit › Fill"); a read-more line has a book in `t2`, "Read more ·
   <part>".
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignAssistantGlobal G1–G3, G7, G8, G10 and RedesignCreate S4–S6: Full screen / Float / Minimize; docked header "Sees: Create"; "Best next"; chats list with search and menu; Memory tabs with counts and inline edit (Memory itself lives in Settings › You); the model card is info only with "Change in Settings" (open point 9 (a)).

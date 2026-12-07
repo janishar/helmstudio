@@ -16,3 +16,7 @@ One host, mounted once in the shell; any screen opens either dialog with `openTa
   inspector, Create's Explain run).
 - Opened from Gallery, Create, Magic, Timeline and batch review (What went in only). Escape or × closes; one dialog
   opened from inside another sits on top.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignTakeDialogs G1–G18: take panel (title and meta; Use in › · Reuse settings · Add to timeline, the rest in ⋯; Made with / Lineage / Versions fold), Edit image (G8), Edit video and audio (G9), saved and failed (G10), full screen with "12 / 48" (G11), What went in (G12), Compare with Wipe and side by side (G13, shared by Upscale and Revoice), Rename and Save as look (G14; LoRAs toggle only when the take used LoRAs), Save as element (G15). Footers are the Modal `foot`.

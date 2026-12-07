@@ -1,12 +1,15 @@
-<!-- @dsCard group="Status" height=150 -->
+<!-- @dsCard group="Status" height=260 -->
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>EmptyState · preview</title></head>
 <body>
-<div class="hs-col">
-  <p class="hs-empty">Nothing here yet. What you make in Create lands here; you can also upload images or drop them here.</p>
-  <p class="hs-empty" style="padding:0">No takes match.</p>
-  <p role="status" style="margin:0;color:var(--t2)">Loading…</p>
+<div class="hs-row" style="align-items:flex-start;gap:24px">
+  <div class="hs-empty" style="padding:24px"><span>Nothing yet</span><button class="chip bevel" type="button">Upload</button></div>
+  <div class="hs-empty" style="padding:24px"><span>No sequences</span><button class="chip bevel" type="button">New sequence</button></div>
+  <div class="hs-empty" style="padding:24px"><span>No match</span><button class="ghost" type="button">Clear</button></div>
+</div>
+<div class="skg" style="padding:0 16px 16px;max-width:440px" role="status" aria-label="Loading">
+  <div><span class="sk pic"></span></div><div><span class="sk pic"></span></div><div><span class="sk pic"></span></div>
 </div>
 </body>
 </html>

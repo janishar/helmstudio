@@ -8,3 +8,9 @@ The rail on a phone (shell.tsx below 768px): one sideways bar across the top, no
 - Every tap target is at least 44px; sheets open from the bottom.
 
 The consumer provides the sections the person may see. Icons and tiles match the desktop Rail.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ.
+
+- The same items as the Rail (Settings, no Hub or System), labels 11px, the current one `s3`.

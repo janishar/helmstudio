@@ -10,3 +10,10 @@ Built:
 A music tile is a small cover with the disc peeking from the left; sound and voice tiles carry a 26px orb in `kind-sound` / `kind-voice`; the label stays mono "seed 31 · 2:10"; current is a 2px `a2` border. A run from a video (MMAudio, frame 5b) gives two tiles side by side: the video made with its sound (`tt pair`, its poster, "▶ with sound" in `mono` 11px) and the sound take's orb.
 
 The consumer provides the take, whether it is current, and the pick handler; the aria-label reads "Take, seed 42, 0:06, starred".
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ.
+
+- Same media look as TakeCard: "seed · length" sub-line, the kind dot, the same five states (RedesignCards 2.1, 2.2). Create's strip shows tiles as cards with a "4 / 14" counter (RedesignCreate S3).
+- A Magic block uses the same look on `s3` with a 3px kind edge (`kedge k-*`); dense by width (2.5): under 120px the title only, under 200px title and marks, wide adds "Done" and "5 s · 848×480". Tied, stale and failed keep their own rings (`linked`, `stale`, `bad`).

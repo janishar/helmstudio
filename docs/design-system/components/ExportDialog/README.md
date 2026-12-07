@@ -39,3 +39,7 @@ first): one screen at 1440 × 900, nothing scrolls.
   send at this revision, else sent first); while it gets it, the key's second line is "sending" or "baking 1/2".
 
 No right-click menu: nothing new to act on.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignTimelinePipelinesDeep TD1: one height in every state (no jump between plan, job and done). Magic's Export uses this dialog and its presets (MD15), keeping only "Sending the board · baking 1/2" and the inline bake error.

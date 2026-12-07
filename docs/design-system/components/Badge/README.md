@@ -13,3 +13,11 @@ Every status carries its word; colour alone never says it. The consumer provides
 - Made at on a Timeline clip (API 1.113, ClipFit frame 2): the same grey words under a V1 clip's title (`cmark` look: 10px mono, white on 45% black, 5px corners) for a take a workflow made at another size or fps ("1280 × 720 · 24 fps", without "made at" as on Magic); an upload or import never has it. Its tooltip "Made at 1280 × 720; fitted to the sequence".
 - Marks (`cmarks`, `cmark`, API 1.113, ClipFit frames 3 and 5): at a Timeline clip's or a Magic block's bottom right, the clip's own fit (a 10px `Scan` glyph and "Fill", "Fit width"…) and a fill's rate (a 10px `Gauge` glyph and "0.8×"); their tooltips "Fit: Fill (its own)", "Speed: 0.8× to fill".
 - Asset kind badge (Magic, `kb k-char` / `k-prop` / `k-place` / `k-free`): in the Assets row beside the handle, 10px/600, 5px corners, black text: Character `#f2a8ff`, Prop `#ffd27a`, Place `#9fe0a8`, Freeform `kind-freeform` (teal `#5fd4c6`, text `on-kind-freeform`; alpha.10, plan 52, Preproduction frame 11). The asset dialog's title shows the kind as a grey `mbg` ("Freeform").
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ.
+
+- Text is `text-micro` (11/14 500); nothing under 11px.
+- Kind badges use the kind tokens (`kind-video`, `kind-image`, `kind-voice` pink, `kind-music`, `kind-sound`) with their `on-kind-*` text; state badges `warn`, `bad`, `stale`, `linked`.
+- The Gallery corner badge holds the length and the stack count together: "8.0 s · ×3" (RedesignCards 2.3).

@@ -10,3 +10,7 @@ Create's composer (create.tsx, the form "Composer"): the prompt, its references,
 - Chip row, `space-chip-row` apart: + (add image, video or audio), @ (insert element), the quick chips (each a ChipPopup), the seeds stepper (n / 4), All settings, then the key at the end, bottom right even when the row wraps.
 
 The consumer provides the workflow's fields; the shown prompt, model and handles are example content. The two prompt lines show the field and how mentions are drawn behind it.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. Focus is the text-field look: inset 1.5px `a1` and a 4px glow (RedesignShell 3.4). Shape chips (16:9, 5 s) sit by Generate and are the same controls as the Inspector's Size and Length (open point 25).

@@ -9,3 +9,7 @@ The Timeline's tool row (timeline/tools.tsx, `tl-bar`) and its shortcuts sheet (
 - The sheet `tl-ks`: four columns 20px apart, each a `heading` then key rows: a 96px key column (`mono` 11/18 `kbd` on `s3`, `t1`) and the action at 13px.
 
 The consumer provides the current tool, the two toggles, the zoom text and the handlers. Names and keys are the app's.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignMagicTimeline S6–S9 and TimelinePipelinesDeep TD11: header with ↶ ↷, the tool row with Split, the I/O range chip, the shortcuts sheet on ? (shared with Magic, RedesignDialogs 4.7).

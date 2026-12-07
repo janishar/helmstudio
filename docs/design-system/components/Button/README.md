@@ -10,3 +10,21 @@ Every press in helmstudio is one of six kinds: the key, a chip, an action, a gho
 - **Text link** (`hs-link`): "All settings" under a chip's popup, 12px `t2`, underlined 3px below.
 
 The consumer provides the label (shortest words that say it, no repeated context), the disabled reason, and for icon buttons the accessible name. One key per screen; never two accents side by side.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ.
+
+Every press is one of five kinds, each with four states drawn on RedesignShell 3.2 (rest, hover, press, open = `aria-expanded="true"`):
+
+| Kind | Class | Rest | Hover | Press | Open |
+|---|---|---|---|---|---|
+| Primary (key) | `key`, `key sm` (40px) | `a1`, gloss, `shadow-key` | brighter, lifts 1px | sinks 2px, inner shadow | as press |
+| Chip | `chip bevel` | `s3`, pill, bevel | `s4` | `s5`, sinks 1px | `s5` with a 1px `ln` ring |
+| Ghost | `ghost` | transparent, `t2`, pill | `s3`, `t1` | `s4`, sinks 1px | `s4` |
+| Dashed | `dashed` | 1px dashed `dash`, `radius-field` | `s3` | `s4` | solid `ln` border |
+| Danger | `danger` | `bad` text on 12% `bad` over `s3`, pill | 20% | 28% | 28% with a 45% `bad` ring |
+
+- The 40px key (`size-key-sm`) is the dialog footer's and the PageHeader's primary; the 56px two-line key stays Generate's.
+- Every ad-hoc Delete button becomes `danger`; "Use in…" and "+ Add" become `dashed`; Cancel is `ghost`.
+- States ease over 120ms (reduced motion: none). Disabled: key 0.55, others 0.5, with the reason in a visible line or the label.

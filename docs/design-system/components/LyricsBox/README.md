@@ -9,3 +9,7 @@ The Lyrics box under Music's style prompt, with section tag chips that insert at
 - The text keeps 6 lines (126px) at the least and takes twice the style's share of the composer's free height (never its text's: owner, 2026-11-27), and scrolls; the tag colours scroll with it. The Expand button (the prompt's: 28px `s3` square, top right, shown while the words overflow or on focus) opens them in the big editor dialog, titled "Lyrics" (owner, 2026-11-27).
 
 The consumer provides the tags (from the model's `tags`), the text and the Instrumental state. Not every model has tags: no tags, no chips.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignCreateDeep CD3: the music composer's lyrics and tags.

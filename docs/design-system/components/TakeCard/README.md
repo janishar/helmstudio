@@ -43,3 +43,13 @@ What went in (alpha.10, plan 54; Gallery2 frame 8; classes `mw-h`, `mw-in`, `mw-
 - Hover rings the thumb in `a1`; a click opens the input full screen (MediaViewer, a cut one with its cell boxed).
 - No inputs: no Inputs row. The prompt stays three lines until clicked. The same row sits in a Magic block dialog's Model reads for a block with no take (StoryboardPanels frame 7).
 - Right-click on a take: What went in (ContextMenu) scrolls the panel to Made with.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ.
+
+- **One media look** (RedesignCards 2.1): title `text-ui` 600, sub-line `text-meta` "place · time" with short times ("Board 1 · 2h"); the kind as an 8px dot (`kdot k-*`).
+- **Corners** (2.3): top-left select tick, then star; top-right a mark ("Up", "Edit"); bottom-right one badge with length and stack count ("8.0 s · ×3"). Stack edges stay.
+- **States** (2.2): hover lifts 1px with `shadow-pop`; focus the 2px `a1` ring outside; selected an `a1` ring; off 45%; loading the shimmer; failed a `bad` ring and the word "Failed".
+- **⋯ on hover** (2.4): a 28px round ⋯ top-right opens the take menu. The card is a `<button>`, so the card and the ⋯ sit side by side in a wrapping div.
+- **Select mode** (Create S8): unpicked cards dim 15% only while selecting; a floating bar with the count; Delete leaves "Deleted 3 · Undo".

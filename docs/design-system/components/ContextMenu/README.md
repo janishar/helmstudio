@@ -40,3 +40,22 @@ A row can open a **seconds popover** beside the menu instead of a submenu (`seco
 - Download › (alpha.10 row 52, API 1.131; ContextMenus frame 24; lucide `Download`): an audio take's (voice, music, sound) download row opens a submenu, MP3 and WAV, every time: Gallery's Export file (menu and the detail pane's button, which opens the same two rows), Create's Download, a Magic take, a Timeline audio clip and a batch review take (`<id>.mp3`, `<id>.wav`, e.g. `take.download.mp3`). A conversion runs as a media job; its failure shows in the place's error line. Other takes keep one Download / Export file row.
 - Timeline clip, as built (alpha.10; ContextMenus frames 1 and 3, editor.tsx): a V1 shot: the take's offers, Replace with another take ›, Redo this shot, What went in, Compare with original, Use in ›, Re-render at W × H (made at another size), Re-render…, Upscale…; Mute sound, Detach sound, Revoice…, Turn off ⇧E; Fit ›, Speed ›; Split at playhead S, Mark clip as range X, Leave a gap ⇧Delete; Remove clip. An audio clip: Make shot, Replace with another take ›, Use in…, What went in, Save as voice…, Download ›, Move to track ›, Mute, Put sound back / Unlink, Turn off, Speed ›, the fades, the edit keys, Remove clip. Several clips: Replace with another take, Re-render…, Leave gaps, Deselect, Turn off; Remove N clips.
 - Saved layout (alpha.10 row 43, API 1.129, SheetSpec frame 9): a saved layout's chip in the asset dialog: Rename (the name dialog), then a separator, Delete (danger). Ids `layout.rename`, `layout.delete`.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ.
+
+From RedesignMenus 1.1–1.11 and RedesignTakeDialogs G7 (the order is 1.2's; 1.3 only says how "Use in ›" behaves):
+
+- **Group order** for every take, block and clip, built by one `takeMenu(t, place)`: 1 Open · Play · Full screen, 2 Run, 3 Take (What went in here), 4 Edit in time, 5 Links (Use in ›, Add to timeline ›), 6 Organise (Star, Rename, Save as… › element, look, pipeline; Download), 7 Turn off · Delete. A group a place has nothing for is left out.
+- **Width** fits its content, 180–320px (`size-menu-min` / `-max`); after a flip the tight corner points at the anchor.
+- **Right column**: a `meta` value first (mono 12 `t2`: "≈ 2 min · 109k", "62%"), then the key glyph (`kbd`).
+- **Tick slot** on the left of a row that can be checked.
+- **Submenus** open after 100ms on hover, close after 250ms; → or ↵ opens at once.
+- **Use in ›** is always a submenu: skeleton rows while it reads, then the rows that fit, or a greyed "Nothing fits".
+- **Greyed rows** stay readable (`t2`) and say why in the `why` tip on hover and on key focus ("The playhead is not on this clip").
+- **Level −3 dB ›** opens a slider popover (−60…+12, Reset) in place of Louder, Quieter and Reset level (1.8).
+- **The ⋯ owns its menu**: `aria-expanded` on the ⋯, a second click closes it, no flicker (1.9).
+- **Dropdowns** look like this menu: same radius, `shadow-menu`, 30px rows, the tick slot (1.10).
+- **New menus** (1.11): Looks tile (Use, Edit, Duplicate, Delete), Sequences row (Open, Rename, Duplicate, Export…, Delete), Batch run row (Open takes, Execution view, Pick…, Retry, Copy inputs), Workflows row (Open, Rename, Duplicate, Delete), "Add to timeline ›" (each sequence, New sequence). The own popovers in Providers and the Assistant's chat rows move onto this menu.
+- Verbs and glyphs as Content fundamentals: Download for a take (open point 6), Export… for a sequence, one Re-render… per menu.

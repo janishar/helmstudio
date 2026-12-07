@@ -56,3 +56,7 @@ as it is"); the result's sync line is the report's ("Timing exact · voice match
   facts line, a take whose `made_with.workflow_id` is `revoice`, `revoice-audio`, `echo-revoice` or
   `echo-revoice-audio`) and a Magic block's take (built in phase 2: the glyph alone in the block's head, titled
   "Revoiced", when its shown take's run has `revoice_of` or a revoice workflow); the Timeline toast leads with it too.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignTakeDialogs G16: 1040 × 760; the consent line stays one plain sentence that says the voice is cloned and you have the right to use it (open point 11 (a)).

@@ -10,3 +10,7 @@ A row of Edit folders (ModelFolders.dc.html frames 2 and 5, `components/models/f
 - Right-click: Move up, Move down, Use for downloads, Open in Finder (the Mac app, a folder on this Mac; greyed "In the Mac app" in a browser), then Remove…; greyed items say why ("Already first", "Downloads go here", "Not connected").
 
 Below the list: a mono path field, Browse… (the Mac app only) and Add; Cancel and Save. Admins only.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignModelsSystem M8, M9: a folder row in the popover and editor.

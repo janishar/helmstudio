@@ -8,3 +8,7 @@ A provider or model to pick on a settings page (`apage .pks` / `.pk`; assistant/
 - Note `bar2`: 16 / 6 corners, `s2`, 10/12px padding, 12/17, an icon then the words.
 
 The consumer provides the choices, which is picked and each one's state.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignHubFull H8–H10: providers edit, add, row menu (shared ContextMenu) and Test.

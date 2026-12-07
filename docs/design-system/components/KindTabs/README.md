@@ -11,3 +11,9 @@ Create's output kind tabs (create.tsx `MediaSwitch`): a column of tabs on the le
 - The five kinds, in this order: Image `#b8abff` image, Video `#ff9a6e` clapperboard, Voice `kind-voice` mic, Music a small black record (no glyph) with a `kind-music` glow, Sound `kind-sound` wave bars. Magic also has Storyboard `#e8d88a` pencil and Dialogue `kind-voice` two bubbles.
 
 Built: Image, Video, Voice, Music and Sound (Voice was Audio; Music and Sound joined in alpha.6). The consumer provides the kinds and which is selected.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ.
+
+- Kind tabs sit on the PageHeader line with the workflow ▾ (RedesignCreate S2), as a Seg with each kind's dot (`kind-*`).

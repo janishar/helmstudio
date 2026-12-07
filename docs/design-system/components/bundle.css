@@ -4897,3 +4897,119 @@ mark {
   font-size: 12px;
   color: var(--t2);
 }
+
+/* ===== plan 62 · Redesign (approved 2026-12-08; docs/mock/Redesign*.dc.html). Later rules win over the ones above. ===== */
+/* type roles (RedesignTokens 5.1) */
+.text-display { font: 700 22px/28px var(--font-display); }
+.text-title { font: 700 16px/24px var(--font-display); }
+.text-body { font: 400 14px/20px var(--font-sans); }
+.text-ui { font: 500 13px/18px var(--font-sans); }
+.text-meta { font: 400 12px/16px var(--font-sans); }
+.text-micro { font: 500 11px/14px var(--font-sans); }
+.icon-sm { width: 14px; height: 14px; } .icon { width: 16px; height: 16px; } .icon-lg { width: 18px; height: 18px; }
+/* motion (RedesignShell 3.7, open point 1 (a)): 120 ms on hover, press and selected; menus and popovers stay instant */
+.key, .chip, .ghost, .dashed, .danger, .seg button, .tab { transition: background-color 120ms ease, box-shadow 120ms ease, transform 120ms ease, filter 120ms ease, color 120ms ease; }
+@media (prefers-reduced-motion: reduce) { .key, .chip, .ghost, .dashed, .danger, .seg button, .tab { transition-duration: 0.01ms; } }
+/* Button kinds x states (RedesignShell 3.2): rest, hover, press (:active), open ([aria-expanded=true]) */
+.key.sm { height: 40px; padding: 0 16px; font-size: 14px; border-radius: 20px 20px 20px 8px; }
+.key:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
+.key:active:not(:disabled), .key[aria-expanded="true"] { filter: brightness(0.94); transform: translateY(2px); box-shadow: inset 0 2px 3px color-mix(in srgb, var(--shd) 30%, transparent), inset 0 -2px 0 color-mix(in srgb, var(--shd) 20%, transparent), 0 6px 12px -6px color-mix(in srgb, var(--shd) 70%, transparent); }
+.chip.bevel:hover:not(:disabled) { background: var(--s4); }
+.chip.bevel:active:not(:disabled) { background: var(--s5); transform: translateY(1px); box-shadow: inset 0 2px 3px color-mix(in srgb, var(--shd) 30%, transparent); }
+.chip[aria-expanded="true"] { background: var(--s5); box-shadow: inset 0 0 0 1px var(--ln); }
+.chip.sm { height: 28px; padding: 0 10px; font-size: 12px; }
+/* the inverted t1 chip is retired: a pressed filter is s5 with an ln line */
+.chip[aria-pressed="true"] { background: var(--s5); color: var(--t1); font-weight: 500; box-shadow: inset 0 0 0 1px var(--ln); }
+.ghost { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--t2); font-size: 13px; font-weight: 500; }
+.ghost:hover:not(:disabled) { background: var(--s3); color: var(--t1); }
+.ghost:active:not(:disabled), .ghost[aria-expanded="true"] { background: var(--s4); color: var(--t1); }
+.ghost:active:not(:disabled) { transform: translateY(1px); }
+.dashed { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px dashed var(--dash); border-radius: var(--radius-field); background: transparent; color: var(--t1); font-size: 13px; font-weight: 500; }
+.dashed:hover { background: var(--s3); }
+.dashed:active { background: var(--s4); transform: translateY(1px); }
+.dashed[aria-expanded="true"] { background: var(--s4); border-style: solid; border-color: var(--ln); }
+.danger { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 0; border-radius: var(--radius-pill); color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--s3)); font-size: 13px; font-weight: 500; }
+.danger:hover { background: color-mix(in srgb, var(--bad) 20%, var(--s3)); }
+.danger:active, .danger[aria-expanded="true"] { background: color-mix(in srgb, var(--bad) 28%, var(--s3)); }
+.danger:active { transform: translateY(1px); }
+.danger[aria-expanded="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 45%, transparent); }
+:is(.ghost, .dashed, .danger):disabled { opacity: 0.5; }
+/* Seg (RedesignShell 3.3): tabs and one-of choices; picked by aria-pressed or aria-selected */
+.seg button[aria-selected="true"] { background: var(--s5); color: var(--t1); }
+.opt[aria-pressed="true"], .opt[aria-selected="true"], .tile-pick[aria-pressed="true"] { border-color: var(--a1); box-shadow: 0 0 0 1px var(--a1); }
+/* focus (RedesignShell 3.4): text fields inset a1 line and glow; everything else the 2px a1 ring outside */
+:focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; }
+:is(.in, .sf, .hs-prompt, .composer, textarea):focus-within, :is(.in, textarea):focus-visible { outline: 0; box-shadow: inset 0 0 0 1.5px var(--a1), 0 0 0 4px color-mix(in srgb, var(--a1) 18%, transparent); }
+/* shared link (RedesignShell 3.6) and its target ring */
+.lk { color: var(--a2); font-weight: 500; text-decoration: none; cursor: pointer; }
+.lk:hover { filter: brightness(1.15); }
+.is-target { box-shadow: 0 0 0 2px var(--a1), 0 0 0 8px color-mix(in srgb, var(--a1) 16%, transparent); }
+/* PageHeader (RedesignShell 3.5): 60px on every page */
+.ph { display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 16px; border-radius: 20px 20px 20px 8px; background: var(--s1); }
+.ph h1, .ph h2 { margin: 0 6px 0 0; font: 700 22px/28px var(--font-display); white-space: nowrap; }
+.ph .seg { align-self: center; } .ph .seg button { height: 28px; }
+.ph > .grow { flex: 1 1 auto; }
+/* Rail (RedesignShell 3.1, RedesignHubSystem S1) */
+.dock[aria-current="page"] { background: var(--s3); color: var(--t1); font-weight: 600; }
+.dock.open { box-shadow: inset 0 0 0 1.5px var(--ln); }
+.dock { font-size: 11px; }
+.dock .badge { position: absolute; top: -6px; right: -8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--a1); color: var(--on1); font: 700 11px/16px var(--font-sans); text-align: center; box-shadow: 0 0 0 2px var(--s1); }
+.dock .wait { position: absolute; top: 2px; right: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--s1); }
+/* Modal footer (RedesignDialogs 4.1) */
+.hs-foot { display: flex; align-items: center; gap: 10px; margin: 16px -20px -20px; padding: 14px 20px; border-top: 1px solid var(--s5); background: var(--s2); }
+.hs-foot .stat { margin-right: auto; font: 400 12px/16px var(--font-mono); color: var(--t2); white-space: nowrap; }
+.hs-foot .ghost { height: 40px; border-radius: var(--radius-field); }
+/* Toast (RedesignDialogs 4.3): bottom centre of the main column, at most 2, hover holds; 6 s, 10 s with Undo */
+.hs-toast { position: relative; overflow: hidden; min-height: 48px; padding: 10px 8px 10px 12px; border-radius: 12px 12px 12px 6px; background: var(--s3); box-shadow: 0 18px 30px -10px color-mix(in srgb, var(--shd) 80%, transparent), inset 0 1px 0 rgba(255,255,255,.07); }
+.hs-toast .gl { width: 18px; height: 18px; flex: 0 0 18px; display: grid; place-items: center; border-radius: 50%; font-size: 11px; font-weight: 700; }
+.hs-toast .gl.ok { background: var(--a1); color: var(--on1); }
+.hs-toast .gl.bad { background: var(--bad); color: var(--g); }
+.hs-toast .gl.wk::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.hs-toast .tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hs-toast .tx i { font-style: normal; color: var(--t2); }
+.hs-toast .timer { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--t2); opacity: .6; }
+.hs-toasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; }
+/* EmptyState (RedesignDialogs 4.4): one line, one action */
+.hs-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; font-size: 14px; }
+/* loading and error (RedesignDialogs 4.5) */
+@keyframes hs-sh { 0% { background-position: -200px 0; } 100% { background-position: 260px 0; } }
+.sk { display: block; border-radius: 8px; background: linear-gradient(90deg, var(--s2) 0, var(--s3) 40%, var(--s2) 80%) var(--s2); background-size: 460px 100%; animation: hs-sh 1.4s linear infinite; }
+.skg { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; }
+.skg .sk.pic { aspect-ratio: 16/10; border-radius: 12px 12px 12px 5px; }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+.hs-error .gl { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--bad); color: var(--g); font-size: 11px; font-weight: 700; }
+/* right-click menu (RedesignMenus 1.1-1.10) */
+.cm { width: auto; min-width: 180px; max-width: 320px; }
+.cm.sub { width: auto; }
+.cm .mi .tick { order: -1; }
+.cm .mi .meta { flex: 0 0 auto; font: 400 12px/16px var(--font-mono); color: var(--t2); }
+.cm .mi[aria-disabled="true"] { opacity: 1; color: var(--t2); }
+.cm .why { position: absolute; z-index: 2; padding: 6px 10px; border-radius: 10px 10px 10px 4px; background: var(--s4); box-shadow: inset 0 0 0 1px var(--ln), var(--shadow-pop); font-size: 12px; line-height: 16px; color: var(--t1); white-space: nowrap; }
+.cm .mi.lvl { gap: 10px; } .cm .lvlpop input[type="range"] { width: 160px; }
+select.in, .dd { border-radius: var(--radius-field); }
+/* media cards (RedesignCards 2.1, 2.2): kind dot on a take card, 3px kind edge on blocks and clips; states */
+.kdot { width: 8px; height: 8px; border-radius: 50%; background: var(--k, var(--kind-video)); }
+.kedge { position: relative; overflow: hidden; background: var(--s3); }
+.kedge::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--k, var(--kind-video)); }
+.k-video { --k: var(--kind-video); } .k-image { --k: var(--kind-image); } .k-voice { --k: var(--kind-voice); } .k-music { --k: var(--kind-music); } .k-sound { --k: var(--kind-sound); }
+.card-st:hover { transform: translateY(-1px); box-shadow: var(--shadow-pop); }
+.card-st:focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; }
+.card-st[aria-selected="true"], .card-st.is-picked { box-shadow: 0 0 0 2px var(--a1); }
+.card-st.is-off { opacity: .45; }
+.card-st.is-failed { box-shadow: 0 0 0 1.5px var(--bad); }
+.card-st.is-stale { box-shadow: 0 0 0 1.5px var(--stale); }
+.card-st.is-tied { box-shadow: 0 0 0 2px var(--linked); }
+.card-more { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; opacity: 0; }
+:hover > .card-more, .card-more[aria-expanded="true"] { opacity: 1; }
+/* trim handles (RedesignCards 2.6) */
+.tl-clip .trim { position: absolute; top: 0; bottom: 0; width: 4px; background: var(--t1); opacity: 0; }
+.tl-clip:hover .trim { opacity: .7; } .tl-clip .trim.drag { opacity: 1; background: var(--a1); }
+/* PickerTile (RedesignCards 2.7, CreateDeep CD7-CD11) */
+.ptile { position: relative; display: flex; flex-direction: column; gap: 4px; width: 112px; padding: 0; border: 0; background: transparent; color: var(--t1); text-align: left; font: 500 13px/18px var(--font-sans); }
+.ptile .pic { aspect-ratio: 4/3; border-radius: var(--radius-field); background: var(--s3) center/cover; }
+.ptile small { font: 400 12px/16px var(--font-sans); color: var(--t2); }
+.ptile[aria-pressed="true"] .pic { box-shadow: 0 0 0 2px var(--a1); }
+.ptile .ok { position: absolute; top: 6px; left: 6px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--a1); color: var(--on1); font-size: 11px; font-weight: 700; }
+/* PickerShell (CreateDeep CD7-CD13) */
+.pshell { display: flex; flex-direction: column; width: min(92vw, 880px); max-height: 760px; }
+.pshell .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; overflow: auto; min-height: 0; }

@@ -11,3 +11,7 @@ The Gallery's filters (and the picker's): a one-of choice is a Segmented control
 - All batches' state chips (Pipelines, Search.dc.html frame 5) are FilterChips beside the SearchField, one pressed at a time: All, Running, Waiting for you, Paused, Done, Failed (Failed keeps the stopped ones too), 30px tall.
 
 The consumer provides the label and the pressed state; a filter that cannot apply now is disabled with a `title` saying why.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignTakeDialogs G1, G2: a short search, Kind ▾, Filter with a count and its popover, View ▾ (Group None / Similar / Name; Sort Newest / Oldest / Longest / Starred). Pressed filters are `s5` with an `ln` ring, never the inverted chip.

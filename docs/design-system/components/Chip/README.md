@@ -13,3 +13,11 @@ A chip is a short setting or action: 36px tall, 13px/500 text, `space-chip-x` si
 
 The consumer provides the value text, `aria-expanded` when it opens something, and an `aria-label` when it is icon only.
 - A key's estimate is its short suffix, not a loose label beside it: "Run board · ≈ 1:35" (the suffix in mono `t2` after a dot), the words in its tooltip ("About 1 min 35 s on mac, from your own recent runs of these models"); with no estimate, just "Run board".
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ.
+
+- Two heights only: 36 (`chip`) and 28 (`chip sm`, 12px text, 10px sides).
+- States as the Button table: hover `s4`, press `s5`, open (`aria-expanded`) `s5` with a 1px `ln` ring.
+- **The inverted chip is retired**: a pressed filter (`aria-pressed`) is `s5` with a 1px `ln` ring, never `t1` with `p0` text. Tabs are a Seg.

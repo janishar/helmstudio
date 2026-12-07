@@ -7,3 +7,7 @@ Create's settings drawer, the Inspector (create.tsx `#create-settings`): every s
 - On a window 960px and up it sits beside the composer and scrolls on its own; narrower it wraps under it.
 
 The consumer provides the groups and their fields. The fields shown are example content.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. The Inspector groups as Inputs, Shape, Quality (RedesignCreateDeep CD1).

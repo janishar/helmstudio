@@ -9,3 +9,7 @@ Setup steps on a settings page (`apage`; assistant/page.tsx, hub.tsx): numbered 
 - Summary `sum2`: 12/18px padding, 14 / 6 corners, `s1`, display 14px 700 with a 12px `t2` sans line after it.
 
 The consumer provides the steps, the state and its tone. Words are examples.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. Setup states for the Assistant model and plugins follow RedesignHubFull H1–H5, H12: a side panel with key states (Checking…, Couldn't read key + Retry, Ready).

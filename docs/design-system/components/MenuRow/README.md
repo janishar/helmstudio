@@ -7,3 +7,9 @@ A row in a picker popup (Run on, docs/mock/RunOn.dc.html, `mi`): a label over a 
 - Dim (`mi dim`): greyed but still pickable. Not selectable (`aria-disabled`): the label fades to 0.4, no hover, the reason stays readable.
 
 The consumer provides the label, sub-line and reason. The rows shown are from the RunOn board.
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ.
+
+- Same 30px rows, tick slot and `meta` column as ContextMenu; a picker row's reason shows in the `why` tip as well as `em`.

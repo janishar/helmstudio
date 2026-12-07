@@ -53,3 +53,7 @@ as web_service/app/globals.css); the steps, waiting and summary rows are Revoice
   720 × 1280" — each opening its numbers in its popup, so the dialog fits one screen at any count;
   while the upscales run the export's line says "upscaling 3 first". Magic's Export key does the same (its line
   "upscaling 3").
+
+## Redesign (plan 62)
+
+Approved 2026-12-08; wins over the lines above where they differ. RedesignTakeDialogs G17: no "Upscale … to W × H?" confirm (open point 12 (a)); the key reads "Upscale · ≈ 3 min" with Fits / Too big beside the sizes; Compare is TakeDialogs' shared one.

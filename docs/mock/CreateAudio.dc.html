@@ -27,6 +27,9 @@
 [data-theme="oxblood"]{--g:#170e10;--in:#0f0809;--p0:#1c1113;--s1:#221517;--s2:#301d20;--s3:#3c2529;--s4:#472d31;--s5:#54363a;--ln:#694549;--dash:#896266;--t2:#bfa8a6;--t1:#f6ecea;--t1b:#e6d8d6;--ib:#54363a;--it:#dccccb;--a1:#f6c177;--on1:#2b1a00;--a2:#ff7d96;--on2:#33060f;--shd:#000000;--bad:#ff8a80}
 [data-theme="indigo"]{--g:#0e0f22;--in:#090a18;--p0:#12142b;--s1:#161832;--s2:#20234a;--s3:#292d5c;--s4:#32376c;--s5:#3c417d;--ln:#4b5194;--dash:#6a70b0;--t2:#a5a9cf;--t1:#eceefc;--t1b:#d9dcf3;--ib:#3c417d;--it:#d0d3ee;--a1:#ffc145;--on1:#2b1d00;--a2:#ff7fa8;--on2:#33061a;--shd:#000000;--bad:#ff8a80}
 [data-theme="parchment"]{--g:#f3ede2;--in:#e9e1d3;--p0:#f8f3ea;--s1:#fbf7ef;--s2:#ffffff;--s3:#efe7d9;--s4:#e6ddcd;--s5:#dcd1be;--ln:#cdbfa8;--dash:#a8987f;--t2:#6e6455;--t1:#1f1a14;--t1b:#3a3228;--ib:#dcd1be;--it:#3a3228;--a1:#c8553d;--on1:#ffffff;--a2:#2f5d8a;--on2:#ffffff;--shd:#b8a688;--bad:#b3261e}
+/* plan 62: state and kind colours (RedesignTokens 5.3) */
+[data-theme]{--warn:#f2c14e;--bad:#ff8a80;--stale:#d8c9a3;--linked:#5fd4c6;--agent:#9fe0a8;--kind-video:#ff9a6e;--kind-image:#b8abff;--kind-voice:#ff9ad0;--on-kind-voice:#33061a;--kind-music:#d59bf6;--kind-sound:#7cc7f2}
+[data-theme="parchment"]{--warn:#845f0a;--bad:#b3261e;--stale:#746238;--linked:#0f6e78;--agent:#256a29;--kind-video:#b0461a;--kind-image:#5b4bc4;--kind-voice:#b8336f;--on-kind-voice:#ffffff;--kind-music:#8a3fc0;--kind-sound:#106ca1}
 body{margin:0}
 nav button{flex-direction:column!important;width:58px!important;height:54px!important;gap:3px;font-size:10px;font-weight:500}
 nav button::after{content:attr(aria-label)}
@@ -115,7 +118,7 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}
 /* take looks (owner, 2026-11-27): music is an album cover (CreateMusicSound 7b), sound and voice one orb (8c: sound sky, voice amber) */
 .cov,.o8{position:relative;overflow:hidden}
 .k8s{--k:#7cc7f2;--kd:#06202e}
-.k8v{--k:#f2b84b;--kd:#2a1c00}
+.k8v{--k:var(--kind-voice);--kd:var(--on-kind-voice)}
 :is(.take,.pk) i.cov{border:0}
 :is(.take,.pk) i.t8{border:0;isolation:isolate}
 :is(.take,.pk)[aria-pressed="true"] i:is(.cov,.t8){box-shadow:0 0 0 2px var(--a1)}
@@ -123,7 +126,7 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}
 :is(.take,.pk) i:is(.cov,.t8) em{position:absolute;left:8px;bottom:6px;font-style:normal;font-family:'JetBrains Mono',monospace;font-size:10px}
 :is(.take,.pk) i u.bmu{background:#d59bf6;color:#230a33}
 :is(.take,.pk) i u.bsn{background:#7cc7f2;color:#06202e}
-:is(.take,.pk) i u.bvo{background:#f2b84b;color:#2a1c00}
+:is(.take,.pk) i u.bvo{background:var(--kind-voice);color:var(--on-kind-voice)}
 .take i .pl{position:absolute;left:50%;top:50%;z-index:3;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:999px;background:var(--t1);color:var(--g);display:none;align-items:center;justify-content:center;box-shadow:0 6px 14px -4px rgba(0,0,0,.6)}
 .take:hover i .pl,.take.hv i .pl{display:flex}
 .cov .disc{position:absolute;right:-28px;top:50%;width:88px;height:88px;margin-top:-44px;border-radius:50%;background:radial-gradient(circle,var(--dl,#e9e2f0) 0 9px,#0d0b10 9px 10px,transparent 10px),repeating-radial-gradient(circle,#141018 0 2px,#262030 2px 3px);box-shadow:-6px 0 14px rgba(0,0,0,.45)}
@@ -165,14 +168,14 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}
 .hr-t{width:32px;height:32px;flex:0 0 32px;box-sizing:border-box;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#fff;background:var(--tile);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -4px 6px color-mix(in srgb,var(--shd) 35%,transparent),0 8px 14px -4px color-mix(in srgb,var(--shd) 70%,transparent);filter:saturate(.55) brightness(.8)}
 .hr-t svg{width:18px;height:18px;padding:0;box-shadow:none;background:none}
 .hr-i[aria-current] .hr-t,.hr-i[aria-expanded="true"] .hr-t,details[open]>.hr-i .hr-t{filter:none;outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
-.hr-i .dot{position:absolute;right:8px;top:4px;width:10px;height:10px;border-radius:50%;background:#f2c14e;box-shadow:0 0 0 2px var(--s1)}
+.hr-i .dot{position:absolute;right:8px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 2px var(--s1)}
 .hr-r{display:block;width:32px;height:1px;flex:0 0 auto;background:var(--s4)}
 .hr-foot{margin-top:auto}
 .hr-d{position:relative;flex:0 0 auto}
 .rail.hr .logo-dot{position:absolute;right:-3px;top:-3px;width:11px;height:11px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--s1);pointer-events:none}
 </style>
 </helmet>
-<div data-theme="{{theme}}" style="display: flex; flex-wrap: wrap; min-height: 960px; background: var(--g); color: var(--t1); font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<div data-theme="{{theme}}" style="display: flex; flex-wrap: wrap; min-height: 960px; background: var(--g); color: var(--t1); font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px"><!-- redesign-62 --><section aria-label="Redesign" style="flex:1 1 100%;box-sizing:border-box;margin:20px 32px 0;padding:14px 20px;border-radius:22px 22px 22px 10px;background:var(--s1);box-shadow:inset 0 0 0 1.5px var(--a1);font:13px/18px Inter,system-ui,sans-serif;color:var(--t1)"><b style="font:700 16px/24px 'Bricolage Grotesque',Inter,sans-serif">Redesign · approved 2026-12-08</b> <span style="color:var(--t2)">· plan 62 · these After frames win where a frame below differs</span><ul style="margin:6px 0 0;padding-left:18px"><li style="margin:2px 0"><a href="RedesignCreate.dc.html" style="color:var(--a2)">Create</a> S3 status and Generate</li><li style="margin:2px 0"><a href="RedesignCreateDeep.dc.html" style="color:var(--a2)">CreateDeep</a> CD2 · CD4 voice modes</li><li style="margin:2px 0"><a href="RedesignTokens.dc.html" style="color:var(--a2)">Tokens</a> 5.1–5.3 type roles, radii, sizes, state and kind colours (applied here)</li></ul></section>
 
 <div class="rail hr">
 <div class="rail-logo"><a class="brand" href="#" aria-label="helmstudio, home (Create)" title="helmstudio"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M8 16C8 12.4 10.4 10.6 13.3 10.6S18.4 12.6 18.4 16V21" style="fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round"/><path d="M8 7V21" style="stroke:currentColor;stroke-width:3.2;stroke-linecap:round"/><path d="M5.3 1.6H10.7A.9.9 0 0 1 11.6 2.5V5L8 8.4L4.4 5V2.5A.9.9 0 0 1 5.3 1.6Z" style="fill:currentColor"/></svg></a></div>
