@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Redesign · Dialogs, toasts, states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Bricolage+Grotesque:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* themes */
+[data-theme="forest"]{--g:#0e1512;--in:#090e0c;--p0:#131c17;--s1:#16201b;--s2:#1e2a24;--s3:#26342d;--s4:#2c3b33;--s5:#32433a;--ln:#3d5146;--dash:#5a7265;--t2:#a9b8ab;--t1:#f0f2e8;--t1b:#dfe5d8;--ib:#354a3f;--it:#cfdacb;--a1:#b9e37a;--on1:#17200a;--a2:#ff8552;--on2:#2b0c02;--shd:#000000;--bad:#ff8a80}
+[data-theme="ocean"]{--g:#0c1320;--in:#080d17;--p0:#101a2a;--s1:#131d2e;--s2:#1c2940;--s3:#24344f;--s4:#2b3d5c;--s5:#33486b;--ln:#40587f;--dash:#5e779e;--t2:#9fb0c6;--t1:#eaf0f7;--t1b:#d6dfeb;--ib:#33486b;--it:#cdd8e6;--a1:#ff8a6b;--on1:#2b0d05;--a2:#7cc7f2;--on2:#06202e;--shd:#000000;--bad:#ff8a80}
+[data-theme="aubergine"]{--g:#15101a;--in:#0f0b13;--p0:#1a1421;--s1:#1f1826;--s2:#2b2135;--s3:#352a41;--s4:#3f324d;--s5:#4a3b5a;--ln:#5c4a6e;--dash:#7a678c;--t2:#b3a6b8;--t1:#f3ecf2;--t1b:#e2d8e3;--ib:#4a3b5a;--it:#d9cedc;--a1:#ffb36b;--on1:#2b1500;--a2:#d59bf6;--on2:#230a33;--shd:#000000;--bad:#ff8a80}
+[data-theme="espresso"]{--g:#17110d;--in:#0f0b08;--p0:#1c1510;--s1:#211914;--s2:#2e231c;--s3:#3a2d24;--s4:#45362b;--s5:#514033;--ln:#655141;--dash:#84705e;--t2:#b8a896;--t1:#f5ece0;--t1b:#e5d9c9;--ib:#514033;--it:#dccfbd;--a1:#f2b84b;--on1:#2a1c00;--a2:#ff8552;--on2:#2b0c02;--shd:#000000;--bad:#ff8a80}
+[data-theme="oxblood"]{--g:#170e10;--in:#0f0809;--p0:#1c1113;--s1:#221517;--s2:#301d20;--s3:#3c2529;--s4:#472d31;--s5:#54363a;--ln:#694549;--dash:#896266;--t2:#bfa8a6;--t1:#f6ecea;--t1b:#e6d8d6;--ib:#54363a;--it:#dccccb;--a1:#f6c177;--on1:#2b1a00;--a2:#ff7d96;--on2:#33060f;--shd:#000000;--bad:#ff8a80}
+[data-theme="indigo"]{--g:#0e0f22;--in:#090a18;--p0:#12142b;--s1:#161832;--s2:#20234a;--s3:#292d5c;--s4:#32376c;--s5:#3c417d;--ln:#4b5194;--dash:#6a70b0;--t2:#a5a9cf;--t1:#eceefc;--t1b:#d9dcf3;--ib:#3c417d;--it:#d0d3ee;--a1:#ffc145;--on1:#2b1d00;--a2:#ff7fa8;--on2:#33061a;--shd:#000000;--bad:#ff8a80}
+[data-theme="parchment"]{--g:#f3ede2;--in:#e9e1d3;--p0:#f8f3ea;--s1:#fbf7ef;--s2:#ffffff;--s3:#efe7d9;--s4:#e6ddcd;--s5:#dcd1be;--ln:#cdbfa8;--dash:#a8987f;--t2:#6e6455;--t1:#1f1a14;--t1b:#3a3228;--ib:#dcd1be;--it:#3a3228;--a1:#c8553d;--on1:#ffffff;--a2:#2f5d8a;--on2:#ffffff;--shd:#b8a688;--bad:#b3261e}
+</style>
+<style>
+body{margin:0}
+*{text-transform:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+.cmb{flex:1 1 100%;box-sizing:border-box;padding:28px 32px 56px;display:flex;flex-direction:column;gap:56px}
+.top{display:flex;align-items:center;gap:16px}
+.top h1{margin:0;white-space:nowrap;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:26px;font-weight:700}
+.top select{height:32px;padding:0 8px;border-radius:9px;border:0;background:var(--s4);color:var(--t1);font:inherit;font-size:12px}
+.note{font-size:12px;color:var(--t2);margin:0}
+.frame{display:flex;flex-direction:column;gap:14px;min-width:0}
+.fh{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:20px;font-weight:700;display:flex;align-items:center;gap:10px}
+.fn{display:inline-grid;place-items:center;min-width:28px;padding:0 6px;box-sizing:border-box;height:28px;border-radius:9px 9px 9px 4px;background:var(--s4);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.sc{margin:0;display:flex;flex-direction:column;gap:8px}
+.sc figcaption{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+.sc figcaption.bf{color:var(--bad)}
+.sc figcaption.af{color:var(--a1)}
+.st{position:relative;border-radius:22px 22px 22px 10px;background:var(--p0);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);overflow:hidden}
+.mono{font-family:'JetBrains Mono',monospace}
+.t2{color:var(--t2)}
+/* call-outs */
+.call{position:absolute;z-index:25;font-size:11px;line-height:14px;color:var(--a1);white-space:nowrap}
+.dim{position:absolute;z-index:25;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--a2)}
+/* the modal (pop) */
+.dlg{position:relative;box-sizing:border-box;display:flex;flex-direction:column;background:var(--s2);border-radius:18px 18px 18px 8px;box-shadow:0 24px 40px -12px color-mix(in srgb,var(--shd) 80%,transparent),inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden;text-align:left}
+.dh{display:flex;align-items:center;gap:10px;height:28px;padding:20px 20px 0;flex:0 0 auto}
+.dh h3{margin:0;flex:1;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:16px;line-height:24px;font-weight:700}
+.db{flex:1 1 auto;min-height:0;padding:16px 20px;display:flex;flex-direction:column;gap:14px}
+.df{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:14px 20px;border-top:1px solid var(--s5);background:var(--s2)}
+.df .stat{margin-right:auto;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t2);white-space:nowrap}
+.ib{width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:var(--t2);padding:0}
+.ib.on{background:var(--s3);color:var(--t1)}
+.ib svg{width:16px;height:16px}
+.ghost{height:36px;padding:0 14px;border:0;border-radius:10px;background:transparent;color:var(--t2);font-size:13px;font-weight:500}
+.df .ghost{height:40px}
+.ghost.hov{background:var(--s3);color:var(--t1)}
+.key{height:40px;padding:0 18px;border:0;border-radius:20px 20px 20px 8px;background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%),var(--a1);color:var(--on1);font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:14px;font-weight:700;letter-spacing:.04em;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -5px 0 rgba(0,0,0,.25),0 14px 26px -8px color-mix(in srgb,var(--shd) 75%,transparent)}
+.key.v{background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%),var(--a2);color:var(--on2)}
+.chip{height:36px;padding:0 12px;border:0;border-radius:10px;background:var(--s4);font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 color-mix(in srgb,var(--shd) 28%,transparent)}
+.chip.sm{height:28px;padding:0 10px;font-size:12px;background:var(--s4)}
+.chip .cv{color:var(--t2)}
+.lbl{font-size:12px;color:var(--t2)}
+.fld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.in{height:38px;box-sizing:border-box;padding:0 12px;border-radius:10px;background:var(--s4);display:flex;align-items:center;font-size:13px;white-space:nowrap;overflow:hidden}
+.in.sel::after{content:"▾";margin-left:auto;color:var(--t2);font-size:11px}
+.ta{box-sizing:border-box;padding:10px 12px;border-radius:10px;background:var(--in);font-family:'JetBrains Mono',monospace;font-size:12px;line-height:20px;overflow:hidden}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:3px;border-radius:10px;background:var(--s1)}
+.seg span{height:30px;display:grid;place-items:center;border-radius:8px;font-size:13px;font-weight:500;color:var(--t2)}
+.seg span.on{background:var(--s5);color:var(--t1)}
+.h4{margin:0;font-size:13px;font-weight:600}
+/* scaled screens (New batch) */
+.scale{position:relative;overflow:hidden}
+.scale>.inner{position:absolute;left:0;top:0;transform-origin:0 0}
+.fold{position:absolute;left:-40px;right:-40px;border-top:2px dashed var(--a2);z-index:30}
+.fold b{position:absolute;right:44px;top:-22px;font-family:'JetBrains Mono',monospace;font-size:16px;color:var(--a2)}
+.past{position:absolute;left:0;right:0;bottom:0;z-index:20;background:color-mix(in srgb,var(--p0) 62%,transparent)}
+.sbar{position:absolute;right:4px;width:6px;border-radius:3px;background:var(--ln);z-index:21}
+/* toast */
+.toast{position:relative;box-sizing:border-box;width:420px;min-height:48px;padding:10px 8px 10px 12px;border-radius:12px 12px 12px 6px;background:var(--s3);box-shadow:0 18px 30px -10px color-mix(in srgb,var(--shd) 80%,transparent),inset 0 1px 0 rgba(255,255,255,.07);display:flex;align-items:center;gap:10px;font-size:13px;overflow:hidden}
+.toast .gl{width:18px;height:18px;flex:0 0 18px;display:grid;place-items:center;border-radius:50%;font-size:11px;font-weight:700}
+.gl.ok{background:var(--a1);color:var(--on1)}
+.gl.bad{background:var(--bad);color:var(--g)}
+.gl.wk{background:transparent}
+.gl.wk::before{content:"";width:8px;height:8px;border-radius:50%;background:#f2c14e}
+.toast .tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast .tx i{font-style:normal;color:var(--t2)}
+.toast .timer{position:absolute;left:0;bottom:0;height:2px;background:var(--t2);opacity:.6}
+.toast.old{width:420px;border-radius:12px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);padding:10px 12px}
+.scr{position:absolute;inset:0;background:var(--g)}
+.scr .ghostgrid{position:absolute;left:24px;right:24px;top:24px;display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.scr .ghostgrid span{aspect-ratio:16/10;border-radius:12px 12px 12px 5px;background:var(--s2);background-size:cover;background-position:center}
+/* empty states */
+.empty{position:relative;box-sizing:border-box;width:176px;height:170px;border-radius:22px 22px 22px 10px;background:var(--p0);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
+.empty p{margin:0;font-size:14px;color:var(--t2)}
+.empty .eh{position:absolute;left:14px;top:12px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+.empty .old{max-width:150px;font-size:12px;line-height:17px}
+/* skeleton */
+@keyframes sh{0%{background-position:-200px 0}100%{background-position:260px 0}}
+.sk{display:block;border-radius:8px;background:linear-gradient(90deg,var(--s2) 0,var(--s3) 40%,var(--s2) 80%) var(--s2);background-size:460px 100%;animation:sh 1.4s linear infinite}
+.skg{display:grid;grid-template-columns:repeat(3,128px);gap:12px}
+.skc{display:flex;flex-direction:column;gap:6px}
+.skc .sk:first-child{aspect-ratio:16/10;border-radius:12px 12px 12px 5px}
+.err{box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--s2);font-size:13px;color:var(--bad)}
+.err .chip{color:var(--t1)}
+/* menu (shared .cm) */
+.cm{position:relative;width:220px;box-sizing:border-box;padding:6px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px color-mix(in srgb,var(--shd) 85%,transparent),0 6px 14px -6px color-mix(in srgb,var(--shd) 70%,transparent);display:flex;flex-direction:column;gap:1px;text-align:left}
+.cm .hd{padding:5px 10px 4px;font-size:12px;font-weight:600;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm .sep{display:block;height:1px;margin:4px 6px;background:var(--s5)}
+.mi{display:flex;align-items:center;gap:9px;height:30px;padding:0 8px 0 9px;border:0;border-radius:9px;background:transparent;font-size:13px;line-height:16px;color:var(--t1);text-align:left;white-space:nowrap;cursor:default}
+.mi .lb{flex:1 1 auto;min-width:0}
+.mi kbd{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2)}
+.mi .chev{font-size:15px;color:var(--t2)}
+.mi.on{background:var(--s4)}
+.mi[aria-disabled="true"]{color:var(--t2);opacity:.55}
+.mi.danger{color:var(--bad)}
+/* side panel */
+.side{box-sizing:border-box;width:320px;padding:16px 18px 24px;border-radius:22px 22px 22px 10px;background:var(--p0);display:flex;flex-direction:column;gap:20px}
+.side h4{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:16px;font-weight:700}
+.side p{margin:0;font-size:13px;line-height:19px;color:var(--t2)}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.facts div{padding:10px 12px;border-radius:12px 12px 12px 5px;background:var(--s2);display:flex;flex-direction:column;gap:2px}
+.facts small{font-size:11px;color:var(--t2)}
+.facts b{font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:500}
+/* shortcuts sheet */
+.ks{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 28px}
+.kg{display:flex;flex-direction:column;gap:2px}
+.kg h5{margin:0 0 4px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+.kr{display:flex;align-items:center;justify-content:space-between;height:28px;font-size:13px}
+.k{display:inline-flex;gap:3px}
+.k kbd{min-width:22px;height:22px;box-sizing:border-box;padding:0 6px;display:inline-grid;place-items:center;border-radius:6px;background:var(--s4);font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t1);box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--shd) 40%,transparent)}
+</style>
+</helmet>
+<div data-theme="{{theme}}" style="display: flex; flex-wrap: wrap; min-height: 960px; background: var(--g); color: var(--t1); font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<div class="cmb"><div class="top"><h1>Dialogs, toasts, states</h1><span class="note">Redesign board 4 · changes design system Modal and Toast</span><span style="flex-grow:1"></span><label class="note" for="theme">Theme</label><select id="theme" value="{{theme}}" onChange="{{setTheme}}"><option value="forest">Forest ink</option><option value="ocean">Deep ocean</option><option value="aubergine">Aubergine dusk</option><option value="espresso">Espresso</option><option value="oxblood">Oxblood</option><option value="indigo">Indigo night</option><option value="parchment">Parchment (light)</option></select></div>
+
+<section class="frame" aria-label="4.1 Modal footer"><h2 class="fh"><span class="fn">4.1</span>Modal footer</h2><p class="note">Changes design system Modal.</p><div class="row">
+<figure class="sc"><figcaption class="bf">BEFORE</figcaption><div class="st" style="width:420px;height:470px;display:flex;flex-direction:column;gap:16px;padding:18px;box-sizing:border-box">
+<div class="dlg" style="width:384px"><div class="df" style="border:0"><span class="stat">0 rows = 0 runs</span><span style="flex:1"></span><button class="chip">Cancel</button><button class="key" style="height:40px">Submit</button></div></div>
+<div class="dlg" style="width:384px"><div class="df" style="border:0"><span class="stat">0 chosen · up to 8 in all</span><span style="flex:1"></span><button class="chip">Cancel</button><button class="key" style="height:36px;border-radius:999px;white-space:nowrap">Use none</button></div></div>
+<div class="dlg" style="width:384px"><div class="df" style="border:0;flex-direction:column;align-items:stretch"><button class="key">Save</button><button class="chip" style="justify-content:center">Cancel</button></div></div>
+<div class="dlg" style="width:384px"><div class="df" style="border:0"><button class="key" style="height:36px;border-radius:10px">Create</button><button class="chip">Close</button></div></div>
+<div class="dlg" style="width:384px"><div class="dh" style="padding:14px 20px"><button class="ib on" style="width:32px;height:32px;flex-basis:32px" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7M19 12H5"/></svg></button><h3>Fit</h3><button class="ib" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></div>
+</div></figure>
+<figure class="sc"><figcaption class="af">AFTER</figcaption><div class="st" style="width:476px;height:404px;padding:18px;box-sizing:border-box">
+<div class="dlg" style="width:440px"><div class="dh"><button class="ib on" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7M19 12H5"/></svg></button><h3>New sequence</h3><button class="ib" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="db"><div class="fld"><span class="lbl">Name</span><span class="in">Fox chase</span></div><div style="display:flex;gap:8px"><span class="chip">1920 × 1080</span><span class="chip">24 fps</span><span class="chip">Fit <span class="cv">Fill</span></span></div></div>
+<div class="df"><span class="stat">16:9 · 24 fps</span><button class="ghost">Cancel</button><button class="key">Create</button></div></div>
+</div></figure>
+</div></section>
+
+<section class="frame" aria-label="4.2 New batch"><h2 class="fh"><span class="fn">4.2</span>New batch</h2><p class="note">1440 × 900 · 70%. Changes Pipelines board.</p><div class="row">
+<figure class="sc"><figcaption class="bf">BEFORE</figcaption><div class="st scale" style="width:658px;height:760px"><div class="inner" style="transform:scale(.7);left:7px;top:10px">
+<div class="dlg" style="width:920px"><div class="dh"><h3>New batch</h3><button class="ib" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="db">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px"><div class="fld"><span class="lbl">Workflow</span><span class="in sel">LTX-2.5 · text to video</span></div><div class="fld"><span class="lbl">Title</span><span class="in">Dusk variations</span></div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+<div style="display:flex;flex-direction:column;gap:12px"><p class="h4">Rows</p><div class="seg"><span class="on">Lines</span><span>CSV table</span><span>Grid</span></div><div class="fld"><span class="lbl">One value per line for</span><span class="in sel">Prompt</span></div><div style="display:flex;font-size:12px;color:var(--t2)"><span>Lines</span><span style="flex:1"></span><span class="mono">12 rows</span></div><div class="ta" style="height:400px">A fox at dusk, snow falling<br>A fox at dawn, mist<br>A fox in a birch wood<br>A fox on a salt flat<br>A fox by a lighthouse<br>A fox in neon rain<br>A fox on a train roof<br>A fox under a bridge<br>A fox in tall grass<br>A fox at the shore<br>A fox on a rooftop<br>A fox in a canyon</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div class="fld"><span class="lbl">Seeds per row</span><span class="in">1</span></div><div class="fld"><span class="lbl">First seed</span><span class="in t2">Random</span></div></div></div>
+<div style="display:flex;flex-direction:column;gap:12px"><p class="h4">Every row</p><div style="display:flex;gap:8px"><span class="chip">Looks</span><span class="chip">Elements</span><span class="chip">LoRAs</span></div><div style="display:flex;align-items:center;font-size:13px"><p class="h4">References</p><span style="flex:1"></span><span class="t2 mono" style="font-size:12px">0 / 10</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><span class="chip" style="justify-content:center">Add from gallery</span><span class="chip" style="justify-content:center">Upload</span></div><div class="ta" style="height:120px;background:var(--s4);font-family:Inter">Negative: blur, text</div><div class="fld"><span class="lbl">Length</span><span class="in">5 s</span></div><div class="fld"><span class="lbl">Size</span><span class="in sel">1280 × 704</span></div><div class="fld"><span class="lbl">Steps</span><span class="in">8</span></div><div class="fld"><span class="lbl">Guidance</span><span class="in">3.0</span></div></div>
+</div>
+<div style="padding:12px 14px;border-radius:12px;background:var(--s3);font-size:13px"><p class="h4">What leaves the machine</p><p class="t2" style="margin:4px 0 0">Nothing</p><p class="t2" style="margin:2px 0 0">LTX-2.5 · this Mac</p></div>
+</div>
+<div class="df" style="border:0"><span class="stat">12 rows = 12 runs · ≈ 6:20</span><span style="flex:1"></span><button class="chip">Cancel</button><button class="key v">Submit</button></div></div>
+<div class="fold" style="top:880px"><b>900</b></div><div class="past" style="top:880px"></div><div class="sbar" style="top:40px;height:560px"></div>
+</div></div></figure>
+<figure class="sc"><figcaption class="af">AFTER</figcaption><div class="st scale" style="width:658px;height:760px"><div class="inner" style="transform:scale(.7);left:7px;top:10px">
+<div class="dlg" style="width:920px;height:860px"><div class="dh"><h3>New batch</h3><button class="ib" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="db">
+<div style="display:grid;grid-template-columns:1.25fr 1fr;gap:20px"><div class="fld"><span class="lbl">Workflow</span><span class="in sel">LTX-2.5 · text to video</span></div><div class="fld"><span class="lbl">Title</span><span class="in">Dusk variations</span></div></div>
+<div style="flex:1;min-height:0;display:grid;grid-template-columns:1.25fr 1fr;gap:20px">
+<div style="display:flex;flex-direction:column;gap:12px;min-height:0"><div style="display:flex;align-items:center;gap:10px"><p class="h4">Rows</p><span style="flex:1"></span><span class="chip sm">Prompt</span><span class="chip sm">Seeds 1</span></div><div class="seg"><span class="on">Lines</span><span>CSV table</span><span>Grid</span></div><div class="ta" style="flex:1;position:relative;padding-right:22px">A fox at dusk, snow falling<br>A fox at dawn, mist<br>A fox in a birch wood<br>A fox on a salt flat<br>A fox by a lighthouse<br>A fox in neon rain<br>A fox on a train roof<br>A fox under a bridge<br>A fox in tall grass<br>A fox at the shore<br>A fox on a rooftop<br>A fox in a canyon<br>A fox on a frozen lake<br>A fox in a ruined barn<br>A fox at a fence<br>A fox by a campfire<br>A fox in fog<br>A fox in a field of wheat<br>A fox at night, stars<br>A fox under the moon<span class="sbar" style="top:8px;height:240px"></span></div></div>
+<div style="display:flex;flex-direction:column;gap:12px"><p class="h4" style="line-height:28px">Every row</p><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="chip">Looks</span><span class="chip">Elements</span><span class="chip">LoRAs</span></div><div style="display:flex;align-items:center;font-size:13px"><p class="h4">References</p><span style="flex:1"></span><span class="t2 mono" style="font-size:12px">0 / 10</span></div><div style="display:flex;gap:8px"><span class="chip">Add from gallery</span><span class="chip">Upload</span></div><div class="ta" style="height:96px;background:var(--s4);font-family:Inter">Negative: blur, text</div><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="chip">5 s</span><span class="chip">1280 × 704</span><span class="chip">Steps <span class="cv">8</span></span><span class="chip">Guidance <span class="cv">3.0</span></span></div></div>
+</div>
+</div>
+<div class="df"><span class="stat">12 rows = 12 runs · ≈ 6:20</span><span class="chip sm">Local only</span><span style="flex:1"></span><button class="ghost">Cancel</button><button class="key v">Submit</button></div></div>
+<div class="fold" style="top:880px"><b>900</b></div>
+</div></div></figure>
+</div></section>
+
+<section class="frame" aria-label="4.3 Toast"><h2 class="fh"><span class="fn">4.3</span>Toast</h2><p class="note">Changes design system Toast.</p><div class="row">
+<figure class="sc"><figcaption class="bf">BEFORE</figcaption><div class="st" style="width:460px;height:300px;padding:20px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px">
+<div class="toast old">Saved as a new take · Fox at dusk<span style="flex:1"></span><button class="chip sm">Undo</button></div>
+<div class="toast old" style="background:var(--s2);width:260px">Exported · re-encode</div>
+<div class="toast old" style="background:var(--s4);border-radius:20px;width:300px"><span class="gl ok">✓</span>Copied</div>
+<div class="toast old" style="width:420px;color:var(--bad)">Couldn't export. The runner stopped answering.</div>
+</div></figure>
+<figure class="sc"><figcaption class="af">AFTER</figcaption><div class="st" style="width:480px;height:300px;padding:20px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px">
+<div class="toast"><span class="gl ok">✓</span><span class="tx">Deleted <i>· Noir</i></span><button class="chip sm">Undo</button><button class="ib" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button><span class="timer" style="width:62%"></span></div>
+<div class="toast"><span class="gl ok">✓</span><span class="tx">Exported <i>· re-encode</i></span><button class="chip sm">Open</button><button class="chip sm">Show</button><button class="ib" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button><span class="timer" style="width:100%"></span></div>
+<div class="toast"><span class="gl wk"></span><span class="tx">Exporting… <i>· 1/2</i></span><button class="ib" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="toast"><span class="gl bad">!</span><span class="tx">Runner offline</span><button class="chip sm">Retry</button><button class="ib" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+</div></figure>
+<figure class="sc"><figcaption>TIMING · STACK</figcaption><div class="st" style="width:380px;height:300px"><div class="scr"><div class="ghostgrid"><span style="background-image:url(img/fox-dusk-42.jpg)"></span><span style="background-image:url(img/fox-dusk-43.jpg)"></span><span style="background-image:url(img/fox-dusk-44.jpg)"></span><span style="background-image:url(img/fox-dusk-45.jpg)"></span><span style="background-image:url(img/birches.jpg)"></span></div>
+<div style="position:absolute;left:50%;bottom:20px;transform:translateX(-50%) scale(.72);transform-origin:50% 100%;display:flex;flex-direction:column;gap:8px"><div class="toast" style="width:420px"><span class="gl ok">✓</span><span class="tx">Starred <i>· 3 takes</i></span><button class="chip sm">Undo</button><button class="ib" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button><span class="timer" style="width:30%"></span></div><div class="toast" style="width:420px;outline:2px solid var(--a1);outline-offset:2px"><span class="gl ok">✓</span><span class="tx">Deleted <i>· Noir</i></span><button class="chip sm">Undo</button><button class="ib" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button><span class="timer" style="width:62%"></span></div></div></div>
+<span class="call" style="left:24px;top:84px;line-height:18px">6 s · hover holds<br>max 2 · bottom centre</span></div></figure>
+</div></section>
+
+<section class="frame" aria-label="4.4 Empty states"><h2 class="fh"><span class="fn">4.4</span>Empty states</h2><p class="note">Changes design system EmptyState: one action.</p><div class="row" style="gap:16px;flex-wrap:nowrap">
+<figure class="sc"><figcaption class="bf">BEFORE</figcaption><div style="display:flex;flex-direction:column;gap:12px"><div class="empty"><span class="eh">GALLERY</span><p class="old" style="margin-top:16px">Nothing yet</p><button class="chip">Upload</button></div><div class="empty"><span class="eh">PIPELINES · BATCHES</span><p class="old" style="margin-top:16px">No batches yet. New batch runs a workflow or a pipeline once per row of inputs.</p></div><div class="empty"><span class="eh">MAGIC · LANE</span><p class="old" style="margin-top:16px">Empty · click to add</p></div><div class="empty"><span class="eh">ELEMENTS</span><p class="old" style="margin-top:16px">No elements yet: make one from Elements.</p></div></div></figure>
+<figure class="sc"><figcaption class="af">AFTER</figcaption><div style="display:flex;gap:16px;flex-wrap:wrap">
+<div class="empty"><span class="eh">GALLERY</span><p>Nothing yet</p><button class="chip">Upload</button></div>
+<div class="empty"><span class="eh">SEQUENCES</span><p>No sequences</p><button class="chip">New sequence</button></div>
+<div class="empty"><span class="eh">MAGIC</span><p>No boards</p><button class="chip">New board</button></div>
+<div class="empty"><span class="eh">BATCHES</span><p>No batches</p><button class="chip">New batch</button></div>
+<div class="empty"><span class="eh">LOOKS</span><p>No looks</p><button class="chip">New look</button></div>
+<div class="empty"><span class="eh">FILTERED</span><p>No match</p><button class="chip">Clear</button></div>
+</div></figure>
+</div></section>
+
+<section class="frame" aria-label="4.5 Loading and error"><h2 class="fh"><span class="fn">4.5</span>Loading and error</h2><p class="note">Menu row: board 1 frame 1.3.</p><div class="row">
+<figure class="sc"><figcaption>CARD GRID</figcaption><div class="st" style="width:448px;height:440px;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px">
+<div class="skg"><div class="skc"><span class="sk"></span><span class="sk" style="height:12px;width:80%"></span><span class="sk" style="height:10px;width:50%"></span></div><div class="skc"><span class="sk"></span><span class="sk" style="height:12px;width:70%"></span><span class="sk" style="height:10px;width:45%"></span></div><div class="skc"><span class="sk"></span><span class="sk" style="height:12px;width:85%"></span><span class="sk" style="height:10px;width:55%"></span></div><div class="skc"><span class="sk"></span><span class="sk" style="height:12px;width:75%"></span><span class="sk" style="height:10px;width:40%"></span></div><div class="skc"><span class="sk"></span><span class="sk" style="height:12px;width:65%"></span><span class="sk" style="height:10px;width:50%"></span></div><div class="skc"><span class="sk"></span><span class="sk" style="height:12px;width:80%"></span><span class="sk" style="height:10px;width:45%"></span></div></div>
+<div class="err" role="alert"><span class="gl bad" style="width:18px;height:18px;display:grid;place-items:center;border-radius:50%;font-size:11px;font-weight:700">!</span><span style="flex:1">Studio offline</span><button class="chip sm">Retry</button></div>
+</div></figure>
+<figure class="sc"><figcaption>MENU</figcaption><div class="st" style="width:268px;height:440px;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+<div class="cm"><span class="hd">Fox at dusk</span><button class="mi"><span class="lb">Open</span><kbd>↵</kbd></button><span class="sep"></span><button class="mi"><span class="lb">Use in</span><span class="chev">›</span></button><span class="mi"><span class="sk" style="height:10px;width:120px"></span></span><span class="sep"></span><button class="mi danger"><span class="lb">Delete</span><kbd>⌫</kbd></button></div>
+<div class="cm"><span class="hd">Fox at dusk</span><button class="mi"><span class="lb">Open</span><kbd>↵</kbd></button><span class="sep"></span><button class="mi" aria-disabled="true"><span class="lb">Use in</span><span class="chev">›</span></button><button class="mi" aria-disabled="true"><span class="lb">Nothing fits</span></button><span class="sep"></span><button class="mi danger"><span class="lb">Delete</span><kbd>⌫</kbd></button></div>
+</div></figure>
+<figure class="sc"><figcaption>TIMELINE SIDE PANEL</figcaption><div class="st" style="width:352px;height:440px;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+<div class="side" style="width:320px;background:var(--s1)"><span class="sk" style="height:16px;width:120px"></span><div class="facts"><div><span class="sk" style="height:10px;width:40px"></span><span class="sk" style="height:14px;width:70px"></span></div><div><span class="sk" style="height:10px;width:30px"></span><span class="sk" style="height:14px;width:40px"></span></div><div><span class="sk" style="height:10px;width:30px"></span><span class="sk" style="height:14px;width:90px"></span></div><div><span class="sk" style="height:10px;width:36px"></span><span class="sk" style="height:14px;width:30px"></span></div></div></div>
+<div class="side" style="width:320px;background:var(--s1)"><h4>Fox chase</h4><div class="err" role="alert" style="background:var(--s2)"><span style="flex:1">Couldn't load</span><button class="chip sm">Retry</button></div></div>
+</div></figure>
+</div></section>
+
+<section class="frame" aria-label="4.6 Timeline side panel"><h2 class="fh"><span class="fn">4.6</span>Timeline side panel</h2><p class="note">Changes Timeline board.</p><div class="row">
+<figure class="sc"><figcaption class="bf">BEFORE</figcaption><div class="st" style="width:352px;height:520px;padding:16px;box-sizing:border-box"><div class="side" style="background:var(--s1);width:320px;display:flex;flex-direction:column;gap:12px"><h4>The Shepherd and the Lamb · send 5</h4><p>Select a clip to trim, dissolve, set its gain or replace it. Keys: Space plays, ← → step a frame, [ ] trim, Alt+← → move, S splits, M adds a marker, Delete removes; ? lists them all.</p><div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--s2)"><span style="width:30px;height:18px;border-radius:999px;background:var(--a1);position:relative;flex:0 0 30px"><i style="position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--on1)"></i></span><span style="flex:1;font-size:13px">Duck music<br><small style="font-size:11px;color:var(--t2)">Under voice · eases 0.3 s</small></span><span class="mono" style="font-size:12px;padding:2px 8px;border-radius:8px;background:var(--s3)">−12 dB</span></div><button class="chip" style="justify-content:flex-start;width:100%">Re-render the sequence…</button><p style="margin:0;font-size:12px;color:var(--t2)">Add clips</p><div style="display:flex;gap:8px"><span style="width:90px;height:52px;border-radius:8px;background:url(img/fox-trots-in.jpg) center/cover"></span><span style="width:90px;height:52px;border-radius:8px;background:url(img/fox-dusk-43.jpg) center/cover"></span></div><button class="chip" style="align-self:flex-start">Browse gallery</button></div></div></figure>
+<figure class="sc"><figcaption class="af">AFTER</figcaption><div class="st" style="width:352px;height:520px;padding:16px;box-sizing:border-box"><div class="side" style="background:var(--s1);width:320px;display:flex;flex-direction:column;gap:12px"><h4>The Shepherd and the Lamb · send 5</h4><div class="facts"><div><small>Length</small><b>0:20.3</b></div><div><small>fps</small><b>24</b></div><div><small>Size</small><b>1280 × 720</b></div><div><small>Clips</small><b>2</b></div></div><div style="display:flex;gap:8px"><button class="chip sm">Size and fps…</button><button class="chip sm">Keys <span class="mono">?</span></button></div><div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--s2)"><span style="width:30px;height:18px;border-radius:999px;background:var(--a1);position:relative;flex:0 0 30px"><i style="position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--on1)"></i></span><span style="flex:1;font-size:13px">Duck music<br><small style="font-size:11px;color:var(--t2)">Under voice · eases 0.3 s</small></span><span class="mono" style="font-size:12px;padding:2px 8px;border-radius:8px;background:var(--s3)">−12 dB</span></div><button class="chip" style="justify-content:flex-start;width:100%">Re-render the sequence…</button><p style="margin:0;font-size:12px;color:var(--t2)">Add clips</p><div style="display:flex;gap:8px"><span style="width:90px;height:52px;border-radius:8px;background:url(img/fox-trots-in.jpg) center/cover"></span><span style="width:90px;height:52px;border-radius:8px;background:url(img/fox-dusk-43.jpg) center/cover"></span></div><button class="chip" style="align-self:flex-start">Browse gallery</button></div></div></figure>
+</div></section>
+
+<section class="frame" aria-label="4.7 Magic shortcuts sheet"><h2 class="fh"><span class="fn">4.7</span>Magic shortcuts sheet</h2><p class="note">Opens with ?. Groups as board 1 frame 1.2; glyphs as 1.6.</p><div class="row">
+<figure class="sc"><figcaption>MAC</figcaption><div class="st" style="width:760px;height:440px;padding:20px;box-sizing:border-box">
+<div class="dlg" style="width:720px"><div class="dh"><h3>Shortcuts</h3><div class="seg" style="width:180px;padding:2px"><span class="on" style="height:24px;font-size:12px">Mac</span><span style="height:24px;font-size:12px">Windows</span></div><button class="ib" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="db"><div class="ks">
+<div class="kg"><h5>OPEN</h5><div class="kr">Open<span class="k"><kbd>↵</kbd></span></div><div class="kr">Play<span class="k"><kbd>Space</kbd></span></div><div class="kr">Full screen<span class="k"><kbd>F</kbd></span></div></div>
+<div class="kg"><h5>RUN</h5><div class="kr">Draw panels · Redraw<span class="k"><kbd>R</kbd></span></div></div>
+<div class="kg"><h5>EDIT IN TIME</h5><div class="kr">Split<span class="k"><kbd>S</kbd></span></div><div class="kr">Duplicate<span class="k"><kbd>⌘</kbd><kbd>D</kbd></span></div><div class="kr">Fit<span class="k"><kbd>⇧</kbd><kbd>Z</kbd></span></div><div class="kr">Earlier · Later<span class="k"><kbd>[</kbd><kbd>]</kbd></span></div></div>
+<div class="kg"><h5>ORGANISE</h5><div class="kr">Copy<span class="k"><kbd>⌘</kbd><kbd>C</kbd></span></div><div class="kr">Paste<span class="k"><kbd>⌘</kbd><kbd>V</kbd></span></div><div class="kr">Select all<span class="k"><kbd>⌘</kbd><kbd>A</kbd></span></div></div>
+<div class="kg"><h5>OFF · DELETE</h5><div class="kr">Turn off<span class="k"><kbd>⇧</kbd><kbd>E</kbd></span></div><div class="kr">Delete<span class="k"><kbd>⌫</kbd></span></div></div>
+<div class="kg"><h5>BOARD</h5><div class="kr">Undo<span class="k"><kbd>⌘</kbd><kbd>Z</kbd></span></div><div class="kr">Redo<span class="k"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>Z</kbd></span></div><div class="kr">Zoom<span class="k"><kbd>⌘</kbd><kbd>=</kbd><kbd>−</kbd></span></div><div class="kr">Snapping<span class="k"><kbd>N</kbd></span></div><div class="kr">Deselect<span class="k"><kbd>⎋</kbd></span></div></div>
+</div></div></div></div></figure>
+<figure class="sc"><figcaption>WINDOWS</figcaption><div class="st" style="width:300px;height:440px;padding:20px;box-sizing:border-box">
+<div class="dlg" style="width:260px"><div class="db"><div class="kg"><h5>OPEN</h5><div class="kr">Open<span class="k"><kbd>Enter</kbd></span></div></div><div class="kg"><h5>ORGANISE</h5><div class="kr">Copy<span class="k"><kbd>Ctrl</kbd><kbd>C</kbd></span></div><div class="kr">Paste<span class="k"><kbd>Ctrl</kbd><kbd>V</kbd></span></div></div><div class="kg"><h5>OFF · DELETE</h5><div class="kr">Turn off<span class="k"><kbd>Shift</kbd><kbd>E</kbd></span></div><div class="kr">Delete<span class="k"><kbd>Delete</kbd></span></div></div></div></div>
+</div></figure>
+</div></section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":4020}}'>
+class Component extends DCLogic {
+state = { theme: null };
+renderVals() {
+return {
+theme: this.state.theme ?? this.props.theme ?? 'forest',
+setTheme: (e) => this.setState({ theme: e.target.value })
+};
+}
+}
+</script>
+</body>
+</html>

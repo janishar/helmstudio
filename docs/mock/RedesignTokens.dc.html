@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Redesign · Tokens and theme</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Bricolage+Grotesque:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* themes */
+[data-theme="forest"]{--g:#0e1512;--in:#090e0c;--p0:#131c17;--s1:#16201b;--s2:#1e2a24;--s3:#26342d;--s4:#2c3b33;--s5:#32433a;--ln:#3d5146;--dash:#5a7265;--t2:#a9b8ab;--t1:#f0f2e8;--t1b:#dfe5d8;--ib:#354a3f;--it:#cfdacb;--a1:#b9e37a;--on1:#17200a;--a2:#ff8552;--on2:#2b0c02;--shd:#000000;--bad:#ff8a80}
+[data-theme="ocean"]{--g:#0c1320;--in:#080d17;--p0:#101a2a;--s1:#131d2e;--s2:#1c2940;--s3:#24344f;--s4:#2b3d5c;--s5:#33486b;--ln:#40587f;--dash:#5e779e;--t2:#9fb0c6;--t1:#eaf0f7;--t1b:#d6dfeb;--ib:#33486b;--it:#cdd8e6;--a1:#ff8a6b;--on1:#2b0d05;--a2:#7cc7f2;--on2:#06202e;--shd:#000000;--bad:#ff8a80}
+[data-theme="aubergine"]{--g:#15101a;--in:#0f0b13;--p0:#1a1421;--s1:#1f1826;--s2:#2b2135;--s3:#352a41;--s4:#3f324d;--s5:#4a3b5a;--ln:#5c4a6e;--dash:#7a678c;--t2:#b3a6b8;--t1:#f3ecf2;--t1b:#e2d8e3;--ib:#4a3b5a;--it:#d9cedc;--a1:#ffb36b;--on1:#2b1500;--a2:#d59bf6;--on2:#230a33;--shd:#000000;--bad:#ff8a80}
+[data-theme="espresso"]{--g:#17110d;--in:#0f0b08;--p0:#1c1510;--s1:#211914;--s2:#2e231c;--s3:#3a2d24;--s4:#45362b;--s5:#514033;--ln:#655141;--dash:#84705e;--t2:#b8a896;--t1:#f5ece0;--t1b:#e5d9c9;--ib:#514033;--it:#dccfbd;--a1:#f2b84b;--on1:#2a1c00;--a2:#ff8552;--on2:#2b0c02;--shd:#000000;--bad:#ff8a80}
+[data-theme="oxblood"]{--g:#170e10;--in:#0f0809;--p0:#1c1113;--s1:#221517;--s2:#301d20;--s3:#3c2529;--s4:#472d31;--s5:#54363a;--ln:#694549;--dash:#896266;--t2:#bfa8a6;--t1:#f6ecea;--t1b:#e6d8d6;--ib:#54363a;--it:#dccccb;--a1:#f6c177;--on1:#2b1a00;--a2:#ff7d96;--on2:#33060f;--shd:#000000;--bad:#ff8a80}
+[data-theme="indigo"]{--g:#0e0f22;--in:#090a18;--p0:#12142b;--s1:#161832;--s2:#20234a;--s3:#292d5c;--s4:#32376c;--s5:#3c417d;--ln:#4b5194;--dash:#6a70b0;--t2:#a5a9cf;--t1:#eceefc;--t1b:#d9dcf3;--ib:#3c417d;--it:#d0d3ee;--a1:#ffc145;--on1:#2b1d00;--a2:#ff7fa8;--on2:#33061a;--shd:#000000;--bad:#ff8a80}
+[data-theme="parchment"]{--g:#f3ede2;--in:#e9e1d3;--p0:#f8f3ea;--s1:#fbf7ef;--s2:#ffffff;--s3:#efe7d9;--s4:#e6ddcd;--s5:#dcd1be;--ln:#cdbfa8;--dash:#a8987f;--t2:#6e6455;--t1:#1f1a14;--t1b:#3a3228;--ib:#dcd1be;--it:#3a3228;--a1:#c8553d;--on1:#ffffff;--a2:#2f5d8a;--on2:#ffffff;--shd:#b8a688;--bad:#b3261e}
+/* proposed state and kind tokens (frame 5.3) */
+[data-theme]{--warn:#f2c14e;--bad:#ff8a80;--stale:#d8c9a3;--linked:#5fd4c6;--agent:#9fe0a8;--kind-video:#ff9a6e;--kind-image:#b8abff;--kind-voice:#ff9ad0;--kind-music:#d59bf6;--kind-sound:#7cc7f2}
+[data-theme="parchment"]{--warn:#845f0a;--bad:#b3261e;--stale:#746238;--linked:#0f6e78;--agent:#256a29;--kind-video:#b0461a;--kind-image:#5b4bc4;--kind-voice:#b8336f;--kind-music:#8a3fc0;--kind-sound:#106ca1}
+body{margin:0}
+*{text-transform:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+code{font-family:'JetBrains Mono',monospace;font-size:12px}
+[style*="min-height: 960px"]{background-image:radial-gradient(1100px 620px at 14% -12%,rgba(255,196,120,.11),transparent 62%),radial-gradient(900px 640px at 108% 112%,color-mix(in srgb, var(--a1) 7%, transparent),transparent 60%),repeating-linear-gradient(118deg,rgba(255,255,255,.014) 0 1px,transparent 1px 4px)}
+/* board frame (as ContextMenus) */
+.cmb{flex:1 1 100%;box-sizing:border-box;padding:28px 32px 56px;display:flex;flex-direction:column;gap:56px}
+.top{display:flex;align-items:center;gap:16px}
+.top h1{margin:0;white-space:nowrap;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:26px;font-weight:700}
+.top select{height:32px;padding:0 8px;border-radius:9px;border:0;background:var(--s4);color:var(--t1);font:inherit;font-size:12px}
+.note{font-size:12px;color:var(--t2);margin:0}
+.frame{display:flex;flex-direction:column;gap:14px;min-width:0}
+.fh{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:20px;font-weight:700;display:flex;align-items:center;gap:10px}
+.fn{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 6px;box-sizing:border-box;border-radius:9px 9px 9px 4px;background:var(--s4);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.sc{margin:0;display:flex;flex-direction:column;gap:8px}
+.sc figcaption{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+.st{position:relative;box-sizing:border-box;border-radius:22px 22px 22px 10px;background:var(--p0);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);overflow:hidden;padding:20px}
+.ba{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600;background:var(--s4);color:var(--t1)}
+.ba.after{background:var(--a1);color:var(--on1)}
+.call{font-size:11px;line-height:14px;color:var(--a1);font-family:'JetBrains Mono',monospace}
+.fail{color:var(--bad)!important}
+/* 5.1 */
+.pg{display:flex;flex-direction:column;gap:12px;width:380px}
+.chips{display:flex;gap:8px}
+.chp{height:36px;padding:0 12px;border-radius:10px;background:var(--s3);display:inline-flex;align-items:center;font-weight:500}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tc{display:flex;flex-direction:column;gap:2px}
+.tc .pic{position:relative;display:block;aspect-ratio:16/10;border-radius:10px;background:var(--s1) center/cover no-repeat;margin-bottom:6px}
+.tc small{color:var(--t2)}
+.bd{position:absolute;right:6px;bottom:6px;padding:0 5px;border-radius:4px;background:rgba(0,0,0,.6);color:#fff;font-family:'JetBrains Mono',monospace;font-weight:500}
+table{border-collapse:collapse}
+td,th{padding:8px 12px;text-align:left;border-bottom:1px solid var(--s3);white-space:nowrap;vertical-align:middle}
+th{font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+tbody tr:last-child td{border-bottom:0}
+td.m{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t2)}
+/* 5.2 */
+.lin{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.ch{display:inline-flex;align-items:center;padding:0 10px;border-radius:10px;background:var(--s3);font:500 12px/1 'JetBrains Mono',monospace;color:var(--t2)}
+.ic{display:inline-flex;flex-direction:column;align-items:center;gap:4px;width:30px;color:var(--t1)}
+.ic small{font:11px/14px 'JetBrains Mono',monospace;color:var(--t2)}
+.rb{width:44px;height:44px;display:inline-grid;place-items:center;background:var(--s3);font:11px 'JetBrains Mono',monospace;color:var(--t2)}
+.cnt{font:700 16px/24px 'Bricolage Grotesque',Inter,sans-serif}
+.rad{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--t2)}
+.rad span{display:block;background:var(--s2);border:1px solid var(--s5)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:0 12px;border-radius:10px;background:var(--s3);font-size:13px;font-weight:500;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 color-mix(in srgb, var(--shd) 28%, transparent),0 3px 6px color-mix(in srgb, var(--shd) 35%, transparent)}
+.btn.s{padding:0 10px;border-radius:8px;font-size:12px}
+.lbl{font:11px/14px 'JetBrains Mono',monospace;color:var(--t2)}
+.col{display:flex;flex-direction:column;gap:16px}
+/* 5.3 */
+.pane{width:400px;display:flex;flex-direction:column;gap:6px;background:var(--s1);color:var(--t1);font-family:Inter,sans-serif;font-size:14px;line-height:20px}
+.sw{display:grid;grid-template-columns:16px 110px 1fr auto;align-items:center;gap:10px;height:28px}
+.sw i{width:16px;height:16px;border-radius:5px}
+.sw code{color:var(--t2)}
+.sw span{font-size:13px;font-weight:600}
+.sw em{font-style:normal;font:12px 'JetBrains Mono',monospace;color:var(--t2)}
+.blks{display:flex;gap:8px;margin-top:10px}
+.mb{flex:1;display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;background:var(--s3);font-size:13px;font-weight:600;position:relative;padding-left:14px;overflow:hidden}
+.mb i{position:absolute;left:0;top:0;bottom:0;width:3px}
+.mb small{font-size:12px;font-weight:500}
+/* 5.4 (Mac window as Desktop.dc.html) */
+.win{border-radius:14px;background:var(--s1);background-image:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,0) 30%);overflow:hidden;display:flex;flex-direction:column;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 70px -24px color-mix(in srgb,var(--shd) 92%,transparent),0 12px 24px -12px color-mix(in srgb,var(--shd) 70%,transparent)}
+.tb{height:38px;flex:0 0 38px;display:flex;align-items:center;position:relative;padding:0 14px}
+.tt{position:absolute;left:0;right:0;text-align:center;font-size:12px;font-weight:600;color:var(--t2);pointer-events:none}
+.lights{display:flex;gap:8px;position:relative;z-index:1}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.25)}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.wb{flex:1;min-height:0;display:flex;flex-direction:column}
+.si{display:flex;flex-direction:column;gap:5px;padding:6px 18px 18px}
+.sih{font:700 16px/24px 'Bricolage Grotesque',Inter,sans-serif;margin-bottom:4px}
+.si label{font-size:12px;color:var(--t2)}
+.in{display:block;height:34px;border-radius:10px;background:var(--s4);font-size:13px;line-height:34px;padding:0 12px;color:var(--t2)}
+.key{margin-top:10px;height:40px;border-radius:14px 14px 14px 6px;background:var(--a1);color:var(--on1);background-image:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%);display:grid;place-items:center;font:700 14px 'Bricolage Grotesque',Inter,sans-serif;letter-spacing:.04em}
+.key.sm{margin:0;height:36px;padding:0 16px}
+.cr{flex:1;display:flex;gap:12px;padding:12px;background:var(--g)}
+.rl{display:flex;flex-direction:column;gap:10px;padding:10px 6px;border-radius:20px;background:var(--s1)}
+.rl i{width:28px;height:28px;border-radius:9px;background:var(--s4)}
+.cmp{flex:1;align-self:flex-end;display:flex;align-items:center;gap:10px;padding:10px;border-radius:18px 18px 18px 8px;background:var(--s2)}
+.pr{flex:1;font-size:13px;color:var(--t2)}
+.arw{align-self:center;font-size:22px;color:var(--t2)}
+.flow{display:flex;align-items:center;gap:14px}
+.flow .bad2{box-shadow:0 0 0 2px var(--bad),0 40px 70px -24px color-mix(in srgb,var(--shd) 92%,transparent)}
+</style>
+</helmet>
+<div data-theme="{{theme}}" style="display: flex; flex-wrap: wrap; min-height: 960px; background: var(--g); color: var(--t1); font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<div class="cmb"><div class="top"><h1>Tokens and theme</h1><span class="note">Redesign board 5 · owner 2026-12-08: <span style="color:var(--t1)">"draw mocks"</span></span><span style="flex-grow:1"></span><label class="note" for="theme">Theme</label><select id="theme" value="{{theme}}" onChange="{{setTheme}}"><option value="forest">Forest ink</option><option value="ocean">Deep ocean</option><option value="aubergine">Aubergine dusk</option><option value="espresso">Espresso</option><option value="oxblood">Oxblood</option><option value="indigo">Indigo night</option><option value="parchment">Parchment (light)</option></select></div>
+
+<section class="frame" aria-label="5.1 Type roles"><h2 class="fh"><span class="fn">5.1</span>Type roles</h2>
+<div class="row">
+<figure class="sc"><figcaption><span class="ba">Before</span></figcaption><div class="st col" style="gap:14px"><div class="pg"><h3 style="margin:0;font:700 22px/20px 'Bricolage Grotesque',Inter,sans-serif">Gallery</h3>
+<div class="chips"><span class="chp" style="font-size:13px">All</span><span class="chp" style="font-size:13px">Images</span><span class="chp" style="font-size:13px">Video</span><span class="chp" style="font-size:13px">Audio</span><span class="chp" style="font-size:13px">Filter</span></div>
+<div class="grid"><div class="tc"><span class="pic" style="background-image:url(img/fox-dusk-43.jpg)"></span><b style="font-size:12px;line-height:20px">Fox at dusk</b><small style="font-size:10px;font-family:'JetBrains Mono',monospace">Board 1 · send 1 · Mon</small></div><div class="tc"><span class="pic" style="background-image:url(img/fox-dusk-43.jpg)"><b class="bd" style="font-size:10px;font-family:'JetBrains Mono',monospace">▶ 5.0 s</b></span><b style="font-size:12px;line-height:20px">Fox trots in</b><small style="font-size:10px;font-family:'JetBrains Mono',monospace">Board 1 · send 2 · Mon</small></div></div></div><span class="call"><span class="fail">title 22/20</span> · card 12 · meta 10 mono · 18 raw px</span></div></figure>
+<figure class="sc"><figcaption><span class="ba after">After</span></figcaption><div class="st col" style="gap:14px"><div class="pg"><h3 style="margin:0;font:700 22px/28px 'Bricolage Grotesque',Inter,sans-serif">Gallery</h3>
+<div class="chips"><span class="chp" style="font:500 13px/18px Inter,sans-serif">All</span><span class="chp" style="font:500 13px/18px Inter,sans-serif">Images</span><span class="chp" style="font:500 13px/18px Inter,sans-serif">Video</span><span class="chp" style="font:500 13px/18px Inter,sans-serif">Audio</span><span class="chp" style="font:500 13px/18px Inter,sans-serif">Filter</span></div>
+<div class="grid"><div class="tc"><span class="pic" style="background-image:url(img/fox-dusk-43.jpg)"></span><b style="font:500 13px/18px Inter,sans-serif;font-weight:600">Fox at dusk</b><small style="font:400 12px/16px Inter,sans-serif">Board 1 · send 1 · Mon</small></div><div class="tc"><span class="pic" style="background-image:url(img/fox-dusk-43.jpg)"><b class="bd" style="font:500 11px/14px Inter,sans-serif">▶ 5.0 s</b></span><b style="font:500 13px/18px Inter,sans-serif;font-weight:600">Fox trots in</b><small style="font:400 12px/16px Inter,sans-serif">Board 1 · send 2 · Mon</small></div></div></div><span class="call">display · ui · meta · micro</span></div></figure>
+<figure class="sc"><figcaption>6 ROLES</figcaption><div class="st" style="padding:8px 12px"><table><thead><tr><th>Class</th><th>Size / line</th><th>Weight</th><th>Sample</th></tr></thead><tbody><tr><td><code>text-display</code></td><td class="m">22/28</td><td class="m">700</td><td style="font:700 22px/28px 'Bricolage Grotesque',Inter,sans-serif">Gallery</td></tr><tr><td><code>text-title</code></td><td class="m">16/24</td><td class="m">700</td><td style="font:700 16px/24px 'Bricolage Grotesque',Inter,sans-serif">Rename take</td></tr><tr><td><code>text-body</code></td><td class="m">14/20</td><td class="m">400</td><td style="font:400 14px/20px Inter,sans-serif">Fox at dusk, low camera</td></tr><tr><td><code>text-ui</code></td><td class="m">13/18</td><td class="m">500</td><td style="font:500 13px/18px Inter,sans-serif">Add to timeline</td></tr><tr><td><code>text-meta</code></td><td class="m">12/16</td><td class="m">400</td><td style="font:400 12px/16px Inter,sans-serif">LTX-2.5 · 5.0 s</td></tr><tr><td><code>text-micro</code></td><td class="m">11/14</td><td class="m">500</td><td style="font:500 11px/14px Inter,sans-serif">0:05</td></tr></tbody></table></div></figure>
+</div>
+<p class="note">Min 11 px. Changes design-system type in tokens.json.</p></section>
+
+<section class="frame" aria-label="5.2 Radius and size"><h2 class="fh"><span class="fn">5.2</span>Radius and size</h2>
+<div class="row">
+<figure class="sc"><figcaption><span class="ba">Before</span></figcaption><div class="st col" style="width:560px">
+<div><span class="cnt">46</span> <span class="note">radii</span></div><div class="lin"><span class="rb" style="border-radius:3px">3</span><span class="rb" style="border-radius:4px">4</span><span class="rb" style="border-radius:5px">5</span><span class="rb" style="border-radius:6px">6</span><span class="rb" style="border-radius:7px">7</span><span class="rb" style="border-radius:8px">8</span><span class="rb" style="border-radius:9px">9</span><span class="rb" style="border-radius:10px">10</span><span class="rb" style="border-radius:11px">11</span><span class="rb" style="border-radius:12px">12</span><span class="rb" style="border-radius:13px">13</span><span class="rb" style="border-radius:14px">14</span><span class="lbl">…</span></div>
+<div><span class="cnt">11</span> <span class="note">chip heights</span></div><div class="lin"><span class="ch" style="height:24px">24</span><span class="ch" style="height:26px">26</span><span class="ch" style="height:28px">28</span><span class="ch" style="height:30px">30</span><span class="ch" style="height:32px">32</span><span class="ch" style="height:34px">34</span><span class="ch" style="height:36px">36</span><span class="ch" style="height:38px">38</span><span class="ch" style="height:40px">40</span><span class="ch" style="height:44px">44</span><span class="ch" style="height:48px">48</span></div>
+<div><span class="cnt">12</span> <span class="note">icon sizes</span></div><div class="lin"><span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:10px;height:10px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><small>10</small></span><span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><small>11</small></span><span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><small>12</small></span><span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><small>13</small></span><span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><small>14</small></span><span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><small>15</small></span><span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><small>16</small></span><span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:17px;height:17px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><small>17</small></span><span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><small>18</small></span><span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><small>20</small></span><span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><small>22</small></span><span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><small>24</small></span></div>
+</div></figure>
+<figure class="sc"><figcaption><span class="ba after">After</span></figcaption><div class="st col" style="width:520px">
+<div class="lin" style="gap:28px;align-items:flex-end">
+<div class="rad"><span style="width:110px;height:44px;border-radius:10px"></span><code>radius-field</code><span class="lbl">10</span></div>
+<div class="rad"><span style="width:110px;height:72px;border-radius:18px 18px 18px 8px"></span><code>radius-pop</code><span class="lbl">18 · 8</span></div>
+<div class="rad"><span style="width:110px;height:44px;border-radius:16px 16px 16px 4px;background:var(--s3)"></span><code>radius-bubble</code><span class="lbl">16 · 4</span></div>
+</div>
+<div class="lin" style="gap:28px;align-items:flex-end">
+<div class="rad"><span class="btn" style="height:36px;border:0"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg>Model</span><code>chip</code><span class="lbl">36</span></div>
+<div class="rad"><span class="btn s" style="height:28px;border:0">16:9</span><code>chip-sm</code><span class="lbl">28</span></div>
+<div class="rad" style="margin-left:24px"><b style="color:var(--t1)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg></b><code>icon-sm</code><span class="lbl">14</span></div>
+<div class="rad"><b style="color:var(--t1)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg></b><code>icon</code><span class="lbl">16</span></div>
+<div class="rad"><b style="color:var(--t1)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg></b><code>icon-lg</code><span class="lbl">18</span></div>
+</div>
+</div></figure>
+</div>
+<p class="note">Emitted to CSS as variables. Changes design-system radius and size in tokens.json.</p></section>
+
+<section class="frame" aria-label="5.3 State and kind colours per theme"><h2 class="fh"><span class="fn">5.3</span>State and kind colours per theme</h2>
+<div class="row">
+<figure class="sc"><figcaption><span class="ba">Before</span> HEX ON PARCHMENT</figcaption><div class="st pane" data-theme="parchment" style="width:340px"><div class="sw"><i style="background:#f2c14e"></i><code>#f2c14e</code><span style="color:#f2c14e">warn</span><em class="fail">1.6:1</em></div><div class="sw"><i style="background:#e8c468"></i><code>#e8c468</code><span style="color:#e8c468">stale</span><em class="fail">1.6:1</em></div><div class="sw"><i style="background:#f2b84b"></i><code>#f2b84b</code><span style="color:#f2b84b">voice</span><em class="fail">1.7:1</em></div><div class="sw"><i style="background:#86cdea"></i><code>#86cdea</code><span style="color:#86cdea">linked</span><em class="fail">1.7:1</em></div><div class="sw"><i style="background:#7cc7f2"></i><code>#7cc7f2</code><span style="color:#7cc7f2">sound</span><em class="fail">1.7:1</em></div><div class="sw"><i style="background:#ff8a80"></i><code>#ff8a80</code><span style="color:#ff8a80">bad</span><em class="fail">2.1:1</em></div></div></figure>
+<figure class="sc"><figcaption><span class="ba after">After</span> DARK (ALL 6)</figcaption><div class="st pane" data-theme="forest"><div class="sw"><i style="background:var(--warn)"></i><code>warn</code><span style="color:var(--warn)">Waiting</span><em>8.9:1</em></div><div class="sw"><i style="background:var(--bad)"></i><code>bad</code><span style="color:var(--bad)">Failed</span><em>6.5:1</em></div><div class="sw"><i style="background:var(--stale)"></i><code>stale</code><span style="color:var(--stale)">Stale</span><em>9.1:1</em></div><div class="sw"><i style="background:var(--linked)"></i><code>linked</code><span style="color:var(--linked)">Tied</span><em>8.3:1</em></div><div class="sw"><i style="background:var(--agent)"></i><code>agent</code><span style="color:var(--agent)">Assistant</span><em>9.7:1</em></div><div class="sw"><i style="background:var(--kind-video)"></i><code>kind-video</code><span style="color:var(--kind-video)">Video</span><em>7.2:1</em></div><div class="sw"><i style="background:var(--kind-image)"></i><code>kind-image</code><span style="color:var(--kind-image)">Image</span><em>7.3:1</em></div><div class="sw"><i style="background:var(--kind-voice)"></i><code>kind-voice</code><span style="color:var(--kind-voice)">Voice</span><em>7.6:1</em></div><div class="sw"><i style="background:var(--kind-music)"></i><code>kind-music</code><span style="color:var(--kind-music)">Music</span><em>7.0:1</em></div><div class="sw"><i style="background:var(--kind-sound)"></i><code>kind-sound</code><span style="color:var(--kind-sound)">Sound</span><em>8.0:1</em></div><div class="blks"><span class="mb" style="box-shadow:inset 0 0 0 1.5px var(--stale)"><i style="background:var(--kind-video)"></i>Shot 2<small style="color:var(--stale)">Stale</small></span><span class="mb" style="box-shadow:inset 0 0 0 1.5px var(--bad)"><i style="background:var(--kind-image)"></i>Frame 4<small style="color:var(--bad)">Failed</small></span><span class="mb" style="box-shadow:inset 0 0 0 2px var(--linked)"><i style="background:var(--kind-voice)"></i>Mara<small style="color:var(--linked)">Tied</small></span></div></div></figure>
+<figure class="sc"><figcaption><span class="ba after">After</span> PARCHMENT</figcaption><div class="st pane" data-theme="parchment"><div class="sw"><i style="background:var(--warn)"></i><code>warn</code><span style="color:var(--warn)">Waiting</span><em>5.4:1</em></div><div class="sw"><i style="background:var(--bad)"></i><code>bad</code><span style="color:var(--bad)">Failed</span><em>6.1:1</em></div><div class="sw"><i style="background:var(--stale)"></i><code>stale</code><span style="color:var(--stale)">Stale</span><em>5.5:1</em></div><div class="sw"><i style="background:var(--linked)"></i><code>linked</code><span style="color:var(--linked)">Tied</span><em>5.6:1</em></div><div class="sw"><i style="background:var(--agent)"></i><code>agent</code><span style="color:var(--agent)">Assistant</span><em>6.2:1</em></div><div class="sw"><i style="background:var(--kind-video)"></i><code>kind-video</code><span style="color:var(--kind-video)">Video</span><em>5.3:1</em></div><div class="sw"><i style="background:var(--kind-image)"></i><code>kind-image</code><span style="color:var(--kind-image)">Image</span><em>6.1:1</em></div><div class="sw"><i style="background:var(--kind-voice)"></i><code>kind-voice</code><span style="color:var(--kind-voice)">Voice</span><em>5.3:1</em></div><div class="sw"><i style="background:var(--kind-music)"></i><code>kind-music</code><span style="color:var(--kind-music)">Music</span><em>5.5:1</em></div><div class="sw"><i style="background:var(--kind-sound)"></i><code>kind-sound</code><span style="color:var(--kind-sound)">Sound</span><em>5.3:1</em></div><div class="blks"><span class="mb" style="box-shadow:inset 0 0 0 1.5px var(--stale)"><i style="background:var(--kind-video)"></i>Shot 2<small style="color:var(--stale)">Stale</small></span><span class="mb" style="box-shadow:inset 0 0 0 1.5px var(--bad)"><i style="background:var(--kind-image)"></i>Frame 4<small style="color:var(--bad)">Failed</small></span><span class="mb" style="box-shadow:inset 0 0 0 2px var(--linked)"><i style="background:var(--kind-voice)"></i>Mara<small style="color:var(--linked)">Tied</small></span></div></div></figure>
+</div>
+<p class="note">Every pair 4.5:1 or more on s1–s3. Coral folds into bad. Changes design-system colour in tokens.json.</p></section>
+
+<section class="frame" aria-label="5.4 Mac first run"><h2 class="fh"><span class="fn">5.4</span>Mac first run</h2>
+<div class="row">
+<figure class="sc"><figcaption><span class="ba">Before</span> 2 SIGN-INS</figcaption><div class="flow"><div class="win " style="width:220px;height:280px"><div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="tt">helmstudio</span></div><div class="wb"><div class="si"><b class="sih">Admin account</b><label>Email</label><span class="in"></span><label>Password</label><span class="in">••••••••</span><span class="key">Create</span></div></div></div><span class="arw">→</span><div class="win bad2" style="width:220px;height:280px"><div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="tt">helmstudio</span></div><div class="wb"><div class="si"><b class="sih">Sign in</b><label>Email</label><span class="in"></span><label>Password</label><span class="in">••••••••</span><span class="key">Sign in</span></div></div></div><span class="arw">→</span><div class="win " style="width:250px;height:280px"><div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="tt">Create</span></div><div class="wb"><div class="cr"><span class="rl"><i style="background:linear-gradient(155deg,#a393ff,#4a2fe0)"></i><i></i><i></i><i></i></span><div class="cmp"><span class="pr">Prompt</span><span class="key sm">Generate</span></div></div></div></div></div></figure>
+<figure class="sc"><figcaption><span class="ba after">After</span> 1 SIGN-IN</figcaption><div class="flow"><div class="win " style="width:220px;height:280px"><div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="tt">helmstudio</span></div><div class="wb"><div class="si"><b class="sih">Sign in</b><label>Email</label><span class="in"></span><label>Password</label><span class="in">••••••••</span><span class="key">Sign in</span></div></div></div><span class="arw">→</span><div class="win " style="width:250px;height:280px"><div class="tb"><span class="lights"><i></i><i></i><i></i></span><span class="tt">Create</span></div><div class="wb"><div class="cr"><span class="rl"><i style="background:linear-gradient(155deg,#a393ff,#4a2fe0)"></i><i></i><i></i><i></i></span><div class="cmp"><span class="pr">Prompt</span><span class="key sm">Generate</span></div></div></div></div></div></figure>
+</div>
+<p class="note">Changes Desktop and SignIn boards.</p></section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":2240}}'>
+class Component extends DCLogic {
+state = { theme: null };
+renderVals() {
+return {
+theme: this.state.theme ?? this.props.theme ?? 'forest',
+setTheme: (e) => this.setState({ theme: e.target.value })
+};
+}
+}
+</script>
+</body>
+</html>
