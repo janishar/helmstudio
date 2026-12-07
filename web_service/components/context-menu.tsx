@@ -7,7 +7,7 @@
 // (submenus), Enter, Esc, a typed letter; focus goes back where it was.
 import { useLayoutEffect, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { AtSign, BookPlus, ClipboardPaste, Copy, Scissors, TextSelect } from "lucide-react";
+import { AtSign, BookPlus, ClipboardPaste, Copy, Scissors, TextSelect, Volume2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { desktop } from "@/lib/desktop";
 import { matches, NoMatch, SearchField } from "@/components/search";
@@ -494,7 +494,33 @@ const split = (n: number, find: Menu["find"], els: React.ReactNode[]) =>
       ]
     : els;
 
-const dbWord = (v: number) => `${v < 0 ? "−" : ""}${Math.abs(v)} dB`;
+const dbWord = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} dB`;
+
+/** Level as one row (Menus 1.8): "Level −3 dB ›" opens a slider from −60 to +12 dB with Reset; the Assistant presses
+ * its id with a value. */
+export const levelItem = (
+  id: string,
+  db: number,
+  onSet: (v: number) => void,
+  off?: string,
+): MenuItem => ({
+  id,
+  label: "Level",
+  icon: Volume2,
+  meta: dbWord(db),
+  off,
+  seconds: {
+    title: "Level",
+    value: db,
+    min: -60,
+    max: 12,
+    picks: [],
+    unit: "dB",
+    note: "",
+    onSet,
+    slider: { reset: 0 },
+  },
+});
 
 /** A Seconds item's popover: the length (Enter sets it), the quick picks, the limits. */
 function SecondsPanel({ s, focus, onEnter }: { s: Seconds; focus: boolean; onEnter: () => void }) {

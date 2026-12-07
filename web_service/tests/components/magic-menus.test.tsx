@@ -142,9 +142,7 @@ describe("a block's menu, by kind", () => {
       "Play",
       "Voice",
       "-",
-      "Louder (+3 dB)",
-      "Quieter (−3 dB)",
-      "Reset level",
+      "Level",
       "Time",
       "-",
       "Fade in…",
@@ -179,9 +177,7 @@ describe("a block's menu, by kind", () => {
       "Model",
       "Use as reference in",
       "-",
-      "Louder (+3 dB)",
-      "Quieter (−3 dB)",
-      "Reset level",
+      "Level",
       "Time",
       "-",
       "Fade in…",
@@ -592,15 +588,17 @@ describe("the gaps' menus", () => {
     item(blockMenu(a, s2).items, "Compare takes").onPick!();
     expect(compare).toHaveBeenCalledWith("s2");
   });
-  it("an audio block's level: Louder, Quieter 3 dB a step, Reset (API 1.101)", () => {
+  it("an audio block's level: one row, −60 to +12 dB, set with a value (Menus 1.8, API 1.101)", () => {
     const a = actOn();
     const x2 = block(a.doc, "x2");
-    expect(item(blockMenu(a, x2).items, "Reset level").off).toBe("At 0 dB");
-    item(blockMenu(a, x2).items, "Quieter (−3 dB)").onPick!();
+    const level = () => item(blockMenu(a, x2).items, "Level");
+    expect(level().meta).toBe("0 dB");
+    expect(level().seconds).toMatchObject({ min: -60, max: 12, unit: "dB", slider: { reset: 0 } });
+    level().seconds!.onSet(-3);
     expect(a.edit).toHaveBeenLastCalledWith({ op: "block", id: "x2", set: { gain_db: -3 } });
     x2.gain_db = 12;
-    expect(item(blockMenu(a, x2).items, "Louder (+3 dB)").off).toBe("At +12 dB");
-    item(blockMenu(a, x2).items, "Reset level").onPick!();
+    expect(level().meta).toBe("+12 dB");
+    level().seconds!.onSet(0);
     expect(a.edit).toHaveBeenLastCalledWith({ op: "block", id: "x2", set: { gain_db: 0 } });
   });
   it("a sound's Loop toggles it; off for a sound from a shot's video", () => {
@@ -663,9 +661,7 @@ describe("sound and Turn off (API 1.115, SoundAndDisable frame 6)", () => {
     const sound = item(m.items, "Sound");
     expect(labels(sound.items!)).toEqual([
       "Mute sound",
-      "Louder (+3 dB)",
-      "Quieter (−3 dB)",
-      "Reset level",
+      "Level",
       "-",
       "Detach sound",
       "Revoice…",

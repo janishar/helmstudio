@@ -55,8 +55,6 @@ import {
   Trash2,
   Unlink,
   Undo2,
-  Volume1,
-  Volume2,
   VolumeX,
   WandSparkles,
   X,
@@ -66,7 +64,7 @@ import type { Item, MenuItem } from "@/components/context-menu";
 import type { S } from "@/lib/api";
 import { audioDownloadItem } from "@/lib/audio-download";
 import { removeBox, type SheetSpec } from "@/lib/magic-sheet";
-import { key, mod } from "@/components/context-menu";
+import { key, levelItem, mod } from "@/components/context-menu";
 import {
   CrossfadeIcon,
   CutIcon,
@@ -82,7 +80,6 @@ import {
 import {
   DEFAULT_LENGTH,
   clock,
-  dbText,
   end,
   freshId,
   inLane,
@@ -138,7 +135,6 @@ import {
   isOff,
   laneOff,
   laneOffOp,
-  levelOp,
   muteOp,
   offOps,
   onOnly,
@@ -337,28 +333,9 @@ export function soundItems(a: Act, b: Block): Item[] {
       checked: isMuted(b),
       onPick: () => a.edit(muteOp(b)),
     },
-    {
-      id: "sound.louder",
-      label: "Louder (+3 dB)",
-      icon: Volume2,
-      meta: db ? dbText(db) : undefined,
-      off: db >= 12 ? "At +12 dB" : undefined,
-      onPick: () => a.edit(levelOp(b, 3)),
-    },
-    {
-      id: "sound.quieter",
-      label: "Quieter (−3 dB)",
-      icon: Volume1,
-      off: db <= -60 ? "At −60 dB" : undefined,
-      onPick: () => a.edit(levelOp(b, -3)),
-    },
-    {
-      id: "sound.reset_level",
-      label: "Reset level",
-      icon: RotateCcw,
-      off: db ? undefined : "At 0 dB",
-      onPick: () => a.edit(levelOp(b, null)),
-    },
+    levelItem("sound.level", db, (v) =>
+      a.edit({ op: "block", id: b.id, set: { gain_db: v || null } }),
+    ),
     "-",
     { id: "sound.detach", label: "Detach sound", icon: AudioLines, onPick: () => detach(a, [b]) },
     rvOff
@@ -636,28 +613,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
   const level: Item[] = [
     asReferenceItem(a, b.id), // API 1.116: a voice, music or sound take as a shot's reference
     "-",
-    {
-      id: "block.louder",
-      label: "Louder (+3 dB)",
-      icon: Volume2,
-      meta: db ? dbText(db) : undefined,
-      off: db >= 12 ? "At +12 dB" : undefined,
-      onPick: gain(Math.min(12, db + 3)),
-    },
-    {
-      id: "block.quieter",
-      label: "Quieter (−3 dB)",
-      icon: Volume1,
-      off: db <= -60 ? "At −60 dB" : undefined,
-      onPick: gain(Math.max(-60, db - 3)),
-    },
-    {
-      id: "block.reset_level",
-      label: "Reset level",
-      icon: RotateCcw,
-      off: db ? undefined : "At 0 dB",
-      onPick: gain(0),
-    },
+    levelItem("block.level", db, (v) => gain(v)()),
     ...fitTimeItems(a, [b]),
     ...fadeItems(a, b),
   ];

@@ -16,8 +16,6 @@ import {
   Power,
   Undo2,
   Unlink,
-  Volume1,
-  Volume2,
   Brackets,
   ChevronLeft,
   ChevronRight,
@@ -50,7 +48,7 @@ import {
   type LucideIcon,
   Download,
 } from "lucide-react";
-import { key, mod, openMenu, type Item } from "@/components/context-menu";
+import { key, levelItem, mod, openMenu, type Item } from "@/components/context-menu";
 import { RevoiceDialog, RevoiceIcon, useRevoiceFlows } from "@/components/gallery/revoice";
 import { clipRevoiceOff } from "@/lib/revoice";
 import { UpscaleDialog, UpscaleIcon, useUpscaleFlows } from "@/components/gallery/upscale";
@@ -1031,20 +1029,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           checked: !!c.mute,
           onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
         },
-        {
-          id: "sound.louder",
-          label: "Louder (+3 dB)",
-          icon: Volume2,
-          off: off ?? (db >= 12 ? "At +12 dB" : undefined),
-          onPick: () => level(3),
-        },
-        {
-          id: "sound.quieter",
-          label: "Quieter (−3 dB)",
-          icon: Volume1,
-          off: off ?? (db <= -60 ? "At −60 dB" : undefined),
-          onPick: () => level(-3),
-        },
+        levelItem("sound.level", db, (v) => level(v - db), off),
         // Fade in… and Fade out… only (A1 has no crossfade)
         ...clipFadeItems(doc, 0, c, commit, off).slice(0, 3),
         "-",

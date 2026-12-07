@@ -65,15 +65,6 @@ export const laneOffOp = (l: Lane): Op =>
   ({ op: "lane", id: l.id, set: { off: laneOff(l) ? null : true } });
 export const muteOp = (b: Block): Op =>
   ({ op: "block", id: b.id, set: { mute: isMuted(b) ? null : true } });
-/** A level step, held to −60..12 dB; 0 is absent. */
-export const levelOp = (b: Block, by: number | null): Op =>
-  ({
-    op: "block",
-    id: b.id,
-    set: {
-      gain_db: by === null ? null : Math.max(-60, Math.min(12, (b.gain_db ?? 0) + by)) || null,
-    },
-  });
 
 /** Detach sound on one or more shots, one edit. One shot: studio picks the lane (the first Sound lane free over
  * it, else a new one). Several: the first Sound lane free over every one of them, else one new "Sound" lane at the
