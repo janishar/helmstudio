@@ -4,6 +4,7 @@
 // the picker (skills, elements, then takes and uploads) and a pick is sent as a ref, never shown as an id; a pasted image
 // uploads, shows in the box, says once that a text-only model uses Look at, and is sent as the message's takes.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { why } from "./why";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { closeMenu } from "@/components/context-menu";
 import type { S } from "@/lib/api";
@@ -226,7 +227,7 @@ describe("right-click menus (frame 9)", () => {
     rightClick(await within(d).findByText("fox"));
     expect(document.querySelector(".cm .hd")?.textContent).toBe("Assistant's answer");
     expect(level(0)).toEqual(["Copy", "Retry"]);
-    expect(item("Retry").title).toBe("Only after a broken answer");
+    expect(why(item("Retry"))).toBe("Only after a broken answer");
     fireEvent.click(item("Copy"));
     expect(write).toHaveBeenLastCalledWith("Done, the fox is longer.");
     rightClick(await within(d).findByText(/slowly/));

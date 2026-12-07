@@ -3,6 +3,7 @@
 // its button, ⋯ menu or click does. Models: a model card, an add-on; Libraries: a LoRA (Models › LoRAs, Create's Add
 // LoRA), a voice, an element; Hub and System: a provider, a plugin, a user, a host and a resident component, a key.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { why } from "./why";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import models from "../../../contracts/fixtures/http/ModelList.valid.json";
 import loraList from "../../../contracts/fixtures/http/LoraList.valid.json";
@@ -93,7 +94,7 @@ describe("Models", () => {
       "Download to host…",
       "Delete from host…",
     ]);
-    expect(item("Show in Finder").title).toBe("Not on gpu1"); // ModelFolders 5c: greyed, saying why
+    expect(why(item("Show in Finder"))).toBe("Not on gpu1"); // ModelFolders 5c: greyed, saying why
     expect(item("Delete from host…").className).toContain("danger");
     pick("Licence");
     expect(await screen.findByRole("dialog", { name: /^Licence · / })).toBeTruthy();

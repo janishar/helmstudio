@@ -599,12 +599,14 @@
     z-index: 60;
     margin: 0;
     overflow: visible;
-    width: 268px;
-    max-width: calc(100vw - 8px);
+    /* Menus 1.7: as wide as its rows, 180 to 320 px (--size-menu); the tight corner points at the anchor */
+    width: max-content;
+    min-width: 180px;
+    max-width: min(320px, calc(100vw - 8px));
     box-sizing: border-box;
     padding: 6px;
     border: 1px solid var(--s5);
-    border-radius: 16px 16px 16px 6px;
+    border-radius: 6px 16px 16px 16px;
     background: var(--s2);
     color: var(--t1);
     box-shadow:
@@ -619,15 +621,24 @@
     gap: 1px;
     outline: none;
   }
+  .cm[data-corner="down-left"] {
+    border-radius: 16px 6px 16px 16px;
+  }
+  .cm[data-corner="up-right"] {
+    border-radius: 16px 16px 16px 6px;
+  }
+  .cm[data-corner="up-left"] {
+    border-radius: 16px 16px 6px 16px;
+  }
   .cm.sub {
     position: absolute;
     top: -7px;
     left: calc(100% + 4px);
-    width: 220px;
   }
   .cm.sub.left {
     left: auto;
     right: calc(100% + 4px);
+    border-radius: 16px 6px 16px 16px;
   }
   .cm .hd {
     padding: 5px 10px 4px;
@@ -672,9 +683,16 @@
   }
   .cm .mi kbd {
     flex: 0 0 auto;
-    font-family: var(--font-mono);
-    font-size: 11px;
+    font-family: -apple-system, system-ui, var(--font-sans), sans-serif;
+    font-size: 12px;
     color: var(--t2);
+  }
+  /* Menus 1.4: a value on the right, before the key */
+  .cm .mi .meta {
+    flex: 0 0 auto;
+    font-size: 12px;
+    color: var(--t2);
+    font-variant-numeric: tabular-nums;
   }
   .cm .mi .chev {
     flex: 0 0 auto;
@@ -682,9 +700,10 @@
     font-size: 15px;
     color: var(--t2);
   }
+  /* Menus 1.1: the tick in the icon slot, on the left */
   .cm .mi .tick {
-    width: 14px;
-    flex: 0 0 14px;
+    display: grid;
+    place-items: center;
     font-size: 13px;
     font-weight: 700;
     color: var(--a1);
@@ -717,6 +736,40 @@
   .cm .mi[aria-disabled="true"] > span {
     opacity: 1;
   }
+  /* Menus 1.5: a greyed row says why in our own tip at once, on hover and on key focus, with the why ring */
+  .cm .mi[aria-disabled="true"]:hover,
+  .cm .mi[aria-disabled="true"]:focus {
+    opacity: 0.75;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--ln);
+  }
+  .cm .cm-tip {
+    display: none;
+    position: absolute;
+    z-index: 2;
+    top: 3px;
+    left: calc(100% + 14px);
+    width: max-content;
+    max-width: 230px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: var(--t1);
+    color: var(--g, var(--s1));
+    font-size: 12px;
+    line-height: 16px;
+    white-space: normal;
+    pointer-events: none;
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--shd) 60%, transparent);
+  }
+  .cm[data-corner$="left"] > .cm-in > div > .cm-tip,
+  .cm.sub.left > div > .cm-tip {
+    left: auto;
+    right: calc(100% + 14px);
+  }
+  .cm .mi[aria-disabled="true"]:hover + .cm-tip,
+  .cm .mi[aria-disabled="true"]:focus + .cm-tip {
+    display: block;
+  }
   /* a menu with find (Revoice's Voice for): the SearchField on top, its rows about 8 high, scrolling */
   .cm .cm-sf {
     margin: 2px 0 4px;
@@ -730,9 +783,31 @@
   }
   /* a length typed beside the menu (AudioFades frame 4: Fade in…): the seconds, the quick picks, the limits */
   .cm.sub.secs {
+    width: 220px;
     gap: 8px;
     padding: 8px 10px 10px;
     border-radius: 16px;
+  }
+  /* Menus 1.8: Level as a slider, −60 · Reset · +12 */
+  .cm .secs-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 4px;
+    font-size: 13px;
+  }
+  .cm .secs-val {
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .cm .secs-m {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--t2);
+  }
+  .cm .secs-sl {
+    width: 100%;
+    accent-color: var(--a1);
   }
   .cm .secs-in {
     display: flex;
@@ -5918,28 +5993,36 @@
   .bdlg .dd::picker-icon {
     display: none; /* it draws its own arrow */
   }
+  /* Menus 1.10: the dropdown is the menu (radius, shadow, 30 px rows, the tick slot on the left) */
   select::picker(select) {
-    margin-block: 6px;
-    padding: 4px;
+    margin-block: 4px;
+    padding: 6px;
     border: 1px solid var(--s5);
-    border-radius: 12px;
+    border-radius: 6px 16px 16px 16px;
     background: var(--s2);
     color: var(--t1);
-    box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+    box-shadow:
+      0 24px 40px -12px color-mix(in srgb, var(--shd) 85%, transparent),
+      0 6px 14px -6px color-mix(in srgb, var(--shd) 70%, transparent);
   }
   select option {
-    padding: 6px 10px;
-    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 30px;
+    padding: 0 8px 0 9px;
+    border-radius: 9px;
     font-size: 13px;
   }
   select option:hover,
   select option:focus-visible {
     background: var(--s4);
   }
-  select option:checked {
-    font-weight: 600;
-  }
   select option::checkmark {
+    order: -1;
+    width: 16px;
+    text-align: center;
+    font-weight: 700;
     color: var(--a1);
   }
   select::picker-icon {

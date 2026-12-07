@@ -3,6 +3,7 @@
 // the action its button or key does. Timeline: a clip, a selection, a gap (Close gap, one edit), a track header, the
 // ruler; Gallery: a take, a selection; Create's session row; an @ chip in a prompt.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { why } from "./why";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import fixture from "../../../contracts/fixtures/http/Timeline.valid.json";
 import { api, type S } from "@/lib/api";
@@ -173,7 +174,7 @@ describe("Timeline", () => {
       "Leave a gap",
       "Remove clip",
     ]);
-    expect(item("Split at playhead").title).toBe("The playhead is not on this clip");
+    expect(why(item("Split at playhead"))).toBe("The playhead is not on this clip");
     expect(clip("c").getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(item("Replace with another take"));
     expect(buttons(1).map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "true"]);
@@ -281,7 +282,7 @@ describe("Timeline", () => {
     await screen.findByRole("heading", { name: `Timeline: ${TL.name}` });
     rightClick(clip("c"));
     await waitFor(() => expect(item("Upscale…").getAttribute("aria-disabled")).toBe("true"));
-    expect(item("Upscale…").title).toBe("At canvas size");
+    expect(why(item("Upscale…"))).toBe("At canvas size");
     act(closeMenu);
     cleanup();
 
@@ -372,7 +373,7 @@ describe("Timeline", () => {
     await waitFor(() => expect(document.querySelectorAll(".cm").length).toBe(0));
     rightClick(clip("c"));
     await waitFor(() => expect(labels()).toContain("Revoice…"));
-    expect(item("Revoice…").title).toBe("Put sound back first");
+    expect(why(item("Revoice…"))).toBe("Put sound back first");
   });
 
   it("several clips: the selection's menu; Remove 2 clips removes both", async () => {
@@ -382,7 +383,7 @@ describe("Timeline", () => {
     fireEvent.click(clip("c"), { shiftKey: true });
     rightClick(clip("c"));
     expect(header()).toBe("2 clips");
-    expect(item("Replace with another take").title).toBe("One clip at a time");
+    expect(why(item("Replace with another take"))).toBe("One clip at a time");
     fireEvent.click(item("Remove 2 clips"));
     await waitFor(() => expect(edits.flat().filter((o) => o.op === "remove")).toHaveLength(2));
   });
@@ -463,7 +464,7 @@ describe("Timeline", () => {
     fireEvent.click(item("Mute"));
     await waitFor(() => expect(edits.at(-1)).toEqual([{ op: "track", track: "A2", mute: true }]));
     rightClick(document.querySelector("[data-ruler]")!, 72 + 80);
-    expect(item("Clear range").title).toBe("No range set");
+    expect(why(item("Clear range"))).toBe("No range set");
     expect(item("Snapping").getAttribute("aria-checked")).toBe("true");
     fireEvent.click(item("Add marker"));
     await waitFor(() => expect(edits.at(-1)).toMatchObject([{ op: "marker", at: 2 }]));
@@ -684,7 +685,7 @@ describe("Create", () => {
     await waitFor(() => expect(row.parentElement!.textContent).toContain("running"));
     rightClick(row);
     expect(labels()).toEqual(["Open", "Rename", "Delete"]);
-    expect(item("Delete").title).toBe("A run is going: stop it first to delete");
+    expect(why(item("Delete"))).toBe("A run is going: stop it first to delete");
     fireEvent.click(item("Open"));
     expect(onOpen).toHaveBeenCalledWith("s2");
   });

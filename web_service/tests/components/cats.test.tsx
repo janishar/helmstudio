@@ -105,7 +105,9 @@ describe("the cats", () => {
     expect(layer()!.querySelectorAll(".kit.paw, .kit.sit")).toHaveLength(2);
     expect(animate).not.toHaveBeenCalled();
     // the app's global reduced-motion rule cuts every animation to 0.01ms !important: the fade must win over it
-    expect(document.getElementById("cats-css")!.textContent).toMatch(/\.cats \.rm\{[^}]*animation-duration:2s!important/);
+    expect(document.getElementById("cats-css")!.textContent).toMatch(
+      /\.cats \.rm\{[^}]*animation-duration:2s!important/,
+    );
     await tick(2000);
     expect(layer()).toBeNull();
   });
@@ -131,11 +133,18 @@ describe("the cats", () => {
   it("the cats' classes are not the app's global classes (the app's .wave drew a striped box)", async () => {
     const css = readFileSync("app/globals.css", "utf8");
     const { scene } = await import("@/components/cats");
-    const poses = [1, 2, 3, 4].flatMap((n) => Object.values(scene(n, 900).tracks).flat().map((k) => k.p ?? ""));
+    const poses = [1, 2, 3, 4].flatMap((n) =>
+      Object.values(scene(n, 900).tracks)
+        .flat()
+        .map((k) => k.p ?? ""),
+    );
     reduced = true;
     render(<AppShell user={user}>page</AppShell>);
     await dbl();
-    const used = new Set([...poses, ...[...layer()!.querySelectorAll("[class]")].flatMap((e) => [...e.classList])]);
+    const used = new Set([
+      ...poses,
+      ...[...layer()!.querySelectorAll("[class]")].flatMap((e) => [...e.classList]),
+    ]);
     for (const c of used) if (c) expect(css, c).not.toMatch(new RegExp(`^\\s*\\.${c}\\b`, "m")); // a rule of its own, not nested under another class
   });
 

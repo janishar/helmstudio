@@ -3,6 +3,7 @@
 // stays on screen, Esc / outside closes and focus goes back, the keys, a submenu, Shift passes to the browser, a
 // greyed item keeps its reason, and the text fields' menu.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { why } from "./why";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   closeMenu,
@@ -168,8 +169,14 @@ describe("the menu", () => {
     expect(document.activeElement?.textContent).toBe("Redo this shot");
     fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
     expect(document.activeElement?.textContent).toBe("Extend");
-    // a submenu by hover, then a pick in it
+    // a submenu by hover after 100 ms (Menus 1.1), then a pick in it
+    vi.useFakeTimers();
     fireEvent.mouseEnter(screen.getByRole("menuitem", { name: /Use in/ }));
+    expect(screen.getByRole("menuitem", { name: /Use in/ }).getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+    act(() => void vi.advanceTimersByTime(100));
+    vi.useRealTimers();
     expect(screen.getByRole("menuitem", { name: /Use in/ }).getAttribute("aria-expanded")).toBe(
       "true",
     );
@@ -197,7 +204,7 @@ describe("the menu", () => {
     rightClick(screen.getByText("target"));
     const it = screen.getByRole("menuitem", { name: "Clear range" });
     expect(it.getAttribute("aria-disabled")).toBe("true");
-    expect(it.title).toBe("No range set");
+    expect(why(it)).toBe("No range set");
     fireEvent.click(it);
     expect(pick).not.toHaveBeenCalled();
     expect(screen.getByRole("menu")).toBeTruthy();
@@ -246,8 +253,8 @@ describe("text fields", () => {
     rightClick(screen.getByLabelText("name"));
     const names = screen.getAllByRole("menuitem").map((b) => b.querySelector(".lb")!.textContent);
     expect(names).toEqual(["Cut", "Copy", "Paste", "Select all"]);
-    expect(screen.getByRole("menuitem", { name: /Cut/ }).title).toBe("Select some text first");
-    expect(screen.getByRole("menuitem", { name: /Copy/ }).title).toBe("Select some text first");
+    expect(why(screen.getByRole("menuitem", { name: /Cut/ }))).toBe("Select some text first");
+    expect(why(screen.getByRole("menuitem", { name: /Copy/ }))).toBe("Select some text first");
     fireEvent.click(screen.getByRole("menuitem", { name: /Select all/ }));
     const f = screen.getByLabelText<HTMLInputElement>("name");
     expect([f.selectionStart, f.selectionEnd]).toEqual([0, 11]);
@@ -258,8 +265,8 @@ describe("text fields", () => {
     const f = screen.getByLabelText<HTMLTextAreaElement>("log");
     f.setSelectionRange(2, 5);
     rightClick(f);
-    expect(screen.getByRole("menuitem", { name: /Cut/ }).title).toBe("This field is read-only");
-    expect(screen.getByRole("menuitem", { name: /Paste/ }).title).toBe("This field is read-only");
+    expect(why(screen.getByRole("menuitem", { name: /Cut/ }))).toBe("This field is read-only");
+    expect(why(screen.getByRole("menuitem", { name: /Paste/ }))).toBe("This field is read-only");
     expect(screen.getByRole("menuitem", { name: /Copy/ }).getAttribute("aria-disabled")).toBeNull();
   });
 
@@ -268,10 +275,8 @@ describe("text fields", () => {
     const f = screen.getByLabelText<HTMLInputElement>("key");
     f.setSelectionRange(0, 9);
     rightClick(f);
-    expect(screen.getByRole("menuitem", { name: /Cut/ }).title).toBe("Hidden text can't be copied");
-    expect(screen.getByRole("menuitem", { name: /Copy/ }).title).toBe(
-      "Hidden text can't be copied",
-    );
+    expect(why(screen.getByRole("menuitem", { name: /Cut/ }))).toBe("Hidden text can't be copied");
+    expect(why(screen.getByRole("menuitem", { name: /Copy/ }))).toBe("Hidden text can't be copied");
     expect(
       screen.getByRole("menuitem", { name: /Paste/ }).getAttribute("aria-disabled"),
     ).toBeNull();
@@ -292,7 +297,7 @@ describe("text fields", () => {
     rightClick(f);
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /Paste/ })));
     rightClick(f);
-    expect(screen.getByRole("menuitem", { name: /Paste/ }).title).toMatch(
+    expect(why(screen.getByRole("menuitem", { name: /Paste/ }))).toMatch(
       /the browser blocked the clipboard$/,
     );
   });
@@ -336,5 +341,108 @@ describe("text fields", () => {
     }
     // the browser: no spelling items
     expect(spellItems("snwo", ["snow"])).toEqual([]);
+  });
+});
+
+describe("plan 62 P2 (Menus 1.1–1.9)", () => {
+  it("the ⋯ owns its menu: aria-expanded while open, its second press closes it and nothing reopens", () => {
+    render(
+      <button
+        type="button"
+        aria-label="More"
+        onClick={(e) => openMenu(e, { items: [{ label: "Star", onPick: () => {} }] })}
+      >
+        ⋯
+      </button>,
+    );
+    const dots = screen.getByRole("button", { name: "More" });
+    fireEvent.click(dots, { detail: 1 });
+    expect(dots.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("menu")).toBeTruthy();
+    // the second press: pointerdown closes (outside the menu), its click does not open it again
+    fireEvent.pointerDown(dots);
+    fireEvent.click(dots, { detail: 1 });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(dots.getAttribute("aria-expanded")).toBe("false");
+    // a third opens it again
+    fireEvent.click(dots, { detail: 1 });
+    expect(screen.getByRole("menu")).toBeTruthy();
+  });
+
+  it("a value in the meta column before the key; a tick in the icon slot; the corner toward the anchor", () => {
+    render(
+      <Box
+        menu={{
+          items: [
+            { label: "Run", meta: "≈ 2 min · 109k" },
+            { label: "Duplicate", keys: "⌘D" },
+            { label: "Board", checked: true },
+          ],
+        }}
+      />,
+    );
+    rightClick(screen.getByText("target"));
+    const run = screen.getByRole("menuitem", { name: /Run/ });
+    expect(run.querySelector(".meta")?.textContent).toBe("≈ 2 min · 109k");
+    expect(run.querySelector("kbd")).toBeNull();
+    const board = screen.getByRole("menuitemcheckbox", { name: /Board/ });
+    expect(board.firstElementChild?.className).toContain("tick");
+    expect(document.querySelector(".cm")?.getAttribute("data-corner")).toBe("down-right");
+  });
+
+  it("Level as one row: a slider from −60 to +12 with Reset, set on release", () => {
+    const onSet = vi.fn();
+    render(
+      <Box
+        menu={{
+          items: [
+            {
+              label: "Level",
+              meta: "−3 dB",
+              seconds: {
+                title: "Level",
+                value: -3,
+                min: -60,
+                max: 12,
+                picks: [],
+                unit: "dB",
+                note: "",
+                onSet,
+                slider: { reset: 0 },
+              },
+            },
+          ],
+        }}
+      />,
+    );
+    rightClick(screen.getByText("target"));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Level/ }));
+    const sl = screen.getByRole("slider", { name: "Level (dB)" });
+    fireEvent.change(sl, { target: { value: "-9" } });
+    expect(screen.getByRole("dialog", { name: "Level" }).textContent).toContain("−9 dB");
+    fireEvent.pointerUp(sl);
+    expect(onSet).toHaveBeenLastCalledWith(-9);
+    rightClick(screen.getByText("target"));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Level/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(onSet).toHaveBeenLastCalledWith(0);
+  });
+});
+
+describe("menuGroups and key", () => {
+  it("joins the groups in the shared order, a separator only between two with items", async () => {
+    const { menuGroups } = await import("@/components/context-menu");
+    const a = { label: "A" };
+    const b = { label: "B" };
+    const c = { label: "C" };
+    expect(menuGroups({ end: [c], open: [a], take: [false, b], run: [] })).toEqual([
+      a,
+      "-",
+      b,
+      "-",
+      c,
+    ]);
+    const { key } = await import("@/components/context-menu");
+    expect(["⇧⌫", "Shift+Del"]).toContain(key("Delete", "Shift"));
   });
 });

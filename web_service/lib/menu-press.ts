@@ -22,6 +22,8 @@ export type ItemView = {
 };
 
 const real = (i: Item): i is MenuItem => !!i && i !== "-" && !i.heading;
+const keysOf = (i: MenuItem) =>
+  [i.meta, i.keys].filter((x) => x && x !== i.off).join(" · ") || undefined;
 
 /** The items with ids, `depth` levels of submenus (deeper ones counted in `more`). */
 export function itemList(items: Item[], depth = 9): ItemView[] {
@@ -32,7 +34,8 @@ export function itemList(items: Item[], depth = 9): ItemView[] {
       {
         id: i.id,
         label: i.label,
-        ...(i.keys && i.keys !== i.off && { keys: i.keys }),
+        // Menus 1.4: the value column (meta) goes as keys too, "its shortcut, or a value shown on the right"
+        ...(keysOf(i) && { keys: keysOf(i) }),
         ...(i.off && { off: i.off }),
         ...(i.checked !== undefined && { checked: i.checked }),
         ...(i.danger && { danger: true }),

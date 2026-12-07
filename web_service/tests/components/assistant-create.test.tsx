@@ -354,7 +354,10 @@ describe("Create's actions", () => {
   it("Generate is refused with the form's reason when it cannot run", async () => {
     // its variants on no host (no variants at all would mean no weights, as code shots: never "not downloaded")
     const m0 = models.models[0];
-    const gone = m0.variants.map((v) => ({ ...v, hosts: v.hosts.map((h) => ({ ...h, state: "missing" as const })) }));
+    const gone = m0.variants.map((v) => ({
+      ...v,
+      hosts: v.hosts.map((h) => ({ ...h, state: "missing" as const })),
+    }));
     const none = { ...models, models: [{ ...m0, variants: gone }] };
     const { call, queued } = start({ list: none });
     await waitFor(async () =>

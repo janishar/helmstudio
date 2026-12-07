@@ -2,6 +2,7 @@
 // Magic's right-click menus (MagicBoard frame 10): the items per thing, in the board's order, what is greyed and why,
 // and the op each pick sends; one menu opened through the shared menu.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { why } from "./why";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { closeMenu, openMenu, type Item, type MenuItem } from "@/components/context-menu";
 import {
@@ -465,7 +466,7 @@ describe("the other things on the board", () => {
     expect(menu).toBeTruthy();
     const run = screen.getByRole("menuitem", { name: /Run/ });
     expect(run.getAttribute("aria-disabled")).toBe("true");
-    expect(run.title).toBe("Runs come with the standard request");
+    expect(why(run)).toBe("Runs come with the standard request");
     expect(screen.getByRole("menuitem", { name: /Delete/ }).className).toContain("danger");
   });
 });

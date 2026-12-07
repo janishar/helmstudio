@@ -5,6 +5,7 @@
 // Run greyed Nothing to change; Give to ›; Run posts the RevoiceRequest, the steps follow the run, the result shows
 // the sync line and each speaker's line; no speech found.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { why } from "./why";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { closeMenu } from "@/components/context-menu";
 import { RevoiceDialog } from "@/components/gallery/revoice";
@@ -175,15 +176,11 @@ describe("the Gallery take menu and tile", () => {
       }),
       ["echo-revoice"],
     );
-    expect(m.getByRole("menuitem", { name: /Revoice…/ }).getAttribute("title")).toBe(
-      "No sound in this take",
-    );
+    expect(why(m.getByRole("menuitem", { name: /Revoice…/ }))).toBe("No sound in this take");
     cleanup();
     m = await menuOf(audio(3), ["ltx-video"]);
     await waitFor(() =>
-      expect(m.getByRole("menuitem", { name: /Revoice…/ }).getAttribute("title")).toBe(
-        "No Revoice model: Models",
-      ),
+      expect(why(m.getByRole("menuitem", { name: /Revoice…/ }))).toBe("No Revoice model: Models"),
     );
     cleanup();
     m = await menuOf(take(), ["echo-revoice"]);
@@ -366,7 +363,7 @@ describe("the dialog in Magic and by hand (API 1.123)", () => {
     // a character's own voice with no clip keeps its row, greyed with its reason
     const ryan = menu().getByRole("menuitemcheckbox", { name: /Ryan/ });
     expect(ryan.getAttribute("aria-disabled")).toBe("true");
-    expect(ryan.getAttribute("title")).toBe(
+    expect(why(ryan)).toBe(
       "Ryan's voice has no clip: pick one of Ryan's lines, or save a take as Ryan's voice",
     );
     fireEvent.click(menu().getByRole("menuitemcheckbox", { name: /Keep as is/ }));

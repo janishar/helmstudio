@@ -4,6 +4,7 @@
 // puts the node between) and a pipeline (a step: Rename, Open memory, Duplicate, Delete step; read-only: only Open
 // memory; the canvas: Add node…, Undo, Redo).
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { why } from "./why";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import template from "../../../runner_service/packs/qwen_image/workflows/qwen-image.json";
 import paletteFixture from "../../../contracts/fixtures/graphs/palette.json";
@@ -112,7 +113,7 @@ describe("Graph view (frame 8)", () => {
     });
     rightClick(pane);
     expect(labels()).toEqual(["Add node…", "Tidy layout", "Undo", "Redo"]);
-    expect(item("Undo").title).toBe("Nothing to undo");
+    expect(why(item("Undo"))).toBe("Nothing to undo");
     act(closeMenu);
 
     // a LoRA stack passes its model through: it has Bypass
@@ -131,7 +132,7 @@ describe("Graph view (frame 8)", () => {
     );
 
     rightClick(pane);
-    expect(item("Undo").title).toBeFalsy();
+    expect(why(item("Undo"))).toBeFalsy();
     fireEvent.click(item("Undo"));
     await waitFor(() => expect(document.querySelectorAll(".react-flow__node").length).toBe(before));
 
@@ -193,7 +194,7 @@ describe("a pipeline (frame 8)", () => {
     const pane = document.querySelector(".react-flow__pane")!;
     rightClick(pane);
     expect(labels()).toEqual(["Add node…", "Undo", "Redo"]);
-    expect(item("Redo").title).toBe("Nothing to redo");
+    expect(why(item("Redo"))).toBe("Nothing to redo");
     fireEvent.click(item("Undo"));
     expect(undo).toHaveBeenCalledOnce();
     rightClick(pane);

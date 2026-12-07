@@ -258,7 +258,9 @@ describe("Send to Timeline: the board's current send", () => {
         onSent={() => undefined}
       />,
     );
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Open in Timeline" })));
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "Open in Timeline" })),
+    );
     expect(assign).toHaveBeenCalledWith(`/timeline?t=${T1}`);
     vi.unstubAllGlobals();
   });
@@ -273,7 +275,9 @@ describe("Send to Timeline: the board's current send", () => {
         onSent={() => undefined}
       />,
     );
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Open in Timeline" })));
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "Open in Timeline" })),
+    );
     expect(assign).not.toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: "Send" })).toBeTruthy();
     vi.unstubAllGlobals();
@@ -285,7 +289,13 @@ describe("Send to Timeline: the board's current send", () => {
     render(
       <SendButton
         doc={sampleBoard().doc}
-        sends={{ key: "b1", plan: async () => ({ plan, send: baking, reused: true }), send } as unknown as SendApi}
+        sends={
+          {
+            key: "b1",
+            plan: async () => ({ plan, send: baking, reused: true }),
+            send,
+          } as unknown as SendApi
+        }
         onSent={onSent}
       />,
     );

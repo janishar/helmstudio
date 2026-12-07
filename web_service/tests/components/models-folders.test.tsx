@@ -4,6 +4,7 @@
 // as PUT …/folders), the folder row's menu (5a), Download's Folder pick (4), Delete's which copy (6), the model card's
 // Copies (5c) and the Mac app's Show in Finder.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { why } from "./why";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import fixture from "../../../contracts/fixtures/http/ModelList.valid.2.json";
 import { closeMenu } from "@/components/context-menu";
@@ -247,9 +248,9 @@ describe("Model folders: Edit folders (frame 2) and the row menu (5a)", () => {
       "Open in Finder",
       "Remove…",
     ]);
-    expect(item("Open in Finder").title).toBe("In the Mac app"); // 5a: greyed items say why
-    expect(item("Move up").title).toBe("Already first");
-    expect(item("Use for downloads").title).toBe("Downloads go here");
+    expect(why(item("Open in Finder"))).toBe("In the Mac app"); // 5a: greyed items say why
+    expect(why(item("Move up"))).toBe("Already first");
+    expect(why(item("Use for downloads"))).toBe("Downloads go here");
     act(() => fireEvent.click(item("Move down")));
     const order = within(dlg)
       .getAllByRole("listitem")
