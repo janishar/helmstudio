@@ -410,3 +410,7 @@ Each has a default the build takes until the owner says otherwise.
 25. **Composer shape chips** (16:9, 5 s) and the Inspector's Size and Length are the same controls (one popover each),
     not copies.
 26. **Create's header** (S1 with a session chip) replaces the 40 px hero title.
+
+## Decided by the owner (2026-12-08)
+
+"Take all defaults": every open point above takes its recommended default; the owner may change any later.
