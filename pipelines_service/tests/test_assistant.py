@@ -1458,29 +1458,51 @@ async def test_a_loaded_skill_survives_a_fold_and_loads_once(pool, fake, monkeyp
     assert v["chat"][-2]["result"] == {"note": assistant.LOADED}
 
 
-async def test_old_board_reads_swap_only_on_a_fold(pool, fake, monkeypatch):
-    """API 1.127 (owner 2026-12-01: "swap only on fold"): without a fold the board reads stay whole (the cache holds);
-    the fold that breaks the cache anyway swaps all but each board's latest read to a note."""
+async def test_old_board_reads_swap_at_the_next_message(pool, fake):
+    """alpha.12 (owner 2026-12-08): within a message the board reads stay whole; the next message swaps all but each
+    board's latest read to a note, without a fold."""
     c = director_chat(pool, fake)
-    for i in range(4):
-        c.script({"content": "Ok."})
-        await c.say(f"note {i}: " + "rain " * 120)
     c.script(calls(("show_board", {"board_id": BOARD})), {"content": "Read."},
              calls(("show_board", {"board_id": BOARD})), {"content": "Read again."})  # fmt: skip
     await c.say("what is on my board?")
     await c.say("and now?")
     assert "newer read below" not in c.asked()[-1]["messages"][1]["content"]
-    first = c.asked()[0]
-    fixed = len(first["messages"][0]["content"]) + len(json.dumps(first["tools"], separators=(",", ":")))
-    monkeypatch.setattr(assistant, "WINDOW", int((fixed + 3000) / assistant.FOLD_AT / 4))
     c.script({"content": "Ok."})
     await c.say("thanks")
-    assert assistant.FOLD_SYSTEM in [r["messages"][0]["content"] for r in c.asked()]
+    assert assistant.FOLD_SYSTEM not in [r["messages"][0]["content"] for r in c.asked()]
+    assert "Board rev 1 read; newer read below." in c.asked()[-1]["messages"][1]["content"]
     v = (await c.a.graph.aget_state(c.a.cfg(c.tid))).values
     reads = [e for e in v["chat"] if e.get("name") == "show_board"]
-    if len(reads) == 2:  # both reads outlived the fold: the older one is a note
-        assert reads[0]["result"] == {"swapped": "Board rev 1 read; newer read below."}
-    assert "swapped" not in reads[-1]["result"]
+    assert (
+        reads[0]["result"] == {"swapped": "Board rev 1 read; newer read below."}
+        and "swapped" not in reads[-1]["result"]
+    )
+
+
+def test_a_new_message_swaps_old_reads_measured():
+    """alpha.12: a Magic chat's transcript (17 board reads of ~7.5k characters, the kinds, the styles, a model guide,
+    the director skill) shrinks at the next message to each board's latest read; the skill stays."""
+    big = lambda n: {"text": "x" * n}
+    call = lambda i, name, args, result: {"role": "call", "id": f"t:1:{i}", "name": name, "args": args, "kind": "tool",
+                                          "status": "done", "result": result, "error": None, "line": None, "undo": False}  # fmt: skip
+    chat = [call(0, "use_skill", {"skill": "magic-director"}, big(20000)), call(1, "magic_kinds", {}, big(12000)),
+            call(2, "code_styles", {}, big(8000)), call(3, "read_model_guide", {"family": "ltx"}, big(10000))]  # fmt: skip
+    for i in range(17):
+        chat += [{"role": "user", "text": f"edit {i}", "at": "t", "msg": i + 1},
+                 call(10 + i, "show_board", {"board_id": "b"}, {"revision": i + 1, "blocks": "x" * 7500})]  # fmt: skip
+    size = lambda ch: sum(len(assistant._render(e)) for e in ch)
+    got = assistant.swap_reads(chat, one_off=True)
+    before, after = size(chat), size(got)
+    print(f"transcript {before} -> {after} characters (~{(before - after) // 4} tokens saved a call)")
+    assert got[0] == chat[0] and got[-1] == chat[-1]  # the skill and the latest board read stay whole
+    assert {e["name"] for e in got if isinstance(e.get("result"), dict) and "swapped" in e["result"]} == {
+        "magic_kinds",
+        "code_styles",
+        "read_model_guide",
+        "show_board",
+    }
+    assert after < before * 0.25
+    assert assistant.swap_reads(chat) != got  # without one_off (a fold) the one-off reads stay
 
 
 def test_old_board_reads_swap_to_a_note_keeping_each_boards_latest():

@@ -122,17 +122,20 @@ const (
 	qwenWindow    = 262144     // runner_service/packs/llm Qwen3.8-27B max_position_embeddings
 	serverWindow  = qwenWindow // owner 2026-12-01: "server without an answer make it similar to qwen default size"
 	windowTTL     = 10 * time.Minute
+	// leanWindow caps the window the admin has not set (owner, 2026-12-08: a 1M window never folds, so every call
+	// resent ~100k of old history): a model's own, at most this; the admin's own value stays as set.
+	leanWindow = 200000
 )
 
 // windowKey names a provider and model in assistant_settings.windows: the model by name, never "the default".
 func windowKey(provider, model string) string { return provider + "/" + model }
 
-// window is the chat window of a provider's model: the admin's, else the model's own (modelWindow).
+// window is the chat window of a provider's model: the admin's, else the model's own (modelWindow) up to leanWindow.
 func (s *Service) window(ctx context.Context, set AssistantSettings, p providerRow, model string) int {
 	if w := set.windows[windowKey(p.Name, model)]; w > 0 {
 		return w
 	}
-	return s.modelWindow(ctx, p, model)
+	return min(s.modelWindow(ctx, p, model), leanWindow)
 }
 
 // modelWindow is a model's own window (API 1.127): by its name (after any "provider/"), else a server's answer to
@@ -1154,7 +1157,7 @@ func (s *Service) PostAssistant(ctx context.Context, caller common.Caller, id st
 				return network.NewConflictError("this chat is working in another tab", nil)
 			}
 			if mine && running {
-				next := message.AssistantTurn{ClientID: body.ClientID, Roles: roles, Tools: offeredTools(roles, snap.Search != nil, lookAt, listen, len(skills) > 0, guides),
+				next := message.AssistantTurn{ClientID: body.ClientID, Roles: roles, Tools: offeredTools(roles, snap.Search != nil, lookAt, listen, len(skills) > 0, guides, actions),
 					Actions: append([]string{}, actions...), Settings: snap, Input: map[string]any{"kind": "message", "screen": body.Screen},
 					Plugins: plugins, Skills: skills, Guides: cards}
 				entry, err := one[AssistantEntry](ctx, tx, `INSERT INTO assistant_entries (id, thread_id, owner_id, key, turn, kind, text,
@@ -1245,7 +1248,7 @@ func (s *Service) PostAssistant(ctx context.Context, caller common.Caller, id st
 		}
 		if err := messaging.Enqueue(ctx, tx, messaging.Command{JobID: t.ID, OwnerID: t.OwnerID, MsgID: fmt.Sprintf("%s:%d", t.ID, turn),
 			Data: message.AssistantTurn{ThreadID: t.ID, Turn: turn, ClientID: body.ClientID, Roles: roles,
-				Tools: offeredTools(roles, snap.Search != nil, lookAt, listen, len(skills) > 0, guides), Actions: append([]string{}, actions...), Settings: snap,
+				Tools: offeredTools(roles, snap.Search != nil, lookAt, listen, len(skills) > 0, guides, actions), Actions: append([]string{}, actions...), Settings: snap,
 				Input: input, Plugins: plugins, Skills: skills, Guides: cards}}); err != nil {
 			return err
 		}

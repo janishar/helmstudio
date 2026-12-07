@@ -407,17 +407,31 @@ def loaded(chat: list, skill: str) -> bool:
     return any(skill_entry(e) and e["args"].get("skill") == skill for e in chat)
 
 
-def swap_reads(chat: list) -> list | None:
-    """API 1.127: every show_board result but each board's latest as a one-line note (None: nothing to swap)."""
+# big one-off reads (alpha.12, owner 2026-12-08): a new message swaps every earlier one for a note; a skill stays
+# (it loads once a chat, above)
+ONE_OFF = {"magic_kinds", "code_styles", "code_style_guide", "read_model_guide"}
+
+
+def swap_reads(chat: list, one_off: bool = False) -> list | None:
+    """API 1.127: every show_board result but each board's latest as a one-line note; with one_off (a new message,
+    alpha.12) every ONE_OFF read too (None: nothing to swap)."""
     seen, out = set(), list(chat)
     for i in range(len(out) - 1, -1, -1):
         e = out[i]
-        if e["role"] != "call" or e["name"] != "show_board" or not isinstance(e.get("result"), dict):
+        if (
+            e["role"] != "call"
+            or e.get("result") is None
+            or (isinstance(e["result"], dict) and "swapped" in e["result"])
+        ):
+            continue
+        if one_off and e["name"] in ONE_OFF:
+            out[i] = e | {"result": {"swapped": f"{e['name']} read earlier; call it again if needed."}}
+        if e["name"] != "show_board" or not isinstance(e["result"], dict):
             continue
         board = e["args"].get("board_id")
         if board not in seen:
             seen.add(board)
-        elif "swapped" not in e["result"]:
+        else:
             rev = e["result"].get("revision")
             note = f"Board rev {rev} read; newer read below." if rev else "Board read; newer read below."
             out[i] = e | {"result": {"swapped": note}}
@@ -632,8 +646,12 @@ class Assistant:
                  "looked": [], "checkback": False, "usage": None}  # fmt: skip
         if inp["kind"] == "summarize":
             return fresh | {"to": "summarize"}
+        # alpha.12 (owner 2026-12-08): old board reads and big one-off reads swap at each new message (only the
+        # last message's tail of the cache breaks), not only on a fold
         chat = s.get("chat") or []
-        chat = chat + [{"role": "user", "text": inp["text"], "at": inp["at"], "msg": s["turn"]}]
+        chat = (swap_reads(chat, one_off=True) or chat) + [
+            {"role": "user", "text": inp["text"], "at": inp["at"], "msg": s["turn"]}
+        ]
         return fresh | {"chat": chat[-CHAT_KEEP:], "screen": inp["screen"], "to": "steer"}
 
     def _stopped(self, s: State) -> bool:
@@ -743,8 +761,7 @@ class Assistant:
         if not digest:
             return {}
         handles = sorted(allowed_handles(s | {"chat": old, "screen": None}))
-        # old board reads swap only here, where the fold already breaks the cache once (owner 2026-12-01: "swap only on
-        # fold"): every show_board result but each board's latest becomes a one-line note
+        # a fold swaps too (a message's own reads; earlier ones swapped as it began): each board's latest read stays
         chat = keep + s["chat"][n:]
         return {"chat": swap_reads(chat) or chat, "digest": digest, "handles": handles, "last_prompt": None}
 

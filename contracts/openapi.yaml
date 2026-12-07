@@ -8561,7 +8561,7 @@ components:
                 remote: {type: boolean, description: 'true: your messages leave this machine (the notice shows first)'}
                 model: {type: string, description: 'from 1.72: the model it answers with (`deepseek-chat`)'}
                 thinking: {type: string, maxLength: 24, description: 'from 1.127: the model''s thinking level as `thinks` resolves it (`high`; `on` when it always thinks); absent when it does not think (contracts/README.md, Assistant: Thinks)'}
-                window: {type: integer, minimum: 1, description: 'from 1.127: the model''s chat window in tokens (AssistantSettings.window_tokens for this provider and model; until set the model''s own: Claude 1000000, a server''s reported one): the chip''s Context (contracts/README.md, Assistant: context and cache)'}
+                window: {type: integer, minimum: 1, description: 'from 1.127: the model''s chat window in tokens (AssistantSettings.window_tokens for this provider and model; until set the model''s own: Claude 1000000, a server''s reported one; from alpha.12 at most 200000): the chip''s Context (contracts/README.md, Assistant: context and cache)'}
             - {type: 'null'}
         web_search: {type: [string, 'null'], description: 'the search provider''s title when web search is on'}
         limits: {$ref: '#/components/schemas/AssistantLimits'}
@@ -8775,7 +8775,7 @@ components:
         limits: {$ref: '#/components/schemas/AssistantLimits'}
         remote_enabled: {type: boolean, description: 'the deployment''s switch (REMOTE_MODELS): a remote provider and web search need it'}
         updated_at: {type: [string, 'null'], format: date-time, description: 'null before the first PUT'}
-        window_tokens: {type: integer, minimum: 8000, maximum: 1000000, description: 'from 1.66: the chat window of `provider` and `model` (each model keeps its own; until set, from 1.127, the model''s own: Claude 1000000, a server''s reported one else 262144, others 60000): the chat folds its oldest half into a running summary past 70% of it, from 1.127 past 90% of the last call''s real prompt (contracts/README.md, Assistant: context and cache)'}
+        window_tokens: {type: integer, minimum: 8000, maximum: 1000000, description: 'from 1.66: the chat window of `provider` and `model` (each model keeps its own; until set, from 1.127, the model''s own: Claude 1000000, a server''s reported one else 262144, others 60000; from alpha.12 at most 200000): the chat folds its oldest half into a running summary past 70% of it, from 1.127 past 90% of the last call''s real prompt (contracts/README.md, Assistant: context and cache)'}
     AssistantCacheStats:
       type: object
       required: [days, models]

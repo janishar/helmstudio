@@ -6316,7 +6316,9 @@ The prompt is laid out so the provider's prompt cache hits (DeepSeek and OpenAI 
   | another model on a server (kind `server`: Ollama, LM Studio, llama-server) | what the server reports (`pipelines.providers.test` `window_of`), else 262144 (owner: "server without an answer make it similar to qwen default size") |
   | any other API provider (kind `remote`: DeepSeek, OpenAI-compatible APIs; owner, 2026-12-01: "all api servers 1m") | 1000000 |
 
-  A server's answer is kept 10 minutes; a reported window is held to 8000..1000000.
+  A server's answer is kept 10 minutes; a reported window is held to 8000..1000000. From alpha.12 (owner 2026-12-08:
+  a 1M window never folds, so every call resent the whole history) the window the admin has not set is the model's,
+  at most 200000 (Claude and API providers 200000, folding at 180000); the admin's own value stays as set.
 - **Fold point.** Before a model call whose prompt passes 90% of the window (70% before API 1.127; owner
   2026-12-01: "summarize only near 90% of it"), the oldest half of the transcript (never the running message) folds
   once into the chat's running summary. The prompt is the real one
@@ -6330,10 +6332,12 @@ The prompt is laid out so the provider's prompt cache hits (DeepSeek and OpenAI 
   guide out of the folded half: they stay, in order, right after the summary. A skill the chat already holds is
   never loaded again: the Magic director is not due, and the model's own `use_skill` of it answers
   `{"note": "Already loaded above."}` (no Using skill line).
-- **Old board reads swapped** (API 1.127; owner: "old board reads swapped, in a batch", then "swap only on fold").
-  Only when the chat folds (the fold already breaks the cache once), every `show_board` result left in the
-  transcript but each board's latest becomes `{"swapped": "Board rev N read; newer read below."}`; a swapped entry
-  never changes again.
+- **Old reads swapped** (API 1.127; owner: "old board reads swapped, in a batch"; from alpha.12, owner 2026-12-08, at
+  each new message, not only on a fold). As a new message starts (only the last message's tail of the cache breaks),
+  and again in a fold, every `show_board` result left in the transcript but each board's latest becomes
+  `{"swapped": "Board rev N read; newer read below."}`; as a new message starts, every earlier `magic_kinds`,
+  `code_styles`, `code_style_guide` and `read_model_guide` result becomes `{"swapped": "<tool> read earlier; call it
+  again if needed."}`. A skill's guide is never swapped (it loads once). A swapped entry never changes again.
 - **The chip** (API 1.127; owner 2026-12-01: "there also show context used and cache hit"): every
   `evt.assistant.step` of a turn, progress ones too, carries `usage`, the turn's last model call so far (its prompt
   tokens and the hits its reply reported, null when none); studio keeps it on the chat as `AssistantThread.usage`
@@ -6500,7 +6504,13 @@ showing a setup message instead of a chat while it is not set up or off.
   `edit_timeline` and `restore_timeline`; from plan 16 §20.8 `edit_board` and `restore_board`) is a write helm mcp serves; `helm mcp` sends it as `destructiveHint` (and every other write as `destructiveHint` false), so
   the client asks before each call.
 - `offered_tools(roles, web_search, look_at)`: surface assistant, every role held, `web_search` only when on,
-  `look_at` only when an ask workflow can run now.
+  `look_at` only when an ask workflow can run now. From alpha.12 (owner 2026-12-08, the Assistant's prompt size: "do
+  them now") **per screen**: a screen in `tools/actions.json` may name its own `tools`; the turn's screens are those
+  whose own actions the turn's `actions` all hold (graph rides on Create), and a tool some screen names is offered
+  only on those screens (Magic's board tools on Magic, the Timeline's on the Timeline, sessions and models on Create,
+  pipelines and batches on theirs). A tool no screen names (search_takes, get_take, look_at, memory, skills, the
+  code shots, …) is the core, offered everywhere; with no screen known every tool is offered. Another screen's job
+  is `navigate` first: its summary comes back with the next input, and that input offers the new screen's tools.
 
 `tools/actions.json` (`$defs/actionsFile`) holds each screen's actions (`effect` line, undo, card, dialog; `card`
 names a card kind), the card kinds (each asked by some action or tool; tags from `tags`) and the shell's actions on

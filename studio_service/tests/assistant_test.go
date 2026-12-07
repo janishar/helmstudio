@@ -112,7 +112,7 @@ func TestAssistantSettings(t *testing.T) {
 	if status["enabled"] != true || status["web_search"] != "brave" || status["thinks"] != false ||
 		status["provider"].(map[string]any)["remote"] != false || status["provider"].(map[string]any)["title"] != "ollama" ||
 		status["provider"].(map[string]any)["name"] != "ollama" || // 1.133: the chip's Cache matches the 30-day rate with it
-		status["provider"].(map[string]any)["thinking"] != nil || status["provider"].(map[string]any)["window"] != float64(262144) {
+		status["provider"].(map[string]any)["thinking"] != nil || status["provider"].(map[string]any)["window"] != float64(200000) {
 		t.Fatal(status)
 	}
 	// web search goes with the switch
@@ -570,8 +570,9 @@ func TestAssistantOffered(t *testing.T) {
 			WebSearch   bool     `json:"web_search"`
 			LookAt      bool     `json:"look_at"`
 			Skills      bool     `json:"skills"`
-			Guides      bool     `json:"guides"` // API 1.71
-			Listen      *bool    `json:"listen"` // API 1.108; absent = a listen workflow can run
+			Guides      bool     `json:"guides"`  // API 1.71
+			Listen      *bool    `json:"listen"`  // API 1.108; absent = a listen workflow can run
+			Actions     []string `json:"actions"` // alpha.12: the turn's screen; absent = every screen
 			Expect      []string `json:"expect"`
 		} `json:"cases"`
 	}
@@ -584,7 +585,7 @@ func TestAssistantOffered(t *testing.T) {
 			continue // screen_actions: web_service's
 		}
 		ran++
-		if got := studio.OfferedTools(c.Roles, c.WebSearch, c.LookAt, c.Listen == nil || *c.Listen, c.Skills, c.Guides); !slices.Equal(got, c.Expect) {
+		if got := studio.OfferedTools(c.Roles, c.WebSearch, c.LookAt, c.Listen == nil || *c.Listen, c.Skills, c.Guides, c.Actions); !slices.Equal(got, c.Expect) {
 			t.Errorf("%s: %v, want %v", c.Description, got, c.Expect)
 		}
 	}
@@ -770,8 +771,8 @@ func TestAssistantTools(t *testing.T) {
 	}
 }
 
-// TestAssistantModelWindow (API 1.127): until the admin sets one, a model's window is its own: Claude 1000000 (the
-// subscription bridge is a server too), a server's as it reports it (asked once, then kept), else 262144.
+// TestAssistantModelWindow (API 1.127): until the admin sets one, a model's window is its own up to 200000 (alpha.12):
+// Claude 1000000 (the subscription bridge is a server too), a server's as it reports it (asked once, then kept), else 262144.
 func TestAssistantModelWindow(t *testing.T) {
 	e := setup(t)
 	asked := 0
@@ -791,15 +792,15 @@ func TestAssistantModelWindow(t *testing.T) {
 		t.Fatal("a server's reported window, asked once", w, asked)
 	}
 	path := "/v1/studio/admin/assistant"
-	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "ollama", "model": "llama3.2:3b"}, 200); got["window_tokens"] != float64(262144) {
-		t.Fatal("none reported: 262144", got)
+	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "ollama", "model": "llama3.2:3b"}, 200); got["window_tokens"] != float64(200000) {
+		t.Fatal("none reported: 262144, held to 200000", got)
 	}
 	bridge := map[string]any{"kind": "server", "base_url": "http://192.168.1.20:8420/v1", "models": []string{"claude-sonnet"}, "host": "mac", "memory_gb": 1}
 	e.call(admin, "PUT", "/v1/studio/admin/providers/claude-code-bridge", bridge, 201)
-	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "claude-code-bridge"}, 200); got["window_tokens"] != float64(1000000) || window() != float64(1000000) {
-		t.Fatal("claude: 1M", got)
+	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "claude-code-bridge"}, 200); got["window_tokens"] != float64(200000) || window() != float64(200000) {
+		t.Fatal("claude: 1M, held to 200000", got)
 	}
-	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "claude-code-bridge", "window_tokens": 200000}, 200); got["window_tokens"] != float64(200000) || window() != float64(200000) {
+	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "claude-code-bridge", "window_tokens": 1000000}, 200); got["window_tokens"] != float64(1000000) || window() != float64(1000000) {
 		t.Fatal("the admin's wins", got)
 	}
 }
@@ -817,7 +818,7 @@ func TestAssistantWindowAndCache(t *testing.T) {
 	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "ollama", "window_tokens": 128000}, 200); got["window_tokens"] != float64(128000) {
 		t.Fatal(got)
 	}
-	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "ollama", "model": "llama3.2:3b"}, 200); got["window_tokens"] != float64(262144) {
+	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "ollama", "model": "llama3.2:3b"}, 200); got["window_tokens"] != float64(200000) {
 		t.Fatal("another model keeps its own window", got)
 	}
 	if got := e.call(admin, "PUT", path, map[string]any{"enabled": true, "provider": "ollama"}, 200); got["window_tokens"] != float64(128000) {

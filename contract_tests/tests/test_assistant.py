@@ -167,8 +167,8 @@ def test_the_window_per_model_and_the_cache_hit_rate(api, admin, assistant):
     admin reads the hit rate per provider and model."""
     now = ok(admin.get(SETTINGS))
     assert (
-        now["window_tokens"] == 262144
-    )  # API 1.127: a server that reports none (the fake): the Qwen default
+        now["window_tokens"] == 200000
+    )  # API 1.127: a server that reports none (the fake): the Qwen default, held to 200000 (alpha.12)
     body = {"enabled": True, "provider": now["provider"]}
     assert admin.put(SETTINGS, json=body | {"window_tokens": 100}).status_code == 422
     assert ok(admin.put(SETTINGS, json=body | {"window_tokens": 128000}))["window_tokens"] == 128000
