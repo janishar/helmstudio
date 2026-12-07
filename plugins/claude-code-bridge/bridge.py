@@ -94,7 +94,7 @@ def build(body):
             "directly fails with \"No such tool available\". Never call them directly. To use one, put it in the "
             "`tool_calls` field of your JSON answer; the caller runs it and sends you the result in the next "
             "message. That is how every tool in this conversation works, and it always works.\n\n"
-            "Tools (name, description, JSON schema of the arguments):\n" + json.dumps(tools, indent=1)
+            "Tools (name, description, JSON schema of the arguments):\n" + json.dumps(tools, separators=(",", ":"))
             + "\n\nAnswer as JSON: `text` is your reply to the user (may be empty when you call tools); "
             "`tool_calls` lists the tools to call now, each with its `name` and `arguments` object "
             "matching that tool's schema. Leave `tool_calls` empty when no tool is needed.")
@@ -200,10 +200,11 @@ def run_claude(model, system, prompt, schema, level=None, images=(), names=()):
                     d["message"].get("id") for d in events if d.get("type") == "assistant"))}}
         else:
             out = [d for d in events if d.get("type") == "result"][-1]
-        # the last model step's input is the real prompt; the result's input adds up every step's (a direct tool
-        # call or the JSON answer is one more step, the whole prompt again)
-        steps = [d["message"]["usage"] for d in events if d.get("type") == "assistant" and d["message"].get("usage")]
-        out["last_usage"] = steps[-1] if steps else None
+        # every model step sends the whole prompt again (a direct tool call or the JSON answer is one more step), so
+        # the prompt, cache reads and writes are every step's, each message counted once (one assistant event a block)
+        steps = {d["message"].get("id"): d["message"]["usage"] for d in events
+                 if d.get("type") == "assistant" and d["message"].get("usage")}
+        out["prompt_usage"] = {k: sum(s.get(k) or 0 for s in steps.values()) for k in IN_KEYS} if steps else None
         out["native"] = [(d["message"].get("id"), c) for d in events if d.get("type") == "assistant"
                          for c in d["message"]["content"]
                          if c.get("type") == "tool_use" and c.get("name") != "StructuredOutput"]
@@ -213,6 +214,9 @@ def run_claude(model, system, prompt, schema, level=None, images=(), names=()):
     if out.get("is_error") or out.get("subtype") != "success":
         raise Fail(503, str(out.get("result") or out.get("subtype") or "claude failed")[:500])
     return out
+
+
+IN_KEYS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
 
 def estimate(events, mid):
@@ -257,11 +261,11 @@ def complete(body):
     t = time.monotonic()
     out = run_claude(MODELS.get(model, model), system, prompt, schema, level, images, names)
     u = out.get("usage") or {}
-    last = out.get("last_usage") or u  # prompt and cache reads: the last step's; output: every step's (all spent)
-    tin = last.get("input_tokens", 0) + last.get("cache_read_input_tokens", 0) + last.get("cache_creation_input_tokens", 0)
-    tout = u.get("output_tokens", 0)
-    print(f"{time.strftime('%H:%M:%S')} {model} {time.monotonic() - t:.1f}s in={tin} out={tout} "
-          f"cost_usd={out.get('total_cost_usd')}{' cut' if out.get('cut') else ''}", flush=True)
+    pu = out.get("prompt_usage") or u  # every step's prompt, cache reads and writes; output: every step's
+    tin = sum(pu.get(k) or 0 for k in IN_KEYS)
+    tout, hit = u.get("output_tokens", 0), pu.get("cache_read_input_tokens") or 0
+    print(f"{time.strftime('%H:%M:%S')} {model} {time.monotonic() - t:.1f}s in={tin} cache_read={hit} "
+          f"cache_write={pu.get('cache_creation_input_tokens') or 0} out={tout} cost_usd={out.get('total_cost_usd')}{' cut' if out.get('cut') else ''}", flush=True)
     msg = {"role": "assistant", "content": out.get("result") or ""}
     finish = "stop"
     so = out.get("structured_output")
@@ -283,7 +287,7 @@ def complete(body):
     return {"id": "chatcmpl-" + uuid.uuid4().hex, "object": "chat.completion", "created": int(time.time()),
             "model": model, "choices": [{"index": 0, "message": msg, "finish_reason": finish}],
             "usage": {"prompt_tokens": tin, "completion_tokens": tout, "total_tokens": tin + tout,
-                      "prompt_tokens_details": {"cached_tokens": last.get("cache_read_input_tokens", 0)}}}
+                      "prompt_tokens_details": {"cached_tokens": hit}}}
 
 
 class Handler(BaseHTTPRequestHandler):

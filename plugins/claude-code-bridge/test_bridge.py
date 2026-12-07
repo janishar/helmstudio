@@ -58,22 +58,29 @@ class Usage(unittest.TestCase):
 
 
 class StepUsage(unittest.TestCase):
-    """claude -p's result adds up every model step's input (a direct tool call or the JSON answer is one more step,
-    the whole prompt again): the prompt and cache reads are the last step's; the output is every step's."""
+    """Every model step sends the whole prompt again (a direct tool call or the JSON answer is one more step): the
+    prompt, cache reads and writes are every step's, each message once (the CLI prints one assistant event a block),
+    so a two-step run's first write is not dropped and the cache rate is not overstated; the output is every step's."""
 
-    def test_the_last_steps_prompt_and_all_output(self):
-        step = lambda read, made, out: {"type": "assistant", "message": {"content": [{"type": "text", "text": ""}],
-            "usage": {"input_tokens": 2, "cache_read_input_tokens": read, "cache_creation_input_tokens": made,
-                      "output_tokens": out}}}  # fmt: skip
-        events = [step(62859, 61049, 4), step(62859, 61049, 4), step(123908, 515, 20),
+    def test_every_steps_prompt_and_all_output(self):
+        step = lambda mid, read, made, out: {"type": "assistant", "message": {"id": mid, "content": [
+            {"type": "text", "text": ""}], "usage": {"input_tokens": 2, "cache_read_input_tokens": read,
+                                                     "cache_creation_input_tokens": made, "output_tokens": out}}}  # fmt: skip
+        events = [step("m1", 62859, 61049, 4), step("m1", 62859, 61049, 4), step("m2", 123908, 515, 20),
                   {"type": "result", "subtype": "success", "result": "ok", "usage": {
                       "input_tokens": 4, "cache_read_input_tokens": 186767, "cache_creation_input_tokens": 61564,
                       "output_tokens": 972}}]
         stdout = "\n".join(map(json.dumps, events))
         with claude(stdout):
             u = bridge.complete({"messages": [{"role": "user", "content": "hi"}]})["usage"]
-        self.assertEqual(u, {"prompt_tokens": 124425, "completion_tokens": 972, "total_tokens": 125397,
-                             "prompt_tokens_details": {"cached_tokens": 123908}})
+        self.assertEqual(u, {"prompt_tokens": 248335, "completion_tokens": 972, "total_tokens": 249307,
+                             "prompt_tokens_details": {"cached_tokens": 186767}})
+
+
+class CompactTools(unittest.TestCase):
+    def test_tool_schemas_are_compact_json(self):
+        system = bridge.build({"messages": [{"role": "user", "content": "hi"}], "tools": TOOLS})[0]
+        self.assertIn(json.dumps([t["function"] for t in TOOLS], separators=(",", ":")), system)
 
 
 TOOLS = [{"type": "function", "function": {"name": "edit_board", "description": "d", "parameters": {
