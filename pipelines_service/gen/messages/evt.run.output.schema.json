@@ -62,7 +62,7 @@
         },
         "etag": {
           "type": "string",
-          "pattern": "^[0-9a-f]{32}$",
+          "pattern": "^[0-9a-f]{32}(-[0-9]{1,5})?$",
           "description": "the object's content hash: md5 hex of its bytes (the S3 ETag of the single-part PUT); studio stores it as the take's etag, so the take can be used as an input image without re-reading it. Absent: studio hashes the object when the take is first used"
         },
         "seed": {
