@@ -56,6 +56,7 @@ STILLS = 6
 MAX_PICTURES = 8  # pictures per model call, as the Assistant's (Claude takes at most 8 through the bridge)
 RESULT_MAX = 4000  # characters of a tool result kept in the transcript
 KEEP = 60  # transcript entries kept (the oldest drop first; the task and files stay)
+CACHE_WEIGHT = 0.1  # a cache hit's share of the shot's budget (providers bill hits at about a tenth)
 MAX_TOKENS = 32000  # each call's output allowance (a whole starter rewritten fits; the shot's budget is unchanged)
 MAX_TOKENS_SMALL = 8192  # a provider that refuses MAX_TOKENS (HTTP 400) is asked once at this, then kept at it
 ARGS_MAX = 600_000  # characters of a tool call's arguments kept (a 256 KB file, JSON-escaped)
@@ -211,6 +212,7 @@ class Job:
             k: v for k, v in cmd.get("trace", {}).items() if k in ("traceparent", "tracestate", "correlation_id")
         }
         self.tokens_in = self.tokens_out = 0
+        self.cached = 0  # input tokens the provider read from its prompt cache (counted at CACHE_WEIGHT)
         self.calls = 0  # model calls of this delivery
         self.base = 0  # the spend keys before this delivery's (a restart's earlier calls)
         self.round = 0
@@ -230,7 +232,9 @@ class Job:
 
     @property
     def spent(self) -> int:
-        return self.tokens_in + self.tokens_out
+        """Against the shot's budget: cache hits count at CACHE_WEIGHT, as providers bill them, so a long write that
+        resends its conversation is not stopped by tokens that cost almost nothing."""
+        return self.tokens_in + self.tokens_out - int(self.cached * (1 - CACHE_WEIGHT))
 
 
 class Waits:
@@ -344,6 +348,8 @@ class Writer:
             raise Failed(f"Writer: {str(e)[:200]}") from None
         job.tokens_in += got["tokens_in"]
         job.tokens_out += got["tokens_out"]
+        if cache := got.get("cache"):
+            job.cached += min(cache[1], got["tokens_in"])
         await self.helper._spent(key, got["tokens_in"] + got["tokens_out"], src, got.get("cache"))
         if job.spent > job.d["budget"]["tokens"]:
             raise Failed("Token budget spent")

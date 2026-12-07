@@ -354,6 +354,16 @@ async def test_the_token_budget_holds():
     assert (last["type"], last["data"]["detail"]) == ("evt.code.failed", "Token budget spent")
 
 
+async def test_cache_hits_count_a_tenth_of_the_budget():
+    # 14 calls of 25k in, 23k of them cache hits (a DeepSeek write): 350k in full, about 78k counted
+    calls = [answer(("list_files", {}), tokens=(25_000, 2_000)) | {"cache": (25_000, 23_000)} for _ in range(14)]
+    w, js, _ws = setup(Model(*calls))
+    job = w.start(write_cmd())
+    await asyncio.wait_for(job.task, 5)
+    assert all(e["data"].get("detail") != "Token budget spent" for e in events(js))
+    assert job.spent < 120_000 and job.cached >= 14 * 23_000
+
+
 async def test_the_days_cap_ends_the_shot():
     w, js, _ws = setup(Model())
     w.helper.refuse = True
