@@ -546,7 +546,22 @@ export function Pipelines({
               </div>
             );
           })}
-          {pipelines?.length === 0 && <EmptyState>No pipelines</EmptyState>}
+          {pipelines?.length === 0 && (
+            <EmptyState
+              action={
+                <button
+                  type="button"
+                  className="chip"
+                  disabled={busy === "create"}
+                  onClick={() => void create(blankPipeline("Untitled pipeline"))}
+                >
+                  New pipeline
+                </button>
+              }
+            >
+              No pipelines
+            </EmptyState>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -684,7 +699,15 @@ export function Pipelines({
               {batches?.length === 0 && (
                 <tr>
                   <td colSpan={6}>
-                    <EmptyState>No batches</EmptyState>
+                    <EmptyState
+                      action={
+                        <button type="button" className="chip" onClick={() => setCreating(true)}>
+                          New batch
+                        </button>
+                      }
+                    >
+                      No batches
+                    </EmptyState>
                   </td>
                 </tr>
               )}

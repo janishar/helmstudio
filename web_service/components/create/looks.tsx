@@ -356,7 +356,17 @@ function Picker({
               <Skeleton />
             ))}
           {looks && !shown.length && (
-            <EmptyState>{q || source ? "No match" : "No looks"}</EmptyState>
+            <EmptyState
+              action={
+                !q && !source ? (
+                  <button type="button" className="chip" onClick={() => setEditing("new")}>
+                    New look
+                  </button>
+                ) : undefined
+              }
+            >
+              {q || source ? "No match" : "No looks"}
+            </EmptyState>
           )}
         </>
       }
