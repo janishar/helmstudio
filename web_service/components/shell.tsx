@@ -336,10 +336,12 @@ export function AppShell({
                 beside <main> and each scrolls on its own; narrower, the side panel wraps under <main> and the page
                 area scrolls as one */}
             {/* the page column: the banner on top pushes the page down (ErrorStates a1) */}
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
               <div className="empty:hidden shrink-0 px-3.5 pt-3.5 md:pr-3.5 md:pl-0">
                 <Banner />
               </div>
+              {/* the toasts' stack, bottom centre of the page column (kit Toast) */}
+              <div id="toasts" className="toasts" />
               <div className="flex min-h-0 min-w-0 flex-1 flex-wrap content-start md:overflow-y-auto min-[60rem]:flex-nowrap min-[60rem]:overflow-hidden min-[60rem]:[&>.aside]:max-h-[calc(100dvh-28px)] min-[60rem]:[&>.aside]:shrink-0 min-[60rem]:[&>.aside]:overflow-y-auto min-[60rem]:[&>main]:min-h-0 min-[60rem]:[&>main]:overflow-y-auto">
                 {children}
               </div>

@@ -4,7 +4,7 @@
 // group, edit and delete one's own), the look editor (New look, ✎) and the gallery's Save as look.
 import { useEffect, useRef, useState } from "react";
 import { Camera, Film, Lightbulb, Palette, Pencil, X, type LucideIcon } from "lucide-react";
-import { ErrorNote, Info, Modal } from "@/components/kit";
+import { Skeleton, EmptyState, ErrorNote, Info, Modal } from "@/components/kit";
 import {
   ElementsButton,
   TileWords,
@@ -353,16 +353,10 @@ function Picker({
             (looksError() ? (
               <ErrorNote onRetry={() => void reloadLibrary()}>{looksError()}</ErrorNote>
             ) : (
-              <p role="status" className="text-t2">
-                Loading…
-              </p>
+              <Skeleton />
             ))}
           {looks && !shown.length && (
-            <p className="py-8 text-center text-t2">
-              {q || source
-                ? "No look matches."
-                : "No looks in this group yet: make one with New look."}
-            </p>
+            <EmptyState>{q || source ? "No match" : "No looks"}</EmptyState>
           )}
         </>
       }

@@ -51,7 +51,7 @@ afterEach(() => {
 });
 
 describe("a · the banner", () => {
-  it("Studio isn't answering, the countdown and Retry now; the page's own note held back; then Back online", async () => {
+  it("Studio not answering, the countdown and Retry; the page's own note held back; then Back online", async () => {
     let up = false;
     vi.stubGlobal(
       "fetch",
@@ -67,14 +67,14 @@ describe("a · the banner", () => {
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getAllByRole("alert")).toHaveLength(2);
     act(() => reportOutage());
-    const ban = await screen.findByText("Studio isn’t answering. Retrying…");
+    const ban = await screen.findByText("Studio not answering");
     // one message, not five: the note for the same cause hides; another one stays
     expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(["That lane is gone."]);
-    await waitFor(() => expect(ban.parentElement!.textContent).toMatch(/next try in \d s/), {
+    await waitFor(() => expect(ban.textContent).toMatch(/· retry in \d s/), {
       timeout: 4000,
     });
     up = true;
-    fireEvent.click(screen.getByRole("button", { name: "Retry now" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Back online")).toBeTruthy();
     expect(screen.getAllByRole("alert")).toHaveLength(2);
   });

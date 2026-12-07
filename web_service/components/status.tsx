@@ -5,13 +5,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Boxes, CircleCheck, LoaderCircle, RefreshCw, Server } from "lucide-react";
+import { Boxes, CircleCheck, RefreshCw, Server } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
 import { useHosts } from "@/components/create/memory-chip";
 import { desktop } from "@/lib/desktop";
 import { arm, retryNow, statusOf, useHealth, type StatusRow, type TileWord } from "@/lib/health";
 
-/** The banner: "Studio isn't answering. Retrying… next try in 8 s" with Retry now, then "Back online" for 3 s. */
+/** The banner (AssistantGlobal G11): "Studio not answering · retry in 8 s" with Retry, then "Back online" for 3 s; the
+ * logo's popover lists each runner and host. */
 export function Banner() {
   const h = useHealth();
   useEffect(arm, []);
@@ -32,15 +33,14 @@ export function Banner() {
   const left = h.nextAt != null && now ? Math.max(0, Math.ceil((h.nextAt - now) / 1000)) : null;
   return (
     <div role="status" className="ban">
-      <LoaderCircle size={16} className="spin" aria-hidden />
+      <span className="ban-dot" aria-hidden />
       <span>
-        <b>Studio isn’t answering. Retrying…</b>{" "}
-        {left != null && <span className="mono text-t2">next try in {left} s</span>}
+        Studio not answering
+        {left != null && <span className="mono text-[12px] text-t2"> · retry in {left} s</span>}
       </span>
       <span className="grow" />
-      <button type="button" className="chip h-8 bg-s4" onClick={retryNow}>
-        <RefreshCw size={14} strokeWidth={1.75} aria-hidden />
-        Retry now
+      <button type="button" className="chip h-[30px] px-2.5 text-[12px]" onClick={retryNow}>
+        Retry
       </button>
     </div>
   );

@@ -1,6 +1,8 @@
 "use client";
-// Small shared pieces: the logo, the theme select, the info button, error notes, a modal dialog and an upload's state.
+// Small shared pieces: the logo, the theme select, the info button, error notes, a modal dialog and its footer, the
+// toast, empty and loading states, the page header, the Models link and an upload's state (plan 62 P1).
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { ChevronLeft, X } from "lucide-react";
@@ -123,13 +125,14 @@ export function ErrorNote({ children, onRetry }: { children: ReactNode; onRetry?
   const down = useHealth().down;
   if (down && children === OUTAGE_TEXT) return null;
   return (
-    <p
-      role="alert"
-      className="flex flex-wrap items-center gap-3 rounded-xl bg-s2 px-3 py-2 text-[13px] text-bad"
-    >
+    <p role="alert" className="err">
       {children}
       {onRetry && (
-        <button type="button" className="chip h-7 text-t1" onClick={onRetry}>
+        <button
+          type="button"
+          className="chip ml-auto h-chip-sm text-[12px] text-t1"
+          onClick={onRetry}
+        >
           Retry
         </button>
       )}
@@ -147,8 +150,12 @@ export function Modal({
   aside,
   heading,
   tools,
+  foot,
   children,
 }: {
+  /** the footer (RedesignDialogs 4.1): an s5 line, the status at the left (mono 12, t2), a ghost Cancel (closes; a
+   * string renames it, false drops it) and the actions (one 40 px .key) */
+  foot?: { status?: ReactNode; cancel?: string | false; actions?: ReactNode };
   /** what sits on the title's line after the title (the block dialog's dropdowns, plan 53) */
   tools?: ReactNode;
   open: boolean;
@@ -230,7 +237,159 @@ export function Modal({
         </button>
       </div>
       {open && children}
+      {open && foot && (
+        <div className="mfoot">
+          {foot.status != null && <span className="mfoot-st">{foot.status}</span>}
+          <span className="grow" />
+          {foot.cancel !== false && (
+            <button type="button" className="ghost h-key" onClick={() => ref.current?.close()}>
+              {foot.cancel ?? "Cancel"}
+            </button>
+          )}
+          {foot.actions}
+        </div>
+      )}
     </dialog>
+  );
+}
+
+/** One toast (RedesignDialogs 4.3, AssistantGlobal G12): a glyph, the line, at most two small actions, × and a 2 px
+ * timer bar. It closes itself after 6 s, 10 s when it holds Undo (`undo`); `ms` null keeps it (a step under way);
+ * the pointer over it holds the timer. Toasts stack bottom centre of the page column, at most two (the shell's
+ * #toasts; alone, in place). */
+export function Toast({
+  tone,
+  actions,
+  undo,
+  ms,
+  onClose,
+  children,
+}: {
+  /** ok ✓, bad !, wait (a warn dot); none: no glyph */
+  tone?: "ok" | "bad" | "wait";
+  actions?: ReactNode;
+  undo?: boolean;
+  ms?: number | null;
+  /** × and the timer; absent: neither */
+  onClose?: () => void;
+  children: ReactNode;
+}) {
+  const life = ms === undefined ? (undo ? 10_000 : 6_000) : ms;
+  const [held, setHeld] = useState(false);
+  const left = useRef(life ?? 0);
+  useEffect(() => {
+    if (life == null || !onClose || held) return;
+    const at = Date.now();
+    const t = setTimeout(onClose, left.current);
+    return () => {
+      clearTimeout(t);
+      left.current -= Date.now() - at;
+    };
+  }, [life, onClose, held]);
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the shell's stack is only found in the browser
+    setHost(document.getElementById("toasts"));
+  }, []);
+  const toast = (
+    <div
+      role={tone === "bad" ? "alert" : "status"}
+      className="toast"
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+    >
+      {tone && (
+        <span className={`gl ${tone}`} aria-hidden>
+          {tone === "ok" ? "✓" : tone === "bad" ? "!" : ""}
+        </span>
+      )}
+      <span className="tx">{children}</span>
+      {actions}
+      {onClose && (
+        <button type="button" className="tx-x" aria-label="Close" onClick={onClose}>
+          <X size={16} aria-hidden />
+        </button>
+      )}
+      {onClose && life != null && (
+        <span
+          className="timer"
+          aria-hidden
+          style={{ animationDuration: `${life}ms` } as React.CSSProperties}
+        />
+      )}
+    </div>
+  );
+  return host ? createPortal(toast, host) : <div className="toasts">{toast}</div>;
+}
+
+/** An empty place (RedesignDialogs 4.4): one line and at most one action. */
+export function EmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="empty-st">
+      <p>{children}</p>
+      {action}
+    </div>
+  );
+}
+
+/** Loading (RedesignDialogs 4.5): a shimmer grid of `n` cards, or `rows` lines, in place of "Loading…". */
+export function Skeleton({
+  n = 6,
+  rows,
+  label = "Loading",
+}: {
+  n?: number;
+  rows?: number;
+  label?: string;
+}) {
+  return (
+    <div role="status" aria-label={label} aria-busy className={rows ? "skl" : "skg"}>
+      {rows
+        ? Array.from({ length: rows }, (_, i) => (
+            <span key={i} className="sk h-4" style={{ width: `${80 - ((i * 17) % 35)}%` }} />
+          ))
+        : Array.from({ length: n }, (_, i) => (
+            <span key={i} className="skc">
+              <span className="sk" />
+              <span className="sk h-3" style={{ width: `${80 - ((i * 13) % 30)}%` }} />
+              <span className="sk h-2.5" style={{ width: `${50 - ((i * 7) % 15)}%` }} />
+            </span>
+          ))}
+    </div>
+  );
+}
+
+/** An editor's loading state (Magic, Timeline; RedesignDialogs 4.5, MagicTimeline S11): the header's and lanes'
+ * shimmer bars, shown after 0.4 s so a quick open shows none; `failed`: its note and Retry over the bars. */
+export function EditorSkeleton({
+  label,
+  failed,
+  className = "",
+}: {
+  label: string;
+  failed?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <main id="main" className={`flex min-w-0 flex-1 flex-col px-5 pt-4 pb-5 ${className}`}>
+      <div
+        className="skl ed-wait relative"
+        role={failed ? undefined : "status"}
+        aria-label={failed ? undefined : label}
+      >
+        {[44, 56, 104, 118, 84].map((h, i) => (
+          <span key={i} className="sk" style={{ height: h, width: i ? "100%" : "40%" }} />
+        ))}
+        {failed && (
+          <div
+            role="alert"
+            className="err absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 shadow-[0_24px_40px_-12px_color-mix(in_srgb,var(--shd)_80%,transparent)]"
+          >
+            {failed}
+          </div>
+        )}
+      </div>
+    </main>
   );
 }
 

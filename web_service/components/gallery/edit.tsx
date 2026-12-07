@@ -10,6 +10,7 @@ import { GalleryPicker } from "@/components/gallery/picker";
 import { api, ok, type S } from "@/lib/api";
 import { safeUrl } from "@/lib/format";
 import { Range } from "@/components/range";
+import { Toast } from "@/components/kit";
 
 type Take = S<"Take">;
 type Input = Record<string, unknown>;
@@ -745,32 +746,33 @@ function AudioEdit({
   );
 }
 
-/** The Gallery's toast (board Saved as new): Saving…, then the new take with Undo. */
+/** The Gallery's toast (board Saved as new): Saving… (it stays), then the new take with Undo (10 s; kit Toast). */
 export function SavedToast({
   state,
   onUndo,
+  onClose,
 }: {
   state: { saving: true } | { saving: false; title: string };
   onUndo: () => void;
+  onClose: () => void;
 }) {
-  return (
-    <div
-      role="status"
-      className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
+  return state.saving ? (
+    <Toast key="saving" tone="wait" ms={null}>
+      Saving…
+    </Toast>
+  ) : (
+    <Toast
+      key="saved"
+      tone="ok"
+      undo
+      onClose={onClose}
+      actions={
+        <button type="button" className="chip" onClick={onUndo}>
+          Undo
+        </button>
+      }
     >
-      {state.saving ? (
-        <>
-          <span className="inline-block size-2 rounded-full bg-warn" aria-hidden />
-          <span className="grow">Saving…</span>
-        </>
-      ) : (
-        <>
-          <span className="grow">Saved as a new take · {state.title}</span>
-          <button type="button" className="chip bevel h-7 text-[12px]" onClick={onUndo}>
-            Undo
-          </button>
-        </>
-      )}
-    </div>
+      Saved as a new take · {state.title}
+    </Toast>
   );
 }

@@ -5,7 +5,7 @@
 // facts and may upload wav, mp3 or m4a (a wav becomes m4a: lib/optimise.ts).
 import { useRef, useState } from "react";
 import { Star, X } from "lucide-react";
-import { ErrorNote, Modal, UploadStatus } from "@/components/kit";
+import { Skeleton, ErrorNote, Modal, UploadStatus } from "@/components/kit";
 import { Chip, TakeCard, useTakePages } from "@/components/gallery/gallery";
 import { useGridWindow } from "@/components/gallery/window";
 import { message, type S } from "@/lib/api";
@@ -280,11 +280,7 @@ export function Picker({
             );
           })}
         </div>
-        {takes === null && !error && (
-          <p role="status" className="text-t2">
-            Loading…
-          </p>
-        )}
+        {takes === null && !error && <Skeleton />}
         {takes?.length === 0 && !error && (
           <p className="py-8 text-center text-t2">
             {q.trim() || filter.starred || filter.source

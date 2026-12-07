@@ -57,7 +57,7 @@ import { UpscaleDialog, UpscaleIcon, useUpscaleFlows } from "@/components/galler
 import { clipUpscaleOff } from "@/lib/upscale";
 import { FullScreen } from "@/components/media";
 import { DipWarn, DuckRow, clipFadeItems, sText } from "@/components/fades";
-import { ErrorNote, Info, Modal } from "@/components/kit";
+import { EditorSkeleton, ErrorNote, Info, Modal, Toast } from "@/components/kit";
 import { OffBadge } from "@/components/fit";
 import { ActionsNote, ClipActions } from "@/components/timeline/actions";
 import { timelineTools } from "@/components/timeline/assistant";
@@ -1618,12 +1618,7 @@ export function TimelineEditor({ id }: { id?: string }) {
         />
       </main>
     );
-  if (!tl || !doc || !g)
-    return (
-      <main id="main" className="flex flex-1 items-center justify-center p-6 text-t2">
-        Loading the timeline…
-      </main>
-    );
+  if (!tl || !doc || !g) return <EditorSkeleton label="Loading the timeline" />;
 
   // ------------------------------------------------------------------ the screen
   const t = doc.target;
@@ -2262,101 +2257,83 @@ export function TimelineEditor({ id }: { id?: string }) {
         />
       )}
       {upToast && !upscaling && (
-        <div
-          role="status"
-          className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
+        <Toast
+          key={upToast.take.id}
+          onClose={() => setUpToast(null)}
+          actions={
+            <>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => {
+                  // the replace edit on the clip, in and out kept; Undo puts the old take back (API 1.124: replace
+                  // takes an upscale of the clip's take)
+                  edits([{ op: "replace", clip: upToast.clip, take_id: upToast.take.id }]);
+                  setUpToast(null);
+                }}
+              >
+                Use on clip
+              </button>
+              <button type="button" className="chip" onClick={() => setUpShown(upToast.take)}>
+                Show
+              </button>
+            </>
+          }
         >
-          <span className="uptag">
+          <span className="uptag mr-2 align-middle">
             <UpscaleIcon size={11} />
           </span>
-          <span className="min-w-0 grow truncate">Upscaled · {upToast.shot}</span>
-          <button
-            type="button"
-            className="chip bevel h-7 text-[12px]"
-            onClick={() => {
-              // the replace edit on the clip, in and out kept; Undo puts the old take back (API 1.124: replace
-              // takes an upscale of the clip's take)
-              edits([{ op: "replace", clip: upToast.clip, take_id: upToast.take.id }]);
-              setUpToast(null);
-            }}
-          >
-            Use on clip
-          </button>
-          <button
-            type="button"
-            className="chip h-7 text-[12px]"
-            onClick={() => setUpShown(upToast.take)}
-          >
-            Show
-          </button>
-          <button
-            type="button"
-            className="text-t2"
-            aria-label="Close"
-            onClick={() => setUpToast(null)}
-          >
-            ×
-          </button>
-        </div>
+          Upscaled · {upToast.shot}
+        </Toast>
       )}
       {upShown && <FullScreen take={upShown} onClose={() => setUpShown(null)} />}
       {rvToast && !revoicing && (
-        <div
-          role="status"
-          className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
+        <Toast
+          key={rvToast.take_id}
+          onClose={() => setRvToast(null)}
+          actions={
+            <button
+              type="button"
+              className="chip"
+              onClick={() => {
+                // the replace edit on the clip, in and out kept; Undo puts the old take back. Studio applies it: the
+                // new take is not among the sequence's takes yet (API 1.123: replace takes a revoice of the clip's take)
+                edits([{ op: "replace", clip: rvToast.clip, take_id: rvToast.take_id }]);
+                setRvToast(null);
+              }}
+            >
+              Use on clip
+            </button>
+          }
         >
-          <span className="rvtag">
+          <span className="rvtag mr-2 align-middle">
             <RevoiceIcon size={11} />
           </span>
-          <span className="min-w-0 grow truncate">Revoiced · {rvToast.shot}</span>
-          <button
-            type="button"
-            className="chip bevel h-7 text-[12px]"
-            onClick={() => {
-              // the replace edit on the clip, in and out kept; Undo puts the old take back. Studio applies it: the
-              // new take is not among the sequence's takes yet (API 1.123: replace takes a revoice of the clip's take)
-              edits([{ op: "replace", clip: rvToast.clip, take_id: rvToast.take_id }]);
-              setRvToast(null);
-            }}
-          >
-            Use on clip
-          </button>
-          <button
-            type="button"
-            className="text-t2"
-            aria-label="Close"
-            onClick={() => setRvToast(null)}
-          >
-            ×
-          </button>
-        </div>
+          Revoiced · {rvToast.shot}
+        </Toast>
       )}
       {setToast && setToast.rev + 1 >= tl.revision && (
-        <div
-          role="status"
-          className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
+        <Toast
+          key={setToast.rev}
+          tone="ok"
+          undo
+          onClose={() => setSetToast(null)}
+          actions={
+            <button
+              type="button"
+              className="chip"
+              onClick={() => {
+                // only the canvas edit itself: a later edit landed, the toast just goes
+                if (tl.revision <= setToast.rev + 1) undo();
+                setSetToast(null);
+              }}
+            >
+              Undo
+            </button>
+          }
         >
-          <span className="min-w-0 grow truncate">Sequence is {setToast.now}</span>
-          <button
-            type="button"
-            className="chip bevel h-7 text-[12px]"
-            onClick={() => {
-              // only the canvas edit itself: a later edit landed, the toast just goes
-              if (tl.revision <= setToast.rev + 1) undo();
-              setSetToast(null);
-            }}
-          >
-            Undo
-          </button>
-          <button
-            type="button"
-            className="text-t2"
-            aria-label="Close"
-            onClick={() => setSetToast(null)}
-          >
-            ×
-          </button>
-        </div>
+          Sequence is {setToast.now}
+        </Toast>
       )}
       <Rerender
         open={dialog === "rerender"}

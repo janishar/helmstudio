@@ -35,7 +35,7 @@ import { openMenu, type Item } from "@/components/context-menu";
 import { FullScreen, Media, SoundOrb, Thumb, useFullScreenKey } from "@/components/media";
 import { videoLine } from "@/lib/media";
 import { renderTime } from "@/lib/runs";
-import { ErrorNote, Info, Modal, UploadStatus } from "@/components/kit";
+import { EmptyState, ErrorNote, Info, Modal, UploadStatus } from "@/components/kit";
 import { RefThumbs } from "@/components/create/refs";
 import { Inputs } from "@/components/gallery/inputs";
 import { takeActions, TakeButtons } from "@/components/take/dialogs";
@@ -658,11 +658,6 @@ export function Gallery({
   // Upscale (API 1.124): the take its dialog is open on, and the workflows that say whether Upscale is installed
   const [upscaling, setUpscaling] = useState<Take | null>(null);
   const upFlows = useUpscaleFlows();
-  useEffect(() => {
-    if (!saved || saved.saving) return;
-    const t = setTimeout(() => setSaved(null), 8000);
-    return () => clearTimeout(t);
-  }, [saved]);
   const fileInput = useRef<HTMLInputElement>(null);
   const uploadSeq = useRef(0);
   // only the rows near the screen are drawn (item 32): uploads first, then the takes, as the grid holds them
@@ -1719,20 +1714,23 @@ export function Gallery({
           </div>
         )}
         {takes?.length === 0 && !uploads.length && !error && (
-          <div className="flex flex-col items-center gap-3 py-10 text-t2">
+          <EmptyState
+            action={
+              <button
+                type="button"
+                className="chip"
+                onClick={() => {
+                  if (!filtered) return fileInput.current?.click();
+                  setFilter({});
+                  setQ("");
+                }}
+              >
+                {filtered ? "Clear" : "Upload"}
+              </button>
+            }
+          >
             {filtered ? "No match" : "Nothing yet"}
-            <button
-              type="button"
-              className="chip bevel"
-              onClick={() => {
-                if (!filtered) return fileInput.current?.click();
-                setFilter({});
-                setQ("");
-              }}
-            >
-              {filtered ? "Clear" : "Upload"}
-            </button>
-          </div>
+          </EmptyState>
         )}
         {takes !== null && next && loading && (
           <p role="status" aria-label="Loading more" className="grid place-items-center text-t2">
@@ -1790,6 +1788,7 @@ export function Gallery({
       {saved && (
         <SavedToast
           state={saved.saving ? saved : { saving: false, title: saved.take.title }}
+          onClose={() => setSaved(null)}
           onUndo={() => {
             if (saved.saving) return;
             setSaved(null);

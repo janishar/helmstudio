@@ -5,7 +5,7 @@
 // put out of date with Run them.
 import { useEffect, useRef, useState } from "react";
 import { Download, Palette, Plus, X } from "lucide-react";
-import { Modal } from "@/components/kit";
+import { Skeleton, EmptyState, Modal } from "@/components/kit";
 import { TextArea } from "@/components/expand-text";
 import { openMenu, type MenuItem } from "@/components/context-menu";
 import { ItemButton } from "@/components/item-button";
@@ -277,8 +277,16 @@ function FromLooks({
       aria-label="Looks"
       className="grid max-h-[60dvh] grid-cols-2 gap-2 overflow-y-auto p-0.5"
     >
-      {lib === null && <p className="text-t2">Loading…</p>}
-      {lib && !looks.length && <p className="col-span-full text-t2">No looks yet.</p>}
+      {lib === null && (
+        <div className="col-span-full">
+          <Skeleton n={4} />
+        </div>
+      )}
+      {lib && !looks.length && (
+        <div className="col-span-full">
+          <EmptyState>No looks</EmptyState>
+        </div>
+      )}
       {looks.map((x) => (
         <button
           key={x.id}

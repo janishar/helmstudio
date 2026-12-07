@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { AtSign, Mic, Pencil, Trash2, UsersRound, X } from "lucide-react";
 import { openMenu, type Item as Entry } from "@/components/context-menu";
 import { useMenuTools } from "@/components/assistant/tools";
-import { ErrorNote, Info, Modal } from "@/components/kit";
+import { Skeleton, EmptyState, ErrorNote, Info, Modal } from "@/components/kit";
 import { Mark, VisualPicker, pickerWords } from "@/components/create/visual-picker";
 import { matches } from "@/components/search";
 import { GalleryPicker } from "@/components/gallery/picker";
@@ -215,18 +215,10 @@ function Picker({
             (libraryError() ? (
               <ErrorNote onRetry={() => void reloadLibrary()}>{libraryError()}</ErrorNote>
             ) : (
-              <p role="status" className="text-t2">
-                Loading…
-              </p>
+              <Skeleton />
             ))}
-          {lib?.length === 0 && (
-            <p className="py-8 text-center text-t2">
-              No elements yet. Make one from images of your gallery with New element.
-            </p>
-          )}
-          {!!lib?.length && !shown.length && (
-            <p className="py-8 text-center text-t2">No element matches.</p>
-          )}
+          {lib?.length === 0 && <EmptyState>No elements</EmptyState>}
+          {!!lib?.length && !shown.length && <EmptyState>No match</EmptyState>}
         </>
       }
       listLabel="Elements"

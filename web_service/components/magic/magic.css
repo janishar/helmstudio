@@ -1397,28 +1397,6 @@
 }
 
 /* loading */
-:is(.mg, .mg-side) .sk-ln {
-  height: var(--h, 56px);
-  border-radius: 12px 12px 12px 5px;
-  background: linear-gradient(90deg, var(--s2) 0, var(--s3) 40%, var(--s2) 80%);
-  background-size: 300% 100%;
-  animation: mg-shine 1.6s linear infinite;
-}
-@keyframes mg-shine {
-  to {
-    background-position: -300% 0;
-  }
-}
-/* a quick open shows no bars: they wait 0.4 s, then fade in (MagicBoard frame 11) */
-.mg-wait {
-  animation: mg-wait 0.2s ease-out 0.4s both;
-}
-@keyframes mg-wait {
-  from {
-    opacity: 0;
-  }
-}
-
 /* a phone: the player sits on top, the lanes scroll sideways */
 @media (max-width: 47.99rem) {
   .mg {

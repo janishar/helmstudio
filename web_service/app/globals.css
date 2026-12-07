@@ -2853,6 +2853,220 @@
   }
 }
 
+/* plan 62 P1 (RedesignDialogs 4.1, 4.3-4.5, AssistantGlobal G11-G12): the modal footer, the toast and its stack,
+   empty states, loading shimmer, the error note */
+.mfoot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px -20px -20px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--s5);
+}
+.mfoot-st {
+  font: 12px var(--font-mono);
+  color: var(--t2);
+  white-space: nowrap;
+}
+.mfoot .key {
+  height: 40px;
+  padding: 0 16px;
+}
+.toasts {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(92vw, 420px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+@media (min-width: 48rem) {
+  #toasts {
+    position: absolute;
+  }
+}
+.toasts > :nth-last-child(n + 3) {
+  display: none;
+}
+.toast {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 8px 10px 12px;
+  border-radius: 12px 12px 12px 6px;
+  background: var(--s3);
+  box-shadow:
+    0 18px 30px -10px color-mix(in srgb, var(--shd) 80%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  color: var(--t1);
+  font-size: 13px;
+  overflow: hidden;
+  pointer-events: auto;
+}
+.toast .gl,
+.err::before {
+  display: grid;
+  place-items: center;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+}
+.toast .gl.ok {
+  background: var(--a1);
+  color: var(--on1);
+}
+.toast .gl.bad {
+  background: var(--bad);
+  color: var(--g);
+}
+.toast .gl.wait::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.toast .tx {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toast .tx i {
+  font-style: normal;
+  color: var(--t2);
+}
+.toast .chip {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  background-color: var(--s4);
+}
+.toast .tx-x {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  color: var(--t2);
+}
+.toast .tx-x:hover {
+  background: var(--s4);
+  color: var(--t1);
+}
+.toast .timer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--t2);
+  opacity: 0.6;
+  transform-origin: left;
+  animation: toast-timer linear forwards;
+}
+.toast:hover .timer {
+  animation-play-state: paused;
+}
+@keyframes toast-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+.empty-st {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px 16px;
+  text-align: center;
+}
+.empty-st p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--t2);
+}
+.skg {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 12px;
+}
+.skc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.skl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:is(.skg, .skl) .sk {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--s2) 0, var(--s3) 40%, var(--s2) 80%) var(--s2);
+  background-size: 460px 100%;
+  animation: sk-shine 1.4s linear infinite;
+}
+.skc .sk:first-child {
+  aspect-ratio: 16 / 10;
+  border-radius: 12px 12px 12px 5px;
+}
+@keyframes sk-shine {
+  from {
+    background-position: -200px 0;
+  }
+  to {
+    background-position: 260px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.skg, .skl) .sk,
+  .toast .timer {
+    animation: none;
+  }
+}
+/* a quick open shows no bars: they wait 0.4 s, then fade in */
+.ed-wait {
+  animation: ed-wait 0.2s ease-out 0.4s both;
+}
+@keyframes ed-wait {
+  from {
+    opacity: 0;
+  }
+}
+.err {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 8px 8px 12px;
+  border-radius: 12px;
+  background: var(--s2);
+  color: var(--bad);
+  font-size: 13px;
+}
+.err::before {
+  content: "!";
+  background: var(--bad);
+  color: var(--g);
+}
 /* the "named by …" hint under Create's title (plan 21 25.5): shown a few seconds, then fades; Create removes it */
 @keyframes fade-late {
   0%,
@@ -3829,13 +4043,19 @@
   min-height: 44px;
   padding: 6px 8px 6px 14px;
   border-radius: 14px 14px 14px 6px;
-  background: color-mix(in srgb, var(--bad) 11%, var(--s2));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 55%, transparent);
+  background: color-mix(in srgb, var(--bad) 14%, var(--s2));
   font-size: 13px;
 }
 .ban > svg {
   color: var(--bad);
   flex: 0 0 auto;
+}
+.ban-dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bad);
 }
 .ban.ok {
   background: color-mix(in srgb, var(--a1) 11%, var(--s2));

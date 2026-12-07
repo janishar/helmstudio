@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { mod, openMenu, type MenuItem } from "@/components/context-menu";
 import { ItemButton, useItemKeys } from "@/components/item-button";
-import { ErrorNote } from "@/components/kit";
+import { ErrorNote, Toast } from "@/components/kit";
 import { CodeStills, useCodeStyles } from "@/components/create/code";
 import { safeUrl } from "@/lib/format";
 import { CodeChangeDialog, type Changing } from "@/components/magic/code-change";
@@ -228,11 +228,6 @@ function Editor({ board }: { board: Board }) {
   const [undoToast, setUndoToast] = useState<{ text: string; back: string; rev: number } | null>(
     null,
   );
-  useEffect(() => {
-    if (!undoToast) return;
-    const t = setTimeout(() => setUndoToast(null), 10_000);
-    return () => clearTimeout(t);
-  }, [undoToast]);
   const [againAsk, setAgainAsk] = useState<{ ids: string[]; text: string } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [usedAsset, setUsedAsset] = useState<string | null>(null);
@@ -1413,25 +1408,29 @@ function Editor({ board }: { board: Board }) {
           rate={videoRate(doc, board.kinds)}
         />
         {undoToast && !toast && canvasLatest(undoToast.rev, board.revision) && (
-          <div
-            role="status"
-            className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
+          <Toast
+            key={undoToast.rev}
+            tone="ok"
+            undo
+            onClose={() => setUndoToast(null)}
+            actions={
+              <button
+                type="button"
+                className="chip"
+                onClick={() => {
+                  if (canvasLatest(undoToast.rev, board.revision)) {
+                    board.undo();
+                    setSaid(undoToast.back);
+                  }
+                  setUndoToast(null);
+                }}
+              >
+                Undo
+              </button>
+            }
           >
-            <span className="min-w-0 grow truncate">{undoToast.text}</span>
-            <button
-              type="button"
-              className="chip bevel h-7 text-[12px]"
-              onClick={() => {
-                if (canvasLatest(undoToast.rev, board.revision)) {
-                  board.undo();
-                  setSaid(undoToast.back);
-                }
-                setUndoToast(null);
-              }}
-            >
-              Undo
-            </button>
-          </div>
+            {undoToast.text}
+          </Toast>
         )}
         <GalleryPicker
           open={!!picking}

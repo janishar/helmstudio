@@ -351,9 +351,7 @@ export function PromptArea({
           </div>
         ))}
         {!items.length && (
-          <span className="px-2 py-1.5 text-[13px] text-t2">
-            {q ? `No element starts with @${q}.` : "No elements yet: make one from Elements."}
-          </span>
+          <span className="px-2 py-1.5 text-[13px] text-t2">{q ? "No match" : "No elements"}</span>
         )}
         <span className="px-2 pt-1.5 pb-0.5 text-[11px] text-t2">
           ↑↓ choose · Enter or Tab inserts · Esc closes · @@ types a literal @

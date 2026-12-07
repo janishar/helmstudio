@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
-import { ErrorNote, Info, Modal } from "@/components/kit";
+import { EmptyState, ErrorNote, Info, Modal } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { MemoryDialog, useMemory } from "@/components/pipelines/memory";
 import { NewBatch } from "@/components/pipelines/new-batch";
@@ -546,12 +546,7 @@ export function Pipelines({
               </div>
             );
           })}
-          {pipelines?.length === 0 && (
-            <p className="text-[13px] text-t2">
-              No pipelines yet. New pipeline starts one; Save as pipeline on a take in the Gallery
-              makes one from the steps that made it.
-            </p>
-          )}
+          {pipelines?.length === 0 && <EmptyState>No pipelines</EmptyState>}
         </div>
 
         <div className="flex items-center gap-2">
@@ -688,8 +683,8 @@ export function Pipelines({
               ))}
               {batches?.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="text-t2">
-                    No batches yet. New batch runs a workflow or a pipeline once per row of inputs.
+                  <td colSpan={6}>
+                    <EmptyState>No batches</EmptyState>
                   </td>
                 </tr>
               )}

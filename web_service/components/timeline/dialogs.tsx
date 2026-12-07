@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Film, MonitorPlay, Scan, Smartphone } from "lucide-react";
-import { ErrorNote, Modal } from "@/components/kit";
+import { Skeleton, ErrorNote, Modal } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { FullScreen } from "@/components/media";
 import { Switch } from "@/components/hub";
@@ -108,7 +108,7 @@ function SequenceList({
       <button type="button" className="chip bevel justify-center rounded-field" onClick={onNew}>
         + New sequence
       </button>
-      {list === null && !error && <p className="m-0 text-t2">Loading…</p>}
+      {list === null && !error && <Skeleton rows={4} />}
       {search.q && !search.rows.length && (
         <NoMatch what="sequences" onClear={() => search.setQ("")} />
       )}

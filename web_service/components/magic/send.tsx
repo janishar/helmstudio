@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Clapperboard, Clock, Download } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
-import { ErrorNote, Modal } from "@/components/kit";
+import { ErrorNote, Modal, Toast } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { DissolveIcon, FadeIcon, KIND_NAME, MorphIcon } from "@/components/magic/icons";
 import { LENGTHS, joinMenu, sendMenu, type Act } from "@/components/magic/menus";
@@ -321,20 +321,9 @@ export function ExportButton({
       </button>
       {tl && <Export open tl={tl} onClose={() => setTl(null)} />}
       {error && (
-        <div
-          role="alert"
-          className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
-        >
-          <span className="min-w-0 grow text-bad">{error}</span>
-          <button
-            type="button"
-            className="chip h-7 rounded-[9px] text-[12px]"
-            aria-label="Close"
-            onClick={() => setError("")}
-          >
-            ×
-          </button>
-        </div>
+        <Toast tone="bad" onClose={() => setError("")}>
+          {error}
+        </Toast>
       )}
     </>
   );
@@ -645,53 +634,37 @@ export function SendsChip({
   );
 }
 
-/** The toast while a send bakes and once it is sent (one at a time). */
+/** The toast while a send bakes (it stays) and once it is sent or failed (6 s; kit Toast). */
 export function SendToast({ send, onClose }: { send: Send | null; onClose: () => void }) {
-  useEffect(() => {
-    if (send?.status !== "done" && send?.status !== "failed") return;
-    const t = setTimeout(onClose, 10_000);
-    return () => clearTimeout(t);
-  }, [send, onClose]);
   if (!send) return null;
+  if (send.status === "baking")
+    return (
+      <Toast key={send.id + "b"} tone="wait" ms={null} onClose={onClose}>
+        Baking {send.baked}/{send.bakes} · {send.name}
+      </Toast>
+    );
+  if (send.status === "failed")
+    return (
+      <Toast key={send.id + "f"} tone="bad" onClose={onClose}>
+        Not sent · {send.name}
+        {send.failure ? `: ${send.failure}` : ""}
+      </Toast>
+    );
   return (
-    <div
-      role="status"
-      className="fixed bottom-5 left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-s3 px-3 py-2.5 text-[13px] shadow-lg"
+    <Toast
+      key={send.id + "d"}
+      tone="ok"
+      onClose={onClose}
+      actions={
+        send.timeline_id && (
+          <Link className="chip" href={timelineHref(send.timeline_id)}>
+            Open in Timeline
+          </Link>
+        )
+      }
     >
-      {send.status === "baking" ? (
-        <>
-          <span className="inline-block size-2 rounded-full bg-warn" aria-hidden />
-          <span className="min-w-0 grow truncate">
-            Baking {send.baked}/{send.bakes} · {send.name}
-          </span>
-        </>
-      ) : send.status === "failed" ? (
-        <span className="min-w-0 grow">
-          Not sent · {send.name}
-          {send.failure ? `: ${send.failure}` : ""}
-        </span>
-      ) : (
-        <>
-          <span className="min-w-0 grow truncate">Sent · {send.name}</span>
-          {send.timeline_id && (
-            <Link
-              className="chip bevel h-7 rounded-[9px] text-[12px]"
-              href={timelineHref(send.timeline_id)}
-            >
-              Open in Timeline
-            </Link>
-          )}
-        </>
-      )}
-      <button
-        type="button"
-        className="chip h-7 rounded-[9px] text-[12px]"
-        aria-label="Close"
-        onClick={onClose}
-      >
-        ×
-      </button>
-    </div>
+      Sent · {send.name}
+    </Toast>
   );
 }
 

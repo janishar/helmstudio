@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
-import { ErrorNote, Modal } from "@/components/kit";
+import { Skeleton, ErrorNote, Modal } from "@/components/kit";
 import { NoMatch, SearchField, useSearch } from "@/components/search";
 import { FullScreen } from "@/components/media";
 import { RowsDone, StateChip, controlBatch, followBatch } from "@/components/pipelines/pipelines";
@@ -265,11 +265,7 @@ export function BatchRun({
   if (!view)
     return (
       <main id="main" className="flex min-w-0 flex-1 flex-col gap-4 px-5 pt-4 pb-6">
-        {error ? (
-          <ErrorNote onRetry={load}>{error}</ErrorNote>
-        ) : (
-          <p className="text-t2">Loading…</p>
-        )}
+        {error ? <ErrorNote onRetry={load}>{error}</ErrorNote> : <Skeleton rows={6} />}
       </main>
     );
 

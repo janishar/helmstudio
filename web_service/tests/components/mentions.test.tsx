@@ -101,13 +101,11 @@ describe("PromptArea: the @ menu", () => {
     await waitFor(() => expect(ta.getAttribute("aria-expanded")).toBe("true"));
   });
 
-  it("says when no element starts with the query; @@ opens nothing", async () => {
+  it("says No match when no element starts with the query; @@ opens nothing", async () => {
     serve();
     render(<Area />);
     const ta = type("@zz");
-    await waitFor(() =>
-      expect(screen.getByText("No element starts with @zz.", { exact: true })).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByText("No match", { exact: true })).toBeTruthy());
     type("@@fox");
     await act(() => new Promise((r) => setTimeout(r, 120)));
     expect(ta.getAttribute("aria-expanded")).toBe("false");

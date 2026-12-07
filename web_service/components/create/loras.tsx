@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
 import { useMenuTools } from "@/components/assistant/tools";
-import { ErrorNote, Modal } from "@/components/kit";
+import { Skeleton, ErrorNote, Modal } from "@/components/kit";
 import { Pic, Tile, VisualPicker } from "@/components/create/visual-picker";
 import { message, type S } from "@/lib/api";
 import {
@@ -410,9 +410,7 @@ function Picker({
             (lorasError() ? (
               <ErrorNote onRetry={() => void reloadLoras()}>{lorasError()}</ErrorNote>
             ) : (
-              <p role="status" className="text-t2">
-                Loading…
-              </p>
+              <Skeleton />
             ))}
           {library && !shown.length && !uploads.length && (
             <p className="py-8 text-center text-t2">

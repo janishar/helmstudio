@@ -3,7 +3,7 @@
 // library's, searched). Takes join an asset's sheet, or make a new asset; an Element becomes an asset with its
 // pictures, voice and words copied in. The board keeps its own copy: later changes in the Gallery don't reach it.
 import { useEffect, useState } from "react";
-import { Modal } from "@/components/kit";
+import { Skeleton, EmptyState, Modal } from "@/components/kit";
 import { Picker } from "@/components/gallery/picker";
 import { groupLabel, reloadLibrary, useLibrary } from "@/lib/library";
 import { fromElement, fromTakes } from "@/lib/magic-assets";
@@ -128,11 +128,15 @@ function Elements({
         aria-label="Elements"
         className="grid min-h-40 flex-1 content-start grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5 overflow-y-auto p-0.5"
       >
-        {lib === null && <p className="text-t2">Loading…</p>}
+        {lib === null && (
+          <div className="col-span-full">
+            <Skeleton />
+          </div>
+        )}
         {lib && !shown.length && (
-          <p className="text-t2">
-            {query ? "No element matches." : "No elements yet: make some in Create."}
-          </p>
+          <div className="col-span-full">
+            <EmptyState>{query ? "No match" : "No elements"}</EmptyState>
+          </div>
         )}
         {shown.map((e) => (
           <button

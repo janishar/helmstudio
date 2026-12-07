@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pencil, Trash2, X } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
-import { ErrorNote, Info, Modal } from "@/components/kit";
+import { Skeleton, ErrorNote, Info, Modal } from "@/components/kit";
 import { UploadTile } from "@/components/create/loras";
 import { Pic, Tile } from "@/components/create/visual-picker";
 import { api, message, ok, type S } from "@/lib/api";
@@ -161,9 +161,7 @@ export function LorasTab({
           (lorasError() ? (
             <ErrorNote onRetry={() => void reloadLoras()}>{lorasError()}</ErrorNote>
           ) : (
-            <p role="status" className="text-t2">
-              Loading…
-            </p>
+            <Skeleton />
           ))}
         <section aria-label="Yours" className={section}>
           <div className="flex flex-wrap items-center gap-2.5">

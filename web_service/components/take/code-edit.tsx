@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api, message, ok, type S } from "@/lib/api";
 import { safeUrl } from "@/lib/format";
-import { Modal } from "@/components/kit";
+import { Skeleton, Modal } from "@/components/kit";
 import { CodeOptions, CodeTexts } from "@/components/create/code-form";
 import { CodeMark, LengthChip, SoundChip, useCodeStyles, usePlan } from "@/components/create/code";
 import {
@@ -108,7 +108,7 @@ export function CodeEdit({
           onClose={onClose}
         />
       ) : (
-        <p className="m-0 text-[13px] text-t2">Loading…</p>
+        <Skeleton rows={4} />
       )}
     </Modal>
   );
