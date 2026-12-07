@@ -473,7 +473,8 @@
   }
   .danger,
   .chip.danger {
-    color: var(--bad);
+    /* bad pulled 25% toward t1: plain bad on its tint is 4.4:1 on parchment (4.7 on forest), this 5.9 (5.5) */
+    color: color-mix(in srgb, var(--bad) 75%, var(--t1));
     background-color: color-mix(in srgb, var(--bad) 12%, var(--s3));
   }
   .danger:not(:disabled):hover,
@@ -508,7 +509,7 @@
   }
   /* the target a link landed on (models?model=<id>): a ring that fades after 1.5 s */
   .lk-target {
-    animation: lk-target 1.5s ease-out forwards;
+    animation: lk-target 1.5s ease-out; /* no fill: the panel gets its own shadow back */
   }
   /* an inspector tile: label over value (docs/mock .set) */
   .set {

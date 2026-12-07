@@ -280,7 +280,8 @@ export function shownErrors(where: string, root: ParentNode | undefined = global
       continue;
     if (el.checkVisibility && !el.checkVisibility()) continue;
     const copy = el.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll("button").forEach((b) => b.remove()); // ErrorNote's Retry
+    // ErrorNote's Retry, a toast's ×, and its "!" glyph (aria-hidden)
+    copy.querySelectorAll('button, [aria-hidden="true"]').forEach((b) => b.remove());
     const text = copy.textContent?.replace(/\s+/g, " ").trim();
     if (!text) continue;
     out.push({ where: el.closest("dialog[open]")?.getAttribute("aria-label") || where, text });

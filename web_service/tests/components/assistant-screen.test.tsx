@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { Registry, shownErrors } from "@/components/assistant/tools";
 import { MediaRows } from "@/components/create/source";
-import { ErrorNote } from "@/components/kit";
+import { ErrorNote, Toast } from "@/components/kit";
 import { remember } from "@/lib/take-cache";
 import type { S } from "@/lib/api";
 import { audio, field, Host } from "./helpers";
@@ -52,6 +52,9 @@ describe("the red lines the page shows", () => {
         <dialog open aria-label="New sequence">
           <span className="text-bad">a name is required</span>
         </dialog>
+        <Toast tone="bad" ms={null} onClose={() => undefined}>
+          Not sent
+        </Toast>
       </div>,
     );
     expect(shownErrors("Gallery")).toEqual([
@@ -59,6 +62,7 @@ describe("the red lines the page shows", () => {
       { where: "Gallery", text: "needs a picture" },
       { where: "Gallery", text: "The takes last 20.0 s in all" }, // the line inside it is read once
       { where: "New sequence", text: "a name is required" },
+      { where: "Gallery", text: "Not sent" }, // the toast's line, not its "!" glyph or ×
     ]);
   });
 
