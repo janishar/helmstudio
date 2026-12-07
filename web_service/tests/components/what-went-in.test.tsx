@@ -170,3 +170,20 @@ describe("What went in on a board", () => {
     ]);
   });
 });
+
+describe("What went in: lyrics", () => {
+  it("shows a song's lyrics and copies them", async () => {
+    const song = audio(130, {
+      made_with: { prompt: "folk rock", inputs: { "song.lyrics": "[Verse]\nline one" } },
+    } as unknown as Partial<Take>);
+    serve([song]);
+    const write = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText: write } });
+    render(<WhatWentIn title="Song" take={song.id} onClose={() => undefined} />);
+    expect(await screen.findByText("Lyrics")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy lyrics" }));
+    expect(write).toHaveBeenCalledWith("[Verse]\nline one");
+    fireEvent.click(screen.getByRole("button", { name: "Copy prompt" }));
+    expect(write).toHaveBeenLastCalledWith("folk rock");
+  });
+});

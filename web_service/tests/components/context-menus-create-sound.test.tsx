@@ -123,6 +123,7 @@ describe("Create's music and sound menus", () => {
     expect(labels()).toEqual([
       "Play",
       "What went in", // plan 56
+      "Reuse settings",
       "Use in",
       "Repaint…",
       "Cover…",
@@ -151,6 +152,7 @@ describe("Create's music and sound menus", () => {
     expect(labels()).toEqual([
       "Play",
       "What went in",
+      "Reuse settings",
       "Use in",
       "Repaint…",
       "Vary…",
@@ -188,6 +190,7 @@ describe("Create's music and sound menus", () => {
     expect(labels()).toEqual([
       "Play",
       "What went in",
+      "Reuse settings",
       "Use in",
       "Save with the video",
       "Download",

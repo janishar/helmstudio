@@ -36,6 +36,7 @@ import {
   SlidersHorizontal,
   Star,
   X,
+  RotateCcw,
 } from "lucide-react";
 import { FullScreen, Media, Thumb, useFullScreenKey } from "@/components/media";
 import { ErrorNote, Info } from "@/components/kit";
@@ -535,11 +536,14 @@ export function Create({
     }
   }, [sessionId, loadRuns, loadTakes]);
 
-  // a reused take's settings, once the workflows are known
-  const reused = useRef(false);
+  // a reused take's settings, once the workflows are known: `?reuse=` on arrival, or a take menu's Reuse settings
+  // (each pick a new `n`, so the same take can be reused again)
+  const [reuseReq, setReuseReq] = useState(reuse ? { id: reuse, n: 0 } : null);
+  const reused = useRef<typeof reuseReq>(null);
   useEffect(() => {
-    if (!reuse || !workflows || reused.current) return;
-    reused.current = true;
+    if (!reuseReq || !workflows || reused.current === reuseReq) return;
+    reused.current = reuseReq;
+    const reuse = reuseReq.id;
     ok(api.POST("/v1/studio/takes/{take_id}/reuse", { params: { path: { take_id: reuse } } }))
       .then((r) => {
         const w = workflows.find((x) => x.id === r.workflow_id);
@@ -568,7 +572,7 @@ export function Create({
             .catch(() => undefined);
       })
       .catch((e) => setError(message(e)));
-  }, [reuse, workflows]);
+  }, [reuseReq, workflows]);
 
   const switchRef = useRef<(id: string) => void>(() => undefined);
   /** "Use in…": the workflow, with the take as its image input (merged over the form). */
@@ -1786,6 +1790,18 @@ export function Create({
   /** The right-click menu of a music or sound take, a variation, and a video made with its sound (3d, 4b, 5c, 5d):
    * Play, Use in › (Timeline and the offers that are not the strip's), Repaint…, Cover… or Vary…, Extend…, Save
    * with the video or Sound only, Download, Delete. */
+  /** Reuse settings (as the Gallery's): the take's settings, lyrics included, fill the form; it shows on the stage. */
+  const reuseItem = (t: Take): Item | false =>
+    !!t.made_with && {
+      id: "take.reuse_settings",
+      label: "Reuse settings",
+      icon: RotateCcw,
+      onPick: () => {
+        setSelected(t.id);
+        setSourceView(false);
+        setReuseReq((r) => ({ id: t.id, n: (r?.n ?? 0) + 1 }));
+      },
+    };
   function soundMenuOf(t: Take, title: string): TakeMenu {
     const cls = classOf(t);
     // a video made with a sound (its run's other take, or Save with the video's audio parent): Sound only opens it
@@ -1831,6 +1847,7 @@ export function Create({
             onPick: () => (setSelected(t.id), setComparing(true)),
           },
         ...takeActions(t, { onError: setError }), // plan 56; plan 59 phase 4: a code take's rows
+        reuseItem(t),
         uses === null
           ? { id: "take.use_in", label: "Use in", icon: ArrowRight, off: "Reading what it fits" }
           : {
@@ -1962,6 +1979,7 @@ export function Create({
           onPick: () => setComparing((c) => !c),
         },
       ...(t ? takeActions(t, { code: false }) : []), // plan 56
+      t && reuseItem(t),
       stage &&
         shownWorkflow &&
         (t?.made_with || shown) && {

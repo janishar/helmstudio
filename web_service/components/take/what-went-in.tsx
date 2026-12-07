@@ -4,6 +4,7 @@
 // seed, render time, Made from); a Magic block with no take yet: Model reads, what it would send (the agent view's
 // `reads`), else its prompt.
 import { useEffect, useState } from "react";
+import { Check, Copy } from "lucide-react";
 import { api, message, ok, type S } from "@/lib/api";
 import { renderTime } from "@/lib/runs";
 import { sizeSeed, templateLine } from "@/lib/takes";
@@ -72,6 +73,10 @@ export function WhatWentIn({
   const t = got && "take" in got ? got.take : null;
   const m = t?.made_with;
   const text = got && "reads" in got ? got.reads.prompt : m?.prompt;
+  // the song's lyrics as sent (a music pack's `<node>.lyrics`), when it had any
+  const lyrics = Object.entries(m?.inputs ?? {}).find(
+    ([k, v]) => k.endsWith(".lyrics") && typeof v === "string" && v.trim(),
+  )?.[1] as string | undefined;
   return (
     <Modal open onClose={onClose} title={title} width="w-[min(92vw,420px)]">
       <div className="flex flex-col gap-1.5">
@@ -79,12 +84,26 @@ export function WhatWentIn({
         {!got && <span className="text-[12px] text-t2">Reading…</span>}
         {got && "error" in got && <span className="text-[12px] text-bad">{got.error}</span>}
         {text && (
-          <p
-            className={`m-0 cursor-pointer text-[13px] break-words whitespace-pre-line ${long ? "" : "line-clamp-3"}`}
-            onClick={() => setLong((x) => !x)}
-          >
-            {text}
-          </p>
+          <div className="flex items-start gap-1.5">
+            <p
+              className={`m-0 flex-1 cursor-pointer text-[13px] break-words whitespace-pre-line ${long ? "" : "line-clamp-3"}`}
+              onClick={() => setLong((x) => !x)}
+            >
+              {text}
+            </p>
+            <CopyKey text={text} what="prompt" />
+          </div>
+        )}
+        {lyrics && (
+          <>
+            <div className="mt-1 flex items-center justify-between">
+              <h3 className="heading m-0">Lyrics</h3>
+              <CopyKey text={lyrics} what="lyrics" />
+            </div>
+            <p className="m-0 max-h-48 overflow-y-auto rounded-lg bg-s1 p-2 text-[13px] break-words whitespace-pre-line">
+              {lyrics}
+            </p>
+          </>
         )}
         {got && "reads" in got && <Inputs sent={got.reads.sent} />}
         {t && <Inputs sent={m?.sent} />}
@@ -107,6 +126,27 @@ export function WhatWentIn({
         )}
       </div>
     </Modal>
+  );
+}
+
+/** Copy to the clipboard; a tick for 1.5 s once copied. */
+function CopyKey({ text, what }: { text: string; what: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className="chip bevel grid size-7 shrink-0 place-items-center rounded-lg"
+      aria-label={`Copy ${what}`}
+      title={done ? "Copied" : "Copy"}
+      onClick={() =>
+        navigator.clipboard.writeText(text).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        })
+      }
+    >
+      {done ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+    </button>
   );
 }
 
