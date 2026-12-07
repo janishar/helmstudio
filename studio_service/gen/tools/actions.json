@@ -948,6 +948,56 @@
      "on": [
       "style"
      ]
+    },
+    "take.add_to_timeline.*": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.add_to_timeline.new": {
+     "on": [
+      "take"
+     ]
+    },
+    "look.use": {
+     "on": [
+      "look"
+     ]
+    },
+    "look.edit": {
+     "on": [
+      "look"
+     ]
+    },
+    "look.duplicate": {
+     "on": [
+      "look"
+     ]
+    },
+    "look.delete": {
+     "on": [
+      "look"
+     ]
+    },
+    "workflow.open": {
+     "on": [
+      "workflow"
+     ]
+    },
+    "workflow.rename": {
+     "on": [
+      "workflow"
+     ]
+    },
+    "workflow.duplicate": {
+     "on": [
+      "workflow"
+     ]
+    },
+    "workflow.delete": {
+     "on": [
+      "workflow"
+     ]
     }
    }
   },
@@ -1632,6 +1682,31 @@
     "take.what_went_in": {
      "on": [
       "take"
+     ]
+    },
+    "batch.open_takes": {
+     "on": [
+      "batch"
+     ]
+    },
+    "batch.execution": {
+     "on": [
+      "batch"
+     ]
+    },
+    "batch.pick": {
+     "on": [
+      "batch"
+     ]
+    },
+    "batch.retry": {
+     "on": [
+      "batch"
+     ]
+    },
+    "batch.copy_inputs": {
+     "on": [
+      "batch"
      ]
     }
    }
@@ -3095,17 +3170,7 @@
       "sound"
      ]
     },
-    "sound.louder": {
-     "on": [
-      "sound"
-     ]
-    },
     "sound.mute": {
-     "on": [
-      "sound"
-     ]
-    },
-    "sound.quieter": {
      "on": [
       "sound"
      ]
@@ -3243,6 +3308,36 @@
       "take"
      ],
      "yours": true
+    },
+    "sound.level": {
+     "on": [
+      "sound"
+     ]
+    },
+    "sequence.open": {
+     "on": [
+      "sequence"
+     ]
+    },
+    "sequence.rename": {
+     "on": [
+      "sequence"
+     ]
+    },
+    "sequence.duplicate": {
+     "on": [
+      "sequence"
+     ]
+    },
+    "sequence.export": {
+     "on": [
+      "sequence"
+     ]
+    },
+    "sequence.delete": {
+     "on": [
+      "sequence"
+     ]
     }
    }
   },
@@ -3698,6 +3793,21 @@
       "take"
      ],
      "yours": true
+    },
+    "take.save_as": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.add_to_timeline.*": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.add_to_timeline.new": {
+     "on": [
+      "take"
+     ]
     }
    }
   },
@@ -4073,11 +4183,6 @@
       "block"
      ]
     },
-    "block.louder": {
-     "on": [
-      "block"
-     ]
-    },
     "block.make_from_video": {
      "on": [
       "block"
@@ -4129,11 +4234,6 @@
       "block"
      ]
     },
-    "block.quieter": {
-     "on": [
-      "block"
-     ]
-    },
     "block.references": {
      "on": [
       "block"
@@ -4150,11 +4250,6 @@
      ]
     },
     "block.remove_fades": {
-     "on": [
-      "block"
-     ]
-    },
-    "block.reset_level": {
      "on": [
       "block"
      ]
@@ -4894,22 +4989,7 @@
       "block"
      ]
     },
-    "sound.louder": {
-     "on": [
-      "block"
-     ]
-    },
     "sound.mute": {
-     "on": [
-      "block"
-     ]
-    },
-    "sound.quieter": {
-     "on": [
-      "block"
-     ]
-    },
-    "sound.reset_level": {
      "on": [
       "block"
      ]
@@ -5095,6 +5175,16 @@
       "take"
      ],
      "yours": true
+    },
+    "block.level": {
+     "on": [
+      "block"
+     ]
+    },
+    "sound.level": {
+     "on": [
+      "sound"
+     ]
     }
    }
   }
