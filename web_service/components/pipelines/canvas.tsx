@@ -37,7 +37,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import { Brain, Check, Copy, Pencil, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
-import { mod, openMenu as openCm, type Item } from "@/components/context-menu";
+import { key, mod, openMenu as openCm, type Item } from "@/components/context-menu";
 import type { S } from "@/lib/api";
 import {
   addPipelineNode,
@@ -345,7 +345,7 @@ function Canvas({
           id: "node.delete",
           label: "Delete step",
           icon: Trash2,
-          keys: "Delete",
+          keys: key("Delete"),
           danger: true,
           onPick: () => {
             if (selected && ids.includes(selected)) onSelect(null);

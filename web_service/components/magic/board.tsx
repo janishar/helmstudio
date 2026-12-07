@@ -26,7 +26,7 @@ import {
   Undo2,
   Redo2,
 } from "lucide-react";
-import { mod, openMenu, type MenuItem } from "@/components/context-menu";
+import { key, mod, openMenu, type MenuItem } from "@/components/context-menu";
 import { ItemButton, useItemKeys } from "@/components/item-button";
 import { ErrorNote, Toast } from "@/components/kit";
 import { CodeStills, useCodeStyles } from "@/components/create/code";
@@ -823,7 +823,7 @@ function Editor({ board }: { board: Board }) {
     {
       id: "key.delete",
       label: "Delete",
-      keys: "⌫",
+      keys: key("Delete"),
       off: sel.length ? undefined : "Nothing selected",
       onPick: () => edit({ op: "delete", ids: sel, mode }),
     },
@@ -838,7 +838,7 @@ function Editor({ board }: { board: Board }) {
     {
       id: "key.escape",
       label: "Clear the selection",
-      keys: "Esc",
+      keys: key("Escape"),
       // Esc closes the boards popover, not the selection
       onPick: () => (openPopover() ? false : void (setSel([]), setUsedAsset(null))),
     },

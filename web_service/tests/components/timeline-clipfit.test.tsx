@@ -134,7 +134,7 @@ describe("a clip's Fit and Time (frames 3, 4)", () => {
     const a = fitSpeedRows(doc, doc.tracks[1].clips[0], 1, takes, commit, inspect) as MenuItem[];
     expect(a.filter(Boolean).map((x) => x.label)).toEqual(["Speed"]);
     const next = (a[1].items as MenuItem[]).find((x) => x?.label === "Fill to the next clip")!;
-    expect(next.keys).toBe("1×");
+    expect(next.meta).toBe("1×");
     next.onPick!();
     expect(commit).toHaveBeenLastCalledWith({ op: "set", clip: "m", speed: "fill", hold: 3 });
   });

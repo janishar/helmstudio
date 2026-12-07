@@ -124,7 +124,7 @@ export function fitSpeedRows(
       toNext = {
         id: "speed.fill_to_next",
         label: "Fill to the next clip",
-        keys: `${+r.toFixed(2)}×`,
+        meta: `${+r.toFixed(2)}×`,
         off: off ?? (r > 4 || r < 0.25 ? "Past 0.25× to 4×" : undefined),
         onPick: () => commit({ op: "set", clip: c.id, speed: "fill", hold }),
       };

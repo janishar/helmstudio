@@ -145,7 +145,10 @@ function Body({
   const frame: Block = { ...b, request: req };
   const starts = panelStarts(frame);
   const [picked, setPicked] = useState(first ?? ps[0]?.id);
-  const pi = Math.max(0, ps.findIndex((p) => p.id === picked));
+  const pi = Math.max(
+    0,
+    ps.findIndex((p) => p.id === picked),
+  );
   const p = ps[pi];
   const stage = p ? panelTake(frame, p, a.takes, look) : undefined;
   // the drawn panels open full screen, arrows step through them (owner, 2026-12-01: "image full screen option")
@@ -162,7 +165,9 @@ function Body({
   const variant = useVariant(model, req).title;
   const shotModels = kindOf(kinds, "video")?.models ?? [];
   const shotModel =
-    shotModels.find((m) => m.workflow_id === req.shot_model) ?? referencesModel(kinds) ?? shotModels[0];
+    shotModels.find((m) => m.workflow_id === req.shot_model) ??
+    referencesModel(kinds) ??
+    shotModels[0];
   const made = d.blocks.find((x) => x.from_frame === b.id);
   const shots = d.lanes.find((l) => l.role === "shots");
   const who = (req.refs ?? []).flatMap((r) =>
@@ -192,7 +197,11 @@ function Body({
     if (j < 0) return;
     const room = ps[pi].length + ps[j].length - 1;
     const n = Math.max(1, Math.min(room, Math.round(frames)));
-    setPanels(ps.map((x, i) => (i === pi ? { ...x, length: n } : i === j ? { ...x, length: room + 1 - n } : x)));
+    setPanels(
+      ps.map((x, i) =>
+        i === pi ? { ...x, length: n } : i === j ? { ...x, length: room + 1 - n } : x,
+      ),
+    );
   };
   /** + Panel: the picked one split in half, the new one after it */
   const split = () => {
@@ -219,7 +228,7 @@ function Body({
           .filter((x) => !who.includes(x))
           .map((x) => ({
             label: `@${x.handle}`,
-            keys: x.kind,
+            meta: x.kind,
             onPick: () => set({ refs: [...(req.refs ?? []), { asset: x.id } as Ref] }),
           })),
         ...(d.assets.length > who.length ? (["-"] as Item[]) : []),
@@ -300,7 +309,12 @@ function Body({
           <div className="flex flex-wrap items-center gap-2">
             <div className="seg" role="group" aria-label="Look">
               {LOOKS.map(([v, text]) => (
-                <button key={v} type="button" aria-pressed={look === v} onClick={() => set({ look: v })}>
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={look === v}
+                  onClick={() => set({ look: v })}
+                >
                   {text}
                 </button>
               ))}
@@ -337,7 +351,8 @@ function Body({
             {ps.map((x, i) => {
               const t = panelTake(frame, x, a.takes, look);
               const st = status[i]?.s;
-              const menu = (e: React.MouseEvent) => openMenu(e, panelMenu(local, frame, x.id ?? ""));
+              const menu = (e: React.MouseEvent) =>
+                openMenu(e, panelMenu(local, frame, x.id ?? ""));
               return (
                 <div
                   key={x.id ?? i}
@@ -360,7 +375,9 @@ function Body({
                     {x.line && <span className="text-t2"> · “{x.line}”</span>}
                     {x.camera && <span className="text-t2"> · {x.camera}</span>}
                   </span>
-                  <span className="mono shrink-0 text-[11px] whitespace-nowrap text-t2">{secs(x.length, fps)}</span>
+                  <span className="mono shrink-0 text-[11px] whitespace-nowrap text-t2">
+                    {secs(x.length, fps)}
+                  </span>
                   {st === "running" && <span className="mst run">Drawing</span>}
                   <button
                     type="button"
@@ -429,7 +446,11 @@ function Body({
                   </button>
                 </span>
               ))}
-              <button type="button" className="chip h-7 rounded-[9px] bg-s4 px-2.5 text-[12px]" onClick={addWho}>
+              <button
+                type="button"
+                className="chip h-7 rounded-[9px] bg-s4 px-2.5 text-[12px]"
+                onClick={addWho}
+              >
                 <Plus size={12} aria-hidden />
                 Add
               </button>
@@ -459,7 +480,8 @@ function Body({
                       title={m.title}
                       // its variant is the model's own (API 1.94): another's Advanced goes (the picked one keeps it)
                       onClick={() =>
-                        m.workflow_id !== model?.workflow_id && set({ model: m.workflow_id, advanced: undefined })
+                        m.workflow_id !== model?.workflow_id &&
+                        set({ model: m.workflow_id, advanced: undefined })
                       }
                     >
                       {m.name}
@@ -493,7 +515,11 @@ function Body({
             )}
           </div>
           {p && (
-            <div className="flex flex-col gap-2 rounded-xl bg-s2 p-2.5" aria-label={`Panel ${pi + 1}`} role="group">
+            <div
+              className="flex flex-col gap-2 rounded-xl bg-s2 p-2.5"
+              aria-label={`Panel ${pi + 1}`}
+              role="group"
+            >
               <div className="flex items-center gap-2">
                 <b className="text-[12px]">Panel {pi + 1}</b>
                 <span className="grow" />
@@ -614,4 +640,3 @@ function Body({
     </div>
   );
 }
-

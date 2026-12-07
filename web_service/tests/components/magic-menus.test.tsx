@@ -101,7 +101,7 @@ describe("a block's menu, by kind", () => {
       "-",
       "Delete",
     ]);
-    expect(item(m.items, "Run").keys).toBe("≈ 1:50");
+    expect(item(m.items, "Run").meta).toBe("≈ 1:50");
     expect(item(m.items, "Delete").danger).toBe(true);
     // plan 39 phase H: a sound under the shot, tied to it, made from its video on a model that takes one, then run
     expect(item(m.items, "Make sound from video").off).toBe("No sound model takes a video");
@@ -161,7 +161,7 @@ describe("a block's menu, by kind", () => {
       "-",
       "Delete",
     ]);
-    expect(item(m.items, "Run").keys).toBe("≈ 12 s");
+    expect(item(m.items, "Run").meta).toBe("≈ 12 s");
     item(m.items, "Unlink").onPick!();
     expect(a.edit).toHaveBeenCalledWith({ op: "unlink", block: "v2" });
     item(m.items, "Go to Shot 2").onPick!();
@@ -352,7 +352,7 @@ describe("a block's menu, by kind", () => {
       "-",
       "Delete 3",
     ]);
-    expect(item(m.items, "Run 3").keys).toBe("≈ 6 min");
+    expect(item(m.items, "Run 3").meta).toBe("≈ 6 min");
     expect(
       multiMenu(actOn(), ["s1", "v1"]).items.find(
         (x) => x && x !== "-" && x.label === "Move to lane",
@@ -383,7 +383,7 @@ describe("the other things on the board", () => {
       "-",
       "Delete lane",
     ]);
-    expect(item(m.items, "Delete lane").keys).toBe("2 blocks");
+    expect(item(m.items, "Delete lane").meta).toBe("2 blocks");
     item(m.items, "Hide").onPick!();
     expect(a.edit).toHaveBeenCalledWith({ op: "lane", id: "lines", set: { hidden: true } });
     expect(item(laneMenu(a, a.doc.lanes[0]).items, "Move up").off).toBe("It's the first lane");
@@ -416,8 +416,8 @@ describe("the other things on the board", () => {
     const a = actOn();
     const mara = assetMenu(a, a.doc.assets[0]);
     expect(mara.title).toBe("@mara");
-    expect(item(mara.items, "Show where used").keys).toBe("7");
-    expect(item(mara.items, "Delete").keys).toBe("used in 7");
+    expect(item(mara.items, "Show where used").meta).toBe("7");
+    expect(item(mara.items, "Delete").meta).toBe("used in 7");
 
     const [, dis] = joins(a.doc, "shots");
     const j = joinMenu(a, dis);
@@ -432,8 +432,8 @@ describe("the other things on the board", () => {
       "Length",
       "Remove",
     ]);
-    expect(item(j.items, "Dissolve")).toMatchObject({ checked: true, keys: "0.5 s" });
-    expect(item(j.items, "Morph").keys).toBe("generated");
+    expect(item(j.items, "Dissolve")).toMatchObject({ checked: true, meta: "0.5 s" });
+    expect(item(j.items, "Morph").meta).toBe("generated");
     item(j.items, "Remove").onPick!();
     expect(a.edit).toHaveBeenCalledWith({ op: "transition", between: ["s1", "s2"], kind: "cut" });
 
@@ -493,7 +493,7 @@ describe("phase E: assets, views and the Gallery", () => {
     ]);
     item(mara.items, "Open").onPick!();
     expect(openAsset).toHaveBeenCalledWith("mara");
-    expect(item(mara.items, "Make sheet").keys).toBeUndefined();
+    expect(item(mara.items, "Make sheet").meta).toBeUndefined();
     item(mara.items, "Make sheet").onPick!();
     expect(views).toHaveBeenCalledWith("mara", []);
     item(mara.items, "Import a view").onPick!();
@@ -635,7 +635,7 @@ describe('Stop runs (owner, 2026-11-27: "yes build it")', () => {
     const a = actOn({ stop });
     const m = blockMenu(a, block(a.doc, "s2"));
     expect(labels(m.items).slice(0, 4)).toEqual(["Open", "What went in", "Stop", "Run up to here"]);
-    expect(item(m.items, "Stop").keys).toBe("62%");
+    expect(item(m.items, "Stop").meta).toBe("62%");
     item(m.items, "Stop").onPick!();
     expect(stop).toHaveBeenCalledWith(["s2"]);
     // not running: Run as before

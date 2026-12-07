@@ -391,7 +391,7 @@ function copyItems(list: List, v: Variant, host: string): Item[] {
       id: `variant.copy.${c.folder}`,
       label: folderById(list, host, c.folder)?.name ?? c.folder,
       icon: c.folder === h!.folder ? Check : HardDrive,
-      keys: copyWord(c, h!.folder),
+      meta: copyWord(c, h!.folder),
     })),
   ];
 }

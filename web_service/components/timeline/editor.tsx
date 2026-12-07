@@ -50,7 +50,7 @@ import {
   type LucideIcon,
   Download,
 } from "lucide-react";
-import { mod, openMenu, type Item } from "@/components/context-menu";
+import { key, mod, openMenu, type Item } from "@/components/context-menu";
 import { RevoiceDialog, RevoiceIcon, useRevoiceFlows } from "@/components/gallery/revoice";
 import { clipRevoiceOff } from "@/lib/revoice";
 import { UpscaleDialog, UpscaleIcon, useUpscaleFlows } from "@/components/gallery/upscale";
@@ -877,7 +877,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             id: "ruler.clear_range",
             label: "Clear range",
             icon: X,
-            keys: "⌥X",
+            keys: key("X", "Option"),
             off: range ? undefined : "No range set",
             onPick: () => setRange(null),
           },
@@ -918,7 +918,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             id: "marker.remove",
             label: "Remove marker",
             icon: Trash2,
-            keys: "Delete",
+            keys: key("Delete"),
             danger: true,
             onPick: () => commit({ op: "remove_marker", id: on.id }),
           },
@@ -1117,14 +1117,14 @@ export function TimelineEditor({ id }: { id?: string }) {
             id: "clips.leave_gaps",
             label: "Leave gaps",
             icon: Space,
-            keys: "⇧Delete",
+            keys: key("Delete", "Shift"),
             onPick: () => remove(true, selected),
           },
           {
             id: "clips.deselect",
             label: "Deselect",
             icon: X,
-            keys: "Esc",
+            keys: key("Escape"),
             onPick: () => setSel([]),
           },
           {
@@ -1139,7 +1139,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             id: "clips.remove",
             label: `Remove ${selected.length} clips`,
             icon: Trash2,
-            keys: "Delete",
+            keys: key("Delete"),
             danger: true,
             onPick: () => remove(false, selected),
           },
@@ -1201,7 +1201,7 @@ export function TimelineEditor({ id }: { id?: string }) {
         id: "clip.leave_gap",
         label: "Leave a gap",
         icon: Space,
-        keys: "⇧Delete",
+        keys: key("Delete", "Shift"),
         off,
         onPick: () => remove(true, group),
       },
@@ -1210,7 +1210,7 @@ export function TimelineEditor({ id }: { id?: string }) {
         id: "clip.remove",
         label: "Remove clip",
         icon: Trash2,
-        keys: "Delete",
+        keys: key("Delete"),
         danger: true,
         off,
         onPick: () => remove(false, group),
@@ -1316,7 +1316,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           id: "clip.remove",
           label: "Remove clip",
           icon: Trash2,
-          keys: "Delete",
+          keys: key("Delete"),
           danger: true,
           off,
           onPick: () => remove(false, group),

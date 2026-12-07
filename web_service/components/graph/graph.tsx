@@ -45,7 +45,7 @@ import {
   Undo2,
   Unplug,
 } from "lucide-react";
-import { mod, openMenu } from "@/components/context-menu";
+import { key as keyOf, mod, openMenu } from "@/components/context-menu";
 import { Thumb } from "@/components/media";
 import { Head, Panel, Problems, envText, nodeName, valueText } from "@/components/graph/panel";
 import { api, ApiError, errorText, message, ok, type S } from "@/lib/api";
@@ -542,7 +542,7 @@ function Graph({
         {
           label: "Delete node",
           icon: Trash2,
-          keys: "Delete",
+          keys: keyOf("Delete"),
           danger: true,
           onPick: () => edit((d) => removeNodes(d, ids)),
         },
@@ -568,7 +568,7 @@ function Graph({
         {
           label: "Remove wire",
           icon: Unplug,
-          keys: "Delete",
+          keys: keyOf("Delete"),
           danger: true,
           onPick: () => edit((d) => removeWires(d, [edge.id])),
         },

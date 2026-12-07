@@ -88,7 +88,7 @@ describe("the Timeline clip's rows", () => {
       "Crossfade into next",
       "Remove fades",
     ]);
-    expect(item(a, "Fade in…").keys).toBe("1.5 s");
+    expect(item(a, "Fade in…").meta).toBe("1.5 s");
     item(a, "Crossfade into next").onPick!();
     expect(commit).toHaveBeenCalledWith({ op: "set", clip: "a", crossfade: 2 });
     item(a, "Remove fades").onPick!();
@@ -102,7 +102,7 @@ describe("the Timeline clip's rows", () => {
     const b = clipFadeItems(doc, 1, doc.tracks[1].clips[1], commit);
     expect(item(b, "Crossfade into next")).toMatchObject({
       off: "No clip after",
-      keys: "No clip after",
+      meta: "No clip after",
     });
     expect(item(b, "Remove fades").off).toBe("No fades");
   });

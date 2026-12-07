@@ -155,7 +155,7 @@ export function fitRow(
       ...FITS.map((f) => ({
         id: `fit.${f}`,
         label: FIT_LABEL[f],
-        keys: FIT_HINT[f],
+        meta: FIT_HINT[f],
         checked: cur === f,
         onPick: () => cur !== f && onSet(f),
       })),
@@ -188,7 +188,7 @@ export function speedRow(
       {
         id: `${label.toLowerCase()}.fill`,
         label: "Slow or fast to fill",
-        keys: fill && rate ? rateText(rate) : undefined,
+        meta: fill && rate ? rateText(rate) : undefined,
         checked: fill,
         onPick: () => !fill && onSet(true),
       },

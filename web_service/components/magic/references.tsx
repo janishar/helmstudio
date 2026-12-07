@@ -364,7 +364,7 @@ export function referencesItem(a: Act, b: Block): Item {
     id: "block.references",
     label: "References",
     icon: Images,
-    keys: tags.length ? String(tags.length) : undefined,
+    meta: tags.length ? String(tags.length) : undefined,
     items: [
       ...tags.map((t) => ({
         id: `block.references.${refKey(t.r)}`,
@@ -428,7 +428,7 @@ function shotsItem(
         id: `${id}.${s.id}`,
         label: s.name,
         checked: on,
-        keys: m?.refs ? undefined : "not References",
+        meta: m?.refs ? undefined : "not References",
         off: m?.refs ? undefined : `${m?.name ?? "Its model"} can't take references`,
         onPick: () =>
           a.edit({

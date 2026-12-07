@@ -396,8 +396,8 @@ describe("Model folders: Download's Folder (frame 4) and Delete's copy (frame 6)
     expect([...document.querySelectorAll(".cm .hd")].map((h) => h.textContent)).toContain(
       "Copies on mac",
     );
-    expect(item("Mac").querySelector("kbd")!.textContent).toBe("used");
-    expect(item("T9").querySelector("kbd")!.textContent).toBe("spare");
+    expect(item("Mac").querySelector(".meta")!.textContent).toBe("used");
+    expect(item("T9").querySelector(".meta")!.textContent).toBe("spare");
     act(() => fireEvent.click(item("Show in Finder")));
     expect(reveal).toHaveBeenCalledWith("~/GenAI/models/Qwen-Image-2.1-Turbo");
   });

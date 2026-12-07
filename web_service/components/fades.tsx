@@ -468,7 +468,7 @@ export function clipFadeItems(
     label,
     icon,
     off,
-    keys: c[k] ? sText(c[k]) : undefined,
+    meta: c[k] ? sText(c[k]) : undefined,
     seconds: {
       title: label.replace("…", ""),
       value: c[k] ?? 1,
@@ -488,7 +488,7 @@ export function clipFadeItems(
       label: c.crossfade ? `Crossfade ${sText(c.crossfade)}…` : "Crossfade into next",
       icon: CrossfadeIcon as unknown as LucideIcon,
       off: off ?? (next ? undefined : "No clip after"),
-      keys: next ? undefined : "No clip after",
+      meta: next ? undefined : "No clip after",
       ...(c.crossfade
         ? {
             seconds: {
@@ -507,7 +507,7 @@ export function clipFadeItems(
       label: "Remove fades",
       icon: NoFadeIcon as unknown as LucideIcon,
       off: off ?? (any ? undefined : "No fades"),
-      keys: any ? undefined : "No fades",
+      meta: any ? undefined : "No fades",
       onPick: () =>
         commit({ op: "set", clip: c.id, fade_in: null, fade_out: null, crossfade: null }),
     },

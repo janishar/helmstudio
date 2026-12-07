@@ -386,8 +386,8 @@ describe("a Code shot's menu (frame 4)", () => {
     expect(l).toContain("Download code [No code take]");
     expect(l).toContain("Upscale… [Change size]");
     expect(l.some((x) => x.startsWith("Sound"))).toBe(false);
-    expect(item(m.items, "block.render").keys).toBe("≈ 2 min");
-    expect(item(m.items, "block.fix").keys).toBe("≈ 10k");
+    expect(item(m.items, "block.render").meta).toBe("≈ 2 min");
+    expect(item(m.items, "block.fix").meta).toBe("≈ 10k");
     item(m.items, "block.render").onPick!();
     expect(a.codeRender).toHaveBeenCalledWith("rc1");
   });
@@ -397,11 +397,11 @@ describe("a Code shot's menu (frame 4)", () => {
     const takes: Takes = { t1: { id: "t1", block: "c1", status: "done", inputs: "x" } };
     const a = actOn({ runs: [RUN({ status: "succeeded", takes: ["t1"] })] }, b);
     const m = blockMenu({ ...a, takes: { ...a.takes, ...takes } }, b);
-    expect(item(m.items, "block.run").keys).toBe("≈ 3 min · 90k");
+    expect(item(m.items, "block.run").meta).toBe("≈ 3 min · 90k");
     expect(item(m.items, "block.fix").off).toBe("Not waiting");
     expect(item(m.items, "block.code_change").off).toBeUndefined();
     const re = blockMenu({ ...a, takes: { ...a.takes, ...takes }, rerender: () => true }, b);
-    expect(item(re.items, "block.rerender").keys).toBe("≈ 2 min · 0 tokens");
+    expect(item(re.items, "block.rerender").meta).toBe("≈ 2 min · 0 tokens");
     item(re.items, "block.code_change").onPick!();
     expect(a.codeChange).toHaveBeenCalledWith("c1");
     // Download code is yours (the Assistant never presses it); an older take with a newest run failed: Retry

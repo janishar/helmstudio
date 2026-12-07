@@ -827,7 +827,7 @@ function Speakers({
       return {
         id: "revoice.voice",
         label: v.name,
-        keys: c ? secs(c.out - c.in) : "no clip",
+        meta: c ? secs(c.out - c.in) : "no clip",
         off: c ? undefined : noClip(v.name),
         checked: "voice_id" in cur && cur.voice_id === v.id,
         onPick: () => onPick(s.id, { voice_id: v.id, name: v.name, character }),
@@ -856,7 +856,7 @@ function Speakers({
         {
           id: "revoice.any_take",
           label: "Any take…",
-          keys: "audio, or a video's sound",
+          meta: "audio, or a video's sound",
           checked: "take_id" in cur,
           onPick: () => onAnyTake(s.id),
         },

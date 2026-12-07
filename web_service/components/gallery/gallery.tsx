@@ -31,7 +31,7 @@ import {
   Workflow,
   X,
 } from "lucide-react";
-import { openMenu, type Item } from "@/components/context-menu";
+import { key, openMenu, type Item } from "@/components/context-menu";
 import { FullScreen, Media, SoundOrb, Thumb, useFullScreenKey } from "@/components/media";
 import { videoLine } from "@/lib/media";
 import { renderTime } from "@/lib/runs";
@@ -1116,7 +1116,7 @@ export function Gallery({
           id: "stack.open",
           label: "Open stack",
           icon: Layers,
-          keys: "Enter",
+          keys: key("Enter"),
           onPick: () => openStack(t),
         },
         {
@@ -1138,7 +1138,7 @@ export function Gallery({
               id: "stack.open",
               label: "Open stack",
               icon: Layers,
-              keys: "Enter",
+              keys: key("Enter"),
               onPick: () => openStack(t),
             },
             { id: "stack.star_all", label: "Star all", icon: Star, onPick: all(starAll) },

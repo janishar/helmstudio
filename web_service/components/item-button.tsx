@@ -18,12 +18,25 @@ type Keys = { mod: boolean; shift: boolean; key: string };
 /** A shortcut as the menu shows it, else null (a value on the right such as "≈ 1:50" or "62%" is not a key). */
 function parse(keys?: string): Keys | null {
   if (!keys) return null;
-  const m = /^(⇧)?(⌘|Ctrl\+)?(⇧)?([A-Z0-9=−\-?]|Space|Delete|⌫|Esc|↵)$/.exec(keys.trim());
+  // the Mac glyphs and the Windows words key() gives (Menus 1.6): ⇧⌫ or Shift+Del, ↵ or Enter, ⎋ or Esc
+  const m =
+    /^(⇧|Shift\+)?(⌘|Ctrl\+)?(⇧|Shift\+)?([A-Z0-9=−\-?]|Space|Delete|Del|⌫|Esc|⎋|↵|Enter)$/.exec(
+      keys.trim(),
+    );
   if (!m) return null;
   const key =
-    { "−": "-", Space: " ", "↵": "Enter", Esc: "Escape", "⌫": "Backspace", Delete: "Backspace" }[
-      m[4]
-    ] ?? m[4];
+    (
+      {
+        "−": "-",
+        Space: " ",
+        "↵": "Enter",
+        Esc: "Escape",
+        "⎋": "Escape",
+        "⌫": "Backspace",
+        Delete: "Backspace",
+        Del: "Backspace",
+      } as Record<string, string>
+    )[m[4]] ?? m[4];
   return { mod: !!m[2], shift: !!(m[1] || m[3]), key };
 }
 

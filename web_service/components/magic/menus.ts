@@ -66,7 +66,7 @@ import type { Item, MenuItem } from "@/components/context-menu";
 import type { S } from "@/lib/api";
 import { audioDownloadItem } from "@/lib/audio-download";
 import { removeBox, type SheetSpec } from "@/lib/magic-sheet";
-import { mod } from "@/components/context-menu";
+import { key, mod } from "@/components/context-menu";
 import {
   CrossfadeIcon,
   CutIcon,
@@ -286,7 +286,7 @@ const laneOf = (d: Doc, id: string) => d.lanes.find((l) => l.id === id);
 const est = (k: Kind) => estText(EST_S[k], true);
 /** a run item, off with the board's reason while runs can't go (its estimate hidden) */
 const gate = (a: Act, it: MenuItem): MenuItem =>
-  a.runOff ? { ...it, keys: undefined, off: it.off ?? a.runOff } : it;
+  a.runOff ? { ...it, meta: undefined, off: it.off ?? a.runOff } : it;
 /** the shots on the board (its Shots lanes), in time */
 const shotsOf = (d: Doc) =>
   d.lanes.filter((l) => l.role === "shots").flatMap((l) => inLane(d, l.id));
@@ -297,7 +297,7 @@ const why = (it: MenuItem, reason: string): MenuItem => ({
   ...it,
   onPick: undefined,
   off: reason,
-  keys: reason,
+  meta: reason,
 });
 
 /** API 1.115: Turn off / Turn on (⇧E) these blocks: Turn on when every one is off. */
@@ -341,7 +341,7 @@ export function soundItems(a: Act, b: Block): Item[] {
       id: "sound.louder",
       label: "Louder (+3 dB)",
       icon: Volume2,
-      keys: db ? dbText(db) : undefined,
+      meta: db ? dbText(db) : undefined,
       off: db >= 12 ? "At +12 dB" : undefined,
       onPick: () => a.edit(levelOp(b, 3)),
     },
@@ -386,7 +386,7 @@ export function fadeItems(a: Act, b: Block): Item[] {
     id: `block.${k}`,
     label,
     icon,
-    keys: b[k] ? `${+b[k].toFixed(2)} s` : undefined,
+    meta: b[k] ? `${+b[k].toFixed(2)} s` : undefined,
     seconds: {
       title: label.replace("…", ""),
       value: b[k] ?? 1,
@@ -405,7 +405,7 @@ export function fadeItems(a: Act, b: Block): Item[] {
     label: xf ? `Crossfade ${secs(xf.length, fps)}…` : "Crossfade into next",
     icon: icon(CrossfadeIcon),
     off: !next ? "No block after" : !sound(next) ? "Not into a voice block" : undefined,
-    keys: !next ? "No block after" : undefined,
+    meta: !next ? "No block after" : undefined,
     ...(xf
       ? {
           seconds: {
@@ -438,7 +438,7 @@ export function fadeItems(a: Act, b: Block): Item[] {
       label: "Remove fades",
       icon: icon(NoFadeIcon),
       off: any ? undefined : "No fades",
-      keys: any ? undefined : "No fades",
+      meta: any ? undefined : "No fades",
       onPick: () =>
         a.edit([
           { op: "block", id: b.id, set: { fade_in: null, fade_out: null } },
@@ -538,7 +538,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
     id: "block.open",
     label: "Open",
     icon: Maximize2,
-    keys: "↵",
+    keys: key("Enter"),
     onPick: () => a.open(b.id),
   };
   // plan 54 (StoryboardPanels frame 7): its take's Made with, or with none what it would send
@@ -556,12 +556,12 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
           id: "block.stop",
           label: "Stop",
           icon: Square,
-          keys: `${Math.round(going.progress ?? 0)}%`,
+          meta: `${Math.round(going.progress ?? 0)}%`,
           onPick: () => a.stop!([b.id]),
         }
       : gate(a, {
           ...runLabel(a, b),
-          keys: a.estimate ? a.estimate(b.id) : est(b.kind),
+          meta: a.estimate ? a.estimate(b.id) : est(b.kind),
           onPick: () => a.run([b.id]),
         });
   const play: MenuItem = {
@@ -589,7 +589,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
     id: "block.delete",
     label: "Delete",
     icon: Trash2,
-    keys: "⌫",
+    keys: key("Delete"),
     danger: true,
     onPick: () => a.edit({ op: "delete", ids: [b.id], mode: a.mode }),
   };
@@ -640,7 +640,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
       id: "block.louder",
       label: "Louder (+3 dB)",
       icon: Volume2,
-      keys: db ? dbText(db) : undefined,
+      meta: db ? dbText(db) : undefined,
       off: db >= 12 ? "At +12 dB" : undefined,
       onPick: gain(Math.min(12, db + 3)),
     },
@@ -870,7 +870,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
           id: "block.generate_from_board",
           label: "Generate from board",
           icon: Clapperboard,
-          keys: a.runOff ? undefined : est("video"),
+          meta: a.runOff ? undefined : est("video"),
           off: made
             ? `${made.name} is made from it`
             : shots
@@ -1061,7 +1061,7 @@ export function multiMenu(a: Act, ids: string[]): { title: string; items: Item[]
         id: "multi.run",
         label: `Run ${runnable.length}`,
         icon: WandSparkles,
-        keys: estText(
+        meta: estText(
           runnable.reduce((n, b) => n + EST_S[b.kind], 0),
           true,
         ),
@@ -1095,7 +1095,7 @@ export function multiMenu(a: Act, ids: string[]): { title: string; items: Item[]
         id: "multi.delete",
         label: `Delete ${bs.length}`,
         icon: Trash2,
-        keys: "⌫",
+        keys: key("Delete"),
         danger: true,
         onPick: () => a.edit({ op: "delete", ids, mode: a.mode }),
       },
@@ -1147,7 +1147,7 @@ export function laneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
         id: "lane.run",
         label: "Run lane",
         icon: WandSparkles,
-        keys: runnable.length
+        meta: runnable.length
           ? estText(
               runnable.reduce((n, b) => n + EST_S[b.kind], 0),
               true,
@@ -1206,7 +1206,7 @@ export function laneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
         id: "lane.delete",
         label: "Delete lane",
         icon: Trash2,
-        keys: bs.length ? `${bs.length} block${bs.length === 1 ? "" : "s"}` : undefined,
+        meta: bs.length ? `${bs.length} block${bs.length === 1 ? "" : "s"}` : undefined,
         danger: true,
         onPick: () => a.edit({ op: "lane_delete", id: lane.id }),
       },
@@ -1340,7 +1340,7 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
         id: "asset.open",
         label: "Open",
         icon: Maximize2,
-        keys: "↵",
+        keys: key("Enter"),
         off: a.openAsset ? undefined : "Comes with the board",
         onPick: () => a.openAsset?.(x.id),
       },
@@ -1350,7 +1350,7 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
         id: "asset.show_used",
         label: "Show where used",
         icon: Eye,
-        keys: String(n),
+        meta: String(n),
         off: n ? undefined : "Not used yet",
         onPick: () => a.used(x.id),
       },
@@ -1382,7 +1382,7 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
             id: "asset.voice",
             label: "Voice",
             icon: Mic,
-            keys: x.voice_id ? undefined : "none",
+            meta: x.voice_id ? undefined : "none",
             off: a.openAsset ? undefined : "Comes with the board",
             onPick: () => a.openAsset?.(x.id),
           },
@@ -1408,7 +1408,7 @@ export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
         id: "asset.delete",
         label: "Delete",
         icon: Trash2,
-        keys: n ? `used in ${n}` : undefined,
+        meta: n ? `used in ${n}` : undefined,
         danger: true,
         onPick: () => a.edit({ op: "asset_delete", id: x.id }),
       },
@@ -1487,7 +1487,7 @@ export function viewMenu(
         id: `${p}.${sheet ? "first" : "make_first"}`,
         label: "Make it the first",
         icon: ArrowUp,
-        keys: i === 0 ? undefined : "@ picks send it",
+        meta: i === 0 ? undefined : "@ picks send it",
         off: i === 0 ? "It's the first" : undefined,
         onPick: () =>
           a.edit({
@@ -1586,7 +1586,7 @@ function morphItems(a: Act, j: Join): Item[] {
       id: "join.open_morph",
       label: "Open",
       icon: Maximize2,
-      keys: "↵",
+      keys: key("Enter"),
       off: a.openMorph ? undefined : "Comes with the board",
       onPick: () => a.openMorph?.(t.id),
     },
@@ -1594,7 +1594,7 @@ function morphItems(a: Act, j: Join): Item[] {
       id: "join.generate_morph",
       label: t.takes?.length ? "Generate again" : "Generate",
       icon: WandSparkles,
-      keys: a.estimate?.(t.id) ?? "generated",
+      meta: a.estimate?.(t.id) ?? "generated",
       onPick: () => a.run([t.id]),
     }),
   ];
@@ -1637,7 +1637,7 @@ export function sendMenu(
         id: "send.remove",
         label: "Remove from list",
         icon: Trash2,
-        keys: s.status === "baking" ? "stops it" : undefined,
+        meta: s.status === "baking" ? "stops it" : undefined,
         onPick: () => on.remove(s),
       },
     ],
@@ -1666,7 +1666,7 @@ export function joinMenu(a: Act, j: Join): { title: string; items: Item[] } {
         label: k.label,
         icon: k.icon,
         checked: j.kind === k.kind,
-        keys:
+        meta:
           k.kind === "cut"
             ? undefined
             : (k.note ?? secs(j.kind === k.kind ? j.length : DEFAULT_LENGTH[k.kind] * fps, fps)),
@@ -1690,7 +1690,7 @@ export function joinMenu(a: Act, j: Join): { title: string; items: Item[] } {
         id: "join.remove",
         label: "Remove",
         icon: Trash2,
-        keys: j.between ? "makes a Cut" : undefined,
+        meta: j.between ? "makes a Cut" : undefined,
         off: j.kind === "cut" ? "It's a cut" : undefined,
         onPick: () => set("cut"),
       },
@@ -1882,7 +1882,7 @@ export function codeShotItems(
     id: "block.fix",
     label: "Fix…",
     icon: Wrench,
-    keys: live?.code || kept?.code ? `≈ ${tokensText(fixGuess((live ?? kept)!.code!))}` : undefined,
+    meta: live?.code || kept?.code ? `≈ ${tokensText(fixGuess((live ?? kept)!.code!))}` : undefined,
     onPick: () => a.open(b.id),
   };
   const top: Item[] = [];
@@ -1892,7 +1892,7 @@ export function codeShotItems(
         id: "block.render",
         label: "Render",
         icon: Play,
-        keys: cost ? `≈ ${durText(cost.render_s)}` : undefined,
+        meta: cost ? `≈ ${durText(cost.render_s)}` : undefined,
         off: a.codeRender ? undefined : SOON.dialog,
         onPick: () => a.codeRender?.(live!.run_id),
       },
@@ -1909,7 +1909,7 @@ export function codeShotItems(
     top.push(
       reason
         ? why(item, reason)
-        : gate(a, { ...item, keys: codeKeys(cost, rerender) ?? run.keys, onPick: run.onPick }),
+        : gate(a, { ...item, meta: codeKeys(cost, rerender) ?? run.meta, onPick: run.onPick }),
       kept ? fix : why(fix, "Not waiting"),
     );
   }
@@ -2300,7 +2300,7 @@ export function panelMenu(a: Act, b: Block, id: string): { title: string; items:
         id: "panel.open",
         label: "Open",
         icon: Eye,
-        keys: "↵",
+        keys: key("Enter"),
         onPick: () => (a.openPanel ? a.openPanel(b.id, id) : a.open(b.id)),
       },
       // plan 54: a drawn panel only (an undrawn one sends its frame's run, not its own)
@@ -2345,7 +2345,7 @@ export function panelMenu(a: Act, b: Block, id: string): { title: string; items:
         id: "panel.delete",
         label: "Delete",
         icon: X,
-        keys: "⌫",
+        keys: key("Delete"),
         danger: true,
         off: ps.length < 2 ? "A frame keeps one panel" : undefined,
         onPick: remove,
@@ -2374,7 +2374,7 @@ export function sceneMenu(a: Act, b: Block): { title: string; items: Item[] } {
         id: "scene.break_down",
         label: "Break down",
         icon: WandSparkles,
-        keys: "Assistant",
+        meta: "Assistant",
         off: a.breakDown ? undefined : "Needs the Assistant",
         onPick: () => a.breakDown?.(b.id),
       },
@@ -2389,7 +2389,7 @@ export function sceneMenu(a: Act, b: Block): { title: string; items: Item[] } {
         id: "scene.edit",
         label: "Edit script",
         icon: PencilLine,
-        keys: "↵",
+        keys: key("Enter"),
         onPick: () => a.open(b.id),
       },
       { id: "block.look_book", label: "Look", icon: Palette, items: lookBookItems(a, b) },
@@ -2398,7 +2398,7 @@ export function sceneMenu(a: Act, b: Block): { title: string; items: Item[] } {
         id: "scene.delete",
         label: "Delete",
         icon: Trash2,
-        keys: "⌫",
+        keys: key("Delete"),
         danger: true,
         onPick: () => a.edit({ op: "delete", ids: [b.id], mode: a.mode }),
       },
@@ -2425,7 +2425,7 @@ function scriptLaneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
         id: "lane.delete",
         label: "Delete lane",
         icon: Trash2,
-        keys: n ? `${n} scene${n === 1 ? "" : "s"}` : undefined,
+        meta: n ? `${n} scene${n === 1 ? "" : "s"}` : undefined,
         danger: true,
         onPick: () => a.edit({ op: "lane_delete", id: lane.id }),
       },
