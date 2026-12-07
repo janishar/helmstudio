@@ -106,7 +106,7 @@
    ],
    "actions": {
     "navigate": {
-     "description": "Go to a screen with the right thing open. Actions after it in the same batch are dropped; the new screen's summary comes back.",
+     "description": "Go to a screen with the right thing open. Actions after it in the same batch are dropped; the new screen's summary comes back. A screen's own tools come with it.",
      "effect": "line",
      "input": {
       "type": "object",
@@ -266,6 +266,11 @@
   "create": {
    "routes": [
     "/"
+   ],
+   "tools": [
+    "model_jobs",
+    "models",
+    "sessions"
    ],
    "actions": {
     "change": {
@@ -950,6 +955,11 @@
    "routes": [
     "/"
    ],
+   "tools": [
+    "model_jobs",
+    "models",
+    "sessions"
+   ],
    "actions": {
     "addNode": {
      "description": "Add a node, wired around the selected one.",
@@ -1116,6 +1126,13 @@
   "pipeline_editor": {
    "routes": [
     "/pipelines/{id}"
+   ],
+   "tools": [
+    "batch_status",
+    "custom_nodes",
+    "model_sources",
+    "models",
+    "pipelines"
    ],
    "actions": {
     "addNode": {
@@ -1430,6 +1447,12 @@
     "/pipelines/batches/{id}/review",
     "/pipelines/batches/{id}/rows/{row}"
    ],
+   "tools": [
+    "batch_status",
+    "custom_nodes",
+    "model_sources",
+    "pipelines"
+   ],
    "actions": {
     "newBatch": {
      "description": "Fill New batch: rows, seeds, looks.",
@@ -1616,6 +1639,12 @@
   "timeline": {
    "routes": [
     "/timeline"
+   ],
+   "tools": [
+    "export_timeline",
+    "list_timelines",
+    "show_timeline",
+    "timeline_revisions"
    ],
    "actions": {
     "edit": {
@@ -3676,6 +3705,10 @@
    "routes": [
     "/models"
    ],
+   "tools": [
+    "model_jobs",
+    "models"
+   ],
    "roles": [
     "admin"
    ],
@@ -3812,6 +3845,23 @@
   "magic": {
    "routes": [
     "/magic"
+   ],
+   "tools": [
+    "board_frame",
+    "cancel_runs",
+    "create_board",
+    "design_voice",
+    "edit_board",
+    "list_boards",
+    "magic_kinds",
+    "make_views",
+    "plan_board",
+    "restore_board",
+    "run_blocks",
+    "save_voice",
+    "send_to_timeline",
+    "show_board",
+    "try_board_edit"
    ],
    "actions": {
     "select": {

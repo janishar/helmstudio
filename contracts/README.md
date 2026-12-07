@@ -6316,9 +6316,7 @@ The prompt is laid out so the provider's prompt cache hits (DeepSeek and OpenAI 
   | another model on a server (kind `server`: Ollama, LM Studio, llama-server) | what the server reports (`pipelines.providers.test` `window_of`), else 262144 (owner: "server without an answer make it similar to qwen default size") |
   | any other API provider (kind `remote`: DeepSeek, OpenAI-compatible APIs; owner, 2026-12-01: "all api servers 1m") | 1000000 |
 
-  A server's answer is kept 10 minutes; a reported window is held to 8000..1000000. From alpha.12 (owner 2026-12-08:
-  a 1M window never folds, so every call resent the whole history) the window the admin has not set is the model's,
-  at most 200000 (Claude and API providers 200000, folding at 180000); the admin's own value stays as set.
+  A server's answer is kept 10 minutes; a reported window is held to 8000..1000000.
 - **Fold point.** Before a model call whose prompt passes 90% of the window (70% before API 1.127; owner
   2026-12-01: "summarize only near 90% of it"), the oldest half of the transcript (never the running message) folds
   once into the chat's running summary. The prompt is the real one
@@ -6332,12 +6330,10 @@ The prompt is laid out so the provider's prompt cache hits (DeepSeek and OpenAI 
   guide out of the folded half: they stay, in order, right after the summary. A skill the chat already holds is
   never loaded again: the Magic director is not due, and the model's own `use_skill` of it answers
   `{"note": "Already loaded above."}` (no Using skill line).
-- **Old reads swapped** (API 1.127; owner: "old board reads swapped, in a batch"; from alpha.12, owner 2026-12-08, at
-  each new message, not only on a fold). As a new message starts (only the last message's tail of the cache breaks),
-  and again in a fold, every `show_board` result left in the transcript but each board's latest becomes
-  `{"swapped": "Board rev N read; newer read below."}`; as a new message starts, every earlier `magic_kinds`,
-  `code_styles`, `code_style_guide` and `read_model_guide` result becomes `{"swapped": "<tool> read earlier; call it
-  again if needed."}`. A skill's guide is never swapped (it loads once). A swapped entry never changes again.
+- **Old board reads swapped** (API 1.127; owner: "old board reads swapped, in a batch", then "swap only on fold").
+  Only when the chat folds (the fold already breaks the cache once), every `show_board` result left in the
+  transcript but each board's latest becomes `{"swapped": "Board rev N read; newer read below."}`; a swapped entry
+  never changes again.
 - **The chip** (API 1.127; owner 2026-12-01: "there also show context used and cache hit"): every
   `evt.assistant.step` of a turn, progress ones too, carries `usage`, the turn's last model call so far (its prompt
   tokens and the hits its reply reported, null when none); studio keeps it on the chat as `AssistantThread.usage`

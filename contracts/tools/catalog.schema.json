@@ -302,6 +302,15 @@
                   "pattern": "^(\\*|/[a-z/{}]*)$"
                 }
               },
+              "tools": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/name"
+                },
+                "description": "the assistant tools offered only on this screen's turns (and on the other screens naming them); a tool no screen names is offered everywhere (offered_tools)"
+              },
               "roles": {
                 "type": "array",
                 "items": {

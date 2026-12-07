@@ -10,10 +10,10 @@ test:
 	set -a; [ -f .test.env ] && . ./.test.env; set +a; go test -count=1 ./...
 
 # HTTP bodies are hand-written DTOs (api/studio/dto); gen/ holds the NATS envelope from contracts/messages (hand-kept:
-# one struct; message data is decoded per type where it is used), a copy of contracts/tools/catalog.json and (API 1.51)
+# one struct; message data is decoded per type where it is used), a copy of contracts/tools/catalog.json and actions.json (alpha.12: tools per screen) and (API 1.51)
 # of contracts/providers/presets.json (both embedded; gen/tools_test.go fails when they drift)
 gen:
-	mkdir -p gen/tools gen/providers && cp ../contracts/tools/catalog.json gen/tools/
+	mkdir -p gen/tools gen/providers && cp ../contracts/tools/catalog.json ../contracts/tools/actions.json gen/tools/
 	cp ../contracts/providers/presets.json gen/providers/
 
 lint:

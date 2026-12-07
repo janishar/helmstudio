@@ -60,16 +60,53 @@ var toolCatalog = sync.OnceValue(func() map[string]catalogTool {
 	return doc.Tools
 })
 
+// toolScreen is one screen of tools/actions.json: its own actions and the tools only it offers (alpha.12).
+type toolScreen struct {
+	Actions map[string]json.RawMessage `json:"actions"`
+	Tools   []string                   `json:"tools"`
+}
+
+var toolScreens = sync.OnceValue(func() map[string]toolScreen {
+	var doc struct {
+		Screens map[string]toolScreen `json:"screens"`
+	}
+	if err := json.Unmarshal(gen.ToolActions, &doc); err != nil {
+		panic("gen/tools/actions.json: " + err.Error())
+	}
+	return doc.Screens
+})
+
+// hiddenTools are the tools a turn's screen hides (contracts check.py hidden_tools, alpha.12): the turn's screens are
+// those whose own actions it all holds; a tool some screen names is offered only on those; no screen known, none.
+func hiddenTools(actions []string) map[string]bool {
+	scoped, kept, on := map[string]bool{}, map[string]bool{}, false
+	for name, sc := range toolScreens() {
+		mine := name != "shell" && actions != nil
+		for a := range sc.Actions {
+			mine = mine && slices.Contains(actions, a)
+		}
+		on = on || mine
+		for _, tool := range sc.Tools {
+			scoped[tool], kept[tool] = true, kept[tool] || mine
+		}
+	}
+	if !on {
+		return nil
+	}
+	maps.DeleteFunc(scoped, func(tool string, _ bool) bool { return kept[tool] })
+	return scoped
+}
+
 // offeredTools are the tools a turn offers (contracts check.py offered_tools): surface assistant, every role it needs
 // held, web_search only when on, look_at only when an ask workflow can run now, listen only when a listen workflow can
 // (API 1.108), use_skill and read_skill_file only while a skill is on (API 1.64), read_model_guide only while a model
-// guide is published (API 1.71); sorted.
-func offeredTools(roles []string, webSearch, lookAt, listen, skillOn, guides bool) []string {
-	out := []string{}
+// guide is published (API 1.71), none the turn's screen hides (its actions; alpha.12); sorted.
+func offeredTools(roles []string, webSearch, lookAt, listen, skillOn, guides bool, actions []string) []string {
+	out, hidden := []string{}, hiddenTools(actions)
 	for name, t := range toolCatalog() {
 		if slices.Contains(t.Surfaces, "assistant") && !slices.ContainsFunc(t.Roles, func(r string) bool { return !slices.Contains(roles, r) }) &&
 			(name != "web_search" || webSearch) && (name != "look_at" || lookAt) && (name != "listen" || listen) &&
-			(name != "use_skill" && name != "read_skill_file" || skillOn) && (name != "read_model_guide" || guides) {
+			(name != "use_skill" && name != "read_skill_file" || skillOn) && (name != "read_model_guide" || guides) && !hidden[name] {
 			out = append(out, name)
 		}
 	}
@@ -78,8 +115,8 @@ func offeredTools(roles []string, webSearch, lookAt, listen, skillOn, guides boo
 }
 
 // OfferedTools is offeredTools, for the contract's offer fixtures.
-func OfferedTools(roles []string, webSearch, lookAt, listen, skills, guides bool) []string {
-	return offeredTools(roles, webSearch, lookAt, listen, skills, guides)
+func OfferedTools(roles []string, webSearch, lookAt, listen, skills, guides bool, actions []string) []string {
+	return offeredTools(roles, webSearch, lookAt, listen, skills, guides, actions)
 }
 
 // turnGuides are a turn's model cards (API 1.71) and whether any guide is published (read_model_guide is offered).

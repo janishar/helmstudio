@@ -191,19 +191,32 @@ SKILL_TOOLS = ("use_skill", "read_skill_file")  # API 1.64: offered only while a
 GUIDE_TOOL = "read_model_guide"  # API 1.71: offered only while some model guide is published
 
 
+def hidden_tools(screens: dict, actions: list[str] | None) -> set[str]:
+    """alpha.12 (owner 2026-12-08): the tools a turn's screen hides. The turn's screens are those whose own actions it
+    all holds (graph rides on Create); a tool some screen names in `tools` is offered only on those screens, a tool
+    none names everywhere. No screen known (no actions, or only the shell's): none hidden."""
+    on = [s for n, s in screens.items() if n != "shell" and actions is not None and set(s["actions"]) <= set(actions)]
+    if not on:
+        return set()
+    return {t for s in screens.values() for t in s.get("tools", [])} - {t for s in on for t in s.get("tools", [])}
+
+
 def offered_tools(catalog: dict, roles: list[str], web_search: bool, look_at: bool, skills: bool = False,
-                  guides: bool = False, listen: bool = True) -> list[str]:
+                  guides: bool = False, listen: bool = True, screens: dict | None = None,
+                  actions: list[str] | None = None) -> list[str]:
     """The catalog tools a turn offers (README, Assistant: tools): surface assistant, every role it needs held,
     web_search only when on, look_at only when an ask workflow can run now, from API 1.108 listen only when a listen
     workflow can, from API 1.64 use_skill and
     read_skill_file only while a skill is on, from API 1.71 read_model_guide only while a model guide is published.
-    Studio (Go) runs the same fixtures."""
+    From alpha.12 none its screen hides (hidden_tools). Studio (Go) runs the same fixtures."""
+    hidden = hidden_tools(screens or {}, actions)
     return sorted(
         n for n, t in catalog["tools"].items()
         if "assistant" in t["surfaces"] and set(t["roles"]) <= set(roles)
         and (n != "web_search" or web_search) and (n != "look_at" or look_at) and (n not in SKILL_TOOLS or skills)
         and (n != "listen" or listen)
         and (n != GUIDE_TOOL or guides)
+        and n not in hidden
     )
 
 
@@ -325,6 +338,9 @@ def check_tools(schemas: dict[str, dict], registry: Registry) -> None:
         for r in sc["routes"]:
             if r != "*" and r not in to:
                 fail(f"tools/actions.json {sn}: route {r} is not a navigate target")
+        for tn in sc.get("tools", []):
+            if "assistant" not in catalog["tools"].get(tn, {}).get("surfaces", []):
+                fail(f"tools/actions.json {sn}: tool {tn} is not an assistant tool")
         for an, a in sc["actions"].items():
             w = f"tools/actions.json {sn}.{an}"
             schema_ok(f"{w} input", a["input"], True)
@@ -358,7 +374,7 @@ def check_tools(schemas: dict[str, dict], registry: Registry) -> None:
     fx = json.loads((HERE / "fixtures" / "tools" / "offered.json").read_text())
     for c in fx["cases"]:
         got = (offered_tools(catalog, c["roles"], c.get("web_search", False), c.get("look_at", False), c.get("skills", False),
-                             c.get("guides", False), c.get("listen", True))
+                             c.get("guides", False), c.get("listen", True), actions["screens"], c.get("actions"))
                if "screen" not in c else screen_actions(actions, c["screen"], c["roles"]))
         if got != c["expect"]:
             fail(f"fixtures/tools/offered.json {c['description']!r}: got {got}, want {c['expect']}")
