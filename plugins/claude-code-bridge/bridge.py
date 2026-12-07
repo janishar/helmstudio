@@ -205,6 +205,8 @@ def run_claude(model, system, prompt, schema, level=None, images=(), names=()):
         steps = {d["message"].get("id"): d["message"]["usage"] for d in events
                  if d.get("type") == "assistant" and d["message"].get("usage")}
         out["prompt_usage"] = {k: sum(s.get(k) or 0 for s in steps.values()) for k in IN_KEYS} if steps else None
+        # the context the model holds: the largest step's prompt (the fold point and the chip read prompt_tokens)
+        out["context"] = max((sum(s.get(k) or 0 for k in IN_KEYS) for s in steps.values()), default=None)
         out["native"] = [(d["message"].get("id"), c) for d in events if d.get("type") == "assistant"
                          for c in d["message"]["content"]
                          if c.get("type") == "tool_use" and c.get("name") != "StructuredOutput"]
@@ -264,6 +266,8 @@ def complete(body):
     pu = out.get("prompt_usage") or u  # every step's prompt, cache reads and writes; output: every step's
     tin = sum(pu.get(k) or 0 for k in IN_KEYS)
     tout, hit = u.get("output_tokens", 0), pu.get("cache_read_input_tokens") or 0
+    # usage is one prompt (pipelines folds on it, the chip shows it), its hits at every step's cache rate
+    ctx = out.get("context") or tin
     print(f"{time.strftime('%H:%M:%S')} {model} {time.monotonic() - t:.1f}s in={tin} cache_read={hit} "
           f"cache_write={pu.get('cache_creation_input_tokens') or 0} out={tout} cost_usd={out.get('total_cost_usd')}{' cut' if out.get('cut') else ''}", flush=True)
     msg = {"role": "assistant", "content": out.get("result") or ""}
@@ -286,8 +290,8 @@ def complete(body):
         msg["content"] = json.dumps(so) if so is not None else msg["content"]
     return {"id": "chatcmpl-" + uuid.uuid4().hex, "object": "chat.completion", "created": int(time.time()),
             "model": model, "choices": [{"index": 0, "message": msg, "finish_reason": finish}],
-            "usage": {"prompt_tokens": tin, "completion_tokens": tout, "total_tokens": tin + tout,
-                      "prompt_tokens_details": {"cached_tokens": hit}}}
+            "usage": {"prompt_tokens": ctx, "completion_tokens": tout, "total_tokens": ctx + tout,
+                      "prompt_tokens_details": {"cached_tokens": round(ctx * hit / tin) if tin else 0}}}
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -60,7 +60,8 @@ class Usage(unittest.TestCase):
 class StepUsage(unittest.TestCase):
     """Every model step sends the whole prompt again (a direct tool call or the JSON answer is one more step): the
     prompt, cache reads and writes are every step's, each message once (the CLI prints one assistant event a block),
-    so a two-step run's first write is not dropped and the cache rate is not overstated; the output is every step's."""
+    so a two-step run's first write is not dropped and the cache rate is not overstated; the output is every step's.
+    usage.prompt_tokens stays one prompt (the context: pipelines folds at 90% of the window on it)."""
 
     def test_every_steps_prompt_and_all_output(self):
         step = lambda mid, read, made, out: {"type": "assistant", "message": {"id": mid, "content": [
@@ -73,8 +74,9 @@ class StepUsage(unittest.TestCase):
         stdout = "\n".join(map(json.dumps, events))
         with claude(stdout):
             u = bridge.complete({"messages": [{"role": "user", "content": "hi"}]})["usage"]
-        self.assertEqual(u, {"prompt_tokens": 248335, "completion_tokens": 972, "total_tokens": 249307,
-                             "prompt_tokens_details": {"cached_tokens": 186767}})
+        # one prompt (the largest step's: the fold point reads it), its hits at the run's rate (186767 / 248335)
+        self.assertEqual(u, {"prompt_tokens": 124425, "completion_tokens": 972, "total_tokens": 125397,
+                             "prompt_tokens_details": {"cached_tokens": 93577}})
 
 
 class CompactTools(unittest.TestCase):
