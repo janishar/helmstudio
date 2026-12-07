@@ -1024,7 +1024,7 @@ export function MediaRows({
   const room = max - rows.length;
   const set = (u: (rows: S<"RowItem">[]) => S<"RowItem">[]) =>
     onChange(f.key, (old) => u(Array.isArray(old) ? old : rows));
-  const label = (i: number) => mentionOf(p, i + 1);
+  const label = (i: number) => (p.mention ? mentionOf(p, i + 1) : `${noun} ${i + 1}`);
   // studio's text without the path: "row 2: …" for an item, the total as it is
   const own = mediaRowsError(f.key, p, rows, facts)
     ?.slice(f.key.length)
