@@ -1594,7 +1594,8 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   queues it again as its next attempt (no host, attempt + 1): the render keeps every chunk its index lists and
   draws the rest (Code shots: Resume). Stop before the render: `cancelled` at once and `cmd.code.stop` (pipelines stops the agent, the
   workspace drops the job's folder and kills its scripts).
-- **Budgets**: tokens 300k up to 60 s, rising in a straight line to 1M at 20 min (`Token budget spent`); 40 tool
+- **Budgets**: tokens 300k up to 60 s, rising in a straight line to 1M at 20 min (`Token budget spent`; from alpha.12 a
+  call's prompt-cache hits count a tenth, as providers bill them); 40 tool
   calls per segment; 3 fix rounds. Every writer call is counted in the Assistant's spend (key `code:<run_id>:…`),
   so the owner's daily calls and tokens cap code shots too (`Token budget spent` for the shot, the Assistant's own
   words for the day's caps). Shots over 60 s are written in segments of at most 60 s (`timeline.json`, one
