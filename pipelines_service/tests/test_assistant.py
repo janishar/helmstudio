@@ -2634,3 +2634,18 @@ async def test_a_code_shot_re_render_asks_on_its_card(pool, fake):
     assert card["kind"] == "magic_run" and card["title"] == "Code shot Re-render · 0k tokens?"
     step = await c.answer(card["id"])
     assert step["lines"][0]["text"] == "Started a re-render"
+
+
+def test_board_ops_inlined_and_sent_once():
+    """alpha.12: the catalog's board ops are one $def, inlined; edit_board's sent copy names try_board_edit's."""
+    cat = assistant._files()[0]
+    full = cat["edit_board"]["input"]["properties"]["ops"]
+    assert full == cat["try_board_edit"]["input"]["properties"]["ops"] and "$ref" not in json.dumps(full)
+    off = {n: {"kind": "tool", "spec": cat[n]} for n in ("try_board_edit", "edit_board")}
+    sent = {t["function"]["name"]: t["function"]["parameters"] for t in assistant.native(off)}
+    assert sent["try_board_edit"]["properties"]["ops"] == full
+    assert sent["edit_board"]["properties"]["ops"]["description"] == "try_board_edit's ops"
+    assert assistant.native({"edit_board": off["edit_board"]})[0]["function"]["parameters"]["properties"]["ops"] == full
+    bad = {"tool_calls": [{"name": "edit_board", "arguments": json.dumps(
+        {"board_id": str(uuid.uuid4()), "base_revision": 1, "ops": [{"op": "nope"}]})}]}  # fmt: skip
+    assert assistant.check(bad, off, {"chat": [], "screen": None})[0] is None  # still checked against the whole ops

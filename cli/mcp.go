@@ -36,14 +36,47 @@ type catalogTool struct {
 	Input       json.RawMessage `json:"input"`
 }
 
+// mcpCatalog is the catalog's tools, each input with the file's $defs refs inlined (alpha.12: the board ops are
+// one $def), so a client gets a self-contained schema.
 func mcpCatalog() map[string]catalogTool {
 	var doc struct {
+		Defs  map[string]any         `json:"$defs"`
 		Tools map[string]catalogTool `json:"tools"`
 	}
 	if err := json.Unmarshal(toolCatalogJSON, &doc); err != nil {
 		panic("gen/catalog.json: " + err.Error())
 	}
+	for name, t := range doc.Tools {
+		var in any
+		if err := json.Unmarshal(t.Input, &in); err != nil {
+			panic("gen/catalog.json " + name + ": " + err.Error())
+		}
+		t.Input, _ = json.Marshal(inlineDefs(in, doc.Defs))
+		doc.Tools[name] = t
+	}
 	return doc.Tools
+}
+
+// inlineDefs replaces each {"$ref": "#/$defs/<name>"} in a JSON tree with that def.
+func inlineDefs(node any, defs map[string]any) any {
+	switch n := node.(type) {
+	case map[string]any:
+		if r, ok := n["$ref"].(string); ok && len(n) == 1 && strings.HasPrefix(r, "#/$defs/") {
+			return inlineDefs(defs[strings.TrimPrefix(r, "#/$defs/")], defs)
+		}
+		out := make(map[string]any, len(n))
+		for k, v := range n {
+			out[k] = inlineDefs(v, defs)
+		}
+		return out
+	case []any:
+		out := make([]any, len(n))
+		for i, v := range n {
+			out[i] = inlineDefs(v, defs)
+		}
+		return out
+	}
+	return node
 }
 
 // maxQueued caps the runs one helm mcp process has waiting or running, so an agent loop cannot fill the GPU queue.

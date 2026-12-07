@@ -199,10 +199,21 @@ class State(TypedDict, total=False):
 # --- the tool catalog and the screen actions (gen/tools, copied from contracts/tools by make gen)
 
 
+def _inline(node, defs: dict):
+    """The tree with each {"$ref": "#/$defs/<name>"} replaced by the catalog's def (a model gets it self-contained)."""
+    if isinstance(node, dict):
+        r = node.get("$ref")
+        if isinstance(r, str) and r.startswith("#/$defs/") and len(node) == 1:
+            return _inline(defs[r[8:]], defs)
+        return {k: _inline(v, defs) for k, v in node.items()}
+    return [_inline(v, defs) for v in node] if isinstance(node, list) else node
+
+
 @functools.cache
 def _files() -> tuple[dict, dict]:
+    cat = json.loads((GEN / "catalog.json").read_text())
     return (
-        json.loads((GEN / "catalog.json").read_text())["tools"],
+        {n: t | {"input": _inline(t["input"], cat.get("$defs", {}))} for n, t in cat["tools"].items()},
         json.loads((GEN / "actions.json").read_text())["screens"],
     )
 
@@ -317,8 +328,18 @@ def native(off: dict) -> list[dict]:
     cache from the tools on (contracts/README.md 1.66 says so); one tool list per chat needs actions named per
     screen."""
     return [{"type": "function", "function": {"name": n, "description": o["spec"]["description"][:1000],
-                                              "parameters": o["spec"]["input"]}}
+                                              "parameters": _sent_input(n, o, off)}}
             for n, o in sorted(off.items())]  # fmt: skip
+
+
+def _sent_input(n: str, o: dict, off: dict) -> dict:
+    """The input a model sees: edit_board's ops (~24k chars) only by name when try_board_edit, with the same ops
+    schema, is offered too (alpha.12); its calls are still checked against the whole schema."""
+    i = o["spec"]["input"]
+    if n != "edit_board" or o["kind"] != "tool" or "try_board_edit" not in off:
+        return i
+    ops = {"type": "array", "minItems": 1, "items": {"type": "object"}, "description": "try_board_edit's ops"}
+    return i | {"properties": i["properties"] | {"ops": ops}}
 
 
 # --- the prompt

@@ -2,7 +2,1259 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://helmstudio.local/contracts/tools/catalog.json",
   "title": "The tools the in-app assistant and helm mcp share (API 1.44)",
-  "description": "Not a message: one entry per tool (plan 18, 22.7). `input` is model-facing and self-contained (no $ref); `output` is what the tool answers, in the API's own shapes. `surfaces`: assistant (the in-app assistant) and mcp (helm mcp, plan 16). `served_by`: studio answers it on studio.tools as the thread's owner (`routes` are the API calls it stands for), pipelines answers it itself (memory, web search). `roles`: empty = every user; an admin tool is never offered to anyone else and studio checks the role again. `card`: the card kind (actions.json) the user's Yes must answer first. A tool for mcp only is called by helm mcp over Kong as the signed-in user (`routes` are the calls it makes; served_by stays studio). `destructive` (plan 16, the deletes; plan 24, edit_timeline and restore_timeline): helm mcp marks it destructiveHint so the client asks before each call.",
+  "description": "Not a message: one entry per tool (plan 18, 22.7). `input` is model-facing: self-contained but for $refs to this file's `$defs` (shared, e.g. the board ops), which consumers inline before a model sees it; `output` is what the tool answers, in the API's own shapes. `surfaces`: assistant (the in-app assistant) and mcp (helm mcp, plan 16). `served_by`: studio answers it on studio.tools as the thread's owner (`routes` are the API calls it stands for), pipelines answers it itself (memory, web search). `roles`: empty = every user; an admin tool is never offered to anyone else and studio checks the role again. `card`: the card kind (actions.json) the user's Yes must answer first. A tool for mcp only is called by helm mcp over Kong as the signed-in user (`routes` are the calls it makes; served_by stays studio). `destructive` (plan 16, the deletes; plan 24, edit_timeline and restore_timeline): helm mcp marks it destructiveHint so the client asks before each call.",
+  "$defs": {
+    "boardOps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "description": "applied in order, all or nothing; ids you give new blocks, lanes and transitions are kept (unused ones), absent ones studio makes",
+      "items": {
+        "type": "object",
+        "required": [
+          "op"
+        ],
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "block",
+              "mode"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "add"
+              },
+              "block": {
+                "type": "object",
+                "required": [
+                  "lane",
+                  "at",
+                  "length",
+                  "kind",
+                  "name",
+                  "request",
+                  "takes",
+                  "effects"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                  },
+                  "lane": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                  },
+                  "at": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10368000
+                  },
+                  "length": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10368000
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "frame",
+                      "image",
+                      "video",
+                      "voice",
+                      "music",
+                      "sound",
+                      "scene"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "request": {
+                    "type": "object",
+                    "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: no Look on this block's runs; a Look {words, palette, pictures, key}: its own, in place of the board's there, only for a style change the story asks for, a dream or a flashback); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue), refs, its cast, props and places as {asset} picks, and look_book (its own Look, reaching the blocks under it that have none); never run; a Code shot (titles, credits, maps, inserts, diagrams; magic_kinds' video model with code: true): model that workflow id and code {style: <pack>/<name> from code_styles, options, texts, inputs: name to a pick, stills_first}, count 1"
+                  },
+                  "takes": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "take ids from its runs, oldest first (the caller's own)"
+                  },
+                  "pinned": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "the take it shows (absent: its latest)"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "effects": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "params": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": [
+                              "number",
+                              "string"
+                            ]
+                          }
+                        },
+                        "off": {
+                          "type": "boolean",
+                          "description": "kept on the block but not applied"
+                        }
+                      }
+                    }
+                  },
+                  "from_frame": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                    "description": "a shot made from this storyboard frame"
+                  },
+                  "gain_db": {
+                    "type": "number",
+                    "minimum": -60,
+                    "maximum": 12,
+                    "description": "a voice, music or sound block only: its level in dB (absent: 0)"
+                  }
+                }
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "insert",
+                  "overwrite"
+                ]
+              }
+            },
+            "description": "add: add a block (kind, name, length, its request) on a lane at frame `at`; insert pushes what starts there or later along, overwrite covers the span"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "ids",
+              "dt",
+              "mode"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "move"
+              },
+              "ids": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2000,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                }
+              },
+              "dt": {
+                "type": "integer",
+                "minimum": -10368000,
+                "maximum": 10368000
+              },
+              "lane": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "to another lane (blocks from one lane)"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "insert",
+                  "overwrite"
+                ]
+              }
+            },
+            "description": "move: move blocks by `dt` frames, on their lanes or onto `lane`; insert closes the gap they leave"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "trim"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              },
+              "at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10368000
+              },
+              "length": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10368000
+              }
+            },
+            "description": "trim: set a block's `at` and `length` in frames (never over the next block)"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "ids",
+              "mode"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "delete"
+              },
+              "ids": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2000,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                }
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "insert",
+                  "overwrite"
+                ]
+              }
+            },
+            "description": "delete: delete blocks; insert closes the gap"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "ids"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "duplicate"
+              },
+              "ids": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2000,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                }
+              }
+            },
+            "description": "duplicate: copy blocks after the group, unpinned"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "split"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              },
+              "at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10368000
+              }
+            },
+            "description": "split: split a block at board frame `at`"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "block",
+              "to"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "link"
+              },
+              "block": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              },
+              "to": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2000,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                }
+              }
+            },
+            "description": "link: tie a voice, music or sound block to a shot or a run of shots (`to`): it moves with them"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "block"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "unlink"
+              },
+              "block": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              }
+            },
+            "description": "unlink: untie a block"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "kind"
+            ],
+            "additionalProperties": false,
+            "description": "transition: a dissolve, fade, wipe or morph between two blocks that meet (`between`), or at a lane's `start` or `end`; kind cut takes it away; crossfade joins two music or sound blocks that meet (2 s by default: the outgoing one runs that much longer so it plays on under the next; a take made without it dips), and any kind between sound blocks plays as a crossfade",
+            "properties": {
+              "op": {
+                "const": "transition"
+              },
+              "between": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                }
+              },
+              "start": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              },
+              "end": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "cut",
+                  "dissolve",
+                  "fade",
+                  "wipe",
+                  "morph",
+                  "crossfade"
+                ]
+              },
+              "length": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10368000
+              },
+              "request": {
+                "type": "object",
+                "description": "a request, as add's block.request"
+              },
+              "pinned": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": ", kind morph only: one of its takes; null unpins"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "ids",
+              "effect"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "effect"
+              },
+              "ids": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2000,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                }
+              },
+              "effect": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "params": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "number",
+                        "string"
+                      ]
+                    }
+                  },
+                  "off": {
+                    "type": "boolean",
+                    "description": "kept on the block but not applied"
+                  }
+                }
+              }
+            },
+            "description": "effect: add an effect badge (Grade, Slow, Stabilize) to blocks"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "index",
+              "effect"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "effect_set"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 19
+              },
+              "effect": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "params": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": [
+                            "number",
+                            "string"
+                          ]
+                        }
+                      },
+                      "off": {
+                        "type": "boolean",
+                        "description": "kept on the block but not applied"
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "null takes it off"
+              }
+            },
+            "description": "effect_set: change a block's effect at `index`; null takes it off"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "set"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "block"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              },
+              "set": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "request": {
+                    "type": "object",
+                    "description": "a request, as add's block.request"
+                  },
+                  "pinned": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "null unpins"
+                  },
+                  "gain_db": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": -60,
+                        "maximum": 12
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "from 1.101, an audio block only: its level in dB; 0 or null takes it off; from 1.115 a video block too (its own sound's level)"
+                  },
+                  "fade_in": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "a voice, music or sound block only: seconds its sound rises from silence (0 or null: none)"
+                  },
+                  "fade_out": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "a voice, music or sound block only: seconds its sound falls to silence at its end (0 or null: none)"
+                  },
+                  "fit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "contain",
+                      "crop",
+                      "fit_width",
+                      "fit_height",
+                      null
+                    ],
+                    "description": "from 1.113, a frame, image or video block: its own fit over the board's: contain (Fit: the whole picture, black bars), crop (Fill: center crop), fit_width or fit_height (keep the aspect ratio, fill the width or the height); null: the board's"
+                  },
+                  "speed": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "fill",
+                      null
+                    ],
+                    "description": "from 1.113, a video, voice, music or sound block: fill = slow or fast to fill: its take retimed to the block's length (rate take ÷ block, held to 0.25-4 with a warning; audio keeps its pitch); null: trim / hold"
+                  },
+                  "mute": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "from 1.115, a video block: its own sound off (true) or on (false or null)"
+                  },
+                  "off": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "from 1.115, any block: turn it off (true) or on (false or null)"
+                  },
+                  "draft": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "off"
+                        ],
+                        "properties": {
+                          "off": {
+                            "const": true
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "height",
+                          "model"
+                        ],
+                        "description": "Draft, then upscale (from 1.124): a video shot runs at the draft size (its short side height) and is upscaled to the canvas with model in the same Run",
+                        "properties": {
+                          "height": {
+                            "type": "integer",
+                            "enum": [
+                              360,
+                              480,
+                              576
+                            ]
+                          },
+                          "model": {
+                            "type": "string",
+                            "enum": [
+                              "3b",
+                              "7b"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "from 1.124, a video block: its own Draft, then upscale: {off: true} never, a draft its own; null: the board's"
+                  }
+                }
+              }
+            },
+            "description": "block: set a block's name, note, request (the standard request), pinned take (null unpins) an audio block's level (gain_db) or its fades (fade_in, fade_out)"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id"
+            ],
+            "additionalProperties": false,
+            "description": "detach: from 1.115, Detach sound: a video block's own sound becomes a sound block `new_id` (absent: studio makes `b<n>`) at the shot's place and length on `lane` (absent: the first Sound lane free over the shot's span, else a new Sound lane at the end; never over another block), named `Sound of <shot>`, its take the shot's shown take (a video take with sound: a sound block may hold one, played as its sound), tied to the shot (a link), carrying the shot's gain_db and speed; the shot gets `mute` true and loses its gain_db. Refused: not a video block, or its shown take has no sound (422 `<name> has no sound to detach`); a `lane` not free there (422 `<lane> is taken there`) (contracts/README.md, Sound of a video and Turn off)",
+            "properties": {
+              "op": {
+                "const": "detach"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
+              },
+              "lane": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
+              },
+              "new_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "lane"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "lane_add"
+              },
+              "lane": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "role"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "storyboard",
+                      "shots",
+                      "voice",
+                      "music",
+                      "sound",
+                      "free",
+                      "script"
+                    ]
+                  },
+                  "hidden": {
+                    "type": "boolean"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "frame",
+                      "image",
+                      "video",
+                      "voice",
+                      "music",
+                      "sound",
+                      "scene"
+                    ]
+                  },
+                  "off": {
+                    "type": "boolean",
+                    "description": "from 1.115: the lane is turned off (its blocks are skipped)"
+                  }
+                }
+              },
+              "after": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "absent: last"
+              }
+            },
+            "description": "lane_add: add a lane (name, role) after `after`, else last"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "set"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "lane"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              },
+              "set": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "storyboard",
+                      "shots",
+                      "voice",
+                      "music",
+                      "sound",
+                      "free",
+                      "script"
+                    ]
+                  },
+                  "hidden": {
+                    "type": "boolean"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "frame",
+                      "image",
+                      "video",
+                      "voice",
+                      "music",
+                      "sound",
+                      "scene"
+                    ]
+                  },
+                  "off": {
+                    "type": "boolean",
+                    "description": "from 1.115: the lane is turned off (its blocks are skipped)"
+                  }
+                }
+              }
+            },
+            "description": "lane: set a lane's name, role or hidden"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "by"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "lane_move"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              },
+              "by": {
+                "type": "integer",
+                "enum": [
+                  -1,
+                  1
+                ]
+              }
+            },
+            "description": "lane_move: move a lane up (-1) or down (1)"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "lane_delete"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              }
+            },
+            "description": "lane_delete: delete a lane and its blocks"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "asset_delete"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              }
+            },
+            "description": "asset_delete: delete a board asset; its @ picks go"
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "asset"
+            ],
+            "additionalProperties": false,
+            "description": "asset_add: add a board asset (character, prop, place or freeform) with a unique handle and a name",
+            "properties": {
+              "op": {
+                "const": "asset_add"
+              },
+              "asset": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "handle",
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "character",
+                      "prop",
+                      "place",
+                      "freeform"
+                    ]
+                  },
+                  "handle": {
+                    "type": "string",
+                    "pattern": "^[a-z](?:[a-z0-9_-]{0,38}[a-z0-9])?$",
+                    "description": "its @ name (LibraryItem.handle's rule), unique on the board"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "sheet": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "views": {
+                    "type": "object",
+                    "maxProperties": 50,
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    }
+                  },
+                  "voice_id": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "imported_from": {
+                    "type": "string",
+                    "maxLength": 80
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "set"
+            ],
+            "additionalProperties": false,
+            "description": "asset: set an asset's kind, name, note, voice, sheet (take ids) or views",
+            "properties": {
+              "op": {
+                "const": "asset"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              },
+              "set": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "character",
+                      "prop",
+                      "place",
+                      "freeform"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "voice_id": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sheet": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "views": {
+                    "type": "object",
+                    "maxProperties": 50,
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "take"
+            ],
+            "additionalProperties": false,
+            "description": "take_add: add a picture you own (a Gallery take) to a block's takes, pinned",
+            "properties": {
+              "op": {
+                "const": "take_add"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+              },
+              "take": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op"
+            ],
+            "additionalProperties": false,
+            "description": "ducking: the board's Duck music: music blocks dip under voice blocks, on or off and how far in dB (on, -12 by default)",
+            "properties": {
+              "op": {
+                "const": "ducking"
+              },
+              "on": {
+                "type": "boolean"
+              },
+              "db": {
+                "type": "number",
+                "minimum": -24,
+                "maximum": -3
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op"
+            ],
+            "additionalProperties": false,
+            "description": "canvas: the board's size, fps and fit after it is made (absent fields kept): width and height snap to steps of 8; a new fps rescales every block's and transition's frames so times in seconds stay; old takes are not re-run, they play fitted (fit: crop fills and cuts the edges, fit_width or fit_height keeps the take's aspect ratio, from 1.113 contain shows the whole picture with black bars); a block's own fit and speed are block op fields and show made_at in show_board; draft: Draft, then upscale",
+            "properties": {
+              "op": {
+                "const": "canvas"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8192
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8192
+              },
+              "fps": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 120
+              },
+              "fit": {
+                "type": "string",
+                "enum": [
+                  "contain",
+                  "crop",
+                  "fit_width",
+                  "fit_height"
+                ]
+              },
+              "draft": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "height",
+                      "model"
+                    ],
+                    "description": "Draft, then upscale (from 1.124): a video shot runs at the draft size (its short side height) and is upscaled to the canvas with model in the same Run",
+                    "properties": {
+                      "height": {
+                        "type": "integer",
+                        "enum": [
+                          360,
+                          480,
+                          576
+                        ]
+                      },
+                      "model": {
+                        "type": "string",
+                        "enum": [
+                          "3b",
+                          "7b"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "from 1.124: the board's Draft, then upscale for its video shots (H3, LTX: about 11 min a shot, not 20): {height: 480, model: 3b} is the usual; null turns it off"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "set"
+            ],
+            "additionalProperties": false,
+            "description": "look_book: the board's Look, whole (null clears): style words (≤ 400: medium, era, lens, light, grain; no people, no story), palette (≤ 5 {hex #rrggbb, name}), pictures (≤ 6 image take ids), key (one of pictures; absent: the first). Put the film's style here, not in notes or prompts",
+            "properties": {
+              "op": {
+                "const": "look_book"
+              },
+              "set": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "words",
+                      "palette",
+                      "pictures"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "words": {
+                        "type": "string",
+                        "maxLength": 400
+                      },
+                      "palette": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "hex",
+                            "name"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "hex": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-f]{6}$"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 24
+                            }
+                          }
+                        }
+                      },
+                      "pictures": {
+                        "type": "array",
+                        "maxItems": 6,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "key": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
   "tools": {
     "sessions": {
       "description": "Your Create sessions, newest first; with session_id, that session's runs and takes.",
@@ -5445,1254 +6697,7 @@
             "description": "the revision the ops were planned on (show_board's); a stale one is refused: read the board again and re-plan"
           },
           "ops": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 200,
-            "description": "applied in order, all or nothing; ids you give new blocks, lanes and transitions are kept (unused ones), absent ones studio makes",
-            "items": {
-              "type": "object",
-              "required": [
-                "op"
-              ],
-              "oneOf": [
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "block",
-                    "mode"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "add"
-                    },
-                    "block": {
-                      "type": "object",
-                      "required": [
-                        "lane",
-                        "at",
-                        "length",
-                        "kind",
-                        "name",
-                        "request",
-                        "takes",
-                        "effects"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                        },
-                        "lane": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                        },
-                        "at": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 10368000
-                        },
-                        "length": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 10368000
-                        },
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "frame",
-                            "image",
-                            "video",
-                            "voice",
-                            "music",
-                            "sound",
-                            "scene"
-                          ]
-                        },
-                        "name": {
-                          "type": "string",
-                          "maxLength": 120
-                        },
-                        "request": {
-                          "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: no Look on this block's runs; a Look {words, palette, pictures, key}: its own, in place of the board's there, only for a style change the story asks for, a dream or a flashback); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue), refs, its cast, props and places as {asset} picks, and look_book (its own Look, reaching the blocks under it that have none); never run; a Code shot (titles, credits, maps, inserts, diagrams; magic_kinds' video model with code: true): model that workflow id and code {style: <pack>/<name> from code_styles, options, texts, inputs: name to a pick, stills_first}, count 1"
-                        },
-                        "takes": {
-                          "type": "array",
-                          "maxItems": 200,
-                          "items": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "description": "take ids from its runs, oldest first (the caller's own)"
-                        },
-                        "pinned": {
-                          "type": "string",
-                          "format": "uuid",
-                          "description": "the take it shows (absent: its latest)"
-                        },
-                        "note": {
-                          "type": "string",
-                          "maxLength": 4000
-                        },
-                        "effects": {
-                          "type": "array",
-                          "maxItems": 20,
-                          "items": {
-                            "type": "object",
-                            "required": [
-                              "name"
-                            ],
-                            "additionalProperties": false,
-                            "properties": {
-                              "name": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 80
-                              },
-                              "params": {
-                                "type": "object",
-                                "additionalProperties": {
-                                  "type": [
-                                    "number",
-                                    "string"
-                                  ]
-                                }
-                              },
-                              "off": {
-                                "type": "boolean",
-                                "description": "kept on the block but not applied"
-                              }
-                            }
-                          }
-                        },
-                        "from_frame": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                          "description": "a shot made from this storyboard frame"
-                        },
-                        "gain_db": {
-                          "type": "number",
-                          "minimum": -60,
-                          "maximum": 12,
-                          "description": "a voice, music or sound block only: its level in dB (absent: 0)"
-                        }
-                      }
-                    },
-                    "mode": {
-                      "type": "string",
-                      "enum": [
-                        "insert",
-                        "overwrite"
-                      ]
-                    }
-                  },
-                  "description": "add: add a block (kind, name, length, its request) on a lane at frame `at`; insert pushes what starts there or later along, overwrite covers the span"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "ids",
-                    "dt",
-                    "mode"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "move"
-                    },
-                    "ids": {
-                      "type": "array",
-                      "minItems": 1,
-                      "maxItems": 2000,
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                      }
-                    },
-                    "dt": {
-                      "type": "integer",
-                      "minimum": -10368000,
-                      "maximum": 10368000
-                    },
-                    "lane": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                      "description": "to another lane (blocks from one lane)"
-                    },
-                    "mode": {
-                      "type": "string",
-                      "enum": [
-                        "insert",
-                        "overwrite"
-                      ]
-                    }
-                  },
-                  "description": "move: move blocks by `dt` frames, on their lanes or onto `lane`; insert closes the gap they leave"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "trim"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "at": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 10368000
-                    },
-                    "length": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 10368000
-                    }
-                  },
-                  "description": "trim: set a block's `at` and `length` in frames (never over the next block)"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "ids",
-                    "mode"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "delete"
-                    },
-                    "ids": {
-                      "type": "array",
-                      "minItems": 1,
-                      "maxItems": 2000,
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                      }
-                    },
-                    "mode": {
-                      "type": "string",
-                      "enum": [
-                        "insert",
-                        "overwrite"
-                      ]
-                    }
-                  },
-                  "description": "delete: delete blocks; insert closes the gap"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "ids"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "duplicate"
-                    },
-                    "ids": {
-                      "type": "array",
-                      "minItems": 1,
-                      "maxItems": 2000,
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                      }
-                    }
-                  },
-                  "description": "duplicate: copy blocks after the group, unpinned"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id",
-                    "at"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "split"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "at": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 10368000
-                    }
-                  },
-                  "description": "split: split a block at board frame `at`"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "block",
-                    "to"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "link"
-                    },
-                    "block": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "to": {
-                      "type": "array",
-                      "minItems": 1,
-                      "maxItems": 2000,
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                      }
-                    }
-                  },
-                  "description": "link: tie a voice, music or sound block to a shot or a run of shots (`to`): it moves with them"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "block"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "unlink"
-                    },
-                    "block": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    }
-                  },
-                  "description": "unlink: untie a block"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "kind"
-                  ],
-                  "additionalProperties": false,
-                  "description": "transition: a dissolve, fade, wipe or morph between two blocks that meet (`between`), or at a lane's `start` or `end`; kind cut takes it away; crossfade joins two music or sound blocks that meet (2 s by default: the outgoing one runs that much longer so it plays on under the next; a take made without it dips), and any kind between sound blocks plays as a crossfade",
-                  "properties": {
-                    "op": {
-                      "const": "transition"
-                    },
-                    "between": {
-                      "type": "array",
-                      "minItems": 2,
-                      "maxItems": 2,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                      }
-                    },
-                    "start": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "end": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "cut",
-                        "dissolve",
-                        "fade",
-                        "wipe",
-                        "morph",
-                        "crossfade"
-                      ]
-                    },
-                    "length": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 10368000
-                    },
-                    "request": {
-                      "type": "object",
-                      "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: no Look on this block's runs; a Look {words, palette, pictures, key}: its own, in place of the board's there, only for a style change the story asks for, a dream or a flashback); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue), refs, its cast, props and places as {asset} picks, and look_book (its own Look, reaching the blocks under it that have none); never run; a Code shot (titles, credits, maps, inserts, diagrams; magic_kinds' video model with code: true): model that workflow id and code {style: <pack>/<name> from code_styles, options, texts, inputs: name to a pick, stills_first}, count 1"
-                    },
-                    "pinned": {
-                      "oneOf": [
-                        {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": ", kind morph only: one of its takes; null unpins"
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "ids",
-                    "effect"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "effect"
-                    },
-                    "ids": {
-                      "type": "array",
-                      "minItems": 1,
-                      "maxItems": 2000,
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                      }
-                    },
-                    "effect": {
-                      "type": "object",
-                      "required": [
-                        "name"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "name": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 80
-                        },
-                        "params": {
-                          "type": "object",
-                          "additionalProperties": {
-                            "type": [
-                              "number",
-                              "string"
-                            ]
-                          }
-                        },
-                        "off": {
-                          "type": "boolean",
-                          "description": "kept on the block but not applied"
-                        }
-                      }
-                    }
-                  },
-                  "description": "effect: add an effect badge (Grade, Slow, Stabilize) to blocks"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id",
-                    "index",
-                    "effect"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "effect_set"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "index": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 19
-                    },
-                    "effect": {
-                      "oneOf": [
-                        {
-                          "type": "object",
-                          "required": [
-                            "name"
-                          ],
-                          "additionalProperties": false,
-                          "properties": {
-                            "name": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 80
-                            },
-                            "params": {
-                              "type": "object",
-                              "additionalProperties": {
-                                "type": [
-                                  "number",
-                                  "string"
-                                ]
-                              }
-                            },
-                            "off": {
-                              "type": "boolean",
-                              "description": "kept on the block but not applied"
-                            }
-                          }
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "null takes it off"
-                    }
-                  },
-                  "description": "effect_set: change a block's effect at `index`; null takes it off"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id",
-                    "set"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "block"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "set": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "name": {
-                          "type": "string",
-                          "maxLength": 120
-                        },
-                        "note": {
-                          "type": "string",
-                          "maxLength": 4000
-                        },
-                        "request": {
-                          "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: no Look on this block's runs; a Look {words, palette, pictures, key}: its own, in place of the board's there, only for a style change the story asks for, a dream or a flashback); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue), refs, its cast, props and places as {asset} picks, and look_book (its own Look, reaching the blocks under it that have none); never run; a Code shot (titles, credits, maps, inserts, diagrams; magic_kinds' video model with code: true): model that workflow id and code {style: <pack>/<name> from code_styles, options, texts, inputs: name to a pick, stills_first}, count 1"
-                        },
-                        "pinned": {
-                          "oneOf": [
-                            {
-                              "type": "string",
-                              "format": "uuid"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "null unpins"
-                        },
-                        "gain_db": {
-                          "oneOf": [
-                            {
-                              "type": "number",
-                              "minimum": -60,
-                              "maximum": 12
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "from 1.101, an audio block only: its level in dB; 0 or null takes it off; from 1.115 a video block too (its own sound's level)"
-                        },
-                        "fade_in": {
-                          "oneOf": [
-                            {
-                              "type": "number",
-                              "minimum": 0,
-                              "maximum": 10
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "a voice, music or sound block only: seconds its sound rises from silence (0 or null: none)"
-                        },
-                        "fade_out": {
-                          "oneOf": [
-                            {
-                              "type": "number",
-                              "minimum": 0,
-                              "maximum": 10
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "a voice, music or sound block only: seconds its sound falls to silence at its end (0 or null: none)"
-                        },
-                        "fit": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "enum": [
-                            "contain",
-                            "crop",
-                            "fit_width",
-                            "fit_height",
-                            null
-                          ],
-                          "description": "from 1.113, a frame, image or video block: its own fit over the board's: contain (Fit: the whole picture, black bars), crop (Fill: center crop), fit_width or fit_height (keep the aspect ratio, fill the width or the height); null: the board's"
-                        },
-                        "speed": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "enum": [
-                            "fill",
-                            null
-                          ],
-                          "description": "from 1.113, a video, voice, music or sound block: fill = slow or fast to fill: its take retimed to the block's length (rate take ÷ block, held to 0.25-4 with a warning; audio keeps its pitch); null: trim / hold"
-                        },
-                        "mute": {
-                          "type": [
-                            "boolean",
-                            "null"
-                          ],
-                          "description": "from 1.115, a video block: its own sound off (true) or on (false or null)"
-                        },
-                        "off": {
-                          "type": [
-                            "boolean",
-                            "null"
-                          ],
-                          "description": "from 1.115, any block: turn it off (true) or on (false or null)"
-                        },
-                        "draft": {
-                          "oneOf": [
-                            {
-                              "type": "object",
-                              "additionalProperties": false,
-                              "required": [
-                                "off"
-                              ],
-                              "properties": {
-                                "off": {
-                                  "const": true
-                                }
-                              }
-                            },
-                            {
-                              "type": "object",
-                              "additionalProperties": false,
-                              "required": [
-                                "height",
-                                "model"
-                              ],
-                              "description": "Draft, then upscale (from 1.124): a video shot runs at the draft size (its short side height) and is upscaled to the canvas with model in the same Run",
-                              "properties": {
-                                "height": {
-                                  "type": "integer",
-                                  "enum": [
-                                    360,
-                                    480,
-                                    576
-                                  ]
-                                },
-                                "model": {
-                                  "type": "string",
-                                  "enum": [
-                                    "3b",
-                                    "7b"
-                                  ]
-                                }
-                              }
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "from 1.124, a video block: its own Draft, then upscale: {off: true} never, a draft its own; null: the board's"
-                        }
-                      }
-                    }
-                  },
-                  "description": "block: set a block's name, note, request (the standard request), pinned take (null unpins) an audio block's level (gain_db) or its fades (fade_in, fade_out)"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id"
-                  ],
-                  "additionalProperties": false,
-                  "description": "detach: from 1.115, Detach sound: a video block's own sound becomes a sound block `new_id` (absent: studio makes `b<n>`) at the shot's place and length on `lane` (absent: the first Sound lane free over the shot's span, else a new Sound lane at the end; never over another block), named `Sound of <shot>`, its take the shot's shown take (a video take with sound: a sound block may hold one, played as its sound), tied to the shot (a link), carrying the shot's gain_db and speed; the shot gets `mute` true and loses its gain_db. Refused: not a video block, or its shown take has no sound (422 `<name> has no sound to detach`); a `lane` not free there (422 `<lane> is taken there`) (contracts/README.md, Sound of a video and Turn off)",
-                  "properties": {
-                    "op": {
-                      "const": "detach"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                      "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
-                    },
-                    "lane": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                      "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
-                    },
-                    "new_id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                      "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "lane"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "lane_add"
-                    },
-                    "lane": {
-                      "type": "object",
-                      "required": [
-                        "name",
-                        "role"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                        },
-                        "name": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 80
-                        },
-                        "role": {
-                          "type": "string",
-                          "enum": [
-                            "storyboard",
-                            "shots",
-                            "voice",
-                            "music",
-                            "sound",
-                            "free",
-                            "script"
-                          ]
-                        },
-                        "hidden": {
-                          "type": "boolean"
-                        },
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "frame",
-                            "image",
-                            "video",
-                            "voice",
-                            "music",
-                            "sound",
-                            "scene"
-                          ]
-                        },
-                        "off": {
-                          "type": "boolean",
-                          "description": "from 1.115: the lane is turned off (its blocks are skipped)"
-                        }
-                      }
-                    },
-                    "after": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                      "description": "absent: last"
-                    }
-                  },
-                  "description": "lane_add: add a lane (name, role) after `after`, else last"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id",
-                    "set"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "lane"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "set": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "name": {
-                          "type": "string",
-                          "maxLength": 80
-                        },
-                        "role": {
-                          "type": "string",
-                          "enum": [
-                            "storyboard",
-                            "shots",
-                            "voice",
-                            "music",
-                            "sound",
-                            "free",
-                            "script"
-                          ]
-                        },
-                        "hidden": {
-                          "type": "boolean"
-                        },
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "frame",
-                            "image",
-                            "video",
-                            "voice",
-                            "music",
-                            "sound",
-                            "scene"
-                          ]
-                        },
-                        "off": {
-                          "type": "boolean",
-                          "description": "from 1.115: the lane is turned off (its blocks are skipped)"
-                        }
-                      }
-                    }
-                  },
-                  "description": "lane: set a lane's name, role or hidden"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id",
-                    "by"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "lane_move"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "by": {
-                      "type": "integer",
-                      "enum": [
-                        -1,
-                        1
-                      ]
-                    }
-                  },
-                  "description": "lane_move: move a lane up (-1) or down (1)"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "lane_delete"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    }
-                  },
-                  "description": "lane_delete: delete a lane and its blocks"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "asset_delete"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    }
-                  },
-                  "description": "asset_delete: delete a board asset; its @ picks go"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "asset"
-                  ],
-                  "additionalProperties": false,
-                  "description": "asset_add: add a board asset (character, prop, place or freeform) with a unique handle and a name",
-                  "properties": {
-                    "op": {
-                      "const": "asset_add"
-                    },
-                    "asset": {
-                      "type": "object",
-                      "required": [
-                        "kind",
-                        "handle",
-                        "name"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                        },
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "character",
-                            "prop",
-                            "place",
-                            "freeform"
-                          ]
-                        },
-                        "handle": {
-                          "type": "string",
-                          "pattern": "^[a-z](?:[a-z0-9_-]{0,38}[a-z0-9])?$",
-                          "description": "its @ name (LibraryItem.handle's rule), unique on the board"
-                        },
-                        "name": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 80
-                        },
-                        "sheet": {
-                          "type": "array",
-                          "maxItems": 50,
-                          "items": {
-                            "type": "string",
-                            "format": "uuid"
-                          }
-                        },
-                        "views": {
-                          "type": "object",
-                          "maxProperties": 50,
-                          "additionalProperties": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 40
-                          }
-                        },
-                        "voice_id": {
-                          "type": "string",
-                          "maxLength": 80
-                        },
-                        "note": {
-                          "type": "string",
-                          "maxLength": 4000
-                        },
-                        "imported_from": {
-                          "type": "string",
-                          "maxLength": 80
-                        }
-                      }
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id",
-                    "set"
-                  ],
-                  "additionalProperties": false,
-                  "description": "asset: set an asset's kind, name, note, voice, sheet (take ids) or views",
-                  "properties": {
-                    "op": {
-                      "const": "asset"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "set": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "character",
-                            "prop",
-                            "place",
-                            "freeform"
-                          ]
-                        },
-                        "name": {
-                          "type": "string",
-                          "maxLength": 80
-                        },
-                        "note": {
-                          "type": "string",
-                          "maxLength": 4000
-                        },
-                        "voice_id": {
-                          "oneOf": [
-                            {
-                              "type": "string",
-                              "maxLength": 80
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "sheet": {
-                          "type": "array",
-                          "maxItems": 50,
-                          "items": {
-                            "type": "string",
-                            "format": "uuid"
-                          }
-                        },
-                        "views": {
-                          "type": "object",
-                          "maxProperties": 50,
-                          "additionalProperties": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 40
-                          }
-                        }
-                      }
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id",
-                    "take"
-                  ],
-                  "additionalProperties": false,
-                  "description": "take_add: add a picture you own (a Gallery take) to a block's takes, pinned",
-                  "properties": {
-                    "op": {
-                      "const": "take_add"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "take": {
-                      "type": "string",
-                      "format": "uuid"
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op"
-                  ],
-                  "additionalProperties": false,
-                  "description": "ducking: the board's Duck music: music blocks dip under voice blocks, on or off and how far in dB (on, -12 by default)",
-                  "properties": {
-                    "op": {
-                      "const": "ducking"
-                    },
-                    "on": {
-                      "type": "boolean"
-                    },
-                    "db": {
-                      "type": "number",
-                      "minimum": -24,
-                      "maximum": -3
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op"
-                  ],
-                  "additionalProperties": false,
-                  "description": "canvas: the board's size, fps and fit after it is made (absent fields kept): width and height snap to steps of 8; a new fps rescales every block's and transition's frames so times in seconds stay; old takes are not re-run, they play fitted (fit: crop fills and cuts the edges, fit_width or fit_height keeps the take's aspect ratio, from 1.113 contain shows the whole picture with black bars); a block's own fit and speed are block op fields and show made_at in show_board; draft: Draft, then upscale",
-                  "properties": {
-                    "op": {
-                      "const": "canvas"
-                    },
-                    "width": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 8192
-                    },
-                    "height": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 8192
-                    },
-                    "fps": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 120
-                    },
-                    "fit": {
-                      "type": "string",
-                      "enum": [
-                        "contain",
-                        "crop",
-                        "fit_width",
-                        "fit_height"
-                      ]
-                    },
-                    "draft": {
-                      "oneOf": [
-                        {
-                          "type": "object",
-                          "additionalProperties": false,
-                          "required": [
-                            "height",
-                            "model"
-                          ],
-                          "description": "Draft, then upscale (from 1.124): a video shot runs at the draft size (its short side height) and is upscaled to the canvas with model in the same Run",
-                          "properties": {
-                            "height": {
-                              "type": "integer",
-                              "enum": [
-                                360,
-                                480,
-                                576
-                              ]
-                            },
-                            "model": {
-                              "type": "string",
-                              "enum": [
-                                "3b",
-                                "7b"
-                              ]
-                            }
-                          }
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "from 1.124: the board's Draft, then upscale for its video shots (H3, LTX: about 11 min a shot, not 20): {height: 480, model: 3b} is the usual; null turns it off"
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "set"
-                  ],
-                  "additionalProperties": false,
-                  "description": "look_book: the board's Look, whole (null clears): style words (≤ 400: medium, era, lens, light, grain; no people, no story), palette (≤ 5 {hex #rrggbb, name}), pictures (≤ 6 image take ids), key (one of pictures; absent: the first). Put the film's style here, not in notes or prompts",
-                  "properties": {
-                    "op": {
-                      "const": "look_book"
-                    },
-                    "set": {
-                      "oneOf": [
-                        {
-                          "type": "object",
-                          "required": [
-                            "words",
-                            "palette",
-                            "pictures"
-                          ],
-                          "additionalProperties": false,
-                          "properties": {
-                            "words": {
-                              "type": "string",
-                              "maxLength": 400
-                            },
-                            "palette": {
-                              "type": "array",
-                              "maxItems": 5,
-                              "items": {
-                                "type": "object",
-                                "required": [
-                                  "hex",
-                                  "name"
-                                ],
-                                "additionalProperties": false,
-                                "properties": {
-                                  "hex": {
-                                    "type": "string",
-                                    "pattern": "^#[0-9a-f]{6}$"
-                                  },
-                                  "name": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 24
-                                  }
-                                }
-                              }
-                            },
-                            "pictures": {
-                              "type": "array",
-                              "maxItems": 6,
-                              "uniqueItems": true,
-                              "items": {
-                                "type": "string",
-                                "format": "uuid"
-                              }
-                            },
-                            "key": {
-                              "type": "string",
-                              "format": "uuid"
-                            }
-                          }
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  }
-                }
-              ]
-            }
+            "$ref": "#/$defs/boardOps"
           }
         },
         "required": [
@@ -6761,1254 +6766,7 @@
             "description": "the revision the ops were planned on (show_board's); a stale one is refused: read the board again and re-plan"
           },
           "ops": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 200,
-            "description": "applied in order, all or nothing; ids you give new blocks, lanes and transitions are kept (unused ones), absent ones studio makes",
-            "items": {
-              "type": "object",
-              "required": [
-                "op"
-              ],
-              "oneOf": [
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "block",
-                    "mode"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "add"
-                    },
-                    "block": {
-                      "type": "object",
-                      "required": [
-                        "lane",
-                        "at",
-                        "length",
-                        "kind",
-                        "name",
-                        "request",
-                        "takes",
-                        "effects"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                        },
-                        "lane": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                        },
-                        "at": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 10368000
-                        },
-                        "length": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 10368000
-                        },
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "frame",
-                            "image",
-                            "video",
-                            "voice",
-                            "music",
-                            "sound",
-                            "scene"
-                          ]
-                        },
-                        "name": {
-                          "type": "string",
-                          "maxLength": 120
-                        },
-                        "request": {
-                          "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: no Look on this block's runs; a Look {words, palette, pictures, key}: its own, in place of the board's there, only for a style change the story asks for, a dream or a flashback); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue), refs, its cast, props and places as {asset} picks, and look_book (its own Look, reaching the blocks under it that have none); never run; a Code shot (titles, credits, maps, inserts, diagrams; magic_kinds' video model with code: true): model that workflow id and code {style: <pack>/<name> from code_styles, options, texts, inputs: name to a pick, stills_first}, count 1"
-                        },
-                        "takes": {
-                          "type": "array",
-                          "maxItems": 200,
-                          "items": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "description": "take ids from its runs, oldest first (the caller's own)"
-                        },
-                        "pinned": {
-                          "type": "string",
-                          "format": "uuid",
-                          "description": "the take it shows (absent: its latest)"
-                        },
-                        "note": {
-                          "type": "string",
-                          "maxLength": 4000
-                        },
-                        "effects": {
-                          "type": "array",
-                          "maxItems": 20,
-                          "items": {
-                            "type": "object",
-                            "required": [
-                              "name"
-                            ],
-                            "additionalProperties": false,
-                            "properties": {
-                              "name": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 80
-                              },
-                              "params": {
-                                "type": "object",
-                                "additionalProperties": {
-                                  "type": [
-                                    "number",
-                                    "string"
-                                  ]
-                                }
-                              },
-                              "off": {
-                                "type": "boolean",
-                                "description": "kept on the block but not applied"
-                              }
-                            }
-                          }
-                        },
-                        "from_frame": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                          "description": "a shot made from this storyboard frame"
-                        },
-                        "gain_db": {
-                          "type": "number",
-                          "minimum": -60,
-                          "maximum": 12,
-                          "description": "a voice, music or sound block only: its level in dB (absent: 0)"
-                        }
-                      }
-                    },
-                    "mode": {
-                      "type": "string",
-                      "enum": [
-                        "insert",
-                        "overwrite"
-                      ]
-                    }
-                  },
-                  "description": "add: add a block (kind, name, length, its request) on a lane at frame `at`; insert pushes what starts there or later along, overwrite covers the span"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "ids",
-                    "dt",
-                    "mode"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "move"
-                    },
-                    "ids": {
-                      "type": "array",
-                      "minItems": 1,
-                      "maxItems": 2000,
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                      }
-                    },
-                    "dt": {
-                      "type": "integer",
-                      "minimum": -10368000,
-                      "maximum": 10368000
-                    },
-                    "lane": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                      "description": "to another lane (blocks from one lane)"
-                    },
-                    "mode": {
-                      "type": "string",
-                      "enum": [
-                        "insert",
-                        "overwrite"
-                      ]
-                    }
-                  },
-                  "description": "move: move blocks by `dt` frames, on their lanes or onto `lane`; insert closes the gap they leave"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "trim"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "at": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 10368000
-                    },
-                    "length": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 10368000
-                    }
-                  },
-                  "description": "trim: set a block's `at` and `length` in frames (never over the next block)"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "ids",
-                    "mode"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "delete"
-                    },
-                    "ids": {
-                      "type": "array",
-                      "minItems": 1,
-                      "maxItems": 2000,
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                      }
-                    },
-                    "mode": {
-                      "type": "string",
-                      "enum": [
-                        "insert",
-                        "overwrite"
-                      ]
-                    }
-                  },
-                  "description": "delete: delete blocks; insert closes the gap"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "ids"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "duplicate"
-                    },
-                    "ids": {
-                      "type": "array",
-                      "minItems": 1,
-                      "maxItems": 2000,
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                      }
-                    }
-                  },
-                  "description": "duplicate: copy blocks after the group, unpinned"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id",
-                    "at"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "split"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "at": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 10368000
-                    }
-                  },
-                  "description": "split: split a block at board frame `at`"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "block",
-                    "to"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "link"
-                    },
-                    "block": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "to": {
-                      "type": "array",
-                      "minItems": 1,
-                      "maxItems": 2000,
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                      }
-                    }
-                  },
-                  "description": "link: tie a voice, music or sound block to a shot or a run of shots (`to`): it moves with them"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "block"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "unlink"
-                    },
-                    "block": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    }
-                  },
-                  "description": "unlink: untie a block"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "kind"
-                  ],
-                  "additionalProperties": false,
-                  "description": "transition: a dissolve, fade, wipe or morph between two blocks that meet (`between`), or at a lane's `start` or `end`; kind cut takes it away; crossfade joins two music or sound blocks that meet (2 s by default: the outgoing one runs that much longer so it plays on under the next; a take made without it dips), and any kind between sound blocks plays as a crossfade",
-                  "properties": {
-                    "op": {
-                      "const": "transition"
-                    },
-                    "between": {
-                      "type": "array",
-                      "minItems": 2,
-                      "maxItems": 2,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                      }
-                    },
-                    "start": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "end": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "cut",
-                        "dissolve",
-                        "fade",
-                        "wipe",
-                        "morph",
-                        "crossfade"
-                      ]
-                    },
-                    "length": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 10368000
-                    },
-                    "request": {
-                      "type": "object",
-                      "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: no Look on this block's runs; a Look {words, palette, pictures, key}: its own, in place of the board's there, only for a style change the story asks for, a dream or a flashback); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue), refs, its cast, props and places as {asset} picks, and look_book (its own Look, reaching the blocks under it that have none); never run; a Code shot (titles, credits, maps, inserts, diagrams; magic_kinds' video model with code: true): model that workflow id and code {style: <pack>/<name> from code_styles, options, texts, inputs: name to a pick, stills_first}, count 1"
-                    },
-                    "pinned": {
-                      "oneOf": [
-                        {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": ", kind morph only: one of its takes; null unpins"
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "ids",
-                    "effect"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "effect"
-                    },
-                    "ids": {
-                      "type": "array",
-                      "minItems": 1,
-                      "maxItems": 2000,
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                      }
-                    },
-                    "effect": {
-                      "type": "object",
-                      "required": [
-                        "name"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "name": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 80
-                        },
-                        "params": {
-                          "type": "object",
-                          "additionalProperties": {
-                            "type": [
-                              "number",
-                              "string"
-                            ]
-                          }
-                        },
-                        "off": {
-                          "type": "boolean",
-                          "description": "kept on the block but not applied"
-                        }
-                      }
-                    }
-                  },
-                  "description": "effect: add an effect badge (Grade, Slow, Stabilize) to blocks"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id",
-                    "index",
-                    "effect"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "effect_set"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "index": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 19
-                    },
-                    "effect": {
-                      "oneOf": [
-                        {
-                          "type": "object",
-                          "required": [
-                            "name"
-                          ],
-                          "additionalProperties": false,
-                          "properties": {
-                            "name": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 80
-                            },
-                            "params": {
-                              "type": "object",
-                              "additionalProperties": {
-                                "type": [
-                                  "number",
-                                  "string"
-                                ]
-                              }
-                            },
-                            "off": {
-                              "type": "boolean",
-                              "description": "kept on the block but not applied"
-                            }
-                          }
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "null takes it off"
-                    }
-                  },
-                  "description": "effect_set: change a block's effect at `index`; null takes it off"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id",
-                    "set"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "block"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "set": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "name": {
-                          "type": "string",
-                          "maxLength": 120
-                        },
-                        "note": {
-                          "type": "string",
-                          "maxLength": 4000
-                        },
-                        "request": {
-                          "type": "object",
-                          "description": "the standard request, whole (a block op's replaces the stored one: start from the block's request in show_board; models and fields: magic_kinds): kind, model (a workflow id; absent: the kind's default), prompt or line, refs, first, last (picks: {asset} or {block, part: first|last|take} or {block: a frame, part: panel, panel: its id} (its Film take); in refs on a model that takes sounds also {asset, part: voice}, the asset's voice clip, and {block, part: turn, turn: N}, line N of a dialogue, 0-based: send a speaking character's voice so and write \"in the voice of <Audio N>\", never describe a designed voice in words), width, height, seed, count (1-4), voice (an asset id) or voice_id, lyrics, key, bpm, from (a shot id), panels [{id, length, action, line, camera}] (a frame's beats, 1-9, filling it: studio makes absent ids and scales lengths; send ids back to keep each panel's takes; camera empty: the same shot goes on, filled: a cut), look (a frame: film or sketch, the set it shows and draws), panels_look (a shot from a frame: film or sketch; sketch only on MiniMax H3 References), shot_model, advanced (<node>.<param>: value), turns [{speaker: an asset id, text}] (a dialogue: kind voice with turns in place of line; each speaker an asset with a voice), host (Run on: a host from hosts; absent: Auto), loop (a sound: its take repeats to fill the block), look_book (false: no Look on this block's runs; a Look {words, palette, pictures, key}: its own, in place of the board's there, only for a style change the story asks for, a dream or a flashback); a scene (kind scene, on the script lane only): heading, text (screenplay lines, NAME: dialogue), refs, its cast, props and places as {asset} picks, and look_book (its own Look, reaching the blocks under it that have none); never run; a Code shot (titles, credits, maps, inserts, diagrams; magic_kinds' video model with code: true): model that workflow id and code {style: <pack>/<name> from code_styles, options, texts, inputs: name to a pick, stills_first}, count 1"
-                        },
-                        "pinned": {
-                          "oneOf": [
-                            {
-                              "type": "string",
-                              "format": "uuid"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "null unpins"
-                        },
-                        "gain_db": {
-                          "oneOf": [
-                            {
-                              "type": "number",
-                              "minimum": -60,
-                              "maximum": 12
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "from 1.101, an audio block only: its level in dB; 0 or null takes it off; from 1.115 a video block too (its own sound's level)"
-                        },
-                        "fade_in": {
-                          "oneOf": [
-                            {
-                              "type": "number",
-                              "minimum": 0,
-                              "maximum": 10
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "a voice, music or sound block only: seconds its sound rises from silence (0 or null: none)"
-                        },
-                        "fade_out": {
-                          "oneOf": [
-                            {
-                              "type": "number",
-                              "minimum": 0,
-                              "maximum": 10
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "a voice, music or sound block only: seconds its sound falls to silence at its end (0 or null: none)"
-                        },
-                        "fit": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "enum": [
-                            "contain",
-                            "crop",
-                            "fit_width",
-                            "fit_height",
-                            null
-                          ],
-                          "description": "from 1.113, a frame, image or video block: its own fit over the board's: contain (Fit: the whole picture, black bars), crop (Fill: center crop), fit_width or fit_height (keep the aspect ratio, fill the width or the height); null: the board's"
-                        },
-                        "speed": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "enum": [
-                            "fill",
-                            null
-                          ],
-                          "description": "from 1.113, a video, voice, music or sound block: fill = slow or fast to fill: its take retimed to the block's length (rate take ÷ block, held to 0.25-4 with a warning; audio keeps its pitch); null: trim / hold"
-                        },
-                        "mute": {
-                          "type": [
-                            "boolean",
-                            "null"
-                          ],
-                          "description": "from 1.115, a video block: its own sound off (true) or on (false or null)"
-                        },
-                        "off": {
-                          "type": [
-                            "boolean",
-                            "null"
-                          ],
-                          "description": "from 1.115, any block: turn it off (true) or on (false or null)"
-                        },
-                        "draft": {
-                          "oneOf": [
-                            {
-                              "type": "object",
-                              "additionalProperties": false,
-                              "required": [
-                                "off"
-                              ],
-                              "properties": {
-                                "off": {
-                                  "const": true
-                                }
-                              }
-                            },
-                            {
-                              "type": "object",
-                              "additionalProperties": false,
-                              "required": [
-                                "height",
-                                "model"
-                              ],
-                              "description": "Draft, then upscale (from 1.124): a video shot runs at the draft size (its short side height) and is upscaled to the canvas with model in the same Run",
-                              "properties": {
-                                "height": {
-                                  "type": "integer",
-                                  "enum": [
-                                    360,
-                                    480,
-                                    576
-                                  ]
-                                },
-                                "model": {
-                                  "type": "string",
-                                  "enum": [
-                                    "3b",
-                                    "7b"
-                                  ]
-                                }
-                              }
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "from 1.124, a video block: its own Draft, then upscale: {off: true} never, a draft its own; null: the board's"
-                        }
-                      }
-                    }
-                  },
-                  "description": "block: set a block's name, note, request (the standard request), pinned take (null unpins) an audio block's level (gain_db) or its fades (fade_in, fade_out)"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id"
-                  ],
-                  "additionalProperties": false,
-                  "description": "detach: from 1.115, Detach sound: a video block's own sound becomes a sound block `new_id` (absent: studio makes `b<n>`) at the shot's place and length on `lane` (absent: the first Sound lane free over the shot's span, else a new Sound lane at the end; never over another block), named `Sound of <shot>`, its take the shot's shown take (a video take with sound: a sound block may hold one, played as its sound), tied to the shot (a link), carrying the shot's gain_db and speed; the shot gets `mute` true and loses its gain_db. Refused: not a video block, or its shown take has no sound (422 `<name> has no sound to detach`); a `lane` not free there (422 `<lane> is taken there`) (contracts/README.md, Sound of a video and Turn off)",
-                  "properties": {
-                    "op": {
-                      "const": "detach"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                      "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
-                    },
-                    "lane": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                      "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
-                    },
-                    "new_id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                      "description": "a lane's, block's, transition's or asset's id, unique on the board (lanes, blocks and transitions share one namespace); studio makes `b<n>`, `l<n>`, `t<n>`"
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "lane"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "lane_add"
-                    },
-                    "lane": {
-                      "type": "object",
-                      "required": [
-                        "name",
-                        "role"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                        },
-                        "name": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 80
-                        },
-                        "role": {
-                          "type": "string",
-                          "enum": [
-                            "storyboard",
-                            "shots",
-                            "voice",
-                            "music",
-                            "sound",
-                            "free",
-                            "script"
-                          ]
-                        },
-                        "hidden": {
-                          "type": "boolean"
-                        },
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "frame",
-                            "image",
-                            "video",
-                            "voice",
-                            "music",
-                            "sound",
-                            "scene"
-                          ]
-                        },
-                        "off": {
-                          "type": "boolean",
-                          "description": "from 1.115: the lane is turned off (its blocks are skipped)"
-                        }
-                      }
-                    },
-                    "after": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                      "description": "absent: last"
-                    }
-                  },
-                  "description": "lane_add: add a lane (name, role) after `after`, else last"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id",
-                    "set"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "lane"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "set": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "name": {
-                          "type": "string",
-                          "maxLength": 80
-                        },
-                        "role": {
-                          "type": "string",
-                          "enum": [
-                            "storyboard",
-                            "shots",
-                            "voice",
-                            "music",
-                            "sound",
-                            "free",
-                            "script"
-                          ]
-                        },
-                        "hidden": {
-                          "type": "boolean"
-                        },
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "frame",
-                            "image",
-                            "video",
-                            "voice",
-                            "music",
-                            "sound",
-                            "scene"
-                          ]
-                        },
-                        "off": {
-                          "type": "boolean",
-                          "description": "from 1.115: the lane is turned off (its blocks are skipped)"
-                        }
-                      }
-                    }
-                  },
-                  "description": "lane: set a lane's name, role or hidden"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id",
-                    "by"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "lane_move"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "by": {
-                      "type": "integer",
-                      "enum": [
-                        -1,
-                        1
-                      ]
-                    }
-                  },
-                  "description": "lane_move: move a lane up (-1) or down (1)"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "lane_delete"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    }
-                  },
-                  "description": "lane_delete: delete a lane and its blocks"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "op": {
-                      "const": "asset_delete"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    }
-                  },
-                  "description": "asset_delete: delete a board asset; its @ picks go"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "asset"
-                  ],
-                  "additionalProperties": false,
-                  "description": "asset_add: add a board asset (character, prop, place or freeform) with a unique handle and a name",
-                  "properties": {
-                    "op": {
-                      "const": "asset_add"
-                    },
-                    "asset": {
-                      "type": "object",
-                      "required": [
-                        "kind",
-                        "handle",
-                        "name"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                        },
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "character",
-                            "prop",
-                            "place",
-                            "freeform"
-                          ]
-                        },
-                        "handle": {
-                          "type": "string",
-                          "pattern": "^[a-z](?:[a-z0-9_-]{0,38}[a-z0-9])?$",
-                          "description": "its @ name (LibraryItem.handle's rule), unique on the board"
-                        },
-                        "name": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 80
-                        },
-                        "sheet": {
-                          "type": "array",
-                          "maxItems": 50,
-                          "items": {
-                            "type": "string",
-                            "format": "uuid"
-                          }
-                        },
-                        "views": {
-                          "type": "object",
-                          "maxProperties": 50,
-                          "additionalProperties": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 40
-                          }
-                        },
-                        "voice_id": {
-                          "type": "string",
-                          "maxLength": 80
-                        },
-                        "note": {
-                          "type": "string",
-                          "maxLength": 4000
-                        },
-                        "imported_from": {
-                          "type": "string",
-                          "maxLength": 80
-                        }
-                      }
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id",
-                    "set"
-                  ],
-                  "additionalProperties": false,
-                  "description": "asset: set an asset's kind, name, note, voice, sheet (take ids) or views",
-                  "properties": {
-                    "op": {
-                      "const": "asset"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "set": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "character",
-                            "prop",
-                            "place",
-                            "freeform"
-                          ]
-                        },
-                        "name": {
-                          "type": "string",
-                          "maxLength": 80
-                        },
-                        "note": {
-                          "type": "string",
-                          "maxLength": 4000
-                        },
-                        "voice_id": {
-                          "oneOf": [
-                            {
-                              "type": "string",
-                              "maxLength": 80
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "sheet": {
-                          "type": "array",
-                          "maxItems": 50,
-                          "items": {
-                            "type": "string",
-                            "format": "uuid"
-                          }
-                        },
-                        "views": {
-                          "type": "object",
-                          "maxProperties": 50,
-                          "additionalProperties": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 40
-                          }
-                        }
-                      }
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "id",
-                    "take"
-                  ],
-                  "additionalProperties": false,
-                  "description": "take_add: add a picture you own (a Gallery take) to a block's takes, pinned",
-                  "properties": {
-                    "op": {
-                      "const": "take_add"
-                    },
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
-                    },
-                    "take": {
-                      "type": "string",
-                      "format": "uuid"
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op"
-                  ],
-                  "additionalProperties": false,
-                  "description": "ducking: the board's Duck music: music blocks dip under voice blocks, on or off and how far in dB (on, -12 by default)",
-                  "properties": {
-                    "op": {
-                      "const": "ducking"
-                    },
-                    "on": {
-                      "type": "boolean"
-                    },
-                    "db": {
-                      "type": "number",
-                      "minimum": -24,
-                      "maximum": -3
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op"
-                  ],
-                  "additionalProperties": false,
-                  "description": "canvas: the board's size, fps and fit after it is made (absent fields kept): width and height snap to steps of 8; a new fps rescales every block's and transition's frames so times in seconds stay; old takes are not re-run, they play fitted (fit: crop fills and cuts the edges, fit_width or fit_height keeps the take's aspect ratio, from 1.113 contain shows the whole picture with black bars); a block's own fit and speed are block op fields and show made_at in show_board; draft: Draft, then upscale",
-                  "properties": {
-                    "op": {
-                      "const": "canvas"
-                    },
-                    "width": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 8192
-                    },
-                    "height": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 8192
-                    },
-                    "fps": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 120
-                    },
-                    "fit": {
-                      "type": "string",
-                      "enum": [
-                        "contain",
-                        "crop",
-                        "fit_width",
-                        "fit_height"
-                      ]
-                    },
-                    "draft": {
-                      "oneOf": [
-                        {
-                          "type": "object",
-                          "additionalProperties": false,
-                          "required": [
-                            "height",
-                            "model"
-                          ],
-                          "description": "Draft, then upscale (from 1.124): a video shot runs at the draft size (its short side height) and is upscaled to the canvas with model in the same Run",
-                          "properties": {
-                            "height": {
-                              "type": "integer",
-                              "enum": [
-                                360,
-                                480,
-                                576
-                              ]
-                            },
-                            "model": {
-                              "type": "string",
-                              "enum": [
-                                "3b",
-                                "7b"
-                              ]
-                            }
-                          }
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "from 1.124: the board's Draft, then upscale for its video shots (H3, LTX: about 11 min a shot, not 20): {height: 480, model: 3b} is the usual; null turns it off"
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "set"
-                  ],
-                  "additionalProperties": false,
-                  "description": "look_book: the board's Look, whole (null clears): style words (≤ 400: medium, era, lens, light, grain; no people, no story), palette (≤ 5 {hex #rrggbb, name}), pictures (≤ 6 image take ids), key (one of pictures; absent: the first). Put the film's style here, not in notes or prompts",
-                  "properties": {
-                    "op": {
-                      "const": "look_book"
-                    },
-                    "set": {
-                      "oneOf": [
-                        {
-                          "type": "object",
-                          "required": [
-                            "words",
-                            "palette",
-                            "pictures"
-                          ],
-                          "additionalProperties": false,
-                          "properties": {
-                            "words": {
-                              "type": "string",
-                              "maxLength": 400
-                            },
-                            "palette": {
-                              "type": "array",
-                              "maxItems": 5,
-                              "items": {
-                                "type": "object",
-                                "required": [
-                                  "hex",
-                                  "name"
-                                ],
-                                "additionalProperties": false,
-                                "properties": {
-                                  "hex": {
-                                    "type": "string",
-                                    "pattern": "^#[0-9a-f]{6}$"
-                                  },
-                                  "name": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 24
-                                  }
-                                }
-                              }
-                            },
-                            "pictures": {
-                              "type": "array",
-                              "maxItems": 6,
-                              "uniqueItems": true,
-                              "items": {
-                                "type": "string",
-                                "format": "uuid"
-                              }
-                            },
-                            "key": {
-                              "type": "string",
-                              "format": "uuid"
-                            }
-                          }
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  }
-                }
-              ]
-            }
+            "$ref": "#/$defs/boardOps"
           }
         },
         "required": [

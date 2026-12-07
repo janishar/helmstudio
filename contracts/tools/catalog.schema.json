@@ -50,6 +50,13 @@
         "description": {
           "type": "string"
         },
+        "$defs": {
+          "type": "object",
+          "description": "schemas tools' inputs share by $ref (#/$defs/<name>); consumers inline them before a model sees an input",
+          "additionalProperties": {
+            "$ref": "#/$defs/schema"
+          }
+        },
         "tools": {
           "type": "object",
           "minProperties": 1,

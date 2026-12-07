@@ -173,6 +173,20 @@ def refs(node, out=None) -> list[str]:
     return out
 
 
+def inline(node, defs: dict):
+    """The tree with each {"$ref": "#/$defs/<name>"} replaced by that def (the catalog's shared input schemas)."""
+    if isinstance(node, dict):
+        r = node.get("$ref")
+        if isinstance(r, str) and r.startswith("#/$defs/") and len(node) == 1:
+            return inline(defs[r[8:]], defs)
+        return {k: inline(v, defs) for k, v in node.items()}
+    return [inline(v, defs) for v in node] if isinstance(node, list) else node
+
+
+SKILL_TOOLS = ("use_skill", "read_skill_file")  # API 1.64: offered only while a skill is on
+GUIDE_TOOL = "read_model_guide"  # API 1.71: offered only while some model guide is published
+
+
 SKILL_TOOLS = ("use_skill", "read_skill_file")  # API 1.64: offered only while a skill is on
 GUIDE_TOOL = "read_model_guide"  # API 1.71: offered only while some model guide is published
 
@@ -208,6 +222,9 @@ def check_tools(schemas: dict[str, dict], registry: Registry) -> None:
         if bad := list(Draft202012Validator({"$ref": f"{shape}#/$defs/{d}"}, registry=registry).iter_errors(doc)):
             fail(f"tools: {doc['$id'].rsplit('/', 1)[1]}: {bad[0].json_path}: {bad[0].message}")
             return
+    # inputs share the catalog's $defs (the board ops): checked as a model gets them, inlined
+    catalog = {**catalog, "tools": {n: {**t, "input": inline(t["input"], catalog.get("$defs", {}))}
+                                    for n, t in catalog["tools"].items()}}
     spec = yaml.safe_load((HERE / "openapi.yaml").read_text())
     ops = {f"{m.upper()} {path}" for path, item in spec["paths"].items() for m in item if m in METHODS}
     cards, tags = actions["cards"], actions["tags"]

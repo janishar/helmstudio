@@ -1194,3 +1194,12 @@ func TestMCPExportSettingsAndMovOut(t *testing.T) {
 		t.Fatalf("saved %v %q %v", got["saved"], b, err)
 	}
 }
+
+// alpha.12: the board ops are one $def in the catalog; both board edit tools get them inlined, self-contained.
+func TestBoardOpsInlined(t *testing.T) {
+	cat := mcpCatalog()
+	try, edit := string(cat["try_board_edit"].Input), string(cat["edit_board"].Input)
+	if strings.Contains(try, "$ref") || !strings.Contains(try, `"lane_add"`) || try != edit {
+		t.Fatalf("board ops not inlined the same in both tools:\n%.300s\n%.300s", try, edit)
+	}
+}

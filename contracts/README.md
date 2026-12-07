@@ -6475,7 +6475,9 @@ showing a setup message instead of a chat while it is not set up or off.
 
 `tools/catalog.json` (validated against `tools/catalog.schema.json` `$defs/toolsFile`) holds every tool:
 
-- `input` is **model-facing and self-contained** (no `$ref`); `output` is the API's own shape (`$ref` into
+- `input` is **model-facing and self-contained** (no `$ref`) but for `$ref`s to the file's own `$defs` (alpha.12: the
+  board ops, once for try_board_edit and edit_board), which every consumer inlines before a model or client sees
+  it; `output` is the API's own shape (`$ref` into
   openapi.yaml, each resolving).
 - `served_by` studio: answered on `studio.tools` (req.studio.tools `$defs/assistant`, whose `tool` enum and per-tool
   `args` / `result` refs are exactly these tools'); its `routes` exist in openapi.yaml. `served_by` pipelines
