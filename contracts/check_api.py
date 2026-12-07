@@ -187,10 +187,6 @@ SKILL_TOOLS = ("use_skill", "read_skill_file")  # API 1.64: offered only while a
 GUIDE_TOOL = "read_model_guide"  # API 1.71: offered only while some model guide is published
 
 
-SKILL_TOOLS = ("use_skill", "read_skill_file")  # API 1.64: offered only while a skill is on
-GUIDE_TOOL = "read_model_guide"  # API 1.71: offered only while some model guide is published
-
-
 def hidden_tools(screens: dict, actions: list[str] | None) -> set[str]:
     """alpha.12 (owner 2026-12-08): the tools a turn's screen hides. The turn's screens are those whose own actions it
     all holds (graph rides on Create); a tool some screen names in `tools` is offered only on those screens, a tool
