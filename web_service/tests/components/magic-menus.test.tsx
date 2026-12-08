@@ -78,11 +78,14 @@ describe("a block's menu, by kind", () => {
     const a = actOn();
     const m = blockMenu(a, block(a.doc, "s2"));
     expect(m.title).toBe("Shot 2 · umbrella");
+    // the shared group order (Menus 1.2): Open; Run; Take; Edit in time; Links; Turn off · Delete
     expect(labels(m.items)).toEqual([
       "Open",
-      "What went in",
+      "-",
       "Run",
       "Run up to here",
+      "-",
+      "What went in",
       "Compare takes",
       "Upscale…",
       "Pin take",
@@ -92,13 +95,14 @@ describe("a block's menu, by kind", () => {
       "Fit",
       "Time",
       "Add effect",
+      "-",
       "Tie to",
       "Make sound from video",
       "Use as reference in",
       "Look",
       "Use last frame in a new shot",
-      "Turn off",
       "-",
+      "Turn off",
       "Delete",
     ]);
     expect(item(m.items, "Run").meta).toBe("≈ 1:50");
@@ -632,7 +636,7 @@ describe('Stop runs (owner, 2026-11-27: "yes build it")', () => {
     const stop = vi.fn();
     const a = actOn({ stop });
     const m = blockMenu(a, block(a.doc, "s2"));
-    expect(labels(m.items).slice(0, 4)).toEqual(["Open", "What went in", "Stop", "Run up to here"]);
+    expect(labels(m.items).slice(0, 4)).toEqual(["Open", "-", "Stop", "Run up to here"]);
     expect(item(m.items, "Stop").meta).toBe("62%");
     item(m.items, "Stop").onPick!();
     expect(stop).toHaveBeenCalledWith(["s2"]);

@@ -64,7 +64,7 @@ import type { Item, MenuItem } from "@/components/context-menu";
 import type { S } from "@/lib/api";
 import { audioDownloadItem } from "@/lib/audio-download";
 import { removeBox, type SheetSpec } from "@/lib/magic-sheet";
-import { key, levelItem, mod } from "@/components/context-menu";
+import { key, levelItem, menuGroups, mod } from "@/components/context-menu";
 import {
   CrossfadeIcon,
   CutIcon,
@@ -851,157 +851,165 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
   const sounds = d.lanes.find((l) => l.role === "sound");
   // API 1.138 (MagicCodeShots frame 4): a Code shot's own rows
   const code = isCodeBlock(b) ? codeShotItems(a, b, run, !!going) : null;
+  const codeTake = (x: Item) => !!x && x !== "-" && x.id === "block.code_download";
+  // the shared group order (Menus 1.2): Open; Run; Take; Edit in time; Links; Turn off · Delete
   return {
     title,
-    items: [
-      open,
-      went,
-      ...(code ? code.top : [run]),
-      gate(a, {
-        id: "block.run_up_to_here",
-        label: "Run up to here",
-        icon: FastForward,
-        onPick: () =>
-          a.run(
-            onOnly(d, inLane(d, b.lane))
-              .filter((x) => x.at <= b.at)
-              .map((x) => x.id),
-          ),
-      }),
-      ...(code ? code.after : []),
-      compareItem(a, b),
-      // API 1.138: a Code shot renders at any size
-      code
-        ? why({ id: "block.upscale", label: "Upscale…", icon: icon(UpscaleIcon) }, "Change size")
-        : upscaleItem(a, b),
-      pinned
-        ? {
-            id: "block.unpin",
-            label: "Unpin take",
-            icon: PinOff,
-            onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: null } }),
-          }
-        : take
-          ? {
-              id: "block.pin",
-              label: "Pin take",
-              icon: Pin,
-              onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: take.id } }),
-            }
-          : why({ id: "block.pin", label: "Pin take", icon: Pin }, "No take yet"),
-      referencesItem(a, b),
-      hasSound(b, a.takes) && {
-        id: "block.sound",
-        label: "Sound",
-        icon: AudioLines,
-        items: soundItems(a, b),
-      },
-      "-",
-      {
-        id: "block.split",
-        label: "Split at playhead",
-        icon: Scissors,
-        keys: "S",
-        off: split ? undefined : "Put the playhead on it",
-        onPick: () => a.edit({ op: "split", id: b.id, at: a.playhead }),
-      },
-      dup,
-      ...fitTimeItems(a, [b]),
-      { id: "block.add_effect", label: "Add effect", icon: Blend, items: effectItems(a, [b.id]) },
-      {
-        // a shot ties a line, a cue or a sound to itself
-        id: "block.tie_to",
-        label: "Tie to",
-        icon: Link2,
-        items: d.blocks
-          .filter((x) => x.kind === "voice" || x.kind === "music" || x.kind === "sound")
-          .map((x) => ({
-            id: `block.tie_to.${x.id}`,
-            label: x.name,
-            checked: linkOf(d, x.id)?.to.join() === b.id,
-            onPick: () => a.edit({ op: "link", block: x.id, to: [b.id] }),
-          })),
-        off: d.blocks.some((x) => x.kind === "voice" || x.kind === "music" || x.kind === "sound")
-          ? undefined
-          : "No line, cue or sound to tie yet",
-      },
-      lane?.role !== "shots" && lane && move,
-      b.kind === "video" &&
+    items: menuGroups({
+      open: [open],
+      run: [
+        ...(code ? code.top : [run]),
         gate(a, {
-          id: "block.make_sound",
-          label: "Make sound from video",
-          icon: AudioLines,
-          off: !sounds
-            ? "Add a Sound lane first"
-            : !a.models?.("sound").some((m) => m.video)
-              ? "No sound model takes a video"
-              : take
-                ? undefined
-                : "No take yet",
-          // a sound under the shot on the Sound lane, tied to it, made from its video, then run (MagicBoard frame 10)
-          onPick: () => {
-            const id = freshId(d, "b");
-            a.edit([
-              {
-                op: "add",
-                mode: "overwrite",
-                block: {
-                  id,
-                  lane: sounds!.id,
-                  at: b.at,
-                  length: b.length,
-                  kind: "sound",
-                  name: `Sound of ${b.name.split(" · ")[0]}`,
-                  request: {
-                    kind: "sound",
-                    model: a.models?.("sound").find((m) => m.video)?.id,
-                    from: b.id,
-                  },
-                  takes: [],
-                  effects: [],
-                },
-              },
-              { op: "link", block: id, to: [b.id] },
-            ]);
-            if (a.runWhenAdded) a.runWhenAdded(id);
-            else a.run([id]);
-          },
+          id: "block.run_up_to_here",
+          label: "Run up to here",
+          icon: FastForward,
+          onPick: () =>
+            a.run(
+              onOnly(d, inLane(d, b.lane))
+                .filter((x) => x.at <= b.at)
+                .map((x) => x.id),
+            ),
         }),
-      asReferenceItem(a, b.id),
-      (b.kind === "video" || b.kind === "image") && {
-        id: "block.look_book",
-        label: "Look",
-        icon: Palette,
-        items: lookBookItems(a, b),
-      },
-      b.kind === "video" && {
-        id: "block.use_last_frame",
-        label: "Use last frame in a new shot",
-        icon: ImagePlus,
-        onPick: () =>
-          a.edit({
-            op: "add",
-            mode: "insert",
-            block: {
-              lane: b.lane,
-              at: end(b),
-              length: b.length,
-              kind: "video",
-              name: `After ${b.name.split(" · ")[0]}`,
-              request: {
-                kind: "video",
-                model: b.request.model,
-                first: { block: b.id, part: "last" },
-              },
-              takes: [],
-              effects: [],
+        ...(code ? code.after.filter((x) => !codeTake(x)) : []),
+      ],
+      take: [
+        went,
+        ...(code ? code.after.filter(codeTake) : []),
+        compareItem(a, b),
+        // API 1.138: a Code shot renders at any size
+        code
+          ? why({ id: "block.upscale", label: "Upscale…", icon: icon(UpscaleIcon) }, "Change size")
+          : upscaleItem(a, b),
+        pinned
+          ? {
+              id: "block.unpin",
+              label: "Unpin take",
+              icon: PinOff,
+              onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: null } }),
+            }
+          : take
+            ? {
+                id: "block.pin",
+                label: "Pin take",
+                icon: Pin,
+                onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: take.id } }),
+              }
+            : why({ id: "block.pin", label: "Pin take", icon: Pin }, "No take yet"),
+        referencesItem(a, b),
+        hasSound(b, a.takes) && {
+          id: "block.sound",
+          label: "Sound",
+          icon: AudioLines,
+          items: soundItems(a, b),
+        },
+      ],
+      time: [
+        {
+          id: "block.split",
+          label: "Split at playhead",
+          icon: Scissors,
+          keys: "S",
+          off: split ? undefined : "Put the playhead on it",
+          onPick: () => a.edit({ op: "split", id: b.id, at: a.playhead }),
+        },
+        dup,
+        ...fitTimeItems(a, [b]),
+        { id: "block.add_effect", label: "Add effect", icon: Blend, items: effectItems(a, [b.id]) },
+        lane?.role !== "shots" && lane && move,
+      ],
+      links: [
+        {
+          // a shot ties a line, a cue or a sound to itself
+          id: "block.tie_to",
+          label: "Tie to",
+          icon: Link2,
+          items: d.blocks
+            .filter((x) => x.kind === "voice" || x.kind === "music" || x.kind === "sound")
+            .map((x) => ({
+              id: `block.tie_to.${x.id}`,
+              label: x.name,
+              checked: linkOf(d, x.id)?.to.join() === b.id,
+              onPick: () => a.edit({ op: "link", block: x.id, to: [b.id] }),
+            })),
+          off: d.blocks.some((x) => x.kind === "voice" || x.kind === "music" || x.kind === "sound")
+            ? undefined
+            : "No line, cue or sound to tie yet",
+        },
+        b.kind === "video" &&
+          gate(a, {
+            id: "block.make_sound",
+            label: "Make sound from video",
+            icon: AudioLines,
+            off: !sounds
+              ? "Add a Sound lane first"
+              : !a.models?.("sound").some((m) => m.video)
+                ? "No sound model takes a video"
+                : take
+                  ? undefined
+                  : "No take yet",
+            // a sound under the shot on the Sound lane, tied to it, made from its video, then run (MagicBoard frame 10)
+            onPick: () => {
+              const id = freshId(d, "b");
+              a.edit([
+                {
+                  op: "add",
+                  mode: "overwrite",
+                  block: {
+                    id,
+                    lane: sounds!.id,
+                    at: b.at,
+                    length: b.length,
+                    kind: "sound",
+                    name: `Sound of ${b.name.split(" · ")[0]}`,
+                    request: {
+                      kind: "sound",
+                      model: a.models?.("sound").find((m) => m.video)?.id,
+                      from: b.id,
+                    },
+                    takes: [],
+                    effects: [],
+                  },
+                },
+                { op: "link", block: id, to: [b.id] },
+              ]);
+              if (a.runWhenAdded) a.runWhenAdded(id);
+              else a.run([id]);
             },
           }),
-      },
-      offItem(a, [b.id]),
-      "-",
-      del,
-    ],
+        asReferenceItem(a, b.id),
+        (b.kind === "video" || b.kind === "image") && {
+          id: "block.look_book",
+          label: "Look",
+          icon: Palette,
+          items: lookBookItems(a, b),
+        },
+        b.kind === "video" && {
+          id: "block.use_last_frame",
+          label: "Use last frame in a new shot",
+          icon: ImagePlus,
+          onPick: () =>
+            a.edit({
+              op: "add",
+              mode: "insert",
+              block: {
+                lane: b.lane,
+                at: end(b),
+                length: b.length,
+                kind: "video",
+                name: `After ${b.name.split(" · ")[0]}`,
+                request: {
+                  kind: "video",
+                  model: b.request.model,
+                  first: { block: b.id, part: "last" },
+                },
+                takes: [],
+                effects: [],
+              },
+            }),
+        },
+      ],
+      end: [offItem(a, [b.id]), del],
+    }),
   };
 }
 

@@ -374,14 +374,7 @@ describe("a Code shot's menu (frame 4)", () => {
     const a = actOn({ runs: [run] });
     const m = blockMenu({ ...a, takes: { ...a.takes, ...takes } }, a.doc.blocks.at(-1)!);
     const l = labels(m.items);
-    expect(l.slice(0, 6)).toEqual([
-      "Open",
-      "What went in",
-      "Render",
-      "Fix…",
-      "Stop",
-      "Run up to here",
-    ]);
+    expect(l.slice(0, 5)).toEqual(["Open", "Render", "Fix…", "Stop", "Run up to here"]);
     expect(l).toContain("Change… [No code take]");
     expect(l).toContain("Download code [No code take]");
     expect(l).toContain("Upscale… [Change size]");
