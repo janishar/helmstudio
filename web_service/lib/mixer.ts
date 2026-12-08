@@ -946,6 +946,14 @@ export function regenEstimate(
 /** A clip take's versions (Mix.versions: oldest first, itself among them), or none. */
 export const versionsOf = (m: Pick<Mix, "versions">, take: string): string[] =>
   m.versions?.[take] ?? [];
+/** Clip c's versions (RG4): its take's, but none on an untouched part of a clip whose range was regenerated (it holds
+ * the original while another clip of its track holds a later version: plan 66, versions per section). */
+export const clipVersions = (m: Pick<Mix, "versions">, doc: MixDoc, c: Clip): string[] => {
+  const vs = versionsOf(m, c.take_id);
+  if (c.take_id !== vs[0]) return vs;
+  const t = doc.tracks.find((x) => x.clips.some((y) => y.id === c.id));
+  return t?.clips.some((x) => x.take_id !== vs[0] && vs.includes(x.take_id)) ? [] : vs;
+};
 /** A version's word: the first is the Original, then Take 2, Take 3… (board RG4). */
 export const versionWord = (i: number) => (i ? `Take ${i + 1}` : "Original");
 

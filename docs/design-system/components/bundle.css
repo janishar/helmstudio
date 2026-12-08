@@ -5372,7 +5372,7 @@ select.in, .dd { border-radius: var(--radius-field); }
 .rg-rng{position:absolute;top:2px;bottom:2px;border-radius:9px;border:2px solid var(--t1);background:color-mix(in srgb,var(--t1) 18%,transparent);z-index:3}
 .rg-rng i{position:absolute;top:50%;width:6px;height:20px;margin-top:-10px;border-radius:3px;background:var(--t1);cursor:ew-resize}
 .rg-rng i.l{left:-4px}.rg-rng i.r{right:-4px}
-.rg-bar{position:absolute;top:-42px;display:flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;border-radius:999px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 12px 24px -8px color-mix(in srgb,var(--shd) 80%,transparent);z-index:6;white-space:nowrap;font-size:12px}
+.rg-bar{position:absolute;top:4px;display:flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;border-radius:999px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 12px 24px -8px color-mix(in srgb,var(--shd) 80%,transparent);z-index:6;white-space:nowrap;font-size:12px}
 .rg-bar .mono{font:11px var(--font-mono);color:var(--t2)}
 .rg-bar .key{height:28px;min-height:28px;padding:0 12px;font-size:12px}
 .rg-run{position:absolute;top:4px;bottom:4px;border-radius:10px;z-index:3;display:flex;align-items:center;gap:6px;padding:0 6px 0 10px;color:#fff;font-size:11px;overflow:hidden;white-space:nowrap;background:repeating-linear-gradient(135deg,rgba(0,0,0,.42) 0 6px,rgba(0,0,0,.24) 6px 12px);box-shadow:0 0 0 2px rgba(255,255,255,.75) inset}

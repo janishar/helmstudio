@@ -40,6 +40,7 @@ import {
   clockTenths,
   regenEstimate,
   type Bus,
+  clipVersions,
   type MixDoc,
   type Track,
 } from "@/lib/mixer";
@@ -863,5 +864,20 @@ describe("regenerate (plan 66 phase 5)", () => {
     expect(regenEstimate("repaint", "xl-turbo", "htdemucs", 210, 32)).toBe(21); // the split on all 210 s
     expect(regenEstimate("cover", "xl-sft", "", 210, 210)).toBe(210);
     expect(regenEstimate("new_take", "xl-turbo", "bs-roformer-sw", 100, 100)).toBe(61);
+  });
+});
+
+describe("clipVersions (user test 2026-12-09)", () => {
+  const clip = (id: string, take_id: string, at: number) =>
+    ({ id, take_id, at, in: at, out: at + 16 }) as never;
+  const m = { versions: { o: ["o", "n"], n: ["o", "n"] } };
+  it("shows on the regenerated section, not on the untouched rest of its clip", () => {
+    const doc = { tracks: [{ id: "t", clips: [clip("a", "n", 0), clip("b", "o", 16)] }] } as never;
+    expect(clipVersions(m, doc, clip("a", "n", 0))).toEqual(["o", "n"]);
+    expect(clipVersions(m, doc, clip("b", "o", 16))).toEqual([]);
+  });
+  it("shows on a whole clip back on its original", () => {
+    const doc = { tracks: [{ id: "t", clips: [clip("a", "o", 0)] }] } as never;
+    expect(clipVersions(m, doc, clip("a", "o", 0))).toEqual(["o", "n"]);
   });
 });

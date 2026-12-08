@@ -155,3 +155,23 @@ func TestParentsOfMediaRows(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// Lego's span lies on its context (a rows param of audio items), the shortest: dev's New part was refused with
+// "no single video source" (user test 2026-12-09).
+func TestLegoSpanOnContext(t *testing.T) {
+	lego := canonical(t, "ace-step.", "mac.torch", "ace-step-lego")
+	a, b := "11111111-0000-4000-8000-000000000031", "11111111-0000-4000-8000-000000000032"
+	takes := map[string]gallery.MediaTake{a: {ID: a, Kind: "audio", HasAudio: true, Sound: "song", DurationS: 365}, b: {ID: b, Kind: "audio", HasAudio: true, Sound: "song", DurationS: 360}}
+	for span, want := range map[string]string{
+		`{"start": 0, "end": 16}`:  "",
+		`{"start": 0, "end": 362}`: "lego.span: end 362.0 is past the clip's end 360.0",
+	} {
+		nodes, detail := resolve(lego, inputs(t, `{"lego.context": [{"audio": {"take_id": "`+a+`"}}, {"audio": {"take_id": "`+b+`"}}], "lego.span": `+span+`}`))
+		if detail == "" {
+			detail = mediaRules(nodes, lego.NodeSchemas, takes)
+		}
+		if detail != want {
+			t.Errorf("%s: got %q, want %q", span, detail, want)
+		}
+	}
+}
