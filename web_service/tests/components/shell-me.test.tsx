@@ -84,7 +84,16 @@ describe("rail (RedesignShell 3.1, HubSystem S1)", () => {
       within(nav)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Create", "Magic", "Gallery", "Timeline", "Pipelines", "Models", "Settings"]);
+    ).toEqual([
+      "Create",
+      "Magic",
+      "Mixer",
+      "Gallery",
+      "Timeline",
+      "Pipelines",
+      "Models",
+      "Settings",
+    ]);
     expect(within(nav).getByRole("link", { name: "Create" }).getAttribute("aria-current")).toBe(
       "page",
     );

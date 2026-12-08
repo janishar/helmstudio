@@ -9,6 +9,7 @@ import {
   Clapperboard,
   Images,
   Settings,
+  SlidersVertical,
   Sparkles,
   WandSparkles,
   Workflow,
@@ -42,6 +43,13 @@ const ITEMS = [
     label: "Magic",
     Icon: WandSparkles,
     tile: "linear-gradient(155deg,#f2a8ff,#8a3fd6)",
+  },
+  // plan 64: the Mixer, right after Magic (alpha.13 row 7)
+  {
+    href: "/mixer",
+    label: "Mixer",
+    Icon: SlidersVertical,
+    tile: "linear-gradient(155deg,#ffd1a3,#e0663a)",
   },
   {
     href: "/gallery",

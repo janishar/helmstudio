@@ -1,0 +1,323 @@
+// The Mixer's document on the page (plan 64 phase 3, board docs/mock/MixerBoard.dc.html; contracts/README.md "Mixer"):
+// the contract's types, the look of tracks and sections, the strip's readouts and the fader's scale, and the calls to
+// studio. Studio keeps the mix rules: the page sends ops and shows the mix studio answers (no local apply).
+import { ApiError, api, ok, type S } from "@/lib/api";
+
+export type Mix = S<"Mix">;
+export type MixDoc = S<"MixDoc">;
+export type Track = S<"MixTrack">;
+export type Clip = S<"MixClip">;
+export type Section = S<"MixSection">;
+export type Op = S<"MixOp">;
+export type Lane = S<"MixLane">;
+export type Point = S<"MixPoint">;
+export type Colour = S<"MixColour">;
+export type Stem = S<"MixStem">;
+export type Effect = "eq" | "compressor" | "reverb" | "delay" | "limiter";
+
+// ------------------------------------------------------------------ look
+
+/** The stem colours (StemWaveform: `--c1`, `--c2`), fixed in every theme. */
+export const COLOURS: Record<Colour, [string, string]> = {
+  teal: ["#14b8a6", "#06b6d4"],
+  amber: ["#f59e0b", "#f97316"],
+  sky: ["#0ea5e9", "#3b82f6"],
+  emerald: ["#10b981", "#22c55e"],
+  rose: ["#ec4899", "#f43f5e"],
+  indigo: ["#6366f1", "#2563eb"],
+};
+export const COLOUR_ORDER = Object.keys(COLOURS) as Colour[];
+const STEM_COLOUR: Record<Stem, Colour> = {
+  vocals: "teal",
+  drums: "amber",
+  bass: "sky",
+  other: "emerald",
+  guitar: "rose",
+  piano: "indigo",
+};
+/** A track's colour: its own, else its stem's, else by place. */
+export const colourOf = (t: Pick<Track, "colour" | "stem">, i: number): Colour =>
+  t.colour ?? (t.stem ? STEM_COLOUR[t.stem] : COLOUR_ORDER[i % COLOUR_ORDER.length]);
+export const stemVars = (c: Colour) =>
+  ({ "--c1": COLOURS[c][0], "--c2": COLOURS[c][1] }) as React.CSSProperties;
+
+/** A section's hue by its name (SectionMarkers): Intro, Verse, Chorus, Bridge, Outro. */
+export function sectionHue(name: string): string {
+  const n = name.toLowerCase();
+  if (n.startsWith("intro")) return "#6366f1";
+  if (n.startsWith("chorus")) return "#f59e0b";
+  if (n.startsWith("bridge")) return "#10b981";
+  if (n.startsWith("outro")) return "#a855f7";
+  return "#0ea5e9";
+}
+
+// ------------------------------------------------------------------ times
+
+export const clipEnd = (c: Pick<Clip, "at" | "in" | "out">) => c.at + c.out - c.in;
+/** The mix's length: its last clip's end. */
+export const lengthOf = (d: MixDoc) =>
+  Math.max(0, ...d.tracks.flatMap((t) => t.clips.map(clipEnd)));
+/** Each section from its start to the next one's (the last to `end`). */
+export const sectionSpans = (d: MixDoc, end: number) =>
+  [...d.sections]
+    .sort((a, b) => a.at - b.at)
+    .map((s, i, all) => ({ s, from: s.at, to: Math.max(s.at, all[i + 1]?.at ?? end) }));
+/** Seconds kept to the millisecond, as studio keeps them. */
+export const ms = (s: number) => Math.round(Math.max(0, s) * 1000) / 1000;
+
+// ------------------------------------------------------------------ readouts
+
+const MINUS = "−";
+/** "−3.0", "0.0", "−12", "+2.5"; −60 and below "−∞". */
+export function dbText(db: number, sign = false): string {
+  if (db <= -60) return `${MINUS}∞`;
+  const a = Math.abs(db);
+  const n = a >= 10 ? String(Math.round(a)) : a.toFixed(1);
+  return db < 0 && n !== "0.0" && n !== "0" ? `${MINUS}${n}` : `${sign && db > 0 ? "+" : ""}${n}`;
+}
+/** "C", "L12", "R18". */
+export const panText = (p: number) =>
+  Math.round(p) === 0 ? "C" : p < 0 ? `L${Math.round(-p)}` : `R${Math.round(p)}`;
+
+/** The fader's scale (ChannelStrip, LevelMeter): dB at % from the top; between marks it is linear. */
+const SCALE: [number, number][] = [
+  [12, 0],
+  [6, 4],
+  [0, 22],
+  [-6, 38],
+  [-12, 53],
+  [-24, 72],
+  [-60, 96],
+];
+export const SCALE_MARKS: [string, number][] = [
+  ["+6", 4],
+  ["0", 22],
+  [`${MINUS}6`, 38],
+  [`${MINUS}12`, 53],
+  [`${MINUS}24`, 72],
+  [`${MINUS}∞`, 96],
+];
+/** % from the top for a level in dB. */
+export function faderTop(db: number): number {
+  const d = Math.max(-60, Math.min(12, db));
+  for (let i = 1; i < SCALE.length; i++) {
+    const [d0, p0] = SCALE[i - 1];
+    const [d1, p1] = SCALE[i];
+    if (d >= d1) return p0 + ((d0 - d) / (d0 - d1)) * (p1 - p0);
+  }
+  return 96;
+}
+/** The level in dB at % from the top (faderTop's inverse), to 0.1 dB. */
+export function faderDb(top: number): number {
+  const p = Math.max(0, Math.min(96, top));
+  for (let i = 1; i < SCALE.length; i++) {
+    const [d0, p0] = SCALE[i - 1];
+    const [d1, p1] = SCALE[i];
+    if (p <= p1) return Math.round((d0 + ((p - p0) / (p1 - p0)) * (d1 - d0)) * 10) / 10;
+  }
+  return -60;
+}
+/** % from the top for a meter's level (0..1 amplitude), on the fader's scale. */
+export const meterTop = (amp: number) => faderTop(amp > 0 ? 20 * Math.log10(amp) : -60);
+
+/** The effect chips in strip order (EQ Comp Rev Dly Lim), with their short value ("3:1", "−18", "1/8", "−1"). */
+export const CHIPS: [Effect, string][] = [
+  ["eq", "EQ"],
+  ["compressor", "Comp"],
+  ["reverb", "Rev"],
+  ["delay", "Dly"],
+  ["limiter", "Lim"],
+];
+export function chipValue(t: Track, fx: Effect): string {
+  if (fx === "compressor" && t.compressor) return `${t.compressor.ratio}:1`;
+  if (fx === "reverb" && t.reverb) return dbText(t.reverb.send_db);
+  if (fx === "delay" && t.delay) return t.delay.note ?? `${t.delay.time_ms}ms`;
+  if (fx === "limiter" && t.limiter) return dbText(t.limiter.ceiling_db).replace(".0", "");
+  return "";
+}
+/** The EQ in a word for the Inspector ("+2 high", "flat"). */
+export function eqText(t: Track): string {
+  const e = t.eq;
+  if (!e) return "Off";
+  const bands = [
+    [e.low_db, "low"],
+    [e.mid_db, "mid"],
+    [e.high_db, "high"],
+  ] as const;
+  const top = [...bands].sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]))[0];
+  return top[0] ? `${top[0] > 0 ? "+" : MINUS}${Math.abs(top[0])} ${top[1]}` : "Flat";
+}
+
+/** A track plays: not muted, and soloed when any track is. */
+export const audible = (d: MixDoc, t: Track) =>
+  !t.mute && (!d.tracks.some((x) => x.solo) || t.solo);
+
+/** What an effect starts at (studio's defaults, plan 64 Built): shown before one is set. */
+export const DEFAULTS = {
+  eq: { on: true, low_db: 0, mid_db: 0, high_db: 0, low_hz: 120, mid_hz: 1200, high_hz: 8000 },
+  compressor: { on: true, threshold_db: -18, ratio: 3, makeup_db: 0 },
+  reverb: { on: true, send_db: -18 },
+  delay: { on: true, note: "1/8", feedback: 35, mix: 20, ping_pong: false },
+  limiter: { on: true, ceiling_db: -1, release_ms: 50 },
+} satisfies Record<Effect, object>;
+/** The compressor's presets (MX4 Gentle, Vocal, Punch): values, not a mode. */
+export const COMP_PRESETS = {
+  Gentle: { threshold_db: -18, ratio: 2, makeup_db: 2 },
+  Vocal: { threshold_db: -20, ratio: 3, makeup_db: 3 },
+  Punch: { threshold_db: -14, ratio: 4, makeup_db: 4 },
+} as const;
+export const NOTES: S<"MixNote">[] = ["1/4", "1/8", "1/8.", "1/16"];
+export const LUFS: S<"MixLUFS">[] = [-14, -16, -9];
+export const LANES: [Lane, string, string][] = [
+  ["volume", "Vol", "Volume"],
+  ["pan", "Pan", "Pan"],
+  ["reverb", "Rev", "Reverb send"],
+  ["delay", "Dly", "Delay send"],
+];
+/** A lane's range (MixLane) and its value in words. */
+export const LANE_RANGE: Record<Lane, [number, number]> = {
+  volume: [-60, 12],
+  pan: [-100, 100],
+  reverb: [-60, 0],
+  delay: [0, 100],
+};
+export const laneText = (l: Lane, v: number) =>
+  l === "pan" ? panText(v) : l === "delay" ? `${Math.round(v)}%` : `${dbText(v)} dB`;
+
+/** An id no track, clip or section has (studio's own pattern: `t<n>`, `c<n>`, `s<n>`). */
+export function freshId(d: MixDoc, p: "t" | "c" | "s", taken: string[] = []): string {
+  const used = new Set([
+    ...taken,
+    ...d.tracks.flatMap((t) => [t.id, ...t.clips.map((c) => c.id)]),
+    ...d.sections.map((s) => s.id),
+  ]);
+  let n = 1;
+  while (used.has(`${p}${n}`)) n++;
+  return `${p}${n}`;
+}
+
+/** The ops that put each take on a new track of its own, its whole length at 0:00 (Add from Gallery). */
+export function addTakesOps(
+  d: MixDoc,
+  takes: { id: string; title: string; seconds: number }[],
+): Op[] {
+  const ids: string[] = [];
+  return takes.flatMap((t) => {
+    const track = freshId(d, "t", ids);
+    ids.push(track);
+    const clip = freshId(d, "c", ids);
+    ids.push(clip);
+    return [
+      { op: "track_add", track: { id: track, name: t.title.slice(0, 80) || "Track" } },
+      { op: "clip_add", track, clip: { id: clip, take_id: t.id, at: 0, out: ms(t.seconds) } },
+    ] as Op[];
+  });
+}
+
+/** The track and clip under an id. */
+export function find(d: MixDoc, id: string): { track?: Track; clip?: Clip } {
+  for (const t of d.tracks) {
+    if (t.id === id) return { track: t };
+    const c = t.clips.find((x) => x.id === id);
+    if (c) return { track: t, clip: c };
+  }
+  return {};
+}
+
+/** The document with the value ops of a drag (a fader, a knob, a switch) laid over it, as studio will answer them:
+ * `track`, the effects, `master` and `mix` sets (given fields over what is there, from the defaults when new; null
+ * takes it off), `automation` lanes whole. Other ops wait for studio: they are left out here. */
+export function preview(d: MixDoc, ops: Op[]): MixDoc {
+  let doc = d;
+  const onTrack = (id: string, f: (t: Track) => Track) =>
+    (doc = { ...doc, tracks: doc.tracks.map((t) => (t.id === id ? f(t) : t)) });
+  const merge = <T extends object>(was: T | undefined, base: T, set: object | null) =>
+    set === null ? undefined : (Object.assign({}, was ?? base, set) as T);
+  for (const op of ops) {
+    if (op.op === "track") onTrack(op.id, (t) => ({ ...t, ...(op.set as Partial<Track>) }));
+    else if (op.op === "automation")
+      onTrack(op.track, (t) => {
+        const a = { ...(t.automation ?? {}) };
+        if (op.points?.length) a[op.lane] = op.points;
+        else delete a[op.lane];
+        return { ...t, automation: a };
+      });
+    else if (op.op === "eq" || op.op === "compressor" || op.op === "reverb" || op.op === "limiter")
+      onTrack(op.track, (t) => ({
+        ...t,
+        [op.op]: merge(t[op.op] as object, DEFAULTS[op.op], op.set),
+      }));
+    else if (op.op === "delay")
+      onTrack(op.track, (t) => {
+        const set = op.set && { ...op.set };
+        const was = t.delay && { ...t.delay };
+        if (was && set?.time_ms != null) delete was.note;
+        if (was && set?.note) delete was.time_ms;
+        return { ...t, delay: merge(was, DEFAULTS.delay as Track["delay"] & object, set) };
+      });
+    else if (op.op === "master") {
+      const m = { ...doc.master };
+      for (const [k, v] of Object.entries(op.set)) {
+        const key = k as keyof typeof m;
+        if (key === "limiter" || key === "reference")
+          (m as Record<string, unknown>)[key] =
+            v === null
+              ? undefined
+              : { ...(m[key] ?? (key === "limiter" ? DEFAULTS.limiter : {})), ...(v as object) };
+        else (m as Record<string, unknown>)[key] = v;
+      }
+      doc = { ...doc, master: m };
+    } else if (op.op === "mix")
+      doc = {
+        ...doc,
+        ...(op.set.reverb_kind && { reverb_kind: op.set.reverb_kind }),
+        ...(op.set.bpm !== undefined && { bpm: op.set.bpm ?? undefined }),
+      };
+  }
+  return doc;
+}
+
+// ------------------------------------------------------------------ studio
+
+const path = (mix_id: string) => ({ params: { path: { mix_id } } });
+export const listMixes = () =>
+  ok(api.GET("/v1/studio/mixer/mixes", { params: { query: { limit: 100 } } })).then((r) => r.mixes);
+export const getMix = (id: string) => ok(api.GET("/v1/studio/mixer/mixes/{mix_id}", path(id)));
+export const createMix = (body: S<"MixCreate"> = {}) =>
+  ok(api.POST("/v1/studio/mixer/mixes", { body }));
+export const renameMix = (id: string, name: string) =>
+  ok(api.PATCH("/v1/studio/mixer/mixes/{mix_id}", { ...path(id), body: { name } }));
+export const deleteMix = (id: string) =>
+  ok(api.DELETE("/v1/studio/mixer/mixes/{mix_id}", path(id)));
+/** POST …/edits on the mix's revision: studio's answer (the mix, its change in words). */
+export const editMix = (m: Pick<Mix, "id" | "revision">, ops: Op[], dry_run = false) =>
+  ok(
+    api.POST("/v1/studio/mixer/mixes/{mix_id}/edits", {
+      ...path(m.id),
+      headers: { "X-Helm-Client": "web" },
+      body: { base_revision: m.revision, ops, dry_run },
+    }),
+  );
+export const undoMix = (m: Pick<Mix, "id" | "revision">, redo = false) =>
+  ok(
+    redo
+      ? api.POST("/v1/studio/mixer/mixes/{mix_id}/redo", {
+          ...path(m.id),
+          body: { revision: m.revision },
+        })
+      : api.POST("/v1/studio/mixer/mixes/{mix_id}/undo", {
+          ...path(m.id),
+          body: { revision: m.revision },
+        }),
+  );
+export const mixRevisions = (id: string) =>
+  ok(api.GET("/v1/studio/mixer/mixes/{mix_id}/revisions", path(id))).then((r) => r.revisions);
+export const restoreMix = (m: Pick<Mix, "id" | "revision">, to: number) =>
+  ok(
+    api.POST("/v1/studio/mixer/mixes/{mix_id}/restore", {
+      ...path(m.id),
+      body: { revision: m.revision, to },
+    }),
+  );
+/** A 409: the mix moved on (another tab, the Assistant). */
+export const stale = (e: unknown) => e instanceof ApiError && e.status === 409;

@@ -1,0 +1,333 @@
+// The Mixer (plan 64 phases 3 and 4): the document's readouts and scale, a drag's preview, the calls to studio, the
+// engine's graph plan and the live ↔ render mapping.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/api";
+import {
+  addTakesOps,
+  audible,
+  chipValue,
+  colourOf,
+  dbText,
+  editMix,
+  faderDb,
+  faderTop,
+  freshId,
+  lengthOf,
+  panText,
+  preview,
+  sectionSpans,
+  undoMix,
+  type MixDoc,
+  type Track,
+} from "@/lib/mixer";
+import {
+  clipEnvelope,
+  compressorFilter,
+  dbToGain,
+  delaySeconds,
+  delayTaps,
+  eqFilter,
+  laneCurve,
+  laneValueAt,
+  limiterFilter,
+  loudnessOffset,
+  panFilter,
+  panMatrix,
+  planOf,
+  reverbImpulse,
+  shapeOf,
+} from "@/lib/mixer-engine";
+
+const T = "11111111-1111-4111-8111-111111111111";
+const track = (over: Partial<Track> = {}): Track => ({
+  id: "t1",
+  name: "Vocals",
+  gain_db: -3,
+  pan: 0,
+  mute: false,
+  solo: false,
+  clips: [{ id: "c1", take_id: T, at: 2, in: 1, out: 11 }],
+  ...over,
+});
+const doc = (tracks: Track[] = [track()]): MixDoc => ({
+  reverb_kind: "hall",
+  sections: [
+    { id: "s2", name: "Chorus", at: 8 },
+    { id: "s1", name: "Intro", at: 0 },
+  ],
+  tracks,
+  master: { gain_db: 0, lufs: -14, limiter: { on: true, ceiling_db: -1, release_ms: 50 } },
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("readouts", () => {
+  it("says levels and pan as the strip does", () => {
+    expect(dbText(-3)).toBe("−3.0");
+    expect(dbText(0)).toBe("0.0");
+    expect(dbText(-12)).toBe("−12");
+    expect(dbText(2, true)).toBe("+2.0");
+    expect(dbText(-60)).toBe("−∞");
+    expect(panText(0)).toBe("C");
+    expect(panText(-12)).toBe("L12");
+    expect(panText(18)).toBe("R18");
+  });
+
+  it("puts dB on the fader's scale and back", () => {
+    expect(faderTop(0)).toBe(22);
+    expect(faderTop(-12)).toBe(53);
+    expect(faderTop(-60)).toBe(96);
+    expect(faderTop(-100)).toBe(96);
+    for (const db of [12, 4.5, 0, -3, -9.5, -18, -40])
+      expect(faderDb(faderTop(db))).toBeCloseTo(db, 1);
+  });
+
+  it("colours a track by its own colour, its stem, else its place", () => {
+    expect(colourOf({ colour: "rose", stem: "drums" }, 0)).toBe("rose");
+    expect(colourOf({ stem: "drums" }, 0)).toBe("amber");
+    expect(colourOf({}, 2)).toBe("sky");
+  });
+
+  it("gives each effect chip its short value", () => {
+    const t = track({
+      compressor: { on: true, threshold_db: -18, ratio: 3, makeup_db: 0 },
+      reverb: { on: true, send_db: -18 },
+      delay: { on: true, note: "1/8", feedback: 35, mix: 20, ping_pong: false },
+      limiter: { on: true, ceiling_db: -1, release_ms: 50 },
+    });
+    expect(
+      ["compressor", "reverb", "delay", "limiter", "eq"].map((f) => chipValue(t, f as never)),
+    ).toEqual(["3:1", "−18", "1/8", "−1", ""]);
+  });
+
+  it("knows the length, the sections' spans and who plays", () => {
+    const d = doc([track(), track({ id: "t2", solo: true, clips: [] })]);
+    expect(lengthOf(d)).toBe(12);
+    expect(sectionSpans(d, 12).map((s) => [s.s.name, s.from, s.to])).toEqual([
+      ["Intro", 0, 8],
+      ["Chorus", 8, 12],
+    ]);
+    expect(audible(d, d.tracks[0])).toBe(false);
+    expect(audible(d, d.tracks[1])).toBe(true);
+  });
+});
+
+describe("doc model", () => {
+  it("makes fresh ids and a track per added take", () => {
+    const d = doc();
+    expect(freshId(d, "t")).toBe("t2");
+    expect(freshId(d, "c")).toBe("c2");
+    expect(addTakesOps(d, [{ id: T, title: "Rain", seconds: 12.34567 }])).toEqual([
+      { op: "track_add", track: { id: "t2", name: "Rain" } },
+      { op: "clip_add", track: "t2", clip: { id: "c2", take_id: T, at: 0, out: 12.346 } },
+    ]);
+  });
+
+  it("lays a drag's value ops over the mix as studio will answer them", () => {
+    const d = doc([
+      track({ delay: { on: true, note: "1/8", feedback: 35, mix: 20, ping_pong: false } }),
+    ]);
+    const p = preview(d, [
+      { op: "track", id: "t1", set: { gain_db: -6 } },
+      { op: "eq", track: "t1", set: { high_db: 4 } },
+      { op: "delay", track: "t1", set: { time_ms: 300 } },
+      { op: "master", set: { limiter: { ceiling_db: -2 }, lufs: null } },
+      { op: "automation", track: "t1", lane: "pan", points: [{ t: 1, v: 20 }] },
+      { op: "mix", set: { bpm: 90 } },
+    ]);
+    const t = p.tracks[0];
+    expect(t.gain_db).toBe(-6);
+    expect(t.eq).toEqual({
+      on: true,
+      low_db: 0,
+      mid_db: 0,
+      high_db: 4,
+      low_hz: 120,
+      mid_hz: 1200,
+      high_hz: 8000,
+    });
+    expect(t.delay).toEqual({ on: true, time_ms: 300, feedback: 35, mix: 20, ping_pong: false });
+    expect(p.master).toEqual({
+      gain_db: 0,
+      lufs: null,
+      limiter: { on: true, ceiling_db: -2, release_ms: 50 },
+    });
+    expect(t.automation).toEqual({ pan: [{ t: 1, v: 20 }] });
+    expect(p.bpm).toBe(90);
+    expect(d.tracks[0].gain_db).toBe(-3); // the mix itself is untouched
+    expect(preview(p, [{ op: "eq", track: "t1", set: null }]).tracks[0].eq).toBeUndefined();
+  });
+});
+
+describe("calls to studio", () => {
+  const ok = (data: unknown) => ({ data, response: { ok: true, status: 200 } as Response });
+
+  it("sends ops on the mix's revision, from the web", async () => {
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ revision: 4 }) as never);
+    await editMix({ id: "m1", revision: 3 }, [{ op: "track", id: "t1", set: { mute: true } }]);
+    expect(post).toHaveBeenCalledWith("/v1/studio/mixer/mixes/{mix_id}/edits", {
+      params: { path: { mix_id: "m1" } },
+      headers: { "X-Helm-Client": "web" },
+      body: {
+        base_revision: 3,
+        ops: [{ op: "track", id: "t1", set: { mute: true } }],
+        dry_run: false,
+      },
+    });
+  });
+
+  it("undoes and redoes on the revision it has", async () => {
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({}) as never);
+    await undoMix({ id: "m1", revision: 5 });
+    await undoMix({ id: "m1", revision: 5 }, true);
+    expect(post.mock.calls.map((c) => c[0])).toEqual([
+      "/v1/studio/mixer/mixes/{mix_id}/undo",
+      "/v1/studio/mixer/mixes/{mix_id}/redo",
+    ]);
+    expect(post.mock.calls[0][1]).toMatchObject({ body: { revision: 5 } });
+  });
+});
+
+describe("engine graph", () => {
+  it("builds each strip's inserts in order, bypassed ones left out, and the master", () => {
+    const d = doc([
+      track({
+        pan: -50,
+        eq: {
+          on: true,
+          low_db: 2,
+          mid_db: 0,
+          high_db: 0,
+          low_hz: 120,
+          mid_hz: 1200,
+          high_hz: 8000,
+        },
+        compressor: { on: false, threshold_db: -18, ratio: 3, makeup_db: 0 },
+        delay: { on: true, note: "1/4", feedback: 50, mix: 25, ping_pong: true },
+        limiter: { on: true, ceiling_db: -1, release_ms: 50 },
+        reverb: { on: true, send_db: -20 },
+      }),
+      track({ id: "t2", mute: true }),
+    ]);
+    d.bpm = 120;
+    const p = planOf(d);
+    expect(p.tracks[0].chain.map((f) => f.kind)).toEqual(["eq", "delay", "limiter"]);
+    expect(p.tracks[0].chain[1]).toEqual({
+      kind: "delay",
+      seconds: 0.5,
+      feedback: 0.5,
+      mix: 0.25,
+      pingPong: true,
+    });
+    expect(p.tracks[0].pan).toBe(-0.5);
+    expect(p.tracks[0].send).toBeCloseTo(0.1, 3);
+    expect(p.tracks[1].on).toBe(false);
+    expect(p.master).toMatchObject({ gain: 1, lufs: -14, reference: null });
+    expect(p.end).toBe(12);
+  });
+
+  it("builds again only when the shape changes, not a value", () => {
+    const d = doc();
+    const a = shapeOf(planOf(d));
+    expect(
+      shapeOf(planOf(preview(d, [{ op: "track", id: "t1", set: { gain_db: -9, pan: 30 } }]))),
+    ).toBe(a);
+    expect(
+      shapeOf(planOf(preview(d, [{ op: "reverb", track: "t1", set: { send_db: -10 } }]))),
+    ).not.toBe(a);
+  });
+});
+
+describe("mapping (the render's twin)", () => {
+  it("turns dB into amplitude, −60 into silence", () => {
+    expect(dbToGain(0)).toBe(1);
+    expect(dbToGain(-6)).toBeCloseTo(0.501, 3);
+    expect(dbToGain(-60)).toBe(0);
+  });
+
+  it("pans like the StereoPannerNode, as an ffmpeg pan matrix", () => {
+    expect(panMatrix(0)).toEqual({ ll: 1, rl: expect.closeTo(0, 6), lr: 0, rr: 1 });
+    const l = panMatrix(-100);
+    expect([l.ll, l.rl, l.lr, l.rr].map((x) => +x.toFixed(6))).toEqual([1, 1, 0, 0]);
+    expect(panFilter(100)).toBe("pan=stereo|c0=0*c0+0*c1|c1=1*c0+1*c1");
+  });
+
+  it("writes the effects' ffmpeg filters", () => {
+    expect(
+      eqFilter({
+        on: true,
+        low_db: -2,
+        mid_db: 1,
+        high_db: 4,
+        low_hz: 120,
+        mid_hz: 1200,
+        high_hz: 8000,
+      }),
+    ).toBe("lowshelf=f=120:t=s:w=1:g=-2,equalizer=f=1200:t=q:w=1:g=1,highshelf=f=8000:t=s:w=1:g=4");
+    expect(compressorFilter({ on: true, threshold_db: -20, ratio: 4, makeup_db: 6 })).toBe(
+      "acompressor=threshold=0.1:ratio=4:attack=10:release=100:knee=2.82843:makeup=1.995262",
+    );
+    expect(limiterFilter({ ceiling_db: -1, release_ms: 50 })).toBe(
+      "alimiter=limit=0.891251:attack=5:release=50:level=disabled",
+    );
+  });
+
+  it("times a delay by note and tempo, and its echoes down to −60 dB", () => {
+    const d = { on: true, note: "1/8." as const, feedback: 50, mix: 20, ping_pong: true };
+    expect(delaySeconds(d, 100)).toBeCloseTo(0.45, 6);
+    expect(delaySeconds({ ...d, note: undefined, time_ms: 250 })).toBe(0.25);
+    const taps = delayTaps(d, 120);
+    expect(taps.slice(0, 3)).toEqual([
+      { at: 0.375, gain: 1, side: "left" },
+      { at: 0.75, gain: 0.5, side: "right" },
+      { at: 1.125, gain: 0.25, side: "left" },
+    ]);
+    expect(taps.at(-1)!.gain).toBeGreaterThanOrEqual(0.001);
+    expect(taps).toHaveLength(10);
+  });
+
+  it("makes the same reverb impulse every time, energy 1 per channel", () => {
+    const [l, r] = reverbImpulse("room", 8000);
+    expect(l.length).toBe(Math.round(0.81 * 8000));
+    expect(Array.from(l.slice(0, 80)).every((x) => x === 0)).toBe(true); // the pre-delay
+    expect(l.reduce((a, x) => a + x * x, 0)).toBeCloseTo(1, 4);
+    expect(l).not.toEqual(r);
+    expect(reverbImpulse("room", 8000)[0]).toEqual(l);
+  });
+
+  it("follows a lane between its points and maps it", () => {
+    const pts = [
+      { t: 1, v: -6 },
+      { t: 3, v: 0 },
+    ];
+    expect(laneValueAt(pts, 0)).toBe(-6);
+    expect(laneValueAt(pts, 2)).toBe(-3);
+    expect(laneValueAt(pts, 9)).toBe(0);
+    const c = laneCurve(pts, "volume", 1, 2, 2);
+    expect(Array.from(c).map((x) => +x.toFixed(3))).toEqual([0.501, 0.596, 0.708, 0.841, 1]);
+    expect(Array.from(laneCurve([{ t: 0, v: -100 }], "pan", 0, 1, 1))).toEqual([-1, -1]);
+  });
+
+  it("shapes a clip's fades from where play starts", () => {
+    const c = { id: "c", take_id: T, at: 2, in: 0, out: 10, fade_in: 2, fade_out: 4 };
+    expect(clipEnvelope(c, 0)).toEqual([
+      [2, 0],
+      [4, 1],
+      [8, 1],
+      [12, 0],
+    ]);
+    expect(clipEnvelope(c, 3)).toEqual([
+      [0, 0.5],
+      [1, 1],
+      [5, 1],
+      [9, 0],
+    ]);
+  });
+
+  it("brings the measured loudness to the target, within ±24 dB", () => {
+    expect(loudnessOffset(-14, -20)).toBe(6);
+    expect(loudnessOffset(-14, -60)).toBe(24);
+    expect(loudnessOffset(null, -20)).toBe(0);
+    expect(loudnessOffset(-14, null)).toBe(0);
+  });
+});

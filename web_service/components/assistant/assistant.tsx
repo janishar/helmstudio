@@ -1353,6 +1353,8 @@ const GO: Record<S<"AssistantCard">["kind"], string> = {
   plugin: "PLUGIN",
   // API 1.87: Magic (board MagicBoard frame 8)
   board_edit: "Apply",
+  // API 1.148: the Mixer
+  mix_edit: "Apply",
   magic_run: "Yes, run",
   send: "Send",
 };
@@ -1369,6 +1371,7 @@ const KIND_TAG: Record<string, string> = {
   web_search: "Web",
   plugin: "Plugin",
   board_edit: "Board",
+  mix_edit: "Mixer",
   generate: "GPU",
   magic_run: "GPU",
 };

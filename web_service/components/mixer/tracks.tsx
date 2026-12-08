@@ -1,0 +1,467 @@
+"use client";
+// The tracks panel (board docs/mock/MixerBoard.dc.html MX1, MX5; design system StemWaveform, SectionMarkers,
+// MixerPlayhead): the ruler, the section pills, a lane per track with its stem-coloured clips drawn from the take's
+// real peaks, the automation lane under an open track, and the playhead. The playhead's place is one CSS variable
+// (`--ph`, px) the page's frame loop sets, so playing redraws nothing.
+import { useEffect, useRef, useState } from "react";
+import { openMenu, type Item } from "@/components/context-menu";
+import { clock } from "@/lib/format";
+import {
+  LANES,
+  LANE_RANGE,
+  audible,
+  clipEnd,
+  colourOf,
+  dbText,
+  laneText,
+  ms,
+  sectionHue,
+  sectionSpans,
+  stemVars,
+  type Clip,
+  type Lane,
+  type Mix,
+  type MixDoc,
+  type Op,
+  type Point,
+  type Track,
+} from "@/lib/mixer";
+import { followDetail, peakAt, peaksOf } from "@/lib/timeline-detail";
+
+export const HEAD = 132;
+const LANE_H = 46;
+const PILL_H = 38;
+const AUTO_H = 96;
+
+export type TracksAct = {
+  mix: Mix;
+  doc: MixDoc;
+  pps: number;
+  length: number;
+  sel: string[];
+  select: (ids: string[]) => void;
+  seek: (t: number) => void;
+  loop: string | null;
+  lane: { track: string; lane: Lane } | null;
+  openLane: (track: string, lane: Lane | null) => void;
+  onSet: (ops: Op[]) => void;
+  onDrag: (ops: Op[]) => void;
+  menu: (on: string) => Item[];
+};
+
+/** Nice ruler steps: the first that leaves 80 px or more between labels. */
+const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+
+export function Tracks({
+  a,
+  phRef,
+}: {
+  a: TracksAct;
+  phRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  const { doc, pps } = a;
+  const width = HEAD + Math.max(a.length, 1) * pps + 40;
+  const step = STEPS.find((s) => s * pps >= 80) ?? 600;
+  const [, setTick] = useState(0);
+  // peaks arrive on their own time: draw again when any lands
+  useEffect(() => followDetail(() => setTick((n) => n + 1)), []);
+  const at = (e: React.PointerEvent | React.MouseEvent) => {
+    const r = phRef.current!.getBoundingClientRect();
+    return Math.max(0, (e.clientX - r.left - HEAD) / pps);
+  };
+  const scrub = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    a.seek(at(e));
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const mv = (ev: PointerEvent) => a.seek(at(ev as unknown as React.PointerEvent));
+    el.addEventListener("pointermove", mv);
+    el.addEventListener("pointerup", () => el.removeEventListener("pointermove", mv), {
+      once: true,
+    });
+  };
+  return (
+    <div className="mx-tr">
+      <div className="mx-scroll">
+        <div ref={phRef} className="mx-in" style={{ width, "--ph": "0px" } as React.CSSProperties}>
+          <div
+            className="mx-rul"
+            style={{ "--tk": `${step * pps}px` } as React.CSSProperties}
+            onPointerDown={scrub}
+          >
+            {Array.from({ length: Math.ceil(a.length / step) + 1 }, (_, i) => (
+              <span key={i} style={{ left: i * step * pps }}>
+                {clock(i * step)}
+              </span>
+            ))}
+          </div>
+          <div className="mx-secs" onPointerDown={scrub}>
+            {sectionSpans(doc, Math.max(a.length, ...doc.sections.map((s) => s.at + 8))).map(
+              ({ s, from, to }) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`mx-sec${s.name.toLowerCase().startsWith("chorus") ? " ch" : ""}${a.loop === s.id ? " lp" : ""}`}
+                  style={
+                    {
+                      "--h": sectionHue(s.name),
+                      left: from * pps + 1,
+                      width: Math.max(24, (to - from) * pps - 3),
+                    } as React.CSSProperties
+                  }
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => a.seek(from)}
+                  onContextMenu={(e) =>
+                    openMenu(e, { title: s.name, items: a.menu(`section:${s.id}`) })
+                  }
+                >
+                  {s.name}
+                  <em>{clock(s.at)}</em>
+                </button>
+              ),
+            )}
+          </div>
+          {doc.tracks.map((t, i) => (
+            <div key={t.id}>
+              <TrackLane t={t} i={i} a={a} />
+              {a.lane?.track === t.id && <AutoLane t={t} lane={a.lane.lane} a={a} />}
+            </div>
+          ))}
+          <span className="mx-ph" aria-hidden />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TrackLane({ t, i, a }: { t: Track; i: number; a: TracksAct }) {
+  return (
+    <div className={`mx-ln${audible(a.doc, t) ? "" : " mx-dim"}`} style={stemVars(colourOf(t, i))}>
+      <span
+        className="mx-lh"
+        onPointerDown={() => a.select([t.id])}
+        onContextMenu={(e) => openMenu(e, { title: t.name, items: a.menu(t.id) })}
+      >
+        <span className="lt">
+          <b title={t.name}>{t.name}</b>
+          <small>{dbText(t.gain_db)} dB</small>
+        </span>
+        <button
+          type="button"
+          className={`mx-q m${t.mute ? " on" : ""}`}
+          aria-pressed={t.mute}
+          aria-label={`Mute ${t.name}`}
+          onClick={() => a.onSet([{ op: "track", id: t.id, set: { mute: !t.mute } }])}
+        >
+          M
+        </button>
+        <button
+          type="button"
+          className={`mx-q s${t.solo ? " on" : ""}`}
+          aria-pressed={t.solo}
+          aria-label={`Solo ${t.name}`}
+          onClick={() => a.onSet([{ op: "track", id: t.id, set: { solo: !t.solo } }])}
+        >
+          S
+        </button>
+      </span>
+      <div
+        className="mx-lt"
+        data-track={t.id}
+        onPointerDown={(e) => {
+          if (e.target !== e.currentTarget || e.button !== 0) return;
+          a.select([]);
+          const r = e.currentTarget.getBoundingClientRect();
+          a.seek(Math.max(0, (e.clientX - r.left) / a.pps));
+        }}
+        onContextMenu={(e) =>
+          e.target === e.currentTarget && openMenu(e, { title: t.name, items: a.menu(t.id) })
+        }
+      >
+        {t.clips.map((c) => (
+          <ClipPill key={c.id} c={c} t={t} a={a} first={c === t.clips[0]} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** StemWaveform: the pill, its mirrored bars from the take's peaks (the played part brighter), name, length, fades,
+ * and when picked its trim handles. Drag moves it (onto another track too), the ends trim it. */
+function ClipPill({ c, t, a, first }: { c: Clip; t: Track; a: TracksAct; first: boolean }) {
+  const take = a.mix.takes[c.take_id];
+  const [off, setOff] = useState<{ dx: number; dy: number; head: number; tail: number } | null>(
+    null,
+  );
+  const sel = a.sel.includes(c.id);
+  const pps = a.pps;
+  const len = c.out - c.in;
+  const left = (c.at + (off ? off.dx + off.head : 0)) * pps;
+  const w = Math.max(2, (len - (off ? off.head - off.tail : 0)) * pps);
+  const inAt = c.in + (off?.head ?? 0);
+  const peaks = take ? peaksOf(c.take_id, take.url, take.duration_s) : null;
+  const bars: string[] = [];
+  if (peaks)
+    for (let x = 1.5; x < w; x += 3.5) {
+      const h = Math.max(1, peakAt(peaks, inAt + x / pps, inAt + (x + 3.5) / pps) * (PILL_H - 4));
+      bars.push(
+        `M${x.toFixed(1)} ${(PILL_H / 2 - h / 2).toFixed(1)}V${(PILL_H / 2 + h / 2).toFixed(1)}`,
+      );
+    }
+  const d = bars.join("");
+  const move = (e: React.PointerEvent, kind: "move" | "head" | "tail") => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    if (!sel) a.select([c.id]);
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const maxOut = take?.duration_s ?? c.out;
+    let o = { dx: 0, dy: 0, head: 0, tail: 0 };
+    const mv = (ev: PointerEvent) => {
+      const dt = (ev.clientX - x0) / pps;
+      if (kind === "move") o = { ...o, dx: Math.max(-c.at, dt), dy: ev.clientY - y0 };
+      else if (kind === "head")
+        o = { ...o, head: Math.max(-c.in, Math.max(-c.at, Math.min(len - 0.05, dt))) };
+      else o = { ...o, tail: Math.min(maxOut - c.out, Math.max(-(len - 0.05), dt)) };
+      setOff(o);
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", mv);
+      setOff(null);
+      if (kind === "move") {
+        const rows = Math.round(o.dy / LANE_H);
+        const ti = a.doc.tracks.findIndex((x) => x.id === t.id);
+        const to = a.doc.tracks[Math.max(0, Math.min(a.doc.tracks.length - 1, ti + rows))];
+        if (Math.abs(o.dx) * pps < 2 && to.id === t.id) return;
+        a.onSet([
+          {
+            op: "clip_move",
+            id: c.id,
+            at: ms(c.at + o.dx),
+            ...(to.id !== t.id && { track: to.id }),
+          },
+        ]);
+      } else if (kind === "head" && o.head)
+        a.onSet([{ op: "clip_trim", id: c.id, in: ms(c.in + o.head) }]);
+      else if (kind === "tail" && o.tail)
+        a.onSet([{ op: "clip_trim", id: c.id, out: ms(c.out + o.tail) }]);
+    };
+    el.addEventListener("pointermove", mv);
+    el.addEventListener("pointerup", up, { once: true });
+  };
+  const name = take?.title ?? t.name;
+  return (
+    <div
+      className={`mx-cl${sel ? " sel" : ""}`}
+      role="button"
+      tabIndex={0}
+      aria-label={`${name}, ${clock(c.at)} to ${clock(clipEnd(c))}`}
+      aria-pressed={sel}
+      style={
+        {
+          left,
+          width: w,
+          "--l": `${left}px`,
+          transform: off?.dy ? `translateY(${off.dy}px)` : undefined,
+          zIndex: off ? 5 : undefined,
+        } as React.CSSProperties
+      }
+      onPointerDown={(e) => move(e, "move")}
+      onContextMenu={(e) => {
+        if (!sel) a.select([c.id]);
+        openMenu(e, { title: name, items: a.menu(a.sel.length > 1 && sel ? "selection" : c.id) });
+      }}
+    >
+      {d && (
+        <>
+          <svg width={w} height={PILL_H} aria-hidden>
+            <path d={d} stroke="rgba(255,255,255,.42)" strokeWidth={2} strokeLinecap="round" />
+          </svg>
+          <span className="lit" aria-hidden>
+            <svg width={w} height={PILL_H}>
+              <path d={d} stroke="rgba(255,255,255,.8)" strokeWidth={2} strokeLinecap="round" />
+            </svg>
+          </span>
+        </>
+      )}
+      {c.fade_in ? <span className="mx-fi in" style={{ width: c.fade_in * pps }} /> : null}
+      {c.fade_out ? <span className="mx-fi out" style={{ width: c.fade_out * pps }} /> : null}
+      {first && w > 40 && <b>{t.name}</b>}
+      {w > 90 && <em>{clock(len)}</em>}
+      {sel && (
+        <>
+          <span
+            className="mx-hd l"
+            aria-label="Trim start"
+            onPointerDown={(e) => move(e, "head")}
+          />
+          <span className="mx-hd r" aria-label="Trim end" onPointerDown={(e) => move(e, "tail")} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The automation lane (MX5) under its track: Vol | Pan | Rev | Dly, the points as a line; click adds a point, drag
+ * moves one, right-click a point or the lane for their menus. */
+function AutoLane({ t, lane, a }: { t: Track; lane: Lane; a: TracksAct }) {
+  const pts = t.automation?.[lane] ?? [];
+  const [lo, hi] = LANE_RANGE[lane];
+  const [drag, setDrag] = useState<{ i: number; p: Point; points: Point[] } | null>(null);
+  const shown = drag?.points ?? pts;
+  const body = useRef<HTMLDivElement>(null);
+  const pps = a.pps;
+  const y = (v: number) => 8 + (1 - (v - lo) / (hi - lo)) * (AUTO_H - 16);
+  const vAt = (py: number) => {
+    const v = lo + (1 - (py - 8) / (AUTO_H - 16)) * (hi - lo);
+    return Math.round(Math.max(lo, Math.min(hi, v)) * 10) / 10;
+  };
+  const still =
+    lane === "volume"
+      ? t.gain_db
+      : lane === "pan"
+        ? t.pan
+        : lane === "reverb"
+          ? (t.reverb?.send_db ?? -60)
+          : (t.delay?.mix ?? 0);
+  const sorted = (p: Point[]) =>
+    [...p].sort((x, y2) => x.t - y2.t).filter((x, i, all) => !i || x.t !== all[i - 1].t);
+  const local = (e: { clientX: number; clientY: number }) => {
+    const r = body.current!.getBoundingClientRect();
+    return { t: ms((e.clientX - r.left) / pps), v: vAt(e.clientY - r.top) };
+  };
+  const grab = (e: React.PointerEvent, i: number, list: Point[]) => {
+    e.stopPropagation();
+    if (e.button !== 0) return;
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    let cur = { i, p: list[i], points: list };
+    setDrag(cur);
+    const mv = (ev: PointerEvent) => {
+      const p = local(ev);
+      const points = list.map((x, j) => (j === i ? p : x));
+      cur = { i, p, points };
+      setDrag(cur);
+      a.onDrag([{ op: "automation", track: t.id, lane, points: sorted(points) }]);
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", mv);
+      setDrag(null);
+      a.onSet([{ op: "automation", track: t.id, lane, points: sorted(cur.points) }]);
+    };
+    el.addEventListener("pointermove", mv);
+    el.addEventListener("pointerup", up, { once: true });
+  };
+  const w = Math.max(a.length, 1) * pps + 40;
+  const line = shown.length
+    ? [{ t: 0, v: shown[0].v }, ...shown, { t: w / pps, v: shown[shown.length - 1].v }]
+        .map((p, i) => `${i ? "L" : "M"}${(p.t * pps).toFixed(1)} ${y(p.v).toFixed(1)}`)
+        .join("")
+    : `M0 ${y(still)}H${w}`;
+  return (
+    <div className="mx-al">
+      <span className="mx-lh col">
+        <small className="zlb">{t.name}</small>
+        <span className="seg sm" role="tablist" aria-label="Lane">
+          {LANES.map(([l, short, label]) => (
+            <button
+              key={l}
+              type="button"
+              role="tab"
+              aria-selected={l === lane}
+              aria-label={label}
+              onClick={() => a.openLane(t.id, l)}
+            >
+              {short}
+            </button>
+          ))}
+        </span>
+      </span>
+      <div
+        ref={body}
+        className="mx-alb"
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          const p = local(e);
+          const points = sorted([...pts.filter((x) => x.t !== p.t), p]);
+          grab(
+            e,
+            points.findIndex((x) => x.t === p.t),
+            points,
+          );
+        }}
+        onContextMenu={(e) =>
+          openMenu(e, { title: `${t.name} · ${lane}`, items: a.menu(`lane:${t.id}:${lane}`) })
+        }
+      >
+        <svg width={w} height={AUTO_H} aria-hidden>
+          <path d={line} fill="none" stroke="var(--a2)" strokeWidth={2} />
+        </svg>
+        {shown.map((p, i) => (
+          <span
+            key={i}
+            className="mx-pt"
+            role="slider"
+            tabIndex={0}
+            aria-label={`Point at ${clock(p.t)}`}
+            aria-valuenow={p.v}
+            aria-valuetext={laneText(lane, p.v)}
+            style={{ left: p.t * pps, top: y(p.v) }}
+            onPointerDown={(e) => grab(e, i, pts)}
+            onContextMenu={(e) => {
+              e.stopPropagation();
+              openMenu(e, {
+                title: laneText(lane, p.v),
+                items: a.menu(`point:${t.id}:${lane}:${i}`),
+              });
+            }}
+          />
+        ))}
+        {drag && (
+          <span
+            className="mx-tip"
+            style={{ left: drag.p.t * pps + 10, top: Math.max(0, y(drag.p.v) - 26) }}
+          >
+            {laneText(lane, drag.p.v)} · {clock(drag.p.t)}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The Inspector's waveform (`mx-wv`): the clip's span of its take as a mirrored envelope. */
+export function MiniWave({
+  take,
+  url,
+  seconds,
+  from,
+  to,
+}: {
+  take: string;
+  url: string;
+  seconds: number;
+  from: number;
+  to: number;
+}) {
+  const p = peaksOf(take, url, seconds);
+  const n = 72;
+  const hs = p
+    ? Array.from({ length: n }, (_, i) =>
+        peakAt(p, from + ((to - from) * i) / n, from + ((to - from) * (i + 1)) / n),
+      )
+    : [];
+  const top = Math.max(0.01, ...hs);
+  const d = hs
+    .map((h, i) => `M${i * 4 + 2} ${24 - (h / top) * 22}V${24 + (h / top) * 22}`)
+    .join("");
+  return (
+    <div className="mx-wv" aria-hidden>
+      <svg viewBox={`0 0 ${n * 4} 48`} preserveAspectRatio="none">
+        <path d={d} stroke="var(--a1)" strokeWidth={2.4} strokeLinecap="round" opacity={0.75} />
+      </svg>
+    </div>
+  );
+}

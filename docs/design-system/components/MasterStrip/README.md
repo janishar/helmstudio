@@ -14,7 +14,7 @@ The console's last strip (`mx-ms`; board docs/mock/MixerBoard.dc.html, MX1, MX6 
   - **Spectrum** `mx-spc`: 52px `in` well; 19 bars 3.6px every 5.8px, 1.5 corners, filled by the `#mxspg` gradient (teal `#0d9488` → `#2dd4bf` → sky `#38bdf8` → amber `#f59e0b` at the top), each with a 1.5px `#f87171` peak line.
   - **True peak** `mx-kv2`: "TP" `t2` and the value `t1b` 700 ("−1.1").
   - **Limiter** `mx-kv2` with a 28 × 16 switch `mx-tgl` (`a1` on, `s4` off).
-  - **Reference** chip "Reference ▾" above the target: opens the Reference popup (MX4): Take | Upload (seg), the picked take (name, its LUFS), Amount knob, Match switch. Matches the master's tone and loudness to that track (non-GPL library, plan 64).
+  - **Reference** chip "Reference ▾" above the target: opens the Reference popup (MX4): Take | Upload (seg), the picked take (name, its LUFS), Amount knob, Match switch. Matches the master's tone and loudness to that track (non-GPL library, plan 64). As built (alpha.13 row 7): Match is the header switch, the picked take's row has Remove, and a **Hear** switch plays the reference in place of the mix (the A/B against it, loudness as it is).
   - **Target** chip at the foot: "−14 ▾" (LUFS targets −14, −16, −9; plan 64).
 - **dB** under it, "0.0" in `a1`.
 
@@ -25,3 +25,8 @@ Export (MX6) with a target runs two-pass loudnorm and the limiter; the render is
 ## Themes
 
 Tokens throughout; the spectrum and A colours are fixed. Parchment: the `a1` border and LUFS read brick red on white.
+
+## As built (alpha.13 row 7)
+
+- LUFS reads "—" until something plays; then the integrated loudness of what is heard since Play (K-weighted; B adds the master's loudness gain). TP is the loudest sample out.
+- The target chip opens the shared menu (−14, −16, −9 LUFS, As mixed).

@@ -287,6 +287,51 @@ hf download enerjazzer/BS-ROFO-SW-Fixed BS-Rofo-SW-Fixed.ckpt BS-Rofo-SW-Fixed.y
 (or Models › Stems › BS-Roformer-SW › Download, which asks to accept its licence note: unknown, a mirror). The
 runner then needs `uv sync --extra torch --extra revoice --extra seedvr2` once for rotary-embedding-torch.
 
+Phases 3 and 4 (2026-12-08, branch feat/mixer-web from feat/mixer-store; alpha.13 row 7): the page in web_service
+(`components/mixer/`, `lib/mixer.ts`, route /mixer, rail item after Magic) to MX1-MX8, and the live engine on Tone.js
+(`lib/mixer-engine.ts`, loaded only on the page). Decisions taken while building:
+
+- Studio keeps the mix rules; the page has no local copy of the 23 ops (no TS replay fixture, unlike Magic). A drag
+  (fader, knob, switch, lane point) is shown and heard at once by laying its value ops over the mix
+  (`preview`: track, effect, master, mix, automation sets) and saved on release; anything structural waits for
+  studio's answer. Edits queue one after another; a 409 reads the mix again and tries once more.
+- Contract gaps fixed (API stays 1.148): openapi's AssistantCard (the twin of assistant.schema.json) lacked kind
+  `mix_edit` and its `mix`; actions.json lacked the submenu parents `strip.regenerate`, `clip.fade`,
+  `clip.regenerate`, `master.target` (the menu coverage test needs every item's id listed).
+- The Assistant's `press` holds a menu edit for a `mix_edit` card (Apply), a delete for the `delete` card; the page
+  reads the mix again whenever the chat moves on (a card answered).
+- Reference A/B: the Reference popup's **Hear** switch plays the reference take in place of the mix. Tone matching is
+  the render's (server matcher); live B (Master) is the master gain, a loudness gain toward the target from the
+  K-weighted loudness measured since Play (±24 dB), then the limiter.
+- Not ready yet, greyed with that reason: Split stems (phase 6), Regenerate part and Repaint section (music pack),
+  Send to Magic; Export and Send to Timeline open their dialogs but the button waits for `render_mix` (phase 5:
+  `ExportDialog onRender`, `SendDialog onSend`).
+- The Inspector lists Delay and Limiter too; the delay's tempo is a number field; the first clip of a track carries
+  its name (design system ChannelStrip and MasterStrip "As built").
+
+### Live engine mapping (the render's twin)
+
+The live graph per track: clips (players, linear fades) → EQ → compressor → delay → limiter → fader (or its volume
+lane) → mute/solo → pan (or its lane) → sum; a post-fader send (or its lane) → the one reverb bus → sum. Master: gain
+→ A (as is) or B (loudness gain → limiter). Each function in `lib/mixer-engine.ts` names its ffmpeg twin, so the render
+(phase 5) agrees by calling the same numbers:
+
+| Part | Live (Tone.js / Web Audio) | Render (ffmpeg) |
+|---|---|---|
+| Level | Gain, 10^(dB/20); −60 dB is silence | `volume=<dB>dB` (−60: `volume=0`) |
+| Pan | StereoPannerNode on stereo (equal power) | `pan=stereo|c0=ll*c0+rl*c1|c1=lr*c0+rr*c1` from `panMatrix` |
+| EQ | three biquads: low shelf S 1, peak Q 1, high shelf S 1 | `lowshelf=f:t=s:w=1:g`, `equalizer=f:t=q:w=1:g`, `highshelf=f:t=s:w=1:g` |
+| Compressor | threshold, ratio, attack 10 ms, release 100 ms, knee 2.83 dB, make-up gain | `acompressor=threshold=<amp>:ratio:attack=10:release=100:knee=2.82843:makeup=<amp>` |
+| Delay | feedback line (ping-pong alternates), dry 1 − mix, wet mix; synced: 60/bpm × 1, ½, ¾, ¼ | taps at n × time, feedback^(n−1), to −60 dB (≤ 40; `delayTaps`), `adelay` + `volume`, `amix normalize=0` |
+| Reverb | convolver with `reverbImpulse`: mulberry32 noise (seed 1 L, 2 R), exp fall to −60 dB at decay (room 0.8 s, hall 2.6 s, plate 1.6 s), pre-delay 10/30/0 ms, energy 1 | the same impulse as a WAV, `afir=gtype=none` |
+| Limiter | compressor, ratio 20, knee 0, attack 5 ms, its release, ceiling as threshold | `alimiter=limit=<amp>:attack=5:release=<ms>:level=disabled` |
+| Automation | value curves, linear between points in the lane's units, then mapped | `volume=eval=frame` (and the sends' gains) interpolating the same way |
+| Fades | linear | `afade` `tri` |
+| Loudness | live gain toward the target (±24 dB) | two-pass `loudnorm=I=<target>:TP=-1:LRA=11` |
+
+Known gaps: the live limiter has no look-ahead (a transient may pass that `alimiter` catches); live loudness is a
+running estimate, not `loudnorm`'s two passes.
+
 ## Alternatives (2026-12-08)
 
 Owner: "any other laternaitive to this repo any where similar features". Research only. Copy = can code go into our

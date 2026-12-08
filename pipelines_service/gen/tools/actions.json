@@ -5592,6 +5592,11 @@
       "selection"
      ]
     },
+    "clip.fade": {
+     "on": [
+      "clip"
+     ]
+    },
     "clip.fade.in": {
      "on": [
       "clip"
@@ -5603,6 +5608,11 @@
      ]
     },
     "clip.fade.remove": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.regenerate": {
      "on": [
       "clip"
      ]
@@ -5673,6 +5683,11 @@
      ]
     },
     "master.reset": {
+     "on": [
+      "master"
+     ]
+    },
+    "master.target": {
      "on": [
       "master"
      ]
@@ -5798,6 +5813,11 @@
      ]
     },
     "strip.duplicate": {
+     "on": [
+      "strip"
+     ]
+    },
+    "strip.regenerate": {
      "on": [
       "strip"
      ]
