@@ -417,8 +417,18 @@ type UploadCreate struct {
 	Bytes       int64    `json:"bytes"`
 	DurationS   *float64 `json:"duration_s"` // audio only (required): its length as the browser decoded it
 	Sound       string   `json:"sound"`      // API 1.79, audio only: its class (absent: voice)
-	unknown     string
+	// API 1.151, a video only (required then): its upright size, facts and poster
+	Width   int          `json:"width"`
+	Height  int          `json:"height"`
+	Video   *ImportVideo `json:"video"`
+	unknown string
 }
+
+// VideoType is the one video type an upload may have (API 1.151); its key's extension is mp4.
+const VideoType = "video/mp4"
+
+// IsVideo reports whether the upload is a video take.
+func (b *UploadCreate) IsVideo() bool { return b.ContentType == VideoType }
 
 // Audio reports whether the upload is an audio take.
 func (b *UploadCreate) Audio() bool { return strings.HasPrefix(b.ContentType, "audio/") }
@@ -429,7 +439,7 @@ func (b *UploadCreate) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, (*plain)(b)); err != nil {
 		return err
 	}
-	b.unknown = unknownField(data, "filename", "content_type", "bytes", "duration_s", "sound")
+	b.unknown = unknownField(data, "filename", "content_type", "bytes", "duration_s", "sound", "width", "height", "video")
 	return nil
 }
 
@@ -440,10 +450,14 @@ func (b *UploadCreate) Validate() string {
 		return b.unknown + ": not a field of UploadCreate"
 	case b.Filename == "" || utf8.RuneCountInString(b.Filename) > 255:
 		return "filename must be 1-255 characters"
-	case UploadTypes[b.ContentType] == "":
-		return "only png, jpeg and webp images or wav, mp3 and m4a audio can be uploaded"
+	case UploadTypes[b.ContentType] == "" && !b.IsVideo():
+		return "only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded"
 	case b.Bytes < 1:
 		return "bytes must be at least 1"
+	case b.IsVideo():
+		return b.validVideo()
+	case b.Width != 0 || b.Height != 0 || b.Video != nil:
+		return "width, height and video are for a video only"
 	case b.Bytes > MaxUploadBytes:
 		return "file is larger than 50 MB"
 	case !b.Audio() && b.DurationS != nil:
@@ -456,6 +470,29 @@ func (b *UploadCreate) Validate() string {
 		return "only audio has a sound class"
 	case b.Sound != "" && !slices.Contains(SoundClasses, b.Sound):
 		return "sound must be music, sound or voice"
+	}
+	return ""
+}
+
+// validVideo checks a video upload (API 1.151): at most 2 GB and 600 s, its size, facts and poster declared.
+func (b *UploadCreate) validVideo() string {
+	v := b.Video
+	switch {
+	case b.Bytes > MaxVideoBytes:
+		return "file is larger than 2 GB"
+	case b.DurationS != nil || b.Sound != "":
+		return "duration_s and sound are for audio only"
+	case v == nil || b.Width < 1 || b.Height < 1 || b.Width > 16384 || b.Height > 16384:
+		return "a video needs width, height and video"
+	case v.DurationS <= 0 || v.FPS <= 0 || v.FPS > 240 || v.Frames < 1:
+		return "video: duration_s, fps and frames must be positive"
+	case v.DurationS > MaxAudioS:
+		return "video is longer than 600 s"
+	case v.Poster == nil || UploadTypes[v.Poster.ContentType] == "" || !strings.HasPrefix(v.Poster.ContentType, "image/"):
+		return "video.poster must be png, jpeg or webp"
+	case v.Poster.Bytes < 1 || v.Poster.Bytes > MaxUploadBytes || v.Poster.Width < 1 || v.Poster.Height < 1 ||
+		v.Poster.Width > 16384 || v.Poster.Height > 16384:
+		return "video.poster needs bytes (at most 50 MB), width and height"
 	}
 	return ""
 }
@@ -483,6 +520,8 @@ type Upload struct {
 	ContentType string    `json:"content_type"`
 	Bytes       int64     `json:"bytes"`
 	ExpiresAt   time.Time `json:"expires_at"`
+	// API 1.151, a video only: the poster's PUT link
+	PosterUploadURL string `json:"poster_upload_url,omitempty"`
 }
 
 // unknownField returns the first key of the JSON object data that is not allowed, or "".

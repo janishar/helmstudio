@@ -514,7 +514,7 @@ func posterFor(root, tmp string, it oldItem, video string) (fileRef, error) {
 		}
 	}
 	out := filepath.Join(tmp, it.ID+".poster.png")
-	if err := exec.Command("ffmpeg", "-v", "error", "-nostdin", "-y", "-i", "file:"+video, "-frames:v", "1", "file:"+out).Run(); err != nil {
+	if err := extractFrame(video, out); err != nil {
 		return fileRef{}, fmt.Errorf("no poster (ffmpeg: %v)", err)
 	}
 	p := fileRef{path: out, ct: "image/png"}
@@ -527,12 +527,18 @@ func posterFor(root, tmp string, it oldItem, video string) (fileRef, error) {
 	return p, nil
 }
 
+// extractFrame writes a video's frame 0 as a PNG with ffmpeg (a variable so tests need no ffmpeg).
+var extractFrame = func(video, out string) error {
+	return exec.Command("ffmpeg", "-v", "error", "-nostdin", "-y", "-i", "file:"+video, "-frames:v", "1", "file:"+out).Run()
+}
+
 type videoInfo struct {
 	Width, Height int
 	DurationS     float64
 	FPS           float64
 	Frames        int
 	HasAudio      bool
+	Codec         string // the video stream's (h264 for an upload, API 1.151)
 }
 
 // probeVideo reads a video's size, length and audio with ffprobe (a variable so tests need no ffmpeg).
@@ -545,6 +551,7 @@ var probeVideo = func(path string) (videoInfo, error) {
 	var p struct {
 		Streams []struct {
 			Type     string `json:"codec_type"`
+			Codec    string `json:"codec_name"`
 			Width    int    `json:"width"`
 			Height   int    `json:"height"`
 			Rate     string `json:"avg_frame_rate"`
@@ -566,7 +573,7 @@ var probeVideo = func(path string) (videoInfo, error) {
 			if v.Width != 0 {
 				continue
 			}
-			v.Width, v.Height = s.Width, s.Height
+			v.Width, v.Height, v.Codec = s.Width, s.Height, s.Codec
 			if n, d, ok := strings.Cut(s.Rate, "/"); ok {
 				num, _ := strconv.ParseFloat(n, 64)
 				den, _ := strconv.ParseFloat(d, 64)

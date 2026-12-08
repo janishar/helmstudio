@@ -294,7 +294,7 @@ describe("attach any file (frame 12g, API 1.146)", () => {
     });
   });
 
-  it("files past 60k characters are red and stop the send until removed; video is refused", async () => {
+  it("files past 60k characters are red and stop the send until removed; a video attaches as a take (API 1.151)", async () => {
     const posts = serve([]);
     const d = await openDrawer();
     const box = within(d).getByRole("textbox", { name: "Message the assistant" });
@@ -303,7 +303,7 @@ describe("attach any file (frame 12g, API 1.146)", () => {
     const clip = new File(["x"], "clip.mp4", { type: "video/mp4" });
     fireEvent.paste(box, { clipboardData: { files: [small, big, clip] } });
     expect(await within(d).findByText("Files over 60k characters")).toBeTruthy();
-    expect(within(d).getByText("No video")).toBeTruthy();
+    expect(within(d).getByRole("button", { name: "Remove clip.mp4" })).toBeTruthy();
     expect(within(d).getByText("notes.txt · 60 KB").closest(".att-chip")!.className).toMatch(/bad/);
     fireEvent.change(box, { target: { value: "Read", selectionStart: 4 } });
     fireEvent.keyDown(box, { key: "Enter" });
@@ -313,6 +313,7 @@ describe("attach any file (frame 12g, API 1.146)", () => {
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0].files).toEqual([{ name: "a.txt", text: "hello" }]);
+    expect(posts[0].takes).toEqual([UP]);
   });
 });
 

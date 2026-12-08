@@ -204,12 +204,13 @@ func TestBodies(t *testing.T) {
 		t.Fatal(patch.Validate())
 	}
 	seconds := []float64{3, 600.5}
+	clip := dto.ImportVideo{DurationS: 2, FPS: 24, Frames: 48, Poster: &dto.ImportImage{ContentType: "image/webp", Bytes: 9, Width: 4, Height: 2}}
 	for _, test := range []struct {
 		body dto.UploadCreate
 		want string
 	}{
 		{dto.UploadCreate{Filename: "C:\\pics\\fox reference 1.JPG", ContentType: "image/jpeg", Bytes: 1}, ""},
-		{dto.UploadCreate{Filename: "a.svg", ContentType: "image/svg+xml", Bytes: 1}, "only png, jpeg and webp images or wav, mp3 and m4a audio can be uploaded"},
+		{dto.UploadCreate{Filename: "a.svg", ContentType: "image/svg+xml", Bytes: 1}, "only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded"},
 		{dto.UploadCreate{Filename: "a.wav", ContentType: "audio/wav", Bytes: 1, DurationS: &seconds[0]}, ""},
 		{dto.UploadCreate{Filename: "a.mp3", ContentType: "audio/mpeg", Bytes: 1}, "duration_s is required for audio"},
 		{dto.UploadCreate{Filename: "a.mp3", ContentType: "audio/mpeg", Bytes: 1, DurationS: &seconds[1]}, "audio is longer than 600 s"},
@@ -221,6 +222,13 @@ func TestBodies(t *testing.T) {
 		{dto.UploadCreate{Filename: "a.wav", ContentType: "audio/wav", Bytes: 1, DurationS: &seconds[0], Sound: "music"}, ""},
 		{dto.UploadCreate{Filename: "a.wav", ContentType: "audio/wav", Bytes: 1, DurationS: &seconds[0], Sound: "song"}, "sound must be music, sound or voice"},
 		{dto.UploadCreate{Filename: "a.png", ContentType: "image/png", Bytes: 1, Sound: "music"}, "only audio has a sound class"},
+		// API 1.151: a video upload
+		{dto.UploadCreate{Filename: "a.mp4", ContentType: "video/mp4", Bytes: dto.MaxVideoBytes, Width: 4, Height: 2, Video: &clip}, ""},
+		{dto.UploadCreate{Filename: "a.mp4", ContentType: "video/mp4", Bytes: dto.MaxVideoBytes + 1, Width: 4, Height: 2, Video: &clip}, "file is larger than 2 GB"},
+		{dto.UploadCreate{Filename: "a.mp4", ContentType: "video/mp4", Bytes: 1, Video: &clip}, "a video needs width, height and video"},
+		{dto.UploadCreate{Filename: "a.mp4", ContentType: "video/mp4", Bytes: 1, Width: 4, Height: 2, Video: &dto.ImportVideo{DurationS: 1, FPS: 24, Frames: 24}}, "video.poster must be png, jpeg or webp"},
+		{dto.UploadCreate{Filename: "a.mp4", ContentType: "video/mp4", Bytes: 1, Width: 4, Height: 2, Video: &clip, DurationS: &seconds[0]}, "duration_s and sound are for audio only"},
+		{dto.UploadCreate{Filename: "a.png", ContentType: "image/png", Bytes: 1, Width: 4, Height: 2}, "width, height and video are for a video only"},
 	} {
 		if got := test.body.Validate(); got != test.want {
 			t.Errorf("%+v: %q", test.body, got)

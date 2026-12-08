@@ -20,9 +20,6 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
   rule); more aspects (4:3, 3:4, 2:3, 21:9), Match input and the first-frame aspect warning (every family); memory
   options (SSD streaming, zero-copy off for external drives, Qwen prefetch); `--ref-image-size match|max`; prompt
   scaffold and history, a per-phase timing view, browser notifications when a run ends.
-- **Video uploads from the browser** (owner: later, 2026-11-22; plan 20 §24.5): upload a video, converted in the
-  browser to H.264 MP4 (≤ 1920 px, ≤ 60 fps, ≤ 2 GB, ≤ 10 min) with Mediabunny + WebCodecs, a poster, `video/mp4` in
-  `UploadCreate`. Today video only enters through runs, imports and `helm import`.
 - **LTX on NVIDIA from Create** (owner: backlog, 2026-11-22). The NVIDIA path works (VM renders 2026-11-22:
   distilled-fp8 t2v 91 s, dev-int8 a2v 216 s; docs/mock/checks/m9/ltx/), but the LTX workflows are `env: mlx`, the
   torch runner publishes none of them, and studio only sends a run to a host with the workflow's env, so Run on

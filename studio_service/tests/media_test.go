@@ -155,9 +155,9 @@ func TestAudioUpload(t *testing.T) {
 	e := setup(t)
 	wav := []byte("RIFF\x24\x00\x00\x00WAVEfmt 0123")
 	for body, want := range map[string]map[string]any{
-		"duration_s is required for audio":                                         {"filename": "a.wav", "content_type": "audio/wav", "bytes": 10},
-		"audio is longer than 600 s":                                               {"filename": "a.wav", "content_type": "audio/wav", "bytes": 10, "duration_s": 601},
-		"only png, jpeg and webp images or wav, mp3 and m4a audio can be uploaded": {"filename": "a.ogg", "content_type": "audio/ogg", "bytes": 10},
+		"duration_s is required for audio": {"filename": "a.wav", "content_type": "audio/wav", "bytes": 10},
+		"audio is longer than 600 s":       {"filename": "a.wav", "content_type": "audio/wav", "bytes": 10, "duration_s": 601},
+		"only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded": {"filename": "a.ogg", "content_type": "audio/ogg", "bytes": 10},
 	} {
 		if got := e.call(userA, "POST", "/v1/studio/uploads", want, 422); got["detail"] != body {
 			t.Errorf("%s: %v", body, got)
@@ -192,6 +192,71 @@ func TestAudioUpload(t *testing.T) {
 	if got := e.call(userA, "POST", "/v1/studio/timelines/"+tl+"/clips", map[string]any{"take_ids": []string{id}, "track": "V1"}, 422); got["detail"] != "take_ids[0]: take “tone” has no picture; put it on an audio track" {
 		t.Fatal(got)
 	}
+}
+
+// TestVideoUpload: API 1.151 (alpha.13 row 3): a video upload is an MP4 and its poster, both signed; complete checks
+// the ftyp box and the poster, then stores the declared facts; a bad MP4 is discarded.
+func TestVideoUpload(t *testing.T) {
+	e := setup(t)
+	poster, mp4 := pngBytes(64, 36), []byte("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2\x00\x00\x00\x08free")
+	body := func(data []byte) map[string]any {
+		return map[string]any{"filename": "street.mov", "content_type": "video/mp4", "bytes": len(data), "width": 64,
+			"height": 36, "video": map[string]any{"duration_s": 2, "fps": 24, "frames": 48, "has_audio": true,
+				"poster": map[string]any{"content_type": "image/png", "bytes": len(poster), "width": 64, "height": 36}}}
+	}
+	for want, change := range map[string]map[string]any{
+		"a video needs width, height and video": {"video": nil},
+		"video is longer than 600 s":            {"video": map[string]any{"duration_s": 601, "fps": 24, "frames": 1, "has_audio": false, "poster": map[string]any{"content_type": "image/png", "bytes": 1, "width": 1, "height": 1}}},
+		"file is larger than 2 GB":              {"bytes": int64(2147483649)},
+	} {
+		b := body(mp4)
+		for k, v := range change {
+			if v == nil {
+				delete(b, k)
+			} else {
+				b[k] = v
+			}
+		}
+		if got := e.call(userA, "POST", "/v1/studio/uploads", b, 422); got["detail"] != want {
+			t.Errorf("%s: %v", want, got)
+		}
+	}
+	put := func(key string, data []byte, ct string) {
+		if err := e.store.Put(context.Background(), key, bytes.NewReader(data), int64(len(data)), ct); err != nil {
+			t.Fatal(err)
+		}
+	}
+	up := e.call(userA, "POST", "/v1/studio/uploads", body(mp4), 201)
+	id := up["take_id"].(string)
+	key := "u/" + userA + "/uploads/" + id
+	if !strings.Contains(up["upload_url"].(string), "/uploads/"+id+".mp4?") ||
+		!strings.Contains(up["poster_upload_url"].(string), "/uploads/"+id+".poster.png?") {
+		t.Fatal(up)
+	}
+	put(key+".mp4", mp4, "video/mp4")
+	if got := e.call(userA, "POST", "/v1/studio/uploads/"+id+"/complete", nil, 409); got["detail"] != "upload not received" {
+		t.Fatal(got) // the poster is missing
+	}
+	put(key+".poster.png", poster, "image/png")
+	take := e.call(userA, "POST", "/v1/studio/uploads/"+id+"/complete", nil, 200)
+	v, _ := take["video"].(map[string]any)
+	if take["kind"] != "video" || take["source"] != "upload" || take["width"] != float64(64) || v == nil ||
+		v["fps"] != float64(24) || v["frames"] != float64(48) || v["has_audio"] != true || v["poster_url"] == nil {
+		t.Fatal(take)
+	}
+	if again := e.call(userA, "POST", "/v1/studio/uploads/"+id+"/complete", nil, 200); again["id"] != id {
+		t.Fatal(again)
+	}
+
+	// not an MP4: discarded
+	text := []byte("plain text, not an mp4 at all")
+	bad := e.call(userA, "POST", "/v1/studio/uploads", body(text), 201)["take_id"].(string)
+	put("u/"+userA+"/uploads/"+bad+".mp4", text, "video/mp4")
+	put("u/"+userA+"/uploads/"+bad+".poster.png", poster, "image/png")
+	if got := e.call(userA, "POST", "/v1/studio/uploads/"+bad+"/complete", nil, 422); got["detail"] != "not an MP4 file" {
+		t.Fatal(got)
+	}
+	e.call(userA, "POST", "/v1/studio/uploads/"+bad+"/complete", nil, 404)
 }
 
 func TestClipActions(t *testing.T) {

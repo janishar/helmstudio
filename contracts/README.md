@@ -947,8 +947,16 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
   range read of the object), records width and height and shows the take. The original is its own thumbnail in API
   1.2; from 1.48 the thumbs media job makes a real one within seconds (Thumbnails). Images (png, jpeg, webp) and, from 1.19, audio (wav, mp3: Media inputs, audio uploads; from 1.38 m4a), at
   most 50 MB; Kong must let a 50 MB `PUT /files/*` through.
-- **Optimised uploads** (API 1.38; plan 20-h3-options-and-uploads 24.5, board UploadOptimise; images and audio,
-  video uploads are not in this version). The web optimises every media upload before `POST /v1/studio/uploads`, in
+- **Video uploads** (API 1.151; alpha.13 row 3, backlog "Video uploads from the browser"). `content_type: video/mp4`
+  with `width`, `height` and `video {duration_s ≤ 600, fps, frames, has_audio, poster {content_type, bytes, width,
+  height}}`, at most 2 GB. The key is `u/<owner>/uploads/<take_id>.mp4` (files_service takes `video/mp4` there and on
+  an import's key, ≤ 2 GB; Kong passes 2048 MB on `/files`), the poster's `u/<owner>/uploads/<take_id>.poster.<ext>`
+  (`Upload.poster_upload_url`). Complete checks both sizes, the MP4's `ftyp` box and the poster's header and size
+  (as an import's), then stores `kind: video` with the declared facts (studio has no ffmpeg; the runner reads the file
+  itself and a lie fails the run). The thumbs job makes its thumbnail from the poster, a frame job its last frame, a
+  facts job its facts and frame grid on demand, as for any video take. A pending video's objects are swept with it.
+- **Optimised uploads** (API 1.38; plan 20-h3-options-and-uploads 24.5, board UploadOptimise; images and audio;
+  video from 1.151). The web optimises every media upload before `POST /v1/studio/uploads`, in
   one place (`uploadFile`); the server checks what arrives as before and knows nothing of the original (its size is
   not stored). `GET /v1/studio/uploads/limits` → `UploadLimits {image_max_side}`, computed from the registry: the
   largest `max` of a `width` or `height` param over every node schema with a `Canvas` output (8192 with MiniMax H3
@@ -963,6 +971,13 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
   - The 50 MB cap applies to the file that uploads (a 120 MB wav may upload as a 20 MB m4a); the type is checked on
     the file dropped. The pending tile's × stops the conversion or the PUT (a PUT stopped midway leaves a pending
     take, discarded within the hour).
+  - (1.151) A video (mp4, mov, webm, anything the browser demuxes: Mediabunny over WebCodecs) uploads as it is when it
+    is an MP4 with H.264 (and AAC or no sound), at most 1920 px a side and 60 fps; else it is converted in the browser
+    to that (H.264 + AAC MP4; H.264 copied without re-encoding where it can be). The browser then reads the file that
+    uploads: its upright size, length, packet rate (fps) and count (frames), sound, and frame 0 as the poster (WebP
+    0.9, else JPEG). When the browser cannot convert it the tile says "Can't convert this video here. Use MP4
+    (H.264)."; nothing is sent. `helm upload` (and helm mcp `upload`) sends an `.mp4` as it is, H.264 only, its facts
+    by ffprobe and its poster by ffmpeg.
 - **`/files` signatures** (the shared `FILE_URL_SECRET`, lower-case hex HMAC-SHA256):
   - `GET`/`HEAD /files/<key>?exp=&sig=`: `sig = HMAC(key + "\n" + exp)`.
   - `PUT /files/<key>?exp=&bytes=&ct=&sig=`: `sig = HMAC("PUT\n" + key + "\n" + exp + "\n" + bytes + "\n" + ct)`
@@ -6434,7 +6449,8 @@ Takes in the chat both ways: you hand the assistant pictures, and its answers sh
   any `text/*`) or a PDF is read in the browser (a PDF's text by pdfjs-dist, loaded only then; one with no text is
   refused there: "No text in this PDF") and sent as `AssistantPost.files` `[{name, text, pages?}]`: at most 4, 60000
   characters of text in all (the drawer: "Files over 60k characters"; studio: 422 `files: at most 60000 characters in
-  all`). Images and audio stay at most 8. No video (its own row). Studio stores them on the entry
+  all`). Images, audio and (1.151, board frame 12h) video stay at most 8: a video uploads as a video upload (Takes,
+  Video uploads) and goes in `takes`; the model sees its frame grid and reads its facts (`studio.see`). Studio stores them on the entry
   (`assistant_entries.files`); the entry shows `AssistantEntry.files` `[{name, chars, pages?}]` (no text), as chips
   above your words (`name · N KB`, a PDF `name · N pages`). cmd.assistant.turn's message input and cmd.assistant.steer
   carry `files` `[{name, text}]`; steers joined into one turn keep theirs (the newest 16). Pipelines puts each after

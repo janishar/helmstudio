@@ -503,11 +503,11 @@ def test_audio_upload_refusals(api, anon):
     for change, text in (
         (
             {"content_type": "audio/ogg"},
-            "only png, jpeg and webp images or wav, mp3 and m4a audio can be uploaded",
+            "only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded",
         ),
         (
             {"content_type": "image/gif"},
-            "only png, jpeg and webp images or wav, mp3 and m4a audio can be uploaded",
+            "only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded",
         ),
         ({"duration_s": 600.5}, "audio is longer than 600 s"),
         ({"bytes": 52428801}, None),  # over 50 MB

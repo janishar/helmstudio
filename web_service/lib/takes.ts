@@ -337,7 +337,11 @@ export const UPLOAD_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export const AUDIO_TYPES = ["audio/wav", "audio/mpeg", "audio/mp4"] as const;
 /** A file input's accept for audio: the types and the extensions browsers may not type. */
 export const AUDIO_ACCEPT = [...AUDIO_TYPES, ".wav", ".mp3", ".m4a"].join(",");
+/** API 1.151: the videos a browser may upload (converted to H.264 MP4 when they are not one). */
+export const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
+export const VIDEO_ACCEPT = [...VIDEO_TYPES, ".mp4", ".mov", ".webm", ".m4v"].join(",");
 export const MAX_UPLOAD = 52_428_800;
+export const MAX_VIDEO_UPLOAD = 2_147_483_648;
 export const MAX_AUDIO_S = 600;
 
 /** The upload type of a file: browsers name wav, mp3 and m4a several ways (audio/x-wav, audio/mp3, audio/x-m4a). */
@@ -346,22 +350,45 @@ export function typeOf(f: { type: string; name?: string }): string {
   if (/^audio\/(x-|vnd\.)?wave?$/.test(f.type) || (!f.type && ext === "wav")) return "audio/wav";
   if (/^audio\/(mpeg|mp3|x-mpeg)$/.test(f.type) || (!f.type && ext === "mp3")) return "audio/mpeg";
   if (/^audio\/(x-)?(m4a|mp4)$/.test(f.type) || (!f.type && ext === "m4a")) return "audio/mp4";
+  if (f.type === "video/x-m4v" || (!f.type && (ext === "mp4" || ext === "m4v"))) return "video/mp4";
+  if (!f.type && ext === "mov") return "video/quicktime";
+  if (!f.type && ext === "webm") return "video/webm";
   return f.type;
 }
 export const isAudio = (type: string) => (AUDIO_TYPES as readonly string[]).includes(type);
+export const isVideo = (type: string) => (VIDEO_TYPES as readonly string[]).includes(type);
 
-/** Why a file can't be uploaded (worded like studio_service's 422), or null. `audio` false: images only. The type is
- * the dropped file's; the 50 MB cap is checked on the file that uploads, once optimised (`checkSize`). */
-export function checkFile(f: { type: string; size: number; name?: string }, audio = false) {
+/** Why a file can't be uploaded (worded like studio_service's 422), or null. `audio` false: images only; `video` (API
+ * 1.151) too. The type is the dropped file's; the cap is checked on the file that uploads, once optimised
+ * (`checkSize`). */
+export function checkFile(
+  f: { type: string; size: number; name?: string },
+  audio = false,
+  video = false,
+) {
   const t = typeOf(f);
-  if (!(UPLOAD_TYPES as readonly string[]).includes(t) && !(audio && isAudio(t)))
-    return audio
-      ? "only png, jpeg and webp images or wav, mp3 and m4a audio can be uploaded"
-      : "only png, jpeg and webp images can be uploaded";
+  if (
+    !(UPLOAD_TYPES as readonly string[]).includes(t) &&
+    !(audio && isAudio(t)) &&
+    !(video && isVideo(t))
+  )
+    return video
+      ? "only png, jpeg and webp images, wav, mp3 and m4a audio or mp4, mov and webm video can be uploaded"
+      : audio
+        ? "only png, jpeg and webp images or wav, mp3 and m4a audio can be uploaded"
+        : "only png, jpeg and webp images can be uploaded";
   if (f.size < 1) return "file is empty";
   return null;
 }
-export const checkSize = (b: Blob) => (b.size > MAX_UPLOAD ? "file is larger than 50 MB" : null);
+/** The cap on the file that uploads: 50 MB, a video (API 1.151) 2 GB. */
+export const checkSize = (b: Blob, type = "") =>
+  type === "video/mp4"
+    ? b.size > MAX_VIDEO_UPLOAD
+      ? "file is larger than 2 GB"
+      : null
+    : b.size > MAX_UPLOAD
+      ? "file is larger than 50 MB"
+      : null;
 
 /** A pending upload's state (docs/mock/UploadOptimise.dc.html): optimising (a fraction for audio, none for an
  * image), then uploading; `line` is the tile's mono line ("6000 × 4000", "12.4 → 1.9 MB · WebP", "as is"). */
@@ -473,6 +500,8 @@ const defaultIO: UploadIO = {
 export type UploadOptions = {
   /** audio too (a wav, mp3 or m4a) */
   audio?: boolean;
+  /** API 1.151: video too (mp4, mov, webm; converted to H.264 MP4 when it is not one) */
+  video?: boolean;
   /** a voice clip for cloning (the voice picker's Clone from a clip): never converted, the clone reads the WAV */
   asIs?: boolean;
   /** × on the pending tile: stops the optimising or the PUT (an AbortError) */
@@ -489,9 +518,9 @@ export async function uploadFile(
   file: File,
   onProgress: (p: UploadProgress) => void,
   io: UploadIO = defaultIO,
-  { audio = false, asIs = false, signal, sound }: UploadOptions = {},
+  { audio = false, video = false, asIs = false, signal, sound }: UploadOptions = {},
 ): Promise<Take> {
-  const bad = checkFile(file, audio);
+  const bad = checkFile(file, audio, video);
   if (bad) throw new Error(bad);
   const type = typeOf(file);
   let duration_s: number | undefined;
@@ -506,8 +535,10 @@ export async function uploadFile(
     asIs && isAudio(type)
       ? { blob: file, type, line: type === "audio/wav" ? "voice clip · kept as WAV" : "as is" }
       : await io.optimise(file, type, (s) => onProgress({ step: "optimising", ...s }), signal);
-  const big = checkSize(out.blob);
+  const big = checkSize(out.blob, out.type);
   if (big) throw new Error(big);
+  const v = out.video;
+  if (isVideo(type) && !v) throw new Error("not a valid video file");
   signal?.throwIfAborted();
   const up = await io.create({
     filename: file.name.slice(0, 255) || "upload",
@@ -515,9 +546,26 @@ export async function uploadFile(
     bytes: out.blob.size,
     ...(duration_s !== undefined && { duration_s }),
     ...(sound && isAudio(type) && { sound }),
+    ...(v && {
+      width: v.width,
+      height: v.height,
+      video: {
+        duration_s: v.duration_s,
+        fps: v.fps,
+        frames: v.frames,
+        has_audio: v.has_audio,
+        poster: {
+          content_type: v.poster.type as "image/webp",
+          bytes: v.poster.size,
+          width: v.poster_width,
+          height: v.poster_height,
+        },
+      },
+    }),
   });
   const url = safeUrl(up.upload_url);
-  if (!url) throw new Error("The server gave an unusable upload link.");
+  const posterUrl = v && safeUrl(up.poster_upload_url);
+  if (!url || (v && !posterUrl)) throw new Error("The server gave an unusable upload link.");
   onProgress({ step: "uploading", f: 0, line: out.line });
   await io.put(
     url,
@@ -526,5 +574,6 @@ export async function uploadFile(
     (f) => onProgress({ step: "uploading", f, line: out.line }),
     signal,
   );
+  if (v && posterUrl) await io.put(posterUrl, v.poster, v.poster.type, () => undefined, signal);
   return io.complete(up.take_id);
 }

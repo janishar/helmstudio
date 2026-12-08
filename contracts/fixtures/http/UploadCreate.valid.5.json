@@ -1,0 +1,14 @@
+{
+  "filename": "street.mov",
+  "content_type": "video/mp4",
+  "bytes": 1073741824,
+  "width": 1920,
+  "height": 1080,
+  "video": {
+    "duration_s": 24.0,
+    "fps": 30,
+    "frames": 720,
+    "has_audio": true,
+    "poster": {"content_type": "image/webp", "bytes": 81234, "width": 1920, "height": 1080}
+  }
+}

@@ -83,6 +83,7 @@ import { CodeButtons, CodeMark, codeRows } from "@/components/create/code";
 import type { LucideIcon } from "lucide-react";
 import {
   AUDIO_ACCEPT,
+  VIDEO_ACCEPT,
   UPLOAD_START,
   UPLOAD_TYPES,
   appendPage,
@@ -904,7 +905,12 @@ export function Gallery({
       const sound = CLASSES.includes(filter.kind ?? "")
         ? (filter.kind as S<"SoundClass">)
         : undefined;
-      uploadFile(f, (p) => set({ p }), undefined, { audio: true, signal: stop.signal, sound })
+      uploadFile(f, (p) => set({ p }), undefined, {
+        audio: true,
+        video: true,
+        signal: stop.signal,
+        sound,
+      })
         .then((t) => {
           setUploads((list) => list.filter((x) => x.id !== id));
           if (fits(t, filter) && !query.trim())
@@ -1742,7 +1748,7 @@ export function Gallery({
                 <input
                   ref={fileInput}
                   type="file"
-                  accept={[...UPLOAD_TYPES, AUDIO_ACCEPT].join(",")}
+                  accept={[...UPLOAD_TYPES, AUDIO_ACCEPT, VIDEO_ACCEPT].join(",")}
                   multiple
                   hidden
                   onChange={(e) => {

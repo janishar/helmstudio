@@ -96,6 +96,7 @@ This section owns version numbers; other sections name libraries without them.
 | next-themes, server-only | ^0.4.6, ^0.0.1 |
 | pdfjs-dist (the Assistant reads an attached PDF's text in the browser, loaded only then; plan 63 phase E, alpha.12 row 4) | ^6.5.438 |
 | tone (Tone.js, MIT: the Mixer's live engine, loaded only on the Mixer page in the browser; plan 64 phase 4, alpha.13 row 7) | ^15.1.22 |
+| mediabunny (MPL-2.0: video uploads read, converted to H.264 MP4 over WebCodecs and their poster drawn in the browser, loaded only then; no ffmpeg.wasm; alpha.13 row 3, plan 20 24.5) | ^1.66.5 |
 | three.js (code shots' 3D styles, shipped as a file in the code workspace and every 3D bundle; `code_service/tools/package-lock.json`) | 0.187.0 (exact; a bundle records its version in its manifest) |
 | esbuild (code_service tool set, `/opt/tools`; `code_service/tools/package-lock.json`) | 0.28.2 (exact) |
 

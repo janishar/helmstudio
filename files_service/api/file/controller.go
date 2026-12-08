@@ -49,8 +49,9 @@ var uploadTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/
 // loraKey is the only key shape a LoRA upload may have: u/<owner>/loras/<lora_id>.safetensors.
 var loraKey = regexp.MustCompile(`^u/[0-9a-f-]{36}/loras/[0-9a-f-]{36}\.safetensors$`)
 
-// importVideoKey is the only key shape a video upload may have: an imported take, u/<owner>/imports/<take_id>.mp4.
-var importVideoKey = regexp.MustCompile(`^u/[0-9a-f-]{36}/imports/[0-9a-f-]{36}\.mp4$`)
+// importVideoKey is the only key shape a video upload may have: an imported take, u/<owner>/imports/<take_id>.mp4,
+// or (API 1.151) a video upload, u/<owner>/uploads/<take_id>.mp4.
+var importVideoKey = regexp.MustCompile(`^u/[0-9a-f-]{36}/(imports|uploads)/[0-9a-f-]{36}\.mp4$`)
 
 // audioUploadKey is an audio upload's key (API 1.19; m4a from 1.38): u/<owner>/uploads/<take_id>.wav|.mp3|.m4a, its
 // type by its extension.
@@ -60,7 +61,7 @@ var audioUploadKey = regexp.MustCompile(`^u/[^/]+/uploads/[^/]+\.(wav|mp3|m4a)$`
 var audioTypes = map[string]string{"wav": "audio/wav", "mp3": "audio/mpeg", "m4a": "audio/mp4"}
 
 // uploadLimit is the cap and the allowed content types of a key: a LoRA key takes application/octet-stream up to
-// 2 GiB, an import's video key video/mp4 up to 2 GiB, an audio upload's key its wav, mp3 or m4a type up to 50 MB, any
+// 2 GiB, an import's or (1.151) a video upload's .mp4 key video/mp4 up to 2 GiB, an audio upload's key its wav, mp3 or m4a type up to 50 MB, any
 // other key an image up to 50 MB.
 func uploadLimit(key string) (int64, func(string) bool) {
 	if m := audioUploadKey.FindStringSubmatch(key); m != nil {

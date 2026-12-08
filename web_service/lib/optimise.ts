@@ -2,13 +2,27 @@
 // docs/mock/UploadOptimise.dc.html): before an image or a wav uploads, the browser makes it smaller. Images: scaled to
 // the registry's cap only when over it, then WebP 0.9 (JPEG where WebP can't be made; alpha kept, PNG then); the
 // original when nothing was scaled and the new file is not 10 % smaller. A wav: AAC-LC in an m4a via WebCodecs (the
-// MP4 box is written here: one audio track). Anything the browser can't do uploads as it is.
+// MP4 box is written here: one audio track). Anything the browser can't do uploads as it is. A video (API 1.151): an
+// H.264 MP4 within the caps as it is, anything else converted (Mediabunny over WebCodecs, loaded on use); its facts
+// and poster are read from the file that uploads; one this browser can't convert is refused (CANT_CONVERT).
 import type { S } from "@/lib/api";
 import { mb } from "@/lib/format";
 
 export type Limits = S<"UploadLimits">;
-/** What uploads, its type and the tile's mono line ("12.4 → 1.9 MB · WebP", "as is"). */
-export type Optimised = { blob: Blob; type: string; line: string };
+/** A video upload's facts and poster (UploadCreate width, height, video). */
+export type VideoFacts = {
+  width: number;
+  height: number;
+  duration_s: number;
+  fps: number;
+  frames: number;
+  has_audio: boolean;
+  poster: Blob;
+  poster_width: number;
+  poster_height: number;
+};
+/** What uploads, its type and the tile's mono line ("12.4 → 1.9 MB · WebP", "as is"); a video's facts. */
+export type Optimised = { blob: Blob; type: string; line: string; video?: VideoFacts };
 /** The optimising step's report: a fraction (audio) and a line (an image's size once decoded). */
 export type Step = { f?: number; line?: string };
 
@@ -72,6 +86,11 @@ export async function optimise(
   signal?: AbortSignal,
 ): Promise<Optimised> {
   const asIs = (line = "as is"): Optimised => ({ blob: file, type, line });
+  if (type.startsWith("video/"))
+    return video(file, onStep, signal).catch((e: unknown) => {
+      if (signal?.aborted || (e instanceof Error && e.message === MAX_VIDEO_TEXT)) throw e;
+      throw new Error(CANT_CONVERT);
+    });
   try {
     if (type.startsWith("image/"))
       return (await image(file, type, limits, onStep, signal)) ?? asIs();
@@ -321,4 +340,138 @@ export function muxM4a(frames: Uint8Array[], rate: number, channels: number): Bl
       type: "audio/mp4",
     },
   );
+}
+
+// ---------------------------------------------------------------- video (API 1.151, alpha.13 row 3)
+
+// ponytail: the caps are the backlog's (LTX's largest canvas and rate); serve them in UploadLimits if a family's differ
+export const VIDEO_MAX_SIDE = 1920;
+export const VIDEO_MAX_FPS = 60;
+export const MAX_VIDEO_S = 600;
+export const MAX_VIDEO_TEXT = `video is longer than ${MAX_VIDEO_S} s`;
+export const CANT_CONVERT = "Can't convert this video here. Use MP4 (H.264).";
+
+/** An even number of pixels (H.264 wants even sides). */
+const even = (n: number) => Math.max(2, 2 * Math.round(n / 2));
+
+/** What a video needs (pure): as is when it is an MP4 with H.264 (avc) and AAC or no sound, at most VIDEO_MAX_SIDE a
+ * side and VIDEO_MAX_FPS; else converted, scaled down (even sides) and slowed only where over a cap. */
+export function videoPlan(m: {
+  mp4: boolean;
+  codec: string | null;
+  audio: string | null;
+  width: number;
+  height: number;
+  fps: number;
+}) {
+  const k = Math.min(1, VIDEO_MAX_SIDE / Math.max(m.width, m.height));
+  const fps = m.fps > VIDEO_MAX_FPS ? VIDEO_MAX_FPS : undefined;
+  return {
+    asIs: m.mp4 && m.codec === "avc" && (m.audio === null || m.audio === "aac") && k === 1 && !fps,
+    size: k < 1 ? { width: even(m.width * k), height: even(m.height * k) } : undefined,
+    fps,
+  };
+}
+
+async function video(
+  file: Blob,
+  onStep: (s: Step) => void,
+  signal?: AbortSignal,
+): Promise<Optimised> {
+  const mb = await import("mediabunny");
+  const open = (b: Blob) => new mb.Input({ source: new mb.BlobSource(b), formats: mb.ALL_FORMATS });
+  let input = open(file);
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) throw new Error(CANT_CONVERT);
+    if ((await input.computeDuration()) > MAX_VIDEO_S) throw new Error(MAX_VIDEO_TEXT);
+    const sound = await input.getPrimaryAudioTrack();
+    const width = await track.getDisplayWidth();
+    const height = await track.getDisplayHeight();
+    const p = videoPlan({
+      mp4: (await input.getFormat()) === mb.MP4,
+      codec: await track.getCodec(),
+      audio: sound ? await sound.getCodec() : null,
+      width,
+      height,
+      fps: (await track.computePacketStats(120)).averagePacketRate,
+    });
+    onStep({ line: `${width} × ${height}` });
+    let blob = file;
+    let line = "as is";
+    if (!p.asIs) {
+      // ponytail: the converted file is held in memory (BufferTarget, moov first); a StreamTarget if 2 GB tabs crash
+      const target = new mb.BufferTarget();
+      const output = new mb.Output({
+        format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }),
+        target,
+      });
+      const conv = await mb.Conversion.init({
+        input,
+        output,
+        tracks: "primary",
+        video: {
+          codec: "avc",
+          ...(p.size && { ...p.size, fit: "fill" as const }),
+          ...(p.fps && { frameRate: p.fps }),
+          quality: mb.QUALITY_HIGH,
+        },
+        audio: { codec: "aac" },
+        showWarnings: false,
+      });
+      if (!conv.isValid || conv.discardedTracks.length) throw new Error(CANT_CONVERT);
+      line = p.size ? `${width} × ${height} → ${p.size.width} × ${p.size.height}` : "MP4";
+      conv.onProgress = (f) => onStep({ f, line });
+      const stop = () => void conv.cancel();
+      signal?.addEventListener("abort", stop, { once: true });
+      try {
+        await conv.execute();
+      } finally {
+        signal?.removeEventListener("abort", stop);
+      }
+      signal?.throwIfAborted();
+      if (!target.buffer) throw new Error(CANT_CONVERT);
+      blob = new Blob([target.buffer], { type: "video/mp4" });
+      line = `${sizes(file.size, blob.size)} · ${line}`;
+      input.dispose();
+      input = open(blob);
+    }
+    return { blob, type: "video/mp4", line, video: await videoFacts(mb, input) };
+  } finally {
+    input.dispose();
+  }
+}
+
+type Mediabunny = typeof import("mediabunny");
+
+/** The facts of the file that uploads and its frame 0 as the poster (WebP 0.9, else JPEG). */
+async function videoFacts(
+  mb: Mediabunny,
+  input: InstanceType<Mediabunny["Input"]>,
+): Promise<VideoFacts> {
+  const track = await input.getPrimaryVideoTrack();
+  if (!track) throw new Error(CANT_CONVERT);
+  const stats = await track.computePacketStats();
+  const frame = await new mb.CanvasSink(track).getCanvas(await track.getFirstTimestamp());
+  if (!frame) throw new Error(CANT_CONVERT);
+  const c = frame.canvas;
+  const encode = (type: string): Promise<Blob> =>
+    "convertToBlob" in c
+      ? c.convertToBlob({ type, quality: 0.9 })
+      : new Promise((ok, fail) =>
+          c.toBlob((b) => (b ? ok(b) : fail(new Error(CANT_CONVERT))), type, 0.9),
+        );
+  let poster = await encode("image/webp");
+  if (poster.type !== "image/webp") poster = await encode("image/jpeg");
+  return {
+    width: await track.getDisplayWidth(),
+    height: await track.getDisplayHeight(),
+    duration_s: await input.computeDuration(),
+    fps: stats.averagePacketRate,
+    frames: stats.packetCount,
+    has_audio: !!(await input.getPrimaryAudioTrack()),
+    poster,
+    poster_width: c.width,
+    poster_height: c.height,
+  };
 }

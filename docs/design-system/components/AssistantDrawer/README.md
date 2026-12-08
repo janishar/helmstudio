@@ -48,8 +48,15 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 
 ### Attach any file, 2026-12-08 (alpha.12 row 4; board Assistant 12g; API 1.146)
 
-- The paperclip is "Attach a file" (paste and drop the same): images and audio (wav, mp3, m4a) upload as takes, at most 8; text files (txt, md, csv, json, srt, fountain, any `text/*`) and PDFs are read in the browser and go as text, at most 4 and 60k characters in all. No video.
+- The paperclip is "Attach a file" (paste and drop the same): images and audio (wav, mp3, m4a) upload as takes, at most 8; text files (txt, md, csv, json, srt, fountain, any `text/*`) and PDFs are read in the browser and go as text, at most 4 and 60k characters in all. Video from alpha.13 row 3 (below).
 - Chips `att-chip` in a wrapping row (`att-row` in your message, 4px apart): an image its 36 × 24 picture; audio `i.ico` "♪" and its length ("rain-loop · 0:12"); a file `i.ico` a page icon (lucide FileText 13px) and its size ("script.fountain · 12 KB", a PDF "brief.pdf · 3 pages"). `i.ico`: `s5`, `t1b`, centred. In the box each has × "Remove <name>".
 - A file the message can't take: the chip `att-chip bad` (1px `bad` ring) and one `att-err` line under the chips (11/15, `bad`, `role="alert"`): "No text in this PDF", "Files over 60k characters" (the file that passes the cap and those after it). Send waits until it is removed.
-- Refused on attach (the drawer's error line): "No video", "Attach images, audio, text or PDF", "At most 4 files", "At most 8 images and audio".
+- Refused on attach (the drawer's error line): "Attach images, audio, video, text or PDF", "At most 4 files", "At most 8 images, audio and video" (video from alpha.13 row 3).
 - "This model can't see images" shows only for an attached image.
+
+### Attach a video, 2026-12-08 (alpha.13 row 3; board Assistant 12h; API 1.151)
+
+- mp4, mov or webm (paperclip, paste, drop), up to 10 min and 2 GB; counts with images and audio (at most 8). Not an H.264 MP4: converted in the browser first.
+- Chip: the poster as the 36 × 24 picture (`i.pic.vid`, cover) with a 9px white "▶" centred (text-shadow), then name and length ("street.mp4 · 0:24"); the same in your message.
+- While busy the chip says its step: "clip.mov · Optimising 40%", "· Uploading 48%"; × stops the conversion or the upload.
+- Can't convert: the drawer's error line "Can't convert this video here. Use MP4 (H.264)."; no chip.
