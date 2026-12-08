@@ -23,7 +23,7 @@ import {
   Upload,
   Wand2,
 } from "lucide-react";
-import { key, type Item, type MenuItem } from "@/components/context-menu";
+import { mod, type Item, type MenuItem } from "@/components/context-menu";
 import { deleteCard, done, failed, type Asked, type Outcome } from "@/lib/assistant";
 import { findItem, pick, refusal } from "@/lib/menu-press";
 import { BAND_ICONS } from "@/components/mixer/strips";
@@ -236,7 +236,7 @@ export function addMenu(a: Act): Item[] {
     {
       id: "mix.add.group",
       label: "Group",
-      keys: key("G", "mod"),
+      keys: mod("G"),
       off: count(a.doc, "group") >= 4 ? GROUPS_FULL : undefined,
       onPick: () => a.edit([newBus(a.doc, "group")[1]]),
     },
