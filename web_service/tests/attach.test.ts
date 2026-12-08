@@ -34,6 +34,7 @@ describe("attach", () => {
     expect(attachKind({ type: "audio/x-m4a", name: "rain.m4a" })).toBe("audio");
     expect(attachKind({ type: "", name: "take.wav" })).toBe("audio");
     expect(attachKind({ type: "video/mp4", name: "clip.mp4" })).toBe("video");
+    expect(attachKind({ type: "", name: "street.mov" })).toBe("video"); // API 1.152: attached as a take
     expect(attachKind({ type: "application/pdf", name: "brief" })).toBe("pdf");
     expect(attachKind({ type: "", name: "script.fountain" })).toBe("text");
     expect(attachKind({ type: "text/csv", name: "shots" })).toBe("text");

@@ -215,6 +215,19 @@ describe("checkFile", () => {
       "only png, jpeg and webp images or wav, mp3 and m4a audio can be uploaded",
     );
   });
+  it("takes mp4, mov and webm where video is on (API 1.152); 2 GB on the MP4 that uploads", () => {
+    expect(checkFile({ type: "video/quicktime", size: 1 }, true, true)).toBeNull();
+    expect(checkFile({ type: "", size: 1, name: "clip.MOV" }, true, true)).toBeNull();
+    expect(checkFile({ type: "video/webm", size: 1 }, true, true)).toBeNull();
+    expect(checkFile({ type: "video/x-matroska", size: 1 }, true, true)).toMatch(
+      /mp4, mov and webm/,
+    );
+    expect(checkSize({ size: 2_147_483_648 } as Blob, "video/mp4")).toBeNull();
+    expect(checkSize({ size: 2_147_483_649 } as Blob, "video/mp4")).toBe(
+      "file is larger than 2 GB",
+    );
+    expect(checkSize({ size: 52_428_801 } as Blob, "video/mp4")).toBeNull();
+  });
 });
 
 describe("uploadFile", () => {
@@ -344,6 +357,63 @@ describe("uploadFile", () => {
       "not a valid wav file",
     );
     expect(long.create).not.toHaveBeenCalled();
+  });
+
+  it("sends a video's facts and poster and PUTs the poster first to its own link (API 1.152)", async () => {
+    const poster = new Blob(["poster"], { type: "image/webp" });
+    const mp4 = new Blob(["mp4 bytes"], { type: "video/mp4" });
+    const x = io({
+      create: vi.fn(async (b) => ({
+        take_id: "u1",
+        upload_url: "/files/u/o/uploads/u1.mp4?exp=1&bytes=9&ct=video%2Fmp4&sig=s",
+        poster_upload_url: "/files/u/o/uploads/u1.poster.webp?exp=1&bytes=6&ct=image%2Fwebp&sig=p",
+        content_type: b.content_type,
+        bytes: b.bytes,
+        expires_at: "2026-11-14T10:15:00Z",
+      })),
+      optimise: vi.fn(async () => ({
+        blob: mp4,
+        type: "video/mp4",
+        line: "as is",
+        video: {
+          width: 1920,
+          height: 1080,
+          duration_s: 2,
+          fps: 24,
+          frames: 48,
+          has_audio: true,
+          poster,
+          poster_width: 1920,
+          poster_height: 1080,
+        },
+      })),
+    });
+    const clip = new File(["mov"], "street.mov", { type: "video/quicktime" });
+    await uploadFile(clip, () => {}, x, { audio: true, video: true });
+    expect(x.duration).not.toHaveBeenCalled();
+    expect(x.create).toHaveBeenCalledWith({
+      filename: "street.mov",
+      content_type: "video/mp4",
+      bytes: 9,
+      width: 1920,
+      height: 1080,
+      video: {
+        duration_s: 2,
+        fps: 24,
+        frames: 48,
+        has_audio: true,
+        poster: { content_type: "image/webp", bytes: 6, width: 1920, height: 1080 },
+      },
+    });
+    expect(vi.mocked(x.put).mock.calls.map((c) => [c[0], c[2]])).toEqual([
+      ["/files/u/o/uploads/u1.poster.webp?exp=1&bytes=6&ct=image%2Fwebp&sig=p", "image/webp"],
+      ["/files/u/o/uploads/u1.mp4?exp=1&bytes=9&ct=video%2Fmp4&sig=s", "video/mp4"],
+    ]);
+    expect(x.complete).toHaveBeenCalledWith("u1");
+    // video off (Create's references): refused before anything runs
+    const y = io();
+    await expect(uploadFile(clip, () => {}, y)).rejects.toThrow(/only png/);
+    expect(y.optimise).not.toHaveBeenCalled();
   });
 
   it("refuses a wrong type before calling the API", async () => {

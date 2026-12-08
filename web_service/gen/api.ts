@@ -1399,9 +1399,14 @@ export interface paths {
          *     key `u/<caller>/uploads/<take_id>.<png|jpg|webp|wav|mp3|m4a>`, valid 15 minutes (`PUT /files/{path}`): `image/png`,
          *     `image/jpeg`, `image/webp` and, from 1.19, `audio/wav` and `audio/mpeg`, from 1.38 `audio/mp4` (an m4a; an
          *     audio take; `duration_s` required, at most 600 s), at most 50 MB (52428800 bytes). 422 for any other type or
-         *     size ("only png, jpeg and webp images or wav, mp3 and m4a audio can be uploaded", "file is larger than 50 MB",
+         *     size ("only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded", "file is larger than 50 MB",
          *     "audio is longer than 600 s"). A pending upload not completed within an hour is discarded. From 1.38 the web
          *     optimises a file before this call (contracts/README.md, Optimised uploads): `bytes` is the file it uploads.
+         *     From 1.152 `video/mp4` (a video take, alpha.13 row 3): `width`, `height` and `video` (its length at most 600 s,
+         *     fps, frames, sound and poster) required, at most 2 GB (2147483648 bytes); the key is
+         *     `u/<caller>/uploads/<take_id>.mp4` and `poster_upload_url` signs its poster
+         *     (`u/<caller>/uploads/<take_id>.poster.<png|jpg|webp>`). 422 "file is larger than 2 GB", "video is longer than
+         *     600 s", "a video needs width, height and video".
          */
         post: operations["studioCreateUpload"];
         delete?: never;
@@ -1452,7 +1457,9 @@ export interface paths {
          *     "image is larger than 50 MP"; from 1.19 audio: the header must be RIFF/WAVE, or an ID3v2 tag or MPEG audio frame
          *     sync, from 1.38 an `ftyp` box whose major or a compatible brand is `M4A `, else "not a valid wav file" / "not
          *     a valid mp3 file" / "not a valid m4a file"; the take is `kind: audio`, `width` / `height` null,
-         *     `audio.duration_s` as declared): the
+         *     `audio.duration_s` as declared; from 1.152 a video: its poster as an image, then the MP4's `moov` box must
+         *     hold an H.264 video track of at most 600 s, else "not an MP4 file" / "not an H.264 MP4" / "video is longer
+         *     than 600 s", and the take gets the file's size, duration, fps, frames and sound, not the declared ones): the
          *     upload is discarded and its take_id is 404 from then on. Calling it again after success answers the same take.
          */
         post: operations["studioCompleteUpload"];
@@ -7443,16 +7450,35 @@ export interface components {
             /** @description the file's name; only its base name (without extension) is kept, as the title */
             filename: string;
             /**
-             * @description from 1.19 also WAV and MP3 (an audio take), from 1.38 m4a (AAC in MP4)
+             * @description from 1.19 also WAV and MP3 (an audio take), from 1.38 m4a (AAC in MP4), from 1.152 MP4 (a video take)
              * @enum {string}
              */
-            content_type: "image/png" | "image/jpeg" | "image/webp" | "audio/wav" | "audio/mpeg" | "audio/mp4";
+            content_type: "image/png" | "image/jpeg" | "image/webp" | "audio/wav" | "audio/mpeg" | "audio/mp4" | "video/mp4";
+            /** @description at most 52428800 (50 MB); a video at most 2 GB (from 1.152) */
             bytes: number;
+            /** @description from 1.152, a video only (required then): its upright width */
+            width?: number;
+            /** @description from 1.152, a video only (required then) */
+            height?: number;
+            /** @description from 1.152, a video only (required then): its facts as the browser (or helm, with ffprobe) read them and its poster (frame 0); complete stores the facts read from the file's moov box instead */
+            video?: {
+                duration_s: number;
+                fps: number;
+                frames: number;
+                has_audio: boolean;
+                poster: {
+                    /** @enum {string} */
+                    content_type: "image/png" | "image/jpeg" | "image/webp";
+                    bytes: number;
+                    width: number;
+                    height: number;
+                };
+            };
             /** @description audio only (required): its length as the browser decoded it; studio records it, the runner reads the file itself */
             duration_s?: number;
             /** @description from 1.79, audio only (with an image it is 422 `only audio has a sound class`): the class of the Create tab or Gallery filter it comes from; absent = voice */
             sound?: components["schemas"]["SoundClass"];
-        };
+        } & (unknown & unknown);
         /** @description API 1.38 (contracts/README.md, Optimised uploads): what the web optimises an upload to */
         UploadLimits: {
             /** @description the largest `max` of a `width` or `height` param on any node schema with a `Canvas` output (8192 with MiniMax H3 Image, 4096 with Qwen Image alone); 16384 (the upload cap) when no runner publishes one */
@@ -7473,6 +7499,8 @@ export interface components {
             bytes: number;
             /** Format: date-time */
             expires_at: string;
+            /** @description from 1.152, a video only: the poster's signed single-use PUT link (its declared type and bytes) */
+            poster_upload_url?: string;
         };
         /**
          * @description shared: a file on the GPU hosts (registry `<host>.<env>.loras`), usable by everyone; mine: the caller's own upload
