@@ -9621,6 +9621,169 @@
         }
       },
       "card": "delete"
+    },
+    "render_mix": {
+      "description": "Render a mix: mix (as mixed), master (through the master: reference match, loudness target, limiters), or stems (a ZIP of each track). Takes a minute or so; answers the job (a mix or master lands in the Gallery as a music take).",
+      "mcp_description": "Render a mix: mix (as mixed), master (reference match, loudness target, limiters) or stems (a ZIP of each track). With out, waits for it and saves the WAV (or the ZIP) there; else answers the job.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/mixer/mixes/{mix_id}/render",
+        "GET /v1/studio/mixer/mixes/{mix_id}",
+        "GET /v1/studio/media-jobs/{job_id}"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mix_id",
+          "mode"
+        ],
+        "properties": {
+          "mix_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the mix (list_mixes)"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "mix",
+              "master",
+              "stems"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "absent: the current one"
+          },
+          "lufs": {
+            "type": "number",
+            "enum": [
+              -14,
+              -16,
+              -9
+            ],
+            "description": "master only: the target (absent: the master's)"
+          },
+          "out": {
+            "type": "string",
+            "minLength": 1,
+            "description": "mcp only: a local path to save the WAV or ZIP to (waits for the job)"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "job"
+        ],
+        "properties": {
+          "job": {
+            "$ref": "../openapi.yaml#/components/schemas/MediaJob"
+          },
+          "saved": {
+            "type": "string",
+            "description": "mcp with out: the file written"
+          }
+        }
+      }
+    },
+    "send_mix_to_timeline": {
+      "description": "Send a mix to the Timeline: each track rendered through its strip as a stem take, then a new sequence with each stem on its own audio track (at most 8 tracks). Answers the job; the sequence comes when it finishes (its timeline_id).",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/mixer/mixes/{mix_id}/render",
+        "GET /v1/studio/mixer/mixes/{mix_id}"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mix_id"
+        ],
+        "properties": {
+          "mix_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the mix (list_mixes)"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "absent: the current one"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "the sequence's name; absent: the mix's"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "job"
+        ],
+        "properties": {
+          "job": {
+            "$ref": "../openapi.yaml#/components/schemas/MediaJob"
+          }
+        }
+      },
+      "mcp_description": "Send a mix to the Timeline: each track rendered through its strip as a stem take, then a new sequence with each stem on its own audio track (at most 8 tracks). No card over MCP; answers the job, the sequence comes when it finishes."
+    },
+    "mix_frame": {
+      "description": "Look at a mix at a time: the section, each track's clip there (the second into its take), its level, pan and sends, and the loudness estimated from each take's measured loudness (no effects); the master's estimate and target.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": true,
+      "roles": [],
+      "routes": [
+        "GET /v1/studio/mixer/mixes/{mix_id}/frame"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mix_id",
+          "at"
+        ],
+        "properties": {
+          "mix_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the mix (list_mixes)"
+          },
+          "at": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3600,
+            "description": "mix seconds"
+          }
+        }
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/MixFrame"
+      }
     }
   }
 }

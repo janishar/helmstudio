@@ -4290,6 +4290,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/mixer/mixes/{mix_id}/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.149: render the mix (mix, master, stems or send) as a media job of kind `mix`
+         * @description The current revision rendered offline by ffmpeg (contracts/README.md, Mixer: render): `mix` the tracks and the
+         *     master fader as an audio take (source `mix`, sound music); `master` with the master's reference match, loudness
+         *     target (`lufs`, else the master's, else the reference's) and limiters; `stems` each unmuted track alone as a WAV
+         *     in one ZIP (`MediaJob.url` once it succeeded); `send` the stems as audio takes, then a new sequence with each on
+         *     its own audio track (`MediaJob.timeline_id` once it succeeded; at most 8 tracks). 202 the job (GET
+         *     /v1/studio/media-jobs/{job_id}). 409 when `revision` is not the current one, no live host can run it, or the
+         *     open media jobs limit; 422 when nothing plays, the reference take is gone, a take is not ready, or a send has
+         *     more than 8 tracks.
+         */
+        post: operations["studioRenderMix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/mixer/mixes/{mix_id}/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** From 1.149: the mix at a time: each track's clip, level, pan and sends, the loudness estimated from the takes' measured loudness */
+        get: operations["studioMixFrame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files/{path}": {
         parameters: {
             query?: never;
@@ -6474,10 +6518,10 @@ export interface components {
          */
         SoundClass: "music" | "sound" | "voice";
         /**
-         * @description create: an output of a Create run; upload: a file the user uploaded; pipeline: an output of a batch run (every batch runs on the pipeline engine, plan 9.1); import (from 1.16): an item of the old helmstudio gallery, brought in by `helm import` (`legacy`); export (from 1.17): a sequence's export (`export`); frame (from 1.17): a video take's first or last frame (`frame_of`); tool (from 1.70): made by a plugin tool from takes of yours (`tool`, `parents` = those takes; contracts/README.md, Plugins: takes); bake (from 1.82): a short clip a Magic send baked (a fade, a wipe, a lane fade or a shot's effects; `parents` = the takes it read; contracts/README.md, Magic: Send to Timeline)
+         * @description create: an output of a Create run; upload: a file the user uploaded; pipeline: an output of a batch run (every batch runs on the pipeline engine, plan 9.1); import (from 1.16): an item of the old helmstudio gallery, brought in by `helm import` (`legacy`); export (from 1.17): a sequence's export (`export`); frame (from 1.17): a video take's first or last frame (`frame_of`); tool (from 1.70): made by a plugin tool from takes of yours (`tool`, `parents` = those takes; contracts/README.md, Plugins: takes); bake (from 1.82): a short clip a Magic send baked (a fade, a wipe, a lane fade or a shot's effects; `parents` = the takes it read; contracts/README.md, Magic: Send to Timeline); mix (from 1.149): a mix's render or a stem its send made (`parents` = the takes it read; contracts/README.md, Mixer: render)
          * @enum {string}
          */
-        TakeSource: "create" | "upload" | "pipeline" | "import" | "export" | "frame" | "tool" | "bake";
+        TakeSource: "create" | "upload" | "pipeline" | "import" | "export" | "frame" | "tool" | "bake" | "mix";
         /**
          * @description One item of the caller's gallery: a run output or an upload, pointing at an immutable object (its key is never
          *     shown). `title` starts as the first line of the prompt (at most 80 characters; the workflow title when the
@@ -10681,10 +10725,10 @@ export interface components {
             }[];
         };
         /**
-         * @description from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send's baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline); from 1.131 audio: an audio take converted for a download (POST /v1/studio/takes/{take_id}/file)
+         * @description from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send's baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline); from 1.131 audio: an audio take converted for a download (POST /v1/studio/takes/{take_id}/file); from 1.149 mix: a mix's render (POST /v1/studio/mixer/mixes/{mix_id}/render)
          * @enum {string}
          */
-        MediaJobKind: "export" | "frame" | "mux" | "bake" | "audio";
+        MediaJobKind: "export" | "frame" | "mux" | "bake" | "audio" | "mix";
         /** @enum {string} */
         MediaJobStatus: "queued" | "running" | "succeeded" | "failed" | "cancelled";
         MediaJob: {
@@ -10696,11 +10740,18 @@ export interface components {
             env: string;
             /**
              * Format: uuid
-             * @description export: the sequence
+             * @description export: the sequence; from 1.149 a mix's send: the sequence it made, once it succeeded
              */
             timeline_id: string | null;
-            /** @description export: the revision exported */
+            /** @description export: the revision exported; from 1.149 mix: the mix revision rendered */
             revision: number | null;
+            /**
+             * Format: uuid
+             * @description from 1.149, mix only (absent otherwise): the mix
+             */
+            mix_id?: string;
+            /** @description from 1.149, a mix's stems once it succeeded (absent otherwise): stems.zip, signed */
+            url?: string;
             /**
              * Format: uuid
              * @description frame: the video take; from 1.79 mux: the audio take; from 1.131 audio: the audio take it converts
@@ -10734,10 +10785,10 @@ export interface components {
                 }[];
             };
             /**
-             * @description export: what was planned (copy = picture stream copy); once it ended, what the runner did (copy can fall back to conform)
+             * @description export: what was planned (copy = picture stream copy); once it ended, what the runner did (copy can fall back to conform); from 1.149 mix: its MixRender mode
              * @enum {string|null}
              */
-            mode: "copy" | "conform" | null;
+            mode: "copy" | "conform" | "mix" | "master" | "stems" | "send" | null;
             /** @description export: why the runner fell back to conform (a probe disagreed with the plan); null otherwise */
             reason?: string | null;
             /** @description export: frames written of the sequence's frames (a succeeded export: all of them); null before the first progress and for frame jobs */
@@ -10747,7 +10798,7 @@ export interface components {
             } | null;
             /**
              * Format: uuid
-             * @description succeeded: the take it made (an export: a video take, source export; a frame: an image take, source frame; from 1.79 a mux: a video take, source create, `parents` the video and the audio take; from 1.82 a bake: a video take, source bake, `parents` the takes it read)
+             * @description succeeded: the take it made (from 1.149 a mix or master: an audio take, source mix, `parents` the takes it read; an export: a video take, source export; a frame: an image take, source frame; from 1.79 a mux: a video take, source create, `parents` the video and the audio take; from 1.82 a bake: a video take, source bake, `parents` the takes it read)
              */
             take_id: string | null;
             failure: {
@@ -11825,6 +11876,54 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        /** @description from 1.149: what to render (contracts/README.md, Mixer: render) */
+        MixRender: {
+            /** @description the mix's current revision */
+            revision: number;
+            /**
+             * @description mix: as mixed; master: through the master; stems: a ZIP of each track; send: a new sequence of the stems
+             * @enum {string}
+             */
+            mode: "mix" | "master" | "stems" | "send";
+            /** @description master only: the target (absent: the master's, else the reference's when it matches) */
+            lufs?: components["schemas"]["MixLUFS"];
+            /** @description send only: the sequence's name (absent: <mix>) */
+            name?: string;
+        };
+        /** @description from 1.149: the mix at a time; loudness is an estimate: a take's measured integrated loudness (Take facts) plus its level, no effects or pan law */
+        MixFrame: {
+            at_s: number;
+            /** @description the section playing */
+            section: string | null;
+            tracks: components["schemas"]["MixFrameTrack"][];
+            master: {
+                gain_db: components["schemas"]["MixGain"];
+                /** @description the audible tracks' loudness summed with the master fader; null when none is measured */
+                lufs: number | null;
+                target: components["schemas"]["MixLUFS"] | null;
+            };
+        };
+        MixFrameTrack: {
+            track: components["schemas"]["MixId"];
+            name: string;
+            /** @description not muted, and soloed when any track is */
+            audible: boolean;
+            /** @description the clip playing; null: none */
+            clip: components["schemas"]["MixId"] | null;
+            /** Format: uuid */
+            take_id: string | null;
+            /** @description seconds into the take */
+            offset_s: number | null;
+            /** @description fader or volume lane, clip gain and fades (-60 floor); null when no clip plays */
+            level_db: number | null;
+            pan: number;
+            /** @description the reverb send (or its lane); null: no reverb on */
+            reverb_db: number | null;
+            /** @description the delay's mix % (or its lane); null: no delay on */
+            delay_mix: number | null;
+            /** @description the take's measured loudness plus level_db; null: not measured or nothing plays */
+            lufs: number | null;
         };
         MixSummary: {
             /** Format: uuid */
@@ -14549,7 +14648,7 @@ export interface operations {
                 /** @description a take kind, or from 1.79 a sound class: audio takes of that class (`Take.sound`; contracts/README.md, Music and sound) */
                 kind?: "image" | "video" | "audio" | "music" | "sound" | "voice";
                 /** @description a TakeSource; from 1.126 `magic` (a filter only, no take has it): the takes of a Magic board's runs and its baked clips (`bake`), and `create` leaves those runs' takes out (contracts/README.md, Places) */
-                source?: "create" | "upload" | "pipeline" | "import" | "export" | "frame" | "tool" | "bake" | "magic";
+                source?: "create" | "upload" | "pipeline" | "import" | "export" | "frame" | "tool" | "bake" | "mix" | "magic";
                 /** @description true = only starred, false = only unstarred */
                 starred?: boolean;
                 /** @description from 1.126: only the takes of this place (`Take.place.id`: a Create project, a Magic board or a batch); unknown or another user's matches nothing (contracts/README.md, Places) */
@@ -19556,6 +19655,68 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioRenderMix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.148: a mix's UUID (another user's or malformed = 404) */
+                mix_id: components["parameters"]["MixId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MixRender"];
+            };
+        };
+        responses: {
+            /** @description the job */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioMixFrame: {
+        parameters: {
+            query: {
+                /** @description mix seconds */
+                at: number;
+            };
+            header?: never;
+            path: {
+                /** @description from 1.148: a mix's UUID (another user's or malformed = 404) */
+                mix_id: components["parameters"]["MixId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the mix at that time */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MixFrame"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
             503: components["responses"]["Unavailable"];
         };
