@@ -197,3 +197,4 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
    A new take kind not picked.
 5. Detail chip: **Exact (0) / Loose (0.6), Exact by default** (owner, 2026-12-08: "Exact / Loose").
 6. Menu place: **top level "To SVG…" after Upscale…** (owner, 2026-12-08: "Top, after Upscale").
+7. Own tool: **none; `run_workflow` covers it** in the Assistant and helm mcp (owner, 2026-12-08: "Reuse run_workflow").
