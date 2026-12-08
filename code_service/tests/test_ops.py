@@ -124,6 +124,16 @@ async def test_open_write_read_pack_drop(ws, tmp_path):
     assert await ws.handle(req("drop", run)) == {"dropped": False}
 
 
+async def test_an_svg_input_lands_as_svg(ws):
+    """Plan 65 phase 5: an SVG take's copy (…/in/<name>.svg) is inputs/<name>.svg, helm.json's path says so."""
+    run = str(uuid.uuid4())
+    key = f"u/{OWNER}/code/{run}/in/logo.svg"
+    got = await open_run(ws, run, inputs=[{"name": "logo", "take_id": str(uuid.uuid4()), "key": key, "kind": "image"}])
+    assert "inputs/logo.svg" in {f["path"] for f in got["files"]}
+    helm = json.loads((await ws.handle(req("read", run, path="helm.json")))["text"])
+    assert helm["inputs"] == {"logo": "inputs/logo.svg"}
+
+
 async def test_an_unknown_style_is_refused(ws):
     with pytest.raises(Refused, match="No style"):
         await ws.handle(req("open", str(uuid.uuid4()), style=STYLE | {"version": "9.9.9"}, helm=HELM))

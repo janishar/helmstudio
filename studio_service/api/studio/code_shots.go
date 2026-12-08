@@ -771,7 +771,7 @@ func codeSession(ctx context.Context, tx pgx.Tx, ownerID string, asked *string) 
 }
 
 // copyCodeInputs copies each input take (the caller's, ready, of the kind the style's input accepts) to
-// u/<owner>/code/<run>/in/<name><ext>.
+// u/<owner>/code/<run>/in/<name><ext> (an SVG take: its .svg).
 func (s *Service) copyCodeInputs(ctx context.Context, tx pgx.Tx, ownerID, runID string, st codeStyle, takes map[string]string) ([]message.CodeInput, error) {
 	out := []message.CodeInput{}
 	for _, name := range slices.Sorted(maps.Keys(takes)) {
@@ -784,9 +784,10 @@ func (s *Service) copyCodeInputs(ctx context.Context, tx pgx.Tx, ownerID, runID 
 		if !utility.IsUUID(id) {
 			return nil, network.NewUnprocessableError("inputs: "+name+": no such take", nil)
 		}
+		// plan 65 phase 5: an SVG take's .svg, not its poster (the page inlines it; helm.json's path ends .svg)
 		var kind, key string
-		err := tx.QueryRow(ctx, `SELECT kind, key FROM takes WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL
-			AND ready`, id, ownerID).Scan(&kind, &key)
+		err := tx.QueryRow(ctx, `SELECT kind, COALESCE(svg->>'key', key) FROM takes WHERE id = $1 AND owner_id = $2
+			AND deleted_at IS NULL AND ready`, id, ownerID).Scan(&kind, &key)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, network.NewUnprocessableError("inputs: "+name+": no such take", nil)
 		} else if err != nil {

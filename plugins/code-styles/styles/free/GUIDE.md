@@ -60,6 +60,9 @@ Yours to choose, one look for the whole shot:
 
 - Inputs: `under` (a video), `image1`, `image2`, `image3` (pictures: logos, photos, a map). Use only those given:
   a picture is shown or restyled as itself, never drawn again beside itself.
+- An SVG input (a take made by Image → SVG) is `inputs/<name>.svg`. To move its parts, fetch its text in `setup()`
+  and inline it (DOMParser): draw strokes on with `stroke-dasharray` and `stroke-dashoffset`, cut with a `clipPath`,
+  morph between two paths with the same point count, recolour by `fill`. Else draw it as a picture, like any input.
 - Texts: `title` and `lines` (one row each). The starter is only a start: it shows them one after another, the
   length split evenly. With many lines, group them (several on screen at once) so each stays long enough to read
   twice; keep every one of them on screen somewhere.
