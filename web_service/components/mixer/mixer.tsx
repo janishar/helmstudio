@@ -487,7 +487,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
       const sc = ph.current?.parentElement;
       // the playhead hides once it reaches the track names (owner, 2026-12-09: "i want red line to not show
       // once it goes behind the track names")
-      if (sc) ph.current?.classList.toggle("phu", l.time * f.pps - sc.scrollLeft < 2);
+      if (sc) ph.current?.classList.toggle("phu", l.time * f.pps - sc.scrollLeft < -1);
       if (e.isPlaying && sc) {
         const x = HEAD + l.time * f.pps - sc.scrollLeft;
         if (x < HEAD || x > sc.clientWidth - 2)
