@@ -41,3 +41,9 @@ Owner, 2026-12-08: "make setting righ pannel with come on extra config as dialog
 - The dialog's accessible name is the editor's ("Model setup", "Auto mode editor", "Context editor", "Job editor"); its title the card's ("Model", "Auto mode", "Context", "Default model", "Session names" with its (i)). The body has no second title; its `sec` drops the panel padding.
 - The editor keeps its fields, validation and its own Cancel and Save at its foot. Escape, × or the backdrop closes it, dropping what was not saved; focus moves to its first field and back to Edit on close.
 - Panels that are always shown (Providers' editor, Plugins' detail, API keys' New key) do not come and go, so they stay.
+
+### Width, Assistant page and Plugins rows, 2026-12-08 (alpha.12 rows 28, 31)
+
+- Settings pages are at most 960px wide (owner: "make max width it streach to whole width which does not look good").
+- The Assistant page's cards go one column when narrowed (`@container` 640px); the cache bars are flexible (owner: "ui").
+- Plugins rows (owner: "clutered", "looks very basic now"): the kind's glyph alone, 18px in the kind's colour, top-aligned by the title (skill `#b9a3ff` BookOpen, model provider `#ff9a6e` Bot, assistant tools `#7fd8a8` Wrench, code styles `#8cc4ff` Code2); then the name, kind tag and status on one line; one truncated line of the plugin's description. Version, source and Address are in its details panel.

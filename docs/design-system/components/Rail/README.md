@@ -17,7 +17,7 @@ Approved 2026-12-08; wins over the lines above where they differ.
 
 - Items: Create, Magic, Gallery, Timeline, Pipelines, Models, Assistant, then the **Settings** gear (`/settings`). Hub and System leave the rail; their pages live in Settings (RedesignHubSystem S1). No Hub or System tile tokens.
 - Current page: an `s3` pill behind the item (`aria-current="page"`), label `t1` 600.
-- The Assistant open: a 1.5px `ln` ring on its item (`dock open`).
+- The Assistant open: its tile glows (`dock open`; 2026-12-08, below).
 - Pipelines carries a badge (`a1`, `on1`, 11px) with its queued and running batches; nothing else has a badge.
 - The waiting dot is `warn`. Dock labels are 11px.
 - No rail tint per theme (open point 7 (a)).
@@ -27,3 +27,5 @@ Approved 2026-12-08; wins over the lines above where they differ.
 Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
 
 - Pipelines' badge refreshes every 20s. The Settings gear is a plain link to `/settings` (P1's interim admin menu is gone).
+
+- 2026-12-08 (owner: "in placew the border makes it glow border makes the text overlap"; alpha.12 row 30): the Assistant while open: its tile glows (`drop-shadow` `a1` 55%), no ring over the label. Replaces the `dock open` ring above.

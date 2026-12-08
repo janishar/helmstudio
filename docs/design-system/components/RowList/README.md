@@ -8,3 +8,5 @@ Settings' and Models' row lists (plan 62, RedesignHubSystem S4, ModelsSystem M3,
 - Used by Providers, Plugins, LoRAs (Yours · Shared with counts; uploads in progress above), a model's variants and its Add-ons (dashed rows). Empty: EmptyState.
 
 The consumer provides the rows and each row's menu.
+
+- 2026-12-08: Plugins rows lead with the kind's glyph alone, name, kind tag and status on one line, a one-line description under it (SettingsSection).

@@ -9,3 +9,5 @@ The one Settings page's own nav (plan 62, RedesignHubSystem S1; `SettingsNav` in
 - Under 768px it is a sideways bar.
 
 The consumer provides the current tab.
+
+- 2026-12-08 (owner: "left panel redesign with icons on the left side"; alpha.12 row 28): a 15px lucide icon before each section, the current one in `a1`: Account CircleUser, Appearance Palette, Memory Brain, Assistant Bot, In pipelines Workflow, Providers Cloud, Plugins Plug, Users Users, Hosts Server, API keys KeyRound. The panel sits 14px clear of the rail (owner: "setting left pannel colides the menus"); it scrolls on its own, not the page (owner: "scroll the left pannel rather the whole screen"; row 31).

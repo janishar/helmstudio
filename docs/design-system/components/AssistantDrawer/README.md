@@ -39,3 +39,9 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 - **Memory** (G8): kinds as `.seg` tabs with counts (Chats reads Summaries); shimmer while reading; "Memory didn't load" with Retry; Nothing yet; edit in place with Cancel and Save; Only you and Clear all in the foot (Goes Likes, projects, summaries · Stays Chats · Can't be undone).
 - **@ picker** (G10): No match; keys ↑↓ ↵.
 - Errors: a provider's in one line ("deepseek busy") with Retry and Details on their own row; "Broken answer"; limits as the NoticeBar.
+
+### Floating height, 2026-12-08
+
+- Height drags at the floating drawer's bottom edge (`.ast-rz`), at least 320px, kept in this browser (owner: "make assistant resizable height"; alpha.12 row 24).
+- Float / Dock: the Magic player has the same pair, Float on the docked player, Dock on the floating one (PictureInPicture2), remembered in this browser; it floats while the side panel stays open (owner: "give floating screen option even the menu is not closed"; alpha.12 row 27).
+- Memory tabs: flat (no bevel inside `.ast`), centred, 6px above the rows (owner: "better margin"; alpha.12 row 32).

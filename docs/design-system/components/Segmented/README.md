@@ -16,3 +16,5 @@ The consumer provides the labels (one or two words each) and which is picked.
 ## Redesign (plan 62)
 
 Seg is this component's name in the plan; it keys on `aria-selected` as well as `aria-pressed`.
+
+- 2026-12-08 (owner, alpha.12 row 32): the Assistant's Memory tabs are flat inside `.ast` (no bevel), centred, 6px above the rows.
