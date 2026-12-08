@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import {
   ArrowRight,
   ChevronDown,
+  ChevronRight,
   Copy,
   Film,
   MonitorPlay,
@@ -47,6 +48,7 @@ import {
   type Settings,
 } from "@/lib/export-settings";
 import { presetNames } from "@/lib/studio";
+import { safeUrl } from "@/lib/format";
 import { shotName } from "@/components/timeline/lanes";
 import { RATES, shortTime, timecode } from "@/lib/timeline";
 
@@ -239,12 +241,25 @@ function SequenceList({
               aria-current={t.id === current?.id}
               onClick={() => pick(t)}
               onContextMenu={(e) => openMenu(e, rowMenu(t))}
-              className={`flex min-w-0 grow flex-col items-start rounded-field px-3 py-1.5 text-left text-[13px] hover:bg-s3 aria-current:bg-s4 aria-current:font-semibold ${search.rows[search.active] === t ? "sf-on" : ""}`}
+              className={`flex min-w-0 grow items-center gap-2.5 rounded-field px-3 py-1.5 text-left text-[13px] hover:bg-s3 aria-current:bg-s4 aria-current:font-semibold ${search.rows[search.active] === t ? "sf-on" : ""}`}
             >
-              <span className="max-w-full truncate">
-                <Marked text={t.name} q={search.q} />
+              {/* plan 63 TD2: the first clip's picture */}
+              {safeUrl(t.thumb_url) ? (
+                <img
+                  src={safeUrl(t.thumb_url)}
+                  alt=""
+                  loading="lazy"
+                  className="h-[27px] w-12 shrink-0 rounded-[4px] object-cover"
+                />
+              ) : (
+                <span className="h-[27px] w-12 shrink-0 rounded-[4px] bg-s4" aria-hidden />
+              )}
+              <span className="flex min-w-0 flex-col items-start">
+                <span className="max-w-full truncate">
+                  <Marked text={t.name} q={search.q} />
+                </span>
+                <span className="mono text-[12px] font-normal text-t2">{seqMeta(t)}</span>
               </span>
-              <span className="mono text-[12px] font-normal text-t2">{seqMeta(t)}</span>
             </button>
             <button
               type="button"
@@ -742,10 +757,9 @@ function Chip({
         className: "sc",
         body: (
           <>
-            <span className="v">
-              <span className="l">{label}</span> <b>{value}</b>
-            </span>
-            <ChevronDown size={14} aria-hidden />
+            {/* plan 63 TD1: label left, value right */}
+            <span className="l shrink-0">{label}</span> <b>{value}</b>
+            <ChevronRight size={14} aria-hidden />
           </>
         ),
       }}

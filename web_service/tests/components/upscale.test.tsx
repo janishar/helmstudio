@@ -129,6 +129,9 @@ describe("UpscaleDialog", () => {
     );
     expect(screen.getByRole("button", { name: "1080p" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("Fits")).toBeTruthy();
+    // its peak against the budget as a bar: 33 of 60 GB
+    const bar = document.querySelector<HTMLElement>(".upm .upbar i")!;
+    expect([bar.style.width, bar.parentElement!.className]).toEqual(["55%", "upbar "]);
     expect(screen.getByRole("link", { name: /Models/ })).toBeTruthy();
     expect(screen.getByText(/after Shot 2/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^Tiles/ }));
@@ -159,6 +162,9 @@ describe("UpscaleDialog", () => {
     render(<UpscaleDialog take={src} onClose={() => {}} onMade={() => {}} />);
     await screen.findByText("Needs 42 GB · has 24");
     expect(screen.getAllByText("Too big")).toHaveLength(1);
+    // past the budget: a full red bar
+    const over = document.querySelector<HTMLElement>(".upbar.over i")!;
+    expect(over.style.width).toBe("100%");
     expect((screen.getByRole("button", { name: "Upscale" }) as HTMLButtonElement).disabled).toBe(
       true,
     );

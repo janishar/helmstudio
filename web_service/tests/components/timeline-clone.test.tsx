@@ -161,3 +161,31 @@ it("a sequence row's menu (Menus 1.11, TD2): Open, Rename, Clone, Export… on t
   fireEvent.click(screen.getByRole("menuitem", { name: /Export…/ }));
   expect(onExport).toHaveBeenCalled();
 });
+
+it("plan 63 TD2: a sequence row starts with its first clip's picture, an empty box without one", async () => {
+  answer("GET", {
+    "/v1/studio/timelines": () => ({
+      data: {
+        timelines: [
+          { ...tl, clips: 3, duration_s: 12, thumb_url: "https://files.test/t1.webp" },
+          { id: "t2", name: "Fox teaser", clips: 0, duration_s: 0, thumb_url: null },
+        ],
+      },
+    }),
+  });
+  render(
+    <Sequences
+      open
+      onClose={vi.fn()}
+      current={tl}
+      onOpen={vi.fn()}
+      onNew={vi.fn()}
+      onRenamed={vi.fn()}
+      onDeleted={vi.fn()}
+    />,
+  );
+  const row = (await screen.findByText("Fox teaser")).closest("button")!;
+  expect(row.querySelector("img")).toBeNull();
+  const first = screen.getByText("The Last Tide").closest("button")!;
+  expect(first.querySelector("img")!.getAttribute("src")).toBe("https://files.test/t1.webp");
+});
